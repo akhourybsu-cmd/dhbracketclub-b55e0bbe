@@ -1,0 +1,50 @@
+/* The signal occupies the title's two lines. The draft action, tabs, and board keep their positions. */
+.da-pick-signal-host { position: relative; min-inline-size: 0; min-block-size: 44px; }
+.da-pick-signal-host:has(> .da-pick-signal) > :is(h1,p) { opacity: 0; }
+:is(.da-pick-signal-host, .da-arena-brand-copy) > .da-pick-signal {
+  position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; gap: 8px;
+  min-width: 0; max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0;
+  background: transparent; box-shadow: none; color: hsl(var(--foreground));
+}
+.da-pick-signal-host .da-pick-receipt-mark {
+  display: grid; place-items: center; width: 28px; height: 28px; flex: 0 0 auto;
+  border: 1px solid hsl(var(--primary) / .5); border-radius: 7px;
+  color: hsl(var(--primary)); background: hsl(var(--primary) / .1);
+}
+.da-pick-signal-host .da-pick-signal[data-kind="lock"] .da-pick-receipt-mark {
+  border-color: hsl(var(--success) / .55); color: hsl(var(--success)); background: hsl(var(--success) / .1);
+}
+.da-pick-signal .da-pick-signal-copy { min-width: 0; flex: 1; }
+.da-pick-signal .da-pick-signal-copy small,
+.da-pick-signal .da-pick-signal-copy strong { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.da-pick-signal .da-pick-signal-copy small { color: hsl(var(--muted-foreground)); font-size: 10px; line-height: 1.4; letter-spacing: .025em; font-weight: 650; text-transform: none; }
+.da-pick-signal .da-pick-signal-copy strong { color: hsl(var(--foreground)); margin: 2px 0 0; font-size: clamp(15px, 2.5vw, 22px); line-height: 1.15; }
+.da-arena-brand-copy:has(> .da-pick-signal) { position: relative; flex: 1; }
+.da-arena-brand-copy:has(> .da-pick-signal) > p { visibility: hidden; }
+.da-arena-brand-copy > .da-pick-signal { pointer-events: none; }
+.da-arena-brand-copy .da-pick-signal strong { font-size: 14px; }
+.da-pick-signal-host .da-pick-signal > button { display: grid; place-items: center; min-width: 44px; min-height: 44px; color: hsl(var(--muted-foreground)); }
+.da-pick-signal-host .da-pick-signal > button:hover { color: hsl(var(--foreground)); }
+.da-pick-lock { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.da-history-unread { margin-inline-start: 4px; color: hsl(var(--primary)); font-weight: 750; }
+@media (prefers-reduced-motion: no-preference) {
+  .da-pick-signal-copy { animation: da-confirm-copy 200ms ease-out both; }
+  .da-pick-receipt-mark { animation: da-confirm-seal 230ms cubic-bezier(.22,.86,.3,1.13) both; }
+  .da-pick-lock:not(:disabled):active { transform: translateY(1px) scale(.98); }
+  .da-room-board .dl-cell-arrived { animation: da-board-ink 520ms ease-out both; }
+  .da-pick-history-list .draft-pick-fresh { animation-duration: 500ms; }
+}
+@media (max-width: 380px) {
+  .da-pick-signal-host > .da-pick-signal { gap: 4px; }
+  .da-pick-signal-host .da-pick-receipt-mark { width: 21px; height: 25px; border-width: 0; }
+}
+@keyframes da-confirm-copy { from { opacity: .35; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes da-confirm-seal { from { transform: scale(.78) rotate(-7deg); } to { transform: none; } }
+@keyframes da-board-ink { from { box-shadow: inset 3px 0 hsl(var(--primary)), inset 0 0 0 32px hsl(var(--primary) / .14); } to { box-shadow: inset 0 0 transparent; } }
+.da-turn-summary .da-review-arrivals {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 44px; padding-inline: 8px; border-radius: 6px;
+  color: hsl(var(--primary)); font-size: 12px; font-weight: 700;
+}
+.da-turn-summary .da-review-arrivals:hover,
+.da-turn-summary .da-review-arrivals:focus-visible { background: hsl(var(--primary) / .12); }

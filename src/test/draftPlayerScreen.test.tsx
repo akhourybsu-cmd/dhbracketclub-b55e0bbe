@@ -7,11 +7,7 @@ import { kioskSound } from '@/lib/draft/kioskSound';
 
 vi.mock('@/components/drafts/DraftArenaAppearance', () => ({ DraftArenaAppearance: () => <button type="button">Appearance</button> }));
 vi.mock('@/components/draft/PersonalDraftDesk', () => ({ PersonalDraftDesk: () => <button type="button">Shortlist item</button> }));
-vi.mock('@/lib/draft/kioskSound', () => ({ kioskSound: { unlock: vi.fn(), pick: vi.fn(), locked: vi.fn(), reveal: vi.fn(), land: vi.fn() } }));
-vi.mock('@/components/draft/live/PickRevealOverlay', () => ({
-  PickRevealOverlay: ({ reveal }: { reveal: { pick: { pick_text: string } } | null }) => reveal ? <div data-testid="player-reveal">{reveal.pick.pick_text}</div> : null,
-}));
-
+vi.mock('@/lib/draft/kioskSound', () => ({ kioskSound: { unlock: vi.fn(), pick: vi.fn() } }));
 const oldPick = { id: 'pick-1', user_id: 'u1', pick_text: 'Arrival', pick_number: 1, round: 1, name: 'Alex' };
 const freshPick = { id: 'pick-2', user_id: 'u2', pick_text: 'The Iron Giant', pick_number: 2, round: 1, name: 'Blair' };
 const props = {
@@ -136,34 +132,42 @@ describe('Draft Arena deliberate player screen', () => {
     const sound = within(player()).getByRole('button', { name: 'Player sound' });
     expect(sound).toHaveAttribute('aria-pressed', 'false');
     view.rerender(<PersonalLiveKiosk {...props} allPicks={[oldPick, freshPick]} />);
-    expect(screen.getByTestId('player-reveal')).toHaveTextContent('The Iron Giant');
-    expect(screen.getByTestId('player-reveal').parentElement).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.getByTestId('player-reveal').parentElement).toHaveStyle({ pointerEvents: 'none' });
-    expect(kioskSound.locked).not.toHaveBeenCalled();
+    const signal = player().querySelector('[data-live-pick-id="pick-2"]');
+    expect(signal).toHaveTextContent('The Iron Giant');
+    expect(signal?.closest('.da-pk-rail')).toBeInTheDocument();
+    expect(within(player()).getByText('Pick 2. Blair selected The Iron Giant.')).toHaveAttribute('role', 'status');
+    expect(kioskSound.pick).not.toHaveBeenCalled();
     fireEvent.click(within(player()).getByRole('button', { name: 'Make my pick' }));
     expect(props.onMakePick).toHaveBeenCalledOnce();
     fireEvent.click(sound);
     expect(kioskSound.unlock).toHaveBeenCalledOnce();
     expect(sound).toHaveAttribute('aria-pressed', 'true');
-    expect(kioskSound.locked).toHaveBeenCalledOnce();
+    expect(kioskSound.pick).not.toHaveBeenCalled();
+    const thirdPick = { ...freshPick, id: 'pick-3', pick_number: 3, pick_text: 'Heat' };
+    view.rerender(<PersonalLiveKiosk {...props} allPicks={[oldPick, freshPick, thirdPick]} />);
+    expect(kioskSound.pick).toHaveBeenCalledOnce();
+    expect(player().querySelector('[data-live-pick-id="pick-3"]')).toHaveTextContent('Heat');
     fireEvent.click(within(player()).getByRole('button', { name: 'Back to event' }));
-    view.rerender(<PersonalLiveKiosk {...props} allPicks={[oldPick, freshPick, { ...freshPick, id: 'pick-3', pick_number: 3 }]} />);
+    view.rerender(<PersonalLiveKiosk {...props} allPicks={[oldPick, freshPick, thirdPick, { ...thirdPick, id: 'pick-4', pick_number: 4 }]} />);
     enter();
-    expect(screen.queryByTestId('player-reveal')).not.toBeInTheDocument();
-    expect(kioskSound.locked).toHaveBeenCalledOnce();
+    expect(player().querySelector('[data-live-pick-id]')).not.toBeInTheDocument();
+    expect(kioskSound.pick).toHaveBeenCalledOnce();
   });
 
   it('resets entry and local sound when the room scope changes, and honors the room sound gate', () => {
-    const view = render(<PersonalLiveKiosk {...props} />);
+    const onOpenChange = vi.fn();
+    const view = render(<PersonalLiveKiosk {...props} onOpenChange={onOpenChange} />);
     enter();
+    expect(onOpenChange).toHaveBeenLastCalledWith(true);
     fireEvent.click(within(player()).getByRole('button', { name: 'Player sound' }));
-    view.rerender(<PersonalLiveKiosk {...props} draftId="room-two" />);
+    view.rerender(<PersonalLiveKiosk {...props} draftId="room-two" onOpenChange={onOpenChange} />);
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     enter();
     expect(within(player()).getByRole('button', { name: 'Player sound' })).toHaveAttribute('aria-pressed', 'false');
     view.rerender(<PersonalLiveKiosk {...props} draftId="room-two" sound={false} allPicks={[oldPick, freshPick]} />);
     expect(within(player()).getByRole('button', { name: 'Player sound' })).toBeDisabled();
-    expect(kioskSound.locked).not.toHaveBeenCalled();
+    expect(kioskSound.pick).not.toHaveBeenCalled();
   });
 
   it('requests native full screen only explicitly and releases its own session on return', async () => {

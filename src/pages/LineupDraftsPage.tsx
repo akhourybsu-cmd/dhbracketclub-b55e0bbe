@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check, Clock3, Layers3, Loader2, Plus, RefreshCw, Swords, Trophy, Users, X } from 'lucide-react';
+import { ArrowRight, Clock3, Layers3, Loader2, Plus, RefreshCw, Swords, Trophy, Users, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
 import { Button } from '@/components/ui/button';
@@ -37,8 +37,13 @@ function LineupHub({ userId, clubName }: { userId: string; clubName: string }) {
   const visible = drafts.filter(row => matchesFilter(row, filter, userId));
   return <section className="da-lineup da-lineup-hub da-ledger-page" aria-labelledby="lineup-hub-title">
     <header className="da-lineup-hero">
-      <div className="da-lineup-hero-copy"><p className="da-arena-eyebrow">DRAFT ARENA · LINEUP</p><h1 id="lineup-hub-title">Every pick<br />has a place.</h1><span className="da-lineup-club"><Users aria-hidden="true" />{clubName}</span><Link to="/drafts/lineup/create" className="da-lineup-create-link da-cta"><Plus aria-hidden="true" />Create lineup<ArrowRight aria-hidden="true" /></Link></div>
-      <div className="da-lineup-hero-art" aria-hidden="true"><LineupArtwork template="football-skills" /><span><Check />Choose a role. Make your pick.</span></div>
+      <div className="da-lineup-hero-copy">
+        <span className="da-lineup-club"><Users aria-hidden="true" />{clubName}</span>
+        <h1 id="lineup-hub-title">Lineup Drafts</h1>
+        <p>One pick per slot. Fill them in any order.</p>
+        <Link to="/drafts/lineup/create" className="da-lineup-create-link da-cta"><Plus aria-hidden="true" />Create lineup</Link>
+      </div>
+      <div className="da-lineup-hero-art" aria-hidden="true"><LineupArtwork template="football-skills" /></div>
     </header>
     {nextTurn && <Link className="da-lineup-turn-callout" to={`/drafts/lineup/${encodeURIComponent(nextTurn.id)}`}><span className="da-lineup-turn-mark"><Swords aria-hidden="true" /></span><span><small>Your turn</small><b>{nextTurn.topic}</b></span><ArrowRight aria-hidden="true" /></Link>}
     <div className="da-lineup-hub-body">

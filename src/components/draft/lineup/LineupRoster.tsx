@@ -4,10 +4,10 @@ import type { DraftArtworkSource } from '@/lib/draft/artwork';
 import type { LineupConfig } from '@/lib/draft/lineup';
 import type { LineupPick } from '@/hooks/useLineupDraft';
 
-export function LineupRoster({ config, picks, name, artwork, canChoose = false, onChooseSlot, onEditPick, ratings, current = false }: {
+export function LineupRoster({ config, picks, name, artwork, canChoose = false, onChooseSlot, onEditPick, ratings, current = false, freshPickId }: {
   config: LineupConfig; picks: LineupPick[]; name: string; artwork: Map<string, DraftArtworkSource>;
   canChoose?: boolean; onChooseSlot?: (slotId: string) => void; onEditPick?: (pick: LineupPick) => void;
-  ratings?: Map<string, { score: number; explanation: string }>; current?: boolean;
+  ratings?: Map<string, { score: number; explanation: string }>; current?: boolean; freshPickId?: string;
 }) {
   const filled = new Map(picks.map(pick => [pick.lineup_slot_id, pick]));
   return <section className="da-lineup-roster" aria-label={`${name} lineup`} data-current={current}>
@@ -19,10 +19,10 @@ export function LineupRoster({ config, picks, name, artwork, canChoose = false, 
       <span style={{ width: `${filled.size / config.slots.length * 100}%` }} />
     </div>
     <ol className="da-lineup-slot-grid">
-      {config.slots.map((slot, index) => {
+      {config.slots.map(slot => {
         const pick = filled.get(slot.id), rating = pick && ratings?.get(pick.id);
-        return <li key={slot.id} className="da-lineup-tile" data-filled={!!pick}>
-          <div className="da-lineup-tile-role"><span>{String(index + 1).padStart(2, '0')}</span><h4>{slot.label}</h4>{pick && <Check aria-label="Filled" />}</div>
+        return <li key={slot.id} className="da-lineup-tile" data-filled={!!pick} data-new-pick={!!pick && pick.id === freshPickId || undefined}>
+          <div className="da-lineup-tile-role"><h4>{slot.label}</h4>{pick && <Check aria-label="Filled" />}</div>
           {pick ? <>
             <div className="da-lineup-tile-art"><DraftPickArtwork artwork={artwork.get(pick.id)} label={pick.pick_text} detail /></div>
             <div className="da-lineup-tile-caption"><strong>{pick.pick_text}</strong><span>Pick #{pick.pick_number}</span></div>

@@ -30,6 +30,8 @@ interface DraftBoardProps {
   enrichments: Map<string, { image_url?: string | null; thumbnail_url?: string | null }>;
   /** picks made since the viewer's last visit */
   newPickIds: Set<string>;
+  /** Confirmed since this board opened; separate from the saved visit marker. */
+  arrivedPickIds?: ReadonlySet<string>;
   /** live drafts: slots the host passed, keyed `${round}:${user_id}` */
   skippedSlots?: Set<string>;
 }
@@ -56,6 +58,7 @@ export function DraftBoard({
   currentUserId,
   enrichments,
   newPickIds,
+  arrivedPickIds,
   skippedSlots,
 }: DraftBoardProps) {
   const ordered = useMemo(
@@ -164,7 +167,7 @@ export function DraftBoard({
     if (pick) {
       return (
         <div
-          className={cn('dl-cell', isNew && 'dl-cell-new', isYou && 'dl-cell-you')}
+          className={cn('dl-cell', isNew && 'dl-cell-new', arrivedPickIds?.has(pick.id) && 'dl-cell-arrived', isYou && 'dl-cell-you')}
           title={`${pick.pick_text} — ${p.profiles?.display_name || 'Unknown'}`}
         >
           {isNew && <span className="dl-new-dot" aria-label="New since your last visit" />}

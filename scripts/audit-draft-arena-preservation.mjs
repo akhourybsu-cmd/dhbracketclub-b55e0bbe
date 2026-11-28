@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 const cwd = process.cwd();
-const base = process.argv[2]?.startsWith('--') ? '48b28035795ca3dcf0deac30c13c18c788b515bc' : process.argv[2] ?? '48b28035795ca3dcf0deac30c13c18c788b515bc';
+const beforeMotionPass = 'e37ea2ba34f078c5c7b0d0e297210892dc717e61';
+const base = process.argv[2]?.startsWith('--') ? beforeMotionPass : process.argv[2] ?? beforeMotionPass;
 // A read-only execution environment can supply an export of the same git
 // objects when spawning Git from Node is unavailable.
 const baselineIndex = process.argv.indexOf('--baseline-file');
@@ -27,10 +28,30 @@ const targets = {
   ],
   'src/pages/DraftsListPage.tsx': [
     'fetchAllDraftListRows', 'fetchTopics', 'handlePick', 'handleAdvance',
-    'handleAdd', 'handleRemove', 'handleSeasonUpdate', 'canSeeCommissioner',
+    'handleAdd', 'handleSeasonUpdate', 'canSeeCommissioner',
     'filterCounts',
   ],
+  // Season removal now goes through the commissioner's reasoned mutation.
+  'src/hooks/useDraftSeasons.ts': ['removeDraftFromSeason'],
 };
+// A saved-row signal replaced the success toast at the same point inside handleMakePick.
+// Normalize that exact statement only. The surrounding write, error handling and refresh
+// still participate in the same syntax-tree comparison as every other gameplay operation.
+function normalizePickReceipt(body, file) {
+  const transformed = ts.transform(body, [context => root => {
+    function visit(node) {
+      const original = ts.isExpressionStatement(node) && node.expression.getText(file) === "toast.success('Pick made! 🔥')";
+      const receipt = ts.isIfStatement(node) && !node.elseStatement && node.expression.getText(file) === 'newPick'
+        && ts.isExpressionStatement(node.thenStatement) && node.thenStatement.expression.getText(file) === 'showLockedPick(newPick)';
+      if (original || receipt) return ts.factory.createEmptyStatement();
+      return ts.visitEachChild(node, visit, context);
+    }
+    return ts.visitNode(root, visit);
+  }]);
+  const result = printer.printNode(ts.EmitHint.Unspecified, transformed.transformed[0], file);
+  transformed.dispose();
+  return result;
+}
 function declarations(source, path, names) {
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const results = new Map();
@@ -38,7 +59,8 @@ function declarations(source, path, names) {
     const declaration = ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node);
     if (declaration && node.name && ts.isIdentifier(node.name) && names.includes(node.name.text)) {
       const body = ts.isVariableDeclaration(node) ? node.initializer : node;
-      const text = printer.printNode(ts.EmitHint.Unspecified, body, file);
+      const text = node.name.text === 'handleMakePick' && path === 'src/pages/DraftDetailPage.tsx'
+        ? normalizePickReceipt(body, file) : printer.printNode(ts.EmitHint.Unspecified, body, file);
       results.set(node.name.text, [...(results.get(node.name.text) ?? []), hash(text)]);
     }
     ts.forEachChild(node, visit);

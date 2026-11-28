@@ -6,6 +6,8 @@ import { useClub } from '@/contexts/ClubContext';
 import { useLineupDraft, type LineupParticipant, type LineupPick } from '@/hooks/useLineupDraft';
 import { useDraftReviewAccess } from '@/hooks/useDraftReviewAccess';
 import { MakePickSheet } from '@/components/draft/MakePickSheet';
+import { PickAnnouncement, type DraftPickSignal } from '@/components/draft/PickAnnouncement';
+import { useConfirmedPickSignal } from '@/lib/draft/useConfirmedPickSignal';
 import { LineupRoster } from '@/components/draft/lineup/LineupRoster';
 import { SlotPicker } from '@/components/draft/lineup/SlotPicker';
 import { Button } from '@/components/ui/button';
@@ -47,10 +49,19 @@ function LineupRoom({ draftId }: { draftId: string | undefined }) {
   const [editingPick, setEditingPick] = useState<LineupPick | null>(null);
   const [editText, setEditText] = useState('');
   const [notice, setNotice] = useState('');
+  const [announcement, setAnnouncement] = useState<DraftPickSignal | null>(null);
   const autoReport = useRef(false);
   const draft = room.draft;
   const reviewAccess = useDraftReviewAccess(draftId, draft?.club_id);
   const participants = room.participants ?? [], picks = room.picks ?? [], results = room.results ?? [];
+  const showLockedPick = useConfirmedPickSignal(draft ? room.picks ?? null : null, pick => {
+    setNotice('');
+    setAnnouncement({
+      id: pick.id, pickText: pick.pick_text, pickNumber: pick.pick_number, round: pick.round,
+      own: pick.user_id === user?.id, displayName: playerName(participants.find(player => player.user_id === pick.user_id)),
+      slotLabel: draft?.lineup_config.slots.find(slot => slot.id === pick.lineup_slot_id)?.label,
+    });
+  });
   const me = participants.find(player => player.user_id === user?.id);
   const host = !!draft && (draft.created_by === user?.id || isClubAdmin || reviewAccess.allowed);
   const setup = draft?.status === 'setup';
@@ -92,10 +103,22 @@ function LineupRoom({ draftId }: { draftId: string | undefined }) {
     setSlotId(previous => openSlots.some(slot => slot.id === previous) ? previous : openSlots[0]?.id ?? '');
     setComposer(true); setNotice('');
   };
+  function finishPick(result: NonNullable<Awaited<ReturnType<typeof room.mutate>>>) {
+    setComposer(false);
+    setPickText('');
+    if (result.confirmedPick) {
+      showLockedPick(result.confirmedPick);
+      if (result.replayed && picks.some(pick => pick.id === result.pick_id) && announcement?.id !== result.pick_id) {
+        setNotice('Saved pick confirmed.');
+      }
+    } else {
+      setNotice('Pick saved. Refresh the board to see it.');
+    }
+  }
   const submitPick = async () => {
     if (!myTurn || !slotValid || !pickText.trim() || duplicate || room.working) return;
     const result = await room.mutate('pick', { text: pickText.trim(), slot_id: slotId });
-    if (result) { setComposer(false); setPickText(''); setNotice('Pick locked in.'); }
+    if (result) finishPick(result);
   };
   const copyInvite = async () => {
     try { await navigator.clipboard.writeText(`${location.origin}/drafts/lineup/${encodeURIComponent(draftId ?? '')}`); setNotice('Lineup link copied.'); }
@@ -115,7 +138,7 @@ function LineupRoom({ draftId }: { draftId: string | undefined }) {
   return <section className="da-lineup da-lineup-page da-lineup-room" data-lineup-status={draft.status}>
     <header className="da-lineup-room-header">
       <Link to="/drafts/lineup" className="da-lineup-icon-button" aria-label="Back to Lineup Drafts"><ArrowLeft aria-hidden="true" /></Link>
-      <div><p className="dl-eyebrow">DRAFT ARENA · LINEUP</p><h1>{draft.topic}</h1></div>
+      <div className="da-pick-signal-host"><p className="dl-eyebrow">Lineup draft</p><h1>{draft.topic}</h1><PickAnnouncement pick={announcement} onHide={() => setAnnouncement(null)} /></div>
       <Button type="button" variant="ghost" className="da-lineup-icon-button" onClick={() => setHelp(true)} aria-label="Lineup rules"><CircleHelp aria-hidden="true" /></Button>
       <Button type="button" variant="ghost" className="da-lineup-icon-button" disabled={room.refreshing} onClick={() => { reviewAccess.refresh(); void room.refresh(); }} aria-label="Refresh lineup"><RefreshCw className={room.refreshing ? 'animate-spin' : ''} aria-hidden="true" /></Button>
     </header>
@@ -123,7 +146,8 @@ function LineupRoom({ draftId }: { draftId: string | undefined }) {
     {room.error && <div className="da-lineup-alert" role="alert"><span>{room.error} Showing your last confirmed lineup.</span><Button variant="outline" className="min-h-11" onClick={() => void room.refresh()}>Retry</Button></div>}
     {room.pending && !room.working && <div className="da-lineup-alert" role="status"><span>{room.pending.action === 'pick' ? `Confirm your saved pick: ${String(room.pending.payload.text ?? '')}.` : 'A saved action needs confirmation.'}</span><Button className="min-h-11" onClick={async () => {
       const result = await room.retryPending();
-      if (result) { setComposer(false); setPickText(''); setEditingPick(null); setNotice('Saved action confirmed.'); }
+      if (result && room.pending?.action === 'pick') finishPick(result);
+      else if (result) { setComposer(false); setPickText(''); setEditingPick(null); setNotice('Saved action confirmed.'); }
     }}>Retry saved action</Button></div>}
     {room.actionError && <p className="da-lineup-error" role="alert">{room.actionError}</p>}
     {notice && <p className="da-lineup-notice" role="status"><Check aria-hidden="true" />{notice}</p>}
@@ -131,9 +155,9 @@ function LineupRoom({ draftId }: { draftId: string | undefined }) {
     <div className="da-lineup-command" data-your-turn={myTurn}>
       <div className="da-lineup-command-mark" aria-hidden="true">{complete ? <Trophy /> : setup ? <Users /> : <Layers3 />}</div>
       <div className="da-lineup-command-copy">
-        <p className="dl-eyebrow">{setup ? 'LOBBY' : complete ? 'LINEUPS LOCKED' : draft.status === 'cancelled' ? 'CANCELLED' : `ROUND ${draft.current_round} · PICK #${draft.current_pick_number}`}</p>
-        <h2>{setup ? 'Build your crew.' : complete ? room.hasResults ? 'The verdict is in.' : 'Every slot is filled.' : draft.status === 'cancelled' ? 'This draft was cancelled.' : myTurn ? 'Your lineup. Your move.' : `${playerName(currentPlayer)} is choosing.`}</h2>
-        <p>{setup ? `${participants.length} ${participants.length === 1 ? 'player' : 'players'} · ${draft.lineup_config.slots.length} slots each · snake order` : complete ? `${picks.length} picks locked in` : draft.status === 'cancelled' ? 'Your recorded picks remain visible.' : `${picks.length}/${totalExpected} picks · ${openSlots.length} of your slots open`}</p>
+        {active && <p className="dl-eyebrow">Round {draft.current_round} · Pick #{draft.current_pick_number}</p>}
+        <h2>{setup ? 'Lineup lobby' : complete ? room.hasResults ? 'Final standings' : 'Lineups complete' : draft.status === 'cancelled' ? 'Draft cancelled' : myTurn ? 'Your pick' : `${playerName(currentPlayer)} is picking`}</h2>
+        <p>{setup ? `${participants.length} ${participants.length === 1 ? 'player' : 'players'} · ${draft.lineup_config.slots.length} slots each · snake order` : complete || draft.status === 'cancelled' ? `${picks.length} picks on the board` : `${picks.length}/${totalExpected} picks${me ? ` · ${openSlots.length} open on your lineup` : ''}`}</p>
       </div>
       <div className="da-lineup-command-actions">
         {setup && !me && <Button disabled={room.working || !!room.pending} className="da-cta min-h-11" onClick={() => void room.mutate('join')}><Plus aria-hidden="true" />Join lineup</Button>}
@@ -166,7 +190,7 @@ function LineupRoom({ draftId }: { draftId: string | undefined }) {
         const next = choices[index]; setView(next); document.getElementById(`${id}-${next.replace(/ /g, '-')}`)?.focus();
       }}>{item}</button>)}</div>
       <div className="da-lineup-room-panel" role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${view.replace(/ /g, '-')}`}>
-        {view === 'Pick log' ? <ol className="da-lineup-pick-log" aria-label="Lineup pick history">{picks.map(pick => <li key={pick.id}><span>#{pick.pick_number}</span><div><strong>{pick.pick_text}</strong><p>{draft.lineup_config.slots.find(slot => slot.id === pick.lineup_slot_id)?.label} · {playerName(participants.find(player => player.user_id === pick.user_id))}</p></div></li>)}</ol>
+        {view === 'Pick log' ? <ol className="da-lineup-pick-log" aria-label="Lineup pick history">{picks.map(pick => <li key={pick.id} data-new-pick={pick.id === announcement?.id || undefined}><span>#{pick.pick_number}</span><div><strong>{pick.pick_text}</strong><p>{draft.lineup_config.slots.find(slot => slot.id === pick.lineup_slot_id)?.label} · {playerName(participants.find(player => player.user_id === pick.user_id))}</p></div></li>)}</ol>
           : view === 'Results' ? <>
             {!room.hasResults ? <div className="da-lineup-state" role="status">{room.judging ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Trophy aria-hidden="true" />}<h3>{room.judging ? 'Judging each role…' : 'The report is not ready yet.'}</h3><p>Your completed lineups are saved.</p>{(me || host) && <Button disabled={room.judging} className="min-h-11" onClick={() => void room.generateResults()}>Retry report</Button>}</div> : <>
               <p className="da-lineup-rating-rule"><ShieldCheck aria-hidden="true" />60% pick quality · 40% role fit</p><div className="da-lineup-results" aria-label="Final standings">{results.map(result => <button type="button" key={result.user_id} className="da-lineup-result" data-selected={shownUser === result.user_id} onClick={() => setSelectedPlayer(result.user_id)} aria-pressed={shownUser === result.user_id}><span className="da-lineup-result-rank">{result.rank === 1 ? <Trophy aria-label="Winner" /> : `#${result.rank}`}</span><strong>{playerName(participants.find(player => player.user_id === result.user_id))}</strong><span className="da-lineup-result-score">{Number(result.total_score).toFixed(1)}<small>/{draft.lineup_config.slots.length * 10}</small></span></button>)}</div>
@@ -176,7 +200,7 @@ function LineupRoom({ draftId }: { draftId: string | undefined }) {
             </>}
           </> : <>
             {view === 'All lineups' && <div className="da-lineup-player-switcher" role="group" aria-label="Choose a player lineup">{participants.map(player => <button type="button" key={player.user_id} aria-pressed={shownUser === player.user_id} onClick={() => setSelectedPlayer(player.user_id)}><span>{draftInitials(playerName(player))}</span><strong>{playerName(player)}</strong><small>{picks.filter(pick => pick.user_id === player.user_id).length}/{draft.lineup_config.slots.length}</small></button>)}</div>}
-            <LineupRoster config={draft.lineup_config} picks={view === 'My lineup' ? myPicks : picks.filter(pick => pick.user_id === shownUser)} name={view === 'My lineup' ? 'Your' : playerName(shownPlayer)} artwork={room.artwork ?? new Map()} current={view === 'My lineup' && myTurn} canChoose={view === 'My lineup' && myTurn && !room.working && !room.pending} onChooseSlot={chooseSlot}
+            <LineupRoster freshPickId={announcement?.id} config={draft.lineup_config} picks={view === 'My lineup' ? myPicks : picks.filter(pick => pick.user_id === shownUser)} name={view === 'My lineup' ? 'Your' : playerName(shownPlayer)} artwork={room.artwork ?? new Map()} current={view === 'My lineup' && myTurn} canChoose={view === 'My lineup' && myTurn && !room.working && !room.pending} onChooseSlot={chooseSlot}
               onEditPick={active && (view === 'My lineup' || shownUser === user.id || host) && !room.pending ? pick => { setEditingPick(pick); setEditText(pick.pick_text); } : undefined} />
           </>}
       </div>
@@ -189,7 +213,7 @@ function LineupRoom({ draftId }: { draftId: string | undefined }) {
       slotPicker={<><SlotPicker config={draft.lineup_config} picks={myPicks} selected={slotId} onSelect={next => { setSlotId(next); pickInput.current?.focus({ preventScroll: true }); }} disabled={room.working || !!room.pending} />
         {room.actionError && <p className="da-lineup-error" role="alert">{room.actionError}</p>}
         {room.pending && !room.working && <p className="da-lineup-hint">Confirm “{String(room.pending.payload.text ?? pickText)}” before editing.</p>}
-        {room.pending && !room.working && <Button type="button" className="min-h-11 mb-3" onClick={async () => { const result = await room.retryPending(); if (result) { setComposer(false); setPickText(''); setNotice('Pick confirmed.'); } }}>Retry saved pick</Button>}
+        {room.pending && !room.working && <Button type="button" className="min-h-11 mb-3" onClick={async () => { const result = await room.retryPending(); if (result) finishPick(result); }}>Retry saved pick</Button>}
       </>} />
 
     <Dialog open={help} onOpenChange={setHelp}><DialogContent className="da-appearance-panel da-lounge da-arena-dialog da-form-dialog da-lineup-help" data-da-palette={palette}><DialogHeader className="da-form-dialog-header"><DialogTitle>Build your best lineup</DialogTitle><DialogDescription>Same slots. Your choices.</DialogDescription></DialogHeader><div className="da-form-dialog-body"><ol><li><span>1</span><div><strong>Choose any open slot</strong><p>Everyone fills the same lineup. The slot order is up to you.</p></div></li><li><span>2</span><div><strong>Draft your pick</strong><p>One pick fills one slot. Taken picks are off the board for everyone.</p></div></li><li><span>3</span><div><strong>Make the team work</strong><p>Scores weigh pick quality at 60% and fit for the assigned role at 40%. The report also discusses the completed team.</p></div></li></ol><p className="da-lineup-hint">The draft snakes back each round. You can leave and return on your turn.</p></div><div className="da-form-dialog-actions"><Button onClick={() => setHelp(false)}>Got it</Button></div></DialogContent></Dialog>

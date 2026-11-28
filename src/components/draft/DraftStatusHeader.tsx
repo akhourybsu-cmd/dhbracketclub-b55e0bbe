@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, MoveRight, MoveLeft } from 'lucide-react';
+import { ArrowRight, List, MoveRight, MoveLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface DraftStatusHeaderProps {
@@ -15,6 +15,7 @@ interface DraftStatusHeaderProps {
   /** When the clock started (last pick or draft start) — shown as contextual elapsed time. */
   clockStartedAt: string | null;
   newPickCount: number;
+  onReviewNewPicks?: () => void;
   onMakePick?: () => void;
 }
 
@@ -58,6 +59,7 @@ export function DraftStatusHeader({
   picksUntilYou,
   clockStartedAt,
   newPickCount,
+  onReviewNewPicks,
   onMakePick,
 }: DraftStatusHeaderProps) {
   const elapsed = useElapsedLabel(clockStartedAt);
@@ -66,7 +68,7 @@ export function DraftStatusHeader({
   return (
     <div className="dl-status dl-card da-room-turn mb-3 overflow-hidden" data-your-turn={isMyTurn}>
       <div className="h-[3px] bg-muted/60" aria-hidden>
-        <div className="h-full bg-[hsl(var(--da-gold))] transition-[width] duration-700 ease-out"
+        <div className="h-full bg-[hsl(var(--da-gold))] motion-safe:transition-[width] motion-safe:duration-200 ease-out"
           style={{ width: `${totalPicks > 0 ? Math.min(100, ((currentPickNumber - 1) / totalPicks) * 100) : 0}%` }} />
       </div>
       <div className="da-turn-summary flex items-center gap-3 px-4 py-3">
@@ -76,7 +78,7 @@ export function DraftStatusHeader({
             Round {currentRound}/{numRounds} <SnakeIcon className="inline w-3 h-3 -mt-0.5" aria-hidden />
           </p>
           <p className="dl-display text-xl font-bold leading-tight text-foreground">
-            {currentPickNumber}<span className="text-muted-foreground/55 font-medium">/{totalPicks}</span>
+            <span className="sr-only">Pick </span>{currentPickNumber}<span className="text-muted-foreground/55 font-medium">/{totalPicks}</span>
           </p>
         </div>
 
@@ -90,7 +92,7 @@ export function DraftStatusHeader({
               isMyTurn ? 'dl-avatar-gold' : 'dl-avatar-muted',
             )}
           >
-            {isMyTurn ? 'YOU' : pickerInitials}
+            {isMyTurn ? <ArrowRight className="h-4 w-4" aria-hidden="true" /> : pickerInitials}
           </div>
           <div className="da-turn-copy min-w-0">
             <p className={cn('dl-display text-[15px] font-bold truncate', isMyTurn ? 'text-primary' : 'text-foreground')}>
@@ -110,10 +112,11 @@ export function DraftStatusHeader({
         </div>
 
         {/* New-since-visit marker */}
-        {newPickCount > 0 && (
-          <span className="dl-new-pill shrink-0" title="Picks made since your last visit">
-            {newPickCount} new
-          </span>
+        {newPickCount > 0 && onReviewNewPicks && (
+          <button type="button" className="da-review-arrivals shrink-0" onClick={onReviewNewPicks}
+            aria-label={`Review ${newPickCount} new ${newPickCount === 1 ? 'pick' : 'picks'} since your last visit`}>
+            <List size={13} aria-hidden="true" />{newPickCount} new
+          </button>
         )}
       </div>
 

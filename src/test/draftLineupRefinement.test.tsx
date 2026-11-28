@@ -9,19 +9,23 @@ import LineupDraftDetailPage from '@/pages/LineupDraftDetailPage';
 import { createLineupConfig } from '@/lib/draft/lineup';
 
 type Row = Record<string, unknown>;
-const wire = vi.hoisted(() => ({ userId: 'player', tables: {} as Record<string, Row[]>, rpc: vi.fn() }));
+const wire = vi.hoisted(() => ({ userId: 'player', tables: {} as Record<string, Row[]>, rpc: vi.fn(), artworkDelay: null as Promise<void> | null }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: wire.userId }, loading: false }) }));
 vi.mock('@/contexts/ClubContext', () => ({ useClub: () => ({ club: { id: 'club', name: 'Our club' }, isClubAdmin: false, loading: false }) }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {
   rpc: (...args: unknown[]) => wire.rpc(...args),
   from: (table: string) => {
     const filters = new Map<string, unknown>();
-    const rows = () => (wire.tables[table] ?? []).filter(row => [...filters].every(([key, value]) => row[key] === value));
+    const rows = () => (wire.tables[table] ?? []).filter(row => [...filters].every(([key, value]) => Array.isArray(value) ? value.includes(row[key]) : row[key] === value));
     const query = {
       select: () => query, order: () => query, limit: () => query,
       eq: (key: string, value: unknown) => { filters.set(key, value); return query; },
+      in: (key: string, values: unknown[]) => { filters.set(key, values); return query; },
       maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
-      then: (resolve: (value: { data: Row[]; error: null }) => unknown) => Promise.resolve({ data: rows(), error: null }).then(resolve),
+      then: async (resolve: (value: { data: Row[]; error: null }) => unknown) => {
+        if (table === 'item_enrichments') await wire.artworkDelay;
+        return resolve({ data: rows(), error: null });
+      },
     };
     return query;
   },
@@ -40,7 +44,7 @@ function provider() {
   return ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}><MemoryRouter initialEntries={['/drafts/lineup/match']}>{children}</MemoryRouter></QueryClientProvider>;
 }
 beforeEach(() => {
-  wire.userId = 'player'; localStorage.clear(); wire.rpc.mockReset();
+  wire.userId = 'player'; wire.artworkDelay = null; localStorage.clear(); wire.rpc.mockReset();
   wire.rpc.mockImplementation(async (name: string) => ({ data: name === 'draft_commissioner_can_manage' ? true : { draft_id: 'match', replayed: true }, error: null }));
   wire.tables = {
     drafts: [{ id: 'match', club_id: 'club', competition_id: 'competition', created_by: 'host', topic: 'Our breakfast',
@@ -56,6 +60,19 @@ beforeEach(() => {
 afterEach(() => { cleanup(); clients.splice(0).forEach(client => client.clear()); localStorage.clear(); });
 
 describe('Lineup recovery and entry points', () => {
+  it('opens the room with its saved picks while optional artwork is still loading', async () => {
+    wire.tables.draft_picks.push({ id: 'toast', club_id: 'club', draft_id: 'match', user_id: 'player', pick_number: 1, round: 1, picked_at: '2026-11-12T12:00:00Z', lineup_slot_id: 'entree', pick_text: 'French toast' });
+    wire.tables.item_enrichments = [{ item_id: 'toast', item_type: 'draft_pick', image_url: 'https://example.com/toast.png', thumbnail_url: null }];
+    let release: () => void;
+    wire.artworkDelay = new Promise<void>(resolve => { release = resolve; });
+    const { result } = renderHook(() => useLineupDraft('match'), { wrapper: provider() });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.picks?.[0].pick_text).toBe('French toast');
+    expect(result.current.artwork).toBeUndefined();
+    await act(async () => release());
+    await waitFor(() => expect(result.current.artwork?.get('toast')?.image_url).toBe('https://example.com/toast.png'));
+  });
+
   it('offers another tab’s saved action for exact retry before sending a different pick', async () => {
     const { result } = renderHook(() => useLineupDraft('match'), { wrapper: provider() });
     await waitFor(() => expect(result.current.draft?.id).toBe('match'));

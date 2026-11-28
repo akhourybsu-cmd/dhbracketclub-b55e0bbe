@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { ArrowLeft, Maximize2, Minimize2, MonitorPlay, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { LiveClockDial } from './LiveClockDial';
@@ -36,6 +37,7 @@ interface PersonalLiveKioskProps {
   announce?: boolean;
   sound?: boolean;
   onMakePick: () => void;
+  onOpenChange?: (open: boolean) => void;
   board: ReactNode;
   desk: ReactNode;
   broadcast?: ReactNode;
@@ -72,6 +74,8 @@ function PlayerScreenSession(props: PersonalLiveKioskProps) {
   const workspaceRef = useRef<HTMLDivElement>(null);
   const panelsRef = useRef<HTMLDivElement>(null);
   const entryRef = useRef<HTMLButtonElement>(null);
+  const notifyOpen = useRef(props.onOpenChange);
+  notifyOpen.current = props.onOpenChange;
   const openRef = useRef(open);
   openRef.current = open;
   const wakeRef = useRef<WakeLockHandle | null>(null);
@@ -153,6 +157,7 @@ function PlayerScreenSession(props: PersonalLiveKioskProps) {
   }, []);
   useEffect(() => {
     return () => {
+      if (openRef.current) notifyOpen.current?.(false);
       openRef.current = false;
       if (ownsFullscreen.current) void exitFullscreen();
     };
@@ -160,10 +165,12 @@ function PlayerScreenSession(props: PersonalLiveKioskProps) {
 
   const enter = () => {
     setView(props.hostControls ? 'host' : 'board');
+    notifyOpen.current?.(true);
     setOpen(true);
   };
   const close = () => {
     openRef.current = false;
+    notifyOpen.current?.(false);
     setOpen(false);
     if (ownsFullscreen.current) void exitFullscreen();
   };
@@ -180,14 +187,13 @@ function PlayerScreenSession(props: PersonalLiveKioskProps) {
     <section className="da-live-event-entry" aria-label="Live event entrance" data-draft-id={props.draftId}>
       <span className="da-live-event-entry-mark" aria-hidden="true"><MonitorPlay /></span>
       <div className="da-live-event-entry-copy">
-        <p className="dl-eyebrow">Live event · Your player screen</p>
+        <p className="dl-eyebrow">Player screen</p>
         <h2 className="dl-display">{props.draftTitle}</h2>
         <p className="da-live-event-entry-meta">Round {props.currentRound}/{props.numRounds} · Pick {Math.min(props.currentPickNumber, props.totalPicks)}/{props.totalPicks}</p>
         <p role="status">{status}</p>
       </div>
       <div className="da-live-event-entry-actions">
         <button ref={entryRef} type="button" onClick={enter} className="da-cta btn-press"><MonitorPlay aria-hidden="true" /> Enter live draft</button>
-        <span>Private screen · {soundEnabled ? 'Sound on' : 'Sound off'}</span>
       </div>
     </section>
     <DialogPrimitive.Root open={open} onOpenChange={(next) => { if (next) enter(); else close(); }}>
@@ -210,7 +216,7 @@ function PlayerScreenSession(props: PersonalLiveKioskProps) {
     >
       <DialogPrimitive.Description className="sr-only">A private player screen for {props.draftTitle}. {status}.</DialogPrimitive.Description>
       <header className="da-pk-top">
-        <div className="min-w-0">
+        <div className="min-w-0 da-player-heading">
           <p className="dl-eyebrow flex items-center gap-1.5"><span className="da-pk-dot" aria-hidden /> Live event · Player screen</p>
           <DialogPrimitive.Title className="dl-display text-base font-black truncate">{props.draftTitle}</DialogPrimitive.Title>
         </div>
@@ -275,7 +281,7 @@ function PlayerScreenSession(props: PersonalLiveKioskProps) {
               )}
             </div>
           </section>
-
+          <PlayerPickReveals picks={props.allPicks ?? []} announce={props.announce ?? true} sound={props.sound ?? true} muted={!audioOn} />
         </aside>
 
         <main className="da-pk-main">
@@ -346,7 +352,6 @@ function PlayerScreenSession(props: PersonalLiveKioskProps) {
         </main>
       </div>
 
-      <PlayerPickReveals picks={props.allPicks ?? []} announce={props.announce ?? true} sound={props.sound ?? true} muted={!audioOn} />
     </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
@@ -360,14 +365,30 @@ function PlayerPickReveals({ picks, announce, sound, muted }: {
   sound: boolean;
   muted: boolean;
 }) {
-  const nameByPick = new Map(picks.map((pick) => [pick.user_id, pick.name]));
   const { reveal, reduceMotion } = usePickReveals({
-    picks,
-    loading: false,
-    announce,
-    sound,
-    muted,
-    nameFor: (userId) => (userId ? nameByPick.get(userId) : undefined) ?? 'Player',
+    picks, loading: false, announce, sound, muted,
+    nameFor: (userId) => picks.find(pick => pick.user_id === userId)?.name ?? 'Player',
   });
-  return <div className="da-player-reveal" aria-hidden="true" style={{ pointerEvents: 'none' }}><PickRevealOverlay reveal={reveal} reduceMotion={reduceMotion} /></div>;
+  const latest = picks.reduce<(typeof picks)[number] | undefined>(
+    (last, pick) => !last || pick.pick_number > last.pick_number ? pick : last, undefined);
+  const rail = useRef<HTMLDivElement>(null);
+  const [header, setHeader] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const element = rail.current;
+    const heading = element?.closest('[role="dialog"]')?.querySelector<HTMLElement>('.da-player-heading');
+    if (!element || !heading || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setHeader(entry.intersectionRatio < .9 ? heading : null);
+    }, { threshold: [0, .9, 1] });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return <div ref={rail}>
+    <PickRevealOverlay reveal={reveal} reduceMotion={reduceMotion} latest={latest} playerScreen />
+    {header && reveal && createPortal(
+      <div key={reveal.pick.id} className="da-player-header-pick" aria-hidden="true">
+        <small>Pick #{reveal.pick.pick_number} · {reveal.name}</small>
+        <strong>{reveal.pick.pick_text}</strong>
+      </div>, header)}
+  </div>;
 }

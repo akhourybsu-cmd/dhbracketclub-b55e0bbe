@@ -17,8 +17,9 @@ const browserName = process.env.DRAFT_QA_BROWSER || 'chromium';
 assert.ok(['chromium', 'webkit'].includes(browserName), 'Choose a supported Draft Arena QA browser');
 const mobileScrollOnly = process.env.DRAFT_QA_SECTION === 'mobile-scroll';
 const keyboardOnly = process.env.DRAFT_QA_SECTION === 'keyboard';
+const arrivalsOnly = process.env.DRAFT_QA_SECTION === 'arrivals';
 const report = { checks: [], errors: [], runtimeErrors: [], artifacts: output,
-  browser: browserName, section: keyboardOnly ? 'keyboard' : mobileScrollOnly ? 'mobile-scroll' : 'all',
+  browser: browserName, section: process.env.DRAFT_QA_SECTION || 'all',
   ...(keyboardOnly ? { keyboard_model: 'Controlled VisualViewport bounds and events in a mobile browser; no physical or OS keyboard is opened.' } : {}),
   fixtures: "Production pages/hooks/rules; browser-local identity, Supabase/commissioner RPC and image transport. No live writes." };
 let server, browser, currentPage, serverLog;
@@ -79,7 +80,6 @@ async function installFixturePage(page) {
     await route.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="${kind === "wide" ? "#234541" : kind === "square" ? "#392952" : "#173b55"}"/><circle cx="${width/2}" cy="${height/2}" r="${Math.min(width,height)/3}" fill="none" stroke="#d7b674" stroke-width="5"/><text x="50%" y="55%" fill="#f7efdd" text-anchor="middle" font-family="serif" font-size="24">${kind.toUpperCase()} ART</text></svg>` }).catch(() => {});
   });
   await page.addInitScript(() => {
-    sessionStorage.setItem("da_boot_played_v1", "1");
     localStorage.setItem("dh-club-sound-enabled", "false");
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
       writeText: async (text) => { window.daClipboard = String(text); },
@@ -405,7 +405,11 @@ async function submitPick() {
     assert.equal(result.picks[6].user_id, "u1"); assert.equal(result.picks[6].pick_text, "Interstellar");
     assert.equal(result.picks[6].pick_number, 7); assert.equal(result.picks[6].round, 3);
     assert.equal(result.draft.current_pick_user_id, "u2"); assert.equal(result.draft.current_pick_number, 8);
-    await expect(composer).toHaveCount(0); await settle(page); await shot(page, "pick-confirmed");
+    await expect(composer).toHaveCount(0);
+    const receipt = page.locator('.da-pick-signal[data-kind="lock"]');
+    await expect(receipt).toContainText('Interstellar');
+    await expect(receipt).toBeInViewport();
+    await shot(page, "pick-confirmed");
     report.checks.push({ label: "actual-pick-duplicate-block-submit-once-snake-turn", ok: true });
     console.log("PASS actual pick submission and snake turn");
   } catch (error) { await captureFailure(page, "submit-pick"); throw error; }
@@ -817,6 +821,53 @@ async function secondaryJourney(width, height, theme) {
   finally { await context.close(); }
 }
 
+// Deliver committed fixture rows together, as a resumed realtime connection can.
+async function receiveMoviePicks(page, titles) {
+  await page.evaluate(names => {
+    const fixture = window.daQa;
+    const existing = fixture.tables.draft_picks.filter(row => row.draft_id === 'active');
+    const players = fixture.tables.draft_participants.filter(row => row.draft_id === 'active');
+    let number = Math.max(...existing.map(row => row.pick_number));
+    for (const title of names) {
+      const slot = number++ % players.length;
+      const round = Math.ceil(number / players.length);
+      const player = players[round % 2 ? slot : players.length - 1 - slot];
+      fixture.tables.draft_picks.push({ ...existing[0], id: 'arrival-' + number, user_id: player.user_id,
+        round, pick_number: number, pick_text: title, picked_at: new Date().toISOString() });
+    }
+    fixture.refreshRow('draft_picks', 'arrival-' + number);
+  }, titles);
+}
+
+async function arrivalsWhileReading() {
+  const { page, context } = await setup(320, 568, 'dark', 'reduce');
+  try {
+    await go(page, '/drafts/active');
+    await tab(page, 'Pick log');
+    await page.locator('.da-arena-main').evaluate(main => { main.scrollTop = main.scrollHeight; });
+    await receiveMoviePicks(page, ['The Prestige', 'October Sky']);
+    const receipt = page.locator('.da-pick-signal[data-placement="hud"]');
+    await expect(receipt).toContainText('October Sky');
+    await expect(receipt).toBeInViewport({ ratio: .98 });
+    await expect(page.locator('.da-pick-signal')).toHaveCount(1);
+    await shot(page, 'pick-while-reading');
+
+    await go(page, '/drafts/live/active', { stress: 'projector' });
+    await page.getByRole('button', { name: 'Enter live draft', exact: true }).click();
+    const kiosk = page.getByRole('dialog', { name: 'Draft Arena player screen' });
+    const workspace = kiosk.locator('.da-pk-workspace');
+    await workspace.evaluate(main => { main.scrollTop = main.scrollHeight; });
+    await receiveMoviePicks(page, ['The Prestige', 'October Sky']);
+    const header = kiosk.locator('.da-player-header-pick');
+    await expect(header).toContainText('October Sky');
+    await expect(header).toBeInViewport({ ratio: .98 });
+    await expect(kiosk.getByRole('button', { name: 'Back to event', exact: true })).toBeEnabled();
+    await shot(page, 'player-pick-while-reading');
+    report.checks.push({ label: 'confirmed-picks-reach-readers-in-both-room-headers', ok: true });
+  } catch (error) { await captureFailure(page, 'arrivals-while-reading'); throw error; }
+  finally { await context.close(); }
+}
+
 async function projectorSmoke(width, height) {
   const { page, context } = await setup(width, height, 'dark');
   const label = `projector-${width}x${height}`;
@@ -829,6 +880,13 @@ async function projectorSmoke(width, height) {
     await visibleAssets(page, `${label}-live-assets`, '.da-kiosk');
     assert.equal(await page.locator('.da-kiosk-reveal').count(), 0, 'A projector establishes a quiet baseline from saved picks');
     await shot(page, `${label}-live`);
+    await receiveMoviePicks(page, ['The Prestige', 'October Sky']);
+    const reveal = page.locator('.da-projector-pick-signal');
+    await expect(reveal).toContainText('October Sky');
+    await expect(reveal).toBeInViewport({ ratio: 0.98 });
+    await expect(page.locator('.da-kiosk-cell-filled').filter({ hasText: 'October Sky' })).toHaveCount(1);
+    await expect(page.locator('.da-kiosk-bar button').first()).toBeEnabled();
+    report.checks.push({ label: `${label}-latest-pick-visible-immediately`, ok: true });
     await go(page, '/drafts/complete/kiosk', { stress: 'projector' });
     await expect(page.getByRole('region', { name: 'Final draft report', exact: true })).toBeVisible();
     await expect(page.locator('.da-kiosk-report')).toContainText('All-time movie icons');
@@ -2021,13 +2079,19 @@ async function keyboardOtherForms(page, width, keyboardHeight, keyboardTop, them
 
 try {
   await start();
-  if (keyboardOnly) {
+  if (arrivalsOnly) {
+    await arrivalsWhileReading();
+    await submitPick();
+    await projectorSmoke(320, 568);
+  } else if (keyboardOnly) {
     for (const args of [[320,568,'dark'],[390,844,'light'],[844,390,'dark']]) await keyboardTypingJourney(...args);
   } else if (mobileScrollOnly) {
+    await arrivalsWhileReading();
     for (const args of [[320,568,'dark'],[390,844,'light'],[844,390,'dark']]) await mobileScrollJourney(...args);
     for (const args of [[320,568,'dark'],[390,844,'light'],[844,390,'dark']]) await mobilePlayerScrollJourney(...args);
   } else {
   // Exercise newly added stress cases first; retain the complete core matrix.
+  await arrivalsWhileReading();
   await commissionerMemberDenied();
   for (const args of [[320,568,'dark'],[1440,900,'light']]) await commissionerJourney(...args);
   for (const args of [[320,568,'light'],[390,844,'dark'],[390,844,'light'],[1440,900,'dark']]) await commissionerPresentation(...args);

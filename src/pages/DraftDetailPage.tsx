@@ -36,10 +36,11 @@ import { getSeasonJoinEligibility } from '@/lib/draft/seasonEligibility';
 import { Confetti } from '@/components/Confetti';
 import { OnTheClockTimer } from '@/components/draft/OnTheClockTimer';
 
-import { PickAnnouncement } from '@/components/draft/PickAnnouncement';
+import { PickAnnouncement, type DraftPickSignal } from '@/components/draft/PickAnnouncement';
 import { DraftStatsCard } from '@/components/draft/DraftStatsCard';
 import { MissedPicksCard } from '@/components/draft/MissedPicksCard';
 import { findMvpPick, findScoringStreaks, computePickTimings, formatDuration } from '@/lib/draftStats';
+import { useConfirmedPickSignal } from '@/lib/draft/useConfirmedPickSignal';
 import { useCountUp, useFirstSeen } from '@/lib/draft/animations';
 import {
   useCurrentSeason,
@@ -107,6 +108,8 @@ interface Pick {
   profiles?: { display_name: string };
 }
 
+const EMPTY_PICKS: Pick[] = [];
+
 function PickCount({ value }: { value: number }) {
   const animated = useCountUp(value, 500);
   return <>{Math.round(animated)}</>;
@@ -131,7 +134,8 @@ function DraftDetailSession() {
   const [draft, setDraft] = useState<any>(null);
   useEffect(() => { resetDraftViewScroll(roomPanelRef.current); }, [roomSelection, draftId, draft?.status]);
   const [participants, setParticipants] = useState<Participant[]>([]);
-  const [picks, setPicks] = useState<Pick[]>([]);
+  const [savedPicks, setPicks] = useState<Pick[] | null>(null);
+  const picks = savedPicks ?? EMPTY_PICKS;
   const [loading, setLoading] = useState(true);
   const [pickText, setPickText] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -153,7 +157,12 @@ function DraftDetailSession() {
   const [showConfetti, setShowConfetti] = useState(false);
   const confettiShown = useRef(false);
   const pickInputRef = useRef<HTMLInputElement>(null);
-  const [announcement, setAnnouncement] = useState<{ id: string; displayName: string; pickText: string; round: number; pickNumber: number } | null>(null);
+  const [announcement, setAnnouncement] = useState<DraftPickSignal | null>(null);
+  const playerScreenOpen = useRef(false);
+  const changePlayerScreen = useCallback((open: boolean) => {
+    playerScreenOpen.current = open;
+    if (open) setAnnouncement(null);
+  }, []);
   const [seasonActionBusy, setSeasonActionBusy] = useState(false);
   const [seasonRosterLocked, setSeasonRosterLocked] = useState(false);
   const [seasonJoinEligible, setSeasonJoinEligible] = useState(true);
@@ -196,7 +205,7 @@ function DraftDetailSession() {
   const [rejectingDispute, setRejectingDispute] = useState(false);
   const [expandedRationales, setExpandedRationales] = useState<Set<string>>(new Set());
   const pickIds = picks.map(p => p.id);
-  const freshPickIds = useFirstSeen(pickIds, { ready: !loading, scope: draftId });
+  const freshPickIds = useFirstSeen(pickIds, { ready: savedPicks !== null, scope: draftId });
   const { enrichments, loading: enrichmentsLoading, fetchEnrichments } = useItemEnrichments(pickIds, 'draft_pick');
   const { enriching, enrichDraftPicks } = useEnrichDraftPicks();
 
@@ -238,28 +247,6 @@ function DraftDetailSession() {
   useEffect(() => { fetchData(); }, [fetchData]);
   useEffect(() => { if (picks.length) fetchEnrichments(); }, [picks.length, fetchEnrichments]);
 
-  // A fetched historical board establishes a baseline. Only later confirmed
-  // rows create a visual receipt; opening another room never replays its picks.
-  const previousAnnouncement = useRef<{ scope: string; ids: Set<string> } | null>(null);
-  useEffect(() => {
-    if (loading || !draftId || draft?.id !== draftId) return;
-    const nextIds = new Set(picks.map((pick) => pick.id));
-    const previous = previousAnnouncement.current;
-    previousAnnouncement.current = { scope: draftId, ids: nextIds };
-    if (!previous || previous.scope !== draftId) { setAnnouncement(null); return; }
-    const arrivals = picks.filter((pick) => !previous.ids.has(pick.id));
-    const latestPick = arrivals[arrivals.length - 1];
-    if (latestPick && latestPick.user_id !== user?.id) {
-      setAnnouncement({
-        id: latestPick.id,
-        displayName: latestPick.profiles?.display_name || 'Someone',
-        pickText: latestPick.pick_text,
-        round: latestPick.round,
-        pickNumber: latestPick.pick_number,
-      });
-    }
-  }, [picks, loading, draftId, draft?.id, user?.id]);
-
   // Realtime: auto-refresh on picks, participants, or draft status changes
   const { status: realtimeStatus } = useDraftUpdates(draftId, fetchData);
 
@@ -294,6 +281,14 @@ function DraftDetailSession() {
     participants,
     consumedSlots,
     onChange: () => { void refetchSkips(); },
+  });
+  const showLockedPick = useConfirmedPickSignal(draft?.id === draftId ? savedPicks : null, (pick) => {
+    const own = pick.user_id === user?.id;
+    if (playerScreenOpen.current || (isLiveDraft && !liveHost.settings.announce && !own)) return;
+    setAnnouncement({
+      id: pick.id, pickText: pick.pick_text, round: pick.round, pickNumber: pick.pick_number, own,
+      displayName: pick.profiles?.display_name || participants.find(person => person.user_id === pick.user_id)?.profiles?.display_name || 'Club member',
+    });
   });
   const liveClock = useLiveClock(isLiveDraft ? draft : null, liveHost.settings.pickSeconds);
   const saveLobbySettings = async (patch: Partial<LiveDraftSettings>) => {
@@ -556,7 +551,7 @@ function DraftDetailSession() {
   const hasEnrichments = enrichments.size > 0;
 
   // "Since your last visit" — diff picks against the stored per-draft snapshot
-  const newPickIds = useDraftLastVisit(draftId, user?.id, picks, !loading && isInProgress);
+  const newPickIds = useDraftLastVisit(draftId, user?.id, picks, savedPicks !== null && isInProgress);
 
   // How many picks stand between now and the viewer's next turn (snake order)
   const picksUntilYou = useMemo(() => {
@@ -827,7 +822,7 @@ function DraftDetailSession() {
 
       setPickText('');
       clearSuggestion();
-      toast.success('Pick made! 🔥');
+      if (newPick) showLockedPick(newPick);
 
       fetchData();
 
@@ -1004,9 +999,7 @@ function DraftDetailSession() {
     return (
       <div className="da-arena-state da-arena-loading" role="status">
         <span className="da-state-mark" aria-hidden="true"><LayoutGrid /></span>
-        <p className="da-arena-eyebrow">DRAFT ARENA</p>
         <h1>Opening the room</h1>
-        <p>Loading draft…</p>
         <div className="da-state-skeleton" aria-hidden="true"><i /><i /><i /></div>
       </div>
     );
@@ -1015,9 +1008,7 @@ function DraftDetailSession() {
   if (!draft) {
     return <section className="da-arena-state" role="status">
       <span className="da-state-mark" aria-hidden="true"><Bookmark /></span>
-      <p className="da-arena-eyebrow">DRAFT ARENA</p>
       <h1>Draft unavailable.</h1>
-      <p>Return to the lobby to choose a draft.</p>
       <Link to={location.pathname.startsWith('/drafts/live/') ? '/drafts/live' : '/drafts'} className="da-cta btn-press">{location.pathname.startsWith('/drafts/live/') ? 'Back to live events' : 'Back to rooms'}</Link>
     </section>;
   }
@@ -1107,10 +1098,11 @@ function DraftDetailSession() {
                       nodes.push(
                         <motion.div
                           key={pick.id}
-                          initial={{ opacity: 0, y: -8 }}
+                          initial={reducedMotion ? false : { opacity: .55, y: -3 }}
                           animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0 }}
-                          layout
+                          exit={{ opacity: reducedMotion ? 1 : 0 }}
+                          transition={{ duration: reducedMotion ? 0 : .16 }}
+                          layout={reducedMotion ? false : 'position'}
                           className={cn(isFresh && 'draft-pick-fresh')}
                         >
                           {isEnriching && !enrichment ? (
@@ -1146,6 +1138,7 @@ function DraftDetailSession() {
                                   <span className="text-[10px] text-muted-foreground/60 text-right">
                                     <span className="block font-medium">{pick.profiles?.display_name}</span>
                                     <span className="font-mono">Rd {pick.round}</span>
+                                    {newPickIds.has(pick.id) && <span className="da-history-unread" aria-label="New since your last visit">New</span>}
                                   </span>
                                   {(canManage || pick.user_id === user?.id) && (
                                     <div className="flex items-center gap-0.5">
@@ -1246,11 +1239,12 @@ function DraftDetailSession() {
     // re-caps itself at 760px so long-form content stays readable.
     <div className={cn('da-room da-ledger-page', isLiveDraft && 'da-live-event-room')} data-draft-status={isSetup ? 'setup' : isDraftComplete ? 'complete' : 'in_progress'}>
       <header className="da-room-topbar">
-        <div className="da-room-identity">
-          <p><span className={cn('da-room-state', isSetup ? 'is-setup' : isDraftComplete ? 'is-complete' : 'is-live')}><i aria-hidden="true" />{isSetup ? (isLiveDraft ? 'Green Room' : 'Draft lobby') : isDraftComplete ? 'Final report' : isLiveDraft ? 'Live draft' : 'Draft in play'}</span>{isPlayoffDraft && <span className="da-room-playoff">Playoff</span>}</p>
+        <div className="da-room-identity da-pick-signal-host">
+          <p><span className={cn('da-room-state', isSetup ? 'is-setup' : isDraftComplete ? 'is-complete' : 'is-live')}><i aria-hidden="true" />{isSetup ? (isLiveDraft ? 'Green Room' : 'Draft lobby') : isDraftComplete ? 'Final report' : isLiveDraft ? 'Live draft' : 'Classic draft'}</span>{isPlayoffDraft && <span className="da-room-playoff">Playoff</span>}</p>
           <h1>{draft.topic}</h1>
+          <PickAnnouncement pick={announcement} onHide={() => setAnnouncement(null)} />
         </div>
-        <div className="da-room-position"><b>{isSetup ? participants.length : isDraftComplete ? picks.length : currentRound}</b><span>{isSetup ? 'players' : isDraftComplete ? 'picks' : `of ${draft.num_rounds} rounds`}</span></div>
+        {(isSetup || isDraftComplete || isLiveDraft || isPlayoffDraft || roomView !== 'board') && <div className="da-room-position"><b>{isSetup ? participants.length : isDraftComplete ? picks.length : currentRound}</b><span>{isSetup ? 'players' : isDraftComplete ? 'picks' : `of ${draft.num_rounds} rounds`}</span></div>}
         {isMyTurn && isInProgress && !isDraftComplete && !isPlayoffDraft && <button type="button" className="da-room-pick-shortcut da-cta" aria-label="Make selection" onClick={() => { openPickSheet(); }}><Send size={16} aria-hidden="true" /><span>Pick</span></button>}
       </header>
       <nav className="da-room-tabs" role="tablist" aria-label="Draft room views" onKeyDown={(event) => {
@@ -1266,9 +1260,9 @@ function DraftDetailSession() {
       <Confetti active={showConfetti && !reducedMotion} />
       {isLiveDraft && isDraftComplete && roomView === 'results' && <section className="da-live-finale" aria-label="Live event finale">
         <span className="da-live-finale-mark" aria-hidden="true"><Crown /></span>
-        <div><p className="da-arena-eyebrow">DRAFT ARENA LIVE · FINAL BROADCAST</p>
+        <div>
           <h2 className="dl-display">{hasResults ? 'The results are in.' : generationError ? 'The final report needs another try.' : 'The picks are locked.'}</h2>
-          <p>{hasResults ? 'Your event. Your final standings.' : generationError ? 'Use the report controls below to retry.' : 'The final report will appear here when it is ready.'}</p>
+          {!hasResults && <p>{generationError ? 'Retry the report below.' : 'Waiting for the final report.'}</p>}
         </div>
       </section>}
       <div className="da-room-briefing" hidden={roomView !== 'briefing'}>
@@ -1627,16 +1621,12 @@ function DraftDetailSession() {
       {/* ═══ Live Draft ═══ */}
       {isInProgress && !isDraftComplete && (
         <motion.div className="da-room-stage" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
-          {/* Pick announcement — spans full width on lg, sits above the
-              2-col grid so a fresh pick still reads as a broadcast moment
-              instead of being trapped in one column. */}
-          <PickAnnouncement pick={announcement} onHide={() => setAnnouncement(null)} />
-
           {isLiveDraft && isParticipant && !isPlayoffDraft && (
             <PersonalLiveKiosk
               key={`${user?.id}:${draftId}`} draftId={draftId}
               draftTitle={draft.title || draft.topic || 'Live draft'}
               palette={daPalette}
+              onOpenChange={changePlayerScreen}
               projectorPath={canManage ? `/drafts/${draftId}/kiosk` : undefined}
               clock={liveClock}
               pickerName={currentPicker?.profiles?.display_name || 'Waiting…'}
@@ -1659,7 +1649,7 @@ function DraftDetailSession() {
                   currentPickNumber={currentPickNumber}
                   numRounds={draft.num_rounds}
                   currentUserId={user?.id}
-                  newPickIds={newPickIds}
+                  newPickIds={newPickIds} arrivedPickIds={freshPickIds}
                   enrichments={enrichments}
                   skippedSlots={skippedSlots}
                 />
@@ -1787,6 +1777,10 @@ function DraftDetailSession() {
                     picksUntilYou={picksUntilYou}
                     clockStartedAt={picks.length > 0 ? ((picks[picks.length - 1] as any)?.picked_at ?? null) : (draft?.updated_at ?? null)}
                     newPickCount={newPickIds.size}
+                    onReviewNewPicks={() => {
+                      setRoomSelection({ draftId, view: 'log' });
+                      document.getElementById('draft-room-tab-log')?.focus({ preventScroll: true });
+                    }}
                   />
                   <div className="mb-4">
                     <DraftBoard
@@ -1795,7 +1789,7 @@ function DraftDetailSession() {
                       currentPickNumber={currentPickNumber}
                       numRounds={draft.num_rounds}
                       currentUserId={user?.id}
-                      newPickIds={newPickIds}
+                      newPickIds={newPickIds} arrivedPickIds={freshPickIds}
                       enrichments={enrichments}
                       skippedSlots={isLiveDraft ? skippedSlots : undefined}
                     />
@@ -1806,7 +1800,7 @@ function DraftDetailSession() {
               <section className={cn('da-room-log', isLiveDraft && 'da-live-command-history')} hidden={roomView !== 'log'} aria-label="Pick history">
                 {isLiveDraft && <div className="da-live-zone-label"><span>03</span> Selection log</div>}
                 {liveHost.settings.broadcast && <DraftBroadcastFeed picks={picks} totalPicks={participants.length * draft.num_rounds} limit={3} />}
-                {pickHistoryCard || <div className="da-room-empty"><List size={28} aria-hidden="true" /><h2>No selections yet</h2><p>Each confirmed selection will appear here.</p></div>}
+                {pickHistoryCard || <div className="da-room-empty"><List size={28} aria-hidden="true" /><h2>No selections yet</h2></div>}
               </section>
             </div>
           )}
@@ -1897,9 +1891,9 @@ function DraftDetailSession() {
             <div className="mb-5">
               <motion.div
                 key={`pick-input-${picks.length}`}
-                initial={{ scale: 0.96, opacity: 0.6 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ type: 'spring', stiffness: 320, damping: 22 }}
+                initial={reducedMotion ? false : { y: 3, opacity: .65 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ duration: .16 }}
                 className="flex gap-2"
               >
                 <Input
@@ -1923,9 +1917,12 @@ function DraftDetailSession() {
                   onClick={handleMakePick}
                   disabled={submitting || !pickText.trim() || localDuplicate}
                   title={localDuplicate ? 'This pick has already been taken' : undefined}
-                  className="h-11 px-4 rounded-xl font-bold btn-press"
+                  aria-label="Submit pick"
+                  aria-busy={submitting}
+                  className="da-pick-lock h-11 px-4 rounded-xl font-bold btn-press"
                 >
-                  <Send className={cn("w-4 h-4", submitting && "animate-pulse")} />
+                  {submitting ? <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Check className="w-4 h-4" aria-hidden="true" />}
+                  {submitting ? 'Locking…' : 'Lock in'}
                 </Button>
               </motion.div>
 
@@ -1991,7 +1988,7 @@ function DraftDetailSession() {
 
           </div>{/* /lg sticky left column */}
 
-          <div className="lg:min-w-0"><DraftBoard participants={participants} picks={picks} currentPickNumber={currentPickNumber} numRounds={draft.num_rounds} currentUserId={user?.id} newPickIds={newPickIds} enrichments={enrichments} /></div>{/* /lg right column */}
+          <div className="lg:min-w-0"><DraftBoard participants={participants} picks={picks} currentPickNumber={currentPickNumber} numRounds={draft.num_rounds} currentUserId={user?.id} newPickIds={newPickIds} arrivedPickIds={freshPickIds} enrichments={enrichments} /></div>{/* /lg right column */}
           </div>
           )}
 

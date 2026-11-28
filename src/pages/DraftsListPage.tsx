@@ -14,7 +14,7 @@ import {
   Calendar, TrendingUp, Crown, Swords, Shield, ChevronRight, ChevronDown,
   Medal, Sparkles, X, Loader2, RefreshCw, Flame, BarChart3, ListChecks, Search,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { getDerivedDraftTurn } from '@/lib/draftTurn';
 import draftEmblem from '@/assets/draft-emblem.webp';
@@ -1389,7 +1389,7 @@ export default function DraftsListPage() {
   // Closes over component-level state (participantCounts,
   // statusConfig, draftWinners, playoffMatchByDraft, user) — no need
   // to pass deps explicitly.
-  const renderDraftRow = (d: any, i: number) => {
+  const renderDraftRow = (d: any) => {
     const count = participantCounts.get(d.id) || 0;
     const sc = statusConfig[d.status] || statusConfig.setup;
     const winner = draftWinners.get(d.id);
@@ -1403,7 +1403,7 @@ export default function DraftsListPage() {
     const totalExpected = count * d.num_rounds;
     const progressLabel = isLive
       ? `Round ${d.current_round || 1} · Pick ${Math.min(d.current_pick_number || made + 1, totalExpected || made + 1)}/${totalExpected || '—'}`
-      : d.status === 'complete' ? `${made} selections` : `${count} participants`;
+      : d.status === 'complete' ? `${made} selections` : `${d.num_rounds} rounds`;
     let picksUntilYou: number | null = null;
     if (isLive && user?.id && !isMyTurn && count > 0) {
       const current = d.current_pick_number || made + 1;
@@ -1426,7 +1426,6 @@ export default function DraftsListPage() {
         newSinceVisit = Math.max(0, made - previous);
       } catch { newSinceVisit = 0; }
     }
-    const staggerIdx = Math.min(i, 8);
     // Left-edge accent — drives the visual identity at a glance:
     //   playoff   → bright gold (championship vibe)
     //   my turn   → gold (you should act)
@@ -1438,11 +1437,7 @@ export default function DraftsListPage() {
       : isLive  ? 'hsl(var(--success))'
       : null;
     return (
-      <motion.article
-        key={d.id}
-        className="da-room-card-wrapper"
-        variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: { duration: 0.22, delay: staggerIdx * 0.025 } } }}
-      >
+      <article key={d.id} className="da-room-card-wrapper">
         <Link
           to={`/drafts/${d.id}`}
           className={cn('da-room-card da-glass', isPlayoff && 'is-playoff', isLive && 'is-live', isMyTurn && 'is-your-turn')}
@@ -1458,17 +1453,17 @@ export default function DraftsListPage() {
           <h3>{d.topic}</h3>
           <div className="da-room-card-meta">
             <span>{isPlayoff ? getPlayoffGameLabel(playoffMatch!.round, playoffMatch!.match_number) : progressLabel}</span>
-            <span><Users size={12} aria-hidden="true" />{count}</span>
+            <span><Users size={12} aria-hidden="true" />{count}<span className="sr-only"> participants</span></span>
           </div>
-          <div className="da-room-card-meter" aria-label={`${made} of ${totalExpected || 0} selections`}>
+          {isLive && <div className="da-room-card-meter" aria-label={`${made} of ${totalExpected || 0} selections`}>
             <span style={{ width: `${totalExpected > 0 ? Math.min(100, made / totalExpected * 100) : 0}%` }} />
-          </div>
-          <div className="da-room-card-detail">
-            {winner ? <span className="da-room-card-winner"><Crown size={13} aria-hidden="true" />{winner.display_name}</span> : isLive ? (
-              <span>{isMyTurn ? 'Your roster is waiting.' : `${currentPickerName} is choosing`}{!isMyTurn && picksUntilYou !== null ? ` · ${picksUntilYou === 1 ? 'You’re next' : `${picksUntilYou} until you`}` : ''}</span>
-            ) : <span>{d.status === 'complete' ? 'The final board is in.' : 'Build a room. Bring your rivals.'}</span>}
-            {newSinceVisit > 0 && <b>{newSinceVisit} new</b>}
-          </div>
+          </div>}
+          {(winner || (isLive && !isMyTurn) || newSinceVisit > 0) && <div className="da-room-card-detail">
+            {winner ? <span className="da-room-card-winner"><Crown size={13} aria-hidden="true" />{winner.display_name}</span> : isLive && !isMyTurn ? (
+              <span>{currentPickerName} is choosing{picksUntilYou !== null ? ` · ${picksUntilYou === 1 ? 'You’re next' : `${picksUntilYou} picks until you`}` : ''}</span>
+            ) : null}
+            {newSinceVisit > 0 && <b>{newSinceVisit} new {newSinceVisit === 1 ? 'pick' : 'picks'}</b>}
+          </div>}
           <div className="da-room-card-footer">
             <div className="da-room-card-players" aria-label={`${count} participants`}>
               {roomParticipants.slice(0, 4).map((participant) => {
@@ -1480,37 +1475,28 @@ export default function DraftsListPage() {
             <span className="da-room-card-action">{isMyTurn ? 'Make your pick' : d.status === 'complete' ? 'View results' : isLive ? 'Enter draft' : 'Open lobby'}<ArrowRight size={15} aria-hidden="true" /></span>
           </div>
         </Link>
-      </motion.article>
+      </article>
     );
   };
 
   const nextTurn = sortedDrafts.find(d => d.status === 'in_progress' && d.current_pick_user_id === user?.id);
-  const managingSeason = defaultTab === 'commissioner' && canSeeCommissioner;
+  const activeTab = defaultTab === 'commissioner' && !canSeeCommissioner ? 'drafts' : defaultTab;
 
   return (
     <div className="da-lobby da-ledger-page" data-testid="draft-arena-lobby">
-      {!managingSeason && <header className="da-lobby-hero">
-        <img src={draftEmblem} className="da-lobby-hero-emblem" alt="" aria-hidden="true" />
+      {activeTab === 'drafts' && <header className="da-lobby-hero">
+        <img src={draftEmblem} className="da-lobby-seal" alt="" width="56" height="56" />
         <div className="da-lobby-hero-copy">
-          <p className="da-lobby-eyebrow">{season ? formatSeasonTitle(season) : 'The club draft room'} <span>•</span> DRAFT ARENA</p>
-          <h1>{nextTurn ? 'You’re on the clock.' : 'Make your mark.'}</h1>
-          <p>{nextTurn ? nextTurn.topic : 'Every pick builds your legacy.'}</p>
+          {nextTurn || season ? <p className="da-lobby-eyebrow">{nextTurn ? 'Your turn' : formatSeasonTitle(season)}</p> : null}
+          <h1>{nextTurn ? nextTurn.topic : 'Draft rooms'}</h1>
         </div>
         <Link to={nextTurn ? `/drafts/${nextTurn.id}` : '/drafts/create'} className="da-lobby-enter da-cta btn-press">
           {nextTurn ? <><Play size={17} aria-hidden="true" /> Make your pick</> : <><Plus size={17} aria-hidden="true" /> Create draft</>}
           <ArrowRight size={17} aria-hidden="true" />
         </Link>
       </header>}
-      {!managingSeason && myDraftStats.draftsRated > 0 && (
-        <div className="da-lobby-career" aria-label="Your draft career">
-          <span><Trophy aria-hidden="true" /><b>{myDraftStats.totalPoints}</b><small>points</small></span>
-          <span><Crown aria-hidden="true" /><b>{myDraftStats.wins}</b><small>wins</small></span>
-          <span><Medal aria-hidden="true" /><b>{myDraftStats.podiums}</b><small>podiums</small></span>
-          <Link to="/drafts?tab=stats" aria-label="View career stats"><BarChart3 aria-hidden="true" /><span>Career</span><ChevronRight aria-hidden="true" /></Link>
-        </div>
-      )}
       <Tabs
-        value={defaultTab === 'commissioner' && !canSeeCommissioner ? 'drafts' : defaultTab}
+        value={activeTab}
         onValueChange={(value) => {
           if (value === 'drafts') setSearchParams({});
           else setSearchParams({ tab: value });
@@ -1632,9 +1618,7 @@ export default function DraftsListPage() {
                   {orderedGroups.map(group => <button type="button" key={group.id} title={group.name} aria-pressed={selected?.id === group.id} onClick={() => setRoomGroup(group.id)}><span className="da-room-group-label">{group.name}</span><span>{group.drafts.length}</span></button>)}
                 </nav>
                 {shown.length ? (
-                  <motion.div className="da-room-card-grid" initial="hidden" animate="show" key={`${selected?.id ?? 'all'}:${draftFilter}:${draftQuery}`}>
-                    {shown.map((draft, index) => renderDraftRow(draft, index))}
-                  </motion.div>
+                  <div className="da-room-card-grid">{shown.map(renderDraftRow)}</div>
                 ) : (
                   <div className="da-lobby-empty" role="status">
                     <Search size={28} aria-hidden="true" /><h2>No rooms match.</h2><p>Try another topic or status.</p>

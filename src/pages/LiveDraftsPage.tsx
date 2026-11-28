@@ -130,21 +130,19 @@ function LiveHubSession({ userId, clubId, clubName, hostingEnabled, queryCode }:
         <header className="da-live-hub-hero">
           <div className="da-live-hub-stage" aria-hidden="true"><Radio /><i /><i /></div>
           <div className="da-live-hub-copy">
-            <p className="da-arena-eyebrow"><span className="da-live-dot" aria-hidden="true" />DRAFT ARENA · LIVE</p>
-            <h1 id={`${formId}-title`}>Draft night, live.</h1>
-            <p>Find your room. Take your seat.</p>
-            <span className="da-live-club" title={clubName}>{clubName}</span>
+            <p className="da-arena-eyebrow"><span className="da-live-dot" aria-hidden="true" /><span className="da-live-club" title={clubName}>{clubName}</span></p>
+            <h1 id={`${formId}-title`}>Live drafts</h1>
           </div>
           {hostingEnabled && <Link className="da-live-host-action da-cta" to="/drafts/live/create"><Swords aria-hidden="true" />Host live event<ArrowUpRight aria-hidden="true" /></Link>}
         </header>
 
         <form className="da-live-join" onSubmit={(event) => void findRoom(event)} aria-label="Find a live room" aria-busy={joining}>
-          <div className="da-live-join-heading"><Ticket aria-hidden="true" /><label htmlFor={`${formId}-code`}>Room code</label><span>From your host</span></div>
+          <div className="da-live-join-heading"><Ticket aria-hidden="true" /><label htmlFor={`${formId}-code`}>Room code</label></div>
           <div className="da-live-join-fields">
             <span className="da-live-code-input"><Hash aria-hidden="true" /><Input ref={codeInput} id={`${formId}-code`} value={code} maxLength={16} onChange={(event) => { if (!requests.lookupBusy) { setCode(event.target.value.toUpperCase()); setJoinError(''); } }} readOnly={joining} placeholder="ABCDE" autoComplete="off" autoCapitalize="characters" enterKeyHint="go" spellCheck={false} aria-invalid={!!joinError} aria-describedby={`${formId}-code-help${joinError ? ` ${formId}-code-error` : ''}`} /></span>
             <Button type="submit" className="da-live-find-action da-cta" disabled={joining || !code.trim()}>{joining ? <Loader2 className="animate-spin" aria-hidden="true" /> : <ArrowRight aria-hidden="true" />}<span>{joining ? 'Finding room…' : 'Find live room'}</span></Button>
           </div>
-          <p id={`${formId}-code-help`} className="da-live-join-help">Enter the five-character code to open your player room.</p>
+          <p id={`${formId}-code-help`} className="da-live-join-help">Five characters from your host.</p>
           {joinError && <p id={`${formId}-code-error`} className="da-live-join-error" role="alert">{joinError}</p>}
         </form>
       </div>

@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useRef, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { AlertTriangle, Loader2, Send, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, Check, Loader2, Sparkles, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { PersonalDraftDesk } from '@/components/draft/PersonalDraftDesk';
 import { Dialog, DialogOverlay, DialogPortal, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -74,9 +74,11 @@ export function PickComposerFields({
           onClick={onSubmit}
           disabled={submitting || !pickText.trim() || localDuplicate || !canSubmit}
           title={localDuplicate ? 'This pick has already been taken' : undefined}
-          className="dl-cta h-12 px-5"
+          aria-busy={submitting}
+          className="da-pick-lock dl-cta h-12 px-3"
         >
-          {submitting ? <Loader2 className="w-4 h-4 animate-spin" aria-label="Sending pick" /> : <Send className="w-4 h-4" />}
+          {submitting ? <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Check className="w-4 h-4" aria-hidden="true" />}
+          {submitting ? 'Locking…' : 'Lock in'}
         </button>
       </div>
       {localDuplicate && (

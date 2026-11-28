@@ -22,7 +22,7 @@ export function DraftArenaExitDialog({
             Leave the Draft Arena?
           </AlertDialogTitle>
           <AlertDialogDescription className="da-exit-description text-sm">
-            You'll head back to the league hub. Drafts in progress keep running — come back anytime to make your pick.
+            Your draft keeps running. You can return from Compete.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="gap-2 sm:space-x-0">

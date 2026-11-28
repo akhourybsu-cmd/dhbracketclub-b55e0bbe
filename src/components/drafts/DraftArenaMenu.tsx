@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
-  Archive, ArrowUpRight, BarChart3, BookOpen, Bookmark, Home, LogOut,
+  Archive, ArrowUpRight, BarChart3, BookOpen, Bookmark, Home,
   Menu, MonitorPlay, Palette, Plus, Radio, Swords, Trophy, LayoutGrid,
 } from 'lucide-react';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -13,12 +13,12 @@ import { useFeatureFlag } from '@/hooks/useFeatureFlags';
 import { DraftArenaPaletteList } from './DraftArenaAppearance';
 
 const primaryLinks = [
-  { to: '/drafts/lineup', label: 'Lineup Drafts', description: 'Fill the roles. Build your team.', icon: LayoutGrid, pathPrefix: '/drafts/lineup' },
-  { to: '/drafts/live', label: 'LIVE arena', description: 'Host, join or resume an event', icon: Radio, pathPrefix: '/drafts/live' },
-  { to: '/drafts', label: 'Draft rooms', description: 'Find your next pick', icon: Bookmark, tab: 'drafts' },
-  { to: '/drafts?tab=season', label: 'The season', description: 'Standings & playoff picture', icon: Trophy, tab: 'season' },
-  { to: '/drafts?tab=stats', label: 'Career stats', description: 'Your league record', icon: BarChart3, tab: 'stats' },
-  { to: '/drafts/seasons', label: 'The archives', description: 'Past seasons & champions', icon: Archive, pathPrefix: '/drafts/seasons' },
+  { to: '/drafts', label: 'Draft rooms', icon: Bookmark, tab: 'drafts' },
+  { to: '/drafts/lineup', label: 'Lineup Drafts', icon: LayoutGrid, pathPrefix: '/drafts/lineup' },
+  { to: '/drafts/live', label: 'LIVE arena', icon: Radio, pathPrefix: '/drafts/live' },
+  { to: '/drafts?tab=season', label: 'Season standings', icon: Trophy, tab: 'season' },
+  { to: '/drafts?tab=stats', label: 'Career stats', icon: BarChart3, tab: 'stats' },
+  { to: '/drafts/seasons', label: 'Season archives', icon: Archive, pathPrefix: '/drafts/seasons' },
 ] as const;
 
 /** One-handed navigation; display choices are a separate, bounded drawer view. */
@@ -40,7 +40,7 @@ export function DraftArenaMenu() {
     if (link.to === '/drafts/live' && isLiveMagazine) return true;
     if ('pathPrefix' in link && link.pathPrefix) return location.pathname.startsWith(link.pathPrefix);
     if (location.pathname !== '/drafts' || !('tab' in link)) return false;
-    return activeTab === link.tab || (link.tab === 'drafts' && activeTab === 'misc');
+    return activeTab === link.tab;
   };
 
   return (
@@ -55,9 +55,8 @@ export function DraftArenaMenu() {
         <SheetHeader className="da-arena-drawer-header">
           <span className="da-arena-drawer-mark" aria-hidden="true"><Swords /></span>
           <div>
-            <p className="da-arena-eyebrow">{isLive ? 'DH · LIVE EVENTS' : 'DH · DRAFT LEAGUE'}</p>
             <SheetTitle>Draft Arena menu</SheetTitle>
-            <SheetDescription>Your league. Your next move.</SheetDescription>
+            <SheetDescription className="sr-only">Draft rooms, season records and display settings.</SheetDescription>
           </div>
         </SheetHeader>
         <Tabs defaultValue="arena" className="da-arena-drawer-tabs">
@@ -67,15 +66,14 @@ export function DraftArenaMenu() {
           </TabsList>
           <TabsContent value="arena" className="da-arena-drawer-body" tabIndex={0}>
             <nav className="da-arena-drawer-links" aria-label="Draft Arena navigation">
-              {primaryLinks.map((item, index) => {
+              {primaryLinks.map((item) => {
                 const Icon = item.icon;
                 return (
                   <Link key={item.to} to={item.to} onClick={() => setOpen(false)}
                     aria-current={isActive(item) ? 'page' : undefined}
                     className={cn('da-arena-drawer-link', isActive(item) && 'is-active')}>
-                    <span className="da-arena-link-number" aria-hidden="true">0{index + 1}</span>
                     <Icon aria-hidden="true" />
-                    <span><b>{item.label}</b><small>{item.description}</small></span>
+                    <span><b>{item.label}</b></span>
                     <ArrowUpRight className="da-arena-link-arrow" aria-hidden="true" />
                   </Link>
                 );
@@ -99,19 +97,18 @@ export function DraftArenaMenu() {
           </TabsContent>
           <TabsContent value="display" className="da-arena-drawer-body" tabIndex={0}>
             <div className="da-arena-display-mode">
-              <span><b>Light & dark</b><small>Set the mood for your arena.</small></span>
+              <b>Light &amp; dark</b>
               <ThemeToggle className="da-hud-action" />
             </div>
             <div className="da-arena-display-palettes">
-              <p className="da-arena-eyebrow">YOUR COLORS</p>
+              <p className="da-arena-eyebrow">Palette</p>
               <DraftArenaPaletteList />
             </div>
-            <p className="da-arena-display-note">Your display choices stay saved on this device.</p>
           </TabsContent>
         </Tabs>
         <div className="da-arena-drawer-footer">
           <Button type="button" variant="ghost" onClick={() => { setOpen(false); navigate('/compete'); }}>
-            <Home size={17} aria-hidden="true" />Back to Compete<LogOut size={16} aria-hidden="true" />
+            <Home size={17} aria-hidden="true" />Back to Compete
           </Button>
         </div>
       </SheetContent>

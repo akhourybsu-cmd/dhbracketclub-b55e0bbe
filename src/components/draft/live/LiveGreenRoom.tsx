@@ -74,7 +74,6 @@ export function LiveGreenRoom({
       <header className="da-greenroom-hero">
         <p className="da-greenroom-eyebrow"><Radio size={14} aria-hidden="true" />Live draft<span>Green room</span></p>
         <h2 id={headingId} className="dl-display" title={topic}>{topic}</h2>
-        <p>{canManage ? 'Bring your players together. Set the stage, then start the draft.' : 'Take your seat. The host will start the draft.'}</p>
       </header>
 
       <div className="da-greenroom-readiness" role="status">
@@ -99,21 +98,21 @@ export function LiveGreenRoom({
               <span className="da-greenroom-avatar" aria-hidden="true">{initials}</span>
               <span title={name}>{name}</span>
             </li>;
-          })}</ul> : <p className="da-greenroom-empty">The first seat is waiting. Send the player invitation to your club.</p>}
+          })}</ul> : <p className="da-greenroom-empty">No players yet.</p>}
         </section>
 
         <section className="da-greenroom-rules" aria-label="Live draft rules">
           <article><Clock3 aria-hidden="true" /><span>{settings.timeoutBehavior === 'none' ? 'Clock reference' : 'Time per pick'}</span><strong>{formatClock(settings.pickSeconds * 1000)}</strong></article>
           <article><ShieldCheck aria-hidden="true" /><span>At zero</span><strong>{TIMEOUT_BEHAVIOR_LABELS[settings.timeoutBehavior]}</strong></article>
           <article><Sparkles aria-hidden="true" /><span>Order reveal</span><strong>{usesCeremony ? 'Before the first pick' : 'Direct to the draft'}</strong></article>
-          <p>{settings.autoStartClock ? 'The next clock starts automatically after each selection.' : 'The host starts each pick clock.'}</p>
+          <p>{settings.autoStartClock ? 'Each pick starts the next clock.' : 'The host starts each pick clock.'}</p>
         </section>
       </div>
 
 
       <div className="da-greenroom-share-grid">
         <section className="da-greenroom-player-invite" aria-label="Player invitation">
-          <header><Users aria-hidden="true" /><div><h3 className="dl-display">Invite players</h3><p>Send this link to players on their own phones.</p></div></header>
+          <header><Users aria-hidden="true" /><div><h3 className="dl-display">Invite players</h3></div></header>
           <Link to={playerPath} className="da-greenroom-invite-url" title={playerUrl}>{playerUrl}</Link>
           <div className="da-greenroom-share-actions">
             <button type="button" onClick={() => void copyPlayerInvite()} className="dl-host-btn"><Copy size={16} aria-hidden="true" />Copy player invite</button>
@@ -123,7 +122,7 @@ export function LiveGreenRoom({
         </section>
 
         {canManage && <section className="da-greenroom-projector" aria-label="Optional projector">
-          <header><MonitorPlay aria-hidden="true" /><div><h3 className="dl-display">Projector <span>Optional</span></h3><p>A separate view for your shared screen.</p></div></header>
+          <header><MonitorPlay aria-hidden="true" /><div><h3 className="dl-display">Projector <span>Optional</span></h3><p>Read-only display</p></div></header>
           <div className="da-greenroom-share-actions">
             <Link to={kioskPath(draftId)} target="_blank" rel="noreferrer" className="dl-host-btn"><MonitorPlay size={16} aria-hidden="true" />Open projector</Link>
             <button type="button" onClick={() => void copyProjector()} className="dl-host-btn"><Link2 size={16} aria-hidden="true" />Copy projector link</button>
@@ -142,7 +141,7 @@ export function LiveGreenRoom({
             <Sparkles size={17} aria-hidden="true" />{busy ? 'Starting…' : usesCeremony ? 'Start order reveal' : 'Begin live draft'}
           </button>
           {!minimumMet && <p>At least two players must join before the draft can start.</p>}
-        </> : <p>The host controls settings and starts the draft.</p>}
+        </> : <p>Waiting for the host to start.</p>}
       </footer>
 
       {canManage && <LiveDraftSettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} settings={settings} onSave={onSaveSettings} />}

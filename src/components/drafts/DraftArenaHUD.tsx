@@ -33,18 +33,18 @@ export function DraftArenaHUD() {
   // Contextual subtitle per route
   const subtitle = (() => {
     if (isLineupHub) return 'Lineup Drafts';
-    if (path === '/drafts/lineup/create') return 'Build a lineup';
-    if (isLineup) return 'Your lineup room';
-    if (isLiveHub) return 'The live arena';
+    if (path === '/drafts/lineup/create') return 'Create lineup';
+    if (isLineup) return 'Draft room';
+    if (isLiveHub) return 'Event lobby';
     if (path === '/drafts/live/create') return 'Host a live event';
-    if (isLiveMagazine) return 'The event magazine';
-    if (isLive) return 'Live event room';
-    if (path === '/drafts') return 'The league lobby';
+    if (isLiveMagazine) return 'Event magazine';
+    if (isLive) return 'Event room';
+    if (path === '/drafts') return 'League lobby';
     if (path === '/drafts/create') return 'Create a draft';
     if (path === '/drafts/seasons') return 'Season archives';
     if (path.startsWith('/drafts/seasons/')) return 'Season recap';
-    if (path.endsWith('/magazine')) return 'The draft magazine';
-    if (path.startsWith('/drafts/')) return 'The draft room';
+    if (path.endsWith('/magazine')) return 'Draft magazine';
+    if (path.startsWith('/drafts/')) return 'Draft room';
     return 'Draft Arena';
   })();
 

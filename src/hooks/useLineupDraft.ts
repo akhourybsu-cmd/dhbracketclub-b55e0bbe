@@ -29,7 +29,7 @@ export interface LineupActionResult { draft_id: string; action?: string; pick_id
 export interface PendingLineupAction { requestId: string; action: string; payload: Record<string, unknown> }
 interface LineupSnapshot {
   draft: LineupDraft; participants: LineupParticipant[]; picks: LineupPick[];
-  results: DraftResult[]; artwork: Map<string, DraftArtworkSource>; hasResults: boolean;
+  results: DraftResult[]; hasResults: boolean;
 }
 
 export function lineupError(error: unknown, fallback = 'That action could not be completed. Try again.'): string {
@@ -101,23 +101,21 @@ async function fetchLineupDraft(clubId: string, draftId: string): Promise<Lineup
   const participants = responses[1].data as unknown as LineupParticipant[] ?? [];
   const picks = responses[2].data as unknown as LineupPick[] ?? [];
   const results = responses[3].data as unknown as DraftResult[] ?? [];
-  const artwork = new Map<string, DraftArtworkSource>();
-  // Artwork is optional; it never blocks the actual draft or report.
-  if (picks.length) {
-    try {
-      // Long rosters can exceed a proxy's URL limit if every UUID goes into
-      // one `in` filter. Small bounded pages also isolate image-query failures.
-      const pages = Array.from({ length: Math.ceil(picks.length / 80) }, (_, index) => picks.slice(index * 80, (index + 1) * 80));
-      const enriched = await withTimeout(Promise.allSettled(pages.map(page => withTimeout(
-        supabase.from('item_enrichments').select('item_id,image_url,thumbnail_url')
-          .eq('item_type', 'draft_pick').in('item_id', page.map(pick => pick.id)).limit(80), 3_000, 'Lineup artwork page',
-      ))), 5_000, 'Lineup artwork');
-      for (const response of enriched) if (response.status === 'fulfilled' && !response.value.error)
-        for (const row of response.value.data ?? []) artwork.set(row.item_id, row);
-    } catch { /* The initials fallback remains available during image outages. */ }
-  }
-  return { draft: { ...draft, lineup_config: config }, participants, picks, results, artwork,
+  return { draft: { ...draft, lineup_config: config }, participants, picks, results,
     hasResults: draft.status === 'complete' && isCompleteDraftReport(results, participants.map(p => p.user_id), picks) };
+}
+
+async function fetchLineupArtwork(ids: string[]) {
+  const artwork = new Map<string, DraftArtworkSource>();
+  // Keep long rosters within URL limits; a missing page still has initials.
+  const pages = Array.from({ length: Math.ceil(ids.length / 80) }, (_, index) => ids.slice(index * 80, (index + 1) * 80));
+  const responses = await Promise.allSettled(pages.map(page => withTimeout(
+    supabase.from('item_enrichments').select('item_id,image_url,thumbnail_url')
+      .eq('item_type', 'draft_pick').in('item_id', page).limit(80), 3_000, 'Lineup artwork page',
+  )));
+  for (const response of responses) if (response.status === 'fulfilled' && !response.value.error)
+    for (const row of response.value.data ?? []) artwork.set(row.item_id, row);
+  return artwork;
 }
 
 function readPending(key: string): PendingLineupAction | null {
@@ -146,6 +144,14 @@ export function useLineupDraft(draftId: string | undefined) {
   const pending = pendingState.scope === scope ? pendingState.pending : readPending(pendingKey);
   const query = useQuery({ queryKey: ['draft-lineup', clubId, userId, draftId], enabled: !!clubId && !!userId && !!draftId,
     queryFn: () => fetchLineupDraft(clubId!, draftId!), staleTime: 5_000, refetchInterval: 20_000, retry: 1 });
+  const pickIds = query.data?.picks.map(pick => pick.id) ?? [];
+  const artwork = useQuery({
+    queryKey: ['draft-lineup-artwork', scope, pickIds, !!query.data?.hasResults],
+    enabled: pickIds.length > 0,
+    queryFn: () => fetchLineupArtwork(pickIds),
+    placeholderData: (previous, source) => source?.queryKey[1] === scope ? previous : undefined,
+    staleTime: 20_000, refetchInterval: 60_000, retry: false,
+  });
   const refetch = query.refetch;
   const refresh = useCallback(async () => { await refetch(); }, [refetch]);
   useEffect(() => {
@@ -182,10 +188,14 @@ export function useLineupDraft(draftId: string | undefined) {
       if (activeScope.current === scope) {
         try { localStorage.removeItem(pendingKey); } catch { /* Optional recovery storage. */ }
         setPendingState({ scope, pending: null });
-        await refresh();
+        const updated = await refetch();
         void client.invalidateQueries({ queryKey: ['draft-lineup-list', clubId, userId] });
+        const confirmedPick = request.action === 'pick' && result.pick_id
+          ? updated.data?.picks.find(pick => pick.id === result.pick_id)
+          : undefined;
+        return { ...result, confirmedPick };
       }
-      return result;
+      return null;
     } catch (error) {
       if (activeScope.current === scope) {
         setActionError(lineupError(error));
@@ -199,7 +209,7 @@ export function useLineupDraft(draftId: string | undefined) {
       }
       return null;
     } finally { inFlight.current = false; if (activeScope.current === scope) setWorking(false); }
-  }, [clubId, userId, draftId, pendingKey, pendingState, scope, refresh, client]);
+  }, [clubId, userId, draftId, pendingKey, pendingState, scope, refresh, refetch, client]);
   const retryPending = useCallback(() => pending ? mutate(pending.action, pending.payload, pending) : Promise.resolve(null), [pending, mutate]);
   const reportSource = query.data;
   const generateResults = useCallback(async () => {
@@ -220,7 +230,7 @@ export function useLineupDraft(draftId: string | undefined) {
     } catch (error) { if (activeScope.current === scope) setJudgeError(lineupError(error, 'Judging could not finish. Your picks are saved; retry the report.')); }
     finally { judgeFlight.current = false; if (activeScope.current === scope) setJudging(false); }
   }, [draftId, reportSource, refetch, scope]);
-  return { ...query.data, loading: query.isPending && !!clubId && !!userId && !!draftId, refreshing: query.isFetching,
+  return { ...query.data, artwork: artwork.data, loading: query.isPending && !!clubId && !!userId && !!draftId, refreshing: query.isFetching,
     error: query.error ? lineupError(query.error, 'This lineup could not be loaded.') : '', refresh,
     working, actionError, pending, mutate, retryPending, judging, judgeError, generateResults };
 }
