@@ -54,7 +54,7 @@ try {
       const lcd = await page.locator('.rw-playfield').boundingBox();
       const available = Math.min(lcd.width, lcd.height * 160 / 144);
       assert.ok(Math.abs(rect.width - available) < 2 && Math.abs(rect.width / rect.height - 160 / 144) < 0.01,
-        `Field width ${rect.width}, available ${available} at ${width}×${height}`);
+        `Field ${rect.width}×${rect.height}, LCD ${lcd.width}×${lcd.height}, available width ${available} at ${width}×${height}`);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 &&
         document.documentElement.scrollHeight <= innerHeight + 1));
       await page.keyboard.down('Space');

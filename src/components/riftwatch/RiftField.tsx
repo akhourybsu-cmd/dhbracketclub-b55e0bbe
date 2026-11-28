@@ -41,13 +41,15 @@ function readInstruments(state: RunState) {
 const wardLanes = ['Left', 'Center', 'Right'];
 
 export function RiftField({ flight, playing, best, settings, controls, sound, onFinish }: Props) {
+  const frameElement = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const finish = useRef(onFinish);
   const [instruments, setInstruments] = useState(() => readInstruments(flight.state));
   finish.current = onFinish;
   useEffect(() => {
     const screen = canvas.current;
-    if (!screen) return;
+    const host = frameElement.current;
+    if (!screen || !host) return;
     // The game always draws at 160×144. One nearest-neighbor blit can fill an
     // intermediate-sized display without changing its field of view or softening the HUD.
     const source = document.createElement('canvas');
@@ -63,12 +65,18 @@ export function RiftField({ flight, playing, best, settings, controls, sound, on
       display.drawImage(source, 0, 0, screen.width, screen.height);
     }
     function resize() {
-      const box = screen.getBoundingClientRect();
+      const box = host.getBoundingClientRect();
       if (box.width > 0 && box.height > 0) {
+        // Resolve both grid tracks from the LCD itself. A canvas sized from its own
+        // intrinsic backing texture can stretch after rotating or entering full screen in WebKit.
+        const fieldWidth = Math.min(box.width, box.height * source.width / source.height);
+        const fieldHeight = fieldWidth * source.height / source.width;
+        host.style.setProperty('--rw-field-width', fieldWidth + 'px');
+        host.style.setProperty('--rw-field-height', fieldHeight + 'px');
         // Cap the backing texture on Retina desktop displays and TVs.
-        const scale = Math.min(window.devicePixelRatio || 1, 1920 / box.width);
-        const width = Math.max(1, Math.round(box.width * scale));
-        const height = Math.max(1, Math.round(box.height * scale));
+        const scale = Math.min(window.devicePixelRatio || 1, 1920 / fieldWidth);
+        const width = Math.max(1, Math.round(fieldWidth * scale));
+        const height = Math.max(1, Math.round(fieldHeight * scale));
         if (screen.width !== width) screen.width = width;
         if (screen.height !== height) screen.height = height;
       }
@@ -76,7 +84,7 @@ export function RiftField({ flight, playing, best, settings, controls, sound, on
     }
     resize();
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
-    observer?.observe(screen);
+    observer?.observe(host);
     window.addEventListener('resize', resize);
     const step = 1000 / TICK_RATE;
     let elapsed = 0;
@@ -111,7 +119,7 @@ export function RiftField({ flight, playing, best, settings, controls, sound, on
       window.removeEventListener('resize', resize);
     };
   }, [flight, playing, best, settings.highContrast, settings.reducedMotion, controls, sound]);
-  return <div className="rw-playfield">
+  return <div className="rw-playfield" ref={frameElement}>
     <div className="rw-instrument rw-formation">
       <div className="rw-instrument-face">
         <p className="rw-instrument-label">Hostiles</p>
