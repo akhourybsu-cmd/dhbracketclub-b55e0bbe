@@ -1,16 +1,17 @@
 {
   "url": "https://dryhorse.app/",
-  "source_sha": "7be156f87b6d6013c84f8d807b91a993503b429e",
+  "source_sha": "4ea0f8e52986496837adc2699a378828caeec1e6",
   "css": {
-    "filename": "DraftArenaLayout-B-9zIu-U.css",
-    "sha256": "90a92ed5004146727beaa599557aa07af3adb5486d0d6fcd35b7c0cf6484309f"
+    "filename": "DraftArenaLayout-XdnAzsZK.css",
+    "sha256": "71d3f74b1c1e9f4e20154848a5ec272d1435072ebb90703dcc6771ad66444d9a"
   },
   "bundles": {
     "DraftArenaLayout": [
       "draft-arena-main",
       "--da-viewport-top",
       "focusin",
-      "da-arena-lineup-chip"
+      "da-arena-lineup-chip",
+      "da-format-glyph"
     ],
     "DraftBoard": [
       "dl-mobile-owner-name",
