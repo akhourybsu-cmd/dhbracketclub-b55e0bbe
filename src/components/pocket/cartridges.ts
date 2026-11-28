@@ -15,6 +15,7 @@ export interface PocketCartridge {
     rulesetVersion: string;
     supportsRankedScores: boolean;
     supportsPractice: boolean;
+    practiceRoute?: string;
     leaderboardPeriods: readonly ('today' | 'week' | 'all_time')[];
     shortDescription: string;
     route: string;

@@ -59,4 +59,20 @@ describe('Club arcade standings', () => {
     expect(screen.getByText('Up 3 places')).toBeVisible();
     expect(screen.getByText('New personal best')).toBeVisible();
   });
+  it('scrolls the focused rankings with a keyboard and starts each period at the top', async () => {
+    const client = new QueryClient();
+    render(<QueryClientProvider client={client}><ArcadeLeaderboard scope={scope} /></QueryClientProvider>);
+    const list = await screen.findByRole('region', { name: 'Rankings' });
+    Object.defineProperties(list, { clientHeight: { value: 180 }, scrollHeight: { value: 900 } });
+    list.focus();
+    fireEvent.keyDown(list, { key: 'End' });
+    expect(list.scrollTop).toBe(900);
+    fireEvent.keyDown(list, { key: 'Home' });
+    expect(list.scrollTop).toBe(0);
+    fireEvent.keyDown(list, { key: 'PageDown' });
+    expect(list.scrollTop).toBe(136);
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    expect((await screen.findByRole('region', { name: 'Rankings' })).scrollTop).toBe(0);
+    client.clear();
+  });
 });

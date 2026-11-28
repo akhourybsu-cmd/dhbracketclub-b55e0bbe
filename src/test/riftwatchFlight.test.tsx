@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import RiftwatchPage from '@/pages/RiftwatchPage';
+import { PocketDevice } from '@/components/pocket/PocketHandheld';
 import { ArcadeInputs, readGamepad, keyInput } from '@/lib/riftwatch/controls';
 import { INPUT } from '../../supabase/functions/_shared/arcade/rules';
 
@@ -37,9 +38,12 @@ async function launch(name: string) {
   expect(document.querySelector('[data-rw-screen=playing]')).toBeTruthy();
 }
 function playToEnd() { act(() => { for (let i=0;i<15000 && frames.size;i++) frame(1000/30); }); }
-function mount(practiceOnly=false) {
+function mount(practiceOnly=false, closeDevice?: () => void) {
   const client = new QueryClient({defaultOptions:{queries:{retry:false,gcTime:0}}});
-  return render(<StrictMode><QueryClientProvider client={client}><RiftwatchPage onExitPocketGame={vi.fn()} practiceOnly={practiceOnly} /></QueryClientProvider></StrictMode>);
+  const page = <RiftwatchPage onExitPocketGame={vi.fn()} practiceOnly={practiceOnly} />;
+  return render(<StrictMode><QueryClientProvider client={client}>
+    {closeDevice ? <PocketDevice onClose={closeDevice}>{page}</PocketDevice> : page}
+  </QueryClientProvider></StrictMode>);
 }
 function showVisibility(hidden: boolean) {
   Object.defineProperty(document,'hidden',{value:hidden,configurable:true});
@@ -49,17 +53,18 @@ beforeEach(() => {
   localStorage.clear();
   vi.useFakeTimers(); vi.clearAllMocks();
   network.board.mockResolvedValue(summaryBoard);
-  network.start.mockResolvedValue({runId:'run',seed:'port-watch',expiresAt:'2030-01-01T00:00:00Z'});
+  network.start.mockResolvedValue({runId:'run',seed:'port-watch',expiresAt:'2030-01-01T00:00:00Z',status:'started'});
   Object.defineProperty(navigator,'onLine',{value:true,configurable:true});
   frames = new Map(); time=0; next=0;
   vi.stubGlobal('requestAnimationFrame',(cb:FrameRequestCallback)=>{frames.set(++next,cb);return next;});
   vi.stubGlobal('cancelAnimationFrame',(id:number)=>{frames.delete(id);});
-  vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue({} as CanvasRenderingContext2D);
+  vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D);
   Object.defineProperty(document,'hidden',{value:false,configurable:true});
 });
 afterEach(() => {
   cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers();
   Reflect.deleteProperty(document,'hidden'); Reflect.deleteProperty(navigator,'onLine');
+  Reflect.deleteProperty(navigator,'getGamepads');
 });
 
 describe('Riftwatch input ports', () => {
@@ -144,6 +149,96 @@ describe('Riftwatch flight deck', () => {
     expect(network.render).toHaveBeenCalledTimes(draws);
     await launch('Resume'); expect(frames.size).toBe(1);
     expect(network.pause).toHaveBeenCalled();
+  });
+  it('shares Menu across input devices and returns from options to the same paused flight', async () => {
+    mount();
+    fireEvent.keyDown(window,{code:'KeyM'});
+    expect(screen.getByRole('heading',{name:'Settings'})).toBeVisible();
+    fireEvent.click(screen.getByRole('button',{name:'B — Back'}));
+    expect(screen.getByRole('button',{name:'Settings'})).toHaveFocus();
+    fireEvent.click(screen.getByRole('button',{name:'Practice'}));
+    fireEvent.keyDown(window,{code:'Escape'});
+    expect(screen.getByRole('heading',{name:'Paused'})).toBeVisible();
+    await launch('Resume');
+    act(()=>{frame();frame();frame();});
+    const state = network.render.mock.lastCall[1];
+    const tick = state.tick;
+    fireEvent.click(screen.getByRole('button',{name:'Pause menu'}));
+    fireEvent.click(screen.getByRole('button',{name:'How to play'}));
+    expect(screen.getByRole('heading',{name:'How to play'})).toBeVisible();
+    fireEvent.keyDown(window,{code:'KeyM'});
+    expect(screen.getByRole('button',{name:'How to play'})).toHaveFocus();
+    expect(state.tick).toBe(tick);
+    await launch('Resume');
+    act(()=>{frame();frame();});
+    expect(network.render.mock.lastCall[1]).toBe(state);
+    expect(state.tick).toBeGreaterThan(tick);
+  });
+  it('keeps a late ranked start paused while the window is blurred and ignores a held controller Start on return', async () => {
+    let issueTicket: (value: object) => void;
+    network.start.mockImplementationOnce(()=>new Promise(resolve=>{issueTicket=resolve;}));
+    const buttons = Array.from({length:16},()=>({pressed:false}));
+    Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[{connected:true,mapping:'standard',axes:[0,0],buttons}]});
+    mount();
+    fireEvent.click(screen.getByRole('button',{name:'Ranked Run'}));
+    fireEvent.blur(window);
+    buttons[9].pressed = true;
+    await act(async()=>{issueTicket({runId:'late',seed:'harbor',expiresAt:'2030-01-01T00:00:00Z',status:'started'});});
+    expect(screen.getByRole('heading',{name:'Paused'})).toBeVisible();
+    await act(async()=>{await vi.advanceTimersByTimeAsync(1500); fireEvent.focus(window); await vi.advanceTimersByTimeAsync(300);});
+    expect(screen.getByRole('heading',{name:'Paused'})).toBeVisible();
+    buttons[9].pressed=false;
+    await act(async()=>{await vi.advanceTimersByTimeAsync(30);});
+    buttons[9].pressed=true;
+    await act(async()=>{await vi.advanceTimersByTimeAsync(30);});
+    expect(document.querySelector('[data-rw-screen=ready]')).toBeTruthy();
+  });
+  it('protects an active ranked run on both Leave and power-off, and preserves bezel keyboard activation', async () => {
+    const close = vi.fn();
+    mount(false, close);
+    expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
+    await launch('Ranked Run');
+    expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
+    const power = screen.getByRole('button',{name:'Close handheld and return to DH Club'});
+    expect(fireEvent.keyDown(power,{code:'Enter',key:'Enter'})).toBe(true);
+    fireEvent.click(screen.getByRole('button',{name:'Pause menu'}));
+    fireEvent.click(screen.getByRole('button',{name:'Leave run'}));
+    expect(screen.getByRole('button',{name:'Keep run'})).toHaveFocus();
+    fireEvent.keyDown(window,{code:'Escape'});
+    expect(screen.getByRole('heading',{name:'Paused'})).toBeVisible();
+    await launch('Resume');
+    fireEvent.click(power);
+    expect(close).not.toHaveBeenCalled();
+    expect(frames.size).toBe(0);
+    fireEvent.click(screen.getByRole('button',{name:'End run'}));
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(network.submit).not.toHaveBeenCalled();
+  });
+  it('renews an expired start receipt once before allowing a ranked flight', async () => {
+    network.start.mockRejectedValueOnce(new Error('Connection interrupted'))
+      .mockResolvedValueOnce({status:'expired'});
+    mount();
+    await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Ranked Run'}));});
+    expect(screen.getByRole('alert')).toHaveTextContent('Connection interrupted');
+    await launch('Ranked Run');
+    const ids = network.start.mock.calls.map(call=>call[1]);
+    expect(ids).toHaveLength(3);
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[1]);
+  });
+  it('offers Practice when disconnected and preserves a higher device best written by another window', async () => {
+    Object.defineProperty(navigator,'onLine',{value:false,configurable:true});
+    mount();
+    expect(screen.getByRole('button',{name:'Ranked Run'})).toBeDisabled();
+    expect(screen.getByRole('button',{name:'Practice'})).toHaveFocus();
+    await launch('Practice');
+    const key = 'dh:arcade:practice:riftwatch:riftwatch-1.0.0';
+    localStorage.setItem(key,'20000');
+    playToEnd();
+    expect(screen.getByRole('status')).toHaveTextContent('20,000');
+    expect(screen.getByText(/Formation crossed the defense line|Hull integrity depleted/)).toBeVisible();
+    expect(localStorage.getItem(key)).toBe('20000');
+    expect(network.start).not.toHaveBeenCalled();
   });
   it('resumes a completed submission after remount and shows standings only after validation', async () => {
     network.submit.mockRejectedValueOnce(new Error('Connection interrupted'));

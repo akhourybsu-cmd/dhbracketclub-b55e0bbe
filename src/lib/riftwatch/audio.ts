@@ -14,6 +14,8 @@ export class RiftwatchAudio {
   private buses: Record<Channel, GainNode> | null = null;
   private voices = new Map<OscillatorNode, GainNode>();
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private resuming = false;
+  private suspending = false;
   private disposed = false;
   private scene: Scene = 'title';
   private mix: Mix = { music: .32, sfx: .58, muted: false };
@@ -41,6 +43,12 @@ export class RiftwatchAudio {
         this.buses = { music: ctx.createGain(), sfx: ctx.createGain() };
         this.buses.music.connect(ctx.destination);
         this.buses.sfx.connect(ctx.destination);
+        ctx.onstatechange = () => {
+          if (ctx !== this.context) return;
+          if (ctx.state !== 'running') this.cancelBeat();
+          else if (this.shouldSound()) this.startBeat();
+          else this.quiet();
+        };
         this.applyMix();
       } catch { return; }
     }
@@ -65,15 +73,26 @@ export class RiftwatchAudio {
     this.buses.music.gain.value = this.mix.muted ? 0 : this.mix.music * .23;
     this.buses.sfx.gain.value = this.mix.muted ? 0 : this.mix.sfx * .32;
   }
+  private shouldSound() {
+    return !this.disposed && !this.mix.muted && this.scene !== 'paused' && !document.hidden;
+  }
+  private startBeat() {
+    if (this.timer === null && (this.scene === 'title' || this.scene === 'play')) this.scheduleBeat();
+  }
   private wake() {
     const ctx = this.context;
-    if (!ctx || this.disposed || this.scene === 'paused' || document.hidden || this.mix.muted) return;
-    const start = () => {
-      if (ctx !== this.context || ctx.state !== 'running' || this.disposed || this.mix.muted || document.hidden) return;
-      if (this.timer === null && (this.scene === 'title' || this.scene === 'play')) this.scheduleBeat();
-    };
-    if (ctx.state === 'running') start();
-    else if (ctx.state !== 'closed') void ctx.resume().then(start).catch(() => {});
+    if (!ctx || !this.shouldSound() || this.suspending || ctx.state === 'closed') return;
+    if (ctx.state === 'running') {
+      this.startBeat();
+    } else if (!this.resuming) {
+      this.resuming = true;
+      void ctx.resume().then(() => {
+        this.resuming = false;
+        if (ctx !== this.context || ctx.state !== 'running') return;
+        if (this.shouldSound()) this.startBeat();
+        else this.quiet();
+      }, () => { this.resuming = false; });
+    }
   }
   private tone(channel: Channel, wave: OscillatorType, pitch: number, duration: number, level: number, delay = 0, endPitch = pitch) {
     const ctx = this.context;
@@ -179,13 +198,24 @@ export class RiftwatchAudio {
       osc.disconnect(); env.disconnect();
     }
     this.voices.clear();
-    if (this.context?.state === 'running') void this.context.suspend().catch(() => {});
+    const ctx = this.context;
+    if (ctx?.state === 'running' && !this.suspending && !this.disposed) {
+      this.suspending = true;
+      // The player may resume before the audio thread has acknowledged suspension.
+      void ctx.suspend().catch(() => {}).finally(() => {
+        this.suspending = false;
+        if (ctx === this.context && this.shouldSound()) this.wake();
+      });
+    }
   }
   dispose() {
     this.disposed = true;
     this.quiet();
     this.buses?.music.disconnect(); this.buses?.sfx.disconnect();
-    if (this.context && this.context.state !== 'closed') void this.context.close().catch(() => {});
+    if (this.context) {
+      this.context.onstatechange = null;
+      if (this.context.state !== 'closed') void this.context.close().catch(() => {});
+    }
     this.context = null;
     this.buses = null;
     this.lastRun = null;

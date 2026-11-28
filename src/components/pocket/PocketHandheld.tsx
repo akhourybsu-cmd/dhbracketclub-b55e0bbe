@@ -1,6 +1,6 @@
 import { useRef, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Power } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Maximize, Minimize, Power } from "lucide-react";
 import { useMesomonFullscreen } from "@/lib/mesomon/useMesomonFullscreen";
 import { PocketDeviceContext } from "./deviceContext";
 import "@/components/mesomon/mesomon.css";
@@ -11,17 +11,29 @@ const arrows = { up: ChevronUp, right: ChevronRight, down: ChevronDown, left: Ch
 const directions: PocketDirection[] = ["up", "right", "down", "left"];
 
 /** The physical console stays mounted when the cartridge takes over the display. */
-export function PocketDevice({ children, onClose }: { children: ReactNode; onClose?: () => void }) {
+export function PocketDevice({ children, onClose, fullscreenKey = false }: {
+  children: ReactNode;
+  onClose?: () => void;
+  fullscreenKey?: boolean;
+}) {
   const device = useRef<HTMLDivElement>(null);
   const fullscreen = useMesomonFullscreen(device);
-  const beforePowerOff = useRef<(() => void) | null>(null);
-  const closeDevice = onClose && (() => { beforePowerOff.current?.(); onClose(); });
+  const beforePowerOff = useRef<(() => boolean | void) | null>(null);
+  const closeDevice = onClose && (() => {
+    if (beforePowerOff.current?.() !== false) onClose();
+  });
+  const showFullscreen = fullscreen.available && (fullscreenKey || fullscreen.active);
+  const fullscreenLabel = fullscreen.active ? "Exit full screen" : "Enter full screen";
   return createPortal(
     <div className={onClose ? "mm-device pocket-device" : "mm-device"} ref={device}>
       <PocketDeviceContext.Provider value={{ fullscreen, beforePowerOff, closeDevice }}>
         {onClose ? (
           <>
-            <div className="pocket-bezel">
+            <div className="pocket-bezel" data-fullscreen-key={showFullscreen || undefined}>
+              {showFullscreen && <button type="button" className="pocket-fullscreen"
+                aria-label={fullscreenLabel} title={fullscreenLabel} onClick={fullscreen.toggle}>
+                {fullscreen.active ? <Minimize size={17} aria-hidden="true" /> : <Maximize size={17} aria-hidden="true" />}
+              </button>}
               <div className="pocket-nameplate" aria-label="DH Pocket">
                 <span className="pocket-brand-stripes" aria-hidden="true"><i /><i /><i /></span>
                 <b>DH POCKET</b>
@@ -30,6 +42,8 @@ export function PocketDevice({ children, onClose }: { children: ReactNode; onClo
                 aria-label="Close handheld and return to DH Club" title="Close handheld">
                 <span className="pocket-power-light" aria-hidden="true" /><Power size={16} aria-hidden="true" />
               </button>
+              {showFullscreen && fullscreen.error &&
+                <span className="pocket-screen-notice" role="status">{fullscreen.error}</span>}
             </div>
             <div className="pocket-device-stage">{children}</div>
           </>

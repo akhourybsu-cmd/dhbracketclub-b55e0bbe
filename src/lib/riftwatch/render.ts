@@ -1,5 +1,5 @@
 import type { RunEvent, RunState } from '../../../supabase/functions/_shared/arcade/model';
-import { INPUT, PULSE_RADIUS } from '../../../supabase/functions/_shared/arcade/rules';
+import { INPUT, MAX_TICKS, PULSE_RADIUS, TICK_RATE } from '../../../supabase/functions/_shared/arcade/rules';
 import { print, sprite } from './pixels';
 
 export interface RiftwatchDisplay { highScore: number; reducedMotion: boolean; highContrast: boolean }
@@ -149,6 +149,16 @@ export function drawRiftwatch(ctx: CanvasRenderingContext2D, state: RunState, op
       pixel(ctx,(n*31+17)%160,y,'#3b4a5b');
     }
   }
+  // A dive can pass the defense line and then return. Only a descending formation breaches it.
+  const finalDescent = s.waveLimit - s.waveTick <= 2 * TICK_RATE || MAX_TICKS - s.tick <= 4 * TICK_RATE;
+  const breachNear = s.enemies.some(enemy => enemy.diveStart < 0 && enemy.y >= 126 - 2 * s.drop);
+  if (s.phase === 'play' && (finalDescent || breachNear)) {
+    for (let x = 2; x < 160; x += 10) pixel(ctx, x, 126, gold, 4);
+    const warning = finalDescent ? 'FINAL DESCENT' : 'DEFENSE LINE';
+    const left = 80 - warning.length * 2;
+    pixel(ctx, left - 2, 15, ink, warning.length * 4 + 3, 9);
+    print(ctx, warning, left, 17, gold);
+  }
   for (const c of s.wards) {
     if (!c.hp) continue;
     if (c.hp === 1) {
@@ -174,11 +184,19 @@ export function drawRiftwatch(ctx: CanvasRenderingContext2D, state: RunState, op
       for (let i=0;i<2;i++) {
         const nx = x+(i ? 9 : -9);
         pixel(ctx,nx-1,y-1,ink,3,5);
-        if (e.nodes[i]) { pixel(ctx,nx,y,gold,1,3); pixel(ctx,nx-1,y+1,energy,3); }
+        if (e.nodes[i]) {
+          pixel(ctx,nx,y,gold,1,3); pixel(ctx,nx-1,y+1,energy,3);
+          // Each notch is one more hit on this socket before the core opens.
+          for (let hit = 0; hit < e.nodes[i]; hit++) pixel(ctx, nx - 2 + hit * 2, y - 3, gold);
+        }
         else pixel(ctx,nx-1,y+2,'#64526b',3);
       }
       if (!e.nodes[0] && !e.nodes[1]) {
         pixel(ctx,x-2,y,'#eeb790',5,2); pixel(ctx,x,y-1,energy,1,4);
+        const width = 18;
+        pixel(ctx, x - 10, y - 10, ink, width + 2, 4);
+        pixel(ctx, x - 9, y - 9, '#566173', width, 2);
+        pixel(ctx, x - 9, y - 9, gold, Math.ceil(width * e.hp / e.maxHp), 2);
       }
     } else sprite(ctx,fold ? `${e.kind}Fold` : e.kind,x,y,contrast);
     if (e.kind === 'diver' && e.tellUntil > s.tick) {
@@ -225,8 +243,6 @@ export function drawRiftwatch(ctx: CanvasRenderingContext2D, state: RunState, op
     print(ctx,'CLEAR',41,64,'#b0c3c0'); print(ctx,String(s.waveBonus.clear),86,64,gold);
     print(ctx,'NO DAMAGE',41,72,'#b0c3c0'); print(ctx,String(s.waveBonus.perfect),86,72,gold);
     print(ctx,'WARDS',41,80,'#b0c3c0'); print(ctx,String(s.waveBonus.wards),86,80,gold);
-  } else if (s.waveLimit-s.waveTick < 120 && s.phase === 'play') {
-    print(ctx,'FINAL DESCENT',54,17,gold);
   }
   if (s.chain >= 2 && s.phase === 'play') {
     print(ctx,['','','1.25X','1.50X','1.75X','2.00X'][s.chain],2,136,'#fff0b9');

@@ -14,7 +14,7 @@ try {
   browser = engine === 'webkit' ? await webkit.launch() : await chromium.launch({
     executablePath: process.env.RIFTWATCH_CHROMIUM || undefined,
   });
-  for (const [width, height] of [[320, 568], [390, 844], [844, 390], [1280, 800]]) {
+  for (const [width, height] of [[320, 568], [390, 844], [480, 320], [568, 320], [844, 390], [1280, 800]]) {
     const context = await browser.newContext({
       viewport: { width, height }, deviceScaleFactor: width < 500 ? 2 : 1, hasTouch: true,
       reducedMotion: width === 320 ? 'reduce' : 'no-preference', serviceWorkers: 'block',
@@ -32,6 +32,13 @@ try {
       const deck = page.locator('[data-rw-screen]');
       await expect(control('Practice')).toBeEnabled();
       await expect(control('Ranked Run')).toHaveCount(0);
+      const fullscreen = control('Enter full screen');
+      if (await fullscreen.isVisible()) {
+        await fullscreen.tap();
+        await expect(control('Exit full screen')).toBeVisible();
+        await control('Exit full screen').tap();
+        await expect(fullscreen).toBeVisible();
+      }
       await control('Settings').tap();
       const contrast = page.getByRole('button', { name: /High contrast/ });
       await contrast.tap();
@@ -44,13 +51,24 @@ try {
       await expect(deck).toHaveAttribute('data-rw-screen', 'playing');
       const canvas = page.getByLabel('Riftwatch playfield');
       const rect = await canvas.boundingBox();
-      assert.ok(rect.width >= 160 && Math.abs(rect.width / rect.height - 160 / 144) < 0.01);
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      const lcd = await page.locator('.rw-playfield').boundingBox();
+      const available = Math.min(lcd.width, lcd.height * 160 / 144);
+      assert.ok(Math.abs(rect.width - available) < 2 && Math.abs(rect.width / rect.height - 160 / 144) < 0.01,
+        `Field width ${rect.width}, available ${available} at ${width}×${height}`);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 &&
+        document.documentElement.scrollHeight <= innerHeight + 1));
       await page.keyboard.down('Space');
       await page.keyboard.press('ArrowLeft');
       await page.keyboard.up('Space');
       await control('Pause menu').tap();
       await expect(control('Resume')).toBeVisible();
+      for (const [label, target] of [['How to play', 'help'], ['Settings', 'settings']]) {
+        await control(label).tap();
+        await expect(deck).toHaveAttribute('data-rw-screen', target);
+        await control('Back').tap();
+        await expect(deck).toHaveAttribute('data-rw-screen', 'paused');
+        await expect(control(label)).toBeFocused();
+      }
       await control('Resume').tap();
       await expect(deck).toHaveAttribute('data-rw-screen', 'playing');
       await context.setOffline(false);
@@ -61,7 +79,7 @@ try {
       await expect(canvas).toHaveCount(0);
       assert.deepEqual(errors, []);
       assert.deepEqual(rankedRequests, []);
-      console.log(`PASS ${engine} ${width}×${height} — guest entry, offline controls, pause/resume and return`);
+      console.log(`PASS ${engine} ${width}×${height} — field ${Math.round(rect.width)}×${Math.round(rect.height)}, offline flight, pause panels and exit`);
     } finally {
       await context.close();
     }

@@ -72,14 +72,29 @@ export function ArcadeLeaderboard({ scope }: { scope: ArcadeScope }) {
   const top = rows.filter(row => row.rank <= 25);
   const nearby = rows.filter(row => row.rank > 25);
   return <section className="arcade-board" aria-label="Club leaderboard">
-    <h2>Club leaderboard</h2>
     <div className="arcade-periods" role="group" aria-label="Score period">
       {periods.map(({ id, label }) => <button key={id} type="button" aria-pressed={period === id} onClick={() => setPeriod(id)}>{label}</button>)}
     </div>
     {board.isError ? <div role="status"><p>Couldn’t load the board.</p><button type="button" onClick={() => void board.refetch()}>Try again</button></div>
       : !board.data ? <p role="status">{board.fetchStatus === 'paused' ? 'Connect to view club scores.' : 'Reading scores…'}</p>
       : !rows.length ? <p>Set the first score with a ranked run.</p>
-      : <div className="arcade-score-scroll" tabIndex={0} aria-label="Rankings">
+      : <div key={period} className="arcade-score-scroll" data-arcade-scroll="" tabIndex={0} role="region" aria-label="Rankings"
+          onKeyDown={event => {
+            const list = event.currentTarget;
+            if (event.altKey || event.ctrlKey || event.metaKey) return;
+            const page = Math.max(44, list.clientHeight - 44);
+            switch (event.key) {
+              case 'Home': list.scrollTop = 0; break;
+              case 'End': list.scrollTop = list.scrollHeight; break;
+              case 'PageUp': list.scrollTop -= page; break;
+              case 'PageDown': list.scrollTop += page; break;
+              case 'ArrowUp': list.scrollTop -= 44; break;
+              case 'ArrowDown': list.scrollTop += 44; break;
+              default: return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+          }}>
           <Scores rows={top} label="Top scores" />
           {nearby.length > 0 && <><h3>Your position</h3><Scores rows={nearby} label="Around your rank" /></>}
         </div>}

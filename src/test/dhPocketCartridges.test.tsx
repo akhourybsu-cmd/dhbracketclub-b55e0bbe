@@ -36,7 +36,10 @@ vi.mock('@/components/pocket/cartridges', async importOriginal => {
       },
     };
   }
-  return { ...actual, POCKET_CARTRIDGES: [entry('mesomon', 'Mesomon'), entry('test-title', 'Test Title')] };
+  return { ...actual, POCKET_CARTRIDGES: [
+    entry('mesomon', 'Mesomon'), entry('test-title', 'Test Title'),
+    ...actual.POCKET_CARTRIDGES.filter(cartridge => cartridge.id === 'riftwatch'),
+  ] };
 });
 
 function Home() {
@@ -45,7 +48,8 @@ function Home() {
 }
 function start(entries = ['/dashboard', '/dh-pocket']) {
   return render(<MemoryRouter initialEntries={entries}>
-    <Routes><Route path="/dh-pocket" element={<DHPocketPage />} /><Route path="/dashboard" element={<Home />} /></Routes>
+    <Routes><Route path="/dh-pocket" element={<DHPocketPage />} /><Route path="/dashboard" element={<Home />} />
+      <Route path="/riftwatch/practice" element={<h1>Public Practice</h1>} /></Routes>
   </MemoryRouter>);
 }
 async function elapse(ms = 1800) { await act(() => vi.advanceTimersByTimeAsync(ms)); }
@@ -130,6 +134,13 @@ describe('DH Pocket cartridges', () => {
     expect(button('A — Launch cartridge')).toBeDisabled();
     click('B — Close handheld');
     expect(screen.getByRole('link', { name: 'Launch DH Pocket' })).toBeInTheDocument();
+  });
+
+  it('opens public Practice for a Riftwatch link when club play is unavailable', async () => {
+    start(['/dh-pocket?game=riftwatch']);
+    await elapse();
+    expect(screen.getByRole('heading', { name: 'Public Practice' })).toBeVisible();
+    expect(settings.loads).not.toHaveBeenCalled();
   });
 
   it('allows admins to launch hidden installed titles and recovers an interrupted module fetch', async () => {

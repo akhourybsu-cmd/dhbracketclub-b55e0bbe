@@ -65,18 +65,22 @@ export function useArcadeControls(playing: boolean, onCommand: (key: MenuCommand
   actions.current = { playing, onCommand, onInactive };
   useEffect(() => {
     const keys = new Set<string>();
+    const claimedKeys = new Set<string>();
     const port = inputs.current;
     let padState = readGamepad(undefined);
     let blockHeldPad = false;
+    let blurred = false;
     let timer = 0;
     const updateKeys = () => port.set('keyboard', [...keys].reduce((mask, code) => mask | keyInput(code), 0));
     function keyDown(event: KeyboardEvent) {
-      if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+      if (blurred || document.hidden || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
       const { onCommand, playing } = actions.current;
       const code = event.code || event.key;
+      const activate = code === 'Space' || code === 'Enter';
+      if (activate && event.target instanceof Element && event.target.closest('.pocket-bezel button, .rw-deck .mm-start-key, .rw-deck .mm-direction, .rw-deck .mm-b')) return;
       if (playing) {
         const bit = keyInput(code);
-        if (bit) { event.preventDefault(); keys.add(code); updateKeys(); }
+        if (bit) { event.preventDefault(); keys.add(code); claimedKeys.add(code); updateKeys(); }
         else if (code === 'Escape' || code === 'KeyM') {
           event.preventDefault();
           if (!event.repeat) onCommand('menu');
@@ -84,7 +88,7 @@ export function useArcadeControls(playing: boolean, onCommand: (key: MenuCommand
         return;
       }
       if (event.repeat && (code === 'Space' || code === 'Enter')) { event.preventDefault(); return; }
-      if (event.target instanceof HTMLInputElement && event.target.type === 'range' && code.startsWith('Arrow')) return;
+      if (event.target instanceof HTMLInputElement && event.target.type === 'range' && (code === 'ArrowLeft' || code === 'ArrowRight')) return;
       const commands: Record<string, MenuCommand> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
         KeyZ: 'confirm', KeyX: 'cancel', Escape: 'cancel', KeyM: 'menu' };
       const command = commands[code];
@@ -92,14 +96,22 @@ export function useArcadeControls(playing: boolean, onCommand: (key: MenuCommand
       // Enter and Space on menu controls retain native keyboard activation.
     }
     function keyUp(event: KeyboardEvent) {
-      if (keys.delete(event.code || event.key)) { event.preventDefault(); updateKeys(); }
+      const code = event.code || event.key;
+      if (claimedKeys.delete(code)) event.preventDefault();
+      if (keys.delete(code)) updateKeys();
     }
     let previousPlaying = actions.current.playing;
-    function sample() {
+    function sample(prime = false) {
+      if (blurred || document.hidden) return;
       let pad: Gamepad | undefined;
       try { pad = Array.from(navigator.getGamepads?.() ?? []).find(item => item?.connected && item.mapping === 'standard'); }
       catch { /* Some embedded browsers deny gamepad access. */ }
       const next = readGamepad(pad);
+      if (prime) {
+        // A held controller button while returning to this tab is not a fresh menu press.
+        padState = next;
+        blockHeldPad = true;
+      }
       if (previousPlaying !== actions.current.playing) {
         if (!actions.current.playing) { keys.clear(); port.set('keyboard', 0); }
         previousPlaying = actions.current.playing;
@@ -117,25 +129,40 @@ export function useArcadeControls(playing: boolean, onCommand: (key: MenuCommand
       if (!document.hidden) timer = window.setTimeout(sample, pad ? 16 : 150);
     }
     function clear() {
-      keys.clear(); port.clear();
+      keys.clear(); claimedKeys.clear(); port.clear();
       blockHeldPad = true;
       actions.current.onInactive();
     }
-    function visibility() {
+    function suspend() {
       window.clearTimeout(timer);
-      if (document.hidden) clear();
-      else sample();
+      clear();
+    }
+    function blur() { blurred = true; suspend(); }
+    function focus() {
+      blurred = false;
+      window.clearTimeout(timer);
+      sample(true);
+    }
+    function visibility() {
+      if (document.hidden) suspend();
+      else if (!blurred) focus();
     }
     sample();
     window.addEventListener('keydown', keyDown);
     window.addEventListener('keyup', keyUp);
-    window.addEventListener('blur', clear);
+    window.addEventListener('blur', blur);
+    window.addEventListener('focus', focus);
+    window.addEventListener('pagehide', suspend);
+    window.addEventListener('pageshow', focus);
     document.addEventListener('visibilitychange', visibility);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener('keydown', keyDown);
       window.removeEventListener('keyup', keyUp);
-      window.removeEventListener('blur', clear);
+      window.removeEventListener('blur', blur);
+      window.removeEventListener('focus', focus);
+      window.removeEventListener('pagehide', suspend);
+      window.removeEventListener('pageshow', focus);
       document.removeEventListener('visibilitychange', visibility);
       port.clear();
     };

@@ -6,7 +6,7 @@ export default function RiftwatchPracticePage() {
   const navigate = useNavigate();
   const close = () => navigate('/dashboard', { replace: true, state: { focusPocketLauncher: true } });
   return (
-    <PocketDevice onClose={close}>
+    <PocketDevice onClose={close} fullscreenKey>
       <RiftwatchPage practiceOnly onExitPocketGame={close} />
     </PocketDevice>
   );

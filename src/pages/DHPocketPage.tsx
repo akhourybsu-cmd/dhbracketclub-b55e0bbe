@@ -143,7 +143,10 @@ function PocketSession({ cartridges, pending, onRefresh, storageKey }: {
     return () => window.clearTimeout(timer);
   }, [booted]);
   useEffect(() => {
-    if (gameId && !pending && !requested) navigate('/dh-pocket', { replace: true });
+    if (gameId && !pending && !requested) {
+      const cartridge = POCKET_CARTRIDGES.find(item => item.id === gameId);
+      navigate(cartridge?.arcade?.practiceRoute ?? '/dh-pocket', { replace: true });
+    }
   }, [gameId, navigate, pending, requested]);
 
   useLayoutEffect(() => {
@@ -166,7 +169,7 @@ function PocketSession({ cartridges, pending, onRefresh, storageKey }: {
     } else navigate('/dashboard', { replace: true, state: { focusPocketLauncher: true } });
   }
 
-  return <PocketDevice onClose={closePocket}>
+  return <PocketDevice onClose={closePocket} fullscreenKey={Boolean(requested?.arcade)}>
     {!booted ? <PocketStart onClose={closePocket} />
       : requested && !pending ? <LoadedCartridge key={requested.id} cartridge={requested} onExit={exitGame} />
       : <ShelfMenu cartridges={cartridges} selected={selected} pending={pending}

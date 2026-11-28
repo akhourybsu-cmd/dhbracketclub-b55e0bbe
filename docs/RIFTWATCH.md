@@ -4,7 +4,9 @@ Riftwatch is a single-player formation shooter on the DH Pocket. Open it from Co
 
 ## Flight controls and scoring
 
-Move left or right with the D-pad, arrows or A/D. Hold the handheld A button, Z, Space or Enter to fire. Handheld B, X or Shift spends a charged Eden Pulse to clear nearby shots and interrupt dives. Menu or Escape pauses the simulation. Players can toggle sound, high contrast and reduced motion. Changing display preferences never changes ranked rules.
+Move left or right with the D-pad, arrows or A/D. Hold the handheld A button, Z, Space or Enter to fire. Handheld B, X or Shift spends a charged Eden Pulse to clear nearby shots and interrupt dives.
+
+Menu or Escape pauses a flight. Open How to play or Settings from pause and use Back to return to the same flight. The power key asks for confirmation during a ranked run. The bezel's full-screen key appears on supported browsers. The display preserves the whole playfield as the device rotates and uses spare space for the hostile count and the three wards' remaining cover.
 
 Flickers, Slivers, Heralds and Divers are worth 10, 20, 35 and 50 base points. A Rift Anchor appears every fifth wave and awards 500 base points plus 50 times the wave number. A kill inside the 135-tick chain window raises the multiplier in quarter steps up to 2×. Wave clears award 200 times the wave number, a damage-free wave adds 150 times the wave number, and each surviving ward cell adds 5. Wards retain damage between waves and receive partial repairs after anchors. A hull loss or crossing the defense line can end a run.
 

@@ -41,14 +41,14 @@
 .pocket-brand-stripes i { width: 3px; height: 10px; background: currentColor; }
 .pocket-brand-stripes i:nth-child(1) { opacity: .48; }
 .pocket-brand-stripes i:nth-child(2) { opacity: .74; }
-.pocket-power {
+.pocket-bezel[data-fullscreen-key]::before { display: none; }
+.pocket-fullscreen, .pocket-power {
   position: absolute;
   top: 0;
   bottom: 0;
-  right: max(6px, env(safe-area-inset-right));
   border: 0;
   border-radius: 4px;
-  width: 54px;
+  min-width: 44px;
   min-height: 44px;
   display: flex;
   gap: 5px;
@@ -58,9 +58,26 @@
   background: transparent;
   touch-action: manipulation;
 }
-.pocket-power:focus-visible { outline: 2px solid #f1ce7c; outline-offset: -3px; }
-.pocket-power:hover { background: #ffffff13; }
-.pocket-power:active { background: #112a24; }
+.pocket-fullscreen { left: max(6px, env(safe-area-inset-left)); }
+.pocket-power { right: max(6px, env(safe-area-inset-right)); width: 54px; }
+.pocket-bezel button:focus-visible { outline: 2px solid #f1ce7c; outline-offset: -3px; }
+.pocket-bezel button:hover { background: #ffffff13; }
+.pocket-bezel button:active { background: #112a24; }
+.pocket-screen-notice {
+  position: absolute;
+  top: 100%;
+  left: max(6px, env(safe-area-inset-left));
+  z-index: 2;
+  max-width: min(20rem, 85vw);
+  padding: 6px 10px;
+  background: #1a302c;
+  border: 1px solid #759087;
+  color: #fff2cd;
+  font: 600 .85rem/1.35 "DM Sans", sans-serif;
+  pointer-events: none;
+  animation: pocket-notice-dismiss 5s step-end forwards;
+}
+@keyframes pocket-notice-dismiss { to { visibility: hidden; } }
 .pocket-power-light {
   width: 5px;
   height: 5px;
