@@ -57,19 +57,16 @@ export function submitArcadeRun(
 }
 
 export async function getArcadeLeaderboard(scope: ArcadeScope, period: ArcadePeriod): Promise<ArcadeBoard> {
-  // The generated database types predate this migration.
-  type ArcadeRpc = (name: 'arcade_leaderboard', args: Record<string, string>) => PromiseLike<{
-    data: ArcadeBoard | null; error: { code: string } | null;
-  }>;
   try {
     const { data, error } = await withTimeout(
-      (supabase.rpc as unknown as ArcadeRpc)('arcade_leaderboard', {
+      supabase.rpc('arcade_leaderboard', {
         p_club_id: scope.clubId, p_game_key: scope.gameKey, p_ruleset_version: scope.rulesetVersion, p_period: period,
       }), QUERY_TIMEOUT_MS, 'Arcade leaderboard',
     );
     if (error?.code === '42501') throw new ArcadeError('not_eligible', 'This club leaderboard is unavailable.', false);
     if (error || !data) throw unavailable();
-    return data;
+    // The RPC returns a versioned JSON payload; its complete shape is shared with the verifier.
+    return data as unknown as ArcadeBoard;
   } catch (error) {
     if (error instanceof ArcadeError) throw error;
     throw unavailable();
