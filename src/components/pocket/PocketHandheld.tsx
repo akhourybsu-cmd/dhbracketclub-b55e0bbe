@@ -1,4 +1,4 @@
-import { useRef, type MouseEvent, type ReactNode } from "react";
+import { useRef, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Maximize, Minimize, Power } from "lucide-react";
 import { useMesomonFullscreen } from "@/lib/mesomon/useMesomonFullscreen";
@@ -57,14 +57,15 @@ export function PocketDevice({ children, onClose, fullscreenKey = false }: {
 type Hold = {
   direction: PocketDirection | null;
   start: (direction: PocketDirection) => void;
-  stop: () => void;
+  stop: (released?: boolean) => void;
 };
 
-export function PocketDpad({ onDirection, hold, disabled = false, browseLabel = "Browse cartridges" }: {
+export function PocketDpad({ onDirection, hold, disabled = false, browseLabel = "Browse cartridges", directionLabels }: {
   onDirection: (direction: PocketDirection) => void;
   /** Field movement can repeat while a finger is held and change direction as it slides. */
   hold?: Hold;
   browseLabel?: string;
+  directionLabels?: Partial<Record<PocketDirection, string>>;
   disabled?: boolean;
 }) {
   return (
@@ -86,15 +87,15 @@ export function PocketDpad({ onDirection, hold, disabled = false, browseLabel = 
         else hold.start(dy > 0 ? "down" : "up");
       })}
       onPointerUp={hold && (event => {
-        hold.stop();
+        hold.stop(true);
         if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
       })}
-      onPointerCancel={hold?.stop} onLostPointerCapture={hold?.stop}>
+      onPointerCancel={hold && (() => hold.stop())} onLostPointerCapture={hold && (() => hold.stop())}>
       {directions.map(direction => {
         const Icon = arrows[direction];
         return (
           <button type="button" key={direction} className={`mm-direction mm-${direction}`}
-            data-mm-action={direction} aria-label={`${hold ? "Move" : "Browse"} ${direction}`}
+            data-mm-action={direction} aria-label={directionLabels?.[direction] ?? `${hold ? "Move" : "Browse"} ${direction}`}
             aria-pressed={hold ? hold.direction === direction : undefined} disabled={disabled}
             onClick={event => { if (!hold || event.detail === 0) onDirection(direction); }}>
             <Icon size={22} aria-hidden="true" />
@@ -106,7 +107,7 @@ export function PocketDpad({ onDirection, hold, disabled = false, browseLabel = 
   );
 }
 
-export function PocketActionKeys({ onConfirm, onBack, confirmLabel, backLabel, confirmCaption, backCaption = "BACK", disabled = false }: {
+export function PocketActionKeys({ onConfirm, onBack, confirmLabel, backLabel, confirmCaption, backCaption = "BACK", disabled = false, fireOnPointerDown = false }: {
   onConfirm: (event: MouseEvent<HTMLButtonElement>) => void;
   onBack: (event: MouseEvent<HTMLButtonElement>) => void;
   confirmLabel: string;
@@ -114,13 +115,26 @@ export function PocketActionKeys({ onConfirm, onBack, confirmLabel, backLabel, c
   confirmCaption: string;
   backCaption?: string;
   disabled?: boolean;
+  fireOnPointerDown?: boolean;
 }) {
+  function press(action: typeof onConfirm) {
+    return {
+      onPointerDown: fireOnPointerDown ? (event: PointerEvent<HTMLButtonElement>) => {
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        event.preventDefault();
+        action(event);
+      } : undefined,
+      onClick: (event: MouseEvent<HTMLButtonElement>) => {
+        if (!fireOnPointerDown || event.detail === 0) action(event);
+      },
+    };
+  }
   return (
     <div className="mm-ab">
       <button type="button" className="mm-b" data-mm-action="cancel" aria-label={`B — ${backLabel}`}
-        onClick={onBack}>B</button>
+        {...press(onBack)}>B</button>
       <button type="button" className="mm-a" data-mm-action="confirm" aria-label={`A — ${confirmLabel}`}
-        onClick={onConfirm} disabled={disabled}>A</button>
+        {...press(onConfirm)} disabled={disabled}>A</button>
       <span aria-hidden="true">{backCaption}</span><span aria-hidden="true">{confirmCaption}</span>
     </div>
   );

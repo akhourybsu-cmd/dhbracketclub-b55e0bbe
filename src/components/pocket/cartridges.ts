@@ -43,6 +43,14 @@ export const POCKET_CARTRIDGES: readonly PocketCartridge[] = [
     arcade: RIFTWATCH,
     load: () => import('@/pages/RiftwatchPage'),
   },
+  {
+    id: 'dead-air',
+    assetSlug: 'dead-air',
+    title: 'Dead Air',
+    edition: 'Camera Two',
+    labelArtwork: '/games/dead-air/cover.webp',
+    load: () => import('@/games/dead-air/DeadAirPocket'),
+  },
 ];
 
 export function hasPocketCartridges(installed: ReadonlySet<string>) {

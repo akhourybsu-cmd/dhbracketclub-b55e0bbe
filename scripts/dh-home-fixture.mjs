@@ -1,12 +1,14 @@
 // Isolated source data and peripheral hooks. Production Dashboard orchestration,
 // Home queries, shared shell, progression, composer and dialogs remain real.
-export async function installHomeFixture(page, { mesomon = false } = {}) {
+export async function installHomeFixture(page, { mesomon = false, pocket } = {}) {
+  const userId = pocket?.userId ?? (mesomon ? "11111111-1111-4111-8111-111111111111" : "member");
+  const clubId = pocket?.clubId ?? (mesomon ? "22222222-2222-4222-8222-222222222222" : "club");
   await page.route("**/*", (route) =>
     new URL(route.request().url()).hostname === "127.0.0.1"
       ? route.continue()
       : route.abort(),
   );
-  await page.addInitScript((withMesomon) => {
+  await page.addInitScript(({ mesomon: withMesomon, pocket: pocketFixture, clubId }) => {
     const scenario =
       new URLSearchParams(location.search).get("scenario") || "full";
     const slugs =
@@ -27,6 +29,23 @@ export async function installHomeFixture(page, { mesomon = false } = {}) {
               "rune-delve",
             ];
     if (withMesomon && scenario === "full") slugs.push("mesomon");
+    if (pocketFixture?.riftwatch) slugs.push("riftwatch");
+    if (pocketFixture?.deadAir && pocketFixture.deadAir !== "available") slugs.push("dead-air");
+    const platformSlugs = pocketFixture && !slugs.includes("dead-air") ? [...slugs, "dead-air"] : slugs;
+    const title = { mesomon: "Mesomon", riftwatch: "Riftwatch", "dead-air": "Dead Air" };
+    const platformAssets = platformSlugs.map((slug, sort_order) => ({
+      id: slug, slug, name: title[slug] ?? slug, sort_order,
+      category: "games", placement_area: "games", icon_name: "BookOpen",
+      short_description: slug === "dead-air" ? "Play the Camera Two opening in DH Pocket." : slug,
+      requires_configuration: false, is_active: true,
+    }));
+    const installKey = "pocket-qa-assets:" + clubId;
+    const installed = slugs.map((slug, sort_order) => ({
+      id: slug, sort_order, club_id: clubId, asset_id: slug,
+      enabled: slug !== "dead-air" || pocketFixture.deadAir !== "disabled",
+      visible_to_members: slug !== "dead-air" || pocketFixture.deadAir !== "hidden",
+      asset: pocketFixture ? platformAssets[sort_order] : { id: slug, slug, name: slug },
+    }));
     window.homeQa = {
       scenario,
       queries: [],
@@ -35,28 +54,25 @@ export async function installHomeFixture(page, { mesomon = false } = {}) {
       widgetsMounted: 0,
       failTables: [],
       failProgress: false,
-      assets: slugs.map((slug, index) => ({
-        id: slug,
-        sort_order: index,
-        enabled: true,
-        visible_to_members: true,
-        asset: { id: slug, slug, name: slug },
-      })),
+      pocket: pocketFixture,
+      platformAssets,
+      installKey,
+      assets: (pocketFixture && JSON.parse(sessionStorage.getItem(installKey))) || installed,
     };
-  }, mesomon);
+  }, { mesomon, pocket, clubId });
   const stub = (path, body) =>
     page.route("**/" + path + "*", (route) =>
       route.fulfill({ contentType: "text/javascript", body }),
     );
   await stub(
     "src/contexts/AuthContext.tsx",
-    `const user={id:'${mesomon ? "11111111-1111-4111-8111-111111111111" : "member"}',user_metadata:{display_name:'Alex'}};export const useAuth=()=>({user,loading:false,signOut:async()=>{}});export const AuthProvider=({children})=>children;`,
+    `const user={id:${JSON.stringify(userId)},user_metadata:{display_name:'Alex'}};export const useAuth=()=>({user,loading:false,signOut:async()=>{}});export const AuthProvider=({children})=>children;`,
   );
   await stub(
     "src/contexts/ClubContext.tsx",
-    `const club={id:'${mesomon ? "22222222-2222-4222-8222-222222222222" : "club"}',name:'Dry My Horse',accent_color:'152 72% 46%'};export const useClub=()=>({club,loading:false,isClubAdmin:false,isAppAdmin:false,isPlatformOwner:false});export const ClubProvider=({children})=>children;`,
+    `const club={id:${JSON.stringify(clubId)},name:'Dry My Horse',accent_color:'152 72% 46%'};export const useClub=()=>({club,loading:false,isClubAdmin:${Boolean(pocket?.admin)},isAppAdmin:false,isPlatformOwner:false});export const ClubProvider=({children})=>children;`,
   );
-  await stub(
+  if (!pocket) await stub(
     "src/hooks/useClubAssets.ts",
     `import {NAV_ASSET_SLUGS} from '/src/types/assets.ts';const assets=window.homeQa.assets;const has=slug=>assets.some(a=>a.asset.slug===slug);const paths=list=>list.filter(p=>!NAV_ASSET_SLUGS[p]||has(NAV_ASSET_SLUGS[p]));export const useClubAssets=()=>({installedAssets:assets,allAssets:[],loading:false,isInstalled:has,isVisible:has,filterNavPaths:paths});`,
   );
@@ -112,6 +128,7 @@ export async function installHomeFixture(page, { mesomon = false } = {}) {
     const progress=qa.scenario==='empty'?{score:0,unlocked:0,club_rank:1,goals:[]}:{score:1240,unlocked:34,club_rank:2,goals:[goal,{...goal,key:'active_days',category:'club',title:'Club Regular',value:5,target:7,tier:2,progress:4/6,tracked:false}]};
     const drops=[{id:'drop',club_id:'club',user_id:'jordan',title:'Saturday plans, sorted.',note:'A great read to get the weekend going.',url:'https://example.com/read',find_date:date.slice(0,10),kind:'article',image_path:null,tags:[],reactions:[],comments:[],created_at:date,updated_at:date,profiles:{id:'jordan',display_name:'Jordan',avatar_url:null}}];
     function data(table,filters,single){
+      if(table==='platform_assets' && qa.pocket)return qa.platformAssets;
       if(table==='profiles')return {display_name:'Alex',avatar_url:null};
       if(table==='drafts')return qa.scenario==='resume'?[]:[{id:'draft',topic:'All-time movie villains',status:'in_progress',num_rounds:5,current_pick_user_id:'stale',current_pick_number:1,current_round:1}];
       if(table==='draft_participants')return [{draft_id:'draft',user_id:'member',pick_order:1},{draft_id:'draft',user_id:'sam',pick_order:2}];
@@ -130,6 +147,24 @@ export async function installHomeFixture(page, { mesomon = false } = {}) {
     function from(table){
       ${mesomon ? "if(table==='mesomon_save_slots')return saves.from(table);" : ""}
       if(table==='notifications')return inbox.from(table);
+      if(table==='club_installed_assets' && qa.pocket){
+        let club, pending;
+        const builder={
+          eq:(key,value)=>{if(key==='club_id')club=value;return builder;},
+          select:()=>builder,order:()=>builder,single:()=>builder,
+          insert:row=>{pending=row;return builder;},
+          then:(resolve,reject)=>Promise.resolve().then(()=>{
+            if(!pending)return {data:qa.assets.filter(row=>row.club_id===club),error:null};
+            const asset=qa.platformAssets.find(asset=>asset.id===pending.asset_id);
+            if(!qa.pocket.admin||!asset)return {data:null,error:{message:'Install forbidden'}};
+            const record={...pending,id:asset.id,asset,sort_order:asset.sort_order};
+            qa.writes.push(table);qa.assets.push(record);
+            sessionStorage.setItem(qa.installKey,JSON.stringify(qa.assets));
+            return {data:record,error:null};
+          }).then(resolve,reject),
+        };
+        return builder;
+      }
       const filters=[],request={table,filters};qa.queries.push(request);let single=false;
       const builder={select:columns=>{request.columns=columns;return builder;},eq:(key,value)=>{filters.push({key,value});return builder;},in:()=>builder,gte:()=>builder,lte:()=>builder,order:()=>builder,limit:()=>builder,abortSignal:()=>builder,is:()=>builder,contains:()=>builder,or:()=>builder,
         maybeSingle:()=>{single=true;return builder;},single:()=>{single=true;return builder;},
