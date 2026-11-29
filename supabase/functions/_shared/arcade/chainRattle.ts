@@ -34,6 +34,20 @@ export const CHAIN_TUNING = Object.freeze({
 });
 /** Aim in whole clockwise degrees from screen-right, power percent, left/right late fade. */
 export type ChainShot = readonly [number, number, -1 | 1];
+
+/** Optional Practice handling. Ranked shots always use the released Standard flight. */
+export type ChainFlightProfile = 'standard' | 'touch' | 'hook';
+const practiceFade = { standard: 1, touch: 0.45, hook: 2.1 } as const;
+export function chainFadeMultiplier(profile: ChainFlightProfile = 'standard'): number {
+  return practiceFade[profile];
+}
+
+/** Relative visual cue, prior to the late-flight ramp and the player's bend direction. */
+export function chainFadeStrength(power: number, profile: ChainFlightProfile = 'standard'): number {
+  const strength = Math.max(0, Math.min(100, power)) / 100;
+  return strength * strength * chainFadeMultiplier(profile);
+}
+
 export interface ChainFrame extends ChainPoint {
   z: number;
 }
@@ -102,11 +116,13 @@ export function simulateChainShot(
   lie: ChainPoint,
   command: ChainShot,
   recordFrames = true,
+  profile: ChainFlightProfile = 'standard',
 ): ChainFlight {
   if (!isChainShot(command)) throw new Error('Invalid throw command');
   const [aim, power, bend] = command;
   const t = CHAIN_TUNING,
     strength = power / 100;
+  const fadeRate = t.fadeRate * strength * strength * chainFadeMultiplier(profile);
   let speed = t.launchSpeed + t.powerSpeed * strength;
   let heading = aim,
     lift = t.launchLift + t.powerLift * strength;
@@ -138,7 +154,7 @@ export function simulateChainShot(
     if (!skimming) {
       if (!deflected) {
         const fade = Math.max(0, (tick / airtime - t.fadeStarts) / (1 - t.fadeStarts));
-        heading += bend * t.fadeRate * strength * strength * fade;
+        heading += bend * fadeRate * fade;
         const degree = ((Math.round(heading) % 360) + 360) % 360;
         const windFactor = t.windScale * strength * Math.min(1, tick / 12);
         vx = q(speed * cosine[degree] + hole.wind.x * windFactor);
@@ -271,10 +287,11 @@ export function playChainShot(
   run: ChainRun,
   command: ChainShot,
   recordFrames = true,
+  profile: ChainFlightProfile = 'standard',
 ): { state: ChainRun; flight: ChainFlight } {
   if (run.terminal || run.throwsLeft <= 0) throw new Error('Run has ended');
   const hole = getChainHole(run.seed, run.holeIndex);
-  const flight = simulateChainShot(hole, run.lie, command, recordFrames);
+  const flight = simulateChainShot(hole, run.lie, command, recordFrames, profile);
   const scored = flight.outcome === 'basket';
   const throwsLeft = run.throwsLeft - 1 + (scored ? CHAIN_TUNING.catchReward : 0);
   const holeIndex = run.holeIndex + Number(scored);
@@ -299,8 +316,9 @@ export function replayChainShots(
   seed: string,
   commands: readonly ChainShot[],
   startHole = 0,
+  profile: ChainFlightProfile = 'standard',
 ): ChainRun {
   let state = initialChainRun(seed, startHole);
-  for (const command of commands) state = playChainShot(state, command, false).state;
+  for (const command of commands) state = playChainShot(state, command, false, profile).state;
   return state;
 }

@@ -21,6 +21,7 @@ export async function createChainBrowserBackend(vite) {
     await initializeArcadeDb(db);
     await db.exec(await readMigration('20261130120000_chain_rattle_asset.sql'));
     await db.exec(await readMigration('20261130121000_arcade_daily_courses.sql'));
+    await db.exec(await readMigration('20261130122000_chain_rattle_collection.sql'));
     await db.query('insert into auth.users values ($1), ($2)', [PLAYER, RIVAL]);
     await db.query('insert into profiles(id,display_name) values ($1,$3), ($2,$4)', [
       PLAYER,
@@ -87,5 +88,10 @@ export async function createChainBrowserBackend(vite) {
     assert.equal(run.result.baskets, 0);
     return { ticket, first: shots[0] };
   }
-  return { close: () => db.close(), traffic, request, rivalRound, physics };
+  async function collection(member, args) {
+    assert.ok(member === PLAYER || member === RIVAL);
+    assert.deepEqual(Object.keys(args), ['p_club_id']);
+    return arcadeRpc(db, 'authenticated', member, 'arcade_chain_collection', args);
+  }
+  return { close: () => db.close(), traffic, request, rivalRound, collection, physics };
 }

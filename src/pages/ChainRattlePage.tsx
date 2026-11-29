@@ -10,6 +10,7 @@ import type { PocketGameProps } from '@/components/pocket/cartridges';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
 import { ArcadeError } from '@/lib/arcade/client';
+import { getChainDisc, useChainCollection, type ChainDisc } from '@/lib/arcade/chainDiscs';
 import { ChainRattleBoard, ChainReceiptSummary } from '@/components/arcade/ChainRattleBoard';
 import {
   appendChainShot,
@@ -22,6 +23,7 @@ import {
   recordPracticeBest,
   rememberLastPracticeTee,
   retryPendingChainSaves,
+  savedFlightProfile,
   settleDaily,
   startDaily,
   startPractice,
@@ -41,6 +43,7 @@ import {
   type ChainShot,
 } from '../../supabase/functions/_shared/arcade/chainRattle';
 import { ChainCourseView } from '@/components/pocket/chain-rattle/ChainCourseView';
+import { ChainDiscArt, ChainDiscBag } from '@/components/pocket/chain-rattle/ChainDiscBag';
 import {
   ChainFlightView,
   type ChainPlayback,
@@ -59,10 +62,11 @@ type Screen =
   | 'result'
   | 'replay'
   | 'board'
+  | 'bag'
   | 'settings'
   | 'controls'
   | 'abandon';
-type Panel = 'board' | 'settings' | 'controls';
+type Panel = 'board' | 'bag' | 'settings' | 'controls';
 const fieldScreens = new Set<Screen>(['aiming', 'flying', 'landing', 'replay']);
 const outcomeLabel = {
   basket: 'In the chains!',
@@ -81,9 +85,10 @@ function message(error: unknown) {
 function restoreRound(save: ChainSave): { state: ChainRun; last: ChainPlayback | null } {
   const shot = save.shots.at(-1);
   if (!shot) return { state: initialChainRun(save.seed, save.startHole), last: null };
-  const before = replayChainShots(save.seed, save.shots.slice(0, -1), save.startHole);
+  const profile = savedFlightProfile(save);
+  const before = replayChainShots(save.seed, save.shots.slice(0, -1), save.startHole, profile);
   const hole = getChainHole(save.seed, before.holeIndex);
-  const { state, flight } = playChainShot(before, shot);
+  const { state, flight } = playChainShot(before, shot, true, profile);
   return {
     state,
     last: {
@@ -127,6 +132,8 @@ export default function ChainRattlePage({ onExitPocketGame }: PocketGameProps) {
 function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
   const device = useContext(PocketDeviceContext);
   const { prefs, setPreference, cue } = useChainFeedback();
+  const collection = useChainCollection(owner);
+  const [awards, setAwards] = useState<ChainDisc[]>([]);
   const [screen, setScreen] = useState<Screen>('title');
   const [daily, setDaily] = useState(() => readChainSave(owner, 'daily'));
   const [practice, setPractice] = useState(() => readChainSave(owner, 'practice'));
@@ -190,6 +197,10 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
     setRun(state);
     setVerify('idle');
     setNotice('');
+    setAwards([]);
+    if (next.mode === 'practice' && state.baskets > 0) {
+      collection.recordPractice(state.baskets, state.aces);
+    }
     lastFlight.current = last;
     setPlayback(last);
     guide.current = next.mode === 'practice' && next.seed === ORCHARD_SEED && next.startHole === 0;
@@ -224,7 +235,7 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
   }
   function practiceTee(seed: string, index = 0) {
     try {
-      enter(startPractice(owner, seed, index));
+      enter(startPractice(owner, seed, index, collection.equipped));
     } catch (error) {
       setNotice(message(error));
     }
@@ -240,6 +251,23 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
         store(next);
         setVerify('idle');
         setNotice('');
+      }
+      if (live.current) {
+        const known =
+          !collection.loading && !collection.syncError
+            ? new Set(collection.items.filter((item) => item.earned).map((item) => item.disc.id))
+            : null;
+        void collection
+          .refresh()
+          .then((items) => {
+            if (known && live.current && activeId.current === record.id) {
+              const earned = items.filter((item) => item.earned && !known.has(item.disc.id));
+              if (earned.length) setAwards(earned.map((item) => item.disc));
+            }
+          })
+          .catch(() => {
+            /* The verified round is saved. The bag offers a sync retry. */
+          });
       }
     } catch (error) {
       if (live.current && activeId.current === record.id) {
@@ -273,7 +301,7 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
     if (actionLock.current || !save || !run || screen !== 'aiming' || run.terminal) return;
     actionLock.current = true;
     try {
-      const resolved = playChainShot(run, shot);
+      const resolved = playChainShot(run, shot, true, savedFlightProfile(save));
       const record = appendChainShot(owner, save, shot);
       const flight = {
         hole: getChainHole(run.seed, run.holeIndex),
@@ -289,6 +317,11 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
       setPlayback(flight);
       setNotice('');
       setScreen('flying');
+      setAwards(
+        record.mode === 'practice' && resolved.flight.outcome === 'basket'
+          ? collection.recordPractice(resolved.state.baskets, resolved.state.aces)
+          : [],
+      );
       if (resolved.state.terminal) {
         const tee = { seed: run.seed, holeIndex: run.holeIndex };
         setLastTee(tee);
@@ -407,7 +440,7 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
       setScreen(pausedFrom.current);
       return;
     }
-    if (screen === 'controls' || screen === 'board' || screen === 'settings') {
+    if (screen === 'controls' || screen === 'board' || screen === 'settings' || screen === 'bag') {
       setScreen(origin.current);
       return;
     }
@@ -508,16 +541,30 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
   const commands = useRef({ navigate, select, pause });
   commands.current = { navigate, select, pause };
   useEffect(() => {
-    const first = fieldScreens.has(screen) ? null : (choices()[0] ?? null);
+    const buttons = fieldScreens.has(screen) ? [] : choices();
+    const first =
+      buttons.find((button) => button.hasAttribute('data-chain-default-choice')) ??
+      buttons[0] ??
+      null;
     focusedChoice.current = first;
     first?.focus({ preventScroll: true });
   }, [screen]);
   const { clubId, userId } = owner;
+  const refreshBag = useRef(collection.refresh);
+  refreshBag.current = collection.refresh;
   useEffect(() => {
-    if (online)
-      void retryPendingChainSaves({ clubId, userId }).catch(() => {
-        /* Leave the original ticket queued. */
+    if (!online) return;
+    let mounted = true;
+    void retryPendingChainSaves({ clubId, userId })
+      .then((count) => {
+        if (count && mounted) return refreshBag.current();
+      })
+      .catch(() => {
+        /* Outstanding runs and the bag can each be retried. */
       });
+    return () => {
+      mounted = false;
+    };
   }, [online, clubId, userId]);
   useEffect(() => {
     if (screen !== 'result' && screen !== 'title') return;
@@ -639,9 +686,36 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
       </button>
     </header>
   );
+  function openBag() {
+    setAwards([]);
+    panel('bag');
+  }
+  const awardNames = awards.map((disc) => disc.name).join(' + ');
+  const awardCard = awards.length > 0 && (
+    <button
+      type="button"
+      className="cr-earned-disc"
+      onClick={openBag}
+      aria-label={`Open disc bag: ${awardNames} earned`}
+    >
+      <ChainDiscArt disc={awards[0]} />
+      <span role="status">
+        <small>{awards.length === 1 ? 'Disc earned' : 'Discs earned'}</small>
+        <strong>{awardNames}</strong>
+      </span>
+      <ArrowRight size={14} aria-hidden="true" />
+    </button>
+  );
   const field = fieldScreens.has(screen);
   const aiming = screen === 'aiming';
-  const bend = (screen === 'replay' ? playback?.shot[2] : controls.bend) ?? 1;
+  const bend = aiming ? controls.bend : (playback?.shot[2] ?? controls.bend);
+  const leaderReplay = screen === 'replay' && playback?.leader;
+  const activeDisc = leaderReplay
+    ? getChainDisc()
+    : save?.mode === 'practice'
+      ? getChainDisc(save.practiceDisc?.id)
+      : collection.equipped;
+  const profile = save && !leaderReplay ? savedFlightProfile(save) : 'standard';
   const describedThrow = aiming ? lastFlight.current : playback;
   const finishedShot = describedThrow?.flight;
   const landingLabel =
@@ -677,6 +751,8 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
       data-chain-screen={screen}
       data-chain-aim={controls.aim}
       data-chain-bend={bend}
+      data-chain-disc={field ? activeDisc.id : undefined}
+      data-chain-profile={field ? profile : undefined}
       data-chain-power={controls.power ?? 0}
       data-chain-throws={throwCount}
       data-chain-baskets={basketCount}
@@ -719,7 +795,10 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
                 false,
                 waiting,
               )}
-              {action('Standings', () => panel('board'), false, waiting)}
+              <div className="cr-club-links">
+                {action('Disc bag', openBag, false, waiting)}
+                {action('Standings', () => panel('board'), false, waiting)}
+              </div>
               <div className="cr-links">
                 {daily?.receipt && <button onClick={() => enter(daily)}>Last result</button>}
                 <button onClick={() => panel('controls')}>Controls</button>
@@ -734,6 +813,7 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
             </div>
           </section>
         )}
+        {screen === 'bag' && <ChainDiscBag collection={collection} onBack={back} />}
         {screen === 'practice' && (
           <section className="cr-panel">
             {head('Practice')}
@@ -746,7 +826,11 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
                 action(`Last tee · ${getChainHole(lastTee.seed, lastTee.holeIndex).name}`, () =>
                   practiceTee(lastTee.seed, lastTee.holeIndex),
                 )}
-              <p>Five throws. Sink a basket to earn two more.</p>
+              <button className="cr-kit-link" onClick={openBag}>
+                <span>Next round</span>
+                <strong>{collection.equipped.name}</strong>
+                <ArrowRight size={14} />
+              </button>
               {best && (
                 <p className="cr-statline">
                   Local best{' '}
@@ -787,6 +871,9 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
                     lie={run.lie}
                     aimDegrees={controls.aim}
                     bend={controls.bend}
+                    power={controls.power ?? undefined}
+                    disc={activeDisc}
+                    profile={profile}
                     reducedMotion={prefs.reducedMotion}
                     showAim
                   />
@@ -795,6 +882,8 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
                     <ChainFlightView
                       key={`${save?.id}-${run.shots}-${screen === 'replay' ? 'watch' : 'play'}`}
                       playback={playback}
+                      disc={activeDisc}
+                      profile={profile}
                       settled={screen === 'landing' || (screen === 'replay' && replayFinished)}
                       reducedMotion={prefs.reducedMotion}
                       onLand={onLanding}
@@ -823,13 +912,26 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
                   </div>
                 )}
               </div>
+              {(screen === 'landing' || (aiming && controls.power === null)) && awardCard}
             </div>
             <div className="cr-field-footer">
               <div className="cr-weather">
                 <span>
                   <Wind size={13} /> {windLabel(displayedHole.wind.x, displayedHole.wind.y)}
                 </span>
-                <span>{bend === -1 ? '↶ Left bend' : '↷ Right bend'}</span>
+                {aiming ? (
+                  <button
+                    type="button"
+                    className="cr-bend-switch"
+                    disabled={controls.power !== null}
+                    aria-label={`${bend === -1 ? 'Left' : 'Right'} bend. Switch to ${bend === -1 ? 'right' : 'left'} bend`}
+                    onClick={controls.flip}
+                  >
+                    {bend === -1 ? '↶ Left bend' : '↷ Right bend'}
+                  </button>
+                ) : (
+                  <span>{bend === -1 ? '↶ Left bend' : '↷ Right bend'}</span>
+                )}
                 {aiming && (
                   <span className="sr-only">Aim {controls.aim} degrees clockwise from east.</span>
                 )}
@@ -892,6 +994,7 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
             {head('Paused')}
             <div className="cr-menu">
               {action('Resume', () => setScreen(pausedFrom.current), true)}
+              {action('Disc bag', openBag)}
               {action('Settings', () => panel('settings'))}
               {action('Controls', () => panel('controls'))}
               {action('Save & eject', eject)}
@@ -987,11 +1090,13 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
                     : 'Hold for power. Release to throw.'}
                 </dd>
                 <dt>B / X</dt>
-                <dd>Switch bend, or cancel a charge.</dd>
+                <dd>Choose a left or right finish. While charging, cancel the throw.</dd>
                 <dt>MENU</dt>
                 <dd>Pause. Escape works too.</dd>
               </dl>
-              <p>Start with five throws. Every basket earns two. Sink the first shot for an ace.</p>
+              <p>
+                Putts fly nearly straight. A hard drive bends late. Every basket earns two throws.
+              </p>
               {action('Got it', back, true)}
             </div>
           </section>
@@ -1076,6 +1181,7 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
                 false,
                 waiting,
               )}
+              {awardCard || action('Disc bag', openBag)}
               {save.mode === 'daily' && (
                 <button className="cr-text-link" onClick={() => panel('board')}>
                   Daily standings

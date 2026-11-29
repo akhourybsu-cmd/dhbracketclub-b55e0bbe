@@ -21,6 +21,7 @@ import {
   recordPracticeBest,
   rememberLastPracticeTee,
   retryPendingChainSaves,
+  savedFlightProfile,
   settleDaily,
   startDaily,
   startPractice,
@@ -124,6 +125,19 @@ describe('Chain Rattle client', () => {
     });
     expect(() => appendChainShot(owner, save, shot)).toThrow(/storage/i);
     expect(readChainSave(owner, 'practice')?.shots).toEqual([]);
+  });
+
+  it('reopens the Practice disc used at the first tee and preserves the original flight for old and ranked recordings', () => {
+    const legacy = startPractice(owner, 'orchard-practice');
+    expect(savedFlightProfile(readChainSave(owner, 'practice')!)).toBe('standard');
+    const bagChoice = { id: 'windfall', profile: 'touch' } as const;
+    const next = startPractice(owner, 'orchard-practice', 0, bagChoice);
+    appendChainShot(owner, next, [325, 79, 1]);
+    const resumed = readChainSave(owner, 'practice')!;
+    expect(resumed.practiceDisc).toEqual(bagChoice);
+    expect(savedFlightProfile(resumed)).toBe('touch');
+    expect(savedFlightProfile({ ...resumed, mode: 'daily' })).toBe('standard');
+    expect(legacy.practiceDisc).toBeUndefined();
   });
 
   it('retries identical lost batches and accepts a single verified receipt', async () => {

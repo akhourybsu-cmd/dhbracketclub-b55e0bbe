@@ -2,10 +2,13 @@ import { act, cleanup, render, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   authoredChainHole,
+  simulateChainShot,
   type ChainFlight,
 } from '../../supabase/functions/_shared/arcade/chainRattle';
 import * as pixels from '@/components/pocket/chain-rattle/coursePixels';
 import { ChainCourseView } from '@/components/pocket/chain-rattle/ChainCourseView';
+import { ChainFlightView } from '@/components/pocket/chain-rattle/ChainFlightView';
+import { CHAIN_DISCS, STARTER_DISC } from '@/lib/arcade/chainDiscs';
 import { useChainFeedback } from '@/components/pocket/chain-rattle/useChainFeedback';
 
 function brush() {
@@ -54,10 +57,10 @@ describe('Chain Rattle park art', () => {
     const hole = authoredChainHole('orchard', 0, 0);
     const view = render(<ChainCourseView hole={hole} lie={hole.tee} aimDegrees={324} bend={-1} />);
     expect(view.getByRole('img', { name: /orchard disc golf course/i })).toBeInTheDocument();
-    expect(arrow).toHaveBeenLastCalledWith(g, hole.tee, 324, -1);
+    expect(arrow).toHaveBeenLastCalledWith(g, hole.tee, 324, -1, 'standard', null);
     view.rerender(<ChainCourseView hole={{ ...hole }} lie={hole.tee} aimDegrees={328} bend={1} />);
     expect(ground).toHaveBeenCalledTimes(1);
-    expect(arrow).toHaveBeenLastCalledWith(g, hole.tee, 328, 1);
+    expect(arrow).toHaveBeenLastCalledWith(g, hole.tee, 328, 1, 'standard', null);
     const off = { x: 200, y: 18, z: 0 };
     const flight: ChainFlight = {
       frames: [{ ...hole.tee, z: 2 }, off],
@@ -70,8 +73,96 @@ describe('Chain Rattle park art', () => {
       <ChainCourseView hole={hole} lie={hole.tee} flight={flight} frame={1} reducedMotion />,
     );
     expect(arrow).toHaveBeenCalledTimes(2);
-    expect(resting).toHaveBeenLastCalledWith(g, { x: 156, y: 18 }, 0, true);
+    expect(resting).toHaveBeenLastCalledWith(g, { x: 156, y: 18 }, 0, true, STARTER_DISC);
     expect(flight.landing).toEqual(off);
+  });
+
+  it('turns the guide and real late flight to the same side at every heading', () => {
+    const lie = { x: 80, y: 64 };
+    const clear = {
+      ...authoredChainHole('orchard', 0, 0),
+      tee: lie,
+      basket: { x: 3, y: 3 },
+      obstacles: [],
+      patches: [],
+      wind: { x: 0, y: 0 },
+    };
+    for (const heading of [0, 45, 90, 135, 180, 225, 270, 315]) {
+      const radians = (heading * Math.PI) / 180;
+      const sideways = (x: number, y: number) =>
+        Math.cos(radians) * (y - lie.y) - Math.sin(radians) * (x - lie.x);
+      for (const side of [-1, 1] as const) {
+        const guide = pixels.aimGuide(lie, heading, side, 'standard', 80);
+        for (const dash of guide.dashes) {
+          for (const mark of dash) expect(sideways(...mark)).toBeCloseTo(0, 4);
+        }
+        expect(sideways(...guide.arc[0])).toBeCloseTo(0, 4);
+        expect(Math.sign(sideways(...guide.tip))).toBe(side);
+        expect(Math.hypot(guide.tip[0] - lie.x, guide.tip[1] - lie.y)).toBeLessThan(31);
+        for (const profile of ['standard', 'touch', 'hook'] as const) {
+          const flight = simulateChainShot(clear, lie, [heading, 80, side], true, profile);
+          expect(Math.sign(sideways(flight.landing.x, flight.landing.y))).toBe(side);
+        }
+        // Both wings sit behind the tangent at the tip, including on diagonals.
+        const last = guide.arc[guide.arc.length - 2];
+        for (const wing of guide.wings) {
+          const along =
+            (wing[0] - guide.tip[0]) * (guide.tip[0] - last[0]) +
+            (wing[1] - guide.tip[1]) * (guide.tip[1] - last[1]);
+          expect(along).toBeLessThan(0);
+        }
+      }
+    }
+    const offset = (profile: 'standard' | 'hook' | 'touch', power: number) =>
+      pixels.aimGuide(lie, 0, 1, profile, power).tip[1] - lie.y;
+    expect(offset('touch', 90)).toBeLessThan(offset('standard', 90));
+    expect(offset('standard', 90)).toBeLessThan(offset('hook', 90));
+    expect(offset('hook', 10)).toBeLessThan(offset('touch', 90));
+  });
+
+  it('distinguishes every disc by its stamped silhouette, besides the flight plate and rim colors', () => {
+    const silhouettes = new Set<string>();
+    for (const disc of CHAIN_DISCS) {
+      const g = brush();
+      const marks: string[] = [],
+        colors = new Set<unknown>();
+      vi.mocked(g.fillRect).mockImplementation((x, y, w, h) => {
+        colors.add(g.fillStyle);
+        if (g.fillStyle === disc.ink) marks.push([x, y, w, h].join(','));
+      });
+      pixels.paintDiscPlate(g, 20, 20, disc);
+      expect(colors).toContain(disc.face);
+      expect(colors).toContain(disc.rim);
+      expect(marks.length).toBeGreaterThan(4);
+      silhouettes.add(marks.join('/'));
+    }
+    expect(silhouettes.size).toBe(CHAIN_DISCS.length);
+  });
+
+  it('keeps the selected disc during its flight and always presents a leader replay with the standard issue', () => {
+    const g = brush();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(g);
+    const drawDisc = vi.spyOn(pixels, 'paintDisc');
+    const hole = authoredChainHole('orchard', 0, 0);
+    const special = CHAIN_DISCS.find((item) => item.id !== STARTER_DISC.id)!;
+    const shot = [340, 10, -1] as const;
+    const flight = simulateChainShot(hole, hole.tee, shot);
+    const playback = { hole, lie: hole.tee, shot, flight };
+    const props = {
+      playback,
+      disc: special,
+      profile: special.profile,
+      settled: true,
+      reducedMotion: true,
+      onLand: vi.fn(),
+      onEvent: vi.fn(),
+    };
+    const view = render(<ChainFlightView {...props} />);
+    expect(drawDisc.mock.lastCall?.[4]).toEqual(special);
+    expect(view.getByRole('img')).toHaveAttribute('data-disc', special.id);
+    view.rerender(<ChainFlightView {...props} playback={{ ...playback, leader: true }} />);
+    expect(drawDisc.mock.lastCall?.[4]).toEqual(STARTER_DISC);
+    expect(view.getByRole('img')).toHaveAttribute('data-flight-profile', 'standard');
   });
 
   it('projects low catches into the chain silhouette while an overhead shot clears its band', () => {

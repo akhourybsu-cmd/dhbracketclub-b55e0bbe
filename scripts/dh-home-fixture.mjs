@@ -181,6 +181,10 @@ export async function installHomeFixture(page, { mesomon = false, pocket } = {})
       }},` : ''}
       rpc:async(name,args)=>{
       qa.rpcs.push({name,args});
+      ${pocket?.chainRattle ? `if(name==='arcade_chain_collection'){
+        const res=await fetch('/__qa/chain-collection',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(args)});
+        return await res.json();
+      }` : ""}
       ${mesomon ? "if(name.startsWith('mesomon_'))return saves.rpc(name,args);" : ""}
       if(name==='dh_home_progress')return qa.failProgress?{data:null,error:{message:'Progress offline'}}:{data:progress,error:null};
       if(name==='dh_feats_summary')return {data:{score:progress.score,unlocked:progress.unlocked},error:null};

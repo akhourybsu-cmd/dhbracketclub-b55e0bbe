@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { STARTER_DISC, type ChainDisc } from '@/lib/arcade/chainDiscs';
 import { ChainCourseView } from './ChainCourseView';
 import type {
   ChainFlight,
+  ChainFlightProfile,
   ChainHole,
   ChainRun,
   ChainShot,
@@ -22,12 +24,16 @@ export function ChainFlightView({
   playback,
   settled,
   reducedMotion,
+  disc = STARTER_DISC,
+  profile = 'standard',
   onLand,
   onEvent,
 }: {
   playback: ChainPlayback;
   settled: boolean;
   reducedMotion: boolean;
+  disc?: ChainDisc;
+  profile?: ChainFlightProfile;
   onLand: () => void;
   onEvent: (kind: string) => void;
 }) {
@@ -59,6 +65,8 @@ export function ChainFlightView({
     <ChainCourseView
       hole={playback.hole}
       lie={playback.lie}
+      disc={playback.leader ? STARTER_DISC : disc}
+      profile={playback.leader ? 'standard' : profile}
       flight={flight}
       bend={playback.shot[2]}
       aimDegrees={playback.shot[0]}

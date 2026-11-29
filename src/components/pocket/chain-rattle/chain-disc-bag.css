@@ -1,0 +1,313 @@
+.cr-disc-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.cr-disc-bag {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--cr-night);
+  color: var(--cr-paper);
+}
+.cr-bag-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 7px 2px 11px;
+  min-height: 35px;
+  border-bottom: 1px solid var(--cr-line);
+  background: var(--cr-pine);
+}
+.cr-bag-header h2 {
+  flex: 1;
+  font-size: 17px;
+  font-weight: 800;
+  margin: 0;
+}
+.cr-bag-count {
+  font:
+    700 12px/1 ui-monospace,
+    monospace;
+  color: var(--cr-orange);
+}
+.cr-bag-header .cr-back,
+.cr-bag-sync button {
+  display: grid;
+  place-items: center;
+  min-height: 32px;
+  min-width: 35px;
+  border: 0;
+  color: var(--cr-muted);
+  background: transparent;
+}
+.cr-bag-body {
+  flex: 1;
+  min-height: 0;
+  padding: 8px;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.cr-disc-shelf {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding: 5px;
+  background: #263e33;
+  border: 1px solid #526c4e;
+  border-radius: 5px;
+  box-shadow:
+    inset 0 2px #142d25,
+    inset 0 -2px #7d7752;
+}
+.cr-disc-shelf .cr-disc-slot {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: center;
+  position: relative;
+  min-width: 0;
+  min-height: 51px;
+  height: clamp(53px, 14cqh, 85px);
+  padding: 1px 3px 4px;
+  color: var(--cr-paper);
+  border: 1px solid #4b6350;
+  background: #20382f;
+  border-radius: 3px;
+}
+.cr-disc-slot .cr-disc-art {
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  max-height: 61px;
+}
+.cr-disc-slot-name {
+  overflow: hidden;
+  text-align: center;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  font-size: clamp(10px, 3.2cqw, 13px);
+}
+.cr-disc-slot[data-owned='false'] .cr-disc-art {
+  opacity: 0.74;
+}
+.cr-disc-shelf .cr-disc-slot[aria-pressed='true'] {
+  border-color: #f0b16a;
+  background: #36503e;
+  box-shadow: inset 0 -2px #de9c59;
+}
+.cr-disc-badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  color: #f5d598;
+}
+.cr-disc-details {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: 8px 9px 9px;
+  border-left: 3px solid #cd985d;
+  background: #243f33;
+  color: var(--cr-paper);
+}
+.cr-disc-name {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 5px;
+}
+.cr-disc-name h3 {
+  margin: 0;
+  font-size: clamp(15px, 4cqw, 21px);
+  line-height: 1.12;
+  font-weight: 800;
+}
+.cr-disc-name > span {
+  color: #ffca88;
+  font:
+    700 10px/1.2 ui-monospace,
+    monospace;
+}
+.cr-disc-flight,
+.cr-disc-requirement,
+.cr-bag-footer p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.cr-disc-flight b {
+  color: #d1d5a4;
+  margin-right: 3px;
+}
+.cr-disc-requirement {
+  color: #d8dfc1;
+}
+.cr-disc-progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #f4d8a0;
+  font:
+    700 11px/1.2 ui-monospace,
+    monospace;
+}
+.cr-disc-progress progress {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 7px;
+  color: #e5ac64;
+  border: 1px solid #61775c;
+  background: #142e25;
+}
+.cr-disc-progress progress::-webkit-progress-bar {
+  background: #142e25;
+}
+.cr-disc-progress progress::-webkit-progress-value {
+  background: #e5ac64;
+}
+.cr-disc-progress progress::-moz-progress-bar {
+  background: #e5ac64;
+}
+.cr-disc-progress span {
+  white-space: nowrap;
+}
+.cr-disc-details .cr-disc-equip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 36px;
+  padding: 3px 10px;
+  color: #213528;
+  background: var(--cr-orange);
+  border: 1px solid #f2cf8c;
+  border-radius: 3px;
+}
+.cr-disc-equip kbd {
+  padding: 1px 4px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font:
+    700 10px/1 ui-monospace,
+    monospace;
+}
+.cr-bag-footer {
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  border-top: 1px solid #50664f;
+  color: var(--cr-muted);
+  background: #1b342b;
+}
+.cr-bag-footer p,
+.cr-bag-sync {
+  font-size: 11px;
+  line-height: 1.2;
+}
+.cr-bag-sync {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  color: #f6cf9c;
+}
+.cr-bag-sync button {
+  min-height: 30px;
+}
+@container crglass (min-aspect-ratio: 1.25) {
+  .cr-bag-body {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 6px;
+  }
+  .cr-disc-shelf {
+    gap: 4px;
+    padding: 4px;
+  }
+  .cr-disc-shelf .cr-disc-slot {
+    height: clamp(48px, 28cqh, 92px);
+  }
+}
+@container crglass (max-height: 275px) {
+  .cr-bag-body {
+    padding: 4px;
+    gap: 4px;
+  }
+  .cr-bag-header {
+    min-height: 29px;
+    padding-block: 0;
+  }
+  .cr-bag-header .cr-back {
+    min-height: 28px;
+  }
+  .cr-disc-details {
+    gap: 3px;
+    padding: 5px 6px;
+  }
+  .cr-disc-flight,
+  .cr-disc-requirement {
+    font-size: 11px;
+  }
+  .cr-bag-footer {
+    padding: 3px 7px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cr-pocket:not([data-reduced-motion]) .cr-disc-slot .cr-disc-art {
+    transition: transform 110ms ease-out;
+  }
+  .cr-pocket:not([data-reduced-motion]) .cr-disc-slot[aria-pressed='true'] .cr-disc-art {
+    transform: translateY(-1px);
+  }
+}
+
+.cr-disc-showcase {
+  display: none;
+}
+@container crglass (min-height: 440px) {
+  .cr-bag-body {
+    align-content: stretch;
+  }
+  .cr-disc-details {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+  }
+  .cr-disc-showcase {
+    flex: 1;
+    min-height: 42px;
+    position: relative;
+    display: block;
+    background: repeating-linear-gradient(30deg, #294235 0 4px, #2c4537 4px 5px);
+    border: 1px solid #48624b;
+    box-shadow: inset 0 2px #213b30;
+  }
+  .cr-disc-showcase .cr-disc-art {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    max-width: 200px;
+    max-height: 145px;
+  }
+}
+@container crglass (min-height:440px) and (max-aspect-ratio:1.249) {
+  .cr-bag-body {
+    grid-template-rows: auto minmax(min-content, 1fr);
+  }
+}

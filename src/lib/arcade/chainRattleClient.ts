@@ -2,8 +2,10 @@ import { ArcadeError, arcadeClientBuild, arcadeRequest } from './client';
 import {
   CHAIN_RULESET,
   isChainShot,
+  type ChainFlightProfile,
   type ChainShot,
 } from '../../../supabase/functions/_shared/arcade/chainRattle';
+import type { ChainDisc } from './chainDiscs';
 import {
   CHAIN_BATCH_LIMIT,
   type ChainBoard,
@@ -27,6 +29,7 @@ export interface ChainSave {
   seed: string;
   startHole: number;
   shots: ChainShot[];
+  practiceDisc?: Pick<ChainDisc, 'id' | 'profile'>;
   ticket?: Ticket;
   receipt?: ChainReceipt;
 }
@@ -34,6 +37,11 @@ interface Manifest extends Omit<ChainSave, 'shots'> {
   count: number;
   confirmed: number;
   pending: boolean;
+}
+
+/** Ranked recordings and Practice saves made before the disc bag use the original flight. */
+export function savedFlightProfile(save: ChainSave): ChainFlightProfile {
+  return save.mode === 'practice' ? (save.practiceDisc?.profile ?? 'standard') : 'standard';
 }
 
 const dayFormat = new Intl.DateTimeFormat('en-CA', {
@@ -120,6 +128,11 @@ function readRun(owner: ChainOwner, mode: ChainMode, id: string): ChainSave | nu
     seed: manifest.seed,
     startHole: manifest.startHole,
     shots,
+    ...(mode === 'practice' &&
+      typeof manifest.practiceDisc?.id === 'string' &&
+      ['standard', 'touch', 'hook'].includes(manifest.practiceDisc.profile) && {
+        practiceDisc: manifest.practiceDisc,
+      }),
     ticket: manifest.ticket,
     receipt: manifest.receipt,
   };
@@ -140,7 +153,12 @@ function openRun(owner: ChainOwner, save: ChainSave) {
   put(slot(owner, save.mode), save.id);
   return save;
 }
-export function startPractice(owner: ChainOwner, seed: string, startHole = 0) {
+export function startPractice(
+  owner: ChainOwner,
+  seed: string,
+  startHole = 0,
+  disc?: Pick<ChainDisc, 'id' | 'profile'>,
+) {
   if (!seed || !Number.isSafeInteger(startHole) || startHole < 0)
     throw new Error('This practice tee is unavailable.');
   const previous = readChainSave(owner, 'practice');
@@ -150,6 +168,7 @@ export function startPractice(owner: ChainOwner, seed: string, startHole = 0) {
     seed,
     startHole,
     shots: [],
+    ...(disc && { practiceDisc: { id: disc.id, profile: disc.profile } }),
   });
   if (previous) removeRun(owner, previous);
   return save;

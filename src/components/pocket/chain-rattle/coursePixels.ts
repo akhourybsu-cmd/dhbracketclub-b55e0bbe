@@ -7,6 +7,12 @@ import {
   type ChainPoint,
 } from '../../../../supabase/functions/_shared/arcade/chainCourse';
 
+import type { ChainDisc } from '@/lib/arcade/chainDiscs';
+import {
+  chainFadeStrength,
+  type ChainFlightProfile,
+} from '../../../../supabase/functions/_shared/arcade/chainRattle';
+
 type Brush = CanvasRenderingContext2D;
 type XY = [number, number];
 const ink = '#233b32';
@@ -18,7 +24,7 @@ function dot(g: Brush, color: string, x: number, y: number, w = 1, h = 1) {
 }
 // Integer raster strokes keep even the single-pixel chains sharp at handheld resolution.
 function line(g: Brush, color: string, from: XY, to: XY) {
-  const steps = Math.max(Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1]));
+  const steps = Math.ceil(Math.max(Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1])));
   for (let i = 0; i <= steps; i++) {
     const t = steps ? i / steps : 0;
     dot(g, color, from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t);
@@ -215,29 +221,82 @@ export function paintBasket(g: Brush, p: ChainPoint, shake = 0) {
   dot(g, '#c9ba98', x - 2, ring + 2, 5);
 }
 
-export function paintAim(g: Brush, p: ChainPoint, degrees: number, bend: -1 | 1) {
-  const rad = (degrees * Math.PI) / 180,
-    c = Math.cos(rad),
-    s = Math.sin(rad);
-  const pt = (ahead: number, aside = 0): XY => [
-    p.x + ahead * c - aside * s,
-    p.y + ahead * s + aside * c,
+/** The guide is a symbol for the throw controls, rather than a flight simulation.
+ * Angles increase clockwise on this field, so positive fade turns along (-sin, cos).
+ * Return the geometry in ground coordinates; the disc's rising screen projection
+ * must never rotate the aiming guide or reverse what "left" means. */
+export function aimGuide(
+  lie: ChainPoint,
+  degrees: number,
+  bend: -1 | 1,
+  profile: ChainFlightProfile = 'standard',
+  power: number | null = null,
+) {
+  const radians = (degrees * Math.PI) / 180;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  const point = (forward: number, right = 0): XY => [
+    lie.x + forward * cos - right * sin,
+    lie.y + forward * sin + right * cos,
   ];
-  // The short dashed straight guide and separate turn arrow explain two choices.
-  // No part of this indicator predicts a complete drive or hazards along its path.
-  for (const n of [5, 9, 13]) {
-    line(g, '#506344', pt(n, 0.9), pt(n + 2, 0.9));
-    line(g, cream, pt(n), pt(n + 2));
+  const guidePower = power == null ? 88 : Math.max(0, Math.min(100, power));
+  // Even at tap-in power the tip names the selected side. The extra curl
+  // grows with release strength, as it does in the physical fade term.
+  const curl = bend * (2.75 + 8 * chainFadeStrength(guidePower, profile));
+  const arc: XY[] = [];
+  for (let sample = 0; sample <= 8; sample++) {
+    const t = sample / 8;
+    arc.push(point(15 + 13 * t - 3 * t * t, curl * t * t));
   }
-  const tail = pt(16, 3 * bend),
-    knee = pt(20, 4 * bend),
-    tip = pt(23, 8 * bend);
-  line(g, ink, tail, knee);
-  line(g, ink, knee, tip);
-  line(g, '#ffe4a8', pt(16, 2 * bend), pt(20, 3 * bend));
-  line(g, '#ffe4a8', pt(20, 3 * bend), tip);
-  line(g, cream, tip, pt(23, 5 * bend));
-  line(g, cream, tip, pt(20, 7 * bend));
+  const tip = arc[arc.length - 1];
+  const previous = arc[arc.length - 2];
+  const dx = tip[0] - previous[0],
+    dy = tip[1] - previous[1];
+  const length = Math.hypot(dx, dy);
+  const ux = dx / length,
+    uy = dy / length;
+  const wings: XY[] = [-1, 1].map((side) => [
+    tip[0] - 4.6 * ux - side * 2.8 * uy,
+    tip[1] - 4.6 * uy + side * 2.8 * ux,
+  ]);
+  return {
+    dashes: [
+      [point(6), point(8)],
+      [point(10), point(12)],
+    ] as [XY, XY][],
+    arc,
+    tip,
+    wings,
+  };
+}
+
+export function paintAim(
+  g: Brush,
+  p: ChainPoint,
+  degrees: number,
+  bend: -1 | 1,
+  profile: ChainFlightProfile = 'standard',
+  power: number | null = null,
+) {
+  const { dashes, arc, tip, wings } = aimGuide(p, degrees, bend, profile, power);
+  const segments = [...dashes];
+  for (let i = 1; i < arc.length; i++) segments.push([arc[i - 1], arc[i]]);
+  for (const wing of wings) segments.push([wing, tip]);
+  // A one-pixel dark keyline keeps the arrowhead visible over turf, water
+  // and pale stone. Keep daylight between the first heading and the fade.
+  for (const [from, to] of segments) {
+    for (const [ox, oy] of [
+      [-1, 0],
+      [1, 0],
+      [0, -1],
+      [0, 1],
+    ]) {
+      line(g, ink, [from[0] + ox, from[1] + oy], [to[0] + ox, to[1] + oy]);
+    }
+  }
+  for (const [from, to] of dashes) line(g, cream, from, to);
+  for (let i = 1; i < arc.length; i++) line(g, '#ffcd79', arc[i - 1], arc[i]);
+  for (const wing of wings) line(g, '#fff0c5', wing, tip);
 }
 
 export function paintPlayer(g: Brush, lie: ChainPoint, angle: number) {
@@ -267,20 +326,47 @@ export function displayAltitude(z: number) {
   return z + 10 * (1 - Math.exp(-z / 3));
 }
 
-export function paintDisc(g: Brush, ground: ChainPoint, z: number, marker: boolean) {
-  const x = Math.round(ground.x),
-    y = Math.round(ground.y);
-  block(g, '#495f46', x + 1, y, [3, 5, 3]);
-  if (marker) {
-    for (const side of [-1, 1]) {
-      dot(g, cream, x + side * 5, y, 1, 2);
-      dot(g, cream, x + side * 4, y - 2);
+// At handheld scale each stamp occupies just five by three pixels. Their
+// silhouettes, light crown and colored rim remain readable at every zoom.
+const stamps: Record<ChainDisc['stamp'], readonly [string, string, string]> = {
+  chains: ['11 11', '1 1 1', '11 11'],
+  apple: ['  1 1', ' 111 ', ' 11  '],
+  swift: ['1   1', ' 1 1 ', '  1  '],
+  lantern: [' 111 ', ' 1 1 ', ' 111 '],
+  peak: ['  1  ', ' 1 1 ', '11 11'],
+  sunrise: ['1 1 1', '  1  ', '11111'],
+};
+
+export function paintDiscPlate(g: Brush, x: number, y: number, disc: ChainDisc) {
+  block(g, '#263e36', x, y - 3, [5, 9, 11, 11, 9, 5]);
+  block(g, disc.rim, x, y - 2, [7, 9, 9, 7]);
+  block(g, disc.face, x, y - 2, [5, 7, 7]);
+  dot(g, '#fff1cb', x - 3, y - 2, 2);
+  for (const [row, pixels] of stamps[disc.stamp].entries()) {
+    for (let col = 0; col < pixels.length; col++) {
+      if (pixels[col] === '1') dot(g, disc.ink, x - 2 + col, y - 2 + row);
     }
   }
-  const top = Math.round(y - z);
-  dot(g, '#34463b', x - 2, top, 5, 2);
-  dot(g, cream, x - 2, top - 1, 4, 2);
-  dot(g, '#fff9da', x - 1, top - 1, 3);
+  dot(g, disc.rim, x - 2, y + 2, 5);
+}
+
+export function paintDisc(
+  g: Brush,
+  ground: ChainPoint,
+  z: number,
+  marker: boolean,
+  disc: ChainDisc,
+) {
+  const x = Math.round(ground.x),
+    y = Math.round(ground.y);
+  block(g, '#495f46', x + 1, y, [3, 6, 4]);
+  if (marker) {
+    for (const side of [-1, 1]) {
+      dot(g, cream, x + side * 7, y, 1, 2);
+      dot(g, cream, x + side * 6, y - 2);
+    }
+  }
+  paintDiscPlate(g, x, Math.round(y - z), disc);
 }
 
 export function paintImpact(

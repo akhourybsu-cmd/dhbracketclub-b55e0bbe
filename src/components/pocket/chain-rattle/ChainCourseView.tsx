@@ -1,8 +1,10 @@
 import { useLayoutEffect, useRef } from 'react';
+import { STARTER_DISC, type ChainDisc } from '@/lib/arcade/chainDiscs';
 import {
   FIELD_HEIGHT,
   FIELD_WIDTH,
   type ChainFlight,
+  type ChainFlightProfile,
   type ChainHole,
   type ChainPoint,
 } from '../../../../supabase/functions/_shared/arcade/chainRattle';
@@ -11,6 +13,7 @@ import {
   paintAim,
   paintBasket,
   paintDisc,
+  paintDiscPlate,
   paintGround,
   paintImpact,
   paintObstacle,
@@ -21,6 +24,9 @@ interface CourseViewProps {
   hole: ChainHole;
   lie: ChainPoint;
   aimDegrees?: number;
+  disc?: ChainDisc;
+  profile?: ChainFlightProfile;
+  power?: number | null;
   bend?: -1 | 1;
   flight?: ChainFlight | null;
   frame?: number;
@@ -49,6 +55,9 @@ export function ChainCourseView({
   hole,
   lie,
   aimDegrees = 0,
+  disc = STARTER_DISC,
+  profile = 'standard',
+  power = null,
   bend = 1,
   flight,
   frame = 0,
@@ -77,10 +86,10 @@ export function ChainCourseView({
     }
     ctx.imageSmoothingEnabled = false;
     const index = Math.max(0, Math.min(Math.floor(frame), (flight?.frames.length ?? 1) - 1));
-    const disc = flight?.frames[index];
+    const pose = flight?.frames[index];
     const caught = flight?.outcome === 'basket' && index === flight.frames.length - 1;
-    const discGround = disc ? inView(disc) : lie;
-    const elevation = disc ? Math.min(displayAltitude(disc.z), Math.max(0, discGround.y - 3)) : 0;
+    const discGround = pose ? inView(pose) : lie;
+    const elevation = pose ? Math.min(displayAltitude(pose.z), Math.max(0, discGround.y - 3)) : 0;
     const above = { x: discGround.x, y: discGround.y - elevation };
     const events = flight?.events.filter(
       (event) => event.tick <= index && event.tick >= index - 17,
@@ -95,12 +104,16 @@ export function ChainCourseView({
       paintBasket(ctx, hole.basket, shake);
       if (targetPulse || caught) paintImpact(ctx, hole.basket, 5, 'basket', reducedMotion);
       paintPlayer(ctx, lie, aimDegrees);
-      if (showAim && !disc) paintAim(ctx, lie, aimDegrees, bend);
-      if (flight && disc && flightPath && !reducedMotion) {
+      if (showAim && !pose) paintAim(ctx, lie, aimDegrees, bend, profile, power);
+      if (flight && pose && flightPath && !reducedMotion) {
         for (const distance of [8, 5, 3]) {
           const past = flight.frames[index - distance];
           if (!past) continue;
-          ctx.fillStyle = distance === 8 ? '#b1b585' : '#e3d4a0';
+          // A few dots behind the disc mark its real ground track. During a
+          // climb, screen-space motion alone can make a late fade look reversed.
+          ctx.fillStyle = '#536849';
+          ctx.fillRect(Math.round(past.x), Math.round(past.y), 2, 1);
+          ctx.fillStyle = distance === 8 ? disc.rim : disc.face;
           ctx.fillRect(
             Math.round(past.x) - 1,
             Math.round(past.y - displayAltitude(past.z)),
@@ -117,16 +130,16 @@ export function ChainCourseView({
         paintImpact(ctx, spot, index - activeEvent.tick, activeEvent.kind, reducedMotion);
       }
       if (caught) {
-        // The simulator snaps to basket center on a catch. Nest the cream disc
+        // The simulator snaps to basket center on a catch. Nest the stamped disc
         // in the basket illustration at that center, below the orange band.
-        ctx.fillStyle = '#ffeab7';
-        ctx.fillRect(Math.round(hole.basket.x) - 2, Math.round(hole.basket.y) - 6, 5, 1);
+        paintDiscPlate(ctx, Math.round(hole.basket.x), Math.round(hole.basket.y) - 6, disc);
       } else {
         paintDisc(
           ctx,
           discGround,
           elevation,
           lieMark && (!flight || index === flight.frames.length - 1),
+          disc,
         );
       }
     }
@@ -147,6 +160,9 @@ export function ChainCourseView({
     lie,
     aimDegrees,
     bend,
+    disc,
+    profile,
+    power,
     flight,
     frame,
     reducedMotion,
@@ -162,8 +178,10 @@ export function ChainCourseView({
       width={FIELD_WIDTH}
       height={FIELD_HEIGHT}
       className="chain-course-canvas"
+      data-disc={disc.id}
+      data-flight-profile={profile}
       role="img"
-      aria-label={`${hole.name} disc golf course. Tee ${areaName(hole.tee)}. Basket ${areaName(hole.basket)}. Your lie is ${areaName(lie)}.`}
+      aria-label={`${hole.name} disc golf course. Tee ${areaName(hole.tee)}. Basket ${areaName(hole.basket)}. Your lie is ${areaName(lie)}. ${disc.name}.${showAim && !flight ? ` Bend ${bend === 1 ? 'right' : 'left'} relative to your throw.` : ''}`}
       style={{
         display: 'block',
         width: '100%',

@@ -15012,6 +15012,10 @@ export type Database = {
         }
         Returns: Json
       }
+      arcade_chain_collection: {
+        Args: { p_club_id: string }
+        Returns: Json
+      }
       arcade_daily_board: {
         Args: {
           p_challenge_id: string
