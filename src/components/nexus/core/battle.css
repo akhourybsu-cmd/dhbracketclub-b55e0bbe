@@ -7,6 +7,8 @@ body.nc-battle-active {
 .nx-mode.nc-play-screen {
   --nc-safe-top: env(safe-area-inset-top, 0px);
   --nc-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --nc-safe-left: env(safe-area-inset-left, 0px);
+  --nc-safe-right: env(safe-area-inset-right, 0px);
   position: fixed;
   inset: 0;
   z-index: 40;
@@ -14,8 +16,7 @@ body.nc-battle-active {
   height: 100dvh;
   max-width: none;
   margin: 0;
-  padding: var(--nc-safe-top) env(safe-area-inset-right, 0px) 0
-    env(safe-area-inset-left, 0px);
+  padding: var(--nc-safe-top) var(--nc-safe-right) 0 var(--nc-safe-left);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -63,13 +64,14 @@ body.nc-battle-active {
   grid-template-columns: minmax(0, 1fr) 340px;
   gap: 0;
   align-items: stretch;
-  padding: 12px 18px max(12px, env(safe-area-inset-bottom, 0px));
+  padding: 12px 18px max(12px, var(--nc-safe-bottom));
 }
 .nc-live-stage {
   min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
+  container: nexus-stage / inline-size;
 }
 .nc-play-screen .nc-field {
   flex: 1;
@@ -134,7 +136,14 @@ body.nc-battle-active {
   font-size: 9px;
 }
 .nc-play-screen .nc-ability:disabled {
-  opacity: 0.65;
+  opacity: 0.85;
+}
+.nc-play-screen .nc-ability[data-active] {
+  border-color: currentColor;
+  background: hsl(var(--nc-gold) / .14);
+}
+.nc-play-screen .nc-ability .nc-ability-compact {
+  display: none;
 }
 .nc-play-screen .nc-ability::after {
   content: "";
@@ -343,6 +352,8 @@ body.nc-battle-active {
 .nx-mode.nc-shell.nc-game-dialog {
   --nc-safe-top: env(safe-area-inset-top, 0px);
   --nc-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --nc-safe-left: env(safe-area-inset-left, 0px);
+  --nc-safe-right: env(safe-area-inset-right, 0px);
   position: fixed;
   z-index: 50;
   display: flex;
@@ -816,7 +827,7 @@ body.nc-battle-active {
   }
   .nc-play-screen .nc-battle-grid {
     grid-template-columns: minmax(0, 1fr) 280px;
-    padding: 0 8px max(4px, env(safe-area-inset-bottom, 0px));
+    padding: 0 8px max(4px, var(--nc-safe-bottom));
   }
   .nc-play-screen .nc-command-deck {
     gap: 5px;
@@ -948,19 +959,25 @@ body.nc-battle-active {
 }
 
 @media (orientation: landscape) and (max-height: 520px) {
+  .nx-mode.nc-shell.nc-game-dialog {
+    --nc-dialog-gutter: max(16px, var(--nc-safe-left), var(--nc-safe-right));
+    --nc-dialog-vertical: max(8px, var(--nc-safe-top), var(--nc-safe-bottom));
+    width: calc(100% - var(--nc-dialog-gutter) - var(--nc-dialog-gutter));
+    max-height: calc(100dvh - var(--nc-dialog-vertical) - var(--nc-dialog-vertical));
+  }
   .nx-mode.nc-shell.nc-pause-dialog {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 10px 20px;
-    padding: 20px;
+    gap: 8px 16px;
+    padding: 14px 16px;
     max-width: 600px;
-    max-height: calc(100dvh - 16px);
   }
   .nc-pause-dialog .nc-sheet-grip {
     display: none;
   }
   .nc-pause-dialog > .nc-eyebrow {
-    grid-column: 1/-1;
+    grid-column: 1;
+    align-self: center;
   }
   .nc-pause-dialog > h2 {
     grid-column: 1;
@@ -981,18 +998,19 @@ body.nc-battle-active {
   }
   .nc-pause-dialog > .nc-menu-actions {
     grid-column: 2;
-    grid-row: 2;
+    grid-row: 1;
   }
   .nc-pause-dialog > .nc-button {
     grid-column: 2;
-    grid-row: 3;
+    grid-row: 2;
+    align-self: center;
   }
   .nc-pause-dialog > .nc-button-secondary {
     grid-column: 2;
-    grid-row: 4;
+    grid-row: 3;
   }
   .nc-pause-dialog > .nc-end-run {
-    grid-row: 5;
+    grid-row: 4;
   }
 }
 
@@ -1113,7 +1131,7 @@ body.nc-battle-active {
   }
   .nc-play-screen .nc-battle-grid {
     grid-template-columns: minmax(0, 1fr) 318px;
-    padding: 0 4px max(4px, env(safe-area-inset-bottom, 0px));
+    padding: 0 4px max(4px, var(--nc-safe-bottom));
   }
   .nc-play-screen .nc-command-deck {
     display: grid;
@@ -1136,9 +1154,16 @@ body.nc-battle-active {
     height: 44px;
     padding: 4px;
     justify-content: center;
+    flex-direction: column;
+    gap: 1px;
   }
   .nc-play-screen .nc-ability > span {
     display: none;
+  }
+  .nc-play-screen .nc-ability > .nc-ability-compact {
+    display: block;
+    font: 600 8.5px/1.15 "DM Sans", sans-serif;
+    font-variant-numeric: tabular-nums;
   }
   .nc-play-screen .nc-command-toolbar {
     grid-column: 2;
@@ -1155,7 +1180,7 @@ body.nc-battle-active {
     font-size: 13px;
   }
   .nc-play-screen .nc-command-toolbar .nc-energy small {
-    font-size: 6px;
+    font-size: 8px;
     margin: 0;
   }
   .nc-play-screen .nc-command-toolbar .nc-energy > svg {
@@ -1295,6 +1320,37 @@ body.nc-battle-active {
   border-radius: 8px;
   color: hsl(var(--nc-gold));
   background: hsl(213 37% 10% / .95);
+}
+.nc-play-screen .nc-upgrade[data-saving] {
+  opacity: 1;
+  color: #b2beca;
+  background: #101820;
+  border-color: #33414b;
+}
+.nc-play-screen .nc-upgrade[data-saving] .nc-upgrade-price { color: #c6bda6; }
+.nc-play-screen .nc-quick-choices .nc-upgrade[data-saving] {
+  background: #101820;
+  border-style: dashed;
+}
+.nc-play-screen .nc-quick-choices .nc-upgrade[data-saving] em {
+  color: #c6bda6;
+  font-size: 10px;
+}
+@media (max-width: 799px) and (orientation: portrait) {
+  .nc-play-screen .nc-quick-choices .nc-upgrade-copy strong { font-size: 13px; }
+  .nc-play-screen .nc-quick-choices .nc-upgrade-copy small { font-size: 10.5px; }
+}
+@media (max-width: 799px) and (orientation: portrait) and (min-height: 740px) {
+  .nc-play-screen .nc-upgrade-list.nc-quick-choices { grid-auto-rows: 48px; }
+  .nc-play-screen .nc-quick-choices .nc-upgrade { height: 48px; }
+}
+@container nexus-stage (max-width: 300px) {
+  .nc-play-screen .nc-field .nc-wave-badge { left: 8px; }
+  .nc-play-screen .nc-field .nc-threat-count { right: 6px; gap: 3px; }
+  .nc-play-screen .nc-run-weapon-goal { width: min(82px, 35%); }
+  .nc-play-screen .nc-vitals { gap: 6px; padding-inline: 6px; }
+  .nc-play-screen .nc-meter-label { gap: 3px; flex-wrap: wrap; }
+  .nc-play-screen .nc-meter-label strong { margin-inline-start: auto; }
 }
 .nc-goal-ready > span { display: inline-flex; gap: 2px; align-items: center; color: hsl(200 18% 88%); }
 .nc-goal-ready:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

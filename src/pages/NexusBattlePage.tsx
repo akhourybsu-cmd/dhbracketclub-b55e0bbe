@@ -56,6 +56,7 @@ import type {
 import { useNexusCore } from "@/hooks/useNexusCore";
 import { useNexusSfx } from "@/hooks/useNexusSfx";
 import { CoreArena } from "@/components/nexus/core/CoreArena";
+import { CoreBattleAbility } from "@/components/nexus/core/CoreBattleAbility";
 import { CoreBattleCues } from "@/components/nexus/core/CoreBattleCues";
 import {
   CoreBack,
@@ -378,7 +379,7 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
                     : " / ∞"}
                 </small>
               </strong>
-              <p>Current wave</p>
+              <p>Wave</p>
             </div>
             <div className="nc-threat-count">
               <i />
@@ -407,6 +408,7 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
           <div className="nc-vitals">
             <Meter
               label="Hull integrity"
+              displayLabel="Hull"
               value={run.hp}
               max={v.maxHp}
               color={
@@ -426,52 +428,10 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
         </section>
         <section className="nc-command-deck" aria-label="Battle controls">
           <div className="nc-ability-row">
-            <button
-              className="nc-ability"
-              data-ready={run.novaCd <= 0 && run.phase === "wave"}
-              disabled={run.novaCd > 0 || run.phase !== "wave"}
-              onClick={() => cast("nova")}
-              aria-label={`Nova burst${run.novaCd > 0 ? ` ready in ${Math.ceil(run.novaCd)} seconds` : " ready"}`}
-              style={
-                {
-                  "--nc-charge": `${Math.max(0, 1 - run.novaCd / v.novaCooldown) * 100}%`,
-                } as React.CSSProperties
-              }
-            >
-              <Orbit size={22} />
-              <span>
-                <strong>Nova burst</strong>
-                <small>Damage + knockback</small>
-              </span>
-              <span>
-                {run.novaCd > 0 ? `${Math.ceil(run.novaCd)}s` : "READY"}
-              </span>
-            </button>
-            <button
-              className="nc-ability"
-              data-ready={run.overdriveCd <= 0 && run.phase === "wave"}
-              disabled={run.overdriveCd > 0 || run.phase !== "wave"}
-              onClick={() => cast("overdrive")}
-              aria-label={`Overdrive${run.overdriveCd > 0 ? ` ready in ${Math.ceil(run.overdriveCd)} seconds` : " ready"}`}
-              style={
-                {
-                  "--nc-charge": `${Math.max(0, 1 - run.overdriveCd / v.overdriveCooldown) * 100}%`,
-                } as React.CSSProperties
-              }
-            >
-              <Zap size={22} />
-              <span>
-                <strong>Overdrive</strong>
-                <small>Rapid fire · 6s</small>
-              </span>
-              <span>
-                {run.overdriveTime > 0
-                  ? "ACTIVE"
-                  : run.overdriveCd > 0
-                    ? `${Math.ceil(run.overdriveCd)}s`
-                    : "READY"}
-              </span>
-            </button>
+            <CoreBattleAbility ability="nova" inWave={run.phase === "wave"} cooldown={run.novaCd}
+              duration={v.novaCooldown} onCast={cast} />
+            <CoreBattleAbility ability="overdrive" inWave={run.phase === "wave"} cooldown={run.overdriveCd}
+              duration={v.overdriveCooldown} active={run.overdriveTime} onCast={cast} />
           </div>
           <div className="nc-command-toolbar">
             <button
@@ -519,6 +479,7 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
                 cap = upgradeCap(u.id, run.balanceVersion || 3),
                 max = level >= cap,
                 blocked = upgradeBlocked(u.id, scenario);
+              const shortfall = max || blocked ? 0 : Math.max(0, price - Math.floor(run.energy));
               const preview = max || blocked ? "" : upgradePreview(run, scenario, u.id);
               return (
                 <button
@@ -526,7 +487,8 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
                   className="nc-upgrade"
                   data-upgrade={u.id}
                   data-recommended={choice?.recommended || undefined}
-                  disabled={max || blocked || run.energy < price}
+                  data-saving={shortfall > 0 || undefined}
+                  disabled={max || blocked || shortfall > 0}
                   onClick={event => { if (!quick || event.detail <= 1) buy(u.id, level); }}
                   title={
                     blocked
@@ -535,7 +497,7 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
                         ? u.description
                         : preview
                   }
-                  aria-label={`${choice?.recommended ? "Suggested: " : ""}${u.name}, level ${level}, ${blocked ? "disabled in this challenge" : max ? "maximum level" : `${price} energy. ${preview}`}`}
+                  aria-label={`${choice?.recommended ? "Suggested: " : ""}${u.name}, level ${level}, ${blocked ? "disabled in this challenge" : max ? "maximum level" : `${price} energy. ${shortfall ? `${shortfall} more needed. ` : ""}${preview}`}`}
                 >
                   <CoreIcon name={u.icon} />
                   <span className="nc-upgrade-copy">
@@ -561,8 +523,7 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
                       </>
                     )}
                     <em>
-                      L{level}
-                      {max ? "" : `/${cap}`}
+                      {quick && shortfall > 0 ? `${shortfall} short` : `L${level}${max ? "" : `/${cap}`}`}
                     </em>
                   </span>
                 </button>
@@ -864,6 +825,7 @@ function compactUpgradePreview(preview: string) {
 
 function Meter({
   label,
+  displayLabel = label,
   value,
   max,
   color,
@@ -871,6 +833,7 @@ function Meter({
   critical = false,
 }: {
   label: string;
+  displayLabel?: string;
   value: number;
   max: number;
   color: string;
@@ -882,7 +845,7 @@ function Meter({
       <div className="nc-meter-label">
         <span>
           {critical ? <HeartCrack size={12} aria-hidden /> : icon}
-          {critical ? <b role="status">Hull critical</b> : label}
+          {critical ? <b role="status">Hull critical</b> : displayLabel}
         </span>
         <strong>
           {Math.ceil(value)} / {max}

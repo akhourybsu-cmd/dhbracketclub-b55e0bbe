@@ -54,6 +54,7 @@ export function CoreLoadoutEditor({
   onFeedback?: (label: string) => void;
 }) {
   const requirementId = useId();
+  const equipmentTabsId = useId();
   const weapons = AUXILIARIES.filter(
     (a) =>
       equipmentRuleset(a.id) <= ruleset ||
@@ -89,6 +90,12 @@ export function CoreLoadoutEditor({
   const selected = weapon
     ? value.weapons.includes(item.id as AuxiliaryId)
     : value.module === item.id;
+  const fitting = weapon ? `${item.power} power` : "Support module";
+  const availability = selected
+    ? "Equipped"
+    : owned
+      ? "Owned"
+      : `${item.waves} career waves`;
   const next: CoreLoadout = weapon
     ? {
         ...value,
@@ -198,6 +205,26 @@ export function CoreLoadoutEditor({
         className="nc-menu-tabs"
         role="tablist"
         aria-label="Loadout equipment"
+        onKeyDown={(event) => {
+          let nextTab: typeof tab;
+          switch (event.key) {
+            case "ArrowLeft":
+            case "ArrowRight":
+              nextTab = tab === "weapons" ? "support" : "weapons";
+              break;
+            case "Home":
+              nextTab = "weapons";
+              break;
+            case "End":
+              nextTab = "support";
+              break;
+            default:
+              return;
+          }
+          event.preventDefault();
+          setTab(nextTab);
+          document.getElementById(`${equipmentTabsId}-${nextTab}`)?.focus();
+        }}
       >
         {(["weapons", "support"] as const).map((id) => (
           <button
@@ -205,93 +232,118 @@ export function CoreLoadoutEditor({
             role="tab"
             type="button"
             disabled={disabled}
+            id={`${equipmentTabsId}-${id}`}
+            tabIndex={tab === id ? 0 : -1}
+            aria-controls={`${equipmentTabsId}-content`}
             aria-selected={tab === id}
             onClick={() => setTab(id)}
           >
-            {id === "weapons" ? "Weapons" : "Support"}{" "}
-            <small>
-              {id === "weapons"
-                ? `${value.weapons.length}/2`
-                : value.module
-                  ? "1/1"
-                  : "0/1"}
-            </small>
+            <span>
+              {id === "weapons" ? "Weapons" : "Support"}{" "}
+              <small>
+                {id === "weapons"
+                  ? `${value.weapons.length}/2 slots`
+                  : value.module
+                    ? "1/1 slot"
+                    : "0/1 slot"}
+              </small>
+            </span>
+            {id === "weapons" && (
+              <span className="nc-compact-power">
+                {power}/{POWER_BUDGET} power
+              </span>
+            )}
           </button>
         ))}
       </div>
-      <CoreSelectionDeck
-        label="Inspect loadout equipment"
-        disabled={disabled}
-        value={item.id}
-        onChange={(id) => setChoices((prev) => ({ ...prev, [tab]: id }))}
-        items={items.map((a) => ({
-          ...a,
-          icon: undefined,
-          locked: !profile.unlocks.includes(a.id),
-          installed:
-            a.kind === "weapon"
-              ? value.weapons.includes(a.id as AuxiliaryId)
-              : value.module === a.id,
-        }))}
+      <div
+        className="contents"
+        role="tabpanel"
+        id={`${equipmentTabsId}-content`}
+        aria-labelledby={`${equipmentTabsId}-${tab}`}
       >
-        <CoreBayArtwork id={item.id} />
-        <CoreBayHeading
-          name={item.name}
-          role={weapon ? `${item.role} · ${item.power} power` : item.role}
-          brief={EQUIPMENT_BRIEF[item.id]}
-          onInfo={() => setInspected(item)}
-        />
-        <div className="nc-bay-actions">
-          <div className="nc-bay-action-row">
-            {owned ? (
-              <button
-                type="button"
-                className="nc-button"
-                aria-label={
-                  needsSwap
-                    ? `Choose hardpoint for ${item.name}`
-                    : `${selected ? "Unequip" : "Equip"} ${item.name}`
-                }
-                aria-pressed={selected}
-                disabled={disabled}
-                onClick={equip}
-              >
-                {selected ? (
-                  <>
-                    <Check size={16} /> Equipped · Remove
-                  </>
-                ) : needsSwap ? (
-                  <>
-                    <ArrowLeftRight size={16} /> Choose hardpoint
-                  </>
-                ) : !weapon && moduleName ? (
-                  `Replace ${moduleName}`
-                ) : (
-                  "Equip"
-                )}
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="nc-button nc-unlock-choice"
-                aria-label={`Unlock ${item.name} for ${item.cost} credits`}
-                aria-describedby={shortages ? requirementId : undefined}
-                disabled={disabled || !!shortages}
-                onClick={purchase}
-              >
-                {wavesLeft > 0 ? <Lock size={15} /> : <Orbit size={15} />}
-                <span>
-                  {purchasing === item.id
-                    ? "Unlocking…"
-                    : `Unlock · ${item.cost} credits`}
-                  {shortages && <small id={requirementId}>{shortages}</small>}
-                </span>
-              </button>
-            )}
+        <CoreSelectionDeck
+          label="Inspect loadout equipment"
+          disabled={disabled}
+          value={item.id}
+          onChange={(id) => setChoices((prev) => ({ ...prev, [tab]: id }))}
+          items={items.map((a) => ({
+            ...a,
+            icon: undefined,
+            locked: !profile.unlocks.includes(a.id),
+            installed:
+              a.kind === "weapon"
+                ? value.weapons.includes(a.id as AuxiliaryId)
+                : value.module === a.id,
+          }))}
+        >
+          <CoreBayArtwork id={item.id} />
+          <CoreBayHeading
+            name={item.name}
+            role={`${fitting} · ${availability}`}
+            specification
+            brief={EQUIPMENT_BRIEF[item.id]}
+            onInfo={() => setInspected(item)}
+          />
+          <div className="nc-bay-actions">
+            <div className="nc-bay-action-row">
+              {owned ? (
+                <button
+                  type="button"
+                  className="nc-button"
+                  aria-label={
+                    needsSwap
+                      ? `Choose hardpoint for ${item.name}`
+                      : `${selected ? "Unequip" : "Equip"} ${item.name}`
+                  }
+                  aria-pressed={selected}
+                  disabled={disabled}
+                  onClick={equip}
+                >
+                  {selected ? (
+                    <>
+                      <Check size={16} /> Equipped · Remove
+                    </>
+                  ) : needsSwap ? (
+                    <>
+                      <ArrowLeftRight size={16} /> Choose hardpoint
+                    </>
+                  ) : !weapon && moduleName ? (
+                    `Replace ${moduleName}`
+                  ) : (
+                    "Equip"
+                  )}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="nc-button nc-unlock-choice"
+                  aria-label={`Unlock ${item.name} for ${item.cost} credits`}
+                  aria-describedby={shortages ? requirementId : undefined}
+                  disabled={disabled || !!shortages}
+                  onClick={purchase}
+                >
+                  {wavesLeft > 0 ? <Lock size={15} /> : <Orbit size={15} />}
+                  <span>
+                    {purchasing === item.id
+                      ? "Unlocking…"
+                      : `Unlock · ${item.cost} credits`}
+                    {shortages && <small id={requirementId}>{shortages}</small>}
+                  </span>
+                </button>
+              )}
+            </div>
           </div>
-        </div>
-        <CoreFeedback event={feedback || null} />
-      </CoreSelectionDeck>
+          {feedback?.label === "SYSTEM EQUIPPED" ||
+          feedback?.label === "SYSTEM REMOVED" ? (
+            <span role="status" className="sr-only">
+              {feedback.label}
+            </span>
+          ) : (
+            <CoreFeedback event={feedback || null} />
+          )}
+        </CoreSelectionDeck>
+      </div>
       <CoreDetails item={inspected} onClose={() => setInspected(null)}>
         {inspected && !profile.unlocks.includes(inspected.id) && (
           <p className="nc-menu-note">

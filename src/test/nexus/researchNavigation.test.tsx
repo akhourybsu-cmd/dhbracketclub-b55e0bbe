@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import NexusResearchPage from "@/pages/NexusResearchPage";
@@ -22,13 +22,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Nexus core lab", () => {
-  it("starts at the first obtainable weapon and explains the missing credits once its waves are banked", () => {
+  it("starts at the first obtainable weapon and explains the missing credits once its waves are banked", async () => {
     model.profile = { ...model.profile, totalWaves: 2, credits: 3 };
     open();
     expect(screen.getByRole("heading", { name: "Repulsor ring" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Unlock Repulsor ring" })).toBeDisabled();
     expect(screen.getByRole("progressbar", { name: "Repulsor ring credit progress" })).toHaveAttribute("value", "3");
     expect(screen.getByText("3 / 6 credits")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("1 power · Weapon")).toBeVisible());
   });
   it("handles an unavailable deep link on a v6 server and lets a keyboard player reach research", () => {
     model.ruleset = 6;
@@ -38,6 +39,11 @@ describe("Nexus core lab", () => {
     fireEvent.keyDown(screen.getByRole("tab", { name: "Weapons" }), { key: "End" });
     expect(screen.getByRole("tab", { name: "Research" })).toHaveFocus();
     expect(screen.getByRole("tabpanel", { name: "Research" })).toBeInTheDocument();
+  });
+  it("shows the level and states the next upgrade price in credits", async () => {
+    open("/nexus/research?tab=research");
+    await waitFor(() => expect(screen.getByText("Level 0 / 30")).toBeVisible());
+    expect(screen.getByRole("button", { name: "Research Weapon amplifier" })).toHaveTextContent(/Upgrade · \d+ credits/);
   });
   it("links to the fitted weapon without offering to buy it a second time", () => {
     model.profile = { ...model.profile, unlocks: ["repulsor"], loadout: { weapons: ["repulsor"], module: null } };

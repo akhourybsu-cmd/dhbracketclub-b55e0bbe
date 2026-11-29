@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { BarChart3, ChevronRight, Orbit, Play, Shield } from "lucide-react";
+import { BarChart3, ChevronRight, Orbit, Play, RefreshCw, Shield } from "lucide-react";
 import { useNexusCore } from "@/hooks/useNexusCore";
 import { ENDLESS, getScenario } from "@/lib/nexus/core/catalog";
 import { isFinished, runStars } from "@/lib/nexus/core/engine";
@@ -124,6 +124,8 @@ function Debrief({ core }: { core: ReturnType<typeof useNexusCore> }) {
         ? "RUN COMPLETE"
         : "CORE LOST";
   const weaponGoal = sync === "saved" && profile ? nextWeaponGoal(profile, ruleset) : null;
+  const canDiscard = sync === "error" &&
+    /Deploy your nexus before|Deployment already closed|no legacy checkpoint/.test(error);
   const replay = async () => {
     if (replayBusy.current || sync !== "saved") return;
     const saved = readCoreRun(userId, clubId);
@@ -172,9 +174,9 @@ function Debrief({ core }: { core: ReturnType<typeof useNexusCore> }) {
             WAVES CLEARED · THREAT {run.difficulty || 1}
             {run.cleared > previousBest.current ? " · NEW BEST" : ""}
           </p>
+          {won && <CoreStars count={stars} />}
         </div>
       </div>
-      {won && <CoreStars count={stars} />}
       <div className="nc-result-grid">
         <div className="nc-panel">
           <strong>
@@ -203,15 +205,29 @@ function Debrief({ core }: { core: ReturnType<typeof useNexusCore> }) {
           ))}
         </div>
       )}
-      <div className="nc-reward">
-        <div className="nc-reward-currency">
-          <Orbit size={21} />
-          <strong>
-            {reward !== undefined ? <>+<CoreCounter value={reward} fromZero /></> : "—"}
-          </strong>
-          <span>CREDITS</span>
-        </div>
-        {profile && (
+      <div className="nc-reward" data-error={sync === "error" || undefined}>
+        {sync === "error" ? (
+          <p role="alert" className="nc-receipt-error">
+            {error} <span>Run saved on this device.</span>
+          </p>
+        ) : (
+          <div className="nc-reward-total">
+            <div className="nc-reward-currency">
+              <Orbit size={21} aria-hidden="true" />
+              <strong>
+                {reward !== undefined ? <>+<CoreCounter value={reward} fromZero /></> : "—"}
+              </strong>
+              <span>CREDITS</span>
+            </div>
+            <div className="nc-credit-receipt" role="status">
+              {sync === "saved" ? <CoreSaved text="Rewards saved" /> : "Saving rewards…"}
+              {award && award.bonus > 0 && (
+                <span>Includes {award.bonus} {scenario.mode === "endless" ? "milestone" : "first-clear"} credits</span>
+              )}
+            </div>
+          </div>
+        )}
+        {sync !== "error" && profile && (
           <CoreCareerSummary
             profile={profile}
             bankedWaves={career ? Math.min(run.cleared, career.bankedWaves) : 0}
@@ -219,38 +235,6 @@ function Debrief({ core }: { core: ReturnType<typeof useNexusCore> }) {
           />
         )}
       </div>
-      {award && award.bonus > 0 && (
-        <p className="nc-menu-note">
-          Includes {award.bonus} {scenario.mode === "endless" ? "milestone" : "first-clear"} credits
-        </p>
-      )}
-      {sync === "saved" ? (
-        <CoreSaved text="Rewards saved" />
-      ) : sync === "saving" ? (
-        <p className="nc-menu-note" role="status">
-          Saving rewards…
-        </p>
-      ) : (
-        <div className="nc-rule" role="alert">
-          {error}. Run saved on this device.
-          <button className="nc-back" onClick={() => setAttempt((n) => n + 1)}>
-            Retry sync
-          </button>
-          {/Deploy your nexus before|Deployment already closed|no legacy checkpoint/.test(
-            error,
-          ) && (
-            <button
-              className="nc-back"
-              onClick={() => {
-                if (readCoreRun(userId, clubId)?.id === run.id) clearCoreRun(userId, clubId);
-                navigate("/nexus", { replace: true });
-              }}
-            >
-              Discard record
-            </button>
-          )}
-        </div>
-      )}
       <div className="nc-result-inspect">
         {weaponGoal && <CoreWeaponGoal goal={weaponGoal} />}
         {run.metrics && (
@@ -273,17 +257,31 @@ function Debrief({ core }: { core: ReturnType<typeof useNexusCore> }) {
         label="Result actions"
         notice={playError ? <span role="alert">{playError}</span> : undefined}
       >
-        <button
+        {sync === "error" ? (
+          <button className="nc-button" onClick={() => setAttempt((n) => n + 1)}>
+            <RefreshCw size={17} aria-hidden="true" /> Retry sync
+          </button>
+        ) : <button
           className="nc-button"
           disabled={sync !== "saved" || playing}
           onClick={replay}
         >
           <Play size={17} />
           {playing ? "CONNECTING…" : "PLAY AGAIN"}
-        </button>
-        <CoreLink to="/nexus/loadout/endless" secondary>
+        </button>}
+        {canDiscard ? (
+          <button
+            className="nc-button nc-button-secondary"
+            onClick={() => {
+              if (readCoreRun(userId, clubId)?.id === run.id) clearCoreRun(userId, clubId);
+              navigate("/nexus", { replace: true });
+            }}
+          >
+            Discard record
+          </button>
+        ) : <CoreLink to="/nexus/loadout/endless" secondary>
           Loadout
-        </CoreLink>
+        </CoreLink>}
       </CoreMenuActions>
       {run.metrics && (
         <Dialog

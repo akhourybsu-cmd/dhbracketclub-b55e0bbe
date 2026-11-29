@@ -1013,7 +1013,7 @@
     sans-serif;
   display: block;
 }
-.nc-result-grid span {
+.nc-result-grid .nc-panel > span {
   font-size: 10px;
   color: hsl(200 18% 60%);
   display: block;

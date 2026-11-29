@@ -6,6 +6,7 @@ import {
   render,
   screen,
   within,
+  waitFor,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -101,6 +102,36 @@ describe("Nexus armory", () => {
     ).toBeInTheDocument();
     fireEvent.click(button);
     expect(unlock).not.toHaveBeenCalled();
+  });
+
+  it("shows the selected weapon's power, ownership and rack usage without opening details", async () => {
+    mount(
+      { unlocks: ["orbit"], loadout: { weapons: ["orbit"], module: null } },
+      "orbit",
+    );
+    await waitFor(() =>
+      expect(screen.getByText("1 power · Equipped")).toBeVisible(),
+    );
+    expect(
+      screen.getByRole("tab", { name: "Inspect Orbital blades" }),
+    ).toHaveAccessibleDescription("Equipped");
+    const weapons = screen.getByRole("tab", { name: /^Weapons/ });
+    expect(weapons).toHaveTextContent("1/4 power");
+    fireEvent.keyDown(weapons, { key: "End" });
+    const support = screen.getByRole("tab", { name: /^Support/ });
+    expect(support).toHaveFocus();
+    expect(screen.getByRole("tabpanel", { name: /^Support/ })).toContainElement(
+      screen.getByRole("heading", { name: "Repair nanites" }),
+    );
+    fireEvent.keyDown(support, { key: "Home" });
+    const ringTab = screen.getByRole("tab", { name: "Inspect Repulsor ring" });
+    fireEvent.click(ringTab);
+    expect(ringTab).toHaveAccessibleDescription("Locked");
+    await waitFor(() =>
+      expect(
+        screen.getByText(`${ring.power} power · ${ring.waves} career waves`),
+      ).toBeVisible(),
+    );
   });
 
   it("reveals the weapon after confirmation and equips it without leaving the loadout", async () => {

@@ -1012,12 +1012,30 @@
 .nc-result-screen.nc-deck-screen .nc-reward strong {
   font-size: 34px;
 }
-.nc-result-screen.nc-deck-screen > .nc-menu-note {
-  margin: -5px 0 0;
+.nc-reward-total {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
-.nc-result-screen .nc-saved {
-  justify-content: center;
-  flex-shrink: 0;
+.nc-credit-receipt {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  color: hsl(195 20% 75%);
+  font-size: 10px;
+  line-height: 1.3;
+}
+.nc-receipt-error {
+  width: 100%;
+  max-height: 4.4em;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.nc-receipt-error span {
+  display: block;
+  color: hsl(195 20% 78%);
 }
 .nc-result-inspect {
   display: flex;
@@ -1101,6 +1119,36 @@
   min-height: 62px;
   height: 62px;
   animation: nc-menu-arrive 0.22s both;
+}
+.nc-records-list .nc-record-name {
+  min-width: 0;
+}
+.nc-records-list .nc-record-name strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .nc-records-screen {
+    display: grid;
+    grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr);
+    grid-template-rows: auto 1fr auto;
+    column-gap: 16px;
+  }
+  .nc-records-screen > .nc-heading,
+  .nc-records-screen > .nc-threat-control,
+  .nc-records-screen > .nc-record-pages {
+    grid-column: 1;
+  }
+  .nc-records-screen > .nc-threat-control {
+    align-self: start;
+  }
+  .nc-records-screen > .nc-records-list,
+  .nc-records-screen > .nc-empty {
+    grid-column: 2;
+    grid-row: 1 / -1;
+  }
 }
 .nc-record-pages {
   display: flex;
@@ -1230,7 +1278,7 @@
     max-width: none;
     display: grid;
     grid-template-columns: 36% minmax(0, 1fr);
-    grid-template-rows: 44px 40px minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
     gap: 5px 16px;
     align-items: center;
   }
@@ -1260,7 +1308,7 @@
   .nc-result-screen .nc-result-grid strong {
     font-size: 15px;
   }
-  .nc-result-screen .nc-result-grid span {
+  .nc-result-screen .nc-result-grid .nc-panel > span {
     font-size: 8px;
   }
   .nc-result-screen.nc-deck-screen > .nc-reward {
@@ -1271,19 +1319,19 @@
   .nc-result-screen.nc-deck-screen > .nc-reward strong {
     font-size: 27px;
   }
-  .nc-result-screen.nc-deck-screen > .nc-menu-note {
-    display: none;
+  .nc-reward-total {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
   }
-  .nc-result-screen > .nc-saved {
-    position: absolute;
-    left: 0;
-    bottom: 0;
-    width: 36%;
-    font-size: 9px;
+  .nc-credit-receipt {
+    text-align: left;
+    justify-items: start;
+    font-size: 10px;
   }
-  .nc-result-screen > .nc-rule {
-    grid-column: 2;
-    grid-row: 3;
+  .nc-result-screen .nc-receipt-error {
+    max-height: 3em;
   }
   .nc-result-inspect {
     grid-column: 2;
@@ -1329,8 +1377,7 @@
 
 @media (orientation: landscape) and (max-height: 540px) {
   .nc-result-screen.nc-deck-screen > .nc-reward {
-    height: 40px;
-    min-height: 0;
+    min-height: 36px;
     padding: 3px 8px;
   }
 }

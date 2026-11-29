@@ -78,7 +78,7 @@ export function CoreBattleCues({
           <span aria-hidden><HitIcon size={12} strokeWidth={2.2} />{hitLabel}</span>
         </div>
       )}
-      <div className="nc-battle-readout">
+      <div className="nc-combat-notices">
         {(feedback || waveIntro) && (
           <div className={`nc-battle-notice ${cue === "siege" ? "nc-boss-intro" : ""}`}
             key={feedback ? `action-${feedback.id}` : `wave-${run.wave}`}

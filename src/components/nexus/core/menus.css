@@ -2,7 +2,9 @@
 .nx-mode.nc-shell.nc-menu-actionbar,
 .nx-mode.nc-shell.nc-menu-dialog {
   --nc-menu-safe-top: env(safe-area-inset-top, 0px);
+  --nc-menu-safe-right: env(safe-area-inset-right, 0px);
   --nc-menu-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --nc-menu-safe-left: env(safe-area-inset-left, 0px);
 }
 html.nc-menu-active,
 body.nc-menu-active {
@@ -17,6 +19,7 @@ body.nc-menu-active {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  padding-inline: var(--nc-menu-safe-left) var(--nc-menu-safe-right);
   overflow: hidden;
   color: hsl(195 35% 94%);
   background:
@@ -48,8 +51,7 @@ body.nc-menu-active {
   gap: 8px;
   flex-shrink: 0;
   min-height: calc(54px + var(--nc-menu-safe-top));
-  padding: var(--nc-menu-safe-top) max(12px, env(safe-area-inset-right, 0px)) 0
-    max(8px, env(safe-area-inset-left, 0px));
+  padding: var(--nc-menu-safe-top) 12px 0 8px;
   border-bottom: 1px solid hsl(184 30% 55% / 0.1);
 }
 .nc-game-header .nc-icon-button {
@@ -791,7 +793,7 @@ body.nc-menu-active {
 .nc-result-screen .nc-result-grid strong {
   font-size: 18px;
 }
-.nc-result-screen .nc-result-grid span {
+.nc-result-screen .nc-result-grid .nc-panel > span {
   font-size: 9px;
 }
 .nc-result-screen .nc-reward {
@@ -983,8 +985,7 @@ body.nc-menu-active {
 }
 @media (orientation: landscape) and (max-height: 540px) {
   .nc-game-header {
-    min-height: 44px;
-    padding-top: 0;
+    min-height: calc(44px + var(--nc-menu-safe-top));
   }
   .nc-title-screen {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1138,14 +1139,22 @@ body.nc-menu-active {
 .nx-mode.nc-shell.nc-menu-actionbar {
   position: fixed;
   z-index: 45;
-  left: 50%;
+  left: var(--nc-menu-safe-left);
+  right: var(--nc-menu-safe-right);
   bottom: calc(64px + var(--nc-menu-safe-bottom));
-  transform: translateX(-50%);
-  width: min(calc(100% - 40px), 916px);
+  width: min(calc(100% - var(--nc-menu-safe-left) - var(--nc-menu-safe-right) - 40px), 916px);
+  margin-inline: auto;
   display: flex;
   gap: 10px;
   padding: 12px 0;
   background: linear-gradient(transparent, hsl(218 42% 5%) 18%);
+}
+/* Portals get their own surfaces. The legacy shell backdrop is viewport-sized. */
+.nx-mode.nc-menu-actionbar::before,
+.nx-mode.nc-menu-actionbar::after,
+.nx-mode.nc-menu-dialog::before,
+.nx-mode.nc-menu-dialog::after {
+  content: none;
 }
 .nc-menu-actionbar .nc-button {
   flex: 1;
@@ -1171,8 +1180,10 @@ body.nc-menu-active {
 }
 .nx-mode.nc-shell.nc-menu-dialog {
   position: fixed;
-  left: 50%;
-  top: 50%;
+  left: calc((100% + var(--nc-menu-safe-left) - var(--nc-menu-safe-right)) / 2);
+  top: calc((100% + var(--nc-menu-safe-top) - var(--nc-menu-safe-bottom)) / 2);
+  width: calc(100% - var(--nc-menu-safe-left) - var(--nc-menu-safe-right) - 24px);
+  max-height: min(86dvh, calc(100dvh - var(--nc-menu-safe-top) - var(--nc-menu-safe-bottom) - 12px));
   transform: translate(-50%, -50%);
   display: flex;
   flex-direction: column;

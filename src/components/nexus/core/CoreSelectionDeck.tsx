@@ -87,17 +87,32 @@ export function CoreSelectionDeck({
             type="button"
             disabled={disabled}
             aria-label={`Inspect ${item.name}`}
+            aria-description={
+              item.installed
+                ? "Equipped"
+                : item.locked
+                  ? "Locked"
+                  : item.level !== undefined
+                    ? `Level ${item.level}`
+                    : "Owned"
+            }
             aria-selected={item.id === value}
             aria-controls={`${id}-bay`}
             tabIndex={item.id === value ? 0 : -1}
             onClick={() => onChange(item.id)}
             onKeyDown={(event) => {
-              const offset =
-                event.key === "ArrowRight"
-                  ? 1
-                  : event.key === "ArrowLeft"
-                    ? -1
-                    : 0;
+              const keys = event.currentTarget.parentElement;
+              const columns = keys
+                ? getComputedStyle(keys).gridTemplateColumns.trim().split(/\s+/)
+                    .length
+                : 1;
+              const offsets: Record<string, number> = {
+                ArrowRight: 1,
+                ArrowLeft: -1,
+                ArrowDown: columns,
+                ArrowUp: -columns,
+              };
+              const offset = offsets[event.key] ?? 0;
               if (!offset && event.key !== "Home" && event.key !== "End")
                 return;
               event.preventDefault();
@@ -150,16 +165,18 @@ export function CoreBayHeading({
   name,
   role,
   brief,
+  specification = false,
   onInfo,
 }: {
   name: string;
   role: string;
   brief: string;
+  specification?: boolean;
   onInfo?: () => void;
 }) {
   return (
     <div className="nc-bay-heading">
-      <small>{role}</small>
+      <small data-gear-spec={specification || undefined}>{role}</small>
       <h2>{name}</h2>
       <p>{brief}</p>
       {onInfo && (

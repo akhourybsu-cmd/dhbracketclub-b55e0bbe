@@ -108,6 +108,24 @@ describe("Nexus quick deck", () => {
     expect(screen.getByRole("progressbar", { name: "Hull integrity" })).toHaveAttribute("aria-valuenow", "22");
   });
 
+  it("shows ability availability between waves and the energy still needed for the next upgrade", () => {
+    const run = starter();
+    Object.assign(run, { phase: "intermission", wave: 1, cleared: 1, breakTime: 3, energy: 7.5 });
+    saveCoreRun(run, "member", "club");
+    visit();
+    fireEvent.click(screen.getByRole("button", { name: "Resume defense" }));
+    const nova = screen.getByRole("button", { name: "Nova burst available next wave" });
+    expect(nova).toBeDisabled();
+    expect(nova).toHaveTextContent("WAIT");
+    expect(screen.getByRole("button", { name: "Overdrive available next wave" })).toBeDisabled();
+    const power = screen.getByRole("button", { name: /Suggested: Weapon power, level 0, 28 energy. 21 more needed/ });
+    expect(power).toBeDisabled();
+    expect(power).toHaveTextContent("21 short");
+    fireEvent.click(screen.getByRole("button", { name: /Send next wave now/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Overdrive ready" }));
+    expect(screen.getByRole("button", {name: /Overdrive ready in .*active for/})).toHaveAttribute("data-active");
+  });
+
   it("uses cumulative cleared waves and real bankable credits to offer the first weapon", () => {
     const run = starter();
     run.cleared = 1;

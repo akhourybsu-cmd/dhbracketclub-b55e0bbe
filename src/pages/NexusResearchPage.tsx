@@ -165,7 +165,8 @@ function Lab() {
           <CoreBayArtwork id={item.id} />
           <CoreBayHeading
             name={item.name}
-            role={item.role}
+            role={item.kind === "weapon" ? `${item.power} power · Weapon` : "Support module"}
+            specification
             brief={EQUIPMENT_BRIEF[item.id]}
             onInfo={() => setInspected(item)}
           />
@@ -218,7 +219,8 @@ function Lab() {
           <CoreBayArtwork id={track.id} icon={track.icon} />
           <CoreBayHeading
             name={track.name}
-            role={`CORE RESEARCH · LEVEL ${level} / ${track.max}`}
+            role={`Level ${level} / ${track.max}`}
+            specification
             brief={track.description}
           />
           <div className="nc-bay-actions">
@@ -250,7 +252,7 @@ function Lab() {
                 ) : (
                   <>
                     <Orbit size={14} />
-                    {price} · UPGRADE
+                    Upgrade · {price} credits
                   </>
                 )}
               </button>

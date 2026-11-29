@@ -21,7 +21,7 @@ export default function NexusLeaderboardPage() {
   const mode = "endless";
   const [difficulty, setDifficulty] = useState(1);
   const list = useRef<HTMLDivElement>(null);
-  const [page, setPage] = useState(0),
+  const [firstRecord, setFirstRecord] = useState(0),
     [pageSize, setPageSize] = useState(4);
   const query = useQuery({
     queryKey: [
@@ -52,9 +52,14 @@ export default function NexusLeaderboardPage() {
   });
   useEffect(() => {
     if (!list.current) return;
-    const observer = new ResizeObserver(([entry]) =>
-      setPageSize(Math.max(1, Math.floor(entry.contentRect.height / 62))),
-    );
+    const observer = new ResizeObserver(([entry]) => {
+      const row = entry.target.firstElementChild?.getBoundingClientRect();
+      if (row && row.height > 0) {
+        setPageSize(
+          Math.max(1, Math.floor(entry.contentRect.height / row.height)),
+        );
+      }
+    });
     observer.observe(list.current);
     return () => observer.disconnect();
   }, [query.data?.length]);
@@ -62,7 +67,7 @@ export default function NexusLeaderboardPage() {
       0,
       Math.ceil((query.data?.length || 0) / pageSize) - 1,
     ),
-    current = Math.min(page, lastPage);
+    current = Math.min(Math.floor(firstRecord / pageSize), lastPage);
   return (
     <section className="nc-deck-screen nc-records-screen">
       <CoreHeading
@@ -79,7 +84,7 @@ export default function NexusLeaderboardPage() {
             value={difficulty}
             onChange={(e) => {
               setDifficulty(Number(e.target.value));
-              setPage(0);
+              setFirstRecord(0);
             }}
           >
             {DIFFICULTIES.map((d) => (
@@ -123,12 +128,14 @@ export default function NexusLeaderboardPage() {
                     {String(current * pageSize + i + 1).padStart(2, "0")}
                   </span>
                   <div className="nc-record-name">
-                    {r.display_name || "Defender"}
-                    <small>Endless · {r.waves} waves cleared</small>
+                    <strong title={r.display_name || "Defender"}>
+                      {r.display_name || "Defender"}
+                    </strong>
+                    <small>{r.score.toLocaleString()} points</small>
                   </div>
                   <div className="nc-record-score">
-                    {mode === "endless" ? r.waves : r.score.toLocaleString()}
-                    <small>{mode === "endless" ? "WAVES" : "POINTS"}</small>
+                    {r.waves}
+                    <small>WAVES</small>
                   </div>
                 </div>
               ))}
@@ -137,17 +144,17 @@ export default function NexusLeaderboardPage() {
             <button
               aria-label="Previous records"
               disabled={current === 0}
-              onClick={() => setPage(current - 1)}
+              onClick={() => setFirstRecord((current - 1) * pageSize)}
             >
               <ChevronLeft size={19} />
             </button>
-            <span>
+            <span aria-live="polite" aria-atomic="true">
               {current + 1} / {lastPage + 1}
             </span>
             <button
               aria-label="Next records"
               disabled={current === lastPage}
-              onClick={() => setPage(current + 1)}
+              onClick={() => setFirstRecord((current + 1) * pageSize)}
             >
               <ChevronRight size={19} />
             </button>
