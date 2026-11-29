@@ -1,6 +1,9 @@
 import { ArcadeError, arcadeClientBuild, arcadeRequest } from './client';
 import {
   CHAIN_RULESET,
+  chainMoldProfile,
+  isChainFlightProfile,
+  isChainMoldProfile,
   isChainShot,
   type ChainFlightProfile,
   type ChainShot,
@@ -33,13 +36,22 @@ export interface ChainSave {
   ticket?: Ticket;
   receipt?: ChainReceipt;
 }
+/** A versioned mold is tied to its disc. Before molds, a recording pinned one of three legacy bends. */
+export function isRecordedChainDisc(value: unknown): value is Pick<ChainDisc, 'id' | 'profile'> {
+  if (!value || typeof value !== 'object') return false;
+  const disc = value as Partial<Pick<ChainDisc, 'id' | 'profile'>>;
+  if (typeof disc.id !== 'string' || !isChainFlightProfile(disc.profile)) return false;
+  const mold = chainMoldProfile(disc.id);
+  return isChainMoldProfile(mold) && (!isChainMoldProfile(disc.profile) || disc.profile === mold);
+}
+
 interface Manifest extends Omit<ChainSave, 'shots'> {
   count: number;
   confirmed: number;
   pending: boolean;
 }
 
-/** Ranked recordings and Practice saves made before the disc bag use the original flight. */
+/** Daily always uses the ranked model. Local recordings carry their original bend or versioned mold. */
 export function savedFlightProfile(save: ChainSave): ChainFlightProfile {
   return save.mode === 'practice' ? (save.practiceDisc?.profile ?? 'standard') : 'standard';
 }
@@ -109,6 +121,9 @@ function readRun(owner: ChainOwner, mode: ChainMode, id: string): ChainSave | nu
     manifest.count < 0 ||
     !Number.isSafeInteger(manifest.startHole) ||
     manifest.startHole < 0 ||
+    (mode === 'practice' &&
+      manifest.practiceDisc != null &&
+      !isRecordedChainDisc(manifest.practiceDisc)) ||
     (mode === 'daily' && (!manifest.ticket?.challengeId || manifest.ticket.runId !== id))
   )
     return null;
@@ -128,11 +143,7 @@ function readRun(owner: ChainOwner, mode: ChainMode, id: string): ChainSave | nu
     seed: manifest.seed,
     startHole: manifest.startHole,
     shots,
-    ...(mode === 'practice' &&
-      typeof manifest.practiceDisc?.id === 'string' &&
-      ['standard', 'touch', 'hook'].includes(manifest.practiceDisc.profile) && {
-        practiceDisc: manifest.practiceDisc,
-      }),
+    ...(mode === 'practice' && manifest.practiceDisc && { practiceDisc: manifest.practiceDisc }),
     ticket: manifest.ticket,
     receipt: manifest.receipt,
   };
@@ -161,6 +172,9 @@ export function startPractice(
 ) {
   if (!seed || !Number.isSafeInteger(startHole) || startHole < 0)
     throw new Error('This practice tee is unavailable.');
+  const id = disc?.id ?? 'park-issue';
+  const practiceDisc = { id, profile: chainMoldProfile(id) };
+  if (!isRecordedChainDisc(practiceDisc)) throw new Error('This practice disc is unavailable.');
   const previous = readChainSave(owner, 'practice');
   const save = openRun(owner, {
     id: crypto.randomUUID(),
@@ -168,7 +182,7 @@ export function startPractice(
     seed,
     startHole,
     shots: [],
-    ...(disc && { practiceDisc: { id: disc.id, profile: disc.profile } }),
+    practiceDisc,
   });
   if (previous) removeRun(owner, previous);
   return save;

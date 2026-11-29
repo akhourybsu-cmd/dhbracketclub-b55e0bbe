@@ -8,10 +8,7 @@ import {
 } from '../../../../supabase/functions/_shared/arcade/chainCourse';
 
 import type { ChainDisc } from '@/lib/arcade/chainDiscs';
-import {
-  chainFadeStrength,
-  type ChainFlightProfile,
-} from '../../../../supabase/functions/_shared/arcade/chainRattle';
+import type { AimGuide } from './aimGuide';
 
 type Brush = CanvasRenderingContext2D;
 type XY = [number, number];
@@ -245,70 +242,23 @@ export function paintBasket(g: Brush, p: ChainPoint, shake = 0) {
   dot(g, '#c9ba98', x - 2, ring + 2, 5);
 }
 
-/** The guide is a symbol for the throw controls, rather than a flight simulation.
- * Angles increase clockwise on this field, so positive fade turns along (-sin, cos).
- * Return the geometry in ground coordinates; the disc's rising screen projection
- * must never rotate the aiming guide or reverse what "left" means. */
-export function aimGuide(
-  lie: ChainPoint,
-  degrees: number,
-  bend: -1 | 1,
-  profile: ChainFlightProfile = 'standard',
-  power: number | null = null,
-) {
-  const radians = (degrees * Math.PI) / 180;
-  const cos = Math.cos(radians);
-  const sin = Math.sin(radians);
-  const point = (forward: number, right = 0): XY => [
-    lie.x + forward * cos - right * sin,
-    lie.y + forward * sin + right * cos,
-  ];
-  const guidePower = power == null ? 88 : Math.max(0, Math.min(100, power));
-  // Even at tap-in power the tip names the selected side. The extra curl
-  // grows with release strength, as it does in the physical fade term.
-  const curl = bend * (2.75 + 8 * chainFadeStrength(guidePower, profile));
-  const arc: XY[] = [];
-  for (let sample = 0; sample <= 8; sample++) {
-    const t = sample / 8;
-    arc.push(point(15 + 13 * t - 3 * t * t, curl * t * t));
+export function paintAim(g: Brush, guide: AimGuide) {
+  const { dashes, trail, tip, wings } = guide;
+  const finish = trail.slice(-4);
+  // A pale launch notch, spaced ground specks and a gold arrow distinguish
+  // release from finish even in a still frame or without hue perception.
+  for (const [from, to] of dashes) {
+    line(g, ink, [from[0], from[1] + 1], [to[0], to[1] + 1]);
+    line(g, cream, from, to);
   }
-  const tip = arc[arc.length - 1];
-  const previous = arc[arc.length - 2];
-  const dx = tip[0] - previous[0],
-    dy = tip[1] - previous[1];
-  const length = Math.hypot(dx, dy);
-  const ux = dx / length,
-    uy = dy / length;
-  const wings: XY[] = [-1, 1].map((side) => [
-    tip[0] - 4.6 * ux - side * 2.8 * uy,
-    tip[1] - 4.6 * uy + side * 2.8 * ux,
-  ]);
-  return {
-    dashes: [
-      [point(6), point(8)],
-      [point(10), point(12)],
-    ] as [XY, XY][],
-    arc,
-    tip,
-    wings,
-  };
-}
-
-export function paintAim(
-  g: Brush,
-  p: ChainPoint,
-  degrees: number,
-  bend: -1 | 1,
-  profile: ChainFlightProfile = 'standard',
-  power: number | null = null,
-) {
-  const { dashes, arc, tip, wings } = aimGuide(p, degrees, bend, profile, power);
-  const segments = [...dashes];
-  for (let i = 1; i < arc.length; i++) segments.push([arc[i - 1], arc[i]]);
-  for (const wing of wings) segments.push([wing, tip]);
-  // A one-pixel dark keyline keeps the arrowhead visible over turf, water
-  // and pale stone. Keep daylight between the first heading and the fade.
-  for (const [from, to] of segments) {
+  for (const [x, y] of trail.slice(0, -4)) {
+    dot(g, '#374d3b', x, y, 2, 2);
+    dot(g, '#cfe2bd', x, y);
+  }
+  const strokes: [XY, XY][] = [];
+  for (let i = 1; i < finish.length; i++) strokes.push([finish[i - 1], finish[i]]);
+  for (const wing of wings) strokes.push([wing, tip]);
+  for (const [from, to] of strokes) {
     for (const [ox, oy] of [
       [-1, 0],
       [1, 0],
@@ -318,8 +268,7 @@ export function paintAim(
       line(g, ink, [from[0] + ox, from[1] + oy], [to[0] + ox, to[1] + oy]);
     }
   }
-  for (const [from, to] of dashes) line(g, cream, from, to);
-  for (let i = 1; i < arc.length; i++) line(g, '#ffcd79', arc[i - 1], arc[i]);
+  for (let i = 1; i < finish.length; i++) line(g, '#ffd693', finish[i - 1], finish[i]);
   for (const wing of wings) line(g, '#fff0c5', wing, tip);
 }
 

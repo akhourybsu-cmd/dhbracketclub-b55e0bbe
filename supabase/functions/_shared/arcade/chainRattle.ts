@@ -53,10 +53,43 @@ export const CHAIN_PARK_TUNING = Object.freeze({
 export type ChainShot = readonly [number, number, -1 | 1];
 
 /** Optional Practice handling. Ranked shots always use the released Standard flight. */
-export type ChainFlightProfile = 'standard' | 'touch' | 'hook';
+export type ChainLegacyFlightProfile = 'standard' | 'touch' | 'hook';
+export interface ChainFlightNumbers {
+  readonly speed: number;
+  readonly glide: number;
+  readonly turn: number;
+  readonly fade: number;
+}
+
+// Published mold-v1 ratings. A future rebalance gets a new profile prefix so
+// that a saved round always reconstructs the flight used when it began.
+const moldRatings = {
+  'park-issue': { speed: 5, glide: 5, turn: -1, fade: 2 },
+  windfall: { speed: 2, glide: 3, turn: 0, fade: 1 },
+  'tree-swallow': { speed: 7, glide: 6, turn: -3, fade: 1 },
+  lamplighter: { speed: 7, glide: 5, turn: 0, fade: 2 },
+  'quarry-line': { speed: 9, glide: 3, turn: 0, fade: 4 },
+  daybreak: { speed: 11, glide: 5, turn: -2, fade: 2 },
+} as const;
+export type ChainMoldId = keyof typeof moldRatings;
+export type ChainMoldProfile = `mold-v1:${ChainMoldId}`;
+export type ChainFlightProfile = ChainLegacyFlightProfile | ChainMoldProfile;
+export function chainMoldProfile(id: ChainMoldId): ChainMoldProfile {
+  return `mold-v1:${id}`;
+}
+export function isChainMoldProfile(value: unknown): value is ChainMoldProfile {
+  return typeof value === 'string' && value.startsWith('mold-v1:') &&
+    Object.prototype.hasOwnProperty.call(moldRatings, value.slice(8));
+}
+export function isChainFlightProfile(value: unknown): value is ChainFlightProfile {
+  return value === 'standard' || value === 'touch' || value === 'hook' || isChainMoldProfile(value);
+}
+export function chainMoldNumbers(profile: ChainMoldProfile): ChainFlightNumbers {
+  return moldRatings[profile.slice(8) as ChainMoldId];
+}
 const practiceFade = { standard: 1, touch: 0.45, hook: 2.1 } as const;
 export function chainFadeMultiplier(profile: ChainFlightProfile = 'standard'): number {
-  return practiceFade[profile];
+  return isChainMoldProfile(profile) ? chainMoldNumbers(profile).fade / 2 : practiceFade[profile];
 }
 
 /** Relative visual cue, prior to the late-flight ramp and the player's bend direction. */
@@ -152,6 +185,32 @@ function firstParkImpact(hole: ChainHole, from: ChainPoint, to: ChainPoint, z0: 
   return first;
 }
 
+/** A gradual hand-off from fast, high-lift turn to slow fade. This is relative
+ * to the throwing line; applying the chosen side once mirrors the entire shot. */
+function smoothRamp(value: number) {
+  const t = Math.max(0, Math.min(1, value));
+  return t * t * (3 - 2 * t);
+}
+function moldRelease(numbers: ChainFlightNumbers, power: number) {
+  const speedClass = numbers.speed - 5;
+  const glide = numbers.glide - 5;
+  const squared = power * power;
+  // Fast rims gain reach at driving speed. An under-thrown distance driver
+  // comes out slower than a midrange and starts fading sooner.
+  const launchSpeed = 0.23 + 3.28 * power + 0.065 * speedClass * power * (2 * power - 1);
+  const lift = 0.14 + 1.70 * power * (0.55 + 0.45 * power) + 0.11 * glide * squared;
+  const turnThreshold = 0.34 + 0.025 * numbers.speed;
+  const turn = 0.63 * numbers.turn * smoothRamp((power - turnThreshold) / (1 - turnThreshold));
+  const fade = (0.76 + 1.04 * numbers.fade) * smoothRamp((power - 0.18) / 0.68);
+  const fadeStart = 0.095 + 0.070 * power + 0.006 * glide - 0.004 * speedClass * (1 - power);
+  return { launchSpeed, lift, drag: 0.992 + 0.00045 * glide, turn, fade, fadeStart };
+}
+function moldYaw(loss: number, launch: ReturnType<typeof moldRelease>) {
+  const earlyTurn = smoothRamp((loss - 0.018) / 0.065) * (1 - smoothRamp((loss - 0.12) / 0.11));
+  const lateFade = smoothRamp((loss - launch.fadeStart) / 0.16);
+  return launch.turn * earlyTurn + launch.fade * lateFade;
+}
+
 /** Fixed-step flight, then a bounded ground roll. Quantization is part of ruleset 1.
  * Ground positions and height are independent. Flying across water costs nothing.
  * Collision order within a tick is authored obstacles, chains, then the landing surface. */
@@ -164,14 +223,15 @@ export function simulateChainShot(
 ): ChainFlight {
   if (!isChainShot(command)) throw new Error('Invalid throw command');
   const [aim, power, bend] = command;
-  const park = hole.flightModel === 'park-v2';
-  const t = park ? CHAIN_PARK_TUNING : CHAIN_TUNING;
   const strength = power / 100;
+  const mold = isChainMoldProfile(profile) ? moldRelease(chainMoldNumbers(profile), strength) : undefined;
+  const park = hole.flightModel === 'park-v2' || mold !== undefined;
+  const t = park ? CHAIN_PARK_TUNING : CHAIN_TUNING;
   const fadeRate = t.fadeRate * strength * strength * chainFadeMultiplier(profile);
-  const launchSpeed = t.launchSpeed + t.powerSpeed * strength;
+  const launchSpeed = mold?.launchSpeed ?? (t.launchSpeed + t.powerSpeed * strength);
   let speed = launchSpeed;
   let heading = aim,
-    lift = t.launchLift + t.powerLift * strength * (park ? 0.55 + 0.45 * strength : 1);
+    lift = mold?.lift ?? (t.launchLift + t.powerLift * strength * (park ? 0.55 + 0.45 * strength : 1));
   let z: number = t.launchHeight;
   const airtime = (lift + Math.sqrt(lift * lift + 2 * t.gravity * z)) / t.gravity;
   let x = lie.x,
@@ -199,17 +259,23 @@ export function simulateChainShot(
       oldZ = z;
     if (!skimming) {
       if (!deflected) {
-        const fade = park
-          ? Math.max(0, Math.min(1, (1 - speed / launchSpeed - CHAIN_PARK_TUNING.fadeSpeedLoss) /
-              (CHAIN_PARK_TUNING.fullFadeSpeedLoss - CHAIN_PARK_TUNING.fadeSpeedLoss)))
-          : Math.max(0, (tick / airtime - t.fadeStarts) / (1 - t.fadeStarts));
-        heading += bend * fadeRate * fade;
+        if (mold) {
+          const loss = 1 - speed / launchSpeed;
+          const offset = heading - aim + bend * moldYaw(loss, mold);
+          heading = aim + Math.max(-78, Math.min(78, offset));
+        } else {
+          const fade = park
+            ? Math.max(0, Math.min(1, (1 - speed / launchSpeed - CHAIN_PARK_TUNING.fadeSpeedLoss) /
+                (CHAIN_PARK_TUNING.fullFadeSpeedLoss - CHAIN_PARK_TUNING.fadeSpeedLoss)))
+            : Math.max(0, (tick / airtime - t.fadeStarts) / (1 - t.fadeStarts));
+          heading += bend * fadeRate * fade;
+        }
         const degree = ((Math.round(heading) % 360) + 360) % 360;
         const exposure = park ? 0.35 + 0.65 * Math.min(1, z / 9) : 1;
         const windFactor = t.windScale * strength * Math.min(1, tick / 12) * exposure;
         vx = q(speed * cosine[degree] + hole.wind.x * windFactor);
         vy = q(speed * sine[degree] + hole.wind.y * windFactor);
-        speed = q(speed * t.airDrag);
+        speed = q(speed * (mold?.drag ?? t.airDrag));
       } else {
         vx = q(vx * t.airDrag);
         vy = q(vy * t.airDrag);

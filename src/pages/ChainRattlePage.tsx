@@ -44,6 +44,8 @@ import {
 } from '../../supabase/functions/_shared/arcade/chainRattle';
 import { ChainCourseView } from '@/components/pocket/chain-rattle/ChainCourseView';
 import { ChainDiscArt, ChainDiscBag } from '@/components/pocket/chain-rattle/ChainDiscBag';
+import { ChainFlightRange } from '@/components/pocket/chain-rattle/ChainFlightRange';
+import { IDLE_GUIDE_POWER } from '@/lib/arcade/chainOpenAir';
 import {
   ChainParkClubhouse,
   ChainParkScorecard,
@@ -81,6 +83,7 @@ type Screen =
   | 'replay'
   | 'board'
   | 'bag'
+  | 'test-flight'
   | 'settings'
   | 'controls'
   | 'abandon';
@@ -152,6 +155,7 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
   const { prefs, setPreference, cue } = useChainFeedback();
   const collection = useChainCollection(owner);
   const [awards, setAwards] = useState<ChainDisc[]>([]);
+  const [inspectedDisc, setInspectedDisc] = useState<ChainDisc | null>(null);
   const [screen, setScreen] = useState<Screen>('title');
   const [daily, setDaily] = useState(() => readChainSave(owner, 'daily'));
   const [practice, setPractice] = useState(() => readChainSave(owner, 'practice'));
@@ -548,6 +552,10 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
     else back();
   }
   function back() {
+    if (screen === 'test-flight') {
+      setScreen('bag');
+      return;
+    }
     if (screen === 'aiming') {
       controls.flip();
       return;
@@ -827,6 +835,7 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
   );
   function openBag() {
     setAwards([]);
+    setInspectedDisc(null);
     panel('bag');
   }
   const awardNames = awards.map((disc) => disc.name).join(' + ');
@@ -1059,7 +1068,27 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
             </div>
           </section>
         )}
-        {screen === 'bag' && <ChainDiscBag collection={collection} onBack={back} />}
+        {screen === 'bag' && (
+          <ChainDiscBag
+            collection={collection}
+            initialDiscId={inspectedDisc?.id}
+            onTestFlight={(disc) => {
+              setInspectedDisc(disc);
+              cue('release');
+              setScreen('test-flight');
+            }}
+            onBack={back}
+          />
+        )}
+        {screen === 'test-flight' && inspectedDisc && (
+          <ChainFlightRange
+            disc={inspectedDisc}
+            onDiscChange={setInspectedDisc}
+            reducedMotion={prefs.reducedMotion}
+            onThrow={() => cue('release')}
+            onBack={back}
+          />
+        )}
         {screen === 'practice' && (
           <section className="cr-panel">
             {head('Practice')}
@@ -1096,7 +1125,14 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
                 <Flag size={13} />
                 {displayedHole.index + 1}
               </span>
-              <h2>{displayedHole.name}</h2>
+              <div className="cr-hole-identity">
+                <h2>{displayedHole.name}</h2>
+                <small>
+                  {save?.mode === 'daily' || leaderReplay
+                    ? 'Daily · Standard flight'
+                    : activeDisc.name + (profile === activeDisc.profile ? '' : ' · Classic flight')}
+                </small>
+              </div>
               {displayedParkHole && (
                 <span
                   className="cr-park-score"
@@ -1184,10 +1220,10 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
                     aria-label={`${bend === -1 ? 'Left' : 'Right'} bend. Switch to ${bend === -1 ? 'right' : 'left'} bend`}
                     onClick={controls.flip}
                   >
-                    {bend === -1 ? '↶ Left bend' : '↷ Right bend'}
+                    {bend === -1 ? '↶ Finish left' : '↷ Finish right'}
                   </button>
                 ) : (
-                  <span>{bend === -1 ? '↶ Left bend' : '↷ Right bend'}</span>
+                  <span>{bend === -1 ? '↶ Finish left' : '↷ Finish right'}</span>
                 )}
                 {aiming && (
                   <span className="sr-only">Aim {controls.aim} degrees clockwise from east.</span>
@@ -1387,14 +1423,15 @@ function Park({ owner, eject }: { owner: ChainOwner; eject: () => void }) {
                     : 'Hold for power. Release to throw.'}
                 </dd>
                 <dt>B / X</dt>
-                <dd>Choose a left or right finish. While charging, cancel the throw.</dd>
+                <dd>Flip the finish left or right. During a charge, cancel.</dd>
                 <dt>MENU</dt>
                 <dd>Pause. Escape works too.</dd>
               </dl>
+              <p>The short guide shows the shape of your throw. It starts at {IDLE_GUIDE_POWER}% and follows your power as you charge.</p>
               <p>
                 {parkRound
-                  ? 'Tap Hole map to scout. Water and out of bounds add a penalty stroke. Each hole caps at par +4.'
-                  : 'Putts fly nearly straight. A hard drive bends late. Every basket earns two throws.'}
+                  ? 'Scout with Hole map. Water or out of bounds costs one extra stroke. Pick up at par +4.'
+                  : 'Putts fly nearly straight. On a drive, some discs turn early, then fade back as they slow. A basket earns two throws.'}
               </p>
               {action('Got it', back, true)}
             </div>

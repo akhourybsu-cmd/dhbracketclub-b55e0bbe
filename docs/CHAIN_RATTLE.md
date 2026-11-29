@@ -12,20 +12,24 @@ A shot records clockwise aim in whole degrees, integer power from 1 to 100, and 
 
 ## Disc bag
 
-Each member starts with Park Issue. Open **Disc bag** on the cartridge to inspect a stamp, see its next milestone, or equip it. An equipped disc changes the late bend in Practice and on the nine- and eighteen-hole courses. Ranked throws always use the original Standard flight. A member can wear an earned stamp in Daily, and the leader replay uses Park Issue.
+Each member starts with Park Issue. Open **Disc bag** to inspect any disc, check its unlock requirement, or equip one you own. **Test flight** lets you try all six at 25%, 65% and 100% power, with either finish direction. Use the arrows beside the disc name to compare another disc with the same power, direction and scale. The range shows the actual ground track on flat grass in calm air. Carry measures the distance to first ground contact. Lie shows where the disc stops relative to the dashed aim line. Trying a disc leaves your equipped disc and rounds alone.
 
-| Disc | Earn it by | Practice and course flight |
-| --- | --- | --- |
-| Park Issue | Start the game | Standard |
-| Windfall | Sink a basket | Touch |
-| Tree Swallow | Ace a hole | Hook |
-| Lamplighter | Finish one verified Daily run | Standard |
-| Quarry Line | Clear 12 baskets across verified Daily runs | Hook |
-| Daybreak | Finish verified runs on three different Daily courses | Touch |
+| Disc | Earn it by | Flight numbers¹ | When to use it |
+| --- | --- | --- | --- |
+| Park Issue | Start the game | 5 / 5 / −1 / 2 | A midrange for gentle S-shaped drives and controlled approaches. |
+| Windfall | Sink a basket | 2 / 3 / 0 / 1 | A putter for short approaches and a soft finish. |
+| Tree Swallow | Ace a hole | 7 / 6 / −3 / 1 | A gliding fairway driver that holds its early turn across the aiming line. |
+| Lamplighter | Finish one verified Daily run | 7 / 5 / 0 / 2 | A fairway driver that holds its initial line before fading. |
+| Quarry Line | Clear 12 baskets across verified Daily runs | 9 / 3 / 0 / 4 | A low-glide driver for a strong hook around a corner. |
+| Daybreak | Finish verified runs on three different Daily courses | 11 / 5 / −2 / 2 | A distance driver for a powered S-curve in open space. |
 
-Windfall and Tree Swallow can be earned immediately in Practice or Courses on this device or through verified Daily play across devices. Daily milestones include previous verified runs for this member and club. Multiple finishes on one course date can contribute baskets but count as one date. Practice progress and the equipped disc are device preferences scoped to the member and club.
+¹ The numbers are speed, glide, turn and fade. Speed describes the power the disc wants on a drive. Glide affects how long it carries. More negative turn gives a fast throw more movement away from the chosen finish side. Higher fade gives it a stronger hook back as it slows. A disc can finish moving right and still land left of where you aimed. The **Finish left/right** control mirrors both phases. Soft putts show little curve with any disc. The four-number convention follows the [Innova flight ratings guide](https://www.innovadiscs.com/home/disc-golf-faq/flight-ratings-system/).
 
-Touch finishes closer to the aiming line. Hook turns farther to the selected side. The choice is relative to the direction of the throw. A putt has little lateral movement. The disc and its flight profile are saved when a Practice round starts, so changing equipment prepares the next round. Existing recordings use Standard.
+The short on-course guide shows release direction, turn and finish at 88% power while aiming and at the actual meter value while charging. It includes wind. It describes the path through open air. Trees, ground contact and the basket can change the result.
+
+New Practice and stroke-play rounds pin the equipped disc's versioned flight model at the start. Previously saved rounds and their replays keep their original physics. Ranked Daily uses one shared Standard flight for everyone. The selected stamp is cosmetic there.
+
+Windfall and Tree Swallow can be earned in casual play on this device or through verified Daily play across devices. Daily milestones include previous verified runs for this member and club. Multiple finishes on one course date can contribute baskets but count as one date. Casual progress and the equipped disc are scoped to the member and club on the device.
 
 ## Nine and eighteen holes
 
@@ -45,5 +49,5 @@ The member's current round, last completed card and best total are saved separat
 - Apply `20261130122000_chain_rattle_collection.sql` for the member-only collection RPC. It reads existing verified scores and their course dates. It needs no backfill or new award table.
 - Deploy `supabase/functions/arcade-run` with the shared modules. An OPTIONS request to the deployed function includes `chain-rattle-1.0.0` and `riftwatch-1.0.0` in `X-DH-Arcade-Rulesets`.
 - Run `node scripts/test-chain-rattle-db.mjs` and `node scripts/test-arcade-db.mjs` for the disposable backend checks. Run `node scripts/check-chain-rattle.mjs` with `CHAIN_BROWSER=chromium` or `webkit` to exercise the assembled handheld, using local club identities and the real verifier.
-- The reproducible Orchard commands are ace `[325,79,1]`, outside lane `[306,68,-1]` then `[22,41,1]`, and tree contact `[319,77,1]` then recovery `[321,53,1]`. The flight runs at 60 Hz, with a one-second charge, catch radius 4.25 course units, catch height 0.45–5.2, and maximum catch speed 2.25 units per tick. The versioned tuning table and approved geometry live in the shared arcade modules. Recordings for all 48 layout–wind combinations are in `src/test/fixtures/chainRattleCourseProofs.json`.
-- The Standard disc has a recorded route at par or better for all 27 course holes in `src/test/fixtures/chainParkCourseProofs.json`. The course tests play these commands through the game engine and the round-save tests replay both complete cards. Use `CHAIN_QA_SUITE=courses` for the course-only browser checks.
+- In the original ranked model, the reproducible Orchard commands are ace `[325,79,1]`, outside lane `[306,68,-1]` then `[22,41,1]`, and tree contact `[319,77,1]` then recovery `[321,53,1]`. The flight runs at 60 Hz, with a one-second charge, catch radius 4.25 course units, catch height 0.45–5.2, and maximum catch speed 2.25 units per tick. The versioned tuning table and approved geometry live in the shared arcade modules. Recordings for all 48 layout–wind combinations are in `src/test/fixtures/chainRattleCourseProofs.json`.
+- The current Park Issue has recorded routes across all 48 compact layouts and winds and all 27 stroke-play holes in `src/test/fixtures/chainParkRetunedProofs.json`. At the Orchard opening, keep the initial 325° aim, choose a left finish and release at 83% for an ace. The original park routes remain in `src/test/fixtures/chainParkCourseProofs.json` to check pre-update saves. Course and round-save tests play both generations of recordings through the game engine. Use `CHAIN_QA_SUITE=courses` for the course-only browser checks.

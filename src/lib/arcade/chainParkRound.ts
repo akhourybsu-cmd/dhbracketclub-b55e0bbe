@@ -1,8 +1,8 @@
 import {
+  chainMoldProfile,
   isChainShot,
   simulateChainShot,
   type ChainFlight,
-  type ChainFlightProfile,
   type ChainPoint,
   type ChainShot,
 } from '../../../supabase/functions/_shared/arcade/chainRattle';
@@ -13,7 +13,7 @@ import {
   type ChainParkCourse,
   type ChainParkHole,
 } from './chainParkCourses';
-import type { ChainOwner } from './chainRattleClient';
+import { isRecordedChainDisc, type ChainOwner } from './chainRattleClient';
 
 export type ParkCourseId = ChainCourseId;
 type ParkDisc = Pick<ChainDisc, 'id' | 'profile'>;
@@ -96,7 +96,6 @@ const parkRules = 'park-v2-stroke-1';
 const emptyBook = (): Book => ({ active: null, last: null, best: null });
 const cache = new Map<string, BookSnapshot>();
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
-const profiles: readonly ChainFlightProfile[] = ['standard', 'touch', 'hook'];
 const keyFor = (owner: ChainOwner, course: ChainParkCourse) =>
   ['dh', 'chain-rattle', parkRules, owner.clubId, owner.userId, course.id, String(course.version)]
     .map(encodeURIComponent)
@@ -206,10 +205,8 @@ function restore(
     !journal ||
     typeof journal.id !== 'string' ||
     !uuid.test(journal.id) ||
-    !journal.disc ||
-    typeof journal.disc.id !== 'string' ||
+    !isRecordedChainDisc(journal.disc) ||
     getChainDisc(journal.disc.id).id !== journal.disc.id ||
-    !profiles.includes(journal.disc.profile) ||
     !Array.isArray(journal.actions)
   )
     return null;
@@ -344,7 +341,7 @@ export function startParkRound(
   const selected = getChainDisc(disc.id);
   const round = initial(course, crypto.randomUUID(), {
     id: selected.id,
-    profile: selected.profile,
+    profile: chainMoldProfile(selected.id),
   });
   const journal: Journal = { id: round.id, disc: round.disc, actions: [] };
   commit(owner, course, saved, { ...saved.book, active: { journal, round } });

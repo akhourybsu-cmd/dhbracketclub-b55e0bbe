@@ -3,8 +3,12 @@ import { describe, expect, it } from 'vitest';
 import {
   CHAIN_PARK_COURSES, getChainParkCourse, PARK_METERS_PER_UNIT, type ChainParkHole,
 } from '@/lib/arcade/chainParkCourses';
-import { isChainShot, simulateChainShot, surfaceAt } from '../../supabase/functions/_shared/arcade/chainRattle';
+import {
+  authoredChainHole, CHAIN_FAMILIES, chainMoldProfile, getChainHole, isChainShot, ORCHARD_SEED,
+  simulateChainShot, surfaceAt, type ChainHole, type ChainPoint,
+} from '../../supabase/functions/_shared/arcade/chainRattle';
 import proofBook from './fixtures/chainParkCourseProofs.json';
+import retunedBook from './fixtures/chainParkRetunedProofs.json';
 
 function play(hole: ChainParkHole, lie: ChainParkHole['tee'], raw: number[]) {
   if (!isChainShot(raw)) throw new Error('Invalid recorded shot');
@@ -81,5 +85,100 @@ describe('published park courses', () => {
     const hole = getChainParkCourse('park-nine').holes[2];
     expect(play(hole, hole.tee, [285, 80, 1]).outcome).toBe('metal');
     expect(play(hole, hole.tee, [285, 80, -1]).outcome).toBe('hard');
+  });
+});
+
+describe('Park Issue physical-disc course proofs', () => {
+  // The original book exercises legacy "standard" rounds above. This book was
+  // recorded against the actual Park Issue mold used when a player starts today.
+  const starter = chainMoldProfile('park-issue');
+  function replay(hole: ChainHole, commands: readonly number[][]) {
+    let lie = hole.tee;
+    let lastLie = lie;
+    for (const [index, command] of commands.entries()) {
+      if (!isChainShot(command)) throw new Error('Invalid Park Issue proof command');
+      const flight = simulateChainShot(hole, lie, command, false, starter);
+      if (index === commands.length - 1) {
+        expect(flight.outcome).toBe('basket');
+        expect(flight.landing).toEqual(hole.basket);
+        expect(flight.events.filter((event) => event.kind === 'basket')).toHaveLength(1);
+      } else {
+        expect(['grass', 'hard', 'rough']).toContain(flight.outcome);
+        expect(flight.events.some((event) => event.kind === 'tree' || event.kind === 'metal')).toBe(false);
+        expect(flight.landing).not.toEqual(lie);
+      }
+      lastLie = lie;
+      lie = flight.landing;
+    }
+    return lastLie;
+  }
+
+  function catchWindow(hole: ChainHole, lie: ChainPoint, center: readonly number[]) {
+    let catches = 0;
+    for (const angleDelta of [-1, 0, 1]) {
+      for (const powerDelta of [-1, 0, 1]) {
+        const neighbor = [(center[0] + angleDelta + 360) % 360, center[1] + powerDelta, center[2]];
+        if (isChainShot(neighbor) && simulateChainShot(hole, lie, neighbor, false, starter).outcome === 'basket') {
+          catches++;
+        }
+      }
+    }
+    return catches;
+  }
+
+  it('records the actual starter mold and both catalog revisions', () => {
+    expect(retunedBook.profile).toBe(starter);
+    for (const course of CHAIN_PARK_COURSES) {
+      expect(retunedBook.versions[course.id]).toBe(course.version);
+      expect(retunedBook[course.id]).toHaveLength(course.holes.length);
+    }
+  });
+
+  for (const course of CHAIN_PARK_COURSES) {
+    for (const hole of course.holes) {
+      it(`${course.name} · ${hole.index + 1} ${hole.name} clears at par or better with the starter mold`, () => {
+        const commands = retunedBook[course.id][hole.index];
+        expect(commands.length).toBeGreaterThan(1);
+        expect(commands.length).toBeLessThanOrEqual(hole.par);
+        const approach = replay(hole, commands);
+        expect(catchWindow(hole, approach, commands[commands.length - 1])).toBeGreaterThanOrEqual(3);
+      });
+    }
+  }
+
+  for (const family of CHAIN_FAMILIES) {
+    it(`clears both ${family} Practice layouts in every authored wind with a fresh reserve`, () => {
+      for (const variant of [0, 1] as const) {
+        const winds = retunedBook.practice[family][variant];
+        expect(winds).toHaveLength(3);
+        for (const [index, commands] of winds.entries()) {
+          expect(commands.length).toBeGreaterThan(0);
+          expect(commands.length).toBeLessThanOrEqual(5);
+          replay(authoredChainHole(family, variant, index), commands);
+        }
+      }
+    });
+  }
+
+  it('gives the opening Orchard gap a repeatable Park Issue ace', () => {
+    const opening = getChainHole(ORCHARD_SEED, 0);
+    const route = retunedBook.practice.orchard[0][0];
+    expect(route).toHaveLength(1);
+    replay(opening, route);
+    expect(catchWindow(opening, opening.tee, route[0])).toBeGreaterThanOrEqual(3);
+  });
+  it('offers a forgiving wide route and a playable recovery from a real Orchard tree hit', () => {
+    const hole = getChainHole(ORCHARD_SEED, 0);
+    const wide = retunedBook.orchardLines.wide;
+    const approach = replay(hole, wide);
+    expect(approach.y).toBeLessThan(50);
+    const [hit, recovery] = retunedBook.orchardLines.treeRecovery;
+    if (!isChainShot(hit) || !isChainShot(recovery)) throw new Error('Invalid Orchard recovery');
+    const flight = simulateChainShot(hole, hole.tee, hit, true, starter);
+    expect(flight.outcome).toBe('tree');
+    expect(flight.events.some((event) => event.kind === 'tree')).toBe(true);
+    expect(flight.landing).not.toEqual(hole.tee);
+    expect(simulateChainShot(hole, flight.landing, recovery, false, starter).outcome).toBe('basket');
+    expect(catchWindow(hole, flight.landing, recovery)).toBeGreaterThanOrEqual(5);
   });
 });

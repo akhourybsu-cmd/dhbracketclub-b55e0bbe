@@ -125,7 +125,7 @@ async function playPark(
   await screen('aiming');
   await expect(root).toHaveAttribute('data-chain-course', id);
   await expect(root).toHaveAttribute('data-chain-hole', '0');
-  await fieldDisc(ui, 'park-issue', 'standard');
+  await fieldDisc(ui, 'park-issue', 'mold-v1:park-issue');
   await expect(canvas).toHaveAttribute('data-course-view', 'follow');
   await checkGameBounds(page);
   const world = [
@@ -158,7 +158,7 @@ async function playPark(
   const fresh = await read();
   assert.equal(fresh.totalStrokes, 0);
   assert.equal(fresh.courseId, id);
-  assert.deepEqual(fresh.disc, { id: 'park-issue', profile: 'standard' });
+  assert.deepEqual(fresh.disc, { id: 'park-issue', profile: 'mold-v1:park-issue' });
   assert.ok(firstHoleProof.length > 1, 'The route checks both travel and finishing at the basket');
   for (const [index, command] of firstHoleProof.entries()) {
     await ui.throwDisc(command);
@@ -217,7 +217,7 @@ async function playPark(
   await choose();
   await activate('Resume ' + name);
   await screen('aiming');
-  await fieldDisc(ui, 'park-issue', 'standard');
+  await fieldDisc(ui, 'park-issue', 'mold-v1:park-issue');
   const resumed = await read();
   assert.equal(resumed.id, fresh.id);
   assert.equal(resumed.totalStrokes, completedHole.totalStrokes);
@@ -257,7 +257,7 @@ async function playPark(
   if (touch) {
     await activate('Play ' + name);
     await screen('aiming');
-    await fieldDisc(ui, 'windfall', 'touch');
+    await fieldDisc(ui, 'windfall', 'mold-v1:windfall');
     assert.notEqual((await read()).id, finished.id);
   }
   const ranked = backend.traffic
@@ -285,7 +285,7 @@ async function playPark(
 export async function checkParkCourses(env) {
   const routes = JSON.parse(
     await readFile(
-      new URL('../../src/test/fixtures/chainParkCourseProofs.json', import.meta.url),
+      new URL('../../src/test/fixtures/chainParkRetunedProofs.json', import.meta.url),
       'utf8',
     ),
   );

@@ -5,6 +5,7 @@ import type {
 } from '../../supabase/functions/_shared/arcade/chainContracts';
 import {
   CHAIN_RULESET,
+  chainMoldProfile,
   replayChainShots,
   type ChainShot,
 } from '../../supabase/functions/_shared/arcade/chainRattle';
@@ -127,17 +128,77 @@ describe('Chain Rattle client', () => {
     expect(readChainSave(owner, 'practice')?.shots).toEqual([]);
   });
 
-  it('reopens the Practice disc used at the first tee and preserves the original flight for old and ranked recordings', () => {
-    const legacy = startPractice(owner, 'orchard-practice');
-    expect(savedFlightProfile(readChainSave(owner, 'practice')!)).toBe('standard');
-    const bagChoice = { id: 'windfall', profile: 'touch' } as const;
-    const next = startPractice(owner, 'orchard-practice', 0, bagChoice);
-    appendChainShot(owner, next, [325, 79, 1]);
-    const resumed = readChainSave(owner, 'practice')!;
-    expect(resumed.practiceDisc).toEqual(bagChoice);
-    expect(savedFlightProfile(resumed)).toBe('touch');
-    expect(savedFlightProfile({ ...resumed, mode: 'daily' })).toBe('standard');
-    expect(legacy.practiceDisc).toBeUndefined();
+  it.each([
+    [undefined, 'standard', { x: 79.943359375, y: 60.236328125 }],
+    [{ id: 'windfall', profile: 'touch' }, 'touch', { x: 81.3701171875, y: 61.0322265625 }],
+    [{ id: 'tree-swallow', profile: 'hook' }, 'hook', { x: 76.9052734375, y: 58.876953125 }],
+  ] as const)(
+    'restores a released Practice recording with its exact old lie (%s)',
+    (disc, profile, lie) => {
+      const slot = 'dh:chain-rattle:chain-rattle-1.0.0:member:club:practice';
+      const key = slot + ':run:original';
+      const recording = [
+        [305, 66, -1],
+        [85, 35, 1],
+      ];
+      const manifest = JSON.stringify({
+        id: 'original',
+        mode: 'practice',
+        seed: 'orchard-practice',
+        startHole: 0,
+        practiceDisc: disc,
+        count: 2,
+        confirmed: 0,
+        pending: false,
+      });
+      localStorage.setItem(slot, JSON.stringify('original'));
+      localStorage.setItem(key, manifest);
+      localStorage.setItem(key + ':batch:0', JSON.stringify(recording));
+      const save = readChainSave(owner, 'practice')!;
+      expect(savedFlightProfile(save)).toBe(profile);
+      expect(
+        replayChainShots(save.seed, save.shots, save.startHole, savedFlightProfile(save)),
+      ).toMatchObject({ lie, shots: 2 });
+      expect(localStorage.getItem(key)).toBe(manifest);
+      expect(savedFlightProfile(appendChainShot(owner, save, shot))).toBe(profile);
+    },
+  );
+
+  it('pins the current mold for every newly started Practice round, including the starter by default', () => {
+    const starter = startPractice(owner, 'orchard-practice');
+    expect(savedFlightProfile(starter)).toBe('mold-v1:park-issue');
+    const discs = [
+      'park-issue',
+      'windfall',
+      'tree-swallow',
+      'lamplighter',
+      'quarry-line',
+      'daybreak',
+    ] as const;
+    for (const id of discs) {
+      const next = startPractice(owner, 'orchard-practice', 0, { id, profile: 'standard' });
+      appendChainShot(owner, next, [305, 66, -1]);
+      const reopened = readChainSave(owner, 'practice')!;
+      expect(reopened.practiceDisc).toEqual({ id, profile: chainMoldProfile(id) });
+      expect(
+        replayChainShots(reopened.seed, reopened.shots, 0, savedFlightProfile(reopened)),
+      ).toEqual(replayChainShots('orchard-practice', [[305, 66, -1]], 0, chainMoldProfile(id)));
+      expect(savedFlightProfile({ ...reopened, mode: 'daily' })).toBe('standard');
+    }
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it('does not replay an unknown pinned mold or another disc’s mold using a default', () => {
+    startPractice(owner, 'seed');
+    const key = Object.keys(localStorage).find((k) => k.includes(':run:'))!;
+    const manifest = JSON.parse(localStorage.getItem(key)!);
+    for (const profile of ['mold-v2:park-issue', 'mold-v1:windfall']) {
+      localStorage.setItem(
+        key,
+        JSON.stringify({ ...manifest, practiceDisc: { id: 'park-issue', profile } }),
+      );
+      expect(readChainSave(owner, 'practice')).toBeNull();
+    }
   });
 
   it('retries identical lost batches and accepts a single verified receipt', async () => {

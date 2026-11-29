@@ -344,6 +344,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.cr-hole-identity {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.12;
+}
+.cr-hole-identity small {
+  display: block;
+  font-size: 10px;
+  color: var(--cr-muted);
+}
 .cr-hole-number,
 .cr-counter,
 .cr-weather span {

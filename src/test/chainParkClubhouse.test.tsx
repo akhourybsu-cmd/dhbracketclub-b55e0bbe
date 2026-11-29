@@ -5,7 +5,7 @@ import { CHAIN_PARK_COURSES, getChainParkCourse } from '@/lib/arcade/chainParkCo
 import { pickUpParkHole, startParkRound, throwParkShot } from '@/lib/arcade/chainParkRound';
 import { STARTER_DISC } from '@/lib/arcade/chainDiscs';
 import { isChainShot } from '../../supabase/functions/_shared/arcade/chainRattle';
-import routes from './fixtures/chainParkCourseProofs.json';
+import routes from './fixtures/chainParkRetunedProofs.json';
 
 const owner = { clubId: 'clubhouse-club', userId: 'clubhouse-member' };
 const choose = (name: string) => screen.getByRole('button', { name: `Choose ${name}` });

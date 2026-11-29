@@ -28,6 +28,7 @@ import {
   type GroundCache,
 } from './courseCamera';
 import { paintOverview, paintPinPointer } from './parkMapPixels';
+import { aimGuide } from './aimGuide';
 
 interface CourseViewProps {
   hole: ChainHole;
@@ -86,6 +87,25 @@ export function ChainCourseView({
   const index = Math.max(0, Math.min(Math.floor(frame), (flight?.frames.length ?? 1) - 1));
   const pose = flight?.frames[index];
   const focus = pose ?? lie;
+  const windX = hole.wind.x,
+    windY = hole.wind.y,
+    model = hole.flightModel;
+  const drawingGuide = showAim && !flight && !overview;
+  const guide = useMemo(
+    () =>
+      drawingGuide
+        ? aimGuide(
+            { x: lie.x, y: lie.y },
+            aimDegrees,
+            bend,
+            profile,
+            power,
+            { x: windX, y: windY },
+            model,
+          )
+        : null,
+    [drawingGuide, lie.x, lie.y, aimDegrees, bend, profile, power, windX, windY, model],
+  );
   const camera = useMemo(
     () => (overview ? { x: 0, y: 0 } : courseCamera(hole, lie, flight, index, reducedMotion)),
     [hole, lie, flight, index, overview, reducedMotion],
@@ -150,7 +170,7 @@ export function ChainCourseView({
       paintBasket(ctx, hole.basket, shake);
       if (targetPulse || caught) paintImpact(ctx, hole.basket, 5, 'basket', reducedMotion);
       paintPlayer(ctx, lie, aimDegrees);
-      if (showAim && !pose) paintAim(ctx, lie, aimDegrees, bend, profile, power);
+      if (guide) paintAim(ctx, guide);
       if (flight && pose && flightPath && !reducedMotion) {
         for (const distance of [8, 5, 3]) {
           const past = flight.frames[index - distance];
@@ -207,13 +227,10 @@ export function ChainCourseView({
     hole,
     lie,
     aimDegrees,
-    bend,
     disc,
-    profile,
-    power,
     flight,
     reducedMotion,
-    showAim,
+    guide,
     targetPulse,
     flightPath,
     lieMark,
@@ -241,10 +258,13 @@ export function ChainCourseView({
       data-focus-y={focus.y}
       data-hole={name}
       data-pin-offscreen={showPin}
+      data-guide-power={guide?.charge}
+      data-guide-turn={guide?.midDirection}
+      data-guide-finish={guide?.finishDirection}
       data-disc={disc.id}
       data-flight-profile={profile}
       role="img"
-      aria-label={`${name} disc golf course${overview ? ', whole-hole map' : ''}. Tee ${areaName(tee, width, height)}. Basket ${areaName(basket, width, height)}. Your lie is ${areaName(lie, width, height)}. Pin ${reading.meters} meters ${reading.bearing}. ${landmarks ? `Landmarks include ${landmarks}. ` : ''}${disc.name}.${showAim && !flight && !overview ? ` Bend ${bend === 1 ? 'right' : 'left'} relative to your throw.` : ''}`}
+      aria-label={`${name} disc golf course${overview ? ', whole-hole map' : ''}. Tee ${areaName(tee, width, height)}. Basket ${areaName(basket, width, height)}. Your lie is ${areaName(lie, width, height)}. Pin ${reading.meters} meters ${reading.bearing}. ${landmarks ? `Landmarks include ${landmarks}. ` : ''}${disc.name}.${guide ? ` Bend ${bend === 1 ? 'right' : 'left'}. At ${guide.charge}% power, midflight tracks ${guide.midDirection} and the finish points ${guide.finishDirection} relative to release.` : ''}`}
       style={{
         display: 'block',
         width: '100%',

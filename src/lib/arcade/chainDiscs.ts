@@ -3,10 +3,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { QUERY_TIMEOUT_MS, withTimeout } from '@/lib/asyncGuards';
 import { getPracticeBest, type ChainOwner } from './chainRattleClient';
-import type { ChainFlightProfile } from '../../../supabase/functions/_shared/arcade/chainRattle';
+import { chainMoldProfile, type ChainFlightProfile, type ChainMoldId } from '../../../supabase/functions/_shared/arcade/chainRattle';
 
 export type { ChainFlightProfile };
-export type ChainDiscId = 'park-issue' | 'windfall' | 'tree-swallow' | 'lamplighter' | 'quarry-line' | 'daybreak';
+export type ChainDiscId = ChainMoldId;
 export interface ChainDisc {
   id: ChainDiscId;
   name: string;
@@ -15,21 +15,29 @@ export interface ChainDisc {
   face: string;
   ink: string;
   profile: ChainFlightProfile;
+  moldType: string;
+  flightNote: string;
   unlockText: string;
 }
 export const CHAIN_DISCS: readonly ChainDisc[] = [
   { id: 'park-issue', name: 'Park Issue', stamp: 'chains', rim: '#386652', face: '#f2e8bc', ink: '#264c40',
-    profile: 'standard', unlockText: 'Your first disc' },
+    profile: chainMoldProfile('park-issue'), moldType: 'Midrange',
+    flightNote: 'A gentle turn and a steady finish. Aim it down the middle.', unlockText: 'Your first disc' },
   { id: 'windfall', name: 'Windfall', stamp: 'apple', rim: '#74333d', face: '#f29578', ink: '#3b2933',
-    profile: 'touch', unlockText: 'Sink your first basket' },
+    profile: chainMoldProfile('windfall'), moldType: 'Putter',
+    flightNote: 'Flies straight and settles early. Use it when the basket is close.', unlockText: 'Sink your first basket' },
   { id: 'tree-swallow', name: 'Tree Swallow', stamp: 'swift', rim: '#245f77', face: '#94d5d4', ink: '#183c51',
-    profile: 'hook', unlockText: 'Ace your first hole' },
+    profile: chainMoldProfile('tree-swallow'), moldType: 'Understable fairway driver',
+    flightNote: 'Turns wide on a hard throw, then glides with little fade.', unlockText: 'Ace your first hole' },
   { id: 'lamplighter', name: 'Lamplighter', stamp: 'lantern', rim: '#994e30', face: '#ffd495', ink: '#4e342a',
-    profile: 'standard', unlockText: 'Finish a verified Daily' },
+    profile: chainMoldProfile('lamplighter'), moldType: 'Stable fairway driver',
+    flightNote: 'Holds the line on a drive, then bends toward your finish side.', unlockText: 'Finish a verified Daily' },
   { id: 'quarry-line', name: 'Quarry Line', stamp: 'peak', rim: '#45496c', face: '#c6b9e3', ink: '#373549',
-    profile: 'hook', unlockText: 'Clear 12 baskets in verified Daily runs' },
+    profile: chainMoldProfile('quarry-line'), moldType: 'Overstable control driver',
+    flightNote: 'A sharp late hook for getting around a corner.', unlockText: 'Clear 12 baskets in verified Daily runs' },
   { id: 'daybreak', name: 'Daybreak', stamp: 'sunrise', rim: '#a85545', face: '#f6d781', ink: '#6d4037',
-    profile: 'touch', unlockText: 'Finish 3 different Daily courses' },
+    profile: chainMoldProfile('daybreak'), moldType: 'Distance driver',
+    flightNote: 'Give it power for a long S-curve. On a soft throw it fades early.', unlockText: 'Finish 3 different Daily courses' },
 ];
 export const STARTER_DISC = CHAIN_DISCS[0];
 export const getChainDisc = (id?: string | null) => CHAIN_DISCS.find(disc => disc.id === id) ?? STARTER_DISC;

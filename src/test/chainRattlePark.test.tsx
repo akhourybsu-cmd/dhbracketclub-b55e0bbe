@@ -6,6 +6,8 @@ import {
   type ChainFlight,
 } from '../../supabase/functions/_shared/arcade/chainRattle';
 import * as pixels from '@/components/pocket/chain-rattle/coursePixels';
+import { aimGuide } from '@/components/pocket/chain-rattle/aimGuide';
+import { IDLE_GUIDE_POWER, OPEN_AIR_TEE, simulateOpenAirShot } from '@/lib/arcade/chainOpenAir';
 import { ChainCourseView } from '@/components/pocket/chain-rattle/ChainCourseView';
 import { ChainFlightView } from '@/components/pocket/chain-rattle/ChainFlightView';
 import { CHAIN_DISCS, STARTER_DISC } from '@/lib/arcade/chainDiscs';
@@ -57,10 +59,10 @@ describe('Chain Rattle park art', () => {
     const hole = authoredChainHole('orchard', 0, 0);
     const view = render(<ChainCourseView hole={hole} lie={hole.tee} aimDegrees={324} bend={-1} />);
     expect(view.getByRole('img', { name: /orchard disc golf course/i })).toBeInTheDocument();
-    expect(arrow).toHaveBeenLastCalledWith(g, hole.tee, 324, -1, 'standard', null);
+    expect(arrow).toHaveBeenLastCalledWith(g, aimGuide(hole.tee, 324, -1));
     view.rerender(<ChainCourseView hole={{ ...hole }} lie={hole.tee} aimDegrees={328} bend={1} />);
     expect(ground).toHaveBeenCalledTimes(1);
-    expect(arrow).toHaveBeenLastCalledWith(g, hole.tee, 328, 1, 'standard', null);
+    expect(arrow).toHaveBeenLastCalledWith(g, aimGuide(hole.tee, 328, 1));
     const off = { x: 200, y: 18, z: 0 };
     const flight: ChainFlight = {
       frames: [{ ...hole.tee, z: 2 }, off],
@@ -92,19 +94,19 @@ describe('Chain Rattle park art', () => {
       const sideways = (x: number, y: number) =>
         Math.cos(radians) * (y - lie.y) - Math.sin(radians) * (x - lie.x);
       for (const side of [-1, 1] as const) {
-        const guide = pixels.aimGuide(lie, heading, side, 'standard', 80);
+        const guide = aimGuide(lie, heading, side, 'standard', 80);
         for (const dash of guide.dashes) {
           for (const mark of dash) expect(sideways(...mark)).toBeCloseTo(0, 4);
         }
-        expect(sideways(...guide.arc[0])).toBeCloseTo(0, 4);
+        expect(sideways(...guide.trail[0])).toBeCloseTo(0, 4);
         expect(Math.sign(sideways(...guide.tip))).toBe(side);
-        expect(Math.hypot(guide.tip[0] - lie.x, guide.tip[1] - lie.y)).toBeLessThan(31);
+        expect(Math.hypot(guide.tip[0] - lie.x, guide.tip[1] - lie.y)).toBeLessThan(33);
         for (const profile of ['standard', 'touch', 'hook'] as const) {
           const flight = simulateChainShot(clear, lie, [heading, 80, side], true, profile);
           expect(Math.sign(sideways(flight.landing.x, flight.landing.y))).toBe(side);
         }
         // Both wings sit behind the tangent at the tip, including on diagonals.
-        const last = guide.arc[guide.arc.length - 2];
+        const last = guide.trail[guide.trail.length - 2];
         for (const wing of guide.wings) {
           const along =
             (wing[0] - guide.tip[0]) * (guide.tip[0] - last[0]) +
@@ -114,10 +116,85 @@ describe('Chain Rattle park art', () => {
       }
     }
     const offset = (profile: 'standard' | 'hook' | 'touch', power: number) =>
-      pixels.aimGuide(lie, 0, 1, profile, power).tip[1] - lie.y;
+      aimGuide(lie, 0, 1, profile, power).tip[1] - lie.y;
     expect(offset('touch', 90)).toBeLessThan(offset('standard', 90));
     expect(offset('standard', 90)).toBeLessThan(offset('hook', 90));
     expect(offset('hook', 10)).toBeLessThan(offset('touch', 90));
+  });
+
+  it('samples a mold’s early turn and late finish with the detected airborne line, including a finish beyond the release bearing', () => {
+    const lie = { x: 35, y: 45 };
+    for (const mold of [
+      'park-issue',
+      'windfall',
+      'tree-swallow',
+      'lamplighter',
+      'quarry-line',
+      'daybreak',
+    ] as const) {
+      const profile = `mold-v1:${mold}` as const;
+      for (const model of [undefined, 'park-v2'] as const) {
+        for (const bend of [-1, 1] as const) {
+          const wind = { x: 0.03, y: -0.07 };
+          const guide = aimGuide(lie, 0, bend, profile, 100, wind, model);
+          const flight = simulateOpenAirShot([0, 100, bend], profile, wind, model);
+          const touch = flight.events.find((e) => e.kind === 'land')!.tick;
+          // A single transform scales ground samples into the small glyph.
+          // This check would reject a Bézier chosen from the mold's ratings.
+          const sampled = flight.frames[touch];
+          const baseline = guide.trail[0];
+          const xScale = (guide.tip[0] - baseline[0]) / (sampled.x - OPEN_AIR_TEE.x);
+          const yScale = (guide.tip[1] - baseline[1]) / (sampled.y - OPEN_AIR_TEE.y);
+          for (let i = 1; i < guide.trail.length; i++) {
+            const step = flight.frames[Math.round((touch * i) / (guide.trail.length - 1))];
+            expect(guide.trail[i][0] - baseline[0]).toBeCloseTo(
+              (step.x - OPEN_AIR_TEE.x) * xScale,
+              5,
+            );
+            expect(guide.trail[i][1] - baseline[1]).toBeCloseTo(
+              (step.y - OPEN_AIR_TEE.y) * yScale,
+              5,
+            );
+          }
+          expect(Math.hypot(guide.tip[0] - lie.x, guide.tip[1] - lie.y)).toBeLessThan(45);
+          expect(xScale).toBeGreaterThan(0);
+          expect(yScale).toBeGreaterThan(0);
+        }
+      }
+    }
+    const turning = aimGuide(lie, 0, -1, 'mold-v1:tree-swallow', 85);
+    expect(Math.max(...turning.trail.map((sample) => sample[1]))).toBeGreaterThan(turning.tip[1]);
+    expect(turning.tip[1]).toBeGreaterThan(lie.y);
+    expect(turning.midDirection).toBe('right');
+    expect(aimGuide(lie, 0, -1, 'mold-v1:quarry-line', 100).tip[1]).toBeLessThan(lie.y);
+  });
+
+  it('uses the same idle and charged geometry under reduced motion and leaves actual baskets and barriers out of the preview', () => {
+    const g = brush();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(g);
+    const arrow = vi.spyOn(pixels, 'paintAim');
+    const hole = authoredChainHole('orchard', 0, 0),
+      props = { hole, lie: hole.tee, aimDegrees: 320, bend: -1 as const };
+    const view = render(<ChainCourseView {...props} />);
+    expect(view.getByRole('img')).toHaveAttribute('data-guide-power', String(IDLE_GUIDE_POWER));
+    view.rerender(<ChainCourseView {...props} reducedMotion power={0} />);
+    const uncharged = arrow.mock.lastCall![1];
+    expect(uncharged.charge).toBe(1);
+    view.rerender(
+      <ChainCourseView
+        {...props}
+        power={90}
+        hole={{ ...hole, obstacles: [], patches: [], basket: hole.tee }}
+      />,
+    );
+    const charged = arrow.mock.lastCall![1];
+    expect(charged.trail).not.toEqual(uncharged.trail);
+    view.rerender(<ChainCourseView {...props} reducedMotion power={90} />);
+    expect(arrow.mock.lastCall![1]).toBe(charged);
+    const calls = arrow.mock.calls.length;
+    view.rerender(<ChainCourseView {...props} overview />);
+    expect(arrow).toHaveBeenCalledTimes(calls);
+    expect(view.getByRole('img')).not.toHaveAttribute('data-guide-power');
   });
 
   it('distinguishes every disc by its stamped silhouette, besides the flight plate and rim colors', () => {

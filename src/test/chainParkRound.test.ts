@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  chainMoldProfile,
   isChainShot,
   simulateChainShot,
   type ChainOutcome,
@@ -7,6 +8,7 @@ import {
 } from '../../supabase/functions/_shared/arcade/chainRattle';
 import * as courses from '@/lib/arcade/chainParkCourses';
 import recordedCourses from './fixtures/chainParkCourseProofs.json';
+import currentCourses from './fixtures/chainParkRetunedProofs.json';
 import { getChainDisc, STARTER_DISC } from '@/lib/arcade/chainDiscs';
 import {
   discardParkRound,
@@ -74,7 +76,11 @@ function commandFor(
   for (const angle of headings) {
     for (let power = 1; power <= 100; power++) {
       const shot: ChainShot = [angle, power, 1];
-      if (simulateChainShot(hole, hole.tee, shot, false).outcome === outcome) return shot;
+      if (
+        simulateChainShot(hole, hole.tee, shot, false, chainMoldProfile('park-issue')).outcome ===
+        outcome
+      )
+        return shot;
     }
   }
   throw new Error('No recorded flight with outcome ' + outcome);
@@ -87,7 +93,13 @@ describe('Chain Rattle local stroke rounds', () => {
   it('commits a real throw before its visual flight, reloads the same lie and keeps the original disc', () => {
     const initial = startParkRound(owner, 'park-nine', getChainDisc('tree-swallow'));
     const { round, playback } = throwParkShot(owner, initial, drive);
-    const expected = simulateChainShot(playback.hole, initial.lie, drive, true, 'hook');
+    const expected = simulateChainShot(
+      playback.hole,
+      initial.lie,
+      drive,
+      true,
+      chainMoldProfile('tree-swallow'),
+    );
     expect(playback.flight).toEqual(expected);
     expect(playback.flight.frames.length).toBeGreaterThan(1);
     expect(initial.revision).toBe(0);
@@ -97,7 +109,7 @@ describe('Chain Rattle local stroke rounds', () => {
     expect(restored).toMatchObject({
       id: initial.id,
       revision: 1,
-      disc: { id: 'tree-swallow', profile: 'hook' },
+      disc: { id: 'tree-swallow', profile: 'mold-v1:tree-swallow' },
     });
     expect(lastParkShot(restored)).toMatchObject({ shot: drive, flight: expected });
     expect(readParkBest(owner, 'park-nine')).toBeNull();
@@ -201,13 +213,87 @@ describe('Chain Rattle local stroke rounds', () => {
   );
 
   it.each(['park-nine', 'ridge-eighteen'] as const)(
+    'replays every released %s journal in place and preserves personal best when starting a new mold',
+    (courseId) => {
+      const course = courses.getChainParkCourse(courseId);
+      const key = [
+        'dh',
+        'chain-rattle',
+        'park-v2-stroke-1',
+        owner.clubId,
+        owner.userId,
+        courseId,
+        course.version,
+      ].join(':');
+      const active = {
+        id: '00000000-0000-4000-8000-000000000001',
+        disc: { id: 'tree-swallow', profile: 'hook' },
+        actions: [drive],
+      };
+      const last = {
+        id: '00000000-0000-4000-8000-000000000002',
+        disc: { id: 'windfall', profile: 'touch' },
+        actions: [drive, ...course.holes.map(() => 'pickup')],
+      };
+      const best = {
+        id: '00000000-0000-4000-8000-000000000003',
+        disc: { id: 'park-issue', profile: 'standard' },
+        actions: recordedCourses[courseId].flat(),
+      };
+      const original = JSON.stringify({
+        version: 1,
+        ...owner,
+        courseId,
+        courseVersion: course.version,
+        active,
+        last,
+        best,
+      });
+      localStorage.setItem(key, original);
+      const resumed = startParkRound(owner, courseId, STARTER_DISC);
+      expect(resumed).toMatchObject({ id: active.id, revision: 1, disc: active.disc });
+      const tee = course.holes[0];
+      expect(lastParkShot(resumed)?.flight).toEqual(
+        simulateChainShot(tee, tee.tee, drive, true, 'hook'),
+      );
+      if (courseId === 'park-nine')
+        expect(resumed.lie).toEqual({ x: 122.9921875, y: 96.0576171875 });
+      const previous = readParkLast(owner, courseId)!;
+      expect(previous).toMatchObject({
+        id: last.id,
+        terminal: true,
+        disc: last.disc,
+        toPar: course.holes.length * 4,
+      });
+      expect(lastParkShot(previous)?.flight).toEqual(
+        simulateChainShot(tee, tee.tee, drive, true, 'touch'),
+      );
+      expect(readParkBest(owner, courseId)).toMatchObject({
+        roundId: best.id,
+        totalStrokes: best.actions.length,
+      });
+      expect(localStorage.getItem(key)).toBe(original);
+      const continued = throwParkShot(owner, resumed, [10, 18, 1]);
+      expect(continued.playback.flight).toEqual(
+        simulateChainShot(tee, resumed.lie, [10, 18, 1], true, 'hook'),
+      );
+      discardParkRound(owner, continued.round);
+      const next = startParkRound(owner, courseId, getChainDisc('tree-swallow'));
+      expect(next.disc.profile).toBe('mold-v1:tree-swallow');
+      readFromDisk();
+      expect(readParkLast(owner, courseId)?.id).toBe(last.id);
+      expect(readParkBest(owner, courseId)?.roundId).toBe(best.id);
+    },
+  );
+
+  it.each(['park-nine', 'ridge-eighteen'] as const)(
     'records every real basket on %s and reconstructs its signed final card from storage',
     (courseId) => {
       const course = courses.getChainParkCourse(courseId);
       let round = startParkRound(owner, courseId, STARTER_DISC);
       let score = 0;
       for (const hole of course.holes) {
-        const commands = recordedCourses[courseId][hole.index];
+        const commands = currentCourses[courseId][hole.index];
         for (const command of commands) {
           if (!isChainShot(command)) throw new Error('Invalid authored course recording');
           round = throwParkShot(owner, round, command).round;

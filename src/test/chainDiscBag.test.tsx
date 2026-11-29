@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ChainRattlePage from '@/pages/ChainRattlePage';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { chainMoldNumbers, chainMoldProfile } from '../../supabase/functions/_shared/arcade/chainRattle';
 import { ChainDiscBag, ChainDiscArt } from '@/components/pocket/chain-rattle/ChainDiscBag';
 import {
   CHAIN_DISCS,
@@ -52,7 +53,7 @@ describe('Chain Rattle disc bag', () => {
   it('shows six selectable original stamps and an honest owned count, with the same stamp in awards', () => {
     const { container } = render(
       <>
-        <ChainDiscBag collection={bag()} onBack={() => {}} />
+        <ChainDiscBag onTestFlight={vi.fn()} collection={bag()} onBack={() => {}} />
         <ChainDiscArt disc={CHAIN_DISCS[1]} />
       </>,
     );
@@ -71,7 +72,7 @@ describe('Chain Rattle disc bag', () => {
 
   it('previews locked discs on physical button focus, shows exact unlock progress and keeps them unequippable', () => {
     const collection = bag();
-    render(<ChainDiscBag collection={collection} onBack={() => {}} />);
+    render(<ChainDiscBag onTestFlight={vi.fn()} collection={collection} onBack={() => {}} />);
     const button = screen.getByRole('button', { name: 'Inspect Quarry Line, locked' });
     expect(button).toBeEnabled();
     fireEvent.focus(button);
@@ -85,17 +86,46 @@ describe('Chain Rattle disc bag', () => {
     expect(collection.equip).not.toHaveBeenCalled();
   });
 
+  it('reads every mold’s actual flight ratings and lets a member test locked and owned discs', () => {
+    const collection = bag();
+    const testFlight = vi.fn();
+    render(<ChainDiscBag collection={collection} onBack={() => {}} onTestFlight={testFlight} />);
+    const details = within(screen.getByRole('region', { name: 'Disc details' }));
+    for (const disc of CHAIN_DISCS) {
+      fireEvent.click(screen.getByRole('button', { name: new RegExp('^Inspect ' + disc.name + ',') }), {
+        detail: 1,
+      });
+      expect(details.getByText(disc.moldType)).toBeVisible();
+      expect(details.getByText(disc.flightNote)).toBeVisible();
+      const cells = details.getByLabelText('Flight ratings');
+      const ratings = chainMoldNumbers(chainMoldProfile(disc.id));
+      for (const [key, value] of Object.entries(ratings)) {
+        const label = within(cells).getByText(key, { exact: false, selector: 'dt' });
+        expect(label.nextElementSibling?.querySelector('strong')?.textContent).toBe(String(value));
+      }
+      fireEvent.click(details.getByRole('button', { name: 'Test flight' }));
+      expect(testFlight).toHaveBeenLastCalledWith(disc);
+    }
+    expect(collection.equip).not.toHaveBeenCalled();
+  });
+
   it('supports touch inspection, equipping, and returning to the shelf menu', () => {
     const collection = bag();
     const back = vi.fn();
-    const view = render(<ChainDiscBag collection={collection} onBack={back} />);
+    const view = render(<ChainDiscBag onTestFlight={vi.fn()} collection={collection} onBack={back} />);
     fireEvent.click(screen.getByRole('button', { name: 'Inspect Windfall, owned' }), { detail: 1 });
     expect(collection.equip).not.toHaveBeenCalled();
-    expect(screen.getByText(/Straighter finish/)).toBeVisible();
-    expect(screen.getByText('Daily uses standard flight for every disc.')).toBeVisible();
+    expect(screen.getByText(/Flies straight and settles early/)).toBeVisible();
+    expect(screen.getByText(/Daily uses standard flight for every disc/)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Equip Windfall' }));
     expect(collection.equip).toHaveBeenCalledWith('windfall');
-    view.rerender(<ChainDiscBag collection={{ ...collection, equipped: CHAIN_DISCS[1] }} onBack={back} />);
+    view.rerender(
+      <ChainDiscBag
+        onTestFlight={vi.fn()}
+        collection={{ ...collection, equipped: CHAIN_DISCS[1] }}
+        onBack={back}
+      />,
+    );
     expect(screen.getByRole('button', { name: 'Inspect Windfall, equipped' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -130,10 +160,16 @@ describe('Chain Rattle disc bag', () => {
         'true',
       );
       fireEvent.click(screen.getByRole('button', { name: 'Browse right' }), { detail: 1 });
-      fireEvent.click(screen.getByRole('button', { name: 'A — Select' }), { detail: 1 });
       expect(screen.getByRole('button', { name: 'Inspect Tree Swallow, locked' })).toHaveAttribute(
         'aria-pressed',
         'true',
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'A — Select' }), { detail: 1 });
+      const range = within(screen.getByRole('region', { name: 'Disc test range' }));
+      expect(range.getByRole('img', { name: /^Tree Swallow,/ })).toBeVisible();
+      fireEvent.click(range.getByRole('button', { name: 'Back' }));
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Inspect Tree Swallow, locked' })).toHaveFocus(),
       );
       expect(screen.getByRole('button', { name: 'Inspect Windfall, equipped' })).toBeVisible();
     } finally {
@@ -150,7 +186,7 @@ describe('Chain Rattle disc bag', () => {
       syncError: 'Daily records couldn’t sync.',
       refresh: vi.fn().mockRejectedValue(new Error('Try again when connected.')),
     };
-    render(<ChainDiscBag collection={collection} onBack={() => {}} />);
+    render(<ChainDiscBag onTestFlight={vi.fn()} collection={collection} onBack={() => {}} />);
     expect(screen.getByText(collection.syncError)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Sync Daily progress' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Try again when connected.'));

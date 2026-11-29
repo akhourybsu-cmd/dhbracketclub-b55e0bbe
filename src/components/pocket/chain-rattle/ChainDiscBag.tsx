@@ -1,6 +1,10 @@
 import { useState } from 'react';
-import { ArrowLeft, Check, LockKeyhole, BriefcaseBusiness, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Check, LockKeyhole, BriefcaseBusiness, RefreshCw, MoveUpRight } from 'lucide-react';
 import type { ChainDisc, useChainCollection } from '@/lib/arcade/chainDiscs';
+import {
+  chainMoldNumbers,
+  chainMoldProfile,
+} from '../../../../supabase/functions/_shared/arcade/chainRattle';
 import './chain-disc-bag.css';
 
 // Hand-cut foil stamps use the same small square grid as the cartridge's park artwork.
@@ -17,11 +21,12 @@ const stamps: Record<ChainDisc['stamp'], string> = {
     'M10 1h2v4h-2z M2 4h2v2h2v2H4V6H2z M17 6h2V4h2v2h-2v2h-2z M1 10h4v2H1z M17 10h5v2h-5z M5 14v-3h2V9h2V8h4v1h2v2h2v3z M2 15h18v2H2z M5 18h12v1H5z M8 20h6v1H8z',
 };
 
-const profiles: Record<ChainDisc['profile'], string> = {
-  standard: 'Balanced late bend',
-  touch: 'Straighter finish',
-  hook: 'Stronger late bend',
-};
+const ratingLabels = [
+  ['speed', 'Speed', 'Power needed'],
+  ['glide', 'Glide', 'Carry'],
+  ['turn', 'Turn', 'Early bend'],
+  ['fade', 'Fade', 'Late bend'],
+] as const;
 
 export function ChainDiscArt({ disc }: { disc: ChainDisc }) {
   return (
@@ -53,12 +58,19 @@ type BagCollection = Pick<
   'items' | 'equipped' | 'equip' | 'loading' | 'syncError' | 'refresh'
 >;
 
-export function ChainDiscBag({ collection, onBack }: { collection: BagCollection; onBack: () => void }) {
+interface BagProps {
+  collection: BagCollection;
+  onBack: () => void;
+  onTestFlight: (disc: ChainDisc) => void;
+  initialDiscId?: ChainDisc['id'];
+}
+export function ChainDiscBag({ collection, onBack, onTestFlight, initialDiscId }: BagProps) {
   const { items, equipped, equip } = collection;
-  const [selectedId, setSelectedId] = useState(equipped.id);
+  const [selectedId, setSelectedId] = useState(initialDiscId ?? equipped.id);
   const [refreshing, setRefreshing] = useState(false);
   const [retryError, setRetryError] = useState('');
   const selected = items.find(({ disc }) => disc.id === selectedId) ?? items[0];
+  const ratings = selected && chainMoldNumbers(chainMoldProfile(selected.disc.id));
   const count = items.filter((item) => item.earned).length;
   const selectedEquipped = selected?.disc.id === equipped.id;
   async function retry() {
@@ -100,7 +112,7 @@ export function ChainDiscBag({ collection, onBack }: { collection: BagCollection
                 aria-pressed={disc.id === selected?.disc.id}
                 data-disc-id={disc.id}
                 data-owned={earned}
-                data-chain-default-choice={wearing || undefined}
+                data-chain-default-choice={disc.id === (initialDiscId ?? equipped.id) || undefined}
                 onFocus={() => setSelectedId(disc.id)}
                 onClick={(event) => {
                   setSelectedId(disc.id);
@@ -108,6 +120,7 @@ export function ChainDiscBag({ collection, onBack }: { collection: BagCollection
                   // A touch first inspects it, leaving the separate Equip button in place.
                   if (event.detail > 0) event.currentTarget.focus({ preventScroll: true });
                   else if (earned && !wearing) equip(disc.id);
+                  else onTestFlight(disc);
                 }}
               >
                 <ChainDiscArt disc={disc} />
@@ -135,10 +148,20 @@ export function ChainDiscBag({ collection, onBack }: { collection: BagCollection
               <h3>{selected.disc.name}</h3>
               <span>{selectedEquipped ? 'Equipped' : selected.earned ? 'Owned' : 'Locked'}</span>
             </div>
-            <p className="cr-disc-flight">
-              <b>Practice &amp; courses</b> {profiles[selected.disc.profile]}
-            </p>
-            <p className="cr-disc-requirement">{selected.disc.unlockText}</p>
+            <p className="cr-disc-mold">{selected.disc.moldType}</p>
+            <dl className="cr-disc-ratings" aria-label="Flight ratings">
+              {ratingLabels.map(([key, label, meaning]) => (
+                <div key={key}>
+                  <dt>{label}</dt>
+                  <dd>
+                    <strong>{ratings[key]}</strong>
+                    <small>{meaning}</small>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p className="cr-disc-flight">{selected.disc.flightNote}</p>
+            {!selected.earned && <p className="cr-disc-requirement">{selected.disc.unlockText}</p>}
             {!selected.earned && (
               <div className="cr-disc-progress">
                 <progress
@@ -151,24 +174,34 @@ export function ChainDiscBag({ collection, onBack }: { collection: BagCollection
                 </span>
               </div>
             )}
-            {selected.earned && !selectedEquipped && (
+            <div className="cr-disc-actions">
               <button
                 type="button"
-                className="cr-disc-equip"
-                aria-label={`Equip ${selected.disc.name}`}
-                onClick={() => equip(selected.disc.id)}
+                className="cr-disc-test"
+                onClick={() => onTestFlight(selected.disc)}
+                aria-label="Test flight"
               >
-                <span>
-                  <kbd>A</kbd> Equip for next run
-                </span>{' '}
-                <Check size={14} aria-hidden="true" />
+                <MoveUpRight size={14} aria-hidden="true" /> Test flight
               </button>
-            )}
+              {selected.earned && !selectedEquipped && (
+                <button
+                  type="button"
+                  className="cr-disc-equip"
+                  aria-label={`Equip ${selected.disc.name}`}
+                  onClick={() => equip(selected.disc.id)}
+                >
+                  <span>
+                    <kbd>A</kbd> Equip
+                  </span>{' '}
+                  <Check size={14} aria-hidden="true" />
+                </button>
+              )}
+            </div>
           </section>
         )}
       </div>
       <footer className="cr-bag-footer">
-        <p>Daily uses standard flight for every disc.</p>
+        <p>Practice &amp; courses use your disc. Daily uses standard flight for every disc.</p>
         {collection.loading && <p role="status">Syncing Daily progress…</p>}
         {(collection.syncError || retryError) && (
           <div className="cr-bag-sync">

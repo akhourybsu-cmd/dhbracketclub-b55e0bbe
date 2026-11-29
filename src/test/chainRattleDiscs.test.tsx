@@ -35,7 +35,7 @@ describe('Chain Rattle disc bag', () => {
     expect(CHAIN_DISCS.every(d => [d.rim,d.ink,d.face].every(c => /^#[a-f0-9]{6}$/i.test(c)) && d.unlockText.length > 4)).toBe(true);
     expect(getChainDisc('withdrawn-skin')).toBe(STARTER_DISC);
     expect(getChainDisc(null).id).toBe('park-issue');
-    expect(getChainDisc('tree-swallow').profile).toBe('hook');
+    expect(getChainDisc('tree-swallow').profile).toBe('mold-v1:tree-swallow');
   });
 
   it('awards firsts from cumulative Practice stats once, without granting any Daily rewards', async () => {

@@ -230,7 +230,7 @@
 .cr-bag-sync button {
   min-height: 30px;
 }
-@container crglass (min-aspect-ratio: 1.25) {
+@container crglass (min-aspect-ratio: 1.25) or (min-width: 575px) {
   .cr-bag-body {
     grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
     align-items: start;
@@ -306,8 +306,107 @@
     max-height: 145px;
   }
 }
-@container crglass (min-height:440px) and (max-aspect-ratio:1.249) {
+@container crglass (min-height:440px) and (max-width:574px) and (max-aspect-ratio:1.249) {
   .cr-bag-body {
     grid-template-rows: auto minmax(min-content, 1fr);
   }
+}
+.cr-disc-details .cr-disc-mold {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #efce93;
+}
+.cr-disc-ratings {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid #7a8769;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #e6ddba;
+  color: #223e30;
+}
+.cr-disc-ratings > div {
+  display: grid;
+  justify-items: center;
+  padding: 3px 1px;
+  border-inline-end: 1px solid #a4ab87;
+}
+.cr-disc-ratings > div:last-child {
+  border: 0;
+}
+.cr-disc-ratings dt {
+  font:
+    700 10px/1.2 ui-monospace,
+    monospace;
+}
+.cr-disc-ratings dd {
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  font:
+    800 16px/1.1 ui-monospace,
+    monospace;
+}
+.cr-disc-ratings dd small {
+  font:
+    600 9px/1.15 'DM Sans',
+    sans-serif;
+  color: #49604b;
+}
+.cr-disc-actions {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.cr-disc-actions > button {
+  flex: 1 1 auto;
+}
+.cr-disc-details .cr-disc-test {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 3px 8px;
+  border: 1px solid #99af80;
+  border-radius: 3px;
+  background: #385644;
+  color: var(--cr-paper);
+}
+@container crglass (max-height:275px) {
+  .cr-disc-details .cr-disc-test,
+  .cr-disc-details .cr-disc-equip {
+    min-height: 30px;
+    font-size: 11px;
+    padding: 2px 5px;
+  }
+  .cr-disc-ratings > div {
+    padding: 2px 1px;
+  }
+  .cr-disc-ratings dd {
+    font-size: 14px;
+  }
+}
+
+@container crglass (max-height: 425px) and (max-aspect-ratio: 1.249) {
+  .cr-bag-body { padding: 4px; gap: 4px; }
+  .cr-disc-shelf {
+    grid-template-columns: repeat(6, minmax(0,1fr));
+    padding: 3px; gap: 2px;
+  }
+  .cr-disc-shelf .cr-disc-slot {
+    height: 49px;
+    min-height: 49px;
+    grid-template-rows: minmax(0,1fr) 19px;
+    padding: 1px;
+  }
+  .cr-disc-slot-name {
+    align-self: center;
+    font: 700 9px/1 'DM Sans', sans-serif;
+  }
+  .cr-disc-badge { top: 1px; right: 1px; width: 9px; height: 9px; }
+  .cr-disc-details { gap: 3px; padding: 5px 6px; }
+  .cr-disc-ratings > div { padding-block: 2px; }
 }

@@ -1,7 +1,7 @@
 // Run the real Pocket cartridge and Edge handler against a disposable PostgreSQL instance.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, expect, webkit } from '@playwright/test';
@@ -22,6 +22,8 @@ const server = await createServer({
 });
 let backend, browser, base;
 const owner = { clubId: CLUB, userId: PLAYER };
+const proofs = JSON.parse(await readFile(new URL('../src/test/fixtures/chainParkRetunedProofs.json', import.meta.url), 'utf8'));
+const starterAce = [325, 83, -1];
 
 async function openCartridge(width, height, touch, reduced = false) {
   const context = await browser.newContext({
@@ -145,7 +147,7 @@ async function openCartridge(width, height, touch, reduced = false) {
     }
     await expect(root).toHaveAttribute('data-chain-aim', String(degrees));
   }
-  async function throwDisc(cmd, { cancel = false } = {}) {
+  async function throwDisc(cmd, { cancel = false, checkGuide = false } = {}) {
     await screen('aiming');
     const [angle, power, bend] = cmd;
     await aimAt(angle);
@@ -167,6 +169,21 @@ async function openCartridge(width, height, touch, reduced = false) {
     else await page.keyboard.down('z');
     await expect(page.getByRole('meter', { name: 'Throw power' })).toBeVisible();
     await page.clock.runFor(power * 10);
+    if (checkGuide) {
+      const meter = page.getByRole('meter', { name: 'Throw power' });
+      const shown = Number(await meter.getAttribute('aria-valuenow'));
+      const disc = await root.getAttribute('data-chain-profile');
+      const save = await read('practice');
+      const state = backend.physics.replayChainShots(save.seed, save.shots, save.startHole, disc);
+      const hole = backend.physics.getChainHole(save.seed, state.holeIndex);
+      const { aimGuide } = await server.ssrLoadModule('/src/components/pocket/chain-rattle/aimGuide.ts');
+      const guide = aimGuide(state.lie, angle, bend, disc, shown, hole.wind, hole.flightModel);
+      const canvas = root.locator('.chain-course-canvas');
+      await expect(canvas).toHaveAttribute('data-guide-power', String(shown));
+      await expect(canvas).toHaveAttribute('data-guide-turn', guide.midDirection);
+      await expect(canvas).toHaveAttribute('data-guide-finish', guide.finishDirection);
+      await expect(canvas).toHaveAccessibleName(new RegExp('At ' + shown + '% power, midflight tracks ' + guide.midDirection));
+    }
     if (cancel) {
       if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
       else {
@@ -213,6 +230,53 @@ async function fieldDisc(ui, disc, profile) {
   await expect(canvas).toHaveAttribute('data-flight-profile', profile);
 }
 
+async function testRange(ui, id, name, checkPowers = false) {
+  await ui.act('Test flight');
+  await ui.screen('test-flight');
+  const range = ui.page.getByRole('region', { name: 'Disc test range' });
+  await expect(range.getByRole('heading', { name: new RegExp('^' + name) })).toBeVisible();
+  const image = range.getByRole('img');
+  const trace = range.locator('[data-range-trace]');
+  const profile = backend.physics.chainMoldProfile(id);
+  const { simulateOpenAirShot, OPEN_AIR_TEE } = await server.ssrLoadModule('/src/lib/arcade/chainOpenAir.ts');
+  const { PARK_METERS_PER_UNIT } = await server.ssrLoadModule('/src/lib/arcade/chainParkCourses.ts');
+  async function verify(power, bend) {
+    const flight = simulateOpenAirShot([270, power, bend], profile, undefined, 'park-v2');
+    const contact = flight.events.find(event => event.kind === 'land') ?? flight.landing;
+    const carry = Math.round(Math.hypot(contact.x - OPEN_AIR_TEE.x, contact.y - OPEN_AIR_TEE.y) * PARK_METERS_PER_UNIT);
+    const side = (flight.landing.x - OPEN_AIR_TEE.x) * PARK_METERS_PER_UNIT;
+    const distance = Math.round(Math.abs(side));
+    const lie = distance ? distance + ' m ' + (side < 0 ? 'left' : 'right') : 'on line';
+    await expect(image).toHaveAccessibleName(name + ', ' + power + '% power. Carry ' + carry + ' meters. Lie ' + lie + '.');
+    await expect(image.locator('[data-range-profile]')).toHaveAttribute('data-range-profile', profile);
+    return trace.getAttribute('d');
+  }
+  const drive = await verify(100, 1);
+  if (checkPowers) {
+    await ui.act('Putt');
+    const putt = await verify(25, 1);
+    await ui.act('Approach');
+    await verify(65, 1);
+    await ui.act('Drive');
+    await ui.act('Switch to left finish');
+    const left = await verify(100, -1);
+    assert.notEqual(left, drive);
+    assert.notEqual(putt, drive);
+    await ui.act('Throw again');
+    assert.equal(await verify(100, -1), left);
+    await ui.shot('locked-mold-range');
+    await ui.act('Next disc');
+    await expect(range.getByRole('heading', { name: /^Daybreak/ })).toBeVisible();
+    await expect(image.locator('[data-range-profile]')).toHaveAttribute('data-range-profile', backend.physics.chainMoldProfile('daybreak'));
+    await ui.act('Previous disc');
+    assert.equal(await verify(100, -1), left);
+  }
+  await ui.act('Back');
+  await ui.screen('bag');
+  await expect(ui.root.locator('[data-selected-disc]')).toHaveAttribute('data-selected-disc', id);
+  return drive;
+}
+
 async function equipFirstBasket(ui, label) {
   // Enter through the new award on the fairway, then use the normal bag controls.
   await ui.act(/^Open disc bag:.*Windfall.*earned/i);
@@ -222,7 +286,16 @@ async function equipFirstBasket(ui, label) {
   await ui.act(/^Inspect Quarry Line.*locked/i);
   await expect(ui.root).toContainText(/12 baskets/i);
   await expect(ui.page.getByRole('button', { name: /^Equip Quarry Line$/i })).toHaveCount(0);
+  const testMolds = label === 'orchard-ace';
+  const before = testMolds && await ui.read('practice');
+  const lockedTrace = testMolds && await testRange(ui, 'quarry-line', 'Quarry Line', true);
   await ui.act(/^Inspect Windfall.*owned/i);
+  if (testMolds) {
+    const earnedTrace = await testRange(ui, 'windfall', 'Windfall');
+    assert.notEqual(lockedTrace, earnedTrace, 'Different disc molds leave different ground tracks at the same power');
+    assert.deepEqual(await ui.read('practice'), before, 'The bag test range does not consume a throw or change the saved round');
+    await expect(ui.page.getByRole('button', { name: /^Inspect Park Issue.*equipped/i })).toBeVisible();
+  }
   await expect(ui.page.getByRole('button', { name: 'Equip Windfall', exact: true })).toBeEnabled();
   // Every stamp and the equip control must fit the LCD, even on short landscape.
   const clipped = await ui.page.evaluate(() => {
@@ -239,7 +312,7 @@ async function equipFirstBasket(ui, label) {
   await expect(ui.page.getByRole('button', { name: /^Inspect Windfall.*equipped/i })).toBeVisible();
   await ui.act('Back');
   await ui.screen('aiming');
-  await fieldDisc(ui, 'park-issue', 'standard');
+  await fieldDisc(ui, 'park-issue', 'mold-v1:park-issue');
 }
 
 async function reopenEquippedPractice(ui) {
@@ -247,19 +320,19 @@ async function reopenEquippedPractice(ui) {
   await ui.act('Practice');
   await ui.act('The Orchard');
   await ui.screen('aiming');
-  await fieldDisc(ui, 'windfall', 'touch');
-  const expected = { id: 'windfall', profile: 'touch' };
+  await fieldDisc(ui, 'windfall', 'mold-v1:windfall');
+  const expected = { id: 'windfall', profile: 'mold-v1:windfall' };
   assert.deepEqual((await ui.read('practice')).practiceDisc, expected);
-  // This left-bending throw hits metal with Windfall and lands on grass with the starter.
-  const command = [324, 81, -1];
+  // The identical release aces the opening with Park Issue but settles on grass with Windfall.
+  const command = starterAce;
   const physics = backend.physics;
   const run = physics.initialChainRun(physics.ORCHARD_SEED);
-  const touch = physics.playChainShot(run, command, false, 'touch');
-  const standard = physics.playChainShot(run, command, false, 'standard');
-  assert.equal(touch.flight.outcome, 'metal');
-  assert.equal(standard.flight.outcome, 'grass');
-  await ui.throwDisc(command);
-  await expect(ui.root).toHaveAttribute('data-chain-outcome', touch.flight.outcome);
+  const windfall = physics.playChainShot(run, command, false, expected.profile);
+  const starter = physics.playChainShot(run, command, false, proofs.profile);
+  assert.equal(windfall.flight.outcome, 'grass');
+  assert.equal(starter.flight.outcome, 'basket');
+  await ui.throwDisc(command, { checkGuide: true });
+  await expect(ui.root).toHaveAttribute('data-chain-outcome', windfall.flight.outcome);
   await ui.page.reload();
   await ui.act('Practice');
   await ui.act('Resume Practice');
@@ -267,10 +340,10 @@ async function reopenEquippedPractice(ui) {
   const save = await ui.read('practice');
   assert.deepEqual(save.practiceDisc, expected);
   assert.deepEqual(save.shots, [command]);
-  const basket = physics.getChainHole(save.seed, touch.state.holeIndex).basket;
-  await expect(ui.root).toHaveAttribute('data-chain-aim', String(physics.aimAtBasket(touch.state.lie, basket)));
-  await expect(ui.root).toHaveAttribute('data-chain-outcome', touch.flight.outcome);
-  await fieldDisc(ui, 'windfall', 'touch');
+  const basket = physics.getChainHole(save.seed, windfall.state.holeIndex).basket;
+  await expect(ui.root).toHaveAttribute('data-chain-aim', String(physics.aimAtBasket(windfall.state.lie, basket)));
+  await expect(ui.root).toHaveAttribute('data-chain-outcome', windfall.flight.outcome);
+  await fieldDisc(ui, 'windfall', 'mold-v1:windfall');
 }
 
 async function practice(width, height, touch, commands, expected, label, reduced) {
@@ -288,9 +361,9 @@ async function practice(width, height, touch, commands, expected, label, reduced
     assert.deepEqual((await ui.read('practice')).shots, [], 'Cancelled charge spends no throw');
   }
   for (const [index, command] of commands.entries()) {
-    const actual = ip.playChainShot(run, command);
+    const actual = ip.playChainShot(run, command, false, proofs.profile);
     assert.equal(actual.flight.outcome, expected[index], 'Course fixture reflects the real flight');
-    await ui.throwDisc(command);
+    await ui.throwDisc(command, { checkGuide: index === 0 && label === 'orchard-ace' });
     await expect(ui.root).toHaveAttribute('data-chain-outcome', actual.flight.outcome);
     assert.deepEqual((await ui.read('practice')).shots, commands.slice(0, index + 1));
     if (index === 0) await ui.shot(label + '-landing');
@@ -319,7 +392,7 @@ async function daily() {
   await ui.act('Back');
   await ui.act('Practice');
   await ui.act('The Orchard');
-  await ui.throwDisc([325, 79, 1]);
+  await ui.throwDisc(starterAce);
   await expect(ui.root).toHaveAttribute('data-chain-outcome', 'basket');
   await ui.screen('aiming');
   await equipFirstBasket(ui, 'daily-loadout');
@@ -392,7 +465,7 @@ async function daily() {
   );
   await ui.act('Practice this tee');
   await ui.screen('aiming');
-  await fieldDisc(ui, 'windfall', 'touch');
+  await fieldDisc(ui, 'windfall', 'mold-v1:windfall');
   assert.equal((await ui.read('practice')).seed, save.seed);
   assert.equal((await ui.read('practice')).startHole, save.receipt.holeIndex);
   await ui.page.reload();
@@ -419,15 +492,12 @@ try {
       : {}),
   });
   if (suite !== 'courses') {
-    await practice(360, 780, true, [[325, 79, 1]], ['basket'], 'orchard-ace', true);
+    await practice(360, 780, true, [starterAce], ['basket'], 'orchard-ace', true);
     await practice(
       320,
       568,
       true,
-      [
-        [319, 77, 1],
-        [321, 53, 1],
-      ],
+      proofs.orchardLines.treeRecovery,
       ['tree', 'basket'],
       'orchard-tree',
       true,
@@ -436,15 +506,12 @@ try {
       844,
       390,
       true,
-      [
-        [306, 68, -1],
-        [22, 41, 1],
-      ],
+      proofs.orchardLines.wide,
       ['grass', 'basket'],
       'orchard-layup',
       false,
     );
-    await practice(1440, 900, false, [[325, 79, 1]], ['basket'], 'desktop-keyboard', false);
+    await practice(1440, 900, false, [starterAce], ['basket'], 'desktop-keyboard', false);
     await daily();
   }
   if (suite !== 'arcade') await checkParkCourses({ openCartridge, fieldDisc, owner, backend });
