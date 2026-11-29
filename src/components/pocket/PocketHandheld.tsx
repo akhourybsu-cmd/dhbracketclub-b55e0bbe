@@ -1,4 +1,4 @@
-import { useRef, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Maximize, Minimize, Power } from "lucide-react";
 import { useMesomonFullscreen } from "@/lib/mesomon/useMesomonFullscreen";
@@ -107,7 +107,75 @@ export function PocketDpad({ onDirection, hold, disabled = false, browseLabel = 
   );
 }
 
-export function PocketActionKeys({ onConfirm, onBack, confirmLabel, backLabel, confirmCaption, backCaption = "BACK", disabled = false, fireOnPointerDown = false }: {
+export interface PocketConfirmHold {
+  start: () => void;
+  release: () => void;
+  cancel: () => void;
+}
+
+/** A captured input owns a single charge. A lost input can only cancel it. */
+function HeldPocketAction({ hold, onConfirm, label, disabled }: {
+  hold: PocketConfirmHold;
+  onConfirm: (event: MouseEvent<HTMLButtonElement>) => void;
+  label: string;
+  disabled: boolean;
+}) {
+  const source = useRef<number | string | null>(null);
+  const latest = useRef(hold);
+  latest.current = hold;
+  function cancel() {
+    if (source.current === null) return;
+    source.current = null;
+    latest.current.cancel();
+  }
+  function release(id: number | string) {
+    if (source.current !== id) return;
+    source.current = null;
+    latest.current.release();
+  }
+  useEffect(() => {
+    const visibility = () => { if (document.hidden) cancel(); };
+    window.addEventListener("blur", cancel);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      window.removeEventListener("blur", cancel);
+      document.removeEventListener("visibilitychange", visibility);
+      cancel();
+    };
+  }, []);
+  useEffect(() => { if (disabled) cancel(); }, [disabled]);
+  return <button type="button" className="mm-a" data-mm-action="confirm"
+    aria-label={`A — ${label}`} disabled={disabled}
+    onPointerDown={event => {
+      if (event.button !== 0 || source.current !== null) return;
+      event.preventDefault();
+      source.current = event.pointerId;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      latest.current.start();
+    }}
+    onPointerUp={event => release(event.pointerId)}
+    onPointerCancel={event => { if (source.current === event.pointerId) cancel(); }}
+    onLostPointerCapture={event => { if (source.current === event.pointerId) cancel(); }}
+    onKeyDown={event => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.repeat || source.current !== null) return;
+      source.current = event.key;
+      latest.current.start();
+    }}
+    onKeyUp={event => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      event.stopPropagation();
+      release(event.key);
+    }}
+    onBlur={cancel}
+    onClick={event => { if (event.detail === 0 && source.current === null) onConfirm(event); }}
+  >A</button>;
+}
+
+export function PocketActionKeys({ onConfirm, onBack, confirmLabel, backLabel, confirmCaption, backCaption = "BACK", disabled = false, fireOnPointerDown = false, confirmHold }: {
   onConfirm: (event: MouseEvent<HTMLButtonElement>) => void;
   onBack: (event: MouseEvent<HTMLButtonElement>) => void;
   confirmLabel: string;
@@ -116,6 +184,7 @@ export function PocketActionKeys({ onConfirm, onBack, confirmLabel, backLabel, c
   backCaption?: string;
   disabled?: boolean;
   fireOnPointerDown?: boolean;
+  confirmHold?: PocketConfirmHold;
 }) {
   function press(action: typeof onConfirm) {
     return {
@@ -133,8 +202,10 @@ export function PocketActionKeys({ onConfirm, onBack, confirmLabel, backLabel, c
     <div className="mm-ab">
       <button type="button" className="mm-b" data-mm-action="cancel" aria-label={`B — ${backLabel}`}
         {...press(onBack)}>B</button>
-      <button type="button" className="mm-a" data-mm-action="confirm" aria-label={`A — ${confirmLabel}`}
-        {...press(onConfirm)} disabled={disabled}>A</button>
+      {confirmHold
+        ? <HeldPocketAction hold={confirmHold} label={confirmLabel} disabled={disabled} onConfirm={onConfirm} />
+        : <button type="button" className="mm-a" data-mm-action="confirm" aria-label={`A — ${confirmLabel}`}
+            {...press(onConfirm)} disabled={disabled}>A</button>}
       <span aria-hidden="true">{backCaption}</span><span aria-hidden="true">{confirmCaption}</span>
     </div>
   );

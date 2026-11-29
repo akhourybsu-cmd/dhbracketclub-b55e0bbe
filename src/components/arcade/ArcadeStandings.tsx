@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { getArcadeLeaderboard, type ArcadeBoard, type ArcadeBoardEntry, type ArcadePeriod, type ArcadeScope, type ArcadeVerifiedResult } from '@/lib/arcade/client';
+import { scrollArcadeBoard } from './boardKeys';
 import './arcadeStandings.css';
 
 const periods: { id: ArcadePeriod; label: string }[] = [
@@ -79,22 +80,7 @@ export function ArcadeLeaderboard({ scope }: { scope: ArcadeScope }) {
       : !board.data ? <p role="status">{board.fetchStatus === 'paused' ? 'Connect to view club scores.' : 'Reading scores…'}</p>
       : !rows.length ? <p>Set the first score with a ranked run.</p>
       : <div key={period} className="arcade-score-scroll" data-arcade-scroll="" tabIndex={0} role="region" aria-label="Rankings"
-          onKeyDown={event => {
-            const list = event.currentTarget;
-            if (event.altKey || event.ctrlKey || event.metaKey) return;
-            const page = Math.max(44, list.clientHeight - 44);
-            switch (event.key) {
-              case 'Home': list.scrollTop = 0; break;
-              case 'End': list.scrollTop = list.scrollHeight; break;
-              case 'PageUp': list.scrollTop -= page; break;
-              case 'PageDown': list.scrollTop += page; break;
-              case 'ArrowUp': list.scrollTop -= 44; break;
-              case 'ArrowDown': list.scrollTop += 44; break;
-              default: return;
-            }
-            event.preventDefault();
-            event.stopPropagation();
-          }}>
+          onKeyDown={scrollArcadeBoard}>
           <Scores rows={top} label="Top scores" />
           {nearby.length > 0 && <><h3>Your position</h3><Scores rows={nearby} label="Around your rank" /></>}
         </div>}

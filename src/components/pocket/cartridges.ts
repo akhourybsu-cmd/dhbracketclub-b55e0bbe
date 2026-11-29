@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import { CHAIN_RATTLE } from '@/lib/arcade/chainRattleDefinition';
 import { RIFTWATCH } from '@/lib/arcade/riftwatchDefinition';
 
 export interface PocketGameProps {
@@ -50,6 +51,15 @@ export const POCKET_CARTRIDGES: readonly PocketCartridge[] = [
     edition: 'Camera Two',
     labelArtwork: '/games/dead-air/cover.webp',
     load: () => import('@/games/dead-air/DeadAirPocket'),
+  },
+  {
+    id: CHAIN_RATTLE.key,
+    assetSlug: CHAIN_RATTLE.key,
+    title: CHAIN_RATTLE.name,
+    edition: 'Park circuit',
+    labelArtwork: CHAIN_RATTLE.thumbnailAsset,
+    arcade: CHAIN_RATTLE,
+    load: () => import('@/pages/ChainRattlePage'),
   },
 ];
 

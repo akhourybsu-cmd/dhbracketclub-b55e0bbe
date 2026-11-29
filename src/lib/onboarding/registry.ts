@@ -107,6 +107,25 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
     primaryCta: { label: 'Enter Deep Claim', route: '/deep-claim' },
   },
 
+  'chain-rattle': {
+    featureKey: 'chain-rattle',
+    displayName: 'Chain Rattle',
+    shortDescription: 'Retro disc golf on the DH Pocket park circuit.',
+    featureType: 'game',
+    importance: 'standard',
+    version: 1,
+    iconKey: 'Flag',
+    tags: ['Arcade', 'Disc golf', 'Daily course'],
+    onboardingTitle: 'First tee',
+    onboardingSummary: 'Five throws in hand. Every basket earns two back.',
+    onboardingSteps: [
+      { title: 'Pick a line', body: 'Aim with Left and Right. Press B to bend the flight left or right.', iconKey: 'Compass' },
+      { title: 'Throw', body: 'Hold A for power and release. A gentle putt drops into the chains.', iconKey: 'Flag' },
+      { title: 'Play the daily', body: 'Your club plays the same course today. Clear the most baskets. Aces break ties.', iconKey: 'Trophy' },
+    ],
+    primaryCta: { label: 'Play Chain Rattle', route: '/dh-pocket?game=chain-rattle' },
+  },
+
   'riftwatch': {
     featureKey: 'riftwatch',
     displayName: 'Riftwatch',

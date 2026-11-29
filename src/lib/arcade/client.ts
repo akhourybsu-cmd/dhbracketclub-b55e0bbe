@@ -4,7 +4,7 @@ import type { ArcadeBoard, ArcadePeriod, ArcadeRunSession, ArcadeScope, ArcadeSu
 
 export type { ArcadeBoard, ArcadeBoardEntry, ArcadePeriod, ArcadeRunSession, ArcadeScope, ArcadeStatus, ArcadeSummary, ArcadeVerifiedResult } from '../../../supabase/functions/_shared/arcade/contracts';
 
-const clientBuild = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : 'dev';
+export const arcadeClientBuild = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : 'dev';
 const submissionTimeout = 30000;
 
 export class ArcadeError extends Error {
@@ -18,12 +18,12 @@ function unavailable() {
   return new ArcadeError('unavailable', 'Couldn’t reach the arcade. Check your connection and try again.', true);
 }
 
-async function invoke<T>(body: Record<string, unknown>, timeout = QUERY_TIMEOUT_MS): Promise<T> {
+export async function arcadeRequest<T>(body: Record<string, unknown>, timeout = QUERY_TIMEOUT_MS, allowEmpty = false): Promise<T> {
   try {
     const { data, error } = await withTimeout(
       supabase.functions.invoke<T>('arcade-run', { body, timeout }), timeout + 1000, 'Arcade request',
     );
-    if (!error && data != null) return data;
+    if (!error && (data != null || allowEmpty)) return data;
     const response: Response | undefined = error?.context;
     const detail = await response?.json?.().catch(() => null);
     if (typeof detail?.error?.code === 'string' && typeof detail.error.message === 'string') {
@@ -41,11 +41,11 @@ async function invoke<T>(body: Record<string, unknown>, timeout = QUERY_TIMEOUT_
 
 /** Passing the same requestId after a lost response reopens the original ticket. */
 export function startArcadeRun(scope: ArcadeScope, requestId = crypto.randomUUID()): Promise<ArcadeRunSession> {
-  return invoke({ action: 'start', ...scope, requestId, clientBuild });
+  return arcadeRequest({ action: 'start', ...scope, requestId, clientBuild: arcadeClientBuild });
 }
 
 export function getArcadeRunStatus(scope: ArcadeScope, runId: string): Promise<ArcadeRunSession> {
-  return invoke({ action: 'status', ...scope, runId });
+  return arcadeRequest({ action: 'status', ...scope, runId });
 }
 
 /** Only changes in held controls travel to the verifier. A retry must use the original recording. */
@@ -53,7 +53,7 @@ export function submitArcadeRun(
   scope: ArcadeScope, runId: string, inputEvents: ReadonlyArray<readonly [number, number]>,
   clientSummary: ArcadeSummary, replayEncodingVersion = 1,
 ): Promise<ArcadeVerifiedResult> {
-  return invoke({ action: 'submit', ...scope, runId, replayEncodingVersion, inputEvents, clientSummary, clientBuild }, submissionTimeout);
+  return arcadeRequest({ action: 'submit', ...scope, runId, replayEncodingVersion, inputEvents, clientSummary, clientBuild: arcadeClientBuild }, submissionTimeout);
 }
 
 export async function getArcadeLeaderboard(scope: ArcadeScope, period: ArcadePeriod): Promise<ArcadeBoard> {

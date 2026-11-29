@@ -1,0 +1,99 @@
+.chain-scorecard {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  color: #f6efcf;
+  background: #162c25;
+  border: 1px solid #70866b;
+  font:
+    600 clamp(10px, 2vw, 14px)/1.25 ui-monospace,
+    monospace;
+}
+.chain-scorecard > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.42em 0.65em;
+  color: #142b24;
+  background: #e6ddb7;
+}
+.cr-panel .cr-board-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.chain-scorecard > p,
+.chain-scorecard [role='status'] {
+  margin: 0;
+  padding: 0.65em 0.8em;
+}
+.chain-scorecard button {
+  min-height: 44px;
+  padding: 0.3em 0.7em;
+  border: 1px solid currentColor;
+  color: #ffe2aa;
+}
+.chain-scorecard-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.chain-scorecard-scroll:focus-visible,
+.chain-scorecard button:focus-visible {
+  outline: 2px solid #fec06e;
+  outline-offset: -2px;
+}
+.chain-scorecard table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.chain-scorecard td,
+.chain-scorecard th {
+  padding: 0.42em 0.5em;
+  text-align: right;
+}
+.chain-scorecard th:nth-child(-n + 2),
+.chain-scorecard td:first-child {
+  text-align: left;
+}
+.chain-scorecard thead {
+  position: sticky;
+  top: 0;
+  background: #213b30;
+  color: #c2d2af;
+  font-size: 0.85em;
+}
+.chain-scorecard tbody tr {
+  border-top: 1px solid #415443;
+}
+.chain-scorecard tr[data-member] {
+  background: #334f3a;
+}
+.chain-scorecard th[scope='row'] {
+  overflow-wrap: anywhere;
+}
+.chain-scorecard small {
+  color: #f8c77c;
+  font-size: 0.82em;
+}
+.chain-receipt {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.25em 0.65em;
+  color: #e2ebcc;
+  font-size: 0.87em;
+}
+.chain-receipt strong {
+  color: #ffd694;
+}

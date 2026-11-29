@@ -173,7 +173,13 @@ export async function installHomeFixture(page, { mesomon = false, pocket } = {})
         then:(resolve,reject)=>Promise.resolve(qa.failTables.includes(table)?{data:null,error:{message:'Fixture source failed'}}:{data:data(table,filters,single),error:null,count:0}).then(resolve,reject)};
       return builder;
     }
-    export const supabase={from,channel:inbox.channel,removeChannel:inbox.removeChannel,rpc:async(name,args)=>{
+    export const supabase={from,channel:inbox.channel,removeChannel:inbox.removeChannel,
+      ${pocket?.chainRattle ? `functions:{invoke:async(name,{body})=>{
+        if(name!=='arcade-run')throw Error('Unexpected arcade function '+name);
+        const response=await fetch('/__qa/arcade-run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+        return response.ok ? {data:await response.json(),error:null} : {data:null,error:{context:response}};
+      }},` : ''}
+      rpc:async(name,args)=>{
       qa.rpcs.push({name,args});
       ${mesomon ? "if(name.startsWith('mesomon_'))return saves.rpc(name,args);" : ""}
       if(name==='dh_home_progress')return qa.failProgress?{data:null,error:{message:'Progress offline'}}:{data:progress,error:null};

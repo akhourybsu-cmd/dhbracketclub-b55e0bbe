@@ -1,4 +1,5 @@
 // Immutable ranked rules. New competitive balance must get a new version.
+export const CHAIN_RULESET = 'chain-rattle-1.0.0';
 export const RIFTWATCH_KEY = 'riftwatch';
 export const RIFTWATCH_RULESET = 'riftwatch-1.0.0';
 export const TICK_RATE = 60;

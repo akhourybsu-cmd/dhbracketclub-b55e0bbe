@@ -38,7 +38,7 @@ vi.mock('@/components/pocket/cartridges', async importOriginal => {
   }
   return { ...actual, POCKET_CARTRIDGES: [
     entry('mesomon', 'Mesomon'), entry('test-title', 'Test Title'),
-    ...actual.POCKET_CARTRIDGES.filter(cartridge => cartridge.id === 'riftwatch' || cartridge.id === 'dead-air'),
+    ...actual.POCKET_CARTRIDGES.filter(cartridge => ['riftwatch', 'dead-air', 'chain-rattle'].includes(cartridge.id)),
   ] };
 });
 
@@ -68,6 +68,21 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('DH Pocket cartridges', () => {
+  it('registers Chain Rattle as a daily cartridge and sends a hidden direct link to the shelf', async () => {
+    const { POCKET_CARTRIDGES } = await vi.importActual<typeof import('@/components/pocket/cartridges')>('@/components/pocket/cartridges');
+    expect(POCKET_CARTRIDGES.find(game => game.id === 'chain-rattle')).toMatchObject({
+      assetSlug: 'chain-rattle', labelArtwork: '/games/chain-rattle/cartridge.png',
+      arcade: { route: '/dh-pocket?game=chain-rattle', leaderboardPeriods: ['today'], supportsPractice: true },
+    });
+    settings.active.add('chain-rattle');
+    settings.visible.delete('chain-rattle');
+    start(['/dh-pocket?game=chain-rattle']);
+    await elapse();
+    expect(button('Play Mesomon')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Play Chain Rattle' })).toBeNull();
+    expect(settings.loads).not.toHaveBeenCalled();
+  });
+
   it('keeps Camera Two on its original cartridge and requires its club installation for a direct launch', async () => {
     const { POCKET_CARTRIDGES } = await vi.importActual<typeof import('@/components/pocket/cartridges')>('@/components/pocket/cartridges');
     expect(POCKET_CARTRIDGES.filter(game => game.id === 'dead-air')).toMatchObject([

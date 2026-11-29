@@ -1,0 +1,167 @@
+import { act, cleanup, render, renderHook } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  authoredChainHole,
+  type ChainFlight,
+} from '../../supabase/functions/_shared/arcade/chainRattle';
+import * as pixels from '@/components/pocket/chain-rattle/coursePixels';
+import { ChainCourseView } from '@/components/pocket/chain-rattle/ChainCourseView';
+import { useChainFeedback } from '@/components/pocket/chain-rattle/useChainFeedback';
+
+function brush() {
+  return {
+    createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(4 * w * h) }),
+    putImageData: vi.fn(),
+    save: vi.fn(),
+    restore: vi.fn(),
+    translate: vi.fn(),
+    rotate: vi.fn(),
+    fillRect: vi.fn(),
+    drawImage: vi.fn(),
+    globalAlpha: 1,
+  } as unknown as CanvasRenderingContext2D;
+}
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
+
+describe('Chain Rattle park art', () => {
+  it('draws safe island, water, causeway and bounds from the authored terrain', () => {
+    const g = brush();
+    const hole = authoredChainHole('keepers-green', 0, 0);
+    pixels.paintGround(g, hole);
+    const data = vi.mocked(g.putImageData).mock.calls[0][0].data;
+    const rgb = (x: number, y: number) =>
+      Array.from(data.slice(4 * (y * 160 + x), 4 * (y * 160 + x) + 3));
+    const water = rgb(100, 30),
+      puttingGreen = rgb(125, 40),
+      causeway = rgb(85, 65);
+    expect(water[2]).toBeGreaterThan(water[0]);
+    for (const land of [puttingGreen, causeway]) expect(land[0]).toBeGreaterThan(land[2]);
+    expect(rgb(0, 0)).not.toEqual(puttingGreen);
+    expect(data[3]).toBe(255);
+  });
+
+  it('keeps repeat aiming cheap, previews bend, suppresses the guide during replay and marks OB on screen', () => {
+    const g = brush();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(g);
+    const ground = vi.spyOn(pixels, 'paintGround');
+    const arrow = vi.spyOn(pixels, 'paintAim');
+    const resting = vi.spyOn(pixels, 'paintDisc');
+    const hole = authoredChainHole('orchard', 0, 0);
+    const view = render(<ChainCourseView hole={hole} lie={hole.tee} aimDegrees={324} bend={-1} />);
+    expect(view.getByRole('img', { name: /orchard disc golf course/i })).toBeInTheDocument();
+    expect(arrow).toHaveBeenLastCalledWith(g, hole.tee, 324, -1);
+    view.rerender(<ChainCourseView hole={{ ...hole }} lie={hole.tee} aimDegrees={328} bend={1} />);
+    expect(ground).toHaveBeenCalledTimes(1);
+    expect(arrow).toHaveBeenLastCalledWith(g, hole.tee, 328, 1);
+    const off = { x: 200, y: 18, z: 0 };
+    const flight: ChainFlight = {
+      frames: [{ ...hole.tee, z: 2 }, off],
+      events: [{ ...off, kind: 'bounds', tick: 1 }],
+      ticks: 1,
+      landing: off,
+      outcome: 'bounds',
+    };
+    view.rerender(
+      <ChainCourseView hole={hole} lie={hole.tee} flight={flight} frame={1} reducedMotion />,
+    );
+    expect(arrow).toHaveBeenCalledTimes(2);
+    expect(resting).toHaveBeenLastCalledWith(g, { x: 156, y: 18 }, 0, true);
+    expect(flight.landing).toEqual(off);
+  });
+
+  it('projects low catches into the chain silhouette while an overhead shot clears its band', () => {
+    expect(pixels.displayAltitude(0)).toBe(0);
+    expect(pixels.displayAltitude(2.5)).toBeGreaterThan(6);
+    expect(pixels.displayAltitude(2.5)).toBeLessThan(15);
+    expect(pixels.displayAltitude(7)).toBeGreaterThan(15);
+  });
+
+  it('fades foreground trees while the disc is at canopy height and keeps trunks visible', () => {
+    const hole = authoredChainHole('orchard', 0, 0);
+    const tree = hole.obstacles[0];
+    const g = brush();
+    const opacity = vi.spyOn(g, 'globalAlpha', 'set').mockImplementation(() => {});
+    pixels.paintObstacle(g, tree, { x: tree.x, y: tree.y - 10 });
+    expect(opacity).toHaveBeenCalledWith(0.28);
+    expect(vi.mocked(g.fillRect).mock.invocationCallOrder[0]).toBeLessThan(
+      opacity.mock.invocationCallOrder[0],
+    );
+    opacity.mockClear();
+    pixels.paintObstacle(g, tree, { x: tree.x + 20, y: tree.y });
+    expect(opacity).not.toHaveBeenCalled();
+  });
+});
+
+describe('Chain Rattle device feedback', () => {
+  it('synthesizes one rim clang or a longer chain rattle, then releases voices on eject', () => {
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    const param = { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() };
+    const stop = vi.fn(),
+      close = vi.fn().mockResolvedValue(undefined);
+    const oscillate = vi.fn(() => ({
+      type: 'sine',
+      frequency: param,
+      connect: vi.fn(),
+      start: vi.fn(),
+      stop,
+    }));
+    const device = {
+      state: 'running',
+      currentTime: 0,
+      destination: {},
+      createOscillator: oscillate,
+      createGain: () => ({ gain: param, connect: vi.fn() }),
+      close,
+    };
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        constructor() {
+          return device;
+        }
+      },
+    );
+    const view = renderHook(useChainFeedback);
+    expect(oscillate).not.toHaveBeenCalled();
+    act(() => view.result.current.cue('rim'));
+    expect(oscillate).toHaveBeenCalledTimes(2);
+    act(() => view.result.current.cue('catch'));
+    expect(oscillate).toHaveBeenCalledTimes(7);
+    view.unmount();
+    expect(stop).toHaveBeenCalledTimes(14);
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('honors club mute, independent haptics, device reduce motion and persistent cartridge settings', () => {
+    const audio = vi.fn(),
+      vibrate = vi.fn();
+    vi.stubGlobal('AudioContext', audio);
+    vi.stubGlobal('navigator', { vibrate });
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    vi.spyOn(window, 'matchMedia').mockReturnValue(
+      Object.assign(new EventTarget(), { matches: true }) as MediaQueryList,
+    );
+    localStorage.setItem('dh-club-sound-enabled', 'false');
+    const a = renderHook(useChainFeedback);
+    expect(a.result.current.prefs.reducedMotion).toBe(true);
+    act(() => a.result.current.cue('catch'));
+    expect(audio).not.toHaveBeenCalled();
+    expect(vibrate).not.toHaveBeenCalled();
+    act(() => a.result.current.setPreference('sound', false));
+    localStorage.setItem('dh-club-sound-enabled', 'true');
+    act(() => a.result.current.cue('catch'));
+    expect(audio).not.toHaveBeenCalled();
+    expect(vibrate).toHaveBeenCalledWith([11, 14, 8]);
+    act(() => a.result.current.setPreference('haptics', false));
+    a.unmount();
+    const b = renderHook(useChainFeedback);
+    expect(b.result.current.prefs).toEqual({ sound: false, haptics: false, reducedMotion: true });
+    act(() => b.result.current.cue('rim'));
+    expect(vibrate).toHaveBeenCalledTimes(1);
+  });
+});

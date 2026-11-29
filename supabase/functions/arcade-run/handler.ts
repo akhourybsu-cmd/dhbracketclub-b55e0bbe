@@ -1,5 +1,7 @@
 import type { ArcadeScope, ArcadeSummary, ArcadeRunSession, ArcadeVerifiedResult } from '../_shared/arcade/contracts.ts';
-import { arcadeValidators } from '../_shared/arcade/validators.ts';
+import { arcadeValidators, chainShotValidator } from '../_shared/arcade/validators.ts';
+import { CHAIN_BATCH_LIMIT, type ChainSession } from '../_shared/arcade/chainContracts.ts';
+import { isChainShot } from '../_shared/arcade/chainRattle.ts';
 
 export type RpcArgs = Record<string, unknown>;
 export type Rpc = (name: string, args: RpcArgs) => Promise<unknown>;
@@ -18,6 +20,8 @@ const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Expose-Headers': 'X-DH-Arcade-Rulesets',
+  'X-DH-Arcade-Rulesets': [...arcadeValidators, chainShotValidator].map(rule => rule.version).join(', '),
   'Cache-Control': 'no-store',
 };
 const MAX_BODY = 128 * 1024;
@@ -93,6 +97,7 @@ function toPublicError(error: unknown): ArcadeFailure {
   if (sql.code === '23505') return new ArcadeFailure('different_submission', 409, 'A different submission already used this run.');
   if (sql.code === '22023' || sql.code === '22P02') return invalid();
   if (sql.code === 'P0001' && sql.message === 'rate_limited') return new ArcadeFailure('rate_limited', 429, 'Too many ranked starts. Try again shortly.', true);
+  if (sql.code === 'P0001' && sql.message === 'batch_rate_limited') return new ArcadeFailure('rate_limited', 429, 'Your throws are saved. Try syncing again shortly.', true);
   return new ArcadeFailure('unavailable', 503, 'The arcade service is unavailable. Try again.', true);
 }
 
@@ -133,6 +138,66 @@ async function replayDigest(encoding: number, input: unknown[], summary: ArcadeS
   return Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('');
 }
 
+const common = ['action', 'clubId', 'gameKey', 'rulesetVersion'];
+
+function chainSession(scope: ArcadeScope, raw: unknown): ChainSession {
+  if (!record(raw) || !raw.challengeId || raw.clubId !== scope.clubId || raw.gameKey !== scope.gameKey ||
+      raw.rulesetVersion !== scope.rulesetVersion) {
+    throw new ArcadeFailure('not_eligible', 403, 'This daily run is unavailable.');
+  }
+  // The prepare-only flag and future private RPC fields do not cross this boundary.
+  const value = raw as unknown as ChainSession;
+  const { runId, seed, challengeId, courseDate, startedAt, expiresAt, status, acceptedShots, checkpoint, result } = value;
+  return { ...scope, runId, seed, challengeId, courseDate, startedAt, expiresAt, status, acceptedShots, checkpoint, result };
+}
+
+async function chainRequest(scope: ArcadeScope, body: Record<string, unknown>, actor: ArcadeActor) {
+  const params = { p_club_id: scope.clubId, p_game_key: scope.gameKey, p_ruleset_version: scope.rulesetVersion };
+  if (body.action === 'start') {
+    if (!hasOnly(body, [...common, 'requestId', 'clientBuild'])) throw invalid();
+    const run = await actor.memberRpc('arcade_start_run', {
+      ...params, p_request_id: field(body.requestId, uuid), p_client_build: field(body.clientBuild, tag),
+    });
+    return chainSession(scope, run);
+  }
+  if (body.action === 'board') {
+    if (!hasOnly(body, [...common, 'challengeId'])) throw invalid();
+    return actor.memberRpc('arcade_daily_board', { ...params, p_challenge_id: body.challengeId == null ? null : field(body.challengeId, uuid) });
+  }
+  if (body.action === 'leaderShot') {
+    if (!hasOnly(body, [...common, 'challengeId', 'holeIndex']) || !Number.isSafeInteger(body.holeIndex) ||
+        Number(body.holeIndex) < 0 || Number(body.holeIndex) > 2147483647) throw invalid();
+    return actor.memberRpc('arcade_daily_leader_shot', {
+      ...params, p_challenge_id: field(body.challengeId, uuid), p_hole_index: body.holeIndex,
+    });
+  }
+  const runId = field(body.runId, uuid);
+  if (body.action === 'status') {
+    if (!hasOnly(body, [...common, 'runId'])) throw invalid();
+    return chainSession(scope, await actor.memberRpc('arcade_run_status', { p_run_id: runId }));
+  }
+  const shots = body.shots;
+  if (body.action !== 'shots' || !hasOnly(body, [...common, 'runId', 'offset', 'shots', 'replayEncodingVersion']) ||
+      body.replayEncodingVersion !== chainShotValidator.encodingVersion || !Number.isSafeInteger(body.offset) ||
+      Number(body.offset) < 0 || Number(body.offset) > 2147483647 || !Array.isArray(shots) ||
+      shots.length < 1 || shots.length > CHAIN_BATCH_LIMIT || !shots.every(isChainShot)) throw invalid();
+
+  const args = { p_club_id: scope.clubId, p_user_id: actor.userId, p_ruleset_version: scope.rulesetVersion,
+    p_run_id: runId, p_offset: body.offset, p_shots: shots };
+  const batch = await actor.trustedRpc('arcade_chain_batch', { ...args, p_state: null, p_tee_holes: null });
+  const run = chainSession(scope, batch);
+  if (!record(batch) || batch.verifyNow !== true) return run;
+  let verified: ReturnType<typeof chainShotValidator.verify>;
+  try {
+    verified = chainShotValidator.verify(run.seed, run.checkpoint, shots);
+  } catch {
+    throw new ArcadeFailure('invalid_replay', 422, 'The recording has throws after the end of the run.');
+  }
+  return chainSession(scope, await actor.trustedRpc('arcade_chain_batch', {
+    ...args, p_state: verified.state, p_tee_holes: verified.teeHoles,
+  }));
+}
+
 export async function handleArcadeRequest(req: Request, service: ArcadeService): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   try {
@@ -146,9 +211,11 @@ export async function handleArcadeRequest(req: Request, service: ArcadeService):
       rulesetVersion: field(body.rulesetVersion, tag),
     };
     const validator = arcadeValidators.find(rule => rule.key === scope.gameKey && rule.version === scope.rulesetVersion);
-    if (!validator) throw new ArcadeFailure('unsupported_rules', 400, 'This ruleset is unavailable. Reopen the cartridge.');
-    const common = ['action', 'clubId', 'gameKey', 'rulesetVersion'];
+    const isChain = scope.gameKey === chainShotValidator.key && scope.rulesetVersion === chainShotValidator.version;
+    if (!isChain && !validator) throw new ArcadeFailure('unsupported_rules', 400, 'This ruleset is unavailable. Reopen the cartridge.');
     const actor = await service.authenticate(token);
+    if (isChain) return reply(await chainRequest(scope, body, actor));
+    if (!validator) throw invalid();
     const scopeArgs = { p_club_id: scope.clubId, p_game_key: scope.gameKey, p_ruleset_version: scope.rulesetVersion };
     if (body.action === 'start') {
       if (!hasOnly(body, [...common, 'requestId', 'clientBuild'])) throw invalid();

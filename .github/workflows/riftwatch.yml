@@ -1,4 +1,4 @@
-name: Riftwatch arcade
+name: DH Pocket arcade
 
 on:
   workflow_dispatch:
@@ -8,6 +8,12 @@ on:
       - '.github/workflows/riftwatch.yml'
       - 'src/**/*[Rr]iftwatch*'
       - 'src/**/riftwatch/**'
+      - 'src/**/*[Cc]hainRattle*'
+      - 'src/**/chain-rattle/**'
+      - 'public/games/chain-rattle/**'
+      - 'scripts/*chain-rattle*'
+      - 'scripts/fixtures/chain-rattle-browser.mjs'
+      - 'scripts/fixtures/arcade-db.mjs'
       - 'src/**/arcade/**'
       - 'src/components/pocket/**'
       - 'src/pages/DHPocketPage.tsx'
@@ -35,6 +41,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node scripts/test-arcade-db.mjs
+      - run: node scripts/test-chain-rattle-db.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
@@ -57,3 +64,6 @@ jobs:
       - run: npx playwright install --with-deps ${{ matrix.engine }}
       - run: npm run build
       - run: node scripts/check-riftwatch-release.mjs ${{ matrix.engine }}
+      - run: node scripts/check-chain-rattle.mjs
+        env:
+          CHAIN_BROWSER: ${{ matrix.engine }}
