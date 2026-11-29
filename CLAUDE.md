@@ -26,6 +26,7 @@ Auth → Club → Installed Assets → Plugin UI surfaces (Home / Settings / Pro
 | Home screen orchestrator | [`src/pages/DashboardPage.tsx`](src/pages/DashboardPage.tsx) — slim composer of `home/` modules |
 | Home modules | [`src/components/home/`](src/components/home/) — `HomeHero`, `QuickBar`, `RightNowCard`, `AssetLauncher`, `LeagueSnapshot`, `EventsStrip`, `ClubPulse`, `Highlights`, `MembersOnline`, `DiscoverStrip`, `EmptyClubState` |
 | Shared app navigation | [`src/lib/appNavigation.ts`](src/lib/appNavigation.ts) — canonical route labels, icons, sections, active matching, mobile tabs, and game-shell detection |
+| Game discovery | [DH Pocket cartridges](src/components/pocket/cartridges.ts) open on the handheld shelf. [DH Games](src/lib/gameLibraries.ts) lists standalone games. The menu, Home and Compete surface each library when a club has an available title. Draft Arena and club competitions retain direct entries. |
 | Shared mobile shell primitives | [`src/components/mobile/`](src/components/mobile/) — accessible 44px icon buttons, screen headers, and token-driven surfaces |
 
 ## Asset/plugin system — how to add a new one

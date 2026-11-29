@@ -23,7 +23,7 @@ vi.mock("@/hooks/useClubAssets", () => ({
   useClubAssets: () => ({
     filterNavPaths: (paths: string[]) => paths,
     installedAssets: [],
-    isVisible: () => false,
+    isVisible: () => true,
   }),
 }));
 vi.mock("@/components/ThemeToggle", () => ({
@@ -59,6 +59,19 @@ function mount() {
 afterEach(cleanup);
 
 describe("navigation drawer focus", () => {
+  it("links each collection once and leaves direct game and legacy NFL aliases out of More Apps", async () => {
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "More opener" }));
+    await screen.findByRole("dialog", { name: "Navigation Menu" });
+    const paths = screen.getAllByRole("link").map(link => link.getAttribute("href"));
+    expect(paths.filter(path => path === "/dh-pocket")).toHaveLength(1);
+    expect(paths.filter(path => path === "/dh-games")).toHaveLength(1);
+    for (const path of ["/showdown", "/mesomon", "/nexus", "/readshift", "/riftwatch", "/lockbox", "/pickem"]) {
+      expect(paths).not.toContain(path);
+    }
+    for (const path of ["/drafts", "/nfl", "/workouts"]) expect(paths).toContain(path);
+  });
+
   it.each(["More opener", "Header opener"])(
     "restores the actual %s on Escape without scrolling",
     async (label) => {

@@ -52,6 +52,34 @@ describe('shared app navigation', () => {
     expect(navPathForRoute('/pickem/week/3')).toBe('/nfl');
   });
 
+  it('offers two game collections and keeps competition destinations directly accessible', () => {
+    expect(APP_NAV_SECTIONS.find(section => section.label === 'Games')?.items.map(item => item.path)).toEqual(['/dh-pocket', '/dh-games']);
+    expect(APP_NAV_SECTIONS.find(section => section.label === 'Competitions')?.items.map(item => item.path)).toEqual([
+      '/drafts', '/nfl', '/brackets', '/portfolio-wars', '/workouts',
+    ]);
+  });
+
+  it.each([
+    ['/mesomon', '/dh-pocket'], ['/dh-pocket', '/dh-pocket'], ['/riftwatch/practice', '/dh-pocket'],
+    ['/nexus/battle/endless', '/dh-games'], ['/deep-claim', '/dh-games'], ['/showdown/duel', '/dh-games'],
+    ['/readshift', '/dh-games'], ['/rune-delve', '/dh-games'], ['/narrative/campaign', '/dh-games'],
+    ['/journey', '/dh-games'], ['/lockbox/code', '/dh-games'], ['/dh-games', '/dh-games'],
+  ])('groups %s under %s in usage, drawer and tab context', (route, collection) => {
+    expect(navPathForRoute(route)).toBe(collection);
+    expect(isRouteActive(route, collection)).toBe(true);
+    expect(activeTabPath(route, ALL_NAV_ITEMS)).toBe(collection);
+    expect(activeTabPath(route, ALL_NAV_ITEMS.filter(item => item.path !== collection))).toBe('/compete');
+  });
+
+  it('combines saved visits across games with new library visits once, without changing competitive rankings', () => {
+    const usage = { '/dh-pocket': 1, '/mesomon': 5, '/riftwatch': 3, '/dh-games': 2, '/nexus': 3, '/showdown': 3, '/drafts': 7 };
+    expect(pickMostUsedTabs(usage, ALL_NAV_ITEMS).map(item => item.path)).toEqual(['/dashboard', '/chat', '/dh-pocket', '/dh-games']);
+    const available = ALL_NAV_ITEMS.filter(item => item.path !== '/dh-pocket');
+    expect(pickMostUsedTabs(usage, available).map(item => item.path)).toEqual(['/dashboard', '/chat', '/dh-games', '/drafts']);
+    expect(navPathForRoute('/riftwatch/practice', available)).toBeNull();
+    expect(navPathForRoute('/dh-games-club')).toBeNull();
+  });
+
   it('lights only the exact tab, not its hub', () => {
     const tabs = pickMostUsedTabs({}, ALL_NAV_ITEMS);
     expect(activeTabPath('/finds/123', tabs)).toBe('/finds');

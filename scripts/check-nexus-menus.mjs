@@ -253,7 +253,9 @@ try {
       await page
         .getByRole("link", { name: "Back to title", exact: true })
         .tap();
-      await page.getByRole("link", { name: "Exit Nexus", exact: true }).tap();
+      const exit = page.getByRole("link", { name: "Exit to DH Games", exact: true });
+      await expect(exit).toHaveAttribute("href", "/dh-games");
+      await exit.tap();
       assert.equal(
         await page.evaluate(() =>
           document.body.classList.contains("nc-menu-active"),

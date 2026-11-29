@@ -158,10 +158,6 @@ async function installCombined(page) {
     `export const useWorkoutLog=()=>({clubWeekPoints:0,activeSession:null});`,
   );
   await stub(
-    "src/hooks/useLockbox.ts",
-    `export const useCurrentDay=()=>({data:null});export const useMyLock=()=>({data:null});export const useDayLocks=()=>({data:[]});`,
-  );
-  await stub(
     "src/integrations/supabase/client.ts",
     `import {supabase as base} from '/scripts/fixtures/drop-backend.ts';export const supabase={...base,auth:{onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})}};`,
   );
@@ -767,18 +763,12 @@ async function runCase(item, width, height, theme) {
     await page.screenshot({ path: join(output, label + ".png") });
     await inspect(page, label);
     if (item.id === "compete") {
-      await expect(
-        page
-          .locator('.app-main-content a[href="/rune-delve"]')
-          .filter({ hasText: "Rune Delve" })
-          .first(),
-      ).toBeVisible();
-      await expect(
-        page
-          .locator('.app-main-content a[href="/nexus"]')
-          .filter({ hasText: "Nexus Defense" })
-          .first(),
-      ).toBeVisible();
+      const libraries = page.getByRole("region", { name: "Game libraries" });
+      await expect(libraries.getByRole("link", { name: /DH Pocket/ })).toHaveAttribute("href", "/dh-pocket");
+      await expect(libraries.getByRole("link", { name: /DH Games/ })).toHaveAttribute("href", "/dh-games");
+      await expect(libraries.getByRole("link")).toHaveCount(2);
+      await expect(page.locator('.app-main-content a[href="/rune-delve"], .app-main-content a[href="/nexus"]')).toHaveCount(0);
+      await expect(page.getByRole("region", { name: "Competitions" }).getByRole("link", { name: /Draft Arena/ })).toBeVisible();
       await layerChecks(page, width, label);
     }
     if (item.id === "shared-dialog") await longDialog(page, label);

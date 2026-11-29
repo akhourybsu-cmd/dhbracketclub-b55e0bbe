@@ -93,7 +93,6 @@ const signals: HomeSignals = {
       ),
     },
   },
-  nexus: { loading: false, error: false, data: { endless_best: 18 } },
   forge: {
     loading: false,
     error: false,

@@ -22,7 +22,7 @@ export function NexusExitDialog({ open, onOpenChange, onConfirm }: Props) {
         <AlertDialogHeader>
           <AlertDialogTitle>Leave Nexus Defense?</AlertDialogTitle>
           <AlertDialogDescription>
-            You'll return to DH Club. Your progress is saved automatically.
+            You'll return to DH Games. Your progress is saved automatically.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -31,7 +31,7 @@ export function NexusExitDialog({ open, onOpenChange, onConfirm }: Props) {
             onClick={onConfirm}
             className="bg-cyan-500 text-cyan-950 hover:bg-cyan-400"
           >
-            Exit to DH Club
+            Exit to DH Games
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

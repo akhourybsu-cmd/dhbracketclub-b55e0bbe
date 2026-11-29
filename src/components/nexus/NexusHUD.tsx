@@ -14,15 +14,17 @@ import nexusEmblem from '@/assets/nexus-emblem.png';
  */
 export function NexusHUD() {
   const location = useLocation();
+  if (location.pathname.startsWith('/nexus/battle/')) return null;
+  return <MenuHUD pathname={location.pathname} />;
+}
+
+function MenuHUD({ pathname }: { pathname: string }) {
   const navigate = useNavigate();
   const { progress } = useNexusProgress();
   const [exitOpen, setExitOpen] = useState(false);
 
-  // Battle screen owns its own header; don't double-stack.
-  if (location.pathname.startsWith('/nexus/battle/')) return null;
-
-  const isHub = location.pathname === '/nexus';
-  const isOpHub = location.pathname.startsWith('/nexus/operation');
+  const isHub = /^\/nexus\/?$/i.test(pathname);
+  const isOpHub = pathname.startsWith('/nexus/operation');
   const { operation } = useActiveOperation();
   const opActive = operation?.status === 'active';
 
@@ -36,7 +38,7 @@ export function NexusHUD() {
 
   // Compact contextual subtitle per route
   const subtitle = (() => {
-    const p = location.pathname;
+    const p = pathname;
     if (p === '/nexus') return 'Outer Rim · Sector I';
     if (p.startsWith('/nexus/missions')) return 'Sector Map';
     if (p.startsWith('/nexus/loadout')) return 'Mission Loadout';
@@ -65,7 +67,7 @@ export function NexusHUD() {
         <div className="flex items-center gap-2 h-12 px-2 max-w-[640px] mx-auto">
           <button
             onClick={handleBack}
-            aria-label={isHub ? 'Exit Nexus Defense' : 'Back to Nexus hub'}
+            aria-label={isHub ? 'Exit to DH Games' : 'Back to Nexus hub'}
             className="w-11 h-11 rounded-xl flex items-center justify-center btn-press text-foreground/90 active:text-cyan-300"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -174,7 +176,7 @@ export function NexusHUD() {
         onOpenChange={setExitOpen}
         onConfirm={() => {
           setExitOpen(false);
-          navigate('/compete');
+          navigate('/dh-games');
         }}
       />
     </>

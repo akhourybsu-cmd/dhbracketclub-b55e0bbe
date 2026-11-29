@@ -256,8 +256,8 @@ export async function runPhase6Browser(h) {
     checked('runtime-paged-guide-restores-keyboard-focus', true);
     assert.deepEqual(await snapshotState(page), baseline);
     checked('runtime-presentation-never-changes-authoritative-economy', true);
-    await page.evaluate(() => window.deepClaimNavigate('/compete'));
-    await expect(page.getByRole('heading', { name: 'Compete', exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Return to DH Games', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'DH Games', exact: true })).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.deepClaimRuntime.contexts.every(context => context.state === 'closed'))).toBe(true);
     checked('runtime-route-exit-closes-native-audio-and-renderer', true);
   } catch (error) { throw error; } // Keep failure pages open for the root report.

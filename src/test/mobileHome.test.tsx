@@ -1,13 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, renderHook, screen, within, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Bookmark, MessageSquare } from 'lucide-react';
+import { useQuickBar } from '@/components/home/useQuickBar';
 import { MobileHome } from '@/components/home/MobileHome';
 import { buildHomeUpdates, homeShortcut } from '@/lib/home/mobileHome';
 import { notificationCursor, notificationPath, notificationTime } from '@/lib/notifications';
 import type { InstalledAsset } from '@/types/assets';
 import type { NextAction } from '@/lib/home/nextAction';
 
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({user: {id:'fixture-member'}}) }));
+vi.mock('@/contexts/ClubContext', () => ({ useClub: () => ({club: {id:'fixture-club'}}) }));
 const now=Date.parse('2026-09-10T17:00:00Z');
 const asset=(slug:string,name=slug)=>({id:slug,asset:{slug,name},enabled:true,visible_to_members:true,sort_order:1}) as InstalledAsset;
 const shortcuts={pinned:[asset('nfl-pickem'),asset('chat')],available:[asset('events')],max:6,pin:vi.fn(),unpin:vi.fn(),move:vi.fn(),reset:vi.fn()};
@@ -34,7 +37,9 @@ describe('Mobile home organization',()=>{
  it('uses canonical routes including NFL Game Center and newly added apps',()=>{
   expect(homeShortcut('nfl-pickem')?.path).toBe('/nfl');
   expect(homeShortcut('workout-competition')?.path).toBe('/workouts');
-  expect(homeShortcut('narrative')?.path).toBe('/narrative');
+  expect(homeShortcut('narrative')?.path).toBe('/dh-games');
+  expect(homeShortcut('lockbox')?.path).toBe('/dh-games');
+  expect(homeShortcut('dead-air')?.path).toBe('/dh-pocket');
   expect(homeShortcut('missing')).toBeUndefined();
  });
  it('offers the handheld separately from shortcuts as soon as a cartridge is available',()=>{
@@ -60,6 +65,48 @@ describe('Mobile home organization',()=>{
   fireEvent.click(screen.getByRole('tab',{name:'Upcoming'}));expect(screen.getByText('Sunday watch party')).toBeInTheDocument();
   expect(screen.queryByText('Sam finished a draft')).not.toBeInTheDocument();
   fireEvent.keyDown(screen.getByRole('tab',{name:'Upcoming'}),{key:'ArrowRight'});expect(screen.getByRole('tab',{name:'In progress'})).toHaveAttribute('aria-selected','true');
+ });
+ it('collapses legacy game pins, preserves their order and keeps a library when its first installed game leaves',()=>{
+  const key='dh_home_quickbar_v1:fixture-member:fixture-club';
+  localStorage.setItem(key,JSON.stringify(['rune-delve','chat','nexus-defense','mesomon','riftwatch']));
+  const catalog=['nexus-defense','chat','rune-delve','mesomon','riftwatch','events'].map(s=>asset(s));
+  const {result,rerender}=renderHook(({rows})=>useQuickBar(rows),{initialProps:{rows:catalog}});
+  const paths=()=>result.current.pinned.map(row=>homeShortcut(row.asset.slug)?.path);
+  expect(paths()).toEqual(['/dh-games','/chat','/dh-pocket']);
+  expect(result.current.available.map(row=>row.asset.slug)).toEqual(['events']);
+  act(()=>result.current.move('riftwatch','up'));
+  expect(paths()).toEqual(['/dh-games','/dh-pocket','/chat']);
+  rerender({rows:catalog.filter(row=>row.asset.slug!=='nexus-defense'&&row.asset.slug!=='mesomon')});
+  expect(paths()).toEqual(['/dh-games','/dh-pocket','/chat']);
+  act(()=>result.current.unpin('rune-delve'));
+  expect(paths()).toEqual(['/dh-pocket','/chat']);
+  act(()=>result.current.pin('rune-delve'));
+  expect(paths()).toEqual(['/dh-pocket','/chat','/dh-games']);
+  localStorage.removeItem(key);
+ });
+ it('shows each library once in mobile shortcuts and exposes real campaign and saved-run destinations',()=>{
+  const pinned=['nexus-defense','rune-delve','dead-air','mesomon'].map(s=>asset(s));
+  const installed=new Set([...pinned.map(row=>row.asset.slug),'narrative-rpg']);
+  const campaign={id:'mission',title:'The Lost Map',status:'active'};
+  render(<MemoryRouter><MobileHome displayName="Alex" clubName="DH Club" installedSlugs={installed}
+    signals={{
+      checkpoint: { missionName: 'Endless Defense', waveLabel: 'Wave 7' },
+      drop: { loading: false, error: false }, portfolio: { loading: false, error: false },
+      forge: { loading: false, error: false },
+      progress: { loading: false, error: false },
+    }}
+    shortcuts={{...shortcuts,pinned}} actions={[]} updates={buildHomeUpdates({...input,installed,campaigns:[campaign]})} onRefresh={vi.fn()}/></MemoryRouter>);
+  const pins=within(screen.getByRole('region',{name:'Your shortcuts'}));
+  expect(pins.getAllByRole('link')).toHaveLength(2);
+  expect(pins.getByRole('link',{name:'DH Games'})).toHaveAttribute('href','/dh-games');
+  expect(pins.getByRole('link',{name:'DH Pocket'})).toHaveAttribute('href','/dh-pocket');
+  expect(screen.getByRole('link',{name:'Launch DH Pocket'})).toBeVisible();
+  expect(screen.getByRole('link',{name:/Resume defense/})).toHaveAttribute('href','/nexus/battle/endless');
+  fireEvent.click(screen.getByRole('tab',{name:'In progress'}));
+  expect(screen.getByRole('link',{name:/The Lost Map/})).toHaveAttribute('href','/narrative/mission');
+  fireEvent.click(pins.getByRole('button',{name:'Customize shortcuts'}));
+  expect(screen.getByRole('button',{name:'Unpin DH Games'})).toBeVisible();
+  expect(screen.getAllByRole('button',{name:'Unpin DH Pocket'})).toHaveLength(1);
  });
  it('supports customization, clear errors, and a quiet club without invented urgency',()=>{
   const refresh=vi.fn();render(<MemoryRouter><MobileHome displayName="" clubName="DH Club" installedSlugs={input.installed} actions={[]} updates={[]} shortcuts={shortcuts} error="Connection failed" onRefresh={refresh} /></MemoryRouter>);

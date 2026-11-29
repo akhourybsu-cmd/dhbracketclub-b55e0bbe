@@ -84,7 +84,7 @@ export function JourneyLayout({ children, chrome = true }: { children: ReactNode
               <Settings2 className="h-3.5 w-3.5" aria-hidden />
               <span className="hidden sm:inline">Reading</span>
             </button>
-            <Link to="/dashboard" className="jy-btn jy-btn-ghost jy-btn-sm" aria-label="Exit to DH Club">
+            <Link to="/dh-games" className="jy-btn jy-btn-ghost jy-btn-sm" aria-label="Exit to DH Games">
               <LogOut className="h-3.5 w-3.5" aria-hidden />
               <span className="hidden sm:inline">Exit</span>
             </Link>

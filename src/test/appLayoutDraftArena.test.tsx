@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Link, MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppLayout } from '@/components/AppLayout';
+import { useNavVisit } from '@/hooks/useMostUsedTabs';
 
 const device = vi.hoisted(() => ({ desktop: false }));
 const fetchTable = vi.hoisted(() => vi.fn(() => ({
@@ -31,8 +32,13 @@ function Destination() {
   </section>;
 }
 
+function MemberRoute() {
+  useNavVisit();
+  return <AppLayout><Destination /></AppLayout>;
+}
+
 function mount(path: string) {
-  return render(<MemoryRouter initialEntries={[path]}><AppLayout><Destination /></AppLayout></MemoryRouter>);
+  return render(<MemoryRouter initialEntries={[path]}><MemberRoute /></MemoryRouter>);
 }
 
 beforeEach(() => {

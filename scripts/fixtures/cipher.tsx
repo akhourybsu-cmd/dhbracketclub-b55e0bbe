@@ -64,7 +64,7 @@ createRoot(document.getElementById('root')!).render(<React.StrictMode><QueryClie
         <Route path="/showdown" element={<ShowdownPage />} />
         <Route path="/showdown/cipher/new" element={<CipherCreatePage />} />
         <Route path="/showdown/:challengeId" element={<ShowdownMatchPage />} />
-        <Route path="/compete" element={<main><h1>Compete</h1><a href="/showdown">DH Showdown</a></main>} />
+        <Route path="/dh-games" element={<main><h1>DH Games</h1><a href="/showdown">DH Showdown</a></main>} />
         <Route path="*" element={<main><h1>Route unavailable</h1></main>} />
       </Routes>
     </MemoryRouter>

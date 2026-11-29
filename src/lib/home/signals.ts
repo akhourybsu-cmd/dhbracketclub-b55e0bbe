@@ -48,7 +48,6 @@ export interface HomeSignals {
   progress: HomeSignal<HomeProgress>;
   drop: HomeSignal<HomeDrop[]>;
   portfolio: HomeSignal<HomePortfolio | null>;
-  nexus: HomeSignal<{ endless_best: number } | null>;
   forge: HomeSignal<{ id: string; title: string | null } | null>;
   checkpoint: { missionName: string; waveLabel: string } | null;
 }

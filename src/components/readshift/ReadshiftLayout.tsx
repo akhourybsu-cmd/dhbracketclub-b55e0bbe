@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { VenetianMask, X } from 'lucide-react';
 
 /**
@@ -12,8 +12,6 @@ import { VenetianMask, X } from 'lucide-react';
  * exactly how Draft Arena, Nexus, Rune Delve, and Pick'em work.
  */
 export function ReadshiftLayout({ children }: { children: ReactNode }) {
-  const navigate = useNavigate();
-
   return (
     <div className="rs-mode rs-shell relative min-h-[100dvh]">
       {/* Decorative drifting motes (masquerade confetti) */}
@@ -35,13 +33,13 @@ export function ReadshiftLayout({ children }: { children: ReactNode }) {
             Read the room · Shift your voice
           </div>
         </div>
-        <button
-          onClick={() => navigate('/compete')}
+        <Link
+          to="/dh-games"
           className="rs-back"
-          aria-label="Leave READSHIFT"
+          aria-label="Exit to DH Games"
         >
           <X className="w-4 h-4" />
-        </button>
+        </Link>
       </header>
 
       <main

@@ -18,6 +18,7 @@ import {
   BarChart3, FileText, Link2,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { homeShortcut } from '@/lib/home/mobileHome';
 import type { InstalledAsset } from '@/types/assets';
 import draftEmblem from '@/assets/draft-emblem.webp';
 import runedelveEmblem from '@/assets/runedelve-emblem.png';
@@ -209,8 +210,11 @@ function Row({
   onMoveDown?: () => void;
 }) {
   const slug = asset.asset.slug;
-  const meta = META[slug];
-  const Icon = meta?.icon;
+  const nav = homeShortcut(slug);
+  const library = nav?.path === '/dh-games' || nav?.path === '/dh-pocket';
+  const name = library ? nav.label : asset.asset.name;
+  const meta = library ? undefined : META[slug];
+  const Icon = library ? nav.icon : meta?.icon;
   const tint = meta?.tint ?? '195 80% 65%';
 
   return (
@@ -239,8 +243,8 @@ function Row({
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-[12px] font-bold truncate leading-tight">{asset.asset.name}</p>
-        {asset.asset.short_description && (
+        <p className="text-[12px] font-bold truncate leading-tight">{name}</p>
+        {!library && asset.asset.short_description && (
           <p className="text-[10px] text-muted-foreground/65 truncate leading-tight">
             {asset.asset.short_description}
           </p>
@@ -256,7 +260,7 @@ function Row({
             disabled={isFirst}
             className="w-10 h-10 lg:w-8 lg:h-8 rounded-lg flex items-center justify-center disabled:opacity-30 active:scale-90 transition"
             style={{ background: 'hsl(var(--muted) / 0.35)', color: 'hsl(var(--foreground))' }}
-            aria-label={`Move ${asset.asset.name} up`}
+            aria-label={`Move ${name} up`}
           >
             <ArrowUp className="w-3.5 h-3.5" />
           </button>
@@ -266,7 +270,7 @@ function Row({
             disabled={isLast}
             className="w-10 h-10 lg:w-8 lg:h-8 rounded-lg flex items-center justify-center disabled:opacity-30 active:scale-90 transition"
             style={{ background: 'hsl(var(--muted) / 0.35)', color: 'hsl(var(--foreground))' }}
-            aria-label={`Move ${asset.asset.name} down`}
+            aria-label={`Move ${name} down`}
           >
             <ArrowDown className="w-3.5 h-3.5" />
           </button>
@@ -279,7 +283,7 @@ function Row({
               color: 'hsl(var(--destructive))',
               border: '1px solid hsl(var(--destructive) / 0.3)',
             }}
-            aria-label={`Unpin ${asset.asset.name}`}
+            aria-label={`Unpin ${name}`}
           >
             <X className="w-3.5 h-3.5" />
           </button>

@@ -29,8 +29,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const isNavAvailable = useCallback((path: string) => filterNavPaths([path]).length > 0, [filterNavPaths]);
   const mobileNavItems = useMostUsedTabs(isNavAvailable);
 
-  // The Arena and its projector own their viewport. Keep league visits and DH
-  // Score tracking active even while the club's navigation is unmounted.
+  // The Arena and its projector own their viewport. Keep DH Score tracking
+  // active even while the club's navigation is unmounted.
   return (
     <>
       <DHScoreSync />
@@ -218,6 +218,7 @@ function AppLayoutInner({ children, filterNavPaths, mobileNavItems }: {
                         <Link
                           key={item.path}
                           to={item.path}
+                          aria-current={active ? 'page' : undefined}
                           onClick={() => play('tap')}
                           className={cn('nav-item relative', active ? 'nav-item-active' : 'nav-item-inactive')}
                         >

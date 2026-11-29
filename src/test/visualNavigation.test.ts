@@ -96,7 +96,7 @@ describe("visual entry points stay connected", () => {
       ...ALL_NAV_ITEMS.map((item) => item.path),
       ...onboardings.map((onboarding) => onboarding.primaryCta.route),
     ];
-    expect(destinations.filter((path) => !routes.has(path))).toEqual([]);
+    expect(destinations.filter((path) => !routes.has(path.split(/[?#]/, 1)[0]))).toEqual([]);
   });
 
   it("provides a feature title for every shared destination and supported settings alias", () => {

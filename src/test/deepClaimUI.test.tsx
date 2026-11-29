@@ -159,7 +159,7 @@ describe('Deep Claim first play and dispatch confirmation', () => {
   });
   it('does not mount company transport or game content when the club has not installed it', () => {
     wire.installed = false; render(<Harness />);
-    expect(screen.getByRole('link', { name: 'Return to DH' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Return to DH Games' })).toHaveAttribute('href', '/dh-games');
     expect(wire.hook).not.toHaveBeenCalled(); expect(screen.queryByTestId('deep-claim-canvas')).not.toBeInTheDocument();
   });
   it('gives a first-time company a directly valid 30-second extraction, only after a server quote', async () => {
@@ -281,7 +281,7 @@ describe('Deep Claim authoritative hauls and recovery', () => {
     wire.pending = 'Dispatch crew'; wire.readOnly = true;
     render(<Harness />); continueDeepClaimCompany();
     expect(screen.getByRole('button', { name: 'Start first shift · 30s' })).toBeDisabled();
-    expect(screen.getByRole('link', { name: 'Return to DH' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Return to DH Games' })).toHaveAttribute('href', '/dh-games');
     fireEvent.click(screen.getByRole('button', { name: 'Confirm sync' }));
     await waitFor(() => expect(wire.retry).toHaveBeenCalledOnce()); expect(wire.dispatch).not.toHaveBeenCalled(); expect(wire.collect).not.toHaveBeenCalled();
   });

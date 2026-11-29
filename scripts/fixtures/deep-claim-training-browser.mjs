@@ -39,9 +39,9 @@ export async function runDeepClaimMenuBrowser(h) {
     await h.fit(page,`training-title-${width}x${height}-${theme}-${motion}`);await h.shot(page,`training-title-${width}x${height}-${theme}-${motion}`);
     const start=title(page).getByRole('button',{name:'New Game',exact:true});await start.focus();await page.keyboard.press('Tab');
     h.checked(`training-title-native-keyboard-order-${width}x${height}-${theme}`,await title(page).getByRole('button',{name:'Tutorial & Field Guide',exact:true}).evaluate(node=>node===document.activeElement));
-    await page.keyboard.press('End');await h.expect(title(page).getByRole('button',{name:'Return to DH Club',exact:true})).toBeFocused();
+    await page.keyboard.press('End');await h.expect(title(page).getByRole('button',{name:'Return to DH Games',exact:true})).toBeFocused();
     await page.keyboard.press('Home');await h.expect(start).toBeFocused();await page.keyboard.press('ArrowUp');
-    await h.expect(title(page).getByRole('button',{name:'Return to DH Club',exact:true})).toBeFocused();
+    await h.expect(title(page).getByRole('button',{name:'Return to DH Games',exact:true})).toBeFocused();
     h.checked(`training-title-arrow-navigation-wraps-without-activating-a-command-${width}x${height}-${theme}`,true);
     await openJournal(page,h);await h.expect(journal(page).getByRole('group',{name:'Training section',exact:true}).locator('[data-dc-training-section]')).toHaveCount(7);
     await h.expect.poll(async()=>(await menuSample(page))?.state).toBe('inactive');
@@ -94,7 +94,7 @@ export async function runDeepClaimMenuBrowser(h) {
   await safeguard.getByRole('button',{name:'Continue',exact:true}).click();await h.expect(page.getByRole('tablist',{name:'Company views',exact:true})).toBeVisible();
   const continued=await h.rpc(page,'dc_get');h.assert.deepEqual(economics(continued),economics(founded));
   h.checked('training-continue-and-new-game-safeguard-preserve-the-same-save-and-never-bootstrap',continued.company.id===founded.company.id&&(await h.command(page,'calls')).filter(call=>call.name==='dc_bootstrap').length===1);
-  await h.go(page,{run,enter:false});await title(page).getByRole('button',{name:'Return to DH Club',exact:true}).click();await h.expect(page.getByRole('heading',{name:'Compete',exact:true})).toBeVisible();
+  await h.go(page,{run,enter:false});await title(page).getByRole('button',{name:'Return to DH Games',exact:true}).click();await h.expect(page.getByRole('heading',{name:'DH Games',exact:true})).toBeVisible();
   h.checked('training-title-return-to-dh-keeps-the-existing-company',true);await context.close();
 
   const fallback=await h.setup(320,568,'light','reduce');await fallback.page.route('**/deep-claim/atlas-v1.png*',route=>route.abort('failed'));

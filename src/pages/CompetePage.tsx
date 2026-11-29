@@ -1,631 +1,176 @@
-import { Link } from 'react-router-dom';
-import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
-import {
-  Trophy, BarChart3, MessageCircle, Bookmark, ChevronRight, Lock, Shield,
-  Swords, TrendingUp, VenetianMask, Flame, Dumbbell, Timer, Users,
-} from 'lucide-react';
-import { useClub } from '@/contexts/ClubContext';
-import * as readshiftApi from '@/lib/readshift/api';
-import { supabase } from '@/integrations/supabase/client';
+import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
-import { useAuth } from '@/contexts/AuthContext';
-import { useCurrentDay, useMyLock, useDayLocks } from '@/hooks/useLockbox';
-import { useCurrentSeason, useSeasonEntries } from '@/hooks/useDraftSeasons';
-import { cn } from '@/lib/utils';
-import { useClubAssets } from '@/hooks/useClubAssets';
-import { StatusPill } from '@/components/ui/status-pill';
-import { CompeteCTAButton } from '@/components/compete/CompeteCTAButton';
-import runedelveEmblem from '@/assets/runedelve-emblem.png';
-import nexusEmblem from '@/assets/nexus-emblem.png';
-import pickemEmblem from '@/assets/pickem-emblem.png';
+import { ArrowUpRight, BarChart3, ChevronRight, Dumbbell, LineChart, MessageCircle, Swords, Trophy } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import draftEmblem from '@/assets/draft-emblem.webp';
+import pickemEmblem from '@/assets/pickem-emblem.png';
+import { DHGamesLogo } from '@/components/games/DHGamesLogo';
+import { useAuth } from '@/contexts/AuthContext';
+import { useClub } from '@/contexts/ClubContext';
+import { useClubAssets } from '@/hooks/useClubAssets';
+import { useCurrentSeason, useSeasonEntries } from '@/hooks/useDraftSeasons';
+import { useCurrentChallenge } from '@/hooks/usePortfolioWars';
 import { useWorkoutLog } from '@/hooks/useWorkoutLog';
-import { ShowdownDiscoveryCard } from '@/components/showdown/ShowdownDiscoveryCard';
-import { DeepClaimDiscoveryCard } from '@/components/deepClaim/DeepClaimDiscoveryCard';
-import { RIFTWATCH } from '@/lib/arcade/riftwatchDefinition';
-import { MesomonDiscoveryCard } from '@/components/mesomon/MesomonDiscoveryCard';
+import { supabase } from '@/integrations/supabase/client';
+import { HYDRATE_TIMEOUT_MS, QUERY_TIMEOUT_MS, withTimeout } from '@/lib/asyncGuards';
+import { visibleLibraryGames } from '@/lib/gameLibraries';
+import { pickemGameIsOpen } from '../../supabase/functions/_shared/chainGameRules';
+import './compete.css';
 
-/* ── FORGE card ── */
-function WorkoutArenaCompeteCard() {
-  const { club } = useClub();
-  const { user } = useAuth();
-  const { clubWeekPoints, activeSession } = useWorkoutLog(club?.id, user?.id);
-  const [week, setWeek] = useState<{ id: string; title: string; ends_at: string } | null>(null);
-  const [stats, setStats] = useState<{ entries: number; participants: number }>({ entries: 0, participants: 0 });
-
-  useEffect(() => {
-    if (!club?.id) return;
-    let cancelled = false;
-    (async () => {
-      const { data } = await (supabase as any)
-        .from('workout_weeks').select('id, title, ends_at')
-        .eq('club_id', club.id).eq('status', 'active')
-        .order('starts_at', { ascending: false }).limit(1);
-      const active = data?.[0] ?? null;
-      if (active) {
-        const { data: acts } = await (supabase as any)
-          .from('workout_activities')
-          .select('user_id')
-          .eq('week_id', active.id)
-          .eq('status', 'active')
-          .limit(1000);
-        if (!cancelled) {
-          const users = new Set(((acts || []) as any[]).map((a) => a.user_id).filter(Boolean));
-          setStats({ entries: acts?.length ?? 0, participants: users.size });
-        }
-      } else if (!cancelled) {
-        setStats({ entries: 0, participants: 0 });
-      }
-      if (!cancelled) setWeek(active);
-    })();
-    return () => { cancelled = true; };
-  }, [club?.id]);
-
-  const remaining = week ? Math.max(0, new Date(week.ends_at).getTime() - Date.now()) : 0;
-  const days = Math.floor(remaining / 86400000);
-  const hours = Math.floor((remaining % 86400000) / 3600000);
-  const context = week
-    ? `${week.title}${remaining > 0 ? ` · ${days > 0 ? `${days}d ${hours}h` : `${hours}h`} left` : ''}`
-    : 'No active week — check back soon';
-
-  return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
-      <Link to="/workouts" className="block">
-        <div className="relative overflow-hidden rounded-2xl btn-press"
-          style={{
-            background:
-              'radial-gradient(ellipse 115% 85% at 50% 0%, hsl(24 96% 44% / 0.44), transparent 62%),' +
-              'radial-gradient(ellipse 80% 65% at 105% 100%, hsl(42 95% 54% / 0.22), transparent 62%),' +
-              'linear-gradient(180deg, hsl(220 16% 9%), hsl(222 22% 5%))',
-            border: '1px solid hsl(24 95% 55% / 0.36)',
-            boxShadow: '0 12px 40px hsl(18 95% 24% / 0.42), inset 0 1px 0 hsl(38 100% 82% / 0.16)',
-          }}>
-          <div aria-hidden className="absolute -top-12 -right-10 w-44 h-44 rounded-full pointer-events-none"
-            style={{ background: 'radial-gradient(circle, hsl(28 100% 58% / 0.38), transparent 70%)', filter: 'blur(8px)' }} />
-          <div className="relative z-10 p-5">
-            <div className="flex items-center gap-4">
-              <div className="relative flex-shrink-0 w-[88px] h-[88px] rounded-2xl flex items-center justify-center"
-                style={{ background: 'radial-gradient(circle at 40% 30%, hsl(28 100% 58% / 0.34), transparent 68%), linear-gradient(145deg, hsl(220 14% 16%), hsl(222 20% 8%))', border: '1px solid hsl(24 95% 55% / 0.34)' }}>
-                <Flame className="w-10 h-10" style={{ color: 'hsl(30 100% 66%)', filter: 'drop-shadow(0 0 16px hsl(24 100% 55% / 0.68))' }} />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-0.5">
-                  <span className="text-[9px] font-extrabold uppercase tracking-[0.22em]" style={{ color: 'hsl(30 95% 70%)' }}>◆ Club Fitness</span>
-                  <StatusPill variant={week ? 'live' : 'neutral'} size="xs" dot={!!week} pulse={!!week}>{week ? 'In Progress' : 'Weekly'}</StatusPill>
-                </div>
-                <h2 className="font-extrabold text-[23px] leading-none tracking-tight mb-2"
-                  style={{ background: 'linear-gradient(180deg, hsl(30 35% 98%), hsl(30 96% 70%))', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', textShadow: '0 0 18px hsl(24 100% 48% / 0.38)' }}>
-                  FORGE
-                </h2>
-                <p className="text-[11px] font-semibold truncate mb-3" style={{ color: 'hsl(30 18% 72%)' }}>{context}</p>
-                <CompeteCTAButton accent="28 100% 60%" accentDeep="18 95% 50%" ink="222 24% 6%" pulse={!!activeSession}>
-                  {activeSession ? 'Resume Log' : 'Log Workout'}
-                </CompeteCTAButton>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 mt-4">
-              {[
-                { icon: Dumbbell, label: 'Daily', value: stats.entries ? `${stats.entries} logs` : 'Ready' },
-                { icon: Users, label: 'Crew', value: stats.participants ? `${stats.participants} active` : 'Open' },
-                { icon: Timer, label: 'Fuel', value: clubWeekPoints ? clubWeekPoints.toLocaleString() : '0' },
-              ].map((m) => (
-                <div key={m.label} className="rounded-xl px-2.5 py-2"
-                  style={{ background: 'hsl(220 16% 8% / 0.52)', border: '1px solid hsl(24 60% 60% / 0.14)' }}>
-                  <m.icon className="w-3.5 h-3.5 mb-1" style={{ color: 'hsl(30 96% 68%)' }} />
-                  <p className="text-[9px] font-extrabold uppercase tracking-[0.12em]" style={{ color: 'hsl(28 28% 55%)' }}>{m.label}</p>
-                  <p className="text-[12px] font-black truncate" style={{ color: 'hsl(30 35% 92%)' }}>{m.value}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </Link>
-    </motion.div>
-  );
+function LibraryEntrance({ pocket = false, count }: { pocket?: boolean; count: number }) {
+  const title = pocket ? 'DH Pocket' : 'DH Games';
+  const format = pocket ? 'cartridge' : 'game';
+  return <Link to={pocket ? '/dh-pocket' : '/dh-games'} className={`compete-library compete-library--${pocket ? 'pocket' : 'games'}`}>
+    <span className="compete-library-art" aria-hidden="true">
+      {pocket
+        ? <span className="compete-handheld"><i className="compete-lcd" /><i className="compete-dpad" /><i className="compete-keys" /></span>
+        : <DHGamesLogo decorative />}
+    </span>
+    <span className="compete-library-caption"><strong>{title}</strong><span>{count} {format}{count === 1 ? '' : 's'}</span></span>
+    <ArrowUpRight className="compete-library-arrow" size={17} aria-hidden="true" />
+  </Link>;
 }
 
-/* ── Lockbox card ── */
-function LockboxCompeteCard() {
-  const { user } = useAuth();
-  const { data: day } = useCurrentDay();
-  const { data: myLock } = useMyLock(day?.id);
-  const { data: locks } = useDayLocks(day?.id);
-
-  const crackedCount = (locks || []).filter((l: any) => l.myAttempt?.is_solved).length;
-  const totalLocks = (locks || []).length;
-  const inProgress = (locks || []).filter((l: any) => l.myAttempt && !l.myAttempt.is_solved).length;
-  const dayLabel = day ? format(new Date(day.starts_at), 'MMM d') : 'Today';
-  let contextLine = dayLabel;
-  if (!myLock) contextLine += ' · Create your lock';
-  else if (inProgress > 0) contextLine += ` · ${inProgress} in progress`;
-  else if (totalLocks > 0) contextLine += ` · ${crackedCount}/${totalLocks} cracked`;
-
-  return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
-      <div className="glass-card p-4 relative overflow-hidden border border-destructive/10">
-        <div className="relative z-10">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center"
-              style={{ background: 'linear-gradient(135deg, hsl(var(--destructive) / 0.2), hsl(var(--destructive) / 0.05))' }}>
-              <Lock className="w-5 h-5" style={{ color: 'hsl(var(--destructive))' }} />
-            </div>
-            <div className="flex-1">
-              <div className="flex items-center gap-2">
-                <h2 className="font-bold text-[15px] tracking-tight">DH Lockbox</h2>
-                <StatusPill variant="danger" size="xs">Daily</StatusPill>
-              </div>
-              <p className="text-[11px] text-muted-foreground/70">{contextLine}</p>
-            </div>
-          </div>
-          <div className="flex gap-2 mb-3">
-            <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
-              <Shield className="w-3 h-3" />
-              {myLock ? (myLock.is_cracked ? '💔 Cracked' : '🔒 Defending') : 'No lock'}
-            </div>
-            {totalLocks > 0 && (
-              <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
-                <Swords className="w-3 h-3" /> {crackedCount}/{totalLocks}
-              </div>
-            )}
-          </div>
-          <div className="flex gap-2">
-            <Link to="/lockbox" className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-muted/50 text-[11px] font-bold text-foreground/80 transition-colors hover:bg-muted/60">
-              Open <ChevronRight className="w-3 h-3" />
-            </Link>
-            {!myLock && (
-              <Link to="/lockbox" className="flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-[11px] font-bold transition-colors"
-                style={{ background: 'hsl(var(--destructive) / 0.15)', color: 'hsl(var(--destructive))' }}>
-                <Lock className="w-3 h-3" /> Create Lock
-              </Link>
-            )}
-          </div>
-        </div>
-      </div>
-    </motion.div>
-  );
+function CompetitionRow({ title, path, detail, action, art, tone }: {
+  title: string; path: string; detail: string; action: string; art: ReactNode; tone: string;
+}) {
+  return <Link to={path} className="compete-row">
+    <span aria-hidden="true" className={`compete-row-art compete-art--${tone}`}>{art}</span>
+    <div className="compete-row-copy"><h3>{title}</h3><p>{detail}</p></div>
+    <span className="compete-row-action">{action}<ChevronRight size={16} aria-hidden="true" /></span>
+  </Link>;
 }
 
-/* ── Rune Delve banner ── */
-function RuneDelveCompeteCard() {
-  return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-      <Link to="/rune-delve" className="block">
-        <div className="relative overflow-hidden rounded-2xl btn-press"
-          style={{
-            background:
-              'radial-gradient(ellipse 120% 80% at 50% 0%, hsl(152 72% 24% / 0.55), transparent 60%),' +
-              'radial-gradient(ellipse 90% 60% at 100% 100%, hsl(152 72% 40% / 0.25), transparent 60%),' +
-              'linear-gradient(180deg, hsl(160 24% 8%), hsl(160 22% 5%))',
-            border: '1px solid hsl(152 50% 40% / 0.35)',
-            boxShadow: '0 12px 40px hsl(152 72% 20% / 0.45), inset 0 1px 0 hsl(152 60% 60% / 0.18)',
-          }}>
-          <div aria-hidden className="absolute -top-12 -right-10 w-44 h-44 rounded-full pointer-events-none"
-            style={{ background: 'radial-gradient(circle, hsl(152 80% 50% / 0.35), transparent 70%)', filter: 'blur(8px)' }} />
-          <div className="relative z-10 p-5 flex items-center gap-4">
-            <div className="relative flex-shrink-0">
-              <div aria-hidden className="absolute inset-0 rounded-full"
-                style={{ background: 'radial-gradient(circle, hsl(152 80% 50% / 0.5), transparent 65%)', filter: 'blur(10px)', transform: 'scale(1.15)' }} />
-              <img src={runedelveEmblem} alt="Rune Delve" width={96} height={96} loading="lazy" decoding="async"
-                className="relative w-[88px] h-[88px] object-contain drop-shadow-[0_4px_18px_hsl(152_80%_45%/0.5)]" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-0.5">
-                <span className="text-[9px] font-extrabold uppercase tracking-[0.22em]" style={{ color: 'hsl(152 70% 65%)' }}>◆ Puzzle adventure</span>
-              </div>
-              <h2 className="font-extrabold text-[22px] leading-none tracking-tight mb-2.5"
-                style={{ background: 'linear-gradient(180deg, hsl(150 30% 98%), hsl(152 70% 70%))', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', textShadow: '0 0 18px hsl(152 80% 40% / 0.4)' }}>
-                Rune Delve
-              </h2>
-              <CompeteCTAButton accent="152 72% 46%" accentDeep="152 70% 38%">
-                Enter
-              </CompeteCTAButton>
-            </div>
-          </div>
-        </div>
-      </Link>
-    </motion.div>
-  );
-}
-
-/* ── Nexus Defense banner ── */
-function NexusDefenseCompeteCard() {
-  return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
-      <Link to="/nexus" className="block">
-        <div className="relative overflow-hidden rounded-2xl btn-press"
-          style={{
-            background:
-              'radial-gradient(ellipse 120% 80% at 50% 0%, hsl(202 90% 28% / 0.55), transparent 60%),' +
-              'radial-gradient(ellipse 90% 60% at 100% 100%, hsl(190 95% 50% / 0.25), transparent 60%),' +
-              'linear-gradient(180deg, hsl(215 40% 8%), hsl(220 45% 5%))',
-            border: '1px solid hsl(195 80% 55% / 0.35)',
-            boxShadow: '0 12px 40px hsl(202 90% 25% / 0.45), inset 0 1px 0 hsl(190 90% 70% / 0.18)',
-          }}>
-          <div aria-hidden className="absolute -top-12 -right-10 w-44 h-44 rounded-full pointer-events-none"
-            style={{ background: 'radial-gradient(circle, hsl(195 95% 55% / 0.4), transparent 70%)', filter: 'blur(8px)' }} />
-          <div className="relative z-10 p-5 flex items-center gap-4">
-            <div className="relative flex-shrink-0">
-              <div aria-hidden className="absolute inset-0 rounded-full"
-                style={{ background: 'radial-gradient(circle, hsl(195 95% 55% / 0.5), transparent 65%)', filter: 'blur(10px)', transform: 'scale(1.15)' }} />
-              <img src={nexusEmblem} alt="Nexus Defense" width={96} height={96} loading="lazy" decoding="async"
-                className="relative w-[88px] h-[88px] object-contain drop-shadow-[0_4px_18px_hsl(195_95%_50%/0.55)]" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-0.5">
-                <span className="text-[9px] font-extrabold uppercase tracking-[0.22em]" style={{ color: 'hsl(190 90% 72%)' }}>◆ 360° Core Survival</span>
-              </div>
-              <h2 className="font-extrabold text-[22px] leading-none tracking-tight mb-2.5"
-                style={{ background: 'linear-gradient(180deg, hsl(195 30% 98%), hsl(195 90% 70%))', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', textShadow: '0 0 18px hsl(195 95% 45% / 0.45)' }}>
-                Nexus Defense
-              </h2>
-              <CompeteCTAButton accent="195 95% 52%" accentDeep="210 90% 48%" ink="215 50% 6%">
-                Deploy
-              </CompeteCTAButton>
-            </div>
-          </div>
-        </div>
-      </Link>
-    </motion.div>
-  );
-}
-
-function DraftArenaEnterBanner() {
+function DraftCompetition() {
   const { season } = useCurrentSeason();
   const { entries } = useSeasonEntries(season?.id);
   const active = entries.find(entry => entry.drafts?.status === 'in_progress');
   const detail = active?.drafts?.topic
     ? `${active.is_playoff ? 'Playoffs' : 'Drafting now'} · ${active.drafts.topic}`
     : season?.name || 'Classic · Lineup · Live';
-
-  return (
-    <Link to="/drafts" className="group flex min-w-0 items-center gap-4 rounded-xl border border-border bg-card p-4 text-card-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:gap-5">
-      <img src={draftEmblem} alt="" width={64} height={64} decoding="async"
-        className="size-14 shrink-0 object-contain sm:size-16" />
-      <div className="min-w-0 flex-1">
-        <h2 className="text-xl font-extrabold leading-tight tracking-tight">Draft Arena</h2>
-        <p className="mt-1 truncate text-sm text-muted-foreground">{detail}</p>
-      </div>
-      <span className="flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold">
-        Enter<span className="sr-only"> Draft Arena</span>
-        <ChevronRight size={18} aria-hidden="true" className="motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
-      </span>
-    </Link>
-  );
+  return <CompetitionRow title="Draft Arena" path="/drafts" detail={detail} action="Enter" tone="draft"
+    art={<img src={draftEmblem} alt="" width={48} height={48} />} />;
 }
 
-/* ── NFL Game Center banner ── */
-function PickemCompeteCard() {
-  const { user } = useAuth();
-  const [loading, setLoading] = useState(true);
-  const [season, setSeason] = useState<any>(null);
-  const [week, setWeek] = useState<any>(null);
-  const [pickedCount, setPickedCount] = useState(0);
-  const [totalGames, setTotalGames] = useState(0);
-  const [myStanding, setMyStanding] = useState<any>(null);
-
-  useEffect(() => {
-    let mounted = true;
-    (async () => {
-      try {
-        const { data: s } = await (supabase as any).from('nfl_seasons').select('*').order('year', { ascending: false }).limit(1).maybeSingle();
-        if (!mounted) return;
-        if (!s) { setLoading(false); return; }
-        setSeason(s);
-        const { data: w } = await (supabase as any).from('nfl_weeks').select('*').eq('season_id', s.id).eq('week_number', s.current_week).maybeSingle();
-        if (!mounted) return;
-        setWeek(w);
-        if (w) {
-          const { count: gameCount } = await (supabase as any).from('nfl_games').select('id', { count: 'exact', head: true }).eq('week_id', w.id);
-          if (!mounted) return;
-          setTotalGames(gameCount || 0);
-          if (user) {
-            const { count: pickCount } = await (supabase as any).from('nfl_picks').select('id', { count: 'exact', head: true }).eq('week_id', w.id).eq('user_id', user.id);
-            if (!mounted) return;
-            setPickedCount(pickCount || 0);
-          }
-        }
-        if (user) {
-          const { data: st } = await (supabase as any).from('nfl_season_standings').select('rank, total_correct, total_picked').eq('season_id', s.id).eq('user_id', user.id).maybeSingle();
-          if (!mounted) return;
-          setMyStanding(st);
-        }
-      } finally { if (mounted) setLoading(false); }
-    })();
-    return () => { mounted = false; };
-  }, [user]);
-
-  const isLive = !loading && season?.status === 'active' && week?.status !== 'upcoming';
-  const remaining = Math.max(0, totalGames - pickedCount);
-  const weekLabel = week?.label || (season ? `Week ${season.current_week}` : 'This week');
-  const allLocked = isLive && totalGames > 0 && remaining === 0;
-  const noPicksYet = isLive && pickedCount === 0 && totalGames > 0;
-  const subline = !season ? 'Tuning broadcast feed…'
-    : season.status === 'upcoming' ? 'Season kicks off soon — open to preview the schedule'
-    : isLive ? (noPicksYet ? `${weekLabel} · Tap to make your picks (${totalGames} games)` : remaining > 0 ? `${weekLabel} · ${remaining} of ${totalGames} games left to pick` : `${weekLabel} · Locked in — tap to track live scores`)
-    : `${season.name} · Tap to view final standings`;
-  const ctaLabel = !season ? 'Open Game Center' : season.status === 'upcoming' ? 'Preview Season' : isLive ? (allLocked ? 'Track Live' : noPicksYet ? 'Make My Picks' : 'Finish My Picks') : 'View Game Center';
-
-  return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-      <Link to="/nfl" className="block">
-        <div className="relative overflow-hidden rounded-2xl btn-press"
-          style={{
-            background:
-              'radial-gradient(ellipse 120% 80% at 50% 0%, hsl(152 72% 22% / 0.55), transparent 60%),' +
-              'radial-gradient(ellipse 90% 60% at 100% 100%, hsl(45 95% 50% / 0.28), transparent 60%),' +
-              'linear-gradient(180deg, hsl(160 28% 8%), hsl(160 30% 5%))',
-            border: '1px solid hsl(45 90% 55% / 0.38)',
-            boxShadow: '0 12px 40px hsl(152 72% 18% / 0.5), inset 0 1px 0 hsl(45 95% 70% / 0.2)',
-          }}>
-          <div aria-hidden className="absolute inset-0 pointer-events-none opacity-40"
-            style={{ backgroundImage: 'repeating-linear-gradient(90deg, transparent 0, transparent 36px, hsl(0 0% 100% / 0.05) 36px, hsl(0 0% 100% / 0.05) 37px)', maskImage: 'linear-gradient(180deg, transparent 0%, black 30%, black 70%, transparent 100%)', WebkitMaskImage: 'linear-gradient(180deg, transparent 0%, black 30%, black 70%, transparent 100%)' }} />
-          <div aria-hidden className="absolute -top-12 -right-10 w-44 h-44 rounded-full pointer-events-none"
-            style={{ background: 'radial-gradient(circle, hsl(45 95% 55% / 0.4), transparent 70%)', filter: 'blur(8px)' }} />
-          <div className="relative z-10 p-5 flex items-center gap-4">
-            <div className="relative flex-shrink-0">
-              <div aria-hidden className="absolute inset-0 rounded-full"
-                style={{ background: 'radial-gradient(circle, hsl(45 95% 55% / 0.5), transparent 65%)', filter: 'blur(10px)', transform: 'scale(1.15)' }} />
-              <img src={pickemEmblem} alt="NFL Game Center" width={96} height={96} loading="lazy" decoding="async"
-                className="relative w-[88px] h-[88px] object-contain drop-shadow-[0_4px_18px_hsl(45_95%_50%/0.55)]" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-0.5">
-                <span className="text-[9px] font-extrabold uppercase tracking-[0.22em]" style={{ color: 'hsl(45 95% 65%)' }}>◆ NFL</span>
-                {loading ? (
-                  <span aria-hidden className="inline-block h-2.5 w-10 rounded-full pk-skeleton" />
-                ) : isLive ? (
-                  <StatusPill variant="live" size="xs" dot pulse>Live</StatusPill>
-                ) : null}
-              </div>
-              <h2 className="font-extrabold text-[22px] leading-none tracking-tight mb-1.5"
-                style={{ background: 'linear-gradient(180deg, hsl(45 30% 98%), hsl(45 95% 65%))', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-                Game Center
-              </h2>
-              <div className="mb-2.5 h-3.5 flex items-center">
-                {loading ? <span aria-hidden className="inline-block h-2.5 w-44 max-w-full rounded-full pk-skeleton" />
-                  : <p className="text-[10px] font-semibold truncate" style={{ color: 'hsl(150 12% 78%)' }}>
-                    {subline}{myStanding && <span className="ml-1.5" style={{ color: 'hsl(45 95% 65%)' }}>· #{myStanding.rank ?? '—'} · {myStanding.total_correct}/{myStanding.total_picked}</span>}
-                  </p>}
-              </div>
-              <CompeteCTAButton accent="45 95% 55%" accentDeep="38 95% 48%" ink="160 40% 6%" pulse={isLive && noPicksYet}>
-                {ctaLabel}
-              </CompeteCTAButton>
-            </div>
-          </div>
-        </div>
-      </Link>
-    </motion.div>
-  );
-}
-
-/* ── Portfolio Wars banner ── */
-function PortfolioWarsCompeteCard() {
-  const [meta, setMeta] = useState<{ status: string; week_start: string; lock_at: string; players: number } | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const { data: ch } = await supabase.from('pw_challenges').select('id,status,week_start,lock_at').in('status', ['active', 'locked', 'upcoming']).order('week_start', { ascending: false }).limit(1).maybeSingle();
-      if (cancelled || !ch) return;
-      const { count } = await supabase.from('pw_entries').select('*', { count: 'exact', head: true }).eq('challenge_id', ch.id);
-      if (!cancelled) setMeta({ status: ch.status, week_start: ch.week_start, lock_at: ch.lock_at, players: count || 0 });
-    })();
-    return () => { cancelled = true; };
-  }, []);
-
-  const subline = !meta ? 'Weekly stock-picking challenge'
-    : meta.status === 'upcoming' ? `Picks lock ${format(new Date(meta.lock_at), 'EEE h:mm a')} · ${meta.players} entered`
-    : meta.status === 'active' ? `Live this week · ${meta.players} players`
-    : `Week of ${format(new Date(meta.week_start), 'MMM d')}`;
-  const cta = meta?.status === 'upcoming' ? 'Enter Picks' : 'Open';
-  const statusBadge = !meta ? null
-    : meta.status === 'upcoming' ? { label: 'Picks Open', color: 'hsl(152 80% 60%)', bg: 'hsl(152 80% 50% / 0.18)' }
-    : meta.status === 'locked' ? { label: 'Locked', color: 'hsl(38 100% 65%)', bg: 'hsl(38 100% 60% / 0.18)' }
-    : meta.status === 'active' ? { label: 'Live', color: 'hsl(152 80% 60%)', bg: 'hsl(152 80% 50% / 0.18)' }
-    : { label: 'Results In', color: 'hsl(45 95% 65%)', bg: 'hsl(45 95% 55% / 0.18)' };
-  const miniTape = [{ s: 'AAPL', p: 1.24 }, { s: 'NVDA', p: -0.82 }, { s: 'MSFT', p: 0.44 }, { s: 'TSLA', p: 2.16 }, { s: 'AMZN', p: -0.31 }, { s: 'META', p: 0.91 }, { s: 'COIN', p: 3.87 }, { s: 'PLTR', p: 2.41 }, { s: 'AMD', p: -1.42 }];
-  const tapeLoop = [...miniTape, ...miniTape];
-
-  return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 }}>
-      <Link to="/portfolio-wars" className="block">
-        <div className="relative overflow-hidden rounded-2xl btn-press"
-          style={{ background: 'radial-gradient(ellipse 100% 60% at 50% 0%, hsl(152 80% 30% / 0.30), transparent 65%), linear-gradient(180deg, hsl(220 50% 8%), hsl(220 55% 4%))', border: '1px solid hsl(152 80% 50% / 0.30)', boxShadow: '0 12px 40px hsl(220 80% 4% / 0.6), inset 0 1px 0 hsl(152 80% 60% / 0.14)' }}>
-          <div className="relative h-6 overflow-hidden border-b" style={{ borderColor: 'hsl(152 80% 50% / 0.16)', background: 'hsl(220 60% 3% / 0.7)' }}>
-            <div className="absolute inset-y-0 left-0 w-6 z-10 pointer-events-none" style={{ background: 'linear-gradient(90deg, hsl(220 60% 3%), transparent)' }} />
-            <div className="absolute inset-y-0 right-0 w-6 z-10 pointer-events-none" style={{ background: 'linear-gradient(270deg, hsl(220 60% 3%), transparent)' }} />
-            <div className="flex items-center gap-3 whitespace-nowrap h-full" style={{ animation: 'pw-card-tape 38s linear infinite' }}>
-              {tapeLoop.map((t, i) => (
-                <span key={i} className="flex items-center gap-1 text-[9px] font-bold font-mono">
-                  <span style={{ color: 'hsl(150 15% 80%)' }}>{t.s}</span>
-                  <span className="px-1 rounded tabular-nums" style={{ color: t.p >= 0 ? 'hsl(152 80% 70%)' : 'hsl(0 80% 75%)' }}>{t.p >= 0 ? '+' : ''}{t.p.toFixed(2)}%</span>
-                </span>
-              ))}
-            </div>
-            <style>{`@keyframes pw-card-tape { from { transform: translateX(0); } to { transform: translateX(-50%); } }`}</style>
-          </div>
-          <div className="relative z-10 p-4 flex items-center gap-3">
-            <div className="relative flex-shrink-0">
-              <div aria-hidden className="absolute inset-0 rounded-2xl" style={{ background: 'radial-gradient(circle, hsl(152 80% 55% / 0.5), transparent 65%)', filter: 'blur(10px)', transform: 'scale(1.15)' }} />
-              <div className="relative w-[60px] h-[60px] rounded-xl flex items-center justify-center" style={{ background: 'linear-gradient(135deg, hsl(220 50% 10%), hsl(220 55% 6%))', border: '1px solid hsl(152 80% 50% / 0.45)', boxShadow: 'inset 0 0 20px hsl(152 80% 50% / 0.2)' }}>
-                <TrendingUp className="w-7 h-7" style={{ color: 'hsl(152 80% 65%)', filter: 'drop-shadow(0 0 6px hsl(152 80% 50% / 0.7))' }} strokeWidth={2.5} />
-              </div>
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-0.5">
-                <span className="text-[8.5px] font-black uppercase tracking-[0.22em]" style={{ color: 'hsl(152 80% 65%)' }}>◆ Stock Challenge</span>
-                {statusBadge && (
-                  <span className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[8.5px] font-black uppercase tracking-wider" style={{ background: statusBadge.bg, color: statusBadge.color }}>
-                    {meta?.status === 'active' && <span className="w-1 h-1 rounded-full animate-pulse" style={{ background: statusBadge.color }} />}
-                    {statusBadge.label}
-                  </span>
-                )}
-              </div>
-              <h2 className="font-black text-[18px] leading-none tracking-tight mb-1" style={{ background: 'linear-gradient(180deg, hsl(150 30% 98%), hsl(152 80% 70%))', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>Portfolio Wars</h2>
-              <p className="text-[10px] font-semibold mb-2" style={{ color: 'hsl(150 12% 75%)' }}>Pick 3 stocks. Beat the market. Beat your friends.</p>
-              <CompeteCTAButton accent="152 80% 48%" accentDeep="152 80% 38%" ink="220 60% 4%">
-                {cta}
-              </CompeteCTAButton>
-            </div>
-          </div>
-        </div>
-      </Link>
-    </motion.div>
-  );
-}
-
-/* ── READSHIFT banner — async social identity game ── */
-function ReadshiftCompeteCard() {
+function ForgeCompetition() {
   const { club } = useClub();
   const { user } = useAuth();
-  const [subline, setSubline] = useState('Read the room. Shift your voice.');
-  const [cta, setCta] = useState('Play');
-
-  useEffect(() => {
-    if (!club?.id) return;
-    let live = true;
-    (async () => {
-      try {
-        const games = await readshiftApi.listClubGames(club.id);
-        if (!live) return;
-        const active = games.filter((g) => ['lobby', 'shift', 'read', 'reveal'].includes(g.phase));
-        const mineAwaiting = active.length; // any in-flight game is worth surfacing
-        if (active.some((g) => g.phase === 'lobby')) { setSubline(`${active.length} game${active.length === 1 ? '' : 's'} open · join or start one`); setCta('Join'); }
-        else if (mineAwaiting > 0) { setSubline(`${mineAwaiting} game${mineAwaiting === 1 ? '' : 's'} in progress`); setCta('Open'); }
-        else { setSubline('Read the room. Shift your voice.'); setCta('New Game'); }
-      } catch { /* keep defaults */ }
-    })();
-    return () => { live = false; };
-  }, [club?.id, user?.id]);
-
-  return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.06 }}>
-      <Link to="/readshift" className="block">
-        <div className="relative overflow-hidden rounded-2xl btn-press"
-          style={{
-            background:
-              'radial-gradient(ellipse 120% 80% at 50% 0%, hsl(265 85% 32% / 0.55), transparent 60%),' +
-              'radial-gradient(ellipse 90% 60% at 100% 100%, hsl(290 90% 55% / 0.22), transparent 60%),' +
-              'linear-gradient(180deg, hsl(260 40% 9%), hsl(265 45% 5%))',
-            border: '1px solid hsl(270 80% 60% / 0.35)',
-            boxShadow: '0 12px 40px hsl(265 85% 25% / 0.45), inset 0 1px 0 hsl(280 80% 70% / 0.18)',
-          }}>
-          <div aria-hidden className="absolute -top-12 -right-10 w-44 h-44 rounded-full pointer-events-none"
-            style={{ background: 'radial-gradient(circle, hsl(280 90% 60% / 0.4), transparent 70%)', filter: 'blur(8px)' }} />
-          <div className="relative z-10 p-5 flex items-center gap-4">
-            <div className="relative flex-shrink-0">
-              <div aria-hidden className="absolute inset-0 rounded-2xl"
-                style={{ background: 'radial-gradient(circle, hsl(280 90% 60% / 0.5), transparent 65%)', filter: 'blur(10px)', transform: 'scale(1.15)' }} />
-              <div className="relative w-[72px] h-[72px] rounded-2xl flex items-center justify-center"
-                style={{ background: 'linear-gradient(135deg, hsl(265 45% 14%), hsl(265 50% 8%))', border: '1px solid hsl(275 80% 60% / 0.45)', boxShadow: 'inset 0 0 20px hsl(275 80% 55% / 0.25)' }}>
-                <VenetianMask className="w-9 h-9" style={{ color: 'hsl(280 90% 72%)', filter: 'drop-shadow(0 0 8px hsl(280 90% 55% / 0.7))' }} strokeWidth={2} />
-              </div>
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-0.5">
-                <span className="text-[9px] font-extrabold uppercase tracking-[0.22em]" style={{ color: 'hsl(280 85% 74%)' }}>◆ Social Deduction</span>
-              </div>
-              <h2 className="font-extrabold text-[22px] leading-none tracking-tight mb-1.5"
-                style={{ background: 'linear-gradient(180deg, hsl(280 30% 98%), hsl(280 85% 74%))', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', textShadow: '0 0 18px hsl(280 90% 45% / 0.4)' }}>
-                READSHIFT
-              </h2>
-              <p className="text-[10.5px] font-bold text-white/65 leading-snug mb-2.5 line-clamp-2">{subline}</p>
-              <CompeteCTAButton accent="275 85% 62%" accentDeep="265 80% 50%" ink="270 50% 8%">
-                {cta}
-              </CompeteCTAButton>
-            </div>
-          </div>
-        </div>
-      </Link>
-    </motion.div>
-  );
+  const { activeSession, clubWeekPoints } = useWorkoutLog(club?.id, user?.id);
+  const { data: week } = useQuery({
+    queryKey: ['compete-forge-week', club?.id], enabled: !!club, staleTime: 60_000,
+    queryFn: ({ signal }) => withTimeout((async () => {
+      const { data: week, error } = await supabase.from('workout_weeks').select('id,title,ends_at')
+        .eq('club_id', club!.id).eq('status', 'active').order('starts_at', { ascending: false }).limit(1).abortSignal(signal).maybeSingle();
+      if (error) throw error;
+      if (!week) return null;
+      const { data: logs, error: logError } = await supabase.from('workout_activities').select('user_id')
+        .eq('week_id', week.id).eq('status', 'active').limit(1000).abortSignal(signal);
+      if (logError) throw logError;
+      return { ...week, entries: logs?.length ?? 0, participants: new Set(logs?.map(log => log.user_id)).size };
+    })(), HYDRATE_TIMEOUT_MS, 'Compete FORGE week'),
+  });
+  const detail = [week && `${week.title} · ends ${format(new Date(week.ends_at), 'MMM d')}`,
+    week && `${week.entries} logs · ${week.participants} active`, `${clubWeekPoints.toLocaleString()} club fuel`].filter(Boolean).join(' · ');
+  return <CompetitionRow title="FORGE" path="/workouts" detail={detail} action={activeSession ? 'Resume log' : 'Log workout'} tone="forge" art={<Dumbbell />} />;
 }
 
-/* ── Community activities compact tile grid ── */
-function CommunityTilesSection({ isInstalled }: { isInstalled: (slug: string) => boolean }) {
-  const tiles = [
-    { path: '/brackets', slug: 'brackets', label: 'Brackets', icon: Trophy, color: 'hsl(var(--primary))' },
-    { path: '/rankings', slug: 'rankings', label: 'Rankings', icon: BarChart3, color: 'hsl(var(--accent-foreground))' },
-    { path: '/polls', slug: 'polls', label: 'Polls', icon: MessageCircle, color: 'hsl(var(--warning))' },
-  ].filter(t => isInstalled(t.slug));
-
-  if (tiles.length === 0) return null;
-
-  return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }}>
-      <div className="glass-card p-4">
-        <h3 className="font-bold text-[12px] text-muted-foreground/70 mb-3 flex items-center gap-1.5">
-          <span className="w-4 h-px bg-border/40" /> More Activities
-        </h3>
-        <div className={cn('grid gap-2', tiles.length === 1 ? 'grid-cols-1' : tiles.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
-          {tiles.map(t => (
-            <Link key={t.path} to={t.path}>
-              <div className="flex flex-col items-center gap-2 p-3 rounded-xl bg-muted/30 hover:bg-muted/50 transition-colors btn-press">
-                <div className="w-9 h-9 rounded-lg flex items-center justify-center" style={{ background: `${t.color}18` }}>
-                  <t.icon className="w-4.5 h-4.5" style={{ color: t.color }} />
-                </div>
-                <span className="text-[11px] font-bold text-center leading-tight">{t.label}</span>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </div>
-    </motion.div>
-  );
+function FootballCompetition() {
+  const { club } = useClub();
+  const { user } = useAuth();
+  const { data } = useQuery({
+    queryKey: ['compete-nfl', club?.id, user?.id], enabled: !!club && !!user, staleTime: 30_000, refetchInterval: 60_000,
+    queryFn: ({ signal }) => withTimeout((async () => {
+      const { data: season, error } = await supabase.from('nfl_seasons').select('id,name,current_week,status')
+        .order('year', { ascending: false }).limit(1).abortSignal(signal).maybeSingle();
+      if (error) throw error;
+      if (!season) return null;
+      const [weekResult, standingResult] = await Promise.all([
+        supabase.from('nfl_weeks').select('id,label,status').eq('season_id', season.id).eq('week_number', season.current_week).abortSignal(signal).maybeSingle(),
+        supabase.from('nfl_season_standings').select('rank,total_correct,total_picked').eq('club_id', club!.id)
+          .eq('season_id', season.id).eq('user_id', user!.id).abortSignal(signal).maybeSingle(),
+      ]);
+      if (weekResult.error || standingResult.error) throw weekResult.error || standingResult.error;
+      const week = weekResult.data;
+      const [games, picks] = week ? await Promise.all([
+        supabase.from('nfl_games').select('id,kickoff_at,status,chain_lock_at,pickem_unlock_until').eq('week_id', week.id).abortSignal(signal),
+        supabase.from('nfl_picks').select('game_id').eq('week_id', week.id).eq('club_id', club!.id).eq('user_id', user!.id).abortSignal(signal),
+      ]) : [{ data: [], error: null }, { data: [], error: null }];
+      if (games.error || picks.error) throw games.error || picks.error;
+      const chosen = new Set(picks.data?.map(pick => pick.game_id));
+      const remaining = games.data?.filter(game => !chosen.has(game.id) && pickemGameIsOpen(game)).length ?? 0;
+      return { season, week, standing: standingResult.data, remaining, picked: chosen.size };
+    })(), HYDRATE_TIMEOUT_MS, 'Compete NFL week'),
+  });
+  const upcoming = data?.season.status === 'upcoming' || data?.week?.status === 'upcoming';
+  const live = data?.season.status === 'active' && data.week && !upcoming;
+  const standing = data?.standing;
+  const detail = [data?.week?.label || data?.season.name || 'Weekly NFL picks',
+    live && data.remaining ? `${data.remaining} left to pick` : '', standing?.rank && `#${standing.rank} · ${standing.total_correct}/${standing.total_picked} correct`].filter(Boolean).join(' · ');
+  const action = upcoming ? 'View schedule' : live ? (data.remaining ? (data.picked ? 'Finish picks' : 'Make picks') : 'Track scores') : 'Open';
+  return <CompetitionRow title="NFL Game Center" path="/nfl" detail={detail} action={action} tone="football"
+    art={<img src={pickemEmblem} alt="" width={48} height={48} />} />;
 }
 
-/* ══════════════════════════════════════════════════════════ */
+function PortfolioCompetition() {
+  const { data: week } = useCurrentChallenge();
+  const { data: entries } = useQuery({
+    queryKey: ['compete-portfolio-entries', week?.id], enabled: !!week?.id, staleTime: 60_000,
+    queryFn: async ({ signal }) => {
+      const { count, error } = await withTimeout(supabase.from('pw_entries').select('id', { count: 'exact', head: true })
+        .eq('challenge_id', week!.id).abortSignal(signal), QUERY_TIMEOUT_MS, 'Portfolio entry count');
+      if (error) throw error;
+      return count ?? 0;
+    },
+  });
+  const open = week?.status === 'upcoming' && new Date(week.lock_at).getTime() > Date.now();
+  const label = !week ? 'Weekly stock picks' : open ? `Picks lock ${format(new Date(week.lock_at), 'EEE h:mm a')}`
+    : week.status === 'active' ? 'Trading live' : ['completed', 'archived'].includes(week.status) ? 'Final standings' : 'Picks locked';
+  const detail = entries == null ? label : `${label} · ${entries} entered`;
+  return <CompetitionRow title="Portfolio Wars" path="/portfolio-wars" detail={detail} action={open ? 'Enter picks' : 'View market'} tone="portfolio" art={<LineChart />} />;
+}
+
+function BracketCompetition() {
+  return <CompetitionRow title="Brackets" path="/brackets" detail="Tournament pools" action="View pools" tone="brackets" art={<Trophy />} />;
+}
+
+const competitions = [
+  { slug: 'draft-arena', Row: DraftCompetition }, { slug: 'nfl-pickem', Row: FootballCompetition },
+  { slug: 'brackets', Row: BracketCompetition },
+  { slug: 'portfolio-wars', Row: PortfolioCompetition }, { slug: 'workout-competition', Row: ForgeCompetition },
+];
+const activities = [
+  { slug: 'rankings', path: '/rankings', title: 'Rankings', Icon: BarChart3 },
+  { slug: 'polls', path: '/polls', title: 'Polls', Icon: MessageCircle },
+];
+
 export default function CompetePage() {
-  const { isInstalled, isVisible } = useClubAssets();
-  const { isClubAdmin } = useClub();
-
-  return (
-    <div className="member-page">
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-        <div className="page-header">
-          <div className="page-header-icon"
-            style={{ background: 'linear-gradient(135deg, hsl(var(--gold) / 0.2), hsl(var(--gold) / 0.05))' }}>
-            <Swords className="w-5 h-5" style={{ color: 'hsl(var(--gold))' }} />
-          </div>
-          <div>
-            <h1 className="page-header-title">Compete</h1>
-            <p className="page-header-subtitle">Games & activities</p>
-          </div>
-        </div>
-
-        <div className="space-y-3">
-          {/* Draft Arena — always the lead feature */}
-          <DraftArenaEnterBanner />
-
-          {/* Other installed games */}
-          {isInstalled('dh-showdown') && <ShowdownDiscoveryCard />}
-          {isInstalled('deep-claim') && <DeepClaimDiscoveryCard />}
-          {isInstalled('mesomon') && <MesomonDiscoveryCard />}
-          {isInstalled(RIFTWATCH.key) && (isClubAdmin || isVisible(RIFTWATCH.key)) && (
-            <Link to={RIFTWATCH.route} className="flex items-center gap-4 rounded-2xl border border-[#45c4b0]/45 bg-[#0b1320] p-3 text-[#e6e9e2] btn-press">
-              <img src={RIFTWATCH.thumbnailAsset} alt="" loading="lazy" width="112" height="76"
-                className="w-24 rounded-md [image-rendering:pixelated] sm:w-32" />
-              <div className="flex-1">
-                <p className="text-xs font-bold text-[#83d7c6]">DH Pocket Arcade</p>
-                <h2 className="text-2xl font-extrabold">{RIFTWATCH.name}</h2>
-                <p className="text-xs text-[#cedbd9]">{RIFTWATCH.tagline}</p>
-              </div>
-              <ChevronRight aria-hidden="true" className="size-5 shrink-0" />
-            </Link>
-          )}
-          {isInstalled('rune-delve') && <RuneDelveCompeteCard />}
-          {isInstalled('nexus-defense') && <NexusDefenseCompeteCard />}
-          {isInstalled('nfl-pickem') && <PickemCompeteCard />}
-          {isInstalled('portfolio-wars') && <PortfolioWarsCompeteCard />}
-          {isInstalled('readshift') && <ReadshiftCompeteCard />}
-          {isInstalled('workout-competition') && <WorkoutArenaCompeteCard />}
-          {isInstalled('lockbox') && <LockboxCompeteCard />}
-
-          {/* Community activities */}
-          <CommunityTilesSection isInstalled={isInstalled} />
-        </div>
-      </motion.div>
-    </div>
-  );
+  const { loading, installedAssetsFailed, refresh, isInstalled, isVisible } = useClubAssets();
+  const { club, isClubAdmin } = useClub();
+  const canPlay = (slug: string) => isInstalled(slug) && (isClubAdmin || isVisible(slug));
+  const pocket = visibleLibraryGames('/dh-pocket', canPlay);
+  const games = visibleLibraryGames('/dh-games', canPlay);
+  const rows = competitions.filter(item => canPlay(item.slug));
+  const community = activities.filter(item => canPlay(item.slug));
+  return <div className="member-page compete-page" key={club?.id}>
+    <header className="page-header"><div className="page-header-icon"><Swords size={20} aria-hidden="true" /></div><div><h1 className="page-header-title">Compete</h1></div></header>
+    {(pocket.length > 0 || games.length > 0) && <section className="compete-section" aria-label="Game libraries">
+      <h2>Game libraries</h2><div className="compete-library-grid">
+        {pocket.length > 0 && <LibraryEntrance count={pocket.length} pocket />}
+        {games.length > 0 && <LibraryEntrance count={games.length} />}
+      </div>
+    </section>}
+    {rows.length > 0 && <section className="compete-section" aria-label="Competitions">
+      <h2>Competitions</h2><div className="compete-rows">{rows.map(({ slug, Row }) => <Row key={slug} />)}</div>
+    </section>}
+    {community.length > 0 && <section className="compete-section" aria-label="Club activities">
+      <h2>Club activities</h2><div className="compete-activities">{community.map(({ path, title, Icon }) =>
+        <Link key={path} to={path}><Icon size={17} aria-hidden="true" />{title}</Link>)}</div>
+    </section>}
+    {installedAssetsFailed && <div className="compete-empty" role="alert">
+      <p>Couldn’t load your club activities.</p>
+      <button type="button" onClick={() => void refresh()}>Try again</button>
+    </div>}
+    {!installedAssetsFailed && !pocket.length && !games.length && !rows.length && !community.length && <p className="compete-empty" role="status">{loading ? 'Loading club activities…' : 'Your club has no games or competitions available yet.'}</p>}
+  </div>;
 }

@@ -15,6 +15,7 @@ import { ThemeProvider } from "next-themes";
 import { useAppUpdate } from "@/hooks/useAppUpdate";
 import { useOfflineIndicator } from "@/hooks/useOfflineIndicator";
 import { useRoutePrefetch } from "@/hooks/useRoutePrefetch";
+import { useNavVisit } from "@/hooks/useMostUsedTabs";
 import { isHandheldRoute, isMesomonConsole } from "@/lib/appNavigation";
 import { useThemeChrome } from "@/hooks/useThemeChrome";
 import { MemberRouteErrorBoundary } from "@/components/member/MemberRouteErrorBoundary";
@@ -62,6 +63,7 @@ const SeasonArchiveDetailPage = lazyWithRetry(() => import("./pages/SeasonArchiv
 const ChatPage = lazyWithRetry(() => import("./pages/ChatPage"));
 const EventsPage = lazyWithRetry(() => import("./pages/EventsPage"));
 const EventDetailPage = lazyWithRetry(() => import("./pages/EventDetailPage"));
+const DHGamesPage = lazyWithRetry(() => import("./pages/DHGamesPage"));
 const CompetePage = lazyWithRetry(() => import("./pages/CompetePage"));
 const DeepClaimPage = lazyWithRetry(() => import("./pages/DeepClaimPage"));
 const RiftwatchPracticePage = lazyWithRetry(() => import("./pages/RiftwatchPracticePage"));
@@ -267,6 +269,7 @@ function AnimatedRoutes() {
         <Route path="/events/:eventId" element={<ProtectedPage assetSlug="events"><EventDetailPage /></ProtectedPage>} />
 
         {/* Compete hub */}
+        <Route path="/dh-games" element={<ProtectedPage><DHGamesPage /></ProtectedPage>} />
         <Route path="/compete" element={<ProtectedPage><CompetePage /></ProtectedPage>} />
         <Route path="/deep-claim" element={<ProtectedPage assetSlug="deep-claim"><DeepClaimPage /></ProtectedPage>} />
         <Route path="/riftwatch" element={<RiftwatchEntry />} />
@@ -494,6 +497,7 @@ function AnimatedRoutes() {
 }
 
 function AppWithUpdate() {
+  useNavVisit();
   useAppUpdate();
   useOfflineIndicator();
   useRoutePrefetch();

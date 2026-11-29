@@ -31,6 +31,7 @@ export async function installHomeFixture(page, { mesomon = false, pocket } = {})
     if (withMesomon && scenario === "full") slugs.push("mesomon");
     if (pocketFixture?.riftwatch) slugs.push("riftwatch");
     if (pocketFixture?.deadAir && pocketFixture.deadAir !== "available") slugs.push("dead-air");
+    if (pocketFixture?.installedSlugs) slugs.splice(0, slugs.length, ...pocketFixture.installedSlugs);
     const platformSlugs = pocketFixture && !slugs.includes("dead-air") ? [...slugs, "dead-air"] : slugs;
     const title = { mesomon: "Mesomon", riftwatch: "Riftwatch", "dead-air": "Dead Air" };
     const platformAssets = platformSlugs.map((slug, sort_order) => ({
@@ -86,7 +87,7 @@ export async function installHomeFixture(page, { mesomon = false, pocket } = {})
   );
   await stub(
     "src/hooks/useRealtimeSubscription.ts",
-    `export const useActivityFeedUpdates=()=>{};export const useDraftListUpdates=()=>{};`,
+    `export const useRealtimeSubscription=()=>{};export const useActivityFeedUpdates=()=>{};export const useDraftListUpdates=()=>{};`,
   );
   await stub(
     "src/hooks/useNarrativeCampaigns.ts",

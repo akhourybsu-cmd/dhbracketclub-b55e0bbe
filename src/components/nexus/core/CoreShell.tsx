@@ -30,7 +30,7 @@ export function CoreShell({ children }: { children: ReactNode }) {
   const { pathname, key: menuKey } = useLocation();
   const content = useRef<HTMLElement>(null);
   const battle = pathname.startsWith("/nexus/battle/");
-  const home = pathname === "/nexus";
+  const home = /^\/nexus\/?$/i.test(pathname);
   useEffect(() => {
     content.current?.scrollTo({ top: 0, left: 0 });
   }, [menuKey]);
@@ -72,9 +72,9 @@ export function CoreShell({ children }: { children: ReactNode }) {
       <CoreAtmosphere />
       <header className="nc-game-header">
         <Link
-          to={home ? "/compete" : "/nexus"}
+          to={home ? "/dh-games" : "/nexus"}
           className="nc-icon-button"
-          aria-label={home ? "Exit Nexus" : "Back to title"}
+          aria-label={home ? "Exit to DH Games" : "Back to title"}
         >
           <ArrowLeft size={19} />
         </Link>

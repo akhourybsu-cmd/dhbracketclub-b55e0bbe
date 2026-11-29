@@ -10,8 +10,8 @@ import {
   Trophy,
   type LucideIcon,
 } from 'lucide-react';
-import { APP_NAV_SECTIONS } from '@/lib/appNavigation';
-import { NAV_ASSET_SLUGS, type InstalledAsset } from '@/types/assets';
+import { distinctHomeShortcuts } from '@/lib/home/distinctHomeShortcuts';
+import type { InstalledAsset } from '@/types/assets';
 import { cn } from '@/lib/utils';
 import type { DraftSeason, SeasonStanding } from '@/hooks/useDraftSeasons';
 import { formatSeasonTitle } from '@/hooks/useDraftSeasons';
@@ -74,8 +74,7 @@ export function HomeWidgetHub({
 }: HomeWidgetHubProps) {
   const reduce = useReducedMotion();
   const launchers = useMemo(() => buildLauncherItems(enabledAssets), [enabledAssets]);
-  const hasSpecialized = ['portfolio-wars', 'nfl-pickem', 'draft-arena', 'workout-competition']
-    .some((slug) => installedSlugs.has(slug));
+  const hasSpecialized = Array.from(SPECIAL_WIDGETS).some(slug => installedSlugs.has(slug));
 
   if (!hasSpecialized && launchers.length === 0) return null;
 
@@ -135,10 +134,8 @@ export function HomeWidgetHub({
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <Icon className="h-[18px] w-[18px]" />
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block break-words text-[13px] font-semibold leading-tight tracking-[-0.01em]">{label}</span>
-                  <span className="mt-1 block text-[11px] text-muted-foreground">Open widget</span>
-                </span>
+                <span className="min-w-0 flex-1 break-words text-[13px] font-semibold leading-tight tracking-[-0.01em]">{label}</span>
+                <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
               </Link>
             </motion.div>
           ))}
@@ -414,18 +411,9 @@ function ProgressLine({ value, label }: { value: number; label: string }) {
 }
 
 function buildLauncherItems(enabledAssets: InstalledAsset[]): Array<{ path: string; label: string; icon: LucideIcon }> {
-  const navItems = APP_NAV_SECTIONS.flatMap((section) => section.items);
-  const seen = new Set<string>();
-  const rows: Array<{ path: string; label: string; icon: LucideIcon }> = [];
-  for (const install of enabledAssets) {
-    const slug = install.asset.slug;
-    if (SPECIAL_WIDGETS.has(slug) || seen.has(slug)) continue;
-    const nav = navItems.find((navItem) => NAV_ASSET_SLUGS[navItem.path] === slug);
-    if (!nav) continue;
-    seen.add(slug);
-    rows.push({ path: nav.path, label: nav.shortLabel ?? nav.label, icon: nav.icon });
-  }
-  return rows.slice(0, 8);
+  return distinctHomeShortcuts(enabledAssets.filter(({ asset }) => !SPECIAL_WIDGETS.has(asset.slug)))
+    .slice(0, 8)
+    .map(({ nav, library }) => ({ path: nav.path, label: library ? nav.label : nav.shortLabel ?? nav.label, icon: nav.icon }));
 }
 
 function shortDateTime(iso: string): string {

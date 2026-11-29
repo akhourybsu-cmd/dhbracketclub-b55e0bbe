@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useMatch, useNavigate } from "react-router-dom";
 import { ArrowLeft, BookOpen, Star, Volume2, VolumeX } from "lucide-react";
 import { useRunePuzzleProgress } from "@/hooks/useRunePuzzles";
 import { useSoundSettings } from "@/hooks/useSoundSettings";
@@ -25,6 +25,7 @@ import "./runePuzzleFrame.css";
 
 export function RunePuzzleHUD() {
   const { pathname } = useLocation();
+  const atTitle = useMatch("/rune-delve");
   const navigate = useNavigate();
   const { data } = useRunePuzzleProgress();
   const { settings } = useSoundSettings();
@@ -39,11 +40,11 @@ export function RunePuzzleHUD() {
         <button
           type="button"
           aria-label={
-            pathname === "/rune-delve" ? "Exit Rune Delve" : "Back to journey"
+            atTitle ? "Exit to DH Games" : "Back to journey"
           }
           onClick={() =>
             navigate(
-              pathname === "/rune-delve" ? "/compete" : "/rune-delve/journey",
+              atTitle ? "/dh-games" : "/rune-delve/journey",
             )
           }
         >

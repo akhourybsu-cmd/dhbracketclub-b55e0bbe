@@ -119,21 +119,6 @@ export function useHomeSignals(installed: Set<string>) {
       return { ...row, history: (history || []).slice().reverse() };
     },
   });
-  const nexus = useQuery({
-    queryKey: [...root, "nexus"],
-    enabled: ready && nexusEnabled,
-    staleTime: 30_000,
-    retry: 1,
-    queryFn: () =>
-      load<{ endless_best: number } | null>(
-        supabase
-          .from("nexus_core_profiles" as never)
-          .select("endless_best")
-          .eq("user_id", uid)
-          .maybeSingle(),
-        "Home Nexus",
-      ),
-  });
   const forge = useQuery({
     queryKey: [...root, "forge"],
     enabled: ready && installed.has("workout-competition"),
@@ -163,7 +148,6 @@ export function useHomeSignals(installed: Set<string>) {
       progress: signal(progress),
       drop: signal(drop),
       portfolio: signal(portfolio),
-      nexus: signal(nexus),
       forge: signal(forge),
       checkpoint,
     } satisfies HomeSignals,
@@ -172,14 +156,12 @@ export function useHomeSignals(installed: Set<string>) {
         progress.refetch(),
         ...(installed.has("daily-find") ? [drop.refetch()] : []),
         ...(installed.has("portfolio-wars") ? [portfolio.refetch()] : []),
-        ...(nexusEnabled ? [nexus.refetch()] : []),
         ...(installed.has("workout-competition") ? [forge.refetch()] : []),
       ]),
     refreshing:
       progress.isFetching ||
       drop.isFetching ||
       portfolio.isFetching ||
-      nexus.isFetching ||
       forge.isFetching,
   };
 }

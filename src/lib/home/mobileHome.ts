@@ -1,5 +1,6 @@
 import { Bookmark, CalendarDays, Cake, MessageCircle, Newspaper, ScrollText, Trophy, BarChart3, type LucideIcon } from 'lucide-react';
 import { APP_NAV_SECTIONS } from '@/lib/appNavigation';
+import { gameLibraryPathForSlug } from '@/lib/gameLibraries';
 import { NAV_ASSET_SLUGS } from '@/types/assets';
 import type { HomeDrop } from './signals';
 
@@ -19,8 +20,9 @@ const EVENTS: Record<string,{verb:string;slug:string;path:string;label:string;ic
 };
 
 export function homeShortcut(slug:string) {
-  const canonical = slug === 'narrative' ? 'narrative-rpg' : slug;
-  return APP_NAV_SECTIONS.flatMap(section=>section.items).find(item=>NAV_ASSET_SLUGS[item.path]===canonical);
+  const canonical = slug === 'narrative' || slug === 'narrative rpg' ? 'narrative-rpg' : slug;
+  const library = canonical === 'dh-games' || canonical === 'dh-pocket' ? '/' + canonical : gameLibraryPathForSlug(canonical);
+  return APP_NAV_SECTIONS.flatMap(section => section.items).find(item => library ? item.path === library : NAV_ASSET_SLUGS[item.path] === canonical);
 }
 
 export function buildHomeUpdates(input: {

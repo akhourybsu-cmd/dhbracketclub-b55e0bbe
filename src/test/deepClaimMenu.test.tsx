@@ -75,7 +75,7 @@ describe('Deep Claim functional title front door', () => {
   it('blocks save-dependent choices during resolution while journal, settings and exit stay usable', () => {
     const actions = controls(); render(<DeepClaimTitleScreen summary={null} loading {...actions} />);
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled(); expect(screen.getByRole('button', { name: 'New Game' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Tutorial & Field Guide' })); fireEvent.click(screen.getByRole('button', { name: 'Settings' })); fireEvent.click(screen.getByRole('button', { name: 'Return to DH Club' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tutorial & Field Guide' })); fireEvent.click(screen.getByRole('button', { name: 'Settings' })); fireEvent.click(screen.getByRole('button', { name: 'Return to DH Games' }));
     expect(actions.onJournal).toHaveBeenCalledOnce(); expect(actions.onSettings).toHaveBeenCalledOnce(); expect(actions.onExit).toHaveBeenCalledOnce();
   });
   it('distinguishes cached reports and exposes a connection retry without inventing fresh save data', () => {
@@ -90,7 +90,7 @@ describe('Deep Claim functional title front door', () => {
     const actions = controls(); render(<DeepClaimTitleScreen summary={null} {...actions} />);
     const start = screen.getByRole('button', { name: 'New Game' }); start.focus(); fireEvent.keyDown(start, { key: 'ArrowDown' });
     expect(screen.getByRole('button', { name: 'Tutorial & Field Guide' })).toHaveFocus();
-    fireEvent.keyDown(document.activeElement!, { key: 'End' }); expect(screen.getByRole('button', { name: 'Return to DH Club' })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: 'End' }); expect(screen.getByRole('button', { name: 'Return to DH Games' })).toHaveFocus();
     fireEvent.keyDown(document.activeElement!, { key: 'Home' }); expect(start).toHaveFocus();
     fireEvent.keyDown(start, { key: 'Escape' }); expect(actions.onExit).toHaveBeenCalledOnce();
   });

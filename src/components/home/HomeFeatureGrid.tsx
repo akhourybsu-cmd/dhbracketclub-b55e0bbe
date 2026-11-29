@@ -17,7 +17,7 @@ import {
 import { homeShortcut, type HomeUpdate } from "@/lib/home/mobileHome";
 import { kindMeta } from "@/lib/dailyFind";
 import nexusEmblem from "@/assets/nexus-emblem.png";
-import runeEmblem from "@/assets/runedelve-emblem.png";
+import { visibleLibraryGames } from "@/lib/gameLibraries";
 
 export function HomeFeatureGrid({
   installed,
@@ -28,25 +28,23 @@ export function HomeFeatureGrid({
   signals?: HomeSignals;
   updates: HomeUpdate[];
 }) {
+  const games = visibleLibraryGames("/dh-games", slug => installed.has(slug));
   const prioritized = [
     "daily-find",
     "portfolio-wars",
-    "nexus-defense",
+    ...(signals?.checkpoint ? ["nexus-defense"] : []),
+    ...(games.length ? ["dh-games"] : []),
     "workout-competition",
     "draft-arena",
-    "rune-delve",
-    "readshift",
-    "narrative-rpg",
     "nfl-pickem",
   ];
-  const slugs = prioritized.filter((s) => installed.has(s)).slice(0, 4);
+  const slugs = prioritized.filter((s) => s === "dh-games" || installed.has(s)).slice(0, 4);
   if (!slugs.length) return null;
   const drop = signals?.drop.data?.[0],
     portfolio = signals?.portfolio.data,
     change = portfolioReturn(portfolio);
   const chart = portfolio ? portfolioHistory(portfolio.history) : null;
-  const best = signals?.nexus.data?.endless_best,
-    session = signals?.forge.data;
+  const session = signals?.forge.data;
   const validDate =
     portfolio?.valued_at && Number.isFinite(Date.parse(portfolio.valued_at));
   return (
@@ -173,7 +171,7 @@ export function HomeFeatureGrid({
                 </Link>
               </article>
             );
-          if (slug === "nexus-defense")
+          if (slug === "nexus-defense" && signals?.checkpoint)
             return (
               <article
                 key={slug}
@@ -185,12 +183,10 @@ export function HomeFeatureGrid({
                     <Shield size={16} />
                     NEXUS DEFENSE
                   </span>
-                  {signals?.checkpoint && (
-                    <small className="home-saved-label">SAVED RUN</small>
-                  )}
+                  <small className="home-saved-label">SAVED RUN</small>
                 </div>
                 <Link
-                  to={signals?.checkpoint ? "/nexus/battle/endless" : "/nexus"}
+                  to="/nexus/battle/endless"
                   className="home-feature-content"
                 >
                   <img
@@ -201,26 +197,16 @@ export function HomeFeatureGrid({
                     loading="lazy"
                   />
                   <span className="home-feature-caption">
-                    {signals?.checkpoint
-                      ? "Ready when you are"
-                      : "Your strongest defense"}
+                    Ready when you are
                   </span>
                   <strong className="home-feature-number">
-                    {signals?.checkpoint
-                      ? signals.checkpoint.waveLabel
-                      : best > 0
-                        ? `Wave ${best}`
-                        : "Hold the line"}
+                    {signals.checkpoint.waveLabel}
                   </strong>
                   <span className="home-feature-detail">
-                    {signals?.checkpoint
-                      ? "Your defense is saved on this device."
-                      : best > 0
-                        ? "Your personal endless best."
-                        : "One core. Endless possibilities."}
+                    Your defense is saved on this device.
                   </span>
                   <span className="home-feature-footer">
-                    {signals?.checkpoint ? "Resume defense" : "Enter Nexus"}
+                    Resume defense
                     <ArrowRight size={15} />
                   </span>
                 </Link>
@@ -271,6 +257,14 @@ export function HomeFeatureGrid({
             );
           if (!meta) return null;
           const Icon = meta.icon;
+          if (slug === "dh-games") return (
+            <Link key={slug} to={meta.path} className="home-feature-card home-feature-content home-panel" aria-label="DH Games">
+              <Icon size={24} aria-hidden="true" />
+              <strong className="home-feature-title">{meta.label}</strong>
+              <span className="home-feature-detail">{games.length} {games.length === 1 ? "game" : "games"} installed</span>
+              <span className="home-feature-footer">Browse games <ArrowRight size={15} /></span>
+            </Link>
+          );
           return (
             <article
               key={slug}
@@ -287,15 +281,6 @@ export function HomeFeatureGrid({
                 to={active?.to || meta.path}
                 className="home-feature-content"
               >
-                {slug === "rune-delve" && (
-                  <img
-                    src={runeEmblem}
-                    className="home-game-emblem"
-                    loading="lazy"
-                    alt=""
-                    aria-hidden="true"
-                  />
-                )}
                 <span className="home-feature-caption">
                   {active ? "In progress" : "A little friendly competition"}
                 </span>

@@ -234,10 +234,10 @@ export const TUTORIAL_LESSONS:TutorialLesson[]=[
   "If you see a saved report, reconnect and refresh before buying anything or starting work.",
  ],[step('menu',"Return to the title","Choose Return to Main Menu, then look for Continue.",'settings-main-menu',tab('settings','sound'),ui('main_menu_opened'))]),
  lesson('settings.exit',3,'Leaving the Game',"Leave the game while your crews keep working.",'tessa',[
-  "Return to DH Club opens Compete. Paid shifts and production keep running.",
+  "Return to DH Games opens your game library. Paid shifts and production keep running.",
   "On return, the game checks completed work before new company decisions.",
   "Use Confirm sync for an uncertain action instead of starting again. Closing the guide does not repeat or confirm purchases.",
- ],[step('exit',"Find the way back","Find Return to DH Club. You can stay here for this review.",'game-exit',{type:'return_to_club'},ack)]),
+ ],[step('exit',"Find the way back","Find Return to DH Games. You can stay here for this review.",'game-exit',{type:'return_to_club'},ack)]),
 ];
 export const BEGINNER_LESSONS=TUTORIAL_LESSONS.filter(lesson=>lesson.section==='beginner');
 export const ACADEMY_LESSONS=TUTORIAL_LESSONS.filter(lesson=>lesson.section!=='beginner');

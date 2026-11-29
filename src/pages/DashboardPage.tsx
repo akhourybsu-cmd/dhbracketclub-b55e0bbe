@@ -18,6 +18,7 @@ import { useUnreadChannels } from '@/hooks/useUnreadChannels';
 
 import { MobileHome } from '@/components/home/MobileHome';
 import { buildHomeUpdates } from '@/lib/home/mobileHome';
+import { gameLibraryPathForSlug } from '@/lib/gameLibraries';
 import { useHomeSignals } from '@/hooks/useHomeSignals';
 import { memberErrorMessage } from '@/lib/memberData';
 import { useQuickBar } from '@/components/home/useQuickBar';
@@ -61,7 +62,7 @@ export default function DashboardPage() {
 function DashboardHome() {
   const { user } = useAuth();
   const { club, isClubAdmin } = useClub();
-  const { installedAssets, allAssets, loading: assetsLoading, isInstalled, isVisible } = useClubAssets();
+  const { installedAssets, allAssets, loading: assetsLoading, installedAssetsFailed, refresh: refreshAssets, isInstalled, isVisible } = useClubAssets();
   const { canInstall, install: doInstall } = usePwaInstall();
 
   const { season } = useCurrentSeason();
@@ -262,10 +263,16 @@ function DashboardHome() {
     today:todayCelebrations,upcoming:upcomingCelebrations,showCelebrations:showCelebrationsOnHome,
   }), [installedSlugs,activity,events,narrativeCampaigns,drafts,todayCelebrations,upcomingCelebrations,showCelebrationsOnHome,homeSignals.data.drop.data]);
 
-  const installedSlugsSet = installedSlugs;
-  const gameClassSlugs = ['draft-arena', 'rune-delve', 'nexus-defense', 'nfl-pickem', 'portfolio-wars', 'lockbox', 'brackets','workout-competition','readshift','narrative-rpg','splendid-journey'];
-  const hasAnyGameInstalled = gameClassSlugs.some(s => installedSlugsSet.has(s));
-  const isFreshClub = !loading && !assetsLoading && !hasAnyGameInstalled && !season && events.length === 0 && activity.length === 0;
+  const hasAnyGameInstalled = enabledAssets.some(({ asset }) =>
+    asset.category === 'games' || gameLibraryPathForSlug(asset.slug) !== undefined,
+  );
+  const isFreshClub = !loading && !assetsLoading && !installedAssetsFailed && !hasAnyGameInstalled && !season && events.length === 0 && activity.length === 0;
+  const homeError = loadError ?? (installedAssetsFailed ? 'Your club apps couldn’t load. Try again to see your games and shortcuts.' : null);
+  function refreshHome() {
+    if (installedAssetsFailed) void refreshAssets();
+    void fetchData();
+    void homeSignals.refresh();
+  }
 
   const accent = club?.accent_color ?? '152 72% 46%';
   const seasonTarget = season ? getSeasonDraftTarget(season) : 0;
@@ -288,7 +295,7 @@ function DashboardHome() {
 
   return <div className="member-page">
     <MobileHome displayName={displayName} clubName={club?.name || 'your club'} installedSlugs={installedSlugs}
-      actions={actions} updates={updates} shortcuts={qb} signals={homeSignals.data} refreshing={refreshing||homeSignals.refreshing} error={loadError} onRefresh={()=>{void fetchData();void homeSignals.refresh();}} widgets={widgetHub} empty={isFreshClub&&!loadError?<EmptyClubState isAdmin={isClubAdmin} accent={accent} clubName={club?.name}/>:undefined}>
+      actions={actions} updates={updates} shortcuts={qb} signals={homeSignals.data} refreshing={refreshing||homeSignals.refreshing} error={homeError} onRefresh={refreshHome} widgets={widgetHub} empty={isFreshClub&&!homeError?<EmptyClubState isAdmin={isClubAdmin} accent={accent} clubName={club?.name}/>:undefined}>
       {(hasDrafts&&season || installedSlugs.has('narrative-rpg')&&narrativeActiveCount>0)&&<details className="rounded-2xl border border-border/70 bg-card px-4">
         <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between text-sm font-semibold">Your season & stories<ChevronDown className="h-4 w-4 text-muted-foreground" /></summary>
         <FeaturedModule season={hasDrafts?season??null:null} standings={standings} regularEntries={regularEntries}

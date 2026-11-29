@@ -1,38 +1,49 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
 import { ALL_NAV_ITEMS, navPathForRoute, pickMostUsedTabs, type AppNavItem } from '@/lib/appNavigation';
+import { gameLibraryPathForRoute } from '@/lib/gameLibraries';
 
 const PREFIX = 'dh_nav_usage_v1:';
 
 function read(key: string): Record<string, number> {
-  try { return JSON.parse(localStorage.getItem(key) || '{}') ?? {}; } catch { return {}; }
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
+    return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+  } catch { return {}; }
 }
 
-/**
- * Counts visits per destination (per user + club) and returns the tab set.
- * The tab set is computed once per session so tabs never reshuffle under a
- * member's thumb mid-use; new habits show up next time the app opens.
- */
-export function useMostUsedTabs(isAvailable: (path: string) => boolean): AppNavItem[] {
-  const { pathname } = useLocation();
+function useVisitStorageKey() {
   const { user } = useAuth();
   const { club } = useClub();
-  const key = `${PREFIX}${user?.id ?? 'anon'}:${club?.id ?? 'none'}`;
-  const [snapshot] = useState(() => read(key));
+  return user && club ? `${PREFIX}${user.id}:${club.id}` : null;
+}
 
+/** Count member visits in the router, including games that have their own shell. */
+export function useNavVisit() {
+  const { pathname } = useLocation();
+  const key = useVisitStorageKey();
+  const route = gameLibraryPathForRoute(pathname) ?? pathname;
+  const lastVisit = useRef<{ key: string | null; route: string }>();
   useEffect(() => {
-    const path = navPathForRoute(pathname);
-    if (!path || path === '/dashboard') return;
+    if (lastVisit.current?.key === key && lastVisit.current.route === route) return;
+    lastVisit.current = { key, route };
+    const path = navPathForRoute(route);
+    if (!key || !path || path === '/dashboard') return;
     const usage = read(key);
-    usage[path] = (usage[path] ?? 0) + 1;
+    const prior = usage[path];
+    usage[path] = (Number.isSafeInteger(prior) && prior > 0 ? prior : 0) + 1;
     try { localStorage.setItem(key, JSON.stringify(usage)); } catch { /* storage full */ }
-  }, [pathname, key]);
+  }, [route, key]);
+}
 
+/** Hold the member's preferred destinations steady while they use the shared shell. */
+export function useMostUsedTabs(isAvailable: (path: string) => boolean): AppNavItem[] {
+  const key = useVisitStorageKey();
+  const snapshot = useMemo(() => key ? read(key) : {}, [key]);
   return useMemo(
     () => pickMostUsedTabs(snapshot, ALL_NAV_ITEMS.filter((item) => isAvailable(item.path))),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [snapshot, isAvailable],
   );
 }

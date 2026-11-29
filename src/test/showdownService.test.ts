@@ -92,7 +92,7 @@ describe('Showdown extension points', () => {
     expect(NAV_ASSET_SLUGS['/showdown']).toBe('dh-showdown');
     expect(isGameShellRoute('/showdown/challenge-a')).toBe(true);
     expect(isMobilePrimaryActive('/showdown/a', '/compete')).toBe(true);
-    expect(navPathForRoute('/showdown/a')).toBe('/showdown');
+    expect(navPathForRoute('/showdown/a')).toBe('/dh-games');
     expect(getRouteTitle('/showdown')).toBe('DH Showdown');
     expect(notifIcon('showdown')).not.toEqual(notifIcon('unknown'));
   });

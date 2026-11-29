@@ -1,15 +1,18 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useClub } from '@/contexts/ClubContext';
 import { useAuth } from '@/contexts/AuthContext';
 import type { PlatformAsset, InstalledAsset } from '@/types/assets';
 import { NAV_ASSET_SLUGS } from '@/types/assets';
+import { libraryHasGames } from '@/lib/gameLibraries';
 import { HYDRATE_TIMEOUT_MS, QUERY_TIMEOUT_MS, withTimeout } from '@/lib/asyncGuards';
 
 interface UseClubAssetsReturn {
   installedAssets: InstalledAsset[];
   allAssets: PlatformAsset[];
   loading: boolean;
+  /** The active club's installed asset list could not be loaded. Retry with refresh(). */
+  installedAssetsFailed: boolean;
   /** Asset ids currently being installed — drives per-card inline spinners. */
   pendingInstall: Set<string>;
   /** Installed-row ids currently being uninstalled. */
@@ -43,11 +46,14 @@ const removeFromSet = (s: Set<string>, v: string) => {
 };
 
 export function useClubAssets(): UseClubAssetsReturn {
-  const { club } = useClub();
+  const { club, isClubAdmin } = useClub();
+  const clubId = club?.id;
   const { user } = useAuth();
   const [installedAssets, setInstalledAssets] = useState<InstalledAsset[]>([]);
+  const clubAssets = useMemo(() => installedAssets.filter(asset => asset.club_id === clubId), [installedAssets, clubId]);
   const [allAssets, setAllAssets] = useState<PlatformAsset[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failedClubId, setFailedClubId] = useState<string | null>(null);
   // Transient "pending" sets — drive per-asset spinners without freezing the UI.
   const [pendingInstall, setPendingInstall] = useState<Set<string>>(new Set());
   const [pendingUninstall, setPendingUninstall] = useState<Set<string>>(new Set());
@@ -58,17 +64,21 @@ export function useClubAssets(): UseClubAssetsReturn {
   // having to be in the useCallback dependency list. Without this, the
   // Undo toast's onClick captures a stale array and the dedup early-return
   // misfires.
-  const installedRef = useRef<InstalledAsset[]>(installedAssets);
-  useEffect(() => { installedRef.current = installedAssets; }, [installedAssets]);
+  const installedRef = useRef<InstalledAsset[]>(clubAssets);
+  useEffect(() => { installedRef.current = clubAssets; }, [clubAssets]);
+  const latestRequest = useRef<symbol>();
 
   const fetchAssets = useCallback(async () => {
-    if (!club) { setLoading(false); return; }
+    const request = Symbol();
+    latestRequest.current = request;
+    setFailedClubId(null);
+    if (!clubId) { setInstalledAssets([]); setAllAssets([]); setLoading(false); return; }
     setLoading(true);
     try {
       const [platformResult, installedResult] = await withTimeout(
         Promise.allSettled([
           withTimeout(
-            (supabase as any).from('platform_assets')
+            supabase.from('platform_assets')
               .select('*')
               .eq('is_active', true)
               .order('sort_order'),
@@ -76,9 +86,9 @@ export function useClubAssets(): UseClubAssetsReturn {
             'platform assets',
           ),
           withTimeout(
-            (supabase as any).from('club_installed_assets')
+            supabase.from('club_installed_assets')
               .select('*, asset:platform_assets(*)')
-              .eq('club_id', club.id)
+              .eq('club_id', clubId)
               .order('sort_order'),
             QUERY_TIMEOUT_MS,
             'club installed assets',
@@ -88,6 +98,7 @@ export function useClubAssets(): UseClubAssetsReturn {
         'club assets hydrate',
       );
 
+      if (request !== latestRequest.current) return;
       const platformResponse = platformResult.status === 'fulfilled' ? platformResult.value : null;
       const installedResponse = installedResult.status === 'fulfilled' ? installedResult.value : null;
       if (platformResult.status === 'rejected') {
@@ -103,38 +114,46 @@ export function useClubAssets(): UseClubAssetsReturn {
         console.error('[useClubAssets] club_installed_assets fetch error:', installedResponse.error.message, installedResponse.error.code);
       }
       setAllAssets((platformResponse?.data as PlatformAsset[]) ?? []);
+      setFailedClubId(installedResult.status === 'rejected' || installedResponse?.error ? clubId : null);
       setInstalledAssets((installedResponse?.data as InstalledAsset[]) ?? []);
     } catch (err) {
+      if (request !== latestRequest.current) return;
       console.error('[useClubAssets] unexpected fetch error:', err);
+      setFailedClubId(clubId);
       setAllAssets([]);
       setInstalledAssets([]);
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
-  }, [club?.id]);
+  }, [clubId]);
 
-  useEffect(() => { fetchAssets(); }, [fetchAssets]);
+  useEffect(() => {
+    void fetchAssets();
+    return () => { latestRequest.current = undefined; };
+  }, [fetchAssets]);
 
   const isInstalled = useCallback((slug: string) =>
-    installedAssets.some(ia => ia.asset?.slug === slug && ia.enabled),
-    [installedAssets]);
+    clubAssets.some(ia => ia.asset?.slug === slug && ia.enabled),
+    [clubAssets]);
 
   const isVisible = useCallback((slug: string) => {
-    const ia = installedAssets.find(ia => ia.asset?.slug === slug);
+    const ia = clubAssets.find(ia => ia.asset?.slug === slug);
     if (!ia) return false; // not installed = not visible
     return ia.enabled && ia.visible_to_members;
-  }, [installedAssets]);
+  }, [clubAssets]);
 
   const filterNavPaths = useCallback((paths: string[]) => {
-    // If the catalog table isn't seeded yet (no platform assets exist), pass everything
-    // through so the nav doesn't go blank in uninitialized environments.
-    if (allAssets.length === 0) return paths;
     return paths.filter(p => {
+      if (p === '/dh-pocket' || p === '/dh-games') {
+        return libraryHasGames(p, isClubAdmin ? isInstalled : isVisible);
+      }
+      // Retain legacy navigation in clubs without a populated catalog.
+      if (allAssets.length === 0) return true;
       const slug = NAV_ASSET_SLUGS[p];
       if (!slug) return true; // non-asset paths always pass (dashboard, compete, profile…)
       return isVisible(slug);
     });
-  }, [allAssets, isVisible]);
+  }, [allAssets, isClubAdmin, isInstalled, isVisible]);
 
   /**
    * Optimistic install. Inserts a temporary InstalledAsset row into local
@@ -176,7 +195,7 @@ export function useClubAssets(): UseClubAssetsReturn {
     setPendingInstall(prev => addToSet(prev, assetId));
 
     try {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from('club_installed_assets')
         .insert({
           club_id: club.id,
@@ -213,7 +232,7 @@ export function useClubAssets(): UseClubAssetsReturn {
     setInstalledAssets(prev => prev.filter(ia => ia.id !== installedId));
     setPendingUninstall(prev => addToSet(prev, installedId));
     try {
-      const { error } = await (supabase as any)
+      const { error } = await supabase
         .from('club_installed_assets')
         .delete()
         .eq('id', installedId);
@@ -238,7 +257,7 @@ export function useClubAssets(): UseClubAssetsReturn {
     // Optimistic re-add.
     setInstalledAssets(prev => [...prev, asset]);
     try {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from('club_installed_assets')
         .insert({
           club_id: club.id,
@@ -266,7 +285,7 @@ export function useClubAssets(): UseClubAssetsReturn {
     setInstalledAssets(prev => prev.map(ia => ia.id === installedId ? { ...ia, enabled } : ia));
     setPendingToggle(prev => addToSet(prev, installedId));
     try {
-      const { error } = await (supabase as any)
+      const { error } = await supabase
         .from('club_installed_assets')
         .update({ enabled })
         .eq('id', installedId);
@@ -285,7 +304,7 @@ export function useClubAssets(): UseClubAssetsReturn {
     setInstalledAssets(prev => prev.map(ia => ia.id === installedId ? { ...ia, visible_to_members } : ia));
     setPendingToggle(prev => addToSet(prev, installedId));
     try {
-      const { error } = await (supabase as any)
+      const { error } = await supabase
         .from('club_installed_assets')
         .update({ visible_to_members })
         .eq('id', installedId);
@@ -300,7 +319,7 @@ export function useClubAssets(): UseClubAssetsReturn {
   }, []);
 
   return {
-    installedAssets, allAssets, loading,
+    installedAssets: clubAssets, allAssets, loading, installedAssetsFailed: !!clubId && failedClubId === clubId,
     pendingInstall, pendingUninstall, pendingToggle,
     isInstalled, isVisible, filterNavPaths,
     install, uninstall, restore, setEnabled, setVisible,

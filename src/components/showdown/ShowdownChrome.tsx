@@ -36,13 +36,13 @@ export function ShowdownGameMark({ gameKey, ...props }: { gameKey?: string; clas
   return gameKey === 'cipher_duel' ? <CipherMark {...props} /> : gameKey === 'afterimage' ? <AfterimageMark {...props} /> : <PrismMark {...props} />;
 }
 
-export function ShowdownFrame({ children, title = 'DH Showdown', subtitle, backTo = '/compete', action, className = '', gameKey }: {
+export function ShowdownFrame({ children, title = 'DH Showdown', subtitle, backTo = '/dh-games', action, className = '', gameKey }: {
   children: ReactNode; title?: string; subtitle?: string; backTo?: string; action?: ReactNode; className?: string; gameKey?: string;
 }) {
   return <main className={`sd-shell ${gameKey === 'afterimage' ? 'sd-afterimage' : gameKey === 'cipher_duel' ? 'sd-cipher' : ''} ${className}`} data-game={gameKey} data-testid="showdown-shell">
     <header className="sd-header">
-      <Link to={backTo} className="sd-icon-button" aria-label={backTo.split('?')[0] === '/showdown' ? 'Back to Showdown' : 'Back to Compete'}><ArrowLeft size={19} aria-hidden="true" /></Link>
-      <div className="sd-header-brand">{backTo === '/compete' ? <ShowdownMark /> : <ShowdownGameMark gameKey={gameKey} />}<div><span>{title}</span>{subtitle && <small>{subtitle}</small>}</div></div>
+      <Link to={backTo} className="sd-icon-button" aria-label={backTo.split('?')[0] === '/showdown' ? 'Back to Showdown' : 'Back to DH Games'}><ArrowLeft size={19} aria-hidden="true" /></Link>
+      <div className="sd-header-brand">{backTo === '/dh-games' ? <ShowdownMark /> : <ShowdownGameMark gameKey={gameKey} />}<div><span>{title}</span>{subtitle && <small>{subtitle}</small>}</div></div>
       {action}
     </header>
     {children}

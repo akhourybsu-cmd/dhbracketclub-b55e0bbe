@@ -1,26 +1,21 @@
 import type { LucideIcon } from 'lucide-react';
+import { gameLibraryPathForRoute } from './gameLibraries';
 import {
   BarChart3,
-  BookMarked,
-  BookOpen,
   Bookmark,
   Brackets as BracketsIcon,
   Cake,
   CalendarDays,
-  Compass,
   FileText,
   Flame,
-  Gem,
+  Gamepad2,
   House,
-  Orbit,
+  Joystick,
   Link2,
-  Lock,
   MessageCircle,
   MessageSquareText,
   Newspaper,
   ScrollText,
-  Shield,
-  Sparkles,
   Swords,
   TrendingUp,
   Trophy,
@@ -70,23 +65,20 @@ export const APP_NAV_SECTIONS: AppNavSection[] = [
     ],
   },
   {
-    label: 'Games & stories',
+    label: 'Games',
     items: [
-      { path: '/showdown', label: 'DH Showdown', shortLabel: 'Showdown', icon: Swords },
-      { path: '/deep-claim', label: 'Deep Claim', shortLabel: 'Claim', icon: Gem },
-      { path: '/riftwatch', label: 'Riftwatch', icon: Orbit },
-      { path: '/mesomon', label: 'Mesomon', icon: Compass },
+      { path: '/dh-pocket', label: 'DH Pocket', shortLabel: 'Pocket', icon: Gamepad2 },
+      { path: '/dh-games', label: 'DH Games', shortLabel: 'Games', icon: Joystick },
+    ],
+  },
+  {
+    label: 'Competitions',
+    items: [
       { path: '/drafts', label: 'Draft Arena', shortLabel: 'Drafts', icon: Bookmark },
-      { path: '/rune-delve', label: 'Rune Delve', shortLabel: 'Delve', icon: Sparkles },
-      { path: '/nexus', label: 'Nexus Defense', shortLabel: 'Nexus', icon: Shield },
       { path: '/nfl', label: 'NFL Game Center', shortLabel: 'NFL', icon: Trophy },
       { path: '/brackets', label: 'Brackets', icon: BracketsIcon },
       { path: '/portfolio-wars', label: 'Portfolio Wars', shortLabel: 'Stocks', icon: TrendingUp },
-      { path: '/lockbox', label: 'Lockbox', icon: Lock },
-      { path: '/readshift', label: 'READSHIFT', shortLabel: 'Read', icon: BookMarked },
       { path: '/workouts', label: 'FORGE', icon: Flame },
-      { path: '/narrative', label: 'Narrative RPG', shortLabel: 'RPG', icon: BookOpen },
-      { path: '/journey', label: 'The Splendid Journey', shortLabel: 'Journey', icon: Compass },
     ],
   },
   {
@@ -135,6 +127,7 @@ const ROUTE_TITLES: Array<[RegExp, string]> = [
   [/^\/deep-claim/, 'Deep Claim'],
   [/^\/mesomon(?:\/|$)/, 'Mesomon'],
   [/^\/dh-pocket\/?$/i, 'DH Pocket'],
+  [/^\/dh-games(?:\/|$)/i, 'DH Games'],
   [/^\/riftwatch(?:\/practice)?\/?$/i, 'Riftwatch'],
   [/^\/drafts/, 'Draft Arena'],
   [/^\/rune-delve/, 'Rune Delve'],
@@ -155,6 +148,9 @@ export function getRouteTitle(pathname: string): string {
 }
 
 export function isRouteActive(pathname: string, path: string): boolean {
+  if (path === '/dh-pocket' || path === '/dh-games') {
+    return gameLibraryPathForRoute(pathname) === path;
+  }
   if (path === '/dashboard') return pathname === '/dashboard';
   if (path === '/club') return pathname === '/club';
   if (path === '/compete') return pathname === '/compete';
@@ -167,8 +163,8 @@ const CLUB_LIFE_PREFIXES = APP_NAV_SECTIONS
   .find((section) => section.label === 'Club life')
   ?.items.map((item) => item.path) ?? [];
 const COMPETE_PREFIXES = APP_NAV_SECTIONS
-  .find((section) => section.label === 'Games & stories')
-  ?.items.map((item) => item.path) ?? [];
+  .filter((section) => section.label === 'Games' || section.label === 'Competitions')
+  .flatMap((section) => section.items.map((item) => item.path));
 
 /** Keeps the mobile bar oriented while a member is inside a hub destination. */
 export function isMobilePrimaryActive(pathname: string, path: string): boolean {
@@ -213,7 +209,10 @@ export function isHandheldRoute(pathname: string): boolean {
 
 export function isGameShellRoute(pathname: string): boolean {
   return GAME_SHELL_PREFIXES.some(prefix => {
-    if (prefix === '/dh-pocket' || prefix === '/mesomon' || prefix === '/riftwatch') return isRouteActive(pathname.toLowerCase(), prefix);
+    if (prefix === '/dh-pocket' || prefix === '/mesomon' || prefix === '/riftwatch') {
+      const path = pathname.toLowerCase();
+      return path === prefix || path.startsWith(`${prefix}/`);
+    }
     return pathname.startsWith(prefix);
   });
 }
@@ -227,11 +226,12 @@ export const MOBILE_USAGE_SLOTS = 3;
 
 /** Maps any pathname to the most specific shared destination it belongs to. */
 export function navPathForRoute(pathname: string, items: AppNavItem[] = ALL_NAV_ITEMS): string | null {
-  if (pathname.startsWith('/pickem')) return '/nfl';
+  const route = gameLibraryPathForRoute(pathname) ?? pathname.toLowerCase();
+  if (isRouteActive(route, '/pickem')) return items.some(item => item.path === '/nfl') ? '/nfl' : null;
   let best: string | null = null;
   for (const item of items) {
-    const hit = pathname === item.path || pathname.startsWith(`${item.path}/`)
-      || (item.path === '/brackets' && pathname.startsWith('/pools'));
+    const hit = route === item.path || route.startsWith(`${item.path}/`)
+      || (item.path === '/brackets' && isRouteActive(route, '/pools'));
     if (hit && (!best || item.path.length > best.length)) best = item.path;
   }
   return best;
@@ -246,6 +246,12 @@ export function pickMostUsedTabs(
   available: AppNavItem[],
   slots = MOBILE_USAGE_SLOTS,
 ): AppNavItem[] {
+  const visits: Record<string, number> = {};
+  for (const [path, count] of Object.entries(usage)) {
+    if (!Number.isSafeInteger(count) || count <= 0) continue;
+    const destination = gameLibraryPathForRoute(path) ?? path;
+    visits[destination] = (visits[destination] ?? 0) + count;
+  }
   const home = available.find((item) => item.path === '/dashboard');
   const chat = available.find((item) => item.path === '/chat');
   const anchored = [home, chat].filter((item): item is AppNavItem => Boolean(item));
@@ -255,7 +261,7 @@ export function pickMostUsedTabs(
     return i === -1 ? DEFAULT_TAB_ORDER.length : i;
   };
   const chosen = [...pool]
-    .sort((a, b) => (usage[b.path] ?? 0) - (usage[a.path] ?? 0) || rank(a.path) - rank(b.path))
+    .sort((a, b) => (visits[b.path] ?? 0) - (visits[a.path] ?? 0) || rank(a.path) - rank(b.path))
     .slice(0, Math.max(0, slots - (chat ? 1 : 0)));
   return [...anchored, ...chosen];
 }

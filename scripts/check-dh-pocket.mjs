@@ -15,12 +15,12 @@ await mkdir(output, { recursive: true });
 const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'error' });
 let browser;
 
-async function prepare(context, theme, mesomon = true) {
+async function prepare(context, theme, mesomon = true, pocket) {
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await installHomeFixture(page, { mesomon });
+  await installHomeFixture(page, { mesomon, pocket });
   await page.addInitScript(theme => { localStorage.setItem('theme', theme); }, theme);
   await page.route('**/src/hooks/useOnboardingStatus.ts*', route =>
     route.fulfill({ contentType: 'text/javascript', body: "export const useOnboardingStatus=()=>({state:'approved',loading:false});" }));
@@ -129,6 +129,51 @@ async function checkViewport(base, { width, height, theme, touch }) {
   }
 }
 
+async function checkClubLibraries(base, width) {
+  const touch = width < 1024;
+  const context = await browser.newContext({
+    viewport: { width, height: touch ? 844 : 900 }, isMobile: touch, hasTouch: touch,
+    reducedMotion: 'reduce', serviceWorkers: 'block',
+  });
+  const { page, errors } = await prepare(context, touch ? 'dark' : 'light', true, {
+    installedSlugs: ['mesomon', 'riftwatch', 'dead-air', 'nexus-defense', 'rune-delve', 'draft-arena'],
+  });
+  const activate = link => touch ? link.tap() : link.click();
+  const children = 'a[href="/riftwatch"], a[href="/mesomon"], a[href*="/dh-pocket?game="], a[href="/nexus"], a[href="/rune-delve"]';
+  try {
+    await page.goto(base + '/dashboard');
+    if (touch) await activate(page.getByRole('button', { name: 'Open navigation menu' }));
+    const menu = touch ? page.getByRole('dialog') : page.locator('aside.app-desktop-sidebar');
+    await expect(menu.locator('a[href="/dh-pocket"]')).toHaveCount(1);
+    await expect(menu.locator('a[href="/dh-games"]')).toHaveCount(1);
+    await expect(menu.locator(children)).toHaveCount(0);
+    await activate(menu.locator('a[href="/dh-games"]'));
+
+    const library = page.getByRole('region', { name: 'DH Games', exact: true });
+    await expect(library.getByRole('link', { name: /Nexus Defense/ })).toHaveAttribute('href', '/nexus');
+    await expect(library.getByRole('link', { name: /Rune Delve/ })).toHaveAttribute('href', '/rune-delve');
+    await expect(library.getByRole('list', { name: 'Games' }).getByRole('link')).toHaveCount(2);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await page.screenshot({ path: join(output, engine + '-' + width + '-dh-games.png') });
+    await activate(library.getByRole('link', { name: 'Compete', exact: true }));
+
+    const compete = page.locator('.app-main-content');
+    const libraries = compete.getByRole('region', { name: 'Game libraries' });
+    await expect(libraries.getByRole('link')).toHaveCount(2);
+    await expect(libraries.getByRole('link', { name: /DH Games.*2 games/ })).toBeVisible();
+    await expect(compete.locator(children)).toHaveCount(0);
+    await expect(compete.getByRole('link', { name: /Draft Arena/ })).toHaveAttribute('href', '/drafts');
+    await activate(libraries.getByRole('link', { name: /DH Pocket.*3 cartridges/ }));
+    await expect(page.getByRole('heading', { name: 'Select a Game' })).toBeVisible();
+    for (const name of ['Mesomon', 'Riftwatch', 'Dead Air']) {
+      await expect(page.getByRole('button', { name: 'Play ' + name, exact: true })).toHaveCount(1);
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+}
+
 try {
   await server.listen();
   const base = server.resolvedUrls.local[0].replace(/\/$/, '');
@@ -142,6 +187,8 @@ try {
     { width: 844, height: 390, theme: 'dark', touch: true },
     { width: 1440, height: 900, theme: 'light', touch: false },
   ]) await checkViewport(base, size);
+
+  for (const width of [390, 1440]) await checkClubLibraries(base, width);
 
   const member = await browser.newContext({ serviceWorkers: 'block' });
   const { page } = await prepare(member, 'dark');

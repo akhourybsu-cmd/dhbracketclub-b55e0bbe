@@ -11,6 +11,7 @@ import { useClubAssets } from '@/hooks/useClubAssets';
 import { NAV_ASSET_SLUGS } from '@/types/assets';
 import dhMonogram from '@/assets/dh-monogram.png';
 import { APP_NAV_SECTIONS, isRouteActive, type AppNavItem } from '@/lib/appNavigation';
+import { gameLibraryPathForRoute } from '@/lib/gameLibraries';
 import { useNavDrawer } from '@/contexts/NavDrawerContext';
 
 type NavEntry = AppNavItem & { badge?: number };
@@ -57,9 +58,9 @@ export function AppDrawer({ open, onOpenChange, unreadChatCount = 0 }: AppDrawer
 
   // Catch-all: any installed + visible asset that has a route but isn't
   // hardcoded above still shows up, so newly added plugins never go missing.
-  const listedPaths = new Set(rawSections.flatMap(s => s.items.map(i => i.path)));
+  const listedSlugs = new Set(rawSections.flatMap(s => s.items.map(i => NAV_ASSET_SLUGS[i.path])));
   const extras: NavEntry[] = (Object.entries(NAV_ASSET_SLUGS) as [string, string][])
-    .filter(([path, slug]) => !listedPaths.has(path) && isVisible(slug))
+    .filter(([path, slug]) => !listedSlugs.has(slug) && !gameLibraryPathForRoute(path) && isVisible(slug))
     .map(([path, slug]) => ({
       path,
       label: installedAssets.find(ia => ia.asset?.slug === slug)?.asset?.name ?? slug,
@@ -131,6 +132,7 @@ export function AppDrawer({ open, onOpenChange, unreadChatCount = 0 }: AppDrawer
                     <Link
                       key={item.path}
                       to={item.path}
+                      aria-current={active ? 'page' : undefined}
                       onClick={() => { play('tap'); }}
                       className={cn(
                         'group flex items-center gap-3 px-3 py-2.5 rounded-xl min-h-[44px] text-[14px] font-medium transition-colors',

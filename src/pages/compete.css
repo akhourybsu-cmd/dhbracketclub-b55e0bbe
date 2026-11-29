@@ -1,0 +1,63 @@
+.compete-page .page-header { align-items: center; }
+.compete-section { display: grid; gap: .6rem; margin-top: 1.25rem; }
+.compete-section > h2 { margin: 0; color: hsl(var(--foreground)); font-size: .95rem; font-weight: 750; letter-spacing: -.015em; }
+.compete-library-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 8rem),1fr)); gap: .65rem; }
+.compete-library {
+  display: grid; position: relative; isolation: isolate; overflow: hidden; align-content: end;
+  min-height: 8.6rem; padding: .8rem; border: 1px solid var(--edge); border-radius: .9rem;
+  color: var(--ink); background: var(--surface); box-shadow: inset 0 1px 0 #ffffff1c, 0 2px 3px #0b151220;
+  transition: transform 125ms ease-out, box-shadow 125ms ease-out;
+}
+.compete-library--pocket { --surface: #293e39; --ink: #f0f3d8; --accent: #d7e6a0; --edge: #5b7361; }
+.compete-library--games { --surface: #252a2c; --ink: #fcf6e9; --accent: #e9c891; --edge: #6b655b; }
+.compete-library::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; opacity: .42; pointer-events: none;
+  background: repeating-linear-gradient(-30deg, transparent 0 23px, var(--edge) 24px, transparent 25px 43px);
+  mask-image: linear-gradient(to left, #000, transparent);
+}
+.compete-library-art { position: absolute; top: .6rem; left: .8rem; display: grid; place-items: center; width: 3.5rem; height: 3.9rem; }
+.compete-library--games .compete-library-art { width: 4.35rem; left: .38rem; }
+.compete-library-art > svg { width: 100%; height: 100%; }
+.compete-handheld { display: block; position: relative; width: 2.05rem; height: 2.95rem; background: #b3c1a6; border: 2px solid #0f211c; border-radius: 4px 4px 9px 4px; transform: rotate(-10deg); box-shadow: inset 1px 1px #e2e8c8, 2px 3px #15251e; }
+.compete-lcd { position: absolute; inset: 4px 3px auto; height: 16px; border: 3px solid #364a40; border-radius: 1px 1px 4px 1px; background: linear-gradient(150deg, #bdcf94 54%, #809873 55%); }
+.compete-dpad { position: absolute; left: 3px; bottom: 7px; width: 10px; height: 10px; background: #31433a; clip-path: polygon(30% 0,70% 0,70% 30%,100% 30%,100% 70%,70% 70%,70% 100%,30% 100%,30% 70%,0 70%,0 30%,30% 30%); }
+.compete-keys { position: absolute; right: 2px; bottom: 12px; width: 4px; height: 4px; border-radius: 50%; background: #825246; box-shadow: -4px 4px #825246; }
+.compete-library-arrow { position: absolute; top: .7rem; right: .7rem; color: var(--accent); }
+.compete-library-caption { display: grid; gap: .15rem; }
+.compete-library-caption strong { font-size: clamp(1.13rem, 3.3vw, 1.45rem); font-weight: 750; line-height: 1.1; letter-spacing: -.055em; }
+.compete-library-caption > span { color: var(--accent); font-size: .75rem; font-weight: 600; }
+.compete-rows { border: 1px solid hsl(var(--border)); border-radius: .9rem; background: hsl(var(--card)); }
+.compete-row { color: hsl(var(--card-foreground)); display: grid; grid-template-columns: 2.75rem minmax(0,1fr) auto; align-items: center; gap: .75rem; padding: .8rem .9rem; border-radius: .8rem; }
+.compete-row + .compete-row { border-top: 1px solid hsl(var(--border)); }
+.compete-row-art { display: grid; place-items: center; height: 2.75rem; width: 2.75rem; border-radius: .65rem; }
+.compete-row-art img { width: 100%; height: 100%; object-fit: contain; }
+.compete-art--forge { color: #ffba7c; background: #563522; }
+.compete-art--brackets { color: #efd8a7; background: #46391d; }
+.compete-art--portfolio { color: #99e3c2; background: #25453a; }
+.compete-row-copy h3 { font-size: 1rem; line-height: 1.25; font-weight: 740; letter-spacing: -.025em; }
+.compete-row-copy p { margin-top: .15rem; font-size: .78rem; line-height: 1.4; color: hsl(var(--muted-foreground)); overflow-wrap: anywhere; }
+.compete-row-action { display: inline-flex; align-items: center; gap: .2rem; font-size: .77rem; font-weight: 700; }
+.compete-activities { display: flex; flex-wrap: wrap; gap: .45rem; }
+.compete-activities a { display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; border: 1px solid hsl(var(--border)); padding: .4rem .8rem; border-radius: .65rem; background: hsl(var(--card)); font-weight: 650; font-size: .82rem; }
+.compete-empty { color: hsl(var(--muted-foreground)); margin: 1.25rem 0; font-size: .9rem; }
+.compete-page a:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 3px; position: relative; z-index: 1; }
+@media (hover:hover) {
+  .compete-library:hover { box-shadow: inset 0 0 0 1px var(--accent), 0 3px 8px #0b151225; }
+  .compete-row:hover, .compete-activities a:hover { background: hsl(var(--muted) / .62); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .compete-library:active { transform: translateY(1px); }
+}
+@media (max-width: 370px) {
+  .compete-row { grid-template-columns: 2.35rem minmax(0,1fr); gap: .1rem .6rem; }
+  .compete-row-art { grid-row: span 2; width: 2.35rem; height: 2.35rem; }
+  .compete-row-action { grid-column: 2; }
+}
+@media (min-width: 620px) {
+  .compete-library { min-height: 6.25rem; align-content: center; padding-left: 5.75rem; }
+  .compete-library-art { top: 50%; left: 1.1rem; transform: translateY(-50%); }
+  .compete-library--games .compete-library-art { left: .8rem; }
+  .compete-row { padding: .9rem 1.15rem; }
+}
+
+.compete-empty button { margin-top: .5rem; min-height: 44px; padding: 0 1rem; border: 1px solid hsl(var(--border)); border-radius: .5rem; color: hsl(var(--foreground)); }

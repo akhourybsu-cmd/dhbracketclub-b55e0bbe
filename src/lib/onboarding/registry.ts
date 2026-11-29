@@ -142,7 +142,7 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
       { title: 'Earn a companion’s trust', body: 'Help the Mesomon you meet. A willing bond forms through Resonate; demons cannot be bonded.', iconKey: 'Sparkles' },
       { title: 'Keep your place', body: 'Your chapter saves on this device. Cloud sync keeps your selected save slot available across devices when connected.', iconKey: 'BookOpen' },
     ],
-    primaryCta: { label: 'Enter Port Marche', route: '/mesomon' },
+    primaryCta: { label: 'Enter Port Marche', route: '/dh-pocket?game=mesomon' },
   },
 
   'rune-delve': {
@@ -244,17 +244,17 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
   'lockbox': {
     featureKey: 'lockbox',
     displayName: 'Lockbox',
-    shortDescription: 'Your single most confident daily pick.',
+    shortDescription: 'Set a lock for your club and crack the others.',
     featureType: 'game',
     importance: 'standard',
     version: 1,
     iconKey: 'Lock',
-    tags: ['Daily', 'Sports'],
+    tags: ['Daily', 'Puzzle'],
     onboardingTitle: 'Welcome to Lockbox',
-    onboardingSummary: 'One lock a day. A clear yes/no outcome. Accuracy tracked over time.',
+    onboardingSummary: 'Build a lock for today, then see whose you can open.',
     onboardingSteps: [
-      { title: 'One pick a day', body: 'Your single most confident prediction — a game, a hot take, anything yes/no.', iconKey: 'Lock' },
-      { title: 'Accuracy beats volume', body: 'Hit rate is what scores. Skip a day rather than throw away a bad lock.', iconKey: 'Trophy' },
+      { title: 'Set your lock', body: 'Choose the number and color codes your club will try to break.', iconKey: 'Lock' },
+      { title: 'Crack a lock', body: 'Use the feedback on each guess to work out the codes and reach the maze.', iconKey: 'Trophy' },
     ],
     primaryCta: { label: 'Open Lockbox', route: '/lockbox' },
   },

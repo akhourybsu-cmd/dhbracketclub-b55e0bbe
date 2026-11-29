@@ -42,7 +42,7 @@ createRoot(document.getElementById('root')!).render(<React.StrictMode><QueryClie
       <Routes>
         <Route path="/deep-claim/render-stress" element={<DeepClaimRuntimeVisual />} />
         <Route path="/deep-claim" element={<DeepClaimPage />} />
-        <Route path="/compete" element={<main><h1>Compete</h1><a href="/deep-claim">Deep Claim</a></main>} />
+        <Route path="/dh-games" element={<main><h1>DH Games</h1><a href="/deep-claim">Deep Claim</a></main>} />
         <Route path="*" element={<main><h1>Route unavailable</h1></main>} />
       </Routes>
     </MemoryRouter>

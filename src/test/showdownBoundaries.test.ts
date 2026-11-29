@@ -56,11 +56,12 @@ describe('Showdown production boundaries', () => {
   });
 
   it('uses existing shared navigation and a full game shell for both lobby and matches', () => {
-    const destinations = APP_NAV_SECTIONS.flatMap(section => section.items).filter(item => item.path === '/showdown');
-    expect(destinations).toHaveLength(1);
+    const destinations = APP_NAV_SECTIONS.flatMap(section => section.items.map(item => item.path));
+    expect(destinations.filter(path => path === '/dh-games')).toHaveLength(1);
+    expect(destinations).not.toContain('/showdown');
     expect(getRouteTitle('/showdown')).toBe('DH Showdown');
     expect(getRouteTitle('/showdown/match-1')).toBe('DH Showdown');
-    expect(navPathForRoute('/showdown/match-1')).toBe('/showdown');
+    expect(navPathForRoute('/showdown/match-1')).toBe('/dh-games');
     expect(isGameShellRoute('/showdown')).toBe(true);
     expect(isGameShellRoute('/showdown/match-1')).toBe(true);
   });

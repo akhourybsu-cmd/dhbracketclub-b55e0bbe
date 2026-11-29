@@ -23,7 +23,6 @@ import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import type { NextAction } from "@/lib/home/nextAction";
 import {
-  homeShortcut,
   type HomeSection,
   type HomeUpdate,
 } from "@/lib/home/mobileHome";
@@ -40,7 +39,8 @@ import {
 } from "@/components/ui/sheet";
 import { HomeProgressCard } from "./HomeProgressCard";
 import { HomeFeatureGrid } from "./HomeFeatureGrid";
-import { hasPocketCartridges } from "@/components/pocket/cartridges";
+import { libraryHasGames } from "@/lib/gameLibraries";
+import { distinctHomeShortcuts } from "@/lib/home/distinctHomeShortcuts";
 import { PocketLaunchLink } from "./PocketLaunchLink";
 import "./mobileHome.css";
 
@@ -90,10 +90,10 @@ export function MobileHome({
     [showAll, setShowAll] = useState(false);
   const panelId = useId(),
     firstName = displayName.trim().split(/\s+/)[0];
-  const pinned = shortcuts.pinned.filter((item) =>
-      homeShortcut(item.asset.slug),
-    ),
-    current = updates.filter((row) => row.section === section);
+  const pinned = distinctHomeShortcuts(shortcuts.pinned);
+  const pinnedPaths = new Set(pinned.map(item => item.nav.path));
+  const available = distinctHomeShortcuts(shortcuts.available).filter(item => !pinnedPaths.has(item.nav.path));
+  const current = updates.filter((row) => row.section === section);
   const attention = actions.filter(
       (action) => !action.assetSlug || installedSlugs.has(action.assetSlug),
     ),
@@ -123,7 +123,7 @@ export function MobileHome({
         };
   const ActionIcon = lead?.icon || quiet.icon;
   const extra = !!widgets || Children.toArray(children).length > 0;
-  const hasPocket = hasPocketCartridges(installedSlugs);
+  const hasPocket = libraryHasGames("/dh-pocket", slug => installedSlugs.has(slug));
   return (
     <div className="mobile-home home-experience">
       <header className={cn("home-welcome", hasPocket && "home-welcome-pocket")}>
@@ -238,7 +238,7 @@ export function MobileHome({
         </section>
       </div>
 
-      {(pinned.length > 0 || shortcuts.available.length > 0) && (
+      {(pinned.length > 0 || available.length > 0) && (
         <section aria-label="Your shortcuts" className="home-shortcuts-section">
           <div className="home-section-heading">
             <div>
@@ -256,14 +256,13 @@ export function MobileHome({
           </div>
           {pinned.length ? (
             <div className="home-shortcuts" data-count={pinned.length}>
-              {pinned.map((item) => {
-                const meta = homeShortcut(item.asset.slug)!,
-                  Icon = meta.icon;
+              {pinned.map(({ asset, nav: meta, library }) => {
+                const Icon = meta.icon;
                 return (
-                  <Link to={meta.path} key={item.id} className="home-shortcut">
+                  <Link to={meta.path} key={meta.path} className="home-shortcut">
                     <span
                       className="home-shortcut-icon"
-                      data-slug={item.asset.slug}
+                      data-slug={library ? meta.path.slice(1) : asset.slug}
                     >
                       <Icon size={20} aria-hidden="true" />
                     </span>
@@ -468,45 +467,43 @@ export function MobileHome({
             </SheetDescription>
           </SheetHeader>
           <div className="home-shortcut-editor home-sheet-scroll">
-            {shortcuts.pinned.map((item, index) => (
-              <div key={item.id} className="home-pin-row">
+            {pinned.map(({ asset, nav, library }, index) => (
+              <div key={nav.path} className="home-pin-row">
                 <span>
-                  {homeShortcut(item.asset.slug)?.label || item.asset.name}
+                  {nav.label}
                 </span>
                 <MobileIconButton
-                  aria-label={`Move ${item.asset.name} up`}
+                  aria-label={`Move ${library ? nav.label : asset.name} up`}
                   disabled={index === 0}
-                  onClick={() => shortcuts.move(item.asset.slug, "up")}
+                  onClick={() => shortcuts.move(asset.slug, "up")}
                 >
                   <ArrowUp size={16} />
                 </MobileIconButton>
                 <MobileIconButton
-                  aria-label={`Move ${item.asset.name} down`}
-                  disabled={index === shortcuts.pinned.length - 1}
-                  onClick={() => shortcuts.move(item.asset.slug, "down")}
+                  aria-label={`Move ${library ? nav.label : asset.name} down`}
+                  disabled={index === pinned.length - 1}
+                  onClick={() => shortcuts.move(asset.slug, "down")}
                 >
                   <ArrowDown size={16} />
                 </MobileIconButton>
                 <MobileIconButton
-                  aria-label={`Unpin ${item.asset.name}`}
-                  onClick={() => shortcuts.unpin(item.asset.slug)}
+                  aria-label={`Unpin ${library ? nav.label : asset.name}`}
+                  onClick={() => shortcuts.unpin(asset.slug)}
                 >
                   <X size={16} />
                 </MobileIconButton>
               </div>
             ))}
             <p className="home-more-apps">More apps</p>
-            {shortcuts.available
-              .filter((item) => homeShortcut(item.asset.slug))
-              .map((item) => (
+            {available.map(({ asset, nav }) => (
                 <button
-                  key={item.id}
-                  disabled={shortcuts.pinned.length >= shortcuts.max}
+                  key={nav.path}
+                  disabled={pinned.length >= shortcuts.max}
                   className="home-pin-option"
-                  onClick={() => shortcuts.pin(item.asset.slug)}
+                  onClick={() => shortcuts.pin(asset.slug)}
                 >
                   <LayoutGrid size={16} />
-                  <span>{homeShortcut(item.asset.slug)?.label}</span>
+                  <span>{nav.label}</span>
                   <Plus size={16} />
                 </button>
               ))}
