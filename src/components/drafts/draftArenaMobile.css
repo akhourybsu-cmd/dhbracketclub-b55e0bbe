@@ -1,4 +1,4 @@
-/* Mobile uses one page scroller beneath the compact Arena HUD. Dialogs and
+/* Mobile uses one page scroller above the Arena dock. Dialogs and
    the standalone projector retain their own viewport and focus boundaries. */
 @media (max-width: 1023px) {
   .da-arena-shell #draft-arena-main {

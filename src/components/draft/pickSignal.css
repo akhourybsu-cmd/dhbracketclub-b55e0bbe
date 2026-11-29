@@ -1,7 +1,7 @@
 /* The signal occupies the title's two lines. The draft action, tabs, and board keep their positions. */
 .da-pick-signal-host { position: relative; min-inline-size: 0; min-block-size: 44px; }
 .da-pick-signal-host:has(> .da-pick-signal) > :is(h1,p) { opacity: 0; }
-:is(.da-pick-signal-host, .da-arena-brand-copy) > .da-pick-signal {
+:is(.da-pick-signal-host, .da-console-signal) > .da-pick-signal {
   position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; gap: 8px;
   min-width: 0; max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0;
   background: transparent; box-shadow: none; color: hsl(var(--foreground));
@@ -19,10 +19,8 @@
 .da-pick-signal .da-pick-signal-copy strong { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .da-pick-signal .da-pick-signal-copy small { color: hsl(var(--muted-foreground)); font-size: 10px; line-height: 1.4; letter-spacing: .025em; font-weight: 650; text-transform: none; }
 .da-pick-signal .da-pick-signal-copy strong { color: hsl(var(--foreground)); margin: 2px 0 0; font-size: clamp(15px, 2.5vw, 22px); line-height: 1.15; }
-.da-arena-brand-copy:has(> .da-pick-signal) { position: relative; flex: 1; }
-.da-arena-brand-copy:has(> .da-pick-signal) > p { visibility: hidden; }
-.da-arena-brand-copy > .da-pick-signal { pointer-events: none; }
-.da-arena-brand-copy .da-pick-signal strong { font-size: 14px; }
+.da-console-signal > .da-pick-signal { pointer-events: none; }
+.da-console-signal .da-pick-signal strong { font-size: 14px; }
 .da-pick-signal-host .da-pick-signal > button { display: grid; place-items: center; min-width: 44px; min-height: 44px; color: hsl(var(--muted-foreground)); }
 .da-pick-signal-host .da-pick-signal > button:hover { color: hsl(var(--foreground)); }
 .da-pick-lock { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }

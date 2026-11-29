@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
-  Archive, ArrowUpRight, BarChart3, BookOpen, Bookmark, Home,
+  Archive, ArrowUpRight, Info, BarChart3, BookOpen, Bookmark, Home,
   Menu, MonitorPlay, Palette, Plus, Radio, Swords, Trophy, LayoutGrid,
 } from 'lucide-react';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -9,6 +9,9 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
+import { openSeasonWelcome } from './seasonWelcomeBus';
+import { useCurrentSeason, formatSeasonChip } from '@/hooks/useDraftSeasons';
+import { getArenaFormat } from '@/lib/draft/arenaFormat';
 import { useFeatureFlag } from '@/hooks/useFeatureFlags';
 import { DraftArenaPaletteList } from './DraftArenaAppearance';
 
@@ -31,8 +34,9 @@ export function DraftArenaMenu() {
   const requestedTab = search.get('tab') ?? 'drafts';
   const activeTab = ['drafts', 'season', 'stats', 'commissioner'].includes(requestedTab) ? requestedTab : 'drafts';
   const isLiveMagazine = location.pathname.endsWith('/magazine') && search.get('live') === '1';
-  const isLive = location.pathname === '/drafts/live' || location.pathname.startsWith('/drafts/live/') || isLiveMagazine;
-  const isLineup = location.pathname === '/drafts/lineup' || location.pathname.startsWith('/drafts/lineup/');
+  const format = getArenaFormat(location.pathname, location.search);
+  const isLive = format === 'live';
+  const isLineup = format === 'lineup';
   const inDraftRoom = Boolean(params.draftId) && !location.pathname.startsWith('/drafts/seasons');
   useEffect(() => setOpen(false), [location.key]);
 
@@ -47,8 +51,8 @@ export function DraftArenaMenu() {
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <Button type="button" variant="ghost" size="icon"
-          className="da-hud-action h-11 w-11 shrink-0" aria-label="Draft Arena menu" title="Draft Arena menu">
-          <Menu className="h-[18px] w-[18px]" />
+          className="da-console-more" aria-label="Draft Arena menu" title="Draft Arena menu">
+          <Menu size={19} aria-hidden="true" /><span>More</span>
         </Button>
       </SheetTrigger>
       <SheetContent side="right" className="da-mode da-lounge da-appearance-panel da-arena-drawer">
@@ -79,6 +83,7 @@ export function DraftArenaMenu() {
                 );
               })}
             </nav>
+            {format === 'classic' && <SeasonGuide onOpen={() => setOpen(false)} />}
             {inDraftRoom && params.draftId && (
               <div className="da-arena-room-shortcuts">
                 <p className="da-arena-eyebrow">THIS DRAFT</p>
@@ -114,6 +119,15 @@ export function DraftArenaMenu() {
       </SheetContent>
     </Sheet>
   );
+}
+
+function SeasonGuide({ onOpen }: { onOpen: () => void }) {
+  const { season } = useCurrentSeason();
+  if (!season) return null;
+  const chip = formatSeasonChip(season);
+  return <button type="button" className="da-console-guide" onClick={() => { onOpen(); openSeasonWelcome(); }}>
+    <Info size={16} aria-hidden="true" />Season info{chip && <b>{chip}</b>}
+  </button>;
 }
 
 function LiveHostShortcut({ onNavigate }: { onNavigate: () => void }) {

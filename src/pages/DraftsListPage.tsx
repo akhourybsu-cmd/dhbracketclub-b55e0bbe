@@ -1485,10 +1485,12 @@ export default function DraftsListPage() {
   return (
     <div className="da-lobby da-ledger-page" data-testid="draft-arena-lobby">
       {activeTab === 'drafts' && <header className="da-lobby-hero">
-        <img src={draftEmblem} className="da-lobby-seal" alt="" width="56" height="56" />
+        <div className="da-lobby-deck" aria-hidden="true">
+          <span><img src={draftEmblem} alt="" width="72" height="72" /></span>
+        </div>
         <div className="da-lobby-hero-copy">
-          {nextTurn || season ? <p className="da-lobby-eyebrow">{nextTurn ? 'Your turn' : formatSeasonTitle(season)}</p> : null}
-          <h1>{nextTurn ? nextTurn.topic : 'Draft rooms'}</h1>
+          <p className="da-lobby-eyebrow">{nextTurn ? 'Draft Arena · Your turn' : season ? formatSeasonTitle(season) : 'Classic drafts'}</p>
+          <h1>{nextTurn ? nextTurn.topic : 'Draft Arena'}</h1>
         </div>
         <Link to={nextTurn ? `/drafts/${nextTurn.id}` : '/drafts/create'} className="da-lobby-enter da-cta btn-press">
           {nextTurn ? <><Play size={17} aria-hidden="true" /> Make your pick</> : <><Plus size={17} aria-hidden="true" /> Create draft</>}

@@ -14,7 +14,7 @@ import { useClub } from '@/contexts/ClubContext';
 import { AppDrawer } from '@/components/AppDrawer';
 import { NavDrawerProvider, useNavDrawer } from '@/contexts/NavDrawerContext';
 import { useClubAssets } from '@/hooks/useClubAssets';
-import { APP_NAV_SECTIONS, getRouteTitle, isGameShellRoute, isRouteActive, type AppNavSection } from '@/lib/appNavigation';
+import { APP_NAV_SECTIONS, getRouteTitle, isGameShellRoute, isRouteActive, type AppNavItem, type AppNavSection } from '@/lib/appNavigation';
 import { useMostUsedTabs } from '@/hooks/useMostUsedTabs';
 import { MobileAppHeader } from '@/components/mobile/MobileAppHeader';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -24,14 +24,32 @@ import { DHScoreSync } from '@/components/feats/DHScoreCard';
 import { KrisBirthdayGate } from '@/components/celebrations/KrisBirthdayGate';
 
 export function AppLayout({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  const { filterNavPaths } = useClubAssets();
+  const isNavAvailable = useCallback((path: string) => filterNavPaths([path]).length > 0, [filterNavPaths]);
+  const mobileNavItems = useMostUsedTabs(isNavAvailable);
+
+  // The Arena and its projector own their viewport. Keep league visits and DH
+  // Score tracking active even while the club's navigation is unmounted.
   return (
-    <NavDrawerProvider>
-      <AppLayoutInner>{children}</AppLayoutInner>
-    </NavDrawerProvider>
+    <>
+      <DHScoreSync />
+      {isRouteActive(pathname.toLowerCase(), '/drafts') ? children : (
+        <NavDrawerProvider>
+          <AppLayoutInner filterNavPaths={filterNavPaths} mobileNavItems={mobileNavItems}>
+            {children}
+          </AppLayoutInner>
+        </NavDrawerProvider>
+      )}
+    </>
   );
 }
 
-function AppLayoutInner({ children }: { children: ReactNode }) {
+function AppLayoutInner({ children, filterNavPaths, mobileNavItems }: {
+  children: ReactNode;
+  filterNavPaths: (paths: string[]) => string[];
+  mobileNavItems: AppNavItem[];
+}) {
   const location = useLocation();
   const desktop = useMediaQuery('(min-width: 1024px)');
   const { play } = useSoundEffect();
@@ -39,7 +57,6 @@ function AppLayoutInner({ children }: { children: ReactNode }) {
   const { club, membership, loading: clubLoading, isClubAdmin, isPlatformOwner, isAppAdmin } = useClub();
   const [unreadChatCount, setUnreadChatCount] = useState(0);
   const { open: drawerOpen, setOpen: setDrawerOpen } = useNavDrawer();
-  const { filterNavPaths } = useClubAssets();
   const lastFetchAtRef = useRef<number>(0);
 
   // Fetch unread chat count (throttled)
@@ -91,17 +108,9 @@ function AppLayoutInner({ children }: { children: ReactNode }) {
   useEffect(() => { fetchUnreadCount(); }, [location.pathname, fetchUnreadCount]);
 
   const isChatRoute = location.pathname.startsWith('/chat');
-  // The live-draft projector screen owns the whole display — no sidebar, no nav.
-  const isDraftKiosk = /^\/drafts\/[^/]+\/kiosk\/?$/.test(location.pathname);
-  const isDrafts = location.pathname.startsWith('/drafts') && !isDraftKiosk;
   const isForge = location.pathname.startsWith('/workouts');
-  // Draft Arena keeps its own gold HUD, but on desktop it now lives INSIDE the
-  // shared DH Club frame (global sidebar + notifications) instead of replacing
-  // the whole shell. Mobile behaviour is unchanged: full-bleed game shell.
-  // FORGE behaves like Draft Arena: own HUD, keeps the desktop DH frame.
-  const isGameShell = isGameShellRoute(location.pathname) || isDraftKiosk;
-  const isImmersiveShell = isGameShell && !isDrafts && !isForge;
-
+  const isGameShell = isGameShellRoute(location.pathname);
+  const isImmersiveShell = isGameShell && !isForge;
 
   // Mobile header is hidden inside game shells (they own the viewport) and in chat
   // (chat owns its own compact header, including a hamburger button).
@@ -109,12 +118,9 @@ function AppLayoutInner({ children }: { children: ReactNode }) {
   const showMobileBottomNav = !isGameShell;
   const isDashboard = location.pathname === '/dashboard';
   const mobileTitle = getRouteTitle(location.pathname);
-  const isNavAvailable = useCallback((path: string) => filterNavPaths([path]).length > 0, [filterNavPaths]);
-  const mobileNavItems = useMostUsedTabs(isNavAvailable);
 
   return (
     <div className="min-h-[100dvh] bg-background flex flex-col">
-      <DHScoreSync />
       {!isGameShell && !clubLoading && user && club && membership?.club_id === club.id && (
         <KrisBirthdayGate key={user.id} clubId={club.id} userId={user.id} />
       )}

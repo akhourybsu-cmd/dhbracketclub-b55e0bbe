@@ -63,16 +63,6 @@
   outline-offset: -3px;
 }
 .da-arena-main:has(> :is(.da-lobby, .da-room, .da-create-page)) { overflow: hidden; }
-.da-arena-shell .da-arena-hud { position: relative; flex: 0 0 auto; }
-.da-arena-hud-inner {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 64px;
-  width: min(100%, 1440px);
-  margin: 0 auto;
-  padding: 6px clamp(8px, 2vw, 28px);
-}
 .da-arena-shell .da-hud-action,
 .da-arena-drawer .da-hud-action {
   min-width: 44px;
@@ -80,63 +70,11 @@
   border: 1px solid hsl(var(--border) / .8);
   border-radius: 12px;
 }
-.da-arena-brand {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  min-height: 44px;
-}
-.da-arena-brand:focus-visible,
 .da-arena-shell button:focus-visible,
 .da-arena-shell a:focus-visible,
 .da-arena-drawer :is(button, a):focus-visible {
   outline: 2px solid hsl(var(--primary));
   outline-offset: 3px;
-}
-.da-arena-emblem {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  flex: 0 0 auto;
-  border: 1px solid;
-  border-radius: 11px;
-}
-.da-arena-emblem > img { width: 28px; height: 28px; object-fit: contain; }
-.da-arena-brand-copy { min-width: 0; line-height: 1.1; }
-.da-arena-shell .da-hud-title {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: -.045em;
-  line-height: 1.2;
-}
-.da-arena-brand-subtitle {
-  margin-top: 3px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: hsl(var(--muted-foreground));
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: .04em;
-}
-.da-arena-season-chip {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 13px;
-  border: 1px solid;
-  border-radius: 12px;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: .04em;
 }
 .da-arena-eyebrow {
   color: hsl(var(--primary));
@@ -393,13 +331,6 @@
 .da-pick-card { border: 1px solid hsl(var(--border)); border-radius: 14px; overflow: hidden; background: hsl(var(--card)); }
 
 @media (max-width: 640px) {
-  .da-arena-hud-inner { min-height: 56px; padding: 4px 8px; gap: 6px; }
-  .da-arena-brand { gap: 7px; }
-  .da-arena-emblem { width: 30px; height: 34px; border-radius: 9px; }
-  .da-arena-emblem > img { width: 24px; height: 24px; }
-  .da-arena-shell .da-hud-title { font-size: 15px; }
-  .da-arena-brand-subtitle { font-size: 8px; }
-  .da-arena-season-chip { padding: 0 9px; gap: 4px; }
   .da-arena-main { padding-top: 10px; padding-inline: 10px; }
   .da-room-topbar { gap: 8px; padding-bottom: 10px; }
   .da-room-identity h1 { font-size: 21px; }
@@ -411,7 +342,6 @@
   .da-image-dialog { padding: 14px; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
-  .da-arena-hud-inner { min-height: 52px; padding-block: 2px; }
   .da-arena-main { padding-top: 7px; }
   .da-room-topbar { padding-bottom: 7px; }
   .da-room-identity h1 { font-size: 19px; -webkit-line-clamp: 1; }
@@ -436,11 +366,34 @@
 
 /* League lobby: one fixed command area, one intentional room-list scroll. */
 .da-lobby-hero {
-  display: flex; align-items: center; gap: clamp(10px,1.7vw,22px);
-  flex: 0 0 auto; min-height: 92px; margin-bottom: 10px; padding: 8px 2px;
+  position: relative; isolation: isolate; overflow: hidden;
+  display: grid; grid-template-columns: minmax(0,1fr) clamp(80px,17%,190px); align-content: center;
+  gap: 10px; flex: 0 0 auto; margin-bottom: 12px; padding: clamp(14px,1.6vw,24px);
+  border: 1px solid hsl(var(--primary) / .27); border-inline-start: 3px solid hsl(var(--primary));
+  border-radius: 13px; background: linear-gradient(105deg,hsl(var(--primary) / .08),transparent 60%),hsl(var(--card));
 }
-.da-lobby-seal { flex: 0 0 auto; width: 56px; height: 56px; object-fit: contain; }
-.da-lobby-hero-copy { flex: 1; min-width: 0; }
+.da-lobby-hero-copy { min-width: 0; grid-column: 1; }
+.da-lobby-hero .da-lobby-enter { grid-column: 1; justify-self: start; }
+.da-lobby-deck {
+  position: absolute; inset: 0 0 0 auto; width: clamp(88px,20%,240px);
+  display: grid; place-items: center; pointer-events: none;
+  background: repeating-linear-gradient(125deg, transparent 0 9px, hsl(var(--primary) / .07) 9px 10px);
+  mask-image: linear-gradient(90deg,transparent,black 13%);
+}
+.da-lobby-deck :is(span,img),.da-lobby-deck::before,.da-lobby-deck::after { grid-area: 1 / 1; }
+.da-lobby-deck span,.da-lobby-deck::before,.da-lobby-deck::after {
+  content: ''; width: clamp(50px,6vw,80px); aspect-ratio: 5 / 7;
+  border: 1px solid hsl(var(--primary) / .54); border-radius: 6px;
+  background: hsl(var(--card)); box-shadow: 1px 4px 9px hsl(0 0% 0% / .19);
+}
+.da-lobby-deck::before { transform: translate(-24%,7%) rotate(-20deg); }
+.da-lobby-deck::after { transform: translate(-9%,1%) rotate(-6deg); }
+.da-lobby-deck span {
+  z-index: 1; display: grid; place-items: center; transform: translate(11%,-2%) rotate(10deg);
+  outline: 1px solid hsl(var(--primary) / .26); outline-offset: -5px;
+  background: linear-gradient(150deg,hsl(var(--primary) / .18),transparent 65%),hsl(var(--card));
+}
+.da-lobby-deck img { width: 86%; height: auto; }
 .da-lobby-eyebrow { color: hsl(var(--primary)); font-size: 10px; font-weight: 800; letter-spacing: .13em; line-height: 1.4; text-transform: uppercase; }
 .da-lobby-hero h1 {
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
@@ -534,8 +487,7 @@
   .da-lobby-status-filters { flex: 0 0 100%; }
 }
 @media (max-width: 640px) {
-  .da-lobby-hero { min-height: 64px; margin-bottom: 6px; gap: 8px; }
-  .da-lobby-seal { width: 36px; height: 36px; }
+  .da-lobby-hero { margin-bottom: 8px; gap: 8px; }
   .da-lobby-hero h1 { font-size: 20px; }
   .da-lobby-enter { padding: 8px 10px; gap: 5px; font-size: 11px; }
   .da-lobby-enter > svg:last-child { display: none; }
@@ -554,9 +506,8 @@
   .da-career-summary article > b { font-size: 23px; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
-  .da-lobby-hero { min-height: 58px; padding-block: 4px; margin-bottom: 6px; }
+  .da-lobby-hero { padding-block: 8px; margin-bottom: 6px; }
   .da-lobby-hero h1 { font-size: 22px; }
-  .da-lobby-seal { width: 38px; height: 38px; }
   .da-lobby .da-lobby-nav { margin-bottom: 6px; }
   .da-lobby-nav > [role="tablist"] { min-height: 48px; padding: 2px; }
   .da-lobby-room-tools { flex-wrap: nowrap; margin-bottom: 5px; }
@@ -596,14 +547,10 @@ html[data-da-short-viewport="true"] .da-create-stage { flex: 0 0 auto; height: a
 .da-arena-dialog,
 .da-pk { overflow-wrap: anywhere; }
 .da-arena-main,
-.da-arena-hud-inner,
 .da-lobby-panel,
 .da-room-topbar,
 .da-room-panel,
 .da-create-stage { min-width: 0; }
-.da-arena-brand-copy .da-hud-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.da-arena-season-chip { flex: 0 0 auto; max-width: min(23vw, 112px); overflow: hidden; white-space: nowrap; }
-.da-arena-season-chip > svg,
 .da-arena-shell .da-hud-action > svg,
 .da-arena-drawer .da-hud-action > svg { flex: 0 0 auto; }
 .da-lobby-hero-copy > .da-lobby-eyebrow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -691,7 +638,6 @@ html[data-da-short-viewport="true"] .da-create-stage { flex: 0 0 auto; height: a
 }
 .da-live-arena .da-arena-architecture::before { background-size: 110px 110px; opacity: .55; }
 .da-live-arena .da-arena-architecture > i { border-color: hsl(202 75% 60% / .12); border-radius: 0; transform: rotate(31deg); }
-.da-live-hud { background: hsl(var(--background) / .85); }
 .da-live-badge { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: 0 0 auto; min-height: 28px; padding: 4px 9px; border: 1px solid hsl(0 72% 57% / .45); border-radius: 7px; background: hsl(0 72% 57% / .09); color: hsl(0 72% 68%); font-size: 9px; font-weight: 900; letter-spacing: .12em; }
 .light .da-live-badge { color: hsl(0 70% 40%); }
 .da-arena-main:has(> .da-live-hub) { overflow: hidden; }
@@ -829,8 +775,6 @@ html[data-da-short-viewport="true"] .da-create-stage { flex: 0 0 auto; height: a
   .da-greenroom-hero > p:last-child { display: none; }
 }
 
-.da-live-hud-badge { display: flex; align-items: center; justify-content: center; gap: 6px; flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: 0 11px; border: 1px solid hsl(0 72% 57% / .45); border-radius: 11px; background: hsl(0 72% 57% / .075); color: hsl(var(--foreground)); font-size: 10px; font-weight: 900; letter-spacing: .09em; }
-.da-live-hud-badge > svg { color: hsl(0 72% 57%); }
 .da-live-hub-command { align-items: stretch; }
 .da-live-hub-hero { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 13px; isolation: isolate; }
 .da-live-hub-copy { min-width: 0; }

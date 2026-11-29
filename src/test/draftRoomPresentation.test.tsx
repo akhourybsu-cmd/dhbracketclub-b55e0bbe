@@ -65,14 +65,14 @@ describe('Draft room presentation receipts', () => {
 
   it('uses the HUD for a scrolled title and moves the same announcement back without changing focus, scroll or timeout', () => {
     const room = (show: boolean) => <div className="da-arena-shell">
-      <header><a href="/drafts" aria-label="Draft Arena lobby"><div className="da-arena-brand-copy"><p>Draft Arena</p></div></a><button>Menu</button></header>
+      <aside><div className="da-console-signal" /><button>Menu</button></aside>
       <main className="da-arena-main"><div className="da-pick-signal-host"><h1>Film draft</h1>
         <PickAnnouncement pick={show ? pick : null} />
       </div></main>
     </div>;
     const { rerender, container } = render(room(false));
     const title = container.querySelector<HTMLElement>('.da-pick-signal-host')!;
-    const hud = container.querySelector<HTMLElement>('.da-arena-brand-copy')!;
+    const hud = container.querySelector<HTMLElement>('.da-console-signal')!;
     const main = screen.getByRole('main');
     const menu = screen.getByRole('button', { name: 'Menu' });
     vi.spyOn(main, 'getBoundingClientRect').mockReturnValue({ top: 56, bottom: 568 } as DOMRect);

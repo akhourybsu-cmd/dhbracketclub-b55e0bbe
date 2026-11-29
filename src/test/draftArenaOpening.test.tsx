@@ -19,6 +19,20 @@ function Lobby() {
 }
 
 describe('Draft Arena entrance', () => {
+  it.each([
+    ['/drafts/my-room', 'Classic'],
+    ['/drafts/lineup/my-room', 'Lineup'],
+    ['/drafts/my-room/magazine?live=1', 'LIVE'],
+  ])('keeps the correct format selected inside %s', (path, label) => {
+    render(<MemoryRouter initialEntries={[path]}><DraftFormatSelector /></MemoryRouter>);
+    expect(screen.getByRole('link', { name: label })).toHaveAttribute('aria-current', 'location');
+    expect(document.querySelectorAll('[aria-current]')).toHaveLength(1);
+  });
+
+  it('leaves the format selector clear when viewing season records', () => {
+    render(<MemoryRouter initialEntries={['/drafts?tab=season']}><DraftFormatSelector /></MemoryRouter>);
+    expect(document.querySelector('[aria-current]')).toBeNull();
+  });
   it('lets a member enter another format during the opening without a modal or focus trap', () => {
     render(<MemoryRouter initialEntries={['/drafts']}><Lobby /></MemoryRouter>);
     expect(screen.getByLabelText('Opening')).toHaveTextContent('true');

@@ -1,150 +1,55 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate, useParams, Link } from 'react-router-dom';
-import { ArrowLeft, Info, LayoutGrid, Radio } from 'lucide-react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, ChartNoAxesColumnIncreasing, LogOut, Trophy } from 'lucide-react';
 import draftEmblem from '@/assets/draft-emblem.webp';
-import { useCurrentSeason, formatSeasonChip } from '@/hooks/useDraftSeasons';
+import { getArenaFormat } from '@/lib/draft/arenaFormat';
 import { DraftArenaExitDialog } from './DraftArenaExitDialog';
-import { openSeasonWelcome } from './seasonWelcomeBus';
-import { Button } from '@/components/ui/button';
 import { DraftArenaMenu } from './DraftArenaMenu';
+import { DraftFormatSelector } from './DraftFormatSelector';
 
-
-/**
- * Sticky in-game HUD for the Draft Arena standalone shell.
- * Replaces the DH Club page header while inside /drafts/*.
- * Mirrors the Pick'em / Nexus / RuneDelve HUD pattern (gold + charcoal skin).
- */
 export function DraftArenaHUD() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { draftId } = useParams<{ draftId?: string }>();
-  const { season } = useCurrentSeason();
+  const { draftId } = useParams();
   const [exitOpen, setExitOpen] = useState(false);
   useEffect(() => setExitOpen(false), [location.key]);
 
-  const path = location.pathname;
-  const isHub = path === '/drafts';
-  const isLiveHub = path === '/drafts/live';
-  const isLineupHub = path === '/drafts/lineup';
-  const isLineup = isLineupHub || path.startsWith('/drafts/lineup/');
-  const isLiveMagazine = path.endsWith('/magazine') && new URLSearchParams(location.search).get('live') === '1';
-  const isLive = isLiveHub || path.startsWith('/drafts/live/') || isLiveMagazine;
+  const path = location.pathname.replace(/\/$/, '');
+  const format = getArenaFormat(path, location.search);
+  const lobby = format === 'classic' ? '/drafts' : '/drafts/' + format;
+  const isRoot = path === '/drafts';
+  const magazine = !!draftId && path.endsWith('/magazine');
+  const isArchiveDetail = path.startsWith('/drafts/seasons/');
+  const backTo = magazine ? (format === 'live' ? '/drafts/live/' : '/drafts/') + encodeURIComponent(draftId)
+    : isArchiveDetail ? '/drafts/seasons' : path === lobby ? '/drafts' : lobby;
+  const backLabel = isRoot ? 'Exit Draft Arena'
+    : magazine ? (format === 'live' ? 'Back to live room' : 'Back to draft room')
+    : isArchiveDetail ? 'Back to season archives'
+    : backTo === '/drafts/live' ? 'Back to LIVE arena'
+    : backTo === '/drafts/lineup' ? 'Back to Lineup Drafts' : 'Back to Draft Arena';
+  const tab = new URLSearchParams(location.search).get('tab');
+  const BackIcon = isRoot ? LogOut : ArrowLeft;
 
-  // Contextual subtitle per route
-  const subtitle = (() => {
-    if (isLineupHub) return 'Lineup Drafts';
-    if (path === '/drafts/lineup/create') return 'Create lineup';
-    if (isLineup) return 'Draft room';
-    if (isLiveHub) return 'Event lobby';
-    if (path === '/drafts/live/create') return 'Host a live event';
-    if (isLiveMagazine) return 'Event magazine';
-    if (isLive) return 'Event room';
-    if (path === '/drafts') return 'League lobby';
-    if (path === '/drafts/create') return 'Create a draft';
-    if (path === '/drafts/seasons') return 'Season archives';
-    if (path.startsWith('/drafts/seasons/')) return 'Season recap';
-    if (path.endsWith('/magazine')) return 'Draft magazine';
-    if (path.startsWith('/drafts/')) return 'Draft room';
-    return 'Draft Arena';
-  })();
-
-  // Season chip — short tag (e.g. "S4")
-  const seasonChip = formatSeasonChip(season);
-
-  const handleBack = () => {
-    if (isLineup && !isLineupHub) {
-      navigate('/drafts/lineup');
-    } else if (isLiveMagazine && draftId) {
-      navigate(`/drafts/live/${encodeURIComponent(draftId)}`);
-    } else if (isLive && !isLiveHub) {
-      navigate('/drafts/live');
-    } else if (isHub) {
-      setExitOpen(true);
-    } else {
-      navigate('/drafts');
-    }
-  };
-
-  return (
-    <>
-      <header
-        className={`da-hud da-arena-hud z-40 w-full border-b${isLive ? ' da-live-hud' : ''}`}
-        data-da-live={isLive || undefined}
-        style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
-      >
-        <div className="da-arena-hud-inner">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={handleBack}
-            aria-label={isLineup && !isLineupHub ? 'Back to Lineup Drafts' : isLiveMagazine ? 'Back to live room' : isLive && !isLiveHub ? 'Back to LIVE arena' : isHub ? 'Exit Draft Arena' : 'Back to Draft Arena'}
-            className="da-hud-action w-11 h-11 shrink-0 btn-press"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </Button>
-
-          <Link to={isLineup ? '/drafts/lineup' : isLive ? '/drafts/live' : '/drafts'} className="da-arena-brand" aria-label={isLineup ? 'Lineup Drafts lobby' : isLive ? 'Draft Arena LIVE lobby' : 'Draft Arena lobby'}>
-            <span className="da-hud-emblem da-arena-emblem">
-              <img
-                src={draftEmblem}
-                alt=""
-                width={28}
-                height={28}
-                draggable={false}
-                className="da-hud-emblem-img"
-              />
-            </span>
-            <div className="da-arena-brand-copy">
-              <p className="da-hud-title">
-                Draft Arena
-              </p>
-              <p className="da-arena-brand-subtitle">
-                {subtitle}
-              </p>
-            </div>
-          </Link>
-
-          {isLive && <Link to="/drafts/live" className="da-hud-chip da-live-hud-badge shrink-0" aria-label="LIVE arena"><Radio className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /><span>LIVE</span></Link>}
-          {isLineup && <Link to="/drafts/lineup" className="da-hud-chip da-arena-lineup-chip shrink-0" aria-label="Lineup Drafts"><LayoutGrid className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /><span>Lineup</span></Link>}
-
-          {!isLive && !isLineup && seasonChip && (
-            <button
-              type="button"
-              onClick={openSeasonWelcome}
-              aria-label={`Season info — ${seasonChip}`}
-              title={`Season info — ${seasonChip}`}
-              className="da-hud-chip da-arena-season-chip max-w-[min(23vw,9rem)] shrink-0"
-            >
-              <Info className="w-3.5 h-3.5 shrink-0 opacity-80" aria-hidden="true" />
-              <span className="min-w-0 truncate">{seasonChip}</span>
-            </button>
-          )}
-
-          {!isLive && !isLineup && !seasonChip && season && (
-            <button
-              type="button"
-              onClick={openSeasonWelcome}
-              aria-label="Season info"
-              className="da-hud-action w-11 h-11 rounded-xl flex items-center justify-center btn-press"
-            >
-              <Info className="w-4 h-4" />
-            </button>
-          )}
-
-          <DraftArenaMenu />
-
-        </div>
-      </header>
-
-      <DraftArenaExitDialog
-        open={exitOpen}
-        onOpenChange={setExitOpen}
-        onConfirm={() => {
-          setExitOpen(false);
-          navigate('/compete', { replace: true });
-        }}
-      />
-    </>
-  );
+  return <>
+    <aside className="da-arena-console" aria-label="Draft Arena controls">
+      <Link className="da-console-brand" to={lobby}
+        aria-label={format === 'lineup' ? 'Lineup Drafts lobby' : format === 'live' ? 'Draft Arena LIVE lobby' : 'Draft Arena lobby'}>
+        <img src={draftEmblem} alt="" width="48" height="48" draggable={false} />
+        <span>Draft<b>Arena</b></span>
+      </Link>
+      <DraftFormatSelector />
+      <nav className="da-console-records" aria-label="Season and career">
+        <Link to="/drafts?tab=season" aria-current={isRoot && tab === 'season' ? 'page' : undefined}><Trophy aria-hidden="true" />Season</Link>
+        <Link to="/drafts?tab=stats" aria-current={isRoot && tab === 'stats' ? 'page' : undefined}><ChartNoAxesColumnIncreasing aria-hidden="true" />Career stats</Link>
+      </nav>
+      <button type="button" className="da-console-back" aria-label={backLabel} title={backLabel}
+        onClick={() => isRoot ? setExitOpen(true) : navigate(backTo)}>
+        <BackIcon aria-hidden="true" /><span>{isRoot ? 'Exit' : 'Back'}</span>
+      </button>
+      <DraftArenaMenu />
+      <div className="da-console-signal" aria-hidden="true" />
+    </aside>
+    <DraftArenaExitDialog open={exitOpen} onOpenChange={setExitOpen}
+      onConfirm={() => { setExitOpen(false); navigate('/compete', { replace: true }); }} />
+  </>;
 }

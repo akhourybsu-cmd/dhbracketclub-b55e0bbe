@@ -26,13 +26,13 @@ export function PickAnnouncement({ pick, onHide }: { pick: DraftPickSignal | nul
   useLayoutEffect(() => {
     const title = announcement.current?.closest<HTMLElement>('.da-pick-signal-host');
     const main = title?.closest<HTMLElement>('.da-arena-main');
-    const brand = main?.closest('.da-arena-shell')?.querySelector<HTMLElement>('.da-arena-brand-copy');
-    if (!visible || !title || !main || !brand) { setHud(null); return; }
+    const signalSlot = main?.closest('.da-arena-shell')?.querySelector<HTMLElement>('.da-console-signal');
+    if (!visible || !title || !main || !signalSlot) { setHud(null); return; }
     const place = () => {
       const label = title.getBoundingClientRect();
       const viewport = main.getBoundingClientRect();
       // Keep the complete receipt readable while someone scrolls the page under the HUD.
-      setHud(label.top < viewport.top - 1 || label.bottom > viewport.bottom + 1 ? brand : null);
+      setHud(label.top < viewport.top - 1 || label.bottom > viewport.bottom + 1 ? signalSlot : null);
     };
     place();
     main.addEventListener('scroll', place, { capture: true, passive: true });

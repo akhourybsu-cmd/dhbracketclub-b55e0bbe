@@ -155,7 +155,15 @@ async function fit(page, label, selector = ".da-shell", { allowDocumentScroll = 
     if (!options.allowDocumentScroll && document.documentElement.scrollHeight > innerHeight + 2) failures.push("Document scrolls instead of arena content");
     const rect = root.getBoundingClientRect();
     if (rect.left < -2 || rect.right > innerWidth + 2) failures.push("Arena escapes viewport width");
-    const controls = root.querySelectorAll(".da-hud-action,.da-hud-chip,.da-room-tabs [role=tab],.da-cta,.dl-cta,.da-room-command,.da-kiosk-btn");
+    if (root.matches('.da-arena-shell')) {
+      const dock = root.querySelector('.da-arena-console')?.getBoundingClientRect();
+      const stage = root.querySelector('.da-arena-main')?.getBoundingClientRect();
+      if (!dock || !stage) failures.push("Arena navigation or draft content is missing");
+      else if (dock.height > 0 && matchMedia('(max-width: 1023px)').matches) {
+        if (Math.abs(dock.bottom - rect.bottom) > 2 || stage.bottom > dock.top + 2) failures.push("The mobile dock covers the draft");
+      } else if (dock.height > 0 && stage.left < dock.right - 2) failures.push("The desktop rail covers the draft");
+    }
+    const controls = root.querySelectorAll(".da-arena-console :is(button,a),.da-hud-action,.da-room-tabs [role=tab],.da-cta,.dl-cta,.da-room-command,.da-kiosk-btn");
     for (const node of controls) {
       if (!(node instanceof HTMLElement) || node.closest('[aria-hidden="true"],[hidden]')) continue;
       const style = getComputedStyle(node), bounds = node.getBoundingClientRect();
@@ -203,7 +211,7 @@ async function interactiveAudit(page, label, selector = ".da-shell") {
         if (/(auto|scroll|hidden|clip)/.test(clipping.overflowY)) { top = Math.max(top, bounds.top); bottom = Math.min(bottom, bounds.bottom); }
       }
       const complete = box.left >= left - 1 && box.right <= right + 1 && box.top >= top - 1 && box.bottom <= bottom + 1;
-      const anchor = node.closest('.da-hud,.da-kiosk-bar,.da-room-topbar,.da-room-tabs,.da-lobby-nav [role="tablist"],.da-pk-top,.da-pk-clock,.da-create-actions,.da-create-steps');
+      const anchor = node.closest('.da-arena-console,.da-kiosk-bar,.da-room-topbar,.da-room-tabs,.da-lobby-nav [role="tablist"],.da-pk-top,.da-pk-clock,.da-create-actions,.da-create-steps');
       const main = node.closest('.da-arena-main');
       const pageContent = main && /auto|scroll/.test(getComputedStyle(main).overflowY)
         && !node.closest('[role="dialog"],[aria-modal="true"]');
@@ -1707,7 +1715,7 @@ async function mobileScrollJourney(width, height, theme) {
       panel: document.querySelector('.da-room-panel').getBoundingClientRect().top,
       status: (() => { const strip = document.querySelector('.da-room-panel .dl-status');
         return strip && strip.getBoundingClientRect().height > 0 ? strip.getBoundingClientRect().top : null; })(),
-      hud: document.querySelector('.da-hud').getBoundingClientRect().top }));
+      hud: document.querySelector('.da-arena-console').getBoundingClientRect().top }));
     const before = await snapshot();
     // Chromium uses real touch input; mobile WebKit uses keyboard scrolling
     // on its actual owner because the automation API has no wheel/touch path.
@@ -1722,7 +1730,7 @@ async function mobileScrollJourney(width, height, theme) {
         `Board status moves with picks: ${JSON.stringify({ before, after })}`);
       report.checks.push({ label: `${label}-board-status-scrolls-with-picks`, ok: true });
     }
-    assert.ok(Math.abs(after.hud - before.hud) < 1, 'Only the compact game HUD remains fixed');
+    assert.ok(Math.abs(after.hud - before.hud) < 1, 'The Arena dock stays fixed while the room scrolls');
     report.checks.push({ label: `${label}-${view}-title-tabs-and-picks-scroll-together`, ok: true,
       input: browserName === 'webkit' ? 'keyboard-mobile-rendering' : width < 768 ? 'native-touch' : 'wheel', before, after });
   };
