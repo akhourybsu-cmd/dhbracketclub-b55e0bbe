@@ -1,0 +1,215 @@
+.bw-cartridge .bw-screen,
+.bw-screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  background: #10272f;
+  color: #eef0ca;
+  font:
+    500 14px/1.27 'DM Sans',
+    system-ui,
+    sans-serif;
+  text-align: left;
+  isolation: isolate;
+}
+.bw-screen *,
+.bw-screen *::before,
+.bw-screen *::after {
+  box-sizing: border-box;
+}
+.bw-screen [hidden] {
+  display: none !important;
+}
+.bw-world {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.bw-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: #10272f;
+}
+.bw-hud {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #112b31ed;
+  color: #e1e9c8;
+  padding: 3px 9px 5px;
+  font:
+    bold clamp(10px, 1.65vmin, 14px)/1.1 ui-monospace,
+    monospace;
+  font-variant-numeric: tabular-nums;
+}
+.bw-hud span:first-child {
+  color: #f5bfaa;
+}
+.bw-hud b {
+  color: #f6d78d;
+}
+.bw-track {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #344c50;
+}
+.bw-track i {
+  display: block;
+  height: 100%;
+  background: #94e0c5;
+}
+.bw-hint {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  white-space: nowrap;
+  background: #152c32ed;
+  color: #f3d396;
+  font:
+    bold 11px/1.25 ui-monospace,
+    monospace;
+}
+.bw-hint:empty {
+  display: none;
+}
+.bw-menu {
+  position: absolute;
+  inset: 6px;
+  padding: clamp(9px, 2vmin, 17px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #10272ff5;
+  border: 1px solid #728879;
+  scrollbar-width: thin;
+  scrollbar-color: #637b71 #1b3439;
+  z-index: 2;
+}
+.bw-screen[data-scene='title'] .bw-menu {
+  left: auto;
+  right: 2%;
+  width: min(62%, 390px);
+  background: #122b32f2;
+}
+.bw-menu h2 {
+  margin: 0 0 3px;
+  font:
+    800 clamp(21px, 4.6vmin, 39px)/1 'Barlow Condensed',
+    'Arial Narrow',
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.04em;
+  color: #f5db99;
+}
+.bw-menu p {
+  margin: 4px 0 8px;
+}
+.bw-menu .bw-sub {
+  color: #d1dfcd;
+  font-size: clamp(11px, 1.8vmin, 14px);
+}
+.bw-menu .bw-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid #55716a;
+  border-left: 3px solid #53726b;
+  border-radius: 3px;
+  margin: 4px 0;
+  padding: 6px 9px;
+  min-height: 34px;
+  color: #ecedcf;
+  background: #203e40;
+  cursor: pointer;
+  line-height: 1.2;
+}
+.bw-option strong {
+  font-size: clamp(13px, 2vmin, 17px);
+}
+.bw-option span,
+.bw-notes {
+  font-size: clamp(11px, 1.9vmin, 14px);
+  color: #ceded0;
+}
+.bw-menu .bw-option[data-active='true'],
+.bw-menu .bw-option:focus-visible {
+  border-color: #ecd096;
+  background: #364c44;
+}
+.bw-tag {
+  font:
+    700 10px/1.2 ui-monospace,
+    monospace;
+  letter-spacing: 0.07em;
+  color: #ade5cc;
+}
+.bw-menu .bw-notice {
+  color: #ffdc93;
+}
+.bw-stand {
+  border-bottom: 1px solid #3c5755;
+  padding: 3px 0 7px;
+  font-size: 13px;
+}
+@media (orientation: portrait) {
+  .bw-screen[data-scene='title'] .bw-menu {
+    width: 75%;
+  }
+}
+@media (max-height: 450px) and (orientation: landscape) {
+  .bw-menu {
+    padding: 6px 10px;
+  }
+  .bw-menu .bw-option {
+    min-height: 30px;
+    padding: 4px 7px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bw-cartridge *,
+  .bw-screen * {
+    scroll-behavior: auto;
+  }
+}
+
+.bw-cartridge .bw-screen {
+  width: auto;
+  align-self: stretch;
+}
+
+@media (orientation: portrait) {
+  .bw-screen[data-scene='title'] .bw-world {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 47%;
+  }
+  .bw-screen[data-scene='title'] .bw-canvas {
+    object-fit: cover;
+  }
+  .bw-screen[data-scene='title'] .bw-menu {
+    inset: 45% 2% 2%;
+    width: auto;
+  }
+}

@@ -1,3 +1,5 @@
+import { handleBellwake } from './bellwake.ts';
+import { BELL_RULES } from '../_shared/arcade/bellwake/replay.js';
 import type { ArcadeScope, ArcadeSummary, ArcadeRunSession, ArcadeVerifiedResult } from '../_shared/arcade/contracts.ts';
 import { arcadeValidators, chainShotValidator } from '../_shared/arcade/validators.ts';
 import { CHAIN_BATCH_LIMIT, type ChainSession } from '../_shared/arcade/chainContracts.ts';
@@ -21,7 +23,7 @@ const cors = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Expose-Headers': 'X-DH-Arcade-Rulesets',
-  'X-DH-Arcade-Rulesets': [...arcadeValidators, chainShotValidator].map(rule => rule.version).join(', '),
+  'X-DH-Arcade-Rulesets': [...arcadeValidators.map(rule => rule.version), chainShotValidator.version, BELL_RULES].join(', '),
   'Cache-Control': 'no-store',
 };
 const MAX_BODY = 128 * 1024;
@@ -212,8 +214,11 @@ export async function handleArcadeRequest(req: Request, service: ArcadeService):
     };
     const validator = arcadeValidators.find(rule => rule.key === scope.gameKey && rule.version === scope.rulesetVersion);
     const isChain = scope.gameKey === chainShotValidator.key && scope.rulesetVersion === chainShotValidator.version;
-    if (!isChain && !validator) throw new ArcadeFailure('unsupported_rules', 400, 'This ruleset is unavailable. Reopen the cartridge.');
+    const isBellwake = scope.gameKey === 'bellwake' && scope.rulesetVersion === BELL_RULES;
+    if (!isBellwake && !isChain && !validator) throw new ArcadeFailure('unsupported_rules', 400, 'This ruleset is unavailable. Reopen the cartridge.');
     const actor = await service.authenticate(token);
+    if (isBellwake) return reply(await handleBellwake(scope.clubId, body, actor,
+      (code, status, detail, retry) => new ArcadeFailure(code, status, detail, retry)));
     if (isChain) return reply(await chainRequest(scope, body, actor));
     if (!validator) throw invalid();
     const scopeArgs = { p_club_id: scope.clubId, p_game_key: scope.gameKey, p_ruleset_version: scope.rulesetVersion };

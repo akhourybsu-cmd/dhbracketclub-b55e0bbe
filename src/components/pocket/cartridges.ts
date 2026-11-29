@@ -1,12 +1,17 @@
+import { BELLWAKE } from '@/lib/arcade/bellwakeDefinition';
 import type { ComponentType } from 'react';
 import { CHAIN_RATTLE } from '@/lib/arcade/chainRattleDefinition';
 import { RIFTWATCH } from '@/lib/arcade/riftwatchDefinition';
 
+export type PocketMovementControl = 'dpad' | 'joystick';
+
 export interface PocketGameProps {
+  movementControl?: PocketMovementControl;
   onExitPocketGame: () => void;
 }
 
 export interface PocketCartridge {
+  movementControl?: PocketMovementControl;
   id: string;
   assetSlug: string;
   title: string;
@@ -51,6 +56,16 @@ export const POCKET_CARTRIDGES: readonly PocketCartridge[] = [
     edition: 'Camera Two',
     labelArtwork: '/games/dead-air/cover.webp',
     load: () => import('@/games/dead-air/DeadAirPocket'),
+  },
+  {
+    id: BELLWAKE.key,
+    assetSlug: BELLWAKE.key,
+    title: BELLWAKE.name,
+    edition: 'The Drowned Parish',
+    labelArtwork: BELLWAKE.thumbnailAsset,
+    movementControl: 'joystick',
+    arcade: BELLWAKE,
+    load: () => import('@/games/bellwake/BellwakePocket'),
   },
   {
     id: CHAIN_RATTLE.key,

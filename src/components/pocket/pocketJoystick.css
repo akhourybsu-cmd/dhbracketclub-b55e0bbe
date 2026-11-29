@@ -1,0 +1,46 @@
+.pocket-joystick {
+  --pocket-stick-size: clamp(92px, 23vmin, 130px);
+  width: var(--pocket-stick-size);
+  height: var(--pocket-stick-size);
+  flex: none;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 2px solid #172a28;
+  border-radius: 50%;
+  background: radial-gradient(circle, #41544b 0 47%, #30443e 48% 67%, #1b2c29 68%);
+  box-shadow:
+    inset 0 4px 8px #101d1b,
+    0 1px #8c9d89;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pocket-joystick-cap {
+  width: 46%;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  border: 2px solid #35473e;
+  border-radius: 50%;
+  background: radial-gradient(circle at 42% 35%, #93a18a, #788a75 37%, #4b5e50 72%);
+  box-shadow:
+    inset 0 2px 1px #bac3a5,
+    inset 0 -3px 4px #374a40,
+    0 4px 5px #111e19;
+  pointer-events: none;
+}
+@media (orientation: landscape) and (min-width: 540px) {
+  .mm-control-deck .pocket-joystick {
+    left: max(calc((var(--mm-grip) - var(--pocket-stick-size)) / 2), env(safe-area-inset-left));
+    bottom: 32%;
+  }
+}
+@media (forced-colors: active) {
+  .pocket-joystick {
+    border-color: ButtonText;
+  }
+  .pocket-joystick-cap {
+    background: Highlight;
+    border-color: ButtonText;
+  }
+}
