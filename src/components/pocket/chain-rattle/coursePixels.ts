@@ -51,9 +51,19 @@ const hard = ['#919287', '#9b9d90', '#aaa896', '#b9b6a0'];
 const water = ['#346e74', '#39777a', '#448583', '#6da29a'];
 const rgb = (hex: string) => Number.parseInt(hex.slice(1), 16);
 
-export function paintGround(g: Brush, hole: ChainHole) {
-  const w = FIELD_WIDTH,
-    h = FIELD_HEIGHT;
+export interface GroundWindow extends ChainPoint {
+  width: number;
+  height: number;
+}
+export function paintGround(
+  g: Brush,
+  hole: ChainHole,
+  region: GroundWindow = { x: 0, y: 0, width: FIELD_WIDTH, height: FIELD_HEIGHT },
+) {
+  const w = region.width,
+    h = region.height;
+  const worldWidth = hole.width ?? FIELD_WIDTH,
+    worldHeight = hole.height ?? FIELD_HEIGHT;
   const pixels = g.createImageData(w, h);
   const cells = new Uint8Array(w * h);
   const colors = [
@@ -68,9 +78,11 @@ export function paintGround(g: Brush, hole: ChainHole) {
   const vx = to.x - from.x,
     vy = to.y - from.y,
     length = Math.hypot(vx, vy) || 1;
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const i = y * w + x;
+  for (let row = 0; row < h; row++)
+    for (let column = 0; column < w; column++) {
+      const i = row * w + column;
+      const x = region.x + column,
+        y = region.y + row;
       const s = surfaceCodes[surfaceAt(hole, { x, y })];
       cells[i] = s;
       const stripe = Math.floor((x + y * 0.6) / 11) % 2;
@@ -87,7 +99,8 @@ export function paintGround(g: Brush, hole: ChainHole) {
         if (n % 147 === 0) shade = 3;
       } else if (s === 3) {
         shade = 1 + Number((y * 5 + Math.floor(x / 11)) % 13 < 2);
-        if (i >= w && cells[i - w] !== s) shade = 3;
+        const above = row > 0 ? cells[i - w] : surfaceCodes[surfaceAt(hole, { x, y: y - 1 })];
+        if (above !== s) shade = 3;
       } else if (s === 2) {
         shade = 1 + Number((x + 2 * y + Math.floor(y / 9) * 7) % 23 < 2);
         if (n % 23 < 3) shade = 3;
@@ -103,16 +116,26 @@ export function paintGround(g: Brush, hole: ChainHole) {
       pixels.data[offset + 3] = 255;
     }
   g.putImageData(pixels, 0, 0);
+  g.save();
+  g.translate(-region.x, -region.y);
   // Stakes live outside the playable two-pixel inset. White and black ties
   // distinguish an OB edge from the blue ripples at an otherwise legal water carry.
-  for (let x = 4; x < w - 2; x += 8) {
-    for (const y of [0, h - 2]) {
+  for (
+    let x = Math.max(4, 4 + Math.floor((region.x - 4) / 8) * 8);
+    x < Math.min(worldWidth - 2, region.x + w);
+    x += 8
+  ) {
+    for (const y of [0, worldHeight - 2]) {
       dot(g, '#425b43', x, y, 4, 2);
       dot(g, '#d6d4a5', x, y, 2);
     }
   }
-  for (let y = 6; y < h - 2; y += 8) {
-    for (const x of [0, w - 2]) {
+  for (
+    let y = Math.max(6, 6 + Math.floor((region.y - 6) / 8) * 8);
+    y < Math.min(worldHeight - 2, region.y + h);
+    y += 8
+  ) {
+    for (const x of [0, worldWidth - 2]) {
       dot(g, '#425b43', x, y, 2, 4);
       dot(g, '#d6d4a5', x, y, 1, 2);
     }
@@ -137,6 +160,7 @@ export function paintGround(g: Brush, hole: ChainHole) {
     block(g, '#536b48', o.x + 3, o.y, [sw, sw + 3, sw + 2, sw - 1]);
   }
   block(g, '#506746', to.x + 3, to.y, [3, 5, 8, 5]);
+  g.restore();
 }
 
 export function paintObstacle(g: Brush, o: ChainObstacle, disc?: ChainPoint) {

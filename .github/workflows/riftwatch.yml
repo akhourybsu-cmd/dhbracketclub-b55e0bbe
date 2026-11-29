@@ -12,7 +12,7 @@ on:
       - 'src/**/chain-rattle/**'
       - 'public/games/chain-rattle/**'
       - 'scripts/*chain-rattle*'
-      - 'scripts/fixtures/chain-rattle-browser.mjs'
+      - 'scripts/fixtures/chain-rattle-*.mjs'
       - 'scripts/fixtures/arcade-db.mjs'
       - 'src/**/arcade/**'
       - 'src/components/pocket/**'

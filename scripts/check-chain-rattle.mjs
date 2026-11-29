@@ -7,13 +7,19 @@ import { join } from 'node:path';
 import { chromium, expect, webkit } from '@playwright/test';
 import { createServer } from 'vite';
 import { installHomeFixture } from './dh-home-fixture.mjs';
+import { checkParkCourses } from './fixtures/chain-rattle-courses.mjs';
 import { CLUB, PLAYER, createChainBrowserBackend } from './fixtures/chain-rattle-browser.mjs';
 
 const engine = process.env.CHAIN_BROWSER ?? 'chromium';
+const suite = process.env.CHAIN_QA_SUITE ?? 'all';
+assert.ok(['arcade', 'courses', 'all'].includes(suite));
 assert.ok(['chromium', 'webkit'].includes(engine));
 const output = process.env.CHAIN_QA_OUTPUT ?? (await mkdtemp(join(tmpdir(), 'chain-rattle-')));
 await mkdir(output, { recursive: true });
-const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'error' });
+const server = await createServer({
+  server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
+  logLevel: 'error',
+});
 let backend, browser, base;
 const owner = { clubId: CLUB, userId: PLAYER };
 
@@ -412,33 +418,36 @@ try {
       ? { executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] }
       : {}),
   });
-  await practice(360, 780, true, [[325, 79, 1]], ['basket'], 'orchard-ace', true);
-  await practice(
-    320,
-    568,
-    true,
-    [
-      [319, 77, 1],
-      [321, 53, 1],
-    ],
-    ['tree', 'basket'],
-    'orchard-tree',
-    true,
-  );
-  await practice(
-    844,
-    390,
-    true,
-    [
-      [306, 68, -1],
-      [22, 41, 1],
-    ],
-    ['grass', 'basket'],
-    'orchard-layup',
-    false,
-  );
-  await practice(1440, 900, false, [[325, 79, 1]], ['basket'], 'desktop-keyboard', false);
-  await daily();
+  if (suite !== 'courses') {
+    await practice(360, 780, true, [[325, 79, 1]], ['basket'], 'orchard-ace', true);
+    await practice(
+      320,
+      568,
+      true,
+      [
+        [319, 77, 1],
+        [321, 53, 1],
+      ],
+      ['tree', 'basket'],
+      'orchard-tree',
+      true,
+    );
+    await practice(
+      844,
+      390,
+      true,
+      [
+        [306, 68, -1],
+        [22, 41, 1],
+      ],
+      ['grass', 'basket'],
+      'orchard-layup',
+      false,
+    );
+    await practice(1440, 900, false, [[325, 79, 1]], ['basket'], 'desktop-keyboard', false);
+    await daily();
+  }
+  if (suite !== 'arcade') await checkParkCourses({ openCartridge, fieldDisc, owner, backend });
   console.log('Screenshots', output);
 } catch (error) {
   console.error('Chain Rattle browser check failed', error);

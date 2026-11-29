@@ -27,6 +27,10 @@ export interface ChainPatch {
   points: ChainPoint[];
 }
 export interface ChainHole {
+  /** Omitted by the published arcade course, which uses the original 160 × 128 field. */
+  width?: number;
+  height?: number;
+  flightModel?: 'park-v2';
   index: number;
   family: ChainFamily;
   name: string;
@@ -394,7 +398,7 @@ export function getChainHole(seed: string, index: number): ChainHole {
 
 export function surfaceAt(hole: ChainHole, position: ChainPoint): ChainSurface | 'bounds' {
   const { x, y } = position;
-  if (x < 2 || y < 2 || x > FIELD_WIDTH - 2 || y > FIELD_HEIGHT - 2) return 'bounds';
+  if (x < 2 || y < 2 || x > (hole.width ?? FIELD_WIDTH) - 2 || y > (hole.height ?? FIELD_HEIGHT) - 2) return 'bounds';
   for (let k = hole.patches.length - 1; k >= 0; k--) {
     const { points, surface } = hole.patches[k];
     let inside = false;

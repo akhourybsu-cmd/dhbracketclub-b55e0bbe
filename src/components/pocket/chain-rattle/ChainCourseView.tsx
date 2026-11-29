@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { STARTER_DISC, type ChainDisc } from '@/lib/arcade/chainDiscs';
 import {
   FIELD_HEIGHT,
@@ -14,11 +14,20 @@ import {
   paintBasket,
   paintDisc,
   paintDiscPlate,
-  paintGround,
   paintImpact,
   paintObstacle,
   paintPlayer,
 } from './coursePixels';
+import {
+  clamp,
+  courseCamera,
+  drawVisibleGround,
+  fieldSize,
+  offscreenPin,
+  pinReading,
+  type GroundCache,
+} from './courseCamera';
+import { paintOverview, paintPinPointer } from './parkMapPixels';
 
 interface CourseViewProps {
   hole: ChainHole;
@@ -32,22 +41,24 @@ interface CourseViewProps {
   frame?: number;
   reducedMotion?: boolean;
   showAim?: boolean;
+  overview?: boolean;
   targetPulse?: boolean;
   flightPath?: boolean;
   lieMark?: boolean;
 }
 
-function areaName(p: ChainPoint) {
-  const row = p.y < FIELD_HEIGHT / 3 ? 'upper' : p.y > (FIELD_HEIGHT * 2) / 3 ? 'lower' : 'middle';
-  const column = p.x < FIELD_WIDTH / 3 ? 'left' : p.x > (FIELD_WIDTH * 2) / 3 ? 'right' : 'center';
+function areaName(p: ChainPoint, width: number, height: number) {
+  const row = p.y < height / 3 ? 'upper' : p.y > (height * 2) / 3 ? 'lower' : 'middle';
+  const column = p.x < width / 3 ? 'left' : p.x > (width * 2) / 3 ? 'right' : 'center';
   return `${row} ${column}`;
 }
 
-// Use an edge indicator while the simulation continues outside the visible field.
-function inView(p: ChainPoint) {
+// The physical flight can end beyond the boundary. Its marker stays at the
+// edge of the *current camera*, including on the far side of a long park.
+function inView(p: ChainPoint, camera: ChainPoint) {
   return {
-    x: Math.max(3, Math.min(FIELD_WIDTH - 4, p.x)),
-    y: Math.max(3, Math.min(FIELD_HEIGHT - 4, p.y)),
+    x: clamp(p.x, camera.x + 3, camera.x + FIELD_WIDTH - 4),
+    y: clamp(p.y, camera.y + 3, camera.y + FIELD_HEIGHT - 4),
   };
 }
 
@@ -62,34 +73,61 @@ export function ChainCourseView({
   flight,
   frame = 0,
   showAim = true,
+  overview = false,
   reducedMotion = false,
   targetPulse = false,
   flightPath = true,
   lieMark = true,
 }: CourseViewProps) {
   const element = useRef<HTMLCanvasElement>(null);
-  const ground = useRef<{ key: string; canvas: HTMLCanvasElement } | null>(null);
+  const ground = useRef<GroundCache | null>(null);
+  const { width, height } = fieldSize(hole);
+  const large = width > FIELD_WIDTH || height > FIELD_HEIGHT;
+  const index = Math.max(0, Math.min(Math.floor(frame), (flight?.frames.length ?? 1) - 1));
+  const pose = flight?.frames[index];
+  const focus = pose ?? lie;
+  const camera = useMemo(
+    () => (overview ? { x: 0, y: 0 } : courseCamera(hole, lie, flight, index, reducedMotion)),
+    [hole, lie, flight, index, overview, reducedMotion],
+  );
+  const showPin = !overview && large && offscreenPin(camera, hole.basket);
+  const reading = pinReading(focus, hole.basket);
+  const { name, family, variant, patches, obstacles, tee, basket } = hole;
+  // Names/geometry are immutable for a given hole. Family and variant alone
+  // can name several different fixed-course layouts. Wind is independent of art.
+  const key = useMemo(
+    () => JSON.stringify([name, family, variant, width, height, tee, basket, patches, obstacles]),
+    [name, family, variant, width, height, tee, basket, patches, obstacles],
+  );
+  const landmarks = useMemo(() => {
+    const surfaceNames = { water: 'water', rough: 'rough', hard: 'stone', grass: 'fairway' };
+    const kinds = {
+      apple: 'apple trees',
+      pine: 'pines',
+      tower: 'water tower',
+      boulder: 'boulders',
+    };
+    return [
+      ...new Set([
+        ...patches.map((p) => surfaceNames[p.surface]),
+        ...obstacles.map((o) => kinds[o.kind]),
+      ]),
+    ].join(', ');
+  }, [patches, obstacles]);
   useLayoutEffect(() => {
     const ctx = element.current?.getContext('2d', { alpha: false });
     if (!ctx) return;
-    // The same family and variant always have exactly the same immutable ground.
-    // Wind, aim changes, charge and playback only redraw the small foreground.
-    const key = `${hole.family}/${hole.variant}`;
-    if (ground.current?.key !== key) {
-      const layer = document.createElement('canvas');
-      layer.width = FIELD_WIDTH;
-      layer.height = FIELD_HEIGHT;
-      const terrain = layer.getContext('2d', { alpha: false });
-      if (!terrain) return;
-      paintGround(terrain, hole);
-      ground.current = { key, canvas: layer };
-    }
+    if (ground.current?.key !== key) ground.current = { key, chunks: new Map() };
     ctx.imageSmoothingEnabled = false;
-    const index = Math.max(0, Math.min(Math.floor(frame), (flight?.frames.length ?? 1) - 1));
-    const pose = flight?.frames[index];
+    if (overview) {
+      paintOverview(ctx, hole, focus, ground.current);
+      return;
+    }
     const caught = flight?.outcome === 'basket' && index === flight.frames.length - 1;
-    const discGround = pose ? inView(pose) : lie;
-    const elevation = pose ? Math.min(displayAltitude(pose.z), Math.max(0, discGround.y - 3)) : 0;
+    const discGround = pose ? inView(pose, camera) : lie;
+    const elevation = pose
+      ? Math.min(displayAltitude(pose.z), Math.max(0, discGround.y - camera.y - 3))
+      : 0;
     const above = { x: discGround.x, y: discGround.y - elevation };
     const events = flight?.events.filter(
       (event) => event.tick <= index && event.tick >= index - 17,
@@ -97,10 +135,18 @@ export function ChainCourseView({
     const activeEvent = events?.[events.length - 1];
     function draw(shake: number) {
       if (!ctx || !ground.current) return;
-      ctx.drawImage(ground.current.canvas, 0, 0);
-      // The full hole stays framed. Fixed shadows and transparent near foliage allow
-      // a player to see exactly where a disc strikes a trunk and comes to rest.
-      for (const obstacle of hole.obstacles) paintObstacle(ctx, obstacle, above);
+      drawVisibleGround(ctx, hole, camera, ground.current);
+      ctx.save();
+      ctx.translate(-camera.x, -camera.y);
+      for (const obstacle of hole.obstacles) {
+        if (
+          obstacle.x >= camera.x - 16 &&
+          obstacle.x <= camera.x + FIELD_WIDTH + 16 &&
+          obstacle.y >= camera.y - 5 &&
+          obstacle.y <= camera.y + FIELD_HEIGHT + 30
+        )
+          paintObstacle(ctx, obstacle, above);
+      }
       paintBasket(ctx, hole.basket, shake);
       if (targetPulse || caught) paintImpact(ctx, hole.basket, 5, 'basket', reducedMotion);
       paintPlayer(ctx, lie, aimDegrees);
@@ -123,7 +169,7 @@ export function ChainCourseView({
         }
       }
       if (activeEvent) {
-        const spot = inView(activeEvent);
+        const spot = inView(activeEvent, camera);
         const contactHeight = flight?.frames[activeEvent.tick]?.z ?? 0;
         if (activeEvent.kind === 'tree' || activeEvent.kind === 'metal')
           spot.y -= displayAltitude(contactHeight);
@@ -142,6 +188,8 @@ export function ChainCourseView({
           disc,
         );
       }
+      ctx.restore();
+      if (showPin) paintPinPointer(ctx, hole, focus, camera);
     }
     draw(0);
     if (caught && !reducedMotion) {
@@ -164,12 +212,18 @@ export function ChainCourseView({
     profile,
     power,
     flight,
-    frame,
     reducedMotion,
     showAim,
     targetPulse,
     flightPath,
     lieMark,
+    key,
+    overview,
+    focus,
+    index,
+    pose,
+    camera,
+    showPin,
   ]);
 
   return (
@@ -178,10 +232,19 @@ export function ChainCourseView({
       width={FIELD_WIDTH}
       height={FIELD_HEIGHT}
       className="chain-course-canvas"
+      data-course-view={overview ? 'overview' : large ? 'follow' : 'fixed'}
+      data-camera-x={camera.x}
+      data-camera-y={camera.y}
+      data-world-width={width}
+      data-world-height={height}
+      data-focus-x={focus.x}
+      data-focus-y={focus.y}
+      data-hole={name}
+      data-pin-offscreen={showPin}
       data-disc={disc.id}
       data-flight-profile={profile}
       role="img"
-      aria-label={`${hole.name} disc golf course. Tee ${areaName(hole.tee)}. Basket ${areaName(hole.basket)}. Your lie is ${areaName(lie)}. ${disc.name}.${showAim && !flight ? ` Bend ${bend === 1 ? 'right' : 'left'} relative to your throw.` : ''}`}
+      aria-label={`${name} disc golf course${overview ? ', whole-hole map' : ''}. Tee ${areaName(tee, width, height)}. Basket ${areaName(basket, width, height)}. Your lie is ${areaName(lie, width, height)}. Pin ${reading.meters} meters ${reading.bearing}. ${landmarks ? `Landmarks include ${landmarks}. ` : ''}${disc.name}.${showAim && !flight && !overview ? ` Bend ${bend === 1 ? 'right' : 'left'} relative to your throw.` : ''}`}
       style={{
         display: 'block',
         width: '100%',

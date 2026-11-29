@@ -136,7 +136,7 @@ export function ChainDiscBag({ collection, onBack }: { collection: BagCollection
               <span>{selectedEquipped ? 'Equipped' : selected.earned ? 'Owned' : 'Locked'}</span>
             </div>
             <p className="cr-disc-flight">
-              <b>Practice</b> {profiles[selected.disc.profile]}
+              <b>Practice &amp; courses</b> {profiles[selected.disc.profile]}
             </p>
             <p className="cr-disc-requirement">{selected.disc.unlockText}</p>
             {!selected.earned && (

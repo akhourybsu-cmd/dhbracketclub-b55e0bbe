@@ -89,6 +89,14 @@
 .cr-club-links .cr-action {
   min-width: 0;
 }
+.cr-course-launch small {
+  margin-left: auto;
+  font:
+    700 10px/1.15 ui-monospace,
+    monospace;
+  letter-spacing: 0.06em;
+  color: var(--cr-muted);
+}
 .cr-kit-link,
 .cr-earned-disc {
   display: flex;
@@ -236,6 +244,46 @@
 .cr-scoreboard svg,
 .cr-weather svg {
   flex: none;
+}
+.cr-park-score {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  font:
+    700 11px/1 ui-monospace,
+    monospace;
+}
+.cr-park-score span {
+  color: var(--cr-muted);
+}
+.cr-park-score b {
+  border: 1px solid var(--cr-line);
+  border-radius: 3px;
+  background: #34513f;
+  padding: 4px;
+}
+.cr-park-map header b {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.cr-map-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-top: 1px solid var(--cr-line);
+  font-size: 12px;
+}
+.cr-map-note .cr-action {
+  white-space: nowrap;
+}
+.cr-weather .cr-bend-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
 }
 .cr-heading .cr-back {
   margin-left: auto;
