@@ -15000,6 +15000,7 @@ export type Database = {
         }
         Returns: Json
       }
+      arcade_chain_collection: { Args: { p_club_id: string }; Returns: Json }
       arcade_claim_run: {
         Args: {
           p_club_id: string
@@ -15010,10 +15011,6 @@ export type Database = {
           p_run_id: string
           p_user_id: string
         }
-        Returns: Json
-      }
-      arcade_chain_collection: {
-        Args: { p_club_id: string }
         Returns: Json
       }
       arcade_daily_board: {
