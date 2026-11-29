@@ -186,6 +186,16 @@ export function readCoreRun(userId?: string, clubId?: string): CoreRun | null {
       metrics: s.metrics ?? emptyMetrics(s.energy),
     } as CoreRun;
     if (
+      !migrated.rewardClaimed ||
+      (migrated.phase !== "victory" && migrated.phase !== "defeat") ||
+      !["reward", "stars", "waves", "bonus"].every((field) => {
+        const value = s.rewardReceipt?.[field];
+        return Number.isSafeInteger(value) && value >= 0;
+      })
+    ) {
+      delete migrated.rewardReceipt;
+    }
+    if (
       migrated.balanceVersion! >= 4 &&
       UPGRADES.some(
         (u) =>

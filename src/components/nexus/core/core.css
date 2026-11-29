@@ -1443,41 +1443,6 @@
 .nc-system-off > svg {
   color: hsl(200 18% 40%);
 }
-.nc-run-metrics {
-  padding: 22px;
-  margin-top: 24px;
-  text-align: left;
-}
-.nc-run-metrics h2 {
-  font:
-    500 17px "Space Grotesk",
-    sans-serif;
-  margin-bottom: 20px;
-}
-.nc-damage-list {
-  display: grid;
-  gap: 16px;
-  margin: 16px 0 24px;
-}
-.nc-damage-list > div > div {
-  display: flex;
-  gap: 8px;
-  justify-content: space-between;
-  font-size: 11px;
-  margin-bottom: 7px;
-}
-.nc-damage-list span {
-  color: hsl(200 18% 65%);
-}
-.nc-damage-list strong {
-  font-weight: 500;
-}
-.nc-damage-list i {
-  display: block;
-  height: 3px;
-  background: hsl(var(--nc-accent));
-  border-radius: 2px;
-}
 .nc-credit-delta {
   font:
     500 16px "Space Grotesk",

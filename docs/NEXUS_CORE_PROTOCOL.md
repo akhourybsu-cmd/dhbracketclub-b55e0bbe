@@ -59,6 +59,10 @@ Nexus is one endless, mobile-first central-core survival game. Enemies approach 
 3. Deploy. Selected weapons start online at level 1 without costing battle energy. Only equipped weapons and the selected support module can receive their battle upgrades.
 4. Earn energy from kills and wave clears. Buy attack, weapon, defense and support upgrades. Trigger Nova (20-second cooldown) and Overdrive (six seconds, 30-second cooldown).
 5. End the run when the core falls, or choose **End run & collect** in the pause menu. Spend the permanent credits on equipment or core research. Save & exit preserves an unfinished local defense without collecting it.
+
+If a checkpoint write fails, the defense stays paused and can be saved again. Resuming or collecting from an edited Loadout saves the next deployment’s kit first. The current run keeps the weapons on its original ticket. After settlement, the checkpoint keeps a display copy of the server receipt. Reopening results can display that receipt without submitting the run again. Older checkpoints without a receipt recover it through the existing idempotent settlement call.
+
+**Run details** ranks weapons and abilities by the damage they dealt. Each row shows its share of total damage and its kills. The energy summary includes the starting reserve in earned energy.
 6. Repeat. Credits, research, equipment ownership and saved loadout sync across devices; active combat checkpoints stay on the current device. Lifetime waves advance eight defender ranks, while permanent achievements fill an eight-medal career collection. The title recommends a milestone, an affordable unlock or an owned weapon to equip. See [career progression](NEXUS_CAREER.md).
 
 ## Loadout choices

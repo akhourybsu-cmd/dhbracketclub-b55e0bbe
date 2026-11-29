@@ -1,5 +1,5 @@
 import { useCoreFeedback } from "@/hooks/useCoreFeedback";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Navigate,
   useNavigate,
@@ -13,11 +13,7 @@ import { readCoreRun, saveCoreRun } from "@/lib/nexus/core/persistence";
 import { useNexusCore } from "@/hooks/useNexusCore";
 import { CoreLoadoutEditor } from "@/components/nexus/core/CoreLoadoutEditor";
 import { CoreMenuActions } from "@/components/nexus/core/CoreMenuActions";
-import {
-  CoreHeading,
-  CoreLink,
-  CoreProfileGate,
-} from "@/components/nexus/core/CoreUI";
+import { CoreHeading, CoreProfileGate } from "@/components/nexus/core/CoreUI";
 import { loadoutError } from "@/lib/nexus/core/progression";
 import type { CoreLoadout, UnlockId } from "@/lib/nexus/core/types";
 import { useNexusThreat } from "@/hooks/useNexusThreat";
@@ -34,6 +30,8 @@ export default function NexusLoadoutPage() {
     </CoreProfileGate>
   );
 }
+type LoadoutAction = "save" | "deploy" | "checkpoint";
+
 function Deployment() {
   const { profile, userId, clubId, begin, saveLoadout, unlock, ruleset } =
     useNexusCore();
@@ -46,12 +44,17 @@ function Deployment() {
   const [params] = useSearchParams();
   const [loadout, setLoadout] = useState<CoreLoadout>(() => profile!.loadout);
   const [replace, setReplace] = useState(false);
-  const [pending, setPending] = useState<"save" | "deploy" | UnlockId | null>(
-    null,
-  );
+  const [pending, setPending] = useState<LoadoutAction | UnlockId | null>(null);
   const [error, setError] = useState("");
   const deploymentId = useRef(crypto.randomUUID());
   const busy = useRef(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const { feedback, trigger } = useCoreFeedback();
   const preview = useMemo(
     () => createRun(ENDLESS, profile?.research, "preview", 1, loadout),
@@ -86,7 +89,7 @@ function Deployment() {
       setPending(null);
     }
   };
-  const act = async (action: "save" | "deploy") => {
+  const act = async (action: LoadoutAction) => {
     if (busy.current) return;
     busy.current = true;
     setPending(action);
@@ -95,6 +98,16 @@ function Deployment() {
       if (action === "save") {
         await saveLoadout(loadout);
         trigger("LOADOUT SAVED");
+      } else if (action === "checkpoint") {
+        if (changed) await saveLoadout(loadout);
+        if (!mounted.current) return;
+        const checkpoint = readCoreRun(userId, clubId);
+        if (!checkpoint) {
+          navigate("/nexus");
+          return;
+        }
+        const page = isFinished(checkpoint) ? "results" : "battle";
+        navigate(`/nexus/${page}/${checkpoint.scenarioId}`);
       } else {
         const checkpoint = readCoreRun(userId, clubId);
         if (
@@ -115,6 +128,7 @@ function Deployment() {
           threat.id,
         );
         saveCoreRun(run, userId, clubId);
+        if (!mounted.current) return;
         navigate("/nexus/battle/endless", {
           state: { freshRun: run, autoStart: true, userId, clubId },
         });
@@ -152,7 +166,11 @@ function Deployment() {
           deploymentId.current = crypto.randomUUID();
         }}
         onUnlock={purchase}
-        purchasing={pending === "save" || pending === "deploy" ? null : pending}
+        purchasing={
+          pending === "save" || pending === "deploy" || pending === "checkpoint"
+            ? null
+            : pending
+        }
         disabled={!!pending}
         key={params.get("item") || "armory"}
         focusId={params.get("item")}
@@ -216,22 +234,34 @@ function Deployment() {
             Cancel
           </button>
         )}
-        {unclaimed ? (
-          <CoreLink to={`/nexus/results/${saved.scenarioId}`}>
-            Collect rewards
-          </CoreLink>
-        ) : active && !replace ? (
-          <>
-            <CoreLink to={`/nexus/battle/${saved.scenarioId}`}>Resume</CoreLink>
-            <button
-              className="nc-icon-button"
-              aria-label="New run"
-              onClick={() => setReplace(true)}
-            >
-              <RotateCcw size={17} />
-            </button>
-          </>
-        ) : null}
+        {(unclaimed || (active && !replace)) && (
+          <button
+            type="button"
+            className="nc-button"
+            disabled={!!pending}
+            onClick={() => act("checkpoint")}
+          >
+            {pending === "checkpoint"
+              ? "Opening…"
+              : unclaimed
+                ? changed
+                  ? "Save & collect"
+                  : "Collect rewards"
+                : changed
+                  ? "Save & resume"
+                  : "Resume"}
+          </button>
+        )}
+        {active && !replace && (
+          <button
+            className="nc-icon-button"
+            aria-label="New run"
+            disabled={!!pending}
+            onClick={() => setReplace(true)}
+          >
+            <RotateCcw size={17} />
+          </button>
+        )}
         {!unclaimed && (!active || replace) && (
           <button
             className="nc-button"

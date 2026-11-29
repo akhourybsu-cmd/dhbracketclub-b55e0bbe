@@ -854,10 +854,6 @@ body.nc-menu-active {
   color: hsl(200 20% 78%);
   font-size: 12px;
 }
-.nc-result-screen details .nc-run-metrics {
-  padding: 16px;
-  margin-top: 6px;
-}
 .nc-quick-guide {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

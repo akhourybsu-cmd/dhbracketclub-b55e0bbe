@@ -1,5 +1,5 @@
 import { useCoreFeedback } from "@/hooks/useCoreFeedback";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Hexagon,
@@ -160,7 +160,6 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
   const [restoring, setRestoring] = useState(false);
   const [storageError, setStorageError] = useState(false);
   const lastSave = useRef(0);
-  const warned = useRef(false);
   const sfx = useNexusSfx();
   const sound = useRef({ muted, play: sfx.play });
   sound.current = { muted, play: sfx.play };
@@ -179,13 +178,11 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
     // The run identity determines ownership of the fullscreen surface.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [run?.id, locked]);
-  const persist = (s: CoreRun) => {
-    const ok = saveCoreRun(s, userId, clubId);
-    if (!ok && !warned.current) {
-      warned.current = true;
-      setStorageError(true);
-    }
-  };
+  const persist = useCallback((checkpoint: CoreRun) => {
+    const saved = saveCoreRun(checkpoint, userId, clubId);
+    setStorageError(!saved);
+    return saved;
+  }, [userId, clubId]);
   const commit = (s: CoreRun) => {
     runRef.current = s;
     setRun(s);
@@ -215,29 +212,21 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
       }
       if (Date.now() - lastSave.current > 1500 || isFinished(next)) {
         lastSave.current = Date.now();
-        if (!saveCoreRun(next, userId, clubId) && !warned.current) {
-          warned.current = true;
-          setStorageError(true);
-        }
+        persist(next);
       }
     }, STEP * 1000);
     return () => window.clearInterval(timer);
-  }, [scenario, paused, systemsOpen, speed, userId, clubId, locked]);
+  }, [scenario, paused, systemsOpen, speed, persist, locked]);
 
   useEffect(() => {
     const flush = () => {
       if (runRef.current) saveCoreRun(runRef.current, userId, clubId);
     };
-    const hide = () => {
-      if (document.hidden) {
-        setPaused(true);
-        flush();
-      }
-    };
     const blur = () => {
       setPaused(true);
-      flush();
+      if (runRef.current) persist(runRef.current);
     };
+    const hide = () => { if (document.hidden) blur(); };
     document.addEventListener("visibilitychange", hide);
     window.addEventListener("blur", blur);
     window.addEventListener("pagehide", flush);
@@ -247,7 +236,7 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
       window.removeEventListener("pagehide", flush);
       flush();
     };
-  }, [userId, clubId]);
+  }, [userId, clubId, persist]);
 
   useEffect(() => {
     if (run && isFinished(run)) {
@@ -569,7 +558,7 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
           </div>
         </section>
       </div>
-      {storageError && (
+      {storageError && !paused && !systemsOpen && run.phase !== "ready" && (
         <p className="nc-storage-notice" role="alert">
           Device storage unavailable. Keep this tab open to finish.
         </p>
@@ -650,9 +639,10 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
               <div className="nc-sheet-grip" />
               <div className="nc-eyebrow">CORE ON STANDBY</div>
               <AlertDialogTitle>PAUSED</AlertDialogTitle>
-              <AlertDialogDescription>
-                {firstWeapon?.ready ? `${firstWeapon.name} is within reach. Collect your credits to buy it.`
-                  : `Wave ${run.wave} · ${storageError ? "Device storage unavailable" : "Checkpoint saved"}`}
+              <AlertDialogDescription role={storageError ? "alert" : undefined}>
+                {storageError ? "Couldn’t save on this device. Retry or keep playing here."
+                  : firstWeapon?.ready ? `${firstWeapon.name} is within reach. Collect your credits to buy it.`
+                  : `Wave ${run.wave} · Checkpoint saved`}
               </AlertDialogDescription>
               <div className="nc-pause-stats">
                 <span>
@@ -694,12 +684,11 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
               <button
                 className="nc-button nc-button-secondary"
                 onClick={() => {
-                  persist(runRef.current!);
-                  navigate("/nexus");
+                  if (persist(runRef.current!)) navigate("/nexus");
                 }}
               >
                 <ArrowLeft size={16} />
-                Save & exit
+                {storageError ? "Retry save & exit" : "Save & exit"}
               </button>
               {(run.balanceVersion || 0) >= 4 && (
                 <button

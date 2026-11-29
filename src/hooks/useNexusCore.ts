@@ -8,6 +8,7 @@ import { getScenario } from "@/lib/nexus/core/catalog";
 import type {
   CoreProfile,
   CoreLoadout,
+  CoreRewardReceipt,
   CoreRun,
   CoreScenario,
   Research,
@@ -182,13 +183,7 @@ export function useNexusCore() {
         spent: run.metrics?.energySpent,
       },
     };
-    type Receipt = {
-      profile: ProfileRow;
-      reward: number;
-      stars: number;
-      waves: number;
-      bonus: number;
-    };
+    type Receipt = CoreRewardReceipt & { profile: ProfileRow };
     let result: Receipt;
     try {
       result = await rpc<Receipt>(

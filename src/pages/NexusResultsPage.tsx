@@ -5,7 +5,7 @@ import { useNexusCore } from "@/hooks/useNexusCore";
 import { ENDLESS, getScenario } from "@/lib/nexus/core/catalog";
 import { isFinished, runStars } from "@/lib/nexus/core/engine";
 import { clearCoreRun, readCoreRun, saveCoreRun } from "@/lib/nexus/core/persistence";
-import type { CoreRun } from "@/lib/nexus/core/types";
+import type { CoreRewardReceipt, CoreRun } from "@/lib/nexus/core/types";
 import { nextWeaponGoal } from "@/lib/nexus/core/weaponGoal";
 import { CoreWeaponGoal } from "@/components/nexus/core/CoreWeaponGoal";
 import { CoreMenuActions } from "@/components/nexus/core/CoreMenuActions";
@@ -16,13 +16,7 @@ import {
   CoreCareerSummary,
 } from "@/components/nexus/core/CoreCareer";
 import { careerSnapshot, careerOutcome } from "@/lib/nexus/core/career";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { WEAPON_IDS, WEAPON_NAMES } from "@/lib/nexus/core/systems";
+import { CoreRunDetails } from "@/components/nexus/core/CoreRunDetails";
 import {
   CoreLink,
   CoreProfileGate,
@@ -52,33 +46,40 @@ function Debrief({ core }: { core: ReturnType<typeof useNexusCore> }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [run] = useState(() => {
-    const handoff = location.state as { userId?: string; clubId?: string; completedRun?: CoreRun } | null;
-    if (userId && clubId && handoff?.userId === userId && handoff.clubId === clubId && handoff.completedRun) return handoff.completedRun;
-    return readCoreRun(userId, clubId);
+    const handoff = location.state as {
+      userId?: string;
+      clubId?: string;
+      completedRun?: CoreRun;
+    } | null;
+    const checkpoint = readCoreRun(userId, clubId);
+    if (!userId || !clubId || !handoff?.completedRun ||
+        handoff.userId !== userId || handoff.clubId !== clubId) return checkpoint;
+    if (checkpoint?.id === handoff.completedRun.id && checkpoint.rewardReceipt) return checkpoint;
+    return { ...handoff.completedRun, rewardReceipt: undefined };
   });
-  const [sync, setSync] = useState<"saving" | "saved" | "error">("saving");
+  const [sync, setSync] = useState<"saving" | "saved" | "error">(
+    run?.rewardReceipt ? "saved" : "saving",
+  );
+  const [recoverable, setRecoverable] = useState(false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [award, setAward] = useState<{
-    reward: number;
-    stars: number;
-    waves: number;
-    bonus: number;
-  } | null>(null);
+  const [award, setAward] = useState<CoreRewardReceipt | null>(run?.rewardReceipt ?? null);
   const finishRef = useRef(finish);
   finishRef.current = finish;
   const valid =
     run && run.scenarioId === getScenario(missionId)?.id && isFinished(run);
   useEffect(() => {
-    if (!valid) return;
+    if (!valid || run.rewardReceipt) return;
     let active = true;
     setSync("saving");
     finishRef
       .current(run)
       .then((result) => {
-        if (readCoreRun(userId, clubId)?.id === run.id)
-          saveCoreRun({ ...run, rewardClaimed: true }, userId, clubId);
+        const checkpoint = readCoreRun(userId, clubId);
+        if (!checkpoint || checkpoint.id === run.id) {
+          saveCoreRun({ ...run, rewardClaimed: true, rewardReceipt: result }, userId, clubId);
+        }
         if (active) {
           setAward(result);
           setSync("saved");
@@ -86,6 +87,19 @@ function Debrief({ core }: { core: ReturnType<typeof useNexusCore> }) {
       })
       .catch((e) => {
         if (active) {
+          const checkpoint = readCoreRun(userId, clubId);
+          if (checkpoint?.id === run.id && checkpoint.rewardReceipt) {
+            setAward(checkpoint.rewardReceipt);
+            setSync("saved");
+            return;
+          }
+          if (checkpoint?.id === run.id && isFinished(checkpoint)) {
+            setRecoverable(true);
+          } else if (!checkpoint || checkpoint.id === run.id) {
+            setRecoverable(saveCoreRun(run, userId, clubId));
+          } else {
+            setRecoverable(false);
+          }
           setError(e instanceof Error ? e.message : "Connection interrupted");
           setSync("error");
         }
@@ -208,7 +222,7 @@ function Debrief({ core }: { core: ReturnType<typeof useNexusCore> }) {
       <div className="nc-reward" data-error={sync === "error" || undefined}>
         {sync === "error" ? (
           <p role="alert" className="nc-receipt-error">
-            {error} <span>Run saved on this device.</span>
+            {error} <span>{recoverable ? "Run saved on this device." : "Keep this screen open and retry."}</span>
           </p>
         ) : (
           <div className="nc-reward-total">
@@ -284,44 +298,7 @@ function Debrief({ core }: { core: ReturnType<typeof useNexusCore> }) {
         </CoreLink>}
       </CoreMenuActions>
       {run.metrics && (
-        <Dialog
-          open={detailsOpen}
-          onOpenChange={setDetailsOpen}
-        >
-          <DialogContent className="nx-mode nc-shell nc-menu-dialog">
-            <DialogTitle>Run details</DialogTitle>
-            <DialogDescription>Weapon output & energy</DialogDescription>
-            <section className="nc-dialog-scroll nc-run-metrics">
-              <div className="nc-damage-list">
-                {WEAPON_IDS.filter((id) => run.metrics!.damage[id] > 0).map(
-                  (id) => (
-                    <div key={id}>
-                      <div>
-                        <strong>{WEAPON_NAMES[id]}</strong>
-                        <span>
-                          {Math.round(run.metrics!.damage[id]).toLocaleString()}{" "}
-                          damage · {run.metrics!.kills[id]} kills
-                        </span>
-                      </div>
-                      <i
-                        style={{
-                          width: `${(run.metrics!.damage[id] / Math.max(1, ...Object.values(run.metrics!.damage))) * 100}%`,
-                        }}
-                      />
-                    </div>
-                  ),
-                )}
-              </div>
-              <p className="nc-menu-note">
-                Energy {run.metrics.energyEarned} · Spent{" "}
-                {run.metrics.energySpent} · Remaining {run.energy}
-              </p>
-            </section>
-            <button className="nc-button" onClick={() => setDetailsOpen(false)}>
-              Done
-            </button>
-          </DialogContent>
-        </Dialog>
+        <CoreRunDetails metrics={run.metrics} energy={run.energy} open={detailsOpen} onOpenChange={setDetailsOpen} />
       )}
     </section>
   );

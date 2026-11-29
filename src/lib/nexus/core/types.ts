@@ -115,9 +115,18 @@ export interface CoreEffect {
   fromY?: number;
 }
 
+export interface CoreRewardReceipt {
+  reward: number;
+  stars: number;
+  waves: number;
+  bonus: number;
+}
+
 export interface CoreRun {
   version: 2;
   rewardClaimed?: boolean;
+  /** Display copy of the server's settlement for this checkpoint. */
+  rewardReceipt?: CoreRewardReceipt;
   balanceVersion?: number;
   difficulty?: number;
   registered?: boolean;

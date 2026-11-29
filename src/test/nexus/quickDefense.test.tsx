@@ -26,7 +26,10 @@ function starter(version = 7) {
 }
 function visit(state?: object) {
   return render(<MemoryRouter initialEntries={[{ pathname: "/nexus/battle/endless", state }]}>
-    <Routes><Route path="/nexus/battle/:missionId" element={<NexusBattlePage />} /></Routes>
+    <Routes>
+      <Route path="/nexus/battle/:missionId" element={<NexusBattlePage />} />
+      <Route path="/nexus" element={<h1>Nexus command center</h1>} />
+    </Routes>
   </MemoryRouter>);
 }
 function choices(run: CoreRun) {
@@ -161,5 +164,29 @@ describe("Nexus quick deck", () => {
     visit({freshRun: starter(), autoStart: true, userId: "member", clubId: "other"});
     expect(screen.getByRole("link", {name: "Prepare core"})).toBeVisible();
     expect(readCoreRun("member", "club")).toBeNull();
+  });
+
+  it("keeps an unsaved defense open and retries the latest checkpoint before exiting", () => {
+    saveCoreRun(starter(), "member", "club");
+    visit();
+    fireEvent.click(screen.getByRole("button", { name: "Start defense" }));
+    const storage = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Storage full", "QuotaExceededError");
+    });
+    try {
+      fireEvent.click(screen.getByRole("button", { name: /Suggested: Weapon power/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Pause defense" }));
+      const pause = screen.getByRole("alertdialog");
+      fireEvent.click(within(pause).getByRole("button", { name: /save & exit/i }));
+      expect(screen.getByRole("alertdialog")).toBeVisible();
+      expect(within(pause).getByRole("alert")).toHaveTextContent(/couldn’t save/i);
+      expect(readCoreRun("member", "club")?.upgrades.damage ?? 0).toBe(0);
+      storage.mockRestore();
+      fireEvent.click(within(pause).getByRole("button", { name: "Retry save & exit" }));
+      expect(screen.getByRole("heading", { name: "Nexus command center" })).toBeVisible();
+      expect(readCoreRun("member", "club")?.upgrades.damage).toBe(1);
+    } finally {
+      storage.mockRestore();
+    }
   });
 });

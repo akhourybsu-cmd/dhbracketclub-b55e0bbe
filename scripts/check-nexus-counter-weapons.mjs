@@ -54,6 +54,12 @@ async function check(width, height, touch) {
     await press(button("End run & collect"));
     await expect(page.getByText("Rewards saved", { exact: true })).toBeVisible();
     await capture("rewards");
+    await press(button("Run details"));
+    const report = page.getByRole("dialog", { name: "Run details" });
+    await expect(report.getByRole("listitem").first()).toContainText("Pulse cannon");
+    await expect(report.getByRole("heading", { name: "Energy" })).toBeVisible();
+    await capture("weapon-report");
+    await press(report.getByRole("button", { name: "Done" }));
     await press(page.getByRole("link", { name: "Unlock Repulsor ring" }));
     await press(button("Unlock Repulsor ring for 6 credits"));
     await press(page.getByRole("dialog").getByRole("button", { name: "Equip Repulsor ring" }));

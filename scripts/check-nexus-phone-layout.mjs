@@ -182,6 +182,54 @@ try {
   await inside(button("Pause defense"), "Battle survives rotation");
   await button("Pause defense").tap();
   await inside(button("Save & exit"), "Save and exit on a notched phone");
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (this === localStorage && key.startsWith("nexus_core_run_v2:")) {
+        throw new DOMException("Storage full", "QuotaExceededError");
+      }
+      return write.call(this, key, value);
+    };
+    window.restoreNexusWrites = () => {
+      Storage.prototype.setItem = write;
+    };
+  });
+  await button("Save & exit").tap();
+  await inside(
+    button("Retry save & exit"),
+    "A failed save keeps the paused battle open",
+  );
+  await page.evaluate(() => window.restoreNexusWrites());
+  await button("Retry save & exit").tap();
+  await expect(page.getByRole("button", { name: /^RESUME/ })).toBeVisible();
+
+  await page.evaluate(() => window.setNexusProfile({ unlocks: ["repulsor"] }));
+  await rotate({
+    width: 320,
+    height: 568,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  });
+  await go("/nexus/loadout/endless?item=repulsor");
+  await button("Equip Repulsor ring").tap();
+  await inside(
+    button("Save & resume"),
+    "Save the edited kit and return to the checkpoint",
+  );
+  await button("Save & resume").tap();
+  await expect(button("Resume defense")).toBeVisible();
+  expect(
+    await page.evaluate(() => window.nexusQa.profile.loadout.weapons),
+  ).toEqual(["repulsor"]);
+  expect(
+    await page.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem("nexus_core_run_v2:member:club"))
+          .loadout.weapons,
+    ),
+  ).toEqual(["arc", "mortar"]);
   await button("Save & exit").tap();
   await expect(page.getByRole("button", { name: /^RESUME/ })).toBeVisible();
 
@@ -203,6 +251,13 @@ try {
   });
   await button("Retry sync").tap();
   await expect(page.getByText("Rewards saved", { exact: true })).toBeVisible();
+  // The profile is available, but the settlement service is offline again.
+  // Reopening a banked reward should only read its confirmed local receipt.
+  await page.evaluate(() => sessionStorage.setItem("nexus-qa-fail", "1"));
+  await page.reload();
+  await expect(page.getByText("Rewards saved", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => window.nexusQa.claims)).toBe(0);
+  await expect(page.locator(".nc-reward-currency")).toContainText("97");
   expect(
     await page
       .locator(".nc-result-grid strong")

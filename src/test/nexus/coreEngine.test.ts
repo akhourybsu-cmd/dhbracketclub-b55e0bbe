@@ -266,4 +266,19 @@ describe("versioned, account-scoped checkpoints", () => {
     localStorage.setItem("nexus_core_run_v2:alice:club-a", "{bad json");
     expect(readCoreRun("alice", "club-a")).toBeNull();
   });
+  it("restores only complete receipts for settled runs, preserving the checkpoint if the receipt is damaged", () => {
+    const run = createRun(ENDLESS);
+    const receipt = { reward: 12, stars: 0, waves: 8, bonus: 4 };
+    run.phase = "defeat";
+    run.rewardReceipt = receipt;
+    saveCoreRun(run, "alice", "club-a");
+    expect(readCoreRun("alice", "club-a")?.rewardReceipt).toBeUndefined();
+    run.rewardClaimed = true;
+    saveCoreRun(run, "alice", "club-a");
+    expect(readCoreRun("alice", "club-a")?.rewardReceipt).toEqual(receipt);
+    run.rewardReceipt = { ...receipt, reward: -1 };
+    saveCoreRun(run, "alice", "club-a");
+    expect(readCoreRun("alice", "club-a")).toMatchObject({ id: run.id, rewardClaimed: true });
+    expect(readCoreRun("alice", "club-a")?.rewardReceipt).toBeUndefined();
+  });
 });
