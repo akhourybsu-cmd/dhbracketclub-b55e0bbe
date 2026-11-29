@@ -219,3 +219,41 @@
     line-height: 1.05;
   }
 }
+
+@media (orientation: portrait) and (max-height: 620px) {
+  .nc-game-shell .nc-deployment-screen .nc-selection-deck,
+  .nc-game-shell .nc-lab-screen .nc-selection-deck {
+    gap: 5px;
+  }
+  .nc-game-shell .nc-deployment-screen .nc-selector-keys,
+  .nc-game-shell .nc-lab-screen .nc-selector-keys {
+    gap: 4px;
+  }
+  .nc-game-shell .nc-deck-screen .nc-selector-keys button {
+    min-height: 44px;
+    padding-block: 2px;
+    gap: 2px;
+  }
+  .nc-game-shell .nc-deployment-screen .nc-equipment-bay {
+    padding: 6px 8px;
+    gap: 4px;
+  }
+  .nc-game-shell .nc-deployment-screen .nc-bay-heading {
+    padding-right: 0;
+  }
+  .nc-game-shell .nc-deployment-screen .nc-bay-heading :is(h2, small) {
+    padding-right: 40px;
+  }
+  .nc-game-shell .nc-deployment-screen .nc-bay-heading p {
+    margin-top: 2px;
+    line-height: 1.25;
+  }
+  .nc-game-shell .nc-deck-screen .nc-bay-action-row .nc-button {
+    min-height: 44px;
+    padding: 3px 8px;
+    line-height: 1.2;
+  }
+  .nc-game-shell .nc-unlock-choice > span > small {
+    line-height: 1.15;
+  }
+}

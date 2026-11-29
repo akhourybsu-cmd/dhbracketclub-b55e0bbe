@@ -336,6 +336,8 @@
   min-height: 80px;
   height: min(26dvh, 220px);
   isolation: isolate;
+  overflow: hidden;
+  pointer-events: none;
 }
 .nc-unlock-art > .nc-bay-artwork {
   max-width: 270px;
