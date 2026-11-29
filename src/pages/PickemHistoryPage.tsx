@@ -1,148 +1,69 @@
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { History, ChevronRight } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useClub } from '@/contexts/ClubContext';
 import { useActiveSeason, useSeasonWeeks } from '@/hooks/usePickem';
-import { TurfBackdrop } from '@/components/pickem/TurfBackdrop';
-import { PickemShell } from '@/components/pickem/PickemShell';
 import { supabase } from '@/integrations/supabase/client';
-import { cn } from '@/lib/utils';
-
-type WeekStat = {
-  week_id: string;
-  week_number: number;
-  label: string;
-  status: string;
-  correct: number;
-  total: number;
-  rank: number | null;
-};
+import { withTimeout, QUERY_TIMEOUT_MS } from '@/lib/asyncGuards';
+import { ReportHeader, ReportNotice, ReportStats, ReportLink } from '@/components/pickem/PickemReport';
 
 export default function PickemHistoryPage() {
   const { user } = useAuth();
-  const { season } = useActiveSeason();
-  const { weeks } = useSeasonWeeks(season?.id);
-  const [stats, setStats] = useState<WeekStat[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { club } = useClub();
+  const season = useActiveSeason();
+  const seasonId = season.season?.id;
+  const weeks = useSeasonWeeks(seasonId);
+  const history = useQuery({
+    queryKey: ['nfl-live', club?.id, 'pick-history', seasonId, user?.id],
+    enabled: !!club && !!user && !!seasonId,
+    retry: 1,
+    refetchInterval: 30_000,
+    queryFn: async ({ signal }) => {
+      const [standings, picks] = await withTimeout(Promise.all([
+        supabase.from('nfl_weekly_standings').select('week_id,correct_picks,total_picks,rank')
+          .eq('club_id', club!.id).eq('user_id', user!.id).eq('season_id', seasonId!).abortSignal(signal),
+        supabase.from('nfl_picks').select('week_id')
+          .eq('club_id', club!.id).eq('user_id', user!.id).eq('season_id', seasonId!).abortSignal(signal),
+      ]), QUERY_TIMEOUT_MS, 'Pick history');
+      if (standings.error || picks.error) throw new Error(standings.error?.message || picks.error?.message);
+      return { standings: standings.data, picks: picks.data };
+    },
+  });
+  const ranked = new Map((history.data?.standings || []).map(row => [row.week_id, row]));
+  const played = new Set([...(history.data?.picks || []).map(row => row.week_id), ...ranked.keys()]);
+  const entries = weeks.weeks.filter(week => played.has(week.id)).sort((a, b) => b.week_number - a.week_number);
+  const completed = entries.filter(week => week.status === 'scored' && (ranked.get(week.id)?.total_picks ?? 0) > 0);
+  const correct = completed.reduce((sum, week) => sum + ranked.get(week.id)!.correct_picks, 0);
+  const total = completed.reduce((sum, week) => sum + ranked.get(week.id)!.total_picks, 0);
+  const failed = season.error || weeks.error || history.isError;
+  const loading = season.loading || weeks.loading || history.isLoading;
+  function retry() {
+    if (season.error) void season.refetch();
+    if (weeks.error) void weeks.refetch();
+    if (history.isError) void history.refetch();
+  }
 
-  useEffect(() => {
-    (async () => {
-      if (!user || !season || weeks.length === 0) { setStats([]); setLoading(false); return; }
-      setLoading(true);
-      const { data: standings } = await (supabase as any)
-        .from('nfl_weekly_standings')
-        .select('week_id, correct_picks, total_picks, rank')
-        .eq('user_id', user.id)
-        .eq('season_id', season.id);
-      const map = new Map<string, any>((standings || []).map((s: any) => [s.week_id, s]));
-      const out = weeks.map((w) => {
-        const s = map.get(w.id);
-        return {
-          week_id: w.id,
-          week_number: w.week_number,
-          label: w.label,
-          status: w.status,
-          correct: s?.correct_picks ?? 0,
-          total: s?.total_picks ?? 0,
-          rank: s?.rank ?? null,
-        };
-      });
-      setStats(out);
-      setLoading(false);
-    })();
-  }, [user, season, weeks]);
-
-  const totals = useMemo(() => {
-    const scored = stats.filter((s) => s.status === 'scored');
-    const correct = scored.reduce((a, s) => a + s.correct, 0);
-    const total = scored.reduce((a, s) => a + s.total, 0);
-    return {
-      weeks: scored.length,
-      correct,
-      total,
-      accuracy: total > 0 ? Math.round((correct / total) * 100) : 0,
-    };
-  }, [stats]);
-
-  return (
-    <PickemShell>
-    <div className="space-y-4 pb-6">
-
-      {/* Hero header with overall record — turf */}
-      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-        <TurfBackdrop className="px-5 py-4">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="w-11 h-11 rounded-xl flex items-center justify-center bg-primary/20 border border-primary/40">
-              <History className="w-5 h-5 text-primary" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-gold/95">My Record</p>
-              <h1 className="text-[22px] font-extrabold tracking-tight leading-tight text-white">Pick History</h1>
-            </div>
-          </div>
-          {totals.weeks > 0 ? (
-            <div className="grid grid-cols-3 gap-2 mt-2">
-              <Stat label="Correct" value={`${totals.correct}/${totals.total}`} />
-              <Stat label="Accuracy" value={`${totals.accuracy}%`} accent />
-              <Stat label="Weeks" value={`${totals.weeks}`} />
-            </div>
-          ) : (
-            <p className="text-[12px] text-white/65">History appears after your first scored week.</p>
-          )}
-        </TurfBackdrop>
-      </motion.div>
-
-      <div className="space-y-1.5">
-        {loading ? (
-          [0, 1, 2, 3].map((i) => <div key={i} className="h-14 rounded-2xl skeleton-shimmer" />)
-        ) : stats.length === 0 ? (
-          <div className="glass-card p-8 text-center">
-            <History className="w-6 h-6 mx-auto mb-2 text-muted-foreground/40" />
-            <p className="text-sm font-bold">No history yet</p>
-            <p className="text-xs text-muted-foreground mt-1">Your weekly results will appear here.</p>
-          </div>
-        ) : stats.map((s, i) => {
-          const scored = s.status === 'scored';
-          const accuracy = s.total > 0 ? Math.round((s.correct / s.total) * 100) : 0;
-          return (
-            <motion.div key={s.week_id}
-              initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: Math.min(i * 0.025, 0.25) }}>
-              <Link to={`/pickem/week/${s.week_number}${scored ? '/results' : ''}`}>
-                <div className="glass-card p-3.5 flex items-center gap-3 hover:bg-muted/30 transition-colors">
-                  <div className={cn(
-                    'w-12 h-12 rounded-xl flex flex-col items-center justify-center shrink-0',
-                    scored ? 'bg-gold/10 border border-gold/20' : 'bg-muted/30 border border-border/30'
-                  )}>
-                    <p className="text-[8px] text-muted-foreground/70 font-extrabold uppercase tracking-wider">Wk</p>
-                    <p className={cn('text-base font-extrabold leading-none tabular-nums', scored && 'text-gold')}>{s.week_number}</p>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[13px] font-extrabold truncate">{s.label}</p>
-                    <p className={cn('text-[10px] tabular-nums mt-0.5', scored ? 'text-muted-foreground' : 'text-muted-foreground/60 italic')}>
-                      {scored
-                        ? <>{s.correct}/{s.total} · {accuracy}% · #{s.rank ?? '–'}</>
-                        : <>Not scored yet</>}
-                    </p>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-muted-foreground/50" />
-                </div>
-              </Link>
-            </motion.div>
-          );
-        })}
-      </div>
-    </div>
-    </PickemShell>
-  );
-}
-
-function Stat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
-  return (
-    <div className="rounded-xl bg-black/35 border border-white/10 p-2.5 text-center">
-      <p className={cn('text-[15px] font-extrabold tabular-nums leading-none text-white', accent && 'text-gold')}>{value}</p>
-      <p className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-white/55 mt-1">{label}</p>
-    </div>
-  );
+  return <div className="pk-report">
+    <ReportHeader title="Pick history" subtitle={season.season?.name} icon={History}>
+      {completed.length > 0 && <ReportStats stats={[
+        ['Correct picks', `${correct}/${total}`], ['Accuracy', `${Math.round(correct / total * 100)}%`], ['Scored weeks', completed.length],
+      ]} />}
+    </ReportHeader>
+    {failed ? <ReportNotice retry={retry}>Couldn’t load your pick history.</ReportNotice>
+      : loading ? <ReportNotice>Loading your pick history…</ReportNotice>
+      : !entries.length ? <div className="pk-report-section"><ReportNotice>Your first saved pick starts your history.</ReportNotice>
+        <ReportLink to="/pickem">Open Pick’em</ReportLink></div>
+      : <ul aria-label="Your weeks" className="pk-report-panel">{entries.map(week => {
+        const standing = ranked.get(week.id);
+        const scored = week.status === 'scored';
+        const hasGrades = !!standing && standing.total_picks > 0;
+        const detail = hasGrades ? `${standing.correct_picks}/${standing.total_picks} correct${standing.rank == null ? '' : ` · Rank ${standing.rank}`}` : 'Awaiting grades';
+        return <li key={week.id}><Link className="pk-report-history" to={`/pickem/week/${week.week_number}${scored ? '/results' : ''}?weekId=${encodeURIComponent(week.id)}`}>
+          <span className="pk-report-week">Week<strong>{week.week_number}</strong></span>
+          <div><p className="pk-report-name">{week.label}</p><p className="pk-report-note">{detail}{scored && hasGrades && ' · Final'}</p></div>
+          <ChevronRight size={16} aria-hidden />
+        </Link></li>;
+      })}</ul>}
+  </div>;
 }

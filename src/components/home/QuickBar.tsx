@@ -8,7 +8,7 @@ import { Pencil, type LucideIcon } from 'lucide-react';
 import type { InstalledAsset } from '@/types/assets';
 import { distinctHomeShortcuts } from '@/lib/home/distinctHomeShortcuts';
 import draftEmblem from '@/assets/draft-emblem.webp';
-import pickemEmblem from '@/assets/pickem-emblem.png';
+import pickemEmblem from '@/assets/pickem-emblem-small.webp';
 
 const TILE_ART: Record<string, { tint: string; emblem?: string }> = {
   '/dh-games': { tint: '195 82% 62%' },

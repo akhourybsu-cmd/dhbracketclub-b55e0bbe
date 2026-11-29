@@ -62,6 +62,15 @@ describe('Draft Arena club frame', () => {
       expect(fetchTable).not.toHaveBeenCalled();
     });
 
+  it.each(['/nfl', '/NFL/', '/pickem/week/4', '/nfl/crazy-chain/history'])('lets NFL own its header, navigation and scroll container on %s', path => {
+    const { container } = mount(path);
+    expect(screen.getByLabelText('Destination')).toHaveTextContent(path);
+    expect(container.querySelector('.app-main-content')).toBeNull();
+    expect(screen.queryByTestId('club-drawer')).toBeNull();
+    expect(screen.getByTestId('dh-score-sync')).toBeInTheDocument();
+    expect(fetchTable).not.toHaveBeenCalled();
+  });
+
   it('restores the mobile club header and tabs on exit, and counts visits while inside the Arena', () => {
     mount('/drafts/lineup');
     expect(screen.queryByText('Club header')).toBeNull();

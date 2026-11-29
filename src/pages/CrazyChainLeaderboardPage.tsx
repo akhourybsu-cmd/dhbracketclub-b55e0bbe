@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Crown, Flame, Link2, Medal, ShieldCheck, Trophy, Zap } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useActiveSeason } from '@/hooks/usePickem';
@@ -7,6 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { TurfBackdrop } from '@/components/pickem/TurfBackdrop';
 
 export default function CrazyChainLeaderboardPage() {
+  const reduceMotion = useReducedMotion();
   const { user } = useAuth();
   const { season } = useActiveSeason();
   const { standings, loading, error, refetch, updatedAt } = useCrazyChainStandings(season?.id);
@@ -53,8 +54,8 @@ export default function CrazyChainLeaderboardPage() {
             return (
               <motion.div
                 key={standing.id}
-                initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: Math.min(index * 0.035, 0.25) }}
+                initial={reduceMotion ? false : { opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: reduceMotion ? 0 : .16, delay: reduceMotion ? 0 : Math.min(index, 5) * .015 }}
                 className={`glass-card nfl-chain-leader-row p-3 sm:p-3.5 flex items-center gap-2.5 sm:gap-3 ${mine ? 'ring-1 ring-gold/35' : ''}`}
               >
                 <div className={`w-9 h-8 rounded-lg flex items-center justify-center text-[11px] font-black tabular-nums ${medal && standing.rank === 1 ? 'bg-gold/15 text-gold border border-gold/30' : 'bg-white/5 text-muted-foreground border border-white/10'}`}>

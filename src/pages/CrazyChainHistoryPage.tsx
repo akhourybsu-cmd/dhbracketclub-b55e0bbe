@@ -7,10 +7,10 @@ import { TurfBackdrop } from '@/components/pickem/TurfBackdrop';
 import { Button } from '@/components/ui/button';
 export default function CrazyChainHistoryPage() {
   const {user}=useAuth();
-  const {season}=useActiveSeason();
+  const {season, loading: seasonLoading}=useActiveSeason();
   const {teams}=useTeams();
   const {entries,loading,error,refetch}=useMyCrazyChainHistory(season?.id);
-  const {cards,error:cardsError,refetch:refreshCards}=useMyCrazyChainGameCards(undefined,season?.id);
+  const {cards,loading:cardsLoading,error:cardsError,refetch:refreshCards}=useMyCrazyChainGameCards(undefined,season?.id);
   const {standings}=useCrazyChainStandings(season?.id);
   const standing=standings.find(row=>row.user_id===user?.id);
   return <div className="member-page nfl-chain-page space-y-4 pb-7">
@@ -23,7 +23,7 @@ export default function CrazyChainHistoryPage() {
       </div>
     </TurfBackdrop>
     <p className="text-xs text-muted-foreground">Results refresh every 30 seconds. Each game is scored separately; chain steps follow kickoff order. Simultaneous games are checked together, with any miss breaking that step.</p>
-    {loading ? <div className="h-32 rounded-xl pk-skeleton" /> : error || cardsError ?
+    {seasonLoading || loading || cardsLoading ? <div className="h-32 rounded-xl pk-skeleton" role="status"><span className="sr-only">Loading game results</span></div> : error || cardsError ?
       <div className="glass-card p-4"><p role="alert" className="text-sm">{error || cardsError}</p><Button variant="outline" className="mt-3" onClick={()=>void Promise.all([refetch(),refreshCards()])}>Retry</Button></div>
       : !cards.length ? <div className="glass-card p-6 text-center"><Link2 className="w-6 h-6 mx-auto mb-2 text-primary" /><p className="text-sm">Save predictions for a game to start your history.</p></div>
       : <div className="nfl-chain-history-grid">{[...cards].reverse().map(card=>{

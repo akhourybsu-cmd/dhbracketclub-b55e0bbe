@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { Star, Lock } from 'lucide-react';
 import { format } from 'date-fns';
 import { Input } from '@/components/ui/input';
@@ -9,13 +9,39 @@ type Props = {
   game?: NflGame;
   predicted?: number | null;
   actual?: number | null;
-  onChange: (value: number) => void;
+  onChange: (value: number) => Promise<void>;
+  unavailable?: boolean;
   locked?: boolean;
 };
 
-export function TiebreakerInput({ game, predicted, actual, onChange, locked = false }: Props) {
-  const [value, setValue] = useState<string>(predicted?.toString() ?? '');
-  useEffect(() => { setValue(predicted?.toString() ?? ''); }, [predicted]);
+export function TiebreakerInput({ game, predicted, actual, onChange, unavailable, locked = false }: Props) {
+  const fieldId = useId();
+  const [draft, setDraft] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const busy = useRef(false);
+  const value = draft ?? (predicted?.toString() || '');
+  const points = Number(value);
+  const valid = /^\d{1,3}$/.test(value) && points <= 200;
+
+  const unconfirmed = failed && points !== predicted;
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!valid || points === predicted || busy.current || locked || unavailable) return;
+    busy.current = true;
+    setSaving(true);
+    setFailed(false);
+    try {
+      await onChange(points);
+      setDraft(null);
+    } catch {
+      setFailed(true);
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  }
 
   if (!game) return null;
 
@@ -40,25 +66,34 @@ export function TiebreakerInput({ game, predicted, actual, onChange, locked = fa
         </span>
       </div>
 
-      <label className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted-foreground/80 block mb-1.5">
-        Predict total combined points
-      </label>
-      <Input
-        type="number"
-        inputMode="numeric"
-        min={0}
-        max={200}
-        value={value}
-        disabled={locked}
-        placeholder="e.g. 47"
-        onChange={(e) => {
-          const v = e.target.value;
-          setValue(v);
-          const n = parseInt(v, 10);
-          if (!isNaN(n) && n >= 0 && n <= 200) onChange(n);
-        }}
-        className="text-base font-extrabold h-11 tabular-nums"
-      />
+      <form onSubmit={submit}>
+        <label htmlFor={fieldId} className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted-foreground/80 block mb-1.5">
+          Predict total combined points
+        </label>
+        <div className="flex gap-2">
+          <Input
+            id={fieldId}
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={200}
+            value={value}
+            disabled={locked || unavailable || saving}
+            placeholder="e.g. 47"
+            onChange={(event) => {
+              setDraft(event.target.value);
+              setFailed(false);
+            }}
+            className="text-base font-extrabold h-11 tabular-nums"
+          />
+          {!locked && <button type="submit" disabled={!valid || points === predicted || unavailable || saving}
+            className="min-h-11 rounded-lg border border-border px-4 text-sm font-bold disabled:opacity-50">
+            {saving ? 'Saving…' : unconfirmed ? 'Retry' : 'Save'}
+          </button>}
+        </div>
+        {unconfirmed && <p role="alert" className="mt-2 text-xs">Couldn’t confirm your tiebreaker. Try again.</p>}
+        {draft && !valid && <p className="mt-2 text-xs">Enter a whole number from 0 to 200.</p>}
+      </form>
       {actual != null && (
         <p className="text-[11px] mt-2 text-muted-foreground">
           Actual total: <span className="font-extrabold text-foreground tabular-nums">{actual}</span>
@@ -66,7 +101,7 @@ export function TiebreakerInput({ game, predicted, actual, onChange, locked = fa
         </p>
       )}
       {actual == null && predicted != null && (
-        <p className="text-[10px] mt-2 font-bold text-success">Saved · {predicted} total points</p>
+        <p role="status" className="text-[10px] mt-2 font-bold text-success">Saved · {predicted} total points</p>
       )}
     </div>
   );

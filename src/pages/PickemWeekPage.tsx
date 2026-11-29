@@ -1,8 +1,7 @@
-import { Link, useParams } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ListChecks, ArrowRight, CalendarOff, Flame, Share2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { toast } from 'sonner';
+import { useClub } from '@/contexts/ClubContext';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   useActiveSeason, useSeasonWeeks, useWeekGames, useMyWeekPicks, useMyTiebreaker,
@@ -21,17 +20,22 @@ import { CommissionerUnlockCard } from '@/components/pickem/CommissionerUnlockCa
 import { useCrazyChainBoard } from '@/hooks/useCrazyChainBoard';
 import { PickemChatShareSheet } from '@/components/pickem/PickemChatShareSheet';
 import { useClubAssets } from '@/hooks/useClubAssets';
+import { useSoundEffect } from '@/hooks/useSoundEffect';
 
 export default function PickemWeekPage() {
   const { weekNumber } = useParams<{ weekNumber: string }>();
-  const num = parseInt(weekNumber || '1', 10);
+  const num = Number(weekNumber);
+  const [search] = useSearchParams();
+  const weekId = search.get('weekId');
+  const { club } = useClub();
   const { user } = useAuth();
   const { isInstalled } = useClubAssets();
+  const { play } = useSoundEffect();
   const [shareOpen, setShareOpen] = useState(false);
 
-  const { season, loading: seasonLoading } = useActiveSeason();
-  const { weeks, loading: weeksLoading } = useSeasonWeeks(season?.id);
-  const { counts: weekGameCounts, loading: countsLoading } = useSeasonWeekGameCounts(season?.id);
+  const { season, loading: seasonLoading, error: seasonError, refetch: retrySeason } = useActiveSeason(weekId === null ? undefined : { id: weekId, number: num });
+  const { weeks, loading: weeksLoading, error: weeksError, refetch: retryWeeks } = useSeasonWeeks(season?.id);
+  const { counts: weekGameCounts, loading: countsLoading, error: countsError, refetch: retryCounts } = useSeasonWeekGameCounts(season?.id);
   const { isAdmin, loading: adminLoading } = usePickemAdmin();
   const visibleWeeks = useMemo(
     () => filterVisibleWeeks(weeks, season, weekGameCounts, isAdmin),
@@ -39,13 +43,12 @@ export default function PickemWeekPage() {
   );
   const week = useMemo(() => visibleWeeks.find((w) => w.week_number === num), [visibleWeeks, num]);
   const { games, loading: gamesLoading, error: gamesError, refetch: refreshGames } = useWeekGames(week?.id);
-  const { picks, refetch: refetchPicks } = useMyWeekPicks(week?.id);
-  const { tiebreaker, refetch: refetchTb } = useMyTiebreaker(week?.id);
+  const { picks, loading: picksLoading, error: picksError, refetch: refetchPicks, confirmPick } = useMyWeekPicks(week?.id);
+  const { tiebreaker, loading: tbLoading, error: tbError, refetch: refetchTb, confirmTiebreaker } = useMyTiebreaker(week?.id);
   const { records: teamRecords } = useSeasonTeamRecords(season?.id);
-  const [savingId, setSavingId] = useState<string | null>(null);
 
   const { lockAt: lockMoment, locked: weekLocked, now } = useWeekLock(games, season);
-  const { pickemMigrationReady: migrationReady } = useCrazyChainBoard(week?.id,games,season);
+  const { pickemMigrationReady: migrationReady, loading: deadlinesLoading, error: deadlinesError, refetch: retryDeadlines } = useCrazyChainBoard(week?.id,games,season);
   const { insights: pickInsights } = useWeekPickInsights(week?.id, games.some(game => isGameLocked(game,undefined,undefined,now)));
   const featured = games.find((g) => g.id === week?.featured_game_id);
   const weekStatus = week ? (games.length > 0 ? deriveWeekStatus(games, week.status, now) : week.status) : 'upcoming';
@@ -58,62 +61,53 @@ export default function PickemWeekPage() {
     : weekStatus === 'partially_locked' ? 'partial'
     : 'open';
 
-  const interactionsBlocked = !migrationReady || weekLocked;
-  const tiebreakerLocked = !migrationReady || !featured || isGameLocked(featured,undefined,undefined,now);
+  const boardUnavailable = !user || !club || !migrationReady || !!deadlinesError || !!gamesError;
+  const interactionsBlocked = boardUnavailable || picksLoading || !!picksError;
+  const tiebreakerLocked = !featured || isGameLocked(featured,undefined,undefined,now);
   const tiebreakerRequired = !!featured && !tiebreakerLocked;
   const tiebreakerReady = !tiebreakerRequired || tiebreaker?.predicted_total != null;
 
-  async function handlePick(gameId: string, teamId: string) {
-    if (!user || !week || !season) return;
-    const game=games.find(item => item.id===gameId);
-    if (interactionsBlocked || !game || isGameLocked(game)) {
-      return;
+  async function handlePick(gameId: string, teamId: string, removing: boolean) {
+    const game = games.find(item => item.id === gameId);
+    if (!user || !club || !week || !season || interactionsBlocked || !game || isGameLocked(game)) {
+      throw new Error('This matchup is unavailable.');
     }
-    // Tap-to-unselect: if user taps the team they already picked, delete the pick.
-    const existing = picks.find((p) => p.game_id === gameId);
-    if (existing && existing.picked_team_id === teamId) {
-      setSavingId(gameId);
-      try {
-        await deleteMyPick(existing.id);
-        await refetchPicks();
-        toast('Pick removed', { duration: 900 });
-      } catch (e: any) {
-        toast.error(e.message || 'Could not remove pick');
-      } finally {
-        setSavingId(null);
-      }
-      return;
-    }
-    setSavingId(gameId);
+    const existing = picks.find(item => item.game_id === gameId);
+    play('tap');
     try {
-      await savePick({
-        user_id: user.id,
-        game_id: gameId,
-        week_id: week.id,
-        season_id: season.id,
-        picked_team_id: teamId,
-      });
-      await refetchPicks();
-      toast.success('Pick saved', { duration: 1100 });
-    } catch (e: any) {
-      toast.error(e.message || 'Could not save pick — game may be locked');
-    } finally {
-      setSavingId(null);
+      if (removing) {
+        // Keep retry intent explicit when the first response was lost.
+        if (existing?.picked_team_id !== teamId) return;
+        await deleteMyPick(existing, club.id);
+        await confirmPick(gameId, null);
+      } else {
+        if (existing?.picked_team_id === teamId) return;
+        const saved = await savePick({
+          club_id: club.id, user_id: user.id, game_id: gameId,
+          week_id: week.id, season_id: season.id, picked_team_id: teamId,
+        });
+        await confirmPick(gameId, saved);
+        play('pick');
+      }
+    } catch (error) {
+      void refetchPicks();
+      void refreshGames();
+      throw error;
     }
   }
 
   async function handleTiebreakerSave(value: number) {
-    if (!user || !week || !season || tiebreakerLocked) return;
+    if (!user || !club || !week || !season || !featured || boardUnavailable || tbLoading || tbError || isGameLocked(featured)) {
+      throw new Error('The tiebreaker is unavailable.');
+    }
     try {
-      await saveTiebreaker({
-        user_id: user.id,
-        week_id: week.id,
-        season_id: season.id,
-        predicted_total: value,
+      const saved = await saveTiebreaker({
+        club_id: club.id, user_id: user.id, week_id: week.id, season_id: season.id, predicted_total: value,
       });
-      await refetchTb();
-    } catch (e: any) {
-      toast.error(e.message || 'Could not save tiebreaker');
+      await confirmTiebreaker(saved);
+    } catch (error) {
+      void refetchTb();
+      throw error;
     }
   }
 
@@ -138,6 +132,17 @@ export default function PickemWeekPage() {
     );
   }
 
+  if (seasonError || weeksError || countsError) {
+    return <PickemShell><div className="glass-card p-4" role="alert">
+      <p>Couldn’t load this week.</p>
+      <button type="button" className="min-h-11 underline" onClick={() => {
+        if (seasonError) void retrySeason();
+        if (weeksError) void retryWeeks();
+        if (countsError) void retryCounts();
+      }}>Try again</button>
+    </div></PickemShell>;
+  }
+
   if (!season || !week) {
     return (
       <PickemShell>
@@ -155,22 +160,17 @@ export default function PickemWeekPage() {
 
   return (
     <PickemShell>
-    <div className="space-y-4 pb-32">{/* extra bottom space for sticky slip */}
-      {/* Top bar — HUD already provides back nav; show only week status */}
-      <div className="flex items-center justify-end">
-        <WeekStatusPill status={weekStatus} />
-      </div>
-
-      {/* ─────────── Weekly Board hero (turf scorebug) ─────────── */}
-      <TurfBackdrop className="px-4 pt-4 pb-3">
-        <p className="text-[10px] font-extrabold uppercase tracking-[0.20em] text-gold/95">
-          Weekly Board
-        </p>
+    <div className="space-y-4 pb-2">
+      <TurfBackdrop className="px-4 pt-3 pb-3">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-gold">Weekly board</p>
+          <WeekStatusPill status={weekStatus} />
+        </div>
         <div className="flex items-end justify-between gap-3 mt-0.5">
           <h1 className="text-[24px] font-extrabold tracking-tight leading-none text-white">
             {week.label}
           </h1>
-          {totalGames > 0 && (
+          {totalGames > 0 && !picksLoading && !picksError && (
             <div className="text-[11px] font-extrabold text-white/85 tabular-nums shrink-0 pb-0.5">
               {pickedCount}<span className="text-white/55">/{totalGames}</span>{' '}
               <span className="text-gold uppercase tracking-wider text-[10px]">picked</span>
@@ -178,14 +178,11 @@ export default function PickemWeekPage() {
           )}
         </div>
 
-        {totalGames > 0 && (
-          <div className="mt-2.5 h-1.5 rounded-full bg-white/10 overflow-hidden">
-            <motion.div
-              initial={{ width: 0 }}
-              animate={{ width: `${Math.round((pickedCount / totalGames) * 100)}%` }}
-              transition={{ duration: 0.6, ease: 'easeOut' }}
-              className="h-full rounded-full bg-gold"
-              style={{ boxShadow: '0 0 8px hsl(var(--gold) / 0.6)' }}
+        {totalGames > 0 && !picksLoading && !picksError && (
+          <div className="nfl-week-progress mt-2.5 h-1.5 rounded-full overflow-hidden" role="progressbar" aria-label="Weekly picks saved" aria-valuemin={0} aria-valuemax={totalGames} aria-valuenow={pickedCount}>
+            <div
+              className="h-full w-full origin-left rounded-full bg-gold motion-safe:transition-transform motion-safe:duration-300"
+              style={{ transform: `scaleX(${Math.min(1, pickedCount / totalGames)})` }}
             />
           </div>
         )}
@@ -194,24 +191,27 @@ export default function PickemWeekPage() {
           <p className="text-[11px] text-white/70 mt-2.5 flex items-center gap-1.5">
             <Flame className="w-3 h-3 text-gold" />
             Next game locks in <span className="font-bold text-white">
-              <KickoffCountdown target={lockMoment} compact />
+              <KickoffCountdown target={lockMoment} endLabel="Closed" compact />
             </span>
           </p>
         )}
       </TurfBackdrop>
 
-      <p className="text-xs text-muted-foreground px-1">Each game locks 48 hours before kickoff. Picks save individually. Results and standings refresh as games finish; later games remain editable.</p>
-      {!migrationReady && <p role="alert" className="glass-card p-3 text-sm">The NFL per-game database update is required to enable the new deadlines. Existing picks remain saved.</p>}
-      {gamesError && <button type="button" onClick={() => void refreshGames()} className="glass-card p-3 w-full text-sm text-destructive">{gamesError} · Retry</button>}
+      <p className="text-xs text-muted-foreground px-1">Picks save as you go. Each game normally closes 48 hours before kickoff.</p>
+      {deadlinesError ? <div role="alert" className="glass-card p-3 text-sm">Couldn’t check pick deadlines. <button type="button" className="min-h-11 underline" onClick={() => void retryDeadlines()}>Retry</button></div>
+        : !deadlinesLoading && !migrationReady && <p role="alert" className="glass-card p-3 text-sm">Picking is unavailable until the per-game update is installed. Your existing picks are saved.</p>}
+      {picksError && <div role="alert" className="glass-card p-3 text-sm">Couldn’t load your picks. <button type="button" className="min-h-11 underline" onClick={() => void refetchPicks()}>Retry</button></div>}
+      {tbError && <div role="alert" className="glass-card p-3 text-sm">Couldn’t load your tiebreaker. <button type="button" className="min-h-11 underline" onClick={() => void refetchTb()}>Retry</button></div>}
+      {gamesError && <div role="alert" className="glass-card p-3 text-sm">Couldn’t refresh matchups. <button type="button" className="min-h-11 underline" onClick={() => void refreshGames()}>Retry</button></div>}
 
-      <WeekNavigator weeks={visibleWeeks} currentWeek={week.week_number} basePath="/pickem/week" />
+      {visibleWeeks.length > 1 && <WeekNavigator weeks={visibleWeeks} currentWeek={week.week_number} basePath="/pickem/week" />}
 
       {isAdmin && games.length > 0 && (
         <CommissionerUnlockCard games={games} now={now} onChanged={refreshGames} />
       )}
 
       {games.some(game => game.status === 'final') && (
-        <Link to={`/pickem/week/${week.week_number}/results`}>
+        <Link to={`/pickem/week/${week.week_number}/results?weekId=${encodeURIComponent(week.id)}`}>
           <div className="glass-card p-3 flex items-center gap-2 hover:bg-muted/30 transition-colors">
             <ListChecks className="w-4 h-4 text-gold" />
             <p className="text-[12px] font-extrabold flex-1">{weekStatus === 'scored' ? 'View Weekly Results' : 'View Results So Far'}</p>
@@ -220,7 +220,7 @@ export default function PickemWeekPage() {
         </Link>
       )}
 
-      {weekLocked && picks.length > 0 && (
+      {totalGames > 0 && !gamesError && !picksError && weekLocked && picks.length > 0 && (
         <button
           type="button"
           onClick={() => setShareOpen(true)}
@@ -248,7 +248,7 @@ export default function PickemWeekPage() {
         <div className="space-y-2">
           {[0, 1, 2, 3].map((i) => <div key={i} className="h-28 rounded-2xl skeleton-shimmer" />)}
         </div>
-      ) : games.length === 0 ? (
+      ) : gamesError && !games.length ? null : games.length === 0 ? (
         <div className="space-y-2">
           <div className="glass-card p-7 text-center">
             <CalendarOff className="w-7 h-7 mx-auto mb-2 text-muted-foreground/50 pk-pulse" />
@@ -258,67 +258,47 @@ export default function PickemWeekPage() {
               Check back closer to kickoff.
             </p>
           </div>
-          {/* Ghost placeholder cards */}
-          <div className="space-y-2 opacity-40 pointer-events-none">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="pk-scorebug p-3">
-                <div className="h-3 w-24 rounded skeleton-shimmer mb-2.5" />
-                <div className="flex gap-2">
-                  <div className="flex-1 h-[68px] rounded-xl bg-muted/20" />
-                  <div className="flex items-center text-[9px] font-extrabold text-muted-foreground/30">@</div>
-                  <div className="flex-1 h-[68px] rounded-xl bg-muted/20" />
-                </div>
-              </div>
-            ))}
-          </div>
         </div>
       ) : (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-2">
+        <div className="space-y-2">
           <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-muted-foreground px-1">
             Game Slate · {totalGames} matchup{totalGames === 1 ? '' : 's'}
           </p>
-          {games.map((game, i) => {
+          {games.map(game => {
             const myPick = picks.find((p) => p.game_id === game.id);
             return (
-              <motion.div
-                key={game.id}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: Math.min(i * 0.03, 0.3), duration: 0.25 }}
-              >
-                <GamePickCard
+              <GamePickCard
+                  key={`${club?.id}:${user?.id}:${game.id}`}
                   game={game}
                   pick={myPick}
                   records={teamRecords}
                   insight={isGameLocked(game,undefined,undefined,now) ? pickInsights.get(game.id) : undefined}
-                  onPick={(teamId) => handlePick(game.id, teamId)}
-                  saving={savingId === game.id}
-                  weekLocked={!migrationReady || isGameLocked(game,undefined,undefined,now)}
-                />
-              </motion.div>
+                  onPick={(teamId, removing) => handlePick(game.id, teamId, removing)}
+                  unavailable={interactionsBlocked}
+              />
             );
           })}
 
           {featured && (
-            <TiebreakerInput
+            <TiebreakerInput key={`${club?.id}:${user?.id}:${featured.id}`}
               game={featured}
               predicted={tiebreaker?.predicted_total}
               actual={tiebreaker?.actual_total}
               onChange={handleTiebreakerSave}
               locked={tiebreakerLocked}
+              unavailable={boardUnavailable || tbLoading || !!tbError}
             />
           )}
-        </motion.div>
+        </div>
       )}
 
       {/* ─────────── Sticky Pick Card (non-gambling pick slip) ─────────── */}
-      {totalGames > 0 && (
+      {totalGames > 0 && !picksLoading && !picksError && (
         <PickSlipBar
           picked={pickedCount}
           total={totalGames}
           remaining={remaining}
           status={slipStatus}
-          weekLockAt={lockMoment}
           tiebreakerRequired={tiebreakerRequired}
           tiebreakerReady={tiebreakerReady}
         />

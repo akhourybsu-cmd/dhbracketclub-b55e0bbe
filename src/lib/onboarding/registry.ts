@@ -195,10 +195,10 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
     onboardingTitle: 'Welcome to NFL Game Center',
     onboardingSummary: 'Follow the slate, pick every game, and build a season-long Crazy Chain.',
     onboardingSteps: [
-      { title: 'Pick before kickoff', body: 'Every game locks at kickoff. Late picks default to no-selection.', iconKey: 'Clock' },
-      { title: 'Score moves season-long', body: 'Correct picks score. Wrong picks hurt. The leaderboard updates live.', iconKey: 'TrendingUp' },
+      { title: 'Pick a winner', body: 'Pick’em saves each choice as you go. You can change it until the deadline shown for that game.', iconKey: 'Clock' },
+      { title: 'Follow the scores', body: 'Each correct pick earns a point. See where you stand as games go final.', iconKey: 'TrendingUp' },
       { title: 'Build a Crazy Chain', body: 'Choose as many weekly predictions as you want. Hit every leg to add them all; one miss resets the run.', iconKey: 'Link2' },
-      { title: 'See the sharpest in your club', body: 'Pick’em and Crazy Chain leaderboards track two different kinds of NFL mastery.', iconKey: 'Trophy' },
+      { title: 'Check the deadline', body: 'Pick’em normally closes 48 hours before kickoff. Crazy Chain closes 30 minutes before kickoff.', iconKey: 'Trophy' },
     ],
     primaryCta: { label: 'Open NFL Game Center', route: '/nfl' },
   },

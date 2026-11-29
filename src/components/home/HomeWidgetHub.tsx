@@ -15,8 +15,7 @@ import type { InstalledAsset } from '@/types/assets';
 import { cn } from '@/lib/utils';
 import type { DraftSeason, SeasonStanding } from '@/hooks/useDraftSeasons';
 import { formatSeasonTitle } from '@/hooks/useDraftSeasons';
-import { pickemGameIsOpen } from '../../../supabase/functions/_shared/chainGameRules';
-import { useActiveSeason, useCurrentWeek, useMyWeekPicks, useWeekGames } from '@/hooks/usePickem';
+import { useWeeklyPickCard } from '@/hooks/useWeeklyPickCard';
 import { livePortfolioValue, usePwPortfolio, usePwQuotes, usePwSeason, usePwSettings } from '@/hooks/usePwLeague';
 import { formatCountdown, marketState, money, pct, seasonLabel } from '@/lib/portfolioWars/market';
 import { useWorkoutArena } from '@/hooks/useWorkoutArena';
@@ -192,38 +191,36 @@ function PortfolioWidget({ variants }: { variants: Variants }) {
 }
 
 function PickemWidget({ variants }: { variants: Variants }) {
-  const { season, loading: seasonLoading } = useActiveSeason();
-  const { week, loading: weekLoading } = useCurrentWeek(season);
-  const { games } = useWeekGames(week?.id);
-  const { picks } = useMyWeekPicks(week?.id);
-  const pickedGameIds = useMemo(() => new Set(picks.map((pick) => pick.game_id)), [picks]);
-  const openGames = games.filter((game) => pickemGameIsOpen(game));
+  const card = useWeeklyPickCard();
+  const { season, week, games, saved, openCount } = card;
+  if (card.loading) return <WidgetSkeleton variants={variants} icon={Trophy} label="NFL Pick’em" />;
+  if (card.failed) {
+    return <WidgetFrame variants={variants} icon={Trophy} label="NFL Pick’em" title="Weekly card unavailable"
+      subtitle={week?.label || 'NFL Game Center'} to="/nfl" cta="Open Game Center">
+      <div role="alert" aria-label="Weekly card unavailable"><button type="button" className="min-h-11 px-1 text-sm font-semibold underline" onClick={card.retry}>Try again</button></div>
+    </WidgetFrame>;
+  }
   const liveGames = games.filter((game) => game.status === 'live').length;
   const finalGames = games.filter((game) => game.status === 'final').length;
-  const pickedCount = games.filter((game) => pickedGameIds.has(game.id)).length;
   const nextKick = games
     .filter((game) => game.status === 'scheduled' && Number.isFinite(Date.parse(game.kickoff_at)) && Date.parse(game.kickoff_at) > Date.now())
     .sort((a, b) => Date.parse(a.kickoff_at) - Date.parse(b.kickoff_at))[0];
-  const link = week ? `/pickem/week/${week.week_number}` : '/pickem';
-  const loading = seasonLoading || weekLoading;
-
-  if (loading) return <WidgetSkeleton variants={variants} icon={Trophy} label="NFL Pick’em" />;
 
   const title = liveGames > 0
     ? `${liveGames} live now`
     : games.length > 0
-      ? `${pickedCount}/${games.length} picks in`
+      ? `${saved}/${games.length} picks in`
       : 'Picks waiting';
   const subtitle = week ? `${season?.name ?? 'Season'} · ${week.label}` : 'Open the Game Center';
   const nextLabel = nextKick ? shortDateTime(nextKick.kickoff_at) : finalGames > 0 ? `${finalGames} final` : 'Schedule ready';
 
   return (
-    <WidgetFrame variants={variants} icon={Trophy} label="NFL Pick’em" title={title} subtitle={subtitle} to={link} cta="Make picks" tone={openGames.length > 0 ? 'live' : 'quiet'}>
+    <WidgetFrame variants={variants} icon={Trophy} label="NFL Pick’em" title={title} subtitle={subtitle} to={card.path} cta={card.label} tone={liveGames || (card.picksEnabled && openCount) ? 'live' : 'quiet'}>
       <div className="grid grid-cols-2 gap-2">
-        <Metric label="Open games" value={String(openGames.length)} />
+        <Metric label="Open games" value={String(card.picksEnabled ? openCount : 0)} />
         <Metric label="Next kickoff" value={nextLabel} />
       </div>
-      <ProgressLine value={games.length ? pickedCount / games.length : 0} label="Week card" />
+      <ProgressLine value={games.length ? saved / games.length : 0} label="Week card" />
     </WidgetFrame>
   );
 }

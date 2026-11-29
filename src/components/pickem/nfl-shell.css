@@ -1,0 +1,171 @@
+/* The field colors stay local to Game Center. Menu content is portaled. */
+.nfl-game-shell {
+  --nfl-rail-ink: #f4f6ef;
+  --nfl-rail-muted: #afc1bb;
+  --nfl-rail-surface: #122522;
+  --nfl-rail-line: #324842;
+  --nfl-rail-active: #34433b;
+  --nfl-rail-gold: #f3ce78;
+  --nfl-rail-width: 1120px;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.light .nfl-game-shell {
+  --nfl-rail-ink: #182c27;
+  --nfl-rail-muted: #435d52;
+  --nfl-rail-surface: #f2f3e9;
+  --nfl-rail-line: #c1cdc1;
+  --nfl-rail-active: #e1e6d6;
+  --nfl-rail-gold: #795310;
+}
+.nfl-game-shell::before {
+  background: radial-gradient(ellipse at 80% 0%, #163a30 0, transparent 55%), #0c1919;
+}
+.light .nfl-game-shell::before { background: linear-gradient(150deg, #f7f6ed 0%, #edf1e9 80%); }
+.nfl-game-shell::after {
+  opacity: .35;
+  background-image: repeating-linear-gradient(90deg, transparent 0 62px, currentColor 62px 63px);
+  mask-image: linear-gradient(90deg, #0002, transparent 20% 80%, #0002);
+}
+.nfl-shell-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  padding-top: env(safe-area-inset-top, 0px);
+  color: var(--nfl-rail-ink);
+  background: var(--nfl-rail-surface);
+  border-bottom: 1px solid var(--nfl-rail-line);
+  box-shadow: 0 4px 12px #05130d16;
+}
+.nfl-shell-rail, .nfl-game-shell .nfl-shell-body {
+  width: 100%;
+  max-width: var(--nfl-rail-width);
+  margin-inline: auto;
+  padding-left: max(clamp(.7rem, 2.5vw, 1.5rem), env(safe-area-inset-left, 0px));
+  padding-right: max(clamp(.7rem, 2.5vw, 1.5rem), env(safe-area-inset-right, 0px));
+}
+.nfl-game-shell .nfl-shell-body {
+  min-width: 0;
+  padding-top: clamp(.8rem, 2vw, 1.35rem);
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  scroll-margin-top: calc(7rem + env(safe-area-inset-top, 0px));
+}
+.nfl-mast, .nfl-mast-brand, .nfl-mast-tools { display: flex; align-items: center; }
+.nfl-mast { min-height: 57px; gap: .38rem; }
+.nfl-mast-control {
+  display: inline-grid; place-items: center; flex: none;
+  width: 44px; height: 44px;
+  color: var(--nfl-rail-muted); border: 1px solid transparent; border-radius: .65rem;
+  background: transparent; transition: background-color .14s, color .14s, transform .14s;
+}
+.nfl-mast-control:hover, .nfl-mast-control:focus-visible {
+  color: var(--nfl-rail-ink); background: var(--nfl-rail-active);
+}
+.nfl-mast-brand {
+  gap: .4rem; min-width: 0; min-height: 44px;
+  color: var(--nfl-rail-ink);
+  font: 740 clamp(.94rem, 2.75vw, 1.25rem)/1.05 'Sora', sans-serif;
+  letter-spacing: -.055em;
+}
+.nfl-mast-brand img { flex: none; width: 35px; height: 35px; object-fit: contain; }
+.nfl-mast-brand span { min-width: 0; }
+.nfl-mast-brand b { font-weight: 600; }
+.nfl-mast-tools { gap: .3rem; margin-left: auto; }
+.nfl-mast-week {
+  white-space: nowrap;
+  padding: .26rem .4rem; border: 1px solid var(--nfl-rail-line);
+  border-radius: .25rem; color: var(--nfl-rail-muted);
+  font: 650 .7rem/1.1 'JetBrains Mono', monospace;
+}
+.nfl-game-nav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0,.86fr);
+  gap: 3px; padding-block: 2px 5px;
+}
+.nfl-rail-link {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: .35rem;
+  min-width: 0; min-height: 44px; padding: .35rem .1rem;
+  border: 1px solid transparent; border-radius: .55rem;
+  color: var(--nfl-rail-muted); background: transparent;
+  text-align: center; font: 650 .78rem/1.12 'Manrope', sans-serif;
+  transition: background-color .15s, color .15s, transform .12s;
+}
+.nfl-rail-link > svg { width: 16px; height: 16px; flex: none; }
+.nfl-rail-link[data-current], .nfl-rail-more[data-state="open"] {
+  background: var(--nfl-rail-active); border-color: var(--nfl-rail-line); color: var(--nfl-rail-ink);
+}
+.nfl-rail-link[data-current]::after {
+  content: ''; position: absolute; left: 34%; right: 34%; bottom: -1px; height: 2px;
+  background: var(--nfl-rail-gold); border-radius: 2px;
+  animation: nfl-tab-settle .18s ease-out;
+}
+.nfl-rail-link[data-current] svg { color: var(--nfl-rail-gold); }
+.nfl-rail-more .nfl-more-chevron { display: none; }
+.nfl-game-shell :is(.nfl-mast-control,.nfl-rail-link):active { transform: translateY(1px); }
+.nfl-game-shell :is(.nfl-mast-control,.nfl-mast-brand,.nfl-rail-link,.nfl-skip-link):focus-visible {
+  outline: 2px solid var(--nfl-rail-gold); outline-offset: 1px;
+}
+.nfl-skip-link {
+  position: fixed; top: max(.45rem,env(safe-area-inset-top)); left: 1rem; z-index: 51;
+  padding: .7rem 1rem; border-radius: .5rem;
+  background: var(--nfl-rail-surface); color: var(--nfl-rail-ink);
+  transform: translateY(-160%);
+}
+.nfl-skip-link:focus { transform: none; }
+.nfl-entry-track { position: absolute; inset: auto 0 -1px; height: 2px; overflow: hidden; pointer-events: none; }
+.nfl-entry-track i {
+  display: block; height: 100%; width: 26%; opacity: 0;
+  background: linear-gradient(90deg, transparent, var(--nfl-rail-gold) 72%, transparent);
+  animation: nfl-entry-sweep .65s cubic-bezier(.2,.7,.3,1) both;
+}
+@keyframes nfl-entry-sweep {
+  0% { opacity: 0; transform: translateX(-110%); }
+  24% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(400%); }
+}
+@keyframes nfl-tab-settle { from { transform: scaleX(.35); } to { transform: scaleX(1); } }
+
+.nfl-shell-menu {
+  min-width: min(15.5rem, calc(100vw - 24px));
+  max-height: min(80dvh, var(--radix-dropdown-menu-content-available-height));
+  overflow-y: auto; overscroll-behavior: contain;
+  padding: .38rem; border-radius: .8rem; border: 1px solid hsl(var(--border));
+  box-shadow: 0 12px 28px #09191230;
+}
+.nfl-shell-menu [role="menuitem"] {
+  min-height: 44px; padding: .45rem .6rem; gap: .65rem; border-radius: .45rem; cursor: pointer;
+  color: hsl(var(--foreground)); font: 650 .875rem/1.24 'Manrope', sans-serif;
+}
+.nfl-menu-link > svg { width: 17px; height: 17px; flex: none; color: hsl(var(--muted-foreground)); }
+.nfl-menu-link[aria-current="page"] { background: hsl(var(--secondary)); }
+.nfl-menu-link > svg:last-of-type:not(:first-child) { margin-left: auto; color: hsl(var(--primary)); }
+.nfl-game-shell .pk-stadium-shine::after { animation: none; opacity: .4; background-position: 70% 0; }
+
+@media (hover: hover) {
+  .nfl-rail-link:hover { background: var(--nfl-rail-active); color: var(--nfl-rail-ink); }
+  .nfl-mast-brand:hover { color: var(--nfl-rail-gold); }
+}
+@media (max-width: 430px) {
+  .nfl-rail-link { flex-direction: column; gap: .18rem; font-size: .72rem; }
+}
+@media (min-width: 800px) {
+  .nfl-shell-rail { display: flex; align-items: center; justify-content: space-between; gap: 2rem; }
+  .nfl-mast { flex: 1; min-height: 65px; gap: .65rem; }
+  .nfl-mast-tools { margin-left: .5rem; }
+  .nfl-game-nav { display: flex; padding: 0; gap: .3rem; }
+  .nfl-rail-link { padding: .5rem .9rem; font-size: .84rem; }
+  .nfl-rail-more .nfl-more-chevron { display: block; width: 13px; }
+  .nfl-rail-more > svg:first-child { display: none; }
+  .nfl-game-shell .nfl-shell-body { scroll-margin-top: calc(5rem + env(safe-area-inset-top, 0px)); }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .nfl-shell-header { position: relative; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nfl-entry-track { display: none; }
+  .nfl-game-shell *, .nfl-game-shell *::before, .nfl-game-shell *::after,
+  .nfl-shell-menu, .nfl-command-dialog {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important; scroll-behavior: auto !important;
+  }
+}

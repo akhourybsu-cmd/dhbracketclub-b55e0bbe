@@ -17,7 +17,19 @@ interface BoardState {
 export function useCrazyChainBoard(weekId: string | undefined, games: NflGame[], _season?: NflSeason | null) {
   const { club } = useClub();
   const [now, setNow] = useState(Date.now);
-  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 15_000); return () => window.clearInterval(timer); }, []);
+  const deadlines = games.filter(game => chainGameIsOpen(game, now)).map(chainGameLockAt);
+  const nextDeadline = Math.min(...deadlines);
+  useEffect(() => {
+    if (!weekId || !Number.isFinite(nextDeadline)) return;
+    const update = () => setNow(Date.now());
+    const delay = Math.min(15_000, Math.max(0, nextDeadline - Date.now()));
+    const timer = window.setTimeout(update, delay);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, [now, nextDeadline, weekId]);
   const query = useQuery({
     queryKey: ['crazy-chain-board-state', club?.id, weekId], enabled: !!club && !!weekId,
     refetchInterval: 60_000, retry: 1,
@@ -33,7 +45,6 @@ export function useCrazyChainBoard(weekId: string | undefined, games: NflGame[],
     },
   });
   const board = query.data?.board;
-  const deadlines = games.filter(game => chainGameIsOpen(game,now)).map(chainGameLockAt);
   const lockAt = board?.lock_at ? new Date(board.lock_at) : deadlines.length ? new Date(Math.min(...deadlines)) : null;
   return { board, availabilityReady: board?.availability_mode === 'pick_then_void', migrationReady: query.data?.ready || false,
     pickemMigrationReady: board?.mode === 'per_game_48h' || board?.mode === 'per_game_30m', lockAt, now,

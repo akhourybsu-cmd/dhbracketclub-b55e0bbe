@@ -1,0 +1,68 @@
+.nfl-chain-rules {
+  border-block: 1px solid hsl(var(--border));
+  font-size: .8rem;
+}
+.nfl-chain-rules summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  cursor: pointer;
+  font-weight: 650;
+}
+.nfl-chain-rules summary::-webkit-details-marker { display: none; }
+.nfl-chain-rules summary svg { flex-shrink: 0; }
+.nfl-chain-rules summary svg:last-child { margin-inline-start: auto; }
+.nfl-chain-rules[open] summary svg:last-child { transform: rotate(180deg); }
+.nfl-chain-rules > div { padding-block: 0 .7rem; color: hsl(var(--muted-foreground)); }
+.nfl-chain-rules p + p { margin-top: .4rem; }
+
+.nfl-chain-board-card { min-width: 0; }
+.nfl-chain-market { position: relative; transition: background-color 120ms ease; }
+.nfl-chain-market[aria-pressed="true"] { background-color: hsl(var(--primary) / .09); box-shadow: inset 3px 0 0 hsl(var(--primary)); }
+.nfl-chain-market:focus-visible, .nfl-chain-rules summary:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -3px;
+}
+.nfl-chain-socket {
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  place-items: center;
+  border: 1px solid hsl(var(--muted-foreground) / .55);
+  border-radius: .4rem;
+}
+.nfl-chain-market[aria-pressed="true"] .nfl-chain-socket {
+  color: hsl(var(--primary-foreground));
+  border-color: hsl(var(--primary));
+  background-color: hsl(var(--primary));
+}
+.nfl-chain-market[data-pick-result="miss"] .nfl-chain-socket { border-color: hsl(var(--destructive)); background: transparent; color: hsl(var(--destructive)); }
+.nfl-chain-slip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+  padding: .75rem .875rem;
+  border-top: 1px solid hsl(var(--border));
+  background: hsl(var(--muted) / .28);
+}
+.nfl-chain-slip-status { display: grid; gap: 2px; font-size: .78rem; }
+.nfl-chain-slip-status span { color: hsl(var(--muted-foreground)); font-size: .72rem; }
+.nfl-chain-commit { touch-action: manipulation; }
+@media (hover: hover) {
+  .nfl-chain-market:not(:disabled):hover { background-color: hsl(var(--primary) / .12); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nfl-chain-market[aria-pressed="true"]:enabled .nfl-chain-socket svg { animation: nfl-chain-snap 170ms ease-out; }
+  .nfl-chain-board-card[data-confirmed] .nfl-chain-slip { animation: nfl-chain-confirm 420ms ease-out; }
+  .nfl-chain-saving { animation: nfl-chain-spin .9s linear infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nfl-chain-market { transition: none; }
+  .nfl-chain-market:active { transform: none; }
+}
+@keyframes nfl-chain-snap { from { transform: scale(.62); } 72% { transform: scale(1.12); } to { transform: scale(1); } }
+@keyframes nfl-chain-confirm { from { background: hsl(var(--primary) / .22); } }
+@keyframes nfl-chain-spin { to { transform: rotate(1turn); } }

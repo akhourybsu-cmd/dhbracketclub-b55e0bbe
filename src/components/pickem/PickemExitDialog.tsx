@@ -9,23 +9,25 @@ import {
  * the standalone module always feels deliberate.
  */
 export function PickemExitDialog({
-  open, onOpenChange, onConfirm,
+  open, onOpenChange, onCancelFocus, onConfirm,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onCancelFocus: () => void;
   onConfirm: () => void;
 }) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent
         className="nfl-command-dialog"
+        onCloseAutoFocus={event => { event.preventDefault(); onCancelFocus(); }}
       >
         <AlertDialogHeader>
           <AlertDialogTitle className="nfl-dialog-title text-lg font-black tracking-tight">
             Exit NFL Game Center?
           </AlertDialogTitle>
           <AlertDialogDescription className="nfl-dialog-description text-sm">
-            You'll head back to DH Club. Your picks and Crazy Chain are safe — come back anytime.
+            Return to the Compete tab.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -36,7 +38,7 @@ export function PickemExitDialog({
             onClick={onConfirm}
             className="nfl-dialog-action font-extrabold"
           >
-            Exit
+            Return to Compete
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NflTeam } from '@/hooks/usePickem';
+import type { NflTeam } from '@/hooks/usePickem';
 import { cn } from '@/lib/utils';
 
 /**
@@ -16,7 +16,7 @@ export function TeamLogo({
   size?: number;
   className?: string;
 }) {
-  const [imgFailed, setImgFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
   if (!team) {
     return (
@@ -30,7 +30,7 @@ export function TeamLogo({
   const bg = team.primary_color || '#1f2937';
   const fontSize = Math.max(10, Math.round(size * 0.36));
 
-  if (team.logo_url && !imgFailed) {
+  if (team.logo_url && team.logo_url !== failedUrl) {
     return (
       <img
         src={team.logo_url}
@@ -39,7 +39,7 @@ export function TeamLogo({
         height={size}
         loading="lazy"
         decoding="async"
-        onError={() => setImgFailed(true)}
+        onError={() => setFailedUrl(team.logo_url)}
         className={cn('object-contain', className)}
         style={{ width: size, height: size }}
       />
@@ -48,8 +48,8 @@ export function TeamLogo({
 
   return (
     <div
-      className={cn('rounded-full flex items-center justify-center font-extrabold tracking-tight text-white shadow-sm', className)}
-      style={{ width: size, height: size, backgroundColor: bg, fontSize }}
+      className={cn('rounded-full flex items-center justify-center font-extrabold tracking-tight shadow-sm', className)}
+      style={{ width: size, height: size, backgroundColor: bg, color: '#fff', backgroundImage: 'linear-gradient(#0009, #0009)', fontSize }}
       aria-label={`${team.city} ${team.name}`}
     >
       {team.abbr}

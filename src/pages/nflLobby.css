@@ -1,0 +1,116 @@
+.nfl-lobby {
+  display: grid;
+  gap: clamp(12px, 1.7vw, 20px);
+  min-width: 0;
+  padding-bottom: 1rem;
+  color: hsl(var(--foreground));
+}
+.nfl-lobby-hero {
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fcfcf7;
+  border: 1px solid #445541;
+  border-radius: 12px;
+  background: #15362f url('../assets/nfl-stadium.webp') center 66% / cover no-repeat;
+}
+.nfl-lobby-hero::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg,#031311b3,transparent 85%); }
+.nfl-lobby-hero-body { padding: clamp(1.05rem, 3.4vw, 2.35rem); min-width: 0; align-self: end; }
+.nfl-lobby-hero h1 { margin: 0; color: #fffdf4; font-size: clamp(2.05rem, 4.9vw, 4.3rem); line-height: 1.04; letter-spacing: -.05em; font-weight: 850; text-wrap: balance; }
+.nfl-lobby-hero .nfl-lobby-eyebrow { margin: 0 0 .4rem; color: #f5db9b; font-size: .72rem; font-weight: 800; letter-spacing: .105em; text-transform: uppercase; }
+.nfl-lobby-hero-body > p:not(.nfl-lobby-eyebrow), .nfl-pick-week { margin-top: .5rem; color: #f3f1e4; font-size: .88rem; }
+.nfl-lobby-summary { font-variant-numeric: tabular-nums; }
+.nfl-lobby-summary span { padding-inline: .25rem; color: #dbbd79; }
+.nfl-lobby-cta, .nfl-lobby-retry button {
+  margin-top: .95rem; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 1rem; padding: .55rem 1rem;
+  border-radius: 6px; background: #f0c977; color: #1c2019; font-size: .88rem; font-weight: 800;
+  box-shadow: inset 0 1px 0 #ffffff7a,0 2px 0 #503d1a; transition: transform .13s ease, background-color .13s ease;
+}
+.nfl-lobby-cta:active, .nfl-lobby-retry button:active { transform: translateY(2px); }
+.nfl-lobby-hero-strip {
+  display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; padding: .57rem clamp(1.05rem, 3.4vw, 2.35rem);
+  background: #091710e0; border-top: 1px solid #b8c6ab35; color: #e3e7dc; font-size: .76rem;
+}
+.nfl-lobby-hero-strip svg { color: #e4c374; }
+.nfl-lobby-modes, .nfl-pick-tools { display: grid; gap: .65rem; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.nfl-lobby-mode, .nfl-pick-tools a {
+  color: hsl(var(--foreground)); background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 9px;
+  display: flex; gap: .75rem; align-items: center; min-width: 0; padding: clamp(.8rem,1.9vw,1.2rem);
+  transition: transform .14s ease, border-color .14s ease;
+}
+.nfl-lobby-mode { position: relative; }
+.nfl-lobby-mode h2 { margin: 0; font-size: clamp(1rem,2.3vw,1.3rem); font-weight: 800; line-height: 1.15; }
+.nfl-lobby-mode p, .nfl-pick-tools small { display: block; margin-top: .25rem; font-size: .78rem; color: hsl(var(--muted-foreground)); line-height: 1.35; }
+.nfl-lobby-mode-icon, .nfl-week-number {
+  display: grid; place-items: center; width: 42px; height: 42px; flex: none; border-radius: 8px;
+  background: hsl(var(--nfl-green) / .13); border: 1px solid hsl(var(--nfl-green) / .36); color: hsl(var(--primary));
+}
+.nfl-lobby-chain .nfl-lobby-mode-icon, .nfl-week-number { color: hsl(var(--gold)); border-color: hsl(var(--nfl-gold) / .4); background: hsl(var(--nfl-gold) / .11); }
+.nfl-lobby-arrow { margin-left: auto; width: 17px; height: 17px; flex: none; color: hsl(var(--muted-foreground)); transition: transform .16s ease; }
+.nfl-lobby a:focus-visible, .nfl-lobby button:focus-visible { outline: 3px solid hsl(var(--ring)); outline-offset: -3px; }
+.nfl-lobby a:active.nfl-lobby-mode, .nfl-pick-tools a:active { transform: translateY(1px); }
+@media (hover:hover) {
+  .nfl-lobby-mode:hover, .nfl-pick-tools a:hover { border-color: hsl(var(--nfl-gold)); }
+  .nfl-lobby-mode:hover .nfl-lobby-arrow { transform: translateX(2px); }
+  .nfl-lobby-cta:hover { background: #ffe3a5; }
+}
+.nfl-lobby-columns, .nfl-lobby-races { display: grid; align-items: start; gap: .85rem; min-width: 0; }
+.nfl-lobby .nfl-panel { border-radius: 9px; }
+.nfl-lobby .nfl-panel-header { min-height: 51px; padding: .3rem .9rem; }
+.nfl-lobby .nfl-panel-header h2 { margin: 0; color: hsl(var(--foreground)); }
+.nfl-lobby .nfl-leader-row { display: grid; grid-template-columns: 1.5rem minmax(0,1fr) auto; }
+.nfl-lobby .nfl-text-link, .nfl-lobby .nfl-icon-link,
+.nfl-lobby .nfl-matchup-clock, .nfl-lobby .nfl-leader-row > span,
+.nfl-lobby .nfl-team span, .nfl-lobby .nfl-empty-slate, .nfl-lobby .nfl-empty-leaders,
+.nfl-lobby .nfl-matchup-at, .nfl-lobby .nfl-matchup-time span { color: hsl(var(--muted-foreground)); }
+.nfl-lobby .nfl-leader-row > b { color: hsl(var(--gold)); }
+.nfl-lobby .nfl-team strong, .nfl-lobby .nfl-team b, .nfl-lobby .nfl-leader-row strong { color: hsl(var(--foreground)); }
+.nfl-lobby .nfl-matchup-time span.is-live { color: hsl(var(--destructive)); }
+.nfl-lobby .nfl-matchup-time span, .nfl-lobby .nfl-team span { font-size: .69rem; }
+.nfl-lobby .nfl-matchup-time strong, .nfl-lobby .nfl-text-link { font-size: .75rem; }
+.nfl-lobby .nfl-team strong { font-size: .91rem; }
+.nfl-lobby-secondary { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; padding-inline: .6rem; color: hsl(var(--foreground)); font-size: .87rem; font-weight: 650; }
+.nfl-pick-week { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.nfl-pick-week .status-pill { background: #0c241d; color: #f6e5be; border-color: #9dad8b; }
+.nfl-pick-progress { display: grid; gap: .3rem; background: #0d211bf2; padding: .75rem clamp(1.05rem,3.4vw,2.35rem); font-size: .8rem; color: #e1e9da; }
+.nfl-pick-progress div { display: flex; align-items: baseline; justify-content: space-between; }
+.nfl-pick-progress strong { font-variant-numeric: tabular-nums; }
+.nfl-pick-progress progress { width: 100%; height: 6px; border: 0; overflow: hidden; border-radius: 100px; appearance: none; background: #43564c; }
+.nfl-pick-progress progress::-webkit-progress-bar { background: #43564c; }
+.nfl-pick-progress progress::-webkit-progress-value { background: #efd18e; }
+.nfl-pick-progress progress::-moz-progress-bar { background: #efd18e; }
+.nfl-pick-progress p { color: #c4d3c6; font-size: .74rem; }
+.nfl-pick-tools a { min-height: 52px; padding: .65rem .8rem; font-weight: 750; font-size: .9rem; }
+.nfl-pick-tools a > svg { width: 18px; height: 18px; flex: none; color: hsl(var(--gold)); }
+.nfl-pick-tools a > svg:last-child { width: 14px; margin-left: auto; color: hsl(var(--muted-foreground)); }
+.nfl-pick-tools small { font-weight: 500; }
+.nfl-pick-results > a { display: flex; align-items: center; gap: .7rem; min-height: 58px; padding: .55rem .9rem; border-top: 1px solid hsl(var(--border)); }
+.nfl-week-number { width: 32px; height: 32px; border-radius: 5px; font-weight: 800; }
+.nfl-result-title { min-width: 0; flex: 1; }
+.nfl-result-title strong, .nfl-result-title small { display: block; }
+.nfl-result-title small { color: hsl(var(--muted-foreground)); }
+@media (max-width: 540px) {
+  .nfl-lobby-hero { background-position: 68% center; }
+  .nfl-lobby-mode { display: grid; grid-template-columns: 1fr auto; gap: .4rem; align-content: start; }
+  .nfl-lobby-mode-icon { width: 32px; height: 32px; grid-area: 1/1; }
+  .nfl-lobby-mode-icon svg { width: 18px; }
+  .nfl-lobby-arrow { grid-area: 1/2; }
+  .nfl-lobby-mode > div { grid-column: 1/-1; }
+  .nfl-lobby .nfl-matchup-row { grid-template-columns: 43px minmax(0,1fr) 10px minmax(0,1fr); gap: 5px; min-height: 63px; padding: .55rem .65rem; }
+  .nfl-lobby .nfl-matchup-clock { display: none; }
+  .nfl-lobby .nfl-team { gap: 4px; }
+  .nfl-lobby .nfl-team img { width: 24px; height: 24px; }
+}
+@media (min-width: 800px) {
+  .nfl-lobby-columns { grid-template-columns: minmax(0,1.5fr) minmax(16rem,1fr); }
+  .nfl-pick-tools { grid-template-columns: repeat(auto-fit,minmax(9rem,1fr)); }
+  .nfl-pick-home-hero { grid-template-columns: minmax(0,1fr) minmax(200px,32%); align-items: end; }
+  .nfl-pick-home .nfl-pick-progress { margin: 1.4rem; padding: 1rem; border: 1px solid #90a19666; border-radius: 6px; }
+  .nfl-pick-home .nfl-lobby-hero-strip { grid-column: 1/-1; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .nfl-lobby *, .nfl-lobby *::before, .nfl-lobby *::after { transition: none !important; animation: none !important; }
+}
+.nfl-lobby-participants { color: hsl(var(--muted-foreground)); font-size: .74rem; }
+.nfl-lobby .nfl-leader-row strong, .nfl-lobby .nfl-leader-row b { font-size: .81rem; }

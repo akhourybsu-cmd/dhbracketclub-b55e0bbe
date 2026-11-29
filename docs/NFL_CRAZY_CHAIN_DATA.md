@@ -70,7 +70,10 @@ the old deployed scorer can count provisional leaders as weekly winners.
   game closes Tuesday 8:15 PM. Both use elapsed time, displayed in the viewer’s
   local timezone.
 - One game closing does not freeze other games. Pick'em saves each team
-  selection immediately; Crazy Chain has a **Save game picks** button per matchup.
+  selection on tap. A check on the team confirms the database saved the pick.
+  In Crazy Chain, choose predictions and press the save button for that matchup.
+  Both games allow changes until the displayed deadline. If confirmation fails,
+  the card offers a retry and preserves the last confirmed selection.
 - The Pick'em tiebreaker closes 48 hours before its featured game's kickoff.
 - Saved picks and target snapshots are retained. Upcoming Crazy Chain games
   previously inside the 48-hour window reopen if still before their 30-minute
@@ -81,6 +84,8 @@ the old deployed scorer can count provisional leaders as weekly winners.
 - Pick'em reveals each matchup's club percentages at its own deadline. Other
   games remain private. Crazy Chain's weekly storage envelope stays private
   until all its game deadlines pass, avoiding leaks of future selection counts.
+- Shared weekly cards open the original week and season. Other members see a
+  team's pick once that matchup closes and the tiebreaker once the featured game closes.
 
 ## Crazy Chain scoring
 

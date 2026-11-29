@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { withTimeout, QUERY_TIMEOUT_MS, HYDRATE_TIMEOUT_MS } from '@/lib/asyncGuards';
 import { pickemGameIsOpen, pickemGameLockAt } from '../../supabase/functions/_shared/chainGameRules';
 
@@ -123,84 +123,44 @@ export type NflTeamRecord = {
 /** Platform admins and owners can see commissioner-only Pick'em controls. */
 export function usePickemAdmin() {
   const { user } = useAuth();
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-    if (!user) {
-      setIsAdmin(false);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    (supabase as any)
-      .from('user_roles')
-      .select('role')
-      .eq('user_id', user.id)
-      .in('role', ['admin', 'owner'])
-      .limit(1)
-      .maybeSingle()
-      .then(({ data }: any) => {
-        if (!cancelled) {
-          setIsAdmin(!!data);
-          setLoading(false);
-        }
-      });
-    return () => { cancelled = true; };
-  }, [user]);
-
-  return { isAdmin, loading };
+  const query = useQuery({
+    queryKey: ['nfl-commissioner', user?.id],
+    enabled: !!user,
+    staleTime: 60_000,
+    queryFn: async ({ signal }) => Boolean(await nflData(supabase.from('user_roles')
+      .select('role').eq('user_id', user!.id).in('role', ['admin', 'owner']).limit(1).abortSignal(signal).maybeSingle())),
+  });
+  return { isAdmin: query.data === true, loading: query.isLoading };
 }
 
-/* Active season */
-export function useActiveSeason() {
-  const [season, setSeason] = useState<NflSeason | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const refetch = useCallback(async () => {
-    setLoading(true);
-    // Prefer 'active', fall back to most recent 'upcoming'
-    const { data: active } = await (supabase as any)
-      .from('nfl_seasons')
-      .select('*')
-      .eq('status', 'active')
-      .order('year', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (active) {
-      setSeason(active);
-      setLoading(false);
-      return;
+/** Ranked weeks shared in chat can refer to an earlier season. */
+export function useActiveSeason(linkedWeek?: { id: string; number: number } | null) {
+  const query = useNflQuery(['season', linkedWeek?.id, linkedWeek?.number.toString()], true, async signal => {
+    if (linkedWeek) {
+      if (!linkedWeek.id || !Number.isInteger(linkedWeek.number) || linkedWeek.number < 1) return null;
+      const week = await nflData(supabase.from('nfl_weeks')
+        .select('nfl_seasons!nfl_weeks_season_id_fkey(*)')
+        .eq('id', linkedWeek.id).eq('week_number', linkedWeek.number).abortSignal(signal).maybeSingle());
+      return week?.nfl_seasons ?? null;
     }
-    const { data: upcoming } = await (supabase as any)
-      .from('nfl_seasons')
-      .select('*')
-      .eq('status', 'upcoming')
-      .order('year', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    setSeason(upcoming || null);
-    setLoading(false);
-  }, []);
-
-  useEffect(() => { refetch(); }, [refetch]);
-  return { season, loading, refetch };
+    for (const status of ['active', 'upcoming']) {
+      const season = await nflData(supabase.from('nfl_seasons').select('*').eq('status', status)
+        .order('year', { ascending: false }).limit(1).abortSignal(signal).maybeSingle());
+      if (season) return season;
+    }
+    return null;
+  });
+  return { season: (query.data ?? null) as NflSeason | null, loading: query.isLoading, error: query.error?.message ?? null, refetch: query.refetch };
 }
 
-/* All teams (cached after first call) */
+/* The league roster is shared across weeks. */
 export function useTeams() {
-  const [teams, setTeams] = useState<NflTeam[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    (supabase as any).from('nfl_teams').select('*').order('abbr').then(({ data }: any) => {
-      setTeams(data || []);
-      setLoading(false);
-    });
-  }, []);
-
-  return { teams, loading };
+  const query = useQuery({
+    queryKey: ['nfl-teams'],
+    staleTime: 60 * 60_000,
+    queryFn: ({ signal }) => nflData(supabase.from('nfl_teams').select('*').order('abbr').abortSignal(signal)),
+  });
+  return { teams: (query.data ?? []) as NflTeam[], loading: query.isLoading, error: query.error?.message ?? null, refetch: query.refetch };
 }
 
 /* All weeks for a season */
@@ -212,24 +172,12 @@ export function useSeasonWeeks(seasonId?: string) {
 
 /* Current week (matches season.current_week) */
 export function useCurrentWeek(season?: NflSeason | null) {
-  const [week, setWeek] = useState<NflWeek | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const refetch = useCallback(async () => {
-    if (!season) { setWeek(null); setLoading(false); return; }
-    setLoading(true);
-    const { data } = await (supabase as any)
-      .from('nfl_weeks')
-      .select('*')
-      .eq('season_id', season.id)
-      .eq('week_number', season.current_week)
-      .maybeSingle();
-    setWeek(data || null);
-    setLoading(false);
-  }, [season]);
-
-  useEffect(() => { refetch(); }, [refetch]);
-  return { week, loading, refetch };
+  const query = useNflQuery(['current-week', season?.id, season?.current_week.toString()], !!season, async signal => {
+    if (!season) return null;
+    return nflData(supabase.from('nfl_weeks').select('*')
+      .eq('season_id', season.id).eq('week_number', season.current_week).abortSignal(signal).maybeSingle());
+  });
+  return { week: (query.data ?? null) as NflWeek | null, loading: query.isLoading, error: query.error?.message ?? null, refetch: query.refetch };
 }
 
 /* Games for a specific week, with team objects joined */
@@ -238,10 +186,19 @@ async function nflData<T>(request: PromiseLike<{data:T;error:{message:string}|nu
   if(error) throw new Error(error.message);
   return data;
 }
-function useNflQuery<T>(key:(string|undefined)[],enabled:boolean,load:(signal:AbortSignal)=>Promise<T>) {
-  const {club}=useClub();
-  return useQuery({queryKey:['nfl-live',club?.id,...key],enabled:!!club && enabled,retry:1,refetchInterval:30_000,
-    queryFn:({signal})=>withTimeout(load(signal),HYDRATE_TIMEOUT_MS,'NFL refresh')});
+function useNflQuery<T>(key: (string | undefined)[], enabled: boolean, load: (signal: AbortSignal, clubId: string) => Promise<T>) {
+  const { club } = useClub();
+  return useQuery({
+    queryKey: ['nfl-live', club?.id, ...key],
+    enabled: !!club && enabled,
+    retry: 1,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+    queryFn: ({ signal }) => {
+      if (!club) throw new Error('Select a club to open the NFL Game Center.');
+      return withTimeout(load(signal, club.id), HYDRATE_TIMEOUT_MS, 'NFL refresh');
+    },
+  });
 }
 export function useWeekGames(weekId?: string) {
   const query=useNflQuery(['games',weekId],!!weekId,async signal=>{
@@ -256,22 +213,47 @@ export function useWeekGames(weekId?: string) {
 }
 
 export function useMyWeekPicks(weekId?: string) {
-  const {user}=useAuth();
-  const query=useNflQuery(['picks',weekId,user?.id],!!weekId && !!user,async signal=>
-    nflData(supabase.from('nfl_picks').select('*').eq('week_id',weekId!).eq('user_id',user!.id).abortSignal(signal)));
-  return {picks:(query.data || []) as NflPick[],loading:query.isLoading,error:query.error?.message || null,refetch:query.refetch};
+  const { user } = useAuth();
+  const { club } = useClub();
+  const cache = useQueryClient();
+  const key = ['picks', weekId, user?.id];
+  const query = useNflQuery(key, !!weekId && !!user, signal =>
+    nflData(supabase.from('nfl_picks').select('*').eq('club_id', club!.id)
+      .eq('week_id', weekId!).eq('user_id', user!.id).abortSignal(signal)));
+
+  async function confirmPick(gameId: string, saved: NflPick | null) {
+    const queryKey = ['nfl-live', club?.id, ...key];
+    // A poll started before the write must not replace the server's receipt.
+    await cache.cancelQueries({ queryKey, exact: true });
+    cache.setQueryData<NflPick[]>(queryKey, current => {
+      const others = (current || []).filter(pick => pick.game_id !== gameId);
+      return saved ? [...others, saved] : others;
+    });
+    void cache.invalidateQueries({ queryKey: ['compete-nfl', club?.id, user?.id] });
+  }
+  return { picks: (query.data || []) as NflPick[], loading: query.isLoading, error: query.error?.message || null, refetch: query.refetch, confirmPick };
 }
 
 export function useMyTiebreaker(weekId?: string) {
-  const {user}=useAuth();
-  const query=useNflQuery(['tiebreaker',weekId,user?.id],!!weekId && !!user,async signal=>
-    nflData(supabase.from('nfl_tiebreakers').select('*').eq('week_id',weekId!).eq('user_id',user!.id).abortSignal(signal).maybeSingle()));
-  return {tiebreaker:query.data || null,refetch:query.refetch};
+  const { user } = useAuth();
+  const { club } = useClub();
+  const cache = useQueryClient();
+  const key = ['tiebreaker', weekId, user?.id];
+  const query = useNflQuery(key, !!weekId && !!user, signal =>
+    nflData(supabase.from('nfl_tiebreakers').select('*').eq('club_id', club!.id)
+      .eq('week_id', weekId!).eq('user_id', user!.id).abortSignal(signal).maybeSingle()));
+
+  async function confirmTiebreaker(saved: NonNullable<typeof query.data>) {
+    const queryKey = ['nfl-live', club?.id, ...key];
+    await cache.cancelQueries({ queryKey, exact: true });
+    cache.setQueryData(queryKey, saved);
+  }
+  return { tiebreaker: query.data || null, loading: query.isLoading, error: query.error?.message || null, refetch: query.refetch, confirmTiebreaker };
 }
 
 export function useWeekPickInsights(weekId?: string, revealed = false) {
-  const query=useNflQuery(['insights',weekId],!!weekId && revealed,async signal=>{
-    const rows=await nflData(supabase.from('nfl_picks').select('game_id,picked_team_id').eq('week_id',weekId!).abortSignal(signal));
+  const query=useNflQuery(['insights',weekId],!!weekId && revealed,async (signal, clubId)=>{
+    const rows=await nflData(supabase.from('nfl_picks').select('game_id,picked_team_id').eq('club_id', clubId).eq('week_id',weekId!).abortSignal(signal));
     const result=new Map<string,NflPickInsight>();
     for(const row of rows || []){
       const current=result.get(row.game_id) || {game_id:row.game_id,total_picks:0,team_counts:{}};
@@ -285,35 +267,29 @@ export function useWeekPickInsights(weekId?: string, revealed = false) {
 
 /* Save / upsert a pick */
 export async function savePick(args: {
-  user_id: string; game_id: string; week_id: string; season_id: string; picked_team_id: string;
+  club_id: string; user_id: string; game_id: string; week_id: string; season_id: string; picked_team_id: string;
 }) {
-  const { data, error } = await (supabase as any)
-    .from('nfl_picks')
-    .upsert(args, { onConflict: 'user_id,game_id' })
-    .select()
-    .single();
-  if (error) throw error;
+  const { data, error } = await withTimeout(supabase.from('nfl_picks')
+    .upsert(args, { onConflict: 'user_id,game_id' }).select().single(), QUERY_TIMEOUT_MS, 'Save pick');
+  if (error || !data) throw new Error(error?.message || 'Pick was not confirmed.');
   return data;
 }
 
 export async function saveTiebreaker(args: {
-  user_id: string; week_id: string; season_id: string; predicted_total: number;
+  club_id: string; user_id: string; week_id: string; season_id: string; predicted_total: number;
 }) {
-  const { data, error } = await (supabase as any)
-    .from('nfl_tiebreakers')
-    .upsert(args, { onConflict: 'user_id,week_id' })
-    .select()
-    .single();
-  if (error) throw error;
+  const { data, error } = await withTimeout(supabase.from('nfl_tiebreakers')
+    .upsert(args, { onConflict: 'user_id,week_id' }).select().single(), QUERY_TIMEOUT_MS, 'Save tiebreaker');
+  if (error || !data) throw new Error(error?.message || 'Tiebreaker was not confirmed.');
   return data;
 }
 
 /* Weekly standings (for a week) */
 export function useWeeklyStandings(weekId?: string) {
-  const query=useNflQuery(['weekly-standings',weekId],!!weekId,async signal=>{
+  const query=useNflQuery(['weekly-standings',weekId],!!weekId,async (signal, clubId)=>{
     // Ties are common early in a season. Without the trailing sorts, tied rows
     // came back in arbitrary order and visibly reshuffled on every refresh.
-    const rows=await nflData(supabase.from('nfl_weekly_standings').select('*')
+    const rows=await nflData(supabase.from('nfl_weekly_standings').select('*').eq('club_id', clubId)
       .eq('week_id',weekId!).order('rank',{ascending:true,nullsFirst:false})
       .order('correct_picks',{ascending:false}).order('user_id').abortSignal(signal));
     if(!rows?.length) return [];
@@ -325,9 +301,9 @@ export function useWeeklyStandings(weekId?: string) {
 
 /** Rank-one finishers for every week with scored picks, newest week first. */
 export function useSeasonWeeklyLeaders(seasonId?: string) {
-  const query=useNflQuery(['weekly-leaders',seasonId],!!seasonId,async signal=>{
+  const query=useNflQuery(['weekly-leaders',seasonId],!!seasonId,async (signal, clubId)=>{
     const [rows,weeks]=await Promise.all([
-      nflData(supabase.from('nfl_weekly_standings').select('*')
+      nflData(supabase.from('nfl_weekly_standings').select('*').eq('club_id', clubId)
         .eq('season_id',seasonId as string).eq('rank',1)
         .order('week_id').order('user_id').abortSignal(signal)),
       nflData(supabase.from('nfl_weeks').select('id,week_number,label,status')
@@ -351,9 +327,9 @@ export function useSeasonWeeklyLeaders(seasonId?: string) {
 }
 
 export function useSeasonStandings(seasonId?: string) {
-  const query=useNflQuery(['season-standings',seasonId],!!seasonId,async signal=>{
+  const query=useNflQuery(['season-standings',seasonId],!!seasonId,async (signal, clubId)=>{
     // Stable tie ordering so the board does not reshuffle between refreshes.
-    const rows=await nflData(supabase.from('nfl_season_standings').select('*')
+    const rows=await nflData(supabase.from('nfl_season_standings').select('*').eq('club_id', clubId)
       .eq('season_id',seasonId!).order('rank',{ascending:true,nullsFirst:false})
       .order('total_correct',{ascending:false}).order('user_id').abortSignal(signal));
     if(!rows?.length) return [];
@@ -364,23 +340,12 @@ export function useSeasonStandings(seasonId?: string) {
 }
 
 export function useSeasonTeamRecords(seasonId?: string) {
-  const [records, setRecords] = useState<Map<string, NflTeamRecord>>(new Map());
-  const [loading, setLoading] = useState(true);
-
-  const refetch = useCallback(async () => {
-    if (!seasonId) { setRecords(new Map()); setLoading(false); return; }
-    setLoading(true);
-    const { data } = await (supabase as any)
-      .from('nfl_team_records')
-      .select('*')
-      .eq('season_id', seasonId);
-    const map = new Map<string, NflTeamRecord>();
-    for (const r of (data ?? []) as NflTeamRecord[]) map.set(r.team_id, r);
-    setRecords(map);
-    setLoading(false);
-  }, [seasonId]);
-
-  useEffect(() => { refetch(); }, [refetch]);
+  const { data, isLoading, refetch } = useNflQuery(['team-records', seasonId], !!seasonId, async signal => {
+    const rows = await nflData(supabase.from('nfl_team_records').select('*').eq('season_id', seasonId!).abortSignal(signal));
+    const records = new Map<string, NflTeamRecord>();
+    for (const row of (rows ?? []) as NflTeamRecord[]) records.set(row.team_id, row);
+    return records;
+  });
 
   // Records derive from nfl_games. When a game flips to 'final', the view
   // updates automatically — but we still need a client-side trigger to
@@ -394,7 +359,7 @@ export function useSeasonTeamRecords(seasonId?: string) {
     return () => { supabase.removeChannel(ch); };
   }, [seasonId, refetch]);
 
-  return { records, loading, refetch };
+  return { records: data ?? new Map<string, NflTeamRecord>(), loading: isLoading, refetch };
 }
 
 /* Helpers */
@@ -410,14 +375,21 @@ export function deriveWeekStatus(
   return editable === 0 ? 'closed' : 'partially_locked';
 }
 
+// A commissioner can extend one matchup without changing the original frozen cutoff.
+export function effectivePickDeadline(game: NflGame): number {
+  const cutoff = pickemGameLockAt(game);
+  const extension = Date.parse(game.pickem_unlock_until || '');
+  return Number.isFinite(extension) ? Math.max(extension, Number.isFinite(cutoff) ? cutoff : -Infinity) : cutoff;
+}
+
 /**
  * Returns the next individual game deadline (or the last deadline when closed).
  * Returns null if there are no games yet.
  */
 export function weekLockAt(games: NflGame[], _season?: NflSeason | null, nowMs = Date.now()): Date | null {
-  const open=games.filter(game=>pickemGameIsOpen(game,nowMs)).map(pickemGameLockAt);
+  const open=games.filter(game=>pickemGameIsOpen(game,nowMs)).map(effectivePickDeadline);
   if(open.length) return new Date(Math.min(...open));
-  const valid=games.map(pickemGameLockAt).filter(Number.isFinite);
+  const valid=games.map(effectivePickDeadline).filter(Number.isFinite);
   return valid.length ? new Date(Math.max(...valid)) : null;
 }
 /** The week closes only when no matchup remains editable. */
@@ -429,15 +401,30 @@ export function isGameLocked(game: NflGame, _games?: NflGame[], _season?: NflSea
 }
 export function useWeekLock(games: NflGame[], season?: NflSeason | null) {
   const [now,setNow]=useState(Date.now);
-  useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(timer);},[]);
-  return {lockAt:weekLockAt(games,season,now),locked:isWeekLocked(games,season,now),now};
+  const lockAt = weekLockAt(games, season, now);
+  const locked = isWeekLocked(games, season, now);
+  const deadline = lockAt?.getTime();
+  useEffect(() => {
+    if (locked || deadline === undefined) return;
+    const tick = () => setNow(Date.now());
+    const timer = window.setTimeout(tick, Math.max(1, Math.min(30_000, deadline - Date.now())));
+    window.addEventListener('focus', tick);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('focus', tick);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [deadline, locked, now]);
+  return { lockAt, locked, now };
 }
 
 
 
 /** Delete a single pick (tap-to-unselect). */
-export async function deleteMyPick(pickId: string) {
-  const { data, error } = await withTimeout(supabase.from('nfl_picks').delete().eq('id', pickId).select('id'),QUERY_TIMEOUT_MS,'Remove pick');
+export async function deleteMyPick(pick: NflPick, clubId: string) {
+  const { data, error } = await withTimeout(supabase.from('nfl_picks').delete().eq('id', pick.id).eq('club_id', clubId)
+    .eq('user_id', pick.user_id).eq('picked_team_id', pick.picked_team_id).select('id'),QUERY_TIMEOUT_MS,'Remove pick');
   if (error) throw error;
   if (!data?.length) throw new Error('This pick could not be removed. The game may have just locked.');
 }
@@ -480,23 +467,13 @@ export function filterVisibleWeeks(
 
 /** Lightweight count-of-games-per-week for visibility filtering. */
 export function useSeasonWeekGameCounts(seasonId?: string) {
-  const [counts, setCounts] = useState<Record<string, number>>({});
-  const [loading, setLoading] = useState(true);
-  useEffect(() => {
-    if (!seasonId) { setCounts({}); setLoading(false); return; }
-    setLoading(true);
-    (supabase as any)
-      .from('nfl_games')
-      .select('week_id')
-      .eq('season_id', seasonId)
-      .then(({ data }: any) => {
-        const acc: Record<string, number> = {};
-        for (const row of data || []) acc[row.week_id] = (acc[row.week_id] ?? 0) + 1;
-        setCounts(acc);
-        setLoading(false);
-      });
-  }, [seasonId]);
-  return { counts, loading };
+  const query = useNflQuery(['week-game-counts', seasonId], !!seasonId, async signal => {
+    const rows = await nflData(supabase.from('nfl_games').select('week_id').eq('season_id', seasonId!).abortSignal(signal));
+    const counts: Record<string, number> = {};
+    for (const game of rows ?? []) counts[game.week_id] = (counts[game.week_id] ?? 0) + 1;
+    return counts;
+  });
+  return { counts: query.data ?? {}, loading: query.isLoading, error: query.error?.message ?? null, refetch: query.refetch };
 }
 
 /** Personal "lock my card" guard — localStorage only, per (user, week). */

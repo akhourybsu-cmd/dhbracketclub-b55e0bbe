@@ -1,0 +1,70 @@
+.pk-report { display: grid; min-width: 0; gap: 1rem; padding-bottom: 1.25rem; }
+.pk-report-header, .pk-report-panel, .pk-report-match, .pk-report-notice {
+  min-width: 0; border: 1px solid hsl(var(--nfl-white) / .16); border-radius: .8rem;
+  background: hsl(var(--card));
+}
+.pk-report-header {
+  position: relative; overflow: hidden; padding: clamp(1rem, 2.4vw, 1.6rem);
+  background: radial-gradient(ellipse at top right, hsl(var(--nfl-green) / .17), transparent 58%), hsl(var(--card));
+}
+.pk-report-header::before {
+  content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: hsl(var(--nfl-gold));
+}
+.pk-report-title { display: flex; gap: .8rem; align-items: center; }
+.pk-report-title > svg { flex: none; color: hsl(var(--nfl-gold)); }
+.pk-report-title h1 { margin: 0; font-size: clamp(1.4rem, 4vw, 2.3rem); font-weight: 850; line-height: 1.05; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.pk-report-title p { margin-bottom: .3rem; font-size: .73rem; color: hsl(var(--muted-foreground)); font-weight: 700; }
+.pk-report-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(68px, 1fr)); margin-top: 1rem; border-top: 1px solid hsl(var(--nfl-white) / .14); }
+.pk-report-stats > div { display: flex; flex-direction: column-reverse; padding: .75rem .25rem 0; }
+.pk-report-stats dt, .pk-report-note { color: hsl(var(--muted-foreground)); font-size: .75rem; }
+.pk-report-stats dd { font-size: clamp(1.15rem, 3vw, 1.65rem); line-height: 1.2; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pk-report-section { min-width: 0; display: grid; align-content: start; gap: .55rem; }
+.pk-report-section h2 { font-size: 1rem; font-weight: 780; }
+.pk-report-notice { display: flex; gap: .8rem; align-items: center; justify-content: space-between; padding: .8rem 1rem; font-size: .875rem; color: hsl(var(--muted-foreground)); }
+.pk-report-link, .pk-report-notice button { display: inline-flex; min-height: 44px; align-items: center; gap: .35rem; color: hsl(var(--nfl-gold)); font-size: .84rem; font-weight: 740; }
+.pk-report a:focus-visible, .pk-report button:focus-visible, .nfl-week-navigator a:focus-visible { outline: 2px solid hsl(var(--nfl-gold)); outline-offset: 2px; }
+.pk-report-panel { overflow: hidden; }
+.pk-report-panel > li + li { border-top: 1px solid hsl(var(--nfl-white) / .12); }
+.pk-report-line, .pk-report-history { display: grid; align-items: center; grid-template-columns: 2.4rem minmax(0, 1fr) auto; gap: .75rem; padding: .75rem .9rem; min-height: 52px; }
+.pk-report-line.is-me { box-shadow: inset 3px 0 hsl(var(--nfl-gold)); background: hsl(var(--nfl-gold) / .06); }
+.pk-report-rank { font-size: .95rem; font-weight: 800; color: hsl(var(--nfl-gold)); }
+.pk-report-rank:is([data-place="1"], [data-place="2"], [data-place="3"]) { display: grid; place-items: center; align-self: center; min-height: 1.95rem; border: 1px solid currentColor; border-radius: .45rem .45rem .7rem .7rem; }
+.pk-report-rank[data-place="1"] { background: hsl(var(--nfl-gold) / .1); }
+.pk-report-rank[data-place="2"] { color: hsl(var(--muted-foreground)); }
+.pk-report-rank[data-place="3"] { color: hsl(var(--nfl-green)); }
+.pk-report-name { font-size: .94rem; font-weight: 750; overflow-wrap: anywhere; }
+.pk-report-you { margin-left: .4rem; color: hsl(var(--muted-foreground)); font-size: .71rem; }
+.pk-report-total { font-size: 1.15rem; font-weight: 800; }
+.pk-report-total, .pk-report-rank, .pk-report-score { font-variant-numeric: tabular-nums; }
+.pk-report-schedule { display: grid; gap: .6rem; }
+.pk-report-match { padding: .75rem; }
+.pk-report-match-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; margin-bottom: .45rem; }
+.pk-report-match-head time { color: hsl(var(--muted-foreground)); font-size: .73rem; }
+.pk-report-team { display: grid; align-items: center; grid-template-columns: 28px minmax(0, 1fr) auto auto; gap: .5rem; padding: .32rem .35rem; }
+.pk-report-team strong { font-size: .9rem; overflow-wrap: anywhere; }
+.pk-report-team small { font-size: .67rem; font-weight: 700; color: hsl(var(--nfl-gold)); }
+.pk-report-team.is-winner { border-radius: .35rem; background: hsl(var(--nfl-green) / .09); }
+.pk-report-score { font-size: 1rem; font-weight: 800; text-align: end; min-width: 1.4rem; }
+.pk-report-history:hover { background: hsl(var(--nfl-green) / .07); }
+.pk-report-week { text-align: center; color: hsl(var(--muted-foreground)); font-size: .68rem; font-weight: 700; }
+.pk-report-week strong { display: block; color: hsl(var(--foreground)); font-size: 1.05rem; line-height: 1; }
+.pk-report-rules { display: grid; gap: .65rem; }
+.pk-report-rule { display: flex; align-items: flex-start; gap: .7rem; padding: 1rem; }
+.pk-report-rule > svg { flex: none; color: hsl(var(--nfl-gold)); }
+.pk-report-rule h2 { font-weight: 770; margin-bottom: .2rem; }
+.pk-report-rule p { font-size: .88rem; line-height: 1.48; color: hsl(var(--muted-foreground)); }
+@media (min-width: 720px) {
+  .pk-report-schedule, .pk-report-rules { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pk-report-columns { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; column-gap: 1rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pk-report-header { animation: pk-report-enter .18s ease-out both; }
+  .pk-report-history { transition: background-color .14s ease; }
+  @keyframes pk-report-enter { from { opacity: .75; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+}
+.pk-report-finish { display: inline-flex; gap: .4rem; align-items: center; padding-top: .6rem; color: hsl(var(--nfl-gold)); font-size: .82rem; font-weight: 750; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .pk-report-finish > svg { animation: pk-report-award .36s ease-out both; }
+  @keyframes pk-report-award { from { opacity: .4; transform: translateY(3px) scale(.8); } 65% { transform: scale(1.1); } to { opacity: 1; transform: none; } }
+}

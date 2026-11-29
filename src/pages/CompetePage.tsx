@@ -4,12 +4,13 @@ import { ArrowUpRight, BarChart3, ChevronRight, Dumbbell, LineChart, MessageCirc
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import draftEmblem from '@/assets/draft-emblem.webp';
-import pickemEmblem from '@/assets/pickem-emblem.png';
+import pickemEmblem from '@/assets/pickem-emblem-small.webp';
 import { DHGamesLogo } from '@/components/games/DHGamesLogo';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
 import { useClubAssets } from '@/hooks/useClubAssets';
 import { useCurrentSeason, useSeasonEntries } from '@/hooks/useDraftSeasons';
+import { useActiveSeason } from '@/hooks/usePickem';
 import { useCurrentChallenge } from '@/hooks/usePortfolioWars';
 import { useWorkoutLog } from '@/hooks/useWorkoutLog';
 import { supabase } from '@/integrations/supabase/client';
@@ -78,12 +79,11 @@ function ForgeCompetition() {
 function FootballCompetition() {
   const { club } = useClub();
   const { user } = useAuth();
+  const { season } = useActiveSeason();
   const { data } = useQuery({
-    queryKey: ['compete-nfl', club?.id, user?.id], enabled: !!club && !!user, staleTime: 30_000, refetchInterval: 60_000,
+    queryKey: ['compete-nfl', club?.id, user?.id, season?.id, season?.current_week],
+    enabled: !!club && !!user && !!season, staleTime: 30_000, refetchInterval: 60_000,
     queryFn: ({ signal }) => withTimeout((async () => {
-      const { data: season, error } = await supabase.from('nfl_seasons').select('id,name,current_week,status')
-        .order('year', { ascending: false }).limit(1).abortSignal(signal).maybeSingle();
-      if (error) throw error;
       if (!season) return null;
       const [weekResult, standingResult] = await Promise.all([
         supabase.from('nfl_weeks').select('id,label,status').eq('season_id', season.id).eq('week_number', season.current_week).abortSignal(signal).maybeSingle(),

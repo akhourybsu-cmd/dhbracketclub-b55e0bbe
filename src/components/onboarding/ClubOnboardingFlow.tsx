@@ -18,7 +18,7 @@ import dhMonogram from '@/assets/dh-monogram.png';
 import draftEmblem from '@/assets/draft-emblem.webp';
 import runedelveEmblem from '@/assets/runedelve-emblem.png';
 import nexusEmblem from '@/assets/nexus-emblem.png';
-import pickemEmblem from '@/assets/pickem-emblem.png';
+import pickemEmblem from '@/assets/pickem-emblem-small.webp';
 import type { Club } from '@/contexts/ClubContext';
 import type { InstalledAsset } from '@/types/assets';
 import { resolveOnboarding, isVisibleToRole } from '@/lib/onboarding/registry';
