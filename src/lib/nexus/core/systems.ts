@@ -1,6 +1,6 @@
 import { RESEARCH, UPGRADES } from "./catalog";
-import { upgradeAvailable } from "./progression";
-import { combatRules } from "./rules";
+import { equipmentRuleset, upgradeAvailable } from "./progression";
+import { BALANCE_VERSION, combatRules } from "./rules";
 export { BALANCE_VERSION } from "./rules";
 import type {
   CombatMetrics,
@@ -21,6 +21,8 @@ export const WEAPON_IDS: WeaponId[] = [
   "laser",
   "venom",
   "flak",
+  "repulsor",
+  "finisher",
   "thorns",
 ];
 export const WEAPON_NAMES: Record<WeaponId, string> = {
@@ -33,6 +35,8 @@ export const WEAPON_NAMES: Record<WeaponId, string> = {
   laser: "Prism laser",
   venom: "Corrosive injector",
   flak: "Flak battery",
+  repulsor: "Repulsor ring",
+  finisher: "Finisher cannon",
   thorns: "Retaliation grid",
 };
 export const SYSTEMS = {
@@ -56,6 +60,7 @@ export const SYSTEMS = {
   incomeStep: 0.1,
   slowStep: 0.08,
   slowRadius: 165,
+  repulsorRecovery: 0.6,
   orbitalRadius: 72,
   orbitalHitRadius: 28,
   orbitalInterval: 0.2,
@@ -101,7 +106,8 @@ const ARCHIVED_CAPS: Partial<Record<UpgradeId, number>> = {
   rail: 5,
   mortar: 5,
 };
-export function upgradeCap(id: UpgradeId, balanceVersion = 6) {
+export function upgradeCap(id: UpgradeId, balanceVersion = BALANCE_VERSION) {
+  if (equipmentRuleset(id) > Math.max(3, balanceVersion)) return 0;
   return balanceVersion >= 6
     ? UPGRADES.find((u) => u.id === id)?.max || 0
     : ARCHIVED_CAPS[id] || 0;
@@ -200,6 +206,13 @@ export function stats(
     flakRadius: 48 + Math.max(0, u("flak") - 1) * 3,
     flakRange: Math.min(200, SYSTEMS.range + u("range") * SYSTEMS.rangeStep),
     flakInterval: 1.1 / reactor / boost,
+    repulsorDamage: u("repulsor") ? 10 * power * (1 + (u("repulsor") - 1) * 0.2) : 0,
+    repulsorRadius: 115 + Math.max(0, u("repulsor") - 1) * 4,
+    repulsorPush: 36 + Math.max(0, u("repulsor") - 1) * 3,
+    repulsorInterval: 3.6 / reactor / boost,
+    finisherDamage: u("finisher") ? 68 * power * (1 + (u("finisher") - 1) * 0.33) : 0,
+    finisherThreshold: 0.35,
+    finisherInterval: 1.05 / reactor / boost,
     thornsDamage:
       s.loadout?.module === "thorns" ? 30 * power * (1 + u("thorns") * 0.3) : 0,
     novaCooldown:
@@ -286,6 +299,10 @@ export function upgradePreview(
       return `${n(b.venomDps)} armor-piercing damage/s · ${b.venomTargets} targets · 4s duration`;
     case "flak":
       return `${n(b.flakDamage)} burst damage · ${b.flakRadius} splash · ${n(b.flakInterval)}s cycle`;
+    case "repulsor":
+      return `${n(b.repulsorRadius)} reach · ${n(b.repulsorPush)} shove · ${n(b.repulsorInterval)}s cycle`;
+    case "finisher":
+      return `${n(b.finisherDamage)} damage at 35% hull · ${n(b.finisherInterval)}s cycle`;
     case "cooldown":
       return pair(a.novaCooldown, b.novaCooldown, "s Nova recharge");
     case "thorns":

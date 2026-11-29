@@ -1,0 +1,133 @@
+.nc-unlock-choice > span,
+.nc-swap-option > span {
+  display: grid;
+  gap: 2px;
+}
+.nc-game-shell .nc-unlock-choice:disabled {
+  opacity: 1;
+  color: #bcced4;
+  background: #19272e;
+  border: 1px solid #395258;
+  box-shadow: none;
+}
+.nc-unlock-choice > span > small {
+  font-size: 0.65rem;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0.01em;
+}
+.nc-mounted-system[data-system="repulsor"],
+.nc-bay-artwork[data-system="repulsor"] {
+  color: #62edd0;
+}
+.nc-mounted-system[data-system="finisher"],
+.nc-bay-artwork[data-system="finisher"] {
+  color: #ffd791;
+}
+.nc-swap-option {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr) 1rem;
+  align-items: center;
+  gap: 0.65rem;
+  text-align: left;
+  min-height: 3.5rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.7rem;
+  border: 1px solid hsl(172 50% 53% / 0.3);
+  color: hsl(175 35% 92%);
+  background: hsl(192 38% 13%);
+}
+.nc-swap-option > .nc-equipment-art {
+  color: #8de7dd;
+  width: 100%;
+}
+.nc-swap-option small {
+  color: #abc5cb;
+}
+.nc-swap-option:hover,
+.nc-swap-option:focus-visible {
+  border-color: #83dbc9;
+}
+/* Rack lighting and etched alignment marks belong to the display, so tiny icons retain a clean silhouette. */
+.nc-equipment-bay:has(.nc-weapon-art) {
+  border-color: #38505c;
+  background:
+    radial-gradient(ellipse at 20% 32%, #24424b66, transparent 56%),
+    linear-gradient(135deg, #14242d, #101b24 62%, #121d24);
+  box-shadow: inset 0 1px #b5e1df20, inset 0 -2px #02090e70;
+}
+.nc-equipment-bay:has(.nc-weapon-art)::after {
+  animation: none;
+  background: none;
+}
+.nc-bay-artwork:has(> .nc-weapon-art) .nc-bay-orbits > i {
+  animation: none;
+}
+.nc-bay-artwork:has(> .nc-weapon-art) .nc-bay-orbits > i:first-child {
+  width: 88%;
+  max-width: 210px;
+  aspect-ratio: 1.35;
+  border: 0;
+  border-radius: 0;
+  opacity: 0.4;
+  background:
+    linear-gradient(currentColor, currentColor) left top / 11px 1px,
+    linear-gradient(currentColor, currentColor) left top / 1px 7px,
+    linear-gradient(currentColor, currentColor) right top / 11px 1px,
+    linear-gradient(currentColor, currentColor) right top / 1px 7px,
+    linear-gradient(currentColor, currentColor) left bottom / 11px 1px,
+    linear-gradient(currentColor, currentColor) left bottom / 1px 7px,
+    linear-gradient(currentColor, currentColor) right bottom / 11px 1px,
+    linear-gradient(currentColor, currentColor) right bottom / 1px 7px;
+  background-repeat: no-repeat;
+}
+.nc-bay-artwork:has(> .nc-weapon-art) .nc-bay-orbits > i:nth-child(3) {
+  border-width: 1px;
+  opacity: 0.11;
+}
+.nc-bay-artwork > .nc-equipment-art.nc-weapon-art {
+  max-width: 285px;
+  filter: drop-shadow(0 4px 2px #030c12a8);
+  animation: none;
+}
+.nc-selector-keys button > svg.nc-weapon-art {
+  width: min(98%, 44px);
+}
+.nc-selector-keys button:has(.nc-weapon-art)[aria-selected="true"] {
+  border-color: #78b9bc;
+  background: linear-gradient(#263d48, #19303a);
+  box-shadow: inset 0 1px #b6e4df42, inset 0 -2px #7accbf8a;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nc-bay-artwork > .nc-equipment-art.nc-weapon-art {
+    animation: nc-seat-equipment 210ms ease-out both;
+  }
+  .nc-bay-artwork .nc-repulsor-wave {
+    transform-origin: 60px 42px;
+    animation: nc-push-ring 720ms ease-out both;
+  }
+  .nc-bay-artwork .nc-finisher-sight {
+    transform-origin: 105px 39px;
+    animation: nc-focus-sight 450ms ease-out both;
+  }
+  @keyframes nc-seat-equipment {
+    from { transform: translateY(3px); opacity: 0.65; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes nc-push-ring {
+    from { transform: scale(0.84); opacity: 0.38; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  @keyframes nc-focus-sight {
+    from { transform: scale(1.22); opacity: 0.45; }
+    to { transform: scale(1); opacity: 1; }
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .nc-selection-deck:has(.nc-selector-keys[data-expanded]) {
+    grid-template-columns: minmax(0, 1fr) 140px;
+  }
+  .nc-selector-keys[data-expanded] {
+    grid-template-columns: repeat(3, minmax(44px, 1fr)) !important;
+  }
+}

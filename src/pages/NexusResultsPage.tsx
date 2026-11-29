@@ -1,20 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { BarChart3, ChevronRight, Orbit, Play, Shield } from "lucide-react";
 import { useNexusCore } from "@/hooks/useNexusCore";
 import { ENDLESS, getScenario } from "@/lib/nexus/core/catalog";
 import { isFinished, runStars } from "@/lib/nexus/core/engine";
-import { readCoreRun, saveCoreRun } from "@/lib/nexus/core/persistence";
+import { clearCoreRun, readCoreRun, saveCoreRun } from "@/lib/nexus/core/persistence";
 import type { CoreRun } from "@/lib/nexus/core/types";
-import { ARMORY } from "@/lib/nexus/core/progression";
-import { rewardBreakdown } from "@/lib/nexus/core/economy";
+import { nextWeaponGoal } from "@/lib/nexus/core/weaponGoal";
+import { CoreWeaponGoal } from "@/components/nexus/core/CoreWeaponGoal";
 import { CoreMenuActions } from "@/components/nexus/core/CoreMenuActions";
 import { CoreCounter } from "@/components/nexus/core/CoreMotion";
-import {
-  CoreSigil,
-  CoreEquipmentArt,
-} from "@/components/nexus/core/CoreArtwork";
-import { CoreDetails } from "@/components/nexus/core/CoreDetails";
+import { CoreSigil } from "@/components/nexus/core/CoreArtwork";
 import {
   CoreCareerDialog,
   CoreCareerSummary,
@@ -27,8 +23,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { WEAPON_IDS, WEAPON_NAMES } from "@/lib/nexus/core/systems";
-import { useNavigate } from "react-router-dom";
-import { clearCoreRun } from "@/lib/nexus/core/persistence";
 import {
   CoreLink,
   CoreProfileGate,
@@ -37,15 +31,17 @@ import {
 } from "@/components/nexus/core/CoreUI";
 
 export default function NexusResultsPage() {
+  const core = useNexusCore();
+  const { key } = useLocation();
   return (
     <CoreProfileGate>
-      <Debrief />
+      <Debrief key={`${core.userId}:${core.clubId}:${key}`} core={core} />
     </CoreProfileGate>
   );
 }
-function Debrief() {
+function Debrief({ core }: { core: ReturnType<typeof useNexusCore> }) {
   const { missionId } = useParams();
-  const { userId, clubId, finish, profile, begin } = useNexusCore();
+  const { userId, clubId, finish, profile, begin, ruleset } = core;
   const replayId = useRef(crypto.randomUUID());
   const replayBusy = useRef(false);
   const previousBest = useRef(profile?.bestWave || 0);
@@ -55,15 +51,15 @@ function Debrief() {
   const [playError, setPlayError] = useState("");
   const navigate = useNavigate();
   const location = useLocation();
-  const [run] = useState(
-    () =>
-      (location.state as { completedRun?: CoreRun } | null)?.completedRun ??
-      readCoreRun(userId, clubId),
-  );
+  const [run] = useState(() => {
+    const handoff = location.state as { userId?: string; clubId?: string; completedRun?: CoreRun } | null;
+    if (userId && clubId && handoff?.userId === userId && handoff.clubId === clubId && handoff.completedRun) return handoff.completedRun;
+    return readCoreRun(userId, clubId);
+  });
   const [sync, setSync] = useState<"saving" | "saved" | "error">("saving");
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const [panel, setPanel] = useState<"details" | "unlock" | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [award, setAward] = useState<{
     reward: number;
     stars: number;
@@ -112,8 +108,7 @@ function Debrief() {
   const scenario = getScenario(run.scenarioId)!;
   const won = run.phase === "victory";
   const stars = award?.stars ?? runStars(run, scenario);
-  const breakdown = rewardBreakdown(run, scenario, profile);
-  const reward = award?.reward ?? breakdown.total;
+  const reward = award?.reward;
   const career =
     sync === "saved" &&
     (run.balanceVersion || 0) >= 4 &&
@@ -128,9 +123,14 @@ function Debrief() {
       : run.retired || won
         ? "RUN COMPLETE"
         : "CORE LOST";
-  const nextUnlock = ARMORY.find((a) => !profile?.unlocks.includes(a.id));
+  const weaponGoal = sync === "saved" && profile ? nextWeaponGoal(profile, ruleset) : null;
   const replay = async () => {
     if (replayBusy.current || sync !== "saved") return;
+    const saved = readCoreRun(userId, clubId);
+    if (saved && saved.id !== run.id && (!isFinished(saved) || !saved.rewardClaimed)) {
+      navigate(`/nexus/${isFinished(saved) ? "results" : "battle"}/${saved.scenarioId}`, { replace: true });
+      return;
+    }
     replayBusy.current = true;
     setPlaying(true);
     setPlayError("");
@@ -143,7 +143,8 @@ function Debrief() {
       );
       saveCoreRun(next, userId, clubId);
       navigate("/nexus/battle/endless", {
-        state: { freshRun: next, autoStart: true },
+        replace: true,
+        state: { userId, clubId, freshRun: next, autoStart: true },
       });
     } catch (e) {
       setPlayError(
@@ -195,7 +196,7 @@ function Debrief() {
           <span>Survived</span>
         </div>
       </div>
-      {sync === "saved" && reward > 0 && (
+      {sync === "saved" && reward !== undefined && reward > 0 && (
         <div className="nc-result-celebration" aria-hidden="true">
           {Array.from({ length: 10 }, (_, i) => (
             <i key={i} style={{ "--nc-i": i } as React.CSSProperties} />
@@ -206,7 +207,7 @@ function Debrief() {
         <div className="nc-reward-currency">
           <Orbit size={21} />
           <strong>
-            +<CoreCounter value={reward} fromZero />
+            {reward !== undefined ? <>+<CoreCounter value={reward} fromZero /></> : "—"}
           </strong>
           <span>CREDITS</span>
         </div>
@@ -218,12 +219,11 @@ function Debrief() {
           />
         )}
       </div>
-      <p className="nc-menu-note">
-        {award?.waves ?? breakdown.waves} waves
-        {(award?.bonus ?? breakdown.bonus) > 0
-          ? ` + ${award?.bonus ?? breakdown.bonus} milestone bonus`
-          : ""}
-      </p>
+      {award && award.bonus > 0 && (
+        <p className="nc-menu-note">
+          Includes {award.bonus} {scenario.mode === "endless" ? "milestone" : "first-clear"} credits
+        </p>
+      )}
       {sync === "saved" ? (
         <CoreSaved text="Rewards saved" />
       ) : sync === "saving" ? (
@@ -242,8 +242,8 @@ function Debrief() {
             <button
               className="nc-back"
               onClick={() => {
-                clearCoreRun(userId, clubId);
-                navigate("/nexus");
+                if (readCoreRun(userId, clubId)?.id === run.id) clearCoreRun(userId, clubId);
+                navigate("/nexus", { replace: true });
               }}
             >
               Discard record
@@ -252,54 +252,19 @@ function Debrief() {
         </div>
       )}
       <div className="nc-result-inspect">
-        {nextUnlock && (
-          <button
-            className="nc-next-system"
-            onClick={() => setPanel("unlock")}
-            aria-label={`Next unlock: ${nextUnlock.name}`}
-          >
-            <CoreEquipmentArt id={nextUnlock.id} />
-            <span>
-              <small>NEXT UNLOCK</small>
-              <strong>{nextUnlock.name}</strong>
-            </span>
-            <ChevronRight size={15} />
-          </button>
-        )}
+        {weaponGoal && <CoreWeaponGoal goal={weaponGoal} />}
         {run.metrics && (
-          <button
-            className="nc-next-system"
-            onClick={() => setPanel("details")}
-          >
-            <BarChart3 size={20} />
+          <button className="nc-next-system nc-run-details" onClick={() => setDetailsOpen(true)}>
+            <BarChart3 size={20} aria-hidden="true" />
             <span>Run details</span>
-            <ChevronRight size={15} />
+            <ChevronRight size={15} aria-hidden="true" />
           </button>
         )}
       </div>
-      <CoreDetails
-        item={panel === "unlock" && nextUnlock ? nextUnlock : null}
-        onClose={() => setPanel(null)}
-      >
-        {nextUnlock && (
-          <div className="nc-next-unlock">
-            <progress
-              aria-label={`${nextUnlock.name} credit progress`}
-              value={Math.min(profile?.credits || 0, nextUnlock.cost)}
-              max={nextUnlock.cost}
-            />
-            <p className="nc-menu-note">
-              {Math.min(profile?.credits || 0, nextUnlock.cost)}/
-              {nextUnlock.cost} credits ·{" "}
-              {Math.min(profile?.totalWaves || 0, nextUnlock.waves)}/
-              {nextUnlock.waves} lifetime waves
-            </p>
-          </div>
-        )}
-      </CoreDetails>
       {profile && (
         <CoreCareerDialog
           profile={profile}
+          ruleset={ruleset}
           open={careerOpen}
           onClose={() => setCareerOpen(false)}
         />
@@ -322,10 +287,8 @@ function Debrief() {
       </CoreMenuActions>
       {run.metrics && (
         <Dialog
-          open={panel === "details"}
-          onOpenChange={(open) => {
-            if (!open) setPanel(null);
-          }}
+          open={detailsOpen}
+          onOpenChange={setDetailsOpen}
         >
           <DialogContent className="nx-mode nc-shell nc-menu-dialog">
             <DialogTitle>Run details</DialogTitle>
@@ -356,7 +319,7 @@ function Debrief() {
                 {run.metrics.energySpent} · Remaining {run.energy}
               </p>
             </section>
-            <button className="nc-button" onClick={() => setPanel(null)}>
+            <button className="nc-button" onClick={() => setDetailsOpen(false)}>
               Done
             </button>
           </DialogContent>

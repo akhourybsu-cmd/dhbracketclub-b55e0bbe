@@ -1,11 +1,11 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
-import { ArrowUpRight, Check, Lock, Orbit } from "lucide-react";
+import { useId, useState } from "react";
+import { ArrowLeftRight, Check, Lock, Orbit } from "lucide-react";
 import {
   ARMORY,
   AUXILIARIES,
   MODULES,
   POWER_BUDGET,
+  equipmentRuleset,
   loadoutError,
   loadoutPower,
 } from "@/lib/nexus/core/progression";
@@ -14,8 +14,11 @@ import type {
   CoreLoadout,
   CoreProfile,
   ModuleId,
+  UnlockId,
 } from "@/lib/nexus/core/types";
 import { CoreIcon } from "./CoreUI";
+import { CoreHardpointDialog } from "./CoreHardpointDialog";
+import { CoreUnlockReveal } from "./CoreUnlockReveal";
 import { CoreEquipmentArt } from "./CoreArtwork";
 import { CoreDetails } from "./CoreDetails";
 import {
@@ -29,34 +32,57 @@ import { EQUIPMENT_BRIEF } from "./menuCopy";
 
 export function CoreLoadoutEditor({
   profile,
+  ruleset = 6,
   value,
   onChange,
+  onUnlock,
+  purchasing,
   disabled = false,
   focusId,
   feedback,
   onFeedback,
 }: {
   profile: CoreProfile;
+  ruleset: number;
   value: CoreLoadout;
   onChange: (value: CoreLoadout) => void;
+  onUnlock: (id: UnlockId) => Promise<boolean>;
+  purchasing: UnlockId | null;
   disabled?: boolean;
   focusId?: string | null;
   feedback?: CoreFeedbackEvent | null;
   onFeedback?: (label: string) => void;
 }) {
+  const requirementId = useId();
+  const weapons = AUXILIARIES.filter(
+    (a) =>
+      equipmentRuleset(a.id) <= ruleset ||
+      value.weapons.includes(a.id as AuxiliaryId),
+  );
+  const supports = MODULES.filter(
+    (a) => equipmentRuleset(a.id) <= ruleset || a.id === value.module,
+  );
+  const firstWeapon =
+    weapons.find((a) => profile.unlocks.includes(a.id)) || weapons[0];
   const focus = ARMORY.find((a) => a.id === focusId);
   const [tab, setTab] = useState<"weapons" | "support">(
     focus?.kind === "module" ? "support" : "weapons",
   );
   const [choices, setChoices] = useState({
-    weapons: focus?.kind === "weapon" ? focus.id : value.weapons[0] || "orbit",
+    weapons: focus?.kind === "weapon" ? focus.id : value.weapons[0] || "",
     support: focus?.kind === "module" ? focus.id : value.module || "repair",
   });
   const [inspected, setInspected] = useState<(typeof ARMORY)[number] | null>(
     null,
   );
-  const items = tab === "weapons" ? AUXILIARIES : MODULES;
-  const item = items.find((a) => a.id === choices[tab]) || items[0];
+  const [acquired, setAcquired] = useState<(typeof ARMORY)[number] | null>(
+    null,
+  );
+  const [exchange, setExchange] = useState<AuxiliaryId | null>(null);
+  const items = tab === "weapons" ? weapons : supports;
+  const item =
+    items.find((a) => a.id === choices[tab]) ||
+    (tab === "weapons" ? firstWeapon : items[0]);
   const power = loadoutPower(value),
     weapon = item.kind === "weapon",
     owned = profile.unlocks.includes(item.id);
@@ -71,14 +97,55 @@ export function CoreLoadoutEditor({
           : [...value.weapons, item.id as AuxiliaryId],
       }
     : { ...value, module: selected ? null : (item.id as ModuleId) };
-  const error = loadoutError(next);
+  const needsSwap =
+    weapon && !selected && !!loadoutError(next, undefined, ruleset);
+  const wavesLeft = Math.max(0, item.waves - profile.totalWaves);
+  const creditsLeft = Math.max(0, item.cost - profile.credits);
+  const shortages = [
+    wavesLeft > 0 && `${wavesLeft} more ${wavesLeft === 1 ? "wave" : "waves"}`,
+    creditsLeft > 0 &&
+      `${creditsLeft} more ${creditsLeft === 1 ? "credit" : "credits"}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const moduleName = MODULES.find((a) => a.id === value.module)?.name;
+  const available = weapons.filter(
+    (a) => !value.weapons.includes(a.id as AuxiliaryId),
+  );
+  const suggested =
+    available.find(
+      (a) =>
+        profile.unlocks.includes(a.id) &&
+        loadoutPower(value) + a.power <= POWER_BUDGET,
+    ) ||
+    available.find((a) => profile.unlocks.includes(a.id)) ||
+    available[0];
+
+  function equip() {
+    if (needsSwap) {
+      setExchange(item.id as AuxiliaryId);
+      return;
+    }
+    onChange(next);
+    onFeedback?.(selected ? "SYSTEM REMOVED" : "SYSTEM EQUIPPED");
+  }
+
+  async function purchase() {
+    if (owned || disabled || wavesLeft || creditsLeft) return;
+    if (await onUnlock(item.id)) {
+      setTab(tab);
+      setChoices((previous) => ({ ...previous, [tab]: item.id }));
+      setAcquired(item);
+    }
+  }
+
   return (
     <section className="nc-loadout-editor" aria-label="Nexus loadout">
       <div className="nc-loadout-summary nc-panel">
         <div>
           <CoreIcon name="Crosshair" size={17} />
           <strong>Pulse cannon</strong>
-          <small>PRIMARY · ALWAYS ONLINE</small>
+          <small>FIRES AUTOMATICALLY</small>
         </div>
         <div
           className="nc-power-budget"
@@ -102,18 +169,15 @@ export function CoreLoadoutEditor({
           return (
             <button
               key={i}
+              type="button"
+              disabled={disabled}
               data-equipped={!!equipped}
               aria-label={`Hardpoint ${i + 1}: ${equipped?.name || "Empty"}`}
               onClick={() => {
                 setTab("weapons");
                 setChoices((prev) => ({
                   ...prev,
-                  weapons:
-                    equipped?.id ||
-                    AUXILIARIES.find(
-                      (a) => !value.weapons.includes(a.id as AuxiliaryId),
-                    )?.id ||
-                    "orbit",
+                  weapons: equipped?.id || suggested?.id || firstWeapon.id,
                 }));
               }}
             >
@@ -139,6 +203,8 @@ export function CoreLoadoutEditor({
           <button
             key={id}
             role="tab"
+            type="button"
+            disabled={disabled}
             aria-selected={tab === id}
             onClick={() => setTab(id)}
           >
@@ -155,6 +221,7 @@ export function CoreLoadoutEditor({
       </div>
       <CoreSelectionDeck
         label="Inspect loadout equipment"
+        disabled={disabled}
         value={item.id}
         onChange={(id) => setChoices((prev) => ({ ...prev, [tab]: id }))}
         items={items.map((a) => ({
@@ -170,54 +237,56 @@ export function CoreLoadoutEditor({
         <CoreBayArtwork id={item.id} />
         <CoreBayHeading
           name={item.name}
-          role={item.role}
+          role={weapon ? `${item.role} · ${item.power} power` : item.role}
           brief={EQUIPMENT_BRIEF[item.id]}
           onInfo={() => setInspected(item)}
         />
         <div className="nc-bay-actions">
-          {owned && !selected && error && (
-            <div className="nc-bay-status">{error}</div>
-          )}
           <div className="nc-bay-action-row">
-            <button
-              className="nc-button"
-              aria-label={`${selected ? "Unequip" : "Equip"} ${item.name}`}
-              aria-pressed={selected}
-              disabled={disabled || !owned || (!selected && !!error)}
-              onClick={() => {
-                onChange(next);
-                onFeedback?.(selected ? "SYSTEM REMOVED" : "SYSTEM EQUIPPED");
-              }}
-            >
-              {selected ? (
-                <>
-                  <Check size={16} /> EQUIPPED · REMOVE
-                </>
-              ) : !owned ? (
-                <>
-                  <Lock size={14} />
-                  <Orbit size={13} />
-                  {item.cost}
-                </>
-              ) : error ? (
-                power + item.power > POWER_BUDGET ? (
-                  "POWER LIMIT"
-                ) : (
-                  "SLOTS FULL"
-                )
-              ) : (
-                "EQUIP SYSTEM"
-              )}
-            </button>
-            {!owned && (
-              <Link
-                className="nc-button nc-button-secondary"
-                to={`/nexus/research?tab=${weapon ? "armory" : "support"}&item=${item.id}`}
-                aria-label={`Unlock ${item.name} in armory`}
+            {owned ? (
+              <button
+                type="button"
+                className="nc-button"
+                aria-label={
+                  needsSwap
+                    ? `Choose hardpoint for ${item.name}`
+                    : `${selected ? "Unequip" : "Equip"} ${item.name}`
+                }
+                aria-pressed={selected}
+                disabled={disabled}
+                onClick={equip}
               >
-                <ArrowUpRight size={17} />
-                Unlock
-              </Link>
+                {selected ? (
+                  <>
+                    <Check size={16} /> Equipped · Remove
+                  </>
+                ) : needsSwap ? (
+                  <>
+                    <ArrowLeftRight size={16} /> Choose hardpoint
+                  </>
+                ) : !weapon && moduleName ? (
+                  `Replace ${moduleName}`
+                ) : (
+                  "Equip"
+                )}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="nc-button nc-unlock-choice"
+                aria-label={`Unlock ${item.name} for ${item.cost} credits`}
+                aria-describedby={shortages ? requirementId : undefined}
+                disabled={disabled || !!shortages}
+                onClick={purchase}
+              >
+                {wavesLeft > 0 ? <Lock size={15} /> : <Orbit size={15} />}
+                <span>
+                  {purchasing === item.id
+                    ? "Unlocking…"
+                    : `Unlock · ${item.cost} credits`}
+                  {shortages && <small id={requirementId}>{shortages}</small>}
+                </span>
+              </button>
             )}
           </div>
         </div>
@@ -225,19 +294,30 @@ export function CoreLoadoutEditor({
       </CoreSelectionDeck>
       <CoreDetails item={inspected} onClose={() => setInspected(null)}>
         {inspected && !profile.unlocks.includes(inspected.id) && (
-          <>
-            <p className="nc-menu-note">
-              {inspected.cost} credits · {inspected.waves} lifetime waves
-            </p>
-            <Link
-              className="nc-button nc-button-secondary"
-              to={`/nexus/research?tab=${inspected.kind === "weapon" ? "armory" : "support"}&item=${inspected.id}`}
-            >
-              Open armory
-            </Link>
-          </>
+          <p className="nc-menu-note">
+            {inspected.cost} credits · {inspected.waves} lifetime waves
+          </p>
         )}
       </CoreDetails>
+      <CoreUnlockReveal
+        item={acquired}
+        onClose={() => setAcquired(null)}
+        replace={needsSwap}
+        onEquip={() => {
+          setAcquired(null);
+          equip();
+        }}
+      />
+      <CoreHardpointDialog
+        weapon={exchange}
+        loadout={value}
+        ruleset={ruleset}
+        onClose={() => setExchange(null)}
+        onChange={(replacement) => {
+          onChange(replacement);
+          onFeedback?.("SYSTEM EQUIPPED");
+        }}
+      />
     </section>
   );
 }

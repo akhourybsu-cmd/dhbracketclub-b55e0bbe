@@ -1,10 +1,11 @@
 import { useCoreFeedback } from "@/hooks/useCoreFeedback";
 import { useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Check, History, Lock, Orbit, Trophy } from "lucide-react";
+import { History, Lock, Orbit, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { RESEARCH } from "@/lib/nexus/core/catalog";
-import { ARMORY, MILESTONES } from "@/lib/nexus/core/progression";
+import { ARMORY, equipmentRuleset, MILESTONES } from "@/lib/nexus/core/progression";
+import { nextWeaponGoal } from "@/lib/nexus/core/weaponGoal";
 import type { ResearchId, UnlockId } from "@/lib/nexus/core/types";
 import { useNexusCore, useNexusLedger } from "@/hooks/useNexusCore";
 import { researchCost } from "@/lib/nexus/core/systems";
@@ -39,7 +40,7 @@ export default function NexusResearchPage() {
   );
 }
 function Lab() {
-  const { profile, research, unlock } = useNexusCore(),
+  const { profile, research, unlock, ruleset = 6 } = useNexusCore(),
     ledger = useNexusLedger();
   const [params, setParams] = useSearchParams();
   const selected = params.get("tab"),
@@ -77,15 +78,18 @@ function Lab() {
       setPending(null);
     }
   };
-  const equipment = ARMORY.filter((a) =>
-    tab === "support" ? a.kind === "module" : a.kind === "weapon",
-  );
-  const item =
-    equipment.find((a) => a.id === params.get("item")) || equipment[0];
+  const equipment = ARMORY.filter(a => equipmentRuleset(a.id) <= ruleset &&
+    a.kind === (tab === "support" ? "module" : "weapon")
+  ).sort((a, b) => a.waves - b.waves || a.cost - b.cost);
+  const goal = tab === "armory" ? nextWeaponGoal(profile, ruleset) : null;
+  const item = equipment.find(a => a.id === params.get("item")) ?? goal?.weapon
+    ?? equipment.find(a => !profile.unlocks.includes(a.id)) ?? equipment[0];
   const track =
     RESEARCH.find((r) => r.id === params.get("item")) || RESEARCH[0];
   const owned = profile.unlocks.includes(item.id),
     eligible = profile.totalWaves >= item.waves;
+  const isEquipped = (id: UnlockId) => profile.loadout.weapons.some(weapon => weapon === id) || profile.loadout.module === id;
+  const creditsReady = profile.credits >= item.cost;
   const level = profile.research[track.id] || 0,
     price = researchCost(track.id, level);
   const choose = (id: string) =>
@@ -127,12 +131,25 @@ function Lab() {
             id={`lab-tab-${id}`}
             aria-controls={`lab-${id}`}
             aria-selected={tab === id}
+            tabIndex={tab === id ? 0 : -1}
+            onKeyDown={event => {
+              const tabs = ["armory", "support", "research"];
+              const index = tabs.indexOf(id);
+              const next = event.key === "ArrowRight" ? (index + 1) % tabs.length
+                : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length
+                : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : undefined;
+              if (next === undefined) return;
+              event.preventDefault();
+              setParams({ tab: tabs[next] }, { replace: true });
+              document.getElementById(`lab-tab-${tabs[next]}`)?.focus();
+            }}
             onClick={() => setParams({ tab: id }, { replace: true })}
           >
             {label}
           </button>
         ))}
       </div>
+      <div className="contents" role="tabpanel" id={`lab-${tab}`} aria-labelledby={`lab-tab-${tab}`}>
       {tab !== "research" ? (
         <CoreSelectionDeck
           label="Inspect armory equipment"
@@ -142,7 +159,7 @@ function Lab() {
             ...a,
             icon: undefined,
             locked: !profile.unlocks.includes(a.id),
-            installed: profile.unlocks.includes(a.id),
+            installed: isEquipped(a.id),
           }))}
         >
           <CoreBayArtwork id={item.id} />
@@ -154,50 +171,35 @@ function Lab() {
           />
           <div className="nc-bay-actions">
             <div className="nc-bay-status">
-              <span>
-                {owned
-                  ? "READY TO EQUIP"
-                  : `${Math.min(profile.totalWaves, item.waves)}/${item.waves} lifetime waves`}
-              </span>
-              <strong>{owned ? "PERMANENT" : `${item.cost} credits`}</strong>
+              {owned ? <strong>{isEquipped(item.id) ? "Equipped" : "In your arsenal"}</strong> : <>
+                <span>{Math.min(profile.totalWaves, item.waves)} / {item.waves} career waves</span>
+                <strong>{Math.min(profile.credits, item.cost)} / {item.cost} credits</strong>
+              </>}
             </div>
             {!owned && (
               <progress
-                value={Math.min(profile.totalWaves, item.waves)}
-                max={item.waves}
-                aria-label={`${item.name} lifetime wave progress`}
+                value={eligible ? Math.min(profile.credits, item.cost) : Math.min(profile.totalWaves, item.waves)}
+                max={eligible ? item.cost : item.waves}
+                aria-label={`${item.name} ${eligible ? "credit" : "lifetime wave"} progress`}
               />
             )}
             <div className="nc-bay-action-row">
-              <button
-                className="nc-button"
-                aria-label={`Unlock ${item.name}`}
-                disabled={
-                  owned || !!pending || !eligible || profile.credits < item.cost
-                }
-                onClick={() => buy(item.id, true)}
-              >
-                {pending === item.id ? (
-                  "UNLOCKING…"
-                ) : owned ? (
-                  <>
-                    <Check size={15} />
-                    OWNED
-                  </>
-                ) : (
-                  <>
-                    {!eligible ? <Lock size={13} /> : <Orbit size={13} />}
-                    {item.cost} · UNLOCK
-                  </>
-                )}
-              </button>
-              {owned && (
-                <CoreLink
-                  to={`/nexus/loadout/endless?item=${item.id}`}
-                  secondary
-                >
-                  Equip
+              {owned ? (
+                <CoreLink to={`/nexus/loadout/endless?item=${item.id}`} secondary>
+                  {isEquipped(item.id) ? "View loadout" : "Equip"}
                 </CoreLink>
+              ) : (
+                <button
+                  className="nc-button"
+                  aria-label={`Unlock ${item.name}`}
+                  disabled={!!pending || !eligible || !creditsReady}
+                  onClick={() => { choose(item.id); void buy(item.id, true); }}
+                >
+                  {pending === item.id ? "Unlocking…" : <>
+                    {eligible && creditsReady ? <Orbit size={13} /> : <Lock size={13} />}
+                    Unlock · {item.cost} credits
+                  </>}
+                </button>
               )}
             </div>
           </div>
@@ -257,11 +259,10 @@ function Lab() {
           <CoreFeedback event={feedback} />
         </CoreSelectionDeck>
       )}
-      <p className="nc-menu-note">
-        {tab === "research"
-          ? "Permanent boosts · active next run"
-          : `${profile.totalWaves} lifetime waves · Unlock, then equip in Loadout`}
-      </p>
+      </div>
+      {tab === "research" && <p className="nc-menu-note">
+        {level < track.max && profile.credits < price ? `${price - profile.credits} more credits for level ${level + 1}` : "Applies on your next run"}
+      </p>}
       <CoreDetails item={inspected} onClose={() => setInspected(null)} />
       <CoreUnlockReveal item={acquired} onClose={() => setAcquired(null)} />
       <Dialog
@@ -276,7 +277,7 @@ function Lab() {
           </DialogTitle>
           <DialogDescription>
             {panel === "milestones"
-              ? "Clear a new milestone. Claim a one-time bonus."
+              ? "Your first clear of each milestone earns a bonus when you bank the run."
               : "Your latest purchases and earnings."}
           </DialogDescription>
           <div className="nc-dialog-scroll">

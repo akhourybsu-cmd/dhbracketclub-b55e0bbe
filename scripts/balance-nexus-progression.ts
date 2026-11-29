@@ -1,7 +1,7 @@
 // Progression pacing with actual combat outcomes; not an optimal-player model.
 import { writeFileSync } from "node:fs";
 import { ENDLESS, RESEARCH } from "../src/lib/nexus/core/catalog";
-import { ARMORY, milestoneCredits } from "../src/lib/nexus/core/progression";
+import { ARMORY, AUXILIARIES, milestoneCredits } from "../src/lib/nexus/core/progression";
 import { endlessCredits } from "../src/lib/nexus/core/economy";
 import { researchCost } from "../src/lib/nexus/core/systems";
 import { simulateCore } from "../src/lib/nexus/core/simulator";
@@ -26,7 +26,7 @@ for (const policy of ["arsenal", "research"] as const)
           ? ["arc", "orbit"]
           : unlocks.includes("orbit")
             ? ["orbit"]
-            : [];
+            : unlocks.includes("repulsor") ? ["repulsor"] : [];
       const module = unlocks.includes("stasis")
         ? "stasis"
         : unlocks.includes("repair")
@@ -102,8 +102,8 @@ writeFileSync(
   JSON.stringify(journeys, null, 2) + "\n",
 );
 for (const j of journeys) {
-  const first = j.rows.find((r) => r.unlocks.includes("orbit"))?.run,
-    all = j.rows.find((r) => r.unlocks.length === 7)?.run,
+  const first = j.rows.find(r => AUXILIARIES.some(weapon => r.unlocks.includes(weapon.id)))?.run,
+    all = j.rows.find((r) => r.unlocks.length === ARMORY.length)?.run,
     trained = j.rows.find((r) =>
       RESEARCH.every((t) => (r.research[t.id] || 0) >= 3),
     )?.run;

@@ -23,7 +23,7 @@ import "./game-feel.css";
 import "./career.css";
 
 export function CoreShell({ children }: { children: ReactNode }) {
-  const { profile } = useNexusCore();
+  const { profile, ruleset } = useNexusCore();
   const reduced = useReducedMotion();
   const [careerOpen, setCareerOpen] = useState(false);
   const rank = defenderRank(profile?.totalWaves || 0);
@@ -144,6 +144,7 @@ export function CoreShell({ children }: { children: ReactNode }) {
       {profile && (
         <CoreCareerDialog
           profile={profile}
+          ruleset={ruleset}
           open={careerOpen}
           onClose={() => setCareerOpen(false)}
         />

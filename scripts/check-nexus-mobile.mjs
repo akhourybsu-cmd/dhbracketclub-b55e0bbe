@@ -128,8 +128,10 @@ try {
       [page.getByRole("button", { name: "Open weapon systems" }), "Systems"],
     ])
       await thumbTarget(locator, name);
-    for (const tab of ["Attack", "Weapons", "Defense", "Utility"])
+    for (const tab of ["Quick", "Attack", "Weapons", "Defense", "Utility"])
       await thumbTarget(page.getByRole("tab", { name: tab, exact: true }), tab);
+    await expect(page.getByRole("tab", { name: "Quick" })).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("tab", { name: "Attack", exact: true }).tap();
     await within(page.locator(".nc-upgrade-list"), "Upgrade strip");
     await within(
       page.getByRole("button", { name: /Weapon power, level 0/ }),
@@ -144,7 +146,7 @@ try {
       page.getByRole("button", { name: /Hull plating/ }),
     ).toBeVisible();
     await page.getByRole("tab", { name: "Attack", exact: true }).tap();
-    for (const tab of ["Attack", "Weapons", "Defense", "Utility"]) {
+    for (const tab of ["Quick", "Attack", "Weapons", "Defense", "Utility"]) {
       await page.getByRole("tab", { name: tab, exact: true }).tap();
       const panel = page.locator(".nc-upgrade-list");
       await within(panel, `${tab} complete panel`);

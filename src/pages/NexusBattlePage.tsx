@@ -19,6 +19,7 @@ import {
   ArrowLeft,
   Crosshair,
   Heart,
+  HeartCrack,
   Orbit,
   Pause,
   Play,
@@ -29,7 +30,9 @@ import {
 } from "lucide-react";
 import { UPGRADES, getScenario } from "@/lib/nexus/core/catalog";
 import { upgradePreview, upgradeCap } from "@/lib/nexus/core/systems";
+import { rewardBreakdown } from "@/lib/nexus/core/economy";
 import { ARMORY, upgradeAvailable } from "@/lib/nexus/core/progression";
+import { battleUpgrade, firstWeaponTarget, quickBattleChoices } from "@/components/nexus/core/battleChoices";
 import { CoreWeaponPanel } from "@/components/nexus/core/CoreWeaponPanel";
 import { toast } from "sonner";
 import {
@@ -54,7 +57,6 @@ import { useNexusCore } from "@/hooks/useNexusCore";
 import { useNexusSfx } from "@/hooks/useNexusSfx";
 import { CoreArena } from "@/components/nexus/core/CoreArena";
 import { CoreBattleCues } from "@/components/nexus/core/CoreBattleCues";
-import { CoreFeedback } from "@/components/nexus/core/CoreMotion";
 import {
   CoreBack,
   CoreHeading,
@@ -68,6 +70,10 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+
+const manualCategories = ["attack", "weapons", "defense", "utility"] as const;
+const guidedCategories = ["quick", ...manualCategories] as const;
+type UpgradeTab = typeof guidedCategories[number];
 
 export default function NexusBattlePage() {
   const { missionId } = useParams();
@@ -96,13 +102,16 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
     const saved = readCoreRun(userId, clubId);
     const intent = location.state as {
       freshRun?: CoreRun;
+      userId?: string;
+      clubId?: string;
       autoStart?: boolean;
     } | null;
     const fresh = intent?.freshRun;
+    const ownTicket = !!userId && !!clubId && intent?.userId === userId && intent?.clubId === clubId;
     const checkpoint =
       saved?.scenarioId === scenario.id
         ? saved
-        : !saved && fresh?.scenarioId === scenario.id
+        : !saved && ownTicket && fresh?.scenarioId === scenario.id
           ? fresh
           : null;
     const autoStarted =
@@ -122,9 +131,9 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
   );
   const [speed, setSpeed] = useState(1);
   const { feedback, trigger } = useCoreFeedback();
-  const [category, setCategory] = useState<
-    "attack" | "weapons" | "defense" | "utility"
-  >("attack");
+  const hasQuickDeck = (launch.run?.balanceVersion ?? 0) >= 7 && scenario.mode === "endless";
+  const categories: readonly UpgradeTab[] = hasQuickDeck ? guidedCategories : manualCategories;
+  const [category, setCategory] = useState<UpgradeTab>(hasQuickDeck ? "quick" : "attack");
   const [muted, setMuted] = useState(true);
   const [systemsOpen, setSystemsOpen] = useState(false);
   const [entering, setEntering] = useState(
@@ -244,7 +253,7 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
       saveCoreRun(run, userId, clubId);
       navigate(`/nexus/results/${scenario.id}`, {
         replace: true,
-        state: { completedRun: run },
+        state: { completedRun: run, userId, clubId },
       });
     }
   }, [run, userId, clubId, scenario.id, navigate]);
@@ -268,12 +277,20 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
       </div>
     );
   const v = stats(run, scenario);
-  const buy = (id: UpgradeId) => {
+  const creditsToBank = rewardBreakdown(run, scenario, profile ?? undefined).total;
+  const firstWeapon = firstWeaponTarget(profile, run, creditsToBank);
+  const quick = category === "quick";
+  const choices = quick ? quickBattleChoices(run, scenario, v.maxHp) : [];
+  const upgrades = quick
+    ? choices.map(choice => battleUpgrade.get(choice.id)!)
+    : UPGRADES.filter(upgrade => upgrade.category === category && upgradeAvailable(run, upgrade.id));
+  const buy = (id: UpgradeId, shownLevel: number) => {
     const prev = runRef.current!;
+    if ((prev.upgrades[id] ?? 0) !== shownLevel) return;
     const next = buyUpgrade(prev, scenario, id);
     if (next !== prev) {
       commit(next);
-      trigger("SYSTEM UPGRADED");
+      trigger(`${battleUpgrade.get(id)!.name} · Lv ${next.upgrades[id]}`, "upgrade");
       if (!muted) sfx.play("upgrade");
     }
   };
@@ -281,7 +298,7 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
     const next = activateAbility(runRef.current!, scenario, ability);
     if (next !== runRef.current) {
       commit(next);
-      trigger(ability === "nova" ? "NOVA RELEASED" : "OVERDRIVE ONLINE");
+      trigger(ability === "nova" ? "Nova released" : "Overdrive online", ability);
       if (!muted)
         sfx.play(ability === "nova" ? "ability.cast.emp" : "ability.ready");
     }
@@ -378,8 +395,8 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
               </div>
             )}
             <CoreArena run={run} scenario={scenario} />
-            <CoreBattleCues run={run} bestWave={profile?.bestWave || 0} />
-            <CoreFeedback event={feedback} />
+            <CoreBattleCues run={run} bestWave={profile?.bestWave || 0}
+              feedback={feedback} firstWeapon={firstWeapon} onReviewRewards={pause} />
             {entering && (
               <div className="nc-entry-reveal" aria-hidden="true">
                 <Hexagon size={28} />
@@ -396,6 +413,7 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
                 run.hp / v.maxHp < 0.3 ? "hsl(0 92% 68%)" : "hsl(173 88% 70%)"
               }
               icon={<Heart size={11} />}
+              critical={run.hp / v.maxHp < 0.3}
             />
             <Meter
               label="Barrier"
@@ -444,7 +462,7 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
               <Zap size={22} />
               <span>
                 <strong>Overdrive</strong>
-                <small>2× weapon output · 6s</small>
+                <small>Rapid fire · 6s</small>
               </span>
               <span>
                 {run.overdriveTime > 0
@@ -489,45 +507,46 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
             </button>
           </div>
           <div
-            className="nc-upgrade-list"
+            className={`nc-upgrade-list${quick ? " nc-quick-choices" : ""}`}
             id="core-upgrades"
             role="tabpanel"
             aria-labelledby={`tab-${category}`}
           >
-            {UPGRADES.filter(
-              (u) => u.category === category && upgradeAvailable(run, u.id),
-            ).map((u) => {
+            {upgrades.map((u) => {
+              const choice = choices.find(item => item.id === u.id);
               const level = run.upgrades[u.id] || 0,
                 price = upgradeCost(u.id, level),
                 cap = upgradeCap(u.id, run.balanceVersion || 3),
                 max = level >= cap,
                 blocked = upgradeBlocked(u.id, scenario);
+              const preview = max || blocked ? "" : upgradePreview(run, scenario, u.id);
               return (
                 <button
                   key={u.id}
                   className="nc-upgrade"
+                  data-upgrade={u.id}
+                  data-recommended={choice?.recommended || undefined}
                   disabled={max || blocked || run.energy < price}
-                  onClick={() => buy(u.id)}
+                  onClick={event => { if (!quick || event.detail <= 1) buy(u.id, level); }}
                   title={
                     blocked
                       ? "Offline for this challenge"
                       : max
                         ? u.description
-                        : upgradePreview(run, scenario, u.id)
+                        : preview
                   }
-                  aria-label={`${u.name}, level ${level}, ${blocked ? "disabled in this challenge" : max ? "maximum level" : `${price} energy. ${upgradePreview(run, scenario, u.id)}`}`}
+                  aria-label={`${choice?.recommended ? "Suggested: " : ""}${u.name}, level ${level}, ${blocked ? "disabled in this challenge" : max ? "maximum level" : `${price} energy. ${preview}`}`}
                 >
                   <CoreIcon name={u.icon} />
                   <span className="nc-upgrade-copy">
+                    {choice && <span className="nc-choice-role">{choice.recommended ? "Suggested" : choice.role}</span>}
                     <strong>{compactUpgradeName(u.id, u.name)}</strong>
                     <small>
                       {blocked
                         ? "Offline"
                         : max
                           ? "Fully upgraded"
-                          : compactUpgradePreview(
-                              upgradePreview(run, scenario, u.id),
-                            )}
+                          : compactUpgradePreview(preview)}
                     </small>
                   </span>
                   <span className="nc-upgrade-price">
@@ -549,22 +568,36 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
                 </button>
               );
             })}
-            {!UPGRADES.some(
-              (u) => u.category === category && upgradeAvailable(run, u.id),
-            ) && (
+            {upgrades.length === 0 && (
               <p className="nc-upgrade-empty">
-                {category === "weapons"
-                  ? "Pulse cannon online · Equip auxiliaries in Loadout"
+                {quick ? "Quick upgrades complete. Choose a tab for more."
+                  : category === "weapons" ? "Pulse cannon online · Equip auxiliaries in Loadout"
                   : "No support equipped"}
               </p>
             )}
           </div>
-          <div className="nc-tabs" role="tablist" aria-label="Upgrade category">
-            {(["attack", "weapons", "defense", "utility"] as const).map((c) => (
+          <div className="nc-tabs" role="tablist" aria-label="Upgrade category"
+            onKeyDown={event => {
+              const index = categories.indexOf(category);
+              let nextIndex: number;
+              switch (event.key) {
+                case "ArrowRight": nextIndex = (index + 1) % categories.length; break;
+                case "ArrowLeft": nextIndex = (index + categories.length - 1) % categories.length; break;
+                case "Home": nextIndex = 0; break;
+                case "End": nextIndex = categories.length - 1; break;
+                default: return;
+              }
+              event.preventDefault();
+              const next = categories[nextIndex];
+              setCategory(next);
+              document.getElementById(`tab-${next}`)?.focus();
+            }}>
+            {categories.map((c) => (
               <button
                 key={c}
                 id={`tab-${c}`}
                 role="tab"
+                tabIndex={category === c ? 0 : -1}
                 aria-selected={category === c}
                 aria-controls="core-upgrades"
                 onClick={() => setCategory(c)}
@@ -657,7 +690,8 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
               <div className="nc-eyebrow">CORE ON STANDBY</div>
               <AlertDialogTitle>PAUSED</AlertDialogTitle>
               <AlertDialogDescription>
-                Wave {run.wave} · Checkpoint saved
+                {firstWeapon?.ready ? `${firstWeapon.name} is within reach. Collect your credits to buy it.`
+                  : `Wave ${run.wave} · ${storageError ? "Device storage unavailable" : "Checkpoint saved"}`}
               </AlertDialogDescription>
               <div className="nc-pause-stats">
                 <span>
@@ -667,7 +701,8 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
                   <strong>{run.score.toLocaleString()}</strong>Score
                 </span>
                 <span>
-                  <strong>{Math.round(v.damage)}</strong>Pulse damage
+                  {hasQuickDeck ? <><strong>{creditsToBank}</strong>Credits to collect</>
+                    : <><strong>{Math.round(v.damage)}</strong>Pulse damage</>}
                 </span>
               </div>
               <div className="nc-menu-actions">
@@ -718,7 +753,7 @@ function Combat({ scenario }: { scenario: CoreScenario }) {
                     commit(completed);
                     navigate("/nexus/results/endless", {
                       replace: true,
-                      state: { completedRun: completed },
+                      state: { completedRun: completed, userId, clubId },
                     });
                   }}
                 >
@@ -833,19 +868,21 @@ function Meter({
   max,
   color,
   icon,
+  critical = false,
 }: {
   label: string;
   value: number;
   max: number;
   color: string;
   icon: React.ReactNode;
+  critical?: boolean;
 }) {
   return (
-    <div>
+    <div data-critical={critical || undefined}>
       <div className="nc-meter-label">
         <span>
-          {icon}
-          {label}
+          {critical ? <HeartCrack size={12} aria-hidden /> : icon}
+          {critical ? <b role="status">Hull critical</b> : label}
         </span>
         <strong>
           {Math.ceil(value)} / {max}
@@ -862,7 +899,7 @@ function Meter({
         <i
           style={{
             width: `${max ? Math.max(0, (value / max) * 100) : 0}%`,
-            background: color,
+            backgroundColor: color,
           }}
         />
       </div>

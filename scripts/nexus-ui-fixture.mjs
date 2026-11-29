@@ -33,6 +33,9 @@ export async function installNexusFixture(page) {
     export const supabase={rpc:async(name,args)=>{
       if(name==='nexus_core_records')return{data:JSON.parse(sessionStorage.getItem('nexus-qa-records')||'[]'),error:null};
       const qa=window.nexusQa;let data=qa.profile;
+      if(name==='nexus_core_ruleset') return sessionStorage.getItem('nexus-qa-ruleset')==='6'
+        ? {data:null,error:{message:'Missing ruleset function',code:'PGRST202'}}
+        : {data:7,error:null};
       const fail=(message)=>({data:null,error:{message}});
       if(name==='nexus_core_loadout'){
         const error=loadoutError(args.p_loadout,qa.profile.unlocks);if(error)return fail(error);

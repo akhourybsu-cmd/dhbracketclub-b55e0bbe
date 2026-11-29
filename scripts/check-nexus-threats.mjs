@@ -24,6 +24,9 @@ try {
     const page = await context.newPage();
     page.on("pageerror", (e) => errors.push(e.message));
     await installNexusFixture(page);
+    // Exercise the previous installed server as well as newly issued version-7 tickets.
+    const ruleset = width === 390 ? 6 : 7;
+    await page.addInitScript(version => sessionStorage.setItem("nexus-qa-ruleset", String(version)), ruleset);
     const go = (route) =>
       page.goto(
         `${base}/scripts/fixtures/nexus-core.html?route=${encodeURIComponent(route)}`,
@@ -68,7 +71,7 @@ try {
       page.getByRole("heading", { name: "Choose your threat" }),
     ).toBeVisible();
     await expect(
-      page.getByText("6 · Singularity", { exact: true }),
+      page.getByRole("dialog", { name: "Choose your threat" }).getByText("6 · Singularity", { exact: true }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Ready", exact: true }).click();
     await page.getByRole("button", { name: "Deploy", exact: true }).click();
@@ -77,7 +80,7 @@ try {
       Object.values(window.nexusQa.tickets).at(-1),
     );
     assert.equal(ticket.difficulty, 6);
-    assert.equal(ticket.balance_version, 6);
+    assert.equal(ticket.balance_version, ruleset);
     const stored = await page.evaluate(() =>
       JSON.parse(localStorage.getItem("nexus_core_run_v2:member:club")),
     );
@@ -85,11 +88,12 @@ try {
     await page
       .getByRole("button", { name: "Open weapon systems", exact: true })
       .click();
-    await expect(page.getByText("Prism laser", { exact: true })).toBeVisible();
-    await expect(page.getByText("Flak battery", { exact: true })).toBeVisible();
+    const systems = page.getByRole("dialog", { name: "Weapon systems" });
+    await expect(systems.getByText("Prism laser", { exact: true })).toBeVisible();
+    await expect(systems.getByText("Flak battery", { exact: true })).toBeVisible();
     await expect(
-      page.getByText("Corrosive injector", { exact: true }),
-    ).toBeVisible();
+      systems.getByText("Corrosive injector", { exact: true }),
+    ).toHaveCount(0);
     await go("/nexus");
     await expect(
       page.getByText("ENDLESS SURVIVAL · THREAT 6", { exact: true }),

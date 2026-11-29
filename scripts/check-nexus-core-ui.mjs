@@ -5,6 +5,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
+const base = process.env.NEXUS_QA_URL || "http://127.0.0.1:8080";
 const output = await mkdtemp(join(tmpdir(), "nexus-endless-ui-"));
 console.log("Screenshots:", output);
 const browser = await chromium.launch({
@@ -15,13 +16,14 @@ const browser = await chromium.launch({
 const errors = [];
 try {
   const page = await browser.newPage();
+  page.setDefaultTimeout(10000);
   page.on("pageerror", (e) => errors.push(e.message));
   await installNexusFixture(page);
   const inspect = (name) =>
     page.getByRole("tab", { name: `Inspect ${name}`, exact: true }).click();
   const go = (route = "/nexus") =>
     page.goto(
-      `http://127.0.0.1:8080/scripts/fixtures/nexus-core.html?route=${encodeURIComponent(route)}`,
+      `${base}/scripts/fixtures/nexus-core.html?route=${encodeURIComponent(route)}`,
       { waitUntil: "networkidle" },
     );
   const noOverflow = async () =>
@@ -58,7 +60,7 @@ try {
       ).toBeVisible();
       await noOverflow();
       await expect(
-        page.getByRole("button", { name: "Equip Orbital blades", exact: true }),
+        page.getByRole("button", { name: "Unlock Repulsor ring for 6 credits", exact: true }),
       ).toBeDisabled();
       await page.screenshot({
         path: join(output, `${width}-${theme}-loadout.png`),
@@ -70,7 +72,7 @@ try {
       ).toBeVisible();
       await expect(
         page.getByRole("button", {
-          name: "Unlock Orbital blades",
+          name: "Unlock Repulsor ring",
           exact: true,
         }),
       ).toBeDisabled();
@@ -123,6 +125,7 @@ try {
     fullPage: false,
   });
   await go("/nexus/research");
+  await inspect("Orbital blades");
   const unlock = page.getByRole("button", {
     name: "Unlock Orbital blades",
     exact: true,
@@ -133,7 +136,8 @@ try {
     page.getByRole("dialog", { name: "Orbital blades", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(unlock).toBeDisabled();
+  await expect(unlock).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Equip", exact: true })).toBeVisible();
   assert.deepEqual(await page.evaluate(() => window.nexusQa.profile.unlocks), [
     "orbit",
   ]);
@@ -174,7 +178,10 @@ try {
   await expect(
     page.getByRole("dialog", { name: "Weapon systems", exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("Not equipped")).toHaveCount(3);
+  const online = page.getByRole("dialog", { name: "Weapon systems" });
+  await expect(online.locator(".nc-system")).toHaveCount(2);
+  await expect(online.locator('[data-weapon="pulse"]')).toContainText("Pulse cannon");
+  await expect(online.locator('[data-weapon="orbit"]')).toContainText("Orbital blades");
   await page.getByRole("button", { name: "Return to defense" }).click();
   await page.getByRole("button", { name: "Pause defense" }).click();
   await page
@@ -202,26 +209,16 @@ try {
     .click();
   await expect(page.getByLabel("4 of 4 power used")).toBeVisible();
   await inspect("Chain arc");
-  await expect(
-    page.getByRole("button", { name: "Equip Chain arc", exact: true }),
-  ).toBeDisabled();
-  await inspect("Rail lance");
-  await inspect("Rail lance");
-  await page
-    .getByRole("button", { name: "Unequip Rail lance", exact: true })
-    .click();
-  await inspect("Orbital blades");
-  await page
-    .getByRole("button", { name: "Unequip Orbital blades", exact: true })
-    .click();
-  await inspect("Chain arc");
-  await page
-    .getByRole("button", { name: "Equip Chain arc", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Choose hardpoint for Chain arc" }).click();
+  const swapArc = page.getByRole("dialog", { name: "Equip Chain arc" });
+  await expect(swapArc.getByRole("button", { name: /Replace Orbital blades/ })).toHaveCount(0);
+  await swapArc.getByRole("button", { name: /Replace Rail lance/ }).click();
+  await expect(page.getByLabel("3 of 4 power used")).toBeVisible();
   await inspect("Siege mortar");
-  await page
-    .getByRole("button", { name: "Equip Siege mortar", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Choose hardpoint for Siege mortar" }).click();
+  await page.getByRole("dialog", { name: "Equip Siege mortar" })
+    .getByRole("button", { name: /Replace Orbital blades/ }).click();
+  await expect(page.getByLabel("4 of 4 power used")).toBeVisible();
   await page.getByRole("tab", { name: /Support/ }).click();
   await inspect("Stasis field");
   await page
@@ -238,7 +235,7 @@ try {
   await page.getByRole("button", { name: "Save loadout", exact: true }).click();
   await expect(page.getByText("LOADOUT SAVED", { exact: true })).toBeVisible();
   assert.deepEqual(await page.evaluate(() => window.nexusQa.profile.loadout), {
-    weapons: ["arc", "mortar"],
+    weapons: ["mortar", "arc"],
     module: "repair",
   });
   await go("/nexus/loadout/endless");
@@ -252,7 +249,7 @@ try {
     .getByRole("button", { name: "Research Weapon amplifier", exact: true })
     .click();
   await expect(
-    page.getByLabel("Weapon amplifier level 1 of 10", { exact: true }),
+    page.getByLabel("Weapon amplifier level 1 of 30", { exact: true }),
   ).toBeVisible();
   assert.equal(
     await page.evaluate(() => window.nexusQa.profile.research.weapons),

@@ -7,7 +7,7 @@ import {
   stats,
   upgradeCap,
 } from "./systems";
-import { loadoutError, startingLevel, upgradeAvailable } from "./progression";
+import { equipmentRuleset, loadoutError, startingLevel, upgradeAvailable } from "./progression";
 
 const key = (userId: string, clubId: string) =>
   `nexus_core_run_v2:${userId}:${clubId}`;
@@ -38,11 +38,6 @@ export function readCoreRun(userId?: string, clubId?: string): CoreRun | null {
       ((s.balanceVersion || 0) < 6 &&
         s.difficulty !== undefined &&
         s.difficulty !== 1) ||
-      ((s.balanceVersion || 0) < 6 &&
-        s.loadout &&
-        [...(s.loadout.weapons || []), s.loadout.module].some((id) =>
-          ["laser", "venom", "flak", "capacitor", "thorns"].includes(id),
-        )) ||
       typeof s.id !== "string" ||
       !["ready", "wave", "intermission", "victory", "defeat"].includes(
         s.phase,
@@ -74,8 +69,9 @@ export function readCoreRun(userId?: string, clubId?: string): CoreRun | null {
       !Array.isArray(s.effects) ||
       !s.upgrades ||
       !s.research ||
-      (s.balanceVersion >= 4 &&
-        (s.scenarioId !== "endless" || !!loadoutError(s.loadout))) ||
+      (s.balanceVersion >= 4 && (s.scenarioId !== "endless" || !s.loadout)) ||
+      (s.loadout !== undefined &&
+        !!loadoutError(s.loadout, undefined, Math.max(3, s.balanceVersion || 3))) ||
       !["nearest", "strongest", "fastest"].includes(s.targeting) ||
       !Object.entries(s.research).every(
         ([k, v]) =>
@@ -102,6 +98,8 @@ export function readCoreRun(userId?: string, clubId?: string): CoreRun | null {
         "laserHeat",
         "venomCd",
         "flakCd",
+        "repulsorCd",
+        "finisherCd",
         "shieldDelay",
         "energyRemainder",
       ].every((k) => s[k] === undefined || Number.isFinite(s[k])) ||
@@ -115,9 +113,7 @@ export function readCoreRun(userId?: string, clubId?: string): CoreRun | null {
               s.metrics[k] &&
               WEAPON_IDS.every(
                 (id) =>
-                  (((id === "mortar" && (s.balanceVersion || 0) < 4) ||
-                    (["laser", "venom", "flak", "thorns"].includes(id) &&
-                      (s.balanceVersion || 0) < 6)) &&
+                  ((equipmentRuleset(id) > Math.max(3, s.balanceVersion || 3)) &&
                     s.metrics[k][id] === undefined) ||
                   (Number.isFinite(s.metrics[k][id]) && s.metrics[k][id] >= 0),
               ),
@@ -152,7 +148,7 @@ export function readCoreRun(userId?: string, clubId?: string): CoreRun | null {
             "attackCd",
             "slowed",
           ].every((k) => Number.isFinite(e[k])) &&
-          ["venomTime", "venomDps"].every(
+          ["venomTime", "venomDps", "repulsorCharge"].every(
             (k) => e[k] === undefined || (Number.isFinite(e[k]) && e[k] >= 0),
           ) &&
           (e.venomTime === undefined || e.venomTime <= 4),
@@ -182,6 +178,8 @@ export function readCoreRun(userId?: string, clubId?: string): CoreRun | null {
       laserHeat: s.laserHeat ?? 0,
       venomCd: s.venomCd ?? 0,
       flakCd: s.flakCd ?? 0,
+      repulsorCd: s.repulsorCd ?? 0,
+      finisherCd: s.finisherCd ?? 0,
       shells: s.shells ?? [],
       shieldDelay: s.shieldDelay ?? 0,
       energyRemainder: s.energyRemainder ?? 0,

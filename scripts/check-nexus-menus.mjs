@@ -5,6 +5,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
+const base = process.env.NEXUS_QA_URL || "http://127.0.0.1:8080";
 const output = await mkdtemp(join(tmpdir(), "nexus-menus-"));
 console.log("Screenshots:", output);
 const browser = await chromium.launch({
@@ -36,7 +37,7 @@ try {
     await installNexusFixture(page);
     const go = (route = "/nexus") =>
       page.goto(
-        `http://127.0.0.1:8080/scripts/fixtures/nexus-core.html?route=${encodeURIComponent(route)}`,
+        `${base}/scripts/fixtures/nexus-core.html?route=${encodeURIComponent(route)}`,
         { waitUntil: "networkidle" },
       );
     const within = async (locator, label) => {
@@ -141,13 +142,13 @@ try {
       "Save dock",
     );
     await expect(
-      page.getByRole("button", { name: "Equip Orbital blades", exact: true }),
+      page.getByRole("button", { name: "Unlock Repulsor ring for 6 credits", exact: true }),
     ).toBeDisabled();
     await page
-      .getByRole("button", { name: "About Orbital blades", exact: true })
+      .getByRole("button", { name: "About Repulsor ring", exact: true })
       .click();
     await expect(
-      page.getByRole("dialog", { name: "Orbital blades", exact: true }),
+      page.getByRole("dialog", { name: "Repulsor ring", exact: true }),
     ).toBeVisible();
     await within(page.getByRole("dialog"), "Item details");
     await touch(
@@ -157,7 +158,7 @@ try {
     await page.getByRole("button", { name: "Done", exact: true }).tap();
     await page.getByRole("tab", { name: /Support/ }).tap();
     await expect(
-      page.getByRole("button", { name: "Equip Repair nanites", exact: true }),
+      page.getByRole("button", { name: "Unlock Repair nanites for 100 credits", exact: true }),
     ).toBeDisabled();
     await page.getByRole("tab", { name: /Weapons/ }).tap();
     await noOverflow();
@@ -274,7 +275,7 @@ try {
   motionPage.on("pageerror", (e) => errors.push(e.message));
   await installNexusFixture(motionPage);
   await motionPage.goto(
-    "http://127.0.0.1:8080/scripts/fixtures/nexus-core.html",
+    base + "/scripts/fixtures/nexus-core.html",
     { waitUntil: "networkidle" },
   );
   await motionPage.waitForTimeout(1200);

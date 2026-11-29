@@ -1,10 +1,16 @@
-import { ChevronDown, Crosshair, Hexagon, Orbit, Zap } from "lucide-react";
+import { ChevronDown, Crosshair, Orbit, Zap } from "lucide-react";
+import { EnemyPortrait } from "@/components/nexus/core/CoreFleetArt";
+import type { EnemyType } from "@/lib/nexus/core/types";
 import { ENEMIES } from "@/lib/nexus/core/catalog";
-import { ARMORY, MILESTONES } from "@/lib/nexus/core/progression";
+import { ARMORY, equipmentRuleset, MILESTONES } from "@/lib/nexus/core/progression";
 import { CoreHeading } from "@/components/nexus/core/CoreUI";
 import { CoreEquipmentArt } from "@/components/nexus/core/CoreArtwork";
 import { DIFFICULTIES } from "@/lib/nexus/core/difficulty";
+import { useNexusCore } from "@/hooks/useNexusCore";
 export default function NexusCodexPage() {
+  const { ruleset = 6 } = useNexusCore();
+  const armory = ARMORY.filter(item => equipmentRuleset(item.id) <= ruleset);
+
   return (
     <>
       <CoreHeading eyebrow="FIELD GUIDE" title="Hold the core." />
@@ -12,7 +18,7 @@ export default function NexusCodexPage() {
         <div>
           <Crosshair size={24} />
           <strong>DEFEND</strong>
-          <span>Auto-aim is on</span>
+          <span>Your cannon fires</span>
         </div>
         <div>
           <Zap size={24} />
@@ -21,8 +27,8 @@ export default function NexusCodexPage() {
         </div>
         <div>
           <Orbit size={24} />
-          <strong>RETURN</strong>
-          <span>Build your arsenal</span>
+          <strong>REARM</strong>
+          <span>Bank credits · fit a weapon</span>
         </div>
       </div>
       <details className="nc-guide-section" {...{ name: "nexus-field-guide" }}>
@@ -67,7 +73,7 @@ export default function NexusCodexPage() {
               </p>
             </div>
           </div>
-          {ARMORY.map((a) => (
+          {armory.map((a) => (
             <div key={a.id} className="nc-guide-entry">
               <CoreEquipmentArt id={a.id} />
               <div>
@@ -92,18 +98,21 @@ export default function NexusCodexPage() {
           <ChevronDown size={16} />
         </summary>
         <div>
-          {Object.entries(ENEMIES).map(([kind, e]) => (
-            <div className="nc-guide-entry" key={kind}>
-              <Hexagon size={32} style={{ color: e.color }} />
-              <div>
-                <strong>{e.name}</strong>
-                <p>{e.detail}</p>
-                <small>
-                  Speed {e.speed} · Energy {e.bounty}
-                </small>
+          {(Object.keys(ENEMIES) as EnemyType[]).map(kind => {
+            const e = ENEMIES[kind];
+            return (
+              <div className="nc-guide-entry" key={kind}>
+                <EnemyPortrait kind={kind} />
+                <div>
+                  <strong>{e.name}</strong>
+                  <p>{e.detail}</p>
+                  <small>
+                    Speed {e.speed} · Energy {e.bounty}
+                  </small>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </details>
       <details className="nc-guide-section" {...{ name: "nexus-field-guide" }}>

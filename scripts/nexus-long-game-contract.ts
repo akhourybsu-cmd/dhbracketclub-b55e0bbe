@@ -1,5 +1,5 @@
 import { UPGRADES, RESEARCH, ENDLESS } from "../src/lib/nexus/core/catalog";
-import { ARMORY } from "../src/lib/nexus/core/progression";
+import { ARMORY, equipmentRuleset } from "../src/lib/nexus/core/progression";
 import {
   upgradeCost,
   researchCost,
@@ -15,9 +15,9 @@ const builds: CoreLoadout[] = [
 ];
 console.log(
   JSON.stringify({
-    armory: ARMORY,
+    armory: ARMORY.filter(item => equipmentRuleset(item.id) <= 6),
     difficulties: DIFFICULTIES,
-    upgrades: UPGRADES.map((u) => ({
+    upgrades: UPGRADES.filter(item => equipmentRuleset(item.id) <= 6).map((u) => ({
       ...u,
       cap: upgradeCap(u.id, 6),
       totals: Array.from({ length: upgradeCap(u.id, 6) + 1 }, (_, level) =>

@@ -1,5 +1,5 @@
 // A deployed run keeps its rules, including checkpoints from earlier releases.
-export const BALANCE_VERSION = 6;
+export const BALANCE_VERSION = 7;
 const archived = {
   spawnRadius: 455,
   enemySpeed: 1,

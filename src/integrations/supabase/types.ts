@@ -16318,6 +16318,7 @@ export type Database = {
         }[]
       }
       nexus_core_research: { Args: { p_track: string }; Returns: Json }
+      nexus_core_ruleset: { Args: never; Returns: number }
       nexus_core_unlock: { Args: { p_item: string }; Returns: Json }
       nfl_chain_board_unlocked: {
         Args: { _club_id: string; _week_id: string }

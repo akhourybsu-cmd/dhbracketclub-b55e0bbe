@@ -1132,89 +1132,6 @@
   display: block;
   animation: nc-wave-number 0.35s ease-out;
 }
-.nc-wave-intro {
-  position: absolute;
-  z-index: 4;
-  left: 50%;
-  top: 24%;
-  translate: -50% 0;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 15px 28px;
-  border-block: 1px solid hsl(173 90% 70% / 0.4);
-  color: hsl(173 90% 75%);
-  background: linear-gradient(
-    90deg,
-    transparent,
-    hsl(190 60% 8% / 0.95) 15%,
-    hsl(190 60% 8% / 0.95) 85%,
-    transparent
-  );
-  width: max-content;
-  max-width: 95%;
-  pointer-events: none;
-  animation: nc-wave-intro 1.5s both;
-}
-.nc-wave-intro small {
-  display: block;
-  font-size: 8px;
-  letter-spacing: 0.18em;
-  margin-bottom: 5px;
-}
-.nc-wave-intro strong {
-  font:
-    500 28px/1 "Space Grotesk",
-    sans-serif;
-  letter-spacing: 0.1em;
-}
-.nc-boss-intro {
-  color: hsl(24 100% 75%);
-  border-color: hsl(24 95% 65% / 0.4);
-}
-.nc-boss-track {
-  position: absolute;
-  left: 50%;
-  bottom: 25px;
-  translate: -50% 0;
-  z-index: 3;
-  width: min(230px, 60%);
-  pointer-events: none;
-}
-.nc-boss-track > div {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 5px;
-  color: hsl(24 100% 75%);
-  font-size: 8px;
-  letter-spacing: 0.15em;
-  margin-bottom: 5px;
-}
-.nc-boss-track progress {
-  display: block;
-  width: 100%;
-  height: 4px;
-  margin: 0;
-  accent-color: hsl(24 100% 70%);
-}
-.nc-boss-track progress::-webkit-progress-value {
-  background: hsl(24 100% 70%);
-  transition: width 0.2s;
-}
-.nc-impact-vignette {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-  border-radius: inherit;
-  box-shadow: inset 0 0 38px hsl(12 90% 60% / 0.28);
-  animation: nc-impact 0.45s ease-out both;
-}
-.nc-field > .nc-game-feedback {
-  top: auto;
-  bottom: 46px;
-}
 .nc-play-screen .nc-ability[data-ready="true"] {
   animation: nc-ability-ready 3s ease-in-out infinite;
 }
@@ -1237,26 +1154,6 @@
   to {
     scale: 1;
     opacity: 1;
-  }
-}
-@keyframes nc-wave-intro {
-  0% {
-    opacity: 0;
-    scale: 0.9;
-  }
-  15%,
-  75% {
-    opacity: 1;
-    scale: 1;
-  }
-  100% {
-    opacity: 0;
-    scale: 1.04;
-  }
-}
-@keyframes nc-impact {
-  to {
-    opacity: 0;
   }
 }
 @keyframes nc-ability-ready {
@@ -1423,22 +1320,13 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .nc-wave-intro,
   .nc-wave-badge > strong,
-  .nc-impact-vignette,
   .nc-play-screen .nc-ability[data-ready="true"],
   .nc-game-feedback {
     animation: none;
   }
-  .nc-impact-vignette {
-    display: none;
-  }
 }
 
-/* Keep reward rows and transient notices clear of neighboring controls. */
-.nc-field > .nc-game-feedback {
-  bottom: 72px;
-}
 @media (orientation: landscape) and (max-height: 540px) {
   .nc-result-screen.nc-deck-screen > .nc-reward {
     height: 40px;

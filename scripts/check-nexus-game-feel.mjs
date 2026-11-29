@@ -83,7 +83,9 @@ try {
       "Reduced motion disables the moving background",
     );
     for (const name of [
+      "Repulsor ring",
       "Orbital blades",
+      "Finisher cannon",
       "Chain arc",
       "Rail lance",
       "Siege mortar",
@@ -101,8 +103,7 @@ try {
         page.getByRole("heading", { name, exact: true }),
       ).toBeVisible();
       const equip = page.getByRole("button", {
-        name: "Equip " + name,
-        exact: true,
+        name: new RegExp("^Unlock " + name + " for"),
       });
       await touch(page, equip, name + " action");
       await expect(equip).toBeDisabled();
@@ -124,7 +125,7 @@ try {
         .tap();
       await touch(
         page,
-        page.getByRole("button", { name: "Equip " + name, exact: true }),
+        page.getByRole("button", { name: new RegExp("^Unlock " + name + " for") }),
         name,
       );
       await noScroll(page);
@@ -220,9 +221,7 @@ try {
       "Run statistics",
     );
     await page.getByRole("button", { name: "Done", exact: true }).tap();
-    await page.getByRole("button", { name: /^Next unlock:/ }).tap();
-    await fits(page, page.getByRole("dialog"), "Unlock preview");
-    await page.getByRole("button", { name: "Done", exact: true }).tap();
+    await touch(page, page.getByRole("link", { name: "Unlock Repulsor ring" }), "Next weapon");
     await touch(
       page,
       page.getByRole("button", { name: "PLAY AGAIN", exact: true }),
@@ -257,7 +256,7 @@ try {
   await page.evaluate(() =>
     window.setNexusProfile({ credits: 1000, total_waves: 100 }),
   );
-  await go(page, "/nexus/research");
+  await go(page, "/nexus/research?tab=armory&item=orbit");
   await page
     .getByRole("button", { name: "Unlock Orbital blades", exact: true })
     .click();
@@ -299,9 +298,10 @@ try {
     .click();
   await expect(page.locator(".nc-boss-intro")).toContainText("SIEGE INBOUND");
   await expect(page.locator(".nc-boss-track")).toBeVisible();
+  await page.getByRole("tab", { name: "Attack", exact: true }).click();
   await page.getByRole("button", { name: /Weapon power, level/ }).click();
   await expect(
-    page.getByText("SYSTEM UPGRADED", { exact: true }),
+    page.getByText(/Weapon power · Lv/),
   ).toBeVisible();
   await page
     .getByRole("button", { name: "Overdrive ready", exact: true })

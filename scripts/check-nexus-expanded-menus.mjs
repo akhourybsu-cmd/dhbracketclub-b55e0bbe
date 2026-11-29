@@ -32,6 +32,7 @@ try {
         hasTouch: true,
       }),
       page = await context.newPage();
+    page.setDefaultTimeout(10000);
     page.on("pageerror", (e) => errors.push(e.message));
     await installNexusFixture(page);
     const go = (route) =>
@@ -60,7 +61,7 @@ try {
         `No menu scrolling: ${JSON.stringify(geometry)}`,
       );
       for (const el of await page
-        .locator(".nc-selector-keys button,.nc-bay-action-row button")
+        .locator(".nc-selector-keys button,.nc-bay-action-row :is(button,a)")
         .all()) {
         await expect
           .poll(async () => {
@@ -99,7 +100,7 @@ try {
       );
     };
     await go("/nexus/loadout/endless");
-    await expect(page.locator(".nc-selector-keys button")).toHaveCount(7);
+    await expect(page.locator(".nc-selector-keys button")).toHaveCount(9);
     await fits();
     for (const key of await page.locator(".nc-selector-keys button").all()) {
       await key.tap();
@@ -115,6 +116,7 @@ try {
       path: join(output, `${width}-${height}-loadout.png`),
     });
     await go("/nexus/research?tab=armory");
+    await expect(page.locator(".nc-selector-keys button")).toHaveCount(9);
     for (const key of await page.locator(".nc-selector-keys button").all()) {
       await key.tap();
       await fits();
@@ -141,7 +143,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "PASS expanded7weapon/5support selectors,30-level research,44px targets and no scrolling across8sizes",
+    "PASS nine weapons, five support modules, 30-level research and 44px controls without menu overflow at eight viewport sizes",
   );
 } finally {
   await browser.close();

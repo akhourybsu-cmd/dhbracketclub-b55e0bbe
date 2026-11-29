@@ -5,6 +5,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { installNexusFixture } from "./nexus-ui-fixture.mjs";
+const base = process.env.NEXUS_QA_URL || "http://127.0.0.1:8080";
 const output = await mkdtemp(join(tmpdir(), "nexus-career-"));
 console.log("Screenshots:", output);
 const browser = await chromium.launch({
@@ -15,7 +16,7 @@ const browser = await chromium.launch({
 const errors = [];
 const go = (page, route = "/nexus") =>
   page.goto(
-    "http://127.0.0.1:8080/scripts/fixtures/nexus-core.html?route=" +
+    base + "/scripts/fixtures/nexus-core.html?route=" +
       encodeURIComponent(route),
     { waitUntil: "networkidle" },
   );
@@ -71,8 +72,8 @@ try {
     await installNexusFixture(page);
     await go(page);
     await noScroll(page);
-    const objective = page.getByRole("button", {
-      name: "Next objective: Clear wave 05",
+    const objective = page.getByRole("link", {
+      name: "View Repulsor ring",
       exact: true,
     });
     await touch(page, objective, "Next objective");
@@ -120,7 +121,7 @@ try {
         endless_best: 10,
       }),
     );
-    await go(page, "/nexus/research");
+    await go(page, "/nexus/research?tab=armory&item=orbit");
     await page
       .getByRole("button", { name: "Unlock Orbital blades", exact: true })
       .tap();
@@ -171,7 +172,7 @@ try {
     await page.evaluate(() =>
       window.setNexusProfile({
         credits: 999999,
-        total_waves: 2500,
+        total_waves: 15000,
         endless_best: 27,
         unlocks: [
           "orbit",
@@ -204,10 +205,10 @@ try {
       .getByRole("button", { name: "Open defender career", exact: true })
       .tap();
     await expect(
-      page.getByRole("heading", { name: "Nexus Prime", exact: true }),
+      page.getByRole("heading", { name: "Infinite", exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByText("NEXUS PRIME · MAX RANK", { exact: true }),
+      page.getByText("INFINITE · MAX RANK", { exact: true }),
     ).toBeVisible();
     await context.close();
   }
@@ -261,7 +262,7 @@ try {
   await page.evaluate(() =>
     window.setNexusProfile({ credits: 1000, total_waves: 100 }),
   );
-  await go(page, "/nexus/research");
+  await go(page, "/nexus/research?tab=armory&item=orbit");
   await page.evaluate(() => (window.nexusQa.failUnlock = true));
   await page
     .getByRole("button", { name: "Unlock Orbital blades", exact: true })
@@ -323,7 +324,7 @@ try {
   await medalContext.close();
   assert.deepEqual(errors, []);
   console.log(
-    "PASS career ranks, eight medals, objectives, permanent ownership, unlock reveals, equip flow, no-scroll menus, eight sizes, maximum progression, offline retry and receipt idempotency",
+    "PASS career ranks, medal details, weapon goals, permanent ownership, unlock reveals, equip flow, no-scroll menus, eight sizes, maximum progression, offline retry and receipt idempotency",
   );
 } finally {
   await browser.close();

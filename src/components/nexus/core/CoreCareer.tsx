@@ -72,10 +72,12 @@ export function CoreRankCrest({
 
 export function CoreCareerDialog({
   profile,
+  ruleset,
   open,
   onClose,
 }: {
   profile: CoreProfile;
+  ruleset: number;
   open: boolean;
   onClose: () => void;
 }) {
@@ -84,7 +86,7 @@ export function CoreCareerDialog({
     [selected, setSelected] = useState("first-light");
   const rank = defenderRank(profile.totalWaves),
     medals = careerMedals(profile),
-    objective = nextCareerObjective(profile);
+    objective = nextCareerObjective(profile, ruleset);
   const focused = medals.find((m) => m.id === selected) || medals[0],
     earned = medals.filter((m) => m.unlocked).length;
   return (
@@ -294,9 +296,9 @@ export function CoreCareerSummary({
   );
 }
 
-export function CoreObjectiveStrip({ profile }: { profile: CoreProfile }) {
+export function CoreObjectiveStrip({ profile, ruleset }: { profile: CoreProfile; ruleset: number }) {
   const [open, setOpen] = useState(false),
-    objective = nextCareerObjective(profile);
+    objective = nextCareerObjective(profile, ruleset);
   return (
     <>
       <button
@@ -327,6 +329,7 @@ export function CoreObjectiveStrip({ profile }: { profile: CoreProfile }) {
       </button>
       <CoreCareerDialog
         profile={profile}
+        ruleset={ruleset}
         open={open}
         onClose={() => setOpen(false)}
       />

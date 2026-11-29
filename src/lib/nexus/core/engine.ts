@@ -33,6 +33,7 @@ function random(s: CoreRun) {
   s.seed = (Math.imul(s.seed, 1664525) + 1013904223) >>> 0;
   return s.seed / 4294967296;
 }
+const emptyWeaponTotals = emptyMetrics().damage;
 function copy(s: CoreRun): CoreRun {
   const m = s.metrics || emptyMetrics(s.energy);
   return {
@@ -43,9 +44,9 @@ function copy(s: CoreRun): CoreRun {
     toSpawn: [...s.toSpawn],
     metrics: {
       ...m,
-      damage: { ...emptyMetrics().damage, ...m.damage },
-      kills: { ...emptyMetrics().kills, ...m.kills },
-      shots: { ...emptyMetrics().shots, ...m.shots },
+      damage: { ...emptyWeaponTotals, ...m.damage },
+      kills: { ...emptyWeaponTotals, ...m.kills },
+      shots: { ...emptyWeaponTotals, ...m.shots },
     },
     shells: (s.shells || []).map((p) => ({ ...p })),
   };
@@ -59,15 +60,10 @@ export function createRun(
   balanceVersion = BALANCE_VERSION,
   difficulty = 1,
 ): CoreRun {
-  if (scenario.mode === "endless" && loadoutError(loadout))
-    throw new Error(loadoutError(loadout)!);
-  if (
-    balanceVersion < 6 &&
-    [...loadout.weapons, loadout.module].some((id) =>
-      ["laser", "venom", "flak", "capacitor", "thorns"].includes(id || ""),
-    )
-  )
-    throw new Error("Equipment requires the current ruleset");
+  if (scenario.mode === "endless") {
+    const invalid = loadoutError(loadout, undefined, balanceVersion);
+    if (invalid) throw new Error(invalid);
+  }
   if (
     !Number.isInteger(difficulty) ||
     difficulty < 1 ||
@@ -123,6 +119,8 @@ export function createRun(
     laserHeat: 0,
     venomCd: 0,
     flakCd: 0,
+    repulsorCd: 0,
+    finisherCd: 0,
     shells: [],
     shieldDelay: 0,
     energyRemainder: 0,
@@ -380,6 +378,8 @@ export function activateAbility(
       mortarCd: (n.mortarCd || 0) / SYSTEMS.overdriveMultiplier,
       venomCd: (n.venomCd || 0) / SYSTEMS.overdriveMultiplier,
       flakCd: (n.flakCd || 0) / SYSTEMS.overdriveMultiplier,
+      repulsorCd: (n.repulsorCd || 0) / SYSTEMS.overdriveMultiplier,
+      finisherCd: (n.finisherCd || 0) / SYSTEMS.overdriveMultiplier,
     };
   n.novaCd = stats(n, scenario).novaCooldown;
   n.metrics!.shots.nova++;
@@ -407,6 +407,49 @@ function reserved(s: CoreRun, e: CoreEnemy) {
     .filter((p) => p.target === e.id)
     .reduce((sum, p) => sum + p.damage * armorMultiplier(e, "pulse"), 0);
 }
+function fireRepulsor(s: CoreRun, v: ReturnType<typeof stats>) {
+  s.repulsorCd = (s.repulsorCd || 0) - STEP;
+  if (s.repulsorCd > 1e-9) return;
+  const intruders = s.enemies.filter(e => e.hp > 0 && distance(e) <= v.repulsorRadius);
+  if (!intruders.length) {
+    s.repulsorCd = 0;
+    return;
+  }
+  for (const enemy of intruders) {
+    const radius = Math.max(1, distance(enemy));
+    const resistance = enemy.kind === "boss" ? 0.2 : enemy.kind === "tank" ? 0.5 : 1;
+    // A fresh intruder takes a full shove. Later shoves can recover only a
+    // portion of the distance it has walked, even with stasis and Overdrive.
+    const shove = Math.min(v.repulsorPush * resistance, enemy.repulsorCharge ?? Infinity);
+    enemy.repulsorCharge = 0;
+    enemy.x += (enemy.x / radius) * shove;
+    enemy.y += (enemy.y / radius) * shove;
+    hit(s, enemy, v.repulsorDamage, "repulsor");
+  }
+  effect(s, "repulsor", 0, 0, 0.42, v.repulsorRadius);
+  s.repulsorCd += v.repulsorInterval;
+  s.metrics!.shots.repulsor++;
+}
+
+function fireFinisher(s: CoreRun, v: ReturnType<typeof stats>) {
+  s.finisherCd = (s.finisherCd || 0) - STEP;
+  if (s.finisherCd > 1e-9) return;
+  // Avoid firing at enemies that a pulse already in flight will kill.
+  const target = s.enemies
+    .filter(e => e.hp > 0 && e.hp <= e.maxHp * v.finisherThreshold
+      && distance(e) <= v.range && reserved(s, e) < e.hp - 1e-6)
+    .sort((a, b) => a.hp / armorMultiplier(a, "finisher") - b.hp / armorMultiplier(b, "finisher")
+      || distance(a) - distance(b))[0];
+  if (!target) {
+    s.finisherCd = 0;
+    return;
+  }
+  hit(s, target, v.finisherDamage, "finisher");
+  effect(s, "finisher", target.x, target.y, 0.24);
+  s.finisherCd += v.finisherInterval;
+  s.metrics!.shots.finisher++;
+}
+
 function fireSystems(s: CoreRun, scenario: CoreScenario) {
   const v = stats(s, scenario);
   s.orbitalCd -= STEP;
@@ -604,6 +647,8 @@ function fireSystems(s: CoreRun, scenario: CoreScenario) {
       effect(s, "flak", target.x, target.y, 0.3, v.flakRadius);
     } else s.flakCd = 0;
   } else if (!v.flakDamage) s.flakCd = 0;
+  if (v.repulsorDamage) fireRepulsor(s, v);
+  if (v.finisherDamage) fireFinisher(s, v);
   s.fireCd -= STEP;
   while (s.fireCd <= 1e-9) {
     const targets = s.enemies
@@ -673,6 +718,8 @@ export function stepRun(state: CoreRun, scenario: CoreScenario): CoreRun {
     s.mortarCd = (s.mortarCd || 0) * SYSTEMS.overdriveMultiplier;
     s.venomCd = (s.venomCd || 0) * SYSTEMS.overdriveMultiplier;
     s.flakCd = (s.flakCd || 0) * SYSTEMS.overdriveMultiplier;
+    s.repulsorCd = (s.repulsorCd || 0) * SYSTEMS.overdriveMultiplier;
+    s.finisherCd = (s.finisherCd || 0) * SYSTEMS.overdriveMultiplier;
   }
   const v = stats(s, scenario);
   s.hp = Math.min(v.maxHp, s.hp + v.regen * STEP);
@@ -706,6 +753,8 @@ export function stepRun(state: CoreRun, scenario: CoreScenario): CoreRun {
       Math.max(0, d - CORE_RADIUS - e.radius),
       e.speed * slow * STEP,
     );
+    if (e.repulsorCharge !== undefined)
+      e.repulsorCharge = Math.min(v.repulsorPush, e.repulsorCharge + move * SYSTEMS.repulsorRecovery);
     e.x -= (e.x / Math.max(d, 1)) * move;
     e.y -= (e.y / Math.max(d, 1)) * move;
   }
@@ -726,9 +775,10 @@ export function stepRun(state: CoreRun, scenario: CoreScenario): CoreRun {
         s.shield -= absorbed;
         s.metrics!.shieldAbsorbed += absorbed;
         s.shieldDelay = SYSTEMS.shieldDelay;
+        const hpBeforeHit = s.hp;
         s.hp = Math.max(0, s.hp - (damage - absorbed));
         s.damageTaken += damage - absorbed;
-        effect(s, "breach", e.x, e.y, 0.3);
+        effect(s, "breach", e.x, e.y, 0.3, hpBeforeHit - s.hp);
         if (v.thornsDamage) {
           // Contact defense scales into later sieges without reflecting an
           // unbounded percentage of a boss's health or preventing its attack.

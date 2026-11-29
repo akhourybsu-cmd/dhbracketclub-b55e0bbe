@@ -1487,3 +1487,14 @@
 .nc-credit-earned {
   color: hsl(var(--nc-accent));
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .nc-cannon-slide { transform: none; }
+}
+
+@media (max-width: 600px), (max-height: 540px) {
+  .nc-arena .nc-contact-glyph {
+    transform: scale(1.5);
+    transform-origin: 0 0;
+  }
+}

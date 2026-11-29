@@ -20,10 +20,12 @@ export type UpgradeId =
   | "laser"
   | "venom"
   | "flak"
+  | "repulsor"
+  | "finisher"
   | "cooldown"
   | "thorns";
 export type AuxiliaryId =
-  "arc" | "rail" | "orbit" | "mortar" | "laser" | "venom" | "flak";
+  "arc" | "rail" | "orbit" | "mortar" | "laser" | "venom" | "flak" | "repulsor" | "finisher";
 export type ModuleId = "repair" | "siphon" | "stasis" | "capacitor" | "thorns";
 export type UnlockId = AuxiliaryId | ModuleId;
 export interface CoreLoadout {
@@ -76,6 +78,7 @@ export interface CoreEnemy {
   lastHit?: WeaponId;
   venomTime?: number;
   venomDps?: number;
+  repulsorCharge?: number;
 }
 
 export interface Projectile {
@@ -100,7 +103,9 @@ export interface CoreEffect {
     | "mortar"
     | "laser"
     | "venom"
-    | "flak";
+    | "flak"
+    | "repulsor"
+    | "finisher";
   x: number;
   y: number;
   life: number;
@@ -155,6 +160,8 @@ export interface CoreRun {
   laserHeat?: number;
   venomCd?: number;
   flakCd?: number;
+  repulsorCd?: number;
+  finisherCd?: number;
   shells?: {
     id: number;
     x: number;

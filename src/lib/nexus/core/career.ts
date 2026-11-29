@@ -1,5 +1,6 @@
 import { RESEARCH } from "./catalog";
-import { ARMORY, AUXILIARIES, MILESTONES, MODULES } from "./progression";
+import { ARMORY, AUXILIARIES, equipmentRuleset, MILESTONES, MODULES } from "./progression";
+import { BALANCE_VERSION } from "./rules";
 import type { CoreProfile } from "./types";
 
 // Career is derived from cloud-saved progression. It grants no separate currency.
@@ -114,7 +115,7 @@ export function careerMedals(profile: CoreProfile) {
       id: "arsenal-master",
       name: "Arsenal Master",
       icon: "Crosshair",
-      description: "Own all seven auxiliary weapons.",
+      description: "Own seven auxiliary weapons.",
       current: weapons,
       target: 7,
     },
@@ -193,8 +194,8 @@ export interface CareerObjective {
   wave?: number;
   credits?: number;
 }
-export function nextCareerObjective(profile: CoreProfile): CareerObjective {
-  const owned = AUXILIARIES.find((a) => profile.unlocks.includes(a.id));
+export function nextCareerObjective(profile: CoreProfile, ruleset = BALANCE_VERSION): CareerObjective {
+  const owned = AUXILIARIES.find(a => equipmentRuleset(a.id) <= ruleset && profile.unlocks.includes(a.id));
   if (owned && !profile.loadout.weapons.length)
     return {
       kind: "equip",
@@ -206,6 +207,7 @@ export function nextCareerObjective(profile: CoreProfile): CareerObjective {
     };
   const ready = ARMORY.find(
     (a) =>
+      equipmentRuleset(a.id) <= ruleset &&
       !profile.unlocks.includes(a.id) &&
       profile.totalWaves >= a.waves &&
       profile.credits >= a.cost,

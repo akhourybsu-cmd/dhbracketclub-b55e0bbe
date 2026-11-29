@@ -138,17 +138,24 @@ describe("defender career", () => {
   });
   it("only recommends equipment that meets both currency and lifetime gates", () => {
     expect(
-      nextCareerObjective(profile({ credits: 100, totalWaves: 4 })).kind,
+      nextCareerObjective(profile({ credits: 100, totalWaves: 1 })).kind,
     ).toBe("wave");
     expect(
-      nextCareerObjective(profile({ credits: 89, totalWaves: 5 })).kind,
+      nextCareerObjective(profile({ credits: 5, totalWaves: 2 })).kind,
     ).toBe("wave");
     expect(
-      nextCareerObjective(profile({ credits: 90, totalWaves: 5 })),
+      nextCareerObjective(profile({ credits: 6, totalWaves: 2 })),
     ).toMatchObject({
       kind: "unlock",
-      href: "/nexus/research?tab=armory&item=orbit",
+      href: "/nexus/research?tab=armory&item=repulsor",
     });
+  });
+  it("recommends only equipment accepted by the installed rules", () => {
+    expect(nextCareerObjective(profile({ credits: 6, totalWaves: 2 }), 6).kind).toBe("wave");
+    expect(nextCareerObjective(profile({ credits: 90, totalWaves: 5 }), 6)).toMatchObject({
+      kind: "unlock", href: "/nexus/research?tab=armory&item=orbit",
+    });
+    expect(nextCareerObjective(profile({ unlocks: ["repulsor"] }), 6).kind).toBe("wave");
   });
   it("tracks unclaimed milestones and continues record goals after the final bonus", () => {
     expect(nextWaveTarget(0)).toEqual({ wave: 5, credits: 20 });

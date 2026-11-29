@@ -81,18 +81,30 @@ export function CoreWeaponPanel({
         ]
       : []),
   ];
+  if ((run.balanceVersion ?? 0) >= 7) {
+    systems.push({
+      id: "repulsor", icon: "Orbit", active: v.repulsorDamage > 0,
+      info: `Shoves nearby enemies back · ${v.repulsorRadius} radius · ${v.repulsorInterval.toFixed(1)}s cycle`,
+      cooldown: run.repulsorCd ?? 0,
+    }, {
+      id: "finisher", icon: "Crosshair", active: v.finisherDamage > 0,
+      info: `Fires on targets at ${Math.round(v.finisherThreshold * 100)}% hull or less · ${v.finisherDamage.toFixed(0)} damage`,
+      cooldown: run.finisherCd ?? 0,
+    });
+  }
+  const visibleSystems = run.loadout ? systems.filter(system => system.active) : systems;
   return (
     <details className="nc-systems nc-panel" open={expanded}>
       <summary>
         Weapon systems
         <span>
-          {systems.filter((s) => s.active).length} / {systems.length} online
+          {systems.filter((s) => s.active).length} online
         </span>
       </summary>
       <div className="nc-systems-grid">
-        {systems.map((s) => (
+        {visibleSystems.map((s) => (
           <div
-            className={`nc-system ${s.active ? "" : "nc-system-off"}`}
+            className={`nc-system ${s.active ? "" : "nc-system-off"}`} data-weapon={s.id}
             key={s.id}
           >
             <CoreIcon name={s.icon} />

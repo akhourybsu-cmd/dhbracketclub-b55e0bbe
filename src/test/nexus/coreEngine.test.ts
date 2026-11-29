@@ -131,10 +131,22 @@ describe("central core combat", () => {
     const n = stepRun(s, ENDLESS);
     expect(n.shield).toBe(0);
     expect(n.hp).toBeLessThan(s.hp);
+    expect(n.effects.find(e => e.kind === "breach")?.value).toBeCloseTo(s.hp - n.hp);
     expect(n.enemies).toHaveLength(1);
     let next = n;
     for (let i = 0; i < 25; i++) next = stepRun(next, ENDLESS);
     expect(next.hp).toBeLessThan(n.hp);
+  });
+  it("distinguishes a shield-only impact from a penetrating hit in the same tick", () => {
+    const s = battle();
+    s.shield = 6;
+    s.shieldDelay = 3;
+    s.enemies = [
+      { ...enemy("tank", 40, 0, 100), damage: 6 },
+      { ...enemy("tank", 0, 40, 101), damage: 5 },
+    ];
+    const next = stepRun(s, ENDLESS);
+    expect(next.effects.filter(e => e.kind === "breach").map(e => e.value)).toEqual([0, 5]);
   });
   it("stops at the first lethal breach, including a one-hit glass core", () => {
     const glass = CHALLENGES.find((s) => s.id === "glass")!;
@@ -144,6 +156,7 @@ describe("central core combat", () => {
     expect(s.shield).toBe(0);
     const next = stepRun(s, glass);
     expect(next.phase).toBe("defeat");
+    expect(next.effects.find(e => e.kind === "breach")?.value).toBe(1);
     expect(stepRun(next, glass)).toBe(next);
     for (const id of ["hull", "shield", "regen", "armor"] as const)
       expect(buyUpgrade(s, glass, id)).toBe(s);

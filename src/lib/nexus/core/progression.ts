@@ -1,3 +1,4 @@
+import { BALANCE_VERSION } from "./rules";
 import type {
   AuxiliaryId,
   CoreLoadout,
@@ -23,6 +24,18 @@ export const ARMORY: {
   power: number;
 }[] = [
   {
+    id: "repulsor",
+    name: "Repulsor ring",
+    kind: "weapon",
+    role: "Pushes enemies back",
+    description: "Pushes back every enemy near the core in one burst.",
+    tradeoff: "Heavy enemies resist the shove. Repeat hits push less.",
+    icon: "Radar",
+    cost: 6,
+    waves: 2,
+    power: 1,
+  },
+  {
     id: "orbit",
     name: "Orbital blades",
     kind: "weapon",
@@ -46,6 +59,18 @@ export const ARMORY: {
     icon: "Zap",
     cost: 160,
     waves: 15,
+    power: 2,
+  },
+  {
+    id: "finisher",
+    name: "Finisher cannon",
+    kind: "weapon",
+    role: "Targets wounded enemies",
+    description: "Fires a heavy shot at an enemy down to its last 35% hull. Picks off the weakest first.",
+    tradeoff: "Needs another weapon to soften fresh targets.",
+    icon: "Crosshair",
+    cost: 220,
+    waves: 22,
     power: 2,
   },
   {
@@ -195,9 +220,17 @@ export function loadoutPower(loadout: CoreLoadout) {
     0,
   );
 }
+// The first ticket version in which an item can contribute to a run.
+export function equipmentRuleset(id: string) {
+  if (id === "repulsor" || id === "finisher") return 7;
+  if (["laser", "venom", "flak", "capacitor", "cooldown", "thorns"].includes(id)) return 6;
+  return id === "mortar" ? 4 : 3;
+}
+
 export function loadoutError(
   value: unknown,
   unlocks?: readonly string[],
+  balanceVersion = BALANCE_VERSION,
 ): string | null {
   if (!value || typeof value !== "object") return "Choose a loadout";
   const l = value as CoreLoadout;
@@ -210,6 +243,8 @@ export function loadoutError(
     return "Choose up to two different auxiliary weapons";
   if (l.module !== null && !MODULES.some((a) => a.id === l.module))
     return "Unknown support module";
+  if ([...l.weapons, ...(l.module ? [l.module] : [])].some(id => equipmentRuleset(id) > balanceVersion))
+    return "Equipment requires a newer ruleset";
   if (loadoutPower(l) > POWER_BUDGET)
     return "Your weapons exceed the 4 power limit";
   if (
@@ -232,11 +267,7 @@ export function upgradeAvailable(
   run: Pick<CoreRun, "loadout" | "balanceVersion">,
   id: UpgradeId,
 ) {
-  if (
-    (run.balanceVersion || 0) < 6 &&
-    ["laser", "venom", "flak", "cooldown", "thorns"].includes(id)
-  )
-    return false;
+  if (equipmentRuleset(id) > Math.max(3, run.balanceVersion || 3)) return false;
   if (!run.loadout) return id !== "mortar"; // Archived runs keep their original arsenal.
   if (AUXILIARIES.some((a) => a.id === id))
     return run.loadout.weapons.includes(id as AuxiliaryId);

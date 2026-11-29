@@ -160,7 +160,7 @@ describe("long-horizon arsenal", () => {
   });
 
   it("every v6 upgrade spends exactly its listed price and stops at the deployed-system cap", () => {
-    for (const def of UPGRADES) {
+    for (const def of UPGRADES.filter(u => upgradeCap(u.id, 6) > 0)) {
       const module =
         def.id === "regen"
           ? "repair"

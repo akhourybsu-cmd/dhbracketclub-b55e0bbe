@@ -3,7 +3,7 @@
 import { writeFileSync } from "node:fs";
 import { ENDLESS, RESEARCH } from "../src/lib/nexus/core/catalog";
 import { DIFFICULTIES } from "../src/lib/nexus/core/difficulty";
-import { ARMORY, milestoneCredits } from "../src/lib/nexus/core/progression";
+import { ARMORY, equipmentRuleset, milestoneCredits } from "../src/lib/nexus/core/progression";
 import { endlessCredits } from "../src/lib/nexus/core/economy";
 import { researchCost } from "../src/lib/nexus/core/systems";
 import { simulateCore } from "../src/lib/nexus/core/simulator";
@@ -77,7 +77,7 @@ for (let index = 1; seconds < hours * 3600 && index <= 1500; index++) {
   let buying = true;
   while (buying) {
     buying = false;
-    const item = [...ARMORY]
+    const item = ARMORY.filter(a => equipmentRuleset(a.id) <= 6)
       .sort((a, b) => a.cost - b.cost)
       .find((a) => !unlocks.includes(a.id) && totalWaves >= a.waves);
     if (item && credits >= item.cost) {

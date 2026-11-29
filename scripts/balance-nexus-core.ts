@@ -1,4 +1,4 @@
-// Run: node --import tsx scripts/balance-nexus-core.ts [--quick|--all] [--version=4|5] [--output=/tmp/nexus-balance.json]
+// Run: node --import tsx scripts/balance-nexus-core.ts [--quick|--all] [--version=4|5|6|7] [--output=/tmp/nexus-balance.json]
 import { writeFileSync } from "node:fs";
 import { ENDLESS } from "../src/lib/nexus/core/catalog";
 import {
@@ -10,6 +10,7 @@ import {
   AUXILIARIES,
   MODULES,
   loadoutError,
+  equipmentRuleset,
 } from "../src/lib/nexus/core/progression";
 import { BALANCE_VERSION } from "../src/lib/nexus/core/systems";
 const quick = process.argv.includes("--quick");
@@ -36,10 +37,14 @@ const loadouts: Record<string, CoreLoadout> = {
   bombardment: { weapons: ["arc", "mortar"], module: "siphon" },
   siege_guard: { weapons: ["mortar", "orbit"], module: "stasis" },
 };
+if (version >= 7) {
+  loadouts.first_ring = { weapons: ["repulsor"], module: null };
+  loadouts.cleanup = { weapons: ["finisher", "arc"], module: "repair" };
+}
 if (all) {
   for (const key of Object.keys(loadouts)) delete loadouts[key];
   const weapons = AUXILIARIES.filter(
-    (a) => version >= 6 || !["laser", "venom", "flak"].includes(a.id),
+    (a) => equipmentRuleset(a.id) <= version,
   ).map((a) => a.id as CoreLoadout["weapons"][number]);
   const sets = [
     [],
@@ -50,7 +55,7 @@ if (all) {
     for (const module of [
       null,
       ...MODULES.filter(
-        (m) => version >= 6 || !["capacitor", "thorns"].includes(m.id),
+        (m) => equipmentRuleset(m.id) <= version,
       ).map((m) => m.id as CoreLoadout["module"]),
     ]) {
       const loadout: CoreLoadout = { weapons: set, module };

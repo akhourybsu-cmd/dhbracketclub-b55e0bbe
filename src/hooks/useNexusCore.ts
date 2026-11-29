@@ -56,6 +56,19 @@ async function rpc<T>(
   return data as T;
 }
 
+async function readRuleset(): Promise<number> {
+  const { data, error } = await withTimeout(supabase.rpc("nexus_core_ruleset"), QUERY_TIMEOUT_MS, "Nexus ruleset");
+  if (error) {
+    // Versions through 6 predate capability discovery. Other failures are retryable.
+    if (error.code === "PGRST202" || error.code === "42883") return 6;
+    throw new Error(error.message);
+  }
+  if (typeof data !== "number" || !Number.isInteger(data) || data < 6) {
+    throw new Error("Could not read the Nexus ruleset. Try again.");
+  }
+  return Math.min(data, BALANCE_VERSION);
+}
+
 export function useNexusCore() {
   const { user } = useAuth();
   const { club } = useClub();
@@ -63,24 +76,33 @@ export function useNexusCore() {
   const queryKey = ["nexus-core-profile", user?.id];
   const query = useQuery({
     queryKey,
-    queryFn: async () =>
-      profileFromRow(await rpc<ProfileRow>("nexus_core_profile")),
+    queryFn: async () => {
+      const [row, ruleset] = await Promise.all([
+        rpc<ProfileRow>("nexus_core_profile"),
+        client.fetchQuery({ queryKey: ["nexus-core-ruleset", user?.id], queryFn: readRuleset, staleTime: 300_000 }),
+      ]);
+      return { ...profileFromRow(row), ruleset };
+    },
     enabled: !!user,
     staleTime: 30_000,
     retry: 1,
   });
+  const ruleset = query.data?.ruleset ?? 6;
+  function cacheProfile(row: ProfileRow) {
+    client.setQueryData(queryKey, { ...profileFromRow(row), ruleset });
+  }
   async function research(track: ResearchId) {
     const row = await rpc<ProfileRow>("nexus_core_research", {
       p_track: track,
     });
-    client.setQueryData(queryKey, profileFromRow(row));
+    cacheProfile(row);
     await client.invalidateQueries({
       queryKey: ["nexus-core-ledger", user?.id],
     });
   }
   async function unlock(item: UnlockId) {
     const row = await rpc<ProfileRow>("nexus_core_unlock", { p_item: item });
-    client.setQueryData(queryKey, profileFromRow(row));
+    cacheProfile(row);
     void client.invalidateQueries({
       queryKey: ["nexus-core-ledger", user?.id],
     });
@@ -89,7 +111,7 @@ export function useNexusCore() {
     const row = await rpc<ProfileRow>("nexus_core_loadout", {
       p_loadout: loadout,
     });
-    client.setQueryData(queryKey, profileFromRow(row));
+    cacheProfile(row);
   }
   async function begin(
     scenario: CoreScenario,
@@ -110,9 +132,11 @@ export function useNexusCore() {
       p_id: id,
       p_club_id: club.id,
       p_loadout: loadout,
-      p_balance_version: BALANCE_VERSION,
+      p_balance_version: ruleset,
       p_difficulty: difficulty,
     });
+    // Deploying from an edited loadout also saves it on the server.
+    client.setQueryData<typeof query.data>(queryKey, current => current ? { ...current, loadout: ticket.loadout } : current);
     return {
       ...createRun(
         scenario,
@@ -184,7 +208,7 @@ export function useNexusCore() {
         result = await rpc<Receipt>("nexus_core_finish", payload);
       } else throw e;
     }
-    client.setQueryData(queryKey, profileFromRow(result.profile));
+    cacheProfile(result.profile);
     void client.invalidateQueries({
       queryKey: ["nexus-core-ledger", user?.id],
     });
@@ -199,6 +223,7 @@ export function useNexusCore() {
   return {
     ...query,
     profile: query.data,
+    ruleset,
     userId: user?.id,
     clubId: club?.id,
     research,

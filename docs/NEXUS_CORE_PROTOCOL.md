@@ -1,6 +1,27 @@
-# Nexus Defense — Endless Arsenal, ruleset 6
+# Nexus Defense — Endless Arsenal
 
-## Current release: long-game progression
+## The first two runs · ruleset 7
+
+The pulse cannon fires automatically. During a new endless run, Quick offers a firepower purchase, a defensive purchase and, when fitted, an auxiliary weapon upgrade. The suggested purchase changes as the hull takes damage and the build develops. A tap spends the displayed energy. Experienced players can open the full Attack, Weapons, Defense and Utility categories.
+
+Cleared waves earn credits when the run settles. The first weapon costs six credits and requires two banked career waves. During the run, **Review rewards** pauses the action so the player can choose whether to continue or collect. Returning players can see their next weapon, its price and wave gate. Loadout supports unlocking, fitting and deploying from the same screen. When a replacement is needed, it identifies the weapons coming out.
+
+| New auxiliary | Price | Career waves | Power | Use |
+| --- | ---: | ---: | ---: | --- |
+| Repulsor ring | 6 | 2 | 1 | Pushes back enemies near the hull. Armor and bosses resist it. After the initial shove, each enemy must travel inward before it can be pushed back again. |
+| Finisher cannon | 220 | 22 | 2 | Waits for a target at or below 35% health and fires a high-damage shot. Pair it with a weapon that weakens enemies. |
+
+The field guide and battlefield use the same six enemy hulls. Every ship faces the core at its simulation position. Range, shield charge, target brackets and the cannon recoil come from the live run. The reactor changes its running lights under Overdrive and shows warning brackets below 30% hull. Both the title screen and the battle use the same reactor drawing. The armory has a matching side view for each of the ten guns and auxiliaries. Weapon flashes, projectile trails and mortar targeting follow the engine, including chained hits that start at the preceding enemy. Reduced motion keeps stationary markers for hits and blasts. The impact indicator distinguishes shield absorption from hull damage, and the siege warning follows the incoming enemy list. The dock and shared ship symbols are static, so additional enemies only instantiate their own contacts.
+
+The nine auxiliaries compete for the same two hardpoints and four power. The five support modules, six threat tiers, wave rewards and existing unlocks carry forward. Earlier deployments keep their ticketed ruleset, equipment and upgrade deck. The original seven-weapon career medal retains its earned threshold.
+
+The deterministic starter test runs three seeds without purchases or abilities. On all three, the pulse cannon alone cleared two waves and paid six credits. Launching again with the ring cleared three. In a separate five-seed run with the same automated purchase strategy on both builds, the starter cleared 23 waves and the ring cleared 24. These are combat simulations; progression varies with purchases, abilities and threat tier.
+
+The migration `20261129154000_nexus_counter_weapons.sql` publishes the installed ruleset through `nexus_core_ruleset()`, adds both weapons to the purchase, deployment and settlement checks, and includes rulesets 6 and 7 in each threat leaderboard. Sites awaiting the migration can still deploy under ruleset 6. Existing checkpoints always use the version on their ticket.
+
+Run `node scripts/test-nexus-counter-weapons.mjs` for the PostgreSQL contract. With Vite running, set `NEXUS_QA_URL` to its origin and run `node scripts/check-nexus-counter-weapons.mjs` for the playable first-run loop on phone and desktop. With the same Vite origin, `node scripts/check-nexus-visuals.mjs` renders seeded combat frames for visual inspection.
+
+## Ruleset 6 · long-game progression
 
 Nexus remains **one endless central-core mode**. The six threat tiers change its opening pressure, enemy mechanics and wave-credit multiplier; they do not create separate campaign modes. Choose the threat in Loadout. The title's Play button uses that device/account/club preference. Replay retains the completed run's threat. Active checkpoints always retain the server ticket's immutable threat and ruleset.
 

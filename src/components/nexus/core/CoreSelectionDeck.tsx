@@ -13,6 +13,8 @@ interface SelectionItem {
   level?: number;
 }
 const shortNames: Record<string, string> = {
+  repulsor: "Repulsor",
+  finisher: "Finisher",
   orbit: "Blades",
   arc: "Arc",
   rail: "Rail",
@@ -38,12 +40,14 @@ export function CoreSelectionDeck({
   value,
   onChange,
   label,
+  disabled = false,
   children,
 }: {
   items: SelectionItem[];
   value: string;
   onChange: (id: string) => void;
   label: string;
+  disabled?: boolean;
   children: ReactNode;
 }) {
   const id = useId().replace(/:/g, ""),
@@ -66,9 +70,11 @@ export function CoreSelectionDeck({
         className="nc-selector-keys"
         role="tablist"
         aria-label={label}
+        data-expanded={items.length > 8 || undefined}
         style={
           {
-            "--nc-choices": items.length > 6 ? 4 : items.length,
+            "--nc-choices":
+              items.length > 6 ? Math.ceil(items.length / 2) : items.length,
             "--nc-wide-choices": items.length,
           } as CSSProperties
         }
@@ -78,6 +84,8 @@ export function CoreSelectionDeck({
             key={item.id}
             id={`${id}-${item.id}`}
             role="tab"
+            type="button"
+            disabled={disabled}
             aria-label={`Inspect ${item.name}`}
             aria-selected={item.id === value}
             aria-controls={`${id}-bay`}
