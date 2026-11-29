@@ -38,7 +38,7 @@ vi.mock('@/components/pocket/cartridges', async importOriginal => {
   }
   return { ...actual, POCKET_CARTRIDGES: [
     entry('mesomon', 'Mesomon'), entry('test-title', 'Test Title'),
-    ...actual.POCKET_CARTRIDGES.filter(cartridge => cartridge.id === 'riftwatch'),
+    ...actual.POCKET_CARTRIDGES.filter(cartridge => cartridge.id === 'riftwatch' || cartridge.id === 'dead-air'),
   ] };
 });
 
@@ -68,6 +68,17 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('DH Pocket cartridges', () => {
+  it('keeps Camera Two on its original cartridge and requires its club installation for a direct launch', async () => {
+    const { POCKET_CARTRIDGES } = await vi.importActual<typeof import('@/components/pocket/cartridges')>('@/components/pocket/cartridges');
+    expect(POCKET_CARTRIDGES.filter(game => game.id === 'dead-air')).toMatchObject([
+      { title: 'Dead Air', edition: 'Camera Two', assetSlug: 'dead-air' },
+    ]);
+    start(['/dh-pocket?game=dead-air']);
+    await elapse();
+    expect(button('Play Mesomon')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Play Dead Air' })).toBeNull();
+    expect(settings.loads).not.toHaveBeenCalled();
+  });
   it('powers up in the shell, selects a second cartridge with the D-pad and launches with A', async () => {
     start();
     const device = document.querySelector('.pocket-device');

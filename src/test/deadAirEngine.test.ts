@@ -117,4 +117,38 @@ describe('Dead Air Camera Two', () => {
       context.mockRestore();
     }
   });
+
+  it('redraws the crossing cues at the same checkpoint after a fall, even with motion reduced', () => {
+    const layer = {
+      fillRect: vi.fn(), fillText: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(),
+      lineTo: vi.fn(), closePath: vi.fn(), fill: vi.fn(),
+    } as unknown as CanvasRenderingContext2D;
+    const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(layer);
+    const picture = {
+      drawImage: vi.fn(), fillRect: vi.fn(), save: vi.fn(), translate: vi.fn(),
+      scale: vi.fn(), restore: vi.fn(),
+    };
+    const room = makeRoom('mark');
+    const model = { mode: 'room', room, reduced: true };
+    const nearTakeoff = ([x]: number[]) => x >= 104 && x < 122;
+    const nearLanding = ([x]: number[]) => x >= 162 && x < 208;
+    try {
+      draw(picture, model, 0);
+      expect(picture.fillRect.mock.calls.some(nearTakeoff)).toBe(false);
+      room.misses = 1;
+      draw(picture, model, 1);
+      expect(picture.drawImage).toHaveBeenCalledTimes(2);
+      expect(picture.fillRect.mock.calls.some(nearTakeoff)).toBe(true);
+      expect(picture.fillRect.mock.calls.some(nearLanding)).toBe(true);
+      draw(picture, model, 2);
+      expect(picture.drawImage).toHaveBeenCalledTimes(2);
+      picture.fillRect.mockClear();
+      tune(room);
+      draw(picture, model, 3);
+      expect(picture.fillRect.mock.calls.some(nearTakeoff)).toBe(false);
+      expect(picture.fillRect.mock.calls.some(nearLanding)).toBe(true);
+    } finally {
+      context.mockRestore();
+    }
+  });
 });

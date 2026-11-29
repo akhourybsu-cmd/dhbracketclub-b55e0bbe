@@ -163,6 +163,9 @@ async function completeOpening(page, context) {
   await expect(caption(page, /cutting off my shoes/)).toBeVisible();
   await select(page, 'Next');
   await expect(caption(page, /that’s my mark/)).toBeVisible();
+  await page.reload();
+  await select(page, 'Continue');
+  await expect(caption(page, /that’s my mark/)).toBeVisible();
   await page.screenshot({ path: join(output, engine + '-camera-two-film.png') });
   await select(page, 'Skip film');
   await expect(screen(page)).toHaveAttribute('data-dead-air-screen', 'room');
@@ -229,8 +232,43 @@ async function completeOpening(page, context) {
   await expect(button(page, 'Raise hand')).toHaveCount(0);
   await select(page, 'Next');
   await select(page, 'File reel');
+  await expect(screen(page)).toHaveAttribute('data-dead-air-room', 'continuity');
+  await expect(caption(page, 'HOUSE / 2026')).toBeVisible();
+  await select(page, 'Right — Next door');
+  await select(page, 'B — Tune channel');
+  await select(page, 'Inspect Garden');
+  await select(page, 'Follow scuffs');
+  await page.reload();
+  await select(page, 'Continue');
+  await expect(caption(page, /Nell stands sideways/)).toBeVisible();
+  await select(page, 'B — Tune channel');
+  await select(page, 'Lift latch');
+  await select(page, 'Take crew map');
+  await expect(screen(page)).toHaveAttribute('data-dead-air-room', 'stand-by');
+  await select(page, 'B — Tune channel');
+  await select(page, 'Right — Next frame');
+  await expect(caption(page, /both hands in her pockets/)).toBeVisible();
+  await select(page, 'Right — Next frame');
+  await expect(caption(page, /open palm/)).toBeVisible();
+  await select(page, 'Right — Next frame');
+  await expect(caption(page, /circles one finger/)).toBeVisible();
+  await select(page, 'B — Tune channel');
+  await select(page, 'Right — Next key');
+  await select(page, 'Press Hold');
+  await page.reload();
+  await select(page, 'Continue');
+  await expect(caption(page, /HOLD is lit/)).toBeVisible();
+  await select(page, 'Right — Next key');
+  await select(page, 'Press Roll');
   await expect(screen(page)).toHaveAttribute('data-dead-air-screen', 'end');
-  await expect(caption(page, /Sign-off master filed/)).toBeVisible();
+  await expect(caption(page, /RUTH BELL — FLOOR DIRECTOR/)).toBeVisible();
+  await select(page, 'File crew credit');
+  await page.reload();
+  await select(page, 'Continue');
+  await select(page, 'Check coat pocket');
+  await expect(caption(page, /Both heels, rubber/)).toBeVisible();
+  await select(page, 'Back to panel');
+  await expect(button(page, 'Read receipt')).toBeVisible();
   await page.screenshot({ path: join(output, engine + '-camera-two-completed.png') });
 
   const resumedConsole = await page.locator('.pocket-device').elementHandle();
@@ -256,8 +294,7 @@ async function completeOpening(page, context) {
   await select(page, 'Browse right');
   await expect(button(page, 'Play Dead Air')).toHaveAttribute('aria-current', 'true');
   await select(page, 'Play Dead Air');
-  await expect(button(page, 'Play again')).toBeEnabled();
-  await expect(button(page, 'Continue')).toHaveCount(0);
+  await expect(button(page, 'Continue')).toBeEnabled();
   await select(page, 'Close handheld and return to DH Club');
   await expect(page).toHaveURL(base + '/dashboard');
   await expect(page.locator('.pocket-device')).toHaveCount(0);
@@ -267,7 +304,7 @@ async function completeOpening(page, context) {
     try {
       await other.goto(base + direct);
       await expect(button(other, 'Tune in')).toBeEnabled();
-      await expect(button(other, 'Play again')).toHaveCount(0);
+      await expect(button(other, 'Continue')).toHaveCount(0);
       assert.deepEqual(errors, []);
     } finally {
       await other.close();
@@ -357,6 +394,29 @@ try {
     await expect(caption(page, 'TAPE / 1986')).toBeVisible();
   });
   await withPage('club-install', mobile, { ...installed, deadAir: 'available', admin: true }, checkInstall);
+  await withPage('desktop-filed-reel', { viewport: { width: 1280, height: 800 } },
+    { ...installed, clubId: 'archive-club', userId: 'archive-member' }, async page => {
+      await page.addInitScript(() => {
+        const key = 'dh:dead-air:save:v1:archive-club:archive-member';
+        if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({
+          version: 1, chapter: 'camera-two', room: 'studio-a', checkpoint: 'booth',
+          story: { onCamera: true, raisedHand: true }, filedCredits: ['sign-off-master'], mementos: [],
+        }));
+      });
+      await page.goto(base + direct);
+      await expect(button(page, 'Continue')).toBeVisible();
+      await page.keyboard.press('z');
+      await expect(screen(page)).toHaveAttribute('data-dead-air-room', 'continuity');
+      for (const key of ['ArrowRight', 'x', 'z', 'z', 'x', 'z', 'z']) await page.keyboard.press(key);
+      await expect(screen(page)).toHaveAttribute('data-dead-air-room', 'stand-by');
+      for (const key of ['ArrowRight', 'z', 'ArrowRight', 'z']) await page.keyboard.press(key);
+      await expect(caption(page, /RUTH BELL — FLOOR DIRECTOR/)).toBeVisible();
+      await page.keyboard.press('ArrowDown');
+      await expect(caption(page, /Both heels, rubber/)).toBeVisible();
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'Return to cartridges' }).press('Enter');
+      await expect(button(page, 'Play Dead Air')).toBeFocused();
+    });
   await withPage('admin-hidden', mobile, { ...installed, deadAir: 'hidden', admin: true }, async page => {
     await page.goto(base + direct);
     await expect(button(page, 'Tune in')).toBeEnabled();

@@ -148,6 +148,28 @@ function person(g,x,feet,dir,stride,air) {
   rect(g,stride||air?-4:-3,stride||air?-2:-1,3,1,'#e5dbbc');rect(g,1,stride||air?-1:-2,4,1,'#e5dbbc');
   g.restore();
 }
+
+// After a fall, pick out the two pieces of floor tape on Nell's receiver.
+// The X is a broken registration mark in HOUSE and solid gaffer tape in TAPE.
+function crossingMarks(g, feed) {
+  const tape = feed === 'tape';
+  if (!tape) {
+    rect(g, 104, 124, 18, 5, '#20303a');
+    for (const x of [105, 111, 117]) {
+      rect(g, x + 1, 124, 4, 2, '#fff0bc');
+      rect(g, x, 126, 4, 2, '#f3bc72');
+    }
+  }
+  const rows = tape ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 3, 5, 6];
+  for (const border of [1, 0]) {
+    const color = border ? '#233039' : tape ? '#ffe9b0' : '#acc1b9';
+    for (const row of rows) {
+      for (const x of [169 + 2 * row, 181 - 2 * row]) {
+        rect(g, x - border, 107 + row - border, 3 + 2 * border, 1 + 2 * border, color);
+      }
+    }
+  }
+}
 function boots(g,x,y,scale=1) {
   g.save();g.translate(x,y);g.scale(scale,scale);
   rect(g,-11,-21,7,15,'#665548');rect(g,4,-21,7,15,'#665548');
@@ -198,11 +220,13 @@ function film(g,kind) {
 }
 const backdrops = new Map();
 const lastFrame = new WeakMap();
+export function invalidateFrame(g) { lastFrame.delete(g); }
 export function draw(g,model,time) {
   const s=model.room, playing=model.mode==='room';
   const scene=model.mode==='title'?'title':playing?'room-'+s.feed+'-'+s.onCamera:'film-'+(model.shot||'credits');
   const stride=playing && s.grounded && s.walking && !model.reduced ? Math.floor(time*8)%2 : 0;
-  const key=playing?[scene,Math.round(s.x),Math.round(s.y),s.facing,stride,s.grounded].join('/') : scene;
+  const showCrossingMarks = playing && s.misses > 0 && s.checkpoint !== 'booth';
+  const key=playing?[scene,Math.round(s.x),Math.round(s.y),s.facing,stride,s.grounded,showCrossingMarks].join('/') : scene;
   if(key===lastFrame.get(g))return;
   lastFrame.set(g,key);
   if(!backdrops.has(scene)){
@@ -214,5 +238,6 @@ export function draw(g,model,time) {
     backdrops.set(scene,layer);
   }
   g.imageSmoothingEnabled=false;g.drawImage(backdrops.get(scene),0,0);
+  if (showCrossingMarks) crossingMarks(g, s.feed);
   if(playing)person(g,Math.round(s.x),Math.round(s.y),s.facing,stride,!s.grounded);
 }

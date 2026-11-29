@@ -1,12 +1,14 @@
 import type { PocketDirection } from '@/components/pocket/PocketHandheld';
 import { getSoundSettings } from '@/hooks/useSoundSettings';
 import { readLocal, writeLocal } from '@/lib/riftwatch/preferences';
-import { draw } from './art.js';
+import { draw, invalidateFrame } from './art.js';
+import { chapterStep, chapterView, newChapter, type ChapterState } from './chapterOne';
+import { drawChapterArt } from './chapterArt';
 import { interaction, jump, makeRoom, STEP, tick, tune } from './engine.js';
 import { newOpening, readCheckpoint, writeCheckpoint, type Checkpoint } from './checkpoint';
 import { ending, hints, opening } from './opening';
 
-type Mode = 'title' | 'intro' | 'room' | 'still' | 'outro' | 'end';
+type Mode = 'title' | 'intro' | 'room' | 'still' | 'outro' | 'chapter' | 'end';
 type Horizontal = 'left' | 'right';
 type Action = { label: string; invoke: () => void };
 type RoomAction = 'monitor' | 'camera' | 'empty' | 'master' | 'none';
@@ -28,6 +30,7 @@ export interface OpeningView {
   reduced: boolean;
   held: PocketDirection | null;
   wipe: number;
+  chapter?: ChapterState;
 }
 
 const labels: Record<Exclude<RoomAction, 'none'>, string> = {
@@ -50,7 +53,7 @@ export function createOpening(canvas: HTMLCanvasElement, scope: string, publish:
   const prefs = readLocal<{ assist?: boolean; muted?: boolean }>(prefsKey);
   let saved = readCheckpoint(saveKey);
   let progress = saved ?? newOpening();
-  let replay = false;
+  let lastChapterFrame: ChapterState | null = null;
   let beat = 0;
   let hintLevel = 0;
   let actionKey = '';
@@ -74,7 +77,6 @@ export function createOpening(canvas: HTMLCanvasElement, scope: string, publish:
   }
 
   function commit() {
-    if (replay) return;
     saved = progress;
     writeCheckpoint(saveKey, saved);
   }
@@ -119,7 +121,7 @@ export function createOpening(canvas: HTMLCanvasElement, scope: string, publish:
     clear();
     model.mode = mode;
     actionKey = '';
-    show({ mode, ...body });
+    show({ mode, chapter: undefined, ...body });
   }
 
   function message(speaker: string, line: string) {
@@ -127,33 +129,39 @@ export function createOpening(canvas: HTMLCanvasElement, scope: string, publish:
   }
 
   function showTitle() {
-    replay = false;
-    const continuing = !!saved && !saved.filedCredits.length;
+    filmAfter = false;
     setMode('title', {
-      speaker: 'Opening transmission', line: 'Camera Two', canRestart: !!saved,
+      speaker: 'Chapter 1', line: 'Camera Two', canRestart: !!saved, hint: '',
       action: {
-        label: continuing ? 'Continue' : saved ? 'Play again' : 'Tune in',
-        invoke: continuing ? resume : () => startOpening(false),
+        label: saved ? 'Continue' : 'Tune in',
+        invoke: saved ? resume : () => startOpening(false),
       },
-      secondary: continuing ? { label: 'Replay film', invoke: () => startOpening(true) } : undefined,
+      secondary: saved ? { label: 'Replay film', invoke: () => startOpening(true) } : undefined,
     });
   }
 
   function resume() {
     if (!saved) return;
     progress = saved;
-    if (progress.replyBeat !== null) {
+    if (progress.chapterOne) {
+      enterChapter(progress.chapterOne);
+    } else if (progress.introBeat !== null) {
+      beat = progress.introBeat;
+      showFilm('intro');
+    } else if (progress.replyBeat !== null) {
       beat = progress.replyBeat;
       showFilm('outro');
     } else {
-      enterRoom(progress.checkpoint);
+      enterRoom(progress.checkpoint, progress.inspectingMonitor);
     }
   }
 
-  function startOpening(afterSave: boolean, replaceSave = false) {
+  function startOpening(afterSave: boolean) {
     filmAfter = afterSave;
-    replay = !replaceSave && !afterSave && !!saved?.filedCredits.length;
-    if (!afterSave) progress = newOpening();
+    if (!afterSave) {
+      progress = { ...newOpening(), introBeat: 0 };
+      commit();
+    }
     beat = 0;
     tone(330, .18);
     showFilm('intro');
@@ -187,7 +195,10 @@ export function createOpening(canvas: HTMLCanvasElement, scope: string, publish:
   function advanceFilm(isIntro: boolean) {
     beat += 1;
     if (isIntro) {
-      if (beat < opening.length) showFilm('intro');
+      if (beat < opening.length) {
+        if (!filmAfter) { progress = { ...progress, introBeat: beat }; commit(); }
+        showFilm('intro');
+      }
       else finishFilm();
       return;
     }
@@ -197,19 +208,48 @@ export function createOpening(canvas: HTMLCanvasElement, scope: string, publish:
       showFilm('outro');
       return;
     }
-    progress = { ...progress, replyBeat: null, filedCredits: ['sign-off-master'] };
+    const chapterOne = newChapter();
+    progress = { ...progress, replyBeat: null, filedCredits: [...new Set([...progress.filedCredits, 'sign-off-master'])], chapterOne };
     commit();
-    setMode('end', {
-      speaker: 'Opening complete', line: 'Sign-off master filed. The return channel is still open.',
-      action: { label: 'Replay opening', invoke: () => startOpening(false) },
-      secondary: { label: 'Title screen', invoke: showTitle },
+    enterChapter(chapterOne);
+  }
+
+  function enterChapter(state: ChapterState) {
+    const scene = chapterView(state);
+    setMode(state.panelStep === 2 ? 'end' : 'chapter', {
+      chapter: state, feed: state.feed, speaker: scene.speaker, line: scene.line, hint: '',
+      action: scene.actionLabel ? { label: scene.actionLabel, invoke: () => playChapter('inspect') } : undefined,
+      secondary: scene.secondaryLabel ? { label: scene.secondaryLabel, invoke: () => playChapter('side') } : undefined,
     });
   }
 
-  function enterRoom(checkpoint: Checkpoint) {
+  function playChapter(command: Parameters<typeof chapterStep>[1]) {
+    const last = progress.chapterOne;
+    if (!last || view.paused) return;
+    const next = chapterStep(last, command);
+    if (next === last) return;
+    progress = {
+      ...progress, chapterOne: next,
+      filedCredits: next.creditFiled && !last.creditFiled
+        ? [...new Set([...progress.filedCredits, 'ruth-bell-floor-director'])] : progress.filedCredits,
+      mementos: next.receipt && !last.receipt
+        ? [...new Set([...progress.mementos, 'shoe-repair-receipt'])] : progress.mementos,
+    };
+    commit();
+    if (last.feed !== next.feed) {
+      if (!model.reduced) show({ wipe: view.wipe + 1 });
+      tone(next.feed === 'tape' ? 560 : 315);
+    } else if (next.panelStep > last.panelStep || next.receipt !== last.receipt || next.section !== last.section) {
+      tone(495, .14);
+    }
+    enterChapter(next);
+  }
+
+  function enterRoom(checkpoint: Checkpoint, monitor = false) {
     model.room = makeRoom(checkpoint);
     model.room.onCamera = progress.story.onCamera;
-    progress = { ...progress, checkpoint };
+    if (monitor) model.room.x = makeRoom('entrance').x;
+    progress = { ...progress, checkpoint, introBeat: null, inspectingMonitor: monitor };
     commit();
     hintLevel = 0;
     setMode('room', {
@@ -218,6 +258,7 @@ export function createOpening(canvas: HTMLCanvasElement, scope: string, publish:
       action: undefined, secondary: undefined,
     });
     updateRoom();
+    if (monitor) inspect();
   }
 
   function updateRoom() {
@@ -239,11 +280,15 @@ export function createOpening(canvas: HTMLCanvasElement, scope: string, publish:
       tone(495, .18);
       showFilm('outro');
     } else if (target === 'monitor') {
+      progress = { ...progress, inspectingMonitor: true };
+      commit();
       model.shot = 'monitor';
       setMode('still', {
         speaker: 'Camera Two · Confidence monitor',
         line: 'Two worn shoes straddle a taped X. The studio camera sits just to its right.',
         action: { label: 'Back to studio', invoke: () => {
+          progress = { ...progress, inspectingMonitor: false };
+          commit();
           setMode('room', { speaker: 'Nell Ward', line: 'That X is out over the pit.' });
           updateRoom();
         } },
@@ -278,7 +323,9 @@ export function createOpening(canvas: HTMLCanvasElement, scope: string, publish:
       else closeMenu();
       return;
     }
-    if (model.mode === 'room') {
+    if (view.chapter) {
+      playChapter(which === 'a' ? 'inspect' : 'tune');
+    } else if (model.mode === 'room') {
       if (which === 'a') jump(model.room, view.assist);
       else switchFeedback(tune(model.room));
     } else if (which === 'a') {
@@ -330,6 +377,10 @@ export function createOpening(canvas: HTMLCanvasElement, scope: string, publish:
   }
 
   function hint() {
+    if (view.chapter) {
+      show({ hint: chapterView(view.chapter).hint });
+      return;
+    }
     const room = model.room;
     let text: string;
     if (room.checkpoint === 'booth') text = 'Stand by the edit desk, tune to HOUSE, and press Up to load the master.';
@@ -349,7 +400,10 @@ export function createOpening(canvas: HTMLCanvasElement, scope: string, publish:
   }
 
   function direction(type: PocketDirection) {
-    if (view.paused || model.mode !== 'room') {
+    if (view.chapter && !view.paused) {
+      const commands = { left: 'previous', right: 'next', up: 'inspect', down: 'side' } as const;
+      playChapter(commands[type]);
+    } else if (view.paused || model.mode !== 'room') {
       moveChoice(type);
     } else if (horizontal(type)) {
       nudgeDirection(type);
@@ -432,7 +486,18 @@ export function createOpening(canvas: HTMLCanvasElement, scope: string, publish:
     } else {
       accumulator = 0;
     }
-    if (graphics && !document.hidden) draw(graphics, model, now / 1000);
+    if (graphics && !document.hidden) {
+      if (view.chapter) {
+        if (lastChapterFrame !== view.chapter) {
+          drawChapterArt(graphics, view.chapter);
+          lastChapterFrame = view.chapter;
+        }
+      } else {
+        if (lastChapterFrame) invalidateFrame(graphics);
+        lastChapterFrame = null;
+        draw(graphics, model, now / 1000);
+      }
+    }
     animation = requestAnimationFrame(frame);
   }
 
@@ -448,7 +513,7 @@ export function createOpening(canvas: HTMLCanvasElement, scope: string, publish:
     activate, direction, startHold, stopHold, pause, closeMenu, hint,
     askRestart: () => show({ confirmRestart: true }),
     keepProgress: () => show({ confirmRestart: false }),
-    restart: () => { closeMenu(); startOpening(false, true); },
+    restart: () => { closeMenu(); startOpening(false); },
     toggleAssist: () => preferences({ assist: !view.assist }),
     toggleSound: () => {
       preferences({ muted: !view.muted });
