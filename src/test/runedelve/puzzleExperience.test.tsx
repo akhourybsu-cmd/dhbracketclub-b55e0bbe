@@ -661,6 +661,37 @@ describe("Rune Delve spatial journey UI", () => {
     );
   });
 
+  it("resumes the most recently played accessible chamber and marks its map tile", () => {
+    fixture.progress.unlocked = 19;
+    const now = Date.now();
+    writePuzzleCheckpoint("alice", fixture.room, { actions: ["right"] }, now - 100);
+    writePuzzleCheckpoint("alice", fixture.adventure, { actions: [] }, now);
+    writePuzzleCheckpoint("bob", fixture.adventure, { actions: ["right"] }, now);
+    writePuzzleCheckpoint("alice:tutorial", fixture.adventure, { actions: ["right"] }, now);
+    const home = mount("/rune-delve");
+    expect(screen.getByRole("link", { name: /Resume chamber.*First Light.*1 move/ })).toHaveAttribute(
+      "href", "/rune-delve/chamber/ember-01",
+    );
+    home.unmount();
+    mount("/rune-delve/journey");
+    expect(screen.getByRole("button", { name: /Ember Caves/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("link", { name: "Enter chamber 1: First Light" })).toHaveAccessibleDescription("Resume");
+  });
+
+  it("offers to finish saving a solved room before returning to another unfinished route", () => {
+    fixture.progress.unlocked = 19;
+    const now = Date.now();
+    writePuzzleCheckpoint("alice", fixture.room, {
+      actions: fixture.room.solution,
+      requestId: "aaaaaaaa-1111-2222-3333-bbbbbbbbbbbb",
+    }, now - 100);
+    writePuzzleCheckpoint("alice", fixture.adventure, { actions: ["right"] }, now);
+    mount("/rune-delve");
+    expect(screen.getByRole("link", { name: /Finish saving chamber.*First Light/ })).toHaveAttribute(
+      "href", "/rune-delve/chamber/ember-01",
+    );
+  });
+
   it("offers six chapter choices and opens the chapter at the unlocked frontier", () => {
     fixture.progress.unlocked = 19;
     mount("/rune-delve/journey");
@@ -911,6 +942,26 @@ describe("Rune Delve spatial journey UI", () => {
     ).toHaveAttribute("data-puzzle-cell", "13");
     move("ArrowRight");
     expect(screen.queryByText("Try moving right.")).toBeNull();
+  });
+
+  it("rewinds a proven dead end to before the last push and preserves the earlier route", async () => {
+    mount("/rune-delve/chamber/ember-01");
+    move("ArrowRight"); // Correctly seated on the sigil.
+    move("ArrowRight"); // Against the east wall, beyond recovery.
+    move("ArrowDown");
+    const board = screen.getByTestId("puzzle-board");
+    expect(board.querySelector('[data-puzzle-stone="blue"]')).toHaveAttribute("data-puzzle-cell", "16");
+
+    fireEvent.click(screen.getByRole("button", { name: "Show a hint" }));
+    const rewind = await screen.findByRole("button", { name: "Undo last push and subsequent steps" });
+    expect(board.querySelector('[data-puzzle-player="true"]')).toHaveAttribute("data-puzzle-cell", "21");
+    fireEvent.click(rewind);
+
+    expect(board.querySelector('[data-puzzle-player="true"]')).toHaveAttribute("data-puzzle-cell", "14");
+    expect(board.querySelector('[data-puzzle-stone="blue"]')).toHaveAttribute("data-puzzle-cell", "15");
+    expect(screen.getByRole("button", { name: "Show a hint" })).toBeEnabled();
+    const saveKey = puzzleCheckpointKey("alice", fixture.room.id, fixture.room.version);
+    expect(JSON.parse(localStorage.getItem(saveKey)!).actions).toEqual(["right"]);
   });
 
   it("keeps a failed avatar selection open and leaves the saved appearance intact", async () => {

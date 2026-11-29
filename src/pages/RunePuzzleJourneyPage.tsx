@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
@@ -7,6 +7,8 @@ import {
   LockKeyhole,
   Orbit,
 } from "lucide-react";
+import { RuneChamberMap } from "@/components/runedelve/RuneChamberMap";
+import { useRuneJourneySaves } from "@/hooks/useRuneJourneySaves";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRunePuzzleProgress } from "@/hooks/useRunePuzzles";
 import { PUZZLE_CHAPTERS, PUZZLE_ROOMS } from "@/lib/runedelve/puzzles/rooms";
@@ -17,28 +19,26 @@ import {
 } from "@/components/runedelve/RunePuzzleChrome";
 import { puzzleRoomHref } from "@/lib/runedelve/puzzles/links";
 
+import "@/components/runedelve/runeJourney.css";
+
 export default function RunePuzzleJourneyPage() {
   const query = useRunePuzzleProgress();
   const { user } = useAuth();
-  const [chapter, setChapter] = useState(1);
-  const initialized = useRef<string | null>(null);
-  useEffect(() => {
-    if (!query.data || initialized.current === user?.id) return;
-    initialized.current = user?.id ?? null;
-    const frontier =
-      PUZZLE_CHAPTERS.find(
-        (item) =>
-          query.data!.unlocked >= item.firstRoom &&
-          query.data!.unlocked <= item.lastRoom,
-      ) ?? PUZZLE_CHAPTERS[PUZZLE_CHAPTERS.length - 1];
-    setChapter(frontier.id);
-  }, [query.data, user?.id]);
+  const [selection, setSelection] = useState<{ userId?: string; chapter: number } | null>(null);
+  const saves = useRuneJourneySaves(user?.id, query.data?.unlocked ?? 0);
   if (query.isLoading)
     return <PuzzleDataState retry={() => void query.refetch()} />;
   if (query.isError || !query.data)
     return <PuzzleDataState error retry={() => void query.refetch()} />;
-  const progress = query.data,
-    meta = PUZZLE_CHAPTERS.find((item) => item.id === chapter)!;
+  const progress = query.data;
+  const frontier = PUZZLE_CHAPTERS.find((entry) => progress.unlocked <= entry.lastRoom) ?? PUZZLE_CHAPTERS[PUZZLE_CHAPTERS.length - 1];
+  const chapter = selection && selection.userId === user?.id
+    ? selection.chapter
+    : saves[0]?.room.chapter ?? frontier.id;
+  const meta = PUZZLE_CHAPTERS.find((entry) => entry.id === chapter)!;
+  const rooms = PUZZLE_ROOMS.filter((room) => room.chapter === chapter);
+  const records = new Map(progress.records.map((record) => [record.room_id, record]));
+  const cleared = rooms.filter((room) => records.get(room.id)?.definition_version === room.version).length;
   return (
     <section
       className="rd-screen rp-screen rp-journey"
@@ -59,7 +59,7 @@ export default function RunePuzzleJourneyPage() {
             type="button"
             key={item.id}
             aria-pressed={chapter === item.id}
-            onClick={() => setChapter(item.id)}
+            onClick={() => setSelection({ userId: user?.id, chapter: item.id })}
           >
             <span>0{item.id}</span>
             {item.title}
@@ -68,19 +68,19 @@ export default function RunePuzzleJourneyPage() {
       </nav>
       <PuzzleChapterArt chapter={chapter} className="rp-journey-banner">
         <div>
-          <p className="rp-eyebrow">CHAPTER 0{chapter}</p>
+          <p className="rp-eyebrow">CHAPTER {String(chapter).padStart(2, "0")} <span className="rp-banner-record">{cleared} / {rooms.length} restored</span></p>
           <h2>{meta.title}</h2>
           <p>{meta.subtitle}</p>
         </div>
       </PuzzleChapterArt>
       <div className="rp-room-grid rd-motion-collection" key={chapter}>
-        {PUZZLE_ROOMS.filter((room) => room.chapter === chapter).map((room) => {
-          const record = progress.records.find(
-              (item) =>
-                item.room_id === room.id &&
-                item.definition_version === room.version,
-            ),
-            locked = room.order > progress.unlocked;
+        {rooms.map((room) => {
+          const candidate = records.get(room.id);
+          const record = candidate?.definition_version === room.version ? candidate : undefined;
+          const locked = room.order > progress.unlocked;
+          const save = saves.find((entry) => entry.room.id === room.id);
+          const next = !locked && room.order === progress.unlocked && !record;
+          const action = save ? (save.pending ? "Finish save" : "Resume") : next ? "Next" : "";
           const content = (
             <>
               <span className="rp-room-number">
@@ -90,6 +90,7 @@ export default function RunePuzzleJourneyPage() {
                   String(room.order).padStart(2, "0")
                 )}
               </span>
+              <RuneChamberMap room={room} />
               <b>{room.title}</b>
               {(room.areas?.length ?? 1) > 1 && (
                 <small className="rp-room-detail">
@@ -108,9 +109,9 @@ export default function RunePuzzleJourneyPage() {
                 count={record?.stars ?? 0}
                 label={`${room.title} mastery`}
               />
-              {!locked && room.order === progress.unlocked && !record && (
-                <span className="rp-room-current">
-                  NEXT <ArrowRight size={11} />
+              {action && (
+                <span className="rp-room-current" id={`action-${room.id}`}>
+                  {action} <ArrowRight size={11} />
                 </span>
               )}
             </>
@@ -129,7 +130,9 @@ export default function RunePuzzleJourneyPage() {
             <Link
               key={room.id}
               to={puzzleRoomHref(room)}
-              className="rp-room-card rd-btn-juice"
+              className={`rp-room-card rd-btn-juice${action ? " is-current" : ""}`}
+              aria-describedby={action ? `action-${room.id}` : undefined}
+              aria-current={next ? "step" : undefined}
               aria-label={`Enter chamber ${room.order}: ${room.title}`}
             >
               {content}
@@ -137,9 +140,9 @@ export default function RunePuzzleJourneyPage() {
           );
         })}
       </div>
-      <p className="rp-journey-note">
-        Follow the seals. Discover new rooms. Return for a sharper route.
-      </p>
+      {meta.firstRoom > progress.unlocked && (
+        <p className="rp-journey-note">Clear chamber {meta.firstRoom - 1} to enter {meta.title}.</p>
+      )}
     </section>
   );
 }

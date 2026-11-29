@@ -2,6 +2,8 @@ import {
   initialPuzzleState,
   MAX_PUZZLE_ACTIONS,
   movePuzzle,
+  puzzleNeighbor,
+  puzzlePassageDestination,
   PUZZLE_DIRECTIONS,
   validatePuzzleRoom,
 } from "./engine";
@@ -107,13 +109,42 @@ function actionsTo(node: SearchNode): PuzzleDirection[] {
   return actions.reverse();
 }
 
+/** Work backwards from a sigil, allowing the player to stand anywhere and ice
+ * slides to stop early. If a stone cannot reach it even with these advantages,
+ * no arrangement of keys, gates, guardians or other stones can get it there. */
+function possiblePushOrigins(room: PuzzleRoom, target: number): Set<number> {
+  const origins = new Set([target]);
+  const queue = [target];
+  for (let index = 0; index < queue.length; index++) {
+    for (const backwards of PUZZLE_DIRECTIONS) {
+      const stone = puzzleNeighbor(room, queue[index], backwards);
+      if (
+        stone === null ||
+        origins.has(stone) ||
+        room.walls.includes(stone) ||
+        puzzlePassageDestination(room, stone) !== null
+      ) continue;
+      const stance = puzzleNeighbor(room, stone, backwards);
+      if (stance === null || room.walls.includes(stance)) continue;
+      origins.add(stone);
+      queue.push(stone);
+    }
+  }
+  return origins;
+}
+
 /** Exact bounded Dijkstra search: minimize pushes first, then walking.
  * `pushes` is the terminal run total; `actions` is only the remaining route.
  * A budget result never claims that the puzzle is impossible. */
 export function solvePuzzle(
   room: PuzzleRoom,
   startState?: PuzzleState,
-  options: { maxStates?: number; requireTreasure?: boolean } = {},
+  options: {
+    maxStates?: number;
+    requireTreasure?: boolean;
+    /** Return a known exit route if the cache cannot be reached in budget. */
+    preferTreasure?: boolean;
+  } = {},
 ): PuzzleSolveResult {
   if (validatePuzzleRoom(room).length)
     return {
@@ -132,10 +163,11 @@ export function solvePuzzle(
     pushes: initialState.pushes,
     explored,
   });
+  const hasTreasure = (state: PuzzleState) =>
+    room.treasures.every((cell) => state.collected.includes(cell));
   const goal = (state: PuzzleState) =>
     state.status === "solved" &&
-    (!options.requireTreasure ||
-      room.treasures.every((cell) => state.collected.includes(cell)));
+    (!options.requireTreasure || hasTreasure(state));
   if (goal(initialState))
     return {
       status: "solved",
@@ -153,6 +185,18 @@ export function solvePuzzle(
     : DEFAULT_PUZZLE_SOLVER_BUDGET;
   if (maxStates === 0) return empty("budget", 0);
 
+  const targets = room.sigils.map((sigil) => ({
+    color: sigil.color,
+    origins: possiblePushOrigins(room, sigil.cell),
+  }));
+  const canStillAlign = (state: PuzzleState) =>
+    targets.every((target) =>
+      state.stones.some(
+        (stone) => stone.color === target.color && target.origins.has(stone.cell),
+      ),
+    );
+  if (!canStillAlign(initialState)) return empty("unsolvable", 0);
+
   const initial: SearchNode = {
     state: initialState,
     key: puzzleStateKey(initialState),
@@ -168,23 +212,33 @@ export function solvePuzzle(
   ]);
   let serial = 0;
   let explored = 0;
+  let clearRoute: SearchNode | undefined;
+  const solution = (node: SearchNode): PuzzleSolveResult => ({
+    status: "solved",
+    actions: actionsTo(node),
+    pushes: node.state.pushes,
+    explored,
+  });
   while (heap.size) {
     const node = heap.pop();
     const cost = best.get(node.key);
     if (!cost?.some((candidate) => sameCost(candidate, node.state))) continue;
-    if (goal(node.state))
-      return {
-        status: "solved",
-        actions: actionsTo(node),
-        pushes: node.state.pushes,
-        explored,
-      };
-    if (explored >= maxStates) return empty("budget", explored);
+    if (goal(node.state)) {
+      if (!options.preferTreasure || hasTreasure(node.state))
+        return solution(node);
+      // The first exit route costs the fewest pushes. Keep it while looking
+      // for a route earning the cache star, within the same search budget.
+      clearRoute ??= node;
+      continue;
+    }
+    if (explored >= maxStates)
+      return clearRoute ? solution(clearRoute) : empty("budget", explored);
     explored += 1;
     if (node.state.moves >= MAX_PUZZLE_ACTIONS) continue;
     for (const action of PUZZLE_DIRECTIONS) {
       const moved = movePuzzle(room, node.state, action);
       if (!moved.moved) continue;
+      if (moved.pushed && !canStillAlign(moved.state)) continue;
       // A finished portal cannot be left again to fetch missed treasure.
       if (moved.state.status === "solved" && !goal(moved.state)) continue;
       const key = puzzleStateKey(moved.state);
@@ -203,5 +257,5 @@ export function solvePuzzle(
       });
     }
   }
-  return empty("unsolvable", explored);
+  return clearRoute ? solution(clearRoute) : empty("unsolvable", explored);
 }

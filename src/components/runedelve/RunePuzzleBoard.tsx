@@ -1,8 +1,12 @@
-import { useRef, type CSSProperties } from "react";
+import { useMemo, useRef, type CSSProperties } from "react";
 import { useRunePuzzleMotion } from "@/hooks/useRunePuzzleMotion";
 import {
   ArrowUpRight,
+  Check,
+  ChevronUp,
   CircleDot,
+  Footprints,
+  Scan,
   DoorOpen,
   Gem,
   KeyRound,
@@ -13,6 +17,8 @@ import {
 import { RuneSigil } from "./RuneSigil";
 import { RuneEnemyArt, RuneHeroArt } from "./RuneArtwork";
 import {
+  movePuzzle,
+  PUZZLE_DIRECTIONS,
   puzzleGuardianCalm,
   puzzleAreaIndex,
   puzzlePassageDestination,
@@ -27,6 +33,7 @@ import type {
   PuzzleState,
 } from "@/lib/runedelve/puzzles/types";
 import "./runePuzzles.css";
+import "./runeChamberBoard.css";
 
 const COLOR_NAMES = {
   red: "Ember",
@@ -34,6 +41,28 @@ const COLOR_NAMES = {
   green: "Verdant",
   gold: "Golden",
 };
+/** Gate bars disappear to reveal the steps when the last sigil is restored. */
+function PortalArch({ open }: { open: boolean }) {
+  return (
+    <svg viewBox="0 0 52 52" fill="none" aria-hidden="true">
+      <path d="M6 44V24a20 20 0 0 1 40 0v20H6Z" fill="#0b1013" stroke="currentColor" strokeWidth="2" />
+      <path d="M12 42V24a14 14 0 0 1 28 0v18" fill={open ? "#193d3c" : "#13191c"} stroke="currentColor" strokeWidth="1.5" />
+      <path d="m9 18 5 2m1-12 4 5m7-9v6m11-2-4 5m10 5-5 2M6 29h6m28 0h6M6 37h6m28 0h6" stroke="currentColor" opacity=".78" />
+      {open ? (
+        <g stroke="currentColor" strokeLinejoin="round">
+          <path d="m24 16 2-4 2 4 4 2-4 2-2 4-2-4-4-2Z" fill="currentColor" />
+          <path d="M20 32h12l2 3H18l2-3Zm-3 5h18l3 4H14l3-4ZM12 43h28l4 4H8l4-4Z" fill="#244340" strokeWidth="1.4" />
+        </g>
+      ) : (
+        <g stroke="currentColor" strokeWidth="2">
+          <path d="M17 15v21l2 4 1-4V13m5-3v25l1 5 1-5V10m5 3v23l1 4 2-4V15" fill="currentColor" opacity=".65" />
+          <path d="M12 24h28M13 31h26M5 45h42" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
 export function RunePuzzleBoard({
   room,
   state,
@@ -42,6 +71,7 @@ export function RunePuzzleBoard({
   motionPaused = disabled,
   hint,
   coachedCell,
+  walkTarget,
   onDirection,
   onDistantTap,
 }: {
@@ -52,8 +82,9 @@ export function RunePuzzleBoard({
   motionPaused?: boolean;
   hint?: PuzzleDirection | null;
   coachedCell?: number;
+  walkTarget?: number | null;
   onDirection: (direction: PuzzleDirection) => void;
-  onDistantTap?: () => void;
+  onDistantTap?: (cell: number) => void;
 }) {
   const { motion, sequence, paused: motionSuppressed } = useRunePuzzleMotion(
     room, state, motionPaused,
@@ -69,23 +100,32 @@ export function RunePuzzleBoard({
   const areaOffset = area * 36;
   const calm = puzzleGuardianCalm(room, state);
   const portalOpen = puzzleSigilsFilled(room, state) === room.sigils.length;
-  const directions: PuzzleDirection[] = ["up", "right", "down", "left"];
+  const legalSteps = useMemo(() => PUZZLE_DIRECTIONS.flatMap((direction) => {
+    const cell = puzzleNeighbor(room, state.player, direction);
+    if (cell == null) return [];
+    const outcome = movePuzzle(room, state, direction);
+    if (!outcome.moved) return [];
+    const stone = state.stones.find((item) => item.cell === cell);
+    const landing = stone && outcome.state.stones.find((item) => item.id === stone.id)?.cell;
+    const slide = landing !== undefined && landing !== puzzleNeighbor(room, cell, direction);
+    return [{ cell, direction, stone, landing, slide }];
+  }), [room, state]);
   const hintedCell = hint ? puzzleNeighbor(room, state.player, hint) : -1;
   const tap = (cell: number) => {
     if (disabled) return;
-    const direction = directions.find(
+    const direction = PUZZLE_DIRECTIONS.find(
       (d) => puzzleNeighbor(room, state.player, d) === cell,
     );
     if (direction) onDirection(direction);
-    else if (cell !== state.player) onDistantTap?.();
+    else if (cell !== state.player || walkTarget != null) onDistantTap?.(cell);
   };
   return (
-    <div className="rp-board-frame" data-area-index={area}>
+    <div className="rp-board-frame" data-area-index={area} data-chamber-chapter={room.chapter}>
       <div
         key={area}
         className="rp-board"
         role="group"
-        aria-label="Rune chamber. Tap a neighboring tile or swipe to move your delver."
+        aria-label="Rune chamber. Tap floor to walk, tap an adjacent runestone to push, or swipe one step."
         tabIndex={0}
         data-testid="puzzle-board"
         data-puzzle-room={room.id}
@@ -164,9 +204,9 @@ export function RunePuzzleBoard({
             destinationArea === area ||
             state.visitedAreas?.includes(destinationArea);
           const matched = !!stone && sigil?.color === stone.color;
-          const neighbor = directions.some(
-            (d) => puzzleNeighbor(room, state.player, d) === cell,
-          );
+          const step = legalSteps.find((move) => move.cell === cell);
+          const slideArrival = legalSteps.find((move) => move.slide && move.landing === cell);
+          const walkArrival = walkTarget === cell && !isPlayer;
           const labels = [
             wall ? "Wall" : "Floor",
             isIce && "ice",
@@ -175,6 +215,10 @@ export function RunePuzzleBoard({
             sigil &&
               `${COLOR_NAMES[sigil.color]} sigil${matched ? ", restored" : ""}`,
             stone && `${COLOR_NAMES[stone.color]} runestone`,
+            stone && sigil && !matched && "different sigil underneath",
+            step?.stone && `push ${step.direction}`,
+            slideArrival?.stone && `${COLOR_NAMES[slideArrival.stone.color]} slide landing`,
+            walkArrival && "walking destination",
             isGuardian && `${room.guardian!.name}, ${calm ? "calm" : "warded"}`,
             isTreasure && "treasure",
             isExit && `${portalOpen ? "restored" : "inactive"} portal`,
@@ -203,8 +247,11 @@ export function RunePuzzleBoard({
               onClick={(event) => {
                 if (event.detail === 0) tap(cell);
               }}
-              className={`rp-tile${wall ? " is-wall" : ""}${isPlayer ? " is-player" : ""}${neighbor && !wall ? " is-neighbor" : ""}${isIce ? " is-ice" : ""}${isGate && !gateOpen ? " is-gated" : ""}${matched ? " is-restored" : ""}${hintedCell === cell ? " is-hinted" : ""}${coachedCell === cell ? " is-coached" : ""}${passage ? " is-passage" : ""}${passage?.kind === "rift" ? " is-rift" : ""}${door && !doorOpen ? " is-locked-door" : ""}`}
+              className={`rp-tile${wall ? " is-wall" : ""}${isPlayer ? " is-player" : ""}${step ? " is-neighbor" : ""}${isIce ? " is-ice" : ""}${isGate && !gateOpen ? " is-gated" : ""}${matched ? " is-restored" : ""}${hintedCell === cell ? " is-hinted" : ""}${coachedCell === cell ? " is-coached" : ""}${passage ? " is-passage" : ""}${passage?.kind === "rift" ? " is-rift" : ""}${door && !doorOpen ? " is-locked-door" : ""}`}
               data-puzzle-cell={cell}
+              data-push-direction={step?.stone ? step.direction : undefined}
+              data-slide-landing={slideArrival?.stone?.color}
+              data-walk-target={walkArrival || undefined}
               data-puzzle-stone={stone?.color}
               data-puzzle-player={isPlayer || undefined}
               data-moving-delver={isPlayer && motion?.actors.some((actor) => actor.id === "delver") || undefined}
@@ -273,7 +320,7 @@ export function RunePuzzleBoard({
                     <span
                       className={`rp-portal${portalOpen ? " is-open" : ""}`}
                     >
-                      <DoorOpen aria-hidden="true" />
+                      <PortalArch open={portalOpen} />
                     </span>
                   )}
                   {isTreasure && (
@@ -317,6 +364,18 @@ export function RunePuzzleBoard({
                       <RuneSigil type={stone.color} />
                     </span>
                   )}
+                  {stone && sigil && (
+                    <span className="rp-socket-mark" data-color={sigil.color} data-restored={matched} aria-hidden="true">
+                      {matched ? <Check /> : <RuneSigil type={sigil.color} />}
+                    </span>
+                  )}
+                  {step?.stone && (
+                    <ChevronUp className="rp-push-arrow" data-direction={step.direction} aria-hidden="true" />
+                  )}
+                  {slideArrival?.stone && (
+                    <Scan className="rp-slide-landing" data-color={slideArrival.stone.color} aria-hidden="true" />
+                  )}
+                  {walkArrival && <Footprints className="rp-walk-target" aria-hidden="true" />}
                   {(isPlate || isIce) && (
                     <span className="rp-floor-marks" aria-hidden="true">
                       {isPlate && (

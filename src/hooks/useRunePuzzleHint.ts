@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { solvePuzzle } from "@/lib/runedelve/puzzles/solver";
-import { initialPuzzleState, movePuzzle } from "@/lib/runedelve/puzzles/engine";
+import { puzzleStateKey, solvePuzzle } from "@/lib/runedelve/puzzles/solver";
+import {
+  initialPuzzleState,
+  MAX_PUZZLE_ACTIONS,
+  movePuzzle,
+} from "@/lib/runedelve/puzzles/engine";
 import type {
   PuzzleDirection,
   PuzzleRoom,
@@ -11,91 +15,58 @@ import type {
 /** A hint is a suggestion, never an automatic input or a paid advantage. */
 export function useRunePuzzleHint(room: PuzzleRoom) {
   const worker = useRef<Worker | null>(null);
-  const sequence = useRef(0),
-    alive = useRef(true),
-    fallbackTimer = useRef<number>(),
-    pendingId = useRef<number | null>(null);
+  const sequence = useRef(0);
+  const fallbackTimer = useRef<number>();
   const [busy, setBusy] = useState(false);
   const [direction, setDirection] = useState<PuzzleDirection | null>(null);
   const [message, setMessage] = useState("");
+  const [deadEnd, setDeadEnd] = useState(false);
   const invalidate = useCallback(() => {
     sequence.current++;
-    pendingId.current = null;
     window.clearTimeout(fallbackTimer.current);
+    worker.current?.terminate();
+    worker.current = null;
   }, []);
   const accept = useCallback((id: number, result?: PuzzleSolveResult) => {
-    if (!alive.current || sequence.current !== id) return;
-    pendingId.current = null;
+    if (sequence.current !== id) return;
     setBusy(false);
+    setDeadEnd(result?.status === "unsolvable");
     const next = result?.status === "solved" ? result.actions[0] : null;
     setDirection(next ?? null);
     setMessage(
       next
         ? `Try moving ${next}.`
         : result?.status === "unsolvable"
-          ? "A runestone is trapped. Undo a push to reopen your route."
-          : "Try a different route, or undo your last push.",
+          ? "There’s no route to the portal from here. Try undoing a move."
+          : "No hint found yet. Try a different approach.",
     );
   }, []);
-  useEffect(() => {
-    alive.current = true;
-    try {
-      if (typeof Worker !== "undefined") {
-        const next = new Worker(
-          new URL("../lib/runedelve/puzzles/hint.worker.ts", import.meta.url),
-          { type: "module" },
-        );
-        worker.current = next;
-        next.onmessage = (
-          event: MessageEvent<{ id: number; result?: PuzzleSolveResult }>,
-        ) => {
-          if (worker.current === next) accept(event.data.id, event.data.result);
-        };
-        next.onerror = () => {
-          if (worker.current !== next) return;
-          next.terminate();
-          worker.current = null;
-          if (pendingId.current !== null) accept(pendingId.current);
-        };
-      }
-    } catch {
-      worker.current = null;
-    }
-    return () => {
-      alive.current = false;
-      invalidate();
-      worker.current?.terminate();
-      worker.current = null;
-    };
-  }, [room.id, room.version, accept, invalidate]);
+  useEffect(() => invalidate, [room.id, room.version, invalidate]);
   const clear = useCallback(() => {
     invalidate();
     setDirection(null);
     setMessage("");
     setBusy(false);
+    setDeadEnd(false);
   }, [invalidate]);
   const request = useCallback(
     (state: PuzzleState) => {
       if (state.status !== "playing") return;
-      window.clearTimeout(fallbackTimer.current);
-      const id = ++sequence.current;
-      pendingId.current = id;
+      invalidate();
+      const id = sequence.current;
       setBusy(true);
+      setDeadEnd(false);
       setDirection(null);
       setMessage("Finding a way through…");
       // An authored solution prefix can supply a verified next step without
       // searching. It remains a suggestion; the board never moves itself.
-      const key = (value: PuzzleState) =>
-        JSON.stringify([
-          value.player,
-          value.stones.map((stone) => [stone.id, stone.color, stone.cell]),
-          [...value.collected].sort((a, b) => a - b),
-          [...(value.keys ?? [])].sort(),
-        ]);
-      const currentKey = key(state);
+      const currentKey = puzzleStateKey(state);
       let canonical = initialPuzzleState(room);
-      for (const action of room.solution) {
-        if (key(canonical) === currentKey) {
+      for (const [index, action] of room.solution.entries()) {
+        if (
+          state.moves + room.solution.length - index <= MAX_PUZZLE_ACTIONS &&
+          puzzleStateKey(canonical) === currentKey
+        ) {
           accept(id, {
             status: "solved",
             actions: [action],
@@ -108,24 +79,46 @@ export function useRunePuzzleHint(room: PuzzleRoom) {
         if (!moved.moved) break;
         canonical = moved.state;
       }
-      if (worker.current) {
-        try {
-          worker.current.postMessage({ id, room, state });
-          return;
-        } catch {
-          worker.current.terminate();
+      const fallback = () => {
+        fallbackTimer.current = window.setTimeout(() => {
+          try {
+            accept(id, solvePuzzle(room, state, {
+              maxStates: 12_000,
+              preferTreasure: true,
+            }));
+          } catch {
+            accept(id);
+          }
+        }, 20);
+      };
+      try {
+        const next = new Worker(
+          new URL("../lib/runedelve/puzzles/hint.worker.ts", import.meta.url),
+          { type: "module" },
+        );
+        worker.current = next;
+        next.onmessage = (
+          event: MessageEvent<{ id: number; result?: PuzzleSolveResult }>,
+        ) => {
+          if (worker.current !== next || event.data.id !== id) return;
+          next.terminate();
           worker.current = null;
-        }
+          accept(id, event.data.result);
+        };
+        next.onerror = () => {
+          if (worker.current !== next) return;
+          next.terminate();
+          worker.current = null;
+          fallback();
+        };
+        next.postMessage({ id, room, state });
+      } catch {
+        worker.current?.terminate();
+        worker.current = null;
+        fallback();
       }
-      fallbackTimer.current = window.setTimeout(() => {
-        try {
-          accept(id, solvePuzzle(room, state, { maxStates: 12_000 }));
-        } catch {
-          accept(id);
-        }
-      }, 20);
     },
-    [room, accept],
+    [room, accept, invalidate],
   );
-  return { busy, direction, message, clear, request };
+  return { busy, direction, message, deadEnd, clear, request };
 }

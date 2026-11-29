@@ -30,6 +30,7 @@ import {
 import { useRunePuzzleHint } from "@/hooks/useRunePuzzleHint";
 import { useRuneDelveSfx } from "@/hooks/useRuneDelveSfx";
 import {
+  MAX_PUZZLE_ACTIONS,
   initialPuzzleState,
   movePuzzle,
   puzzleGuardianCalm,
@@ -40,8 +41,10 @@ import {
 import {
   clearPuzzleCheckpoint,
   inspectPuzzleCheckpoint,
+  puzzleLastPushIndex,
   writePuzzleCheckpoint,
 } from "@/lib/runedelve/puzzles/checkpoint";
+import { planPuzzleWalk } from "@/lib/runedelve/puzzles/walking";
 import { getPuzzleRoom, PUZZLE_ROOMS } from "@/lib/runedelve/puzzles/rooms";
 import type {
   PuzzleCompletionReceipt,
@@ -229,7 +232,14 @@ function PuzzleRoomSession({
   const [help, setHelp] = useState(false),
     [mapOpen, setMapOpen] = useState(false),
     [paused, setPaused] = useState(false);
+  const [walkTarget, setWalkTarget] = useState<number | null>(null);
+  const walkTimer = useRef<number>();
+  const cancelWalk = useCallback(() => {
+    window.clearTimeout(walkTimer.current);
+    setWalkTarget(null);
+  }, []);
   const {
+    deadEnd,
     busy: hintBusy,
     direction: hintDirection,
     message: hintMessage,
@@ -261,6 +271,7 @@ function PuzzleRoomSession({
       })
     : null;
   const changeGuidance = (enabled: boolean) => {
+    cancelWalk();
     setGuidance(enabled);
     setIntroRequested(enabled);
     setNotice("");
@@ -284,6 +295,10 @@ function PuzzleRoomSession({
       /* Guidance also works without device storage. */
     }
   };
+  const rewindIndex = useMemo(
+    () => deadEnd ? puzzleLastPushIndex(room, route.actions) : null,
+    [deadEnd, room, route.actions],
+  );
   const previousKeys = useRef([...carriedKeys]);
   const pickupTimer = useRef<number>();
   const [keyPickup, setKeyPickup] = useState<RuneType | null>(null);
@@ -312,9 +327,15 @@ function PuzzleRoomSession({
       window.clearTimeout(pickupTimer.current);
       setKeyPickup(null);
     };
-    if (help || mapOpen || paused || saving) clearPickup();
+    if (frozen) {
+      cancelWalk();
+      clearPickup();
+    }
     const visibility = () => {
-      if (document.hidden) clearPickup();
+      if (document.hidden) {
+        cancelWalk();
+        clearPickup();
+      }
     };
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)");
     document.addEventListener("visibilitychange", visibility);
@@ -323,12 +344,13 @@ function PuzzleRoomSession({
       document.removeEventListener("visibilitychange", visibility);
       reduced?.removeEventListener?.("change", clearPickup);
     };
-  }, [help, mapOpen, paused, saving]);
+  }, [frozen, cancelWalk]);
 
   useEffect(() => {
     active.current = true;
     return () => {
       active.current = false;
+      window.clearTimeout(walkTimer.current);
     };
   }, []);
   useEffect(() => {
@@ -359,10 +381,10 @@ function PuzzleRoomSession({
         paused ||
         document.hidden
       )
-        return;
-      if (routeRef.current.actions.length >= 1200) {
+        return false;
+      if (routeRef.current.actions.length >= MAX_PUZZLE_ACTIONS) {
         setNotice("Your route is long. Undo or restart to try a clearer path.");
-        return;
+        return false;
       }
       const move = movePuzzle(room, current, direction);
       if (!move.moved) {
@@ -370,7 +392,7 @@ function PuzzleRoomSession({
         setNotice(
           move.reason ? BLOCK_REASON[move.reason] : "Choose another route.",
         );
-        return;
+        return false;
       }
       const pushedStone = current.stones.find(
         (stone) =>
@@ -391,10 +413,48 @@ function PuzzleRoomSession({
           move.state.status === "solved" ? crypto.randomUUID() : undefined,
       };
       commit(next, move.state);
+      return true;
     },
     [room, help, mapOpen, paused, commit, clearHint, play],
   );
+  const manualStep = useCallback(
+    (direction: PuzzleDirection) => {
+      cancelWalk();
+      step(direction);
+    },
+    [cancelWalk, step],
+  );
+  const walkTo = (cell: number) => {
+    cancelWalk();
+    if (frozen) return;
+    const current = stateRef.current;
+    const path = planPuzzleWalk(room, current, cell);
+    if (!path) {
+      clearHint();
+      setNotice(
+        current.stones.some((stone) => stone.cell === cell)
+          ? "Stand beside a runestone to push it."
+          : "No clear path. Try another tile.",
+      );
+      return;
+    }
+    if (path.length === 0) return;
+    if (routeRef.current.actions.length + path.length > MAX_PUZZLE_ACTIONS) {
+      setNotice("Your route is long. Undo or restart to try a clearer path.");
+      return;
+    }
+    setWalkTarget(cell);
+    const advance = (index: number) => {
+      if (!step(path[index]) || index === path.length - 1) {
+        cancelWalk();
+        return;
+      }
+      walkTimer.current = window.setTimeout(() => advance(index + 1), 115);
+    };
+    advance(0);
+  };
   const undo = useCallback(() => {
+    cancelWalk();
     if (
       stateRef.current.status !== "playing" ||
       busy.current ||
@@ -404,8 +464,19 @@ function PuzzleRoomSession({
     const actions = routeRef.current.actions.slice(0, -1),
       restored = replayPuzzle(room, actions);
     if (restored.valid) commit({ actions }, restored.state);
-  }, [room, commit]);
+  }, [room, commit, cancelWalk]);
+  const hintOrRewind = () => {
+    cancelWalk();
+    if (rewindIndex === null) {
+      requestHint(stateRef.current);
+      return;
+    }
+    const actions = routeRef.current.actions.slice(0, rewindIndex);
+    const restored = replayPuzzle(room, actions);
+    if (restored.valid) commit({ actions }, restored.state);
+  };
   const restart = useCallback(() => {
+    cancelWalk();
     if (busy.current || (stateRef.current.status === "solved" && !receipt))
       return;
     setReceipt(null);
@@ -415,7 +486,7 @@ function PuzzleRoomSession({
     setKeyPickup(null);
     clearPuzzleCheckpoint(checkpointScope, room);
     commit({ actions: [] }, initialPuzzleState(room));
-  }, [receipt, room, checkpointScope, commit]);
+  }, [receipt, room, checkpointScope, commit, cancelWalk]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (
@@ -434,7 +505,7 @@ function PuzzleRoomSession({
         KEY_DIRECTION[event.key] ?? KEY_DIRECTION[event.key.toLowerCase()];
       if (direction) {
         event.preventDefault();
-        step(direction);
+        manualStep(direction);
       } else if (event.key.toLowerCase() === "z") {
         event.preventDefault();
         undo();
@@ -442,6 +513,7 @@ function PuzzleRoomSession({
     };
     const pause = () => {
       if (stateRef.current.status === "playing") {
+        cancelWalk();
         setPaused(true);
         clearHint();
       }
@@ -452,7 +524,7 @@ function PuzzleRoomSession({
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("rune-delve:pause", pause);
     };
-  }, [step, undo, clearHint]);
+  }, [manualStep, undo, clearHint, cancelWalk]);
   const save = useCallback(async () => {
     const pending = routeRef.current;
     if (
@@ -594,10 +666,9 @@ function PuzzleRoomSession({
             motionPaused={help || mapOpen || paused || saving}
             hint={hintDirection}
             coachedCell={hintDirection ? undefined : coach?.cell}
-            onDirection={step}
-            onDistantTap={() =>
-              setNotice("Tap a neighboring tile or swipe to move.")
-            }
+            onDirection={manualStep}
+            onDistantTap={walkTo}
+            walkTarget={walkTarget}
           />
           {keyPickup && (
             <div
@@ -765,7 +836,7 @@ function PuzzleRoomSession({
                   </button>
                 </span>
               ) : (
-                "Tap a neighbor. Swipe a direction."
+                "Tap floor to walk. Tap a nearby stone to push."
               ))}
           </div>
           {(viewport.landscape || !viewport.short) && (
@@ -779,7 +850,7 @@ function PuzzleRoomSession({
                       disabled={frozen}
                       key={direction}
                       aria-label={`Move ${direction}`}
-                      onClick={() => step(direction)}
+                      onClick={() => manualStep(direction)}
                     >
                       <Icon size={18} />
                     </button>
@@ -810,11 +881,11 @@ function PuzzleRoomSession({
             <button
               type="button"
               disabled={frozen || hintBusy}
-              onClick={() => requestHint(stateRef.current)}
-              aria-label="Show a hint"
+              onClick={hintOrRewind}
+              aria-label={rewindIndex !== null ? "Undo last push and subsequent steps" : "Show a hint"}
             >
-              <Lightbulb size={18} />
-              <span>{hintBusy ? "Thinking…" : "Hint"}</span>
+              {rewindIndex !== null ? <Undo2 size={18} /> : <Lightbulb size={18} />}
+              <span>{rewindIndex !== null ? "Undo push" : hintBusy ? "Thinking…" : "Hint"}</span>
             </button>
           </div>
           {storageProblem && (
@@ -923,7 +994,7 @@ function PuzzleRoomSession({
             <article>
               <Undo2 />
               <b>Experiment</b>
-              <p>Tap neighbors or swipe. Undo and restart freely.</p>
+              <p>Tap floor to walk. Tap an adjacent stone to push it. Swipe or use arrow keys for one step.</p>
             </article>
           </div>
           {room.mechanic !== "runes" && (

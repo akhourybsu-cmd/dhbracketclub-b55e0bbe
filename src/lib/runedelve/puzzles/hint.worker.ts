@@ -11,7 +11,7 @@ bridge.onmessage = (event) => {
   try {
     bridge.postMessage({
       id,
-      result: solvePuzzle(room, state, { maxStates: 75_000 }),
+      result: solvePuzzle(room, state, { preferTreasure: true }),
     });
   } catch {
     bridge.postMessage({ id, error: true });

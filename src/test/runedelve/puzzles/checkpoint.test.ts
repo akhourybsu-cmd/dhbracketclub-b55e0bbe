@@ -3,6 +3,7 @@ import {
   clearPuzzleCheckpoint,
   inspectPuzzleCheckpoint,
   puzzleCheckpointKey,
+  puzzleLastPushIndex,
   PUZZLE_CHECKPOINT_MAX_AGE_MS,
   readPuzzleCheckpoint,
   writePuzzleCheckpoint,
@@ -43,6 +44,18 @@ beforeEach(() => localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 
 describe("spatial puzzle checkpoints", () => {
+  it("rewinds to just before the last actual push, including an opening push", () => {
+    const trail: PuzzleDirection[] = ["down", "up", "right", "right", "down", "left"];
+    const index = puzzleLastPushIndex(room, trail);
+    expect(index).toBe(3);
+    expect(replayPuzzle(room, trail.slice(0, index!)).state).toMatchObject({
+      player: 14, pushes: 1, collected: [19], stones: [{ cell: 15 }],
+    });
+    expect(puzzleLastPushIndex(room, ["right", "down", "left"])).toBe(0);
+    expect(puzzleLastPushIndex(room, ["down", "up"])).toBeNull();
+    expect(puzzleLastPushIndex(room, ["right", "right", "right"])).toBeNull();
+  });
+
   it("restores canonical moves with independent account, room and version identities", () => {
     expect(
       writePuzzleCheckpoint("alice", room, { actions: ["down"] }, now),

@@ -9,6 +9,7 @@ import {
   Star,
   UserRound,
 } from "lucide-react";
+import { useRuneJourneySaves } from "@/hooks/useRuneJourneySaves";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   useRunePuzzleProgress,
@@ -33,6 +34,8 @@ import {
 } from "@/components/ui/dialog";
 import { useRuneDialogFocus } from "@/components/runedelve/useRuneDialogFocus";
 
+import "@/components/runedelve/runeJourney.css";
+
 export default function RunePuzzleHomePage() {
   const { user } = useAuth();
   return <RunePuzzleHomeScreen key={user?.id ?? "guest"} />;
@@ -49,6 +52,7 @@ function RunePuzzleHomeScreen() {
   const [avatarError, setAvatarError] = useState("");
   const [choosing, setChoosing] = useState<HeroClass | null>(null);
   const focus = useRuneDialogFocus();
+  const [saved] = useRuneJourneySaves(user?.id, query.data?.unlocked ?? 0);
   if (query.isLoading)
     return <PuzzleDataState retry={() => void query.refetch()} />;
   if (query.isError || !query.data)
@@ -56,17 +60,18 @@ function RunePuzzleHomeScreen() {
   const progress = query.data;
   const guidedOpening = progress.unlocked <= 3 && progress.completed < 3;
   const complete = progress.completed >= PUZZLE_ROOMS.length;
-  const room = complete
-    ? (PUZZLE_ROOMS.find(
-        (r) =>
-          (progress.records.find((record) => record.room_id === r.id)?.stars ??
-            0) < 3,
-      ) ?? PUZZLE_ROOMS[PUZZLE_ROOMS.length - 1])
-    : PUZZLE_ROOMS[
-        Math.max(0, Math.min(PUZZLE_ROOMS.length - 1, progress.unlocked - 1))
-      ];
-  const best =
-    progress.records.find((record) => record.room_id === room.id)?.stars ?? 0;
+  const starsForRoom = (room: (typeof PUZZLE_ROOMS)[number]) =>
+    progress.records.find((record) =>
+      record.room_id === room.id && record.definition_version === room.version,
+    )?.stars ?? 0;
+  const frontier = PUZZLE_ROOMS.find((candidate) => candidate.order === progress.unlocked);
+  const room = saved?.room ?? (complete
+    ? PUZZLE_ROOMS.find((candidate) => starsForRoom(candidate) < 3)
+    : frontier) ?? PUZZLE_ROOMS[PUZZLE_ROOMS.length - 1];
+  const best = starsForRoom(room);
+  const chapter = PUZZLE_CHAPTERS.find((entry) => entry.id === room.chapter)!;
+  const chapterRooms = PUZZLE_ROOMS.filter((entry) => entry.chapter === room.chapter);
+  const cleared = chapterRooms.filter((entry) => starsForRoom(entry) > 0).length;
   const choose = async (avatar: HeroClass) => {
     if (choosing) return;
     const account = user?.id;
@@ -90,19 +95,26 @@ function RunePuzzleHomeScreen() {
     <section className="rd-screen rp-screen rp-home" data-testid="puzzle-home">
       <div className="rp-home-scene">
         <img src={RUNE_PORTAL_ART} alt="" className="rp-home-art" />
+        <div className="rp-home-chapter" aria-label={`${chapter.title}, ${cleared} of ${chapterRooms.length} chambers restored`}>
+          <span>Chapter {String(chapter.id).padStart(2, "0")}</span>
+          <strong>{chapter.title}</strong>
+          <span className="rp-home-seals" aria-hidden="true">
+            {chapterRooms.map((entry) => (
+              <i key={entry.id} data-cleared={starsForRoom(entry) > 0} data-current={entry.id === room.id} />
+            ))}
+          </span>
+        </div>
         <div className="rp-home-copy">
           <p className="rp-eyebrow">
             <Sparkles size={13} /> RUNE DELVE
           </p>
           <h1>The Living Hollow</h1>
-          <p>
-            {guidedOpening
-              ? "Learn. Practice. Take your first trial."
-              : "Restore the runes. Find your way out."}
-          </p>
+          <p>{room.lesson}</p>
           <Link className="rp-primary rd-btn-juice" to={puzzleRoomHref(room)}>
             <span>
-              {complete
+              {saved
+                ? saved.pending ? "Finish saving chamber" : "Resume chamber"
+                : complete
                 ? progress.stars >= PUZZLE_ROOMS.length * 3
                   ? "Revisit the Hollow"
                   : "Chase your next star"
@@ -114,7 +126,9 @@ function RunePuzzleHomeScreen() {
                     ? "Continue journey"
                     : "Enter the Hollow"}
               <small>
-                {guidedOpening
+                {saved
+                  ? `${room.title} · ${saved.moves} ${saved.moves === 1 ? "move" : "moves"}`
+                  : guidedOpening
                   ? `Training ${room.order}/3 · ${room.title}`
                   : `Chamber ${room.order} · ${room.title}`}
               </small>

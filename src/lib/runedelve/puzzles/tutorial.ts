@@ -293,7 +293,7 @@ export function getPuzzleCoach(
         id: "first-step",
         kind: "instruction",
         title: "Your first move",
-        text: "Tap the glowing neighboring tile or swipe a direction.",
+        text: "Tap the glowing tile to stand beside the rune.",
         cell: local(nextCell ?? undefined),
       };
     return direction

@@ -123,6 +123,36 @@ describe("spatial Rune Delve · bounded puzzle planning", () => {
     expect(replay.state.collected).toEqual([]);
   });
 
+  it("hints toward a full-cache clear, even with the open exit a step away", () => {
+    const definition = room();
+    const state = replayPuzzle(definition, ["right"]).state;
+    const hint = solvePuzzle(definition, state, { preferTreasure: true });
+    expect(hint.status).toBe("solved");
+    expect(hint.actions[0]).not.toBe("down");
+    const final = replayPuzzle(definition, ["right", ...hint.actions]).state;
+    expect(final).toMatchObject({ status: "solved", collected: [13], pushes: 1 });
+    const bounded = solvePuzzle(definition, state, {
+      preferTreasure: true,
+      maxStates: 2,
+    });
+    expect(bounded).toMatchObject({ status: "solved", actions: ["down"] });
+  });
+
+  it("returns the clear if a cache is inaccessible or the remaining trail is too short", () => {
+    const definition = room({ walls: [1, 6], treasures: [0] });
+    const before = initialPuzzleState(definition);
+    for (const state of [before, { ...before, moves: 1198 }]) {
+      const plan = solvePuzzle(definition, state, { preferTreasure: true });
+      expect(plan).toMatchObject({ status: "solved", actions: ["right", "down"] });
+    }
+  });
+
+  it("can still align a sigil with a spare stone when another of its color is trapped", () => {
+    const definition = room();
+    definition.stones.push({ id: "spare", color: "blue", cell: 0 });
+    expect(solvePuzzle(definition, undefined, { preferTreasure: true }).status).toBe("solved");
+  });
+
   it("distinguishes a collected-cache return state from the same position before collection", () => {
     const definition = room();
     const result = solvePuzzle(definition, undefined, {

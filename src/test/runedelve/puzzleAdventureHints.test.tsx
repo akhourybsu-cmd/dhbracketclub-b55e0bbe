@@ -1,4 +1,4 @@
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useRunePuzzleHint } from "@/hooks/useRunePuzzleHint";
 import {
@@ -97,5 +97,42 @@ describe("adventure planning and hint history", () => {
     expect(result.current.direction).toBe("down");
     expect(result.current.message).toBe("Try moving down.");
     expect(result.current.busy).toBe(false);
+  });
+
+  it("never recommends a canonical detour when it cannot fit in the remaining trail", async () => {
+    vi.stubGlobal("Worker", undefined);
+    const room = keyDetour();
+    const { result } = renderHook(() => useRunePuzzleHint(room));
+    act(() => result.current.request({ ...initialPuzzleState(room), moves: 1199 }));
+    await waitFor(() => expect(result.current.busy).toBe(false));
+    expect(result.current.deadEnd).toBe(true);
+    expect(result.current.direction).toBeNull();
+    act(() => result.current.clear());
+    expect(result.current.deadEnd).toBe(false);
+  });
+
+  it("cancels a stale search and never describes an exhausted search budget as a dead end", () => {
+    const workers: SearchWorker[] = [];
+    class SearchWorker {
+      onmessage?: (event: { data: { id: number; result: { status: string } } }) => void;
+      id = 0;
+      constructor() { workers.push(this); }
+      postMessage(request: { id: number }) { this.id = request.id; }
+      terminate = vi.fn();
+      finish(status: string) { this.onmessage?.({ data: { id: this.id, result: { status } } }); }
+    }
+    vi.stubGlobal("Worker", SearchWorker);
+    const room = keyDetour();
+    const state = replayPuzzle(room, ["down"]).state;
+    const { result } = renderHook(() => useRunePuzzleHint(room));
+    act(() => result.current.request(state));
+    act(() => result.current.clear());
+    expect(workers[0].terminate).toHaveBeenCalledOnce();
+    act(() => result.current.request(state));
+    act(() => workers[0].finish("unsolvable"));
+    expect(result.current.busy).toBe(true);
+    act(() => workers[1].finish("budget"));
+    expect(result.current.busy).toBe(false);
+    expect(result.current.deadEnd).toBe(false);
   });
 });

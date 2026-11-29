@@ -25,7 +25,7 @@ const PAGES = [
   {
     title: "One step. A new possibility.",
     icon: Footprints,
-    text: "Tap a neighbouring tile or use the arrow keys. Push a runestone by standing behind it.",
+    text: "Tap a floor tile to walk there. Stand beside a runestone and tap it to push. Swipes and arrow keys move one step.",
     example: "Stones move one at a time. Pulling is not possible.",
   },
   {

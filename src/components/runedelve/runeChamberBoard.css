@@ -1,0 +1,132 @@
+/* A warm lamplight on the stone faces and a different mineral in each chapter. */
+.rp-board-frame {
+  --rp-mineral: 22 22%;
+  --rp-floortone: 186 15%;
+  --rp-inlay: #d4a874;
+  background: linear-gradient(148deg, #716050, #394044 11%, #161f22 52%, #483f34);
+  border-color: #97876a;
+  box-shadow: inset 0 0 0 2px #1e2527, inset 0 0 0 3px #a28a653d, 0 8px 20px #0007;
+}
+.rp-board-frame[data-chamber-chapter="2"] { --rp-mineral: 170 13%; --rp-floortone: 175 18%; --rp-inlay: #b1cec0; }
+.rp-board-frame[data-chamber-chapter="3"] { --rp-mineral: 208 24%; --rp-floortone: 204 24%; --rp-inlay: #9ec8df; }
+.rp-board-frame[data-chamber-chapter="4"] { --rp-mineral: 182 18%; --rp-floortone: 185 22%; --rp-inlay: #b5d0c8; }
+.rp-board-frame[data-chamber-chapter="5"] { --rp-mineral: 88 11%; --rp-floortone: 132 15%; --rp-inlay: #c3ca93; }
+.rp-board-frame[data-chamber-chapter="6"] { --rp-mineral: 256 16%; --rp-floortone: 234 17%; --rp-inlay: #c1b6dc; }
+
+.rp-board .rp-tile:not(.is-wall, .is-ice) {
+  background: linear-gradient(150deg, hsl(var(--rp-floortone) 17%), hsl(var(--rp-floortone) 10%) 82%);
+}
+.rp-board .rp-tile.is-wall {
+  border: 1px solid hsl(var(--rp-mineral) 32%);
+  border-bottom-color: hsl(var(--rp-mineral) 13%);
+  border-radius: 5px;
+  background: url("../../assets/runedelve/chamber-masonry.svg") var(--rp-brick-offset, 0%) center / 110% 100%,
+    linear-gradient(145deg, hsl(var(--rp-mineral) 33%), hsl(var(--rp-mineral) 20%));
+}
+.rp-board .rp-tile.is-wall:nth-child(3n) { --rp-brick-offset: 95%; }
+.rp-board .rp-tile.is-wall:nth-child(3n + 1) { --rp-brick-offset: 43%; }
+.rp-board .rp-tile.is-wall::after { content: none; }
+
+.rp-board .rp-sigil {
+  width: 78%;
+  height: 78%;
+  padding: 7%;
+  opacity: 1;
+  border: 1px solid hsl(var(--rp-rune) / .86);
+  background: radial-gradient(circle, hsl(var(--rp-rune) / .10) 52%, transparent 53%), #101a1d;
+  box-shadow: inset 0 2px 4px #000b, 0 1px 0 #fff2;
+}
+.rp-board .rp-sigil::after {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  border: 1px dashed hsl(var(--rp-rune) / .45);
+}
+.rp-board .rp-sigil > svg { opacity: .87; }
+.rp-board .rp-stone {
+  inset: 8% 9% 12%;
+  padding: 6%;
+  border-radius: 22% 13% 21% 14%;
+  border-color: hsl(var(--rp-rune) / .95);
+  background:
+    linear-gradient(135deg, #fff2, transparent 30%, transparent 61%, #0003),
+    linear-gradient(155deg, hsl(var(--rp-rune) / .52), hsl(var(--rp-rune) / .17) 70%), #11191c;
+  box-shadow: inset 1px 2px 0 #fffa, inset -2px -2px 1px #0005, 0 3px 0 #0a1012, 0 5px 4px #0008;
+}
+.rp-board .rp-stone > svg { filter: drop-shadow(0 1px 0 #191818); }
+.rp-board .rp-tile.is-restored .rp-stone,
+.rp-board .rp-motion-actor.is-restored .rp-stone {
+  border-color: #f4f1d1;
+  box-shadow: inset 1px 2px 0 #fffa, 0 0 7px hsl(var(--rp-rune) / .65), 0 3px 2px #0008;
+}
+.rp-socket-mark {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  z-index: 7;
+  display: grid;
+  place-items: center;
+  width: 31%;
+  aspect-ratio: 1;
+  background: #142126;
+  color: hsl(var(--rp-rune));
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.rp-socket-mark > svg { width: 90%; height: 90%; }
+.rp-socket-mark[data-restored="true"] { background: #203c2c; color: #e0f5c9; }
+.rp-socket-mark[data-restored="true"] > svg { width: 83%; height: 83%; stroke-width: 3.5; }
+
+.rp-board .rp-portal,
+.rp-board .rp-portal.is-open {
+  inset: 2%;
+  border: 0;
+  color: var(--rp-inlay);
+  background: none;
+  box-shadow: none;
+}
+.rp-board .rp-portal svg { width: 100%; height: 100%; }
+.rp-board .rp-portal.is-open { color: #a4f1d8; filter: drop-shadow(0 0 3px #79f0be75); }
+
+.rp-push-arrow {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: 0;
+  width: 29%;
+  height: 22%;
+  transform: translateX(-50%);
+  border-radius: 3px;
+  background: #202724;
+  color: #fff6d6;
+  stroke-width: 3.5;
+  pointer-events: none;
+}
+.rp-push-arrow[data-direction="right"] { left: auto; right: -2%; top: 50%; transform: translateY(-50%) rotate(90deg); }
+.rp-push-arrow[data-direction="left"] { left: -2%; top: 50%; transform: translateY(-50%) rotate(-90deg); }
+.rp-push-arrow[data-direction="down"] { top: auto; bottom: 0; transform: translateX(-50%) rotate(180deg); }
+.rp-slide-landing {
+  position: absolute;
+  inset: 2%;
+  z-index: 3;
+  width: 96%;
+  height: 96%;
+  color: hsl(var(--rp-rune));
+  stroke-width: 1.2;
+  pointer-events: none;
+}
+.rp-walk-target {
+  position: absolute;
+  bottom: 3%;
+  right: 3%;
+  z-index: 7;
+  width: 35%;
+  height: 35%;
+  padding: 2px;
+  background: #172728;
+  color: #def6e9;
+  border-radius: 35%;
+  pointer-events: none;
+}

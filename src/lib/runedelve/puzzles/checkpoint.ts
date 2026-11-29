@@ -1,7 +1,12 @@
-import { replayPuzzle } from "./engine";
+import {
+  initialPuzzleState,
+  MAX_PUZZLE_ACTIONS,
+  movePuzzle,
+  replayPuzzle,
+} from "./engine";
 import type { PuzzleDirection, PuzzleRoom } from "./types";
 
-export const PUZZLE_CHECKPOINT_MAX_ACTIONS = 1200;
+export const PUZZLE_CHECKPOINT_MAX_ACTIONS = MAX_PUZZLE_ACTIONS;
 export const PUZZLE_CHECKPOINT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const DIRECTIONS = new Set<PuzzleDirection>(["up", "right", "down", "left"]);
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -15,6 +20,25 @@ export type PuzzleCheckpointProblem = "unavailable" | "invalid" | "expired";
 export interface PuzzleCheckpointRead {
   checkpoint: PuzzleCheckpoint | null;
   problem: PuzzleCheckpointProblem | null;
+}
+
+/** Index to truncate the trail at to undo its last push and any ensuing walk.
+ * Replaying the actions also handles stones which travelled several ice tiles. */
+export function puzzleLastPushIndex(
+  room: PuzzleRoom,
+  actions: readonly PuzzleDirection[],
+): number | null {
+  if (actions.length > MAX_PUZZLE_ACTIONS) return null;
+  let state = initialPuzzleState(room);
+  let lastPush: number | null = null;
+  for (const [index, action] of actions.entries()) {
+    if (!DIRECTIONS.has(action)) return null;
+    const result = movePuzzle(room, state, action);
+    if (!result.moved) return null;
+    if (result.pushed) lastPush = index;
+    state = result.state;
+  }
+  return lastPush;
 }
 
 export function puzzleCheckpointKey(
