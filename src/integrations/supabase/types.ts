@@ -254,6 +254,77 @@ export type Database = {
         }
         Relationships: []
       }
+      arcade_chain_shots: {
+        Row: {
+          command: Json
+          run_id: string
+          shot_index: number
+          tee_hole: number | null
+        }
+        Insert: {
+          command: Json
+          run_id: string
+          shot_index: number
+          tee_hole?: number | null
+        }
+        Update: {
+          command?: Json
+          run_id?: string
+          shot_index?: number
+          tee_hole?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "arcade_chain_shots_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "arcade_run_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      arcade_daily_courses: {
+        Row: {
+          club_id: string
+          course_date: string
+          game_key: string
+          id: string
+          ruleset_version: string
+          seed: string
+        }
+        Insert: {
+          club_id: string
+          course_date: string
+          game_key: string
+          id?: string
+          ruleset_version: string
+          seed?: string
+        }
+        Update: {
+          club_id?: string
+          course_date?: string
+          game_key?: string
+          id?: string
+          ruleset_version?: string
+          seed?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "arcade_daily_courses_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "arcade_daily_courses_game_key_ruleset_version_fkey"
+            columns: ["game_key", "ruleset_version"]
+            isOneToOne: false
+            referencedRelation: "arcade_rulesets"
+            referencedColumns: ["game_key", "ruleset_version"]
+          },
+        ]
+      }
       arcade_rulesets: {
         Row: {
           asset_slug: string
@@ -291,6 +362,7 @@ export type Database = {
       }
       arcade_run_sessions: {
         Row: {
+          challenge_id: string | null
           client_build: string | null
           club_id: string
           created_at: string
@@ -305,6 +377,8 @@ export type Database = {
           request_id: string
           ruleset_version: string
           seed: string
+          shot_checkpoint: Json | null
+          shot_count: number
           started_at: string
           status: string
           submitted_at: string | null
@@ -313,6 +387,7 @@ export type Database = {
           verified_at: string | null
         }
         Insert: {
+          challenge_id?: string | null
           client_build?: string | null
           club_id: string
           created_at?: string
@@ -327,6 +402,8 @@ export type Database = {
           request_id: string
           ruleset_version: string
           seed: string
+          shot_checkpoint?: Json | null
+          shot_count?: number
           started_at?: string
           status?: string
           submitted_at?: string | null
@@ -335,6 +412,7 @@ export type Database = {
           verified_at?: string | null
         }
         Update: {
+          challenge_id?: string | null
           client_build?: string | null
           club_id?: string
           created_at?: string
@@ -349,6 +427,8 @@ export type Database = {
           request_id?: string
           ruleset_version?: string
           seed?: string
+          shot_checkpoint?: Json | null
+          shot_count?: number
           started_at?: string
           status?: string
           submitted_at?: string | null
@@ -357,6 +437,13 @@ export type Database = {
           verified_at?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "arcade_run_sessions_challenge_id_club_id_game_key_ruleset__fkey"
+            columns: ["challenge_id", "club_id", "game_key", "ruleset_version"]
+            isOneToOne: false
+            referencedRelation: "arcade_daily_courses"
+            referencedColumns: ["id", "club_id", "game_key", "ruleset_version"]
+          },
           {
             foreignKeyName: "arcade_run_sessions_club_id_fkey"
             columns: ["club_id"]
@@ -375,51 +462,64 @@ export type Database = {
       }
       arcade_scores: {
         Row: {
+          aces: number | null
           achieved_at: string
+          challenge_id: string | null
           club_id: string
           created_at: string
           game_key: string
           id: string
-          kills: number
+          kills: number | null
           ruleset_version: string
           run_id: string
           score: number
-          simulation_ticks: number
+          simulation_ticks: number | null
           summary: Json
           user_id: string
-          wave: number
+          wave: number | null
         }
         Insert: {
+          aces?: number | null
           achieved_at: string
+          challenge_id?: string | null
           club_id: string
           created_at?: string
           game_key: string
           id?: string
-          kills: number
+          kills?: number | null
           ruleset_version: string
           run_id: string
           score: number
-          simulation_ticks: number
+          simulation_ticks?: number | null
           summary: Json
           user_id: string
-          wave: number
+          wave?: number | null
         }
         Update: {
+          aces?: number | null
           achieved_at?: string
+          challenge_id?: string | null
           club_id?: string
           created_at?: string
           game_key?: string
           id?: string
-          kills?: number
+          kills?: number | null
           ruleset_version?: string
           run_id?: string
           score?: number
-          simulation_ticks?: number
+          simulation_ticks?: number | null
           summary?: Json
           user_id?: string
-          wave?: number
+          wave?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "arcade_scores_challenge_id_club_id_game_key_ruleset_versio_fkey"
+            columns: ["challenge_id", "club_id", "game_key", "ruleset_version"]
+            isOneToOne: false
+            referencedRelation: "arcade_daily_courses"
+            referencedColumns: ["id", "club_id", "game_key", "ruleset_version"]
+          },
           {
             foreignKeyName: "arcade_scores_club_id_fkey"
             columns: ["club_id"]
@@ -14887,6 +14987,19 @@ export type Database = {
         }
         Returns: Json
       }
+      arcade_chain_batch: {
+        Args: {
+          p_club_id: string
+          p_offset: number
+          p_ruleset_version: string
+          p_run_id: string
+          p_shots: Json
+          p_state: Json
+          p_tee_holes: Json
+          p_user_id: string
+        }
+        Returns: Json
+      }
       arcade_claim_run: {
         Args: {
           p_club_id: string
@@ -14898,6 +15011,42 @@ export type Database = {
           p_user_id: string
         }
         Returns: Json
+      }
+      arcade_daily_board: {
+        Args: {
+          p_challenge_id: string
+          p_club_id: string
+          p_game_key: string
+          p_ruleset_version: string
+        }
+        Returns: Json
+      }
+      arcade_daily_board_data: {
+        Args: { p_course: string; p_date: string; p_user: string }
+        Returns: Json
+      }
+      arcade_daily_leader_shot: {
+        Args: {
+          p_challenge_id: string
+          p_club_id: string
+          p_game_key: string
+          p_hole_index: number
+          p_ruleset_version: string
+        }
+        Returns: Json
+      }
+      arcade_daily_ranks: {
+        Args: { p_course: string }
+        Returns: {
+          aces: number
+          achieved_at: string
+          avatar_url: string
+          baskets: number
+          display_name: string
+          pos: number
+          run_id: string
+          user_id: string
+        }[]
       }
       arcade_envelope: {
         Args: { s: Database["public"]["Tables"]["arcade_run_sessions"]["Row"] }
@@ -14940,6 +15089,19 @@ export type Database = {
           p_user: string
         }
         Returns: boolean
+      }
+      arcade_period_envelope: {
+        Args: { s: Database["public"]["Tables"]["arcade_run_sessions"]["Row"] }
+        Returns: Json
+      }
+      arcade_period_leaderboard: {
+        Args: {
+          p_club_id: string
+          p_game_key: string
+          p_period: string
+          p_ruleset_version: string
+        }
+        Returns: Json
       }
       arcade_period_start: {
         Args: { p_at: string; p_period: string }
