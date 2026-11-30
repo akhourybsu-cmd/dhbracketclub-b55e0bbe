@@ -543,6 +543,58 @@ export type Database = {
           },
         ]
       }
+      bellwake_batches: {
+        Row: {
+          digest: string
+          run_id: string
+          seq: number
+        }
+        Insert: {
+          digest: string
+          run_id: string
+          seq: number
+        }
+        Update: {
+          digest?: string
+          run_id?: string
+          seq?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bellwake_batches_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "arcade_run_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bellwake_checkpoints: {
+        Row: {
+          next_seq: number
+          run_id: string
+          state: Json
+        }
+        Insert: {
+          next_seq?: number
+          run_id: string
+          state: Json
+        }
+        Update: {
+          next_seq?: number
+          run_id?: string
+          state?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bellwake_checkpoints_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: true
+            referencedRelation: "arcade_run_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bracket_picks: {
         Row: {
           bracket_id: string
@@ -15144,6 +15196,18 @@ export type Database = {
         }
         Returns: boolean
       }
+      bellwake_batch: {
+        Args: {
+          p_club: string
+          p_digest: string
+          p_run: string
+          p_seq: number
+          p_state: Json
+          p_user: string
+        }
+        Returns: Json
+      }
+      bellwake_daily_board: { Args: { p_club_id: string }; Returns: Json }
       cancel_club_request: { Args: never; Returns: undefined }
       cipher_attempt_view_v1: {
         Args: { p_id: string; p_user: string }
