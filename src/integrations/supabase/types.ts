@@ -16081,6 +16081,7 @@ export type Database = {
       dh_public_member: { Args: { uid: string }; Returns: boolean }
       dh_visible_club: { Args: { cid: string }; Returns: boolean }
       dh_visible_member: { Args: { uid: string }; Returns: boolean }
+      draft_advance_playoffs: { Args: { p_season_id: string }; Returns: Json }
       draft_commissioner_actor_can_manage: {
         Args: { p_actor_id: string; p_season_id: string }
         Returns: boolean
@@ -16119,17 +16120,17 @@ export type Database = {
         Args: { p_season_id: string }
         Returns: Json
       }
-      draft_advance_playoffs: {
-        Args: { p_season_id: string }
-        Returns: Json
-      }
-      draft_open_playoff_match: {
-        Args: { p_match_id: string; p_topic: string }
-        Returns: Json
-      }
-      draft_live_pass_pick: {
-        Args: { p_draft_id: string; p_pick_number: number; p_picker_id: string }
-        Returns: Json
+      draft_ensure_playoff_fixture: {
+        Args: {
+          p_club_id: string
+          p_number: number
+          p_qualifiers: string[]
+          p_round: string
+          p_season_id: string
+          p_seed_a: number
+          p_seed_b: number
+        }
+        Returns: boolean
       }
       draft_lineup_action: {
         Args: {
@@ -16146,6 +16147,18 @@ export type Database = {
         Returns: undefined
       }
       draft_lineup_valid_config: { Args: { p_config: Json }; Returns: boolean }
+      draft_live_pass_pick: {
+        Args: { p_draft_id: string; p_pick_number: number; p_picker_id: string }
+        Returns: Json
+      }
+      draft_open_playoff_match: {
+        Args: { p_match_id: string; p_topic: string }
+        Returns: Json
+      }
+      draft_playoff_report_ready: {
+        Args: { p_club_id: string; p_draft_id: string }
+        Returns: boolean
+      }
       ensure_forge_week: {
         Args: {
           p_club_id: string
