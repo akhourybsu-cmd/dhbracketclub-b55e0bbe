@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MessageList } from "@/components/chat/MessageList";
+import { MessageBubble } from "@/components/chat/MessageBubble";
 import type { Message } from "@/components/chat/types";
 
 vi.mock("@/integrations/supabase/client", async () => await import("../../scripts/fixtures/chat-backend"));
@@ -70,6 +71,26 @@ describe("chat message lane", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("exposes the Like shortcut and uses the existing thumbs-up reaction", () => {
+    const post = message("Can we make it Saturday?", 1, { reactions: [{ emoji: "👍", count: 2, user_reacted: true }] });
+    const { onToggleReaction } = lane([post]);
+    const button = screen.getByRole("button", { name: "Remove like" });
+    expect(button).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(button);
+    expect(onToggleReaction).toHaveBeenCalledWith(post.id, "👍");
+    fireEvent.click(screen.getByRole("button", { name: "More message actions" }));
+    const menu = screen.getByRole("dialog", { name: "Message actions" });
+    expect(within(menu).getByRole("button", { name: "Remove like" })).toHaveTextContent("Liked");
+  });
+
+  it("displays legacy storage documents as files and omits a broken image preview", async () => {
+    const url = "https://storage.example/storage/v1/object/public/chat-attachments/old/agenda.pdf?download=1";
+    lane([message("file", 0, { content: `Meeting agenda\n${url}` })]);
+    const link = await screen.findByRole("link", { name: "Open agenda.pdf in a new tab" });
+    expect(link).toHaveAttribute("href", url);
+    expect(screen.queryByRole("button", { name: /^Open image/ })).toBeNull();
+  });
+
   it("keeps moderation and reactions available in a read-only channel, with no reply action", () => {
     lane([message("announcement", 1)], null, false);
     expect(screen.queryByRole("button", { name: "Quick reply" })).toBeNull();
@@ -78,6 +99,21 @@ describe("chat message lane", () => {
     expect(within(actions).queryByRole("button", { name: "Reply" })).toBeNull();
     expect(within(actions).getByRole("button", { name: "Pin" })).toBeEnabled();
     expect(within(actions).getByRole("button", { name: "React with 🔥" })).toBeEnabled();
+  });
+
+  it("uses the current jump handler when a quoted row stays mounted across panel changes", () => {
+    const first = vi.fn(), updated = vi.fn();
+    const bubble = {
+      msg: message("reply", 1, { reply_to: { id: "source", user_id: "sam", content: "Original" } }),
+      isOwn: false, sameAuthor: false, isMobile: false, animateArrival: false,
+      onToggleReaction: vi.fn(), onTogglePin: vi.fn(), onStartEditing: vi.fn(), onDeleteMessage: vi.fn(),
+      onSaveEdit: vi.fn(), onEditContentChange: vi.fn(), onCancelEdit: vi.fn(), editingMessageId: null, editContent: "",
+    };
+    const view = render(<MessageBubble {...bubble} onReplyJump={first} />);
+    view.rerender(<MessageBubble {...bubble} onReplyJump={updated} />);
+    fireEvent.click(screen.getByTitle("Jump to message"));
+    expect(updated).toHaveBeenCalledWith("source");
+    expect(first).not.toHaveBeenCalled();
   });
 
   it("preserves keyboard navigation and never offers server actions for an unconfirmed send", () => {

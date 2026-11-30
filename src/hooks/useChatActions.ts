@@ -1,41 +1,41 @@
-import { useCallback, useState, useRef, useEffect } from "react";
+import { useCallback, useState, useRef, useEffect, useLayoutEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSoundEffect } from "@/hooks/useSoundEffect";
 import { chatToast as toast } from "@/lib/chatToast";
 import type { Message } from "@/components/chat/types";
 import { memberData } from "@/lib/memberData";
+import { applyReactionEvent, pendingReactionKey, rememberReactionRemoval, withOwnReaction } from "@/lib/chatReactions";
 import { notifyReaction } from "@/lib/chatNotifications";
 
-// Legacy path: when the caller didn't wire optimistic state setters,
-// we still need to know whether to DELETE or INSERT. Used only when
-// `setMessages` wasn't provided to useChatActions.
-async function userHasReaction(
-  messageId: string,
-  emoji: string,
-  userId: string,
-): Promise<boolean> {
-  const { data } = await supabase
-    .from("message_reactions")
-    .select("id")
-    .eq("message_id", messageId)
-    .eq("user_id", userId)
-    .eq("emoji", emoji)
-    .maybeSingle();
-  return !!data;
+function readOwnReaction(messageId: string, emoji: string, userId: string) {
+  return memberData(supabase.from("message_reactions").select("id")
+    .eq("message_id", messageId).eq("user_id", userId).eq("emoji", emoji).maybeSingle(),
+  "Check saved reaction");
 }
 
+async function sendReactionNotice(messageId: string, emoji: string, userId: string, message?: Message) {
+  try {
+    const recipient = message ? { user_id: message.user_id, channel_id: message.channel_id } :
+      await memberData(supabase.from("messages").select("user_id, channel_id").eq("id", messageId).maybeSingle(), "Reaction recipient");
+    if (!recipient?.user_id || recipient.user_id === userId) return;
+    const sender = await memberData(supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle(), "Reaction sender");
+    await notifyReaction({
+      messageId, channelId: recipient.channel_id, authorId: recipient.user_id,
+      reactorId: userId, reactorDisplayName: sender?.display_name || "Club member", emoji,
+    });
+  } catch { /* Optional notification. */ }
+}
+
+type ReactionIntent = { messageId: string; emoji: string; desired: boolean; task: Promise<void> };
 interface UseChatActionsOptions {
   /** Setter for the main messages array — used by optimistic
    *  reaction toggling so the UI updates in the same frame as the
    *  tap. */
   setMessages?: React.Dispatch<React.SetStateAction<Message[]>>;
   messages?: Message[];
+  clubId?: string;
   activeChannelRef?: React.RefObject<string | null>;
-  /** Shared echo set keyed by `${messageId}:${emoji}:${action}`.
-   *  Whenever we optimistically toggle a reaction here, we record an
-   *  entry; useChatRealtime checks the set and skips its own apply
-   *  when an INSERT/DELETE comes back as the echo of our optimistic
-   *  action. Prevents double-counting. */
+  /** Pending intents and recently deleted row IDs, shared with realtime. */
   reactionEchoRef?: React.RefObject<Set<string>>;
 }
 
@@ -44,155 +44,146 @@ export function useChatActions(
   opts: UseChatActionsOptions = {},
 ) {
   const { play } = useSoundEffect();
-  const { setMessages, reactionEchoRef } = opts;
+  const { setMessages, activeChannelRef, reactionEchoRef, clubId } = opts;
   const messagesRef = useRef(opts.messages || []);
   messagesRef.current = opts.messages || messagesRef.current;
-  const pendingReactions = useRef(new Set<string>());
-  const echoTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  useEffect(
-    () => () => {
-      for (const [key, timer] of echoTimers.current) {
-        clearTimeout(timer);
-        reactionEchoRef?.current?.delete(key);
-      }
-      echoTimers.current.clear();
-    },
-    [reactionEchoRef],
-  );
+  const pendingReactions = useRef(new Map<string, ReactionIntent>());
+  const localSignals = useRef(new Set<string>());
+  const signals = reactionEchoRef ?? localSignals;
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   // Edit state
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState("");
 
-  // Change only this member's contribution; peers arriving during a failed
-  // request remain intact when we roll back.
-  const setUserReaction = useCallback(
-    (messageId: string, emoji: string, reacted: boolean) => {
-      const update = (rows: Message[]) =>
-        rows.map((message) => {
-          if (message.id !== messageId) return message;
-          const existing = message.reactions?.find(
-            (reaction) => reaction.emoji === emoji,
-          );
-          if (!!existing?.user_reacted === reacted) return message;
-          const count = Math.max(
-            0,
-            (existing?.count || 0) + (reacted ? 1 : -1),
-          );
-          const rest = (message.reactions || []).filter(
-            (reaction) => reaction.emoji !== emoji,
-          );
-          return {
-            ...message,
-            reactions: count
-              ? existing
-                ? (message.reactions || []).map((reaction) =>
-                    reaction.emoji === emoji
-                      ? { emoji, count, user_reacted: reacted }
-                      : reaction,
-                  )
-                : [...rest, { emoji, count, user_reacted: reacted }]
-              : rest,
-          };
-        });
-      messagesRef.current = update(messagesRef.current);
-      setMessages?.(update);
-    },
-    [setMessages],
-  );
+  const updateReactionRows = useCallback((transform: (rows: Message[]) => Message[]) => {
+    messagesRef.current = transform(messagesRef.current);
+    setMessages?.(transform);
+  }, [setMessages]);
+
+  // A reconnect may hydrate an older server snapshot while a tap is still
+  // saving. Overlay only this member's pending choice before the next paint.
+  useLayoutEffect(() => {
+    if (!setMessages || !opts.messages || !pendingReactions.current.size) return;
+    const pending = [...pendingReactions.current.values()].filter(intent => {
+      const message = opts.messages?.find(item => item.id === intent.messageId);
+      return message && !!message.reactions?.find(chip => chip.emoji === intent.emoji)?.user_reacted !== intent.desired;
+    });
+    if (!pending.length) return;
+    updateReactionRows(rows => rows.map(message => {
+      let next = message;
+      for (const intent of pending) {
+        if (intent.messageId === message.id) next = withOwnReaction(next, intent.emoji, intent.desired);
+      }
+      return next;
+    }));
+  }, [opts.messages, setMessages, updateReactionRows]);
 
   const toggleReaction = useCallback(
     async (messageId: string, emoji: string) => {
-      if (!userId) return;
-      const key = `${messageId}:${emoji}`;
-      if (pendingReactions.current.has(key)) return;
-      pendingReactions.current.add(key);
-      const message = messagesRef.current.find(
-        (message) => message.id === messageId,
-      );
-      let wasReacted = !!message?.reactions?.find(
-        (reaction) => reaction.emoji === emoji,
-      )?.user_reacted;
-      let echoKey = "";
-      try {
-        if (!setMessages)
-          wasReacted = await userHasReaction(messageId, emoji, userId);
-        play("tap");
-        setUserReaction(messageId, emoji, !wasReacted);
-        echoKey = `${key}:${wasReacted ? "remove" : "add"}`;
-        reactionEchoRef?.current?.add(echoKey);
-        clearTimeout(echoTimers.current.get(echoKey));
-        const recordedKey = echoKey;
-        echoTimers.current.set(
-          recordedKey,
-          setTimeout(() => {
-            reactionEchoRef?.current?.delete(recordedKey);
-            echoTimers.current.delete(recordedKey);
-          }, 10000),
-        );
-        if (wasReacted) {
-          await memberData(
-            supabase
-              .from("message_reactions")
-              .delete()
-              .eq("message_id", messageId)
-              .eq("user_id", userId)
-              .eq("emoji", emoji),
-            "Remove reaction",
-          );
-        } else {
-          await memberData(
-            supabase
-              .from("message_reactions")
-              .insert({ message_id: messageId, user_id: userId, emoji }),
-            "Save reaction",
-          );
-        }
-      } catch {
-        if (echoKey) reactionEchoRef?.current?.delete(echoKey);
-        setUserReaction(messageId, emoji, wasReacted);
-        toast.error("Couldn’t save that reaction. Try again.");
-        return;
-      } finally {
-        pendingReactions.current.delete(key);
+      if (!userId || !emoji) return;
+      const message = messagesRef.current.find(item => item.id === messageId);
+      if (setMessages && (!message || message._optimistic ||
+        (activeChannelRef && activeChannelRef.current !== message.channel_id))) return;
+      if (clubId && message?.club_id && clubId !== message.club_id) return;
+      const reactionClub = clubId ?? message?.club_id;
+      const stillVisible = () => mounted.current &&
+        (!activeChannelRef || activeChannelRef.current === message?.channel_id);
+      const showOwn = (present: boolean) => {
+        if (!stillVisible()) return;
+        updateReactionRows(rows => rows.map(item =>
+          item.id === messageId ? withOwnReaction(item, emoji, present) : item));
+      };
+      const key = pendingReactionKey(messageId, emoji);
+      play("tap");
+      const running = pendingReactions.current.get(key);
+      if (running) {
+        running.desired = !running.desired;
+        showOwn(running.desired);
+        return running.task;
       }
-      if (wasReacted) return;
-      // Notification delivery never holds up the interaction.
-      void (async () => {
+
+      let confirmed = !!message?.reactions?.find(chip => chip.emoji === emoji)?.user_reacted;
+      const intent: ReactionIntent = { messageId, emoji, desired: !confirmed, task: Promise.resolve() };
+      pendingReactions.current.set(key, intent);
+      signals.current.add(key);
+      showOwn(intent.desired);
+
+      const record = (present: boolean, id?: string) => {
+        if (!present && id) rememberReactionRemoval(signals.current, id);
+        if (!stillVisible()) return;
+        const event = { id, message_id: messageId, user_id: userId, emoji };
+        updateReactionRows(rows => applyReactionEvent(rows, event, present, userId, signals.current));
+      };
+
+      intent.task = (async () => {
+        let notify = false;
         try {
-          const [msg, reactor] = await Promise.all([
-            memberData(
-              supabase
-                .from("messages")
-                .select("user_id, channel_id")
-                .eq("id", messageId)
-                .maybeSingle(),
-              "Reaction recipient",
-            ),
-            memberData(
-              supabase
-                .from("profiles")
-                .select("display_name")
-                .eq("id", userId)
-                .maybeSingle(),
-              "Reaction sender",
-            ),
-          ]);
-          if (msg?.user_id && msg.user_id !== userId)
-            await notifyReaction({
-              messageId,
-              channelId: msg.channel_id,
-              authorId: msg.user_id,
-              reactorId: userId,
-              reactorDisplayName: reactor?.display_name || "Club member",
-              emoji,
-            });
-        } catch {
-          /* Optional notification. */
+          if (!setMessages) {
+            // Headless callers lack a timeline snapshot. Apply all taps that
+            // happened during this read relative to the actual saved state.
+            confirmed = !!(await readOwnReaction(messageId, emoji, userId));
+            if (confirmed) intent.desired = !intent.desired;
+          }
+          while (intent.desired !== confirmed) {
+            const desired = intent.desired;
+            if (desired) {
+              const inserted = await memberData(supabase.from("message_reactions")
+                .upsert({ club_id: reactionClub, message_id: messageId, user_id: userId, emoji }, {
+                  onConflict: "message_id,user_id,emoji", ignoreDuplicates: true,
+                }).select("id").maybeSingle(), "Save reaction");
+              const saved = inserted ?? await readOwnReaction(messageId, emoji, userId);
+              if (!saved) throw new Error("Reaction changed on another device.");
+              record(true, saved.id);
+              notify = !!inserted;
+            } else {
+              const known = messagesRef.current.find(item => item.id === messageId)
+                ?.reactionRows?.find(row => row.user_id === userId && row.emoji === emoji);
+              const removed = await memberData(supabase.from("message_reactions").delete()
+                .eq("message_id", messageId).eq("user_id", userId).eq("emoji", emoji)
+                .select("id"), "Remove reaction");
+              const removedId = removed?.[0]?.id ?? known?.id;
+              if (removedId) record(false, removedId);
+              notify = false;
+            }
+            confirmed = desired;
+          }
+        } catch (error) {
+          // A lost acknowledgement can mean the write already committed.
+          // Read the unique member/emoji receipt before offering to retry.
+          if (error instanceof Error && /network|fetch|timeout|timed out|connection|offline/i.test(error.message)) {
+            try {
+              const saved = await readOwnReaction(messageId, emoji, userId);
+              confirmed = !!saved;
+              record(confirmed, saved?.id);
+            } catch { /* Keep the last confirmed contribution until reconnect. */ }
+          }
+          if (intent.desired !== confirmed && stillVisible()) toast.error("Couldn’t save that reaction. Try again.");
+          notify = false;
+        } finally {
+          pendingReactions.current.delete(key);
+          signals.current.delete(key);
+          if (stillVisible()) {
+            updateReactionRows(rows => rows.map(item => {
+              if (item.id !== messageId) return item;
+              // A second device may have changed the same reaction while
+              // the HTTP reply was in flight. Its row receipt also counts.
+              const saved = item.reactionRows?.some(row => row.user_id === userId && row.emoji === emoji);
+              return withOwnReaction(item, emoji, saved ?? confirmed);
+            }));
+          }
         }
+
+        if (!notify || !confirmed) return;
+        void sendReactionNotice(messageId, emoji, userId, message);
       })();
+      return intent.task;
     },
-    [userId, play, setMessages, setUserReaction, reactionEchoRef],
+    [userId, play, setMessages, updateReactionRows, activeChannelRef, signals, clubId],
   );
 
   const togglePin = useCallback(

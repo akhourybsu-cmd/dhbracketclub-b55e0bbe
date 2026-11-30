@@ -30,9 +30,8 @@ const MIME_TO_EXT: Record<string, string> = {
 
 export const SAFE_IMAGE_EXTENSIONS = new Set(Object.values(MIME_TO_EXT));
 
-// Non-image chat attachments (documents, media, archives). Extension is
-// derived from MIME — never from the filename — and pinned to this allowlist
-// so we never write an executable/HTML into shared storage.
+// A recognized MIME takes precedence. Pickers that omit it can supply
+// a suffix from the same document/media allowlist.
 const FILE_MIME_TO_EXT: Record<string, string> = {
   'application/pdf': 'pdf',
   'text/plain': 'txt',
@@ -55,7 +54,7 @@ const FILE_MIME_TO_EXT: Record<string, string> = {
 };
 export const SAFE_FILE_EXTENSIONS = new Set(Object.values(FILE_MIME_TO_EXT));
 /** Comma-separated accept string for a non-image file <input>. */
-export const FILE_ACCEPT = Object.keys(FILE_MIME_TO_EXT).join(',');
+export const FILE_ACCEPT = [...Object.keys(FILE_MIME_TO_EXT), ...Array.from(SAFE_FILE_EXTENSIONS, ext => `.${ext}`)].join(',');
 
 export interface FileValidationResult { ok: boolean; error?: string; ext?: string }
 
@@ -66,7 +65,11 @@ export function validateAttachmentFile(
 ): FileValidationResult {
   const label = file?.name || 'File';
   if (!file || file.size === 0) return { ok: false, error: `${label} is empty` };
-  const ext = FILE_MIME_TO_EXT[file.type];
+  let ext = Object.prototype.hasOwnProperty.call(FILE_MIME_TO_EXT, file.type) ? FILE_MIME_TO_EXT[file.type] : undefined;
+  if (!ext && (!file.type || file.type === 'application/octet-stream')) {
+    const suffix = /\.([a-z0-9]+)$/i.exec(file.name)?.[1].toLowerCase();
+    if (suffix && SAFE_FILE_EXTENSIONS.has(suffix)) ext = suffix;
+  }
   if (!ext) return { ok: false, error: `${label}: unsupported file type` };
   if (file.size > opts.maxBytes) {
     const mb = Math.round(opts.maxBytes / (1024 * 1024));
@@ -109,13 +112,18 @@ export function validateImageFile(
   }
 
   // Prefer the MIME type, but fall back to the filename extension when the
-  // browser reports an empty/unknown type. Photo-library pickers on iOS
+  // browser reports an empty/generic binary type. Photo-library pickers on iOS
   // (HEIC), screenshots, and some gallery apps routinely hand us a File with
   // `type === ''`, which the strict MIME check used to reject outright — the
   // "photo library doesn't upload" bug. The extension is still pinned to the
   // safe allowlist, so nothing unsafe slips through.
-  let ext = MIME_TO_EXT[file.type];
-  if (!ext) ext = imageExtFromName(file.name) ?? undefined;
+  // Older cameras and gallery providers also use these image MIME aliases.
+  const type = file.type === 'image/pjpeg' || file.type === 'image/jpg' ? 'image/jpeg' :
+    file.type === 'image/x-png' ? 'image/png' : file.type;
+  let ext = Object.prototype.hasOwnProperty.call(MIME_TO_EXT, type) ? MIME_TO_EXT[type] : undefined;
+  if (!ext && (!file.type || file.type === 'application/octet-stream')) {
+    ext = imageExtFromName(file.name) ?? undefined;
+  }
   if (!ext) {
     return {
       ok: false,
@@ -132,7 +140,7 @@ export function validateImageFile(
 }
 
 const EXT_TO_MIME: Record<string, string> = Object.fromEntries(
-  Object.entries(MIME_TO_EXT).map(([mime, ext]) => [ext, mime]),
+  Object.entries({ ...MIME_TO_EXT, ...FILE_MIME_TO_EXT }).map(([mime, ext]) => [ext, mime]),
 );
 
 /** Best-effort MIME for a stored extension — used to set a correct
@@ -148,7 +156,6 @@ export function mimeForExt(ext: string): string | undefined {
  * internal IDs, or hint at policy structure.
  */
 export function sanitizeUploadError(err: unknown, fallback = 'Upload failed'): string {
-  // eslint-disable-next-line no-console
   console.error('[upload]', err);
   // We intentionally do not return err.message — see comment above.
   return fallback;

@@ -1,5 +1,5 @@
 import type { Channel } from '@/components/chat/types';
-import { isPrivateAttachmentUrl } from '@/lib/chatAttachments';
+import { attachmentDisplayName, isImageAttachmentUrl, isPrivateAttachmentUrl } from '@/lib/chatAttachments';
 
 const URL_RE = /(?:https?|lovable-private):\/\/[^\s<]+/gi;
 
@@ -25,11 +25,21 @@ export function chatSearchPattern(query: string): string {
 
 /** Human-readable one-line copy for channel previews and search results. */
 export function chatMessagePreview(content: string, maxLength = 140): string {
-  let hadAttachment = false;
+  let photos = 0;
+  let files = 0;
+  let fileName: string | null = null;
   const text = content
     .replace(URL_RE, (url) => {
-      if (isPrivateAttachmentUrl(url) || /\.(?:jpe?g|png|gif|webp|avif|heic|heif)(?:\?.*)?$/i.test(url)) {
-        hadAttachment = true;
+      if (isPrivateAttachmentUrl(url)) {
+        if (isImageAttachmentUrl(url)) photos++;
+        else {
+          files++;
+          fileName = attachmentDisplayName(url);
+        }
+        return '';
+      }
+      if (/\.(?:jpe?g|png|gif|webp|avif|heic|heif)(?:\?.*)?$/i.test(url)) {
+        photos++;
         return '';
       }
       return url;
@@ -40,8 +50,14 @@ export function chatMessagePreview(content: string, maxLength = 140): string {
     .replace(/\s+/g, ' ')
     .trim();
 
-  const fallback = hadAttachment ? 'Attachment' : 'Message';
-  const value = text || fallback;
+  let value = text;
+  if (!value) {
+    const summary = [];
+    if (photos) summary.push(photos === 1 ? 'Photo' : `${photos} photos`);
+    if (files === 1 && !photos) summary.push(fileName?.replace(/\s+/g, ' ').trim() || 'File');
+    else if (files) summary.push(`${files} ${files === 1 ? 'file' : 'files'}`);
+    value = summary.join(' · ') || 'Message';
+  }
   return value.length > maxLength ? `${value.slice(0, Math.max(1, maxLength - 1)).trimEnd()}…` : value;
 }
 

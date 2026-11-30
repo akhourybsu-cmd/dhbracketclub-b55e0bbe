@@ -9,7 +9,7 @@ import {
 import { MessageSquare, ChevronDown, SearchX } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { MessageBubble } from "./MessageBubble";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import "./message-timeline.css";
 import { cn } from "@/lib/utils";
 import type { Message, Channel } from "./types";
@@ -19,6 +19,9 @@ import { chatMessagePreview } from "@/lib/chatExperience";
 export interface TimelinePosition {
   top: number;
   atLatest: boolean;
+  anchorId?: string;
+  anchorOffset?: number;
+  jump?: { id: string; n: number };
 }
 
 interface MessageListProps {
@@ -49,7 +52,6 @@ interface MessageListProps {
   onPositionChange?: (position: TimelinePosition) => void;
   isSearchActive?: boolean;
   lastReadAt?: string | null;
-  // undefined = read-state still loading (list defers its open-scroll decision).
   scrollToBottomTrigger?: number;
   /** Set of user IDs currently online in the user's club, surfaced
    *  as a green dot on each message's avatar (Discord-style). */
@@ -69,6 +71,50 @@ function getDateLabel(date: Date) {
   today.setDate(today.getDate() - 1);
   if (date.toDateString() === today.toDateString()) return "Yesterday";
   return dateFormatter.format(date);
+}
+
+function readingPosition(el: HTMLElement, atLatest: boolean, jump: TimelinePosition["jump"]): TimelinePosition {
+  const position: TimelinePosition = { top: el.scrollTop, atLatest, jump };
+  if (atLatest) return position;
+  const top = el.getBoundingClientRect().top;
+  const rows = el.querySelector("[data-chat-rows]")?.children;
+  if (!rows?.length) return position;
+  let lo = 0;
+  let hi = rows.length;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (rows[mid].getBoundingClientRect().bottom <= top) lo = mid + 1;
+    else hi = mid;
+  }
+  const first = rows[lo];
+  if (first instanceof HTMLElement) {
+    position.anchorId = first.dataset.messageId;
+    position.anchorOffset = first.getBoundingClientRect().top - top;
+  }
+  return position;
+}
+
+function findMessageRow(el: HTMLElement, id: string) {
+  return Array.from(el.querySelectorAll<HTMLElement>("[data-message-id]"))
+    .find(row => row.dataset.messageId === id);
+}
+
+function restorePosition(el: HTMLElement, position: TimelinePosition) {
+  if (position.atLatest) {
+    el.scrollTop = el.scrollHeight;
+    return;
+  }
+  const anchor = position.anchorId && findMessageRow(el, position.anchorId);
+  let top = position.top;
+  if (anchor && position.anchorOffset !== undefined) {
+    const measured = el.scrollTop + anchor.getBoundingClientRect().top -
+      el.getBoundingClientRect().top - position.anchorOffset;
+    // WebKit rounds fractional geometry differently across mounts. Reuse the
+    // saved pixel when the rows above the anchor have the same effective height.
+    if (Math.abs(measured - top) > 1)
+      top = Number.isInteger(position.top) ? Math.round(measured) : measured;
+  }
+  el.scrollTop = top;
 }
 
 export function MessageList({
@@ -107,45 +153,41 @@ export function MessageList({
   const dividerRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const initialPosition = useRef(savedPosition);
+  const position = useRef<TimelinePosition>(savedPosition ?? { top: 0, atLatest: true });
+  const handledJump = useRef(savedPosition?.jump);
+  const initialized = useRef(false);
+  const lastTrigger = useRef(scrollToBottomTrigger);
+  const highlightTimer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(highlightTimer.current), []);
   const positionCallback = useRef(onPositionChange);
   positionCallback.current = onPositionChange;
   const [autoScroll, setAutoScroll] = useState(savedPosition?.atLatest ?? true);
   const autoScrollRef = useRef(autoScroll);
-  autoScrollRef.current = autoScroll;
   const [newMsgCount, setNewMsgCount] = useState(0);
   const [openOverlayMessageId, setOpenOverlayMessageId] = useState<
     string | null
   >(null);
-  const prevMsgCount = useRef(messages.length);
   const previousMessages = useRef<Message[]>([]);
   const [announcement, setAnnouncement] = useState("");
   const reducedMotion = useReducedMotion();
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery("(max-width: 767px), (hover: none) and (pointer: coarse)");
   const arrivals = useMemo(() => timelineArrivals(previousMessages.current, messages), [messages]);
-  const newestArrival = arrivals[arrivals.length - 1]?.id;
+  const pendingJump = jumpSignal &&
+    (jumpSignal.id !== handledJump.current?.id || jumpSignal.n !== handledJump.current?.n);
+  const newestArrival = !loading && !hasNewer && !pendingJump ? arrivals[arrivals.length - 1]?.id : null;
 
   const handleToggleOverlay = useCallback((msgId: string | null) => {
     setOpenOverlayMessageId(msgId);
   }, []);
 
-  const scrollToLatest = useCallback(
-    (behavior: ScrollBehavior = "auto") => {
-      const el = scrollRef.current;
-      if (!el) return;
-      el.scrollTo({
-        top: el.scrollHeight,
-        behavior: reducedMotion ? "auto" : behavior,
-      });
-    },
-    [reducedMotion],
-  );
-
-  // Track whether we just switched channels — used by the auto-scroll
-  // effect to know it should snap instantly (no smooth scroll) on the
-  // first render after a channel change, and only smooth-scroll for
-  // genuine new-message arrivals.
-  const justSwitchedRef = useRef(true);
+  const followLatest = useCallback((value: boolean) => {
+    autoScrollRef.current = value;
+    setAutoScroll(value);
+  }, []);
+  const savePosition = useCallback((el: HTMLElement) => {
+    position.current = readingPosition(el, autoScrollRef.current, handledJump.current);
+    positionCallback.current?.(position.current);
+  }, []);
 
   // Unread divider: index of the last already-read message. It remains visible
   // in history, while opening a conversation always starts at the latest message.
@@ -164,225 +206,135 @@ export function MessageList({
         .length
     : 0;
 
-  // Reset auto-scroll state when channel changes.
-  //
-  // Previously this effect set up a MutationObserver that re-scrolled
-  // for 1500ms on EVERY DOM mutation — including image loads, framer-
-  // motion animation enter/exit, and child re-renders — which caused
-  // visible scroll bumps during the first second after switching.
-  // Dropping the observer: the auto-scroll effect below already
-  // handles "messages added → scroll to bottom" via its `messages`
-  // dependency, and the ResizeObserver below handles viewport/image
-  // resize. The observer was solving a problem the other two effects
-  // already solve.
-  useEffect(() => {
-    setAutoScroll(initialPosition.current?.atLatest ?? true);
-    setNewMsgCount(0);
-    justSwitchedRef.current = true;
-    previousMessages.current = [];
-  }, [selectedChannel?.id]);
-
-  // Scroll preservation on load-more (prepend)
-  const prevScrollHeight = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (loadingMore && scrollRef.current) {
-      prevScrollHeight.current = scrollRef.current.scrollHeight;
-    }
-  }, [loadingMore]);
-
-  useLayoutEffect(() => {
+  // Each channel mounts its own lane. Place the first populated frame before
+  // paint, even if the independently fetched read receipt is still pending.
+  const placeTimeline = useCallback(() => {
     const el = scrollRef.current;
-    if (!el || prevScrollHeight.current === null) return;
-    if (!loadingMore && messages.length > prevMsgCount.current) {
-      const delta = el.scrollHeight - prevScrollHeight.current;
-      if (delta > 0) {
-        el.scrollTop += delta;
-      }
-      prevScrollHeight.current = null;
-    }
-  }, [messages, loadingMore]);
+    if (!el || !el.clientHeight || !messages.length) return;
+    if (!initialized.current && loading && position.current.anchorId &&
+        !messages.some(message => message.id === position.current.anchorId)) return;
+    const wantsLatest = scrollToBottomTrigger !== lastTrigger.current;
+    lastTrigger.current = scrollToBottomTrigger;
+    if (!jumpSignal) handledJump.current = undefined;
+    const wantsJump = jumpSignal &&
+      (jumpSignal.id !== handledJump.current?.id || jumpSignal.n !== handledJump.current?.n);
+    const target = wantsJump && findMessageRow(el, jumpSignal.id);
+    const prior = previousMessages.current;
+    const firstFrame = !initialized.current;
+    const changed = messages !== prior;
+    const extendingHistory = changed && prior.length > 0 && messages[0].id !== prior[0].id &&
+      messages.some(message => message.id === prior[0].id);
+    const added = !firstFrame && changed ? arrivals : [];
+    const ownSend = added.some(message => message.user_id === userId && message._optimistic);
+    initialized.current = true;
+    previousMessages.current = messages;
 
-  // Auto scroll to bottom on new messages.
-  //
-  // Behaviour:
-  //   • First render after a channel switch → snap to latest instantly.
-  //   • Sending your own message → always return to latest, even if you had
-  //     scrolled upward before composing it.
-  //   • Subsequent renders while autoScroll=true → smooth-scroll for
-  //     new arrivals.
-  //   • autoScroll=false → bump the "new messages" badge instead.
-  useEffect(() => {
-    // First render after a channel switch always opens at the latest message.
-    if (justSwitchedRef.current) {
-      // Wait until messages have loaded AND the channel's read-state has
-      // resolved (undefined = still loading) before choosing where to land.
-      if (messages.length === 0 || lastReadAt === undefined) return;
-      justSwitchedRef.current = false;
-      prevMsgCount.current = messages.length;
-      previousMessages.current = messages;
+    if (target && jumpSignal) {
+      handledJump.current = jumpSignal;
+      followLatest(false);
       setNewMsgCount(0);
-      const restore = initialPosition.current;
-      if (!jumpSignal && restore && !restore.atLatest) {
-        if (scrollRef.current) scrollRef.current.scrollTop = restore.top;
-        setAutoScroll(false);
-      } else {
-        if (!jumpSignal) scrollToLatest("auto");
-        setAutoScroll(!jumpSignal);
-      }
+      el.scrollTop += target.getBoundingClientRect().top - el.getBoundingClientRect().top
+        - Math.max(0, (el.clientHeight - target.offsetHeight) / 2);
+      el.querySelector("[data-chat-jump]")?.removeAttribute("data-chat-jump");
+      target.setAttribute("data-chat-jump", "");
+      clearTimeout(highlightTimer.current);
+      highlightTimer.current = setTimeout(() => target.removeAttribute("data-chat-jump"), 1500);
+      savePosition(el);
       return;
     }
-
-    const addedMessages = messages === previousMessages.current ? [] : arrivals;
-    const sentByCurrentUser = Boolean(
-      userId &&
-      addedMessages.some(
-        (message) => message.user_id === userId && message._optimistic,
-      ),
-    );
-
-    if (
-      (autoScrollRef.current && addedMessages.length > 0) ||
-      sentByCurrentUser
-    ) {
-      scrollToLatest("smooth");
-      if (sentByCurrentUser) setAutoScroll(true);
+    if (wantsLatest || ownSend) {
+      followLatest(true);
+      el.scrollTop = el.scrollHeight;
       setNewMsgCount(0);
-    } else if (!autoScroll && addedMessages.length > 0) {
-      setNewMsgCount(
-        (prev) =>
-          prev +
-          addedMessages.filter((message) => message.user_id !== userId).length,
-      );
+    } else if (firstFrame || (extendingHistory && !autoScrollRef.current)) {
+      restorePosition(el, position.current);
+    } else if (added.length && autoScrollRef.current) {
+      el.scrollTop = el.scrollHeight;
     }
-    const incoming = addedMessages.filter(
-      (message) => message.user_id !== userId,
-    );
-    if (incoming.length)
-      setAnnouncement(
-        `${incoming[incoming.length - 1].profiles?.display_name || "Club member"}: ${chatMessagePreview(incoming[incoming.length - 1].content, 120)}`,
-      );
-    previousMessages.current = messages;
-    prevMsgCount.current = messages.length;
-  }, [messages, arrivals, autoScroll, lastReadAt, scrollToLatest, userId, jumpSignal]);
+    const incoming = added.filter(message => message.user_id !== userId);
+    if (incoming.length && !hasNewer && !wantsLatest && !wantsJump) {
+      if (!autoScrollRef.current) setNewMsgCount(count => count + incoming.length);
+      const newest = incoming[incoming.length - 1];
+      setAnnouncement(`${newest.profiles?.display_name || "Club member"}: ${chatMessagePreview(newest.content, 120)}`);
+    }
+    if (firstFrame || extendingHistory || ownSend || wantsLatest) savePosition(el);
+  }, [messages, arrivals, userId, jumpSignal, scrollToBottomTrigger, hasNewer, loading, followLatest, savePosition]);
+
+  useLayoutEffect(placeTimeline, [placeTimeline]);
 
   useEffect(() => {
     onAtLatestChange?.(autoScroll && !hasNewer);
   }, [autoScroll, hasNewer, onAtLatestChange]);
 
-  // Re-anchor on resize
-  useEffect(() => {
+  const placeRef = useRef(placeTimeline);
+  placeRef.current = placeTimeline;
+  useLayoutEffect(() => {
     const el = scrollRef.current;
     const content = contentRef.current;
     if (!el || !content) return;
-
-    let resizeFrame = 0;
+    let hidden = !el.clientHeight;
     const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(resizeFrame);
-      resizeFrame = requestAnimationFrame(() => {
-        if (autoScrollRef.current) {
-          scrollToLatest("auto");
-        }
-      });
+      if (!el.clientHeight) {
+        hidden = true;
+        return;
+      }
+      if (hidden) {
+        restorePosition(el, position.current);
+        hidden = false;
+      }
+      placeRef.current();
+      if (!initialized.current) return;
+      if (autoScrollRef.current) {
+        el.scrollTop = el.scrollHeight;
+      } else if (Math.abs(position.current.top - el.scrollTop) <= 1) {
+        // Keep the first visible message steady when an image loads or an
+        // unread separator appears above it. A pending user scroll wins.
+        restorePosition(el, position.current);
+      }
     });
     observer.observe(el);
     observer.observe(content);
-    return () => {
-      observer.disconnect();
-      cancelAnimationFrame(resizeFrame);
-    };
-  }, [autoScroll, scrollToLatest]);
-
-  // External scroll-to-bottom trigger
-  const latestTriggerRef = useRef(scrollToBottomTrigger);
-  useEffect(() => {
-    if (
-      scrollToBottomTrigger &&
-      scrollToBottomTrigger !== latestTriggerRef.current
-    ) {
-      latestTriggerRef.current = scrollToBottomTrigger;
-      requestAnimationFrame(() => {
-        scrollToLatest("auto");
-        setAutoScroll(true);
-        setNewMsgCount(0);
-      });
-    }
-  }, [scrollToBottomTrigger, scrollToLatest]);
-
-  // Passive scroll handler
-  const rafRef = useRef<number | null>(null);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-
+    let frame = 0;
     const handleScroll = () => {
-      autoScrollRef.current =
-        el.scrollHeight - el.scrollTop - el.clientHeight < 100;
-      if (rafRef.current) return;
-      rafRef.current = requestAnimationFrame(() => {
-        rafRef.current = null;
-        if (!el) return;
-
-        if (
-          el.scrollTop < 80 &&
-          hasMore &&
-          !loadingMore &&
-          !olderError &&
-          onLoadMore
-        ) {
-          onLoadMore();
-        }
-
-        const nearBottom =
-          el.scrollHeight - el.scrollTop - el.clientHeight < 100;
-        positionCallback.current?.({ top: el.scrollTop, atLatest: nearBottom });
-        setAutoScroll(nearBottom);
-        if (nearBottom) setNewMsgCount(0);
+      if (!el.clientHeight || !initialized.current) return;
+      const nearBottom = !hasNewer && el.scrollHeight - el.scrollTop - el.clientHeight < 100;
+      followLatest(nearBottom);
+      // A channel switch or panel open can happen before an animation frame.
+      // Keep the last visible position even when the pending paging check is cancelled.
+      savePosition(el);
+      if (nearBottom) setNewMsgCount(0);
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (el.clientHeight && el.scrollTop < 80 && hasMore && !loadingMore && !olderError)
+          onLoadMore?.();
       });
     };
-
     el.addEventListener("scroll", handleScroll, { passive: true });
     return () => {
       el.removeEventListener("scroll", handleScroll);
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      cancelAnimationFrame(frame);
     };
-  }, [hasMore, loadingMore, onLoadMore, olderError]);
+  }, [hasMore, loadingMore, hasNewer, onLoadMore, olderError, followLatest, savePosition]);
 
   const scrollToBottom = () => {
     if (hasNewer && onLoadLatest) {
       onLoadLatest();
       return;
     }
-    scrollToLatest("smooth");
-    setAutoScroll(true);
+    const el = scrollRef.current;
+    if (!el) return;
+    followLatest(true);
+    el.scrollTop = el.scrollHeight;
+    savePosition(el);
     setNewMsgCount(0);
   };
-
-  // Jump-to-message: scroll a target message into view and pulse a highlight
-  // ring. Best-effort — if the message isn't in the loaded window it's a no-op.
-  useEffect(() => {
-    if (!jumpSignal) return;
-    const el = scrollRef.current?.querySelector<HTMLElement>(
-      `[data-message-id="${jumpSignal.id}"]`,
-    );
-    if (!el) return;
-    setAutoScroll(false);
-    el.scrollIntoView({
-      block: "center",
-      behavior: reducedMotion ? "auto" : "smooth",
-    });
-    el.classList.add(
-      "rounded-xl",
-      "ring-2",
-      "ring-primary/50",
-      "transition-shadow",
-    );
-    const t = setTimeout(() => {
-      el.classList.remove("ring-2", "ring-primary/50");
-    }, 1800);
-    return () => clearTimeout(t);
-  }, [jumpSignal, reducedMotion]);
 
   // Format dates at day breaks. Typing, hovering and opening actions reuse the
   // same grouped rows until the message window or its unread boundary changes.
@@ -501,6 +453,7 @@ export function MessageList({
             </div>
           )}
 
+          <div data-chat-rows>
           {rows.map(({ msg, dateLabel, sameAuthor, nextSameAuthor }, idx) => {
             const senderGap = !sameAuthor && idx > 0 && !dateLabel && idx !== unreadDividerAfterIdx;
             return (
@@ -543,7 +496,7 @@ export function MessageList({
                   msg={msg}
                   keyboardEntry={idx === rows.length - 1}
                   isMobile={isMobile}
-                  animateArrival={msg.id === newestArrival && !hasNewer && !jumpSignal}
+                  animateArrival={msg.id === newestArrival}
                   isOwn={msg.user_id === userId}
                   sameAuthor={sameAuthor}
                   nextSameAuthor={nextSameAuthor}
@@ -567,6 +520,7 @@ export function MessageList({
               </div>
             );
           })}
+          </div>
           <div ref={messagesEndRef} />
         </div>
       </div>

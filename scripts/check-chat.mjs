@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { checkMixedUpload, checkRapidLikes } from "./check-chat-media.mjs";
 import { installChatFixture } from "./chat-fixture.mjs";
 const output = await mkdtemp(join(tmpdir(), "dh-chat-ui-"));
 console.log("Screenshots:", output);
@@ -195,6 +196,192 @@ async function checkConversationControls(mobile) {
   console.log(`PASS ${mobile ? "touch" : "keyboard"} actions, submitted quote, reaction toggle and delayed channel switch`);
 }
 
+// Two independently held reads let a superseded response finish while another
+// room owns the focused composer. Observe painted frames as well as final DOM.
+async function checkTypingAcrossRoomChanges() {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    reducedMotion: "reduce",
+  });
+  await open(page);
+  const input = page.getByRole("textbox", { name: "Message", exact: true });
+  const holdRooms = ["sports", "empty"];
+  await page.evaluate((roomIds) => {
+    const held = new Set(roomIds);
+    window.releaseRoomRead = {};
+    window.roomPaintFailures = [];
+    window.chatQa.beforeTimelineRead = (id) => !held.has(id) ? Promise.resolve() :
+      new Promise((resolve) => {
+        window.releaseRoomRead[id] = () => { held.delete(id); resolve(); };
+      });
+
+    const probe = () => {
+      const log = document.querySelector('[role="log"]');
+      const name = log?.getAttribute("aria-label");
+      const id = name === "Messages in sports" ? "sports" :
+        name === "Messages in recommendations" ? "empty" : undefined;
+      if (id && held.has(id)) {
+        if (log.querySelector(".chat-conversation-empty")) {
+          window.roomPaintFailures.push("Premature empty state in " + name);
+        }
+        if (log.querySelector("[data-message-id]")) {
+          window.roomPaintFailures.push("Previous room’s history in " + name);
+        }
+      }
+      window.roomPaintFrame = requestAnimationFrame(probe);
+    };
+    probe();
+  }, holdRooms);
+
+  await input.tap();
+  await input.pressSequentially("General draft");
+  await switchRoom(page, "sports", true);
+  const sports = page.getByRole("log", { name: "Messages in sports" });
+  await expect(sports.getByRole("status", { name: "Loading messages" })).toBeVisible();
+  await expect(sports.locator("[data-message-id], .chat-conversation-empty")).toHaveCount(0);
+  await expect(input).toHaveValue("");
+  await input.tap();
+  await input.pressSequentially("Sports draft");
+
+  const header = page.locator(".chat-conversation-header");
+  const composerTop = (await input.boundingBox()).y;
+  const timelineHeight = (await sports.boundingBox()).height;
+  await page.evaluate(() => window.chatQa.presence("typing-sports", { jordan: [{ typing: true }] }));
+  await expect(header).toContainText(/Jordan is typing/);
+  assert.ok(Math.abs((await input.boundingBox()).y - composerTop) <= 1, "Typing leaves the composer in place");
+  assert.ok(Math.abs((await sports.boundingBox()).height - timelineHeight) <= 1, "Typing preserves the reading lane");
+  await page.evaluate(() => window.chatQa.presence("typing-sports", {}));
+  await expect(header).not.toContainText(/Jordan is typing/);
+  assert.ok(Math.abs((await input.boundingBox()).y - composerTop) <= 1, "Ending typing leaves the composer in place");
+  await switchRoom(page, "recommendations", true);
+  const empty = page.getByRole("log", { name: "Messages in recommendations" });
+  await expect(empty.getByRole("status", { name: "Loading messages" })).toBeVisible();
+  await expect(input).toHaveValue("");
+  await input.tap();
+  await input.pressSequentially("My list");
+  await expect(input).toBeFocused();
+  await page.evaluate(() => {
+    window.releaseRoomRead.sports();
+    window.chatQa.presence("typing-sports", { morgan: [{ typing: true }] });
+    window.chatQa.presence("typing-empty", { sammy: [{ typing: true }] });
+  });
+  await expect(header).toContainText(/Sam is typing/);
+  await expect(header).not.toContainText(/(?:Jordan|Morgan) is typing/);
+  await expect(empty.locator("[data-message-id], .chat-conversation-empty")).toHaveCount(0);
+  await expect(input).toBeFocused();
+  await input.pressSequentially(" for Friday");
+  await page.evaluate(() => window.releaseRoomRead.empty());
+  await expect(empty.locator(".chat-conversation-empty")).toBeVisible();
+  await expect(empty.getByRole("status", { name: "Loading messages" })).toHaveCount(0);
+  await expect(input).toHaveValue("My list for Friday");
+  await expect(input).toBeFocused();
+
+  // Drive the real browser viewport while the input owns focus. The separate
+  // simulated-keyboard test covers platforms that resize only visualViewport.
+  await page.setViewportSize({ width: 390, height: 530 });
+  await expect.poll(() => page.evaluate(() => {
+    const field = document.activeElement;
+    const viewport = window.visualViewport;
+    return field instanceof HTMLTextAreaElement && !!viewport &&
+      viewport.height <= 532 &&
+      field.getBoundingClientRect().bottom <= viewport.offsetTop + viewport.height + 1;
+  })).toBe(true);
+  await input.pressSequentially(".");
+  await expect(input).toHaveValue("My list for Friday.");
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  // Keep an actual submitted write outstanding while typing in the next room.
+  // If that write fails late, its text is restored only to its original room.
+  await page.evaluate(() => {
+    window.chatQa.beforeMessageInsert = () => new Promise((resolve) => {
+      window.failPendingSend = () => { window.chatQa.failSend = true; resolve(); };
+    });
+  });
+  await page.getByRole("button", { name: "Send message", exact: true }).tap();
+  await expect.poll(() => page.evaluate(() => typeof window.failPendingSend)).toBe("function");
+  await switchRoom(page, "general", true);
+  await expect(input).toHaveValue("General draft");
+  await input.tap();
+  await input.pressSequentially(" continues");
+  await page.evaluate(() => window.failPendingSend());
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("dh_chat_draft_v1:member:empty")))
+    .toBe("My list for Friday.");
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("General draft continues");
+  await switchRoom(page, "sports", true);
+  await expect(input).toHaveValue("Sports draft");
+  await expect(sports.locator('[data-message-id="sports-message"]')).toBeVisible();
+  await switchRoom(page, "recommendations", true);
+  await expect(input).toHaveValue("My list for Friday.");
+  assert.deepEqual(await page.evaluate(() => {
+    cancelAnimationFrame(window.roomPaintFrame);
+    return window.roomPaintFailures;
+  }), [], "No old history or false empty state was painted during a held read");
+  await page.close();
+  console.log("PASS active typing across held, superseded and empty rooms, native viewport resize and late failed send");
+}
+
+async function checkOlderRoomReadingPosition() {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    reducedMotion: "reduce",
+  });
+  await open(page);
+  const room = page.getByRole("log", { name: "Messages in general" });
+  const composer = page.getByRole("textbox", { name: "Message", exact: true });
+  const anchorId = "message-018"; // The first page contains messages 032–081.
+  const anchor = room.locator('[data-message-id="' + anchorId + '"]');
+  await expect(anchor).toHaveCount(0);
+  await composer.fill("General history notes");
+  await latest(page);
+  await room.evaluate((el) => { el.scrollTop = 0; });
+  await expect(anchor).toBeAttached();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await room.evaluate(async (el) => {
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const row = el.querySelector('[data-message-id="message-018"]');
+    el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top + 11;
+  });
+  const readAnchor = () => room.evaluate((el) => {
+    const top = el.getBoundingClientRect().top;
+    const row = Array.from(el.querySelectorAll("[data-message-id]"))
+      .find((item) => item.getBoundingClientRect().bottom > top);
+    return row ? { id: row.dataset.messageId, offset: row.getBoundingClientRect().top - top } : null;
+  });
+  await expect.poll(async () => (await readAnchor())?.id).toBe(anchorId);
+  const before = await readAnchor();
+  assert.ok(Math.abs(before.offset + 11) <= 2, "The partially visible row gives the restore a nonzero offset");
+  await switchRoom(page, "sports", true);
+  await expect(page.locator('[data-message-id="sports-message"]')).toBeVisible();
+  await composer.fill("A separate sports draft");
+  await page.evaluate(() => {
+    window.chatQa.beforeTimelineRead = (id) => {
+      if (id !== "general") return Promise.resolve();
+      window.chatQa.beforeTimelineRead = undefined;
+      return new Promise((resolve) => { window.finishAnchorRead = resolve; });
+    };
+  });
+  await switchRoom(page, "general", true);
+  await expect.poll(() => page.evaluate(() => typeof window.finishAnchorRead)).toBe("function");
+  await expect(composer).toHaveValue("General history notes");
+  await page.evaluate(() => window.finishAnchorRead());
+  await expect(anchor).toBeAttached();
+  await expect(room.locator('[data-message-id="message-081"]')).toHaveCount(0);
+  await expect.poll(async () => {
+    const current = await readAnchor();
+    return current?.id === anchorId ? Math.abs(current.offset - before.offset) : Infinity;
+  }, { message: "Focused history restores the same first visible message and Y offset" }).toBeLessThanOrEqual(2);
+  await expect(composer).toHaveValue("General history notes");
+  await switchRoom(page, "sports", true);
+  await expect(composer).toHaveValue("A separate sports draft");
+  await page.close();
+  console.log("PASS older room history restores the same message within two pixels while retaining both drafts");
+}
+
 async function checkPhoneChatLinks() {
   const page = await browser.newPage({
     viewport: { width: 390, height: 844 },
@@ -219,6 +406,30 @@ async function checkPhoneChatLinks() {
   await page.reload();
   await expect(input).toHaveValue("Updated before switching away.");
   await expect.poll(() => markedRooms(page)).toEqual(["sports"]);
+
+  // Accepting a suggestion in the middle of a token replaces that token
+  // and retains its punctuation. Losing focus closes the suggestion list.
+  const mentions = page.getByRole("listbox", { name: "Mention a member" });
+  await input.fill("Ask @Jodan, please");
+  await input.evaluate((field) => field.setSelectionRange(7, 7));
+  await input.press("r");
+  await expect(mentions).toBeVisible();
+  await input.press("Enter");
+  await expect(input).toHaveValue("Ask @Jordan, please");
+  await input.fill("@Jo");
+  await expect(mentions).toBeVisible();
+  await switcher(page).focus();
+  await expect(mentions).toBeHidden();
+
+  const commands = page.getByRole("listbox", { name: "Message commands" });
+  await input.fill("/shr");
+  await expect(commands).toBeVisible();
+  await page.reload();
+  await expect(input).toHaveValue("/shr");
+  await expect(commands).toBeHidden();
+  await input.tap();
+  await expect(commands).toBeVisible();
+  await input.fill("Updated before switching away.");
   await page.goto(base + "/scripts/fixtures/chat.html?search=all");
   const search = page.getByRole("region", { name: "Search chat messages" });
   await expect(search.getByRole("button", { name: "All channels" })).toHaveAttribute("aria-pressed", "true");
@@ -273,6 +484,15 @@ try {
           })
           .toBe(true);
       } else await expect(nav).toBeHidden();
+      if (width === 844) {
+        const last = page.locator("[data-message-id]").last();
+        await expect(last.getByRole("button", { name: "Quick reply" })).toHaveCount(0);
+        await last.getByRole("button", { name: "More message actions" }).tap();
+        const actions = page.getByRole("dialog", { name: "Message actions", exact: true });
+        await expect(actions).toBeVisible();
+        await actions.getByRole("button", { name: "Reply", exact: true }).tap();
+        await page.getByRole("button", { name: "Cancel reply" }).tap();
+      }
       await fits(
         page,
         page.getByRole("textbox", { name: "Message", exact: true }),
@@ -389,6 +609,10 @@ try {
   await checkConversationControls(true);
   await checkConversationControls(false);
   await checkPhoneChatLinks();
+  await checkTypingAcrossRoomChanges();
+  await checkOlderRoomReadingPosition();
+  await checkMixedUpload(browser, open, switchRoom);
+  await checkRapidLikes(browser, open, switchRoom);
   const page = await browser.newPage({
     viewport: { width: 390, height: 844 },
     isMobile: true,

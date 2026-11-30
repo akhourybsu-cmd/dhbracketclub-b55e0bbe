@@ -27,7 +27,11 @@ describe('chat experience helpers', () => {
   });
 
   it('turns attachment-only messages into a useful preview', () => {
-    expect(chatMessagePreview('lovable-private://chat-attachments-private/user/file.pdf#n=notes.pdf')).toBe('Attachment');
+    expect(chatMessagePreview('lovable-private://chat-attachments-private/user/file.pdf#n=notes.pdf')).toBe('notes.pdf');
+    const photo = 'lovable-private://chat-attachments-private/member/photo.png';
+    expect(chatMessagePreview(photo)).toBe('Photo');
+    expect(chatMessagePreview(photo + '\n' + photo + '\nlovable-private://chat-attachments-private/member/receipt.pdf')).toBe('2 photos · 1 file');
+    expect(chatMessagePreview('Our photo\n' + photo)).toBe('Our photo');
     expect(chatMessagePreview('**Launch update**\nhttps://example.com')).toBe('Launch update https://example.com');
   });
 

@@ -29,11 +29,13 @@ import {
   type TimelinePosition,
 } from "@/components/chat/MessageList";
 import {
-  MessageComposer,
   type MessageComposerHandle,
   type MentionMember,
   type AttachmentDraft,
 } from "@/components/chat/MessageComposer";
+import { ChatAttachmentScope } from "@/components/chat/ChatAttachmentScope";
+import { RoomComposer } from "@/components/chat/RoomComposer";
+import { ChatDraft } from "@/lib/chatDraft";
 import { UserAvatar } from "@/components/chat/UserAvatar";
 import { ChannelSettingsDialog } from "@/components/chat/ChannelSettingsDialog";
 import { ChatMembersPanel } from "@/components/chat/ChatMembersPanel";
@@ -72,36 +74,12 @@ import { Button } from "@/components/ui/button";
 
 type DirectoryMeta = ChannelMeta & { mentionCandidates?: string[] };
 
-const CHAT_DRAFT_PREFIX = "dh_chat_draft_v1";
-
-function readChatDraft(userId: string, channelId: string): string {
-  try {
-    return (
-      localStorage.getItem(`${CHAT_DRAFT_PREFIX}:${userId}:${channelId}`) ?? ""
-    );
-  } catch {
-    return "";
-  }
-}
-
-function writeChatDraft(userId: string, channelId: string, value: string) {
-  const key = `${CHAT_DRAFT_PREFIX}:${userId}:${channelId}`;
-  try {
-    if (value.trim()) localStorage.setItem(key, value);
-    else localStorage.removeItem(key);
-  } catch {
-    /* private mode / full storage */
-  }
-}
-
 // Account, club and role changes discard private drafts in memory, the active
 // room, scroll positions, pending requests and realtime callbacks together.
 export default function ChatPage() {
-  const { user } = useAuth();
-  const { club, isClubAdmin } = useClub();
   return (
     <MotionConfig reducedMotion="user">
-      <ChatWorkspace key={`${user?.id}:${club?.id}:${isClubAdmin}`} />
+      <ChatAttachmentScope><ChatWorkspace /></ChatAttachmentScope>
     </MotionConfig>
   );
 }
@@ -141,15 +119,27 @@ function ChatWorkspace() {
   const [loading, setLoading] = useState(true);
   const [channelError, setChannelError] = useState<string | null>(null);
 
-  const [newMessage, setNewMessage] = useState("");
+  const conversationRef = useRef<HTMLDivElement>(null);
+  const drafts = useRef(new Map<string, ChatDraft>());
+  const currentUserId = user?.id;
+  const selectedChannelId = selectedChannel?.id;
+  const roomDraft = useMemo(() => {
+    if (!currentUserId || !selectedChannelId) return null;
+    let draft = drafts.current.get(selectedChannelId);
+    if (!draft) {
+      draft = new ChatDraft(currentUserId, selectedChannelId);
+      drafts.current.set(selectedChannelId, draft);
+    }
+    return draft;
+  }, [currentUserId, selectedChannelId]);
   const [sendIntents] = useState(() => new ChatSendIntents());
   const sendLocks = useRef(new Set<string>());
   const [sendingRooms, setSendingRooms] = useState<ReadonlySet<string>>(
     new Set(),
   );
   const sending = !!selectedChannel && sendingRooms.has(selectedChannel.id);
-  const composerDraft = useRef({ text: newMessage, reply: replyingTo });
-  composerDraft.current = { text: newMessage, reply: replyingTo };
+  const replyRef = useRef(replyingTo);
+  replyRef.current = replyingTo;
   const atLatestRef = useRef(true);
   const timelinePositions = useRef<Record<string, TimelinePosition>>({});
   const viewingRef = useRef(false);
@@ -161,7 +151,7 @@ function ChatWorkspace() {
   useEffect(
     () => () => {
       Object.values(attachmentDraftsRef.current).forEach((draft) =>
-        draft.images.forEach((image) => URL.revokeObjectURL(image.previewUrl)),
+        draft.images.forEach((image) => image.releasePreview()),
       );
     },
     [],
@@ -191,7 +181,6 @@ function ChatWorkspace() {
     (!showMembers || window.innerWidth >= 1280);
 
   const queryClient = useQueryClient();
-  const currentUserId = user?.id;
   const activeClubId = club?.id;
   const visibleChannelIds = useRef(new Set<string>());
   const localReadTimes = useRef(new Map<string, string>());
@@ -284,8 +273,7 @@ function ChatWorkspace() {
 
   // Last read timestamp for unread divider
   // undefined = read-state still loading for the current channel; string|null =
-  // resolved. The message list waits for a resolved value before deciding
-  // whether to land on the unread divider.
+  // resolved. Read metadata sets the divider independently of scroll placement.
   const [lastReadAt, setLastReadAt] = useState<string | null | undefined>(
     undefined,
   );
@@ -303,6 +291,7 @@ function ChatWorkspace() {
     loading: messagesLoading,
     olderError,
     error: messageError,
+    beginRoom,
     fetchMessages,
     fetchMessagesAround,
     loadOlderMessages,
@@ -328,6 +317,7 @@ function ChatWorkspace() {
     setEditContent,
     cancelEdit,
   } = useChatActions(user?.id, {
+    clubId: activeClubId,
     messages,
     setMessages,
     reactionEchoRef,
@@ -659,7 +649,6 @@ function ChatWorkspace() {
   }, [currentUserId, activeClubId, membersRequest]);
 
   /* ═══ FETCH MESSAGES ═══ */
-  const selectedChannelId = selectedChannel?.id;
   const [latestSignal, setLatestSignal] = useState(0);
   const onAtLatestChange = useCallback(
     (atLatest: boolean) => {
@@ -690,12 +679,31 @@ function ChatWorkspace() {
     if (!selectedChannelId || !currentUserId || managingChannels) return;
     let cancelled = false;
 
-    const targetMessageId = pendingContextRef.current;
+    const linkedMessage = pendingContextRef.current;
     pendingContextRef.current = null;
+    const saved = timelinePositions.current[selectedChannelId];
+    const targetMessageId =
+      linkedMessage ?? (saved?.atLatest ? undefined : saved?.anchorId);
+    if (linkedMessage)
+      setJumpSignal((previous) => ({
+        id: linkedMessage,
+        n: (previous?.n ?? 0) + 1,
+      }));
     const loadMessages = targetMessageId
-      ? fetchMessagesAround(selectedChannelId, targetMessageId).then(
-          (found) => found || fetchMessages(selectedChannelId),
-        )
+      ? fetchMessagesAround(selectedChannelId, targetMessageId, async () => {
+          if (cancelled || selectedIdRef.current !== selectedChannelId)
+            return false;
+          const loaded = await fetchMessages(selectedChannelId);
+          if (
+            loaded &&
+            !cancelled &&
+            selectedIdRef.current === selectedChannelId
+          ) {
+            setJumpSignal(null);
+            setLatestSignal((value) => value + 1);
+          }
+          return loaded;
+        })
       : fetchMessages(selectedChannelId);
 
     // Capture the saved position alongside the timeline, before acknowledging
@@ -727,14 +735,6 @@ function ChatWorkspace() {
         ) {
           void markRead(selectedChannelId);
         }
-
-        // Deep-link jump: land on the notification's message once loaded.
-        if (targetMessageId) {
-          setJumpSignal((prev) => ({
-            id: targetMessageId,
-            n: (prev?.n ?? 0) + 1,
-          }));
-        }
       },
     );
     return () => {
@@ -754,11 +754,10 @@ function ChatWorkspace() {
   }, [selectedChannel, loadOlderMessages]);
 
   /* ═══ ACTIONS ═══ */
-  const handleSend = async (imageUrls?: string[]) => {
-    if (!selectedChannel || !user || !club) return false;
+  const handleSend = async (draftText: string, imageUrls?: string[]) => {
+    if (!selectedChannel || !user || !club || !roomDraft) return false;
     const channelId = selectedChannel.id;
     if (sendLocks.current.has(channelId)) return false;
-    const draftText = newMessage;
     const replyTarget = replyingTo;
     const content = [applySlashCommand(draftText.trim()), ...(imageUrls || [])]
       .filter(Boolean)
@@ -777,18 +776,16 @@ function ChatWorkspace() {
     play("tap");
     if (selectedIdRef.current === channelId) {
       stopTyping();
-      const currentDraft = composerDraft.current;
-      const matchesDraft =
-        currentDraft.text === draftText &&
-        currentDraft.reply?.id === replyTarget?.id;
-      if (matchesDraft) {
-        composerDraft.current = { text: "", reply: null };
-        setNewMessage("");
+      if (
+        replyRef.current?.id === replyTarget?.id &&
+        roomDraft.replace(draftText, "")
+      ) {
+        replyRef.current = null;
         setReplyingTo(null);
       }
+    } else {
+      roomDraft.replace(draftText, "");
     }
-    if (readChatDraft(user.id, channelId) === draftText)
-      writeChatDraft(user.id, channelId, "");
 
     const replyToPreview = replyTarget
       ? {
@@ -883,12 +880,11 @@ function ChatWorkspace() {
             (message) => message.id !== intent.id || !message._optimistic,
           ),
         );
-        if (!composerDraft.current.text && !composerDraft.current.reply) {
-          setNewMessage((current) => current || draftText);
+        if (!replyRef.current && roomDraft.replace("", draftText)) {
           if (replyTarget) setReplyingTo((current) => current ?? replyTarget);
         }
-      } else if (draftText && !readChatDraft(user.id, channelId)) {
-        writeChatDraft(user.id, channelId, draftText);
+      } else {
+        roomDraft.replace("", draftText);
       }
       toast.error("Couldn’t send. Check your connection and try again.");
       return false;
@@ -1101,7 +1097,8 @@ function ChatWorkspace() {
       selectedIdRef.current = ch.id;
       setSelectedChannel(ch);
       // Clear all channel-specific state atomically
-      setMessages([]);
+      beginRoom();
+      atLatestRef.current = timelinePositions.current[ch.id]?.atLatest ?? true;
       setJumpSignal(null);
       setShowMembers(false);
       setShowMobileActions(false);
@@ -1113,11 +1110,10 @@ function ChatWorkspace() {
       setSearchQuery("");
       setSearchResults(null);
       cancelEdit();
-      setNewMessage(user ? readChatDraft(user.id, ch.id) : "");
       setManagingChannels(false);
       if (fromMember) play("tap");
     },
-    [selectedChannel?.id, user, cancelEdit, play, setMessages],
+    [selectedChannel?.id, cancelEdit, play, beginRoom],
   );
 
   // Jump to a message in the main list (from the pinned panel). Closes the
@@ -1207,16 +1203,13 @@ function ChatWorkspace() {
     setJumpSignal(null);
     const found = await fetchMessagesAround(targetChannel.id, message.id);
     if (selectedIdRef.current !== targetChannel.id) return;
-    if (found) setJumpSignal(previous => ({ id: message.id, n: (previous?.n ?? 0) + 1 }));
+    if (found)
+      setJumpSignal((previous) => ({
+        id: message.id,
+        n: (previous?.n ?? 0) + 1,
+      }));
     else toast.error("Could not load that message");
   };
-
-  // A message draft survives channel switches, route changes, and accidental
-  // PWA closes without requiring any server-side schema or synchronization.
-  useEffect(() => {
-    if (!user || !selectedChannel) return;
-    writeChatDraft(user.id, selectedChannel.id, newMessage);
-  }, [newMessage, selectedChannel, user]);
 
   /* ═══ DB-SIDE SEARCH ═══ */
   useEffect(() => {
@@ -1276,22 +1269,35 @@ function ChatWorkspace() {
     searchAttempt,
   ]);
 
-  // Fast search from anywhere in Chat. Escape closes transient panels before
-  // it can bubble into browser/PWA chrome.
+  const openSearch = useCallback(() => {
+    const room = selectedChannel ?? defaultChatChannel(channels);
+    if (!room || settingsChannel || showMobileActions) return;
+    if (managingChannels) {
+      selectChannel(room, false);
+      setSearchScope("all");
+    }
+    setShowPinned(false);
+    setShowMembers(false);
+    setShowSearch(true);
+    conversationRef.current
+      ?.querySelector<HTMLInputElement>('input[type="search"]')
+      ?.focus({ preventScroll: true });
+  }, [
+    channels,
+    selectedChannel,
+    selectChannel,
+    managingChannels,
+    settingsChannel,
+    showMobileActions,
+  ]);
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        const room = selectedChannel ?? defaultChatChannel(channels);
-        if (!room || event.repeat || settingsChannel || showMobileActions)
-          return;
+        if (event.repeat || settingsChannel || showMobileActions) return;
         event.preventDefault();
-        if (managingChannels) {
-          selectChannel(room, false);
-          setSearchScope("all");
-        }
-        setShowPinned(false);
-        setShowMembers(false);
-        setShowSearch(true);
+        openSearch();
       } else if (
         event.key === "Escape" &&
         (showSearch || showPinned || showMembers)
@@ -1307,10 +1313,7 @@ function ChatWorkspace() {
     showMembers,
     showPinned,
     showSearch,
-    channels,
-    selectedChannel,
-    selectChannel,
-    managingChannels,
+    openSearch,
     showMobileActions,
     settingsChannel,
   ]);
@@ -1394,10 +1397,15 @@ function ChatWorkspace() {
           )}
         </div>
       ) : (
-        <div className="chat-conversation flex flex-col flex-1 min-w-0">
+        <div
+          ref={conversationRef}
+          className="chat-conversation flex flex-col flex-1 min-w-0"
+        >
           <ConversationHeader
             room={selectedChannel}
             clubName={club?.name}
+            typingUsers={typingUsers}
+            onSearchShortcut={openSearch}
             searchOpen={showSearch}
             pinsOpen={showPinned}
             membersOpen={showMembers}
@@ -1607,56 +1615,10 @@ function ChatWorkspace() {
                       lastReadAt={lastReadAt}
                     />
                   )}
-                  <div className="chat-composer-dock flex-shrink-0 z-10">
-                    <AnimatePresence>
-                      {typingUsers.length > 0 && (
-                        <motion.div
-                          initial={{ opacity: 0, y: 4 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: 4 }}
-                          transition={{ duration: 0.15 }}
-                          className="px-4 sm:px-5 pt-1.5 pb-0 flex items-center gap-1.5"
-                        >
-                          <div className="flex gap-[3px] items-center">
-                            {[0, 1, 2].map((i) => (
-                              <motion.span
-                                key={i}
-                                className="w-1.5 h-1.5 rounded-full bg-muted-foreground/50 block"
-                                animate={{ y: [0, -4, 0] }}
-                                transition={{
-                                  duration: 0.6,
-                                  repeat: Infinity,
-                                  delay: i * 0.15,
-                                  ease: "easeInOut",
-                                }}
-                              />
-                            ))}
-                          </div>
-                          {/* Discord-style typing line: bold the names,
-                              italicise the verb, end with an ellipsis so the
-                              animation reads as in-progress speech. */}
-                          <span className="text-[10px] text-muted-foreground/65 font-medium italic">
-                            {typingUsers.length === 1 ? (
-                              <>
-                                <span className="font-bold not-italic text-foreground/80">
-                                  {typingUsers[0]}
-                                </span>{" "}
-                                is typing…
-                              </>
-                            ) : typingUsers.length <= 3 ? (
-                              <>
-                                <span className="font-bold not-italic text-foreground/80">
-                                  {typingUsers.join(", ")}
-                                </span>{" "}
-                                are typing…
-                              </>
-                            ) : (
-                              <>Several people are typing…</>
-                            )}
-                          </span>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
+                  <div
+                    key={`composer-${selectedChannel.id}`}
+                    className="chat-composer-dock flex-shrink-0 z-10"
+                  >
                     {/* Inline-reply bar */}
                     <AnimatePresence>
                       {replyingTo && canPost && (
@@ -1689,78 +1651,56 @@ function ChatWorkspace() {
                         </motion.div>
                       )}
                     </AnimatePresence>
-                    <AnimatePresence initial={false} mode="wait">
-                      {canPost ? (
-                        <motion.div
-                          key="composer"
-                          initial={{ opacity: 0, y: 6 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: 6 }}
-                          transition={{
-                            duration: 0.16,
-                            ease: [0.22, 1, 0.36, 1],
-                          }}
-                        >
-                          <MessageComposer
-                            key={selectedChannel.id}
-                            ref={composerRef}
-                            value={newMessage}
-                            onChange={setNewMessage}
-                            onSend={handleSend}
-                            onTyping={broadcastTyping}
-                            disabled={sending}
-                            attachmentDraft={
-                              attachmentDrafts[selectedChannel?.id || ""] || {
-                                images: [],
-                                files: [],
-                              }
-                            }
-                            onAttachmentDraftChange={(update) => {
-                              const id = selectedChannel?.id || "";
-                              setAttachmentDrafts((previous) => ({
-                                ...previous,
-                                [id]: update(
-                                  previous[id] || { images: [], files: [] },
-                                ),
-                              }));
-                            }}
-                            placeholder={
-                              isAnnouncement
-                                ? `Post an announcement to #${selectedChannel?.name || ""}`
-                                : `Message #${selectedChannel?.name || ""}`
-                            }
-                            members={members}
-                            userId={user?.id}
-                          />
-                        </motion.div>
-                      ) : (
-                        <motion.div
-                          key="locked"
-                          role="status"
-                          aria-live="polite"
-                          initial={{ opacity: 0, y: 6 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: 6 }}
-                          transition={{
-                            duration: 0.16,
-                            ease: [0.22, 1, 0.36, 1],
-                          }}
-                          className="flex items-center gap-2 px-4 py-3 text-[12px] font-semibold text-muted-foreground/80"
-                          style={{
-                            background: "hsl(var(--muted) / 0.3)",
-                            borderTop: "1px solid hsl(var(--border) / 0.2)",
-                            paddingBottom:
-                              "calc(0.75rem + env(safe-area-inset-bottom, 0px))",
-                          }}
-                        >
-                          <Lock
-                            className="w-3.5 h-3.5 text-muted-foreground/60 flex-shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span>{lockedReason}</span>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
+                    {canPost && roomDraft ? (
+                      <RoomComposer
+                        ref={composerRef}
+                        draft={roomDraft}
+                        onStopTyping={stopTyping}
+                        onSend={handleSend}
+                        onTyping={broadcastTyping}
+                        disabled={sending}
+                        attachmentDraft={
+                          attachmentDrafts[selectedChannel?.id || ""] || {
+                            images: [],
+                            files: [],
+                          }
+                        }
+                        onAttachmentDraftChange={(update) => {
+                          const id = selectedChannel?.id || "";
+                          setAttachmentDrafts((previous) => ({
+                            ...previous,
+                            [id]: update(
+                              previous[id] || { images: [], files: [] },
+                            ),
+                          }));
+                        }}
+                        placeholder={
+                          isAnnouncement
+                            ? `Post an announcement to #${selectedChannel?.name || ""}`
+                            : `Message #${selectedChannel?.name || ""}`
+                        }
+                        members={members}
+                        userId={user?.id}
+                      />
+                    ) : (
+                      <div
+                        role="status"
+                        aria-live="polite"
+                        className="flex items-center gap-2 px-4 py-3 text-[12px] font-semibold text-muted-foreground/80"
+                        style={{
+                          background: "hsl(var(--muted) / 0.3)",
+                          borderTop: "1px solid hsl(var(--border) / 0.2)",
+                          paddingBottom:
+                            "calc(0.75rem + env(safe-area-inset-bottom, 0px))",
+                        }}
+                      >
+                        <Lock
+                          className="w-3.5 h-3.5 text-muted-foreground/60 flex-shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>{lockedReason}</span>
+                      </div>
+                    )}
                   </div>
                 </>
               )}

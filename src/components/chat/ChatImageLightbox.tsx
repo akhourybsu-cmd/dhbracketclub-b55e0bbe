@@ -1,159 +1,72 @@
-import { useEffect, useState, useCallback } from 'react';
-import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, ChevronLeft, ChevronRight, ExternalLink, Loader2 } from 'lucide-react';
-import { resolveAttachmentUrl } from '@/lib/chatAttachments';
+import { useRef, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { ChevronLeft, ChevronRight, ExternalLink, ImageOff, Loader2, RotateCw, X } from "lucide-react";
+import { attachmentDisplayName } from "@/lib/chatAttachments";
+import { useAttachmentSource } from "./useAttachmentSource";
+import "./chat-media.css";
 
 interface Props {
   urls: string[];
-  /** Index of the image the user tapped. */
   index: number;
+  trigger: HTMLElement;
   onClose: () => void;
 }
 
-/**
- * Fullscreen image viewer for chat attachments. Resolves signed URLs on demand
- * (reusing the shared cache the thumbnails already warmed), supports swipe on
- * touch, arrow buttons + arrow keys on desktop, Esc to close, and tap-backdrop
- * to dismiss. Portaled to <body> so it escapes any transformed ancestor.
- */
-export function ChatImageLightbox({ urls, index, onClose }: Props) {
-  const [current, setCurrent] = useState(index);
-  const [resolved, setResolved] = useState<Record<number, string | null>>({});
-  const total = urls.length;
+export function ChatImageLightbox({ urls, index, trigger, onClose }: Props) {
+  const [page, setPage] = useState(index);
+  const current = Math.min(page, urls.length - 1);
+  const url = urls[current];
+  const source = useAttachmentSource(url);
+  const [broken, setBroken] = useState<string | null>(null);
+  const decodeKey = `${url}:${source.revision}`;
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const label = attachmentDisplayName(url) || `Shared image ${current + 1} of ${urls.length}`;
+  const go = (delta: number) => setPage((current + delta + urls.length) % urls.length);
 
-  useEffect(() => setCurrent(index), [index]);
-
-  const go = useCallback((dir: number) => {
-    setCurrent(c => (c + dir + total) % total);
-  }, [total]);
-
-  // Resolve the current image + its neighbors so swiping is instant.
-  useEffect(() => {
-    let cancelled = false;
-    const want = [current, (current + 1) % total, (current - 1 + total) % total];
-    for (const i of want) {
-      if (i in resolved) continue;
-      resolveAttachmentUrl(urls[i]).then(u => {
-        if (!cancelled) setResolved(prev => (i in prev ? prev : { ...prev, [i]: u }));
-      });
-    }
-    return () => { cancelled = true; };
-  }, [current, total, urls, resolved]);
-
-  // Keyboard nav + scroll lock while open.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-      else if (e.key === 'ArrowRight' && total > 1) go(1);
-      else if (e.key === 'ArrowLeft' && total > 1) go(-1);
-    };
-    window.addEventListener('keydown', onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [go, onClose, total]);
-
-  const currentUrl = resolved[current];
-  const isLoading = !(current in resolved);
-
-  const node = (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      className="fixed inset-0 z-[100] bg-black/92 backdrop-blur-sm flex items-center justify-center"
-      onClick={onClose}
-      style={{
-        paddingTop: 'env(safe-area-inset-top, 0px)',
-        paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-        paddingLeft: 'env(safe-area-inset-left, 0px)',
-        paddingRight: 'env(safe-area-inset-right, 0px)',
-      }}
-    >
-      <button
-        onClick={onClose}
-        className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center z-10"
-        aria-label="Close"
-      >
-        <X className="w-5 h-5" />
-      </button>
-
-      {currentUrl && (
-        <a
-          href={currentUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={e => e.stopPropagation()}
-          className="absolute top-4 right-16 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center z-10"
-          aria-label="Open full image in a new tab"
-        >
-          <ExternalLink className="w-[18px] h-[18px]" />
-        </a>
-      )}
-
-      {total > 1 && (
-        <div className="absolute top-5 left-1/2 -translate-x-1/2 text-[12px] font-semibold text-white/80 tabular-nums z-10">
-          {current + 1} / {total}
-        </div>
-      )}
-
-      {total > 1 && (
-        <>
-          <button
-            onClick={e => { e.stopPropagation(); go(-1); }}
-            className="hidden sm:flex absolute left-4 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white items-center justify-center z-10"
-            aria-label="Previous image"
-          >
-            <ChevronLeft className="w-6 h-6" />
-          </button>
-          <button
-            onClick={e => { e.stopPropagation(); go(1); }}
-            className="hidden sm:flex absolute right-4 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white items-center justify-center z-10"
-            aria-label="Next image"
-          >
-            <ChevronRight className="w-6 h-6" />
-          </button>
-        </>
-      )}
-
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={current}
-          className="flex items-center justify-center max-w-[92vw] max-h-[86vh]"
-          style={{ maxWidth: '92dvw', maxHeight: '86dvh' }}
-          drag={total > 1 ? 'x' : false}
-          dragConstraints={{ left: 0, right: 0 }}
-          dragElastic={0.2}
-          onDragEnd={(_, info) => {
-            if (info.offset.x < -80) go(1);
-            else if (info.offset.x > 80) go(-1);
-          }}
-          onClick={e => e.stopPropagation()}
-          initial={{ opacity: 0, scale: 0.98 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.98 }}
-          transition={{ duration: 0.14 }}
-        >
-          {currentUrl ? (
-            <img
-              src={currentUrl}
-              alt=""
-              className="max-w-[92vw] max-h-[86vh] object-contain rounded-lg select-none"
-              style={{ maxWidth: '92dvw', maxHeight: '86dvh' }}
-              draggable={false}
-            />
-          ) : isLoading ? (
-            <Loader2 className="w-6 h-6 animate-spin text-white/70" />
-          ) : (
-            <span className="text-white/60 text-sm">Image unavailable</span>
+  return (
+    <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="chat-gallery-overlay" />
+        <Dialog.Content className="chat-gallery" aria-describedby={undefined}
+          onCloseAutoFocus={event => { event.preventDefault(); trigger.focus({ preventScroll: true }); }}
+          onKeyDown={event => {
+            if (urls.length < 2) return;
+            if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+              event.preventDefault();
+              go(event.key === "ArrowRight" ? 1 : -1);
+            }
+          }}>
+          <Dialog.Title className="sr-only">Image viewer</Dialog.Title>
+          <header className="chat-gallery-head">
+            <Dialog.Close aria-label="Close image viewer"><X /></Dialog.Close>
+            <span aria-live="polite" aria-atomic="true">{current + 1} / {urls.length}</span>
+            {source.src && <a href={source.src} target="_blank" rel="noopener noreferrer" aria-label="Open original image in a new tab"><ExternalLink /></a>}
+          </header>
+          <div className="chat-gallery-stage"
+            onClick={event => { if (event.target === event.currentTarget) onClose(); }}
+            onTouchStart={event => { const touch = event.touches[0]; start.current = event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null; }}
+            onTouchCancel={() => { start.current = null; }}
+            onTouchEnd={event => {
+              const origin = start.current;
+              start.current = null;
+              if (!origin || urls.length < 2 || !event.changedTouches.length) return;
+              const dx = event.changedTouches[0].clientX - origin.x;
+              if (Math.abs(dx) >= 60 && Math.abs(dx) > 1.5 * Math.abs(event.changedTouches[0].clientY - origin.y)) go(dx < 0 ? 1 : -1);
+            }}>
+            {source.failed || broken === decodeKey ? (
+              <button type="button" className="chat-media-fallback" onClick={source.retry}><ImageOff /> Image unavailable <span><RotateCw /> Retry</span></button>
+            ) : source.src ? (
+              <img key={decodeKey} src={source.src} alt={label} draggable={false} onError={() => setBroken(decodeKey)} />
+            ) : <span role="status"><Loader2 className="motion-safe:animate-spin" /><span className="sr-only">Loading image</span></span>}
+          </div>
+          {urls.length > 1 && (
+            <footer className="chat-gallery-nav">
+              <button type="button" onClick={() => go(-1)} aria-label="Previous image"><ChevronLeft /></button>
+              <button type="button" onClick={() => go(1)} aria-label="Next image"><ChevronRight /></button>
+            </footer>
           )}
-        </motion.div>
-      </AnimatePresence>
-    </motion.div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
-
-  return createPortal(node, document.body);
 }

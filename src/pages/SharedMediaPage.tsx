@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { Link2, Image as ImageIcon, Play, Music, Globe, ExternalLink, Loader2, Filter, Trash2, ChevronDown } from 'lucide-react';
 import { format } from 'date-fns';
 import { UserAvatar } from '@/components/chat/UserAvatar';
+import { ChatAttachmentScope } from '@/components/chat/ChatAttachmentScope';
 import { ChatAttachmentImage } from '@/components/chat/ChatAttachmentImage';
 import { toast } from 'sonner';
 import {
@@ -50,6 +51,10 @@ const TYPE_TABS: { value: MediaType; label: string; icon: React.ElementType }[] 
 const PAGE_SIZE = 30;
 
 export default function SharedMediaPage() {
+  return <ChatAttachmentScope><SharedMedia /></ChatAttachmentScope>;
+}
+
+function SharedMedia() {
   const { user } = useAuth();
   const { club, isClubAdmin } = useClub();
   const [items, setItems] = useState<MediaItem[]>([]);

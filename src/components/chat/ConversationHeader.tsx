@@ -1,4 +1,11 @@
-import { useMemo, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import * as ChannelMenu from "@radix-ui/react-dropdown-menu";
 import {
   BellOff,
@@ -28,6 +35,7 @@ import "./conversationSwitcher.css";
 interface ConversationHeaderProps {
   room: Channel;
   clubName?: string;
+  typingUsers?: string[];
   searchOpen: boolean;
   pinsOpen: boolean;
   membersOpen: boolean;
@@ -38,6 +46,7 @@ interface ConversationHeaderProps {
   onSelectChannel: (channel: Channel) => void;
   onManageChannels?: () => void;
   onSearch: () => void;
+  onSearchShortcut: () => void;
   onPins: () => void;
   onMembers: () => void;
   onMedia?: () => void;
@@ -112,6 +121,7 @@ function RoomChoice({
 export function ConversationHeader({
   room,
   clubName,
+  typingUsers = [],
   searchOpen,
   pinsOpen,
   membersOpen,
@@ -122,6 +132,7 @@ export function ConversationHeader({
   onSelectChannel,
   onManageChannels,
   onSearch,
+  onSearchShortcut,
   onPins,
   onMembers,
   onMedia,
@@ -130,9 +141,34 @@ export function ConversationHeader({
 }: ConversationHeaderProps) {
   const { setOpen: setNavOpen } = useNavDrawer();
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const openedWithKeyboard = useRef(false);
+  const cancelReveal = useRef(false);
+  const searchAfterClose = useRef(false);
+  const attentionDescription = useId();
+  const unreadElsewhere = useMemo(
+    () =>
+      channels.reduce((count, channel) => {
+        if (
+          channel.id === room.id ||
+          channel.archived_at ||
+          channel.notificationMode === "muted"
+        )
+          return count;
+        return count + (channelMeta.get(channel.id)?.unread ? 1 : 0);
+      }, 0),
+    [channels, channelMeta, room.id],
+  );
   const { label } = getChannelTypeMeta(room.channel_type);
   const subtitle =
     room.description || (room.channel_type === "general" ? clubName : label);
+  let typingStatus = "";
+  if (typingUsers.length === 1) typingStatus = `${typingUsers[0]} is typing…`;
+  else if (typingUsers.length === 2)
+    typingStatus = `${typingUsers[0]} and ${typingUsers[1]} are typing…`;
+  else if (typingUsers.length > 2)
+    typingStatus = `${typingUsers.length} people are typing…`;
+  const subline = typingStatus || subtitle;
   const groups = useMemo(() => {
     if (!switcherOpen) return [];
     const groups = categories.map((category) => ({
@@ -161,6 +197,30 @@ export function ConversationHeader({
     return visible;
   }, [switcherOpen, categories, channels]);
 
+  useEffect(() => {
+    if (!switcherOpen) return;
+    cancelReveal.current = false;
+    // Radix portals and positions the list after the trigger opens.
+    const frame = requestAnimationFrame(() => {
+      if (cancelReveal.current) return;
+      const menu = menuRef.current;
+      const current = menu?.querySelector<HTMLElement>(
+        '[role="menuitemradio"][aria-checked="true"]',
+      );
+      if (!menu || !current) return;
+      if (openedWithKeyboard.current) current.focus({ preventScroll: true });
+      const bounds = menu.getBoundingClientRect();
+      const item = current.getBoundingClientRect();
+      // Scroll this popup alone. During keyboard or touch use the conversation
+      // beneath it must retain its position in the timeline.
+      if (item.bottom > bounds.bottom || item.top < bounds.top) {
+        menu.scrollTop +=
+          item.top - bounds.top - (menu.clientHeight - item.height) / 2;
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [switcherOpen]);
+
   return (
     <header className="chat-conversation-header">
       <MobileIconButton
@@ -175,6 +235,17 @@ export function ConversationHeader({
           <ChannelMenu.Trigger
             className="chat-switch-trigger"
             aria-label={`Switch channel, current channel ${room.name}`}
+            aria-describedby={
+              unreadElsewhere ? attentionDescription : undefined
+            }
+            title={room.name}
+            onKeyDown={(event) => {
+              if (["ArrowDown", "Enter", " "].includes(event.key))
+                openedWithKeyboard.current = true;
+            }}
+            onPointerDown={() => {
+              openedWithKeyboard.current = false;
+            }}
           >
             <ChannelMark channel={room} />
             <span className="chat-switch-identity">
@@ -184,20 +255,70 @@ export function ConversationHeader({
                   <BellOff size={13} aria-label="Channel muted" />
                 )}
               </span>
-              {subtitle && (
-                <span className="chat-switch-subtitle">{subtitle}</span>
-              )}
+              <span
+                className="chat-switch-subtitle"
+                data-typing={!!typingStatus}
+                title={subline}
+              >
+                {typingStatus && (
+                  <span
+                    className="chat-switch-typing-mark"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{subline}</span>
+              </span>
             </span>
-            <ChevronDown
-              size={15}
-              className="chat-switch-chevron"
+            <span
+              className="chat-switch-affordance"
+              data-unread={unreadElsewhere > 0}
               aria-hidden="true"
-            />
+            >
+              <ChevronDown size={15} className="chat-switch-chevron" />
+            </span>
           </ChannelMenu.Trigger>
         </h2>
+        <span
+          className="sr-only"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {typingStatus}
+        </span>
+        {unreadElsewhere > 0 && (
+          <span id={attentionDescription} className="sr-only">
+            {unreadElsewhere} other{" "}
+            {unreadElsewhere === 1 ? "channel has" : "channels have"} unread
+            messages.
+          </span>
+        )}
         <ChannelMenu.Portal>
           <ChannelMenu.Content
+            ref={menuRef}
             className="chat-switch-menu"
+            onPointerDown={() => {
+              cancelReveal.current = true;
+            }}
+            onEscapeKeyDown={(event) => event.stopPropagation()}
+            onKeyDown={(event) => {
+              cancelReveal.current = true;
+              if (
+                !(event.ctrlKey || event.metaKey) ||
+                event.key.toLowerCase() !== "k"
+              )
+                return;
+              event.preventDefault();
+              event.stopPropagation();
+              searchAfterClose.current = true;
+              setSwitcherOpen(false);
+            }}
+            onCloseAutoFocus={(event) => {
+              if (!searchAfterClose.current) return;
+              event.preventDefault();
+              searchAfterClose.current = false;
+              onSearchShortcut();
+            }}
             aria-labelledby={undefined}
             aria-label="Switch channel"
             align="start"

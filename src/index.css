@@ -399,6 +399,21 @@
 
   .chat-viewport[data-keyboard-open='true'] {
     --chat-composer-safe-bottom: 0px;
+    padding-top: var(--chat-visible-top, 0px);
+  }
+
+  html.chat-viewport-active .chat-keyboard-sheet {
+    padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+    padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+  }
+
+  html.chat-keyboard-open .chat-keyboard-sheet {
+    left: var(--chat-visible-left, 0px);
+    right: var(--chat-hidden-right, 0px);
+    width: auto;
+    bottom: var(--chat-keyboard-inset, 0px);
+    max-height: var(--chat-visible-height, 82dvh);
+    padding-bottom: 0.75rem;
   }
 
   html.chat-bottom-nav-visible .chat-viewport {
@@ -423,7 +438,7 @@
     word-break: break-word;
   }
 
-  @media (max-width: 639px) {
+  @media (max-width: 639px), (pointer: coarse) {
     /* iOS zooms focused controls below 16px, which changes the visual
      * viewport mid-composition and makes chat appear to jump/overlap. */
     .chat-mobile-input {

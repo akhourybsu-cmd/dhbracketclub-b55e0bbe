@@ -16,6 +16,11 @@
 }
 .chat-compose-bar .chat-composer-textarea {
   field-sizing: content;
+  min-height: 44px;
+  max-height: 120px;
+  line-height: 1.4;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
   display: block;
   border: none;
   padding: 11px 5px;
@@ -24,7 +29,11 @@
   font-size: 16px;
   caret-color: hsl(var(--primary));
 }
-.chat-compose-bar .chat-composer-textarea.chat-compose-compact { padding-block: 8px; }
+.chat-compose-bar .chat-composer-textarea.chat-compose-compact {
+  min-height: 36px;
+  max-height: 96px;
+  padding-block: 8px;
+}
 .chat-compose-control,
 .chat-composer .chat-compose-bar .chat-send-button.chat-compose-submit {
   position: relative;
@@ -158,4 +167,33 @@
   max-width: min(100%, calc(100vw - 40px));
   border: none;
   box-shadow: none;
+}
+
+.chat-attachment-status:not(:empty) {
+  padding: 2px 6px 6px;
+  color: hsl(var(--foreground));
+  font-size: .75rem;
+  line-height: 1.35;
+}
+.chat-attachment-failed {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 2px;
+  text-align: center;
+  color: white;
+  background: rgb(23 21 25 / .9);
+  font-size: 10px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.chat-image-draft-fallback {
+  height: 100%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  color: hsl(var(--muted-foreground));
+  font-size: 10px;
+  font-weight: 650;
 }

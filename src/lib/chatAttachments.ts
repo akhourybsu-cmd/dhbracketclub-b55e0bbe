@@ -8,14 +8,14 @@
  * Legacy messages keep using the original Supabase public URL untouched.
  */
 import { supabase } from '@/integrations/supabase/client';
+import { QUERY_TIMEOUT_MS, withTimeout } from '@/lib/asyncGuards';
 
 export const PRIVATE_BUCKET = 'chat-attachments-private';
 export const PRIVATE_URL_PREFIX = `lovable-private://${PRIVATE_BUCKET}/`;
 const SIGNED_URL_TTL_SECONDS = 60 * 60; // 1 hour
 const REFRESH_BEFORE_MS = 5 * 60 * 1000; // refresh when within 5 min of expiry
 
-type CacheEntry = { url: string; expiresAt: number; inflight?: Promise<string | null> };
-const cache = new Map<string, CacheEntry>();
+const MAX_SIGNED_URLS = 192;
 
 // Attachment extensions that are images (rendered inline as <img>). Anything
 // else stored under the private bucket is a file attachment (rendered as a
@@ -61,48 +61,58 @@ export function attachmentDisplayName(url: string): string | null {
   try { return decodeURIComponent(url.slice(i + 3)); } catch { return null; }
 }
 
-/**
- * Resolve a chat attachment URL for rendering.
- *  - Legacy public URLs → returned unchanged.
- *  - Private sentinel URLs → resolved to a short-lived signed URL (cached).
- *  - Returns null if signing fails (caller can show error/retry state).
- */
-export async function resolveAttachmentUrl(url: string): Promise<string | null> {
-  if (!isPrivateAttachmentUrl(url)) return url;
-  const path = pathFromPrivateUrl(url);
-  if (!path) return null;
-
-  const now = Date.now();
-  const cached = cache.get(path);
-  if (cached && cached.expiresAt - now > REFRESH_BEFORE_MS) {
-    return cached.url;
-  }
-  if (cached?.inflight) return cached.inflight;
-
-  const inflight = (async () => {
-    const { data, error } = await supabase.storage
-      .from(PRIVATE_BUCKET)
-      .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
-    if (error || !data?.signedUrl) {
-      cache.delete(path);
-      return null;
-    }
-    cache.set(path, {
-      url: data.signedUrl,
-      expiresAt: Date.now() + SIGNED_URL_TTL_SECONDS * 1000,
-    });
-    return data.signedUrl;
-  })();
-
-  cache.set(path, { url: cached?.url ?? '', expiresAt: cached?.expiresAt ?? 0, inflight });
-  const result = await inflight;
-  const entry = cache.get(path);
-  if (entry) delete entry.inflight;
-  return result;
+export interface ChatAttachmentAccess {
+  resolve(url: string): Promise<string | null>;
+  invalidate(url: string): void;
 }
 
-/** Force-invalidate a cached signed URL (e.g. after a 403 from CDN). */
-export function invalidateAttachmentUrl(url: string) {
-  const path = pathFromPrivateUrl(url);
-  if (path) cache.delete(path);
+export const publicAttachmentAccess: ChatAttachmentAccess = {
+  resolve: async url => isPrivateAttachmentUrl(url) ? null : url,
+  invalidate: () => {},
+};
+
+// One cache per mounted member/club/role. Thumbnails, the gallery and file
+// links share pending signatures without retaining them across a session change.
+export function createChatAttachmentAccess(): ChatAttachmentAccess {
+  const signed = new Map<string, { url: string; expiresAt: number }>();
+  const pending = new Map<string, Promise<string | null>>();
+  return {
+    async resolve(url) {
+      if (!isPrivateAttachmentUrl(url)) return url;
+      const path = pathFromPrivateUrl(url);
+      if (!path) return null;
+      const cached = signed.get(path);
+      if (cached && cached.expiresAt - Date.now() > REFRESH_BEFORE_MS) return cached.url;
+      const inflight = pending.get(path);
+      if (inflight) return inflight;
+      signed.delete(path);
+      const request: Promise<string | null> = Promise.resolve()
+        .then(() => withTimeout(
+          supabase.storage.from(PRIVATE_BUCKET).createSignedUrl(path, SIGNED_URL_TTL_SECONDS),
+          QUERY_TIMEOUT_MS,
+          'Load chat attachment',
+        ))
+        .then(({ data, error }) => {
+          if (pending.get(path) !== request || error || !data?.signedUrl) return null;
+          if (signed.size >= MAX_SIGNED_URLS) {
+            const oldest = signed.keys().next().value;
+            if (oldest !== undefined) signed.delete(oldest);
+          }
+          signed.set(path, { url: data.signedUrl, expiresAt: Date.now() + SIGNED_URL_TTL_SECONDS * 1000 });
+          return data.signedUrl;
+        })
+        .catch(() => null)
+        .finally(() => {
+          if (pending.get(path) === request) pending.delete(path);
+        });
+      pending.set(path, request);
+      return request;
+    },
+    invalidate(url) {
+      const path = pathFromPrivateUrl(url);
+      if (!path) return;
+      signed.delete(path);
+      pending.delete(path);
+    },
+  };
 }

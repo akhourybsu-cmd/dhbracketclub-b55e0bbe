@@ -21,6 +21,7 @@ beforeEach(() => {
   qa.failTables = [];
   qa.delayMessages = 0;
   qa.beforeQuoteRead = undefined;
+  qa.beforeTimelineRead = undefined;
   qa.queries = [];
   qa.tables.messages = Array.from({ length: 60 }, (_, n) =>
     row(String(n).padStart(3, "0")),
@@ -118,6 +119,40 @@ describe("saved chat windows", () => {
     expect(result.current.messages[0].id).toBe("006");
     expect(result.current.messages[49].id).toBe("055");
   });
+  it("uses the caller's fallback for a missing or unavailable target in the current window", async () => {
+    const { result } = renderHook(() => useChatMessages("member", "general"));
+    const fallback = vi.fn(() => result.current.fetchMessages("general"));
+    await act(async () => {
+      expect(await result.current.fetchMessagesAround("general", "not-in-room", fallback)).toBe(true);
+    });
+    expect(fallback).toHaveBeenCalledOnce();
+    expect(result.current.messages[0].id).toBe("010");
+
+    qa.failTables = ["messages"];
+    const offline = vi.fn().mockResolvedValue(false);
+    await act(async () => { expect(await result.current.fetchMessagesAround("general", "030", offline)).toBe(false); });
+    expect(offline).toHaveBeenCalledOnce();
+    expect(result.current.loading).toBe(false);
+  });
+
+  it("never falls back to latest over a newer jump within the same room", async () => {
+    const { result } = renderHook(() => useChatMessages("member", "general"));
+    const fallback = vi.fn(() => result.current.fetchMessages("general"));
+    let release!: () => void;
+    qa.beforeTimelineRead = () => new Promise<void>(resolve => { release = resolve; });
+    let pending: Promise<boolean>;
+    act(() => { pending = result.current.fetchMessagesAround("general", "no-longer-present", fallback); });
+    qa.beforeTimelineRead = undefined;
+    await act(() => result.current.fetchMessagesAround("general", "005"));
+    await act(async () => {
+      release();
+      expect(await pending).toBe(false);
+    });
+    expect(fallback).not.toHaveBeenCalled();
+    expect(result.current.hasNewer).toBe(true);
+    expect(result.current.messages[0].id).toBe("000");
+  });
+
   it("turns API errors into a retryable error and settles its loading state", async () => {
     qa.failTables = ["messages"];
     const { result } = renderHook(() => useChatMessages("member", "general"));
@@ -150,6 +185,103 @@ describe("saved chat windows", () => {
       "sports",
     ]);
   });
+  it("clears the old room and its errors on selection, before the destination request starts", async () => {
+    const selected = { current: "general" };
+    const { result } = renderHook(() => useChatMessages("member", undefined, selected));
+    await act(() => result.current.fetchMessagesAround("general", "021"));
+    expect(result.current.hasNewer).toBe(true);
+    qa.failTables = ["messages"];
+    await act(() => result.current.fetchMessages("general", result.current.messages[0]));
+    expect(result.current.olderError).toBeTruthy();
+    await act(() => result.current.fetchMessages("general"));
+    expect(result.current.error).toBeTruthy();
+    act(() => {
+      selected.current = "sports";
+      result.current.beginRoom();
+    });
+    expect(result.current).toMatchObject({
+      messages: [], error: null, olderError: null, hasMore: false, hasNewer: false,
+      loading: true, loadingMore: false,
+    });
+    const reads = qa.queries.length;
+    await act(() => result.current.fetchMessages("general"));
+    await act(() => result.current.fetchMessagesAround("general", "030"));
+    expect(qa.queries).toHaveLength(reads);
+    expect(result.current.loading).toBe(true);
+  });
+
+  it("a superseded older failure cannot clear the current history request or block a fresh one", async () => {
+    const { result } = renderHook(() => useChatMessages("member", "general"));
+    await act(() => result.current.fetchMessages("general"));
+    const gates: { resolve: () => void; reject: (error: Error) => void }[] = [];
+    qa.beforeTimelineRead = () => new Promise<void>((resolve, reject) => { gates.push({ resolve, reject }); });
+
+    act(() => result.current.loadOlderMessages("general"));
+    expect(result.current.loadingMore).toBe(true);
+    let full: Promise<boolean>;
+    act(() => { full = result.current.fetchMessages("general"); });
+    expect(result.current.loading).toBe(true);
+    expect(result.current.loadingMore).toBe(false);
+    act(() => result.current.loadOlderMessages("general"));
+    expect(gates).toHaveLength(2);
+    await act(async () => { gates[1].resolve(); await full; });
+    act(() => result.current.loadOlderMessages("general"));
+    expect(gates).toHaveLength(3);
+    await act(async () => gates[0].reject(new Error("Late history failure")));
+    expect(result.current.loadingMore).toBe(true);
+    expect(result.current.olderError).toBeNull();
+    act(() => result.current.loadOlderMessages("general"));
+    expect(gates).toHaveLength(3);
+    await act(async () => gates[2].resolve());
+    expect(result.current.messages).toHaveLength(60);
+    expect(result.current.loadingMore).toBe(false);
+    expect(result.current.hasMore).toBe(false);
+  });
+
+  it("drops delayed pages from the previous room when reconnecting to the selected one", async () => {
+    qa.tables.messages.push(row("sports-result", "sports"));
+    const { result, rerender } = renderHook(
+      ({ room }) => useChatMessages("member", room),
+      { initialProps: { room: "general" } },
+    );
+    await act(() => result.current.fetchMessages("general"));
+    let release!: () => void;
+    qa.beforeTimelineRead = (room) => room === "general"
+      ? new Promise<void>(resolve => { release = resolve; })
+      : Promise.resolve();
+    let old: Promise<boolean>;
+    act(() => { old = result.current.fetchMessages("general", result.current.messages[0]); });
+    rerender({ room: "sports" });
+    await act(() => result.current.fetchMessages("sports", undefined, true));
+    await act(async () => { release(); expect(await old).toBe(false); });
+    expect(result.current.messages.map(message => message.id)).toEqual(["sports-result"]);
+    expect(result.current).toMatchObject({ hasMore: false, loading: false, loadingMore: false, olderError: null });
+  });
+
+  it("ignores a late context lookup when the reader leaves and immediately returns to the same room", async () => {
+    const selected = { current: "general" };
+    const { result } = renderHook(() => useChatMessages("member", undefined, selected));
+    const release: (() => void)[] = [];
+    qa.beforeTimelineRead = () => new Promise<void>(resolve => { release.push(resolve); });
+    let old: Promise<boolean>, fresh: Promise<boolean>;
+    act(() => { old = result.current.fetchMessagesAround("general", "020"); });
+    act(() => {
+      selected.current = "sports";
+      result.current.beginRoom();
+      selected.current = "general";
+      result.current.beginRoom();
+      fresh = result.current.fetchMessages("general");
+    });
+    await act(async () => { release[0](); expect(await old).toBe(false); });
+    expect(release).toHaveLength(2);
+    expect(result.current.loading).toBe(true);
+    expect(result.current.error).toBeNull();
+    await act(async () => { release[1](); expect(await fresh).toBe(true); });
+    expect(result.current.messages[0].id).toBe("010");
+    expect(result.current.hasNewer).toBe(false);
+    expect(result.current.loading).toBe(false);
+  });
+
   it("keeps realtime arrivals during hydration and preserves history on reconnect", async () => {
     const { result } = renderHook(() => useChatMessages("member", "general"));
     qa.delayMessages = 10;

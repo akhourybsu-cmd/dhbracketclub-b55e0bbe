@@ -1,12 +1,14 @@
 import {
   useRef,
   useEffect,
+  useLayoutEffect,
   useCallback,
   useState,
   useId,
   forwardRef,
   useImperativeHandle,
 } from "react";
+import { flushSync } from "react-dom";
 import { chatToast as toast } from "@/lib/chatToast";
 import {
   ArrowUp,
@@ -33,12 +35,12 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   validateImageFile,
   validateAttachmentFile,
-  buildUserScopedPath,
   sanitizeUploadError,
   FILE_ACCEPT,
   mimeForExt,
 } from "@/lib/uploadValidation";
-import { buildPrivateAttachmentUrl } from "@/lib/chatAttachments";
+import { buildPrivateAttachmentUrl, PRIVATE_BUCKET } from "@/lib/chatAttachments";
+import { QUERY_TIMEOUT_MS, withTimeout } from "@/lib/asyncGuards";
 import { GifPicker } from "./GifPicker";
 import { EmojiPicker } from "./EmojiPicker";
 import { isGifProviderConfigured } from "@/lib/gifProvider";
@@ -60,24 +62,82 @@ export interface MessageComposerHandle {
   focus: () => void;
 }
 
-export interface PendingImage {
+interface StagedAttachment {
+  id: string;
   file: File;
-  previewUrl: string;
-  uploadedUrl?: string;
-}
-
-export interface PendingFile {
-  file: File;
-  name: string;
   ext: string;
   uploadedUrl?: string;
+  failed?: boolean;
 }
+
+export interface PendingImage extends StagedAttachment {
+  previewUrl: string;
+  releasePreview: () => void;
+}
+
+export interface PendingFile extends StagedAttachment {
+  name: string;
+}
+
 export interface AttachmentDraft {
   images: PendingImage[];
   files: PendingFile[];
+  transfer?: "uploading" | "sending";
+  postFailed?: boolean;
 }
 
 const MAX_ATTACHMENTS = 4;
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+// A 10 MB file can take over a minute on a phone.
+const UPLOAD_TIMEOUT_MS = 120_000;
+
+function imagePreview(item: StagedAttachment): PendingImage {
+  const previewUrl = URL.createObjectURL(item.file);
+  let released = false;
+  return {
+    ...item,
+    previewUrl,
+    releasePreview() {
+      if (!released) URL.revokeObjectURL(previewUrl);
+      released = true;
+    },
+  };
+}
+
+function ImageDraftPreview({ image }: { image: PendingImage }) {
+  const [unavailable, setUnavailable] = useState(false);
+  const name = image.file.name || "Attached image";
+  if (unavailable) {
+    return <div role="img" aria-label={`${name}, preview unavailable`} className="chat-image-draft-fallback">
+      <Image size={19} aria-hidden="true" />
+      <span>{image.ext.toUpperCase()}</span>
+    </div>;
+  }
+  return <img src={image.previewUrl} alt={name} className="size-full object-cover"
+    onError={() => setUnavailable(true)} />;
+}
+
+async function uploadAttachment(item: PendingFile | PendingImage, userId: string) {
+  if (item.uploadedUrl) return item.uploadedUrl;
+  const path = `${userId}/${item.id}.${item.ext}`;
+  const bucket = supabase.storage.from(PRIVATE_BUCKET);
+  const needsMime = "previewUrl" in item || !item.file.type || item.file.type === "application/octet-stream";
+  const type = needsMime ? mimeForExt(item.ext) : item.file.type;
+  // Storage sends a multipart Blob. Its own MIME determines the stored
+  // content type even when upload({ contentType }) supplies a fallback.
+  const body = type && type !== item.file.type ? item.file.slice(0, item.file.size, type) : item.file;
+  const { error } = await withTimeout(bucket.upload(path, body, {
+    cacheControl: "3600", upsert: false, contentType: type,
+  }), UPLOAD_TIMEOUT_MS, "Chat attachment upload");
+  if (error) {
+    if (!item.failed) throw error;
+    // A previous upload can commit before its acknowledgement is lost.
+    // Verify our unique original object before attaching it on retry.
+    const { data } = await withTimeout(bucket.info(path), QUERY_TIMEOUT_MS, "Verify attachment");
+    if ((data?.size ?? data?.metadata?.size) !== item.file.size) throw error;
+  }
+  return buildPrivateAttachmentUrl(path, "name" in item ? item.name : undefined);
+}
 
 const FORMAT_ACTIONS = [
   {
@@ -129,6 +189,7 @@ interface MessageComposerProps {
   onChange: (value: string) => void;
   onSend: (imageUrls?: string[]) => boolean | void | Promise<boolean | void>;
   onTyping?: () => void;
+  onStopTyping?: () => void;
   disabled?: boolean;
   placeholder?: string;
   compact?: boolean;
@@ -151,6 +212,7 @@ export const MessageComposer = forwardRef<
       onChange,
       onSend,
       onTyping,
+      onStopTyping,
       disabled,
       placeholder,
       compact,
@@ -171,6 +233,9 @@ export const MessageComposer = forwardRef<
     const docInputRef = useRef<HTMLInputElement>(null);
     const dragDepth = useRef(0);
 
+    const [inputFocused, setInputFocused] = useState(false);
+    const [composing, setComposing] = useState(false);
+    const compositionEndedAt = useRef(-Infinity);
     const [mentionQuery, setMentionQuery] = useState<string | null>(null);
     const [mentionIndex, setMentionIndex] = useState(0);
     const [mentionStart, setMentionStart] = useState(0);
@@ -188,21 +253,10 @@ export const MessageComposer = forwardRef<
     const pendingImages = draft.images,
       pendingFiles = draft.files;
     const updateDraft = onAttachmentDraftChange || setLocalDraft;
-    const setPendingImages = (
-      update: PendingImage[] | ((previous: PendingImage[]) => PendingImage[]),
-    ) =>
-      updateDraft((previous) => ({
-        ...previous,
-        images: typeof update === "function" ? update(previous.images) : update,
-      }));
-    const setPendingFiles = (
-      update: PendingFile[] | ((previous: PendingFile[]) => PendingFile[]),
-    ) =>
-      updateDraft((previous) => ({
-        ...previous,
-        files: typeof update === "function" ? update(previous.files) : update,
-      }));
-    const [uploading, setUploading] = useState(false);
+    const attachmentBusy = Boolean(draft.transfer);
+    const stagedCount = pendingImages.length + pendingFiles.length;
+    const readyCount = [...pendingImages, ...pendingFiles].filter(item => item.uploadedUrl).length;
+    const failedCount = [...pendingImages, ...pendingFiles].filter(item => item.failed).length;
     const [submitting, setSubmitting] = useState(false);
     const sendLock = useRef(false);
     const suggestionId = useId();
@@ -231,28 +285,35 @@ export const MessageComposer = forwardRef<
     );
 
     useImperativeHandle(ref, () => ({
-      focus: () => textareaRef.current?.focus(),
-    }));
+      focus: () => textareaRef.current?.focus({ preventScroll: true }),
+    }), []);
 
+    // WebKit versions without field-sizing need an explicit height. CSS owns
+    // the min/max in both paths, including the shorter software-keyboard layout.
     const resize = useCallback(() => {
       const el = textareaRef.current;
       if (!el || window.CSS?.supports?.("field-sizing", "content")) return;
       el.style.height = "auto";
-      const lineHeight = compact ? 20 : 22;
-      const maxLines = 4;
-      const maxHeight = lineHeight * maxLines + 16;
-      el.style.height = `${Math.min(el.scrollHeight, maxHeight)}px`;
-    }, [compact]);
+      el.style.height = `${el.scrollHeight}px`;
+    }, []);
+
+    useLayoutEffect(resize, [value, compact, resize]);
+
+    useLayoutEffect(() => {
+      const field = textareaRef.current?.parentElement;
+      if (!field || window.CSS?.supports?.("field-sizing", "content")) return;
+      let width = field.getBoundingClientRect().width;
+      const observer = new ResizeObserver(([entry]) => {
+        if (!entry || width === entry.contentRect.width) return;
+        width = entry.contentRect.width;
+        resize();
+      });
+      observer.observe(field);
+      return () => observer.disconnect();
+    }, [resize]);
 
     useEffect(() => {
-      resize();
-    }, [value, resize]);
-
-    useEffect(() => {
-      if (autoFocus) {
-        const t = setTimeout(() => textareaRef.current?.focus(), 150);
-        return () => clearTimeout(t);
-      }
+      if (autoFocus) textareaRef.current?.focus({ preventScroll: true });
     }, [autoFocus]);
 
     useEffect(() => {
@@ -273,7 +334,7 @@ export const MessageComposer = forwardRef<
           event.preventDefault();
           event.stopPropagation();
           closeAccessories();
-          textareaRef.current?.focus();
+          textareaRef.current?.focus({ preventScroll: true });
         }
       };
       document.addEventListener("mousedown", handler);
@@ -286,19 +347,19 @@ export const MessageComposer = forwardRef<
 
     const detectMention = useCallback(() => {
       const el = textareaRef.current;
-      if (!el || members.length === 0) {
+      if (!el || el.selectionStart !== el.selectionEnd || members.length === 0) {
         setMentionQuery(null);
         return;
       }
       const cursor = el.selectionStart;
       const text = el.value;
       let i = cursor - 1;
-      while (i >= 0 && text[i] !== "@" && text[i] !== " " && text[i] !== "\n")
+      while (i >= 0 && text[i] !== "@" && !/\s/u.test(text[i]))
         i--;
       if (
         i >= 0 &&
         text[i] === "@" &&
-        (i === 0 || text[i - 1] === " " || text[i - 1] === "\n")
+        (i === 0 || /\s/u.test(text[i - 1]))
       ) {
         setMentionQuery(text.slice(i + 1, cursor));
         setMentionStart(i);
@@ -308,8 +369,9 @@ export const MessageComposer = forwardRef<
       }
     }, [members]);
 
+    const suggestionsVisible = inputFocused && !composing && !showAttachMenu && !showEmoji && !showFormatting && !showGifPicker;
     const filteredMembers =
-      mentionQuery !== null
+      suggestionsVisible && mentionQuery !== null
         ? members
             .filter((m) =>
               m.display_name.toLowerCase().includes(mentionQuery.toLowerCase()),
@@ -317,62 +379,49 @@ export const MessageComposer = forwardRef<
             .slice(0, 6)
         : [];
 
-    const insertMention = useCallback(
-      (member: MentionMember) => {
-        const el = textareaRef.current;
-        if (!el) return;
-        const before = value.slice(0, mentionStart);
-        const after = value.slice(el.selectionStart);
-        const mention = `@${member.display_name} `;
-        onChange(before + mention + after);
-        setMentionQuery(null);
-        requestAnimationFrame(() => {
-          const pos = before.length + mention.length;
-          el.selectionStart = el.selectionEnd = pos;
-          el.focus();
-        });
-      },
-      [value, mentionStart, onChange],
-    );
+    // Apply the controlled value before restoring selection. Doing both in
+    // the originating gesture keeps the iOS keyboard and caret in this field.
+    const applyTextEdit = useCallback((next: string, start: number, end = start) => {
+      flushSync(() => onChange(next));
+      const el = textareaRef.current;
+      if (!el) return;
+      el.focus({ preventScroll: true });
+      el.setSelectionRange(start, end);
+      if (next.trim()) onTyping?.();
+    }, [onChange, onTyping]);
 
-    // Insert an emoji (or any text) at the caret, keeping focus + selection.
-    const insertAtCursor = useCallback(
-      (text: string) => {
-        const el = textareaRef.current;
-        const start = el?.selectionStart ?? value.length;
-        const end = el?.selectionEnd ?? value.length;
-        const next = value.slice(0, start) + text + value.slice(end);
-        onChange(next);
-        requestAnimationFrame(() => {
-          if (!el) return;
-          const pos = start + text.length;
-          el.selectionStart = el.selectionEnd = pos;
-          el.focus();
-        });
-      },
-      [value, onChange],
-    );
+    const insertMention = useCallback((member: MentionMember) => {
+      const el = textareaRef.current;
+      if (!el) return;
+      // Completing @Jor|dan replaces the whole token and keeps punctuation
+      // or an existing separator intact.
+      const before = value.slice(0, mentionStart);
+      const after = value.slice(el.selectionEnd).replace(/^[\p{L}\p{M}\p{N}_’'-]+/u, "");
+      const mention = "@" + member.display_name;
+      const separator = !after || after.startsWith("@") ? " " : "";
+      const caret = before.length + mention.length + (after.startsWith(" ") ? 1 : separator.length);
+      applyTextEdit(before + mention + separator + after, caret);
+      setMentionQuery(null);
+    }, [value, mentionStart, applyTextEdit]);
 
-    const wrapSelection = useCallback(
-      (before: string, after: string, placeholder: string) => {
-        const el = textareaRef.current;
-        const start = el?.selectionStart ?? value.length;
-        const end = el?.selectionEnd ?? value.length;
-        const selected = value.slice(start, end) || placeholder;
-        const next = `${value.slice(0, start)}${before}${selected}${after}${value.slice(end)}`;
-        onChange(next);
-        requestAnimationFrame(() => {
-          if (!el) return;
-          el.focus();
-          el.selectionStart = start + before.length;
-          el.selectionEnd = start + before.length + selected.length;
-        });
-      },
-      [onChange, value],
-    );
+    const insertAtCursor = useCallback((text: string) => {
+      const el = textareaRef.current;
+      const start = el?.selectionStart ?? value.length;
+      const end = el?.selectionEnd ?? start;
+      applyTextEdit(value.slice(0, start) + text + value.slice(end), start + text.length);
+    }, [value, applyTextEdit]);
+
+    const wrapSelection = useCallback((before: string, after: string, placeholder: string) => {
+      const el = textareaRef.current;
+      const start = el?.selectionStart ?? value.length;
+      const end = el?.selectionEnd ?? start;
+      const selected = value.slice(start, end) || placeholder;
+      const next = value.slice(0, start) + before + selected + after + value.slice(end);
+      applyTextEdit(next, start + before.length, start + before.length + selected.length);
+    }, [value, applyTextEdit]);
 
     const slashQuery =
-      !commandsDismissed && value.startsWith("/") && !/\s/.test(value.slice(1))
+      suggestionsVisible && !commandsDismissed && value.startsWith("/") && !/\s/.test(value.slice(1))
         ? value.slice(1).toLowerCase()
         : null;
     const matchingCommands =
@@ -382,94 +431,60 @@ export const MessageComposer = forwardRef<
             name.startsWith(slashQuery),
           ).slice(0, 5);
 
+    const activeSuggestion = filteredMembers.length > 0
+      ? `${suggestionId}-mention-${mentionIndex}`
+      : matchingCommands.length > 0
+        ? `${suggestionId}-command-${commandIndex}`
+        : undefined;
+
+    useLayoutEffect(() => {
+      if (!activeSuggestion) return;
+      const option = document.getElementById(activeSuggestion);
+      const list = option?.closest<HTMLElement>('[role="listbox"]');
+      if (!list || !option) return;
+      const row = option.getBoundingClientRect();
+      const bounds = list.getBoundingClientRect();
+      if (row.top < bounds.top) list.scrollTop -= bounds.top - row.top;
+      else if (row.bottom > bounds.bottom) list.scrollTop += row.bottom - bounds.bottom;
+    }, [activeSuggestion]);
+
     const insertSlashCommand = useCallback(
       (name: string) => {
-        onChange(`/${name} `);
+        const command = `/${name} `;
+        applyTextEdit(command, command.length);
         setCommandIndex(0);
-        requestAnimationFrame(() => textareaRef.current?.focus());
       },
-      [onChange],
+      [applyTextEdit],
     );
 
-    const MAX_FILE_SIZE = 10 * 1024 * 1024;
-
-    // Combined attachment budget across images + files.
-    const remainingSlots = () =>
-      MAX_ATTACHMENTS - (pendingImages.length + pendingFiles.length);
-
-    // Image intake: file picker, camera, clipboard paste, drag-and-drop.
-    // Validates, caps at the shared budget, and builds object-URL previews.
-    const addImages = (incoming: File[]) => {
-      if (remainingSlots() <= 0) {
-        toast.error(`You can attach up to ${MAX_ATTACHMENTS} files`);
-        return;
-      }
-      const accepted: File[] = [];
-      for (const f of incoming) {
-        const v = validateImageFile(f, {
-          maxBytes: MAX_FILE_SIZE,
-          label: f.name || "Image",
-        });
-        if (!v.ok) {
-          toast.error(v.error!);
+    const intake = (files: File[], kind: "image" | "file" | "mixed" = "mixed") => {
+      if (disabled || attachmentBusy || sendLock.current) return;
+      const images: PendingImage[] = [], documents: PendingFile[] = [];
+      const available = MAX_ATTACHMENTS - stagedCount;
+      for (const file of files) {
+        const photo = validateImageFile(file, { maxBytes: MAX_FILE_SIZE, label: file.name || "Image" });
+        const isPhoto = kind === "image" || (kind === "mixed" && (file.type.startsWith("image/") || photo.ok));
+        const validation = isPhoto ? photo : validateAttachmentFile(file, { maxBytes: MAX_FILE_SIZE });
+        if (!validation.ok || !validation.ext) {
+          toast.error(validation.error || "Unsupported attachment");
           continue;
         }
-        accepted.push(f);
-      }
-      if (accepted.length === 0) return;
-      setPendingImages((prev) => {
-        const room = MAX_ATTACHMENTS - (prev.length + pendingFiles.length);
-        if (room <= 0) return prev;
-        const newPending = accepted
-          .slice(0, room)
-          .map((file) => ({ file, previewUrl: URL.createObjectURL(file) }));
-        return [...prev, ...newPending];
-      });
-      setShowAttachMenu(false);
-    };
-
-    // Non-image file intake (PDF, video, doc, archive, …).
-    const addDocs = (incoming: File[]) => {
-      if (remainingSlots() <= 0) {
-        toast.error(`You can attach up to ${MAX_ATTACHMENTS} files`);
-        return;
-      }
-      const accepted: PendingFile[] = [];
-      for (const f of incoming) {
-        const v = validateAttachmentFile(f, { maxBytes: MAX_FILE_SIZE });
-        if (!v.ok) {
-          toast.error(v.error!);
-          continue;
+        if (images.length + documents.length >= available) {
+          toast.error(`A message can have up to ${MAX_ATTACHMENTS} attachments.`);
+          break;
         }
-        accepted.push({
-          file: f,
-          name: f.name || `file.${v.ext}`,
-          ext: v.ext!,
-        });
+        const item = { id: crypto.randomUUID(), file, ext: validation.ext };
+        if (isPhoto) images.push(imagePreview(item));
+        else documents.push({ ...item, name: file.name || `file.${item.ext}` });
       }
-      if (accepted.length === 0) return;
-      setPendingFiles((prev) => {
-        const room = MAX_ATTACHMENTS - (prev.length + pendingImages.length);
-        if (room <= 0) return prev;
-        return [...prev, ...accepted.slice(0, room)];
-      });
+      if (!images.length && !documents.length) return;
+      // Commit this batch before another picker/paste gesture can reserve
+      // the same remaining slots. Blob URLs are created once per gesture.
+      flushSync(() => updateDraft(previous => ({
+        ...previous, postFailed: false,
+        images: [...previous.images, ...images], files: [...previous.files, ...documents],
+      })));
       setShowAttachMenu(false);
-    };
-
-    // Split a mixed batch (drop/paste) into images vs. everything else.
-    const intake = (files: File[]) => {
-      files = files.slice(0, Math.max(0, remainingSlots()));
-      const imgs = files.filter((f) => f.type.startsWith("image/"));
-      const docs = files.filter((f) => !f.type.startsWith("image/"));
-      if (imgs.length) addImages(imgs);
-      if (docs.length) addDocs(docs);
-    };
-
-    const handleImagesSelected = (files: FileList | null) => {
-      if (files) addImages(Array.from(files));
-    };
-    const handleDocsSelected = (files: FileList | null) => {
-      if (files) addDocs(Array.from(files));
     };
 
     // Paste an image straight into the composer (screenshots, copied images).
@@ -496,13 +511,15 @@ export const MessageComposer = forwardRef<
     const dragHasFiles = (e: React.DragEvent) =>
       Array.from(e.dataTransfer?.types || []).includes("Files");
     const handleDragEnter = (e: React.DragEvent) => {
-      if (disabled || !dragHasFiles(e)) return;
+      if (disabled || attachmentBusy || !dragHasFiles(e)) return;
       e.preventDefault();
       dragDepth.current += 1;
       setIsDragging(true);
     };
     const handleDragOver = (e: React.DragEvent) => {
-      if (!disabled && dragHasFiles(e)) e.preventDefault();
+      if (!dragHasFiles(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = disabled || attachmentBusy ? "none" : "copy";
     };
     const handleDragLeave = () => {
       dragDepth.current -= 1;
@@ -512,7 +529,7 @@ export const MessageComposer = forwardRef<
       }
     };
     const handleDrop = (e: React.DragEvent) => {
-      if (disabled) return;
+      if (!dragHasFiles(e) && !e.dataTransfer?.files.length) return;
       e.preventDefault();
       dragDepth.current = 0;
       setIsDragging(false);
@@ -520,100 +537,31 @@ export const MessageComposer = forwardRef<
       if (dropped.length) intake(dropped);
     };
 
-    const removePendingImage = (index: number) => {
-      setPendingImages((prev) => {
-        const removed = prev[index];
-        URL.revokeObjectURL(removed.previewUrl);
-        return prev.filter((_, i) => i !== index);
-      });
+    const removePendingImage = (image: PendingImage) => {
+      if (attachmentBusy || sendLock.current) return;
+      image.releasePreview();
+      updateDraft(previous => ({
+        ...previous, postFailed: false, images: previous.images.filter(item => item.id !== image.id),
+      }));
     };
 
-    const removePendingFile = (index: number) => {
-      setPendingFiles((prev) => prev.filter((_, i) => i !== index));
+    const removePendingFile = (file: PendingFile) => {
+      if (attachmentBusy || sendLock.current) return;
+      updateDraft(previous => ({
+        ...previous, postFailed: false, files: previous.files.filter(item => item.id !== file.id),
+      }));
     };
 
-    const externalDraftRef = useRef(!!attachmentDraft);
-    externalDraftRef.current = !!attachmentDraft;
-    const pendingImagesRef = useRef(pendingImages);
-    pendingImagesRef.current = pendingImages;
-    useEffect(() => {
-      return () => {
-        if (!externalDraftRef.current)
-          pendingImagesRef.current.forEach((p) =>
-            URL.revokeObjectURL(p.previewUrl),
-          );
-      };
-    }, []);
-
-    const uploadImages = async (): Promise<(string | null)[]> => {
-      if (!userId || pendingImages.length === 0) return [];
-      const results = await Promise.all(
-        pendingImages.map(async (pending) => {
-          if (pending.uploadedUrl) return pending.uploadedUrl;
-          // Re-validate to derive a safe extension from MIME — never trust
-          // the original filename when writing into shared storage.
-          const v = validateImageFile(pending.file, {
-            maxBytes: MAX_FILE_SIZE,
-          });
-          if (!v.ok) {
-            toast.error(v.error!);
-            return null;
-          }
-          const path = buildUserScopedPath(userId, v.ext!);
-          const { error } = await supabase.storage
-            .from("chat-attachments-private")
-            .upload(path, pending.file, {
-              cacheControl: "3600",
-              upsert: false,
-              // Fall back to a MIME derived from the extension when the browser
-              // gave us an empty type (iOS HEIC / screenshots), so the stored
-              // object serves as an image rather than octet-stream.
-              contentType: pending.file.type || mimeForExt(v.ext!),
-            });
-          if (!error) return buildPrivateAttachmentUrl(path);
-          toast.error(sanitizeUploadError(error, "Failed to upload image"));
-          return null;
-        }),
-      );
-      return results;
-    };
-
-    const uploadFiles = async (): Promise<(string | null)[]> => {
-      if (!userId || pendingFiles.length === 0) return [];
-      const results = await Promise.all(
-        pendingFiles.map(async (pending) => {
-          if (pending.uploadedUrl) return pending.uploadedUrl;
-          const v = validateAttachmentFile(pending.file, {
-            maxBytes: MAX_FILE_SIZE,
-          });
-          if (!v.ok) {
-            toast.error(v.error!);
-            return null;
-          }
-          const path = buildUserScopedPath(userId, v.ext!);
-          const { error } = await supabase.storage
-            .from("chat-attachments-private")
-            .upload(path, pending.file, {
-              cacheControl: "3600",
-              upsert: false,
-              contentType: pending.file.type,
-            });
-          // Carry the original filename in the sentinel's metadata fragment so
-          // the receiver's file card can show it.
-          if (!error) return buildPrivateAttachmentUrl(path, pending.name);
-          toast.error(sanitizeUploadError(error, "Failed to upload file"));
-          return null;
-        }),
-      );
-      return results;
-    };
+    const localImages = useRef<PendingImage[]>([]);
+    localImages.current = attachmentDraft ? [] : pendingImages;
+    useEffect(() => () => localImages.current.forEach(image => image.releasePreview()), []);
 
     // Picking a GIF sends it immediately (no compose step) — matches
     // iMessage/WhatsApp behavior. Tenor URLs are public CDN, so they
     // bypass the upload path entirely.
     const handleGifSelected = useCallback(
       async (url: string) => {
-        if (disabled || sendLock.current) return false;
+        if (disabled || attachmentBusy || sendLock.current) return false;
         sendLock.current = true;
         try {
           return (await onSend([url])) !== false;
@@ -621,76 +569,79 @@ export const MessageComposer = forwardRef<
           sendLock.current = false;
         }
       },
-      [disabled, onSend],
+      [disabled, attachmentBusy, onSend],
     );
 
     const handleSend = async () => {
       const hasText = value.trim().length > 0;
-      const hasAttachments =
-        pendingImages.length > 0 || pendingFiles.length > 0;
-      if ((!hasText && !hasAttachments) || disabled || sendLock.current) return;
-      if (hasAttachments && !userId) {
+      const items = [...pendingImages, ...pendingFiles];
+      if ((!hasText && !items.length) || composing || disabled || attachmentBusy || sendLock.current) return;
+      if (items.length && !userId) {
         toast.error("Sign in to send attachments.");
         return;
       }
       sendLock.current = true;
       setSubmitting(true);
       setMentionQuery(null);
-      textareaRef.current?.focus();
+      textareaRef.current?.focus({ preventScroll: true });
       try {
-        let uploadedUrls: string[] | undefined;
-        if (hasAttachments) {
-          setUploading(true);
-          const [imageUrls, fileUrls] = await Promise.all([
-            uploadImages(),
-            uploadFiles(),
-          ]);
-          setPendingImages((previous) =>
-            previous.map((image) => ({
-              ...image,
-              uploadedUrl:
-                imageUrls[
-                  pendingImages.findIndex((item) => item.file === image.file)
-                ] || image.uploadedUrl,
-            })),
-          );
-          setPendingFiles((previous) =>
-            previous.map((file) => ({
-              ...file,
-              uploadedUrl:
-                fileUrls[
-                  pendingFiles.findIndex((item) => item.file === file.file)
-                ] || file.uploadedUrl,
-            })),
-          );
-          const urls = [...imageUrls, ...fileUrls];
-          if (urls.some((url) => !url)) return;
-          uploadedUrls = urls as string[];
+        let urls: string[] | undefined;
+        if (items.length && userId) {
+          updateDraft(previous => ({ ...previous, transfer: "uploading", postFailed: false }));
+          // Each successful upload is recorded as it settles. A failure in one
+          // transfer never invalidates a sibling, including after a room switch.
+          const uploaded = await Promise.all(items.map(async item => {
+            if (item.uploadedUrl) return item.uploadedUrl;
+            let url: string | undefined;
+            try {
+              url = await uploadAttachment(item, userId);
+            } catch (error) {
+              sanitizeUploadError(error, "Attachment upload failed");
+            }
+            const record = <T extends StagedAttachment>(candidate: T) =>
+              candidate.id === item.id ? { ...candidate, uploadedUrl: url, failed: !url } : candidate;
+            updateDraft(previous => ({
+              ...previous, images: previous.images.map(record), files: previous.files.map(record),
+            }));
+            return url;
+          }));
+          urls = uploaded.filter((url): url is string => Boolean(url));
+          if (urls.length !== items.length) return;
+          updateDraft(previous => ({ ...previous, transfer: "sending" }));
         }
-        const sent = await onSend(uploadedUrls);
-        if (sent === false) return;
-        pendingImages.forEach((p) => URL.revokeObjectURL(p.previewUrl));
-        setPendingImages((previous) =>
-          previous.filter(
-            (image) => !pendingImages.some((sent) => sent.file === image.file),
-          ),
-        );
-        setPendingFiles((previous) =>
-          previous.filter(
-            (file) => !pendingFiles.some((sent) => sent.file === file.file),
-          ),
-        );
+        const sent = await onSend(urls);
+        if (sent === false) {
+          if (items.length) updateDraft(previous => ({ ...previous, postFailed: true }));
+          return;
+        }
+        if (items.length) {
+          const sentIds = new Set(items.map(item => item.id));
+          pendingImages.forEach(image => image.releasePreview());
+          updateDraft(previous => ({
+            ...previous, postFailed: false,
+            images: previous.images.filter(item => !sentIds.has(item.id)),
+            files: previous.files.filter(item => !sentIds.has(item.id)),
+          }));
+        }
       } catch {
+        if (items.length) updateDraft(previous => ({ ...previous, postFailed: true }));
         toast.error("Couldn’t send. Your draft is ready to retry.");
       } finally {
-        setUploading(false);
+        if (items.length) updateDraft(previous => ({ ...previous, transfer: undefined }));
         setSubmitting(false);
         sendLock.current = false;
       }
     };
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
-      if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+      // Safari may emit compositionend just before the Enter that confirmed
+      // the candidate. Leave that same keystroke to the input method.
+      if (composing || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+      const sinceComposition = e.timeStamp - compositionEndedAt.current;
+      if (e.key === "Enter" && sinceComposition >= 0 && sinceComposition < 30) {
+        e.preventDefault();
+        return;
+      }
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -774,8 +725,9 @@ export const MessageComposer = forwardRef<
       onChange(e.target.value);
       setCommandsDismissed(false);
       setCommandIndex(0);
-      onTyping?.();
-      requestAnimationFrame(detectMention);
+      if (e.target.value.trim()) onTyping?.();
+      else onStopTyping?.();
+      detectMention();
     };
 
     const canSend =
@@ -783,7 +735,8 @@ export const MessageComposer = forwardRef<
         pendingImages.length > 0 ||
         pendingFiles.length > 0) &&
       !disabled &&
-      !submitting;
+      !composing &&
+      !submitting && !attachmentBusy;
 
     const toolTray = showAttachMenu && (
       <div className="chat-compose-tray">
@@ -797,8 +750,8 @@ export const MessageComposer = forwardRef<
             label: "Formatting",
             icon: Type,
             action: () => {
-              setShowFormatting(true);
-              textareaRef.current?.focus();
+              flushSync(() => setShowFormatting(true));
+              textareaRef.current?.focus({ preventScroll: true });
             },
           },
         ].map(({ label, icon: Icon, action }) => (
@@ -894,7 +847,7 @@ export const MessageComposer = forwardRef<
                   className="chat-format-close"
                   onClick={() => {
                     setShowFormatting(false);
-                    textareaRef.current?.focus();
+                    textareaRef.current?.focus({ preventScroll: true });
                   }}
                   aria-label="Close formatting"
                 >
@@ -904,6 +857,14 @@ export const MessageComposer = forwardRef<
             </motion.div>
           )}
         </AnimatePresence>
+        <div role="status" aria-label="Attachment status" aria-live="polite" aria-atomic="true" className="chat-attachment-status">
+          {stagedCount > 0 && (
+            draft.transfer === "uploading" ? `Uploading attachments · ${readyCount}/${stagedCount} ready` :
+            draft.transfer === "sending" ? "Sending attachments…" :
+            failedCount ? `${failedCount === 1 ? "One attachment couldn’t upload." : `${failedCount} attachments couldn’t upload.`} Send again to retry.` :
+            draft.postFailed ? "Attachments are ready. Send again to retry." : null
+          )}
+        </div>
         {/* Image preview strip */}
         <AnimatePresence>
           {pendingImages.length > 0 && (
@@ -916,24 +877,21 @@ export const MessageComposer = forwardRef<
               <div className="flex gap-2 overflow-x-auto rounded-2xl bg-muted/10 border border-border/10 p-2">
                 {pendingImages.map((img, i) => (
                   <div
-                    key={i}
+                    key={img.id}
                     className="relative flex-shrink-0 w-[72px] h-[72px] rounded-xl overflow-hidden border border-border/20 bg-muted/20"
                   >
-                    <img
-                      src={img.previewUrl}
-                      alt={img.file.name || "Attached image"}
-                      className="w-full h-full object-cover"
-                    />
+                    <ImageDraftPreview image={img} />
                     <button
                       aria-label={`Remove image ${img.file.name || i + 1}`}
                       type="button"
-                      disabled={uploading}
-                      onClick={() => removePendingImage(i)}
+                      disabled={attachmentBusy}
+                      onClick={() => removePendingImage(img)}
                       className="chat-remove-image"
                     >
                       <X className="w-3 h-3" />
                     </button>
-                    {uploading && (
+                    {img.failed && !attachmentBusy && <span className="chat-attachment-failed">Upload failed</span>}
+                    {attachmentBusy && !img.uploadedUrl && (
                       <div className="absolute inset-0 bg-background/60 flex items-center justify-center">
                         <Loader2 className="w-4 h-4 animate-spin text-primary" />
                       </div>
@@ -955,9 +913,9 @@ export const MessageComposer = forwardRef<
               className="mb-2"
             >
               <div className="flex max-h-32 flex-col gap-1.5 overflow-y-auto overscroll-contain">
-                {pendingFiles.map((f, i) => (
+                {pendingFiles.map((f) => (
                   <div
-                    key={i}
+                    key={f.id}
                     className="relative flex items-center gap-2.5 rounded-xl bg-muted/10 border border-border/10 pl-2.5 pr-12 py-2"
                   >
                     <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
@@ -968,15 +926,15 @@ export const MessageComposer = forwardRef<
                         {f.name}
                       </p>
                       <p className="text-[10px] text-muted-foreground/60 uppercase tracking-wide">
-                        {f.ext}
+                        {f.failed && !attachmentBusy ? "Upload failed" : f.ext}
                       </p>
                     </div>
-                    {uploading ? (
+                    {attachmentBusy ? (
                       <Loader2 className="absolute right-2.5 w-4 h-4 animate-spin text-primary" />
                     ) : (
                       <button
                         type="button"
-                        onClick={() => removePendingFile(i)}
+                        onClick={() => removePendingFile(f)}
                         className="chat-remove-file"
                         aria-label="Remove file"
                       >
@@ -996,6 +954,7 @@ export const MessageComposer = forwardRef<
             <div className="relative flex-shrink-0">
               <button
                 ref={toolsButtonRef}
+                disabled={attachmentBusy || submitting || disabled}
                 onClick={() => toggleAccessory("attach")}
                 aria-label={
                   showAttachMenu ? "Close attachment menu" : "Add attachment"
@@ -1032,7 +991,7 @@ export const MessageComposer = forwardRef<
             multiple
             className="hidden"
             onChange={(e) => {
-              handleImagesSelected(e.target.files);
+              if (e.target.files) intake(Array.from(e.target.files), "image");
               e.target.value = "";
             }}
           />
@@ -1043,7 +1002,7 @@ export const MessageComposer = forwardRef<
             capture="environment"
             className="hidden"
             onChange={(e) => {
-              handleImagesSelected(e.target.files);
+              if (e.target.files) intake(Array.from(e.target.files), "image");
               e.target.value = "";
             }}
           />
@@ -1054,7 +1013,7 @@ export const MessageComposer = forwardRef<
             multiple
             className="hidden"
             onChange={(e) => {
-              handleDocsSelected(e.target.files);
+              if (e.target.files) intake(Array.from(e.target.files), "file");
               e.target.value = "";
             }}
           />
@@ -1079,6 +1038,7 @@ export const MessageComposer = forwardRef<
                       role="option"
                       aria-selected={index === commandIndex}
                       type="button"
+                      tabIndex={-1}
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => insertSlashCommand(name)}
                       className={cn(
@@ -1116,6 +1076,7 @@ export const MessageComposer = forwardRef<
                       type="button"
                       role="option"
                       aria-selected={i === mentionIndex}
+                      tabIndex={-1}
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => insertMention(member)}
                       className={cn(
@@ -1145,19 +1106,8 @@ export const MessageComposer = forwardRef<
               value={value}
               aria-label="Message"
               aria-autocomplete="list"
-              aria-controls={
-                (mentionQuery !== null && filteredMembers.length > 0) ||
-                matchingCommands.length > 0
-                  ? suggestionId
-                  : undefined
-              }
-              aria-activedescendant={
-                mentionQuery !== null && filteredMembers.length > 0
-                  ? `${suggestionId}-mention-${mentionIndex}`
-                  : matchingCommands.length > 0
-                    ? `${suggestionId}-command-${commandIndex}`
-                    : undefined
-              }
+              aria-controls={activeSuggestion ? suggestionId : undefined}
+              aria-activedescendant={activeSuggestion}
               enterKeyHint={
                 isMobile || window.matchMedia("(pointer: coarse)").matches
                   ? "enter"
@@ -1165,6 +1115,14 @@ export const MessageComposer = forwardRef<
               }
               onChange={handleChange}
               onKeyDown={handleKeyDown}
+              onFocus={() => { setInputFocused(true); detectMention(); }}
+              onBlur={() => { setInputFocused(false); onStopTyping?.(); }}
+              onCompositionStart={() => setComposing(true)}
+              onCompositionEnd={(event) => {
+                compositionEndedAt.current = event.timeStamp;
+                setComposing(false);
+                detectMention();
+              }}
               onSelect={detectMention}
               onPaste={handlePaste}
               placeholder={placeholder || "Message"}
@@ -1174,11 +1132,6 @@ export const MessageComposer = forwardRef<
                 compact && "chat-compose-compact",
               )}
               autoComplete="off"
-              style={{
-                minHeight: compact ? 36 : 44,
-                maxHeight: compact ? 96 : 120,
-                lineHeight: 1.4,
-              }}
             />
           </div>
 
@@ -1225,12 +1178,12 @@ export const MessageComposer = forwardRef<
               e.preventDefault(); /* keep keyboard open: don't transfer focus */
             }}
             disabled={!canSend}
-            aria-label={submitting ? "Sending message" : "Send message"}
-            aria-busy={submitting}
+            aria-label={submitting || attachmentBusy ? "Sending message" : "Send message"}
+            aria-busy={submitting || attachmentBusy}
             type="button"
             className="chat-send-button chat-compose-submit"
           >
-            {submitting ? (
+            {submitting || attachmentBusy ? (
               <Loader2 size={19} className="animate-spin" aria-hidden="true" />
             ) : (
               <ArrowUp size={21} strokeWidth={2.6} aria-hidden="true" />
@@ -1267,8 +1220,8 @@ export const MessageComposer = forwardRef<
               <div className="flex justify-center">
                 <EmojiPicker
                   onSelect={(emoji) => {
-                    insertAtCursor(emoji);
                     setShowEmoji(false);
+                    insertAtCursor(emoji);
                   }}
                 />
               </div>

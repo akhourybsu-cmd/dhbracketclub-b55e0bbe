@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 const KEYBOARD_THRESHOLD_PX = 80;
-const MIN_VALID_VIEWPORT_PX = 120;
 
 export interface ChatViewportMeasurement {
   height: number;
@@ -12,6 +11,7 @@ interface ChatViewportInput {
   layoutHeight: number;
   visualHeight?: number;
   visualOffsetTop?: number;
+  visualScale?: number;
   restingHeight?: number;
   editableFocused?: boolean;
   bottomInset?: number;
@@ -22,6 +22,7 @@ export function measureChatViewport({
   layoutHeight,
   visualHeight,
   visualOffsetTop = 0,
+  visualScale = 1,
   restingHeight = layoutHeight,
   editableFocused = false,
   bottomInset = 0,
@@ -35,7 +36,14 @@ export function measureChatViewport({
   const safeOffsetTop = Number.isFinite(visualOffsetTop)
     ? Math.max(0, visualOffsetTop)
     : 0;
-  const visualBottom = safeVisualHeight + safeOffsetTop;
+  // A pinch reduces visualViewport.height in CSS pixels even when the keyboard
+  // is closed. Compare both heights at the same zoom before reserving space.
+  const scale = Number.isFinite(visualScale) && visualScale > 0 ? visualScale : 1;
+  const unzoomedHeight = safeVisualHeight * scale;
+  const keyboardOpen = editableFocused && restingHeight - unzoomedHeight >= KEYBOARD_THRESHOLD_PX;
+  const visualBottom = scale !== 1 && !keyboardOpen
+    ? unzoomedHeight
+    : safeVisualHeight + safeOffsetTop;
   const availableHeight = Math.round(
     safeLayoutHeight > 0
       ? Math.min(safeLayoutHeight, visualBottom)
@@ -47,20 +55,18 @@ export function measureChatViewport({
       (Number.isFinite(bottomInset) ? Math.max(0, bottomInset) : 0),
   );
 
-  return {
-    height,
-    keyboardOpen: Boolean(
-      editableFocused &&
-      restingHeight - safeVisualHeight >= KEYBOARD_THRESHOLD_PX,
-    ),
-  };
+  return { height, keyboardOpen };
 }
 
 function editableElementFocused() {
   const active = document.activeElement as HTMLElement | null;
-  return Boolean(
-    active?.matches('input, textarea, select, [contenteditable="true"]'),
-  );
+  if (!active || active.inputMode === "none") return false;
+  if (active instanceof HTMLTextAreaElement) return !active.readOnly && !active.disabled;
+  if (active instanceof HTMLInputElement) {
+    return !active.readOnly && !active.disabled &&
+      ["text", "search", "email", "url", "tel", "number", "password"].includes(active.type);
+  }
+  return active.isContentEditable;
 }
 
 /**
@@ -71,7 +77,6 @@ function editableElementFocused() {
 export function useChatViewport() {
   const [height, setHeight] = useState("100dvh");
   const [keyboardOpen, setKeyboardOpen] = useState(false);
-  const restingHeightRef = useRef(0);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -80,6 +85,12 @@ export function useChatViewport() {
     const bottomNav = document.querySelector<HTMLElement>(
       "[data-mobile-bottom-nav]",
     );
+    const touchKeyboard = navigator.maxTouchPoints > 0 || window.matchMedia("(pointer: coarse)").matches;
+    let restingHeight = 0;
+    let lastWidth = window.innerWidth;
+    let orientation = window.screen.orientation?.type;
+    let layoutResizedForKeyboard = false;
+    let keyboardWasOpen = false;
     let animationFrame = 0;
     const settleTimers = new Set<number>();
 
@@ -87,27 +98,43 @@ export function useChatViewport() {
     body.classList.add("chat-viewport-active");
 
     const update = () => {
-      cancelAnimationFrame(animationFrame);
+      if (animationFrame) return;
       animationFrame = requestAnimationFrame(() => {
+        animationFrame = 0;
         const layoutHeight = Math.max(
           document.documentElement.clientHeight || 0,
           window.innerHeight || 0,
         );
         const visualHeight = visualViewport?.height ?? layoutHeight;
-        const focused = editableElementFocused();
-
-        if (!focused || restingHeightRef.current === 0) {
-          restingHeightRef.current = Math.max(layoutHeight, visualHeight);
+        // WebKit can report zero for one animation frame. Keep the last usable
+        // geometry and keyboard state until the resize or focus sequence settles.
+        if (!Number.isFinite(visualHeight) || visualHeight <= 0 || layoutHeight <= 0) return;
+        const editable = editableElementFocused();
+        const widthChanged = lastWidth !== window.innerWidth;
+        const nextOrientation = window.screen.orientation?.type;
+        if (widthChanged && nextOrientation && orientation !== nextOrientation && layoutResizedForKeyboard) {
+          // Android's resize-content keyboard can rotate with both viewports
+          // already shortened. Its previous width is the new full-height axis.
+          restingHeight = Math.max(lastWidth, layoutHeight);
+        } else if (!restingHeight || widthChanged || !touchKeyboard || (!editable && !keyboardWasOpen)) {
+          restingHeight = layoutHeight;
         }
+        lastWidth = window.innerWidth;
+        if (widthChanged) orientation = nextOrientation;
 
         const viewportInput = {
           layoutHeight,
           visualHeight,
-          visualOffsetTop: visualViewport?.offsetTop ?? 0,
-          restingHeight: restingHeightRef.current,
-          editableFocused: focused,
+          visualScale: visualViewport?.scale,
+          visualOffsetTop: visualViewport?.offsetTop,
+          restingHeight,
+          // The keyboard can stay visible between focusout and focusin, or
+          // continue closing for several frames after the input loses focus.
+          editableFocused: editable || keyboardWasOpen,
         };
         const measurement = measureChatViewport(viewportInput);
+        keyboardWasOpen = measurement.keyboardOpen;
+        layoutResizedForKeyboard = keyboardWasOpen && restingHeight - layoutHeight >= KEYBOARD_THRESHOLD_PX;
 
         root.classList.toggle("chat-keyboard-open", measurement.keyboardOpen);
         const navHeight =
@@ -118,13 +145,19 @@ export function useChatViewport() {
             : 0;
         root.classList.toggle("chat-bottom-nav-visible", navHeight > 0);
 
-        // WebKit can briefly report zero during rotation/keyboard animation.
-        if (measurement.height >= MIN_VALID_VIEWPORT_PX) {
-          const nextHeight = `${measureChatViewport({ ...viewportInput, bottomInset: navHeight }).height}px`;
-          setHeight((current) =>
-            current === nextHeight ? current : nextHeight,
-          );
-        }
+        // Portaled sheets are fixed to the layout viewport. With the keyboard
+        // up their bottom must follow the panned visual rectangle on iOS.
+        const top = Math.max(0, Math.min(visualViewport?.offsetTop || 0, measurement.height));
+        root.style.setProperty("--chat-keyboard-inset", `${Math.max(0, layoutHeight - measurement.height)}px`);
+        root.style.setProperty("--chat-visible-height", `${measurement.height - top}px`);
+        root.style.setProperty("--chat-visible-top", `${top}px`);
+        const visibleLeft = Math.max(0, visualViewport?.offsetLeft || 0);
+        const visibleWidth = visualViewport?.width || window.innerWidth;
+        const hiddenRight = Math.max(0, window.innerWidth - visibleLeft - visibleWidth);
+        root.style.setProperty("--chat-visible-left", `${visibleLeft}px`);
+        root.style.setProperty("--chat-hidden-right", `${hiddenRight}px`);
+        const nextHeight = `${Math.max(0, measurement.height - navHeight)}px`;
+        setHeight((current) => current === nextHeight ? current : nextHeight);
         setKeyboardOpen((current) =>
           current === measurement.keyboardOpen
             ? current
@@ -146,18 +179,13 @@ export function useChatViewport() {
       }
     };
 
-    const handleOrientationChange = () => {
-      restingHeightRef.current = 0;
-      scheduleSettledUpdates();
-    };
-
     scheduleSettledUpdates();
-    const navObserver = bottomNav ? new ResizeObserver(update) : null;
+    const navObserver = bottomNav && typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
     if (bottomNav) navObserver?.observe(bottomNav);
     visualViewport?.addEventListener("resize", update);
     visualViewport?.addEventListener("scroll", update);
     window.addEventListener("resize", update);
-    window.addEventListener("orientationchange", handleOrientationChange);
+    window.addEventListener("orientationchange", scheduleSettledUpdates);
     document.addEventListener("focusin", scheduleSettledUpdates);
     document.addEventListener("focusout", scheduleSettledUpdates);
 
@@ -165,13 +193,18 @@ export function useChatViewport() {
       root.classList.remove("chat-viewport-active");
       body.classList.remove("chat-viewport-active");
       root.classList.remove("chat-keyboard-open", "chat-bottom-nav-visible");
+      root.style.removeProperty("--chat-keyboard-inset");
+      root.style.removeProperty("--chat-visible-height");
+      root.style.removeProperty("--chat-visible-top");
+      root.style.removeProperty("--chat-visible-left");
+      root.style.removeProperty("--chat-hidden-right");
       navObserver?.disconnect();
       cancelAnimationFrame(animationFrame);
       settleTimers.forEach((timer) => window.clearTimeout(timer));
       visualViewport?.removeEventListener("resize", update);
       visualViewport?.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
-      window.removeEventListener("orientationchange", handleOrientationChange);
+      window.removeEventListener("orientationchange", scheduleSettledUpdates);
       document.removeEventListener("focusin", scheduleSettledUpdates);
       document.removeEventListener("focusout", scheduleSettledUpdates);
     };

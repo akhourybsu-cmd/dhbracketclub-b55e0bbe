@@ -1,5 +1,6 @@
-import { useEffect, useRef, useCallback, useState } from "react";
+import { useEffect, useMemo, useRef, useCallback, useState } from "react";
 import { withTimeout, QUERY_TIMEOUT_MS } from "@/lib/asyncGuards";
+import { applyReactionEvent, rememberReactionRemoval, type ReactionEvent } from "@/lib/chatReactions";
 import { mergeTimeline } from "@/lib/chatTimeline";
 import { supabase } from "@/integrations/supabase/client";
 import type { Message } from "@/components/chat/types";
@@ -9,7 +10,6 @@ type RealtimeMessage = Omit<
   Message,
   "profiles" | "reply_count" | "reactions" | "reply_to" | "_optimistic"
 >;
-type RealtimeReaction = { message_id: string; emoji: string; user_id: string };
 type ReplyReference = {
   id: string;
   content: string;
@@ -26,11 +26,7 @@ interface UseChatRealtimeOptions {
   activeChannelRef?: React.RefObject<string | null>;
   play: (sound: string) => void;
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
-  /** Shared echo set from useChatActions. Whenever we optimistically
-   *  toggle a reaction locally, an entry is added here so that the
-   *  inevitable INSERT/DELETE realtime event for OUR own toggle gets
-   *  detected and skipped — otherwise the reaction count would
-   *  double-apply (once optimistically, once on the realtime echo). */
+  /** Pending local intents and deleted row receipts shared with the mutation hook. */
   reactionEchoRef?: React.RefObject<Set<string>>;
 }
 
@@ -48,6 +44,8 @@ export function useChatRealtime({
   const [connection, setConnection] = useState<
     "connecting" | "live" | "reconnecting"
   >("connecting");
+  const localReactionSignals = useRef(new Set<string>());
+  const reactionSignals = reactionEchoRef ?? localReactionSignals;
   const reconnectRef = useRef(onReconnect);
   reconnectRef.current = onReconnect;
   const followRef = useRef(followLatest);
@@ -104,6 +102,7 @@ export function useChatRealtime({
                   },
                   reply_count: 0,
                   reactions: [],
+                  reactionRows: [],
                 },
               ]);
             });
@@ -150,14 +149,15 @@ export function useChatRealtime({
               };
             }
           }
-          if (!alive) return;
+          if (!alive || !followRef.current || (activeChannelRef && activeChannelRef.current !== channelId)) return;
           apply((prev) =>
-            mergeTimeline(prev, [
+            prev.some(message => message.id === newMsg.id) ? prev : mergeTimeline(prev, [
               {
                 ...newMsg,
                 profiles,
                 reply_count: 0,
                 reactions: [],
+                reactionRows: [],
                 reply_to: replyTo,
               },
             ]),
@@ -203,84 +203,18 @@ export function useChatRealtime({
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "message_reactions" },
         (payload) => {
-          const r = payload.new as RealtimeReaction;
-          // Echo dedup: if THIS user just optimistically added this
-          // reaction, the count has already been bumped locally. The
-          // realtime event is the server echo of our action — consume
-          // it from the echo set and skip the apply.
-          if (
-            r.user_id === userId &&
-            reactionEchoRef?.current?.has(`${r.message_id}:${r.emoji}:add`)
-          ) {
-            reactionEchoRef.current.delete(`${r.message_id}:${r.emoji}:add`);
-            return;
-          }
-          apply((prev) =>
-            prev.map((m) => {
-              if (m.id !== r.message_id) return m;
-              const existing = (m.reactions || []).find(
-                (rx) => rx.emoji === r.emoji,
-              );
-              const reactions = existing
-                ? (m.reactions || []).map((rx) =>
-                    rx.emoji === r.emoji
-                      ? {
-                          ...rx,
-                          count: rx.count + 1,
-                          user_reacted:
-                            r.user_id === userId ? true : rx.user_reacted,
-                        }
-                      : rx,
-                  )
-                : [
-                    ...(m.reactions || []),
-                    {
-                      emoji: r.emoji,
-                      count: 1,
-                      user_reacted: r.user_id === userId,
-                    },
-                  ];
-              return { ...m, reactions };
-            }),
-          );
+          const row = payload.new as ReactionEvent;
+          apply(previous => applyReactionEvent(previous, row, true, userId, reactionSignals.current));
         },
       )
       .on(
         "postgres_changes",
         { event: "DELETE", schema: "public", table: "message_reactions" },
-        (payload) => {
-          const r = payload.old as RealtimeReaction;
-          // Echo dedup mirror of the INSERT case — skip the apply
-          // when the DELETE is our own optimistic un-react.
-          if (
-            r.user_id === userId &&
-            reactionEchoRef?.current?.has(`${r.message_id}:${r.emoji}:remove`)
-          ) {
-            reactionEchoRef.current.delete(`${r.message_id}:${r.emoji}:remove`);
-            return;
-          }
-          apply((prev) =>
-            prev.map((m) => {
-              if (m.id !== r.message_id) return m;
-              const existing = (m.reactions || []).find(
-                (rx) => rx.emoji === r.emoji,
-              );
-              const reactions =
-                existing && existing.count > 1
-                  ? (m.reactions || []).map((rx) =>
-                      rx.emoji === r.emoji
-                        ? {
-                            ...rx,
-                            count: rx.count - 1,
-                            user_reacted:
-                              r.user_id === userId ? false : rx.user_reacted,
-                          }
-                        : rx,
-                    )
-                  : (m.reactions || []).filter((rx) => rx.emoji !== r.emoji);
-              return { ...m, reactions };
-            }),
-          );
+        payload => {
+          if (!alive || (activeChannelRef && activeChannelRef.current !== channelId)) return;
+          const row = payload.old as ReactionEvent;
+          if (row.id) rememberReactionRemoval(reactionSignals.current, row.id);
+          apply(previous => applyReactionEvent(previous, row, false, userId, reactionSignals.current));
         },
       )
       .subscribe((status) => {
@@ -306,83 +240,163 @@ export function useChatRealtime({
       document.removeEventListener("visibilitychange", onVisible);
       supabase.removeChannel(channel);
     };
-  }, [channelId, userId, play, reactionEchoRef, setMessages, activeChannelRef]);
+  }, [channelId, userId, play, reactionSignals, setMessages, activeChannelRef]);
   return { connection };
 }
+
+// Renew active input at most once per two seconds. A missed stop, an offline
+// tab, or a sleeping phone expires on each viewer's own monotonic clock.
+const TYPING_HEARTBEAT_MS = 2000;
+const TYPING_IDLE_MS = 3000;
+const TYPING_EXPIRE_MS = 6000;
+
+type TypingRoom = { channelId: string; userId: string };
+type TypingSession = TypingRoom & { start: () => void; stop: () => void };
+type TypingSnapshot = TypingRoom & { ids: string[] };
 
 export function useChatTyping(
   channelId: string | undefined,
   userId: string | undefined,
   members: MentionMember[] = [],
 ) {
-  const [typingUsers, setTypingUsers] = useState<string[]>([]);
-  const typingMembersRef = useRef(members);
-  typingMembersRef.current = members;
-  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastTypingBroadcast = useRef(0);
-  const presenceRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const session = useRef<TypingSession | null>(null);
+  const [snapshot, setSnapshot] = useState<TypingSnapshot | null>(null);
 
   useEffect(() => {
     if (!channelId || !userId) return;
-
-    let alive = true;
-    setTypingUsers([]);
-    lastTypingBroadcast.current = 0;
-    const presenceChannel = supabase.channel(`typing-${channelId}`, {
+    const channel = supabase.channel(`typing-${channelId}`, {
       config: { presence: { key: userId } },
     });
+    let alive = true;
+    let live = false;
+    let syncBeforeJoin = false;
+    let typing = false;
+    let announced = false;
+    let lastSent = -Infinity;
+    let pulse = 0;
+    let idleTimer: ReturnType<typeof setTimeout> | undefined;
+    let expiryTimer: ReturnType<typeof setTimeout> | undefined;
+    const peers = new Map<string, { heartbeat: string; expiresAt: number }>();
 
-    presenceChannel
-      .on("presence", { event: "sync" }, () => {
-        if (!alive) return;
-        const state = presenceChannel.presenceState();
-        const typing: string[] = [];
-        for (const [uid, presences] of Object.entries(state)) {
-          if (uid === userId) continue;
-          const member = typingMembersRef.current.find(
-            (member) => member.id === uid,
-          );
-          const active = (presences as Array<{ typing?: boolean }>)?.some(
-            (p) => p.typing,
-          );
-          if (active && member) typing.push(member.display_name);
+    const updateIndicators = () => {
+      clearTimeout(expiryTimer);
+      const now = performance.now();
+      const ids: string[] = [];
+      let nextExpiry = Infinity;
+      for (const [id, peer] of peers) {
+        if (peer.expiresAt <= now) continue;
+        ids.push(id);
+        nextExpiry = Math.min(nextExpiry, peer.expiresAt);
+      }
+      ids.sort();
+      setSnapshot(previous => {
+        if (previous?.channelId === channelId && previous.userId === userId &&
+            previous.ids.length === ids.length && previous.ids.every((id, i) => id === ids[i])) return previous;
+        return { channelId, userId, ids };
+      });
+      if (Number.isFinite(nextExpiry)) {
+        expiryTimer = setTimeout(updateIndicators, Math.ceil(nextExpiry - now));
+      }
+    };
+
+    const syncPeers = () => {
+      if (!alive) return;
+      if (!live) {
+        syncBeforeJoin = true;
+        return;
+      }
+      const state = channel.presenceState<{ typing?: boolean; pulse?: number }>();
+      for (const id of peers.keys()) {
+        if (!Object.prototype.hasOwnProperty.call(state, id)) peers.delete(id);
+      }
+      for (const [id, records] of Object.entries(state)) {
+        if (id === userId) continue;
+        const active = records.filter(record => record.typing === true);
+        if (!active.length) {
+          peers.delete(id);
+          continue;
         }
-        setTypingUsers([...new Set(typing)]);
-      })
-      .subscribe();
+        // Other people joining also trigger presence sync. Only a new
+        // heartbeat from this member can extend their typing indicator.
+        const heartbeat = active.map(record => `${record.presence_ref}/${record.pulse ?? ""}`).sort().join(",");
+        if (peers.get(id)?.heartbeat !== heartbeat) {
+          peers.set(id, { heartbeat, expiresAt: performance.now() + TYPING_EXPIRE_MS });
+        }
+      }
+      updateIndicators();
+    };
 
-    presenceRef.current = presenceChannel;
+    const announce = () => {
+      const now = performance.now();
+      if (!typing || !live || now - lastSent < TYPING_HEARTBEAT_MS) return;
+      lastSent = now;
+      announced = true;
+      void channel.track({ typing: true, pulse: ++pulse }).catch(() => {});
+    };
+    const stop = () => {
+      clearTimeout(idleTimer);
+      typing = false;
+      lastSent = -Infinity;
+      if (announced && live) void channel.track({ typing: false }).catch(() => {});
+      announced = false;
+    };
+    const start = () => {
+      if (document.visibilityState !== "visible") return;
+      typing = true;
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(stop, TYPING_IDLE_MS);
+      announce();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState !== "visible") stop();
+    };
 
+    session.current = { channelId, userId, start, stop };
+    channel.on("presence", { event: "sync" }, syncPeers).subscribe(status => {
+      if (!alive) return;
+      live = status === "SUBSCRIBED";
+      if (live) {
+        announce();
+        // The channel can still hold its old state on reconnect. Wait for a
+        // presence sync unless this join already received one before its ack.
+        if (syncBeforeJoin) syncPeers();
+        syncBeforeJoin = false;
+      } else {
+        syncBeforeJoin = false;
+        announced = false;
+        lastSent = -Infinity;
+        peers.clear();
+        updateIndicators();
+      }
+    });
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("blur", stop);
+    window.addEventListener("pagehide", stop);
     return () => {
       alive = false;
-      if (typingTimeoutRef.current) {
-        clearTimeout(typingTimeoutRef.current);
-        typingTimeoutRef.current = null;
-      }
-      supabase.removeChannel(presenceChannel);
-      presenceRef.current = null;
+      stop();
+      clearTimeout(expiryTimer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("blur", stop);
+      window.removeEventListener("pagehide", stop);
+      session.current = null;
+      void supabase.removeChannel(channel);
     };
   }, [channelId, userId]);
 
-  const stopTyping = useCallback(() => {
-    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-    typingTimeoutRef.current = null;
-    lastTypingBroadcast.current = 0;
-    void presenceRef.current?.track({ typing: false }).catch(() => {});
-  }, []);
   const broadcastTyping = useCallback(() => {
-    if (!presenceRef.current || !userId) return;
-    const now = Date.now();
-    if (now - lastTypingBroadcast.current >= 2000) {
-      lastTypingBroadcast.current = now;
-      void presenceRef.current.track({ typing: true }).catch(() => {});
-    }
-
-    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-    typingTimeoutRef.current = setTimeout(() => {
-      void presenceRef.current?.track({ typing: false }).catch(() => {});
-    }, 3000);
-  }, [userId]);
+    const room = session.current;
+    if (room && room.channelId === channelId && room.userId === userId) room.start();
+  }, [channelId, userId]);
+  const stopTyping = useCallback(() => {
+    const room = session.current;
+    if (room && room.channelId === channelId && room.userId === userId) room.stop();
+  }, [channelId, userId]);
+  const typingUsers = useMemo(() => {
+    if (!snapshot || snapshot.channelId !== channelId || snapshot.userId !== userId) return [];
+    const ids = new Set(snapshot.ids);
+    return [...new Set(members.filter(member => ids.has(member.id)).map(member => member.display_name))];
+  }, [snapshot, channelId, userId, members]);
 
   return { typingUsers, broadcastTyping, stopTyping };
 }

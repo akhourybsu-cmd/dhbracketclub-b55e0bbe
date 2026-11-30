@@ -12,11 +12,11 @@ import { beforeMessage, mergeTimeline } from "@/lib/chatTimeline";
 const PAGE_SIZE = 50;
 
 const MESSAGE_PAGE =
-  "*, profiles:user_id(display_name, avatar_url), message_reactions(emoji, user_id)" as const;
+  "*, profiles:user_id(display_name, avatar_url), message_reactions(id, emoji, user_id)" as const;
 
 type MessageRow = Omit<Message, "profiles"> & {
   profiles?: { display_name: string; avatar_url: string | null } | null;
-  message_reactions: { emoji: string; user_id: string }[];
+  message_reactions: NonNullable<Message["reactionRows"]>;
 };
 
 function replyPreview(
@@ -54,6 +54,7 @@ function shapeMessagePage(rows: MessageRow[], userId: string): Message[] {
       ...row,
       profiles: profiles ?? undefined,
       reactions: [...byEmoji.values()],
+      reactionRows: message_reactions,
       reply_to: quoted ? replyPreview(quoted) : null,
     };
   });
@@ -72,13 +73,39 @@ export function useChatMessages(
   const [loading, setLoading] = useState(false);
   const [olderError, setOlderError] = useState<string | null>(null);
   const requestRef = useRef(0);
-  const olderRequestRef = useRef(false);
+  const pendingPage = useRef<"window" | "older" | null>(null);
   // Track the active channel to discard stale fetch results
   const localChannelRef = useRef<string | null>(null);
   const activeChannelRef = externalActiveRef || localChannelRef;
+  const controlledRoom = !!externalActiveRef || channelId !== undefined;
   const windowChannelRef = useRef<string | null>(null);
   if (!externalActiveRef && channelId !== undefined)
     localChannelRef.current = channelId;
+
+  // A new full window always supersedes pending history, including a retry or
+  // a same-room jump. An older request may finish only its own generation.
+  const startWindow = useCallback(() => {
+    pendingPage.current = "window";
+    setLoading(true);
+    setLoadingMore(false);
+    setError(null);
+    setOlderError(null);
+    return ++requestRef.current;
+  }, []);
+
+  const beginRoom = useCallback(() => {
+    startWindow();
+    windowChannelRef.current = null;
+    setMessages([]);
+    setHasMore(false);
+    setHasNewer(false);
+  }, [startWindow]);
+
+  const isCurrent = useCallback(
+    (room: string, generation: number) =>
+      activeChannelRef.current === room && requestRef.current === generation,
+    [activeChannelRef],
+  );
 
   // Most inline replies quote a neighbor already visible in the same page. Older
   // quotes hydrate in the background and never replace a newer edit or reaction.
@@ -101,11 +128,7 @@ export function useChatMessages(
             .in("id", ids),
           "Load quoted chat messages",
         );
-        if (
-          activeChannelRef.current !== channelId ||
-          requestRef.current !== request
-        )
-          return;
+        if (!isCurrent(channelId, request)) return;
         const quotes = new Map(
           (data || []).map((m) => [m.id, replyPreview(m)]),
         );
@@ -122,7 +145,7 @@ export function useChatMessages(
         console.warn("[useChatMessages] quoted message unavailable", err);
       }
     },
-    [activeChannelRef],
+    [isCurrent],
   );
 
   const fetchMessages = useCallback(
@@ -133,17 +156,20 @@ export function useChatMessages(
     ) => {
       if (
         !userId ||
-        (externalActiveRef && externalActiveRef.current !== channelId)
+        (controlledRoom && activeChannelRef.current !== channelId)
       )
         return false;
-      // Track which channel this fetch is for
-      if (!before) {
-        if (!externalActiveRef) localChannelRef.current = channelId;
-        setError(null);
-        setLoading(true);
-        requestRef.current++;
+      if (before) {
+        if (activeChannelRef.current !== channelId || windowChannelRef.current !== channelId || pendingPage.current) {
+          return false;
+        }
+        pendingPage.current = "older";
+        setLoadingMore(true);
+        setOlderError(null);
+      } else if (!controlledRoom) {
+        localChannelRef.current = channelId;
       }
-      const request = requestRef.current;
+      const request = before ? requestRef.current : startWindow();
 
       let query = supabase
         .from("messages")
@@ -166,11 +192,7 @@ export function useChatMessages(
         if (!data) return false;
 
         // Discard result if user switched channels while this was in flight
-        if (
-          activeChannelRef.current !== channelId ||
-          request !== requestRef.current
-        )
-          return false;
+        if (!isCurrent(channelId, request)) return false;
 
         const enriched = shapeMessagePage([...data].reverse(), userId);
         windowChannelRef.current = channelId;
@@ -180,7 +202,7 @@ export function useChatMessages(
           // Keep messages delivered by realtime while this page was loading.
           setMessages((prev) =>
             preserveHistory
-              ? mergeTimeline(prev, enriched)
+              ? mergeTimeline(prev.filter(message => message.channel_id === channelId), enriched)
               : mergeTimeline(
                   enriched,
                   prev.filter(
@@ -202,31 +224,21 @@ export function useChatMessages(
         void loadMissingQuotes(enriched, channelId, request);
         return true;
       } catch (error) {
-        console.error("[useChatMessages] fetch failed", error);
-        if (
-          !before &&
-          activeChannelRef.current === channelId &&
-          request === requestRef.current
-        ) {
-          setError(memberErrorMessage(error));
-        } else if (
-          before &&
-          activeChannelRef.current === channelId &&
-          request === requestRef.current
-        ) {
-          setOlderError(memberErrorMessage(error));
+        if (isCurrent(channelId, request)) {
+          console.error("[useChatMessages] fetch failed", error);
+          if (before) setOlderError(memberErrorMessage(error));
+          else setError(memberErrorMessage(error));
         }
         return false;
       } finally {
-        if (
-          !before &&
-          activeChannelRef.current === channelId &&
-          request === requestRef.current
-        )
-          setLoading(false);
+        if (isCurrent(channelId, request)) {
+          pendingPage.current = null;
+          if (before) setLoadingMore(false);
+          else setLoading(false);
+        }
       }
     },
-    [userId, loadMissingQuotes, externalActiveRef, activeChannelRef],
+    [userId, loadMissingQuotes, controlledRoom, activeChannelRef, startWindow, isCurrent],
   );
 
   /**
@@ -235,16 +247,25 @@ export function useChatMessages(
    * 50-message page.
    */
   const fetchMessagesAround = useCallback(
-    async (channelId: string, messageId: string): Promise<boolean> => {
+    async (
+      channelId: string,
+      messageId: string,
+      onUnavailable?: () => Promise<boolean>,
+    ): Promise<boolean> => {
       if (
         !userId ||
-        (externalActiveRef && externalActiveRef.current !== channelId)
+        (controlledRoom && activeChannelRef.current !== channelId)
       )
         return false;
-      if (!externalActiveRef) localChannelRef.current = channelId;
-      setError(null);
-      setLoading(true);
-      const request = ++requestRef.current;
+      if (!controlledRoom) localChannelRef.current = channelId;
+      const request = startWindow();
+      // Start recovery under the same request guard as the lookup. A caller
+      // cannot distinguish a missing message from a superseded lookup by its
+      // boolean result alone.
+      const recover = async (): Promise<boolean> => {
+        if (!isCurrent(channelId, request) || !onUnavailable) return false;
+        return onUnavailable();
+      };
 
       try {
         const { data: target, error: targetError } = await withTimeout(
@@ -259,7 +280,8 @@ export function useChatMessages(
           "chat target message",
         );
         if (targetError) throw targetError;
-        if (!target || activeChannelRef.current !== channelId) return false;
+        if (!isCurrent(channelId, request)) return false;
+        if (!target) return recover();
 
         const [olderResponse, newerResponse] = await withTimeout(
           Promise.all([
@@ -298,16 +320,11 @@ export function useChatMessages(
           throw olderResponse.error || newerResponse.error;
         const older = olderResponse.data,
           newer = newerResponse.data;
-        if (activeChannelRef.current !== channelId) return false;
+        if (!isCurrent(channelId, request)) return false;
         const raw = [...(older || [])]
           .reverse()
           .concat([target], (newer || []).slice(0, 25));
         const enriched = shapeMessagePage(raw, userId);
-        if (
-          activeChannelRef.current !== channelId ||
-          request !== requestRef.current
-        )
-          return false;
         windowChannelRef.current = channelId;
         setMessages(mergeTimeline(enriched));
         setHasMore((older || []).length === 24);
@@ -315,38 +332,33 @@ export function useChatMessages(
         void loadMissingQuotes(enriched, channelId, request);
         return true;
       } catch (fetchError) {
-        console.error("[useChatMessages] focused fetch failed", fetchError);
-        if (
-          activeChannelRef.current === channelId &&
-          request === requestRef.current
-        )
+        if (isCurrent(channelId, request)) {
+          console.error("[useChatMessages] focused fetch failed", fetchError);
+          if (onUnavailable) return recover();
           setError(memberErrorMessage(fetchError));
+        }
         return false;
       } finally {
-        if (
-          activeChannelRef.current === channelId &&
-          request === requestRef.current
-        )
+        if (isCurrent(channelId, request)) {
+          pendingPage.current = null;
           setLoading(false);
+        }
       }
     },
-    [userId, loadMissingQuotes, externalActiveRef, activeChannelRef],
+    [userId, loadMissingQuotes, controlledRoom, activeChannelRef, isCurrent, startWindow],
   );
 
   const loadOlderMessages = useCallback(
     (channelId: string) => {
-      if (olderRequestRef.current || !hasMore || messages.length === 0) return;
-      olderRequestRef.current = true;
-      setLoadingMore(true);
-      fetchMessages(channelId, messages[0]).finally(() => {
-        olderRequestRef.current = false;
-        setLoadingMore(false);
-      });
+      const oldest = messages[0];
+      if (hasMore && oldest?.channel_id === channelId)
+        void fetchMessages(channelId, oldest);
     },
     [hasMore, messages, fetchMessages],
   );
 
   return {
+    beginRoom,
     messages,
     setMessages,
     hasMore,

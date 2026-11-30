@@ -129,6 +129,9 @@ const listeners = new Set<{
   name: string;
   status?: (status: string) => void;
 }>();
+// Keep uploaded bytes in this isolated browser's memory so production image
+// decoding, lightbox and file signing paths run on the same file the user chose.
+const uploadedFiles = new Map<string, File>();
 export const qa = {
   tables,
   writes: [] as any[],
@@ -139,6 +142,9 @@ export const qa = {
   failUpload: false,
   delayReactions: 0,
   delayMessages: 0,
+  uploadFailure: undefined as ((file: File) => Promise<string | null>) | undefined,
+  reactionFailure: undefined as ((operation: string) => Promise<string | null>) | undefined,
+  beforeMessageInsert: undefined as ((channelId: string) => Promise<void>) | undefined,
   beforeQuoteRead: undefined as (() => Promise<void>) | undefined,
   beforeTimelineRead: undefined as ((channelId: string) => Promise<void>) | undefined,
   presence(name: string, state: Record<string, unknown[]>) {
@@ -302,12 +308,18 @@ function from(table: string) {
   };
   async function run() {
     qa.queries.push({ table, verb, cols });
+    if (table === "messages" && verb === "insert")
+      await qa.beforeMessageInsert?.(body.channel_id);
     const hold = (window as Window & { __chatBeforeRead?: (table: string) => Promise<void> }).__chatBeforeRead;
     if (verb === "select" && hold) await hold(table);
     if (table === "messages" && verb === "select" && cols.startsWith("*") && channelId)
       await qa.beforeTimelineRead?.(channelId);
     if (table === "messages" && verb === "select" && cols.startsWith("id, content, user_id"))
       await qa.beforeQuoteRead?.();
+    if (table === "message_reactions" && verb !== "select" && qa.reactionFailure) {
+      const failure = await qa.reactionFailure(verb);
+      if (failure) return { data: null, error: { message: failure } };
+    }
     if (table === "message_reactions" && qa.delayReactions)
       await new Promise((r) => setTimeout(r, qa.delayReactions));
     if (table === "messages" && qa.delayMessages)
@@ -407,15 +419,20 @@ export const supabase = {
   }),
   functions: { invoke: async () => ({ data: null, error: null }) },
   storage: {
-    from: () => ({
-      upload: async (path: string) => {
-        qa.writes.push({ table: "storage", path });
-        return {
-          data: { path },
-          error: qa.failUpload ? { message: "Upload interrupted" } : null,
-        };
+    from: (bucket: string) => ({
+      upload: async (path: string, file: File) => {
+        qa.writes.push({ table: "storage", path, bucket, name: file.name });
+        const failure = await qa.uploadFailure?.(file);
+        if (qa.failUpload || failure) return { data: null, error: { message: failure || "Upload interrupted" } };
+        uploadedFiles.set(bucket + "/" + path, file);
+        return { data: { path }, error: null };
       },
-      createSignedUrl: async () => ({ data: null, error: null }),
+      createSignedUrl: async (path: string) => {
+        const file = uploadedFiles.get(bucket + "/" + path);
+        return file
+          ? { data: { signedUrl: URL.createObjectURL(file) }, error: null }
+          : { data: null, error: { message: "Attachment missing" } };
+      },
     }),
   },
   channel: (name: string) => {

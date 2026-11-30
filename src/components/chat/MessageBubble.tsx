@@ -3,13 +3,13 @@ import { flushSync } from 'react-dom';
 import { Anchor as PopoverAnchor } from '@radix-ui/react-popover';
 import { Popover, PopoverContent } from '@/components/ui/popover';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { motion, AnimatePresence, useMotionValue, useTransform, useReducedMotion } from 'framer-motion';
+import { motion, AnimatePresence, useMotionValue, useTransform, useReducedMotion, useDragControls } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { tokenizeChatInline } from '@/lib/chatMarkdown';
 import { format } from 'date-fns';
 import {
   Pin, Reply, Trash2, Pencil, Check, X, MoreHorizontal, Loader2, Flag, SmilePlus, Copy,
-  Share2,
+  Share2, ThumbsUp,
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { chatToast as toast } from '@/lib/chatToast';
@@ -35,18 +35,19 @@ import { ChatBottomSheet } from './ChatBottomSheet';
 
 /* ═══ URL auto-linking + inline image preview ═══ */
 const URL_RE = /((?:https?|lovable-private):\/\/[^\s<]+)/g;
-const IMAGE_EXT_RE = /\.(jpg|jpeg|png|gif|webp|avif|svg)(\?.*)?$/i;
-const STORAGE_IMAGE_RE = /\/storage\/v1\/object\/public\/chat-attachments\//i;
+const IMAGE_EXT_RE = /\.(jpg|jpeg|png|gif|webp|avif|svg|heic|heif)(?:[?#].*)?$/i;
+const LEGACY_FILE_EXT_RE = /\.(?:pdf|txt|csv|json|zip|docx?|xlsx?|pptx?|mp4|mov|webm|mp3|wav|m4a)(?:[?#].*)?$/i;
+const LEGACY_STORAGE_RE = /\/storage\/v1\/object\/public\/chat-attachments\//i;
 
 function isImageUrl(url: string): boolean {
   // Private bucket URLs are images only when their path is an image extension;
   // non-image private URLs are file attachments (rendered as download cards).
   if (isPrivateAttachmentUrl(url)) return isImageAttachmentUrl(url);
-  return IMAGE_EXT_RE.test(url) || STORAGE_IMAGE_RE.test(url);
+  return IMAGE_EXT_RE.test(url) || (LEGACY_STORAGE_RE.test(url) && !LEGACY_FILE_EXT_RE.test(url));
 }
 
 function isFileAttachmentUrl(url: string): boolean {
-  return isPrivateAttachmentUrl(url) && !isImageAttachmentUrl(url);
+  return isPrivateAttachmentUrl(url) ? !isImageAttachmentUrl(url) : LEGACY_STORAGE_RE.test(url) && LEGACY_FILE_EXT_RE.test(url);
 }
 
 // Strip both image and file attachment URLs from the visible text so the raw
@@ -305,6 +306,7 @@ function MessageBubbleInner({
   const editRef = useRef<HTMLTextAreaElement>(null);
 
   const dragX = useMotionValue(0);
+  const dragControls = useDragControls();
   const replyIconOpacity = useTransform(dragX, [0, SWIPE_THRESHOLD], [0, 1]);
   const replyIconScale = useTransform(dragX, [0, SWIPE_THRESHOLD], [0.5, 1]);
   const swiped = useRef(false);
@@ -435,9 +437,11 @@ function MessageBubbleInner({
     }
   };
 
-  const imageUrls = extractImageUrls(msg.content);
-  const fileUrls = extractFileUrls(msg.content);
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const imageUrls = useMemo(() => extractImageUrls(msg.content), [msg.content]);
+  const fileUrls = useMemo(() => extractFileUrls(msg.content), [msg.content]);
+  const [lightbox, setLightbox] = useState<{ index: number; trigger: HTMLButtonElement } | null>(null);
+  const liked = !!msg.reactions?.some(reaction => reaction.emoji === "👍" && reaction.user_reacted);
+  const likeLabel = liked ? "Remove like" : "Like message";
   const parsedLinks = useMemo(() => parseMessageLinks(msg.content), [msg.content]);
   // Real external links only (not our own image/file attachments), de-duplicated
   // by URL and capped so a message full of links can't spam a wall of preview
@@ -446,7 +450,7 @@ function MessageBubbleInner({
     const seen = new Set<string>();
     const out: typeof parsedLinks = [];
     for (const l of parsedLinks) {
-      if (l.contentType === 'image' || l.contentType === 'file' || seen.has(l.url)) continue;
+      if (l.contentType === 'image' || l.contentType === 'file' || isFileAttachmentUrl(l.url) || seen.has(l.url)) continue;
       seen.add(l.url);
       out.push(l);
       if (out.length >= 3) break;
@@ -480,9 +484,9 @@ function MessageBubbleInner({
         <div className="chat-quick-reactions" role="group" aria-label="Quick reactions">
           {QUICK_EMOJIS.map(emoji => (
             <button key={emoji} type="button" onClick={event => handleReaction(emoji, event)}
-              aria-label={`React with ${emoji}`}
+              aria-label={emoji === "👍" ? likeLabel : `React with ${emoji}`} title={emoji === "👍" ? likeLabel : undefined}
               aria-pressed={msg.reactions?.some(reaction => reaction.emoji === emoji && reaction.user_reacted) ?? false}>
-              {emoji}
+              {emoji === "👍" ? <span className="chat-like-choice"><ThumbsUp aria-hidden="true" />{liked ? "Liked" : "Like"}</span> : emoji}
             </button>
           ))}
         </div>
@@ -537,6 +541,13 @@ function MessageBubbleInner({
         animate={enterAnimate}
         transition={enterTransition}
         drag={isMobile && !!onReply && !isBeingEdited && !msg._optimistic ? "x" : false}
+        dragControls={dragControls}
+        dragListener={false}
+        onPointerDown={event => {
+          if (!isMobile || !onReply || isBeingEdited || msg._optimistic || !event.isPrimary) return;
+          if ((event.target as Element).closest('button, a, input, textarea, video, audio, [role="button"], .chat-file, .chat-attachment-grid')) return;
+          dragControls.start(event);
+        }}
         dragDirectionLock
         dragConstraints={{ left: 0, right: SWIPE_THRESHOLD + 10 }}
         dragElastic={0.15}
@@ -643,7 +654,7 @@ function MessageBubbleInner({
                         if (e.key === 'Escape') onCancelEdit();
                       }}
                       aria-label="Edit message"
-                      className="chat-mobile-input flex-1 resize-none text-[13px] bg-background/30 border border-border/25 rounded-lg px-2 py-1.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/20"
+                      className="chat-mobile-input min-w-0 flex-1 resize-none text-[13px] bg-background/30 border border-border/25 rounded-lg px-2 py-1.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/20"
                       rows={1}
                       autoFocus
                       style={{ minHeight: 28, maxHeight: 120 }}
@@ -673,14 +684,12 @@ function MessageBubbleInner({
                       </div>
                     )}
                     {imageUrls.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 mt-1.5">
+                      <div className={cn("chat-attachment-grid", visibleText && "mt-1.5")} data-multiple={imageUrls.length > 1}>
                         {imageUrls.map((url, i) => (
-                          <ChatAttachmentImage key={i} url={url} onOpen={() => setLightboxIndex(i)} />
+                          <ChatAttachmentImage key={url + i} url={url} alt={`Shared image ${i + 1} of ${imageUrls.length}`}
+                            onOpen={trigger => setLightbox({ index: i, trigger })} />
                         ))}
                       </div>
-                    )}
-                    {lightboxIndex !== null && (
-                      <ChatImageLightbox urls={imageUrls} index={lightboxIndex} onClose={() => setLightboxIndex(null)} />
                     )}
                     {fileUrls.length > 0 && (
                       <div className="flex flex-col gap-1.5 mt-1.5">
@@ -750,6 +759,8 @@ function MessageBubbleInner({
                   {onReply && <button type="button" tabIndex={-1} aria-label="Quick reply" title="Reply" onClick={() => onReply(msg)}>
                     <Reply aria-hidden="true" />
                   </button>}
+                  <button type="button" tabIndex={-1} aria-label={likeLabel} title={likeLabel} aria-pressed={liked}
+                    onClick={event => handleReaction("👍", event)}><ThumbsUp aria-hidden="true" /></button>
                   <button type="button" tabIndex={-1} aria-label="Add a reaction" title="Add a reaction" onClick={() => setShowReactPicker(true)}>
                     <SmilePlus aria-hidden="true" />
                   </button>
@@ -763,6 +774,9 @@ function MessageBubbleInner({
         </div>
       </motion.div>
 
+      {lightbox && imageUrls.length > 0 && (
+        <ChatImageLightbox urls={imageUrls} index={lightbox.index} trigger={lightbox.trigger} onClose={() => setLightbox(null)} />
+      )}
       {showOverlay && !isMobile && (
         <Popover open onOpenChange={setShowOverlay}>
           <PopoverAnchor virtualRef={bubbleWrapperRef} />
@@ -790,12 +804,12 @@ function MessageBubbleInner({
         </Dialog>
       )}
       {isMobile && showOverlay && (
-        <ChatBottomSheet open={showOverlay} onOpenChange={setShowOverlay} title="Message actions" onCloseAutoFocus={restoreMessageFocus} description={chatMessagePreview(msg.content, 80)}>
+        <ChatBottomSheet mobileOnly={false} open={showOverlay} onOpenChange={setShowOverlay} title="Message actions" onCloseAutoFocus={restoreMessageFocus} description={chatMessagePreview(msg.content, 80)}>
           {actionPanel()}
         </ChatBottomSheet>
       )}
       {isMobile && showReactPicker && (
-        <ChatBottomSheet open={showReactPicker} onOpenChange={setShowReactPicker} title="Choose a reaction">
+        <ChatBottomSheet mobileOnly={false} open={showReactPicker} onOpenChange={setShowReactPicker} title="Choose a reaction">
           <div className="flex justify-center"><EmojiPicker onSelect={emoji => { handleReaction(emoji); setShowReactPicker(false); }} /></div>
         </ChatBottomSheet>
       )}
@@ -849,6 +863,15 @@ export const MessageBubble = memo(MessageBubbleInner, (prev, next) => {
     prev.msg._optimistic === next.msg._optimistic &&
     prev.isMobile === next.isMobile &&
     prev.onReply === next.onReply &&
+    prev.onReplyJump === next.onReplyJump &&
+    prev.onToggleReaction === next.onToggleReaction &&
+    prev.onTogglePin === next.onTogglePin &&
+    prev.onStartEditing === next.onStartEditing &&
+    prev.onDeleteMessage === next.onDeleteMessage &&
+    prev.onSaveEdit === next.onSaveEdit &&
+    prev.onEditContentChange === next.onEditContentChange &&
+    prev.onCancelEdit === next.onCancelEdit &&
+    prev.onToggleOverlay === next.onToggleOverlay &&
     prev.isOwn === next.isOwn &&
     prev.keyboardEntry === next.keyboardEntry &&
     prev.currentUserId===next.currentUserId &&

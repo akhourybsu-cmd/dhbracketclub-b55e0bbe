@@ -19,6 +19,8 @@ export type Channel = {
 
 export type Category = { id: string; name: string; position: number };
 
+export type ReactionMemberRow = { id?: string; emoji: string; user_id: string };
+
 export type MessageReaction = {
   emoji: string;
   count: number;
@@ -27,6 +29,7 @@ export type MessageReaction = {
 
 export type Message = {
   id: string;
+  club_id?: string;
   channel_id: string;
   user_id: string;
   content: string;
@@ -37,6 +40,7 @@ export type Message = {
   profiles?: { display_name: string; avatar_url: string | null };
   reply_count?: number;
   reactions?: MessageReaction[];
+  reactionRows?: ReactionMemberRow[];
   _optimistic?: boolean;
   /** Inline reply: the message this one is replying to. */
   reply_to_id?: string | null;

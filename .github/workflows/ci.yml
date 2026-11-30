@@ -30,6 +30,11 @@ jobs:
       - name: Deterministic unit tests
         run: npm run test:unit -- --maxWorkers=1
 
+      - name: Chat attachment and reaction permissions
+        run: |
+          node scripts/test-chat-attachment-db.mjs
+          node scripts/test-chat-reaction-db.mjs
+
       - name: Production build
         run: npm run build
 
