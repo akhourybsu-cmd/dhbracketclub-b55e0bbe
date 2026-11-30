@@ -12,7 +12,8 @@ on:
       - 'src/**/chain-rattle/**'
       - 'src/**/bellwake/**'
       - 'public/games/bellwake/**'
-      - 'scripts/test-bellwake-db.mjs'
+      - 'scripts/*bellwake*'
+      - 'src/**/*[Bb]ellwake*'
       - 'supabase/migrations/*bellwake*'
       - 'public/games/chain-rattle/**'
       - 'scripts/*chain-rattle*'
@@ -73,3 +74,6 @@ jobs:
       - run: node scripts/check-chain-rattle.mjs
         env:
           CHAIN_BROWSER: ${{ matrix.engine }}
+      - run: node scripts/check-bellwake-pocket.mjs
+        env:
+          BELLWAKE_BROWSER: ${{ matrix.engine }}
