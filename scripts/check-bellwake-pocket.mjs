@@ -90,7 +90,10 @@ async function check(browser, engine, base, viewport) {
     await back.tap();
     await scene('pause');
     const half = await readWatch(page);
-    assert.ok(half.state.p.x > initial.state.p.x && half.state.p.y === initial.state.p.y, 'Shallow stick moves right');
+    const travelX = half.state.p.x - initial.state.p.x;
+    const travelY = Math.abs(half.state.p.y - initial.state.p.y);
+    // WebKit rounds pointer coordinates to whole CSS pixels on a subpixel-centered stick.
+    assert.ok(travelX > 0 && travelY < Math.max(.5, travelX * .08), 'Shallow stick moves right');
     await button(page, 'Resume').tap();
     const full = await sweep(page, finger, stick, -.95, .65);
     assert.ok(full > .9 && shallow < .65 && full > shallow, 'Stick preserves radial magnitude');
