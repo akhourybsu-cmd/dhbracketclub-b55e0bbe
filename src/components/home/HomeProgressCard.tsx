@@ -1,10 +1,12 @@
+import { useId } from "react";
 import { Link } from "react-router-dom";
 import {
-  ArrowRight,
   ArrowUpRight,
+  ChevronRight,
+  ChevronsUp,
   Flag,
   RefreshCw,
-  Trophy,
+  Shield,
 } from "lucide-react";
 import {
   dhRank,
@@ -13,6 +15,7 @@ import {
   formatFeatValue,
 } from "@/lib/feats/progression";
 import type { HomeSignals } from "@/lib/home/signals";
+import "./homeProgressCard.css";
 
 export function HomeProgressCard({
   signals,
@@ -23,120 +26,72 @@ export function HomeProgressCard({
   installed: Set<string>;
   onRefresh: () => void;
 }) {
-  const data = signals?.progress.data,
-    rank = data ? dhRank(data.score) : null;
-  const goal = data?.goals.find((g) => {
-    const asset = FEAT_CATEGORIES[g.category]?.asset;
+  const progress = signals?.progress;
+  const data = progress?.data;
+  const rank = data ? dhRank(data.score) : null;
+  const summaryId = useId();
+  const goal = data?.goals.find((candidate) => {
+    const asset = FEAT_CATEGORIES[candidate.category]?.asset;
     return !asset || installed.has(asset);
   });
+
   return (
-    <section className="home-progress home-panel" aria-label="Your DH progress">
-      <Link
-        to="/feats"
-        className="home-score-link"
-        aria-label="Open your DH Score"
-      >
-        <div className="home-score-copy">
-          <span className="home-eyebrow">
-            YOUR DH SCORE
-            <ArrowUpRight size={13} />
-          </span>
-          <strong className="home-score-value">
-            {data ? data.score.toLocaleString() : "—"}
-            <small>DH</small>
-          </strong>
-          <span className="home-score-rank">
-            {rank
-              ? `${rank.name} · Level ${rank.level}`
-              : signals?.progress.error
-                ? "Ready to reconnect"
-                : "Your progress across DH"}
-          </span>
+    <section className="home-progress home-panel member-scorecard" aria-label="Your DH progress">
+      <Link className="member-scorecard-summary" to="/feats" aria-label="Open your DH Score" aria-describedby={summaryId}>
+        <div className="member-scorecard-heading">
+          <h2>DH Score</h2>
+          <ArrowUpRight size={16} aria-hidden="true" />
         </div>
-        <div className="home-rank-mark" aria-hidden="true">
-          <svg viewBox="0 0 120 120">
-            <circle cx="60" cy="60" r="49" />
-            <circle
-              cx="60"
-              cy="60"
-              r="49"
-              pathLength="100"
-              strokeDasharray={`${(rank?.progress || 0) * 100} 100`}
-            />
-            <path d="M60 23 87 39 87 76 60 92 33 76 33 39Z" />
-            <text x="60" y="60">
-              DH
-            </text>
-            <text x="60" y="76">
-              {rank ? String(rank.level).padStart(2, "0") : "—"}
-            </text>
-          </svg>
-        </div>
+        {data && rank ? (
+          <div id={summaryId} className="member-scorecard-stats">
+            <div>
+              <strong className="member-scorecard-value">{data.score.toLocaleString()}</strong>
+              <span className="member-scorecard-facts">
+                <span>{data.unlocked} {data.unlocked === 1 ? "feat" : "feats"} unlocked</span>
+                {data.score > 0 && data.club_rank != null && <span>#{data.club_rank} in club</span>}
+              </span>
+            </div>
+            <span className="member-scorecard-rank">
+              <span className="member-scorecard-badge" aria-hidden="true">
+                <Shield size={36} strokeWidth={1.35} />
+                <ChevronsUp size={16} strokeWidth={1.8} />
+              </span>
+              <span className="member-scorecard-level">Level {rank.level}</span>
+              <strong className="home-score-rank">{rank.name}</strong>
+            </span>
+          </div>
+        ) : (
+          <p id={summaryId} className="member-scorecard-status" role="status">
+            {progress?.loading ? "Loading your score…" : "Score unavailable"}
+          </p>
+        )}
       </Link>
-      <div className="home-score-meta">
-        <span>
-          <Trophy size={13} />
-          {data
-            ? `${data.unlocked} feats unlocked`
-            : "Your next chapter starts here"}
-        </span>
-        {data && data.score > 0 && data.club_rank != null && <span>#{data.club_rank} in club</span>}
-      </div>
       {rank && (
-        <div className="home-rank-progress">
-          <progress
-            value={rank.progress}
-            max={1}
-            aria-label="DH rank progress"
-          />
-          <small>
-            {rank.next ? (
-              <>
-                <strong>{rank.remaining.toLocaleString()} DH</strong> to{" "}
-                {rank.next.name}
-              </>
-            ) : (
-              "DH Icon · Maximum rank"
-            )}
-          </small>
+        <div className="member-scorecard-track">
+          <progress value={rank.progress} max={1} aria-label="DH rank progress" />
+          <small>{rank.next ? <><b>{rank.remaining.toLocaleString()} DH</b> to {rank.next.name}</> : "Maximum rank reached"}</small>
         </div>
       )}
-      {signals?.progress.error ? (
-        <button
-          className="home-goal-link home-progress-retry"
-          onClick={onRefresh}
-        >
-          <RefreshCw size={15} />
-          <span>Refresh your progress</span>
-          <ArrowRight size={15} />
+      {progress?.error ? (
+        <button type="button" className="member-scorecard-action" onClick={onRefresh} aria-label="Refresh your progress">
+          <RefreshCw size={16} aria-hidden="true" />
+          <span>{data ? "Couldn’t refresh your score. Retry" : "Refresh your progress"}</span>
+          <ChevronRight size={16} aria-hidden="true" />
         </button>
       ) : (
-        <Link
-          to={goal ? `/feats?goal=${encodeURIComponent(goal.key)}` : "/feats"}
-          className="home-goal-link"
-          aria-label={goal ? `View goal: ${goal.title}` : "Find your next feat"}
-        >
-          <Flag size={15} />
-          <span>
-            <small>{goal?.tracked ? "TRACKED GOAL" : "NEXT MILESTONE"}</small>
-            <strong>{goal ? goal.title : "Find your next feat"}</strong>
-          </span>
+        <Link className="member-scorecard-action" to={goal ? `/feats?goal=${encodeURIComponent(goal.key)}` : "/feats"}
+          aria-label={goal ? `View goal: ${goal.title}` : "Find your next feat"}>
+          <Flag size={16} aria-hidden="true" />
           {goal ? (
-            <span className="home-goal-numbers">
-              <strong>
-                {formatFeatValue(
-                  Math.min(goal.value, goal.target),
-                  goal.unit,
-                  true,
-                )}
-                <i> / {formatFeatValue(goal.target, goal.unit, true)}</i>
-              </strong>
-              <small>
-                {FEAT_TIERS[goal.tier - 1]} · +{goal.points} DH
-              </small>
-            </span>
+            <>
+              <span className="member-scorecard-goal"><small>{goal.tracked ? "Tracked goal" : "Next feat"}</small><strong>{goal.title}</strong></span>
+              <span className="member-scorecard-target">
+                <b>{formatFeatValue(Math.min(goal.value, goal.target), goal.unit, true)} / {formatFeatValue(goal.target, goal.unit, true)}</b>
+                <small>{FEAT_TIERS[goal.tier - 1]} · +{goal.points} DH</small>
+              </span>
+            </>
           ) : (
-            <ArrowRight size={17} />
+            <><span>Find your next feat</span><ChevronRight size={16} aria-hidden="true" /></>
           )}
         </Link>
       )}

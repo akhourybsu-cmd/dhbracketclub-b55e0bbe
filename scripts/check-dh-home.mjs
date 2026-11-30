@@ -1,20 +1,21 @@
-import { chromium, expect } from "@playwright/test";
+import { chromium, expect, webkit } from "@playwright/test";
 import { mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import { installHomeFixture } from "./dh-home-fixture.mjs";
+const baseUrl = process.env.HOME_QA_URL || "http://127.0.0.1:8080";
+const engine = process.env.HOME_QA_BROWSER || "chromium";
+assert.ok(engine === "chromium" || engine === "webkit", "HOME_QA_BROWSER must be chromium or webkit");
 const output = await mkdtemp(join(tmpdir(), "dh-home-"));
 console.log("Screenshots:", output);
-const browser = await chromium.launch({
-    executablePath: "/usr/bin/chromium",
-    headless: true,
-    args: ["--no-sandbox"],
-  }),
-  errors = [];
+const browser = engine === "webkit"
+  ? await webkit.launch({ headless: true })
+  : await chromium.launch({ executablePath: "/usr/bin/chromium", headless: true, args: ["--no-sandbox"] });
+const errors = [];
 const go = (page, theme = "dark", scenario = "full") =>
   page.goto(
-    "http://127.0.0.1:8080/scripts/fixtures/dh-home.html?theme=" +
+    baseUrl + "/scripts/fixtures/dh-home.html?theme=" +
       theme +
       "&scenario=" +
       scenario,
@@ -46,6 +47,7 @@ try {
     [768, 1024],
     [844, 390],
     [1280, 900],
+    [1440, 900],
     [1920, 1080],
   ])
     for (const theme of ["light", "dark"]) {
@@ -58,7 +60,7 @@ try {
         }),
         page = await context.newPage();
       page.on("pageerror", (e) => errors.push(e.message));
-      await installHomeFixture(page);
+      await installHomeFixture(page, { homeBranding: true, includePocket: true });
       await go(page, theme);
       await expect(
         page.getByRole("heading", { name: "Hey, Alex.", exact: true }),
@@ -74,9 +76,32 @@ try {
       ).toBeVisible();
       await settle(page);
       await noOverflow(page);
+      const masthead = page.locator(".home-masthead");
+      await expect(masthead.getByText("Dry My Horse", { exact: true })).toBeVisible();
+      await expect(masthead.getByRole("link", { name: "Launch DH Pocket" })).toHaveAttribute("href", "/dh-pocket");
+      for (const picture of [masthead.locator(".home-club-identity img"), masthead.locator(".home-masthead-art")]) {
+        assert.ok(await picture.evaluate(async image => {
+          await image.decode();
+          return image.naturalWidth > 0 && image.getBoundingClientRect().width > 0;
+        }), "Club mark and masthead artwork load and render");
+      }
+      const primary = page.getByRole("region", { name: "For you", exact: true });
+      await expect(primary.getByRole("link").first()).toHaveAttribute("href", "/drafts/draft");
+      const [priorityBox, shortcutsBox, scoreBox] = await Promise.all([
+        primary.boundingBox(),
+        page.getByRole("region", { name: "Your shortcuts" }).boundingBox(),
+        page.getByRole("region", { name: "Your DH progress" }).boundingBox(),
+      ]);
+      if (width <= 430) {
+        assert.ok(priorityBox.y + priorityBox.height <= shortcutsBox.y + 1 && shortcutsBox.y + shortcutsBox.height <= scoreBox.y + 1,
+          "Phone places the member's next action and shortcuts above the score");
+      } else if (width >= 1280) {
+        assert.ok(priorityBox.x + priorityBox.width <= scoreBox.x + 1 && Math.abs(priorityBox.y - scoreBox.y) < 2,
+          "Desktop puts the action and progress next to each other");
+      }
       const contrast = await page
         .locator(
-          '.home-text-link,.home-score-rank,.home-feature-caption,.home-feature-detail,.home-feature-footer,.home-tab[aria-selected="true"]',
+          '.home-text-link,.home-score-rank,.member-scorecard-facts,.home-feature-detail,.home-feature-footer,.home-tab[aria-selected="true"]',
         )
         .evaluateAll((elements) =>
           elements.map((el) => {
@@ -141,6 +166,7 @@ try {
           ["pw_portfolios", "workout_log_sessions"].includes(q.table),
         ),
       );
+      assert.deepEqual([...new Set(own.map(q => q.table))].sort(), ["pw_portfolios", "workout_log_sessions"]);
       assert.ok(
         own.every(
           (q) =>
@@ -151,6 +177,11 @@ try {
         ),
         "Own data is scoped to member and club",
       );
+      const roomReads = await page.evaluate(() => window.homeQa.queries.filter(q => q.table === "drafts"));
+      assert.ok(roomReads.length > 0 && roomReads.every(q =>
+        q.filters.some(f => f.key === "club_id" && f.value === "club") &&
+        ["draft_participants(user_id,pick_order)", "draft_picks(count)", "draft_skips(count)"].every(field => q.columns.includes(field))),
+      "Home reads the active club's draft roster and saved turn counts in the same request");
       assert.equal(
         (await page.evaluate(() => window.homeQa.writes)).length,
         0,
@@ -195,7 +226,7 @@ try {
     }
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.on("pageerror", (e) => errors.push(e.message));
-  await installHomeFixture(page);
+  await installHomeFixture(page, { homeBranding: true, includePocket: true });
   await go(page, "light");
   await expect(
     page.getByRole("heading", { name: "Hey, Alex.", exact: true }),
@@ -233,6 +264,8 @@ try {
     page.getByRole("heading", { name: "Hey, Alex.", exact: true }),
   ).toBeVisible();
   await noOverflow(page);
+  await expect(page.getByRole("region", { name: "Explore your club" }).getByRole("link")).toHaveAttribute("href", "/chat");
+  await expect(page.getByRole("link", { name: "Launch DH Pocket" })).toHaveCount(0);
   assert.equal(await page.locator(".home-feature-card").count(), 0);
   assert.ok(
     !(await page.evaluate(() => window.homeQa.queries)).some((q) =>
@@ -250,9 +283,16 @@ try {
     page.getByRole("heading", { name: "Hey, Alex.", exact: true }),
   ).toBeVisible();
   await noOverflow(page);
+  await expect(page.getByRole("region", { name: "Explore your club" }).getByRole("link")).toHaveAttribute("href", "/feats");
+  await expect(page.locator(".home-club-identity img")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Launch DH Pocket" })).toHaveCount(0);
   await expect(
     page.getByText("0 feats unlocked", { exact: true }),
   ).toBeVisible();
+  await go(page, "light", "broken-logo");
+  await expect(page.getByRole("heading", { name: "Hey, Alex." })).toBeVisible();
+  await expect(page.locator(".home-club-identity img")).toHaveCount(0);
+  await expect(page.locator(".home-club-identity")).toHaveText("Dry My Horse");
   await go(page, "dark");
   await expect(
     page.getByRole("heading", { name: "Hey, Alex.", exact: true }),
@@ -293,7 +333,7 @@ try {
   ).toBeVisible();
   assert.deepEqual(errors, []);
   console.log(
-    "PASS actual Dashboard/shared shell/signals across eight sizes and both themes; own-data filters, no feature writes, lazy extras, shortcuts, activity, goal/composer deep links, current Nexus resume, unavailable apps and independent error recovery",
+    "PASS Dashboard and shared shell across nine sizes and both themes; club branding, Pocket access, action and score layout, scoped reads, no feature writes, shortcuts, activity tabs, deep links, saved run and recovery",
   );
 } finally {
   await browser.close();

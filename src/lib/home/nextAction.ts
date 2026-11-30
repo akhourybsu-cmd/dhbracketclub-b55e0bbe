@@ -20,6 +20,7 @@
 
 import type { LucideIcon } from 'lucide-react';
 import { Bookmark, Trophy, Lock, Users, Sparkles, Calendar, MessageCircle, Shield, Swords, Target } from 'lucide-react';
+import { draftRoomPath } from '@/lib/draft/lineup';
 
 export interface NextAction {
   /** Stable id for keying / dedupe. */
@@ -47,6 +48,8 @@ interface DraftLite {
   topic: string;
   status: string;
   current_pick_user_id?: string | null;
+  draft_format?: string | null;
+  is_live?: boolean | null;
 }
 
 interface SeasonLite {
@@ -113,7 +116,7 @@ export function rankNextActions(input: RankInput): NextAction[] {
   if (has('draft-arena')) {
     // Your turn in any draft — the highest-priority signal in the app.
     const yourTurn = (input.drafts ?? []).filter(
-      d => d.status === 'in_progress' && d.current_pick_user_id === input.userId,
+      d => !!input.userId && d.status === 'in_progress' && d.current_pick_user_id === input.userId,
     );
     yourTurn.forEach(d => {
       out.push({
@@ -121,7 +124,7 @@ export function rankNextActions(input: RankInput): NextAction[] {
         priority: 100,
         label: 'Your draft pick is up',
         sub: d.topic,
-        to: `/drafts/${d.id}`,
+        to: draftRoomPath(d),
         icon: Bookmark,
         accent: 'gold',
         assetSlug: 'draft-arena',
@@ -137,20 +140,20 @@ export function rankNextActions(input: RankInput): NextAction[] {
           priority: 75,
           label: 'Playoffs are live',
           sub: input.season.name,
-          to: '/drafts?tab=season',
+          to: `/drafts?tab=season&view=playoffs&season=${encodeURIComponent(input.season.id)}`,
           icon: Trophy,
           accent: 'gold',
           assetSlug: 'draft-arena',
           tag: 'SEASON',
         });
-      } else if ((input.draftsRemaining ?? 0) > 0 && (input.draftsRemaining ?? 0) <= 2) {
+      } else if (input.season.status === 'regular_season' && (input.draftsRemaining ?? 0) > 0 && (input.draftsRemaining ?? 0) <= 2) {
         const n = input.draftsRemaining!;
         out.push({
           id: 'season-ending',
           priority: 70,
           label: `Season ends in ${n} draft${n === 1 ? '' : 's'}`,
           sub: input.season.name,
-          to: '/drafts?tab=season',
+          to: `/drafts?tab=season&season=${encodeURIComponent(input.season.id)}`,
           icon: Swords,
           accent: 'gold',
           assetSlug: 'draft-arena',
@@ -251,7 +254,7 @@ export function rankNextActions(input: RankInput): NextAction[] {
         // they actually care about.
         : channels.slice(0, 3).map(c => `#${c.name}`).join(' · ')
           + (channels.length > 3 ? ` +${channels.length - 3} more` : ''),
-      to: '/chat',
+      to: single ? `/chat?channel=${encodeURIComponent(channels[0].id)}` : '/chat',
       icon: MessageCircle,
       accent: 'accent',
       assetSlug: 'chat',

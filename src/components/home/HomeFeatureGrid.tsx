@@ -1,302 +1,136 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import {
-  ArrowRight,
-  Bookmark,
-  Flame,
-  Plus,
-  Shield,
-  TrendingUp,
-} from "lucide-react";
+import { ArrowRight, ArrowUpRight, Bookmark, Flame, Gamepad2, Plus, Shield, TrendingUp, type LucideIcon } from "lucide-react";
 import { format } from "date-fns";
 import type { HomeSignals } from "@/lib/home/signals";
-import {
-  portfolioHistory,
-  portfolioReturn,
-  homeRelativeTime,
-} from "@/lib/home/signals";
+import { portfolioHistory, portfolioReturn, homeRelativeTime } from "@/lib/home/signals";
 import { homeShortcut, type HomeUpdate } from "@/lib/home/mobileHome";
-import { kindMeta } from "@/lib/dailyFind";
-import nexusEmblem from "@/assets/nexus-emblem.png";
 import { visibleLibraryGames } from "@/lib/gameLibraries";
+import { kindMeta } from "@/lib/dailyFind";
+import draftEmblem from "@/assets/draft-emblem.webp";
+import nexusEmblem from "@/assets/nexus-emblem.png";
+import nflEmblem from "@/assets/pickem-emblem-small.webp";
+import "./homeFeatureGrid.css";
 
-export function HomeFeatureGrid({
-  installed,
-  signals,
-  updates,
-}: {
+const dollars = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 0,
+});
+
+interface FeatureTileProps {
+  kind: string;
+  name: string;
+  to: string;
+  icon: LucideIcon;
+  art?: string;
+  title: string;
+  detail?: string;
+  footer?: string;
+  children?: ReactNode;
+  secondary?: ReactNode;
+}
+
+function FeatureTile({ kind, name, to, icon: Icon, art, title, detail, footer, children, secondary }: FeatureTileProps) {
+  return (
+    <article className="home-feature-card home-panel" data-feature={kind}>
+      <Link to={to} className="home-brief-link">
+        <div className="home-brief-header">
+          <span className="home-brief-mark" aria-hidden="true">
+            {art ? <img src={art} alt="" width={28} height={28} loading="lazy" /> : <Icon size={18} />}
+          </span>
+          <h3>{name}</h3>
+          {!secondary && <ArrowUpRight className="home-brief-arrow" size={15} aria-hidden="true" />}
+        </div>
+        <div className="home-brief-body">
+          <strong className="home-brief-title">{title}</strong>
+          {detail && <span className="home-feature-detail">{detail}</span>}
+          {children}
+        </div>
+        {footer && <span className="home-feature-footer">{footer}</span>}
+      </Link>
+      {secondary}
+    </article>
+  );
+}
+
+export function HomeFeatureGrid({ installed, signals, updates }: {
   installed: Set<string>;
   signals?: HomeSignals;
   updates: HomeUpdate[];
 }) {
   const games = visibleLibraryGames("/dh-games", slug => installed.has(slug));
-  const prioritized = [
-    "daily-find",
-    "portfolio-wars",
-    ...(signals?.checkpoint ? ["nexus-defense"] : []),
-    ...(games.length ? ["dh-games"] : []),
-    "workout-competition",
-    "draft-arena",
-    "nfl-pickem",
-  ];
-  const slugs = prioritized.filter((s) => s === "dh-games" || installed.has(s)).slice(0, 4);
-  if (!slugs.length) return null;
-  const drop = signals?.drop.data?.[0],
-    portfolio = signals?.portfolio.data,
-    change = portfolioReturn(portfolio);
-  const chart = portfolio ? portfolioHistory(portfolio.history) : null;
+  const drop = signals?.drop.data?.[0];
+  const portfolio = signals?.portfolio.data;
   const session = signals?.forge.data;
-  const validDate =
-    portfolio?.valued_at && Number.isFinite(Date.parse(portfolio.valued_at));
+  const checkpoint = signals?.checkpoint;
+  const ordered = [
+    "daily-find", "portfolio-wars",
+    ...(checkpoint ? ["nexus-defense"] : []),
+    ...(session ? ["workout-competition"] : []),
+    ...(games.length ? ["dh-games"] : []),
+    "workout-competition", "draft-arena", "nfl-pickem",
+  ];
+  const slugs = [...new Set(ordered)].filter(slug => slug === "dh-games" || installed.has(slug)).slice(0, 4);
+  if (!slugs.length) return null;
+
   return (
     <section className="home-focus-section" aria-label="In focus">
       <div className="home-section-heading">
-        <div>
-          <span className="home-eyebrow">YOUR WORLDS</span>
-          <h2>In focus</h2>
-        </div>
-        <Link to="/compete" className="home-text-link">
-          Explore
-          <ArrowRight size={15} />
-        </Link>
+        <h2>In focus</h2>
+        {slugs.some(slug => slug !== "daily-find") &&
+          <Link to="/compete" className="home-text-link">Compete <ArrowRight size={15} aria-hidden="true" /></Link>}
       </div>
       <div className="home-focus-grid">
-        {slugs.map((slug) => {
-          if (slug === "daily-find")
-            return (
-              <article
-                key={slug}
-                className="home-feature-card home-panel"
-                data-feature="drop"
-              >
-                <div className="home-feature-heading">
-                  <span>
-                    <Bookmark size={16} />
-                    THE DROP
-                  </span>
-                  <Link
-                    to="/finds?compose=1"
-                    className="home-small-icon"
-                    aria-label="Add a Drop"
-                  >
-                    <Plus size={18} />
-                  </Link>
-                </div>
-                <Link
-                  to={drop ? `/finds/${encodeURIComponent(drop.id)}` : "/finds"}
-                  className="home-feature-content"
-                >
-                  <span className="home-feature-caption">
-                    {drop ? "Fresh from your club" : "Something worth sharing"}
-                  </span>
-                  <strong className="home-drop-title">
-                    {drop?.title || "A good find starts a conversation."}
-                  </strong>
-                  <span className="home-feature-detail">
-                    {drop
-                      ? `${kindMeta(drop.kind).label} · ${drop.profiles?.display_name || "Club member"}`
-                      : signals?.drop.error
-                        ? "Open The Drop to catch up"
-                        : "Share what you read, saw or learned."}
-                  </span>
-                  <span className="home-feature-footer">
-                    {drop
-                      ? homeRelativeTime(drop.created_at)
-                      : "Discover The Drop"}
-                    <ArrowRight size={15} />
-                  </span>
-                </Link>
-              </article>
-            );
-          if (slug === "portfolio-wars")
-            return (
-              <article
-                key={slug}
-                className="home-feature-card home-panel"
-                data-feature="portfolio"
-              >
-                <div className="home-feature-heading">
-                  <span>
-                    <TrendingUp size={16} />
-                    PORTFOLIO WARS
-                  </span>
-                  <small>Game dollars</small>
-                </div>
-                <Link to="/portfolio-wars" className="home-feature-content">
-                  <span className="home-feature-caption">
-                    {change !== null
-                      ? "Recorded portfolio value"
-                      : "Your next market move"}
-                  </span>
-                  <strong className="home-feature-number">
-                    {change !== null
-                      ? new Intl.NumberFormat("en-US", {
-                          style: "currency",
-                          currency: "USD",
-                          maximumFractionDigits: 0,
-                        }).format(Number(portfolio.total_value))
-                      : "Build your book"}
-                  </strong>
-                  <div className="home-portfolio-trend">
-                    <span
-                      data-trend={
-                        change === null
-                          ? "neutral"
-                          : change >= 0
-                            ? "up"
-                            : "down"
-                      }
-                    >
-                      {change !== null
-                        ? `${change >= 0 ? "+" : ""}${change.toFixed(1)}% this season`
-                        : signals?.portfolio.error
-                          ? "Open your portfolio to refresh"
-                          : "Find an edge. Follow your progress."}
-                    </span>
-                    {chart && (
-                      <svg
-                        viewBox="0 0 132 32"
-                        role="img"
-                        aria-label={`Last ${portfolio.history.length} recorded portfolio values`}
-                      >
-                        <polyline points={chart} />
-                      </svg>
-                    )}
-                  </div>
-                  <span className="home-feature-footer">
-                    {validDate
-                      ? `As of ${format(new Date(portfolio.valued_at), "MMM d, h:mm a")}`
-                      : "Open portfolio"}
-                    <ArrowRight size={15} />
-                  </span>
-                </Link>
-              </article>
-            );
-          if (slug === "nexus-defense" && signals?.checkpoint)
-            return (
-              <article
-                key={slug}
-                className="home-feature-card home-panel"
-                data-feature="nexus"
-              >
-                <div className="home-feature-heading">
-                  <span>
-                    <Shield size={16} />
-                    NEXUS DEFENSE
-                  </span>
-                  <small className="home-saved-label">SAVED RUN</small>
-                </div>
-                <Link
-                  to="/nexus/battle/endless"
-                  className="home-feature-content"
-                >
-                  <img
-                    src={nexusEmblem}
-                    alt=""
-                    aria-hidden="true"
-                    className="home-game-emblem"
-                    loading="lazy"
-                  />
-                  <span className="home-feature-caption">
-                    Ready when you are
-                  </span>
-                  <strong className="home-feature-number">
-                    {signals.checkpoint.waveLabel}
-                  </strong>
-                  <span className="home-feature-detail">
-                    Your defense is saved on this device.
-                  </span>
-                  <span className="home-feature-footer">
-                    Resume defense
-                    <ArrowRight size={15} />
-                  </span>
-                </Link>
-              </article>
-            );
-          if (slug === "workout-competition")
-            return (
-              <article
-                key={slug}
-                className="home-feature-card home-panel"
-                data-feature="forge"
-              >
-                <div className="home-feature-heading">
-                  <span>
-                    <Flame size={16} />
-                    FORGE
-                  </span>
-                  {session && (
-                    <small className="home-saved-label">IN PROGRESS</small>
-                  )}
-                </div>
-                <Link to="/workouts/log" className="home-feature-content">
-                  <span className="home-feature-caption">
-                    {session
-                      ? "Pick up where you left off"
-                      : "Build a little momentum"}
-                  </span>
-                  <strong className="home-feature-title">
-                    {session?.title || "Your next workout starts here."}
-                  </strong>
-                  <span className="home-feature-detail">
-                    {session
-                      ? "Your workout session is saved."
-                      : "Log your movement. Grow your DH legacy."}
-                  </span>
-                  <span className="home-feature-footer">
-                    {session ? "Resume workout" : "Log a workout"}
-                    <ArrowRight size={15} />
-                  </span>
-                </Link>
-              </article>
-            );
-          const meta = homeShortcut(slug),
-            active = updates.find(
-              (u) =>
-                u.section === "playing" &&
-                u.to.startsWith(meta?.path || "NONE"),
-            );
+        {slugs.map(slug => {
+          if (slug === "daily-find") {
+            const byline = drop && [kindMeta(drop.kind).label, drop.profiles?.display_name].filter(Boolean).join(" · ");
+            return <FeatureTile key={slug} kind="drop" name="The Drop" icon={Bookmark}
+              to={drop ? `/finds/${encodeURIComponent(drop.id)}` : "/finds"}
+              title={drop?.title || "Browse Drops"} detail={byline}
+              footer={drop ? homeRelativeTime(drop.created_at) : signals?.drop.error ? "Latest post unavailable" : undefined}
+              secondary={<Link to="/finds?compose=1" aria-label="Add a Drop" className="home-brief-add"><Plus size={18} /></Link>} />;
+          }
+          if (slug === "portfolio-wars") {
+            const change = portfolioReturn(portfolio);
+            const chart = portfolio && portfolioHistory(portfolio.history);
+            const date = portfolio?.valued_at && Number.isFinite(Date.parse(portfolio.valued_at))
+              ? format(new Date(portfolio.valued_at), "MMM d, h:mm a") : null;
+            return <FeatureTile key={slug} kind="portfolio" name="Portfolio Wars" icon={TrendingUp} to="/portfolio-wars"
+              title={portfolio && change !== null ? dollars.format(portfolio.total_value) : "Open portfolio"}
+              detail={portfolio && change !== null ? "Game dollars" : undefined}
+              footer={date ? `As of ${date}` : signals?.portfolio.error ? "Valuation unavailable" : undefined}>
+              {change !== null && <span className="home-brief-return" data-down={change < 0}>
+                {`${change >= 0 ? "+" : ""}${change.toFixed(1)}% this season`}
+              </span>}
+              {chart && portfolio && <svg className="home-brief-trend" viewBox="0 0 132 32" preserveAspectRatio="none"
+                role="img" aria-label={`Last ${chart.split(" ").length} recorded portfolio values`}>
+                <polyline points={chart} />
+              </svg>}
+            </FeatureTile>;
+          }
+          if (slug === "nexus-defense" && checkpoint) {
+            return <FeatureTile key={slug} kind="nexus" name="Nexus Defense" icon={Shield} art={nexusEmblem}
+              to="/nexus/battle/endless" title={checkpoint.waveLabel} detail={checkpoint.missionName} footer="Resume defense" />;
+          }
+          if (slug === "workout-competition") {
+            return <FeatureTile key={slug} kind="forge" name="FORGE" icon={Flame} to="/workouts/log"
+              title={session?.title || (session ? "Workout in progress" : "Workout log")}
+              footer={session ? "Resume workout" : signals?.forge.error ? "Saved session unavailable" : undefined} />;
+          }
+          if (slug === "dh-games") {
+            return <FeatureTile key={slug} kind="games" name="DH Games" icon={Gamepad2} to="/dh-games"
+              title={`${games.length} ${games.length === 1 ? "game" : "games"} installed`}
+              detail={games.map(game => game.title).join(" · ")} />;
+          }
+
+          const meta = homeShortcut(slug);
           if (!meta) return null;
-          const Icon = meta.icon;
-          if (slug === "dh-games") return (
-            <Link key={slug} to={meta.path} className="home-feature-card home-feature-content home-panel" aria-label="DH Games">
-              <Icon size={24} aria-hidden="true" />
-              <strong className="home-feature-title">{meta.label}</strong>
-              <span className="home-feature-detail">{games.length} {games.length === 1 ? "game" : "games"} installed</span>
-              <span className="home-feature-footer">Browse games <ArrowRight size={15} /></span>
-            </Link>
-          );
-          return (
-            <article
-              key={slug}
-              className="home-feature-card home-panel"
-              data-feature="other"
-            >
-              <div className="home-feature-heading">
-                <span>
-                  <Icon size={16} />
-                  {meta.label}
-                </span>
-              </div>
-              <Link
-                to={active?.to || meta.path}
-                className="home-feature-content"
-              >
-                <span className="home-feature-caption">
-                  {active ? "In progress" : "A little friendly competition"}
-                </span>
-                <strong className="home-feature-title">
-                  {active?.title || `Jump into ${meta.label}`}
-                </strong>
-                <span className="home-feature-detail">
-                  {active?.detail || "Your next chapter is waiting."}
-                </span>
-                <span className="home-feature-footer">
-                  {active ? "Continue" : "Explore"}
-                  <ArrowRight size={15} />
-                </span>
-              </Link>
-            </article>
-          );
+          const active = updates.find(row => row.section === "playing" && row.to.startsWith(meta.path + "/"));
+          return <FeatureTile key={slug} kind={slug} name={meta.label} icon={meta.icon}
+            art={slug === "draft-arena" ? draftEmblem : nflEmblem} to={active?.to || meta.path}
+            title={active?.title || (slug === "draft-arena" ? "Browse draft rooms" : "Week’s matchups")}
+            detail={active?.label} />;
         })}
       </div>
     </section>

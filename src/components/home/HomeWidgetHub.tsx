@@ -21,12 +21,15 @@ import { formatCountdown, marketState, money, pct, seasonLabel } from '@/lib/por
 import { useWorkoutArena } from '@/hooks/useWorkoutArena';
 import { useWorkoutLog } from '@/hooks/useWorkoutLog';
 import { buildLeaderboard, userWeekScore } from '@/lib/workout/scoring';
+import { draftRoomPath } from '@/lib/draft/lineup';
 
 interface DraftWidgetRow {
   id: string;
   topic: string;
   status: string;
   current_pick_user_id: string | null;
+  draft_format?: string | null;
+  is_live?: boolean | null;
 }
 
 interface HomeWidgetHubProps {
@@ -149,7 +152,7 @@ function PortfolioWidget({ variants }: { variants: Variants }) {
   const { data: settings } = usePwSettings();
   const { data: pf, isLoading: portfolioLoading } = usePwPortfolio(season?.id);
   const holdings = pf?.holdings ?? [];
-  const symbols = useMemo(() => holdings.map((holding) => holding.symbol), [holdings]);
+  const symbols = useMemo(() => pf?.holdings?.map((holding) => holding.symbol) ?? [], [pf?.holdings]);
   const { data: quotes } = usePwQuotes(symbols, symbols.length > 0);
   const market = marketState();
   const startingCash = Number(season?.starting_cash ?? settings?.starting_cash ?? 50000);
@@ -265,7 +268,7 @@ function DraftWidget({
       label="Draft Arena"
       title={title}
       subtitle={subtitle}
-      to={targetDraft ? `/drafts/${encodeURIComponent(targetDraft.id)}` : '/drafts'}
+      to={targetDraft ? draftRoomPath(targetDraft) : '/drafts'}
       cta={myTurn.length > 0 ? 'Make selection' : 'Open drafts'}
       tone={myTurn.length > 0 ? 'live' : 'quiet'}
     >

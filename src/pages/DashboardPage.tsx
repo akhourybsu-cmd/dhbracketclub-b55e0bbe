@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 // One data owner; only the visible mobile or desktop home mounts.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -34,7 +33,7 @@ import { ClubOnboardingFlow } from '@/components/onboarding/ClubOnboardingFlow';
 import { WhatIsNewCard } from '@/components/onboarding/WhatIsNewCard';
 import { useClubOnboarding, useNewFeatures } from '@/hooks/useOnboarding';
 import { rankNextActions } from '@/lib/home/nextAction';
-import { getDerivedDraftTurn } from '@/lib/draftTurn';
+import { fetchHomeDraftRooms, type HomeDraftRoom } from '@/lib/home/draftRooms';
 import { HYDRATE_TIMEOUT_MS, QUERY_TIMEOUT_MS, withTimeout } from '@/lib/asyncGuards';
 
 const PWA_DISMISS_KEY = 'dh_pwa_install_dismissed_v1';
@@ -44,7 +43,7 @@ function readPwaDismissed(): boolean {
   try { return window.localStorage.getItem(PWA_DISMISS_KEY) === '1'; } catch { return false; }
 }
 
-interface DraftRow { id: string; topic: string; status: string; current_pick_user_id: string | null }
+
 interface ActivityRow {
   id: string; event_type: string; created_at: string;
   target_type?: string | null; target_id?: string | null;
@@ -65,7 +64,12 @@ function DashboardHome() {
   const { installedAssets, allAssets, loading: assetsLoading, installedAssetsFailed, refresh: refreshAssets, isInstalled, isVisible } = useClubAssets();
   const { canInstall, install: doInstall } = usePwaInstall();
 
-  const { season } = useCurrentSeason();
+  const available = (slug: string) => isInstalled(slug) && (isClubAdmin || isVisible(slug));
+  const hasFeed = available('feed');
+  const hasEvents = available('events');
+  const hasDrafts = available('draft-arena');
+  const hasCelebrations = available('birthdays-milestones');
+  const { season } = useCurrentSeason(undefined, hasDrafts);
   const { standings } = useSeasonStandings(season?.id);
   const { entries: seasonEntries } = useSeasonEntries(season?.id);
   const { campaigns: narrativeCampaigns } = useNarrativeCampaigns();
@@ -75,11 +79,11 @@ function DashboardHome() {
   // Powers the "New chat to view in #X" Home surface. Hook handles
   // its own polling + filters out muted channels; we just forward
   // the list into rankNextActions below.
-  const { unreadChannels } = useUnreadChannels();
+  const { unreadChannels, refresh: refreshChat } = useUnreadChannels(available('chat'));
 
   const [displayName, setDisplayName] = useState('');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [drafts, setDrafts] = useState<DraftRow[]>([]);
+  const [drafts, setDrafts] = useState<HomeDraftRoom[]>([]);
   const [activity, setActivity] = useState<ActivityRow[]>([]);
   const [events, setEvents] = useState<EventRow[]>([]);
   const [pwaDismissed, setPwaDismissed] = useState(readPwaDismissed);
@@ -94,11 +98,6 @@ function DashboardHome() {
     try { window.localStorage.setItem(PWA_DISMISS_KEY, '1'); } catch { /* private mode */ }
   }, []);
 
-  const available = (slug: string) => isInstalled(slug) && (isClubAdmin || isVisible(slug));
-  const hasFeed = available('feed');
-  const hasEvents = available('events');
-  const hasDrafts = available('draft-arena');
-  const hasCelebrations = available('birthdays-milestones');
   const showCelebrationsOnHome = hasCelebrations && (celebrationSettings?.show_on_home !== false);
 
   const enabledAssets = useMemo(
@@ -125,15 +124,7 @@ function DashboardHome() {
       .eq('id', user.id)
       .single();
 
-    const draftsPromise = hasDrafts
-      ? supabase
-          .from('drafts')
-          .select('id, topic, status, current_pick_user_id, num_rounds, current_pick_number, current_round')
-          .eq('club_id', club.id)
-          .in('status', ['in_progress', 'setup'])
-          .order('created_at', { ascending: false })
-          .limit(10)
-      : Promise.resolve({ data: [] as any[], error: null });
+    const draftsPromise = hasDrafts ? fetchHomeDraftRooms(club.id, user.id) : Promise.resolve([]);
 
     const activityPromise = hasFeed
       ? supabase
@@ -167,8 +158,11 @@ function DashboardHome() {
       );
 
       if (version !== requestVersion.current) return;
-      const [profileRes,draftsRes,activityRes,eventsRes]=settled.map(response=>response.status==='fulfilled'?response.value:{data:null,error:response.reason});
-      const issue=[profileRes,draftsRes,activityRes,eventsRes].find(response=>response.error)?.error;
+      const [profile, rooms, feed, calendar] = settled;
+      const profileRes = profile.status === 'fulfilled' ? profile.value : { data: null, error: profile.reason };
+      const activityRes = feed.status === 'fulfilled' ? feed.value : { data: null, error: feed.reason };
+      const eventsRes = calendar.status === 'fulfilled' ? calendar.value : { data: null, error: calendar.reason };
+      const issue = rooms.status === 'rejected' ? rooms.reason : [profileRes,activityRes,eventsRes].find(response=>response.error)?.error;
       if(issue)setLoadError(memberErrorMessage(issue));
       if ('data' in profileRes && profileRes.data) {
         setDisplayName(profileRes.data.display_name ?? '');
@@ -176,47 +170,8 @@ function DashboardHome() {
       }
       if(!activityRes.error)setActivity((activityRes.data as ActivityRow[])??[]);
       if(!eventsRes.error)setEvents((eventsRes.data as EventRow[])??[]);
-      if(draftsRes.error)return;
-
-    // Derive the true current picker for in-progress drafts (DB column can be
-    // stale if a pick insert succeeded but the drafts row update was missed).
-      const rawDrafts = ((draftsRes as any).data as any[]) ?? [];
-      const inProgressIds = rawDrafts.filter(d => d.status === 'in_progress').map(d => d.id);
-      let derivedDrafts: DraftRow[] = rawDrafts;
-      if (inProgressIds.length > 0) {
-        const [partsRes, picksRes] = await withTimeout(
-          Promise.all([
-            withTimeout(
-              supabase.from('draft_participants').select('draft_id, user_id, pick_order').in('draft_id', inProgressIds),
-              QUERY_TIMEOUT_MS,
-              'home draft participants',
-            ),
-            withTimeout(
-              supabase.from('draft_picks').select('draft_id').in('draft_id', inProgressIds),
-              QUERY_TIMEOUT_MS,
-              'home draft picks',
-            ),
-          ]),
-          HYDRATE_TIMEOUT_MS,
-          'home draft turn hydrate',
-        );
-        if (partsRes.error) throw partsRes.error;
-        if (picksRes.error) throw picksRes.error;
-        const partsByDraft = new Map<string, any[]>();
-        (partsRes.data ?? []).forEach((p: any) => {
-          const arr = partsByDraft.get(p.draft_id) ?? [];
-          arr.push(p); partsByDraft.set(p.draft_id, arr);
-        });
-        const pickCounts = new Map<string, number>();
-        (picksRes.data ?? []).forEach((p: any) => pickCounts.set(p.draft_id, (pickCounts.get(p.draft_id) ?? 0) + 1));
-        derivedDrafts = rawDrafts.map(d => {
-          if (d.status !== 'in_progress') return d;
-          const derived = getDerivedDraftTurn(d, partsByDraft.get(d.id) ?? [], pickCounts.get(d.id) ?? 0);
-          return { ...d, current_pick_user_id: derived.current_pick_user_id };
-        });
-      }
-      if (version !== requestVersion.current) return;
-      setDrafts(derivedDrafts);
+      if (rooms.status === 'fulfilled') setDrafts(rooms.value);
+      else setDrafts(previous => previous.map(room => ({ ...room, current_pick_user_id: null })));
     } catch (error) {
       if (version === requestVersion.current) setLoadError(memberErrorMessage(error));
     } finally {
@@ -237,12 +192,9 @@ function DashboardHome() {
     [enabledAssets],
   );
 
-  const draftsRemaining = useMemo(() => {
-    if (!season) return 0;
-    const target = getSeasonDraftTarget(season);
-    const completed = seasonEntries.filter(e => !e.is_playoff).length;
-    return Math.max(0, target - completed);
-  }, [season, seasonEntries]);
+  const seasonTarget = season ? getSeasonDraftTarget(season) : 0;
+  const regularCompleted = seasonEntries.filter(entry => entry.season_id === season?.id && !entry.is_playoff && entry.drafts?.status === 'complete').length;
+  const draftsRemaining = Math.max(0, seasonTarget - regularCompleted);
 
   const homeSignals=useHomeSignals(installedSlugs);
   const endlessSavedRun=homeSignals.data.checkpoint;
@@ -272,11 +224,10 @@ function DashboardHome() {
     if (installedAssetsFailed) void refreshAssets();
     void fetchData();
     void homeSignals.refresh();
+    refreshChat();
   }
 
   const accent = club?.accent_color ?? '152 72% 46%';
-  const seasonTarget = season ? getSeasonDraftTarget(season) : 0;
-  const regularEntries = seasonEntries.filter(e => !e.is_playoff).length;
 
   const narrativeActiveCount = useMemo(
     () => narrativeCampaigns.filter(c => c.status === 'active').length,
@@ -285,20 +236,20 @@ function DashboardHome() {
 
   const widgetHub = <HomeWidgetHub enabledAssets={enabledAssets} installedSlugs={installedSlugs}
     userId={user?.id} clubId={club?.id} drafts={drafts} draftSeason={hasDrafts ? season ?? null : null}
-    draftSeasonTarget={seasonTarget} draftSeasonCompleted={regularEntries} draftStandings={standings} />;
+    draftSeasonTarget={seasonTarget} draftSeasonCompleted={regularCompleted} draftStandings={standings} />;
 
   if (loading || assetsLoading) return <div className="member-page space-y-5" aria-label="Loading home" aria-busy="true">
     <div className="space-y-2 pt-2"><div className="h-3 w-32 rounded skeleton-shimmer" /><div className="h-8 w-52 rounded skeleton-shimmer" /></div>
     <div className="h-24 rounded-2xl skeleton-shimmer" /><div className="grid grid-cols-2 gap-2">{[1,2,3,4].map(n=><div key={n} className="h-16 rounded-xl skeleton-shimmer" />)}</div>
-    <div className="h-52 rounded-2xl skeleton-shimmer" /><button onClick={()=>void fetchData()} className="min-h-11 text-sm text-primary">Taking a while? Retry home</button>
+    <div className="h-52 rounded-2xl skeleton-shimmer" /><button onClick={()=>{if (assetsLoading) void refreshAssets(); else void fetchData();}} className="min-h-11 text-sm text-primary">Taking a while? Retry home</button>
   </div>;
 
   return <div className="member-page">
-    <MobileHome displayName={displayName} clubName={club?.name || 'your club'} installedSlugs={installedSlugs}
-      actions={actions} updates={updates} shortcuts={qb} signals={homeSignals.data} refreshing={refreshing||homeSignals.refreshing} error={homeError} onRefresh={refreshHome} widgets={widgetHub} empty={isFreshClub&&!homeError?<EmptyClubState isAdmin={isClubAdmin} accent={accent} clubName={club?.name}/>:undefined}>
+    <MobileHome displayName={displayName} clubName={club?.name || 'your club'} clubLogoUrl={club?.logo_url} installedSlugs={installedSlugs}
+      actions={actions} updates={updates} shortcuts={qb} signals={homeSignals.data} refreshing={refreshing||homeSignals.refreshing} error={homeError} onRefresh={refreshHome} widgets={widgetHub} empty={isFreshClub&&!homeError?<EmptyClubState isAdmin={isClubAdmin} hasChat={installedSlugs.has('chat')} accent={accent} clubName={club?.name}/>:undefined}>
       {(hasDrafts&&season || installedSlugs.has('narrative-rpg')&&narrativeActiveCount>0)&&<details className="rounded-2xl border border-border/70 bg-card px-4">
         <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between text-sm font-semibold">Your season & stories<ChevronDown className="h-4 w-4 text-muted-foreground" /></summary>
-        <FeaturedModule season={hasDrafts?season??null:null} standings={standings} regularEntries={regularEntries}
+        <FeaturedModule season={hasDrafts?season??null:null} standings={standings} regularEntries={regularCompleted}
           seasonTarget={seasonTarget} userId={user?.id} campaigns={installedSlugs.has('narrative-rpg')?narrativeCampaigns:[]} />
       </details>}
       {installedSlugs.has('chat')&&<MembersOnline myDisplayName={displayName} myAvatarUrl={avatarUrl} accent={accent} />}

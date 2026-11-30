@@ -3,6 +3,7 @@ import { APP_NAV_SECTIONS } from '@/lib/appNavigation';
 import { gameLibraryPathForSlug } from '@/lib/gameLibraries';
 import { NAV_ASSET_SLUGS } from '@/types/assets';
 import type { HomeDrop } from './signals';
+import { draftRoomPath } from '@/lib/draft/lineup';
 
 export type HomeSection = 'latest' | 'upcoming' | 'playing';
 export interface HomeUpdate { id: string; section: HomeSection; title: string; detail?: string; at?: string; dateOnly?: boolean; label: string; to: string; icon: LucideIcon }
@@ -29,7 +30,7 @@ export function buildHomeUpdates(input: {
   installed: Set<string>; activity: Activity[];
   events: {id:string;title:string;starts_at:string}[];
   campaigns: {id:string;title:string;pitch?:string|null;status:string}[];
-  drafts: {id:string;topic:string;status:string}[];
+  drafts: {id:string;topic:string;status:string;draft_format?:string|null;is_live?:boolean|null}[];
   today: Celebration[]; upcoming: Celebration[]; showCelebrations:boolean;
   now?:number; drops?:HomeDrop[];
 }): HomeUpdate[] {
@@ -54,7 +55,7 @@ export function buildHomeUpdates(input: {
     rows.push({id:'campaign-'+campaign.id,section:'playing',title:campaign.title,detail:campaign.pitch || 'Continue your adventure',label:'Campaign',to:'/narrative/'+encodeURIComponent(campaign.id),icon:ScrollText});
   }
   if(input.installed.has('draft-arena')) for(const draft of input.drafts.filter(d=>d.status==='in_progress'||d.status==='setup')) {
-    rows.push({id:'draft-'+draft.id,section:'playing',title:draft.topic,label:draft.status==='in_progress'?'Draft in progress':'Draft lobby',to:'/drafts/'+encodeURIComponent(draft.id),icon:Bookmark});
+    rows.push({id:'draft-'+draft.id,section:'playing',title:draft.topic,label:draft.status==='in_progress'?'Draft in progress':'Draft lobby',to:draftRoomPath(draft),icon:Bookmark});
   }
   if(input.showCelebrations && input.installed.has('birthdays-milestones')) {
     for(const item of input.today) rows.push({id:'today-'+item.kind+'-'+item.id,section:'latest',title:item.kind==='birthday'?item.title+'’s birthday':item.title,detail:item.subline || 'Celebrate with your club',label:'Today',at:new Date(now).toISOString(),to:'/celebrations',icon:Cake});

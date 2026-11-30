@@ -1,6 +1,6 @@
 // Isolated source data and peripheral hooks. Production Dashboard orchestration,
 // Home queries, shared shell, progression, composer and dialogs remain real.
-export async function installHomeFixture(page, { mesomon = false, pocket } = {}) {
+export async function installHomeFixture(page, { mesomon = false, pocket, homeBranding = false, includePocket = false } = {}) {
   const userId = pocket?.userId ?? (mesomon ? "11111111-1111-4111-8111-111111111111" : "member");
   const clubId = pocket?.clubId ?? (mesomon ? "22222222-2222-4222-8222-222222222222" : "club");
   await page.route("**/*", (route) =>
@@ -8,7 +8,7 @@ export async function installHomeFixture(page, { mesomon = false, pocket } = {})
       ? route.continue()
       : route.abort(),
   );
-  await page.addInitScript(({ mesomon: withMesomon, pocket: pocketFixture, clubId }) => {
+  await page.addInitScript(({ mesomon: withMesomon, pocket: pocketFixture, includePocket, clubId }) => {
     const scenario =
       new URLSearchParams(location.search).get("scenario") || "full";
     const slugs =
@@ -28,7 +28,7 @@ export async function installHomeFixture(page, { mesomon = false, pocket } = {})
               "posts",
               "rune-delve",
             ];
-    if (withMesomon && scenario === "full") slugs.push("mesomon");
+    if ((withMesomon || includePocket) && scenario === "full") slugs.push("mesomon");
     if (pocketFixture?.riftwatch) slugs.push("riftwatch");
     if (pocketFixture?.deadAir && pocketFixture.deadAir !== "available") slugs.push("dead-air");
     if (pocketFixture?.installedSlugs) slugs.splice(0, slugs.length, ...pocketFixture.installedSlugs);
@@ -60,7 +60,7 @@ export async function installHomeFixture(page, { mesomon = false, pocket } = {})
       installKey,
       assets: (pocketFixture && JSON.parse(sessionStorage.getItem(installKey))) || installed,
     };
-  }, { mesomon, pocket, clubId });
+  }, { mesomon, pocket, includePocket, clubId });
   const stub = (path, body) =>
     page.route("**/" + path + "*", (route) =>
       route.fulfill({ contentType: "text/javascript", body }),
@@ -71,7 +71,7 @@ export async function installHomeFixture(page, { mesomon = false, pocket } = {})
   );
   await stub(
     "src/contexts/ClubContext.tsx",
-    `const club={id:${JSON.stringify(clubId)},name:'Dry My Horse',accent_color:'152 72% 46%'};export const useClub=()=>({club,loading:false,isClubAdmin:${Boolean(pocket?.admin)},isAppAdmin:false,isPlatformOwner:false});export const ClubProvider=({children})=>children;`,
+    `const logo=${homeBranding ? `window.homeQa.scenario==='empty' ? null : window.homeQa.scenario==='broken-logo' ? 'data:image/png;base64,AA==' : '/pwa-icon-192.png'` : "null"};const club={id:${JSON.stringify(clubId)},name:'Dry My Horse',logo_url:logo,accent_color:'152 72% 46%'};export const useClub=()=>({club,loading:false,isClubAdmin:${Boolean(pocket?.admin)},isAppAdmin:false,isPlatformOwner:false});export const ClubProvider=({children})=>children;`,
   );
   if (!pocket) await stub(
     "src/hooks/useClubAssets.ts",
@@ -99,7 +99,7 @@ export async function installHomeFixture(page, { mesomon = false, pocket } = {})
   );
   await stub(
     "src/hooks/useUnreadChannels.ts",
-    `export const useUnreadChannels=()=>({unreadChannels:[]});`,
+    `export const useUnreadChannels=()=>({unreadChannels:[],refresh:()=>{}});`,
   );
   await stub(
     "src/hooks/useOnboarding.ts",
@@ -131,9 +131,12 @@ export async function installHomeFixture(page, { mesomon = false, pocket } = {})
     function data(table,filters,single){
       if(table==='platform_assets' && qa.pocket)return qa.platformAssets;
       if(table==='profiles')return {display_name:'Alex',avatar_url:null};
-      if(table==='drafts')return qa.scenario==='resume'?[]:[{id:'draft',topic:'All-time movie villains',status:'in_progress',num_rounds:5,current_pick_user_id:'stale',current_pick_number:1,current_round:1}];
-      if(table==='draft_participants')return [{draft_id:'draft',user_id:'member',pick_order:1},{draft_id:'draft',user_id:'sam',pick_order:2}];
-      if(table==='draft_picks')return [];
+      if(table==='drafts')return qa.scenario==='resume'?[]:[{
+        id:'draft',topic:'All-time movie villains',status:'in_progress',num_rounds:5,
+        is_live:false,draft_format:'classic',clock_paused_at:null,current_pick_user_id:'stale',
+        draft_participants:[{user_id:${JSON.stringify(userId)},pick_order:1},{user_id:'sam',pick_order:2}],
+        draft_picks:[{count:0}],draft_skips:[{count:0}]
+      }];
       if(table==='activity_feed')return [{id:'post-update',event_type:'post_created',target_type:'post',target_id:'post',created_at:date,profiles:{display_name:'Morgan'},metadata:{title:'Thursday night football: who are we taking?'}}];
       if(table==='events')return [{id:'event',title:'Sunday watch party',starts_at:new Date(now+3*86400000).toISOString()}];
       if(table==='daily_finds')return single?drops[0]:drops;

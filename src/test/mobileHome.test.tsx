@@ -55,6 +55,24 @@ describe('Mobile home organization',()=>{
   expect(screen.getByRole('link',{name:'Launch DH Pocket'})).toHaveAttribute('href','/dh-pocket');
   expect(screen.queryByText('No games installed')).not.toBeInTheDocument();
  });
+ it('identifies the active club and keeps the next action ahead of pins and progress in reading order',()=>{
+  render(<MemoryRouter><MobileHome displayName="Alex" clubName="The Thursday Club" clubLogoUrl="/thursday-mark.png"
+    installedSlugs={input.installed} actions={actions} updates={[]} shortcuts={shortcuts} onRefresh={vi.fn()} /></MemoryRouter>);
+  const masthead=screen.getByRole('banner');
+  expect(within(masthead).getByText('The Thursday Club')).toBeVisible();
+  const clubLogo=masthead.querySelector('img[src="/thursday-mark.png"]');
+  expect(clubLogo).toBeTruthy();
+  fireEvent.error(clubLogo!);
+  expect(masthead.querySelector('img[src="/thursday-mark.png"]')).toBeNull();
+  expect(within(masthead).getByText('The Thursday Club')).toBeVisible();
+  const turn=screen.getByRole('region',{name:'For you'});
+  const pins=screen.getByRole('region',{name:'Your shortcuts'});
+  const score=screen.getByRole('region',{name:'Your DH progress'});
+  expect(turn.compareDocumentPosition(pins) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(pins.compareDocumentPosition(score) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab',{name:'Upcoming'}));
+  expect(screen.getByRole('link',{name:'Open calendar'})).toHaveAttribute('href','/events');
+ });
  it('prioritizes one action, expands other actions, filters updates and preserves meaningful links',()=>{
   render(<MemoryRouter><MobileHome displayName="Alex Khoury" clubName="DH Club" installedSlugs={input.installed} actions={actions} updates={buildHomeUpdates(input)} shortcuts={shortcuts} onRefresh={vi.fn()} /></MemoryRouter>);
   expect(screen.getByRole('heading',{name:'Hey, Alex.'})).toBeInTheDocument();

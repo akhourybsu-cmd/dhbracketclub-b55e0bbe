@@ -8,10 +8,11 @@ import assert from 'node:assert/strict';
 
 const output=await mkdtemp(join(tmpdir(),'dh-mobile-home-'));
 console.log(`Screenshots: ${output}`);
-const server=await createServer({server:{host:'127.0.0.1',port:8094,strictPort:true},mode:'test'});
+const baseUrl=process.env.HOME_QA_URL || 'http://127.0.0.1:8094';
+const server=process.env.HOME_QA_URL ? null : await createServer({server:{host:'127.0.0.1',port:8094,strictPort:true},mode:'test'});
 let browser;
 try {
-  await server.listen();browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
+  await server?.listen();browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
   const page=await browser.newPage();const errors=[];
   page.on('pageerror',error=>{errors.push(error.message);console.error('Browser error:',error.message);});
   page.on('requestfailed',request=>{if(new URL(request.url()).hostname==='127.0.0.1')console.error('Local request failed:',request.url(),request.failure()?.errorText);});
@@ -38,7 +39,7 @@ try {
   for(const [width,height] of viewports)for(const theme of ['light','dark']){
     console.log(`Checking ${width}×${height} ${theme}`);
     await page.setViewportSize({width,height});
-    await page.goto('http://127.0.0.1:8094/scripts/fixtures/mobile-home.html',{waitUntil:'domcontentloaded',timeout:60_000});
+    await page.goto(baseUrl + '/scripts/fixtures/mobile-home.html',{waitUntil:'domcontentloaded',timeout:60_000});
     await page.evaluate(theme=>{document.documentElement.classList.remove('light','dark');document.documentElement.classList.add(theme);localStorage.clear();},theme);
     await page.getByRole('heading',{name:'Hey, Alex.'}).waitFor({timeout:60_000});
     await page.getByRole('button',{name:'Notifications (128 unread)',exact:true}).waitFor();
@@ -91,7 +92,7 @@ try {
   await page.evaluate(()=>{document.documentElement.style.fontSize='20px';});
   await page.getByRole('button',{name:'Customize shortcuts'}).click();
   await page.getByRole('button',{name:'Activity Feed',exact:true}).click();
-  await page.getByRole('button',{name:'Rune Delve',exact:true}).click();
+  await page.getByRole('button',{name:'DH Games',exact:true}).click();
   await page.getByRole('button',{name:'Done',exact:true}).click();
   await page.getByRole('dialog',{name:'Your shortcuts',exact:true}).waitFor({state:'hidden'});
   assert.equal(await page.locator('.home-shortcut').count(),6);
@@ -135,4 +136,4 @@ try {
   await panel().getByRole('button',{name:'Try again',exact:true}).click();
   await panel().getByRole('alert').waitFor({state:'hidden'});
   assert.deepEqual(errors,[]);console.log(`PASS shared inbox writes and network recovery. Screenshots: ${output}`);
-}finally{await browser?.close();await server.close();}
+}finally{await browser?.close();await server?.close();}

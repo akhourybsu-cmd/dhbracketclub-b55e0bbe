@@ -1,0 +1,130 @@
+.member-scorecard.home-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: hsl(var(--card));
+}
+.member-scorecard.home-progress::before {
+  content: none;
+}
+.member-scorecard-summary {
+  display: block;
+  min-width: 0;
+  padding: .9rem 1rem 0;
+  color: hsl(var(--foreground));
+}
+.member-scorecard-heading,
+.member-scorecard-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+}
+.member-scorecard-heading h2 {
+  font-size: .875rem;
+  line-height: 1.35;
+  font-weight: 650;
+}
+.member-scorecard-heading svg {
+  color: hsl(var(--muted-foreground));
+}
+.member-scorecard-stats {
+  margin-top: .5rem;
+}
+.member-scorecard-stats > div {
+  min-width: 0;
+}
+.member-scorecard-value {
+  display: block;
+  font: 650 clamp(1.8rem, 2.6vw, 2.45rem)/1.1 "Space Grotesk", sans-serif;
+  letter-spacing: -.05em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.member-scorecard-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .12rem .7rem;
+  margin-top: .22rem;
+  font-size: .72rem;
+  color: hsl(var(--muted-foreground));
+}
+.member-scorecard-rank {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 0 .3rem;
+  color: hsl(var(--hc-accent));
+}
+.member-scorecard-badge {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+}
+.member-scorecard-badge > * { grid-area: 1 / 1; }
+.member-scorecard-badge > :first-child { fill: hsl(var(--hc-accent) / .08); }
+.member-scorecard-level,
+.member-scorecard small {
+  line-height: 1.35;
+  font-size: .7rem;
+  color: hsl(var(--muted-foreground));
+}
+.member-scorecard-level { align-self: end; }
+.member-scorecard-rank .home-score-rank {
+  align-self: start;
+  font-size: .78rem;
+  line-height: 1.35;
+  color: hsl(var(--foreground));
+}
+.member-scorecard-track {
+  padding: .55rem 1rem .7rem;
+}
+.member-scorecard-track small {
+  display: block;
+  margin-top: .3rem;
+}
+.member-scorecard-track b {
+  color: hsl(var(--foreground));
+  font-weight: 600;
+}
+.member-scorecard-status {
+  display: flex;
+  align-items: center;
+  min-height: 3.5rem;
+  font-size: .85rem;
+  color: hsl(var(--muted-foreground));
+}
+.member-scorecard-action {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  min-height: 44px;
+  width: 100%;
+  margin-top: auto;
+  padding: .55rem 1rem;
+  text-align: left;
+  font-size: .8rem;
+  line-height: 1.35;
+  color: hsl(var(--foreground));
+  border-top: 1px solid hsl(var(--hc-line) / .7);
+  background: hsl(var(--hc-accent) / .04);
+}
+.member-scorecard-action svg {
+  flex: none;
+  color: hsl(var(--hc-accent));
+}
+.member-scorecard-action > :last-child { margin-left: auto; }
+.member-scorecard-action small, .member-scorecard-action strong, .member-scorecard-action b {
+  display: block;
+}
+.member-scorecard-action strong, .member-scorecard-target b { font-weight: 600; }
+.member-scorecard-goal { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.member-scorecard-target { max-width: 45%; text-align: right; font-variant-numeric: tabular-nums; }
+.member-scorecard-target b { color: hsl(var(--hc-accent)); }
+.member-scorecard.home-panel :is(a,button):focus-visible {
+  outline-offset: -3px;
+}
+@media (hover: hover) {
+  .member-scorecard-summary:hover .member-scorecard-heading svg,
+  .member-scorecard-action:hover { color: hsl(var(--hc-accent)); }
+}

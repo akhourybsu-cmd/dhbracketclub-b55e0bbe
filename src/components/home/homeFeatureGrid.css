@@ -1,0 +1,117 @@
+.home-focus-section .home-focus-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: .65rem;
+}
+
+.home-focus-grid .home-feature-card {
+  --brief-ink: var(--hc-accent);
+  border-radius: 15px;
+  min-height: 0;
+  background: hsl(var(--card));
+  box-shadow: none;
+  container: home-brief / inline-size;
+}
+
+.home-focus-grid .home-feature-card[data-feature="drop"] { --brief-ink: var(--hc-blue); }
+.home-focus-grid .home-feature-card:is([data-feature="games"], [data-feature="nexus"]) { --brief-ink: var(--hc-violet); }
+.home-focus-grid .home-feature-card[data-feature="forge"] { --brief-ink: var(--hc-orange); }
+.home-focus-grid .home-feature-card:is([data-feature="draft-arena"], [data-feature="nfl-pickem"]) { --brief-ink: var(--hc-gold); }
+
+.home-brief-link {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: .85rem;
+  gap: .75rem;
+  transition: background-color .16s;
+}
+.home-brief-header {
+  min-height: 1.75rem;
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+}
+.home-brief-header h3 {
+  font: 650 .78rem/1.25 "DM Sans", sans-serif;
+  overflow-wrap: anywhere;
+}
+.home-brief-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 1.8rem;
+  height: 1.8rem;
+  border-radius: .5rem;
+  color: hsl(var(--brief-ink));
+  background: hsl(var(--brief-ink) / .095);
+}
+.home-brief-mark img { width: 100%; height: 100%; object-fit: contain; }
+.home-brief-arrow { flex-shrink: 0; margin-left: auto; color: hsl(var(--muted-foreground)); }
+.home-feature-card[data-feature="drop"] .home-brief-header { padding-right: 2.1rem; }
+.home-brief-add {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: .25rem;
+  right: .25rem;
+  width: 44px;
+  height: 44px;
+  border-radius: .65rem;
+  color: hsl(var(--brief-ink));
+}
+.home-experience .home-brief-link:focus-visible,
+.home-experience .home-brief-add:focus-visible { outline-offset: -3px; }
+
+.home-brief-body { min-width: 0; }
+.home-brief-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font: 600 clamp(1.02rem, 6cqi, 1.32rem)/1.15 "Space Grotesk", sans-serif;
+  letter-spacing: -.035em;
+}
+.home-brief-link .home-feature-detail {
+  margin-top: .3rem;
+  font-size: .75rem;
+  line-height: 1.4;
+}
+.home-brief-link .home-feature-footer {
+  display: block;
+  padding: .55rem 0 0;
+  border-top: 1px solid hsl(var(--hc-line) / .65);
+  color: hsl(var(--muted-foreground));
+  font: 500 .71rem/1.35 "DM Sans", sans-serif;
+}
+.home-feature-card[data-feature="portfolio"] .home-brief-title {
+  font-size: clamp(1.4rem, 10cqi, 2rem);
+  font-variant-numeric: tabular-nums;
+}
+.home-brief-return {
+  display: block;
+  margin-top: .45rem;
+  font-size: .74rem;
+  line-height: 1.35;
+  font-weight: 600;
+  color: hsl(var(--hc-accent));
+}
+.home-brief-return[data-down="true"] { color: hsl(var(--hc-orange)); }
+.home-brief-trend {
+  height: 25px;
+  width: min(100%, 170px);
+  margin-top: .4rem;
+  fill: none;
+  stroke: hsl(var(--brief-ink));
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@container dh-home (min-width: 21rem) and (max-width: 32rem) {
+  .home-focus-section .home-focus-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (hover: hover) {
+  .home-brief-link:hover, .home-brief-add:hover { background-color: hsl(var(--brief-ink) / .055); }
+}

@@ -4,21 +4,22 @@
 // game-class assets, no active competitions, no events, no recent activity.
 // Two flavors: admin gets an actionable "build out your club" prompt;
 // member gets a friendly "your club is just getting started" message that
-// points to the asset catalog (read-only) or a chat surface.
+// points to the club page or an installed chat surface.
 
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Sparkles, ChevronRight, Library, MessageSquareText } from 'lucide-react';
+import { Users, ChevronRight, Library, MessageSquareText } from 'lucide-react';
 import dhMonogram from '@/assets/dh-monogram.png';
 
 interface Props {
   isAdmin: boolean;
+  hasChat: boolean;
   /** Club accent (HSL parts) for theming. */
   accent: string;
   clubName?: string;
 }
 
-export function EmptyClubState({ isAdmin, accent, clubName }: Props) {
+export function EmptyClubState({ isAdmin, hasChat, accent, clubName }: Props) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
@@ -58,7 +59,7 @@ export function EmptyClubState({ isAdmin, accent, clubName }: Props) {
         <p className="text-[11px] text-muted-foreground/85 leading-snug mt-1.5 max-w-[260px] mx-auto">
           {isAdmin
             ? 'Pick games and activities from the Asset Library to bring this club to life.'
-            : 'Your admin hasn\'t enabled any games or activities yet — check back soon.'}
+            : 'Meet the members of your club.'}
         </p>
 
         <div className="mt-4 flex flex-col gap-2 max-w-[260px] mx-auto">
@@ -76,24 +77,24 @@ export function EmptyClubState({ isAdmin, accent, clubName }: Props) {
             </Link>
           ) : (
             <Link
-              to="/club/assets"
-              className="inline-flex items-center justify-center gap-2 h-10 rounded-xl text-[12px] font-bold active:scale-[0.98] transition"
+              to="/club"
+              className="inline-flex items-center justify-center gap-2 min-h-11 rounded-xl text-[12px] font-bold active:scale-[0.98] transition"
               style={{
                 background: 'hsl(var(--muted) / 0.4)',
                 border: `1px solid hsl(${accent} / 0.28)`,
                 color: `hsl(${accent})`,
               }}
             >
-              <Sparkles className="w-4 h-4" /> Browse Catalog
+              <Users className="w-4 h-4" /> Open club
             </Link>
           )}
-          <Link
+          {hasChat && <Link
             to="/chat"
-            className="inline-flex items-center justify-center gap-2 h-9 rounded-xl text-[11px] font-bold active:scale-[0.98] transition text-muted-foreground/85 hover:text-foreground"
+            className="inline-flex items-center justify-center gap-2 min-h-11 rounded-xl text-[11px] font-bold active:scale-[0.98] transition text-muted-foreground/85 hover:text-foreground"
             style={{ background: 'hsl(var(--muted) / 0.25)', border: '1px solid hsl(var(--border) / 0.4)' }}
           >
             <MessageSquareText className="w-3.5 h-3.5" /> Open Club Chat
-          </Link>
+          </Link>}
         </div>
       </div>
     </motion.div>
