@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useEffect, useRef, useState } from 'react';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
@@ -7,10 +7,11 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import { Trash2, Bell, AtSign, BellOff } from 'lucide-react';
+import { Trash2, Bell, AtSign, BellOff, Check, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { memberData } from '@/lib/memberData';
 import { chatToast as toast } from '@/lib/chatToast';
 import type { Channel, Category, ChannelType, PostPermission, NotificationMode } from './types';
 import { CHANNEL_TYPE_META, CHANNEL_TYPE_ORDER } from './channelTypeMeta';
@@ -31,6 +32,7 @@ interface ChannelSettingsDialogProps {
   onOpenChange: (open: boolean) => void;
   onUpdate: (channelId: string, updates: ChannelUpdates) => Promise<boolean>;
   onDelete: (channelId: string) => void;
+  onNotificationChange?: (channelId: string, mode: NotificationMode) => void;
 }
 
 const TYPE_OPTIONS = CHANNEL_TYPE_ORDER.map(id => ({ id, ...CHANNEL_TYPE_META[id] }));
@@ -41,8 +43,13 @@ const NOTIF_OPTIONS: { value: NotificationMode; label: string; hint: string; ico
   { value: 'muted', label: 'Muted', hint: 'No push notifications from this channel', icon: BellOff },
 ];
 
-export function ChannelSettingsDialog({ channel, categories, open, isAdmin, onOpenChange, onUpdate, onDelete }: ChannelSettingsDialogProps) {
+export function ChannelSettingsDialog(props: ChannelSettingsDialogProps) {
   const { user } = useAuth();
+  if (!props.open || !user) return null;
+  return <ChannelSettingsForm key={user.id + '/' + props.channel.id} {...props} userId={user.id} />;
+}
+
+function ChannelSettingsForm({ channel, categories, open, isAdmin, onOpenChange, onUpdate, onDelete, onNotificationChange, userId }: ChannelSettingsDialogProps & { userId: string }) {
   const [name, setName] = useState(channel.name);
   const [description, setDescription] = useState(channel.description || '');
   const [icon, setIcon] = useState(channel.icon || '');
@@ -52,69 +59,64 @@ export function ChannelSettingsDialog({ channel, categories, open, isAdmin, onOp
   const [postPermission, setPostPermission] = useState<PostPermission>(channel.post_permission || 'all');
   const [saving, setSaving] = useState(false);
 
-  // Per-user notification preference for this channel.
-  // `notifLoaded` flips true the moment we know the real mode so we
-  // can dim the selection buttons until then instead of showing a
-  // false-default flash of "All messages".
-  const [notifMode, setNotifMode] = useState<NotificationMode>('all');
-  const [notifLoaded, setNotifLoaded] = useState(false);
+  const knownMode = useRef(channel.notificationMode).current;
+  const [notifMode, setNotifMode] = useState<NotificationMode | null>(knownMode ?? null);
+  const [notifError, setNotifError] = useState('');
   const [notifSaving, setNotifSaving] = useState(false);
+  const [saveAnnouncement, setSaveAnnouncement] = useState('');
+  const [readAttempt, setReadAttempt] = useState(0);
+  const savingMode = useRef(false);
+  const preferenceRevision = useRef(0);
+  const notifyMode = useRef(onNotificationChange);
+  useEffect(() => { notifyMode.current = onNotificationChange; }, [onNotificationChange]);
 
-  // Reset form state whenever the channel changes OR dialog opens
+  // Paint the directory's cached choice immediately. Revalidate it while the
+  // dialog is open in case another device has changed the preference.
   useEffect(() => {
-    if (!open) return;
-    setName(channel.name);
-    setDescription(channel.description || '');
-    setIcon(channel.icon || '');
-    setCategoryId(channel.category_id || '');
-    setIsDefault(channel.is_default);
-    setChannelType(channel.channel_type || 'general');
-    setPostPermission(channel.post_permission || 'all');
-  }, [channel.id, open]);
-
-  // Load this user's notification preference for the channel.
-  // Reset to unloaded state on every open/channel change so users
-  // never see a stale value before the fetch resolves.
-  useEffect(() => {
-    if (!open || !user) return;
-    let cancelled = false;
-    setNotifLoaded(false);
-    (async () => {
-      const { data } = await (supabase as any)
-        .from('channel_notification_prefs')
-        .select('mode')
-        .eq('channel_id', channel.id)
-        .eq('user_id', user.id)
-        .maybeSingle();
-      if (!cancelled) {
-        setNotifMode((data?.mode as NotificationMode) || 'all');
-        setNotifLoaded(true);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [open, user?.id, channel.id]);
+    let current = true;
+    const revision = preferenceRevision.current;
+    if (readAttempt > 0) setNotifMode(null);
+    setNotifError('');
+    memberData(supabase.from('channel_notification_prefs').select('mode')
+      .eq('channel_id', channel.id).eq('user_id', userId).maybeSingle(), 'Read channel notifications')
+      .then(data => {
+        if (!current || revision !== preferenceRevision.current) return;
+        const mode = data?.mode === 'muted' || data?.mode === 'mentions' ? data.mode : 'all';
+        setNotifMode(mode);
+        if (mode !== knownMode || readAttempt > 0) notifyMode.current?.(channel.id, mode);
+      })
+      .catch(() => {
+        if (current && revision === preferenceRevision.current) {
+          setNotifError(knownMode && readAttempt === 0 ? 'Couldn’t refresh notification settings.' : 'Couldn’t load notification settings.');
+        }
+      });
+    return () => { current = false; };
+  }, [channel.id, userId, knownMode, readAttempt]);
 
   const handleSetNotifMode = async (next: NotificationMode) => {
-    if (!user || notifSaving || next === notifMode) return;
+    if (savingMode.current || !notifMode || next === notifMode) return;
+    const previous = notifMode;
+    savingMode.current = true;
+    preferenceRevision.current++;
     setNotifSaving(true);
-    const prev = notifMode;
+    setSaveAnnouncement('Saving notification preference.');
+    setNotifError('');
     setNotifMode(next);
-    const { error } = await (supabase as any)
-      .from('channel_notification_prefs')
-      .upsert(
-        { user_id: user.id, channel_id: channel.id, mode: next },
+    try {
+      await memberData(supabase.from('channel_notification_prefs').upsert(
+        { user_id: userId, channel_id: channel.id, mode: next },
         { onConflict: 'user_id,channel_id' }
-      );
-    if (error) {
-      setNotifMode(prev);
-      toast.error('Could not update notifications');
-    } else {
-      // Success toast so the user sees confirmation of their tap
-      // (silent saves felt like nothing happened).
-      const label = NOTIF_OPTIONS.find(o => o.value === next)?.label ?? next;
-      toast.success(`Notifications: ${label}`);
+      ), 'Save channel notifications');
+      setSaveAnnouncement('Notification preference saved.');
+      onNotificationChange?.(channel.id, next);
+    } catch {
+      setSaveAnnouncement('');
+      setNotifMode(previous);
+      setNotifError('Couldn’t confirm the change. Check the saved setting or try again.');
+    } finally {
+      savingMode.current = false;
+      setNotifSaving(false);
     }
-    setNotifSaving(false);
   };
 
   // Announcements + admin_only imply admin-only posting; keep state in sync.
@@ -124,37 +126,32 @@ export function ChannelSettingsDialog({ channel, categories, open, isAdmin, onOp
   const handleSave = async () => {
     if (!name.trim()) return;
     setSaving(true);
-    const sanitizedName = name.trim().toLowerCase().replace(/\s+/g, '-');
-    const success = await onUpdate(channel.id, {
-      name: sanitizedName,
-      description: description.trim() || null,
-      icon: icon || null,
-      category_id: categoryId || null,
-      is_default: isDefault,
-      channel_type: channelType,
-      post_permission: effectivePermission,
-    });
-    setSaving(false);
-    if (success) onOpenChange(false);
+    try {
+      const success = await onUpdate(channel.id, {
+        name: name.trim().toLowerCase().replace(/\s+/g, '-'),
+        description: description.trim() || null,
+        icon: icon || null,
+        category_id: categoryId || null,
+        is_default: isDefault,
+        channel_type: channelType,
+        post_permission: effectivePermission,
+      });
+      if (success) onOpenChange(false);
+    } catch {
+      toast.error('Couldn’t save channel settings');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-[calc(100%-2rem)] max-w-md max-h-[85dvh] p-0 rounded-2xl flex flex-col overflow-hidden">
         <DialogHeader className="px-5 pt-5 pb-0 flex-shrink-0">
-          {/* Unified title: always show the channel being configured
-              so users (admin or not) see at a glance which channel
-              they're touching. Admins get an extra subtitle to clarify
-              they're in the full Settings view. */}
-          <DialogTitle className="text-base font-bold">
-            <span className="text-muted-foreground/55 font-medium">#</span>
-            {channel.name}
+          <DialogTitle className="truncate text-left text-base font-bold">
+            <span aria-hidden="true" className="mr-0.5 text-muted-foreground">#</span>{channel.name}
           </DialogTitle>
-          {isAdmin && (
-            <p className="text-[10.5px] font-bold uppercase tracking-[0.18em] text-muted-foreground/55 mt-0.5">
-              Channel Settings
-            </p>
-          )}
+          <DialogDescription className="text-left text-xs">{isAdmin ? 'Channel settings' : 'Notification settings'}</DialogDescription>
         </DialogHeader>
 
         {/* Native overflow container — replaced the Radix ScrollArea
@@ -172,26 +169,24 @@ export function ChannelSettingsDialog({ channel, categories, open, isAdmin, onOp
             {/* Notifications — visible to ALL members */}
             <div className="space-y-2">
               <Label className="text-xs font-semibold text-muted-foreground">Notifications</Label>
-              <div className="space-y-1.5">
+              <p role="status" className="sr-only">{!notifMode && !notifError ? 'Loading notification preference.' : saveAnnouncement}</p>
+              <div className="space-y-1.5" role="group" aria-label="Notification preference">
                 {NOTIF_OPTIONS.map(opt => {
                   const Icon = opt.icon;
-                  // Until the user's actual pref has loaded from the
-                  // server, treat NO option as selected (instead of
-                  // the false-default "all" flashing first). Once
-                  // notifLoaded flips true, the real selection renders.
-                  const selected = notifLoaded && notifMode === opt.value;
+                  const selected = notifMode === opt.value;
                   return (
                     <button
                       key={opt.value}
                       type="button"
-                      disabled={notifSaving || !notifLoaded}
+                      disabled={notifSaving || !notifMode}
+                      aria-pressed={selected}
                       onClick={() => handleSetNotifMode(opt.value)}
                       className={cn(
-                        'w-full flex items-center gap-3 rounded-xl border p-3 text-left transition-all',
+                        'w-full flex min-h-11 items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring',
                         selected
-                          ? 'border-primary bg-primary/10 ring-1 ring-primary/30'
+                          ? 'border-primary/50 bg-primary/10'
                           : 'border-border/30 hover:bg-muted/40',
-                        (notifSaving || !notifLoaded) && 'opacity-60'
+                        (!notifMode) && 'opacity-60'
                       )}
                     >
                       <Icon className={cn('w-4 h-4 flex-shrink-0', selected ? 'text-primary' : 'text-muted-foreground/70')} />
@@ -201,9 +196,17 @@ export function ChannelSettingsDialog({ channel, categories, open, isAdmin, onOp
                         </p>
                         <p className="text-[11px] text-muted-foreground/70 leading-tight mt-0.5">{opt.hint}</p>
                       </div>
+                      {selected && (notifSaving
+                        ? <Loader2 aria-label="Saving" size={15} className="shrink-0 motion-safe:animate-spin" />
+                        : <Check aria-hidden="true" size={15} className="shrink-0 text-primary" />)}
                     </button>
                   );
                 })}
+                {notifError && <div role="alert" className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
+                  <span>{notifError}</span>
+                  <button type="button" onClick={() => setReadAttempt(attempt => attempt + 1)}
+                    className="min-h-11 rounded-lg px-2 font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring">{notifMode ? 'Check setting' : 'Retry'}</button>
+                </div>}
               </div>
             </div>
 
@@ -214,8 +217,9 @@ export function ChannelSettingsDialog({ channel, categories, open, isAdmin, onOp
               <>
                 {/* Name */}
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-muted-foreground">Channel Name</Label>
+                  <Label htmlFor="chat-channel-name" className="text-xs font-semibold text-muted-foreground">Channel Name</Label>
                   <Input
+                    id="chat-channel-name"
                     value={name}
                     onChange={e => setName(e.target.value)}
                     placeholder="channel-name"
@@ -225,8 +229,9 @@ export function ChannelSettingsDialog({ channel, categories, open, isAdmin, onOp
 
                 {/* Description */}
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-muted-foreground">Description</Label>
+                  <Label htmlFor="chat-channel-description" className="text-xs font-semibold text-muted-foreground">Description</Label>
                   <Textarea
+                    id="chat-channel-description"
                     value={description}
                     onChange={e => setDescription(e.target.value)}
                     placeholder="What's this channel about?"
@@ -244,8 +249,8 @@ export function ChannelSettingsDialog({ channel, categories, open, isAdmin, onOp
                   <div className="flex flex-wrap gap-2">
                     <button
                       onClick={() => setIcon('')}
-                      className={`w-10 h-10 lg:w-9 lg:h-9 rounded-lg flex items-center justify-center text-xs border transition-all ${!icon ? 'border-primary bg-primary/10 ring-1 ring-primary/30' : 'border-border/30 hover:bg-muted/50'}`}
-                      aria-label="No icon"
+                      className={`w-10 h-10 lg:w-9 lg:h-9 rounded-lg flex items-center justify-center text-xs border transition-all ${!icon ? 'border-primary/50 bg-primary/10' : 'border-border/30 hover:bg-muted/50'}`}
+                      aria-label="No icon" aria-pressed={!icon}
                     >
                       #
                     </button>
@@ -254,7 +259,7 @@ export function ChannelSettingsDialog({ channel, categories, open, isAdmin, onOp
                         key={e}
                         onClick={() => setIcon(e)}
                         className={`w-10 h-10 lg:w-9 lg:h-9 rounded-lg flex items-center justify-center text-lg transition-all ${icon === e ? 'border border-primary bg-primary/10 ring-1 ring-primary/30' : 'hover:bg-muted/50'}`}
-                        aria-label={`Set icon to ${e}`}
+                        aria-label={`Set icon to ${e}`} aria-pressed={icon === e}
                       >
                         {e}
                       </button>
@@ -264,8 +269,9 @@ export function ChannelSettingsDialog({ channel, categories, open, isAdmin, onOp
 
                 {/* Category */}
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-muted-foreground">Category</Label>
+                  <Label htmlFor="chat-channel-category" className="text-xs font-semibold text-muted-foreground">Category</Label>
                   <select
+                    id="chat-channel-category"
                     value={categoryId}
                     onChange={e => setCategoryId(e.target.value)}
                     className="chat-mobile-input w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
@@ -289,9 +295,10 @@ export function ChannelSettingsDialog({ channel, categories, open, isAdmin, onOp
                           key={opt.id}
                           type="button"
                           onClick={() => setChannelType(opt.id)}
+                          aria-pressed={selected}
                           className={`flex items-start gap-2 rounded-xl border p-2.5 text-left transition-all ${
                             selected
-                              ? 'border-primary bg-primary/10 ring-1 ring-primary/30'
+                              ? 'border-primary/50 bg-primary/10'
                               : 'border-border/30 hover:bg-muted/40'
                           }`}
                         >
@@ -325,6 +332,7 @@ export function ChannelSettingsDialog({ channel, categories, open, isAdmin, onOp
                         </p>
                       </div>
                       <Switch
+                        aria-label="Admins-only posting"
                         checked={forced ? true : postPermission === 'admins'}
                         disabled={forced}
                         onCheckedChange={(v) => setPostPermission(v ? 'admins' : 'all')}
@@ -339,7 +347,7 @@ export function ChannelSettingsDialog({ channel, categories, open, isAdmin, onOp
                     <Label className="text-xs font-semibold">Default Channel</Label>
                     <p className="text-[11px] text-muted-foreground/70">New users land here first</p>
                   </div>
-                  <Switch checked={isDefault} onCheckedChange={setIsDefault} />
+                  <Switch aria-label="Default channel" checked={isDefault} onCheckedChange={setIsDefault} />
                 </div>
 
                 {/* Save: 44px on mobile, 40px on lg+ — primary

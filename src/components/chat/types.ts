@@ -14,6 +14,7 @@ export type Channel = {
   channel_type: ChannelType;
   post_permission: PostPermission;
   archived_at?: string | null;
+  notificationMode?: NotificationMode;
 };
 
 export type Category = { id: string; name: string; position: number };

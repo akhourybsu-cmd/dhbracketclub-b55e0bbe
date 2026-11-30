@@ -1,4 +1,5 @@
-import { Hash, Loader2, Search, SearchX, X } from 'lucide-react';
+import { useMemo, useRef } from 'react';
+import { ArrowUpRight, Hash, Loader2, RotateCw, Search, SearchX, X } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
@@ -17,61 +18,60 @@ interface ChatSearchPanelProps {
   channels: Channel[];
   results: Message[];
   loading: boolean;
+  error?: string | null;
+  onRetry?: () => void;
   onSelectResult: (message: Message) => void;
   onClose: () => void;
 }
 
 function HighlightedSnippet({ content, query }: { content: string; query: string }) {
-  const preview = chatMessagePreview(content, 220);
+  const text = chatMessagePreview(content, Infinity);
   const needle = query.trim();
-  if (!needle) return <>{preview}</>;
-  const index = preview.toLowerCase().indexOf(needle.toLowerCase());
-  if (index === -1) return <>{preview}</>;
+  const index = text.toLowerCase().indexOf(needle.toLowerCase());
+  // Keep the matching phrase near the front so mobile line-clamping can't bury it.
+  const start = Math.max(0, index - 32);
+  const end = Math.min(text.length, Math.max(start + 200, index + needle.length));
+  if (index < 0 || !needle) return <>{text.slice(0, end)}{end < text.length && '…'}</>;
   return (
     <>
-      {preview.slice(0, index)}
-      <mark className="rounded-sm bg-primary/20 px-0.5 text-foreground">{preview.slice(index, index + needle.length)}</mark>
-      {preview.slice(index + needle.length)}
+      {start > 0 && '…'}{text.slice(start, index)}
+      <mark className="rounded-sm bg-primary/15 font-semibold text-foreground">{text.slice(index, index + needle.length)}</mark>
+      {text.slice(index + needle.length, end)}{end < text.length && '…'}
     </>
   );
 }
 
 export function ChatSearchPanel({
-  query,
-  onQueryChange,
-  scope,
-  onScopeChange,
-  currentChannel,
-  channels,
-  results,
-  loading,
-  onSelectResult,
-  onClose,
+  query, onQueryChange, scope, onScopeChange, currentChannel, channels,
+  results, loading, error, onRetry, onSelectResult, onClose,
 }: ChatSearchPanelProps) {
-  const channelNames = new Map(channels.map(channel => [channel.id, channel.name]));
-  const ready = query.trim().length >= 2;
+  const channelNames = useMemo(() => new Map(channels.map(channel => [channel.id, channel.name])), [channels]);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const needle = query.trim();
+  const ready = needle.length >= 2;
 
   return (
     <section className="flex h-full min-h-0 flex-col" aria-label="Search chat messages">
-      <div className="border-b border-border/15 px-3 py-3 sm:px-5">
+      <div className="border-b border-border/50 bg-card/40 px-3 py-3 sm:px-5">
         <div className="mx-auto w-full max-w-[760px]">
           <div className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/45" />
+            <div className="relative min-w-0 flex-1">
+              <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-            type="search"
+                ref={inputRef}
+                type="search"
                 value={query}
                 onChange={event => onQueryChange(event.target.value)}
                 placeholder="Search messages"
                 aria-label="Search messages"
                 autoFocus
-                className="chat-mobile-input h-11 rounded-xl border-border/25 bg-muted/25 pl-10 pr-10 text-sm"
+                className="chat-mobile-input h-11 rounded-xl border-border/70 bg-background pl-10 pr-11 text-base [&::-webkit-search-cancel-button]:appearance-none"
               />
               {query && (
                 <button
                   type="button"
-                  onClick={() => onQueryChange('')}
-                  className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground/60 hover:bg-muted/40"
+                  onClick={() => { onQueryChange(''); inputRef.current?.focus(); }}
+                  className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-xl text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                   aria-label="Clear search"
                 >
                   <X className="h-4 w-4" />
@@ -81,16 +81,15 @@ export function ChatSearchPanel({
             <button
               type="button"
               onClick={onClose}
-              className="flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground/70 transition-colors hover:bg-muted/40 hover:text-foreground"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
               aria-label="Close search"
             >
               <X className="h-5 w-5" />
             </button>
           </div>
-
-          <div className="mt-2 flex items-center gap-1 rounded-xl bg-muted/15 p-1" role="group" aria-label="Search scope">
+          <div className="mt-2 flex w-fit max-w-full gap-0.5 rounded-xl bg-muted/50 p-0.5" role="group" aria-label="Search scope">
             {([
-              ['channel', `#${currentChannel.name}`],
+              ['channel', '#' + currentChannel.name],
               ['all', 'All channels'],
             ] as const).map(([value, label]) => (
               <button
@@ -98,88 +97,78 @@ export function ChatSearchPanel({
                 type="button"
                 onClick={() => onScopeChange(value)}
                 className={cn(
-                  'min-h-9 flex-1 rounded-lg px-3 text-[11px] font-bold transition-colors',
-                  scope === value ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground/65 hover:text-foreground/85',
+                  'min-h-11 min-w-0 truncate rounded-[10px] px-3 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+                  scope === value ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
                 )}
                 aria-pressed={scope === value}
-              >
-                {label}
-              </button>
+              >{label}</button>
             ))}
           </div>
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-5">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-5">
         <div className="mx-auto w-full max-w-[760px]">
           {!ready && (
-            <div className="flex min-h-[280px] flex-col items-center justify-center text-center">
-              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10">
-                <Search className="h-6 w-6 text-primary/70" />
-              </div>
-              <h3 className="text-sm font-bold">Find a message</h3>
-              <p className="mt-1 max-w-xs text-[11px] leading-relaxed text-muted-foreground/65">
-                Search this channel or the whole club.
+            <div className="flex flex-col items-center px-4 py-10 text-center sm:py-16">
+              <span className="mb-3 grid h-11 w-11 place-items-center rounded-2xl bg-muted/60"><Search className="h-5 w-5 text-muted-foreground" /></span>
+              <h3 className="text-sm font-semibold">Find a message</h3>
+              <p className="mt-1 text-xs text-muted-foreground" role="status">
+                {needle ? 'Type one more character to search.' : 'Enter at least two characters.'}
               </p>
-              <span className="mt-4 hidden rounded-md border border-border/25 bg-muted/20 px-2 py-1 font-mono text-[9px] text-muted-foreground/55 sm:inline-flex">
-                Ctrl / ⌘ + K
-              </span>
             </div>
           )}
-
           {ready && loading && (
-            <div className="flex min-h-[220px] items-center justify-center gap-2 text-xs font-semibold text-muted-foreground/65">
-              <Loader2 className="h-4 w-4 animate-spin" /> Searching messages…
+            <div role="status" className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 motion-safe:animate-spin" /> Searching messages…
             </div>
           )}
-
-          {ready && !loading && results.length === 0 && (
-            <div className="flex min-h-[260px] flex-col items-center justify-center text-center">
-              <SearchX className="mb-3 h-8 w-8 text-muted-foreground/30" />
-              <h3 className="text-sm font-bold">No messages found</h3>
-              <p className="mt-1 text-[11px] text-muted-foreground/65">Try another phrase or search all channels.</p>
+          {ready && !loading && error && (
+            <div role="alert" className="py-10 text-center">
+              <p className="text-sm text-foreground">{error}</p>
+              {onRetry && <button className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring" type="button" onClick={onRetry}><RotateCw size={15} /> Retry search</button>}
             </div>
           )}
-
-          {ready && !loading && results.length > 0 && (
+          {ready && !loading && !error && results.length === 0 && (
+            <div role="status" className="py-10 text-center">
+              <SearchX className="mx-auto mb-3 h-6 w-6 text-muted-foreground" />
+              <h3 className="text-sm font-semibold">No messages found</h3>
+              {scope === 'channel' && <button className="inline-flex min-h-11 items-center rounded-xl px-4 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring" type="button" onClick={() => onScopeChange('all')}>Search all channels</button>}
+            </div>
+          )}
+          {ready && !loading && !error && results.length > 0 && (
             <>
-              <div className="mb-2 flex items-center justify-between px-1">
-                <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted-foreground/55">
-                  {results.length} result{results.length === 1 ? '' : 's'}
-                </p>
-                <p className="text-[10px] text-muted-foreground/45">Newest first</p>
+              <div className="mb-1 flex items-center justify-between px-2 text-xs text-muted-foreground">
+                <p role="status">{results.length} result{results.length === 1 ? '' : 's'}</p><p>Newest first</p>
               </div>
-              <div className="space-y-1.5">
+              <ul className="divide-y divide-border/40">
                 {results.map(message => (
-                  <button
-                    key={message.id}
-                    type="button"
-                    onClick={() => onSelectResult(message)}
-                    className="group flex w-full gap-3 rounded-xl border border-transparent px-3 py-3 text-left transition-colors hover:border-border/20 hover:bg-muted/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <UserAvatar
-                      userId={message.user_id}
-                      name={message.profiles?.display_name || '?'}
-                      avatarUrl={message.profiles?.avatar_url}
-                      size={34}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span className="text-[12px] font-bold text-foreground/90">{message.profiles?.display_name || 'Member'}</span>
-                        <span className="text-[10px] text-muted-foreground/50">{format(new Date(message.created_at), 'MMM d, yyyy · h:mm a')}</span>
+                  <li key={message.id}>
+                    <button
+                      type="button"
+                      onClick={() => onSelectResult(message)}
+                      className="group flex w-full items-start gap-3 rounded-xl px-2 py-3 text-left transition-colors hover:bg-muted/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:bg-muted/70"
+                    >
+                      <span aria-hidden="true"><UserAvatar userId={message.user_id} name={message.profiles?.display_name || '?'} avatarUrl={message.profiles?.avatar_url} size={34} /></span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                          <span className="break-words text-[13px] font-bold text-foreground">{message.profiles?.display_name || 'Member'}</span>
+                          <time dateTime={message.created_at} className="text-[11px] text-muted-foreground">{format(new Date(message.created_at), 'MMM d, yyyy · h:mm a')}</time>
+                        </div>
                         {scope === 'all' && (
-                          <span className="inline-flex items-center gap-0.5 rounded-full bg-primary/8 px-1.5 py-0.5 text-[9px] font-bold text-primary/75">
-                            <Hash className="h-2.5 w-2.5" /> {channelNames.get(message.channel_id) || 'channel'}
+                          <span className="mt-0.5 inline-flex max-w-full items-center gap-0.5 text-[11px] font-semibold text-muted-foreground">
+                            <Hash className="h-3 w-3 shrink-0" /><span className="truncate">{channelNames.get(message.channel_id) || 'channel'}</span>
                           </span>
                         )}
+                        <p className="mt-1 line-clamp-3 break-words text-sm leading-snug text-foreground/85">
+                          <HighlightedSnippet content={message.content} query={query} />
+                        </p>
                       </div>
-                      <p className="mt-1 line-clamp-3 text-[12px] leading-relaxed text-foreground/75">
-                        <HighlightedSnippet content={message.content} query={query} />
-                      </p>
-                    </div>
-                  </button>
+                      <ArrowUpRight aria-hidden="true" size={15} className="mt-1 shrink-0 text-muted-foreground/60 group-hover:text-foreground" />
+                    </button>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </>
           )}
         </div>

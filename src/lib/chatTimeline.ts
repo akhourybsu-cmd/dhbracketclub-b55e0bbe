@@ -27,15 +27,7 @@ export function timelineArrivals<T extends TimelineItem>(
 ): T[] {
   if (previous.length === 0) return [];
   const known = new Set(previous.map((message) => message.id));
-  const fresh = (message: T) =>
-    !known.has(message.id) &&
-    !previous.some(
-      (optimistic) =>
-        optimistic._optimistic &&
-        optimistic.user_id === message.user_id &&
-        optimistic.content === message.content &&
-        (optimistic.reply_to_id || null) === (message.reply_to_id || null),
-    );
+  const fresh = (message: T) => !known.has(message.id);
   for (let index = previous.length - 1; index >= 0; index--) {
     const anchor = next.findIndex(
       (message) => message.id === previous[index].id,

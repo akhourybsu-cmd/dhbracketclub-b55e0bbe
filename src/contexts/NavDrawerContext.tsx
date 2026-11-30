@@ -1,15 +1,17 @@
 import { createContext, useCallback, useContext, useRef, useState, ReactNode } from 'react';
 
 interface NavDrawerCtx {
+  isNavAvailable: (path: string) => boolean;
   open: boolean;
   setOpen: (o: boolean, opener?: HTMLElement | null) => void;
   toggle: () => void;
   restoreFocus: (restore?: boolean) => void;
 }
 
-const Ctx = createContext<NavDrawerCtx>({ open: false, setOpen: () => {}, toggle: () => {}, restoreFocus: () => {} });
+const defaultNavAvailable = () => true;
+const Ctx = createContext<NavDrawerCtx>({ isNavAvailable: defaultNavAvailable, open: false, setOpen: () => {}, toggle: () => {}, restoreFocus: () => {} });
 
-export function NavDrawerProvider({ children }: { children: ReactNode }) {
+export function NavDrawerProvider({ children, isNavAvailable = defaultNavAvailable }: { children: ReactNode; isNavAvailable?: (path: string) => boolean }) {
   const [open, updateOpen] = useState(false);
   const openRef = useRef(false);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -27,7 +29,7 @@ export function NavDrawerProvider({ children }: { children: ReactNode }) {
     if (restore && target?.isConnected) target.focus({ preventScroll: true });
   }, []);
   return (
-    <Ctx.Provider value={{ open, setOpen, toggle: () => setOpen(!openRef.current), restoreFocus }}>
+    <Ctx.Provider value={{ isNavAvailable, open, setOpen, toggle: () => setOpen(!openRef.current), restoreFocus }}>
       {children}
     </Ctx.Provider>
   );

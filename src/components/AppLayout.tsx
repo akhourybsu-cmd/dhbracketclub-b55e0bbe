@@ -1,5 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, no-empty */
-import { ReactNode, useEffect, useState, useCallback, useRef } from 'react';
+import { ReactNode, useCallback } from 'react';
 import { useLocation, Link } from 'react-router-dom';
 import { Settings, Shield } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -8,7 +7,6 @@ import { NotificationBell } from '@/components/NotificationBell';
 import { BottomTabBar } from '@/components/BottomTabBar';
 import dhMonogram from '@/assets/dh-monogram.png';
 import { useSoundEffect } from '@/hooks/useSoundEffect';
-import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
 import { AppDrawer } from '@/components/AppDrawer';
@@ -18,8 +16,7 @@ import { APP_NAV_SECTIONS, getRouteTitle, isGameShellRoute, isRouteActive, type 
 import { useMostUsedTabs } from '@/hooks/useMostUsedTabs';
 import { MobileAppHeader } from '@/components/mobile/MobileAppHeader';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { QUERY_TIMEOUT_MS, withTimeout } from '@/lib/asyncGuards';
-import { countUnreadChatChannels } from '@/lib/chatExperience';
+import { useUnreadChannels } from '@/hooks/useUnreadChannels';
 import { DHScoreSync } from '@/components/feats/DHScoreCard';
 import { KrisBirthdayGate } from '@/components/celebrations/KrisBirthdayGate';
 
@@ -35,7 +32,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     <>
       <DHScoreSync />
       {standalone ? children : (
-        <NavDrawerProvider>
+        <NavDrawerProvider isNavAvailable={isNavAvailable}>
           <AppLayoutInner filterNavPaths={filterNavPaths} mobileNavItems={mobileNavItems}>
             {children}
           </AppLayoutInner>
@@ -55,58 +52,9 @@ function AppLayoutInner({ children, filterNavPaths, mobileNavItems }: {
   const { play } = useSoundEffect();
   const { user } = useAuth();
   const { club, membership, loading: clubLoading, isClubAdmin, isPlatformOwner, isAppAdmin } = useClub();
-  const [unreadChatCount, setUnreadChatCount] = useState(0);
+  const { unreadChannels } = useUnreadChannels(!!membership && membership.club_id === club?.id && filterNavPaths(['/chat']).length > 0);
+  const unreadChatCount = unreadChannels.length;
   const { open: drawerOpen, setOpen: setDrawerOpen } = useNavDrawer();
-  const lastFetchAtRef = useRef<number>(0);
-
-  // Fetch unread chat count (throttled)
-  const fetchUnreadCount = useCallback(async (force = false) => {
-    if (!user) return;
-    const now = Date.now();
-    if (!force && now - lastFetchAtRef.current < 10_000) return;
-    lastFetchAtRef.current = now;
-    try {
-      const [{ data: channels }, { data: readStates }] = await Promise.all([
-        withTimeout(supabase.from('channels').select('id'), QUERY_TIMEOUT_MS, 'shell channels'),
-        withTimeout((supabase as any).from('channel_read_states').select('channel_id, last_read_at').eq('user_id', user.id), QUERY_TIMEOUT_MS, 'shell chat read states'),
-      ]);
-      if (!channels) return;
-      const readMap = new Map<string, string>();
-      if (readStates) (readStates as any[]).forEach((rs: any) => readMap.set(rs.channel_id, rs.last_read_at));
-
-      const chIds = channels.map((c: any) => c.id);
-      if (chIds.length === 0) {
-        setUnreadChatCount(0);
-        return;
-      }
-      const { data: lastMsgs } = await withTimeout(
-        supabase
-          .from('messages')
-          .select('channel_id, user_id, created_at')
-          .is('parent_message_id', null)
-          .in('channel_id', chIds)
-          .order('created_at', { ascending: false })
-          .limit(200),
-        QUERY_TIMEOUT_MS,
-        'shell latest chat messages',
-      );
-
-      if (!lastMsgs) return;
-      setUnreadChatCount(countUnreadChatChannels(lastMsgs as Array<{
-        channel_id: string;
-        user_id: string;
-        created_at: string;
-      }>, readMap, user.id));
-    } catch {}
-  }, [user]);
-
-  useEffect(() => { fetchUnreadCount(true); }, [fetchUnreadCount]);
-  useEffect(() => {
-    const interval = setInterval(() => fetchUnreadCount(true), 30000);
-    return () => clearInterval(interval);
-  }, [fetchUnreadCount]);
-  useEffect(() => { fetchUnreadCount(); }, [location.pathname, fetchUnreadCount]);
-
   const isChatRoute = location.pathname.startsWith('/chat');
   const isForge = location.pathname.startsWith('/workouts');
   const isGameShell = isGameShellRoute(location.pathname);

@@ -1,7 +1,24 @@
-import { buildChatMessagePermalink, chatMessagePreview, countUnreadChatChannels, messageMentionsDisplayName } from '@/lib/chatExperience';
+import { buildChatMessagePermalink, chatMessagePreview, chatSearchPattern, defaultChatChannel, countUnreadChatChannels, messageMentionsDisplayName } from '@/lib/chatExperience';
 import { buildPickemShareMessage, getPickemShareTarget, isPickemShareMessage } from '@/lib/pickemShare';
 
 describe('chat experience helpers', () => {
+  it('lands in General, then the configured default or first accessible room', () => {
+    const room = (name: string, isDefault = false) => ({
+      id: name, name, is_default: isDefault, description: null, icon: null,
+      category_id: null, position: 0, channel_type: 'general' as const, post_permission: 'all' as const,
+    });
+    const general = room('General'), news = room('news', true), sports = room('sports');
+    expect(defaultChatChannel([sports, news, general])).toBe(general);
+    expect(defaultChatChannel([sports, news])).toBe(news);
+    expect(defaultChatChannel([sports])).toBe(sports);
+    expect(defaultChatChannel([])).toBeUndefined();
+  });
+
+  it('searches literal underscores, percentages and backslashes', () => {
+    expect(chatSearchPattern('  100%_ready  ')).toBe(String.raw`%100\%\_ready%`);
+    expect(chatSearchPattern(String.raw`C:\temp`)).toBe(String.raw`%C:\\temp%`);
+  });
+
   it('matches complete display-name mentions case-insensitively', () => {
     expect(messageMentionsDisplayName('Hey @Alex Smith, take a look', 'Alex Smith')).toBe(true);
     expect(messageMentionsDisplayName('hey @alex smith!', 'Alex Smith')).toBe(true);

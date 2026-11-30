@@ -9,7 +9,7 @@ import {
 } from "react";
 import { chatToast as toast } from "@/lib/chatToast";
 import {
-  Send,
+  ArrowUp,
   Plus,
   Image,
   Camera,
@@ -47,6 +47,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { ChatBottomSheet } from "./ChatBottomSheet";
 import { ComposerPopover } from "./ComposerPopover";
 import { shouldSendOnEnter } from "@/lib/chatTimeline";
+import "./composer.css";
 
 export interface MentionMember {
   id: string;
@@ -163,7 +164,8 @@ export const MessageComposer = forwardRef<
   ) => {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
-    const dropdownRef = useRef<HTMLDivElement>(null);
+    const toolsButtonRef = useRef<HTMLButtonElement>(null);
+    const emojiButtonRef = useRef<HTMLButtonElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const cameraInputRef = useRef<HTMLInputElement>(null);
     const docInputRef = useRef<HTMLInputElement>(null);
@@ -234,7 +236,7 @@ export const MessageComposer = forwardRef<
 
     const resize = useCallback(() => {
       const el = textareaRef.current;
-      if (!el) return;
+      if (!el || window.CSS?.supports?.("field-sizing", "content")) return;
       el.style.height = "auto";
       const lineHeight = compact ? 20 : 22;
       const maxLines = 4;
@@ -610,13 +612,14 @@ export const MessageComposer = forwardRef<
     // iMessage/WhatsApp behavior. Tenor URLs are public CDN, so they
     // bypass the upload path entirely.
     const handleGifSelected = useCallback(
-      (url: string) => {
-        if (disabled) return;
-        onSend([url]);
-        setShowGifPicker(false);
-        setShowAttachMenu(false);
-        // Keep the soft keyboard open after send, same trick as the send button.
-        textareaRef.current?.focus();
+      async (url: string) => {
+        if (disabled || sendLock.current) return false;
+        sendLock.current = true;
+        try {
+          return (await onSend([url])) !== false;
+        } finally {
+          sendLock.current = false;
+        }
       },
       [disabled, onSend],
     );
@@ -626,8 +629,13 @@ export const MessageComposer = forwardRef<
       const hasAttachments =
         pendingImages.length > 0 || pendingFiles.length > 0;
       if ((!hasText && !hasAttachments) || disabled || sendLock.current) return;
+      if (hasAttachments && !userId) {
+        toast.error("Sign in to send attachments.");
+        return;
+      }
       sendLock.current = true;
       setSubmitting(true);
+      setMentionQuery(null);
       textareaRef.current?.focus();
       try {
         let uploadedUrls: string[] | undefined;
@@ -672,7 +680,6 @@ export const MessageComposer = forwardRef<
             (file) => !pendingFiles.some((sent) => sent.file === file.file),
           ),
         );
-        setMentionQuery(null);
       } catch {
         toast.error("Couldn’t send. Your draft is ready to retry.");
       } finally {
@@ -680,15 +687,6 @@ export const MessageComposer = forwardRef<
         setSubmitting(false);
         sendLock.current = false;
       }
-
-      if (textareaRef.current) textareaRef.current.style.height = "auto";
-      setMentionQuery(null);
-      // Keep the soft keyboard open on mobile after send. Calling focus()
-      // synchronously inside the user-initiated handler is what convinces
-      // iOS/Android to keep (or re-open) the keyboard. Paired with
-      // onMouseDown preventDefault on the send button (below) so focus
-      // never actually leaves the textarea on tap.
-      textareaRef.current?.focus();
     };
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -717,12 +715,7 @@ export const MessageComposer = forwardRef<
         }
         if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey) {
           e.preventDefault();
-          insertMention(filteredMembers[mentionIndex]);
-          return;
-        }
-        if (e.key === "Escape") {
-          e.preventDefault();
-          setMentionQuery(null);
+          insertMention(filteredMembers[mentionIndex] ?? filteredMembers[0]);
           return;
         }
       }
@@ -742,13 +735,7 @@ export const MessageComposer = forwardRef<
         }
         if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey) {
           e.preventDefault();
-          insertSlashCommand(matchingCommands[commandIndex]);
-          return;
-        }
-        if (e.key === "Escape") {
-          e.preventDefault();
-          onChange("");
-          setCommandIndex(0);
+          insertSlashCommand(matchingCommands[commandIndex] ?? matchingCommands[0]);
           return;
         }
       }
@@ -786,6 +773,7 @@ export const MessageComposer = forwardRef<
     const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
       onChange(e.target.value);
       setCommandsDismissed(false);
+      setCommandIndex(0);
       onTyping?.();
       requestAnimationFrame(detectMention);
     };
@@ -796,6 +784,41 @@ export const MessageComposer = forwardRef<
         pendingFiles.length > 0) &&
       !disabled &&
       !submitting;
+
+    const toolTray = showAttachMenu && (
+      <div className="chat-compose-tray">
+        {[
+          { label: "Photos", icon: Image, action: () => fileInputRef.current?.click() },
+          { label: "Camera", icon: Camera, action: () => cameraInputRef.current?.click() },
+          { label: "File", icon: Paperclip, action: () => docInputRef.current?.click() },
+          { label: "Emoji", icon: Smile, action: () => setShowEmoji(true) },
+          ...(gifEnabled ? [{ label: "GIF", icon: ImagePlay, action: () => setShowGifPicker(true) }] : []),
+          {
+            label: "Formatting",
+            icon: Type,
+            action: () => {
+              setShowFormatting(true);
+              textareaRef.current?.focus();
+            },
+          },
+        ].map(({ label, icon: Icon, action }) => (
+          <button
+            key={label}
+            type="button"
+            data-tool={label.toLowerCase()}
+            onClick={() => {
+              setShowAttachMenu(false);
+              action();
+            }}
+          >
+            <span aria-hidden="true">
+              <Icon size={20} strokeWidth={1.9} />
+            </span>
+            {label}
+          </button>
+        ))}
+      </div>
+    );
 
     return (
       <div
@@ -844,7 +867,7 @@ export const MessageComposer = forwardRef<
               exit={{ height: 0, opacity: 0, y: 4 }}
               className="mb-1.5 overflow-hidden"
             >
-              <div className="flex items-center gap-1 rounded-xl border border-border/15 bg-muted/15 p-1">
+              <div className="chat-format-strip" role="group" aria-label="Text formatting">
                 {FORMAT_ACTIONS.map((action) => {
                   const Icon = action.icon;
                   return (
@@ -866,9 +889,17 @@ export const MessageComposer = forwardRef<
                     </button>
                   );
                 })}
-                <span className="hidden px-2 text-[9px] font-medium text-muted-foreground/45 sm:block">
-                  Shift + Enter for a new line
-                </span>
+                <button
+                  type="button"
+                  className="chat-format-close"
+                  onClick={() => {
+                    setShowFormatting(false);
+                    textareaRef.current?.focus();
+                  }}
+                  aria-label="Close formatting"
+                >
+                  <X size={16} />
+                </button>
               </div>
             </motion.div>
           )}
@@ -890,12 +921,15 @@ export const MessageComposer = forwardRef<
                   >
                     <img
                       src={img.previewUrl}
-                      alt=""
+                      alt={img.file.name || "Attached image"}
                       className="w-full h-full object-cover"
                     />
                     <button
+                      aria-label={`Remove image ${img.file.name || i + 1}`}
+                      type="button"
+                      disabled={uploading}
                       onClick={() => removePendingImage(i)}
-                      className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center shadow-sm ring-2 ring-background"
+                      className="chat-remove-image"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -924,7 +958,7 @@ export const MessageComposer = forwardRef<
                 {pendingFiles.map((f, i) => (
                   <div
                     key={i}
-                    className="relative flex items-center gap-2.5 rounded-xl bg-muted/10 border border-border/10 pl-2.5 pr-8 py-2"
+                    className="relative flex items-center gap-2.5 rounded-xl bg-muted/10 border border-border/10 pl-2.5 pr-12 py-2"
                   >
                     <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
                       <FileText className="w-4 h-4 text-primary/80" />
@@ -941,8 +975,9 @@ export const MessageComposer = forwardRef<
                       <Loader2 className="absolute right-2.5 w-4 h-4 animate-spin text-primary" />
                     ) : (
                       <button
+                        type="button"
                         onClick={() => removePendingFile(i)}
-                        className="absolute right-2 w-5 h-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center shadow-sm"
+                        className="chat-remove-file"
                         aria-label="Remove file"
                       >
                         <X className="w-3 h-3" />
@@ -955,23 +990,21 @@ export const MessageComposer = forwardRef<
           )}
         </AnimatePresence>
 
-        <div className="chat-composer-line flex items-end gap-1.5">
+        <div className="chat-composer-line chat-compose-bar">
           {/* Attach button */}
           {!compact && (
             <div className="relative flex-shrink-0">
               <button
+                ref={toolsButtonRef}
                 onClick={() => toggleAccessory("attach")}
                 aria-label={
                   showAttachMenu ? "Close attachment menu" : "Add attachment"
                 }
                 aria-expanded={showAttachMenu}
+                aria-haspopup="dialog"
+                title="Add to message"
                 type="button"
-                className={cn(
-                  "w-11 h-11 lg:w-9 lg:h-9 rounded-xl flex items-center justify-center transition-all duration-150 active:scale-90",
-                  showAttachMenu
-                    ? "bg-primary/15 text-primary rotate-45"
-                    : "text-muted-foreground/60 hover:text-foreground/80 hover:bg-muted/30",
-                )}
+                className="chat-compose-control chat-compose-tools"
               >
                 <Plus className="w-5 h-5" />
               </button>
@@ -979,65 +1012,12 @@ export const MessageComposer = forwardRef<
               <AnimatePresence>
                 {showAttachMenu && !isMobile && (
                   <ComposerPopover
-                    anchor={containerRef}
-                    width={224}
+                    anchor={toolsButtonRef}
+                    onDismiss={() => setShowAttachMenu(false)}
+                    width={292}
                     label="Add to message"
                   >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowAttachMenu(false);
-                        fileInputRef.current?.click();
-                      }}
-                      className="w-full flex items-center gap-3 px-4 py-3 text-left text-sm hover:bg-muted/40 transition-colors text-foreground/80"
-                    >
-                      <Image className="w-4 h-4 text-primary/70" />
-                      <span className="font-medium">Photo Library</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowAttachMenu(false);
-                        cameraInputRef.current?.click();
-                      }}
-                      className="w-full flex items-center gap-3 px-4 py-3 text-left text-sm hover:bg-muted/40 transition-colors text-foreground/80"
-                    >
-                      <Camera className="w-4 h-4 text-primary/70" />
-                      <span className="font-medium">Take Photo</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowAttachMenu(false);
-                        docInputRef.current?.click();
-                      }}
-                      className="w-full flex items-center gap-3 px-4 py-3 text-left text-sm hover:bg-muted/40 transition-colors text-foreground/80"
-                    >
-                      <Paperclip className="w-4 h-4 text-primary/70" />
-                      <span className="font-medium">File</span>
-                    </button>
-                    {gifEnabled && (
-                      <button
-                        onClick={() => {
-                          setShowAttachMenu(false);
-                          setShowGifPicker(true);
-                        }}
-                        className="w-full flex items-center gap-3 px-4 py-3 text-left text-sm hover:bg-muted/40 transition-colors text-foreground/80"
-                      >
-                        <ImagePlay className="w-4 h-4 text-primary/70" />
-                        <span className="font-medium">GIF</span>
-                      </button>
-                    )}
-                    <button
-                      onClick={() => {
-                        setShowAttachMenu(false);
-                        setShowFormatting(true);
-                      }}
-                      className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-foreground/80 transition-colors hover:bg-muted/40"
-                    >
-                      <Type className="h-4 w-4 text-primary/70" />
-                      <span className="font-medium">Formatting</span>
-                    </button>
+                    {toolTray}
                   </ComposerPopover>
                 )}
               </AnimatePresence>
@@ -1079,7 +1059,7 @@ export const MessageComposer = forwardRef<
             }}
           />
 
-          <div className="flex-1 relative">
+          <div className="relative min-w-0 flex-1">
             {/* Slash-command suggestions */}
             <AnimatePresence>
               {matchingCommands.length > 0 && mentionQuery === null && (
@@ -1099,10 +1079,8 @@ export const MessageComposer = forwardRef<
                       role="option"
                       aria-selected={index === commandIndex}
                       type="button"
-                      onMouseDown={(event) => {
-                        event.preventDefault();
-                        insertSlashCommand(name);
-                      }}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => insertSlashCommand(name)}
                       className={cn(
                         "flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors",
                         index === commandIndex
@@ -1138,10 +1116,8 @@ export const MessageComposer = forwardRef<
                       type="button"
                       role="option"
                       aria-selected={i === mentionIndex}
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        insertMention(member);
-                      }}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => insertMention(member)}
                       className={cn(
                         "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-sm transition-colors",
                         i === mentionIndex
@@ -1194,10 +1170,8 @@ export const MessageComposer = forwardRef<
               placeholder={placeholder || "Message"}
               rows={1}
               className={cn(
-                "chat-mobile-input chat-composer-textarea w-full resize-none bg-muted/30 border border-border/20 rounded-[20px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/30 focus-visible:border-primary/30 transition-colors duration-150 placeholder:text-muted-foreground/45",
-                compact
-                  ? "text-xs pl-3.5 pr-3.5 py-2"
-                  : "text-[15px] pl-4 pr-4 py-2.5",
+                "chat-mobile-input chat-composer-textarea w-full resize-none focus-visible:outline-none",
+                compact && "chat-compose-compact",
               )}
               autoComplete="off"
               style={{
@@ -1210,36 +1184,41 @@ export const MessageComposer = forwardRef<
 
           {/* Emoji picker button */}
           {!compact && (
-            <div className="relative hidden sm:block flex-shrink-0">
+            <div className="relative hidden md:block flex-shrink-0">
               <button
+                ref={emojiButtonRef}
                 onClick={() => toggleAccessory("emoji")}
                 aria-label="Emoji"
                 aria-expanded={showEmoji}
                 type="button"
-                className={cn(
-                  "w-11 h-11 lg:w-9 lg:h-9 rounded-xl flex items-center justify-center transition-all duration-150 active:scale-90",
-                  showEmoji
-                    ? "bg-primary/15 text-primary"
-                    : "text-muted-foreground/60 hover:text-foreground/80 hover:bg-muted/30",
-                )}
+                aria-haspopup="dialog"
+                title="Emoji"
+                className="chat-compose-control chat-compose-emoji"
               >
                 <Smile className="w-[22px] h-[22px]" />
               </button>
               <AnimatePresence>
                 {showEmoji && !isMobile && (
                   <ComposerPopover
-                    anchor={containerRef}
-                    width={340}
+                    anchor={emojiButtonRef}
+                    onDismiss={() => setShowEmoji(false)}
+                    align="end"
+                    width={324}
                     label="Emoji"
                   >
-                    <EmojiPicker onSelect={(emoji) => insertAtCursor(emoji)} />
+                    <EmojiPicker
+                      onSelect={(emoji) => {
+                        setShowEmoji(false);
+                        insertAtCursor(emoji);
+                      }}
+                    />
                   </ComposerPopover>
                 )}
               </AnimatePresence>
             </div>
           )}
 
-          {/* Send button — external, circular */}
+          {/* Keep the keyboard open while sending. */}
           <button
             onClick={handleSend}
             onMouseDown={(e) => {
@@ -1249,46 +1228,23 @@ export const MessageComposer = forwardRef<
             aria-label={submitting ? "Sending message" : "Send message"}
             aria-busy={submitting}
             type="button"
-            className={cn(
-              // Mobile bumped to 44×44 (Apple HIG primary action min)
-              // so the most-tapped affordance in the app is comfortably
-              // thumb-sized. Desktop stays at 36×36 since it's typically
-              // a click target.
-              "chat-send-button flex-shrink-0 w-11 h-11 lg:w-9 lg:h-9 rounded-full flex items-center justify-center transition-all duration-150 active:scale-90 disabled:cursor-not-allowed",
-              canSend
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "bg-muted/40 text-muted-foreground/40",
-            )}
+            className="chat-send-button chat-compose-submit"
           >
             {submitting ? (
-              <Loader2
-                className={cn(
-                  compact ? "w-4 h-4" : "w-[17px] h-[17px]",
-                  "animate-spin",
-                )}
-              />
+              <Loader2 size={19} className="animate-spin" aria-hidden="true" />
             ) : (
-              <Send
-                className={cn(
-                  compact ? "w-4 h-4" : "w-[16px] h-[16px]",
-                  "translate-x-px",
-                )}
-              />
+              <ArrowUp size={21} strokeWidth={2.6} aria-hidden="true" />
             )}
           </button>
         </div>
 
         {/* GIF picker — portaled bottom-sheet, only when configured */}
-        {gifEnabled && (
-          <AnimatePresence>
-            {showGifPicker && (
-              <GifPicker
-                open={showGifPicker}
-                onClose={() => setShowGifPicker(false)}
-                onSelect={handleGifSelected}
-              />
-            )}
-          </AnimatePresence>
+        {gifEnabled && showGifPicker && (
+          <GifPicker
+            open={showGifPicker}
+            onClose={() => setShowGifPicker(false)}
+            onSelect={handleGifSelected}
+          />
         )}
         {isMobile && (
           <>
@@ -1299,70 +1255,7 @@ export const MessageComposer = forwardRef<
               }
               title="Add to message"
             >
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowAttachMenu(false);
-                    fileInputRef.current?.click();
-                  }}
-                  className="flex min-h-16 items-center gap-3 rounded-lg bg-muted/35 px-3 text-left font-semibold"
-                >
-                  <Image className="h-5 w-5 text-primary" /> Photos
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowAttachMenu(false);
-                    cameraInputRef.current?.click();
-                  }}
-                  className="flex min-h-16 items-center gap-3 rounded-lg bg-muted/35 px-3 text-left font-semibold"
-                >
-                  <Camera className="h-5 w-5 text-primary" /> Camera
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowAttachMenu(false);
-                    docInputRef.current?.click();
-                  }}
-                  className="flex min-h-16 items-center gap-3 rounded-lg bg-muted/35 px-3 text-left font-semibold"
-                >
-                  <Paperclip className="h-5 w-5 text-primary" /> File
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowAttachMenu(false);
-                    setShowEmoji(true);
-                  }}
-                  className="flex min-h-16 items-center gap-3 rounded-lg bg-muted/35 px-3 text-left font-semibold"
-                >
-                  <Smile className="h-5 w-5 text-primary" /> Emoji
-                </button>
-                {gifEnabled && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowAttachMenu(false);
-                      setShowGifPicker(true);
-                    }}
-                    className="flex min-h-16 items-center gap-3 rounded-lg bg-muted/35 px-3 text-left font-semibold"
-                  >
-                    <ImagePlay className="h-5 w-5 text-primary" /> GIF
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowAttachMenu(false);
-                    setShowFormatting(true);
-                  }}
-                  className="col-span-2 flex min-h-12 items-center gap-3 rounded-lg bg-muted/35 px-3 text-left font-semibold"
-                >
-                  <Type className="h-5 w-5 text-primary" /> Formatting
-                </button>
-              </div>
+              {toolTray}
             </ChatBottomSheet>
             <ChatBottomSheet
               open={showEmoji}

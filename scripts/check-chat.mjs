@@ -1,5 +1,5 @@
 // Real chat, composer, timeline, hooks and app shell; isolated fake transport.
-import { chromium, expect } from "@playwright/test";
+import { chromium, expect, webkit } from "@playwright/test";
 import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
@@ -7,33 +7,41 @@ import { tmpdir } from "node:os";
 import { installChatFixture } from "./chat-fixture.mjs";
 const output = await mkdtemp(join(tmpdir(), "dh-chat-ui-"));
 console.log("Screenshots:", output);
-const browser = await chromium.launch({
-  executablePath: "/usr/bin/chromium",
-  headless: true,
-  args: ["--no-sandbox"],
-});
+const engine = process.env.CHAT_QA_BROWSER || "chromium";
+assert.ok(["chromium", "webkit"].includes(engine), "CHAT_QA_BROWSER must be chromium or webkit");
+const browser = engine === "webkit"
+  ? await webkit.launch({ headless: true })
+  : await chromium.launch({ executablePath: "/usr/bin/chromium", headless: true, args: ["--no-sandbox"] });
 const errors = [];
 const base = process.env.CHAT_QA_URL || "http://127.0.0.1:8080";
+const switcher = (page) => page.getByRole("button", { name: /^Switch channel, current channel / });
+const roomChoice = (page, name) => page.getByRole("menuitemradio", { name: new RegExp("^" + name + "(?:,|$)") });
+
+async function openRoomMenu(page, touch = false) {
+  const button = switcher(page);
+  if (touch) await button.tap();
+  else await button.click();
+  await expect(page.getByRole("menu", { name: "Switch channel" })).toBeVisible();
+}
+
+async function switchRoom(page, name, touch = false) {
+  await openRoomMenu(page, touch);
+  const choice = roomChoice(page, name);
+  if (touch) await choice.tap();
+  else await choice.click();
+  await expect(switcher(page)).toHaveAccessibleName("Switch channel, current channel " + name);
+}
+
+const markedRooms = (page) => page.evaluate(() =>
+  [...new Set(window.chatQa.writes.filter(write => write.table === "channel_read_states")
+    .flatMap(write => [write.body].flat().map(row => row.channel_id)))].sort(),
+);
+
 const open = async (page, theme = "dark") => {
   page.on("pageerror", (error) => errors.push(error.message));
   await installChatFixture(page);
   await page.goto(`${base}/scripts/fixtures/chat.html?theme=${theme}`);
-  await expect(
-    page.getByRole("heading", { name: "Chat", exact: true }),
-  ).toBeVisible();
-  if (page.viewportSize().width < 1024) {
-    assert.equal(
-      await page.evaluate(
-        () =>
-          window.chatQa.writes.filter(
-            (write) => write.table === "channel_read_states",
-          ).length,
-      ),
-      0,
-      "Opening the directory marks nothing read",
-    );
-    await page.getByRole("button", { name: /^general/ }).click();
-  }
+  await expect(switcher(page)).toHaveAccessibleName("Switch channel, current channel general");
   await expect(
     page.getByRole("textbox", { name: "Message", exact: true }),
   ).toBeVisible();
@@ -93,6 +101,137 @@ const latest = async (page) => {
     )
     .toBeLessThan(3);
 };
+
+async function checkConversationControls(mobile) {
+  const page = await browser.newPage({
+    viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 },
+    isMobile: mobile,
+    hasTouch: mobile,
+    reducedMotion: "reduce",
+  });
+  await open(page, mobile ? "dark" : "light");
+  const input = page.getByRole("textbox", { name: "Message", exact: true });
+  const send = page.getByRole("button", { name: "Send message", exact: true });
+  const selectRoom = (name) => switchRoom(page, name, mobile);
+  await expect.poll(() => markedRooms(page)).toEqual(["general"]);
+  await openRoomMenu(page, mobile);
+  await expect(roomChoice(page, "general")).toHaveAttribute("aria-checked", "true");
+  await expect(roomChoice(page, "sports")).toHaveAttribute("aria-checked", "false");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu", { name: "Switch channel" })).toBeHidden();
+  assert.deepEqual(await markedRooms(page), ["general"], "Browsing channels only marks the open room read");
+
+  // Complete a superseded read after the next room has already rendered.
+  // The old timeline must never overwrite that room's messages or composer.
+  await page.evaluate(() => {
+    window.chatQa.beforeTimelineRead = (channelId) =>
+      channelId === "sports" ? new Promise((resolve) => { window.releaseSportsRead = resolve; }) : Promise.resolve();
+  });
+  await selectRoom("sports");
+  await expect.poll(() => page.evaluate(() => typeof window.releaseSportsRead)).toBe("function");
+  await selectRoom("announcements");
+  const news = page.getByRole("log", { name: "Messages in announcements" });
+  await expect(news.locator('[data-message-id="news-message"]')).toBeVisible();
+  await page.evaluate(() => {
+    window.chatQa.beforeTimelineRead = undefined;
+    window.releaseSportsRead();
+  });
+  await expect(page.getByText("Only admins can post announcements", { exact: true })).toBeVisible();
+  await expect(input).toHaveCount(0);
+  await expect(news.locator("[data-message-id]")).toHaveCount(1);
+  await expect(news.locator('[data-message-id="sports-message"]')).toHaveCount(0);
+  await selectRoom("general");
+  await expect(page.locator("[data-message-id]")).toHaveCount(50);
+  await latest(page);
+  await expect(send).toBeDisabled();
+
+  const source = page.locator('[data-message-id="message-081"]');
+  const article = source.getByRole("article");
+  const actions = page.getByRole("dialog", { name: "Message actions", exact: true });
+  const showActions = async () => {
+    if (mobile) {
+      await source.getByRole("button", { name: "More message actions" }).tap();
+    } else {
+      await article.focus();
+      await page.keyboard.press("Shift+F10");
+    }
+    await expect(actions).toBeVisible();
+  };
+  await showActions();
+  await actions.getByRole("button", { name: "React with 🔥", exact: true }).click();
+  const reaction = source.locator(".chat-reaction").filter({ hasText: "🔥" });
+  await expect(reaction).toContainText("1");
+  await expect(reaction).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => page.evaluate(() => window.chatQa.tables.message_reactions.some(
+    (row) => row.message_id === "message-081" && row.user_id === "member" && row.emoji === "🔥",
+  ))).toBe(true);
+  await reaction.click();
+  await expect(reaction).toHaveCount(0);
+
+  await showActions();
+  await actions.getByRole("button", { name: "Reply", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Cancel reply" })).toBeVisible();
+  await expect(input).toBeFocused();
+  await input.fill("That works for me.");
+  await expect(send).toBeEnabled();
+  if (mobile) await send.tap();
+  else await input.press("Enter");
+  await expect(input).toHaveValue("");
+  const sent = page.locator("[data-message-id]").filter({ hasText: "That works for me." });
+  await expect(sent).toHaveCount(1);
+  await expect(sent.getByTitle("Jump to message")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.chatQa.tables.messages
+    .filter((row) => row.content === "That works for me.")
+    .map((row) => [row.channel_id, row.reply_to_id]),
+  )).toEqual([["general", "message-081"]]);
+  await noPageScroll(page);
+  await page.screenshot({ path: join(output, mobile ? "phone-reply.png" : "desktop-reply.png") });
+  if (mobile) {
+    await openRoomMenu(page, true);
+    await expect(roomChoice(page, "sports")).toBeVisible();
+    await page.screenshot({ path: join(output, "phone-channels.png") });
+  }
+  await page.close();
+  console.log(`PASS ${mobile ? "touch" : "keyboard"} actions, submitted quote, reaction toggle and delayed channel switch`);
+}
+
+async function checkPhoneChatLinks() {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    reducedMotion: "reduce",
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+  await installChatFixture(page);
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("seeded-drafts")) return;
+    localStorage.setItem("dh_chat_draft_v1:member:sports", "Still deciding on tonight’s pick.");
+    localStorage.setItem("dh_chat_draft_v1:member:general", "See everyone at noon.");
+    sessionStorage.setItem("seeded-drafts", "true");
+  });
+  const input = page.getByRole("textbox", { name: "Message", exact: true });
+  await page.goto(base + "/scripts/fixtures/chat.html?channel=sports");
+  await expect(page.getByRole("log", { name: "Messages in sports" })).toBeVisible();
+  await expect(input).toHaveValue("Still deciding on tonight’s pick.");
+  await expect.poll(() => markedRooms(page)).toEqual(["sports"]);
+  await input.fill("Updated before switching away.");
+  await page.reload();
+  await expect(input).toHaveValue("Updated before switching away.");
+  await expect.poll(() => markedRooms(page)).toEqual(["sports"]);
+  await page.goto(base + "/scripts/fixtures/chat.html?search=all");
+  const search = page.getByRole("region", { name: "Search chat messages" });
+  await expect(search.getByRole("button", { name: "All channels" })).toHaveAttribute("aria-pressed", "true");
+  await search.getByRole("searchbox", { name: "Search messages" }).fill("tonight");
+  await search.getByRole("button", { name: /who are you taking tonight/i }).tap();
+  const room = page.getByRole("log", { name: "Messages in sports" });
+  await expect(room.locator('[data-message-id="sports-message"]')).toBeVisible();
+  await expect(input).toHaveValue("Updated before switching away.");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("dh_chat_draft_v1:member:general")))
+    .toBe("See everyone at noon.");
+  await page.close();
+  console.log("PASS mobile direct channel link, persisted draft on reload and all-channel search deep link");
+}
 try {
   for (const [width, height] of process.env.CHAT_QA_INTERACTIONS_ONLY
     ? []
@@ -161,8 +300,8 @@ try {
       await page
         .getByRole("button", { name: "Search messages", exact: true })
         .click();
-      await expect(page.getByRole("searchbox")).toBeVisible();
-      await page.getByRole("searchbox").fill("grill");
+      await expect(page.getByRole("searchbox", { name: "Search messages" })).toBeVisible();
+      await page.getByRole("searchbox", { name: "Search messages" }).fill("grill");
       await expect
         .poll(() =>
           page
@@ -247,6 +386,9 @@ try {
       });
       await page.close();
     }
+  await checkConversationControls(true);
+  await checkConversationControls(false);
+  await checkPhoneChatLinks();
   const page = await browser.newPage({
     viewport: { width: 390, height: 844 },
     isMobile: true,
@@ -256,12 +398,10 @@ try {
   await open(page);
   const input = page.getByRole("textbox", { name: "Message", exact: true });
   await input.fill("Saved on this phone.");
-  await page.getByRole("button", { name: "Back to channels" }).click();
-  await page.getByRole("button", { name: /^sports/ }).click();
+  await switchRoom(page, "sports", true);
   await expect(input).toHaveValue("");
   await input.fill("A different room.");
-  await page.getByRole("button", { name: "Back to channels" }).click();
-  await page.getByRole("button", { name: /^general/ }).click();
+  await switchRoom(page, "general", true);
   await expect(input).toHaveValue("Saved on this phone.");
   await page
     .locator("input[type=file]")
@@ -272,13 +412,11 @@ try {
       buffer: Buffer.from("%PDF-1.4\nfixture"),
     });
   await expect(page.getByText("game-plan.pdf", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Back to channels" }).click();
-  await page.getByRole("button", { name: /^sports/ }).click();
+  await switchRoom(page, "sports", true);
   await expect(page.getByRole("button", { name: "Remove file" })).toHaveCount(
     0,
   );
-  await page.getByRole("button", { name: "Back to channels" }).click();
-  await page.getByRole("button", { name: /^general/ }).click();
+  await switchRoom(page, "general", true);
   await expect(page.getByText("game-plan.pdf", { exact: true })).toBeVisible();
   await page.evaluate(() => {
     window.chatQa.failSend = true;
@@ -368,7 +506,7 @@ try {
   await page
     .getByRole("button", { name: "Search messages", exact: true })
     .click();
-  await page.getByRole("searchbox").fill("grill");
+  await page.getByRole("searchbox", { name: "Search messages" }).fill("grill");
   const oldResult = page
     .getByRole("button", { name: /I’ll bring something for the grill/ })
     .last();
@@ -406,7 +544,7 @@ try {
     };
   });
   await page.reload();
-  await page.getByRole("button", { name: /^general/ }).click();
+  await expect(switcher(page)).toHaveAccessibleName("Switch channel, current channel general");
   await expect(input).toBeVisible();
   await noPageScroll(page);
   await input.focus();

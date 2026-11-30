@@ -14,6 +14,11 @@ import "@fontsource/space-grotesk/500.css";
 import "@fontsource/space-grotesk/700.css";
 import "../../src/index.css";
 const params = new URLSearchParams(location.search);
+const chatParams = new URLSearchParams();
+for (const name of ["channel", "message", "search"]) {
+  const value = params.get(name);
+  if (value) chatParams.set(name, value);
+}
 createRoot(document.getElementById("root")!).render(
   <ThemeProvider attribute="class" forcedTheme={params.get("theme") || "dark"}>
     <QueryClientProvider
@@ -21,12 +26,7 @@ createRoot(document.getElementById("root")!).render(
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
-      <MemoryRouter
-        initialEntries={[
-          "/chat" +
-            (params.has("channel") ? "?channel=" + params.get("channel") : ""),
-        ]}
-      >
+      <MemoryRouter initialEntries={["/chat?" + chatParams]}>
         <AppLayout>
           <Routes>
             <Route path="/chat" element={<ChatPage />} />

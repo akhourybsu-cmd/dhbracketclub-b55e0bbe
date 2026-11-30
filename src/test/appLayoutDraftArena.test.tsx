@@ -5,11 +5,8 @@ import { AppLayout } from '@/components/AppLayout';
 import { useNavVisit } from '@/hooks/useMostUsedTabs';
 
 const device = vi.hoisted(() => ({ desktop: false }));
-const fetchTable = vi.hoisted(() => vi.fn(() => ({
-  select: () => Object.assign(Promise.resolve({ data: null }), { eq: () => Promise.resolve({ data: null }) }),
-})));
-
-vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: fetchTable } }));
+const unreadRooms = vi.hoisted(() => vi.fn(() => ({ unreadChannels: [] })));
+vi.mock('@/hooks/useUnreadChannels', () => ({ useUnreadChannels: unreadRooms }));
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => device.desktop }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'member' } }) }));
 vi.mock('@/contexts/ClubContext', () => ({ useClub: () => ({ club: { id: 'club', name: 'Fixture Club' }, membership: { club_id: 'club' } }) }));
@@ -43,7 +40,7 @@ function mount(path: string) {
 
 beforeEach(() => {
   device.desktop = false;
-  fetchTable.mockClear();
+  unreadRooms.mockClear();
   localStorage.clear();
 });
 afterEach(cleanup);
@@ -59,7 +56,7 @@ describe('Draft Arena club frame', () => {
       expect(screen.queryByTestId('club-celebration')).toBeNull();
       expect(screen.queryByRole('navigation', { name: 'Club tabs' })).toBeNull();
       expect(screen.getByTestId('dh-score-sync')).toBeInTheDocument();
-      expect(fetchTable).not.toHaveBeenCalled();
+      expect(unreadRooms).not.toHaveBeenCalled();
     });
 
   it.each(['/nfl', '/NFL/', '/pickem/week/4', '/nfl/crazy-chain/history'])('lets NFL own its header, navigation and scroll container on %s', path => {
@@ -68,7 +65,7 @@ describe('Draft Arena club frame', () => {
     expect(container.querySelector('.app-main-content')).toBeNull();
     expect(screen.queryByTestId('club-drawer')).toBeNull();
     expect(screen.getByTestId('dh-score-sync')).toBeInTheDocument();
-    expect(fetchTable).not.toHaveBeenCalled();
+    expect(unreadRooms).not.toHaveBeenCalled();
   });
 
   it('restores the mobile club header and tabs on exit, and counts visits while inside the Arena', () => {

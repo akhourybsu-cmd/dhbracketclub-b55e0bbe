@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Message } from "@/components/chat/types";
@@ -7,10 +6,58 @@ import {
   QUERY_TIMEOUT_MS,
   withTimeout,
 } from "@/lib/asyncGuards";
-import { memberErrorMessage } from "@/lib/memberData";
+import { memberData, memberErrorMessage } from "@/lib/memberData";
 import { beforeMessage, mergeTimeline } from "@/lib/chatTimeline";
 
 const PAGE_SIZE = 50;
+
+const MESSAGE_PAGE =
+  "*, profiles:user_id(display_name, avatar_url), message_reactions(emoji, user_id)" as const;
+
+type MessageRow = Omit<Message, "profiles"> & {
+  profiles?: { display_name: string; avatar_url: string | null } | null;
+  message_reactions: { emoji: string; user_id: string }[];
+};
+
+function replyPreview(
+  row: Pick<MessageRow, "id" | "content" | "user_id"> & {
+    profiles?: { display_name: string } | null;
+  },
+) {
+  return {
+    id: row.id,
+    content: row.content,
+    user_id: row.user_id,
+    display_name: row.profiles?.display_name,
+  };
+}
+
+function shapeMessagePage(rows: MessageRow[], userId: string): Message[] {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return rows.map(({ message_reactions, profiles, ...row }) => {
+    const byEmoji = new Map<
+      string,
+      NonNullable<Message["reactions"]>[number]
+    >();
+    for (const { emoji, user_id } of message_reactions) {
+      const reaction = byEmoji.get(emoji) || {
+        emoji,
+        count: 0,
+        user_reacted: false,
+      };
+      reaction.count++;
+      if (user_id === userId) reaction.user_reacted = true;
+      byEmoji.set(emoji, reaction);
+    }
+    const quoted = row.reply_to_id && byId.get(row.reply_to_id);
+    return {
+      ...row,
+      profiles: profiles ?? undefined,
+      reactions: [...byEmoji.values()],
+      reply_to: quoted ? replyPreview(quoted) : null,
+    };
+  });
+}
 
 export function useChatMessages(
   userId: string | undefined,
@@ -33,101 +80,49 @@ export function useChatMessages(
   if (!externalActiveRef && channelId !== undefined)
     localChannelRef.current = channelId;
 
-  const enrichMessages = useCallback(
-    async (rawMsgs: any[]): Promise<Message[]> => {
-      if (rawMsgs.length === 0 || !userId) return [];
-      const msgIds = rawMsgs.map((m) => m.id);
-      const [repliesRes, rxnsRes] = await withTimeout(
-        Promise.all([
-          withTimeout(
-            supabase
-              .from("messages")
-              .select("parent_message_id")
-              .in("parent_message_id", msgIds),
-            QUERY_TIMEOUT_MS,
-            "chat reply counts",
+  // Most inline replies quote a neighbor already visible in the same page. Older
+  // quotes hydrate in the background and never replace a newer edit or reaction.
+  const loadMissingQuotes = useCallback(
+    async (page: Message[], channelId: string, request: number) => {
+      const ids = [
+        ...new Set(
+          page.flatMap((m) =>
+            m.reply_to_id && !m.reply_to ? [m.reply_to_id] : [],
           ),
-          withTimeout(
-            supabase
-              .from("message_reactions")
-              .select("*")
-              .in("message_id", msgIds),
-            QUERY_TIMEOUT_MS,
-            "chat reactions",
-          ),
-        ]),
-        HYDRATE_TIMEOUT_MS,
-        "chat message enrichment",
-      );
-
-      const replyCounts = new Map<string, number>();
-      (repliesRes.data || []).forEach((r: any) => {
-        replyCounts.set(
-          r.parent_message_id,
-          (replyCounts.get(r.parent_message_id) || 0) + 1,
-        );
-      });
-
-      const grouped = new Map<
-        string,
-        Map<string, { count: number; userReacted: boolean }>
-      >();
-      (rxnsRes.data || []).forEach((r: any) => {
-        if (!grouped.has(r.message_id)) grouped.set(r.message_id, new Map());
-        const em = grouped.get(r.message_id)!;
-        if (!em.has(r.emoji)) em.set(r.emoji, { count: 0, userReacted: false });
-        const entry = em.get(r.emoji)!;
-        entry.count++;
-        if (r.user_id === userId) entry.userReacted = true;
-      });
-
-      // Resolve inline-reply references: batch-fetch the messages being replied
-      // to (may be outside this page) for the quoted-reference preview.
-      const refIds = [
-        ...new Set(rawMsgs.map((m) => m.reply_to_id).filter(Boolean)),
-      ] as string[];
-      const refMap = new Map<
-        string,
-        {
-          id: string;
-          content: string;
-          user_id: string;
-          display_name?: string | null;
-        }
-      >();
-      if (refIds.length) {
-        const { data: refs } = await withTimeout(
+        ),
+      ];
+      if (!ids.length) return;
+      try {
+        const data = await memberData(
           supabase
             .from("messages")
             .select("id, content, user_id, profiles:user_id(display_name)")
-            .in("id", refIds),
-          QUERY_TIMEOUT_MS,
-          "chat reply references",
+            .eq("channel_id", channelId)
+            .in("id", ids),
+          "Load quoted chat messages",
         );
-        (refs || []).forEach((r: any) =>
-          refMap.set(r.id, {
-            id: r.id,
-            content: r.content,
-            user_id: r.user_id,
-            display_name: r.profiles?.display_name,
+        if (
+          activeChannelRef.current !== channelId ||
+          requestRef.current !== request
+        )
+          return;
+        const quotes = new Map(
+          (data || []).map((m) => [m.id, replyPreview(m)]),
+        );
+        if (!quotes.size) return;
+        setMessages((previous) =>
+          previous.map((m) => {
+            const quote = m.reply_to_id && quotes.get(m.reply_to_id);
+            return m.channel_id === channelId && !m.reply_to && quote
+              ? { ...m, reply_to: quote }
+              : m;
           }),
         );
+      } catch (err) {
+        console.warn("[useChatMessages] quoted message unavailable", err);
       }
-
-      return rawMsgs.map((m) => ({
-        ...m,
-        reply_count: replyCounts.get(m.id) || 0,
-        reply_to: m.reply_to_id ? (refMap.get(m.reply_to_id) ?? null) : null,
-        reactions: grouped.has(m.id)
-          ? Array.from(grouped.get(m.id)!.entries()).map(([emoji, v]) => ({
-              emoji,
-              count: v.count,
-              user_reacted: v.userReacted,
-            }))
-          : [],
-      }));
     },
-    [userId],
+    [activeChannelRef],
   );
 
   const fetchMessages = useCallback(
@@ -152,7 +147,7 @@ export function useChatMessages(
 
       let query = supabase
         .from("messages")
-        .select("*, profiles:user_id(display_name, avatar_url)")
+        .select(MESSAGE_PAGE)
         .eq("channel_id", channelId)
         .is("parent_message_id", null)
         .order("created_at", { ascending: false })
@@ -177,14 +172,7 @@ export function useChatMessages(
         )
           return false;
 
-        const reversed = [...data].reverse();
-        const enriched = await enrichMessages(reversed);
-        if (
-          activeChannelRef.current !== channelId ||
-          request !== requestRef.current
-        )
-          return false;
-
+        const enriched = shapeMessagePage([...data].reverse(), userId);
         windowChannelRef.current = channelId;
         if (before) {
           setMessages((prev) => mergeTimeline(enriched, prev));
@@ -211,6 +199,7 @@ export function useChatMessages(
         setHasMore(data.length === PAGE_SIZE);
         if (!before) setHasNewer(false);
         setOlderError(null);
+        void loadMissingQuotes(enriched, channelId, request);
         return true;
       } catch (error) {
         console.error("[useChatMessages] fetch failed", error);
@@ -237,7 +226,7 @@ export function useChatMessages(
           setLoading(false);
       }
     },
-    [userId, enrichMessages, externalActiveRef, activeChannelRef],
+    [userId, loadMissingQuotes, externalActiveRef, activeChannelRef],
   );
 
   /**
@@ -261,7 +250,7 @@ export function useChatMessages(
         const { data: target, error: targetError } = await withTimeout(
           supabase
             .from("messages")
-            .select("*, profiles:user_id(display_name, avatar_url)")
+            .select(MESSAGE_PAGE)
             .eq("channel_id", channelId)
             .eq("id", messageId)
             .is("parent_message_id", null)
@@ -277,7 +266,7 @@ export function useChatMessages(
             withTimeout(
               supabase
                 .from("messages")
-                .select("*, profiles:user_id(display_name, avatar_url)")
+                .select(MESSAGE_PAGE)
                 .eq("channel_id", channelId)
                 .is("parent_message_id", null)
                 .or(beforeMessage(target))
@@ -290,7 +279,7 @@ export function useChatMessages(
             withTimeout(
               supabase
                 .from("messages")
-                .select("*, profiles:user_id(display_name, avatar_url)")
+                .select(MESSAGE_PAGE)
                 .eq("channel_id", channelId)
                 .is("parent_message_id", null)
                 .or(beforeMessage(target, "after"))
@@ -313,7 +302,7 @@ export function useChatMessages(
         const raw = [...(older || [])]
           .reverse()
           .concat([target], (newer || []).slice(0, 25));
-        const enriched = await enrichMessages(raw);
+        const enriched = shapeMessagePage(raw, userId);
         if (
           activeChannelRef.current !== channelId ||
           request !== requestRef.current
@@ -323,6 +312,7 @@ export function useChatMessages(
         setMessages(mergeTimeline(enriched));
         setHasMore((older || []).length === 24);
         setHasNewer((newer || []).length > 25);
+        void loadMissingQuotes(enriched, channelId, request);
         return true;
       } catch (fetchError) {
         console.error("[useChatMessages] focused fetch failed", fetchError);
@@ -340,7 +330,7 @@ export function useChatMessages(
           setLoading(false);
       }
     },
-    [userId, enrichMessages, externalActiveRef, activeChannelRef],
+    [userId, loadMissingQuotes, externalActiveRef, activeChannelRef],
   );
 
   const loadOlderMessages = useCallback(

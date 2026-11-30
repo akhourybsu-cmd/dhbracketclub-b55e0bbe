@@ -9,6 +9,67 @@ const browser = await chromium.launch({
   args: ["--no-sandbox"],
 });
 try {
+  const startup = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: "reduce",
+  });
+  await installChatFixture(startup);
+  await startup.addInitScript(() => {
+    const pending = new Promise((resolve) => {
+      window.finishRoomMetadata = resolve;
+    });
+    window.__chatBeforeRead = async (table) => {
+      if (table === "channel_categories" || table === "club_members")
+        await pending;
+    };
+  });
+  await startup.goto(`${base}/scripts/fixtures/chat.html`);
+  await expect(startup.getByRole("button", { name: "Switch channel, current channel general" })).toBeVisible();
+  await expect(startup.locator("[data-message-id]")).toHaveCount(50);
+  const opened = await startup.evaluate(() => window.chatQa.queries);
+  assert.equal(
+    opened.filter((q) => q.table === "channels" && q.cols.includes("*,"))
+      .length,
+    1,
+  );
+  assert.equal(
+    opened.filter(
+      (q) => q.table === "messages" && q.cols.includes("message_reactions("),
+    ).length,
+    1,
+  );
+  assert.equal(opened.filter((q) => q.table === "message_reactions").length, 0);
+  assert.equal(
+    opened.filter(
+      (q) => q.table === "messages" && q.cols === "parent_message_id",
+    ).length,
+    0,
+  );
+  await startup.evaluate(() => window.finishRoomMetadata());
+  await expect
+    .poll(() =>
+      startup.evaluate(
+        () =>
+          window.chatQa.queries.filter(
+            (q) => q.table === "profiles" && q.cols.includes("avatar_url"),
+          ).length,
+      ),
+    )
+    .toBeGreaterThan(0);
+  assert.equal(
+    await startup.evaluate(
+      () =>
+        window.chatQa.queries.filter(
+          (q) => q.table === "channels" && q.cols.includes("*,"),
+        ).length,
+    ),
+    1,
+  );
+  console.log(
+    "PASS readable room while labels and roster are pending, one timeline read, no duplicate directory read",
+  );
+  await startup.close();
+
   for (const failure of ["categories", "previews", "channels"]) {
     const page = await browser.newPage({
       viewport: { width: 390, height: 844 },
@@ -51,7 +112,7 @@ try {
         .getByRole("button", { name: "Try again", exact: true })
         .click();
     }
-    await page.getByRole("button", { name: /^general/ }).click();
+    await expect(page.getByRole("button", { name: "Switch channel, current channel general" })).toBeVisible();
     await expect(
       page.getByRole("textbox", { name: "Message", exact: true }),
     ).toBeVisible();

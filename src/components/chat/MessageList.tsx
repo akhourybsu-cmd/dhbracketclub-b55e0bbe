@@ -4,10 +4,13 @@ import {
   useCallback,
   useState,
   useLayoutEffect,
+  useMemo,
 } from "react";
 import { MessageSquare, ChevronDown, SearchX } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { MessageBubble } from "./MessageBubble";
+import { useIsMobile } from "@/hooks/use-mobile";
+import "./message-timeline.css";
 import { cn } from "@/lib/utils";
 import type { Message, Channel } from "./types";
 import { timelineArrivals } from "@/lib/chatTimeline";
@@ -24,7 +27,7 @@ interface MessageListProps {
   userId: string | undefined;
   currentDisplayName?: string;
   onToggleReaction: (messageId: string, emoji: string) => void;
-  onReply: (msg: Message) => void;
+  onReply?: (msg: Message) => void;
   onReplyJump?: (msgId: string) => void;
   onTogglePin: (msg: Message) => void;
   onStartEditing: (msg: Message) => void;
@@ -55,20 +58,17 @@ interface MessageListProps {
   jumpSignal?: { id: string; n: number } | null;
 }
 
-function getDateLabel(dateStr: string) {
-  const d = new Date(dateStr);
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const yesterday = new Date(today.getTime() - 86400000);
-  const msgDate = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const groupInterval = 5 * 60 * 1000;
+const dateFormatter = new Intl.DateTimeFormat(undefined, {
+  month: "long", day: "numeric", year: "numeric",
+});
 
-  if (msgDate.getTime() === today.getTime()) return "Today";
-  if (msgDate.getTime() === yesterday.getTime()) return "Yesterday";
-  return d.toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
+function getDateLabel(date: Date) {
+  const today = new Date();
+  if (date.toDateString() === today.toDateString()) return "Today";
+  today.setDate(today.getDate() - 1);
+  if (date.toDateString() === today.toDateString()) return "Yesterday";
+  return dateFormatter.format(date);
 }
 
 export function MessageList({
@@ -121,6 +121,9 @@ export function MessageList({
   const previousMessages = useRef<Message[]>([]);
   const [announcement, setAnnouncement] = useState("");
   const reducedMotion = useReducedMotion();
+  const isMobile = useIsMobile();
+  const arrivals = useMemo(() => timelineArrivals(previousMessages.current, messages), [messages]);
+  const newestArrival = arrivals[arrivals.length - 1]?.id;
 
   const handleToggleOverlay = useCallback((msgId: string | null) => {
     setOpenOverlayMessageId(msgId);
@@ -230,7 +233,7 @@ export function MessageList({
       return;
     }
 
-    const addedMessages = timelineArrivals(previousMessages.current, messages);
+    const addedMessages = messages === previousMessages.current ? [] : arrivals;
     const sentByCurrentUser = Boolean(
       userId &&
       addedMessages.some(
@@ -261,7 +264,7 @@ export function MessageList({
       );
     previousMessages.current = messages;
     prevMsgCount.current = messages.length;
-  }, [messages, autoScroll, lastReadAt, scrollToLatest, userId, jumpSignal]);
+  }, [messages, arrivals, autoScroll, lastReadAt, scrollToLatest, userId, jumpSignal]);
 
   useEffect(() => {
     onAtLatestChange?.(autoScroll && !hasNewer);
@@ -381,8 +384,24 @@ export function MessageList({
     return () => clearTimeout(t);
   }, [jumpSignal, reducedMotion]);
 
-  const filtered = messages;
-  // (unread divider position is computed near the top of the component)
+  // Format dates at day breaks. Typing, hovering and opening actions reuse the
+  // same grouped rows until the message window or its unread boundary changes.
+  const rows = useMemo(() => {
+    const dates = messages.map(message => new Date(message.created_at));
+    const days = dates.map(date => date.toDateString());
+    const startsGroup = messages.map((message, index) =>
+      index === 0 || index === unreadDividerAfterIdx ||
+      message.user_id !== messages[index - 1].user_id ||
+      days[index] !== days[index - 1] ||
+      dates[index].getTime() - dates[index - 1].getTime() >= groupInterval,
+    );
+    return messages.map((msg, index) => ({
+      msg,
+      dateLabel: days[index] !== days[index - 1] ? getDateLabel(dates[index]) : null,
+      sameAuthor: !startsGroup[index],
+      nextSameAuthor: index + 1 < messages.length && !startsGroup[index + 1],
+    }));
+  }, [messages, unreadDividerAfterIdx]);
 
   return (
     <div className="chat-timeline relative flex min-h-0 flex-1">
@@ -482,34 +501,11 @@ export function MessageList({
             </div>
           )}
 
-          {filtered.map((msg, idx) => {
-            const prevMsg = idx > 0 ? filtered[idx - 1] : null;
-            const nextMsg =
-              idx < filtered.length - 1 ? filtered[idx + 1] : null;
-            const showDate =
-              !prevMsg ||
-              getDateLabel(msg.created_at) !== getDateLabel(prevMsg.created_at);
-            const sameAuthor =
-              !!prevMsg &&
-              prevMsg.user_id === msg.user_id &&
-              new Date(msg.created_at).getTime() -
-                new Date(prevMsg.created_at).getTime() <
-                300000 &&
-              getDateLabel(msg.created_at) === getDateLabel(prevMsg.created_at);
-            const nextSameAuthor =
-              !!nextMsg &&
-              nextMsg.user_id === msg.user_id &&
-              new Date(nextMsg.created_at).getTime() -
-                new Date(msg.created_at).getTime() <
-                300000 &&
-              getDateLabel(msg.created_at) === getDateLabel(nextMsg.created_at);
-
-            // Dynamic spacing: larger gap between different senders
-            const senderGap = !sameAuthor && idx > 0 && !showDate;
-
+          {rows.map(({ msg, dateLabel, sameAuthor, nextSameAuthor }, idx) => {
+            const senderGap = !sameAuthor && idx > 0 && !dateLabel && idx !== unreadDividerAfterIdx;
             return (
               <div key={msg.id} data-message-id={msg.id}>
-                {showDate && (
+                {dateLabel && (
                   <div
                     className={cn(
                       "chat-date-divider flex items-center gap-3",
@@ -518,7 +514,7 @@ export function MessageList({
                   >
                     <div className="flex-1 h-px bg-border/10" />
                     <span className="text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/50 px-2">
-                      {getDateLabel(msg.created_at)}
+                      {dateLabel}
                     </span>
                     <div className="flex-1 h-px bg-border/10" />
                   </div>
@@ -545,7 +541,9 @@ export function MessageList({
 
                 <MessageBubble
                   msg={msg}
-                  keyboardEntry={idx === filtered.length - 1}
+                  keyboardEntry={idx === rows.length - 1}
+                  isMobile={isMobile}
+                  animateArrival={msg.id === newestArrival && !hasNewer && !jumpSignal}
                   isOwn={msg.user_id === userId}
                   sameAuthor={sameAuthor}
                   nextSameAuthor={nextSameAuthor}
@@ -559,8 +557,8 @@ export function MessageList({
                   onStartEditing={onStartEditing}
                   onDeleteMessage={onDeleteMessage}
                   onSaveEdit={onSaveEdit}
-                  editingMessageId={editingMessageId}
-                  editContent={editContent}
+                  editingMessageId={editingMessageId === msg.id ? msg.id : null}
+                  editContent={editingMessageId === msg.id ? editContent : ""}
                   onEditContentChange={onEditContentChange}
                   onCancelEdit={onCancelEdit}
                   isOverlayOpen={openOverlayMessageId === msg.id}
@@ -583,9 +581,10 @@ export function MessageList({
       <AnimatePresence>
         {(!autoScroll || hasNewer) && (
           <motion.button
-            initial={{ opacity: 0, scale: 0.8, y: 10 }}
+            initial={reducedMotion ? false : { opacity: 0, scale: 0.95, y: 5 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.8, y: 10 }}
+            exit={{ opacity: 0, y: reducedMotion ? 0 : 5 }}
+            transition={{ duration: reducedMotion ? 0 : 0.15 }}
             onClick={scrollToBottom}
             aria-label={
               newMsgCount > 0

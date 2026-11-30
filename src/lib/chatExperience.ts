@@ -1,3 +1,4 @@
+import type { Channel } from '@/components/chat/types';
 import { isPrivateAttachmentUrl } from '@/lib/chatAttachments';
 
 const URL_RE = /(?:https?|lovable-private):\/\/[^\s<]+/gi;
@@ -15,6 +16,11 @@ export function messageMentionsDisplayName(content: string, displayName?: string
   const name = displayName?.trim();
   if (!name) return false;
   return new RegExp(`@${escapeRegExp(name)}(?=$|[\\s.,!?;:()\\[\\]{}])`, 'i').test(content);
+}
+
+/** Escape SQL LIKE wildcards so a handle or percentage is searched literally. */
+export function chatSearchPattern(query: string): string {
+  return `%${query.trim().replace(/[\\%_]/g, character => '\\' + character)}%`;
 }
 
 /** Human-readable one-line copy for channel previews and search results. */
@@ -67,4 +73,11 @@ export function countUnreadChatChannels(
     }
   }
   return channels.size;
+}
+
+/** Choose the landing room from the current member's accessible channel order. */
+export function defaultChatChannel(channels: readonly Channel[]): Channel | undefined {
+  return channels.find(room => room.name.trim().toLowerCase() === 'general')
+    ?? channels.find(room => room.is_default)
+    ?? channels[0];
 }

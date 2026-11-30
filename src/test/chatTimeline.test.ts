@@ -47,7 +47,7 @@ describe("chat timeline continuity", () => {
           message("a"),
           { ...message("temporary"), content: "Hello", _optimistic: true },
         ],
-        [message("a"), { ...message("saved"), content: "Hello" }],
+        [message("a"), { ...message("temporary"), content: "Hello" }],
       ),
     ).toEqual([]);
   });

@@ -85,8 +85,8 @@ const tables: Record<string, any[]> = {
     }),
   ],
   channel_categories: [
-    { id: "clubhouse", name: "Clubhouse", position: 0 },
-    { id: "off-clock", name: "Off the clock", position: 1 },
+    { id: "clubhouse", club_id: "club", name: "Clubhouse", position: 0 },
+    { id: "off-clock", club_id: "club", name: "Off the clock", position: 1 },
   ],
   club_members: profiles.map((p) => ({
     user_id: p.id,
@@ -139,6 +139,8 @@ export const qa = {
   failUpload: false,
   delayReactions: 0,
   delayMessages: 0,
+  beforeQuoteRead: undefined as (() => Promise<void>) | undefined,
+  beforeTimelineRead: undefined as ((channelId: string) => Promise<void>) | undefined,
   presence(name: string, state: Record<string, unknown[]>) {
     presenceStates[name] = state;
     for (const listener of listeners)
@@ -152,6 +154,9 @@ export const qa = {
       if (listener.name === name) listener.status?.(status);
   },
   emit(table: string, event: string, row: any) {
+    if (table === "messages" && !row.club_id) {
+      row = { ...row, club_id: tables.channels.find((room) => room.id === row.channel_id)?.club_id };
+    }
     if (
       event === "INSERT" &&
       !(tables[table] || []).some((r) => r.id === row.id)
@@ -176,6 +181,8 @@ export const qa = {
 };
 Object.assign(window, { chatQa: qa });
 function from(table: string) {
+  const embeddedUsers = new Map<string, string>();
+  let channelId: string | undefined;
   let filters: Array<(r: any) => boolean> = [],
     sorts: Array<{ key: string; ascending: boolean }> = [],
     limit = Infinity,
@@ -190,6 +197,11 @@ function from(table: string) {
       return builder;
     },
     eq(key: string, value: any) {
+      if (table === "channels" && key.endsWith(".user_id")) {
+        embeddedUsers.set(key.split(".")[0], value);
+        return builder;
+      }
+      if (key === "channel_id") channelId = value;
       filters.push((r) => r[key] === value);
       return builder;
     },
@@ -290,6 +302,12 @@ function from(table: string) {
   };
   async function run() {
     qa.queries.push({ table, verb, cols });
+    const hold = (window as Window & { __chatBeforeRead?: (table: string) => Promise<void> }).__chatBeforeRead;
+    if (verb === "select" && hold) await hold(table);
+    if (table === "messages" && verb === "select" && cols.startsWith("*") && channelId)
+      await qa.beforeTimelineRead?.(channelId);
+    if (table === "messages" && verb === "select" && cols.startsWith("id, content, user_id"))
+      await qa.beforeQuoteRead?.();
     if (table === "message_reactions" && qa.delayReactions)
       await new Promise((r) => setTimeout(r, qa.delayReactions));
     if (table === "messages" && qa.delayMessages)
@@ -326,6 +344,8 @@ function from(table: string) {
           return row;
         });
       } else if (verb === "insert") {
+        if (table === "messages" && body.id && tables.messages.some(row => row.id === body.id))
+          return { data: null, error: { code: "23505", message: "Duplicate message id" } };
         rows = (Array.isArray(body) ? body : [body]).map((r) => ({
           id: crypto.randomUUID(),
           created_at: new Date().toISOString(),
@@ -350,8 +370,19 @@ function from(table: string) {
         return 0;
       })
       .slice(0, limit);
+    if (table === "channels" && embeddedUsers.size) {
+      rows = rows.map((room) => ({
+        ...room,
+        ...Object.fromEntries([...embeddedUsers].map(([relation, user]) => [
+          relation, (tables[relation] || []).filter((r) => r.channel_id === room.id && r.user_id === user),
+        ])),
+      }));
+    }
     if (table === "messages")
       rows = rows.map((r) => ({
+        ...(cols.includes("message_reactions(") && {
+          message_reactions: tables.message_reactions.filter((reaction) => reaction.message_id === r.id),
+        }),
         ...r,
         profiles: profiles.find((p) => p.id === r.user_id),
       }));

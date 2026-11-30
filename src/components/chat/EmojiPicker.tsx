@@ -99,7 +99,7 @@ export function EmojiPicker({ onSelect, autoFocusSearch = false }: { onSelect: (
 
   return (
     <div
-      className="w-[300px] max-w-[calc(100vw-24px)] rounded-2xl bg-popover/95 backdrop-blur-lg border border-border/20 shadow-2xl overflow-hidden"
+      className="chat-emoji-picker w-[312px] max-w-full overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-lg"
       onClick={(e) => e.stopPropagation()}
     >
       {/* Search */}
@@ -110,8 +110,10 @@ export function EmojiPicker({ onSelect, autoFocusSearch = false }: { onSelect: (
             ref={searchRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            type="search"
+            aria-label="Search emoji"
             placeholder="Search emoji"
-            className="chat-mobile-input w-full h-8 pl-8 pr-2 rounded-lg bg-muted/40 border border-border/20 text-[13px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/30 placeholder:text-muted-foreground/45"
+            className="chat-mobile-input w-full h-11 pl-8 pr-2 rounded-lg bg-muted/40 border border-border/20 text-[13px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/30 placeholder:text-muted-foreground/45"
           />
         </div>
       </div>
@@ -122,11 +124,13 @@ export function EmojiPicker({ onSelect, autoFocusSearch = false }: { onSelect: (
           {CATEGORIES.map(c => (
             <button
               key={c.id}
+              type="button"
+              aria-pressed={cat === c.id}
               onClick={() => setCat(c.id)}
               aria-label={c.label}
               className={cn(
-                'flex-1 h-8 rounded-lg text-lg leading-none transition-colors',
-                cat === c.id ? 'bg-primary/15' : 'hover:bg-muted/40',
+                'flex-1 h-11 rounded-lg text-lg leading-none transition-colors',
+                cat === c.id ? 'bg-primary/15 ring-1 ring-inset ring-primary/25' : 'hover:bg-muted/40',
               )}
             >
               {c.tab}
@@ -136,16 +140,18 @@ export function EmojiPicker({ onSelect, autoFocusSearch = false }: { onSelect: (
       )}
 
       {/* Grid */}
-      <div className="max-h-[220px] overflow-y-auto p-2">
+      <div className="max-h-[min(36dvh,220px)] overflow-y-auto overscroll-contain p-2">
         {shown.length === 0 ? (
           <p className="text-center text-[12px] text-muted-foreground/60 py-6">No emoji found</p>
         ) : (
-          <div className="grid grid-cols-8 gap-0.5">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-px">
             {shown.map((x, i) => (
               <button
                 key={`${x.e}-${i}`}
+                type="button"
+                title={x.k}
                 onClick={() => onSelect(x.e)}
-                className="w-8 h-8 flex items-center justify-center rounded-lg text-xl leading-none hover:bg-muted/50 transition-colors active:scale-90"
+                className="flex h-11 w-full items-center justify-center rounded-lg text-xl leading-none transition-colors hover:bg-muted active:bg-muted motion-safe:active:scale-95"
               >
                 {x.e}
               </button>

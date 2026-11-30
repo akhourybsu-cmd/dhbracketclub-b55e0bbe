@@ -28,6 +28,7 @@ const useLive = ({
   const [messages, setMessages] = useState<Message[]>([]);
   return {
     messages,
+    setMessages,
     ...useChatRealtime({
       channelId: channel,
       userId: "member",
@@ -57,6 +58,17 @@ describe("chat realtime continuity", () => {
       qa.emit("messages", "INSERT", row("peer"));
     });
     expect(result.current.messages).toHaveLength(2);
+  });
+  it("confirms only the matching send ID when two devices post identical text", async () => {
+    const { result } = renderHook(() => useLive());
+    const optimistic = { ...row("own-request", "member"), _optimistic: true };
+    act(() => result.current.setMessages([optimistic]));
+    await act(async () => qa.emit("messages", "INSERT", row("other-device", "member")));
+    expect(result.current.messages).toHaveLength(2);
+    expect(result.current.messages.find(message => message.id === optimistic.id)?._optimistic).toBe(true);
+    await act(async () => qa.emit("messages", "INSERT", row(optimistic.id, "member")));
+    expect(result.current.messages).toHaveLength(2);
+    expect(result.current.messages.some(message => message._optimistic)).toBe(false);
   });
   it("keeps an older context window intact and refreshes after reconnect", async () => {
     const reconnect = vi.fn();

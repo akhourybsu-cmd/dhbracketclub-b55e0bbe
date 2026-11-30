@@ -87,22 +87,10 @@ export function useChatRealtime({
           if (!alive || newMsg.parent_message_id || !followRef.current) return;
           if (newMsg.user_id === userId) {
             apply((prev) => {
-              if (prev.some((m) => m.id === newMsg.id)) return prev;
-              const hasOptimistic = prev.some(
-                (m) => m._optimistic && m.content === newMsg.content,
-              );
-              if (hasOptimistic) {
-                return prev.map((m) =>
-                  m._optimistic && m.content === newMsg.content
-                    ? {
-                        ...newMsg,
-                        profiles: m.profiles,
-                        reply_count: 0,
-                        reactions: [],
-                        reply_to: m.reply_to ?? null,
-                      }
-                    : m,
-                );
+              const existing = prev.find(message => message.id === newMsg.id);
+              if (existing) {
+                if (!existing._optimistic) return prev;
+                return mergeTimeline(prev, [{ ...existing, ...newMsg, _optimistic: false }]);
               }
               const own = membersRef.current.find(
                 (member) => member.id === userId,

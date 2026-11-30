@@ -1,16 +1,19 @@
-import { useState, useRef, useCallback, useEffect, useLayoutEffect, Fragment, memo, useMemo } from 'react';
-import { createPortal } from 'react-dom';
+import { useState, useRef, useCallback, useEffect, Fragment, memo, useMemo } from 'react';
+import { flushSync } from 'react-dom';
+import { Anchor as PopoverAnchor } from '@radix-ui/react-popover';
+import { Popover, PopoverContent } from '@/components/ui/popover';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { motion, AnimatePresence, useMotionValue, useTransform, useReducedMotion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { tokenizeChatInline } from '@/lib/chatMarkdown';
 import { format } from 'date-fns';
 import {
-  Pin, Reply, Trash2, Pencil, Check, X, MessageSquare, Loader2, Flag, SmilePlus, Copy,
+  Pin, Reply, Trash2, Pencil, Check, X, MoreHorizontal, Loader2, Flag, SmilePlus, Copy,
   Share2,
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { chatToast as toast } from '@/lib/chatToast';
-import { UserAvatar, getUserColor } from './UserAvatar';
+import { UserAvatar } from './UserAvatar';
 import type { Message } from './types';
 import { QUICK_EMOJIS } from './types';
 import {
@@ -28,7 +31,6 @@ import { isDraftInviteMessage } from '@/lib/draftInvite';
 import { isPickemShareMessage } from '@/lib/pickemShare';
 import { isDailyFindShareMessage } from '@/lib/dailyFind';
 import { buildChatMessagePermalink, chatMessagePreview } from '@/lib/chatExperience';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { ChatBottomSheet } from './ChatBottomSheet';
 
 /* ═══ URL auto-linking + inline image preview ═══ */
@@ -108,7 +110,7 @@ function renderUrlsAndMentions(text: string, currentDisplayName?: string, keyPre
   const urlParts = text.split(URL_RE);
   if (urlParts.length === 1) return renderMentions(text, currentDisplayName);
   return urlParts.map((part, i) =>
-    URL_RE.test(part) ? (
+    i % 2 === 1 ? (
       <a key={`${keyPrefix}-url-${i}`} href={part} target="_blank" rel="noopener noreferrer"
         className="text-primary underline underline-offset-2 hover:text-primary/80 break-all"
         onClick={e => e.stopPropagation()}>{part}</a>
@@ -116,14 +118,6 @@ function renderUrlsAndMentions(text: string, currentDisplayName?: string, keyPre
       <Fragment key={`${keyPrefix}-txt-${i}`}>{renderMentions(part, currentDisplayName, i)}</Fragment>
     )
   );
-}
-
-// One-line preview of a referenced (replied-to) message: strip attachment
-// sentinels, collapse whitespace, and truncate. Falls back to "Attachment".
-function replyPreview(content: string): string {
-  const t = stripAttachmentUrls(content).replace(/\s+/g, ' ').trim();
-  if (!t) return 'Attachment';
-  return t.length > 80 ? `${t.slice(0, 80)}…` : t;
 }
 
 // Click/tap-to-reveal spoiler (Discord ||text||). Blurred + black fill until
@@ -264,7 +258,7 @@ interface MessageBubbleProps {
   currentDisplayName?: string;
   onToggleReaction: (messageId: string, emoji: string) => void;
   /** Start an inline reply to this message (populates the composer). */
-  onReply: (msg: Message) => void;
+  onReply?: (msg: Message) => void;
   /** Jump to (scroll + highlight) the message this one is replying to. */
   onReplyJump?: (msgId: string) => void;
   onTogglePin: (msg: Message) => void;
@@ -277,6 +271,8 @@ interface MessageBubbleProps {
   onCancelEdit: () => void;
   isOverlayOpen?: boolean;
   keyboardEntry?: boolean;
+  isMobile: boolean;
+  animateArrival: boolean;
   onToggleOverlay?: (msgId: string | null) => void;
   /** Optional — set true to render a green presence dot on this
    *  message's avatar. The parent passes this from a shared
@@ -285,7 +281,6 @@ interface MessageBubbleProps {
 }
 
 const SWIPE_THRESHOLD = 60;
-const HEADER_OFFSET = 80;
 
 function MessageBubbleInner({
   msg, isOwn, sameAuthor, nextSameAuthor,
@@ -294,7 +289,7 @@ function MessageBubbleInner({
   onStartEditing, onDeleteMessage, onSaveEdit,
   editingMessageId, editContent, onEditContentChange, onCancelEdit,
   isOverlayOpen, onToggleOverlay, keyboardEntry,
-  isAuthorOnline,
+  isAuthorOnline, isMobile, animateArrival,
 }: MessageBubbleProps) {
   const showOverlay = !!isOverlayOpen;
   const setShowOverlay = useCallback((open: boolean) => {
@@ -304,23 +299,22 @@ function MessageBubbleInner({
   const [showReactPicker, setShowReactPicker] = useState(false);
   const [showReportConfirm, setShowReportConfirm] = useState(false);
   const [reporting, setReporting] = useState(false);
-  const [overlayPos, setOverlayPos] = useState<{ left: number; top: number } | null>(null);
   const bubbleWrapperRef = useRef<HTMLDivElement>(null);
-  const overlayRef = useRef<HTMLDivElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const handOffFocus = useRef(false);
   const editRef = useRef<HTMLTextAreaElement>(null);
 
   const dragX = useMotionValue(0);
   const replyIconOpacity = useTransform(dragX, [0, SWIPE_THRESHOLD], [0, 1]);
   const replyIconScale = useTransform(dragX, [0, SWIPE_THRESHOLD], [0.5, 1]);
-  const [swiped, setSwiped] = useState(false);
+  const swiped = useRef(false);
   const reduceMotion = useReducedMotion();
-  const isMobile = useIsMobile();
 
   // Subtle entrance: own messages rise a touch more (they came from the
   // composer below); received slide in from the same direction but
   // gentler. Both use a snappy spring so it never feels delayed.
-  const enterInitial = reduceMotion
-    ? { opacity: 1 }
+  const enterInitial = reduceMotion || !animateArrival
+    ? false
     : { opacity: 0, y: isOwn ? 8 : 6, scale: 0.97 };
   const enterAnimate = { opacity: 1, y: 0, scale: 1 };
   const enterTransition = reduceMotion
@@ -338,57 +332,15 @@ function MessageBubbleInner({
     el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
   }, [editContent, editingMessageId, msg.id]);
 
+  // Dismiss on deliberate scrolling. WebKit also scrolls when a keyboard
+  // action moves focus, which must leave the newly opened menu available.
   useEffect(() => {
-    if (!showOverlay) return;
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowOverlay(false);
-    };
-    document.addEventListener('keydown', handleEsc);
-    return () => document.removeEventListener('keydown', handleEsc);
-  }, [showOverlay, setShowOverlay]);
-
-  // Close overlay on any scroll within the chat — matches messaging-app
-  // muscle memory ("scroll dismisses").
-  useEffect(() => {
-    if (!showOverlay) return;
-    const onScroll = () => setShowOverlay(false);
-    window.addEventListener('scroll', onScroll, true); // capture so descendant scroll containers trigger it too
-    return () => window.removeEventListener('scroll', onScroll, true);
-  }, [showOverlay, setShowOverlay]);
-
-  // Reset measured position whenever the overlay closes so the next open
-  // computes fresh coords (bubble may have moved due to new messages).
-  useEffect(() => {
-    if (!showOverlay) setOverlayPos(null);
-  }, [showOverlay]);
-
-  // Measure and clamp overlay position. Runs after the portaled overlay
-  // mounts so we can read its real width/height — then we anchor it to
-  // the bubble and clamp to the viewport with an 8px safe margin.
-  useLayoutEffect(() => {
-    if (!showOverlay) return;
-    const overlay = overlayRef.current;
-    const bubble = bubbleWrapperRef.current;
-    if (!overlay || !bubble) return;
-    // offsetWidth/offsetHeight are unaffected by Framer Motion's opening scale.
-    // Measuring getBoundingClientRect() here used the initial 0.9 transform,
-    // so the fully animated menu could drift beyond the viewport and overlap
-    // its message on narrow phones.
-    const overlayWidth = overlay.offsetWidth;
-    const overlayHeight = overlay.offsetHeight;
-    const bb = bubble.getBoundingClientRect();
-    const margin = 8;
-    const placeBelow = bb.top < HEADER_OFFSET + overlayHeight + margin;
-    // Anchor on the user's side (own → right edge, others → left edge)
-    let left = isOwn ? bb.right - overlayWidth : bb.left;
-    // Clamp horizontally to viewport
-    const maxLeft = window.innerWidth - overlayWidth - margin;
-    left = Math.max(margin, Math.min(left, maxLeft));
-    const top = placeBelow
-      ? Math.min(bb.bottom + margin, window.innerHeight - overlayHeight - margin)
-      : Math.max(margin, bb.top - overlayHeight - margin);
-    setOverlayPos({ left, top });
-  }, [showOverlay, isOwn]);
+    if (!showOverlay || isMobile) return;
+    const timeline = rowRef.current?.closest('.chat-message-scroll');
+    const close = () => setShowOverlay(false);
+    timeline?.addEventListener('wheel', close, { passive: true });
+    return () => timeline?.removeEventListener('wheel', close);
+  }, [showOverlay, isMobile, setShowOverlay]);
 
   const isBeingEdited = editingMessageId === msg.id;
   const isFirstInBlock = !sameAuthor;
@@ -396,15 +348,13 @@ function MessageBubbleInner({
   const isSingle = isFirstInBlock && isLastInBlock;
 
   const openOverlay = useCallback(() => {
-    if (isBeingEdited) return;
-    // Position is computed in useLayoutEffect once the overlay is mounted;
-    // we just request it to open here.
+    if (isBeingEdited || msg._optimistic) return;
     setShowOverlay(true);
     tinyHaptic();
-  }, [isBeingEdited, setShowOverlay, tinyHaptic]);
+  }, [isBeingEdited, msg._optimistic, setShowOverlay, tinyHaptic]);
 
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
-    if (isBeingEdited) return;
+    if (isBeingEdited || (e.target as HTMLElement).closest('a, button, input, textarea, [role="button"]')) return;
     e.preventDefault();
     openOverlay();
   }, [isBeingEdited, openOverlay]);
@@ -471,18 +421,17 @@ function MessageBubbleInner({
   const confirmReport = async () => {
     if (reporting) return;
     setReporting(true);
-    const { error } = await supabase
-      .from('message_reports')
-      .insert({ message_id: msg.id, reporter_id: currentUserId, reason: 'flagged_by_member' });
-    setReporting(false);
-    setShowReportConfirm(false);
-    setShowOverlay(false);
-    if (error) {
-      const dup = (error.code === '23505') || /duplicate/i.test(error.message || '');
-      if (dup) toast.success('You\'ve already reported this message.');
-      else toast.error('Couldn\'t submit report.');
-    } else {
-      toast.success('Report sent to admins.');
+    try {
+      const { error } = await supabase.from('message_reports')
+        .insert({ message_id: msg.id, reporter_id: currentUserId, reason: 'flagged_by_member' });
+      if (error?.code === '23505') toast.success("You've already reported this message.");
+      else if (error) toast.error("Couldn't submit report.");
+      else toast.success('Report sent to admins.');
+    } catch {
+      toast.error("Couldn't submit report.");
+    } finally {
+      setReporting(false);
+      setShowReportConfirm(false);
     }
   };
 
@@ -504,60 +453,106 @@ function MessageBubbleInner({
     }
     return out;
   }, [parsedLinks]);
-  const senderColor = getUserColor(msg.user_id);
+  const visibleText = stripAttachmentUrls(msg.content);
+  const deliveryTime = format(new Date(msg.created_at), 'h:mm a');
   const bubbleCorners = getBubbleCorners(isOwn, isFirstInBlock, isLastInBlock, isSingle);
 
+  function restoreMessageFocus(event: Event) {
+    event.preventDefault();
+    if (!handOffFocus.current) rowRef.current?.focus({ preventScroll: true });
+    handOffFocus.current = false;
+  }
+
+  const actionPanel = () => {
+    const commands = [
+      ...(onReply ? [{ label: 'Reply', icon: Reply, run: () => onReply(msg) }] : []),
+      { label: 'More emoji', icon: SmilePlus, run: () => setShowReactPicker(true) },
+      { label: msg.is_pinned ? 'Unpin' : 'Pin', icon: Pin, run: () => onTogglePin(msg) },
+      ...(visibleText ? [{ label: 'Copy text', icon: Copy, run: handleCopy }] : []),
+      { label: 'Share message', icon: Share2, run: handleShare },
+      ...(isOwn ? [
+        { label: 'Edit message', icon: Pencil, run: () => onStartEditing(msg) },
+        { label: 'Delete message', icon: Trash2, run: () => setShowDeleteConfirm(true) },
+      ] : [{ label: 'Report message', icon: Flag, run: () => setShowReportConfirm(true) }]),
+    ];
+    return (
+      <div className="chat-action-panel">
+        <div className="chat-quick-reactions" role="group" aria-label="Quick reactions">
+          {QUICK_EMOJIS.map(emoji => (
+            <button key={emoji} type="button" onClick={event => handleReaction(emoji, event)}
+              aria-label={`React with ${emoji}`}
+              aria-pressed={msg.reactions?.some(reaction => reaction.emoji === emoji && reaction.user_reacted) ?? false}>
+              {emoji}
+            </button>
+          ))}
+        </div>
+        <div className="chat-action-grid">
+          {commands.map(({ label, icon: Icon, run }) => (
+            <button key={label} type="button" onClick={() => {
+              // Release the modal focus trap within the gesture so iOS can open the keyboard.
+              handOffFocus.current = true;
+              flushSync(() => setShowOverlay(false));
+              void run();
+            }}
+              className={Icon === Trash2 ? 'text-destructive' : undefined}>
+              <Icon aria-hidden="true" /> {label}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  };
   return (
     <>
       <motion.div
+        ref={rowRef}
         className={cn(
           "chat-message group relative",
           sameAuthor ? "py-[1px]" : "pt-1",
           msg._optimistic && "opacity-90"
         )}
         data-own={isOwn}
-        tabIndex={keyboardEntry?0:-1}
+        data-end-group={isLastInBlock}
+        data-actions-open={showOverlay || undefined}
+        tabIndex={keyboardEntry ? 0 : -1}
         data-chat-message-focus
         role="article"
-        aria-label={`Message from ${isOwn?'you':msg.profiles?.display_name||'a club member'}`}
+        aria-label={`Message from ${isOwn ? 'you' : msg.profiles?.display_name || 'a club member'}`}
         aria-describedby="chat-message-keyboard-help"
-        onKeyDown={event=>{
-          if(event.target!==event.currentTarget || isBeingEdited)return;
-          if(event.key==='Enter'||(event.shiftKey&&event.key==='F10')){event.preventDefault();openOverlay();}
-          if(event.key==='ArrowUp'||event.key==='ArrowDown'){
+        onKeyDown={event => {
+          if (event.target !== event.currentTarget || isBeingEdited) return;
+          if (event.key === 'Enter' || (event.shiftKey && event.key === 'F10')) {
             event.preventDefault();
-            const row=event.currentTarget.closest('[data-message-id]');
-            const neighbor=event.key==='ArrowUp'?row?.previousElementSibling:row?.nextElementSibling;
+            openOverlay();
+          }
+          if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+            event.preventDefault();
+            const row = event.currentTarget.closest('[data-message-id]');
+            const neighbor = event.key === 'ArrowUp' ? row?.previousElementSibling : row?.nextElementSibling;
             neighbor?.querySelector<HTMLElement>('[data-chat-message-focus]')?.focus();
           }
         }}
-        style={{ x: dragX }}
+        style={{ x: dragX, touchAction: isMobile ? "pan-y pinch-zoom" : undefined }}
         initial={enterInitial}
         animate={enterAnimate}
         transition={enterTransition}
-        drag={isBeingEdited ? false : "x"}
+        drag={isMobile && !!onReply && !isBeingEdited && !msg._optimistic ? "x" : false}
         dragDirectionLock
         dragConstraints={{ left: 0, right: SWIPE_THRESHOLD + 10 }}
         dragElastic={0.15}
         dragSnapToOrigin
         dragMomentum={false}
         onDrag={(_, info) => {
-          if (info.offset.x > SWIPE_THRESHOLD && !swiped) {
-            setSwiped(true);
-            navigator.vibrate?.(10);
+          if (info.offset.x > SWIPE_THRESHOLD && !swiped.current) {
+            swiped.current = true;
+            tinyHaptic();
           }
         }}
         onDragEnd={(_, info) => {
-          if (info.offset.x > SWIPE_THRESHOLD) onReply(msg);
-          setSwiped(false);
+          if (info.offset.x > SWIPE_THRESHOLD) onReply?.(msg);
+          swiped.current = false;
         }}
         onContextMenu={handleContextMenu}
-        onTap={(e) => {
-          // Ignore taps that originated on interactive children (links, buttons, images)
-          const target = e.target as HTMLElement;
-          if (target.closest('a, button, textarea, input, audio, video')) return;
-          handleTap();
-        }}
       >
         {/* Swipe reply icon */}
         <motion.div
@@ -585,11 +580,11 @@ function MessageBubbleInner({
             {/* Sender name — first message of other user's block */}
             {!isOwn && isFirstInBlock && (
               <div className="flex items-baseline gap-2 mb-0.5 pl-1">
-                <span className="chat-message-author text-[12px] font-semibold truncate" style={{ color: senderColor }}>
+                <span className="chat-message-author text-[12px] font-semibold truncate">
                   {msg.profiles?.display_name || 'Unknown'}
                 </span>
                 <span className="chat-message-time text-[10px] text-muted-foreground/45 font-medium flex-shrink-0">
-                  {format(new Date(msg.created_at), 'h:mm a')}
+                  {deliveryTime}
                 </span>
               </div>
             )}
@@ -600,7 +595,7 @@ function MessageBubbleInner({
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); onReplyJump?.(msg.reply_to!.id); }}
-                  className="flex min-h-11 min-w-11 items-center gap-1.5 max-w-[88%] pl-1 pr-2 py-0.5 rounded-md hover:bg-muted/25 transition-colors group/ref"
+                  className="chat-quote flex min-h-11 min-w-11 items-center gap-1.5 max-w-full rounded-md text-left group/ref"
                   title="Jump to message"
                 >
                   <Reply className="w-3 h-3 flex-shrink-0 text-muted-foreground/45 -scale-x-100" />
@@ -608,7 +603,7 @@ function MessageBubbleInner({
                     {msg.reply_to.display_name || 'Player'}
                   </span>
                   <span className="text-[11px] text-muted-foreground/55 truncate group-hover/ref:text-muted-foreground/80 transition-colors">
-                    {replyPreview(msg.reply_to.content)}
+                    {chatMessagePreview(msg.reply_to.content, 80)}
                   </span>
                 </button>
               </div>
@@ -618,6 +613,12 @@ function MessageBubbleInner({
             <div className="relative">
               {/* The bubble */}
               <div
+                onClick={event => {
+                  if (!event.currentTarget.contains(event.target as Node)) return;
+                  if ((event.target as HTMLElement).closest('a, button, textarea, input, audio, video, [role="button"]')) return;
+                  if (window.getSelection()?.isCollapsed === false) return;
+                  handleTap();
+                }}
                 className={cn(
                   bubbleCorners,
                   "chat-message-bubble px-3.5 py-2.5 relative",
@@ -656,14 +657,14 @@ function MessageBubbleInner({
                   </div>
                 ) : (
                   <div>
-                    <p className={cn(
+                    <div className={cn(
                       "chat-message-copy text-[13px] leading-[1.55] break-words whitespace-pre-wrap",
-                      (((imageUrls.length > 0 || fileUrls.length > 0) && !stripAttachmentUrls(msg.content)) || isDraftInviteMessage(msg.content) || isPickemShareMessage(msg.content) || isDailyFindShareMessage(msg.content)) && "hidden"
+                      (((imageUrls.length > 0 || fileUrls.length > 0) && !visibleText) || isDraftInviteMessage(msg.content) || isPickemShareMessage(msg.content) || isDailyFindShareMessage(msg.content)) && "hidden"
                     )}>
-                      {renderContent(stripAttachmentUrls(msg.content), currentUserId, currentDisplayName)}
-                      {msg.is_pinned && <Pin className="w-2 h-2 inline-block ml-1 -mt-0.5" style={{ color: 'hsl(var(--premium-warm) / 0.5)' }} />}
+                      {renderContent(visibleText, currentUserId, currentDisplayName)}
+                      {msg.is_pinned && <Pin aria-label="Pinned" className="inline-block ml-1.5 h-3 w-3 text-muted-foreground" />}
                       {msg.edited_at && <span className="text-[9px] text-muted-foreground/50 ml-1.5">(edited)</span>}
-                    </p>
+                    </div>
                     {previewLinks.length > 0 && !msg._optimistic && (
                       <div className="space-y-1.5 mt-1.5">
                         {previewLinks.map((link, i) => (
@@ -681,18 +682,6 @@ function MessageBubbleInner({
                     {lightboxIndex !== null && (
                       <ChatImageLightbox urls={imageUrls} index={lightboxIndex} onClose={() => setLightboxIndex(null)} />
                     )}
-                    {showReactPicker && !isMobile && createPortal(
-                      <div
-                        className="fixed inset-0 z-[70] flex items-center justify-center p-4"
-                        onClick={() => setShowReactPicker(false)}
-                      >
-                        <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" />
-                        <div className="relative" onClick={(e) => e.stopPropagation()}>
-                          <EmojiPicker onSelect={(emoji) => { handleReaction(emoji); setShowReactPicker(false); }} />
-                        </div>
-                      </div>,
-                      document.body,
-                    )}
                     {fileUrls.length > 0 && (
                       <div className="flex flex-col gap-1.5 mt-1.5">
                         {fileUrls.map((url, i) => (
@@ -700,16 +689,7 @@ function MessageBubbleInner({
                         ))}
                       </div>
                     )}
-                    {isOwn && (
-                      <span
-                        className="flex h-3 items-center justify-end gap-0.5 mt-0.5 text-[9px] font-medium text-muted-foreground/60"
-                        aria-label={msg._optimistic ? 'Sending' : 'Sent'}
-                      >
-                        {msg._optimistic
-                          ? <Loader2 className="w-2.5 h-2.5 animate-spin" />
-                          : <Check className="w-2.5 h-2.5 text-primary" />}
-                      </span>
-                    )}
+
                   </div>
                 )}
               </div>
@@ -717,19 +697,22 @@ function MessageBubbleInner({
               {/* Reactions — in-flow below bubble with slight overlap, never overflows into next message */}
               {msg.reactions && msg.reactions.length > 0 && (
                 <div className={cn(
-                  "-mt-1 relative z-10 flex flex-wrap gap-1",
+                  "chat-reaction-list relative z-10 flex flex-wrap",
                   isOwn ? "justify-end pr-1" : "justify-start pl-1"
                 )}>
                   <AnimatePresence initial={false}>
                     {msg.reactions.map(r => (
                       <motion.button
                         key={r.emoji}
-                        layout
+                        layout={reduceMotion ? false : "position"}
                         initial={reduceMotion ? false : { opacity: 0, scale: 0.6, y: -2 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.6, y: -2 }}
                         transition={reduceMotion ? { duration: 0 } : { type: 'spring', damping: 22, stiffness: 480 }}
-                        onClick={(e) => { e.stopPropagation(); handleReaction(r.emoji); }}
+                        type="button"
+                        aria-pressed={r.user_reacted}
+                        aria-label={`${r.emoji}, ${r.count} reaction${r.count === 1 ? '' : 's'}`}
+                        onClick={(e) => handleReaction(r.emoji, e)}
                         className={cn(
                           "chat-reaction relative inline-flex min-h-11 min-w-11 items-center gap-1 px-2 lg:px-1.5 rounded-full text-[11px] border shadow-sm backdrop-blur-sm transition-colors duration-150 active:scale-90",
                           r.user_reacted
@@ -737,7 +720,7 @@ function MessageBubbleInner({
                             : "border-border/30 bg-background/95 text-foreground/80 hover:bg-background"
                         )}
                       >
-                        {r.emoji} <span className="font-bold text-[10px]">{r.count}</span>
+                        <span className="chat-reaction-face">{r.emoji} <span>{r.count}</span></span>
                       </motion.button>
                     ))}
                   </AnimatePresence>
@@ -746,195 +729,93 @@ function MessageBubbleInner({
             </div>
 
             {/* Timestamp for own messages — last in block */}
-            {isOwn && isLastInBlock && !isBeingEdited && (
-              <div className="flex justify-end mt-1 pr-1">
+            {isOwn && (isLastInBlock || msg._optimistic) && !isBeingEdited && (
+              <div className="chat-delivery flex justify-end items-center gap-1 mt-1 pr-1">
                 <span className="chat-message-time text-[10px] text-muted-foreground/40 font-medium">
-                  {format(new Date(msg.created_at), 'h:mm a')}
+                  {deliveryTime}
+                </span>
+                <span aria-label={msg._optimistic ? 'Sending' : 'Sent'}>
+                  {msg._optimistic
+                    ? <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
+                    : <Check className="h-3 w-3 text-primary" />}
                 </span>
               </div>
             )}
 
           </div>
+          {!isBeingEdited && !msg._optimistic && (
+            <div className="chat-message-tools" role="group" aria-label="Message shortcuts">
+              {!isMobile && (
+                <>
+                  {onReply && <button type="button" tabIndex={-1} aria-label="Quick reply" title="Reply" onClick={() => onReply(msg)}>
+                    <Reply aria-hidden="true" />
+                  </button>}
+                  <button type="button" tabIndex={-1} aria-label="Add a reaction" title="Add a reaction" onClick={() => setShowReactPicker(true)}>
+                    <SmilePlus aria-hidden="true" />
+                  </button>
+                </>
+              )}
+              <button type="button" tabIndex={-1} aria-label="More message actions" title="Message actions" aria-haspopup="dialog" aria-expanded={showOverlay} onClick={openOverlay}>
+                <MoreHorizontal aria-hidden="true" />
+              </button>
+            </div>
+          )}
         </div>
       </motion.div>
 
-      {/* Action overlay — portaled to body so it escapes the message list's
-          overflow-x-hidden clip. Position is measured + clamped to the
-          viewport so the bar always appears in full. A transparent
-          backdrop catches outside taps to dismiss. */}
-      {typeof document !== 'undefined' && !isMobile && createPortal(
-        <AnimatePresence>
-          {showOverlay && (
-            <Fragment key="overlay-wrapper">
-              <motion.div
-                key="overlay-backdrop"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.12 }}
-                onClick={() => setShowOverlay(false)}
-                onTap={() => setShowOverlay(false)}
-                aria-hidden="true"
-                className="fixed inset-0 z-[55]"
-                style={{ background: 'transparent' }}
-              />
-              <motion.div
-                key="overlay-bar"
-                ref={overlayRef}
-                initial={{ opacity: 0, scale: 0.9, y: 6 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.9, y: 6 }}
-                transition={{ type: 'spring', damping: 26, stiffness: 380 }}
-                onClick={(e) => e.stopPropagation()}
-                onTap={(e) => e.stopPropagation?.()}
-                role="menu"
-                className="fixed z-[60] flex flex-col gap-1.5 rounded-2xl border border-border/25 bg-background/95 p-1.5 shadow-xl backdrop-blur-xl"
-                style={{
-                   left: overlayPos?.left ?? -9999,
-                   top: overlayPos?.top ?? -9999,
-                  visibility: overlayPos ? 'visible' : 'hidden',
-                  maxWidth: 'calc(100vw - 16px)',
-                  scrollbarWidth: 'none',
-                }}
-              >
-                <div className="flex items-center gap-0.5" aria-label="Quick reactions">
-                  {QUICK_EMOJIS.map(emoji => (
-                    <button
-                      key={emoji}
-                      onClick={(e) => handleReaction(emoji, e)}
-                      className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl text-base transition-colors hover:bg-muted/50 active:scale-90"
-                      aria-label={`React with ${emoji}`}
-                    >
-                      {emoji}
-                    </button>
-                  ))}
-                  <button
-                    onClick={(e) => { e.stopPropagation(); setShowOverlay(false); setShowReactPicker(true); }}
-                    className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl transition-colors hover:bg-muted/50 active:scale-90"
-                    title="More reactions"
-                    aria-label="More reactions"
-                  >
-                    <SmilePlus className="h-4 w-4 text-muted-foreground/70" />
-                  </button>
-                </div>
-                <div className="h-px bg-border/20" />
-                <div className="flex items-center justify-end gap-0.5" aria-label="Message actions">
-                  <button
-                    onClick={(e) => { e.stopPropagation(); onReply(msg); setShowOverlay(false); }}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl transition-colors hover:bg-muted/50 active:scale-90"
-                    title="Reply"
-                    aria-label="Reply"
-                  >
-                    <Reply className="h-4 w-4 text-muted-foreground/75" />
-                  </button>
-                  <button
-                    onClick={(e) => { e.stopPropagation(); onTogglePin(msg); setShowOverlay(false); }}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl transition-colors hover:bg-muted/50 active:scale-90"
-                    title={msg.is_pinned ? 'Unpin' : 'Pin'}
-                    aria-label={msg.is_pinned ? 'Unpin' : 'Pin'}
-                  >
-                    <Pin className="h-4 w-4 text-muted-foreground/75" />
-                  </button>
-                  {stripAttachmentUrls(msg.content) && (
-                    <button
-                      onClick={handleCopy}
-                      className="flex h-9 w-9 items-center justify-center rounded-xl transition-colors hover:bg-muted/50 active:scale-90"
-                      title="Copy text"
-                      aria-label="Copy text"
-                    >
-                      <Copy className="h-4 w-4 text-muted-foreground/75" />
-                    </button>
-                  )}
-                  <button
-                    onClick={handleShare}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl transition-colors hover:bg-muted/50 active:scale-90"
-                    title="Share message"
-                    aria-label="Share message"
-                  >
-                    <Share2 className="h-4 w-4 text-muted-foreground/75" />
-                  </button>
-                  {isOwn ? (
-                    <>
-                      <button
-                        onClick={(e) => { e.stopPropagation(); onStartEditing(msg); setShowOverlay(false); }}
-                        className="flex h-9 w-9 items-center justify-center rounded-xl transition-colors hover:bg-muted/50 active:scale-90"
-                        title="Edit"
-                        aria-label="Edit message"
-                      >
-                        <Pencil className="h-4 w-4 text-muted-foreground/75" />
-                      </button>
-                      <button
-                        onClick={(e) => { e.stopPropagation(); setShowDeleteConfirm(true); setShowOverlay(false); }}
-                        className="flex h-9 w-9 items-center justify-center rounded-xl transition-colors hover:bg-destructive/10 active:scale-90"
-                        title="Delete"
-                        aria-label="Delete message"
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      onClick={(e) => { e.stopPropagation(); setShowReportConfirm(true); setShowOverlay(false); }}
-                      className="flex h-9 w-9 items-center justify-center rounded-xl transition-colors hover:bg-destructive/10 active:scale-90"
-                      title="Report"
-                      aria-label="Report message"
-                    >
-                      <Flag className="h-4 w-4 text-muted-foreground/75" />
-                    </button>
-                  )}
-                </div>
-              </motion.div>
-            </Fragment>
-          )}
-        </AnimatePresence>,
-        document.body,
+      {showOverlay && !isMobile && (
+        <Popover open onOpenChange={setShowOverlay}>
+          <PopoverAnchor virtualRef={bubbleWrapperRef} />
+          <PopoverContent
+            side="top"
+            align={isOwn ? 'end' : 'start'}
+            sideOffset={6}
+            collisionPadding={8}
+            aria-label="Message actions"
+            className="chat-message-popover z-[60] w-72 rounded-2xl p-2"
+            onEscapeKeyDown={() => rowRef.current?.focus({ preventScroll: true })}
+            onCloseAutoFocus={restoreMessageFocus}
+          >
+            {actionPanel()}
+          </PopoverContent>
+        </Popover>
       )}
-
-      {isMobile && (
-        <>
-          <ChatBottomSheet open={showOverlay} onOpenChange={setShowOverlay} title="Message actions" description={chatMessagePreview(msg.content, 80)}>
-            <div className="mb-3 grid grid-cols-6 gap-1 rounded-lg bg-muted/25 p-1" aria-label="Quick reactions">
-              {QUICK_EMOJIS.map(emoji => (
-                <button key={emoji} type="button" onClick={event => handleReaction(emoji, event)} className="flex h-11 min-w-10 flex-1 items-center justify-center rounded-lg text-lg active:scale-90" aria-label={`React with ${emoji}`}>{emoji}</button>
-              ))}
-
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => {setShowOverlay(false);setShowReactPicker(true);}} className="flex h-12 items-center gap-3 rounded-lg bg-muted/30 px-3 font-semibold"><SmilePlus className="h-4 w-4 text-primary"/> More emoji</button>
-              <button type="button" onClick={() => { onReply(msg); setShowOverlay(false); }} className="flex h-12 items-center gap-3 rounded-lg bg-muted/30 px-3 font-semibold"><Reply className="h-4 w-4 text-primary" /> Reply</button>
-              <button type="button" onClick={() => { onTogglePin(msg); setShowOverlay(false); }} className="flex h-12 items-center gap-3 rounded-lg bg-muted/30 px-3 font-semibold"><Pin className="h-4 w-4 text-primary" /> {msg.is_pinned ? 'Unpin' : 'Pin'}</button>
-              {stripAttachmentUrls(msg.content) && <button type="button" onClick={handleCopy} className="flex h-12 items-center gap-3 rounded-lg bg-muted/30 px-3 font-semibold"><Copy className="h-4 w-4 text-primary" /> Copy</button>}
-              <button type="button" onClick={handleShare} className="flex h-12 items-center gap-3 rounded-lg bg-muted/30 px-3 font-semibold"><Share2 className="h-4 w-4 text-primary" /> Share</button>
-              {isOwn ? (
-                <>
-                  <button type="button" onClick={() => { onStartEditing(msg); setShowOverlay(false); }} className="flex h-12 items-center gap-3 rounded-lg bg-muted/30 px-3 font-semibold"><Pencil className="h-4 w-4 text-primary" /> Edit</button>
-                  <button type="button" onClick={() => { setShowDeleteConfirm(true); setShowOverlay(false); }} className="flex h-12 items-center gap-3 rounded-lg bg-destructive/10 px-3 font-semibold text-destructive"><Trash2 className="h-4 w-4" /> Delete</button>
-                </>
-              ) : <button type="button" onClick={() => { setShowReportConfirm(true); setShowOverlay(false); }} className="flex h-12 items-center gap-3 rounded-lg bg-muted/30 px-3 font-semibold"><Flag className="h-4 w-4 text-destructive" /> Report</button>}
-            </div>
-          </ChatBottomSheet>
-          <ChatBottomSheet open={showReactPicker} onOpenChange={setShowReactPicker} title="Choose a reaction">
-            <div className="flex justify-center"><EmojiPicker onSelect={emoji => { handleReaction(emoji); setShowReactPicker(false); }} /></div>
-          </ChatBottomSheet>
-        </>
+      {showReactPicker && !isMobile && (
+        <Dialog open onOpenChange={setShowReactPicker}>
+          <DialogContent className="w-fit border-0 bg-transparent p-0 pt-8 shadow-none">
+            <DialogTitle className="sr-only">Choose a reaction</DialogTitle>
+            <DialogDescription className="sr-only">Select an emoji to react to this message.</DialogDescription>
+            <EmojiPicker autoFocusSearch onSelect={emoji => { handleReaction(emoji); setShowReactPicker(false); }} />
+          </DialogContent>
+        </Dialog>
+      )}
+      {isMobile && showOverlay && (
+        <ChatBottomSheet open={showOverlay} onOpenChange={setShowOverlay} title="Message actions" onCloseAutoFocus={restoreMessageFocus} description={chatMessagePreview(msg.content, 80)}>
+          {actionPanel()}
+        </ChatBottomSheet>
+      )}
+      {isMobile && showReactPicker && (
+        <ChatBottomSheet open={showReactPicker} onOpenChange={setShowReactPicker} title="Choose a reaction">
+          <div className="flex justify-center"><EmojiPicker onSelect={emoji => { handleReaction(emoji); setShowReactPicker(false); }} /></div>
+        </ChatBottomSheet>
       )}
 
       {/* Delete confirmation dialog */}
-      <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+      {showDeleteConfirm && <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete message?</AlertDialogTitle>
-            <AlertDialogDescription>This action cannot be undone. The message and its replies will be permanently removed.</AlertDialogDescription>
+            <AlertDialogDescription>This message will be permanently removed from the conversation.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={confirmDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
-      </AlertDialog>
+      </AlertDialog>}
 
       {/* Report confirmation dialog */}
-      <AlertDialog open={showReportConfirm} onOpenChange={setShowReportConfirm}>
+      {showReportConfirm && <AlertDialog open={showReportConfirm} onOpenChange={setShowReportConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Report this message?</AlertDialogTitle>
@@ -951,7 +832,7 @@ function MessageBubbleInner({
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
-      </AlertDialog>
+      </AlertDialog>}
     </>
   );
 }
@@ -966,8 +847,10 @@ export const MessageBubble = memo(MessageBubbleInner, (prev, next) => {
     prev.msg.reply_to === next.msg.reply_to &&
     prev.msg.reply_count === next.msg.reply_count &&
     prev.msg._optimistic === next.msg._optimistic &&
+    prev.isMobile === next.isMobile &&
+    prev.onReply === next.onReply &&
     prev.isOwn === next.isOwn &&
-    prev.keyboardEntry===next.keyboardEntry &&
+    prev.keyboardEntry === next.keyboardEntry &&
     prev.currentUserId===next.currentUserId &&
     prev.currentDisplayName===next.currentDisplayName &&
     prev.msg.profiles?.display_name===next.msg.profiles?.display_name &&

@@ -4,11 +4,8 @@ import { useClub } from '@/contexts/ClubContext';
 import { supabase } from '@/integrations/supabase/client';
 import { QUERY_TIMEOUT_MS, withTimeout } from '@/lib/asyncGuards';
 
-export interface UnreadChannel {
-  id: string;
-  name: string;
-  lastMessageAt: string;
-}
+import { chatUnreadKey, type UnreadChannel } from '@/lib/chatUnreadCache';
+export type { UnreadChannel } from '@/lib/chatUnreadCache';
 
 /** The latest other member's top-level message in each accessible channel. */
 export async function readHomeUnreadChannels(clubId: string, userId: string, isClubAdmin: boolean) {
@@ -40,7 +37,7 @@ export function useUnreadChannels(enabled = true) {
   const userId = user?.id, clubId = club?.id;
   const ready = !!userId && !!clubId && enabled;
   const query = useQuery({
-    queryKey: ['home-unread-channels', clubId, userId, isClubAdmin],
+    queryKey: chatUnreadKey(clubId, userId, isClubAdmin),
     enabled: ready,
     staleTime: 30_000,
     refetchInterval: 30_000,
