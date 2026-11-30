@@ -10,6 +10,11 @@ on:
       - 'src/**/riftwatch/**'
       - 'src/**/*[Cc]hainRattle*'
       - 'src/**/chain-rattle/**'
+      - 'src/**/bellwake/**'
+      - 'public/games/bellwake/**'
+      - 'scripts/*bellwake*'
+      - 'src/**/*[Bb]ellwake*'
+      - 'supabase/migrations/*bellwake*'
       - 'public/games/chain-rattle/**'
       - 'scripts/*chain-rattle*'
       - 'scripts/fixtures/chain-rattle-*.mjs'
@@ -43,6 +48,7 @@ jobs:
       - run: npm ci
       - run: node scripts/test-arcade-db.mjs
       - run: node scripts/test-chain-rattle-db.mjs
+      - run: node scripts/test-bellwake-db.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
@@ -68,3 +74,6 @@ jobs:
       - run: node scripts/check-chain-rattle.mjs
         env:
           CHAIN_BROWSER: ${{ matrix.engine }}
+      - run: node scripts/check-bellwake-pocket.mjs
+        env:
+          BELLWAKE_BROWSER: ${{ matrix.engine }}

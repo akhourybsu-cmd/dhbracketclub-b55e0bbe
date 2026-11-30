@@ -107,6 +107,21 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
     primaryCta: { label: 'Enter Deep Claim', route: '/deep-claim' },
   },
 
+  bellwake: {
+    featureKey: 'bellwake', displayName: 'Bellwake',
+    shortDescription: 'A ten-minute survival watch on DH Pocket.',
+    featureType: 'game', importance: 'standard', version: 1, iconKey: 'BellRing',
+    tags: ['Arcade', 'Survival', 'Daily watch'],
+    onboardingTitle: 'Keep the bells ringing',
+    onboardingSummary: 'Guide the Bellkeeper through the Drowned Parish until dawn.',
+    onboardingSteps: [
+      { title: 'Steer', body: 'The left grip becomes an analog stick. Move gently or push to full speed. Your weapons fire on their own.', iconKey: 'Compass' },
+      { title: 'Grow stronger', body: 'Collect bellglass to choose upgrades. Pair a rank-four weapon with its charm and collect an elite’s reliquary to evolve it.', iconKey: 'Sparkles' },
+      { title: 'Take the watch', body: 'Practice or compete on your club’s daily seed. Cross an armed bellpost to clear its lane and retrieve bellglass.', iconKey: 'Trophy' },
+    ],
+    primaryCta: { label: 'Play Bellwake', route: '/dh-pocket?game=bellwake' },
+  },
+
   'chain-rattle': {
     featureKey: 'chain-rattle',
     displayName: 'Chain Rattle',

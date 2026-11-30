@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { BELLWAKE } from '@/lib/arcade/bellwakeDefinition';
 import { CHAIN_RATTLE } from '@/lib/arcade/chainRattleDefinition';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -60,6 +61,7 @@ export const AssetCard = memo(function AssetCard({
   onInstall, onQuickInstall, onUninstall, onConfigure, onToggleEnabled, onToggleVisible,
 }: AssetCardProps) {
   const Icon = ICON_MAP[asset.icon_name] ?? Star;
+  const cartridge = [BELLWAKE, CHAIN_RATTLE].find(game => game.key === asset.slug);
   const isInstalled = !!installed;
   const isEnabled = installed?.enabled ?? false;
   const isHidden = installed ? !installed.visible_to_members : false;
@@ -143,8 +145,8 @@ export const AssetCard = memo(function AssetCard({
           'w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0',
           'bg-gradient-to-br', bgClass,
         )}>
-          {asset.slug === CHAIN_RATTLE.key
-            ? <img src={CHAIN_RATTLE.thumbnailAsset} width={48} height={48} alt="" loading="lazy" className="h-full w-full rounded-xl object-cover [image-rendering:pixelated]" />
+          {cartridge
+            ? <img src={cartridge.thumbnailAsset} width={48} height={48} alt="" loading="lazy" className="h-full w-full rounded-xl object-cover [image-rendering:pixelated]" />
             : <Icon className="w-5 h-5" style={{ color: categoryMeta.color }} />}
         </div>
 
@@ -214,8 +216,8 @@ export const AssetCard = memo(function AssetCard({
           </button>
         ) : (
           <>
-            {asset.slug === CHAIN_RATTLE.key && isEnabled && (
-              <Link to={CHAIN_RATTLE.route} aria-label="Play Chain Rattle" className="inline-flex min-h-9 items-center rounded-lg border border-primary/30 px-2.5 text-xs font-bold text-primary focus-visible:ring-2">Play</Link>
+            {cartridge && isEnabled && (
+              <Link to={cartridge.route} aria-label={`Play ${cartridge.name}`} className="inline-flex min-h-9 items-center rounded-lg border border-primary/30 px-2.5 text-xs font-bold text-primary focus-visible:ring-2">Play</Link>
             )}
             <button
               onClick={() => setPreviewOpen(true)}

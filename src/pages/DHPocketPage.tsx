@@ -110,7 +110,7 @@ function LoadedCartridge({ cartridge, onExit }: { cartridge: PocketCartridge; on
     }).catch(() => { if (mounted) setError(true); });
     return () => { mounted = false; window.clearTimeout(timer); };
   }, [cartridge, attempt]);
-  if (Game) return <Game onExitPocketGame={onExit} />;
+  if (Game) return <Game onExitPocketGame={onExit} movementControl={cartridge.movementControl ?? 'dpad'} />;
   return <InsertScreen cartridge={cartridge} onBack={onExit} error={error}
     retryLabel={attempt ? 'Reload game' : 'Try again'}
     onRetry={() => { if (attempt) window.location.reload(); else setAttempt(1); }} />;

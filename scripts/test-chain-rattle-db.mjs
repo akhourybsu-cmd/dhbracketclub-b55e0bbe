@@ -108,6 +108,7 @@ try {
       );
       assert.equal(res.status, 204);
       assert.deepEqual(res.headers.get('X-DH-Arcade-Rulesets').split(', ').sort(), [
+        'bellwake-1.0.0',
         'chain-rattle-1.0.0',
         'riftwatch-1.0.0',
       ]);
