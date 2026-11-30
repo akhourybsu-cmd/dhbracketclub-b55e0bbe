@@ -77,3 +77,6 @@ jobs:
       - run: node scripts/check-bellwake-pocket.mjs
         env:
           BELLWAKE_BROWSER: ${{ matrix.engine }}
+      - run: node scripts/check-bellwake-art.mjs
+        env:
+          BELLWAKE_BROWSER: ${{ matrix.engine }}

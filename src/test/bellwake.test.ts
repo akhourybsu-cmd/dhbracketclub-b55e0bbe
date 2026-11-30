@@ -2,9 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { BellwakeEngine as E } from '../../supabase/functions/_shared/arcade/bellwake/engine.js';
 import { simulateBatch, validCommands } from '../../supabase/functions/_shared/arcade/bellwake/replay.js';
 import { POCKET_CARTRIDGES } from '@/components/pocket/cartridges';
+import { fitBellwakeCamera } from '@/games/bellwake/screen.js';
 
 const idle = [0, 0];
 describe('Bellwake cartridge and simulation', () => {
+  it('fits the physical LCD to whole world pixels inside the offscreen spawn area', () => {
+    expect(fitBellwakeCamera(800, 600)).toEqual({ width: 320, height: 240 });
+    expect(fitBellwakeCamera(660, 330)).toEqual({ width: 320, height: 160 });
+    expect(fitBellwakeCamera(360, 510)).toEqual({ width: 176, height: 249 });
+    expect(fitBellwakeCamera(320, 640)).toEqual({ width: 140, height: 280 });
+    expect(fitBellwakeCamera(0, 0)).toEqual({ width: E.VW, height: E.VH });
+    for (const [w, h] of [[900, 750], [852, 393], [768, 720], [350, 478], [240, 458]]) {
+      const camera = fitBellwakeCamera(w, h);
+      expect(camera.width).toBeLessThanOrEqual(E.VW);
+      expect(camera.height).toBeLessThanOrEqual(E.PORTRAIT_MAX_HEIGHT);
+      expect(Math.abs(camera.height - camera.width * h / w)).toBeLessThan(1);
+    }
+  });
   it('opts into analog movement and leaves the other catalog defaults intact', () => {
     const game = POCKET_CARTRIDGES.find((g) => g.id === 'bellwake');
     expect(game).toMatchObject({
