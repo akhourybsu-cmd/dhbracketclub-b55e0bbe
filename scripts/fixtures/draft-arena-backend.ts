@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- This isolated Supabase transport intentionally carries heterogeneous saved rows. */
 // In-memory transport fixture only. Uses production turn/results/rendering logic.
 import { commissionerTables, createCommissionerFixture } from './draft-arena-commissioner';
+import { getDerivedDraftTurn } from '../../src/lib/draftTurn';
 import { createLineupConfig, validateLineupConfig } from '../../src/lib/draft/lineup';
 type Row = Record<string, any>;
 const params = new URLSearchParams(location.search);
@@ -12,11 +13,14 @@ const profiles = [
   { id: "u2", display_name: "Blair", avatar_url: null },
   { id: "u3", display_name: "Casey", avatar_url: null },
 ];
+// Alex hosts these two multi-device journeys and Blair participates as an
+// ordinary player. Assign the season to Casey so those roles remain distinct.
+const livePlayerJourney = ['live-actions','live-flow'].includes(params.get('stress') || '');
 const season = {
   id: "season-4", club_id: "club", name: "Season 4", year: 2026, season_number: 4, season_label: "S4",
   subtitle: "The championship circuit", starts_at: "2026-10-01T00:00:00Z", ends_at: "2026-12-31T00:00:00Z",
   status: "regular_season", regular_season_drafts: 12, regular_season_weeks: 12, playoff_weeks: 3,
-  best_of: 3, commissioner_user_id: params.get("role") === "commissioner" ? userId : "u2",
+  best_of: 3, commissioner_user_id: params.get("role") === "commissioner" ? userId : livePlayerJourney ? 'u3' : 'u2',
 };
 function draft(id: string, topic: string, status: string, rounds = 4) {
   return { id, topic, status, club_id: "club", num_rounds: rounds, category: null, created_by: "u1", created_at: date,
@@ -112,6 +116,29 @@ if (params.get("stress") === "empty") {
 if (["commissioner", "commissioner-gallery"].includes(params.get("stress") || '')) {
   tables.draft_season_standings.find((row) => row.user_id === 'u3')!.season_points = 5;
   tables.draft_season_entries.find((row) => row.draft_id === 'complete')!.season_points_awarded = { u1: 10, u2: 7, u3: 5 };
+}
+if (params.get('stress') === 'pick-reminder') {
+  // These open rooms share a club without sharing a season entry or a format.
+  const rooms = [
+    { ...draft('live-guest', 'Live movie soundtracks', 'in_progress'), is_live: true, current_pick_user_id: 'u2' },
+    { ...draft('lineup-guest', 'The complete breakfast', 'in_progress'), draft_format: 'lineup', lineup_config: createLineupConfig('breakfast'), current_pick_user_id: 'u3' },
+    { ...draft('paused-guest', 'Rain delay radio', 'in_progress'), is_live: true, clock_paused_at: date, current_pick_user_id: 'u2' },
+    { ...draft('away', 'Private neighboring club', 'in_progress'), club_id: 'other-club' },
+    draft('closed', 'Cancelled prior draft', 'cancelled'),
+  ];
+  for (const room of rooms) {
+    tables.drafts.push(room);
+    tables.competitions.push({ id: room.competition_id, title: room.topic, status: 'active', type: 'draft', created_by: 'u1', club_id: room.club_id });
+    for (const [i, member] of profiles.entries()) tables.draft_participants.push({
+      id: `${room.id}-part-${member.id}`, club_id: room.club_id, draft_id: room.id, user_id: member.id, pick_order: i + 1, joined_at: date,
+    });
+  }
+  // Live clocks use occupied and passed seats; an old next-player column can lag.
+  for (const [room, ids] of [['live-guest',['u1']], ['lineup-guest',['u1','u2']]] as const) {
+    ids.forEach((id,index) => tables.draft_picks.push({id: `${room}-pick-${index}`, club_id:'club',
+      draft_id:room, user_id:id, pick_number:index+1, round:1, pick_text: `Opening pick ${index+1}`, picked_at:date}));
+  }
+  tables.draft_skips.push({id:'paused-skip', club_id:'club', draft_id:'paused-guest', pick_number:1, round:1, user_id:'u1'});
 }
 if (params.get('stress') === 'commissioner-gallery') {
   // Persisted local records exercise presentation; this branch never calls a mutation.
@@ -341,7 +368,13 @@ class Query implements PromiseLike<any> {
   eq(key: string, value: any) { this.filters.push((row) => row[key] === value); return this; }
   neq(key: string, value: any) { this.filters.push((row) => row[key] !== value); return this; }
   in(key: string, values: any[]) { this.filters.push((row) => values.includes(row[key])); return this; }
-  is(key: string, value: any) { return this.eq(key, value); }
+  is(key: string, value: any) {
+    if (this.table === 'drafts' && key === 'assigned' && value === null) {
+      this.filters.push(room => !tables.draft_season_entries.some(entry => entry.club_id === room.club_id && entry.draft_id === room.id));
+      return this;
+    }
+    return this.eq(key, value);
+  }
   gt(key: string, value: any) { this.filters.push((row) => row[key] > value); return this; }
   gte(key: string, value: any) { this.filters.push((row) => row[key] >= value); return this; }
   lt(key: string, value: any) { this.filters.push((row) => row[key] < value); return this; }
@@ -394,7 +427,39 @@ class Query implements PromiseLike<any> {
   then(resolve: any, reject: any) { return this.run().then(resolve, reject); }
 }
 const channel = () => new FixtureChannel();
-export const supabase = {
+function passLiveTurn(args: Row) {
+  const room = tables.drafts.find(d => d.id === args.p_draft_id && d.is_live && d.club_id === 'club');
+  const member = tables.club_members.find(m => m.club_id === 'club' && m.user_id === userId);
+  const entry = tables.draft_season_entries.find(e => e.draft_id === room?.id && e.club_id === 'club');
+  const managedSeason = tables.draft_seasons.find(s => s.id === (entry?.season_id ?? season.id));
+  const fail = (code: string, message: string) => ({ data: null, error: { code, message } });
+  if (!room || !member || (room.created_by !== userId && managedSeason?.commissioner_user_id !== userId)) {
+    return fail('42501', 'Room host or commissioner required');
+  }
+  const skips = tables.draft_skips.filter(s => s.draft_id === room.id);
+  if (skips.some(s => s.pick_number === args.p_pick_number && s.user_id === args.p_picker_id)) return { data:{ok:true}, error:null };
+  const roster = tables.draft_participants.filter(p => p.club_id === 'club' && p.draft_id === room.id)
+    .map(p => ({user_id:p.user_id, pick_order:p.pick_order}));
+  const consumed = skips.length + tables.draft_picks.filter(p => p.draft_id === room.id).length;
+  const turn = (used: number) => getDerivedDraftTurn({ ...room, num_rounds:room.num_rounds }, roster, used);
+  const before = turn(consumed);
+  if (room.status !== 'in_progress' || !roster.length || before.current_pick_user_id !== args.p_picker_id || before.current_pick_number !== args.p_pick_number) {
+    return fail('40001', 'The turn changed. Refresh the board.');
+  }
+  const skip = { id:crypto.randomUUID(), draft_id:room.id, club_id:'club', user_id:args.p_picker_id, round:before.current_round, pick_number:before.current_pick_number };
+  tables.draft_skips.push(skip);
+  const next = turn(consumed + 1);
+  const start = next.current_pick_user_id && room.live_settings?.autoStartClock !== false ? Date.now() : null;
+  Object.assign(room, next, { current_pick_number:consumed+2, status: next.current_pick_user_id ? 'in_progress' : 'complete',
+    clock_started_at: start ? new Date(start).toISOString() : null, clock_paused_at:null,
+    pick_deadline_at:start ? new Date(start + (room.live_settings?.pickSeconds || 90)*1000).toISOString() : null });
+  for (const [table,mode,rows] of [['draft_skips','insert',[skip]],['drafts','update',[room]]] as const) {
+    operations.push({table,mode,rows:clone(rows),transport:'pass-rpc'});
+    publish(table,mode,[...rows]);
+  }
+  return { data:{ok:true}, error:null };
+}
+const transport = {
   from: (table: string) => new Query(table),
   rpc: async (name: string, args: Row = {}) => {
     calls.push({ rpc: name, args: clone(args) });
@@ -403,6 +468,7 @@ export const supabase = {
       return { data: null, error: { code: '08006', message: 'Fixture: interrupted commissioner request' } };
     }
     if (name === "draft_lineup_action") return lineupAction(args);
+    if (name === 'draft_live_pass_pick') return passLiveTurn(args);
     if (commissionerFixture.handles(name)) return commissionerFixture.rpc(name, args);
     return { data: name === "is_app_admin" ? false : name === "current_user_club_id" ? "club" : name === "server_now" ? new Date().toISOString() : null, error: null };
   },
@@ -411,7 +477,7 @@ export const supabase = {
   auth: { getSession: async () => ({ data: { session: { access_token: "fixture-only", user: { id: userId } } }, error: null }), getUser: async () => ({ data: { user: { id: userId } }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
   storage: { from: () => ({ getPublicUrl: (path: string) => ({ data: { publicUrl: path } }) }) },
 };
-Object.assign(window, { daQa: { tables, operations, calls, userId, ready: true, releaseActiveReads,
+const qa = { tables, operations, calls, userId, ready: true, releaseActiveReads,
   failNextRead: (table: string) => failedReads.set(table, (failedReads.get(table) || 0) + 1),
   failNextWrite: (table: string) => failedWrites.set(table, (failedWrites.get(table) || 0) + 1),
   blockWrites: (table: string) => { blockedWrites.add(table); },
@@ -426,5 +492,10 @@ Object.assign(window, { daQa: { tables, operations, calls, userId, ready: true, 
     if (row) emitChange({ schema: "public", table, eventType: "UPDATE", new: clone(row), old: clone(row) });
   },
   setConnection: (status: string) => { for (const item of channels) item.status?.(status); },
-} });
-export const draftArenaFixture = { tables, userId };
+};
+// Vite may import the fixture with an HMR timestamp while the route interception
+// imports its canonical URL. Both imports must use the same page-local transport.
+const holder = window as typeof window & { daQa?: typeof qa; daArenaTransport?: typeof transport };
+holder.daQa ??= qa;
+export const supabase = holder.daArenaTransport ??= transport;
+export const draftArenaFixture = holder.daQa;

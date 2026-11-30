@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
 import {
-  COMMISSIONER_LOAD_ERROR, deriveCommissionerInbox, deriveCommissionerParticipation,
+  CommissionerAccessError, COMMISSIONER_LOAD_ERROR, deriveCommissionerInbox, deriveCommissionerParticipation,
   deriveCommissionerPoints, deriveCommissionerReadiness, fetchCommissionerWorkspace, mutateCommissioner,
   type CommissionerAction, type CommissionerMutationResult, type CommissionerWorkspaceData,
 } from '@/lib/draft/commissioner';
@@ -29,8 +29,12 @@ export function useCommissionerWorkspace(seasonId: string | null | undefined, en
     try {
       const data = await fetchCommissionerWorkspace(clubId, seasonId);
       if (requests.active && requests.scope === scope && request === requests.fetch) setState(current => ({ ...current, scope, data, loading: false, error: null }));
-    } catch {
-      if (requests.active && requests.scope === scope && request === requests.fetch) setState(current => ({ ...current, loading: false, error: COMMISSIONER_LOAD_ERROR }));
+    } catch (error) {
+      if (requests.active && requests.scope === scope && request === requests.fetch) {
+        setState(current => error instanceof CommissionerAccessError
+          ? { ...emptyState(scope), error: error.message }
+          : { ...current, loading: false, error: COMMISSIONER_LOAD_ERROR });
+      }
     }
   }, [clubId, requests, scope, seasonId]);
 
@@ -66,7 +70,15 @@ export function useCommissionerWorkspace(seasonId: string | null | undefined, en
       }
       return result;
     } catch (error) {
-      if (isCurrent()) setState(current => ({ ...current, mutationError: error instanceof Error ? error.message : 'The change could not be saved.' }));
+      if (isCurrent()) {
+        if (error instanceof CommissionerAccessError) {
+          // A late read started before the handoff must not restore the outgoing commissioner's data.
+          requests.fetch++;
+          setState({ ...emptyState(scope), error: error.message, mutationError: error.message });
+        } else {
+          setState(current => ({ ...current, mutationError: error instanceof Error ? error.message : 'The change could not be saved.' }));
+        }
+      }
       throw error;
     } finally {
       if (isCurrent()) {

@@ -2,7 +2,7 @@
 // Starts8098 and cleans up. No live account/network writes.
 import { spawn } from "node:child_process";
 import { createWriteStream } from "node:fs";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,6 +18,7 @@ assert.ok(['chromium', 'webkit'].includes(browserName), 'Choose a supported Draf
 const mobileScrollOnly = process.env.DRAFT_QA_SECTION === 'mobile-scroll';
 const keyboardOnly = process.env.DRAFT_QA_SECTION === 'keyboard';
 const arrivalsOnly = process.env.DRAFT_QA_SECTION === 'arrivals';
+const commissionerOnly = process.env.DRAFT_QA_SECTION === 'commissioner';
 const report = { checks: [], errors: [], runtimeErrors: [], artifacts: output,
   browser: browserName, section: process.env.DRAFT_QA_SECTION || 'all',
   ...(keyboardOnly ? { keyboard_model: 'Controlled VisualViewport bounds and events in a mobile browser; no physical or OS keyboard is opened.' } : {}),
@@ -57,7 +58,7 @@ async function start() {
 
 async function setup(width = 390, height = 844, theme = "dark", motion = "no-preference") {
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, reducedMotion: motion,
-    ...(mobileScrollOnly || keyboardOnly ? { isMobile: true, ...(browserName === 'webkit' ? { userAgent: devices['iPhone 13'].userAgent } : {}) } : {}) });
+    ...(mobileScrollOnly || keyboardOnly || (commissionerOnly && width < 700) ? { isMobile: true, ...(browserName === 'webkit' ? { userAgent: devices['iPhone 13'].userAgent } : {}) } : {}) });
   const page = await context.newPage();
   await installFixturePage(page);
   return { page, context, theme };
@@ -66,7 +67,10 @@ async function installFixturePage(page) {
   currentPage = page;
   page.setDefaultTimeout(12_000);
   page.on("pageerror", (error) => report.runtimeErrors.push(error.message));
-  await page.route("**/*", (route) => new URL(route.request().url()).hostname === "127.0.0.1" ? route.continue() : route.abort());
+  // Intercept network traffic only. WebKit loads the generated pick reminder
+  // directly from its page-local blob: URL.
+  await page.route(/^https?:\/\//, route => new URL(route.request().url()).origin === new URL(base).origin
+    ? route.continue() : route.abort());
   const stub = (path, body) => page.route(`**/${path}*`, (route) => route.fulfill({ contentType: "text/javascript", body }));
   await stub("src/integrations/supabase/client.ts", "export {supabase} from '/scripts/fixtures/draft-arena-backend.ts';");
   await stub("src/contexts/AuthContext.tsx", "const id=new URLSearchParams(location.search).get('user')||'u1';const user={id,user_metadata:{display_name:id==='u1'?'Alex':id==='u2'?'Blair':'Casey'}};export const useAuth=()=>({user,loading:false,signOut:async()=>{}});");
@@ -1402,14 +1406,119 @@ async function commissionerMemberDenied() {
   const label = 'commissioner-ordinary-member-direct-route-denied';
   try {
     await go(page, '/drafts?tab=commissioner', { stress: 'commissioner' });
-    await expect(page.getByRole('tab', { name: 'Manage', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: 'Commissioner', exact: true })).toHaveCount(0);
     await expect(page.locator('[data-testid="commissioner-workspace"]')).toHaveCount(0);
+    await expect(page.getByText(/Only the assigned season commissioner/i)).toBeVisible();
+    await page.getByRole('link', { name: 'Back to draft rooms', exact: true }).click();
     await expect(page.locator('.da-lobby-hero')).toBeVisible();
     await expect(page.getByRole('tab', { name: /^Rooms(?:\s*\d+)?$/ })).toHaveAttribute('aria-selected', 'true');
-    const state = await page.evaluate(() => ({ calls: window.daQa.calls.filter((call) => ['draft_commissioner_workspace', 'draft_commissioner_mutate'].includes(call.rpc)), writes: window.daQa.operations.length }));
+    await page.getByRole('button', { name: 'Draft Arena menu', exact: true }).click();
+    const drawer = page.getByRole('dialog', { name: 'Draft Arena menu', exact: true });
+    await expect(drawer.getByRole('link', { name: 'Commissioner office' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    const state = await page.evaluate(() => ({ calls: window.daQa.calls.filter((call) => ['draft_commissioner_workspace', 'draft_commissioner_mutate', 'draft_commissioner_reminder_snapshot'].includes(call.rpc)), writes: window.daQa.operations.length }));
     assert.deepEqual(state, { calls: [], writes: 0 }, 'A direct management query cannot mount privileged controls or issue commissioner operations');
     await fit(page, label); await shot(page, label);
     report.checks.push({ label, ok: true }); console.log(`PASS ${label}`);
+  } catch (error) { await captureFailure(page, label); throw error; }
+  finally { await context.close(); }
+}
+
+async function commissionerGraphic(width, height, theme) {
+  const { page, context } = await setup(width, height, theme, 'reduce');
+  const label = `commissioner-reminder-${width}x${height}-${theme}`;
+  try {
+    await page.addInitScript(() => {
+      const textByCanvas = new WeakMap();
+      const drawText = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+        const lines = textByCanvas.get(this.canvas) || [];
+        lines.push(String(text));
+        textByCanvas.set(this.canvas, lines);
+        return drawText.call(this, text, ...args);
+      };
+      const encode = HTMLCanvasElement.prototype.toBlob;
+      HTMLCanvasElement.prototype.toBlob = function (...args) {
+        window.daExportText = [...(textByCanvas.get(this) || [])];
+        return encode.apply(this, args);
+      };
+    });
+    await go(page, '/drafts/live', { stress: 'pick-reminder', role: 'commissioner', theme });
+    await page.getByRole('button', { name: 'Draft Arena menu', exact: true }).click();
+    const drawer = page.getByRole('dialog', { name: 'Draft Arena menu', exact: true });
+    await drawer.getByRole('link', { name: 'Commissioner office', exact: true }).click();
+    const workspace = page.getByTestId('commissioner-workspace');
+    const generate = workspace.getByRole('button', { name: 'Generate reminder graphic', exact: true });
+    await expect(generate).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Commissioner', exact: true })).toHaveAttribute('aria-selected', 'true');
+    const member = await page.evaluate(() => ({
+      role: window.daQa.tables.club_members.find(row => row.user_id === window.daQa.userId).role,
+      commissioner: window.daQa.tables.draft_seasons[0].commissioner_user_id === window.daQa.userId,
+      changes: window.daQa.operations.length,
+    }));
+    assert.equal(member.role, 'member');
+    assert.equal(member.commissioner, true);
+    await expect(page.locator('[role="dialog"]')).toHaveCount(0);
+    await page.screenshot({path:join(output, `${label}-home.png`), animations:'disabled'});
+    await generate.click();
+    const dialog = page.getByRole('dialog', { name: 'Pick reminder', exact: true });
+    const preview = dialog.getByRole('img', { name: 'Draft Arena pick reminder' });
+    const save = dialog.getByRole('link', { name: 'Save PNG', exact: true });
+    const list = dialog.getByRole('list', { name: 'Open drafts in this graphic' });
+    await expect(preview).toBeVisible();
+    const pairs = [
+      ['Greatest movie night', 'Alex'], ['Live movie soundtracks', 'Blair'],
+      ['The complete breakfast', 'Casey'], ['Rain delay radio', /paused/i], ['Ultimate road trip', /lobby|waiting|not started/i],
+    ];
+    await expect(list.getByRole('listitem')).toHaveCount(pairs.length);
+    for (const [index, [topic, picker]] of pairs.entries()) {
+      const row = list.getByRole('listitem').nth(index);
+      await expect(row).toContainText(topic);
+      await expect(row).toContainText(picker);
+    }
+    const ink = await page.evaluate(() => (window.daExportText || []).join(' ').toLowerCase());
+    for (const [topic] of pairs) assert.ok(ink.includes(topic.toLowerCase()), `The PNG paints ${topic}`);
+    for (const name of ['Alex', 'Blair', 'Casey']) assert.ok(ink.includes(name.toLowerCase()), `The PNG paints ${name}`);
+    for (const excluded of ['All-time movie icons', 'Private neighboring club', 'Cancelled prior draft']) {
+      await expect(list).not.toContainText(excluded);
+      assert.ok(!ink.includes(excluded.toLowerCase()), `The PNG excludes ${excluded}`);
+    }
+    await fit(page, `${label}-dialog`, '[role="dialog"]', { allowDocumentScroll: true });
+    await save.scrollIntoViewIfNeeded();
+    await fullyVisibleControl(save, `${label}-save-reachable`);
+    await shot(page, `${label}-preview`);
+    const [download] = await Promise.all([page.waitForEvent('download'), save.click()]);
+    const destination = join(output, `${label}.png`);
+    await download.saveAs(destination);
+    const png = await readFile(destination);
+    assert.deepEqual([...png.subarray(0, 8)], [137,80,78,71,13,10,26,10]);
+    const shape = await preview.evaluate(async img => {
+      await img.decode();
+      // Compare the actual exported bytes with the visible preview, including any browser re-encoding.
+      const bytes = new Uint8Array(await (await fetch(img.currentSrc)).arrayBuffer());
+      return { width: img.naturalWidth, height: img.naturalHeight, length: bytes.length, hash: Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))) };
+    });
+    assert.equal(png.readUInt32BE(16), shape.width);
+    assert.equal(png.readUInt32BE(20), shape.height);
+    assert.ok(shape.width >= 600 && shape.height >= 360);
+    assert.equal(png.length, shape.length);
+    assert.deepEqual(Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', png))), shape.hash);
+    // Advance exactly one saved turn to prove Refresh uses fresh authoritative data.
+    await page.evaluate(() => {
+      window.daQa.tables.draft_picks.push({ id: 'refresh-pick', draft_id: 'live-guest', club_id: 'club',
+        user_id: 'u2', pick_number: 2, round: 1, pick_text: 'Blue Velvet', picked_at: new Date().toISOString() });
+    });
+    await dialog.getByRole('button', { name: 'Refresh snapshot', exact: true }).click();
+    await expect(list.getByRole('listitem').filter({ hasText: 'Live movie soundtracks' })).toContainText('Casey');
+    assert.equal(await page.evaluate(() => window.daQa.operations.length), member.changes, 'Generating and refreshing never sends notifications or edits a draft');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await workspace.getByRole('tab', {name:'Playoffs',exact:true}).click();
+    await workspace.getByRole('link', {name:'Open season and playoffs'}).click();
+    await expect(page.getByRole('heading',{name:'Playoff Control Center',exact:true})).toBeVisible();
+    await expect(page.locator('[data-qa-route]')).toHaveAttribute('data-qa-route', /[?&]view=playoffs(?:&|$)/);
+    report.checks.push({ label, ok: true, image: { width: shape.width, height: shape.height }, openDrafts: pairs.length });
+    console.log(`PASS ${label}: one ${shape.width}×${shape.height} PNG for all five open drafts`);
   } catch (error) { await captureFailure(page, label); throw error; }
   finally { await context.close(); }
 }
@@ -1518,7 +1627,7 @@ async function commissionerPresetApplication(page, workspace, preset, label) {
   assert.equal(await page.evaluate(() => window.daQa.tables.drafts.length), 3, 'Applying a saved setup changes the editable form without creating a draft');
   await fit(page, `${label}-applied-preset`); await shot(page, `${label}-applied-preset`);
   await page.getByRole('link', { name: 'Back to Drafts', exact: true }).click();
-  await tab(page, 'Manage');
+  await tab(page, 'Commissioner');
   await expect(page.locator('[data-testid="commissioner-workspace"]')).toBeVisible();
   report.checks.push({ label: `${label}-saved-preset-explicit-application-preserves-host-input`, ok: true });
 }
@@ -1576,7 +1685,7 @@ async function commissionerJourney(width, height, theme) {
   try {
     await go(page, '/drafts', options);
     await page.evaluate(() => window.daQa.blockRPC('draft_commissioner_workspace'));
-    await tab(page, 'Manage');
+    await tab(page, 'Commissioner');
     const workspace = page.locator('[data-testid="commissioner-workspace"]');
     await expect(workspace).toContainText('Workspace unavailable');
     await expect(workspace.getByRole('button', { name: 'Retry workspace', exact: true })).toBeVisible();
@@ -2091,6 +2200,10 @@ try {
     await arrivalsWhileReading();
     await submitPick();
     await projectorSmoke(320, 568);
+  } else if (commissionerOnly) {
+    await commissionerMemberDenied();
+    for (const args of [[390,844,'dark'],[1440,900,'light']]) await commissionerGraphic(...args);
+    for (const args of [[320,568,'dark'],[1440,900,'light']]) await commissionerJourney(...args);
   } else if (keyboardOnly) {
     for (const args of [[320,568,'dark'],[390,844,'light'],[844,390,'dark']]) await keyboardTypingJourney(...args);
   } else if (mobileScrollOnly) {
@@ -2101,6 +2214,7 @@ try {
   // Exercise newly added stress cases first; retain the complete core matrix.
   await arrivalsWhileReading();
   await commissionerMemberDenied();
+  for (const args of [[390,844,'dark'],[1440,900,'light']]) await commissionerGraphic(...args);
   for (const args of [[320,568,'dark'],[1440,900,'light']]) await commissionerJourney(...args);
   for (const args of [[320,568,'light'],[390,844,'dark'],[390,844,'light'],[1440,900,'dark']]) await commissionerPresentation(...args);
   for (const args of [[320,568],[844,390]]) await largeCeremony(...args);

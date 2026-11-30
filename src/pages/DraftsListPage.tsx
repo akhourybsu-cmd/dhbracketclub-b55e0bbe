@@ -7,6 +7,7 @@ import { withTimeout, QUERY_TIMEOUT_MS, HYDRATE_TIMEOUT_MS } from '@/lib/asyncGu
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useClub } from '@/contexts/ClubContext';
 import { Button } from '@/components/ui/button';
 import { StatusPill } from '@/components/ui/status-pill';
 import {
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
+import { getPlayoffField, playoffFormat } from '@/lib/draft/playoffField';
 import { getDerivedDraftTurn } from '@/lib/draftTurn';
 import draftEmblem from '@/assets/draft-emblem.webp';
 import { format, formatDistanceToNow } from 'date-fns';
@@ -28,9 +30,6 @@ import {
   usePlayoffMatchByDraftIds,
   useLifetimeStats,
   useIsCommissioner,
-  useUnassignedDrafts,
-  addDraftToSeason,
-  recalculateSeasonStandings,
   advancePlayoffs,
   suggestPlayoffTopics,
   startPlayoffMatch,
@@ -51,7 +50,6 @@ import { toast } from 'sonner';
 import { PlayoffBadge } from '@/components/draft/PlayoffBadge';
 import { getPlayoffGameLabel } from '@/lib/playoffStyle';
 import { StartNextSeasonSheet } from '@/components/draft/StartNextSeasonSheet';
-import { TransferCommissionerCard } from '@/components/draft/TransferCommissionerCard';
 
 import { lazy, Suspense } from 'react';
 
@@ -472,17 +470,16 @@ function TopicPickerDialog({ open, onOpenChange, seasonId, match, onStarted }: {
 /* ══════════════════════════════════════════════════════════
    PLAYOFF FORMAT GUIDE
    ══════════════════════════════════════════════════════════ */
-function PlayoffFormatGuide({ embedded = false }: { embedded?: boolean }) {
+function PlayoffFormatGuide({ fieldSize }: { fieldSize: number }) {
   const rules = [
-    { icon: <Users className="w-3 h-3" style={{ color: 'hsl(var(--gold))' }} />, label: 'Field', body: 'Top 5 in Season Points qualify. #1, #2, #3 get a first-round bye.' },
-    { icon: <Swords className="w-3 h-3" style={{ color: 'hsl(var(--primary))' }} />, label: 'Bracket', body: 'Play-In: #4 vs #5 (Bo1). Semis: #1 vs Play-In winner & #2 vs #3 (Bo1 each).' },
-    { icon: <Crown className="w-3 h-3" style={{ color: 'hsl(var(--gold))' }} />, label: 'Final', body: 'Best-of-3. First to 2 game wins is Champion.' },
-    { icon: <Award className="w-3 h-3" style={{ color: 'hsl(var(--bronze))' }} />, label: '3rd Place', body: 'Bo1 between the two semifinal losers — the winner takes bronze.' },
-    { icon: <Sparkles className="w-3 h-3" style={{ color: 'hsl(var(--gold))' }} />, label: 'Topic Picker', body: 'Higher seed picks the draft topic. In the Final, picker rotates: G1 higher, G2 lower, G3 higher.' },
-    { icon: <Target className="w-3 h-3" style={{ color: 'hsl(var(--success))' }} />, label: 'Tiebreaks', body: 'Match winner = highest draft score. Series clinched at 2 wins ends the Final.' },
+    { icon: <Users className="w-3 h-3 text-gold" />, label: 'Qualifying', body: 'Season points seed up to five members. At least two must qualify.' },
+    { icon: <Swords className="w-3 h-3 text-primary" />, label: 'Bracket', body: playoffFormat(fieldSize) },
+    { icon: <Crown className="w-3 h-3 text-gold" />, label: 'Championship', body: 'First to two wins takes the title. All earlier rounds are one draft each.' },
+    { icon: <Sparkles className="w-3 h-3 text-gold" />, label: 'Topics', body: 'The higher seed picks the topic, except in game two of the final, when the lower seed picks.' },
+    { icon: <Target className="w-3 h-3 text-success" />, label: 'Game results', body: 'First place on the finished draft report wins the game, including any judging tiebreak.' },
   ];
   return (
-    <div className={cn(embedded ? 'mt-3' : 'mt-4 pt-3 border-t border-border/15')}>
+    <div className="mt-3">
       <div className="flex items-center gap-1.5 mb-2">
         <Trophy className="w-3 h-3" style={{ color: 'hsl(var(--gold))' }} />
         <p className="text-[10px] font-extrabold uppercase tracking-widest" style={{ color: 'hsl(var(--gold))' }}>Playoff Format</p>
@@ -507,21 +504,22 @@ function PlayoffFormatGuide({ embedded = false }: { embedded?: boolean }) {
    ══════════════════════════════════════════════════════════ */
 function PlayoffPicture({ standings, matches, seasonId }: { standings: SeasonStanding[]; matches: PlayoffMatch[]; seasonId: string | undefined }) {
   const { user } = useAuth();
-  const [reminderBusy, setReminderBusy] = useState<string | null>(null);
-  const reminderInFlight = useRef(false);
   const [pickerMatch, setPickerMatch] = useState<PlayoffMatch | null>(null);
-  const seeds = standings.filter(s => s.playoff_seed).sort((a, b) => (a.playoff_seed || 99) - (b.playoff_seed || 99));
-  const getName = (seed: number) => { const s = seeds.find(s => s.playoff_seed === seed); return s ? (s.profiles as any)?.display_name || '?' : 'TBD'; };
-  const getNameByUser = (userId: string | null) => { if (!userId) return 'TBD'; const s = standings.find(s => s.user_id === userId); return (s?.profiles as any)?.display_name || '?'; };
+  const field = getPlayoffField(standings, matches);
+  const getName = (seed: number) => {
+    const standing = standings.find(s => s.playoff_seed === seed) ?? standings.find(s => s.rank === seed);
+    return `#${seed} ${standing?.profiles?.display_name || 'TBD'}`;
+  };
+  const getNameByUser = (userId: string | null) => userId ? standings.find(s => s.user_id === userId)?.profiles?.display_name || 'Member' : 'TBD';
 
-  if (seeds.length === 0 && matches.length === 0) {
+  if (field.size < 2) {
     return (
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.16 }}>
         <div className="glass-card p-4">
           <h3 className="font-bold text-[13px] flex items-center gap-1.5 mb-3">
             <Crown className="w-4 h-4" style={{ color: 'hsl(var(--gold))' }} /> Playoff Picture
           </h3>
-          <p className="text-[11px] text-muted-foreground/70 text-center py-3">Complete all regular-season drafts to unlock playoffs.</p>
+          <p className="text-[11px] text-muted-foreground/70 text-center py-3">At least two ranked members are needed for a playoff bracket.</p>
         </div>
       </motion.div>
     );
@@ -540,12 +538,12 @@ function PlayoffPicture({ standings, matches, seasonId }: { standings: SeasonSta
   const champion = finalsPlayers.find(p => p && (finalWinCount[p] || 0) >= 2) || null;
   const seriesScore = finalsPlayers.length === 2 ? `${finalWinCount[finalsPlayers[0]!] || 0}–${finalWinCount[finalsPlayers[1]!] || 0}` : null;
 
-  const MatchCard = ({ m, placeholder, gameLabel }: { m?: PlayoffMatch; placeholder?: { roundLabel: string }; gameLabel?: string }) => {
+  const MatchCard = ({ m, projection, gameLabel }: { m?: PlayoffMatch; projection?: string[]; gameLabel: string }) => {
     if (!m) {
       return (
-        <div className="rounded-lg bg-muted/20 p-2.5 border border-dashed border-border/20 text-center">
-          <p className="text-[9px] font-bold text-muted-foreground/60 uppercase tracking-wider">{placeholder?.roundLabel}</p>
-          <p className="text-[10px] text-muted-foreground/50 mt-1">Awaiting prior round</p>
+        <div className="rounded-lg bg-muted/20 p-2.5 border border-dashed border-border/30">
+          <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{gameLabel}</p>
+          {projection?.map(player => <p key={player} className="text-xs mt-1">{player}</p>)}
         </div>
       );
     }
@@ -576,7 +574,7 @@ function PlayoffPicture({ standings, matches, seasonId }: { standings: SeasonSta
           </p>
         </div>
         {isAwaitingTopic && isCallerPicker && (
-          <button onClick={() => setPickerMatch(m)} className="block w-full text-[9px] font-bold text-center py-1 rounded bg-gold/15 hover:bg-gold/25 transition-colors flex items-center justify-center gap-1" style={{ color: 'hsl(var(--gold))' }}>
+          <button onClick={() => setPickerMatch(m)} className="min-h-11 w-full text-[11px] font-bold text-center py-1 rounded bg-gold/15 hover:bg-gold/25 transition-colors flex items-center justify-center gap-1" style={{ color: 'hsl(var(--gold))' }}>
             <Sparkles className="w-2.5 h-2.5" /> Choose topic
           </button>
         )}
@@ -585,7 +583,7 @@ function PlayoffPicture({ standings, matches, seasonId }: { standings: SeasonSta
         )}
         {m.draft_id && (
           <Link to={`/drafts/${m.draft_id}`} className="block">
-            <div className="text-[9px] font-bold text-center py-1 rounded bg-gold/10 hover:bg-gold/15 transition-colors flex items-center justify-center gap-1" style={{ color: 'hsl(var(--gold))' }}>
+            <div className="min-h-11 text-[11px] font-bold text-center py-1 rounded bg-gold/10 hover:bg-gold/15 transition-colors flex items-center justify-center gap-1" style={{ color: 'hsl(var(--gold))' }}>
               Open Draft <ChevronRight className="w-2.5 h-2.5" />
             </div>
           </Link>
@@ -608,86 +606,36 @@ function PlayoffPicture({ standings, matches, seasonId }: { standings: SeasonSta
             {seriesScore && <p className="text-[10px] text-muted-foreground mt-1">Series {seriesScore}</p>}
           </div>
         )}
-        {matches.length > 0 ? (
-          <>
-            <div className="grid grid-cols-3 gap-2">
-              <div className="space-y-2">
-                <p className="text-[9.5px] font-bold uppercase tracking-widest text-muted-foreground/50 text-center">Play-In</p>
-                <MatchCard m={qfMatches[0]} placeholder={{ roundLabel: 'Play-In' }} />
-              </div>
-              <div className="space-y-2">
-                <p className="text-[9.5px] font-bold uppercase tracking-widest text-muted-foreground/50 text-center">Semis</p>
-                <MatchCard m={sfMatches[0]} placeholder={{ roundLabel: 'SF 1' }} />
-                <MatchCard m={sfMatches[1]} placeholder={{ roundLabel: 'SF 2' }} />
-              </div>
-              <div className="space-y-2">
-                <p className="text-[9.5px] font-bold uppercase tracking-widest text-muted-foreground/50 text-center">Final · Bo3</p>
-                {seriesScore && finalMatches.length > 0 && !champion && (
-                  <p className="text-[9.5px] font-bold text-center text-gold">Series {seriesScore}</p>
-                )}
-                {finalMatches.length === 0 ? (
-                  <MatchCard placeholder={{ roundLabel: 'Final' }} />
-                ) : (
-                  finalMatches.map(fm => <MatchCard key={fm.id} m={fm} gameLabel={`Game ${fm.match_number}`} />)
-                )}
-              </div>
+        <div className={cn('grid gap-3', field.playIn ? 'sm:grid-cols-3' : field.semifinals.length > 0 && 'sm:grid-cols-2')}>
+          {field.playIn && (
+            <div className="space-y-2">
+              <h4 className="text-xs font-bold">Play-in</h4>
+              <MatchCard m={qfMatches[0]} gameLabel="Play-in" projection={[getName(4), getName(5)]} />
             </div>
-            {sfMatches.length === 2 && sfMatches.every(m => m.status === 'complete') && (
-              <div className="mt-3 pt-3 border-t border-border/15">
-                <div className="flex items-center justify-center gap-1.5 mb-2">
-                  <Award className="w-3 h-3" style={{ color: 'hsl(var(--bronze))' }} />
-                  <p className="text-[9.5px] font-bold uppercase tracking-widest text-muted-foreground/70 text-center">3rd Place · Bo1</p>
-                </div>
-                <div className="max-w-[200px] mx-auto">
-                  {thirdPlaceMatch ? <MatchCard m={thirdPlaceMatch} gameLabel="3rd Place" /> : <MatchCard placeholder={{ roundLabel: '3rd Place' }} />}
-                </div>
-              </div>
+          )}
+          {field.semifinals.length > 0 && (
+            <div className="space-y-2">
+              <h4 className="text-xs font-bold">{field.semifinals.length === 1 ? 'Semifinal' : 'Semifinals'}</h4>
+              {field.semifinals.map(number => <MatchCard key={number} m={sfMatches.find(m => m.match_number === number)}
+                gameLabel={field.semifinals.length === 1 ? 'Semifinal' : `Semifinal ${number}`}
+                projection={number === 1 ? [getName(1), field.playIn ? 'Play-in winner' : getName(4)] : [getName(2), getName(3)]} />)}
+            </div>
+          )}
+          <div className="space-y-2">
+            <h4 className="text-xs font-bold">Final · Best of three</h4>
+            {seriesScore && !champion && <p className="text-xs font-bold text-gold">Series {seriesScore}</p>}
+            {finalMatches.length ? finalMatches.map(m => <MatchCard key={m.id} m={m} gameLabel={`Game ${m.match_number}`} />) : (
+              <MatchCard gameLabel="Finalists" projection={field.size === 2 ? [getName(1), getName(2)]
+                : field.size === 3 ? [getName(1), 'Semifinal winner'] : ['Semifinal 1 winner', 'Semifinal 2 winner']} />
             )}
-          </>
-        ) : (
-          <div className="space-y-3">
-            <div className="grid grid-cols-3 gap-2 mb-3">
-              {['Play-In', 'Semis', 'Finals'].map(r => (
-                <div key={r} className="text-center"><span className="text-[9.5px] font-bold uppercase tracking-widest text-muted-foreground/50">{r}</span></div>
-              ))}
-            </div>
-            <div className="grid grid-cols-3 gap-2 items-center">
-              <div className="rounded-lg bg-muted/30 p-2.5 border border-border/10">
-                <p className="text-[10px] font-bold">#{4} <span className="text-muted-foreground font-normal">{getName(4)}</span></p>
-                <p className="text-[10px] font-bold mt-1">#{5} <span className="text-muted-foreground font-normal">{getName(5)}</span></p>
-              </div>
-              <div className="rounded-lg bg-muted/30 p-2.5 border border-border/10">
-                <p className="text-[10px] font-bold">#{1} <span className="text-muted-foreground font-normal">{getName(1)}</span></p>
-                <div className="flex items-center gap-1 mt-0.5">
-                  <span className="text-[9.5px] font-bold px-1.5 py-0.5 rounded" style={{ background: 'hsl(var(--gold) / 0.15)', color: 'hsl(var(--gold))' }}>BYE</span>
-                </div>
-                <div className="h-px bg-border/20 my-1.5" />
-                <p className="text-[9px] text-muted-foreground">vs Play-In ✦</p>
-              </div>
-              <div className="rounded-lg p-2.5 border border-gold/15" style={{ background: 'hsl(var(--gold) / 0.05)' }}>
-                <div className="text-center">
-                  <Trophy className="w-4 h-4 mx-auto mb-1" style={{ color: 'hsl(var(--gold) / 0.5)' }} />
-                  <p className="text-[9px] font-bold" style={{ color: 'hsl(var(--gold))' }}>Championship</p>
-                  <p className="text-[9.5px] text-muted-foreground mt-0.5">Best of 3</p>
-                </div>
-              </div>
-            </div>
-            <div className="grid grid-cols-3 gap-2 items-center">
-              <div />
-              <div className="rounded-lg bg-muted/30 p-2.5 border border-border/10">
-                <p className="text-[10px] font-bold">#{2} <span className="text-muted-foreground font-normal">{getName(2)}</span></p>
-                <div className="h-px bg-border/20 my-1.5" />
-                <p className="text-[10px] font-bold">#{3} <span className="text-muted-foreground font-normal">{getName(3)}</span></p>
-              </div>
-              <div />
-            </div>
-            <div className="flex items-center justify-center gap-1.5 pt-2">
-              <Award className="w-3 h-3" style={{ color: 'hsl(var(--bronze))' }} />
-              <p className="text-[9px] font-bold" style={{ color: 'hsl(var(--bronze))' }}>3rd Place · Bo1</p>
-              <span className="text-[9px] text-muted-foreground/60">— SF losers face off</span>
-            </div>
+          </div>
+        </div>
+        {field.bronzeMatch && (
+          <div className="mt-3 pt-3 border-t border-border/20">
+            <MatchCard m={thirdPlaceMatch} gameLabel="Bronze match" projection={['Semifinal 1 loser', 'Semifinal 2 loser']} />
           </div>
         )}
+        {field.size === 3 && <p className="mt-3 text-xs text-muted-foreground">The semifinal loser takes bronze.</p>}
       </div>
       {pickerMatch && seasonId && (
         <TopicPickerDialog
@@ -742,12 +690,13 @@ function PlayoffControlCenter({ season, matches, standings, userId, canManage, o
   }, [seasonId, matches]);
 
   const handleAdvance = async () => {
-    if (!seasonId) return;
+    if (!seasonId || !canManage || advancing) return;
     setAdvancing(true);
     try {
-      const res: any = await advancePlayoffs(seasonId);
-      if (res?.log?.length) toast.success(`Playoffs: ${res.log.join(' • ')}`);
-      else toast.success('Up to date');
+      const res = await advancePlayoffs(seasonId);
+      if (res.status === 'waiting') toast.info(res.reason);
+      else if (res.log.length) toast.success(res.log.join(' • '));
+      else toast.success('Bracket is up to date');
       onUpdate();
     } catch (err: any) { toast.error(err.message || 'Failed to advance'); }
     finally { setAdvancing(false); }
@@ -784,19 +733,22 @@ function PlayoffControlCenter({ season, matches, standings, userId, canManage, o
       finalWinByUser[m.winner_user_id] = (finalWinByUser[m.winner_user_id] || 0) + 1;
   }
   const champion = Object.entries(finalWinByUser).find(([, n]) => n >= 2)?.[0] || null;
+  const field = getPlayoffField(standings, matches);
   const playoffsStarted = season?.status === 'playoffs' || matches.length > 0;
-  const playInDone = matches.some(m => m.round === 'qf' && m.status === 'complete') || sfDone > 0;
+  const playInDone = !field.playIn || matches.some(m => m.round === 'qf' && m.status === 'complete');
+  const semisDone = sfDone >= field.semifinals.length;
+  const bronzeDone = matches.some(m => m.round === 'third_place' && m.status === 'complete');
+  const seasonComplete = season?.status === 'complete';
 
   type StepState = 'done' | 'active' | 'todo';
-  const steps: { label: string; state: StepState }[] = [
-    { label: 'Regular', state: playoffsStarted ? 'done' : 'active' },
-    { label: 'Play-In', state: !playoffsStarted ? 'todo' : (playInDone ? 'done' : 'active') },
-    { label: 'Semis', state: !playInDone ? 'todo' : (sfDone >= 2 ? 'done' : 'active') },
-    { label: 'Finals', state: sfDone < 2 ? 'todo' : (champion ? 'done' : 'active') },
-    { label: 'Champ', state: champion ? 'done' : 'todo' },
-  ];
+  const steps: { label: string; state: StepState }[] = [{ label: 'Regular', state: playoffsStarted ? 'done' : 'active' }];
+  if (field.playIn) steps.push({ label: 'Play-in', state: !playoffsStarted ? 'todo' : playInDone ? 'done' : 'active' });
+  if (field.semifinals.length) steps.push({ label: 'Semis', state: !playoffsStarted || !playInDone ? 'todo' : semisDone ? 'done' : 'active' });
+  steps.push({ label: 'Final', state: !playoffsStarted || !semisDone ? 'todo' : champion ? 'done' : 'active' });
+  if (field.bronzeMatch) steps.push({ label: 'Bronze', state: bronzeDone ? 'done' : playoffsStarted && semisDone ? 'active' : 'todo' });
+  steps.push({ label: 'Champ', state: seasonComplete ? 'done' : 'todo' });
 
-  if (champion) {
+  if (champion && seasonComplete) {
     return (
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.14 }}>
         <div className="rounded-2xl p-4 text-center"
@@ -874,7 +826,7 @@ function PlayoffControlCenter({ season, matches, standings, userId, canManage, o
                 {season?.status === 'playoffs' ? 'Awaiting next round' : 'Regular season in progress'}
               </p>
               <p className="text-[10px] text-muted-foreground/70 mt-1">
-                {season?.status === 'playoffs' ? 'Matches will appear here as soon as the next round is created.' : 'Once all regular drafts complete, playoffs unlock automatically.'}
+                {season?.status === 'playoffs' ? 'Matches will appear here as soon as the next round is created.' : 'Finish the season’s required drafts and reports to open the bracket.'}
               </p>
             </div>
           ) : (
@@ -887,7 +839,7 @@ function PlayoffControlCenter({ season, matches, standings, userId, canManage, o
               const pickerRoleLabel = isFinalsG2 ? 'lower seed' : 'higher seed';
               let statusSentence = '';
               if (m.status === 'awaiting_topic') statusSentence = isPicker ? `You're the ${pickerRoleLabel} for this game — choose the draft topic to begin.` : `Waiting for ${pickerName} (${pickerRoleLabel}) to choose a topic.`;
-              else if (m.status === 'in_progress') statusSentence = 'Draft is live — make your picks before the timer runs out.';
+              else if (m.status === 'in_progress') statusSentence = 'The draft room is open for picks.';
               else if (m.status === 'pending') statusSentence = 'Match created — open the draft to start picking.';
               return (
                 <div key={m.id} className="rounded-lg p-3 border space-y-2"
@@ -908,12 +860,12 @@ function PlayoffControlCenter({ season, matches, standings, userId, canManage, o
                   </p>
                   <p className="text-[10.5px] text-muted-foreground/85 leading-snug">{statusSentence}</p>
                   {m.status === 'awaiting_topic' && isPicker && (
-                    <button onClick={() => setPickerMatch(m)} className="w-full h-9 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 btn-press transition-colors" style={{ background: 'hsl(var(--gold) / 0.18)', color: 'hsl(var(--gold))' }}>
+                    <button onClick={() => setPickerMatch(m)} className="w-full min-h-11 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 btn-press transition-colors" style={{ background: 'hsl(var(--gold) / 0.18)', color: 'hsl(var(--gold))' }}>
                       <Sparkles className="w-3.5 h-3.5" /> Choose Topic
                     </button>
                   )}
                   {m.status === 'awaiting_topic' && !isPicker && canManage && (
-                    <button disabled={reminderBusy !== null} onClick={() => void sendTopicReminder(m)} className="w-full h-9 rounded-lg text-[11px] font-bold bg-muted/50 text-foreground/70 hover:bg-muted/70 transition-colors flex items-center justify-center gap-1.5">
+                    <button disabled={reminderBusy !== null} onClick={() => void sendTopicReminder(m)} className="w-full min-h-11 rounded-lg text-[11px] font-bold bg-muted/50 text-foreground/70 hover:bg-muted/70 transition-colors flex items-center justify-center gap-1.5">
                       {reminderBusy === m.id ? 'Sending…' : `Remind ${pickerName}`}
                     </button>
                   )}
@@ -929,18 +881,18 @@ function PlayoffControlCenter({ season, matches, standings, userId, canManage, o
         </div>
 
         <div className="px-3 pb-3 space-y-2">
-          <button onClick={handleAdvance} disabled={advancing}
+          {canManage && <><button onClick={handleAdvance} disabled={advancing}
             className="w-full h-10 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 btn-press transition-all disabled:opacity-50"
             style={{ background: hasReadyWork ? 'hsl(var(--gold) / 0.22)' : 'hsl(var(--muted) / 0.5)', color: hasReadyWork ? 'hsl(var(--gold))' : 'hsl(var(--muted-foreground))', boxShadow: hasReadyWork ? '0 0 0 1px hsl(var(--gold) / 0.3)' : undefined }}>
             {advancing ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Advancing…</> : <><Trophy className="w-3.5 h-3.5" /> Advance Playoffs</>}
           </button>
           <p className="text-[10px] text-muted-foreground/70 text-center leading-snug">
-            {hasReadyWork ? 'Tap to score completed games and create the next round.' : 'Up to date · auto-advances after each draft.'}
-          </p>
+            {hasReadyWork ? 'Check finished reports and open the next available game.' : 'Check whether the next game is ready to open.'}
+          </p></>}
           <button onClick={() => setShowRules(v => !v)} className="w-full h-8 rounded-lg text-[10.5px] font-bold text-foreground/70 hover:text-foreground bg-muted/30 hover:bg-muted/50 transition-colors flex items-center justify-center gap-1.5">
             How it works <ChevronDown className={cn('w-3 h-3 transition-transform', showRules && 'rotate-180')} />
           </button>
-          {showRules && <PlayoffFormatGuide embedded />}
+          {showRules && <PlayoffFormatGuide fieldSize={field.size} />}
         </div>
       </div>
       {pickerMatch && seasonId && (
@@ -1038,85 +990,6 @@ function LifetimeStatsCard({ userId }: { userId?: string }) {
 }
 
 /* ══════════════════════════════════════════════════════════
-   COMMISSIONER PANEL
-   ══════════════════════════════════════════════════════════ */
-function CommissionerPanel({ season, entries, onUpdate }: { season: any; entries: any[]; onUpdate: () => void }) {
-  const { drafts: unassigned, loading, refetch: refetchUnassigned } = useUnassignedDrafts(season?.id);
-  const [busy, setBusy] = useState<string | null>(null);
-  const totalDrafts = getSeasonDraftTarget(season);
-  const regularEntries = entries.filter(e => !e.is_playoff);
-  const slotsFilled = regularEntries.length;
-  const slotsRemaining = Math.max(0, totalDrafts - slotsFilled);
-
-  const handleAdd = async (draftId: string) => {
-    setBusy(draftId);
-    try {
-      const num = await addDraftToSeason(season.id, draftId);
-      await recalculateSeasonStandings(season.id);
-      toast.success(`Added as Season Draft #${num}`);
-      refetchUnassigned(); onUpdate();
-    } catch (err: any) { toast.error(err.message || 'Failed to add'); }
-    finally { setBusy(null); }
-  };
-
-  return (
-    <div className="glass-card overflow-hidden border" style={{ borderColor: 'hsl(var(--gold) / 0.2)' }}>
-      <div className="p-3.5 border-b border-border/20 flex items-center justify-between" style={{ background: 'hsl(var(--gold) / 0.05)' }}>
-        <h3 className="font-bold text-[13px] flex items-center gap-1.5">
-          <Shield className="w-3.5 h-3.5" style={{ color: 'hsl(var(--gold))' }} /> Season Drafts
-        </h3>
-        <span className="text-[10px] font-bold tabular-nums" style={{ color: slotsRemaining > 0 ? 'hsl(var(--gold))' : 'hsl(var(--success))' }}>
-          {slotsFilled} / {totalDrafts} slots
-        </span>
-      </div>
-      {season.status === 'regular_season' && unassigned.length > 0 && slotsRemaining > 0 && (
-        <div className="p-3 border-b border-border/10">
-          <p className="text-[9px] font-bold text-muted-foreground/60 uppercase tracking-wider mb-2">Unassigned Drafts</p>
-          <div className="space-y-1.5 max-h-48 overflow-y-auto">
-            {unassigned.map(d => (
-              <div key={d.id} className="flex items-center gap-2 p-2 rounded-lg bg-muted/30">
-                <Bookmark className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'hsl(var(--gold) / 0.5)' }} />
-                <div className="flex-1 min-w-0">
-                  <p className="text-[11px] font-bold leading-snug break-words">{d.topic}</p>
-                  <span className={cn('text-[9px] font-semibold', d.status === 'complete' ? 'text-primary' : d.status === 'in_progress' ? 'text-success' : 'text-muted-foreground')}>{d.status}</span>
-                </div>
-                <button onClick={() => handleAdd(d.id)} disabled={busy === d.id}
-                  className="min-h-11 px-3 rounded-md text-[11px] font-bold transition-colors flex items-center gap-1 btn-press"
-                  style={{ background: 'hsl(var(--gold) / 0.15)', color: 'hsl(var(--gold))' }}>
-                  {busy === d.id ? '…' : <><Plus className="w-3 h-3" /> Add</>}
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-      {regularEntries.length > 0 && (
-        <div className="p-3">
-          <p className="text-[9px] font-bold text-muted-foreground/60 uppercase tracking-wider mb-2">Season Drafts</p>
-          <div className="space-y-1">
-            {regularEntries.map(e => (
-              <div key={e.id} className="flex items-center gap-2 p-2 rounded-lg hover:bg-muted/20 transition-colors">
-                <span className="text-[10px] font-bold text-muted-foreground w-5 text-center">#{e.week_number}</span>
-                <p className="text-[11px] font-semibold flex-1 leading-snug break-words">{e.drafts?.topic || 'Draft'}</p>
-                <span className={cn('text-[9px] font-semibold', e.drafts?.status === 'complete' ? 'text-primary' : e.drafts?.status === 'in_progress' ? 'text-success' : 'text-muted-foreground')}>
-                  {e.drafts?.status || '?'}
-                </span>
-                <Link to={`/drafts?tab=commissioner&tool=points&season=${season.id}&draft=${e.draft_id}`} className="min-h-11 px-2 flex items-center text-[10px] font-bold text-muted-foreground hover:text-foreground">Review</Link>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-      {slotsRemaining === 0 && (
-        <div className="p-3 text-center">
-          <p className="text-[10px] font-bold" style={{ color: 'hsl(var(--success))' }}>✓ All {totalDrafts} season slots filled</p>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/* ══════════════════════════════════════════════════════════
    NO SEASON STATE
    ══════════════════════════════════════════════════════════ */
 function NoSeasonState() {
@@ -1168,22 +1041,23 @@ export default function DraftsListPage() {
 
 
   // Season state
-  const { season, loading: seasonLoading, refetch: refetchSeason } = useCurrentSeason(requestedTab === 'commissioner' ? searchParams.get('season') || undefined : undefined);
-  const { standings, loading: standingsLoading, refetch: refetchStandings } = useSeasonStandings(season?.id);
-  const { entries, loading: entriesLoading, refetch: refetchEntries } = useSeasonEntries(season?.id);
+  const { club, loading: clubLoading, isAppAdmin, isClubAdmin } = useClub();
+  const selectedId = requestedTab === 'commissioner' || requestedTab === 'season' ? searchParams.get('season') || undefined : undefined;
+  const current = useCurrentSeason();
+  const needsSelection = !!selectedId && !current.loading && selectedId !== current.season?.id;
+  const selected = useCurrentSeason(selectedId, needsSelection);
+  const { season, loading: seasonLoading, refetch: refetchSeason, error: seasonError } = needsSelection ? selected : current;
+  const isCurrentSeason = !!season && season.id === current.season?.id;
+
+  const { standings, refetch: refetchStandings } = useSeasonStandings(season?.id);
+  const { entries, refetch: refetchEntries } = useSeasonEntries(season?.id);
   const { matches } = usePlayoffMatchesLive(season?.id);
   const isCommissioner = useIsCommissioner(season);
-  const [isAppAdmin, setIsAppAdmin] = useState(false);
   const [startNextOpen, setStartNextOpen] = useState(false);
 
   const playoffDraftIds = entries.filter(e => e.is_playoff).map(e => e.draft_id);
   const playoffMatchByDraft = usePlayoffMatchByDraftIds(playoffDraftIds);
   const totalDrafts = season ? getSeasonDraftTarget(season) : 12;
-
-  useEffect(() => {
-    if (!user?.id) { setIsAppAdmin(false); return; }
-    supabase.rpc('is_app_admin', { _user_id: user.id }).then(({ data }) => setIsAppAdmin(!!data));
-  }, [user?.id]);
 
   const handleSeasonUpdate = useCallback(() => {
     refetchEntries(); refetchStandings(); void refetchSeason();
@@ -1192,25 +1066,15 @@ export default function DraftsListPage() {
   // Visibility-based refetch
   useEffect(() => {
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible' && season?.id) { refetchStandings(); refetchEntries(); void refetchSeason(); }
+      if (document.visibilityState === 'visible' && season?.id) { refetchStandings(); refetchEntries(); }
     };
     document.addEventListener('visibilitychange', handleVisibility);
     return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, [season?.id, refetchStandings, refetchEntries, refetchSeason]);
+  }, [season?.id, refetchStandings, refetchEntries]);
 
-  // Auto-recalc stale standings
+  // Reconcile the public league view; the office only advances on an explicit action.
   useEffect(() => {
-    if (!season?.id || standingsLoading || entriesLoading) return;
-    const completedEntries = entries.filter(e => !e.is_playoff && e.drafts?.status === 'complete');
-    const maxDraftsPlayed = standings.length > 0 ? Math.max(...standings.map(s => s.drafts_played)) : 0;
-    if (completedEntries.length > 0 && maxDraftsPlayed < completedEntries.length) {
-      recalculateSeasonStandings(season.id).then(() => refetchStandings()).catch(err => console.error('Auto-recalc failed:', err));
-    }
-  }, [season?.id, standings, entries, standingsLoading, entriesLoading, refetchStandings]);
-
-  // Auto-advance playoffs
-  useEffect(() => {
-    if (!season?.id) return;
+    if (!season?.id || defaultTab === 'commissioner') return;
     if (season.status !== 'regular_season' && season.status !== 'playoffs') return;
     let cancelled = false;
     const tryAdvance = () => {
@@ -1220,10 +1084,11 @@ export default function DraftsListPage() {
     const onVis = () => { if (document.visibilityState === 'visible') tryAdvance(); };
     document.addEventListener('visibilitychange', onVis);
     return () => { cancelled = true; document.removeEventListener('visibilitychange', onVis); };
-  }, [season?.id, season?.status, refetchEntries, refetchStandings]);
+  }, [season?.id, season?.status, defaultTab, refetchEntries, refetchStandings]);
 
+  const loadRoomList = defaultTab === 'drafts' || defaultTab === 'stats';
   const fetchDrafts = useCallback(async () => {
-    if (!user) return;
+    if (!user || !club?.id || !loadRoomList) return;
     setDraftLoadError(false);
     try {
     const { data: allDraftRows, error } = await withTimeout(
@@ -1231,6 +1096,7 @@ export default function DraftsListPage() {
         supabase
           .from('drafts')
           .select('*, competitions(title, status), profiles:created_by(display_name), current_pick_profiles:current_pick_user_id(display_name)')
+          .eq('club_id', club.id)
           .order('created_at', { ascending: false }),
       ),
       QUERY_TIMEOUT_MS,
@@ -1322,10 +1188,10 @@ export default function DraftsListPage() {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, club?.id, loadRoomList]);
 
-  useEffect(() => { fetchDrafts(); }, [fetchDrafts]);
-  useDraftListUpdates(fetchDrafts, !!user);
+  useEffect(() => { void fetchDrafts(); }, [fetchDrafts]);
+  useDraftListUpdates(fetchDrafts, !!user && !!club?.id && loadRoomList);
 
   const statusConfig: Record<string, { label: string; cls: string }> = {
     setup: { label: 'Setup', cls: 'da-status-setup' },
@@ -1360,7 +1226,13 @@ export default function DraftsListPage() {
   const [draftQuery, setDraftQuery] = useState('');
   const [draftFilter, setDraftFilter] = useState<'all' | 'mine' | 'live' | 'complete'>('all');
   const [roomGroup, setRoomGroup] = useState('all');
-  const [seasonView, setSeasonView] = useState<'overview' | 'standings' | 'playoffs' | 'history'>('overview');
+  const requestedView = searchParams.get('view');
+  const seasonView = requestedView && ['standings', 'playoffs', 'history'].includes(requestedView) ? requestedView : 'overview';
+  const setSeasonView = (view: string) => setSearchParams(params => {
+    const next = new URLSearchParams(params);
+    next.set('view', view);
+    return next;
+  });
 
   const visibleDrafts = useMemo(() => {
     const q = draftQuery.trim().toLowerCase();
@@ -1380,7 +1252,10 @@ export default function DraftsListPage() {
     complete: sortedDrafts.filter(d => d.status === 'complete').length,
   }), [sortedDrafts, user?.id]);
 
-  const canSeeCommissioner = isCommissioner || isAppAdmin;
+  const canManageSeason = !!(club && season && (isCommissioner || isAppAdmin));
+  const canCreateFirstSeason = !!(club && !clubLoading && !current.loading && !current.error && !current.season && !selectedId && isClubAdmin);
+  const canSeeCommissioner = canManageSeason || canCreateFirstSeason;
+  const canStartSeason = canCreateFirstSeason || (isCurrentSeason && season?.status === 'complete' && (canManageSeason || isClubAdmin));
 
   // ── renderDraftRow ────────────────────────────────────────────────
   // Shared row renderer used by BOTH the Drafts tab (inside season
@@ -1480,7 +1355,7 @@ export default function DraftsListPage() {
   };
 
   const nextTurn = sortedDrafts.find(d => d.status === 'in_progress' && d.current_pick_user_id === user?.id);
-  const activeTab = defaultTab === 'commissioner' && !canSeeCommissioner ? 'drafts' : defaultTab;
+  const activeTab = defaultTab;
 
   return (
     <div className="da-lobby da-ledger-page" data-testid="draft-arena-lobby">
@@ -1501,6 +1376,7 @@ export default function DraftsListPage() {
         value={activeTab}
         onValueChange={(value) => {
           if (value === 'drafts') setSearchParams({});
+          else if (selectedId && (value === 'commissioner' || value === 'season')) setSearchParams({ tab: value, season: selectedId });
           else setSearchParams({ tab: value });
         }}
         className="da-lobby-tabs"
@@ -1510,7 +1386,7 @@ export default function DraftsListPage() {
             <TabsTrigger value="drafts" className="da-ledger-tab"><Swords size={15} aria-hidden="true" /> Rooms</TabsTrigger>
             <TabsTrigger value="season" className="da-ledger-tab"><Trophy size={15} aria-hidden="true" /> Season</TabsTrigger>
             <TabsTrigger value="stats" className="da-ledger-tab"><BarChart3 size={15} aria-hidden="true" /> Stats</TabsTrigger>
-            {canSeeCommissioner && <TabsTrigger value="commissioner" className="da-ledger-tab"><Shield size={15} aria-hidden="true" /><span>Manage</span></TabsTrigger>}
+            {canSeeCommissioner && <TabsTrigger value="commissioner" className="da-ledger-tab"><Shield size={15} aria-hidden="true" /><span>Commissioner</span></TabsTrigger>}
           </TabsList>
         </div>
 
@@ -1660,17 +1536,16 @@ export default function DraftsListPage() {
                     <button type="button" onClick={() => setSeasonView('standings')}><Trophy aria-hidden="true" /><span><b>The standings</b><small>{standings.length} contenders</small></span><ChevronRight aria-hidden="true" /></button>
                     <button type="button" onClick={() => setSeasonView('playoffs')}><Swords aria-hidden="true" /><span><b>The championship</b><small>Bracket and matchups</small></span><ChevronRight aria-hidden="true" /></button>
                   </div>
-                  {season.status === 'complete' && canSeeCommissioner && <button type="button" onClick={() => setStartNextOpen(true)} className="da-season-next da-cta"><Plus size={17} aria-hidden="true" />Start the next season<ArrowRight size={17} aria-hidden="true" /></button>}
+                  {canStartSeason && <button type="button" onClick={() => setStartNextOpen(true)} className="da-season-next da-cta"><Plus size={17} aria-hidden="true" />Start the next season<ArrowRight size={17} aria-hidden="true" /></button>}
                 </>}
                 {seasonView === 'standings' && <><StandingsCard standings={standings} userId={user?.id} /><LifetimeStatsCard userId={user?.id} /></>}
                 {seasonView === 'playoffs' && (season.status !== 'complete'
-                  ? <><PlayoffControlCenter season={season} matches={matches} standings={standings} userId={user?.id} canManage={canSeeCommissioner} onUpdate={handleSeasonUpdate} /><PlayoffPicture standings={standings} matches={matches} seasonId={season.id} /></>
+                  ? <><PlayoffControlCenter season={season} matches={matches} standings={standings} userId={user?.id} canManage={canManageSeason} onUpdate={handleSeasonUpdate} /><PlayoffPicture standings={standings} matches={matches} seasonId={season.id} /></>
                   : <Link to={`/drafts/seasons/${season.id}`} className="da-season-finish da-glass"><Trophy aria-hidden="true" /><span><b>The championship is complete</b><small>Open the final bracket in the season recap.</small></span><ArrowRight aria-hidden="true" /></Link>)}
                 {seasonView === 'history' && <>
                   <SeasonDraftHistory entries={entries} totalDrafts={totalDrafts} />
                   <Link to="/drafts/seasons" className="da-season-archive da-glass"><Archive size={18} aria-hidden="true" /><span>Explore past seasons</span><ArrowRight size={17} aria-hidden="true" /></Link>
                 </>}
-                <StartNextSeasonSheet open={startNextOpen} onOpenChange={setStartNextOpen} previousSeason={season} onCreated={() => { refetchSeason(); }} />
               </div>
             ) : <NoSeasonState />}
           </div>
@@ -1705,23 +1580,14 @@ export default function DraftsListPage() {
         </TabsContent>
 
         {/* ── COMMISSIONER TAB ── */}
-        {canSeeCommissioner && (
-          <TabsContent value="commissioner" className="da-lobby-panel">
-            {seasonLoading ? (
-              <div className="glass-card p-5"><div className="h-4 rounded-lg w-1/3 mb-2.5 skeleton-shimmer" /></div>
-            ) : season ? (
-              <CommissionerWorkspace key={season.id} seasonId={season.id} seasonTitle={formatSeasonTitle(season)} onRefresh={handleSeasonUpdate}>
+        <TabsContent value="commissioner" className="da-lobby-panel">
+            {seasonLoading || clubLoading ? (
+              <p role="status" className="glass-card p-5 text-sm">Opening the commissioner office…</p>
+            ) : seasonError && !season ? (
+              <div className="glass-card p-5" role="alert"><p>Couldn’t load this season.</p><Button type="button" variant="outline" onClick={() => void refetchSeason()}>Retry</Button></div>
+            ) : canManageSeason && season ? (
+              <CommissionerWorkspace key={season.id} seasonId={season.id} seasonTitle={formatSeasonTitle(season)} isCurrentSeason={isCurrentSeason} onRefresh={handleSeasonUpdate}>
               <div className="space-y-3">
-                <div className="flex items-center gap-2 mb-1">
-                  <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
-                    style={{ background: 'hsl(var(--gold) / 0.15)', border: '1px solid hsl(var(--gold) / 0.3)' }}>
-                    <Shield className="w-4 h-4" style={{ color: 'hsl(var(--gold))' }} />
-                  </div>
-                  <div>
-                    <p className="text-[11px] font-extrabold" style={{ color: 'hsl(var(--gold))' }}>Commissioner Tools</p>
-                    <p className="text-[10px] text-muted-foreground/70">{formatSeasonTitle(season)}{season.subtitle ? ` · ${season.subtitle}` : ''}</p>
-                  </div>
-                </div>
                 <div className="grid grid-cols-3 gap-2">
                   {[
                     { to: `/drafts/seasons/${season.id}`, icon: Archive, label: 'Season page' },
@@ -1734,26 +1600,7 @@ export default function DraftsListPage() {
                     </Link>
                   ))}
                 </div>
-                <CommissionerPanel season={season} entries={entries} onUpdate={handleSeasonUpdate} />
-                <TransferCommissionerCard season={season} isAppAdmin={isAppAdmin} onTransferred={refetchSeason} />
-                {season.status !== 'complete' && (
-                  <div className="glass-card p-4 space-y-2">
-                    <h3 className="text-[12px] font-bold flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5" style={{ color: 'hsl(var(--gold))' }} /> Season Actions
-                    </h3>
-                    <Link to={`/drafts/seasons/${season.id}`} className="block">
-                      <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
-                        <Archive className="w-4 h-4" style={{ color: 'hsl(var(--gold) / 0.6)' }} />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-[12px] font-bold">Season Detail Page</p>
-                          <p className="text-[10px] text-muted-foreground/60">Full season history and settings</p>
-                        </div>
-                        <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/50" />
-                      </div>
-                    </Link>
-                  </div>
-                )}
-                {season.status === 'complete' && (
+                {canStartSeason && (
                   <div className="glass-card p-4 flex items-center gap-3"
                     style={{ background: 'linear-gradient(135deg, hsl(var(--gold) / 0.10), transparent 60%), hsl(var(--card))', border: '1px solid hsl(var(--gold) / 0.25)' }}>
                     <Sparkles className="w-5 h-5 flex-shrink-0" style={{ color: 'hsl(var(--gold))' }} />
@@ -1768,24 +1615,22 @@ export default function DraftsListPage() {
                     </button>
                   </div>
                 )}
-                <StartNextSeasonSheet open={startNextOpen} onOpenChange={setStartNextOpen} previousSeason={season} onCreated={() => { refetchSeason(); }} />
               </div>
               </CommissionerWorkspace>
             ) : (
               <div className="glass-card p-6 text-center">
-                <Shield className="w-8 h-8 mx-auto mb-3 text-muted-foreground/40" />
-                <p className="text-sm font-bold mb-1">No active season</p>
-                <p className="text-[11px] text-muted-foreground/70">Create a season first to manage it here.</p>
-                <Button asChild size="sm" variant="outline" className="mt-4 min-h-11 gap-1.5 rounded-lg font-bold btn-press border-gold/30 text-gold hover:bg-gold/10">
-                  <Link to="/drafts/seasons">
-                    <Archive className="w-3.5 h-3.5" /> Seasons
-                  </Link>
-                </Button>
+                <Shield className="w-8 h-8 mx-auto mb-3 text-muted-foreground" aria-hidden="true" />
+                <h2 className="font-bold">{canCreateFirstSeason ? 'Start your first draft season' : 'Commissioner office'}</h2>
+                <p className="text-sm text-muted-foreground my-2">{canCreateFirstSeason ? 'Create the season to open your office and assign a commissioner.' : 'Only the assigned season commissioner and eligible app admins can open this office.'}</p>
+                {canCreateFirstSeason
+                  ? <Button type="button" onClick={() => setStartNextOpen(true)}>Create season</Button>
+                  : <Button asChild variant="outline"><Link to="/drafts">Back to draft rooms</Link></Button>}
               </div>
             )}
-          </TabsContent>
-        )}
+        </TabsContent>
       </Tabs>
+      {canStartSeason && <StartNextSeasonSheet key={season?.id ?? 'first'} open={startNextOpen} onOpenChange={setStartNextOpen}
+        previousSeason={season} onCreated={() => { setSearchParams({ tab: 'commissioner' }); void current.refetch(); }} />}
     </div>
   );
 }

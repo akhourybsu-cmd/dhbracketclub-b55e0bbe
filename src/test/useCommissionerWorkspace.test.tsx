@@ -1,6 +1,7 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCommissionerWorkspace } from '@/hooks/useCommissionerWorkspace';
+import { CommissionerAccessError } from '@/lib/draft/commissioner';
 import type { CommissionerMutationResult, CommissionerWorkspaceData } from '@/lib/draft/commissioner';
 import { commissionerFixture } from './fixtures/commissionerWorkspace';
 
@@ -117,4 +118,25 @@ describe('commissioner workspace lifecycle', () => {
     await act(async () => { current.resolve(saved); await currentRequest; });
     expect(result.current.busy).toBe(false);
   });
+  it('clears cached private data after access is revoked', async () => {
+    const { result } = renderHook(() => useCommissionerWorkspace('s1'));
+    await waitFor(() => expect(result.current.canManage).toBe(true));
+    wire.fetch.mockRejectedValueOnce(new CommissionerAccessError());
+    await act(async () => { await result.current.refresh(); });
+    expect(result.current.canManage).toBe(false); expect(result.current.data).toBeNull();
+    expect(result.current.error).toMatch(/access is required/);
+  });
+  it('discards reads already in flight when a write discovers a transfer', async () => {
+    const { result } = renderHook(() => useCommissionerWorkspace('s1'));
+    await waitFor(() => expect(result.current.canManage).toBe(true));
+    const read = pending<CommissionerWorkspaceData>();
+    wire.fetch.mockReturnValueOnce(read.promise);
+    let refresh!: Promise<void>;
+    act(() => { refresh = result.current.refresh(); });
+    wire.mutate.mockRejectedValueOnce(new CommissionerAccessError());
+    await act(async () => { await expect(result.current.mutate('recalculate',{},'Rebuild standings')).rejects.toThrow(CommissionerAccessError); });
+    await act(async () => { read.resolve(commissionerFixture()); await refresh; });
+    expect(result.current.canManage).toBe(false); expect(result.current.data).toBeNull();
+  });
+
 });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { subscribeToDraftSeasons } from '@/lib/draft/seasonUpdates';
 import { useAuth } from '@/contexts/AuthContext';
 import { QUERY_TIMEOUT_MS, withTimeout } from '@/lib/asyncGuards';
 
@@ -8,6 +9,9 @@ export function useDraftReviewAccess(draftId: string | undefined, clubId: string
   const { user } = useAuth();
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision(value => value + 1), []);
+  useEffect(() => {
+    if (draftId && clubId && user?.id) return subscribeToDraftSeasons(user.id, clubId, refresh);
+  }, [draftId, clubId, user?.id, refresh]);
   const key = `${user?.id ?? ''}:${clubId ?? ''}:${draftId ?? ''}:${revision}`;
   const [state, setState] = useState<{ key: string; seasonId: string | null; allowed: boolean; verified: boolean }>({ key: '', seasonId: null, allowed: false, verified: false });
   useEffect(() => {

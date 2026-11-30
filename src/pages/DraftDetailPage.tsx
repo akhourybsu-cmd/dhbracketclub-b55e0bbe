@@ -6,6 +6,7 @@ import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { useParams, Link, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useClub } from '@/contexts/ClubContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -47,7 +48,6 @@ import {
   useSeasonEntries,
   useIsCommissioner,
   addDraftToSeason,
-  recalculateSeasonStandings,
   advancePlayoffs,
 } from '@/hooks/useDraftSeasons';
 import {
@@ -259,15 +259,16 @@ function DraftDetailSession() {
     return () => window.clearInterval(id);
   }, [liveInProgress, realtimeStatus, fetchData]);
 
-  const isCreator = draft?.created_by === user?.id;
-  const [isAppAdmin, setIsAppAdmin] = useState(false);
+  const { club, isAppAdmin } = useClub();
+  const inClubRoom = !!(user && club && draft && draft.id === draftId && draft.club_id === club.id);
+  const isCreator = inClubRoom && draft?.created_by === user?.id;
   const isParticipant = participants.some(p => p.user_id === user?.id);
   const { palette: daPalette } = useDraftArenaPalette();
-  const reviewAccess = useDraftReviewAccess(draftId, draft?.club_id);
-  // The club's assigned commissioner runs every draft in the club: start,
-  // reorder, host live clocks, remove picks and manage the room.
-  const canManage = isCreator || isAppAdmin || isCommissioner || reviewAccess.allowed;
-  const canReviewDisputes = reviewAccess.allowed || (reviewAccess.verified && !reviewAccess.seasonId && (isCreator || isAppAdmin));
+  const reviewAccess = useDraftReviewAccess(draftId, inClubRoom ? draft?.club_id : undefined);
+  const unassigned = reviewAccess.verified && !reviewAccess.seasonId;
+  const canManage = inClubRoom && (isCreator || isAppAdmin || reviewAccess.allowed || (unassigned && isCommissioner));
+  const canDelete = inClubRoom && unassigned && (isCreator || isAppAdmin);
+  const canReviewDisputes = inClubRoom && (reviewAccess.allowed || (unassigned && (isCreator || isAppAdmin)));
 
   /* ── Live draft hosting ──
      A live draft shares one clock across every device. Skipped slots are real
@@ -321,13 +322,6 @@ function DraftDetailSession() {
   }, [canManage, consumedSlots, draft?.status, isLiveDraft, liveClock.expired, liveClock.paused, liveClock.running, liveHost]);
 
 
-
-  useEffect(() => {
-    if (!user?.id) return;
-    supabase.rpc('is_app_admin', { _user_id: user.id }).then(({ data }) => {
-      setIsAppAdmin(!!data);
-    });
-  }, [user?.id]);
 
   // Auto-generate report when draft is complete and no results exist (any participant can trigger)
   useEffect(() => {
@@ -738,6 +732,7 @@ function DraftDetailSession() {
       const pickNumber = consumedSlots + 1;
       const { data: newPick, error } = await supabase.from('draft_picks').insert({
         draft_id: draftId,
+        club_id: draft.club_id,
         user_id: user.id,
         pick_text: pickText.trim(),
         pick_number: pickNumber,
@@ -753,6 +748,7 @@ function DraftDetailSession() {
           .update({ status: 'complete', ...(isLiveDraft ? { pick_deadline_at: null, clock_paused_at: null } : {}) } as any)
           .eq('id', draftId);
         await supabase.from('activity_feed').insert({
+          club_id: draft.club_id,
           actor_user_id: user.id,
           event_type: 'draft_completed',
           target_type: 'draft',
@@ -796,15 +792,19 @@ function DraftDetailSession() {
             ? { pick_deadline_at: null, clock_paused_at: null }
             : {};
 
-        await supabase.from('drafts').update({
+        let advance = supabase.from('drafts').update({
           current_pick_number: pickNumber + 1,
           current_round: nextRound + 1,
           current_pick_user_id: nextPicker?.user_id || null,
           ...clockPatch,
         } as any).eq('id', draftId);
+        // A delayed pick acknowledgement can arrive after a commissioner has already passed the next slot.
+        if (isLiveDraft) advance = advance.eq('status', 'in_progress').or(`current_pick_number.is.null,current_pick_number.lte.${pickNumber + 1}`);
+        const { data: updated, error: advanceError } = await advance.select('id');
+        if (advanceError) toast.error('Your pick was saved. Refresh the board to check the next turn.');
 
         if (
-          nextPicker &&
+          updated?.length && nextPicker &&
           nextPicker.user_id !== user.id // never push self for own action (snake-draft edge of round)
         ) {
           supabase.functions.invoke('send-push-notification', {
@@ -853,7 +853,7 @@ function DraftDetailSession() {
   };
 
   const handleDelete = async () => {
-    if (!draftId || !canManage) return;
+    if (!draftId || !canDelete) return;
     setDeleting(true);
     try {
       // The server locks membership and commits cleanup together. A concurrent
@@ -871,7 +871,7 @@ function DraftDetailSession() {
   };
 
   const handleSaveEdit = async () => {
-    if (!draftId || !editTopic.trim()) return;
+    if (!draftId || !canManage || !editTopic.trim()) return;
     setSaving(true);
     try {
       const { error } = await supabase.from('drafts').update({ topic: editTopic.trim() }).eq('id', draftId);
@@ -1190,6 +1190,7 @@ function DraftDetailSession() {
                   const nextOrder = participants.length + 1;
                   const { error } = await supabase.from('draft_participants').insert({
                     draft_id: draftId!,
+                    club_id: draft.club_id,
                     user_id: user.id,
                     pick_order: nextOrder,
                   });
@@ -1346,12 +1347,12 @@ function DraftDetailSession() {
                       <DropdownMenuItem onClick={() => setEditing(true)}>
                         <Pencil className="w-3.5 h-3.5 mr-2" /> Edit Topic
                       </DropdownMenuItem>
-                      {isCommissioner && seasonEntry && (
-                      <DropdownMenuItem onClick={() => navigate(`/drafts?tab=commissioner&tool=points&season=${seasonEntry.season_id}&draft=${draftId}`)}>
+                      {reviewAccess.allowed && reviewAccess.seasonId && (
+                      <DropdownMenuItem onClick={() => navigate(`/drafts?tab=commissioner&tool=points&season=${reviewAccess.seasonId}&draft=${draftId}`)}>
                         <X className="w-3.5 h-3.5 mr-2" /> Review Season Membership
                       </DropdownMenuItem>
                     )}
-                    <DropdownMenuItem disabled={!reviewAccess.verified || !!reviewAccess.seasonId} title={reviewAccess.seasonId ? 'Review season membership in Commissioner → Points before deleting.' : undefined} onClick={() => setShowDeleteDialog(true)} className="text-destructive focus:text-destructive">
+                    <DropdownMenuItem disabled={!canDelete} title={reviewAccess.seasonId ? 'Review season membership in Commissioner → Points before deleting.' : 'Only the draft creator or an app admin can delete an unassigned draft.'} onClick={() => setShowDeleteDialog(true)} className="text-destructive focus:text-destructive">
                         <Trash2 className="w-3.5 h-3.5 mr-2" /> Delete Draft
                       </DropdownMenuItem>
                     </DropdownMenuContent>
@@ -1445,12 +1446,12 @@ function DraftDetailSession() {
                     <DropdownMenuItem onClick={() => setEditing(true)}>
                       <Pencil className="w-3.5 h-3.5 mr-2" /> Edit Topic
                     </DropdownMenuItem>
-                    {isCommissioner && seasonEntry && (
-                      <DropdownMenuItem onClick={() => navigate(`/drafts?tab=commissioner&tool=points&season=${seasonEntry.season_id}&draft=${draftId}`)}>
+                    {reviewAccess.allowed && reviewAccess.seasonId && (
+                      <DropdownMenuItem onClick={() => navigate(`/drafts?tab=commissioner&tool=points&season=${reviewAccess.seasonId}&draft=${draftId}`)}>
                         <X className="w-3.5 h-3.5 mr-2" /> Review Season Membership
                       </DropdownMenuItem>
                     )}
-                    <DropdownMenuItem disabled={!reviewAccess.verified || !!reviewAccess.seasonId} title={reviewAccess.seasonId ? 'Review season membership in Commissioner → Points before deleting.' : undefined} onClick={() => setShowDeleteDialog(true)} className="text-destructive focus:text-destructive">
+                    <DropdownMenuItem disabled={!canDelete} title={reviewAccess.seasonId ? 'Review season membership in Commissioner → Points before deleting.' : 'Only the draft creator or an app admin can delete an unassigned draft.'} onClick={() => setShowDeleteDialog(true)} className="text-destructive focus:text-destructive">
                       <Trash2 className="w-3.5 h-3.5 mr-2" /> Delete Draft
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -1483,13 +1484,13 @@ function DraftDetailSession() {
               <Award className="w-4 h-4 flex-shrink-0" style={{ color: 'hsl(var(--gold))' }} />
               <span className="text-[11px] font-bold" style={{ color: 'hsl(var(--gold))' }}>Season Draft #{seasonEntry.week_number}</span>
             </div>
-          ) : isCommissioner && season && !isLiveDraft ? (
+          ) : inClubRoom && unassigned && (isCommissioner || isAppAdmin) && season?.status === 'regular_season' && !isLiveDraft ? (
             <button
               onClick={async () => {
                 setSeasonActionBusy(true);
                 try {
                   const num = await addDraftToSeason(season.id, draftId!);
-                  await recalculateSeasonStandings(season.id);
+                  reviewAccess.refresh();
                   toast.success(`Added as Season Draft #${num}`);
                   refetchSeasonEntries();
                 } catch (err: any) { toast.error(err.message); }

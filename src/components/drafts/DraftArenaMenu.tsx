@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   Archive, ArrowUpRight, Info, BarChart3, BookOpen, Bookmark, Home,
-  Menu, MonitorPlay, Palette, Plus, Radio, Swords, Trophy, LayoutGrid,
+  Menu, MonitorPlay, Palette, Plus, Radio, ShieldCheck, Swords, Trophy, LayoutGrid,
 } from 'lucide-react';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { openSeasonWelcome } from './seasonWelcomeBus';
-import { useCurrentSeason, formatSeasonChip } from '@/hooks/useDraftSeasons';
+import { useCurrentSeason, useIsCommissioner, formatSeasonChip } from '@/hooks/useDraftSeasons';
+import { useClub } from '@/contexts/ClubContext';
 import { getArenaFormat } from '@/lib/draft/arenaFormat';
 import { useFeatureFlag } from '@/hooks/useFeatureFlags';
 import { DraftArenaPaletteList } from './DraftArenaAppearance';
@@ -83,7 +84,9 @@ export function DraftArenaMenu() {
                 );
               })}
             </nav>
-            {format === 'classic' && <SeasonGuide onOpen={() => setOpen(false)} />}
+            <SeasonShortcuts showGuide={format === 'classic'} onOpen={() => setOpen(false)}
+              selectedSeason={params.seasonId ?? (location.pathname === '/drafts' ? search.get('season') || undefined : undefined)}
+              inOffice={location.pathname === '/drafts' && activeTab === 'commissioner'} />
             {inDraftRoom && params.draftId && (
               <div className="da-arena-room-shortcuts">
                 <p className="da-arena-eyebrow">THIS DRAFT</p>
@@ -121,13 +124,24 @@ export function DraftArenaMenu() {
   );
 }
 
-function SeasonGuide({ onOpen }: { onOpen: () => void }) {
-  const { season } = useCurrentSeason();
-  if (!season) return null;
+function SeasonShortcuts({ showGuide, selectedSeason, inOffice, onOpen }: {
+  showGuide: boolean; selectedSeason?: string; inOffice: boolean; onOpen: () => void;
+}) {
+  const { season, loading, error } = useCurrentSeason(selectedSeason);
+  const { club, isAppAdmin, isClubAdmin } = useClub();
+  const assigned = useIsCommissioner(season);
+  const canOpen = club && !loading && (season ? assigned || isAppAdmin : !error && !selectedSeason && isClubAdmin);
   const chip = formatSeasonChip(season);
-  return <button type="button" className="da-console-guide" onClick={() => { onOpen(); openSeasonWelcome(); }}>
+  const office = selectedSeason ? '/drafts?tab=commissioner&season=' + encodeURIComponent(selectedSeason) : '/drafts?tab=commissioner';
+  return <>
+    {canOpen && <Link to={office} onClick={onOpen} aria-current={inOffice ? 'page' : undefined}
+      className={cn('da-arena-drawer-link da-office-shortcut', inOffice && 'is-active')}>
+      <ShieldCheck aria-hidden="true" /><span><b>Commissioner office</b></span><ArrowUpRight className="da-arena-link-arrow" aria-hidden="true" />
+    </Link>}
+    {showGuide && season && !selectedSeason && <button type="button" className="da-console-guide" onClick={() => { onOpen(); openSeasonWelcome(); }}>
     <Info size={16} aria-hidden="true" />Season info{chip && <b>{chip}</b>}
-  </button>;
+    </button>}
+  </>;
 }
 
 function LiveHostShortcut({ onNavigate }: { onNavigate: () => void }) {

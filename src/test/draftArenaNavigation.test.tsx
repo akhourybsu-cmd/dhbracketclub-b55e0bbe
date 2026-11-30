@@ -5,14 +5,40 @@ import { DraftArenaAppearance, DraftArenaPaletteList } from '@/components/drafts
 import { DraftArenaMenu } from '@/components/drafts/DraftArenaMenu';
 import { DraftArenaHUD } from '@/components/drafts/DraftArenaHUD';
 
+const office = vi.hoisted(() => ({ assigned: false, isAppAdmin: false, isClubAdmin: false }));
+vi.mock('@/contexts/ClubContext', () => ({ useClub: () => ({ ...office, club: { id: 'club' } }) }));
 vi.mock('@/hooks/useDraftSeasons', () => ({
   useCurrentSeason: () => ({ season: { id: 'season-4', season_number: 4 } }),
+  useIsCommissioner: () => office.assigned,
   formatSeasonChip: () => 'S4',
 }));
 
-afterEach(() => { cleanup(); localStorage.clear(); });
+afterEach(() => { cleanup(); localStorage.clear(); Object.assign(office, { assigned: false, isAppAdmin: false, isClubAdmin: false }); });
 
 describe('Draft Arena navigation and display controls', () => {
+  it.each([
+    { assigned: true, isAppAdmin: false, isClubAdmin: false, visible: true },
+    { assigned: false, isAppAdmin: true, isClubAdmin: true, visible: true },
+    { assigned: false, isAppAdmin: false, isClubAdmin: true, visible: false },
+    { assigned: false, isAppAdmin: false, isClubAdmin: false, visible: false },
+  ])('offers the office according to the season assignment or app role ($assigned/$isAppAdmin/$isClubAdmin)', async role => {
+    Object.assign(office, role);
+    render(<MemoryRouter initialEntries={['/drafts/lineup']}><DraftArenaMenu /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Draft Arena menu' }));
+    const menu = await screen.findByRole('dialog', { name: 'Draft Arena menu' });
+    const link = within(menu).queryByRole('link', { name: 'Commissioner office' });
+    if (role.visible) expect(link).toHaveAttribute('href', '/drafts?tab=commissioner');
+    else expect(link).toBeNull();
+  });
+
+  it('links back to the office of the selected season', async () => {
+    office.assigned = true;
+    render(<MemoryRouter initialEntries={['/drafts?tab=commissioner&season=season-4&tool=disputes']}><DraftArenaMenu /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Draft Arena menu' }));
+    const link = await screen.findByRole('link', { name: 'Commissioner office' });
+    expect(link).toHaveAttribute('href', '/drafts?tab=commissioner&season=season-4');
+    expect(link).toHaveAttribute('aria-current', 'page');
+  });
   it('supports radio-group arrow keys, wrapping and one tab stop while saving the selected palette', () => {
     render(<DraftArenaPaletteList />);
     const bronze = screen.getByRole('radio', { name: 'Heritage Bronze' });

@@ -124,7 +124,7 @@ export default function CreateDraftPage() {
   const steps = dedicatedLive ? LIVE_STEPS : STEPS;
   const wantsLive = dedicatedLive || isLive;
   const liveUnavailable = liveFlagLoading || !liveEnabled;
-  const submitDisabled = loading || !topic.trim() || (step === steps.length - 1 && wantsLive && liveUnavailable);
+  const submitDisabled = loading || !topic.trim() || (step === steps.length - 1 && (!club?.id || (wantsLive && liveUnavailable)));
   const presentationChoices: [string, boolean, (value: boolean) => void][] = [
     ['Announce each pick on the big screen', announce, setAnnounce],
     ['Ticker tape of recent picks', ticker, setTicker],
@@ -154,7 +154,7 @@ export default function CreateDraftPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !topic.trim() || creating.current || (wantsLive && liveUnavailable)) return;
+    if (!user || !club?.id || !topic.trim() || creating.current || (wantsLive && liveUnavailable)) return;
 
     creating.current = true;
     setLoading(true);
@@ -164,6 +164,7 @@ export default function CreateDraftPage() {
         .from('competitions')
         .insert({
           type: 'draft',
+          club_id: club.id,
           title: topic.trim(),
           description: description.trim() || null,
           created_by: user.id,
@@ -178,6 +179,7 @@ export default function CreateDraftPage() {
         .from('drafts')
         .insert({
           competition_id: comp.id,
+          club_id: club.id,
           topic: topic.trim(),
           created_by: user.id,
           num_rounds: numRounds,
@@ -208,6 +210,7 @@ export default function CreateDraftPage() {
 
       // Add creator as first participant
       const { error: partErr } = await supabase.from('draft_participants').insert({
+        club_id: club.id,
         draft_id: draft.id,
         user_id: user.id,
         pick_order: 1,
@@ -216,6 +219,7 @@ export default function CreateDraftPage() {
 
       // Activity feed
       await supabase.from('activity_feed').insert({
+        club_id: club.id,
         actor_user_id: user.id,
         event_type: 'draft_created',
         target_type: 'draft',
@@ -519,6 +523,7 @@ export default function CreateDraftPage() {
                 </div>
                 <p className="da-live-create-note text-[11px] leading-snug text-muted-foreground">Create the room, invite your crew, then start when everyone is ready.</p>
               </>}
+              {!club?.id && <p className="da-live-create-status text-[11px] text-muted-foreground" role="status">Choose a club to create this draft.</p>}
               {wantsLive && liveUnavailable && <p className="da-live-create-status text-[11px] text-muted-foreground" role="status">{liveFlagLoading ? 'Checking LIVE access…' : 'Live hosting is not available for this account.'}</p>}
             </div>
           )}

@@ -1,3 +1,4 @@
+import { notifyDraftSeasonChanged } from './seasonUpdates';
 import { supabase } from '@/integrations/supabase/client';
 import { HYDRATE_TIMEOUT_MS, QUERY_TIMEOUT_MS, withTimeout } from '@/lib/asyncGuards';
 import type { DraftSeason, SeasonEntry, SeasonStanding, PlayoffMatch } from '@/hooks/useDraftSeasons';
@@ -103,6 +104,15 @@ export interface CommissionerReadiness {
 }
 export const COMMISSIONER_TIEBREAKERS = ['Season points', 'Wins', 'Podiums', 'Average finish (lower)', 'Average score'] as const;
 export const COMMISSIONER_LOAD_ERROR = 'The commissioner workspace could not be loaded. Try again.';
+export class CommissionerAccessError extends Error {
+  constructor() { super('Commissioner access is required for this season.'); }
+}
+
+function isAccessFailure(error: unknown): boolean {
+  return !!error && typeof error === 'object' && 'code' in error &&
+    ['42501', 'PGRST301', 'PGRST303'].includes(String(error.code));
+}
+
 export const COMMISSIONER_MUTATION_ERROR = 'The change could not be saved. Refresh the workspace and try again.';
 const SAFE_BUSINESS_ERRORS = new Set([
   'Season report data needs review', 'Invalid preset configuration', 'Invalid draft mode', 'Invalid live settings',
@@ -113,7 +123,7 @@ const SAFE_BUSINESS_ERRORS = new Set([
   'Season participant required', 'Active adjustment unavailable', 'Regular season is locked', 'Unassigned regular draft required',
   'Season draft slots are full', 'Season draft unavailable', 'Season rules are locked', 'Unsupported season setting',
   'Invalid season settings', 'Club member required', 'Pending season dispute unavailable', 'Recipient unavailable',
-  'Topic is no longer waiting for this player', 'Draft is not waiting for a pick', 'That player is no longer on the clock',
+  'The draft is paused. Resume before sending a pick reminder', 'Topic is no longer waiting for this player', 'Draft is not waiting for a pick', 'That player is no longer on the clock',
   'Scheduled season recipient unavailable', 'Unsupported reminder', 'A reminder was already sent recently. Try again later',
   'Unsupported commissioner action', 'Unsupported commissioner payload',
 ]);
@@ -174,11 +184,12 @@ export async function mutateCommissioner(
       p_season_id: seasonId, p_action: action, p_payload: payload, p_reason: reason.trim(), p_request_id: requestId,
     }), 'commissioner change');
     if (!data || typeof data !== 'object' || !('ok' in data) || data.ok !== true || !('audit_id' in data)) throw new Error(COMMISSIONER_MUTATION_ERROR);
+    if (action === 'transfer_commissioner') notifyDraftSeasonChanged();
     return data as CommissionerMutationResult;
   } catch (error) {
     const code = typeof error === 'object' && error && 'code' in error ? error.code : '';
     if (code === '40001') throw new Error('This record changed on another device. Refresh and try again.');
-    if (code === '42501') throw new Error('Commissioner access is required for this season.');
+    if (isAccessFailure(error)) throw new CommissionerAccessError();
     if (code === 'P0001' && error && typeof error === 'object' && 'message' in error && typeof error.message === 'string' && SAFE_BUSINESS_ERRORS.has(error.message)) throw new Error(`${error.message}.`);
     throw new Error(COMMISSIONER_MUTATION_ERROR);
   }
@@ -236,7 +247,10 @@ export async function fetchCommissionerWorkspace(clubId: string, seasonId: strin
     };
   };
   try { return await withTimeout(hydrate(), HYDRATE_TIMEOUT_MS, 'commissioner workspace'); }
-  catch { throw new Error(COMMISSIONER_LOAD_ERROR); }
+  catch (error) {
+    if (isAccessFailure(error)) throw new CommissionerAccessError();
+    throw new Error(COMMISSIONER_LOAD_ERROR);
+  }
 }
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
@@ -332,7 +346,8 @@ function reportVerified(data: CommissionerWorkspaceData, draftId: string): boole
 }
 function actualPicker(data: CommissionerWorkspaceData, draft: CommissionerDraft): string | null {
   const participants = data.participants.filter(row => row.draft_id === draft.id);
-  const consumed = data.picks.filter(row => row.draft_id === draft.id).length + data.skips.filter(row => row.draft_id === draft.id).length;
+  if (!participants.length) return null;
+  const consumed = data.picks.filter(row => row.draft_id === draft.id).length + (draft.is_live ? data.skips.filter(row => row.draft_id === draft.id).length : 0);
   return getDerivedDraftTurn(draft, participants, consumed).current_pick_user_id;
 }
 
@@ -388,19 +403,27 @@ export function deriveCommissionerParticipation(data: CommissionerWorkspaceData)
   }).sort((a, b) => b.completed - a.completed || b.joined - a.joined || a.displayName.localeCompare(b.displayName));
 }
 
-/** Mirrors the current playoff transition conditions; report/dispute totals remain visible audit cues. */
+/** Mirror the report and membership gates used when the server locks playoff seeds. */
 export function deriveCommissionerReadiness(data: CommissionerWorkspaceData): CommissionerReadiness {
   const regular = new Set(data.entries.filter(entry => !entry.is_playoff).map(entry => entry.draft_id));
-  const completed = data.drafts.filter(draft => regular.has(draft.id) && draft.status === 'complete');
-  const targetDrafts = data.season.regular_season_drafts || data.season.regular_season_weeks || 12;
+  const rooms = data.drafts.filter(draft => regular.has(draft.id));
+  const completed = rooms.filter(draft => draft.status === 'complete');
+  const verifiedReports = completed.filter(draft => reportVerified(data, draft.id)).length;
+  const reportedRooms = new Set(data.results.map(result => result.draft_id));
+  const unfinishedReports = completed.length - verifiedReports
+    + rooms.filter(room => room.status !== 'complete' && reportedRooms.has(room.id)).length;
+  const members = new Set(data.members.map(member => member.user_id));
+  const qualifiers = data.standings.filter(standing => members.has(standing.user_id)).length;
+  const targetDrafts = data.season.regular_season_drafts ?? data.season.regular_season_weeks ?? 12;
   const remainingDrafts = Math.max(0, targetDrafts - completed.length);
   const blockers: string[] = [];
   if (data.season.status !== 'regular_season') blockers.push(data.season.status === 'playoffs' ? 'Playoffs already started.' : 'The season is not in regular play.');
   if (remainingDrafts > 0) blockers.push(`Finish ${remainingDrafts} more regular-season ${remainingDrafts === 1 ? 'draft' : 'drafts'}.`);
-  if (data.standings.length < 2) blockers.push('At least two ranked players are needed.');
+  if (unfinishedReports > 0) blockers.push(`Waiting for ${unfinishedReports} regular-season ${unfinishedReports === 1 ? 'report' : 'reports'} to finish grading.`);
+  if (qualifiers < 2) blockers.push('At least two current club members must qualify in the standings.');
   return {
     regularDrafts: regular.size, targetDrafts, completedDrafts: completed.length,
-    verifiedReports: completed.filter(draft => reportVerified(data, draft.id)).length,
+    verifiedReports,
     pendingDisputes: data.disputes.filter(dispute => dispute.status === 'pending').length,
     remainingDrafts, readyForPlayoffs: blockers.length === 0, blockers,
     rosterSize: new Set(data.participants.filter(row => regular.has(row.draft_id)).map(row => row.user_id)).size,

@@ -15,7 +15,7 @@ export function CommissionerPoints({ data, points, busy, initialDraftId, review 
   review: (intent: CommissionerReviewIntent) => void;
 }) {
   const [mode, setMode] = useState<'explorer' | 'adjustments' | 'entries'>(initialDraftId ? 'entries' : 'explorer');
-  const [selected, setSelected] = useState(points[0]?.userId ?? '');
+  const [selected, setSelected] = useState('');
   const [delta, setDelta] = useState('');
   const [reason, setReason] = useState('');
   const [draftId, setDraftId] = useState(initialDraftId ?? '');
@@ -23,6 +23,12 @@ export function CommissionerPoints({ data, points, busy, initialDraftId, review 
   const player = points.find(row => row.userId === selected) ?? points[0];
   const readOnly = data.season.status === 'complete' || Boolean(data.season.archived_at);
   const regular = data.entries.filter(entry => !entry.is_playoff).map(entry => ({ entry, draft: data.drafts.find(draft => draft.id === entry.draft_id) })).filter(row => row.draft);
+  const memberIds = new Set(data.members.map(member => member.user_id));
+  const regularIds = new Set(regular.map(row => row.entry.draft_id));
+  const eligibleIds = new Set(data.participants.filter(row => memberIds.has(row.user_id) && regularIds.has(row.draft_id)).map(row => row.user_id));
+  const eligiblePlayers = points.filter(row => eligibleIds.has(row.userId));
+  const adjustmentPlayer = eligiblePlayers.find(row => row.userId === selected);
+  const entriesLocked = readOnly || data.season.status !== 'regular_season';
   const validDelta = Number.isInteger(Number(delta)) && Number(delta) !== 0 && Math.abs(Number(delta)) <= 100;
   const validReason = reason.trim().length >= 3;
   const validRemoval = regular.some(row => row.draft!.id === draftId);
@@ -30,7 +36,8 @@ export function CommissionerPoints({ data, points, busy, initialDraftId, review 
   const name = (userId: string) => data.profiles.find(profile => profile.id === userId)?.display_name ?? 'Season member';
 
   function adjustmentPreview() {
-    if (!player || !validDelta || !validReason) return;
+    const player = adjustmentPlayer;
+    if (!player || readOnly || busy || !validDelta || !validReason) return;
     const impact = previewPointAdjustment(data, player.userId, Number(delta));
     if (!impact) return;
     review({ title: 'Point adjustment', description: 'Adds a signed season-points ledger entry. Original draft ratings and DH awards stay intact. The server recalculates the season projection.', confirmLabel: 'Confirm adjustment', action: 'add_adjustment', payload: { user_id: player.userId, delta: Number(delta) }, reason, impact: [impact], detail: <p>{player.displayName} · {Number(delta) > 0 ? '+' : ''}{Number(delta)} season points{player.draftsPlayed === 0 ? '. The ledger applies once this player has a counted result.' : ''}</p> });
@@ -55,11 +62,11 @@ export function CommissionerPoints({ data, points, busy, initialDraftId, review 
       <div className="da-commissioner-section-heading"><div><h3>Commissioner ledger</h3><p>Reasoned season rulings. Every addition and revocation is recorded.</p></div><PlusCircle size={22} aria-hidden="true" /></div>
       {readOnly && <p className="da-commissioner-warning">This archived season is read-only for manual adjustments.</p>}
       <div className="da-commissioner-card">
-        <label className="da-commissioner-field">Points member<select value={player?.userId ?? ''} disabled={readOnly || busy || !points.length} onChange={event => setSelected(event.target.value)}>{!points.length && <option value="">No season players yet</option>}{points.map(row => <option key={row.userId} value={row.userId}>{row.displayName}</option>)}</select></label>
+        <label className="da-commissioner-field">Points member<select value={adjustmentPlayer?.userId ?? ''} disabled={readOnly || busy || !eligiblePlayers.length} onChange={event => setSelected(event.target.value)}><option value="">{eligiblePlayers.length ? 'Choose a season player' : 'No eligible season players'}</option>{eligiblePlayers.map(row => <option key={row.userId} value={row.userId}>{row.displayName}</option>)}</select></label>
         <label className="da-commissioner-field">Point change<Input type="number" inputMode="numeric" min={-100} max={100} step={1} value={delta} disabled={readOnly || busy} placeholder="e.g. 3 or -2" onChange={event => setDelta(event.target.value)} /></label>
         <p className="da-commissioner-hint">Whole points from −100 to +100, excluding zero. Signed totals can go below zero.</p>
         <label className="da-commissioner-field">Adjustment reason<Textarea rows={2} maxLength={1000} value={reason} disabled={readOnly || busy} onChange={event => setReason(event.target.value)} placeholder="Explain the ruling" /></label>
-        <Button disabled={readOnly || busy || !player || !validDelta || !validReason} onClick={adjustmentPreview}>Preview adjustment</Button>
+        <Button disabled={readOnly || busy || !adjustmentPlayer || !validDelta || !validReason} onClick={adjustmentPreview}>Preview adjustment</Button>
       </div>
       <h4>Saved adjustments</h4>
       {data.adjustments.length === 0 && <p className="da-commissioner-empty">No manual point adjustments.</p>}
@@ -69,10 +76,10 @@ export function CommissionerPoints({ data, points, busy, initialDraftId, review 
       <div className="da-commissioner-section-heading"><div><h3>Season membership</h3><p>Review the best-of and seed impact before removing a regular draft.</p></div><MinusCircle size={22} aria-hidden="true" /></div>
       <div className="da-commissioner-rule"><b>Removal keeps the draft and its report.</b><p>Only its season membership is removed. Dropped best-of results may move into counted slots. Players without a remaining eligible result leave regular-season standings; their ledger stays in history.</p></div>
       <div className="da-commissioner-card">
-        <label className="da-commissioner-field">Draft to remove<select value={draftId} disabled={busy || data.season.status !== 'regular_season'} onChange={event => setDraftId(event.target.value)}><option value="">Choose a regular draft</option>{regular.map(({ entry, draft }) => <option key={entry.id} value={draft!.id}>Draft {entry.week_number} · {draft!.topic}</option>)}</select></label>
-        <label className="da-commissioner-field">Removal reason<Textarea value={removalReason} disabled={busy || data.season.status !== 'regular_season'} rows={2} maxLength={1000} onChange={event => setRemovalReason(event.target.value)} /></label>
-        {data.season.status !== 'regular_season' && <p className="da-commissioner-warning">Regular-season membership is locked after playoffs start.</p>}
-        <Button variant="outline" disabled={busy || data.season.status !== 'regular_season' || !validRemoval || removalReason.trim().length < 3} onClick={() => review({ title: 'Remove draft from season', description: 'Removes only the regular-season entry. The draft, picks, ratings and DH awards remain saved. The server rebuilds the season projection.', confirmLabel: 'Confirm removal', action: 'remove_draft', payload: { draft_id: draftId }, reason: removalReason, impact: previewSeasonRemoval(data, draftId), detail: <p>{data.drafts.find(draft => draft.id === draftId)?.topic}</p> })}>Review removal</Button>
+        <label className="da-commissioner-field">Draft to remove<select value={draftId} disabled={busy || entriesLocked} onChange={event => setDraftId(event.target.value)}><option value="">Choose a regular draft</option>{regular.map(({ entry, draft }) => <option key={entry.id} value={draft!.id}>Draft {entry.week_number} · {draft!.topic}</option>)}</select></label>
+        <label className="da-commissioner-field">Removal reason<Textarea value={removalReason} disabled={busy || entriesLocked} rows={2} maxLength={1000} onChange={event => setRemovalReason(event.target.value)} /></label>
+        {entriesLocked && <p className="da-commissioner-warning">Regular-season membership is locked after playoffs start.</p>}
+        <Button variant="outline" disabled={busy || entriesLocked || !validRemoval || removalReason.trim().length < 3} onClick={() => review({ title: 'Remove draft from season', description: 'Removes only the regular-season entry. The draft, picks, ratings and DH awards remain saved. The server rebuilds the season projection.', confirmLabel: 'Confirm removal', action: 'remove_draft', payload: { draft_id: draftId }, reason: removalReason, impact: previewSeasonRemoval(data, draftId), detail: <p>{data.drafts.find(draft => draft.id === draftId)?.topic}</p> })}>Review removal</Button>
       </div>
     </>}
   </section>;

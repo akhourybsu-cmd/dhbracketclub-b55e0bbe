@@ -171,47 +171,20 @@ export function useLiveDraftHost({ draftId, draft, participants, consumedSlots, 
     if (consumedSlots >= totalSlots) return;
 
     const slot = consumedSlots;
-    const round = Math.floor(slot / sorted.length) + 1;
     const picker = sorted[slotToParticipantIndex(slot, sorted.length)];
     if (!picker) return;
 
     setBusy(true);
     try {
-      const { error } = await (supabase as any).from('draft_skips').insert({
-        draft_id: draftId,
-        user_id: picker.user_id,
-        pick_number: slot + 1,
-        round,
+      const { error } = await supabase.rpc('draft_live_pass_pick', {
+        p_draft_id: draftId, p_pick_number: slot + 1, p_picker_id: picker.user_id,
       });
-      if (error) throw error;
-
-      const nextSlot = slot + 1;
-      if (nextSlot >= totalSlots) {
-        await supabase.from('drafts').update({ status: 'complete', pick_deadline_at: null, clock_paused_at: null }).eq('id', draftId);
-      } else {
-        const next = sorted[slotToParticipantIndex(nextSlot, sorted.length)];
-        const now = serverNow();
-        await supabase
-          .from('drafts')
-          .update({
-            current_pick_number: nextSlot + 1,
-            current_round: Math.floor(nextSlot / sorted.length) + 1,
-            current_pick_user_id: next?.user_id ?? null,
-            ...(settings.autoStartClock
-              ? {
-                  clock_started_at: new Date(now).toISOString(),
-                  pick_deadline_at: new Date(now + settings.pickSeconds * 1000).toISOString(),
-                  clock_paused_at: null,
-                }
-              : { pick_deadline_at: null, clock_paused_at: null }),
-          } as any)
-          .eq('id', draftId);
-      }
+      if (error) throw new Error(error.message);
       onChange?.();
     } finally {
       setBusy(false);
     }
-  }, [consumedSlots, draft?.num_rounds, draftId, onChange, participants, settings.autoStartClock, settings.pickSeconds]);
+  }, [consumedSlots, draft?.num_rounds, draftId, onChange, participants]);
 
   return {
     settings,

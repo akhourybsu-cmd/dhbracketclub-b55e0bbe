@@ -8,6 +8,10 @@ const backend = vi.hoisted(() => ({
   rpc: vi.fn(),
   failRead: false,
 }));
+vi.mock('@/lib/draft/seasonUpdates', () => ({ subscribeToDraftSeasons: (_user: string, _club: string, refresh: () => void) => {
+  window.addEventListener('focus', refresh);
+  return () => window.removeEventListener('focus', refresh);
+} }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: backend.userId } }) }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {
   rpc: (...args: unknown[]) => backend.rpc(...args),
@@ -82,4 +86,14 @@ describe('Draft review scope', () => {
     await act(async () => resolveOld({ data: true, error: null }));
     expect(result.current.allowed).toBe(false);
   });
+  it('reevaluates the actual linked season after a handoff on another device', async () => {
+    const { result } = renderHook(() => useDraftReviewAccess('old-draft', 'club-a'));
+    await waitFor(() => expect(result.current.allowed).toBe(true));
+    backend.rpc.mockResolvedValue({ data: false, error: null });
+    act(() => { window.dispatchEvent(new Event('focus')); });
+    await waitFor(() => expect(result.current.resolved).toBe(true));
+    expect(result.current.allowed).toBe(false);
+    expect(result.current.seasonId).toBe('archived-season');
+  });
+
 });

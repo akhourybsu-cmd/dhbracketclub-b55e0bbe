@@ -1,5 +1,7 @@
 // Isolated PostgreSQL integration checks. Uses no Supabase connection or credentials.
 // Run: node scripts/test-draft-commissioner-db.mjs
+import { checkReminderSnapshot } from './fixtures/draft-reminder-db.mjs';
+import { runDraftPlayoffAdvanceChecks } from './fixtures/draft-playoff-advance-db.mjs';
 import { PGlite } from '@electric-sql/pglite';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -45,7 +47,7 @@ await db.exec(`
     select club_id from public.club_members where user_id=auth.uid() limit 1
   $$;
   create function public.is_app_admin(p_user uuid) returns boolean language sql stable security definer set search_path=public as $$
-    select exists(select 1 from public.user_roles where user_id=p_user and role in ('admin','owner'))
+    select exists(select 1 from public.user_roles where user_id=p_user and role='admin')
   $$;
   create function public.is_platform_owner(p_user uuid) returns boolean language sql stable security definer set search_path=public as $$
     select exists(select 1 from public.user_roles where user_id=p_user and role='owner')
@@ -150,6 +152,7 @@ await db.exec(`
     status text not null default 'pending', resolution text, commissioner_rationale text,
     resolved_at timestamptz, resolved_by uuid, created_at timestamptz not null default now()
   );
+  create table public.notification_preferences(user_id uuid primary key references auth.users(id), drafts boolean not null default true);
   create table public.notifications(
     id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id),
     club_id uuid references public.clubs(id), type text not null, title text not null, body text, url text,
@@ -256,6 +259,8 @@ await insert('draft_picks', { id:id(1500),club_id:id(10),draft_id:id(214),user_i
 
 const migration = await readFile(new URL('../supabase/migrations/20261031120000_draft_commissioner_workspace.sql',import.meta.url),'utf8');
 await db.exec(migration);
+await db.exec(await readFile(new URL('../supabase/migrations/20261202101000_draft_commissioner_handoff.sql',import.meta.url),'utf8'));
+await db.exec(await readFile(new URL('../supabase/migrations/20261202103000_draft_playoff_operations.sql',import.meta.url),'utf8'));
 let request = 8000;
 const workspace = (season=100) => rpc('draft_commissioner_workspace',[id(season)]);
 const manage = (season=100) => rpc('draft_commissioner_can_manage',[id(season)]);
@@ -275,6 +280,10 @@ const defaultSettings = {pickSeconds:90,timeoutBehavior:'alert',sound:true,ticke
 const planPayload = (extra={}) => ({topic:'Planned draft night',notes:'Club gathering',ai_context:'Any medium',num_rounds:5,is_live:false,live_settings:defaultSettings,
   scheduled_at:new Date(Date.now()+86400000).toISOString(),due_at:new Date(Date.now()+172800000).toISOString(),status:'planned',...extra});
 await actor(1);
+
+await check('club-wide reminder honors the current role, every open room and the real turn', async () => {
+  await checkReminderSnapshot({db, asOwner, actor, id, rpc, insert});
+});
 
 await check('migration preserves existing restrictive privacy policies and exposes an empty operations workspace',async()=>{
   const policies = await asOwner(() => rows("select tablename,permissive from pg_policies where policyname='dh_private_visibility' and tablename in ('draft_seasons','draft_season_entries','draft_season_standings','draft_pick_disputes') order by tablename"));
@@ -553,6 +562,14 @@ await check('season rule edits recalculate only the season projection and reject
   assert.deepEqual(await sourceResults(),originalResults);
 });
 
+await check('a paused room rejects a stale pick reminder and rolls back notification delivery',async()=>{
+  await asOwner(()=>db.query('update public.drafts set clock_paused_at=now() where id=$1',[id(214)]));
+  const before=await asOwner(()=>rows('select id from public.notifications order by id'));
+  await assert.rejects(()=>mutate('send_reminder',{kind:'pick',target_user_id:id(2),draft_id:id(214)},'Take your turn'),/draft is paused/);
+  assert.deepEqual(await asOwner(()=>rows('select id from public.notifications order by id')),before);
+  await asOwner(()=>db.query('update public.drafts set clock_paused_at=null where id=$1',[id(214)]));
+});
+
 await check('reminders create an actual private inbox record and enforce a cooldown',async()=>{
   const sent=await mutate('send_reminder',{kind:'pick',target_user_id:id(2),draft_id:id(214)},'Waiting on your selection');
   assert.ok(sent.record.notification_id);
@@ -786,5 +803,93 @@ await check('commissioner transfer changes authority atomically and remains audi
   await actor(3); assert.equal(await manage(),true);
 });
 
+await check('assignment delivers one deep link to the new commissioner and respects muted drafts', async()=>{
+  await actor(2);
+  const notices = () => rows("select user_id,url,actor_user_id from public.notifications where title='You’re the Draft Arena commissioner' order by created_at");
+  assert.deepEqual(await notices(), [{user_id:id(2),url:'/drafts?tab=commissioner&season='+id(100),actor_user_id:id(1)}]);
+  await mutate('transfer_commissioner',{user_id:id(2)},'Keep current commissioner');
+  assert.equal((await notices()).length,1);
+  await asOwner(()=>insert('notification_preferences',{user_id:id(5),drafts:false}));
+  await mutate('transfer_commissioner',{user_id:id(5)},'Change commissioner');
+  await denied(workspace); await actor(5);
+  assert.equal(await manage(),true); assert.deepEqual(await notices(),[]);
+  await actor(3);
+  await assert.rejects(()=>insert('draft_seasons',{id:id(9000),name:'Duplicate season',club_id:id(10),commissioner_user_id:id(9)}),/already running/);
+  await asOwner(()=>db.query("update public.draft_seasons set status='complete' where club_id=$1",[id(10)]));
+  await insert('draft_seasons',{id:id(9000),name:'New season',club_id:id(10),commissioner_user_id:id(9)});
+  await actor(9);
+  assert.deepEqual(await notices(),[{user_id:id(9),url:'/drafts?tab=commissioner&season='+id(9000),actor_user_id:id(3)}]);
+});
+await check('only the latest commissioner or club administrators can roll over a completed season',async()=>{
+  await asOwner(()=>db.query("update public.draft_seasons set status='complete',starts_at=now()+interval '1 day' where id=$1",[id(9000)]));
+  await actor(1); await denied(()=>insert('draft_seasons',{club_id:id(10),commissioner_user_id:id(1),name:'Unauthorized rollover'}));
+  await actor(3); assert.equal(await rpc('draft_commissioner_can_create',[id(10)]),true);
+  await actor(9); assert.equal(await rpc('draft_commissioner_can_create',[id(10)]),true);
+  await insert('draft_seasons',{id:id(9004),club_id:id(10),starts_at:new Date(Date.now()+172800000).toISOString(),commissioner_user_id:id(9),name:'Authorized rollover'});
+  await assert.rejects(()=>insert('draft_seasons',{club_id:id(10),commissioner_user_id:id(9),name:'Second open season'}),/already running/);
+});
+await check('Live commissioner passes follow the attached season, current club office, snake order and actual open slot', async()=>{
+  const standalone=9001,linked=9002,foreign=9003;
+  await asOwner(async()=>{
+    for(const n of [standalone,linked,foreign]) {
+      const club=n===foreign?11:10;
+      await insert('drafts',{id:id(n),club_id:id(club),created_by:id(n===foreign?4:20),topic:'Live board',is_live:true,
+        status:'in_progress',num_rounds:2,live_settings:{pickSeconds:45,autoStartClock:n===standalone}});
+      if(n===foreign) continue;
+      for(const [index,u] of [2,5].entries()) await insert('draft_participants',{club_id:id(club),draft_id:id(n),user_id:id(u),pick_order:index+1});
+    }
+    await insert('draft_season_entries',{season_id:id(102),club_id:id(10),draft_id:id(linked),week_number:1});
+  });
+  const pass=(d,slot,user)=>rpc('draft_live_pass_pick',[id(d),slot,id(user)]);
+  for(const user of [0,1,2,4,5,6]) {
+    await actor(user); await denied(()=>pass(standalone,1,2));
+  }
+  await actor(9); await denied(()=>pass(foreign,1,2)); await denied(()=>pass(linked,1,2));
+  await assert.rejects(()=>pass(standalone,1,5),e=>e.code==='40001');
+  await assert.rejects(()=>pass(standalone,2,5),e=>e.code==='40001');
+  assert.deepEqual(await pass(standalone,1,2),{ok:true});
+  assert.deepEqual(await pass(standalone,1,2),{ok:true});
+  const state = async d => (await rows('select status,current_pick_number,current_round,current_pick_user_id,pick_deadline_at-clock_started_at as duration from public.drafts where id=$1',[id(d)]))[0];
+  const second=await state(standalone);
+  assert.equal(second.current_pick_number,2); assert.equal(second.current_pick_user_id,id(5)); assert.equal(second.duration,'00:00:45');
+  assert.equal((await rows('select id from public.draft_skips where draft_id=$1',[id(standalone)])).length,1);
+  const recordPick=slot=>asOwner(()=>insert('draft_picks',{club_id:id(10),draft_id:id(standalone),user_id:id(5),pick_text:'Slot claim',pick_number:slot,round:1}));
+  await assert.rejects(()=>recordPick(1),e=>e.code==='40001');
+  await recordPick(2); await assert.rejects(()=>pass(standalone,2,5),e=>e.code==='40001');
+  await pass(standalone,3,5);
+  assert.equal((await state(standalone)).current_pick_user_id,id(2));
+  await pass(standalone,4,2); assert.deepEqual(await pass(standalone,4,2),{ok:true});
+  assert.equal((await state(standalone)).status,'complete'); assert.equal((await state(standalone)).current_pick_user_id,null);
+  await actor(1); await pass(linked,1,2); assert.equal((await state(linked)).duration,null);
+  await actor(20); await pass(linked,2,5); // The creator can still host.
+  await actor(3); await pass(linked,3,5); // A same-club app admin retains their existing controls.
+  await actor(9); await denied(()=>pass(214,1,2)); // Classic rooms have no pass endpoint.
+});
+await check('playoff topics create one same-club three-round room atomically and only for the selected player',async()=>{
+  await asOwner(async()=>{
+    await insert('draft_seasons',{id:id(9020),club_id:id(11),commissioner_user_id:id(6),name:'Second club playoffs',status:'playoffs'});
+    await insert('draft_playoff_matches',{id:id(9021),season_id:id(9020),club_id:id(11),round:'final',user_a:id(4),user_b:id(6),topic_picker_user_id:id(4)});
+  });
+  const open=(text)=>rpc('draft_open_playoff_match',[id(9021),text]);
+  for(const user of [0,1,6]) {await actor(user);await denied(()=>open('Opening topic'));}
+  await actor(4);
+  await assert.rejects(()=>open('x'),/at least 3/);
+  await asOwner(()=>db.exec(`create function public.test_reject_playoff_room() returns trigger language plpgsql as $$ begin raise exception 'Simulated link failure'; end $$;
+    create trigger test_reject_playoff_room before update on public.draft_playoff_matches for each row execute function public.test_reject_playoff_room()`));
+  await assert.rejects(()=>open('Atomic room'),/Simulated link failure/);
+  assert.equal((await rows("select id from competitions where title='Atomic room'")).length,0);
+  await asOwner(()=>db.exec('drop trigger test_reject_playoff_room on public.draft_playoff_matches; drop function public.test_reject_playoff_room()'));
+  const created=await open('Season ten championship');
+  assert.equal(created.ok,true);
+  assert.deepEqual(await open('Retried after disconnect'),created);
+  const [d]=await rows('select club_id,competition_id,created_by,num_rounds,status from drafts where id=$1',[created.draft_id]);
+  assert.equal(d.club_id,id(11)); assert.equal(d.created_by,id(4)); assert.equal(d.num_rounds,3); assert.equal(d.status,'setup');
+  assert.equal((await rows('select club_id from competitions where id=$1',[d.competition_id]))[0].club_id,id(11));
+  const seats=await rows('select user_id,club_id,pick_order from draft_participants where draft_id=$1 order by pick_order',[created.draft_id]);
+  assert.deepEqual(seats.map(p=>p.pick_order),[1,2]); assert.ok(seats.every(p=>p.club_id===id(11))); assert.deepEqual(seats.map(p=>p.user_id).sort(),[id(4),id(6)]);
+  assert.deepEqual(await rows('select club_id,season_id,is_playoff from draft_season_entries where draft_id=$1',[created.draft_id]),[{club_id:id(11),season_id:id(9020),is_playoff:true}]);
+  await actor(1); await denied(()=>open('Wrong club'));
+});
+await runDraftPlayoffAdvanceChecks({ db, check, actor, id, rows, insert, rpc, asOwner, denied });
 await db.close();
 console.log(`${checks} commissioner database integration checks passed.`);

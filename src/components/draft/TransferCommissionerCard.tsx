@@ -1,195 +1,54 @@
-// Transfer Commissioner card — lives in the Draft Arena Commissioner tab.
-//
-// The Draft Arena has exactly one commissioner per season. This card lets
-// the current commissioner (or a global app admin) hand the role off to
-// another member of the club. Backed by draft_seasons.commissioner_user_id
-// through the audited, season-scoped commissioner mutation RPC.
-
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Crown, Shield, ArrowRightLeft, Loader2 } from 'lucide-react';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/contexts/AuthContext';
-import { useClub } from '@/contexts/ClubContext';
-import { setSeasonCommissioner, type DraftSeason } from '@/hooks/useDraftSeasons';
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
-} from '@/components/ui/dialog';
+import { useState } from 'react';
+import { Crown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { toast } from 'sonner';
-
-interface MemberRow {
-  user_id: string;
-  display_name: string | null;
-  avatar_url: string | null;
-}
+import { useAuth } from '@/contexts/AuthContext';
+import { formatSeasonTitle } from '@/hooks/useDraftSeasons';
+import type { CommissionerWorkspaceData } from '@/lib/draft/commissioner';
+import type { CommissionerReviewIntent } from './commissioner/CommissionerReview';
 
 interface Props {
-  season: DraftSeason;
-  isAppAdmin: boolean;
-  onTransferred?: () => void;
+  data: CommissionerWorkspaceData;
+  review: (intent: CommissionerReviewIntent) => void;
+  busy: boolean;
 }
 
-export function TransferCommissionerCard({ season, isAppAdmin, onTransferred }: Props) {
+export function TransferCommissionerCard({ data, review, busy }: Props) {
   const { user } = useAuth();
-  const { club } = useClub();
-  const [members, setMembers] = useState<MemberRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedId, setSelectedId] = useState<string>('');
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [selection, setSelection] = useState<{ season: string; member: string } | null>(null);
+  const season = data.season;
+  const current = data.profiles.find(person => person.id === season.commissioner_user_id);
+  const members = new Set(data.members.map(member => member.user_id));
+  const candidates = data.profiles.filter(person => members.has(person.id) && person.id !== season.commissioner_user_id)
+    .sort((a, b) => a.display_name.localeCompare(b.display_name));
+  const selected = candidates.find(person => selection?.season === season.id && selection.member === person.id);
+  const title = formatSeasonTitle(season);
+  function reviewTransfer() {
+    if (!selected || busy) return;
+    review({
+      title: 'Transfer commissioner',
+      description: `${selected.display_name} will manage ${title}, including its standings, playoffs and pick disputes.`,
+      action: 'transfer_commissioner',
+      payload: { user_id: selected.id },
+      reason: `Hand over ${title} to ${selected.display_name}.`,
+      confirmLabel: 'Confirm transfer',
+      detail: <div className="da-commissioner-rule">
+        <b>{current?.display_name ?? 'Unassigned'} → {selected.display_name}</b>
+        {user?.id === season.commissioner_user_id && <p>Your commissioner assignment ends when you confirm.</p>}
+      </div>,
+    });
+  }
 
-  const isCurrentCommissioner = !!(user && season.commissioner_user_id === user.id);
-  const canTransfer = isCurrentCommissioner || isAppAdmin;
-
-  useEffect(() => {
-    if (!club?.id) return;
-    let cancelled = false;
-    (async () => {
-      setLoading(true);
-      const { data: rows } = await (supabase as any)
-        .from('club_members')
-        .select('user_id')
-        .eq('club_id', club.id);
-      const ids = ((rows as any[]) ?? []).map((r) => r.user_id);
-      if (!ids.length) { if (!cancelled) { setMembers([]); setLoading(false); } return; }
-      const { data: profs } = await (supabase as any)
-        .from('profiles')
-        .select('id, display_name, avatar_url')
-        .in('id', ids);
-      const byId = new Map(((profs as any[]) ?? []).map((p) => [p.id, p]));
-      const merged: MemberRow[] = ids.map((id) => ({
-        user_id: id,
-        display_name: byId.get(id)?.display_name ?? null,
-        avatar_url: byId.get(id)?.avatar_url ?? null,
-      })).sort((a, b) => (a.display_name ?? '').localeCompare(b.display_name ?? ''));
-      if (!cancelled) { setMembers(merged); setLoading(false); }
-    })();
-    return () => { cancelled = true; };
-  }, [club?.id]);
-
-  const currentCommissioner = useMemo(
-    () => members.find((m) => m.user_id === season.commissioner_user_id) ?? null,
-    [members, season.commissioner_user_id],
-  );
-  const selectedMember = useMemo(
-    () => members.find((m) => m.user_id === selectedId) ?? null,
-    [members, selectedId],
-  );
-
-  // Eligible transferees = everyone in the club except the current commissioner
-  const candidates = useMemo(
-    () => members.filter((m) => m.user_id !== season.commissioner_user_id),
-    [members, season.commissioner_user_id],
-  );
-
-  const handleConfirm = useCallback(async () => {
-    if (!selectedId) return;
-    setBusy(true);
-    try {
-      await setSeasonCommissioner(season.id, selectedId);
-      toast.success(`Commissioner transferred to ${selectedMember?.display_name ?? 'member'}`);
-      setConfirmOpen(false);
-      setSelectedId('');
-      onTransferred?.();
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to transfer commissioner');
-    } finally {
-      setBusy(false);
-    }
-  }, [selectedId, season.id, selectedMember, onTransferred]);
-
-  return (
-    <div
-      className="da-glass p-4 space-y-3"
-      style={{ borderColor: 'hsl(var(--gold) / 0.2)' }}
-    >
-      <div className="flex items-center gap-2">
-        <div
-          className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
-          style={{ background: 'hsl(var(--gold) / 0.15)', border: '1px solid hsl(var(--gold) / 0.3)' }}
-        >
-          <Crown className="w-3.5 h-3.5" style={{ color: 'hsl(var(--gold))' }} />
-        </div>
-        <div className="min-w-0">
-          <p className="text-[12px] font-extrabold">Commissioner</p>
-          <p className="text-[10px] text-muted-foreground/70 truncate">
-            {currentCommissioner?.display_name ?? (season.commissioner_user_id ? 'Member' : 'Unassigned')}
-            {isCurrentCommissioner && ' · you'}
-          </p>
-        </div>
-      </div>
-
-      {!canTransfer ? (
-        <p className="text-[10.5px] text-muted-foreground/70">
-          Only the current commissioner can hand this role off. Ask{' '}
-          <span className="font-bold">{currentCommissioner?.display_name ?? 'the commissioner'}</span> to transfer it.
-        </p>
-      ) : (
-        <>
-          <p className="text-[10.5px] text-muted-foreground/75">
-            The Draft Arena has one commissioner at a time. Transferring hands over season controls,
-            playoff oversight, and dispute resolution for this season to the selected member. Your commissioner role ends immediately; app administrators retain their admin access.
-          </p>
-
-          <div className="flex flex-col sm:flex-row gap-2">
-            <select
-              aria-label="New season commissioner"
-              value={selectedId}
-              onChange={(e) => setSelectedId(e.target.value)}
-              disabled={loading || candidates.length === 0}
-              className="flex-1 h-11 rounded-lg bg-muted/40 border border-border/40 px-3 text-[12px] font-semibold focus:outline-none focus:ring-2 focus:ring-gold/40"
-            >
-              <option value="">
-                {loading ? 'Loading members…' : candidates.length === 0 ? 'No other members in club' : 'Select new commissioner…'}
-              </option>
-              {candidates.map((m) => (
-                <option key={m.user_id} value={m.user_id}>
-                  {m.display_name ?? 'Member'}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => setConfirmOpen(true)}
-              disabled={!selectedId || busy}
-              className="h-11 px-3.5 rounded-lg text-[11.5px] font-extrabold btn-press flex items-center gap-1.5 disabled:opacity-50 disabled:pointer-events-none"
-              style={{
-                background: 'linear-gradient(135deg, hsl(var(--gold) / 0.95), hsl(var(--gold) / 0.7))',
-                color: 'hsl(0 0% 8%)',
-              }}
-            >
-              <ArrowRightLeft className="w-3.5 h-3.5" /> Transfer
-            </button>
-          </div>
-          {isAppAdmin && !isCurrentCommissioner && (
-            <p className="text-[10px] text-muted-foreground/60 flex items-center gap-1">
-              <Shield className="w-3 h-3" /> Acting as global admin.
-            </p>
-          )}
-        </>
-      )}
-
-      <Dialog open={confirmOpen} onOpenChange={(o) => { if (!busy) setConfirmOpen(o); }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Transfer commissioner?</DialogTitle>
-            <DialogDescription>
-              {selectedMember?.display_name ?? 'The selected member'} will become the sole commissioner of
-              the Draft Arena{season?.season_number ? ` (Season ${season.season_number})` : ''}.
-              {isCurrentCommissioner && ' You will no longer have commissioner controls.'}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setConfirmOpen(false)} disabled={busy}>
-              Cancel
-            </Button>
-            <Button onClick={handleConfirm} disabled={busy} className="gap-1.5">
-              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRightLeft className="w-4 h-4" />}
-              Transfer
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
+  return <section className="da-commissioner-card" aria-label="Commissioner assignment">
+    <h4><Crown size={18} aria-hidden="true" />Season commissioner</h4>
+    <p>{current?.display_name ?? (season.commissioner_user_id ? 'Assigned member' : 'Unassigned')}{current && user?.id === current.id && ' · You'}</p>
+    {candidates.length ? <>
+      <label className="da-commissioner-field">New season commissioner
+        <select disabled={busy} value={selected?.id ?? ''} onChange={event => setSelection({ season: season.id, member: event.target.value })}>
+          <option value="">Choose a club member</option>
+          {candidates.map(person => <option key={person.id} value={person.id}>{person.display_name}</option>)}
+        </select>
+      </label>
+      <Button type="button" variant="outline" disabled={busy || !selected} onClick={reviewTransfer}>Review transfer</Button>
+    </> : <p>No other club members are available for this role.</p>}
+  </section>;
 }

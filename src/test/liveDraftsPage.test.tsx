@@ -14,7 +14,7 @@ vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: wire.us
 vi.mock('@/contexts/ClubContext', () => ({ useClub: () => ({ club: { id: wire.clubId, name: 'The Dry Horse Club' }, loading: false }) }));
 vi.mock('@/hooks/useFeatureFlags', () => ({ useFeatureFlag: () => ({ enabled: wire.liveEnabled, loading: false }) }));
 vi.mock('@/hooks/useRealtimeSubscription', () => ({ useDraftListUpdates: (callback: () => void) => { wire.listUpdate = callback; } }));
-vi.mock('@/hooks/useDraftSeasons', () => ({ useCurrentSeason: () => ({ season: null }), formatSeasonChip: () => '' }));
+vi.mock('@/hooks/useDraftSeasons', () => ({ useCurrentSeason: () => ({ season: null }), useIsCommissioner: () => false, formatSeasonChip: () => '' }));
 vi.mock('@/lib/draft/liveRooms', () => ({
   fetchLiveRooms: wire.fetchRooms, resolveLiveRoom: wire.resolveRoom,
   normalizeLiveCode: (value: string) => value.trim().toUpperCase(),

@@ -1,6 +1,9 @@
 // Draft seasons hooks – commissioner controls, standings, entries, playoffs
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { QUERY_TIMEOUT_MS, withTimeout } from '@/lib/asyncGuards';
+import { notifyDraftSeasonChanged, subscribeToDraftSeasons } from '@/lib/draft/seasonUpdates';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
 
@@ -116,49 +119,67 @@ export function getSeasonDraftTarget(season: DraftSeason): number {
   return season.regular_season_drafts || season.regular_season_weeks || 12;
 }
 
-export function useCurrentSeason(selectedSeasonId?: string) {
+export function useCurrentSeason(selectedSeasonId?: string, enabled = true) {
   const { user } = useAuth();
   const { club } = useClub();
-  const scope = `${user?.id ?? ''}:${club?.id ?? ''}:${selectedSeasonId ?? 'current'}`;
-  const [snapshot, setSnapshot] = useState<{ scope: string; season: DraftSeason | null }>({ scope: '', season: null });
+  const userId = user?.id, clubId = club?.id;
+  const scope = enabled && userId && clubId ? `${userId}:${clubId}:${selectedSeasonId ?? 'current'}` : '';
+  const [snapshot, setSnapshot] = useState<{ scope: string; season: DraftSeason | null; error: string | null }>({ scope: '', season: null, error: null });
   const [loading, setLoading] = useState(true);
   const loadedScope = useRef('');
   const generation = useRef({ value: 0 }).current;
 
   const refetch = useCallback(async () => {
+    if (!scope || !clubId) return;
     const ticket = ++generation.value;
     // Refreshes keep the current workspace mounted; route/account changes do not
     // inherit the previous season's permission or race with its pending read.
     if (loadedScope.current !== scope) setLoading(true);
     let found: DraftSeason | null = null;
     try {
+      const seasons = () => supabase.from('draft_seasons').select('*').eq('club_id', clubId);
       if (selectedSeasonId) {
-        const { data, error } = await supabase.from('draft_seasons').select('*').eq('id', selectedSeasonId).maybeSingle();
+        const { data, error } = await withTimeout(seasons().eq('id', selectedSeasonId).maybeSingle(), QUERY_TIMEOUT_MS, 'Selected draft season');
         if (error) throw error;
         found = data as unknown as DraftSeason | null;
       } else {
-        const { data, error } = await supabase.from('draft_seasons').select('*')
-          .in('status', ['regular_season', 'playoffs']).order('starts_at', { ascending: false }).limit(1);
+        const { data, error } = await withTimeout(seasons().in('status', ['regular_season', 'playoffs'])
+          .order('starts_at', { ascending: false, nullsFirst: false }).order('id', { ascending: false }).limit(1), QUERY_TIMEOUT_MS, 'Active draft season');
         if (error) throw error;
         if (data?.length) found = data[0] as unknown as DraftSeason;
         else {
-          const { data: fallback, error: fallbackError } = await supabase.from('draft_seasons').select('*')
-            .order('starts_at', { ascending: false }).limit(1);
+          const { data: fallback, error: fallbackError } = await withTimeout(seasons()
+            .order('starts_at', { ascending: false, nullsFirst: false }).order('id', { ascending: false }).limit(1), QUERY_TIMEOUT_MS, 'Latest draft season');
           if (fallbackError) throw fallbackError;
           found = fallback?.length ? fallback[0] as unknown as DraftSeason : null;
         }
       }
       if (ticket === generation.value) {
         loadedScope.current = scope;
-        setSnapshot({ scope, season: found });
+        setSnapshot({ scope, season: found, error: null });
       }
-    } catch {
-      if (ticket === generation.value && loadedScope.current !== scope) setSnapshot({ scope, season: null });
+    } catch (error) {
+      if (ticket === generation.value) {
+        const denied = error && typeof error === 'object' && 'code' in error &&
+          ['42501', 'PGRST301', 'PGRST303'].includes(String(error.code));
+        setSnapshot(previous => ({ scope, season: !denied && previous.scope === scope ? previous.season : null,
+          error: 'The draft season could not be loaded. Try again.' }));
+      }
     } finally { if (ticket === generation.value) setLoading(false); }
-  }, [scope, selectedSeasonId, generation]);
+  }, [scope, clubId, selectedSeasonId, generation]);
 
-  useEffect(() => { void refetch(); return () => { generation.value++; }; }, [refetch, generation]);
-  return { season: snapshot.scope === scope ? snapshot.season : null, loading: loading || snapshot.scope !== scope, refetch };
+  useEffect(() => {
+    if (!scope || !userId || !clubId) {
+      loadedScope.current = '';
+      setSnapshot({ scope: '', season: null, error: null });
+      return;
+    }
+    const unsubscribe = subscribeToDraftSeasons(userId, clubId, refetch);
+    void refetch();
+    return () => { generation.value++; unsubscribe(); };
+  }, [refetch, generation, scope, userId, clubId]);
+  return { season: snapshot.scope === scope ? snapshot.season : null, error: scope && snapshot.scope === scope ? snapshot.error : null,
+    loading: Boolean(scope) && (loading || snapshot.scope !== scope), refetch };
 }
 
 export function useSeasonStandings(seasonId: string | undefined) {
@@ -319,6 +340,7 @@ async function mutateSeason(seasonId: string, action: string, payload: Record<st
 
 /** Create a new season (draft-count based). Auto-assigns the next per-club season_number. */
 export async function createSeason(params: {
+  clubId: string;
   startsAt: string;
   endsAt: string;
   subtitle?: string | null;
@@ -331,21 +353,14 @@ export async function createSeason(params: {
   if (!Number.isInteger(target) || target < 1 || target > 50 || !Number.isInteger(best) || best < 1 || best > target) {
     throw new Error('Choose 1–50 regular drafts and a best-of count between 1 and that total.');
   }
-  // Resolve current user's club to compute next season_number per club.
-  const { data: clubRow } = await supabase.rpc('current_user_club_id' as any);
-  const clubId = (clubRow as unknown as string) || null;
-
-  let nextNumber = 1;
-  if (clubId) {
-    const { data: maxRow } = await supabase
-      .from('draft_seasons' as any)
-      .select('season_number')
-      .eq('club_id', clubId)
-      .order('season_number', { ascending: false, nullsFirst: false })
-      .limit(1);
-    const cur = (maxRow && (maxRow as any[])[0]?.season_number) as number | null | undefined;
-    nextNumber = (cur || 0) + 1;
-  }
+  const { clubId } = params;
+  const { data: latest, error: numberError } = await supabase.from('draft_seasons')
+    .select('season_number')
+    .eq('club_id', clubId)
+    .order('season_number', { ascending: false, nullsFirst: false })
+    .limit(1);
+  if (numberError) throw new Error('Could not load your club’s season number. Try again.');
+  const nextNumber = (latest?.[0]?.season_number ?? 0) + 1;
 
   const cleanSubtitle = (params.subtitle || '').trim() || null;
   const { data: authData, error: authError } = await supabase.auth.getUser();
@@ -353,30 +368,32 @@ export async function createSeason(params: {
   const commissionerUserId = params.commissionerUserId || authData.user.id;
 
   const { data, error } = await supabase
-    .from('draft_seasons' as any)
+    .from('draft_seasons')
     .insert({
       name: `Season ${nextNumber}`,
       season_number: nextNumber,
       subtitle: cleanSubtitle,
       starts_at: params.startsAt,
       ends_at: params.endsAt,
-      regular_season_drafts: params.regularSeasonDrafts || 12,
-      regular_season_weeks: params.regularSeasonDrafts || 12, // keep in sync for compat
-      best_of: params.bestOf || 10,
+      regular_season_drafts: target,
+      regular_season_weeks: target, // keep in sync for compat
+      best_of: best,
       status: 'regular_season',
       commissioner_user_id: commissionerUserId,
       club_id: clubId,
-    } as any)
+    })
     .select()
     .single();
 
   if (error) throw error;
+  notifyDraftSeasonChanged();
   return data;
 }
 
 /** Set the commissioner on a season (admin / commissioner-only via RLS). */
 export async function setSeasonCommissioner(seasonId: string, userId: string) {
   await mutateSeason(seasonId, 'transfer_commissioner', { user_id: userId }, 'Commissioner role transferred to the selected club member.');
+  notifyDraftSeasonChanged();
 }
 
 /** Assign a draft to the current season (draft_number = sequential position) */
@@ -391,38 +408,35 @@ export function useIsCommissioner(season: DraftSeason | null) {
   return !!(season && user && season.commissioner_user_id === user.id);
 }
 
-/** Fetch all drafts NOT assigned to any season (candidates for commissioner to add) */
-export function useUnassignedDrafts(seasonId: string | undefined) {
-  const [drafts, setDrafts] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+/** Only eligible, visible rooms are transferred. Each page has a stable date/ID cursor. */
+export type SeasonDraftCandidate = { id: string; topic: string; status: string; created_at: string };
+export type SeasonDraftCursor = Pick<SeasonDraftCandidate, 'id' | 'created_at'>;
+const CANDIDATE_PAGE = 12;
 
-  const fetch = useCallback(async () => {
-    if (!seasonId) { setLoading(false); return; }
-
-    // Get every draft_id that's been assigned to ANY season (regular or playoff).
-    // A draft can only ever belong to one season — once it's claimed, it's
-    // permanently off the candidate list for every other season.
-    const { data: entries } = await supabase
-      .from('draft_season_entries' as any)
-      .select('draft_id');
-
-    const assignedIds = new Set((entries || []).map((e: any) => e.draft_id));
-
-    // Get all drafts
-    const { data: allDrafts } = await supabase
-      .from('drafts')
-      .select('id, topic, status, created_at, category, num_rounds, profiles:created_by(display_name)')
-      .eq('is_live', false)
-      .order('created_at', { ascending: false });
-
-    const unassigned = (allDrafts || []).filter(d => !assignedIds.has(d.id));
-    setDrafts(unassigned);
-    setLoading(false);
-  }, [seasonId]);
-
-  useEffect(() => { fetch(); }, [fetch]);
-
-  return { drafts, loading, refetch: fetch };
+export function useUnassignedDrafts(seasonId: string, membershipKey: string, search: string, after: SeasonDraftCursor | null) {
+  const { user, loading: authLoading } = useAuth();
+  const { club, loading: clubLoading } = useClub();
+  const clubId = club?.id;
+  return useQuery({
+    queryKey: ['draft-season-candidates', user?.id, clubId, seasonId, membershipKey, search, after?.created_at, after?.id],
+    enabled: Boolean(user && clubId && seasonId && !authLoading && !clubLoading),
+    retry: false,
+    gcTime: 0,
+    async queryFn({ signal }) {
+      if (!clubId || !user) throw new Error('Open this season in its club.');
+      let query = supabase.from('drafts')
+        .select('id,topic,status,created_at,owner:profiles!drafts_created_by_fkey!inner(),assigned:draft_season_entries()')
+        .eq('club_id', clubId).eq('is_live', false).is('assigned', null);
+      if (search) query = query.ilike('topic', `%${search.replace(/[\\%_]/g, '\\$&')}%`);
+      // Both cursor fields come from the previous database page, never from text input.
+      if (after) query = query.or(`created_at.lt.${after.created_at},and(created_at.eq.${after.created_at},id.lt.${after.id})`);
+      const { data, error } = await withTimeout(query.order('created_at', { ascending: false }).order('id', { ascending: false })
+        .limit(CANDIDATE_PAGE + 1).abortSignal(signal), QUERY_TIMEOUT_MS, 'available season drafts');
+      if (error || !Array.isArray(data)) throw new Error('Couldn’t load available drafts.');
+      const drafts: SeasonDraftCandidate[] = data.slice(0, CANDIDATE_PAGE);
+      return { drafts, hasMore: data.length > CANDIDATE_PAGE };
+    },
+  });
 }
 
 /** Commissioner: add a draft to the season with auto-numbered position */
@@ -445,11 +459,20 @@ export async function removeDraftFromSeason(draftId: string, reason = 'Commissio
 
 /** Trigger playoff advancement (transition + winner scoring + next-round generation) */
 export async function advancePlayoffs(seasonId: string) {
-  const { data, error } = await supabase.functions.invoke('advance-playoffs', {
-    body: { seasonId },
-  });
+  const { data, error } = await withTimeout(supabase.rpc('draft_advance_playoffs', { p_season_id: seasonId }), QUERY_TIMEOUT_MS, 'Playoff advancement');
   if (error) throw error;
-  return data;
+  if (data && typeof data === 'object' && !Array.isArray(data)) {
+    if (data.status === 'ok' && Array.isArray(data.log) && data.log.every(item => typeof item === 'string')) {
+      return { status: 'ok' as const, log: data.log };
+    }
+    if (data.status === 'waiting') {
+      if (typeof data.reason === 'string') return { status: 'waiting' as const, reason: data.reason };
+      if (typeof data.completed === 'number' && typeof data.target === 'number') {
+        return { status: 'waiting' as const, reason: `${data.completed} of ${data.target} regular-season drafts are complete.` };
+      }
+    }
+  }
+  throw new Error('Couldn’t verify the bracket update. Refresh and try again.');
 }
 
 /** Fetch 3 AI-generated topic options for a playoff matchup. */
@@ -467,12 +490,14 @@ export async function suggestPlayoffTopics(seasonId: string, matchId: string): P
 
 /** Higher seed locks in a topic → creates the draft + participants and links to the match. */
 export async function startPlayoffMatch(matchId: string, topic: string) {
-  const { data, error } = await supabase.functions.invoke('start-playoff-match', {
-    body: { matchId, topic },
-  });
-  if (error) throw error;
-  if ((data as any)?.error) throw new Error((data as any).error);
-  return data as { ok: boolean; draft_id: string };
+  const { data, error } = await withTimeout(supabase.rpc('draft_open_playoff_match', {
+    p_match_id: matchId, p_topic: topic,
+  }), QUERY_TIMEOUT_MS, 'Open playoff match');
+  if (error) throw new Error(error.message);
+  if (!data || typeof data !== 'object' || Array.isArray(data) || data.ok !== true || typeof data.draft_id !== 'string') {
+    throw new Error('The matchup could not be verified. Refresh the bracket and try again.');
+  }
+  return { ok: true, draft_id: data.draft_id };
 }
 
 /** Bulk lookup: playoff match metadata for a set of draft IDs. Used to render

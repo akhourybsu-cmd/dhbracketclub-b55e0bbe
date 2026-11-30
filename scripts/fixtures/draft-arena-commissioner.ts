@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Browser-local transport mirrors heterogeneous RPC records. */
 // The production service and UI stay intact. Only server transport is local.
+import { getDerivedDraftTurn } from '../../src/lib/draftTurn';
 type Row = Record<string, any>;
 export const commissionerTables = {
   plans: 'draft_commissioner_plans', presets: 'draft_commissioner_presets',
@@ -30,15 +31,49 @@ export function createCommissionerFixture(tables: Record<string, Row[]>, userId:
   }
 
   return {
-    handles: (name: string) => name.startsWith('draft_commissioner_') || name === 'recalculate_draft_season_standings',
+    handles: (name: string) => name.startsWith('draft_commissioner_') || name === 'recalculate_draft_season_standings' || name === 'draft_advance_playoffs',
     async rpc(name: string, args: Row) {
       const seasonId = args.p_season_id;
+      if (name === 'draft_advance_playoffs') {
+        const season = tables.draft_seasons.find(row => row.id === seasonId && row.club_id === 'club');
+        if (!season || !tables.club_members.some(row => row.club_id === 'club' && row.user_id === userId)) return error('Season unavailable.', '42501');
+        const entries = seasonRows('draft_season_entries', seasonId).filter(row => !row.is_playoff);
+        const completed = entries.filter(entry => tables.drafts.some(row => row.id === entry.draft_id && row.status === 'complete')).length;
+        if (season.status === 'regular_season' && completed < season.regular_season_drafts) {
+          return { data: { status: 'waiting', completed, target: season.regular_season_drafts }, error: null };
+        }
+        return { data: { status: 'ok', log: [] }, error: null };
+      }
       if (name === 'draft_commissioner_can_manage') return { data: allowed(seasonId), error: null };
       if (name === 'recalculate_draft_season_standings') {
         if (!tables.club_members.some((row) => row.club_id === 'club' && row.user_id === userId)) return error('Season unavailable.', '42501');
         recalculate(seasonId); return { data: null, error: null };
       }
       if (!allowed(seasonId)) return error('Commissioner access is required for this season.', '42501');
+      if (name === 'draft_commissioner_reminder_snapshot') {
+        if (args.p_club_id !== 'club') return error('Club unavailable.', '42501');
+        const rows = tables.drafts.filter(room => room.club_id === args.p_club_id && ['setup', 'in_progress'].includes(room.status)).map(room => {
+          const roster = tables.draft_participants.filter(p => p.draft_id === room.id && p.club_id === args.p_club_id)
+            .map(p => ({ user_id:p.user_id, pick_order:p.pick_order }));
+          const consumed = tables.draft_picks.filter(p => p.draft_id === room.id).length
+            + (room.is_live ? tables.draft_skips.filter(p => p.draft_id === room.id).length : 0);
+          const turn = getDerivedDraftTurn({ ...room, num_rounds:room.num_rounds }, roster, consumed);
+          const member = tables.club_members.find(m => m.club_id === args.p_club_id && m.user_id === turn.current_pick_user_id
+            && (room.draft_format !== 'lineup' || room.current_pick_user_id === m.user_id));
+          const picker = member && tables.profiles.find(profile => profile.id === member.user_id);
+          const lobby = room.status === 'setup';
+          const finished = roster.length > 0 && consumed >= room.num_rounds * roster.length;
+          const status = lobby ? 'lobby' : finished ? 'finishing' : !picker || !roster.length ? 'unassigned' : room.is_live && room.clock_paused_at ? 'paused' : 'on_clock';
+          const turnVisible = ['on_clock','paused'].includes(status);
+          return { draftId: room.id, topic: room.topic, format: room.draft_format === 'lineup' ? 'lineup' : room.is_live ? 'live' : 'classic',
+            status, pickerName: turnVisible ? picker?.display_name ?? null : null,
+            round: turnVisible ? turn.current_round : null, pickNumber: turnVisible ? turn.current_pick_number : null };
+        });
+        const statusOrder = ['on_clock', 'paused', 'unassigned', 'lobby', 'finishing'];
+        rows.sort((left, right) => statusOrder.indexOf(left.status) - statusOrder.indexOf(right.status)
+          || left.topic.toLowerCase().localeCompare(right.topic.toLowerCase()) || left.draftId.localeCompare(right.draftId));
+        return { data: { generatedAt: new Date().toISOString(), rows }, error: null };
+      }
       if (name === 'draft_commissioner_workspace') return {
         data: Object.fromEntries(Object.entries(commissionerTables).map(([key, table]) => [key, clone(seasonRows(table, seasonId)).reverse()])), error: null,
       };

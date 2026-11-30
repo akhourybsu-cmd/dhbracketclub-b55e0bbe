@@ -1,97 +1,120 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { QUERY_TIMEOUT_MS, withTimeout } from '@/lib/asyncGuards';
 import { motion } from 'framer-motion';
-import { Sparkles, Trophy, Users2, Swords, Loader2 } from 'lucide-react';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Sparkles, Users2, Swords, Loader2 } from 'lucide-react';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import {
   createSeason,
-  formatSeasonTitle,
   type DraftSeason,
 } from '@/hooks/useDraftSeasons';
 import { useAuth } from '@/contexts/AuthContext';
+import { useClub } from '@/contexts/ClubContext';
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  previousSeason: DraftSeason;
+  previousSeason: DraftSeason | null;
   onCreated: () => void;
 }
 
-export function StartNextSeasonSheet({ open, onOpenChange, previousSeason, onCreated }: Props) {
-  const { user } = useAuth();
-  const prevTitle = formatSeasonTitle(previousSeason) || previousSeason.name;
+export function StartNextSeasonSheet(props: Props) {
+  const { user, loading: authLoading } = useAuth();
+  const { club, loading: clubLoading } = useClub();
+  if (!props.open || !user || !club || authLoading || clubLoading) return null;
+  return <SeasonLaunch key={JSON.stringify([club.id, user.id, props.previousSeason?.id])} {...props} clubId={club.id} actorId={user.id} />;
+}
 
-  const [nextNumber, setNextNumber] = useState<number>(
-    (previousSeason.season_number ?? 0) + 1 || 1,
-  );
-  const [subtitle, setSubtitle] = useState<string>('');
-  const [regularSeasonDrafts, setRegularSeasonDrafts] = useState<number>(previousSeason.regular_season_drafts || 12);
-  const [bestOf, setBestOf] = useState<number>(previousSeason.best_of || 10);
+function SeasonLaunch({ open, onOpenChange, previousSeason, onCreated, clubId, actorId }: Props & { clubId: string; actorId: string }) {
+  const initialDrafts = previousSeason?.regular_season_drafts || 12;
+  const initialBest = previousSeason?.best_of || Math.min(10, initialDrafts);
+  const fields = useId();
+  const inFlight = useRef(false);
+  const active = useRef(true);
+  useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+  const [subtitle, setSubtitle] = useState('');
+  const [regularSeasonDrafts, setRegularSeasonDrafts] = useState(String(initialDrafts));
+  const [bestOf, setBestOf] = useState(String(initialBest));
   const [busy, setBusy] = useState(false);
-
-  // Compute the next per-club season_number on open so the preview is accurate.
-  useEffect(() => {
-    if (!open) return;
-    setSubtitle('');
-    setRegularSeasonDrafts(previousSeason.regular_season_drafts || 12);
-    setBestOf(previousSeason.best_of || 10);
-    (async () => {
-      try {
-        const { data: clubId } = await supabase.rpc('current_user_club_id' as any);
-        if (!clubId) return;
-        const { data } = await supabase
-          .from('draft_seasons' as any)
-          .select('season_number')
-          .eq('club_id', clubId as unknown as string)
-          .order('season_number', { ascending: false, nullsFirst: false })
-          .limit(1);
-        const cur = (data && (data as any[])[0]?.season_number) as number | null | undefined;
-        setNextNumber((cur || 0) + 1);
-      } catch {
-        // keep optimistic guess
-      }
-    })();
-  }, [open, previousSeason]);
-
-  const newTitle = `Season ${nextNumber}`;
+  const previousId = previousSeason?.id;
+  const preview = useQuery({
+    queryKey: ['draft-season-launch', clubId, actorId, previousId],
+    gcTime: 0, staleTime: 0, retry: false,
+    async queryFn({signal}) {
+      const [latest, prior] = await Promise.all([
+        withTimeout(supabase.from('draft_seasons').select('season_number').eq('club_id', clubId)
+          .order('season_number', {ascending: false, nullsFirst: false}).limit(1).abortSignal(signal), QUERY_TIMEOUT_MS, 'next season number'),
+        previousId
+          ? withTimeout(supabase.from('draft_seasons').select('commissioner_user_id').eq('club_id', clubId).eq('id', previousId)
+            .abortSignal(signal).maybeSingle(), QUERY_TIMEOUT_MS, 'prior commissioner')
+          : Promise.resolve({data: null, error: null}),
+      ]);
+      if (latest.error || prior.error || (previousId && !prior.data)) throw new Error('Couldn’t load the current season.');
+      const previousHolder = prior.data?.commissioner_user_id;
+      const targets = previousHolder && previousHolder !== actorId ? [actorId, previousHolder] : [actorId];
+      const [members, profiles] = await Promise.all([
+        withTimeout(supabase.from('club_members').select('user_id').eq('club_id', clubId).in('user_id', targets).abortSignal(signal), QUERY_TIMEOUT_MS, 'commissioner membership'),
+        withTimeout(supabase.from('profiles').select('id,display_name').in('id', targets).abortSignal(signal), QUERY_TIMEOUT_MS, 'commissioner profiles'),
+      ]);
+      if (members.error || profiles.error) throw new Error('Couldn’t check club membership.');
+      const eligible = profiles.data?.filter(person => members.data?.some(member => member.user_id === person.id)) ?? [];
+      const actor = eligible.find(person => person.id === actorId);
+      if (!actor) throw new Error('Current club membership is required to create a season.');
+      const commissioner = eligible.find(person => person.id === previousHolder) ?? actor;
+      return { commissioner, nextNumber: (latest.data?.[0]?.season_number ?? 0) + 1 };
+    },
+  });
+  const ready = !preview.isFetching && !preview.isError ? preview.data : undefined;
+  const newTitle = ready ? `Season ${ready.nextNumber}` : 'New season';
+  const isActingCommissioner = ready?.commissioner.id === actorId;
 
   const handleSubmit = async () => {
-    if (!Number.isInteger(regularSeasonDrafts) || regularSeasonDrafts < 1 || regularSeasonDrafts > 50 || !Number.isInteger(bestOf) || bestOf < 1 || bestOf > regularSeasonDrafts) {
+    const drafts = Number(regularSeasonDrafts);
+    const counted = Number(bestOf);
+    if (!Number.isInteger(drafts) || drafts < 1 || drafts > 50 || !Number.isInteger(counted) || counted < 1 || counted > drafts) {
       toast.error('Choose 1–50 drafts and a best-of count no larger than that total.');
       return;
     }
 
+    if (!ready || inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     try {
       const now = new Date();
       const farFuture = new Date(now);
       farFuture.setFullYear(farFuture.getFullYear() + 1);
 
-      const created: any = await createSeason({
+      const created = await createSeason({
+        clubId,
         startsAt: now.toISOString(),
         endsAt: farFuture.toISOString(),
         subtitle: subtitle.trim() || null,
-        regularSeasonDrafts,
-        bestOf,
-        commissionerUserId: previousSeason.commissioner_user_id || user?.id,
+        regularSeasonDrafts: drafts,
+        bestOf: counted,
+        commissionerUserId: ready.commissioner.id,
       });
 
+      if (!active.current) return;
       const title = created?.season_number ? `Season ${created.season_number}` : newTitle;
       toast.success(`${title} is live! 🏆`);
       onOpenChange(false);
       onCreated();
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to start season');
+    } catch (err: unknown) {
+      if (!active.current) return;
+      toast.error(err instanceof Error ? err.message : 'Couldn’t start the season. Check the commissioner and try again.');
+      void preview.refetch();
     } finally {
-      setBusy(false);
+      inFlight.current = false;
+      if (active.current) setBusy(false);
     }
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={value => { if (!inFlight.current) onOpenChange(value); }}>
       <SheetContent side="bottom" className="rounded-t-3xl p-0 max-h-[92vh] overflow-y-auto">
         <SheetHeader className="px-5 pt-5 pb-3 border-b border-border/30">
           <div className="flex items-center gap-3">
@@ -106,9 +129,9 @@ export function StartNextSeasonSheet({ open, onOpenChange, previousSeason, onCre
             </div>
             <div className="text-left">
               <SheetTitle className="text-[16px] font-extrabold leading-tight">Start a New Season</SheetTitle>
-              <p className="text-[11px] text-muted-foreground/70 font-medium mt-0.5">
-                Wraps {prevTitle} into the archive and opens fresh standings.
-              </p>
+              <SheetDescription className="text-[12px] mt-1">
+                {ready ? (isActingCommissioner ? 'You’ll be the commissioner.' : `${ready.commissioner.display_name} will continue as commissioner.`) : 'Set the format and confirm the commissioner.'}
+              </SheetDescription>
             </div>
           </div>
         </SheetHeader>
@@ -118,17 +141,6 @@ export function StartNextSeasonSheet({ open, onOpenChange, previousSeason, onCre
           animate={{ opacity: 1, y: 0 }}
           className="px-5 py-4 space-y-4"
         >
-          {/* Carry-over banner */}
-          <div
-            className="rounded-xl p-3 flex items-center gap-2.5"
-            style={{ background: 'hsl(var(--gold) / 0.06)', border: '1px solid hsl(var(--gold) / 0.18)' }}
-          >
-            <Trophy className="w-4 h-4 flex-shrink-0" style={{ color: 'hsl(var(--gold))' }} />
-            <p className="text-[11px] font-semibold leading-snug">
-              {prevTitle} stays archived with its podium, standings, and full bracket.
-            </p>
-          </div>
-
           {/* Auto-assigned title */}
           <div className="space-y-1.5">
             <Label className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground/70">
@@ -142,19 +154,21 @@ export function StartNextSeasonSheet({ open, onOpenChange, previousSeason, onCre
                 color: 'hsl(var(--gold))',
               }}
             >
-              {newTitle}
+              {ready ? newTitle : preview.isError ? 'Season preview unavailable' : 'Checking this club…'}
             </div>
-            <p className="text-[10px] text-muted-foreground/60">
-              Seasons are numbered automatically for your club.
-            </p>
+            {preview.isError && <div role="alert" className="flex items-center gap-3 text-xs">
+              <span>{preview.error.message}</span>
+              <button type="button" className="min-h-11 font-bold underline" onClick={() => void preview.refetch()}>Retry preview</button>
+            </div>}
           </div>
 
           {/* Optional subtitle */}
           <div className="space-y-1.5">
-            <Label className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground/70">
+            <Label htmlFor={fields + '-subtitle'} className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground/70">
               Subtitle <span className="text-muted-foreground/50 font-bold">(optional)</span>
             </Label>
             <Input
+              id={fields + '-subtitle'}
               value={subtitle}
               onChange={e => setSubtitle(e.target.value.slice(0, 60))}
               placeholder="e.g. Rookie Year, Summer Cup"
@@ -173,34 +187,34 @@ export function StartNextSeasonSheet({ open, onOpenChange, previousSeason, onCre
           >
             <Sparkles className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-muted-foreground" />
             <p className="text-[11px] font-semibold leading-snug text-muted-foreground">
-              Seasons advance automatically when all regular-season drafts complete — no calendar dates required.
+              Once the regular-season draft target is met, the commissioner can start playoffs with at least two ranked players.
             </p>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
             <div className="space-y-1.5">
-              <Label className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground/70 flex items-center gap-1">
+              <Label htmlFor={fields + '-drafts'} className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground/70 flex items-center gap-1">
                 <Users2 className="w-3 h-3" /> Reg. Drafts
               </Label>
-              <Input
+              <Input id={fields + '-drafts'}
                 type="number"
                 min={1}
                 max={50}
                 value={regularSeasonDrafts}
-                onChange={e => setRegularSeasonDrafts(parseInt(e.target.value, 10) || 12)}
+                onChange={e => setRegularSeasonDrafts(e.target.value)}
                 className="h-11 text-[14px] font-bold tabular-nums text-center"
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground/70 flex items-center gap-1">
+              <Label htmlFor={fields + '-best'} className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground/70 flex items-center gap-1">
                 <Swords className="w-3 h-3" /> Best of N (scoring)
               </Label>
-              <Input
+              <Input id={fields + '-best'}
                 type="number"
                 min={1}
                 max={50}
                 value={bestOf}
-                onChange={e => setBestOf(parseInt(e.target.value, 10) || 10)}
+                onChange={e => setBestOf(e.target.value)}
                 className="h-11 text-[14px] font-bold tabular-nums text-center"
               />
             </div>
@@ -208,7 +222,7 @@ export function StartNextSeasonSheet({ open, onOpenChange, previousSeason, onCre
 
           <p className="text-[10px] text-muted-foreground/60 leading-relaxed">
             Standings count each player's best <strong>{bestOf}</strong> finishes from their {regularSeasonDrafts} regular-season drafts.
-            Top 5 seeds advance to the playoffs.
+            Up to five seeds advance to the playoffs.
           </p>
 
           {/* Actions */}
@@ -222,7 +236,7 @@ export function StartNextSeasonSheet({ open, onOpenChange, previousSeason, onCre
             </button>
             <button
               onClick={handleSubmit}
-              disabled={busy}
+              disabled={busy || !ready}
               className="flex-[2] h-11 rounded-xl text-[12px] font-extrabold btn-press flex items-center justify-center gap-2"
               style={{
                 background: 'linear-gradient(135deg, hsl(var(--gold)), hsl(var(--gold) / 0.85))',

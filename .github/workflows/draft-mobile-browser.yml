@@ -16,6 +16,17 @@ on:
       - 'src/pages/CreateDraftPage.tsx'
       - 'scripts/check-draft-arena.mjs'
       - 'scripts/fixtures/draft-arena*'
+      - 'scripts/test-draft-commissioner-db.mjs'
+      - 'scripts/fixtures/draft-reminder-db.mjs'
+      - 'scripts/fixtures/draft-playoff-advance-db.mjs'
+      - 'supabase/migrations/*draft_commissioner*'
+      - 'supabase/migrations/*draft_playoff*'
+      - 'supabase/functions/advance-playoffs/**'
+      - 'supabase/functions/start-playoff-match/**'
+      - 'src/hooks/useCommissionerWorkspace.ts'
+      - 'src/hooks/useDraftReviewAccess.ts'
+      - 'src/hooks/useDraftSeasons.ts'
+      - 'src/hooks/useLiveDraft.ts'
       - 'package.json'
       - 'package-lock.json'
 
@@ -141,6 +152,9 @@ jobs:
       - name: Install Chromium and system dependencies
         run: npx playwright install --with-deps chromium
 
+      - name: Verify commissioner permissions, reminders and draft transactions
+        run: node scripts/test-draft-commissioner-db.mjs
+
       - name: Select installed Chromium
         run: |
           node --input-type=module <<'JS'
@@ -199,6 +213,7 @@ jobs:
             /tmp/draft-regression-browser-artifacts/commissioner-gallery-320x568-light-overview.png
             /tmp/draft-regression-browser-artifacts/commissioner-gallery-320x568-light-planner.png
             /tmp/draft-regression-browser-artifacts/commissioner-gallery-1440x900-dark-overview.png
+            /tmp/draft-regression-browser-artifacts/commissioner-reminder-*.png
             /tmp/draft-regression-browser-artifacts/stress-320x568-dark-large-board.png
             /tmp/draft-regression-browser-artifacts/stress-320x568-dark-last-log-pick.png
             /tmp/draft-regression-browser-artifacts/live-greenroom-player-before-join.png

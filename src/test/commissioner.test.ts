@@ -118,13 +118,32 @@ describe('commissioner action and participation derivation', () => {
     expect(deriveCommissionerParticipation(data).find(row => row.userId === 'a')!.missed).toBe(0);
   });
 
-  it('mirrors existing playoff completion/qualifier conditions and separately counts full report verification', () => {
+  it('waits for every completed regular-season report before opening playoffs', () => {
     const data = commissionerFixture();
     expect(deriveCommissionerReadiness(data)).toMatchObject({ readyForPlayoffs: true, verifiedReports: 3, completedDrafts: 3, rosterSize: 2 });
     data.results.pop();
-    expect(deriveCommissionerReadiness(data)).toMatchObject({ readyForPlayoffs: true, verifiedReports: 2 });
+    expect(deriveCommissionerReadiness(data)).toMatchObject({ readyForPlayoffs: false, verifiedReports: 2,
+      blockers: ['Waiting for 1 regular-season report to finish grading.'] });
     data.drafts[0].status = 'setup';
     expect(deriveCommissionerReadiness(data)).toMatchObject({ readyForPlayoffs: false, remainingDrafts: 1 });
+  });
+
+  it('requires two current members in the standings even when two historical players are ranked', () => {
+    const data = commissionerFixture();
+    data.members = data.members.filter(member => member.user_id !== 'b');
+    expect(deriveCommissionerReadiness(data)).toMatchObject({ readyForPlayoffs: false, verifiedReports: 3,
+      blockers: ['At least two current club members must qualify in the standings.'] });
+  });
+
+  it('waits for scores already written to unfinished regular drafts, while pending disputes remain advisory', () => {
+    const data = commissionerFixture();
+    data.season.regular_season_drafts = 2;
+    data.drafts[2].status = 'in_progress';
+    expect(deriveCommissionerReadiness(data)).toMatchObject({ remainingDrafts: 0, readyForPlayoffs: false });
+    data.results = data.results.filter(result => result.draft_id !== data.drafts[2].id);
+    data.disputes.push({ id:'ruling', draft_id:'d1', pick_id:'pick-d1-a', user_id:'a', reason:'Topic eligibility',
+      status:'pending', created_at:'2026-10-04', resolved_at:null, commissioner_rationale:null, resolution:null });
+    expect(deriveCommissionerReadiness(data)).toMatchObject({ remainingDrafts: 0, readyForPlayoffs: true, pendingDisputes: 1, blockers: [] });
   });
 });
 

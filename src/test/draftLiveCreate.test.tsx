@@ -49,7 +49,7 @@ const draftPayload = () => wire.writes.find((write) => write.table === 'drafts')
 beforeEach(() => {
   wire.liveEnabled = true;
   wire.flagLoading = false;
-  wire.clubId = null;
+  wire.clubId = 'club-1';
   wire.writes = [];
   wire.competition.mockResolvedValue({ data: { id: 'competition-1' }, error: null });
   wire.draft.mockResolvedValue({ data: { id: 'draft-1' }, error: null });
@@ -68,7 +68,7 @@ describe('Dedicated Draft Arena LIVE creation', () => {
     step('Review');
     fireEvent.click(screen.getByRole('button', { name: 'Create Draft' }));
     await waitFor(() => expect(screen.getByTestId('created-route')).toBeVisible());
-    expect(draftPayload()).toEqual({ competition_id: 'competition-1', topic: 'Best film villains', created_by: 'host-1', num_rounds: 5, status: 'setup', ai_context: null });
+    expect(draftPayload()).toEqual({ club_id: 'club-1', competition_id: 'competition-1', topic: 'Best film villains', created_by: 'host-1', num_rounds: 5, status: 'setup', ai_context: null });
   });
 
   it('loads a persisted preset without resetting inputs and applies every existing LIVE setting only on request', async () => {
@@ -118,8 +118,9 @@ describe('Dedicated Draft Arena LIVE creation', () => {
     expect(screen.getByText(/After creation, add the draft/)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Create Draft' }));
     await waitFor(() => expect(screen.getByTestId('created-route')).toBeVisible());
-    expect(draftPayload()).toEqual({ competition_id: 'competition-1', topic: plan.topic, created_by: 'host-1', num_rounds: 7, status: 'setup', ai_context: plan.ai_context });
+    expect(draftPayload()).toEqual({ club_id: 'club-1', competition_id: 'competition-1', topic: plan.topic, created_by: 'host-1', num_rounds: 7, status: 'setup', ai_context: plan.ai_context });
     expect(wire.writes.map((write) => write.table)).toEqual(['competitions', 'drafts', 'draft_participants', 'activity_feed']);
+    expect(wire.writes.map((write) => write.payload.club_id)).toEqual(Array(4).fill(wire.clubId));
   });
 
   it('keeps LIVE fixed, preserves choices across stages and creates a setup event before entering its greenroom', async () => {
@@ -150,15 +151,16 @@ describe('Dedicated Draft Arena LIVE creation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create live event' }));
     await waitFor(() => expect(screen.getByTestId('created-route')).toHaveTextContent('/drafts/live/draft-1'));
     expect(draftPayload()).toEqual({
-      competition_id: 'competition-1', topic: 'Best film villains', created_by: 'host-1', num_rounds: 7, status: 'setup',
+      club_id: 'club-1', competition_id: 'competition-1', topic: 'Best film villains', created_by: 'host-1', num_rounds: 7, status: 'setup',
       ai_context: 'Include every medium without narrowing the topic.', is_live: true, kiosk_code: expect.stringMatching(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{5}$/),
       timer_seconds: 45,
       live_settings: { ...DEFAULT_LIVE_SETTINGS, pickSeconds: 45, timeoutBehavior: 'auto_skip', sound: false },
       ceremony_enabled: true,
     });
     expect(wire.writes.map((write) => write.table)).toEqual(['competitions', 'drafts', 'draft_participants', 'activity_feed']);
+    expect(wire.writes.map((write) => write.payload.club_id)).toEqual(Array(4).fill(wire.clubId));
     expect(wire.writes[0].payload.description).toBe('Any storytelling medium');
-    expect(wire.writes[2].payload).toEqual({ draft_id: 'draft-1', user_id: 'host-1', pick_order: 1 });
+    expect(wire.writes[2].payload).toEqual({ club_id: 'club-1', draft_id: 'draft-1', user_id: 'host-1', pick_order: 1 });
   });
 
   it.each([
@@ -182,6 +184,22 @@ describe('Dedicated Draft Arena LIVE creation', () => {
     await waitFor(() => expect(screen.getByTestId('created-route')).toBeVisible());
     expect(draftPayload()?.is_live).toBe(true);
     expect(draftPayload()?.live_settings).toEqual(DEFAULT_LIVE_SETTINGS);
+  });
+
+  it('waits for the chosen club, then writes every draft record to that club', async () => {
+    wire.clubId = null;
+    const view = render(<Harness route="/drafts/create" />);
+    enterTopic();
+    step('Review');
+    expect(screen.getByRole('status')).toHaveTextContent('Choose a club');
+    expect(screen.getByRole('button', { name: 'Create Draft' })).toBeDisabled();
+    fireEvent.submit(screen.getByRole('form'));
+    expect(wire.writes).toEqual([]);
+    wire.clubId = 'second-club';
+    view.rerender(<Harness route="/drafts/create" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Create Draft' }));
+    await screen.findByTestId('created-route');
+    expect(wire.writes.map(row => row.payload.club_id)).toEqual(Array(4).fill('second-club'));
   });
 
   it('guards duplicate form submissions while the same creation request is pending', async () => {
@@ -212,7 +230,7 @@ describe('Dedicated Draft Arena LIVE creation', () => {
     step('Review');
     fireEvent.click(screen.getByRole('button', { name: 'Create Draft' }));
     await waitFor(() => expect(screen.getByTestId('created-route')).toHaveTextContent('/drafts/draft-1'));
-    expect(draftPayload()).toEqual({ competition_id: 'competition-1', topic: 'Best film villains', created_by: 'host-1', num_rounds: 10, status: 'setup', ai_context: 'Original judging context' });
+    expect(draftPayload()).toEqual({ club_id: 'club-1', competition_id: 'competition-1', topic: 'Best film villains', created_by: 'host-1', num_rounds: 10, status: 'setup', ai_context: 'Original judging context' });
   });
 
   it('preserves the legacy live toggle and lets an unavailable LIVE choice be explicitly turned off without discarding inputs', async () => {

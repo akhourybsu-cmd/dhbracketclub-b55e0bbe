@@ -187,6 +187,8 @@
 .da-arena-drawer-link > span { flex: 1; min-width: 0; }
 .da-arena-drawer-link b { display: block; font-size: 13px; font-weight: 800; letter-spacing: -.01em; }
 .da-arena-drawer-link .da-arena-link-arrow { width: 15px; height: 15px; color: hsl(var(--muted-foreground) / .65); }
+.da-office-shortcut { margin-top: 8px; border-color: hsl(var(--da-gold) / .48); }
+.da-office-shortcut > svg:first-child { color: hsl(var(--da-gold)); }
 .da-arena-room-shortcuts { margin: 20px 0 12px; }
 .da-arena-room-shortcuts > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .da-arena-room-shortcuts a {
@@ -580,6 +582,12 @@ html[data-da-short-viewport="true"] .da-create-stage { flex: 0 0 auto; height: a
 .da-pk-clock .dl-display { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 :is(.da-room-tabs, .da-room-groups, .da-season-nav, .da-pk-view-tabs) > button:focus-visible,
 .da-lobby-nav > [role="tablist"] > button:focus-visible { outline-offset: -3px; }
+@media (max-width: 460px) {
+  .da-lobby-nav > [role="tablist"] > button { padding-inline: 5px; gap: 4px; }
+}
+@media (max-width: 360px) {
+  .da-lobby-nav > [role="tablist"] > button { flex-direction: column; gap: 1px; }
+}
 .da-magazine-stats > article { min-width: 0; }
 .da-magazine :is(strong, h1, h2, h3) { overflow-wrap: anywhere; }
 .da-magazine :is(.da-magazine-podium, .da-magazine-timeline) article > div { min-width: 0; }

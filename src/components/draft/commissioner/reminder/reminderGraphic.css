@@ -1,0 +1,24 @@
+.da-reminder-generate { min-height: 44px; white-space: normal; text-align: left; }
+.da-reminder-dialog.da-arena-dialog {
+  width: min(calc(100vw - 24px), 530px);
+  max-width: 530px;
+  top: calc(var(--da-viewport-height, 100dvh) / 2);
+  max-height: calc(var(--da-viewport-height, 100dvh) - max(24px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+}
+.da-reminder-dialog > header, .da-reminder-dialog > div:first-child { flex: none; text-align: left; }
+.da-reminder-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; border: 1px solid hsl(var(--border)); border-radius: 8px; background: #161b20; }
+.da-reminder-scroll:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; }
+.da-reminder-poster { display: block; width: 100%; height: auto; }
+.da-reminder-message { display: flex; align-items: center; gap: 10px; min-height: 64px; overflow-y: auto; font-size: .9rem; overflow-wrap: anywhere; }
+.da-reminder-spinner { width: 18px; height: 18px; animation: da-reminder-spin 1s linear infinite; }
+.da-reminder-actions { flex: none; display: flex; gap: 8px; }
+.da-reminder-actions > * { flex: 1; min-height: 44px; }
+.da-reminder-actions button[title]:not(:only-child) { flex: 0 0 44px; padding: 0; }
+.da-reminder-share-error { font-size: .82rem; color: hsl(var(--foreground)); }
+@keyframes da-reminder-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .da-reminder-spinner { animation: none; } }

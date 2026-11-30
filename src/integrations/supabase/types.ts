@@ -16103,6 +16103,10 @@ export type Database = {
         }
         Returns: Json
       }
+      draft_commissioner_reminder_snapshot: {
+        Args: { p_club_id: string; p_season_id: string }
+        Returns: Json
+      }
       draft_commissioner_validate_config: {
         Args: { p_config: Json }
         Returns: undefined
@@ -16113,6 +16117,18 @@ export type Database = {
       }
       draft_commissioner_workspace: {
         Args: { p_season_id: string }
+        Returns: Json
+      }
+      draft_advance_playoffs: {
+        Args: { p_season_id: string }
+        Returns: Json
+      }
+      draft_open_playoff_match: {
+        Args: { p_match_id: string; p_topic: string }
+        Returns: Json
+      }
+      draft_live_pass_pick: {
+        Args: { p_draft_id: string; p_pick_number: number; p_picker_id: string }
         Returns: Json
       }
       draft_lineup_action: {
