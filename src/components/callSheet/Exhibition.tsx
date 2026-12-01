@@ -16,12 +16,14 @@ export function Exhibition({
   plan,
   roster,
   team,
+  readinessIssue,
   onWatch,
 }: {
   book: Playbook;
   plan: WeeklyPlan;
   roster: Player[];
   team?: Team;
+  readinessIssue?: string;
   onWatch: (game: FilmGame) => void;
 }) {
   const [seed, setSeed] = useState("sunday-install"),
@@ -29,7 +31,7 @@ export function Exhibition({
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   async function play() {
-    if (busy) return;
+    if (busy || readinessIssue) return;
     setBusy(true);
     setError("");
     try {
@@ -43,7 +45,7 @@ export function Exhibition({
         abbreviation: "REF",
         color: "#885638",
       };
-      const ownRoster = roster.length ? roster : generateRoster(home.id),
+      const ownRoster = team ? roster : generateRoster(home.id),
         theirRoster = generateRoster(away.id);
       const opponent = {
         ...defaultPlan(),
@@ -53,7 +55,12 @@ export function Exhibition({
       const { events } = simulateGame({
         gameId: id,
         seed,
-        home: { ...home, roster: ownRoster, book, plan },
+        home: {
+          ...home,
+          roster: ownRoster,
+          book: team ? book : starterBook(),
+          plan: team ? plan : defaultPlan(),
+        },
         away: { ...away, roster: theirRoster, book: starterBook(), plan: opponent },
       });
       onWatch({
@@ -76,7 +83,12 @@ export function Exhibition({
         <Play size={15} />
       </summary>
       <div>
-        <p>Run your saved sheet against the scout team. Use the same seed to compare changes.</p>
+        <p>
+          {readinessIssue ??
+            (team
+              ? "Try your saved calls against the scout team."
+              : "Try an exhibition with two scout teams.")}
+        </p>
         <label>
           Reference defense
           <select value={look} onChange={(e) => setLook(e.target.value)}>
@@ -89,7 +101,7 @@ export function Exhibition({
           Replay seed
           <input maxLength={48} value={seed} onChange={(e) => setSeed(e.target.value)} />
         </label>
-        <button disabled={busy || !seed.trim()} onClick={() => void play()}>
+        <button disabled={busy || !!readinessIssue || !seed.trim()} onClick={() => void play()}>
           {busy ? <RefreshCw size={15} /> : <Play size={15} />} Run exhibition
         </button>
         {error && <p role="alert">{error}</p>}

@@ -1,0 +1,176 @@
+.cs-recruit {
+  display: grid;
+  gap: 0.65rem;
+  padding: clamp(0.8rem, 2vw, 1.1rem);
+  margin-bottom: 1rem;
+  background: var(--cs-tint);
+  border: 1px solid var(--cs-line);
+  border-radius: 0.75rem;
+}
+.cs-recruit-header,
+.cs-recruit-actions,
+.cs-recruit-prospect {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.cs-recruit-header > svg {
+  flex: 0 0 auto;
+  color: var(--cs-muted);
+}
+.cs-recruit-header :is(h3, p) {
+  margin: 0;
+}
+.cs-recruit-header p span {
+  margin: 0 0.3em;
+}
+.cs-recruit > progress {
+  accent-color: #579169;
+  width: 100%;
+  height: 0.42rem;
+}
+.cs-recruit-actions {
+  flex-wrap: wrap;
+}
+.cs-recruit-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 44px;
+}
+.cs-recruit-quotas {
+  color: var(--cs-ink);
+  font-size: 0.8rem;
+}
+.cs-recruit-quotas summary {
+  cursor: pointer;
+  padding-block: 0.75rem;
+  min-height: 44px;
+}
+.cs-recruit-quotas table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.cs-recruit-quotas td,
+.cs-recruit-quotas th {
+  padding: 0.42rem 0.2rem;
+  border-bottom: 1px solid var(--cs-line);
+  text-align: start;
+}
+.cs-recruit-quotas td {
+  font-variant-numeric: tabular-nums;
+}
+.cs-recruit-quotas tbody th span {
+  font-weight: normal;
+  font-size: 0.72rem;
+  color: var(--cs-muted);
+}
+.cs-recruit-dialog {
+  gap: 0.75rem;
+}
+.cs-recruit-dialog [tabindex="-1"]:focus {
+  outline: none;
+}
+.cs-recruit-position {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+.cs-recruit-position select,
+.cs-recruit-form :is(input, select) {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem;
+  font-size: 1rem;
+  border-radius: 0.4rem;
+  border: 1px solid var(--csf-line);
+  color: var(--csf-ink);
+  background: var(--csf-sheet);
+}
+.cs-recruit-form > small {
+  color: var(--csf-muted);
+}
+.cs-recruit-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(5.8rem, 0.37fr);
+  gap: 0.6rem;
+}
+.cs-recruit-ratings {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.2rem;
+  padding: 0.5rem;
+  margin: 0;
+  background: var(--csf-soft);
+  border-radius: 0.4rem;
+}
+.cs-recruit-ratings div {
+  text-align: center;
+}
+.cs-recruit-ratings dt {
+  text-transform: capitalize;
+  font-size: 0.73rem;
+}
+.cs-recruit-ratings dd {
+  font-size: 1.05rem;
+  font-weight: 750;
+}
+.cs-recruit-dialog ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.cs-recruit-dialog .csf-chip {
+  min-height: 44px;
+}
+.cs-recruit-prospect {
+  padding-block: 0.4rem;
+  border-top: 1px solid var(--csf-line);
+}
+.cs-recruit-number {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  flex: 0 0 auto;
+  color: #e9efda;
+  background: #233f32;
+  font-variant-numeric: tabular-nums;
+  border-radius: 0.35rem;
+}
+.cs-recruit-report {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cs-recruit-report summary {
+  cursor: pointer;
+  min-height: 44px;
+}
+.cs-recruit-prospect small {
+  display: block;
+}
+.cs-recruit-prospect small {
+  color: var(--csf-muted);
+}
+.cs-recruit-class > details > summary {
+  cursor: pointer;
+  padding: 0.65rem;
+  min-height: 44px;
+  border-bottom: 1px solid var(--csf-line);
+}
+.cs-recruit-class > details > summary b {
+  float: right;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 420px) {
+  .cs-recruit-quotas tbody th span {
+    display: none;
+  }
+  .cs-recruit-actions button {
+    flex: 1;
+  }
+}

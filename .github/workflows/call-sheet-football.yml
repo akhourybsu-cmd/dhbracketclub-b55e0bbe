@@ -35,6 +35,7 @@ jobs:
       - name: Full season, worker recovery and private projections
         run: |
           node --import tsx scripts/test-call-sheet-lock-db.mjs
+          node --import tsx scripts/test-call-sheet-workshop-db.mjs
           node --import tsx scripts/test-call-sheet-db.mjs
           node --import tsx scripts/test-call-sheet-worker.mts --postseason
           node scripts/test-call-sheet-crests-db.mjs

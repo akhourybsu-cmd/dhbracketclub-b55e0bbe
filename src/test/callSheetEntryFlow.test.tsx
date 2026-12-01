@@ -124,4 +124,64 @@ describe("entering Call Sheet Football", () => {
     expect(screen.getByText("This league belongs to another club.")).toBeVisible();
     expect(leagueState).not.toHaveBeenCalled();
   });
+
+  it("opens an unfinished franchise in its chosen workspace and gates the first kickoff and exhibition", async () => {
+    const team = {
+      id: "pilots",
+      city: "Harbor",
+      name: "Pilots",
+      abbr: "HBR",
+      color: "#234567",
+      awayColor: "#eeeeee",
+      crest: "wing",
+      stadium: "Port Field",
+      ownerId: "jo",
+      cpu: false,
+    };
+    vi.mocked(leagueState).mockResolvedValue({
+      ...empty,
+      manualSetup: true,
+      myTeamId: team.id,
+      season: {
+        id: "fall",
+        number: 1,
+        name: "Fall league",
+        status: "active",
+        week: 1,
+        regularWeeks: 6,
+        deadlineHours: 0,
+        championId: null,
+      },
+      teams: [team, { ...team, id: "foxes", name: "Foxes", ownerId: "kai" }],
+      fixtures: [
+        {
+          id: "game",
+          week: 1,
+          stage: "regular",
+          homeId: team.id,
+          awayId: "foxes",
+          homeScore: null,
+          awayScore: null,
+          status: "scheduled",
+          homeReady: false,
+          awayReady: false,
+          forfeit: false,
+        },
+      ],
+      roster: { revision: 0, data: [] },
+      book: { revision: 0, data: { version: 1, plays: [] } },
+    });
+    enter("/call-sheet?view=plan&workspace=roster");
+    const locker = await screen.findByRole("region", { name: "Roster recruitment" });
+    expect(within(locker).getByRole("progressbar", { name: "Signed players" })).toHaveValue(0);
+    expect(screen.getByRole("button", { name: "Lock sheet" })).toBeDisabled();
+    fireEvent.click(screen.getByText("Private exhibition"));
+    expect(screen.getByRole("button", { name: "Run exhibition" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Playbook" }));
+    expect(screen.getByRole("button", { name: "Create play" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Template library" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "League office" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open roster" }));
+    expect(screen.getByRole("region", { name: "Roster recruitment" })).toBeVisible();
+  });
 });

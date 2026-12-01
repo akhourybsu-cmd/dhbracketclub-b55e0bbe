@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowRight,
   BadgeCheck,
@@ -19,8 +19,9 @@ import {
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { Fixture, LeagueState, Team } from "@/lib/callSheet/api";
+import { franchiseReadiness, resolveFranchiseDesk } from "@/lib/callSheet/franchiseSetup";
 import { FranchiseMark, FranchiseHelmet } from "./FranchiseMark";
-import { FirstSeasonRoute } from "./FirstSeasonRoute";
+import { FirstSeasonRoute, type SeasonStop } from "./FirstSeasonRoute";
 import { FranchiseEditor } from "./FranchiseEditor";
 import { CrestUpload } from "./CrestArtwork";
 import "./league-office.css";
@@ -29,7 +30,7 @@ interface Props {
   state: LeagueState;
   action: (name: string, data: Record<string, unknown>) => Promise<void>;
   busy: boolean;
-  onCoach: () => void;
+  onCoach: (section?: "Locker room" | "Playbook" | "Call sheet" | "Practice") => void;
   onGame: (id: string) => void;
   onSeason?: (id: string) => void;
   onRefresh?: () => void;
@@ -777,10 +778,37 @@ export function LeagueOffice({
     }
   }
   const firstWeek = season?.status === "active" && season.week === 1;
-  const setup = !season || (enrollment && (!full || !!own)) || (firstWeek && !!own && !game?.forfeit);
-  const step = !own ? 0 : locked || film || game?.status === "queued" ? 2 : 1;
+  const readiness = useMemo(() => {
+    if (!state.myTeamId || !own || own.cpu || own.departed || archived) return;
+    const { roster, book } = resolveFranchiseDesk(state);
+    return franchiseReadiness(state.myTeamId, roster, book);
+  }, [state, own, archived]);
+  const unfinished = readiness && !readiness.ready;
+  const setup =
+    !season ||
+    (enrollment && (!full || !!own)) ||
+    ((firstWeek || unfinished) && !!own && !archived && !game?.forfeit);
+  const sheetLocked = Boolean(locked || film || game?.status === "queued");
+  const visits: Partial<Record<SeasonStop, () => void>> = readiness
+    ? {
+        roster: () => onCoach("Locker room"),
+        book: () => onCoach("Playbook"),
+        ...(game && { sheet: () => onCoach("Call sheet") }),
+        ...(film && { film: () => onGame(film.id) }),
+      }
+    : {};
+  function followGuide(visit?: () => void) {
+    guideAction.current = visit;
+    onGuideClose?.();
+  }
+  const build =
+    readiness && !readiness.rosterReady
+      ? { label: "Build your roster", click: () => onCoach("Locker room") }
+      : readiness && !readiness.bookReady
+        ? { label: "Build your playbook", click: () => onCoach("Playbook") }
+        : undefined;
   function ticket(): { title: string; description: string; next?: { label: string; click: () => void } } {
-    const coachDesk = { label: "Open coaching desk", click: onCoach };
+    const coachDesk = { label: "Open coaching desk", click: () => onCoach(game ? "Call sheet" : "Playbook") };
     if (!season)
       return {
         title: manager ? "Start your club’s first season" : "The season hasn’t opened yet",
@@ -806,7 +834,7 @@ export function LeagueOffice({
           title: state.returningTeam ? "Bring your franchise back" : "Build your franchise",
           description: state.returningTeam
             ? "Enter this season with your team, roster and playbook."
-            : "Choose your name and colors. Your players and starter playbook will be ready when you join.",
+            : "Name your team and choose its colors. Then sign your players and draw your first calls.",
           next: {
             label: state.returningTeam ? "Return with " + state.returningTeam.name : "Create your franchise",
             click: () => open({ kind: "join" }),
@@ -820,7 +848,9 @@ export function LeagueOffice({
             : departed
               ? "A coach has left the club. Open Manage league to replace them before kickoff."
               : "Bring in another club coach or add a CPU opponent before kickoff."
-          : "Your roster is ready. Try your playbook while the commissioner sets the schedule.",
+          : build
+            ? "You can build your roster and playbook while the commissioner sets the schedule."
+            : "Your players and calls are ready. Visit the practice field while the commissioner sets the schedule.",
         next:
           manager && canStart
             ? { label: "Review kickoff", click: () => open({ kind: "start" }) }
@@ -828,7 +858,7 @@ export function LeagueOffice({
               ? { label: "Review franchises", click: () => setTab("office") }
               : manager
                 ? { label: "Invite a coach", click: () => open({ kind: "invite" }) }
-                : coachDesk,
+                : (build ?? coachDesk),
       };
     }
     if (archived) {
@@ -862,7 +892,7 @@ export function LeagueOffice({
         description: firstWeek
           ? "Your first week is a bye. Try the playbook now. Your call sheet opens for your first matchup."
           : "Your team has the week off. Review your roster and work on your book.",
-        next: coachDesk,
+        next: build ?? coachDesk,
       };
     }
     if (film)
@@ -892,10 +922,12 @@ export function LeagueOffice({
       };
     return {
       title: "Prepare for " + (opponent?.name ?? "kickoff"),
-      description: firstWeek
-        ? "Your starter sheet is ready. Review your calls in the coach desk, then lock them for kickoff."
-        : "Week " + game.week + " · " + (game.homeId === myTeamId ? "Hosting " : "At ") + name(opponent),
-      next: coachDesk,
+      description: build
+        ? "Finish your roster and playbook before you lock the weekly sheet."
+        : firstWeek
+          ? "Set your opening calls and practice focus, then lock your sheet for kickoff."
+          : "Week " + game.week + " · " + (game.homeId === myTeamId ? "Hosting " : "At ") + name(opponent),
+      next: build ?? coachDesk,
     };
   }
   const { title, description, next } = ticket();
@@ -938,7 +970,14 @@ export function LeagueOffice({
           </div>
         </div>
         <ProgramArt home={home} visitor={visitor} team={emblem} />
-        {setup && <FirstSeasonRoute step={step} />}
+        {setup && (
+          <FirstSeasonRoute
+            readiness={readiness}
+            sheetLocked={sheetLocked}
+            filmReady={!!film}
+            onVisit={visits}
+          />
+        )}
       </section>
       {guideOpen && onGuideClose && (
         <OfficeDialog
@@ -962,18 +1001,18 @@ export function LeagueOffice({
             });
           }}
         >
-          <FirstSeasonRoute expanded step={setup ? step : undefined} />
+          <FirstSeasonRoute
+            expanded
+            readiness={readiness}
+            sheetLocked={sheetLocked}
+            filmReady={!!film}
+            onVisit={visits}
+            follow={followGuide}
+          />
           <div className="csf-guide-next">
             <strong>{title}</strong>
             <p>{description}</p>
-            <button
-              className="csf-primary"
-              disabled={blocked}
-              onClick={() => {
-                guideAction.current = next?.click;
-                onGuideClose();
-              }}
-            >
+            <button className="csf-primary" disabled={blocked} onClick={() => followGuide(next?.click)}>
               {next?.label ?? "Back to league office"} <ArrowRight size={16} />
             </button>
           </div>

@@ -6,10 +6,12 @@ A club runs its own football league. Each coach owns a franchise, dresses a rost
 
 1. **Enter the league office.** A club manager installs **Call Sheet Football** from the asset library and makes it visible. Open **Compete → DH Games → Call Sheet Football** or visit `/call-sheet`. A new coach entering from DH Games sees a short kickoff sequence. **Skip intro** goes straight to the office. A season invitation opens its league directly. **Game menu** lets you replay it or reopen the **First-season guide**.
 2. **Open enrollment.** The commissioner chooses **Open a season**, names the season and sets the weekly planning window. If you’re a member waiting for enrollment, your commissioner takes this step.
-3. **Enter your franchise.** Choose **Create your franchise**. Name your team, preview its crest and uniforms, then choose **Enter franchise**. You can keep the starting designs. Your team comes with 53 players and a starter playbook. Returning coaches can bring back their existing franchise.
-4. **Set the first matchup.** The commissioner needs at least two teams, including one member coach. Choose **Invite a coach → Copy league link** to invite a club member to this season. **Add CPU opponent** fills a seat with an automated coach. With the field ready, choose **Review kickoff**, then **Publish and open week one**. Members can work on their playbook while they wait.
-5. **Lock your sheet.** At your first matchup, choose **Open coaching desk**. Keep the starter calls or edit and save them, then choose **Lock sheet → Confirm lock**. If your first week is a bye, your call sheet opens for your first scheduled game.
-6. **Watch the game.** Once both coaches lock their sheets, the server runs the matchup. You can close the app. Open **Film room** when you return, or follow the film button in the office. Club members without a franchise can watch published games once the week settles.
+3. **Enter your franchise.** Choose **Create your franchise**, name your team, preview its crest and uniforms, then choose **Enter franchise**. A new human franchise starts with an empty roster and playbook. Returning franchises keep their players and plays.
+4. **Build your roster.** Open **Roster** in the first-season guide. Create individual players or review prospects and sign the ones you want. Fill all 53 spots and dress 48 for game day.
+5. **Write your playbook.** Open **Playbook** to draw your first calls. You can preview and trace templates in the library. **Add to playbook** copies a chosen call into your book for editing. Save at least one run, one pass and one defensive call. The office tracks your saved roster and book, in either order.
+6. **Set the first matchup.** The commissioner needs at least two teams, including one member coach. Choose **Invite a coach → Copy league link** to invite a club member to this season. **Add CPU opponent** fills a seat with an automated coach. With the field ready, choose **Review kickoff**, then **Publish and open week one**. Members can sign players and draw plays while they wait.
+7. **Lock your sheet.** Open **Call sheet** for your first matchup. Choose your calls and practice allocation, save your changes, then choose **Lock sheet → Confirm lock**. If you open with a bye, the sheet is available for your first scheduled game.
+8. **Watch the game.** Once both coaches lock their sheets, the server runs the matchup. You can close the app. Open **Film room** when you return, or follow the film button in the office. Club members without a franchise can watch published games once the week settles.
 
 ## Between games
 
@@ -50,6 +52,7 @@ Apply the release's ordered migrations once via the existing DH Supabase migrati
 | `20261203094000_csf_scouting.sql` | Lightweight settled-week film for scouts and personal or club-shared cuts |
 | `20261203095000_csf_record_book.sql` | Season leaders, record-linked snaps and club franchise series |
 | `20261203100000_csf_lock_revisions.sql` | Verify that the three reviewed revisions still match when the coach locks a fixture |
+| `20261203101000_csf_franchise_workshop.sql` | Empty new human franchises, saveable roster and playbook drafts, server-checked kickoff quotas and preservation of returning teams |
 
 The database checks run in disposable local PostgreSQL instances. Identity fixtures, cron and notification transport are isolated. They do not enroll real clubs or write real member records.
 

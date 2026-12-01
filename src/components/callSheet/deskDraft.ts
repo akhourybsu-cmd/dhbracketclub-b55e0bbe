@@ -45,7 +45,7 @@ function readField(result: DeskDraft, field: Field, value: unknown, base: unknow
     result.patch.roster = value as CoachPatch["roster"];
   }
   if (field === "book") {
-    if (!Array.isArray(obj.plays) || !obj.plays.length) return;
+    if (obj.version !== 1 || !Array.isArray(obj.plays)) return;
     result.patch.book = value as CoachPatch["book"];
   }
   if (field === "plan") {

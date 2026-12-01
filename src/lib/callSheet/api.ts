@@ -91,6 +91,8 @@ export interface Revision<T> {
   data: T;
 }
 export interface LeagueState {
+  /** New coached franchises explicitly sign their roster and install their own calls. */
+  manualSetup?: boolean;
   condition?: Record<
     string,
     { stamina: number; development: number; unavailable: boolean; workload: number; week: number }

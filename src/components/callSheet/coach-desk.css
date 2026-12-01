@@ -990,3 +990,109 @@ html .cs-desk.cs-library-dialog[role="dialog"] {
     min-height: 44px;
   }
 }
+
+.cs-playbook-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  margin: 0 0 16px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--cs-line);
+}
+.cs-playbook-tools p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.cs-call-management {
+  grid-column: 1 / -1;
+  padding-top: 10px;
+  border-top: 1px solid var(--cs-line);
+}
+.cs-desk .cs-board-tip {
+  margin: 6px 0 9px;
+  font-size: .78rem;
+}
+.cs-book-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.cs-book-progress > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 5px 7px;
+  font-size: 0.78rem;
+  border: 1px dashed var(--cs-line);
+  border-radius: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.cs-book-progress > [data-ready="true"] {
+  border-style: solid;
+  background: var(--cs-tint);
+}
+.cs-book-progress svg {
+  align-self: center;
+  color: var(--cs-turf);
+}
+.cs-create-call form,
+.cs-template-preview {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.cs-create-call form > button,
+.cs-template-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.cs-create-call .cs-chalk,
+.cs-template-preview .cs-chalk {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(28dvh, 220px);
+  background: #19352c;
+}
+.cs-template-preview .cs-template-back {
+  justify-self: start;
+}
+.cs-template-preview h3 {
+  margin: 0;
+}
+.cs-template-preview > small {
+  margin-top: -7px;
+}
+.cs-template-preview .cs-actions {
+  justify-content: space-between;
+}
+.cs-template-preview h3:focus {
+  outline: none;
+}
+.cs-desk.cs-create-call,
+.cs-desk.cs-template-library {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.cs-desk.cs-template-library .cs-library-results {
+  min-height: 0;
+}
+.cs-desk .cs-playbook-tools button,
+.cs-create-call button,
+.cs-template-preview button {
+  min-height: 44px;
+}
+@media (max-width: 420px) {
+  .cs-template-library .cs-library-card > svg:last-child {
+    display: none;
+  }
+}
+@media (max-width: 359px) {
+  .cs-template-library .cs-library-results {
+    grid-template-columns: 1fr;
+  }
+}

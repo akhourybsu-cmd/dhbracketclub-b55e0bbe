@@ -24,7 +24,8 @@ import {
   loadFilm,
   type LeagueState,
 } from "@/lib/callSheet/api";
-import CoachDesk, { type CoachPatch } from "@/components/callSheet/CoachDesk";
+import CoachDesk, { type CoachPatch, type CoachSection } from "@/components/callSheet/CoachDesk";
+import { franchiseReadiness, resolveFranchiseDesk } from "@/lib/callSheet/franchiseSetup";
 import { FilmArchive, FranchiseBanner } from "@/components/callSheet/Sideline";
 import { GameMast } from "@/components/callSheet/GameMast";
 import { CallSheetEntry } from "@/components/callSheet/CallSheetEntry";
@@ -35,10 +36,9 @@ import { type FilmGame, type ScoutAdjustment } from "@/components/callSheet/film
 import {
   validatePlay,
   type Play,
-  defaultPlan,
-  generateRoster,
   setProtection,
   starterBook,
+  validatePlan,
 } from "../../supabase/functions/_shared/call-sheet/book";
 import { SeasonRecords } from "@/components/callSheet/SeasonRecords";
 import { CutShelf } from "@/components/callSheet/CutShelf";
@@ -54,6 +54,12 @@ const desks = [
   { id: "film", title: "Film room", icon: Clapperboard },
 ] as const;
 type Desk = (typeof desks)[number]["id"];
+const workspaces: Record<CoachSection, string> = {
+  "Locker room": "roster",
+  Playbook: "playbook",
+  "Call sheet": "sheet",
+  Practice: "practice",
+};
 function pref(key: string) {
   try {
     return localStorage.getItem(key);
@@ -161,6 +167,7 @@ function ClubSession({
   const go = (next: Desk, extra: Record<string, string | null> = {}) => {
     const p = new URLSearchParams(params);
     p.set("view", next);
+    if (next !== "plan") p.delete("workspace");
     for (const [k, v] of Object.entries(extra)) {
       if (v === null) p.delete(k);
       else p.set(k, v);
@@ -352,6 +359,12 @@ function SessionDesk({
   onNotice,
 }: SessionProps) {
   const { season, myTeamId } = state;
+  const [params] = useSearchParams();
+  const section = (Object.keys(workspaces) as CoachSection[]).find(
+    (s) => workspaces[s] === params.get("workspace"),
+  );
+  const openCoach = (target?: CoachSection) =>
+    go("plan", { workspace: target ? workspaces[target] : null, fixture: null, snap: null });
   const [dirty, setDirty] = useState(false);
   const [confirmedSheet, setConfirmedSheet] = useState<string | null>(null);
   const [archiveWeek, setArchiveWeek] = useState<number | null>(
@@ -368,18 +381,12 @@ function SessionDesk({
     opponent && mine ? (mine.homeId === myTeamId ? "vs. " : "at ") + opponent.city + " " + opponent.name : "";
   const locked =
     !!mine && (mine.status !== "scheduled" || (mine.homeId === myTeamId ? mine.homeReady : mine.awayReady));
-  const book = useMemo(
-    () => (state.book?.data?.version === 1 ? state.book.data : starterBook()),
-    [state.book?.data],
+  const { book, plan, roster } = useMemo(() => resolveFranchiseDesk(state), [state]);
+  const readiness = useMemo(
+    () => (myTeamId ? franchiseReadiness(myTeamId, roster, book) : null),
+    [myTeamId, roster, book],
   );
-  const plan = useMemo(
-    () => (state.plan?.data?.version === 1 ? state.plan.data : defaultPlan()),
-    [state.plan?.data],
-  );
-  const roster = useMemo(
-    () => (state.roster?.data?.length ? state.roster.data : myTeamId ? generateRoster(myTeamId) : []),
-    [state.roster?.data, myTeamId],
-  );
+  const lockIssue = readiness?.kickoffIssue || validatePlan(plan, book)[0];
   const rev = [state.book?.revision ?? 0, state.plan?.revision ?? 0, state.roster?.revision ?? 0].join("/");
   const lockReview = mine ? mine.id + ":" + rev : null;
   const draftKey = [club, member, season?.id, myTeamId, season?.week].join(":");
@@ -487,7 +494,7 @@ function SessionDesk({
           ],
         },
       });
-      go("plan");
+      openCoach("Playbook");
       onNotice("Variation added to your playbook.");
     } catch (e) {
       onNotice(message(e));
@@ -523,13 +530,15 @@ function SessionDesk({
     if (!mine || frozen || !season || dirty) return;
     try {
       if (adjustment.kind === "protection") {
-        const base = book.plays.find((p) => p.id === "quick-outs");
-        if (!base) throw new Error("Add Quick outs to the playbook first.");
+        const base =
+          book.plays.find((p) => p.id === "quick-outs" && p.kind === "pass") ??
+          book.plays.find((p) => p.kind === "pass");
+        if (!base) throw new Error("Create or add a pass in your playbook first.");
         const id = "scout-protection",
           p = {
             ...setProtection(base, 6),
             id,
-            name: "Quick outs · six protect",
+            name: base.name.slice(0, 22) + " · six protect",
             revision: (book.plays.find((p) => p.id === id)?.revision ?? 0) + 1,
           };
         const rules = plan.rules.filter((r) => !(r.unit === "offense" && r.situation === "thirdMedium"));
@@ -538,17 +547,25 @@ function SessionDesk({
           plan: { ...plan, rules: [{ unit: "offense", situation: "thirdMedium", playId: id }, ...rules] },
         });
       } else if (adjustment.kind === "coverage") {
+        const calls = book.plays.filter((p) => p.unit === "defense");
+        const front =
+          calls.find((p) => p.templateId === "bear") ??
+          calls.reduce<Play | undefined>(
+            (best, p) => (!best || p.pressure > best.pressure ? p : best),
+            undefined,
+          );
+        if (!front) throw new Error("Create or add a defensive call in your playbook first.");
         await save({
           plan: {
             ...plan,
             rules: [
-              { unit: "defense", situation: "short", playId: "bear" },
+              { unit: "defense", situation: "short", playId: front.id },
               ...plan.rules.filter((r) => !(r.unit === "defense" && r.situation === "short")),
             ],
           },
         });
       } else await save({ plan: { ...plan, aggression: Math.min(100, plan.aggression + 10) } });
-      go("plan");
+      openCoach("Call sheet");
       onNotice("Scout adjustment saved to your draft.");
     } catch (e) {
       onNotice(message(e));
@@ -566,7 +583,7 @@ function SessionDesk({
             state={state}
             busy={busy}
             action={action}
-            onCoach={() => go("plan")}
+            onCoach={openCoach}
             onGame={openFilm}
             onSeason={(id) => go("office", { season: id, fixture: null, snap: null })}
             onRefresh={onRefresh}
@@ -607,7 +624,7 @@ function SessionDesk({
                             ? "Your roster and calls are on file."
                             : dirty
                               ? "Save your changes before locking."
-                              : matchup || "Ready to lock for kickoff."}
+                              : lockIssue || matchup || "Ready to lock for kickoff."}
                     </small>
                   </div>
                   {mine && !mine.forfeit && (mine.status === "final" || (mine.progress?.drives ?? 0) > 0) && (
@@ -624,13 +641,16 @@ function SessionDesk({
                         Reopen
                       </button>
                     ) : (
-                      <button disabled={busy || dirty} onClick={() => setConfirmedSheet(lockReview)}>
+                      <button
+                        disabled={busy || dirty || !!lockIssue}
+                        onClick={() => setConfirmedSheet(lockReview)}
+                      >
                         <LockKeyhole size={15} /> Lock sheet
                       </button>
                     ))}
                 </section>
               )}
-              {mine && confirmedSheet === lockReview && !locked && (
+              {mine && confirmedSheet === lockReview && !locked && !lockIssue && (
                 <div className="csf-lock-confirm" role="group" aria-label="Confirm lock">
                   <b>Send this sheet to kickoff?</b>
                   <p>You can reopen your sheet until kickoff.</p>
@@ -661,6 +681,8 @@ function SessionDesk({
                 condition={state.condition}
                 teamId={myTeamId!}
                 {...{ book, plan, roster }}
+                section={section}
+                onSectionChange={openCoach}
                 onSave={save}
                 locked={season.status === "archived"}
                 revision={rev}
@@ -685,6 +707,7 @@ function SessionDesk({
           <Exhibition
             {...{ book, plan, roster }}
             team={homeTeam}
+            readinessIssue={homeTeam ? lockIssue : undefined}
             onWatch={(g) => {
               setExhibition(g);
               go("film", { fixture: null, snap: null });

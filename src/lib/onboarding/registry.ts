@@ -93,8 +93,8 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
     featureType: 'game', importance: 'standard', version: 1, iconKey: 'Trophy', tags: ['Sports', 'Strategy', 'Seasons'],
     onboardingTitle: 'Coach your first game', onboardingSummary: 'You choose the plays. Your players run them on game day.',
     onboardingSteps: [
-      { title: 'Your team', body: 'When your commissioner opens enrollment, name your franchise and pick its colors. Your roster and playbook come with it.', iconKey: 'Shield' },
-      { title: 'Call sheet', body: 'For your first matchup, keep the starter calls or choose your own. Lock the sheet when you’re ready.', iconKey: 'Lock' },
+      { title: 'Build your franchise', body: 'Give your team a name and colors. Create players or sign prospects to fill the roster.', iconKey: 'Shield' },
+      { title: 'Write your playbook', body: 'Draw your own calls or choose from the template library. Set your weekly sheet and lock it for kickoff.', iconKey: 'BookOpen' },
       { title: 'Game film', body: 'The game runs once both sheets are locked. Come back to the film room to see how your calls played out.', iconKey: 'Play' },
     ],
     primaryCta: { label: 'Enter Call Sheet Football', route: '/call-sheet' },

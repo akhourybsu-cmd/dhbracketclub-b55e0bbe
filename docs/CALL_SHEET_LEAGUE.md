@@ -17,7 +17,7 @@ Odd fields have rotating byes. The draw balances home dates. A bye produces a re
 
 ## Planning, absences and settlement
 
-The default week is coach-paced. The optional planning window runs for 24–168 elapsed hours from week opening. After the deadline, the server submits the last approved plan against the current book, or the balanced default. The CPU submits automatically. A coach can reopen a locked sheet while the other side is preparing. The second lock queues the fixture and commits both frozen inputs.
+The default week is coach-paced. The optional planning window runs for 24–168 elapsed hours from week opening. After the deadline, a team with a complete roster and book may use its last approved plan or a balanced fallback. An unfinished franchise stays open for its coach to meet the quotas. The CPU submits automatically. A coach can reopen a locked sheet while the other side is preparing. The second lock queues the fixture and commits both frozen inputs.
 
 A commissioner can assign a fallback to a departed coach or an unlocked side after the announced deadline. A departing coach can be replaced by an eligible club member without a seat. A forfeit requires an absent, unlocked side and an opponent whose sheet is locked. All three interventions require a reason visible in the league record. A forfeit records the standings winner and creates no score or player credits.
 
@@ -35,7 +35,7 @@ Whenever a criterion separates part of a tied group, the smaller remaining group
 
 ## Rosters, practice and waivers
 
-Every franchise receives the same position budgets and 53 founding slots. Exactly 48 dress. Number, active-position minima and depth-chart checks apply on the server. Founding allocations obey a per-slot budget with escalating cost above ratings of 70 and 80. A franchise can customize its identity and personnel without changing its draw or rolling new allowances.
+Every franchise receives the same position budgets and 53 founding slots. New human teams choose who fills those slots. A coach may create players or sign prospects and save a partially built roster. Exactly 48 dress for kickoff. Number, active-position minima and depth-chart checks apply on the server. Founding allocations obey a per-slot budget with escalating cost above ratings of 70 and 80. The playbook starts empty and needs one run, one pass and one defensive call for kickoff. The template library lets a coach preview examples and copy individual calls. Existing franchises keep their books and rosters, including their earlier starter personnel. CPU teams enter with playable defaults.
 
 Each game week supplies six practice periods across offense, defense, special teams and recovery. A dressed player earns their unit’s practice periods as progress. Every 12 periods add one development step, up to three. A settled game restores six stamina plus four per recovery period and charges one stamina per three snaps, rounded up. Stamina stays between 55 and 100. A bye or forfeit grants six recovery periods. An unresolved game injury flags the athlete for the next week’s depth selection. The immutable training receipt identifies the week, source, practice allocation and each player’s workload. The game-day model applies bounded condition adjustments after validating the underlying roster.
 

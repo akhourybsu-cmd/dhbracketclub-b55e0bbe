@@ -44,8 +44,8 @@ function Templates({
   async function publish() {
     if (!current || !name.trim()) return;
     await work(async () => {
-      // First-time coaches own the common starter book even before their first save.
-      if (!state.book?.data?.plays?.length) {
+      // Older franchises can still have their original league calls stored implicitly.
+      if (!state.manualSetup && !state.book?.data?.plays?.length) {
         await leagueAction(club, "saveDesk", {
           seasonId: season.id,
           bookRevision: state.book?.revision ?? 0,
@@ -299,7 +299,7 @@ function Waivers({
 }
 export function PersonnelDesk(props: Props) {
   const { club, member, state, onNotice } = props;
-  const [view, setView] = useState<"Templates" | "Waivers" | null>(null),
+  const [view, setView] = useState<"Club templates" | "Waivers" | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const season = state.season;
@@ -330,7 +330,7 @@ export function PersonnelDesk(props: Props) {
       <div className="cs-desk-head">
         <h2>Football operations</h2>
         <div className="cs-actions">
-          {(["Templates", "Waivers"] as const).map((v) => (
+          {(["Club templates", "Waivers"] as const).map((v) => (
             <button
               key={v}
               aria-expanded={view === v}
@@ -354,7 +354,7 @@ export function PersonnelDesk(props: Props) {
           {query.isLoading && <p role="status">Opening {view.toLowerCase()}…</p>}
           {query.data && (
             <>
-              {view === "Templates" ? (
+              {view === "Club templates" ? (
                 <Templates {...props} data={query.data} busy={busy} work={work} />
               ) : (
                 <Waivers {...props} data={query.data} busy={busy} work={work} />

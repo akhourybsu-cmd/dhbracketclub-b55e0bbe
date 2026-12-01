@@ -1,0 +1,123 @@
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { RosterRecruitment } from "@/components/callSheet/RosterRecruitment";
+import { scoutVacancies } from "@/lib/callSheet/recruitment";
+import {
+  generateRoster,
+  validateRoster,
+  validateRosterDraft,
+  type Player,
+} from "../../supabase/functions/_shared/call-sheet/book";
+
+afterEach(cleanup);
+const team = "harbor";
+const base = generateRoster(team);
+function workspace(initial: Player[] = [], locked = false) {
+  const signed = vi.fn();
+  function Desk() {
+    const [roster, setRoster] = useState(initial);
+    return (
+      <RosterRecruitment
+        teamId={team}
+        roster={roster}
+        locked={locked}
+        seasonStarted={false}
+        onChange={(next) => {
+          signed(next);
+          setRoster(next);
+        }}
+      />
+    );
+  }
+  render(<Desk />);
+  return signed;
+}
+
+describe("founding recruitment", () => {
+  it("opens a blank locker and keeps browsed and dismissed scouting offers out of the roster", async () => {
+    const sign = workspace();
+    expect(screen.getByRole("progressbar", { name: "Signed players" })).toHaveAttribute("value", "0");
+    fireEvent.click(screen.getByRole("button", { name: "Scout players" }));
+    const board = within(screen.getByRole("dialog", { name: "Scouting board" }));
+    expect(board.getByText(base[0].name)).toBeVisible();
+    fireEvent.click(board.getByText(base[0].name));
+    expect(within(board.getByText(base[0].name).closest("details")!).getByText("power")).toBeVisible();
+    expect(sign).not.toHaveBeenCalled();
+    fireEvent.click(board.getByRole("button", { name: "Review remaining players" }));
+    expect(screen.getByRole("dialog", { name: "Review remaining players" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(sign).not.toHaveBeenCalled();
+  });
+  it("can sign one named player, catches duplicate jerseys, and fills the remaining class only on confirmation", async () => {
+    const sign = workspace();
+    fireEvent.click(screen.getByRole("button", { name: "Create player" }));
+    expect(screen.getByRole("button", { name: "Sign player" })).toBeDisabled();
+    fireEvent.change(screen.getByRole("textbox", { name: "New player name" }), {
+      target: { value: "Jo Bell" },
+    });
+    fireEvent.change(screen.getByRole("combobox", { name: "Position" }), { target: { value: "LB" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Position" }), { target: { value: "QB" } });
+    expect(screen.getByRole("textbox", { name: "New player name" })).toHaveValue("Jo Bell");
+    fireEvent.change(screen.getByRole("textbox", { name: "Jersey number" }), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Technician" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign player" }));
+    expect(sign.mock.calls[0][0][0]).toMatchObject({
+      name: "Jo Bell",
+      position: "QB",
+      number: 2,
+      archetype: "Technician",
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Create player" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "New player name" }), {
+      target: { value: "Ben Swift" },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "Jersey number" }), { target: { value: "2" } });
+    expect(screen.getByRole("button", { name: "Sign player" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Scout players" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review remaining players" }));
+    expect(sign).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Sign 52 players" }));
+    const full: Player[] = sign.mock.calls[1][0];
+    expect(full[0]).toEqual(sign.mock.calls[0][0][0]);
+    expect(validateRoster(full, team)).toEqual([]);
+  });
+  it("allows a single scouted signing in the chosen position and prevents changes while locked", async () => {
+    const sign = workspace();
+    fireEvent.click(screen.getByRole("button", { name: "Scout players" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Position" }), { target: { value: "WR" } });
+    const wr = base.find((p) => p.position === "WR")!;
+    fireEvent.click(screen.getByRole("button", { name: `Sign ${wr.name} as WR 1` }));
+    expect(sign).toHaveBeenCalledWith([wr]);
+    cleanup();
+    workspace([], true);
+    expect(screen.getByRole("button", { name: "Create player" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Scout players" })).toBeDisabled();
+  });
+  it("keeps room caps, jersey uniqueness and talent budgets enforced for incomplete drafts", () => {
+    expect(validateRosterDraft([], team)).toEqual([]);
+    expect(validateRosterDraft([base[0]], team)).toEqual([]);
+    expect(validateRoster([base[0]], team)).not.toEqual([]);
+    const tooManyDressed = base.map((p) => ({ ...p, active: true }));
+    expect(validateRosterDraft(tooManyDressed, team)).toEqual([]);
+    expect(validateRoster(tooManyDressed, team)).toContain("Dress exactly 48 players.");
+    expect(validateRosterDraft([base[0], { ...base[1], number: base[0].number }], team)).not.toEqual([]);
+    expect(validateRosterDraft([base[0], { ...base[1], depth: base[0].depth }], team)).not.toEqual([]);
+    expect(
+      validateRosterDraft(
+        [{ ...base[0], ratings: { power: 95, speed: 95, technique: 95, vision: 95 } }],
+        team,
+      ),
+    ).not.toEqual([]);
+    expect(validateRosterDraft([{ ...base[0], position: "DB" }], team)).not.toEqual([]);
+    const reserve = { ...base[0], active: false, number: 48, depth: 3 };
+    const full = [reserve, ...scoutVacancies(team, [reserve])];
+    expect(validateRoster(full, team)).toEqual([]);
+    expect(scoutVacancies(team, base)).toEqual([]);
+  });
+});

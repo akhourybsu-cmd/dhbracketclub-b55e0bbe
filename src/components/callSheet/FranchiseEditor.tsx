@@ -399,7 +399,7 @@ export function FranchiseEditor({
         )}
         {!cpu && panel === "identity" && (
           <p className="csf-setup-note">
-            Your team starts with 53 players and a playbook. You choose the lineup and the calls.
+            Your first job as coach is to build the roster and write the playbook.
           </p>
         )}
         {sendError && (

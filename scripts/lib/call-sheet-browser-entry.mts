@@ -2,13 +2,85 @@
 // The caller supplies a fresh database and binds each page to its own member.
 import { expect, type Browser, type Page } from "@playwright/test";
 import { join } from "node:path";
+import type { LeagueState } from "../../src/lib/callSheet/api";
 
 type Setup = {
   fixtureUrl: string;
   prepare: (page: Page, member: string) => Promise<void>;
   users: string[];
   directory: string;
+  readFranchise: (user: string) => Promise<LeagueState>;
 };
+
+const action = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const workspace = (page: Page, name: string) =>
+  page.getByRole("navigation", { name: "Coaching workspaces" }).getByRole("button", { name, exact: true });
+const coachDesk = (page: Page) =>
+  page.getByRole("navigation", { name: "Football destinations" }).getByRole("button", { name: "Coach desk" });
+
+async function buildFranchise(page: Page, read: () => Promise<LeagueState>, player: string, call: string) {
+  const progress = page.getByRole("list", { name: "Season setup progress" });
+  await expect(progress).toContainText("0/53 signed");
+  await expect(progress).toContainText("0/3 types");
+  await progress.getByRole("button", { name: "Open playbook" }).click();
+  const state = await read();
+  expect(state.manualSetup).toBe(true);
+  expect(state.roster?.data).toEqual([]);
+  expect(state.book?.data.plays).toEqual([]);
+  const lock = action(page, "Lock sheet");
+  await expect(lock).toBeDisabled();
+  const library = page.getByRole("dialog", { name: "Template library" });
+  await action(page, "Template library").click();
+  await library.getByRole("button", { name: "Preview Quick outs", exact: true }).click();
+  await expect(library.getByRole("button", { name: "Add to playbook" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(library).not.toBeVisible();
+  expect((await read()).book?.data.plays).toEqual([]);
+
+  await action(page, "Create play").click();
+  const creator = page.getByRole("dialog", { name: "Create play" });
+  await creator.getByRole("button", { name: "Run", exact: true }).click();
+  await creator.getByLabel("Call name").fill(call);
+  await creator.getByRole("button", { name: "Create call" }).click();
+  await expect
+    .poll(async () => (await read()).book?.data.plays.map((p) => p.name), { timeout: 15000 })
+    .toEqual([call]);
+
+  await workspace(page, "Locker room").click();
+  const roster = page.getByRole("region", { name: "Roster recruitment" });
+  await roster.getByRole("button", { name: "Create player", exact: true }).click();
+  await page.getByRole("textbox", { name: "New player name" }).fill(player);
+  await action(page, "Sign player").click();
+  await expect
+    .poll(async () => (await read()).roster?.data.map((p) => p.name), { timeout: 15000 })
+    .toEqual([player]);
+
+  // Simulate a later visit. The partial roster and playbook already exist in SQL.
+  await page.reload();
+  await expect(progress).toContainText("1/53 signed");
+  await expect(progress).toContainText("1/3 types");
+  await coachDesk(page).click();
+  await workspace(page, "Playbook").click();
+  await expect(page.getByRole("textbox", { name: "Play name", exact: true })).toHaveValue(call);
+  for (const template of ["Quick outs", "One robber"]) {
+    await action(page, "Template library").click();
+    await library.getByRole("button", { name: "Preview " + template, exact: true }).click();
+    await library.getByRole("button", { name: "Add to playbook", exact: true }).click();
+    await expect(library).not.toBeVisible();
+    await expect
+      .poll(async () => (await read()).book?.data.plays.some((p) => p.name === template), { timeout: 15000 })
+      .toBe(true);
+  }
+  expect((await read()).book?.data.plays.map((p) => p.name)).toEqual([call, "Quick outs", "One robber"]);
+  await workspace(page, "Locker room").click();
+  await action(page, "Scout players").click();
+  await action(page, "Review remaining players").click();
+  expect((await read()).roster?.data).toHaveLength(1);
+  await action(page, "Sign 52 players").click();
+  await expect.poll(async () => (await read()).roster?.data.length, { timeout: 15000 }).toBe(53);
+  expect((await read()).roster?.data.some((p) => p.name === player)).toBe(true);
+  await expect(lock).toBeEnabled();
+}
 
 async function enroll(page: Page, team: { city: string; name: string; initials: string; crest: string }) {
   await page.getByRole("button", { name: "Create your franchise", exact: true }).click();
@@ -25,7 +97,10 @@ async function enroll(page: Page, team: { city: string; name: string; initials: 
   await expect(page.getByRole("heading", { name: "Your franchise is in" })).toBeVisible();
 }
 
-export async function coachFirstSeason(browser: Browser, { fixtureUrl, prepare, users, directory }: Setup) {
+export async function coachFirstSeason(
+  browser: Browser,
+  { fixtureUrl, prepare, users, directory, readFranchise }: Setup,
+) {
   async function device(user: string, phone = false) {
     const context = await browser.newContext({
       viewport: phone ? { width: 393, height: 873 } : { width: 1280, height: 800 },
@@ -51,8 +126,6 @@ export async function coachFirstSeason(browser: Browser, { fixtureUrl, prepare, 
   const office = await device(users[0]);
   const noIntro = (page: Page) =>
     expect(page.locator("html")).not.toHaveAttribute("data-opening-observed", "yes");
-  const firstWeek = (page: Page) =>
-    page.getByRole("button", { name: "Open coaching desk", exact: true }).first();
   const lobby = fixtureUrl + "?theme=dark";
 
   // A deep link never spends the member's first launch, redirects to onboarding,
@@ -114,10 +187,15 @@ export async function coachFirstSeason(browser: Browser, { fixtureUrl, prepare, 
   await office.reload();
   await office.getByRole("button", { name: "Review kickoff" }).click();
   await office.getByRole("button", { name: "Publish and open week one" }).click();
+  await expect.poll(async () => (await readFranchise(users[0])).season?.week).toBe(1);
   await returning.reload();
-  for (const page of [office, returning]) {
-    await expect(page.getByRole("heading", { name: /Prepare for (Pilots|Foxes)/ })).toBeVisible();
-    await firstWeek(page).click();
+  for (const [i, page] of [office, returning].entries()) {
+    await buildFranchise(
+      page,
+      () => readFranchise(users[i]),
+      ["Eli Moss", "June Park"][i],
+      ["Harbor sweep", "Grove cutback"][i],
+    );
     await page.getByRole("button", { name: "Lock sheet", exact: true }).click();
     await page.getByRole("button", { name: "Confirm lock", exact: true }).click();
     await expect(page.getByRole("button", { name: "Confirm lock", exact: true })).toHaveCount(0);

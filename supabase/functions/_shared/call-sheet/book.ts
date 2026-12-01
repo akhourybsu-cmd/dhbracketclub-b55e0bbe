@@ -40,7 +40,7 @@ export const positionCounts: Record<Position, number> = {
   P: 1,
   LS: 1,
 };
-const positionMinimums: Record<Position, number> = {
+export const positionMinimums: Record<Position, number> = {
   QB: 2,
   RB: 2,
   WR: 4,
@@ -214,9 +214,10 @@ export function archetypeRatings(founder: Player, archetype: Archetype): Ratings
   for (let i = 0; ratingCost(allocation) > budget; i++) allocation[donors[i % donors.length]]--;
   return allocation;
 }
-export function validateRoster(roster: Player[], teamId: string): string[] {
-  if (!Array.isArray(roster) || roster.length !== 53) return ["Dress a full 53-player roster."];
-  const base = generateRoster(teamId);
+function rosterErrors(roster: Player[], teamId: string, matchday: boolean): string[] {
+  if (!Array.isArray(roster) || roster.length > 53 || (matchday && roster.length !== 53))
+    return [matchday ? "Dress a full 53-player roster." : "A franchise has 53 roster places."];
+  const base = new Map(generateRoster(teamId).map((p) => [p.id, p]));
   const ids = new Set<string>(),
     numbers = new Set<number>(),
     depths = new Set<string>();
@@ -224,7 +225,7 @@ export function validateRoster(roster: Player[], teamId: string): string[] {
   const count: Partial<Record<Position, number>> = {};
   let active = 0;
   for (const p of roster) {
-    const founder = p && base.find((q) => q.id === p.id);
+    const founder = p && base.get(p.id);
     if (!founder || ids.has(p.id) || founder.position !== p.position)
       return ["A founding player or position has changed."];
     ids.add(p.id);
@@ -270,11 +271,22 @@ export function validateRoster(roster: Player[], teamId: string): string[] {
       count[p.position] = (count[p.position] || 0) + 1;
     }
   }
-  if (active !== 48) errors.push("Dress exactly 48 players.");
-  for (const pos of Object.keys(positionMinimums) as Position[])
-    if ((count[pos] || 0) < positionMinimums[pos])
-      errors.push(`Dress at least ${positionMinimums[pos]} at ${pos}.`);
+  if (matchday) {
+    if (active !== 48) errors.push("Dress exactly 48 players.");
+    for (const pos of Object.keys(positionMinimums) as Position[])
+      if ((count[pos] || 0) < positionMinimums[pos])
+        errors.push(`Dress at least ${positionMinimums[pos]} at ${pos}.`);
+  }
   return [...new Set(errors)];
+}
+
+/** Roster building can span sessions. Every signed player must still meet their slot's rules. */
+export function validateRosterDraft(roster: Player[], teamId: string): string[] {
+  return rosterErrors(roster, teamId, false);
+}
+
+export function validateRoster(roster: Player[], teamId: string): string[] {
+  return rosterErrors(roster, teamId, true);
 }
 
 const skillWeights = {
@@ -509,6 +521,14 @@ const defenses: [string, string, Formation, Shell, number, string][] = [
   ["palms", "Palms read", "Nickel", "quarters", 3, "palms"],
   ["bear", "Bear front", "Goal line", "man", 6, "bear"],
 ];
+// Coach-authored calls start with a legal eleven-player alignment. These
+// structures are separate from the drawn concepts in the reference library.
+const customRun: Concept = ["custom-run", "Run", "Shotgun", "custom run"];
+const customPass: Concept = ["custom-pass", "Pass", "Shotgun", "custom pass", "go", "go", "go", "go", "go"];
+const customDefense: (typeof defenses)[number] = ["custom-defense", "Defense", "Base 4-3", "cover3", 4, "custom coverage"];
+const runStructures = [...runs, customRun];
+const passStructures = [...passes, customPass];
+const defenseStructures = [...defenses, customDefense];
 export const defenseTasks = [
   "rush",
   "contain",
@@ -571,7 +591,7 @@ function offensivePlay(c: Concept, kind: "run" | "pass", i: number): Play {
       if (slot === "B") {
         task = "carry";
         depth = family === "outside zone" || family === "pin pull" ? 5 : 3;
-        breakX = [2, 8, 3, 5, 1, 0, 9, 2][i];
+        breakX = [2, 8, 3, 5, 1, 0, 9, 2][i] ?? 0;
       } else if (slot === "LG" && ["power", "counter", "pin pull", "trap"].includes(family)) {
         task = "pull";
         depth = 2;
@@ -702,6 +722,11 @@ export function starterBook(): Playbook {
     ],
   };
 }
+export function createAuthoredCall(kind: Play["kind"], id: string, name: string): Play {
+  const base = kind === "coverage" ? defensivePlay(customDefense)
+    : kind === "pass" ? offensivePlay(customPass, "pass", -1) : offensivePlay(customRun, "run", -1);
+  return { ...base, id, name };
+}
 export function mirrorPlay(p: Play): Play {
   return {
     ...p,
@@ -731,7 +756,8 @@ export function setRoute(play: Play, slot: string, route: Route): Play {
 }
 export function setProtection(play: Play, count: number): Play {
   if (play.kind !== "pass" || !range(count, 5, 7)) return play;
-  const base = starterBook().plays.find((p) => p.id === play.templateId);
+  const base = play.templateId === customPass[0] ? createAuthoredCall("pass", play.id, play.name)
+    : starterBook().plays.find((p) => p.id === play.templateId);
   if (!base) return play;
   const assignments = play.assignments.map((a) => {
     if (a.slot !== "B" && a.slot !== "Y") return { ...a };
@@ -774,7 +800,8 @@ export function validatePlay(p: Play): string[] {
   )
     return ["Assign all eleven players to the unit."];
   const errors: string[] = [];
-  const template = [...runs, ...passes, ...defenses].find((c) => c[0] === p.templateId);
+  const template = (p.unit === "defense" ? defenseStructures : p.kind === "run" ? runStructures : passStructures)
+    .find((c) => c[0] === p.templateId);
   const slots: readonly string[] = p.unit === "offense" ? offSlots : defSlots;
   if (
     typeof p.id !== "string" ||
@@ -790,8 +817,8 @@ export function validatePlay(p: Play): string[] {
   if (
     template &&
     (p.unit === "defense"
-      ? !defenses.some((c) => c[0] === p.templateId && p.kind === "coverage" && c[5] === p.family)
-      : !(p.kind === "run" ? runs : p.kind === "pass" ? passes : []).some(
+      ? !defenseStructures.some((c) => c[0] === p.templateId && p.kind === "coverage" && c[5] === p.family)
+      : !(p.kind === "run" ? runStructures : p.kind === "pass" ? passStructures : []).some(
           (c) => c[0] === p.templateId && c[3] === p.family,
         ))
   )
@@ -879,12 +906,15 @@ export function validatePlay(p: Play): string[] {
     errors.push("Choose a backfield player who is free to motion.");
   return [...new Set(errors)];
 }
-export function validateBook(book: Playbook): string[] {
-  if (!book || book.version !== 1 || !Array.isArray(book.plays) || book.plays.length < 2 || book.plays.length > 64)
-    return ["Keep between two and 64 calls in the book."];
+export function validateBookDraft(book: Playbook): string[] {
+  if (!book || book.version !== 1 || !Array.isArray(book.plays) || book.plays.length > 64)
+    return ["Use a version 1 playbook with up to 64 calls."];
   if (new Set(book.plays.map((p) => p?.id)).size !== book.plays.length) return ["Every play needs a unique ID."];
-  const errors = book.plays.flatMap((p) => validatePlay(p).map((e) => (p?.name || "Unnamed call") + " · " + e));
-  if (!["run", "pass", "coverage"].every((k) => book.plays.some((p) => p?.kind === k)))
+  return book.plays.flatMap((p) => validatePlay(p).map((e) => (p?.name || "Unnamed call") + " · " + e));
+}
+export function validateBook(book: Playbook): string[] {
+  const errors = validateBookDraft(book);
+  if (!errors.length && !["run", "pass", "coverage"].every((k) => book.plays.some((p) => p?.kind === k)))
     errors.push("Keep at least one run, pass and defensive call.");
   return errors;
 }
@@ -1000,11 +1030,11 @@ export function setFormation(play: Play, formation: Formation): Play {
   if (!formations[play.unit].includes(formation)) return play;
   let designed: Play;
   if (play.kind === "coverage") {
-    const c = defenses.find((v) => v[0] === play.templateId);
+    const c = defenseStructures.find((v) => v[0] === play.templateId);
     if (!c) return play;
     designed = defensivePlay([c[0], c[1], formation, c[3], c[4], c[5]]);
   } else {
-    const templates = play.kind === "run" ? runs : passes;
+    const templates = play.kind === "run" ? runStructures : passStructures;
     const i = templates.findIndex((v) => v[0] === play.templateId);
     if (i < 0) return play;
     const c: Concept = [...templates[i]];

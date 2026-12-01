@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { LeagueOffice } from "@/components/callSheet/LeagueOffice";
 import type { Fixture, LeagueState, Season, Team } from "@/lib/callSheet/api";
+import { generateRoster, starterBook } from "../../supabase/functions/_shared/call-sheet/book";
 
 afterEach(cleanup);
 const season: Season = {
@@ -113,6 +114,48 @@ describe("Call Sheet coach introduction", () => {
     fireEvent.click(menu);
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     await waitFor(() => expect(menu).toHaveFocus());
+  });
+  it("opens the right editor from a blank franchise, even if the coach starts with the playbook", async () => {
+    const { onCoach, action } = mount({ ...enrolled, manualSetup: true });
+    const roster = setup().getByRole("button", { name: "Open roster" });
+    expect(roster).toHaveAccessibleDescription("0/53 signed");
+    expect(roster.closest("li")).toHaveAttribute("aria-current", "step");
+    fireEvent.click(setup().getByRole("button", { name: "Build your roster" }));
+    expect(onCoach).toHaveBeenCalledWith("Locker room");
+    fireEvent.click(screen.getByRole("button", { name: "Game menu" }));
+    const guide = within(screen.getByRole("dialog", { name: "First-season guide" }));
+    const book = guide.getByRole("button", { name: "Open playbook" });
+    expect(book).toHaveAccessibleDescription(/0\/3 types/);
+    fireEvent.click(book);
+    await waitFor(() => expect(onCoach).toHaveBeenLastCalledWith("Playbook"));
+    expect(action).not.toHaveBeenCalled();
+  });
+  it("tracks independent quotas from saved work and keeps unfinished teams guided after week one", () => {
+    const roster = generateRoster(home.id);
+    const book = starterBook();
+    mount({
+      ...enrolled,
+      manualSetup: true,
+      book: { revision: 2, data: book },
+      roster: { revision: 4, data: roster.slice(0, 5) },
+    });
+    expect(setup().getByRole("button", { name: "Open playbook" }).closest("li")).toHaveAttribute("data-done");
+    expect(setup().getByRole("button", { name: "Open roster" })).toHaveAccessibleDescription("5/53 signed");
+    cleanup();
+    const { onCoach } = mount({
+      ...playing,
+      manualSetup: true,
+      season: { ...playing.season, week: 2 },
+      fixtures: [{ ...game, week: 2 }],
+      roster: { revision: 3, data: roster },
+      book: { revision: 1, data: { version: 1, plays: book.plays.filter((p) => p.kind === "run") } },
+    });
+    expect(setup().getByRole("button", { name: "Open roster" })).toHaveAccessibleDescription(
+      /48\/48 dressed/,
+    );
+    expect(setup().getByRole("button", { name: "Open playbook" })).toHaveAccessibleDescription("1/3 types");
+    fireEvent.click(setup().getByRole("button", { name: "Build your playbook" }));
+    expect(onCoach).toHaveBeenCalledWith("Playbook");
   });
   it("keeps renewed franchises in the returning-team path", () => {
     mount({ season, seasons: [season], returningTeam: home });

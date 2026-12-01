@@ -42,6 +42,13 @@ const query = async (name: string, args: Record<string, unknown>, connection = d
 const base = process.env.CSF_QA_URL || "http://127.0.0.1:8187";
 const fixtureUrl = base + "/scripts/fixtures/call-sheet.html";
 
+async function memberRequest(user: string, name: string, args: Record<string, unknown>) {
+  return db.transaction(async (tx) => {
+    await tx.query("select set_config('test.uid',$1,true),set_config('test.club',$2,true)", [user, club]);
+    return query(name, args, tx);
+  });
+}
+
 async function prepare(p: Page, user: string) {
   p.on("pageerror", (e) => errors.push(e.message));
   await installHomeFixture(p, {
@@ -61,10 +68,7 @@ async function prepare(p: Page, user: string) {
   await p.exposeFunction("footballTransport", async (name, args) => {
     assert.ok(allowed.has(name));
     try {
-      const data = await db.transaction(async (tx) => {
-        await tx.query("select set_config('test.uid',$1,true),set_config('test.club',$2,true)", [user, club]);
-        return query(name, args, tx);
-      });
+      const data = await memberRequest(user, name, args);
       return { data, error: null };
     } catch (e) {
       return { data: null, error: { message: e.message } };
@@ -89,7 +93,14 @@ try {
   await migration("20261203094000_csf_scouting.sql");
   await migration("20261203095000_csf_record_book.sql");
   await migration("20261203100000_csf_lock_revisions.sql");
-  await coachFirstSeason(browser, { fixtureUrl, prepare, users, directory });
+  await migration("20261203101000_csf_franchise_workshop.sql");
+  await coachFirstSeason(browser, {
+    fixtureUrl,
+    prepare,
+    users,
+    directory,
+    readFranchise: (user) => memberRequest(user, "csf_state", { p_club: club, p_season: null }),
+  });
   await asUser(users[0]);
   const first = await state();
   assert.equal(first.season.week, 1);
@@ -203,6 +214,16 @@ try {
     }
     await expect(plays).not.toBeVisible();
     await expect(p.getByLabel("Play name", { exact: true })).toHaveValue("Quick outs");
+    const advanced = p.locator("summary").filter({ hasText: "Advanced settings" });
+    const protection = p.getByLabel("Protection", { exact: true });
+    await expect(protection).toBeHidden();
+    if (width > 500) {
+      await advanced.focus();
+      await p.keyboard.press("Enter");
+    } else await advanced.tap();
+    await expect(protection).toBeVisible();
+    await advanced.click();
+    await expect(protection).toBeHidden();
     await capture("book");
     await press(p.getByRole("button", { name: "Duplicate", exact: true }));
     const playName = "Boundary relay " + width;

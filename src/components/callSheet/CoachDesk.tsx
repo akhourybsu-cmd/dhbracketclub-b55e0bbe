@@ -20,6 +20,8 @@ import {
   X,
 } from "lucide-react";
 import { CallMark, PlayIndex } from "./PlayIndex";
+import { PlaybookTools } from "./PlaybookTools";
+import { RosterRecruitment } from "./RosterRecruitment";
 import { PracticePeriods } from "./PracticePeriods";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import {
@@ -30,6 +32,7 @@ import {
   archetypeRatings,
   type Archetype,
   callWeights,
+  createAuthoredCall,
   defenseTasks,
   formations,
   generateRoster,
@@ -50,10 +53,10 @@ import {
   unitSituations,
   skill,
   starterBook,
-  validateBook,
+  validateBookDraft,
   validatePlan,
   validatePlay,
-  validateRoster,
+  validateRosterDraft,
   type Assignment,
   type CallContext,
   type Formation,
@@ -78,6 +81,8 @@ export interface CoachPatch {
   roster?: Player[];
 }
 interface DeskProps {
+  section?: CoachSection;
+  onSectionChange?: (section: CoachSection) => void;
   book: Playbook;
   plan: WeeklyPlan;
   roster: Player[];
@@ -96,7 +101,7 @@ interface DeskProps {
   seasonStarted?: boolean;
   onShare?: (play: Play) => Promise<unknown>;
 }
-type Section = "Call sheet" | "Playbook" | "Locker room" | "Practice";
+export type CoachSection = "Call sheet" | "Playbook" | "Locker room" | "Practice";
 function Choice({
   label,
   value,
@@ -177,12 +182,14 @@ const dirs: [string, string][] = [
 ];
 function WeeklyEditor({ book, plan, edit }: { book: Playbook; plan: WeeklyPlan; edit: (v: WeeklyPlan) => void }) {
   const [unit, setUnit] = useState<Unit>("offense"),
-    [pick, setPick] = useState(book.plays.find((p) => p.unit === "offense")?.id || "");
+    [requestedPick, setPick] = useState("");
   const [situation, setSituation] = useState<Situation>("thirdMedium"),
     [rulePick, setRulePick] = useState("");
   const choices = (u: Unit): [string, string][] =>
     book.plays.filter((p) => p.unit === u).map((p) => [p.id, p.name]);
   const legal = choices(unit);
+  const offense = choices("offense");
+  const pick = offense.some(([id]) => id === requestedPick) ? requestedPick : offense[0]?.[0] || "";
   const target = legal.some(([id]) => id === rulePick) ? rulePick : legal[0]?.[0] || "";
   function shiftScript(index: number, step: number) {
     const next = [...plan.openingScript];
@@ -280,7 +287,7 @@ function WeeklyEditor({ book, plan, edit }: { book: Playbook; plan: WeeklyPlan; 
         </ol>
         {!plan.openingScript.length && <p>Choose the first call for your opening drive.</p>}
         <div className="cs-inline">
-          <Choice label="Next scripted call" value={pick} options={choices("offense")} change={setPick} />
+          <Choice label="Next scripted call" value={pick} options={offense} change={setPick} />
           <button
             disabled={plan.openingScript.length >= 8 || !pick}
             onClick={() => edit({ ...plan, openingScript: [...plan.openingScript, pick] })}
@@ -363,12 +370,17 @@ function PlayEditor({
   add: (p: Play) => void;
   share?: DeskProps["onShare"];
 }) {
-  const [slot, setSlot] = useState("S"),
+  const [pickedSlot, setSlot] = useState<{ playId: string; slot: string } | null>(null),
     [draw, setDraw] = useState(0),
     [confirmRemoval, setConfirmRemoval] = useState(""),
     [phase, setPhase] = useState<string | null>(null);
   const p = selected,
-    a = p.assignments.find((v) => v.slot === slot) || p.assignments.find((v) => v.read === 1) || p.assignments[0];
+    a =
+      (pickedSlot?.playId === p.id && p.assignments.find((v) => v.slot === pickedSlot.slot)) ||
+      p.assignments.find((v) =>
+        p.kind === "pass" ? v.read === 1 : p.kind === "run" ? v.task === "carry" : v.slot === "M",
+      ) ||
+      p.assignments[0];
   const routeCount = p.assignments.filter((v) => isRoute(v.task)).length;
   function patchA(part: Partial<Assignment>) {
     const assignments = p.assignments.map((v) => (v.slot === a.slot ? { ...v, ...part } : v));
@@ -379,7 +391,7 @@ function PlayEditor({
     });
   }
   const editSlot = (s: string) => {
-    setSlot(s);
+    setSlot({ playId: p.id, slot: s });
     setPhase(null);
   };
   const changes = validatePlay(p);
@@ -420,6 +432,7 @@ function PlayEditor({
             </span>
           </div>
         </div>
+        {!locked && <p className="cs-board-tip">Tap a player, then drag the gold handle to draw their path.</p>}
         <div className="cs-actions">
           <button className="cs-trace-action" onClick={() => setDraw((n) => n + 1)}>
             <TraceIcon size={15} aria-hidden="true" />
@@ -438,70 +451,6 @@ function PlayEditor({
             Favorite
           </button>
         </div>
-        <div className="cs-stamp">
-          {p.family} · Revision {p.revision}
-        </div>
-        <div className="cs-inline">
-          <label className="cs-field">
-            <span>Play name</span>
-            <input
-              disabled={locked}
-              maxLength={48}
-              value={p.name}
-              onChange={(e) => replace({ ...p, name: e.target.value })}
-            />
-          </label>
-          <button
-            disabled={locked || book.plays.length >= 64}
-            onClick={() => {
-              const id = crypto.randomUUID();
-              add({ ...structuredClone(p), id, name: (p.name.slice(0, 41) + " copy").trim(), revision: 1 });
-            }}
-          >
-            Duplicate
-          </button>
-        </div>
-        <div className="cs-actions">
-          <button
-            disabled={locked}
-            onClick={() => {
-              const t = starterBook().plays.find((v) => v.id === p.templateId);
-              if (t) replace({ ...t, id: p.id, name: p.name, favorite: p.favorite });
-            }}
-          >
-            Restore template
-          </button>
-          {p.id !== p.templateId && (
-            <button
-              disabled={locked || !remove}
-              onClick={() => {
-                if (confirmRemoval === p.id) {
-                  remove?.(p);
-                  setConfirmRemoval("");
-                } else setConfirmRemoval(p.id);
-              }}
-            >
-              {confirmRemoval === p.id ? "Confirm removal" : "Remove variation"}
-            </button>
-          )}
-          {p.id !== p.templateId && !remove && <small>Remove this call from the weekly sheet first.</small>}
-          {share && (
-            <button
-              disabled={Boolean(changes.length)}
-              onClick={async () => {
-                try {
-                  await share(p);
-                  setPhase("Shared with your club.");
-                } catch (e) {
-                  setPhase(e instanceof Error ? e.message : "Sharing failed. Try again.");
-                }
-              }}
-            >
-              Share template
-            </button>
-          )}
-        </div>
-        {phase && <p role="status">{phase}</p>}
       </div>
       <div>
         <fieldset disabled={locked}>
@@ -511,31 +460,6 @@ function PlayEditor({
             options={formations[p.unit]}
             change={(v) => replace(setFormation(p, v as Formation))}
           />
-          {p.kind === "pass" && (
-            <Choice
-              label="Protection"
-              value={String(p.protection)}
-              options={[
-                ["5", "Five linemen"],
-                ["6", "Six · back scans"],
-                ["7", "Seven · back and tight end stay"],
-              ]}
-              change={(v) => replace(setProtection(p, Number(v)))}
-            />
-          )}
-          {p.unit === "offense" && (
-            <Choice
-              label="Pre-snap motion"
-              value={p.motion || ""}
-              options={[
-                ["", "None"],
-                ...p.assignments
-                  .filter((v) => v.y < 0 && ["X", "Z", "S", "Y", "B"].includes(v.slot) && v.task !== "protect")
-                  .map((v) => [v.slot, v.slot] as [string, string]),
-              ]}
-              change={(v) => replace({ ...p, motion: v || null })}
-            />
-          )}
           {p.unit === "defense" && (
             <Choice
               label="Coverage shell"
@@ -559,20 +483,12 @@ function PlayEditor({
         />
         <fieldset disabled={locked}>
           {isRoute(a.task) && (
-            <>
-              <Choice
-                label="Route"
-                value={a.task}
-                options={routes}
-                change={(v) => replace(setRoute(p, a.slot, v as Route))}
-              />
-              <Choice
-                label="Read order"
-                value={String(a.read)}
-                options={Array.from({ length: routeCount }, (_, i) => String(i + 1))}
-                change={(v) => replace(setRead(p, a.slot, Number(v)))}
-              />
-            </>
+            <Choice
+              label="Route"
+              value={a.task}
+              options={routes}
+              change={(v) => replace(setRoute(p, a.slot, v as Route))}
+            />
           )}
           {p.unit === "defense" && (
             <Choice
@@ -590,36 +506,153 @@ function PlayEditor({
               change={(task) => patchA({ task })}
             />
           )}
-          <div className="cs-pair">
-            <Counter label="Starting split" min={-26} max={26} value={a.x} change={(x) => patchA({ x })} />
-            <Counter
-              label="Alignment depth"
-              min={p.unit === "offense" ? -10 : 1}
-              max={p.unit === "offense" ? 0 : 20}
-              value={a.y}
-              change={(y) => patchA({ y })}
+          {a.task === "carry" && (
+            <Choice
+              label="Run lane"
+              value={a.x + a.breakX < -2 ? "left" : a.x + a.breakX > 2 ? "right" : "middle"}
+              options={[
+                ["left", "Left"],
+                ["middle", "Middle"],
+                ["right", "Right"],
+              ]}
+              change={(v) =>
+                patchA({ breakX: Math.max(-26, Math.min(26, (v === "left" ? -6 : v === "right" ? 6 : 0) - a.x)) })
+              }
             />
-            <Counter
-              label="Assignment depth"
-              min={-6}
-              max={32}
-              value={a.depth}
-              change={(depth) => patchA({ depth })}
-            />
-            <Counter
-              label="Lateral break"
-              min={-26}
-              max={26}
-              value={a.breakX}
-              change={(breakX) => patchA({ breakX })}
-            />
-          </div>
+          )}
+          <Fold title="Advanced settings">
+            {p.kind === "pass" && (
+              <Choice
+                label="Protection"
+                value={String(p.protection)}
+                options={[
+                  ["5", "Five linemen"],
+                  ["6", "Six · back scans"],
+                  ["7", "Seven · back and tight end stay"],
+                ]}
+                change={(v) => replace(setProtection(p, Number(v)))}
+              />
+            )}
+            {p.unit === "offense" && (
+              <Choice
+                label="Pre-snap motion"
+                value={p.motion || ""}
+                options={[
+                  ["", "None"],
+                  ...p.assignments
+                    .filter((v) => v.y < 0 && ["X", "Z", "S", "Y", "B"].includes(v.slot) && v.task !== "protect")
+                    .map((v) => [v.slot, v.slot] as [string, string]),
+                ]}
+                change={(v) => replace({ ...p, motion: v || null })}
+              />
+            )}
+            {isRoute(a.task) && (
+              <Choice
+                label="Read order"
+                value={String(a.read)}
+                options={Array.from({ length: routeCount }, (_, i) => String(i + 1))}
+                change={(v) => replace(setRead(p, a.slot, Number(v)))}
+              />
+            )}
+            <div className="cs-pair">
+              <Counter label="Starting split" min={-26} max={26} value={a.x} change={(x) => patchA({ x })} />
+              <Counter
+                label="Alignment depth"
+                min={p.unit === "offense" ? -10 : 1}
+                max={p.unit === "offense" ? 0 : 20}
+                value={a.y}
+                change={(y) => patchA({ y })}
+              />
+              <Counter
+                label="Assignment depth"
+                min={-6}
+                max={32}
+                value={a.depth}
+                change={(depth) => patchA({ depth })}
+              />
+              <Counter
+                label="Lateral break"
+                min={-26}
+                max={26}
+                value={a.breakX}
+                change={(breakX) => patchA({ breakX })}
+              />
+            </div>
+          </Fold>
         </fieldset>
         {changes.map((err) => (
           <p key={err} className="cs-error">
             {err}
           </p>
         ))}
+      </div>
+      <div className="cs-call-management">
+        <div className="cs-stamp">
+          {p.family} · Revision {p.revision}
+        </div>
+        <div className="cs-inline">
+          <label className="cs-field">
+            <span>Play name</span>
+            <input
+              disabled={locked}
+              maxLength={48}
+              value={p.name}
+              onChange={(e) => replace({ ...p, name: e.target.value })}
+            />
+          </label>
+          <button
+            disabled={locked || book.plays.length >= 64}
+            onClick={() => {
+              const id = crypto.randomUUID();
+              add({ ...structuredClone(p), id, name: (p.name.slice(0, 41) + " copy").trim(), revision: 1 });
+            }}
+          >
+            Duplicate
+          </button>
+        </div>
+        <Fold title="Manage call">
+          <div className="cs-actions">
+            <button
+              disabled={locked}
+              onClick={() => {
+                const t = p.templateId.startsWith("custom-")
+                  ? createAuthoredCall(p.kind, p.id, p.name)
+                  : starterBook().plays.find((v) => v.id === p.templateId);
+                if (t) replace({ ...t, id: p.id, name: p.name, favorite: p.favorite });
+              }}
+            >
+              {p.templateId.startsWith("custom-") ? "Reset assignments" : "Restore template"}
+            </button>
+            <button
+              disabled={locked || !remove}
+              onClick={() => {
+                if (confirmRemoval === p.id) {
+                  remove?.(p);
+                  setConfirmRemoval("");
+                } else setConfirmRemoval(p.id);
+              }}
+            >
+              {confirmRemoval === p.id ? "Confirm removal" : "Remove call"}
+            </button>
+            {!remove && <small>Remove this call from the weekly sheet first.</small>}
+            {share && (
+              <button
+                disabled={Boolean(changes.length)}
+                onClick={async () => {
+                  try {
+                    await share(p);
+                    setPhase("Shared with your club.");
+                  } catch (e) {
+                    setPhase(e instanceof Error ? e.message : "Sharing failed. Try again.");
+                  }
+                }}
+              >
+                Share template
+              </button>
+            )}
+          </div>
+        </Fold>
+        {phase && <p role="status">{phase}</p>}
       </div>
     </div>
   );
@@ -908,7 +941,9 @@ function Practice({
   });
   const [unit, setUnit] = useState<Unit>("offense"),
     [sample, setSample] = useState(0);
-  const selected = selectCall(book, plan, ctx, unit, ((sample * 37 + 39) % 101) / 101);
+  const selected = book.plays.some((call) => call.unit === unit)
+    ? selectCall(book, plan, ctx, unit, ((sample * 37 + 39) % 101) / 101)
+    : null;
   const weights = callWeights(book, plan, ctx, unit);
   const p = plan.practice;
   return (
@@ -965,12 +1000,16 @@ function Practice({
           </div>
         )}
         <output className="cs-practice-result" aria-live="polite">
-          <strong>{selected.play.name}</strong>
-          <span>
-            {selected.source} · {selected.play.formation}
-          </span>
+          <strong>{selected ? selected.play.name : `Add a call for ${unit} in your playbook.`}</strong>
+          {selected && (
+            <span>
+              {selected.source} · {selected.play.formation}
+            </span>
+          )}
         </output>
-        <button onClick={() => setSample((n) => n + 1)}>Sample another call</button>
+        <button disabled={!selected} onClick={() => setSample((n) => n + 1)}>
+          Sample another call
+        </button>
         <Fold title="Situation weights">
           <p>
             {unitSituations(unit)
@@ -1001,7 +1040,14 @@ export function CoachDesk(props: DeskProps) {
     teamId = props.roster[0]?.id.replace(/-\d+$/, "") || "",
     seasonStarted = false,
   } = props;
-  const [section, setSection] = useState<Section>(props.canPlan === false ? "Playbook" : "Call sheet");
+  const [localSection, setLocalSection] = useState<CoachSection>(
+    props.canPlan === false || !props.book.plays.length ? "Playbook" : "Call sheet",
+  );
+  const section = props.section ?? localSection;
+  function setSection(next: CoachSection) {
+    setLocalSection(next);
+    props.onSectionChange?.(next);
+  }
   const [draft, setDraft] = useState(() => restoreDeskDraft(props.draftKey, props.franchiseDraftKey));
   const acknowledged = useMemo(
     () => acknowledgedFields(draft, { book: props.book, plan: props.plan, roster: props.roster }, revision),
@@ -1028,9 +1074,9 @@ export function CoachDesk(props: DeskProps) {
   const selected = book.plays.find((p) => p.id === selectedId) || book.plays[0];
   const problems = useMemo(
     () => [
-      ...validateBook(book),
+      ...validateBookDraft(book),
       ...(props.canPlan === false ? [] : validatePlan(plan, book)),
-      ...validateRoster(roster, teamId),
+      ...validateRosterDraft(roster, teamId),
     ],
     [book, plan, roster, teamId, props.canPlan],
   );
@@ -1117,7 +1163,7 @@ export function CoachDesk(props: DeskProps) {
         </span>
       </div>
       <nav aria-label="Coaching workspaces">
-        {(["Call sheet", "Playbook", "Locker room", "Practice"] as Section[]).map((s) => {
+        {(["Call sheet", "Playbook", "Locker room", "Practice"] as CoachSection[]).map((s) => {
           const Icon = sectionIcons[s];
           return (
             <button key={s} aria-pressed={section === s} onClick={() => setSection(s)}>
@@ -1140,6 +1186,7 @@ export function CoachDesk(props: DeskProps) {
         />
       ) : (
         <fieldset disabled={saving} className="cs-workspace">
+          {section === "Playbook" && <PlaybookTools book={book} add={add} locked={locked || saving} />}
           {section === "Playbook" && selected && (
             <PlayEditor
               book={book}
@@ -1164,7 +1211,16 @@ export function CoachDesk(props: DeskProps) {
               <WeeklyEditor book={book} plan={plan} edit={(v) => stage({ plan: v })} />
             </fieldset>
           )}
-          {section === "Locker room" && (
+          {section === "Locker room" && roster.length < 53 && teamId && (
+            <RosterRecruitment
+              teamId={teamId}
+              roster={roster}
+              locked={locked || saving}
+              seasonStarted={seasonStarted}
+              onChange={(v) => stage({ roster: v })}
+            />
+          )}
+          {section === "Locker room" && roster.length > 0 && (
             <LockerRoom
               roster={roster}
               edit={(v) => stage({ roster: v })}

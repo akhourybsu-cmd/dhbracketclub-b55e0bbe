@@ -1,43 +1,118 @@
-import { Check, ClipboardList, Film, Shield } from "lucide-react";
+import { BookOpen, Check, ChevronRight, ClipboardList, Film, Users } from "lucide-react";
+import { useId } from "react";
+import type { franchiseReadiness } from "@/lib/callSheet/franchiseSetup";
+
+type Readiness = ReturnType<typeof franchiseReadiness>;
+export type SeasonStop = "roster" | "book" | "sheet" | "film";
 
 const stops = [
   {
-    label: "Your team",
-    icon: Shield,
-    instruction: "Give your franchise a name and colors. A full roster and playbook come with it.",
+    id: "roster",
+    label: "Roster",
+    icon: Users,
+    instruction: "Create your players or sign prospects. Fill every position and dress 48 for game day.",
   },
   {
+    id: "book",
+    label: "Playbook",
+    icon: BookOpen,
+    instruction:
+      "Draw a run, a pass and a defensive call. Browse the templates for ideas and add the ones you want.",
+  },
+  {
+    id: "sheet",
     label: "Call sheet",
     icon: ClipboardList,
-    instruction: "Keep the starter calls or draw your own. Lock your sheet for the matchup.",
+    instruction:
+      "Choose your opening calls and split six practice periods. Review the sheet, then lock it for kickoff.",
   },
   {
+    id: "film",
     label: "Game film",
     icon: Film,
     instruction:
-      "Once both sheets are locked, the game runs even while you’re away. Watch the film to plan for next week.",
+      "Once both coaches lock their sheets, the game runs even while you’re away. Watch the film, then scout next week’s opponent.",
   },
-];
+] as const;
 
-export function FirstSeasonRoute({ step, expanded = false }: { step?: number; expanded?: boolean }) {
+export function FirstSeasonRoute({
+  expanded = false,
+  readiness,
+  sheetLocked,
+  filmReady,
+  onVisit,
+  follow = (visit) => visit(),
+}: {
+  expanded?: boolean;
+  readiness?: Readiness;
+  sheetLocked?: boolean;
+  filmReady?: boolean;
+  onVisit?: Partial<Record<SeasonStop, () => void>>;
+  follow?: (visit: () => void) => void;
+}) {
+  const groupId = useId();
+  const covered = readiness && Object.values(readiness.calls).filter((n) => n > 0).length;
+  const current = !readiness
+    ? undefined
+    : !readiness.rosterReady
+      ? "roster"
+      : !readiness.bookReady
+        ? "book"
+        : sheetLocked
+          ? "film"
+          : "sheet";
+  const done = {
+    roster: readiness?.rosterReady,
+    book: readiness?.bookReady,
+    sheet: sheetLocked,
+    film: false,
+  };
+  const counts = {
+    roster:
+      readiness &&
+      (readiness.signed < 53 ? `${readiness.signed}/53 signed` : `${readiness.dressed}/48 dressed`),
+    book: readiness && `${covered}/3 types`,
+    sheet: sheetLocked ? "Locked" : readiness && !onVisit?.sheet ? "At matchup" : undefined,
+    film: filmReady ? "Ready" : undefined,
+  };
   return (
     <ol
       className={expanded ? "csf-coach-guide" : "csf-coach-route"}
       aria-label={expanded ? "How a season works" : "Season setup progress"}
     >
-      {stops.map(({ label, icon: Icon, instruction }, index) => {
-        const done = step !== undefined && index < step;
-        const current = index === step;
-        return (
-          <li key={label} data-done={done || undefined} aria-current={current ? "step" : undefined}>
+      {stops.map(({ id, label, icon: Icon, instruction }) => {
+        const visit = onVisit?.[id];
+        const stop = (
+          <>
             <span className="csf-route-icon" aria-hidden="true">
-              {done ? <Check size={15} /> : <Icon size={16} />}
+              {done[id] ? <Check size={15} /> : <Icon size={16} />}
             </span>
-            <div>
+            <span className="csf-route-copy">
               <strong>{label}</strong>
-              {done && <span className="sr-only">, complete</span>}
-              {expanded && <p>{instruction}</p>}
-            </div>
+              <span id={groupId + id}>
+                {counts[id] && <small>{counts[id]}</small>}
+                {done[id] && <span className="sr-only">, complete</span>}
+                {expanded && <span className="csf-route-instruction">{instruction}</span>}
+              </span>
+            </span>
+            {expanded && visit && <ChevronRight className="csf-route-arrow" size={15} aria-hidden="true" />}
+          </>
+        );
+        return (
+          <li key={id} data-done={done[id] || undefined} aria-current={current === id ? "step" : undefined}>
+            {visit ? (
+              <button
+                type="button"
+                className="csf-route-stop"
+                aria-label={`Open ${label.toLowerCase()}`}
+                aria-describedby={groupId + id}
+                onClick={() => follow(visit)}
+              >
+                {stop}
+              </button>
+            ) : (
+              <div className="csf-route-stop">{stop}</div>
+            )}
           </li>
         );
       })}

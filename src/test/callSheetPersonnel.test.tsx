@@ -72,7 +72,7 @@ describe("football operations", () => {
   it("fetches a club and season on demand and privately imports an independent copy", async () => {
     const { onImport } = mount();
     expect(loadPersonnel).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Templates" }));
+    fireEvent.click(screen.getByRole("button", { name: "Club templates" }));
     fireEvent.click(await screen.findByRole("button", { name: "Import private copy" }));
     await waitFor(() => expect(onImport).toHaveBeenCalledOnce());
     expect(onImport.mock.calls[0][0]).toMatchObject({ name: "Cloud run", favorite: false, revision: 1 });
@@ -94,7 +94,7 @@ describe("football operations", () => {
   });
   it("refuses template publication when the coaching desk is locked or has an unsaved edit", async () => {
     mount({ locked: true });
-    fireEvent.click(screen.getByRole("button", { name: "Templates" }));
+    fireEvent.click(screen.getByRole("button", { name: "Club templates" }));
     fireEvent.change(await screen.findByLabelText("Public template name"), { target: { value: "Motion read" } });
     expect(screen.getByRole("button", { name: "Publish to club" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Import private copy" })).toBeDisabled();

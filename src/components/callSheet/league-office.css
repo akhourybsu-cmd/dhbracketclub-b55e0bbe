@@ -1008,18 +1008,38 @@
 .csf-coach-route {
   grid-column: 1/-1;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.45rem;
   max-width: 38rem;
 }
 .csf-coach-route li {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
   min-width: 0;
   color: #d0dbce;
-  padding-top: 0.52rem;
   border-top: 2px dashed #6a8275;
+}
+.csf-route-stop {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  text-align: start;
+  color: inherit;
+  border-radius: 4px;
+}
+.csf-coach-route button.csf-route-stop:is(:hover, :focus-visible) {
+  background: #d6efba16;
+}
+.csf-route-copy {
+  min-width: 0;
+  line-height: 1.2;
+}
+.csf-route-copy small {
+  display: block;
+  color: inherit;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
 }
 .csf-coach-route li[aria-current] {
   color: #ffe5a1;
@@ -1043,10 +1063,17 @@
   display: grid;
   gap: 0.8rem;
 }
-.csf-coach-guide li {
-  display: flex;
+.csf-coach-guide .csf-route-stop {
   align-items: flex-start;
   gap: 0.7rem;
+}
+.csf-coach-guide button.csf-route-stop:is(:hover, :focus-visible) {
+  background: var(--csf-soft);
+}
+.csf-route-arrow {
+  flex: none;
+  align-self: center;
+  margin-left: auto;
 }
 .csf-coach-guide .csf-route-icon {
   width: 38px;
@@ -1065,8 +1092,9 @@
   display: block;
   font-size: 0.95rem;
 }
-.csf-coach-guide p,
+.csf-coach-guide .csf-route-instruction,
 .csf-guide-next p {
+  display: block;
   margin: 0.12rem 0 0;
   line-height: 1.45;
   font-size: 0.86rem;
@@ -1086,7 +1114,8 @@
   .csf-setup-ticket .csf-program-art {
     width: clamp(60px, 22vw, 90px);
   }
-  .csf-coach-route li {
-    gap: 0.25rem;
+  .csf-coach-route {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.15rem 0.65rem;
   }
 }

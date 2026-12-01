@@ -16,6 +16,15 @@ describe("coaching workspace", () => {
     fireEvent.click(screen.getByRole("button", { name: "Playbook" }));
     fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
     fireEvent.change(screen.getByLabelText("Play name"), { target: { value: "Slot switch" } });
+    const advanced = screen.getByText("Advanced settings", {selector: "summary"});
+    expect(advanced.closest("details")).not.toHaveAttribute("open");
+    expect(screen.getByLabelText("Route")).toBeVisible();
+    advanced.focus();
+    expect(advanced).toHaveFocus();
+    fireEvent.click(advanced);
+    expect(advanced.closest("details")).toHaveAttribute("open");
+    expect(screen.getByLabelText("Read order")).toBeVisible();
+    expect(screen.getByLabelText("Lateral break")).toBeVisible();
     fireEvent.change(screen.getByLabelText("Protection"), { target: { value: "6" } });
     fireEvent.change(screen.getByLabelText("Route"), { target: { value: "out" } });
     fireEvent.click(screen.getByRole("button", { name: "Save now" }));
