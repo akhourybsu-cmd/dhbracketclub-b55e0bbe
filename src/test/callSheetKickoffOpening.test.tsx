@@ -34,7 +34,7 @@ describe("Call Sheet Football opening", () => {
     const { rerender } = render(<KickoffOpening clubName="North Shore" onFinish={initial} />);
     act(() => vi.advanceTimersByTime(1500));
     rerender(<KickoffOpening clubName="North Shore" onFinish={latest} />);
-    act(() => vi.advanceTimersByTime(949));
+    act(() => vi.advanceTimersByTime(549));
     expect(latest).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(1));
     expect(latest).toHaveBeenCalledTimes(1);
@@ -47,6 +47,25 @@ describe("Call Sheet Football opening", () => {
     const finish = vi.fn();
     render(<KickoffOpening clubName="North Shore" onFinish={finish} />);
     act(() => vi.advanceTimersByTime(350));
+    expect(finish).toHaveBeenCalledTimes(1);
+  });
+
+  it("immediately opens the office when reduced motion is enabled during the play", () => {
+    const preference = new EventTarget();
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    vi.spyOn(window, "matchMedia").mockReturnValue({
+      ...media,
+      matches: false,
+      addEventListener: preference.addEventListener.bind(preference),
+      removeEventListener: preference.removeEventListener.bind(preference),
+    });
+    const finish = vi.fn();
+    render(<KickoffOpening clubName="North Shore" onFinish={finish} />);
+    act(() => {
+      preference.dispatchEvent(Object.assign(new Event("change"), { matches: true }));
+    });
+    expect(finish).toHaveBeenCalledTimes(1);
+    act(() => vi.runAllTimers());
     expect(finish).toHaveBeenCalledTimes(1);
   });
 

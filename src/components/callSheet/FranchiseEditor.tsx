@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowRight, ArrowLeft, RotateCcw, Undo2, Shield, Shirt, MapPin } from "lucide-react";
+import { ArrowRight, ArrowLeft, LoaderCircle, RotateCcw, Undo2, Shield, Shirt, MapPin } from "lucide-react";
 import {
   FranchiseMark,
   UniformSample,
@@ -123,8 +123,17 @@ export function FranchiseEditor({
   );
   const design = versions[versions.length - 1];
   const team = { ...design, abbr: details.abbr || "FC" };
-  const changeDesign = (patch: Partial<Design>) =>
-    setVersions((old) => [...old.slice(-19), { ...old[old.length - 1], ...patch }]);
+  function changeDesign(patch: Partial<Design>) {
+    setVersions((old) => {
+      const current = old[old.length - 1];
+      if ((Object.keys(patch) as (keyof Design)[]).every((key) => current[key] === patch[key])) return old;
+      return [...old.slice(-19), { ...current, ...patch }];
+    });
+  }
+  function changeUniform(patch: Pick<Design, "helmetStripe"> | Pick<Design, "numberStyle">) {
+    changeDesign(patch);
+    if (preview === "field" || preview === "broadcast") setPreview("home");
+  }
   const initialsValid = /^[A-Z0-9]{2,4}$/.test(details.abbr);
   const named = fields.every((f) => details[f.key].trim().length > 0) && initialsValid;
   const valid = named && design.color !== design.awayColor;
@@ -191,7 +200,11 @@ export function FranchiseEditor({
             (preview === "field" ? " csf-field-" + team.fieldMark : "")
           }
         >
-          <FranchiseMark team={team} size={72} />
+          <FranchiseMark
+            key={[design.crest, design.crestFrame, design.crestPattern].join("-")}
+            team={team}
+            size={72}
+          />
           <div>
             <small>{details.city || "Your city"}</small>
             <strong>{details.name || "Your franchise"}</strong>
@@ -213,7 +226,11 @@ export function FranchiseEditor({
           ) : preview === "broadcast" ? (
             <b className="csf-proof-bug">{team.abbr} · 0</b>
           ) : (
-            <UniformSample team={team} away={preview === "away"} />
+            <UniformSample
+              key={[preview, design.helmetStripe, design.numberStyle].join("-")}
+              team={team}
+              away={preview === "away"}
+            />
           )}
         </div>
         <div className="csf-studio-nav" role="group" aria-label="Franchise design sections">
@@ -325,13 +342,13 @@ export function FranchiseEditor({
                 label="Helmet stripe"
                 choices={stripes}
                 selected={design.helmetStripe}
-                choose={(helmetStripe) => changeDesign({ helmetStripe })}
+                choose={(helmetStripe) => changeUniform({ helmetStripe })}
               />
               <Options
                 label="Jersey numbers"
                 choices={["block", "outline", "slab"]}
                 selected={design.numberStyle}
-                choose={(numberStyle) => changeDesign({ numberStyle })}
+                choose={(numberStyle) => changeUniform({ numberStyle })}
               />
               <Options
                 label="End zone"
@@ -425,8 +442,8 @@ export function FranchiseEditor({
             disabled={!valid || pending}
             onClick={cpu || panel === "uniform" ? undefined : () => void enterFranchise()}
           >
-            {cpu ? "Add CPU franchise" : "Enter franchise"}
-            <ArrowRight size={16} />
+            {saving ? "Entering franchise…" : cpu ? "Add CPU franchise" : "Enter franchise"}
+            {saving ? <LoaderCircle className="csf-entry-pending" size={16} /> : <ArrowRight size={16} />}
           </button>
         </div>
       </fieldset>

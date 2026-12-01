@@ -3,14 +3,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   BookMarked,
-  Check,
   ChevronRight,
   Clapperboard,
   ClipboardList,
   Flag,
   Headphones,
-  LockKeyhole,
-  ShieldCheck,
   RotateCw,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -27,6 +24,7 @@ import {
 import CoachDesk, { type CoachPatch, type CoachSection } from "@/components/callSheet/CoachDesk";
 import { franchiseReadiness, resolveFranchiseDesk } from "@/lib/callSheet/franchiseSetup";
 import { FilmArchive, FranchiseBanner } from "@/components/callSheet/Sideline";
+import { MatchdaySheet } from "@/components/callSheet/MatchdaySheet";
 import { GameMast } from "@/components/callSheet/GameMast";
 import { CallSheetEntry } from "@/components/callSheet/CallSheetEntry";
 import { KickoffOpening } from "@/components/callSheet/KickoffOpening";
@@ -366,7 +364,6 @@ function SessionDesk({
   const openCoach = (target?: CoachSection) =>
     go("plan", { workspace: target ? workspaces[target] : null, fixture: null, snap: null });
   const [dirty, setDirty] = useState(false);
-  const [confirmedSheet, setConfirmedSheet] = useState<string | null>(null);
   const [archiveWeek, setArchiveWeek] = useState<number | null>(
     () => state.fixtures.find((f) => f.id === fixtureId)?.week ?? null,
   );
@@ -388,7 +385,6 @@ function SessionDesk({
   );
   const lockIssue = readiness?.kickoffIssue || validatePlan(plan, book)[0];
   const rev = [state.book?.revision ?? 0, state.plan?.revision ?? 0, state.roster?.revision ?? 0].join("/");
-  const lockReview = mine ? mine.id + ":" + rev : null;
   const draftKey = [club, member, season?.id, myTeamId, season?.week].join(":");
   const frozen = locked || season?.status === "archived";
   const save = async (patch: CoachPatch, base?: string | number) => {
@@ -599,79 +595,23 @@ function SessionDesk({
             <>
               <FranchiseBanner team={currentTeam} season={season} fixture={mine} />
               {season.status === "active" && (
-                <section className="csf-lock-strip" data-locked={locked}>
-                  <span className="csf-sheet-seal" key={locked ? "locked" : "open"} aria-hidden="true">
-                    {locked ? <ShieldCheck size={23} /> : <ClipboardList size={23} />}
-                  </span>
-                  <div className="csf-lock-copy">
-                    <b>
-                      {!mine
-                        ? "Bye week"
-                        : mine.status === "final"
-                          ? "Game complete"
-                          : locked
-                            ? mine.status === "queued"
-                              ? "Kickoff queued"
-                              : "Sheet locked"
-                            : "Matchday sheet"}
-                    </b>
-                    <small role="status">
-                      {!mine
-                        ? "Roster and playbook stay open."
-                        : mine.status === "final"
-                          ? "Final result recorded."
-                          : locked
-                            ? "Your roster and calls are on file."
-                            : dirty
-                              ? "Save your changes before locking."
-                              : lockIssue || matchup || "Ready to lock for kickoff."}
-                    </small>
-                  </div>
-                  {mine && !mine.forfeit && (mine.status === "final" || (mine.progress?.drives ?? 0) > 0) && (
-                    <button onClick={() => openFilm(mine.id)}>
-                      <Clapperboard size={15} /> Watch film
-                    </button>
-                  )}
-                  {mine?.status === "scheduled" &&
-                    (locked ? (
-                      <button
-                        disabled={busy}
-                        onClick={() => void action("reopen", { fixtureId: mine.id }).catch(() => {})}
-                      >
-                        Reopen
-                      </button>
-                    ) : (
-                      <button
-                        disabled={busy || dirty || !!lockIssue}
-                        onClick={() => setConfirmedSheet(lockReview)}
-                      >
-                        <LockKeyhole size={15} /> Lock sheet
-                      </button>
-                    ))}
-                </section>
-              )}
-              {mine && confirmedSheet === lockReview && !locked && !lockIssue && (
-                <div className="csf-lock-confirm" role="group" aria-label="Confirm lock">
-                  <b>Send this sheet to kickoff?</b>
-                  <p>You can reopen your sheet until kickoff.</p>
-                  <button
-                    disabled={busy || dirty}
-                    onClick={() => {
-                      void action("lock", {
-                        fixtureId: mine.id,
-                        revision: state.plan?.revision ?? 0,
-                        bookRevision: state.book?.revision ?? 0,
-                        rosterRevision: state.roster?.revision ?? 0,
-                        data: plan,
-                      })
-                        .then(() => setConfirmedSheet(null))
-                        .catch(() => {});
-                    }}
-                  >
-                    <Check size={16} /> Confirm lock
-                  </button>
-                  <button onClick={() => setConfirmedSheet(null)}>Keep editing</button>
-                </div>
+                <MatchdaySheet
+                  fixture={mine}
+                  revision={rev}
+                  issue={lockIssue}
+                  {...{ locked, dirty, busy, matchup }}
+                  onWatch={openFilm}
+                  onReopen={(id) => action("reopen", { fixtureId: id })}
+                  onLock={(id) =>
+                    action("lock", {
+                      fixtureId: id,
+                      revision: state.plan?.revision ?? 0,
+                      bookRevision: state.book?.revision ?? 0,
+                      rosterRevision: state.roster?.revision ?? 0,
+                      data: plan,
+                    })
+                  }
+                />
               )}
               <CoachDesk
                 key={draftKey}

@@ -7,6 +7,7 @@ import type { LeagueState } from "../../src/lib/callSheet/api";
 type Setup = {
   fixtureUrl: string;
   prepare: (page: Page, member: string) => Promise<void>;
+  holdRosterWrite: (page: Page) => () => void;
   users: string[];
   directory: string;
   readFranchise: (user: string) => Promise<LeagueState>;
@@ -18,7 +19,13 @@ const workspace = (page: Page, name: string) =>
 const coachDesk = (page: Page) =>
   page.getByRole("navigation", { name: "Football destinations" }).getByRole("button", { name: "Coach desk" });
 
-async function buildFranchise(page: Page, read: () => Promise<LeagueState>, player: string, call: string) {
+async function buildFranchise(
+  page: Page,
+  read: () => Promise<LeagueState>,
+  holdRosterWrite: Setup["holdRosterWrite"],
+  player: string,
+  call: string,
+) {
   const progress = page.getByRole("list", { name: "Season setup progress" });
   await expect(progress).toContainText("0/53 signed");
   await expect(progress).toContainText("0/3 types");
@@ -31,7 +38,12 @@ async function buildFranchise(page: Page, read: () => Promise<LeagueState>, play
   await expect(lock).toBeDisabled();
   const library = page.getByRole("dialog", { name: "Template library" });
   await action(page, "Template library").click();
-  await library.getByRole("button", { name: "Preview Quick outs", exact: true }).click();
+  const preview = library.getByRole("button", { name: "Preview Quick outs", exact: true });
+  await preview.click();
+  await expect(library.getByRole("heading", { name: "Quick outs" })).toBeFocused();
+  await library.getByRole("button", { name: "All templates" }).press("Enter");
+  await expect(preview).toBeFocused();
+  await preview.press("Enter");
   await expect(library.getByRole("button", { name: "Add to playbook" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(library).not.toBeVisible();
@@ -50,7 +62,18 @@ async function buildFranchise(page: Page, read: () => Promise<LeagueState>, play
   const roster = page.getByRole("region", { name: "Roster recruitment" });
   await roster.getByRole("button", { name: "Create player", exact: true }).click();
   await page.getByRole("textbox", { name: "New player name" }).fill(player);
-  await action(page, "Sign player").click();
+  const release = holdRosterWrite(page);
+  const receipt = roster.getByRole("status", { name: "Signing update" });
+  try {
+    await action(page, "Sign player").click();
+    await expect(receipt).toHaveAttribute("data-state", "draft");
+    await expect(action(page, "Create player")).toBeFocused();
+    expect((await read()).roster?.data).toHaveLength(0);
+  } finally {
+    release();
+  }
+  await expect(receipt).toHaveAttribute("data-state", "signed");
+  await expect(receipt).toContainText(player);
   await expect
     .poll(async () => (await read()).roster?.data.map((p) => p.name), { timeout: 15000 })
     .toEqual([player]);
@@ -78,6 +101,8 @@ async function buildFranchise(page: Page, read: () => Promise<LeagueState>, play
   expect((await read()).roster?.data).toHaveLength(1);
   await action(page, "Sign 52 players").click();
   await expect.poll(async () => (await read()).roster?.data.length, { timeout: 15000 }).toBe(53);
+  await expect(receipt).toHaveAttribute("data-state", "signed");
+  await expect(receipt).toBeFocused();
   expect((await read()).roster?.data.some((p) => p.name === player)).toBe(true);
   await expect(lock).toBeEnabled();
 }
@@ -92,6 +117,11 @@ async function enroll(page: Page, team: { city: string; name: string; initials: 
   await studio.getByRole("button", { name: "Choose crest", exact: true }).click();
   await studio.getByRole("button", { name: team.crest + " crest", exact: true }).click();
   await studio.getByRole("button", { name: "Choose uniform", exact: true }).click();
+  await studio.getByRole("group", { name: "End zone" }).getByRole("button", { name: "chevrons" }).click();
+  const stripe = studio.getByRole("group", { name: "Helmet stripe" }).getByRole("button", { name: "double" });
+  await stripe.press("Enter");
+  await expect(studio.getByRole("img", { name: "Home uniform" })).toBeVisible();
+  await expect(stripe).toBeFocused();
   await studio.getByRole("button", { name: "Enter franchise", exact: true }).click();
   await expect(studio).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Your franchise is in" })).toBeVisible();
@@ -99,7 +129,7 @@ async function enroll(page: Page, team: { city: string; name: string; initials: 
 
 export async function coachFirstSeason(
   browser: Browser,
-  { fixtureUrl, prepare, users, directory, readFranchise }: Setup,
+  { fixtureUrl, prepare, holdRosterWrite, users, directory, readFranchise }: Setup,
 ) {
   async function device(user: string, phone = false) {
     const context = await browser.newContext({
@@ -113,8 +143,10 @@ export async function coachFirstSeason(
     // cannot falsely pass if the animation already finished before the assertion.
     await page.addInitScript(() => {
       const observer = new MutationObserver(() => {
-        if (document.querySelector('[aria-label="Call Sheet Football opening"]')) {
+        const receiver = document.querySelector(".cs-kickoff-runner");
+        if (receiver) {
           document.documentElement.dataset.openingObserved = "yes";
+          document.documentElement.dataset.receiverAnimation = getComputedStyle(receiver).animationName;
           observer.disconnect();
         }
       });
@@ -139,6 +171,7 @@ export async function coachFirstSeason(
   await phone.goto(lobby);
   await expect(phone.getByRole("heading", { name: "The season hasn’t opened yet" })).toBeVisible();
   await expect(phone.locator("html")).toHaveAttribute("data-opening-observed", "yes");
+  await expect(phone.locator("html")).toHaveAttribute("data-receiver-animation", "none");
   await expect(phone.getByRole("button", { name: "Open a season", exact: true })).toHaveCount(0);
   await phone.reload();
   await expect(phone.getByRole("heading", { name: "The season hasn’t opened yet" })).toBeVisible();
@@ -147,6 +180,7 @@ export async function coachFirstSeason(
   await office.goto(fixtureUrl);
   const skip = office.getByRole("button", { name: "Skip intro", exact: true });
   await expect(skip).toBeVisible();
+  await expect(office.locator("html")).toHaveAttribute("data-receiver-animation", "cs-kickoff-release");
   await office.screenshot({ path: join(directory, "kickoff-opening.png") });
   await skip.focus();
   await office.keyboard.press("Enter");
@@ -193,12 +227,20 @@ export async function coachFirstSeason(
     await buildFranchise(
       page,
       () => readFranchise(users[i]),
+      holdRosterWrite,
       ["Eli Moss", "June Park"][i],
       ["Harbor sweep", "Grove cutback"][i],
     );
-    await page.getByRole("button", { name: "Lock sheet", exact: true }).click();
+    const lock = action(page, "Lock sheet");
+    await lock.click();
+    await expect(action(page, "Keep editing")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(lock).toBeFocused();
+    await lock.press("Enter");
+    await expect(action(page, "Keep editing")).toBeFocused();
     await page.getByRole("button", { name: "Confirm lock", exact: true }).click();
     await expect(page.getByRole("button", { name: "Confirm lock", exact: true })).toHaveCount(0);
+    if (i === 0) await expect(action(page, "Reopen")).toBeFocused();
   }
 
   await office.getByRole("button", { name: "Game menu", exact: true }).click();

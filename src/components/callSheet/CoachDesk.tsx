@@ -371,7 +371,7 @@ function PlayEditor({
   share?: DeskProps["onShare"];
 }) {
   const [pickedSlot, setSlot] = useState<{ playId: string; slot: string } | null>(null),
-    [draw, setDraw] = useState(0),
+    [trace, setTrace] = useState<{ play: Play; run: number } | null>(null),
     [confirmRemoval, setConfirmRemoval] = useState(""),
     [phase, setPhase] = useState<string | null>(null);
   const p = selected,
@@ -403,17 +403,18 @@ function PlayEditor({
           play={p}
           onChoose={(id) => {
             choose(id);
-            setDraw(0);
+            setTrace(null);
             setConfirmRemoval("");
           }}
         />
         <div className="cs-play-board">
           <PlayDiagram
+            key={p.id}
             play={p}
             selected={a.slot}
             onSelect={editSlot}
             onMove={locked ? undefined : (depth, breakX) => patchA({ depth, breakX })}
-            preview={draw}
+            preview={trace?.play === p ? trace.run : 0}
           />
           <div className="cs-board-caption" aria-live="polite">
             <strong>{a.slot}</strong>
@@ -434,7 +435,7 @@ function PlayEditor({
         </div>
         {!locked && <p className="cs-board-tip">Tap a player, then drag the gold handle to draw their path.</p>}
         <div className="cs-actions">
-          <button className="cs-trace-action" onClick={() => setDraw((n) => n + 1)}>
+          <button className="cs-trace-action" onClick={() => setTrace((last) => ({ play: p, run: (last?.run ?? 0) + 1 }))}>
             <TraceIcon size={15} aria-hidden="true" />
             Trace call
           </button>
@@ -1211,10 +1212,11 @@ export function CoachDesk(props: DeskProps) {
               <WeeklyEditor book={book} plan={plan} edit={(v) => stage({ plan: v })} />
             </fieldset>
           )}
-          {section === "Locker room" && roster.length < 53 && teamId && (
+          {section === "Locker room" && teamId && (
             <RosterRecruitment
               teamId={teamId}
               roster={roster}
+              savedRoster={props.roster}
               locked={locked || saving}
               seasonStarted={seasonStarted}
               onChange={(v) => stage({ roster: v })}

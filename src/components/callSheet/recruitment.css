@@ -14,20 +14,59 @@
   align-items: center;
   gap: 0.65rem;
 }
-.cs-recruit-header > svg {
-  flex: 0 0 auto;
-  color: var(--cs-muted);
+.cs-recruit-badge {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--cs-paper);
+  border: 1px solid var(--cs-line);
+  color: var(--cs-ink);
 }
-.cs-recruit-header :is(h3, p) {
+.cs-recruit-badge > * {
+  grid-area: 1/1;
+}
+.cs-recruit-badge b {
+  font-size: 0.68rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.cs-recruit .cs-recruit-header :is(h3, p) {
   margin: 0;
+}
+.cs-recruit-header > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cs-recruit .cs-recruit-receipt {
+  color: var(--cs-ink);
+  font-weight: 750;
+  line-height: 1.35;
+}
+.cs-recruit-receipt:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.cs-recruit-header strong {
+  font-variant-numeric: tabular-nums;
 }
 .cs-recruit-header p span {
   margin: 0 0.3em;
 }
-.cs-recruit > progress {
-  accent-color: #579169;
-  width: 100%;
+.cs-recruit-meter {
   height: 0.42rem;
+  border-radius: 100px;
+  overflow: hidden;
+  background: var(--cs-line);
+}
+.cs-recruit-meter > i,
+.cs-recruit-rating-track > i {
+  display: block;
+  height: 100%;
+  background: currentColor;
+  transform-origin: left;
 }
 .cs-recruit-actions {
   flex-wrap: wrap;
@@ -117,6 +156,18 @@
 .cs-recruit-ratings dd {
   font-size: 1.05rem;
   font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.cs-recruit-rating-track {
+  display: block;
+  margin: 0.18rem auto 0;
+  width: 75%;
+  max-width: 4rem;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--csf-line);
+  color: var(--csf-muted);
 }
 .cs-recruit-dialog ul {
   list-style: none;
@@ -165,6 +216,45 @@
 .cs-recruit-class > details > summary b {
   float: right;
   font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cs-recruit-meter > i,
+  .cs-recruit-rating-track > i {
+    transition: transform 180ms ease-out;
+  }
+  .cs-recruit-page,
+  .cs-recruit-report[open] > dl,
+  .cs-recruit-class > details[open] > ul,
+  .cs-recruit-quotas[open] > table {
+    animation: cs-recruit-slide 150ms ease-out;
+  }
+  .cs-recruit-badge b,
+  .cs-recruit-receipt[data-state="signed"] {
+    animation: cs-recruit-imprint 190ms ease-out;
+  }
+  @keyframes cs-recruit-slide {
+    from {
+      opacity: 0.72;
+      transform: translateY(3px);
+    }
+  }
+  @keyframes cs-recruit-imprint {
+    from {
+      opacity: 0.65;
+      transform: translateY(-2px);
+    }
+  }
+}
+@media (forced-colors: active) {
+  .cs-recruit-meter,
+  .cs-recruit-rating-track {
+    outline: 1px solid CanvasText;
+  }
+  .cs-recruit-meter > i,
+  .cs-recruit-rating-track > i {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
 }
 @media (max-width: 420px) {
   .cs-recruit-quotas tbody th span {

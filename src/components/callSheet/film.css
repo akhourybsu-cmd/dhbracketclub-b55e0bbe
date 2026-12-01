@@ -272,10 +272,6 @@
   width: 100%;
   height: clamp(200px, 36svh, 410px);
 }
-.csf-field.is-wide {
-  height: auto;
-  aspect-ratio: 122/60;
-}
 .csf-tendency-bar i {
   display: block;
   height: 100%;

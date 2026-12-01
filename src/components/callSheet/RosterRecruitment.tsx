@@ -21,6 +21,7 @@ import "./recruitment.css";
 type Props = {
   teamId: string;
   roster: Player[];
+  savedRoster: Player[];
   locked: boolean;
   seasonStarted: boolean;
   onChange: (updated: Player[]) => void;
@@ -33,7 +34,12 @@ function AttributeCard({ ratings }: { ratings: Ratings }) {
       {ratingKeys.map((key) => (
         <div key={key}>
           <dt>{key}</dt>
-          <dd>{ratings[key]}</dd>
+          <dd>
+            {ratings[key]}
+            <span className="cs-recruit-rating-track" aria-hidden="true">
+              <i style={{ transform: `scaleX(${ratings[key] / 100})` }} />
+            </span>
+          </dd>
         </div>
       ))}
     </dl>
@@ -159,61 +165,105 @@ function ProspectLine({ player, sign }: { player: Player; sign?: () => void }) {
   );
 }
 
-export function RosterRecruitment({ teamId, roster, seasonStarted, locked, onChange }: Props) {
-  const prospects = useMemo(() => scoutVacancies(teamId, roster), [teamId, roster]);
-  const [mode, setMode] = useState<Mode | null>(null);
+export function RosterRecruitment({ teamId, roster, savedRoster, seasonStarted, locked, onChange }: Props) {
+  const [mode, setMode] = useState<Mode>("create");
+  const [isOpen, setOpen] = useState(false);
+  const [departingRoster, setDepartingRoster] = useState<Player[] | null>(null);
+  // Keep the scouting board readable during its exit while the live roster updates behind it.
+  const boardRoster = isOpen ? roster : departingRoster ?? roster;
+  const prospects = useMemo(
+    () => (boardRoster.length < 53 ? scoutVacancies(teamId, boardRoster) : []),
+    [teamId, boardRoster],
+  );
   const [pos, setPos] = useState<Position>("QB");
   const [name, setName] = useState("");
-  const [lastAdded, setLastAdded] = useState("");
+  const [signing, setSigning] = useState<Player[]>([]);
+  const submitted = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const receipt = useRef<HTMLParagraphElement>(null);
   const previewTitle = useRef<HTMLHeadingElement>(null);
   const position = prospects.some((p) => p.position === pos) ? pos : prospects[0]?.position;
   const room = prospects.filter((p) => p.position === position);
   const active = roster.filter((p) => p.active);
-  const projected = mode === "review" ? validateRoster([...roster, ...prospects], teamId) : [];
+  const projected = useMemo(
+    () => (mode === "review" ? validateRoster([...boardRoster, ...prospects], teamId) : []),
+    [mode, boardRoster, prospects, teamId],
+  );
   function open(which: Mode, button: HTMLButtonElement) {
     trigger.current = button;
+    submitted.current = false;
+    setDepartingRoster(null);
     if (which === "create") setName("");
     setMode(which);
+    setOpen(true);
   }
   function sign(players: Player[]) {
-    if (locked || !players.length) return;
+    if (locked || submitted.current || !players.length) return;
+    submitted.current = true;
+    setDepartingRoster(roster);
     onChange([...roster, ...players]);
-    setLastAdded(players.length === 1 ? players[0].id : "");
-    setMode(null);
+    setSigning(players);
+    setOpen(false);
   }
   function view(which: Mode) {
     setMode(which);
-    requestAnimationFrame(() => previewTitle.current?.focus());
+    requestAnimationFrame(() => {
+      if (previewTitle.current?.closest('[data-state="open"]')) previewTitle.current.focus();
+    });
   }
-  if (!prospects.length) return null;
-  const latest = roster.find((p) => p.id === lastAdded);
+  const includesSigning = (list: Player[]) =>
+    signing.length > 0 &&
+    signing.every((player) =>
+      list.some((p) => p.id === player.id && p.name === player.name && p.number === player.number),
+    );
+  const added = includesSigning(roster);
+  if (roster.length >= 53 && !added) return null;
+  const saved = added && includesSigning(savedRoster);
+  const single = signing.length === 1 ? signing[0] : undefined;
+  const subject = single ? single.name : `${signing.length} players`;
   return (
     <section className="cs-recruit" aria-label="Roster recruitment">
       <div className="cs-recruit-header">
-        <Shirt size={23} aria-hidden="true" />
+        <span className="cs-recruit-badge" aria-hidden="true">
+          <Shirt size={36} strokeWidth={1.4} />
+          {added && <b key={signing[0].id}>{single ? single.number : <Check size={15} />}</b>}
+        </span>
         <div>
-          <h3>Build your roster</h3>
+          <h3 className={added ? "sr-only" : undefined}>Build your roster</h3>
+          <p
+            ref={receipt}
+            tabIndex={-1}
+            className="cs-recruit-receipt"
+            role="status"
+            aria-label="Signing update"
+            aria-atomic="true"
+            data-state={added ? (saved ? "signed" : "draft") : undefined}
+          >
+            {added &&
+              (saved
+                ? `${subject} signed${single ? " · " + single.position : ""}`
+                : `${subject} in roster draft`)}
+          </p>
           <p>
             <strong>{roster.length} / 53</strong> signed <span>·</span> <strong>{active.length} / 48</strong>{" "}
             dressed
           </p>
         </div>
       </div>
-      <progress max={53} value={roster.length} aria-label="Signed players" />
-      {latest && (
-        <p role="status">
-          {latest.name} joined the {latest.position} room.
-        </p>
-      )}
-      <div className="cs-recruit-actions">
-        <button className="cs-primary" disabled={locked} onClick={(e) => open("create", e.currentTarget)}>
-          <UserPlus size={16} /> Create player
-        </button>
-        <button disabled={locked} onClick={(e) => open("scout", e.currentTarget)}>
-          <Search size={16} /> Scout players
-        </button>
+      <div className="cs-recruit-meter">
+        <progress className="sr-only" max={53} value={roster.length} aria-label="Signed players" />
+        <i aria-hidden="true" style={{ transform: `scaleX(${roster.length / 53})` }} />
       </div>
+      {roster.length < 53 && (
+        <div className="cs-recruit-actions">
+          <button className="cs-primary" disabled={locked} onClick={(e) => open("create", e.currentTarget)}>
+            <UserPlus size={16} /> Create player
+          </button>
+          <button disabled={locked} onClick={(e) => open("scout", e.currentTarget)}>
+            <Search size={16} /> Scout players
+          </button>
+        </div>
+      )}
       <details className="cs-recruit-quotas">
         <summary>Position quotas</summary>
         <table>
@@ -241,18 +291,15 @@ export function RosterRecruitment({ teamId, roster, seasonStarted, locked, onCha
           </tbody>
         </table>
       </details>
-      <Dialog
-        open={mode !== null}
-        onOpenChange={(v) => {
-          if (!v) setMode(null);
-        }}
-      >
+      <Dialog open={isOpen} onOpenChange={setOpen}>
         <DialogContent
           className="csf-office-dialog cs-recruit-dialog"
           onCloseAutoFocus={(e) => {
-            if (trigger.current?.isConnected) {
+            const target =
+              trigger.current?.isConnected && !trigger.current.disabled ? trigger.current : receipt.current;
+            if (target) {
               e.preventDefault();
-              trigger.current.focus();
+              target.focus();
             }
           }}
         >
@@ -274,7 +321,7 @@ export function RosterRecruitment({ teamId, roster, seasonStarted, locked, onCha
           </DialogHeader>
           {mode === "review" ? (
             <>
-              <div className="cs-recruit-class">
+              <div className="cs-recruit-class cs-recruit-page">
                 {rosterPositions.map((v) => {
                   const players = prospects.filter((p) => p.position === v);
                   return (
@@ -312,7 +359,7 @@ export function RosterRecruitment({ teamId, roster, seasonStarted, locked, onCha
                 <select value={position} onChange={(e) => setPos(e.target.value as Position)}>
                   {rosterPositions.map((v) => (
                     <option key={v} value={v} disabled={!prospects.some((p) => p.position === v)}>
-                      {positionNames[v]} ({v}) · {roster.filter((p) => p.position === v).length}/
+                      {positionNames[v]} ({v}) · {boardRoster.filter((p) => p.position === v).length}/
                       {positionCounts[v]}
                     </option>
                   ))}
@@ -324,7 +371,7 @@ export function RosterRecruitment({ teamId, roster, seasonStarted, locked, onCha
                   prospect={room[0]}
                   name={name}
                   setName={setName}
-                  roster={roster}
+                  roster={boardRoster}
                   seasonStarted={seasonStarted}
                   locked={locked}
                   sign={(p) => sign([p])}
@@ -332,7 +379,7 @@ export function RosterRecruitment({ teamId, roster, seasonStarted, locked, onCha
               )}
               {mode === "scout" && (
                 <>
-                  <ul className="cs-recruit-board">
+                  <ul key={position} className="cs-recruit-board cs-recruit-page">
                     {room.map((p) => (
                       <ProspectLine key={p.id} player={p} sign={locked ? undefined : () => sign([p])} />
                     ))}

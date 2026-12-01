@@ -21,6 +21,7 @@ function workspace(initial: Player[] = [], locked = false) {
       <RosterRecruitment
         teamId={team}
         roster={roster}
+        savedRoster={roster}
         locked={locked}
         seasonStarted={false}
         onChange={(next) => {
@@ -98,6 +99,40 @@ describe("founding recruitment", () => {
     workspace([], true);
     expect(screen.getByRole("button", { name: "Create player" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Scout players" })).toBeDisabled();
+  });
+  it("shows the final signing as a draft until the saved roster arrives and keeps keyboard focus", async () => {
+    const first52 = base.slice(0, 52);
+    const onChange = vi.fn();
+    const desk = (roster: Player[], savedRoster: Player[]) => (
+      <RosterRecruitment
+        teamId={team}
+        roster={roster}
+        savedRoster={savedRoster}
+        locked={false}
+        seasonStarted={false}
+        onChange={onChange}
+      />
+    );
+    const { rerender } = render(desk(first52, first52));
+    fireEvent.click(screen.getByRole("button", { name: "Scout players" }));
+    const prospect = scoutVacancies(team, first52)[0];
+    const sign = screen.getByRole("button", {
+      name: `Sign ${prospect.name} as ${prospect.position} ${prospect.depth}`,
+    });
+    fireEvent.click(sign);
+    fireEvent.click(sign);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const full = onChange.mock.calls[0][0] as Player[];
+    rerender(desk(full, first52));
+    const receipt = screen.getByRole("status", { name: "Signing update" });
+    expect(receipt).toHaveTextContent(prospect.name + " in roster draft");
+    expect(receipt).toHaveAttribute("data-state", "draft");
+    expect(screen.queryByRole("button", { name: "Scout players" })).toBeNull();
+    await waitFor(() => expect(receipt).toHaveFocus());
+    rerender(desk(full, full));
+    expect(receipt).toHaveTextContent(`${prospect.name} signed · ${prospect.position}`);
+    expect(receipt).toHaveAttribute("data-state", "signed");
+    expect(receipt).toHaveFocus();
   });
   it("keeps room caps, jersey uniqueness and talent budgets enforced for incomplete drafts", () => {
     expect(validateRosterDraft([], team)).toEqual([]);

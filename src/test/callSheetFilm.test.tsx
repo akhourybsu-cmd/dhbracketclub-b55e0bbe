@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { broadcastCall, playbackClock, recordedFrame } from "@/components/callSheet/playback";
 import { FilmRoom } from "@/components/callSheet/FilmRoom";
 import { Reports } from "@/components/callSheet/Reports";
@@ -368,6 +368,82 @@ it("loads the calibrated model from the scorebook and keeps sparse samples unsco
   fireEvent.click(screen.getByText("Win probability & expected points"));
   expect(await screen.findByText(/DH Pro v1 uses 320 reference games/)).toBeInTheDocument();
   expect(screen.queryByText(/NaN/)).toBeNull();
+});
+
+describe("broadcast motion clock", () => {
+  function setupClock(reduced = false) {
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "performance", "requestAnimationFrame", "cancelAnimationFrame"],
+    });
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    vi.spyOn(window, "matchMedia").mockReturnValue({ ...preference, matches: reduced });
+    render(<FilmRoom game={fixture("motion", 1)} spoilerSafe />);
+    return screen.getByRole("slider", { name: "Scrub this snap" });
+  }
+  const elapse = (ms: number) =>
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it("holds the coach's scrubbed diagram until the next reduced-motion cue without animating frames", () => {
+    const dial = setupClock(true);
+    const frames = vi.spyOn(window, "requestAnimationFrame");
+    fireEvent.change(dial, { target: { value: "73" } });
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    elapse(500);
+    expect(dial).toHaveValue("73");
+    elapse(320);
+    expect(dial).toHaveValue("100");
+    expect(screen.getByText("Recorded completion 1")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Next snap" }));
+    expect(dial).toHaveValue("0");
+    elapse(4_100);
+    expect(dial).toHaveValue("0");
+    expect(frames).not.toHaveBeenCalled();
+  });
+
+  it("stops under the scrubber and on backgrounding, then resumes the same snap", () => {
+    const dial = setupClock();
+    const play = () => fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    play();
+    elapse(1_000);
+    const first = Number(dial.getAttribute("value"));
+    expect(first).toBeGreaterThan(0);
+    fireEvent.pointerDown(dial);
+    elapse(5_000);
+    expect(dial).toHaveValue(String(first));
+    play();
+    elapse(300);
+    const second = Number(dial.getAttribute("value"));
+    expect(second).toBeGreaterThan(first);
+    const visibility = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    fireEvent(document, new Event("visibilitychange"));
+    elapse(10_000);
+    visibility.mockReturnValue(false);
+    fireEvent(document, new Event("visibilitychange"));
+    expect(dial).toHaveValue(String(second));
+    play();
+    elapse(200);
+    expect(Number(dial.getAttribute("value"))).toBeGreaterThan(second);
+    expect(screen.getByText("#1")).toBeVisible();
+  });
+
+  it("keeps the tape still in the play feed when its container receives a transport shortcut", () => {
+    setupClock();
+    fireEvent.click(screen.getByRole("button", { name: "Play by play" }));
+    fireEvent.keyDown(screen.getByRole("region", { name: "Game film" }), { key: " " });
+    elapse(4_200);
+    fireEvent.click(screen.getByRole("button", { name: "Broadcast" }));
+    expect(screen.getByText("#1")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Play" })).toBeVisible();
+    expect(screen.getByRole("slider", { name: "Scrub this snap" })).toHaveValue("0");
+  });
 });
 
 describe("broadcast timing and transport", () => {

@@ -1059,6 +1059,17 @@
   place-items: center;
   flex: none;
 }
+@media (prefers-reduced-motion: no-preference) {
+  button.csf-route-stop :is(.csf-route-icon, .csf-route-arrow) {
+    transition: transform 120ms ease-out;
+  }
+  button.csf-route-stop:active .csf-route-icon {
+    transform: scale(0.92);
+  }
+  button.csf-route-stop:is(:focus-visible, :active) .csf-route-arrow {
+    transform: translateX(2px);
+  }
+}
 .csf-coach-guide {
   display: grid;
   gap: 0.8rem;

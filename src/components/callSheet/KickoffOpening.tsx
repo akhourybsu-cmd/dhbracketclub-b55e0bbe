@@ -22,8 +22,12 @@ export function KickoffOpening({ clubName, onFinish }: { clubName: string; onFin
     const section = opening.current;
     const previous = document.activeElement;
     section?.focus({ preventScroll: true });
+    // The office uses this photograph as a CSS background on the next screen.
+    const clubhouse = new Image();
+    clubhouse.fetchPriority = "low";
+    clubhouse.src = "/games/call-sheet/clubhouse.webp";
     const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-    const timer = window.setTimeout(finish, motion?.matches ? 350 : 2450);
+    const timer = window.setTimeout(finish, motion?.matches ? 350 : 2050);
     const onChange = (event: MediaQueryListEvent) => {
       if (event.matches) finish();
     };
@@ -81,6 +85,7 @@ export function KickoffOpening({ clubName, onFinish }: { clubName: string; onFin
               <path pathLength="1" d="M145 40V29l23-20h53m-6-5 6 5-6 5" />
               <path pathLength="1" d="M76 40V27l9-9m-6 1 6-1-1 6" />
             </g>
+            <circle className="cs-kickoff-runner" cx="145" cy="40" r="3.5" fill="currentColor" stroke="#14251b" />
           </g>
         </svg>
       </div>

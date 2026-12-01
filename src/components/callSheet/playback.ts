@@ -5,14 +5,22 @@ const clamp = (n: number) => Math.max(0, Math.min(1, n));
 /** Pause on the formation and finished spot while keeping the official tracking clock linear. */
 export function recordedFrame(clock: number, skipHuddle: boolean, reducedMotion: boolean) {
   const opening = skipHuddle ? 0 : 0.085;
-  const frame = clamp((clock - opening) / (0.8 - opening));
-  return reducedMotion ? (frame >= 1 ? 1 : frame >= 0.54 ? 0.54 : 0) : frame;
+  if (reducedMotion) return clock >= 0.8 ? 1 : clock >= playbackClock(0.54, skipHuddle) ? 0.54 : 0;
+  return clamp((clock - opening) / (0.8 - opening));
 }
 
 /** Direct scrubbing selects an actual frame, independently of the transport speed and holds. */
 export function playbackClock(frame: number, skipHuddle: boolean) {
   const opening = skipHuddle ? 0 : 0.085;
   return opening + clamp(frame) * (0.8 - opening);
+}
+
+/** A still picture can sleep until its next cue. A moving play follows the display clock. */
+export function nextPlaybackCue(clock: number, skipHuddle: boolean, reducedMotion: boolean) {
+  const firstCue = playbackClock(reducedMotion ? 0.54 : 0, skipHuddle);
+  if (clock < firstCue) return firstCue;
+  if (clock >= 0.8) return 1;
+  return reducedMotion ? 0.8 : null;
 }
 
 /** Read only control transitions that have already occurred on the recorder. */

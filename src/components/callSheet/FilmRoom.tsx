@@ -2,7 +2,7 @@ import { assignmentPath, starterBook } from "../../../supabase/functions/_shared
 import type { CallDesign } from "./filmData";
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import { ballControl, broadcastCall, playbackClock, recordedFrame } from "./playback";
+import { ballControl, broadcastCall, nextPlaybackCue, playbackClock, recordedFrame } from "./playback";
 import {
   ArrowLeft,
   ArrowRight,
@@ -26,7 +26,7 @@ import {
   stadiumX,
   trackAt,
 } from "./filmData";
-import type { FilmGame, FilmOverlay, PublicSnap } from "./filmData";
+import type { FilmGame, FilmOverlay, FilmTeam, PublicSnap } from "./filmData";
 import { LineScore, Scorebook } from "./Reports";
 import { FranchiseMark } from "./FranchiseMark";
 import { jerseyInk } from "@/lib/callSheet/crest";
@@ -146,6 +146,66 @@ const FieldSurface = memo(function FieldSurface({ game, stripe }: { game: FilmGa
     </g>
   );
 });
+// The enclosing position changes every frame. The player's kit stays on the SVG.
+const Jersey = memo(function Jersey({
+  team,
+  home,
+  number,
+}: {
+  team: FilmTeam;
+  home: boolean;
+  number: number;
+}) {
+  const jersey = home ? team.color : (team.awayColor ?? team.color);
+  const ink = jerseyInk(jersey);
+  return (
+    <>
+      <ellipse cx=".13" cy=".69" rx="1.13" ry=".67" fill="#08170f" opacity=".46" />
+      {home ? (
+        <circle r="1.12" fill={jersey} stroke="#f4e6b6" strokeWidth=".27" />
+      ) : (
+        <rect
+          x="-1.09"
+          y="-1.09"
+          width="2.18"
+          height="2.18"
+          rx=".38"
+          fill={jersey}
+          stroke="#cedcff"
+          strokeWidth=".26"
+        />
+      )}
+      <path
+        d={home ? "M-.88 -.32q.11-.56.65-.67" : "M-.82 -.17v-.43q0-.24.29-.24h.35"}
+        fill="none"
+        stroke="#fff"
+        opacity=".5"
+        strokeWidth=".12"
+      />
+      {team.helmetStripe && team.helmetStripe !== "none" && (
+        <path
+          d={team.helmetStripe === "double" ? "M-.48 -.88h.36m.21 0h.36" : "M-.34 -.89h.68"}
+          stroke={ink}
+          strokeWidth=".16"
+        />
+      )}
+      <text
+        textAnchor="middle"
+        y=".44"
+        fill={ink}
+        stroke={team.numberStyle === "outline" ? "#486259" : jersey}
+        strokeWidth=".17"
+        paintOrder="stroke"
+        fontFamily={team.numberStyle === "slab" ? "Georgia, serif" : "monospace"}
+        fontSize="1.35"
+        fontWeight="900"
+      >
+        {number}
+      </text>
+    </>
+  );
+});
+
 function Field({
   game,
   snap,
@@ -275,8 +335,7 @@ function Field({
           traces === "paths" ||
           (traces === "rush" && /rush|blitz|pressure/i.test(a.role));
         const home = a.side === "home",
-          team = game[a.side],
-          jersey = home ? team.color : (team.awayColor ?? team.color);
+          team = game[a.side];
         return (
           <g key={a.id}>
             <title>
@@ -300,48 +359,7 @@ function Field({
               />
             )}
             <g transform={`translate(${pos[0]} ${pos[1]})`}>
-              <ellipse cx=".13" cy=".69" rx="1.13" ry=".67" fill="#08170f" opacity=".46" />
-              {home ? (
-                <circle r="1.12" fill={jersey} stroke="#f4e6b6" strokeWidth=".27" />
-              ) : (
-                <rect
-                  x="-1.09"
-                  y="-1.09"
-                  width="2.18"
-                  height="2.18"
-                  rx=".38"
-                  fill={jersey}
-                  stroke="#cedcff"
-                  strokeWidth=".26"
-                />
-              )}
-              <path
-                d={home ? "M-.88 -.32q.11-.56.65-.67" : "M-.82 -.17v-.43q0-.24.29-.24h.35"}
-                fill="none"
-                stroke="#fff"
-                opacity=".5"
-                strokeWidth=".12"
-              />
-              {team.helmetStripe && team.helmetStripe !== "none" && (
-                <path
-                  d={team.helmetStripe === "double" ? "M-.48 -.88h.36m.21 0h.36" : "M-.34 -.89h.68"}
-                  stroke={jerseyInk(jersey)}
-                  strokeWidth=".16"
-                />
-              )}
-              <text
-                textAnchor="middle"
-                y=".44"
-                fill={jerseyInk(jersey)}
-                stroke={team.numberStyle === "outline" ? "#486259" : jersey}
-                strokeWidth=".17"
-                paintOrder="stroke"
-                fontFamily={team.numberStyle === "slab" ? "Georgia, serif" : "monospace"}
-                fontSize="1.35"
-                fontWeight="900"
-              >
-                {a.number}
-              </text>
+              <Jersey team={team} home={home} number={a.number} />
             </g>
           </g>
         );
@@ -443,6 +461,7 @@ function useSnapPlayback(
   const fraction = frame.key === key ? frame.fraction : 0;
   const previousHuddle = useRef(skipHuddle);
   const time = useRef(0),
+    seekRevision = useRef(0),
     handlers = useRef({ advance, stop });
   handlers.current = { advance, stop };
   useEffect(() => {
@@ -456,33 +475,73 @@ function useSnapPlayback(
   }, [skipHuddle]);
   useEffect(() => {
     if (!playing) return;
-    let id = 0,
-      previous = performance.now(),
-      painted = 0;
-    function step(now: number) {
-      time.current = Math.min(1, time.current + Math.min(160, now - previous) / duration);
-      previous = now;
-      if (now - painted >= 1000 / 30 || time.current === 1) {
-        painted = now;
-        const next = recordedFrame(time.current, skipHuddle, reduced);
-        setFrame((old) => (old.key === key && old.fraction === next ? old : { key, fraction: next }));
-      }
-      if (time.current === 1) handlers.current.advance();
-      else id = requestAnimationFrame(step);
+    if (document.hidden) {
+      handlers.current.stop();
+      return;
+    }
+    const startedAt = performance.now();
+    const from = time.current;
+    const revision = seekRevision.current;
+    const clockAt = (now: number) => Math.min(1, from + Math.max(0, now - startedAt) / duration);
+    let animation = 0;
+    let timer = 0;
+    let lastPaint = -1;
+    let active = true;
+
+    function halt() {
+      if (!active) return;
+      active = false;
+      // A seek can update the clock before React commits the pause.
+      if (seekRevision.current === revision) time.current = clockAt(performance.now());
+      cancelAnimationFrame(animation);
+      window.clearTimeout(timer);
     }
     function hidden() {
-      if (document.hidden) handlers.current.stop();
+      if (document.hidden) {
+        halt();
+        handlers.current.stop();
+      }
     }
-    id = requestAnimationFrame(step);
+    function step(now: number) {
+      if (!active || seekRevision.current !== revision) return;
+      if (document.hidden) {
+        hidden();
+        return;
+      }
+      const clock = clockAt(now);
+      const paint = Math.floor(((now - startedAt + 0.5) * 60) / 1000);
+      if (reduced || paint !== lastPaint || clock === 1) {
+        lastPaint = paint;
+        const recorded = recordedFrame(clock, skipHuddle, reduced);
+        setFrame((old) => {
+          // Hold a manually chosen diagram until the next reduced-motion cue.
+          const next = reduced && old.key === key ? Math.max(old.fraction, recorded) : recorded;
+          return old.key === key && old.fraction === next ? old : { key, fraction: next };
+        });
+      }
+      if (clock === 1) {
+        handlers.current.advance();
+        return;
+      }
+      const cue = nextPlaybackCue(clock, skipHuddle, reduced);
+      if (cue === null) {
+        animation = requestAnimationFrame(step);
+      } else {
+        const delay = Math.max(1, Math.ceil((cue - clock) * duration));
+        timer = window.setTimeout(() => step(performance.now()), delay);
+      }
+    }
+    step(startedAt);
     document.addEventListener("visibilitychange", hidden);
     return () => {
-      cancelAnimationFrame(id);
+      halt();
       document.removeEventListener("visibilitychange", hidden);
     };
   }, [playing, key, duration, reduced, skipHuddle]);
   return [
     fraction,
     (next: number) => {
+      seekRevision.current++;
       time.current = playbackClock(next, skipHuddle);
       setFrame({ key, fraction: Math.max(0, Math.min(1, next)) });
     },
@@ -520,9 +579,8 @@ function FilmSession({
   savedClips = [],
 }: FilmRoomProps) {
   const all = game.events;
-  const initial = all.find((s) => s.seq === initialSequence)?.seq ?? all[0]?.seq ?? 1;
-  const [seq, setSeq] = useState(initial),
-    [seen, setSeen] = useState(initial),
+  const [seq, setSeq] = useState(() => all.find((s) => s.seq === initialSequence)?.seq ?? all[0]?.seq ?? 1),
+    [seen, setSeen] = useState(seq),
     [released, setReleased] = useState(false);
   const [playing, setPlaying] = useState(false),
     [wide, setWide] = useState(false),
@@ -553,8 +611,8 @@ function FilmSession({
   const reduced = useReducedMotion(),
     clipList = useMemo(() => highlights(all), [all]);
   const playlist = condensed && clipList.length ? clipList : all,
-    index = playlist.findIndex((s) => s.seq === seq);
-  const snap = all.find((s) => s.seq === seq) ?? all[0];
+    index = useMemo(() => playlist.findIndex((s) => s.seq === seq), [playlist, seq]);
+  const snap = useMemo(() => all.find((s) => s.seq === seq) ?? all[0], [all, seq]);
   const priorSpoilerSetting = useRef(spoilerSafe);
   useLayoutEffect(() => {
     if (spoilerSafe && !priorSpoilerSetting.current) {
@@ -567,7 +625,7 @@ function FilmSession({
   }, [spoilerSafe, seq]);
   const hidden = spoilerSafe && !released;
   const visible = useMemo(() => (hidden ? all.filter((s) => s.seq <= seen) : all), [hidden, all, seen]);
-  const officialFinal = all.some((s) => s.after.phase === "final");
+  const officialFinal = useMemo(() => all.some((s) => s.after.phase === "final"), [all]);
   function move(next: PublicSnap | undefined, paused = true, completed = false) {
     if (!next) return;
     if (paused) setPlaying(false);
@@ -705,7 +763,7 @@ function FilmSession({
       className="csf-film"
       aria-label="Game film"
       onKeyDown={(e) => {
-        if (e.target !== e.currentTarget) return;
+        if (e.target !== e.currentTarget || view !== "field") return;
         if (e.key === "ArrowLeft") {
           e.preventDefault();
           move(playlist[Math.max(0, index - 1)]);
@@ -782,6 +840,7 @@ function FilmSession({
               max="100"
               value={Math.round(t * 100)}
               style={{ "--csf-played": `${t * 100}%` } as CSSProperties}
+              onPointerDown={() => setPlaying(false)}
               onChange={(e) => {
                 setPlaying(false);
                 setEnded(false);

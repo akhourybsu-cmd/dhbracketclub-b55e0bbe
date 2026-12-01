@@ -71,7 +71,7 @@ export function PlayIndex({
         <DialogTrigger asChild>
           <button type="button" aria-label="Browse plays" className="cs-index-trigger">
             <BookOpen aria-hidden="true" />
-            <span>
+            <span key={play.id} className="cs-index-current">
               <small>
                 {label(play)} · {play.formation}
               </small>

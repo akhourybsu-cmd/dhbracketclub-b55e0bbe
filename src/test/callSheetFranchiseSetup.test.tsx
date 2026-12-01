@@ -57,6 +57,29 @@ describe("first franchise setup", () => {
     expect(screen.getByRole("button", { name: "Enter franchise" })).toBeEnabled();
   });
 
+  it("shows garment edits from the field preview and keeps each undo step meaningful", () => {
+    render(<FranchiseEditor busy={false} cpu={false} onSave={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Uniform" }));
+    const undo = screen.getByRole("button", { name: "Undo design" });
+    fireEvent.click(screen.getByRole("button", { name: "single" }));
+    expect(undo).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "chevrons" }));
+    expect(screen.queryByRole("img", { name: "Home uniform" })).toBeNull();
+    const double = screen.getByRole("button", { name: "double" });
+    double.focus();
+    fireEvent.click(double);
+    const kit = screen.getByRole("img", { name: "Home uniform" });
+    expect(kit).toBeVisible();
+    fireEvent.click(double);
+    expect(screen.getByRole("img", { name: "Home uniform" })).toBe(kit);
+    expect(double).toHaveFocus();
+    fireEvent.click(undo);
+    expect(screen.getByRole("button", { name: "single" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(undo);
+    expect(undo).toBeDisabled();
+  });
+
   it("allows a CPU team to enter directly and keeps its form available after a failed save", async () => {
     let resolveSave: () => void = () => {};
     const save = vi
@@ -80,6 +103,7 @@ describe("first franchise setup", () => {
     fireEvent.click(enter);
     expect(save).toHaveBeenCalledTimes(2);
     expect(screen.getByLabelText("City or locality")).toBeDisabled();
+    expect(enter).toHaveAccessibleName("Entering franchise…");
     await act(async () => resolveSave());
     expect(enter).toBeEnabled();
   });

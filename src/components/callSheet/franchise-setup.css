@@ -70,3 +70,38 @@
   margin: 0;
   min-width: 0;
 }
+
+.csf-franchise-setup :is(.csf-studio-nav, .csf-choice-row) button {
+  touch-action: manipulation;
+  min-height: 44px;
+  transition: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .csf-franchise-setup :is(.csf-studio-nav, .csf-choice-row) button {
+    transition: transform 110ms ease-out;
+  }
+  .csf-franchise-setup :is(.csf-studio-nav, .csf-choice-row) button:enabled:active {
+    transform: translateY(1px) scale(0.98);
+  }
+  .csf-franchise-setup .csf-franchise-proof > .csf-franchise-mark {
+    animation: csf-set-crest 180ms ease-out;
+  }
+  .csf-franchise-setup .csf-franchise-proof > .csf-uniform {
+    animation: csf-show-kit 165ms ease-out;
+  }
+  .csf-entry-pending {
+    animation: csf-enter-team 800ms linear infinite;
+  }
+}
+@keyframes csf-set-crest {
+  from { transform: scale(0.93) rotate(-3deg); }
+  65% { transform: scale(1.025) rotate(0deg); }
+  to { transform: none; }
+}
+@keyframes csf-show-kit {
+  from { transform: translateX(4px); opacity: 0.68; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes csf-enter-team {
+  to { transform: rotate(1turn); }
+}

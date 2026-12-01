@@ -11,6 +11,32 @@ import { installHomeFixture } from "./dh-home-fixture.mjs";
 import { drainQueue } from "../supabase/functions/call-sheet-worker/worker.ts";
 import { coachFirstSeason } from "./lib/call-sheet-browser-entry.mts";
 
+const rosterWrites = new WeakMap<Page, Promise<void>>();
+function holdRosterWrite(page: Page) {
+  let release!: () => void;
+  const pendingWrite = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  rosterWrites.set(page, pendingWrite);
+  return () => {
+    rosterWrites.delete(page);
+    release();
+  };
+}
+
+function contrastRatio(ink: string, paper: string) {
+  const [a, b] = [ink, paper].map((color) => {
+    const channels = color.match(/[\d.]+/g);
+    assert.ok(channels && channels.length >= 3, "Expected computed RGB colors");
+    const [r, g, b] = channels.slice(0, 3).map((v) => {
+      const s = Number(v) / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return r * 0.2126 + g * 0.7152 + b * 0.0722;
+  });
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
 const env = await createLeagueTestDb(),
   { db, club, users, asUser, action, state } = env;
 const directory = await mkdtemp(join(tmpdir(), "football-browser-"));
@@ -68,6 +94,8 @@ async function prepare(p: Page, user: string) {
   await p.exposeFunction("footballTransport", async (name, args) => {
     assert.ok(allowed.has(name));
     try {
+      if (name === "csf_action" && args.p_action === "saveDesk" && args.p_data?.roster)
+        await rosterWrites.get(p);
       const data = await memberRequest(user, name, args);
       return { data, error: null };
     } catch (e) {
@@ -97,6 +125,7 @@ try {
   await coachFirstSeason(browser, {
     fixtureUrl,
     prepare,
+    holdRosterWrite,
     users,
     directory,
     readFranchise: (user) => memberRequest(user, "csf_state", { p_club: club, p_season: null }),
@@ -176,7 +205,10 @@ try {
     const press = async (locator) => (width < 500 ? locator.tap() : locator.click());
     await within();
     await p.screenshot({ path: join(directory, width + "-office.png") });
-    await press(p.getByRole("button", { name: "Coach desk", exact: true }).first());
+    for (const name of ["Scouting", "Film room", "League office", "Coach desk"]) {
+      await press(station(name));
+      await expect(dock.locator('[aria-current="page"]')).toHaveText(name);
+    }
     await expect(p.getByRole("button", { name: "Lock sheet", exact: true })).toBeVisible();
     await within();
     await press(p.getByRole("button", { name: "Playbook", exact: true }));
@@ -189,21 +221,28 @@ try {
       getComputedStyle(surface.querySelector("h2")!).color,
       getComputedStyle(surface).backgroundColor,
     ]);
-    const [ink, paper] = colors.map((color) => {
-      const channels = color
-        .match(/[\d.]+/g)!
-        .slice(0, 3)
-        .map((value) => {
-          const s = Number(value) / 255;
-          return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-        });
-      return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
-    });
-    const contrast = (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05);
-    expect(contrast).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(colors[0], colors[1])).toBeGreaterThanOrEqual(4.5);
     const filter = plays.getByRole("button", { name: "Pass", exact: true });
+    // Sample the first paint of the switch. Waiting for a screenshot or an assertion
+    // first would miss the disappearing labels seen on phones during the transition.
+    const filterGroup = plays.getByRole("group", { name: "Play filters" });
+    await filterGroup.evaluate((group) => {
+      const samples: string[][] = [];
+      const afterSwitch = new MutationObserver(() => {
+        for (const button of group.querySelectorAll("button")) {
+          const style = getComputedStyle(button);
+          samples.push([style.color, style.backgroundColor]);
+        }
+        group.setAttribute("data-qa-ink", JSON.stringify(samples));
+        afterSwitch.disconnect();
+      });
+      afterSwitch.observe(group, { subtree: true, attributes: true, attributeFilter: ["aria-pressed"] });
+    });
     await press(filter);
     await expect(filter).toHaveAttribute("aria-pressed", "true");
+    const samples: [string, string][] = JSON.parse((await filterGroup.getAttribute("data-qa-ink"))!);
+    expect(samples).toHaveLength(5);
+    for (const [ink, paper] of samples) expect(contrastRatio(ink, paper)).toBeGreaterThanOrEqual(4.5);
     await within();
     await capture("selector");
     const selected = plays.getByRole("button", { name: "Select Quick outs", exact: true });
@@ -214,6 +253,25 @@ try {
     }
     await expect(plays).not.toBeVisible();
     await expect(p.getByLabel("Play name", { exact: true })).toHaveValue("Quick outs");
+    const diagram = p.getByRole("group", { name: "Quick outs assignments" });
+    const trace = p.getByRole("button", { name: "Trace call", exact: true });
+    await trace.scrollIntoViewIfNeeded();
+    await trace.focus();
+    const beforeTrace = await p.evaluate(() => window.scrollY);
+    await trace.press("Enter");
+    const firstTrace = await diagram.locator(".cs-drawing").elementHandle();
+    assert.ok(firstTrace);
+    await trace.press("Enter");
+    expect(await firstTrace.evaluate((el) => el.isConnected)).toBe(false);
+    await expect(trace).toBeFocused();
+    await expect(diagram.locator(".cs-trace-landmark").first()).toBeVisible();
+    if (width === 393) await expect(diagram.locator(".cs-trace-runner").first()).toBeHidden();
+    else await expect(diagram.locator(".cs-trace-runner").first()).toBeAttached();
+    expect(Math.abs((await p.evaluate(() => window.scrollY)) - beforeTrace)).toBeLessThanOrEqual(1);
+    await press(p.getByRole("button", { name: "Previous play" }));
+    await press(p.getByRole("button", { name: "Next play" }));
+    await expect(diagram).toBeVisible();
+    await expect(diagram.locator(".cs-drawing")).toHaveCount(0);
     const advanced = p.locator("summary").filter({ hasText: "Advanced settings" });
     const protection = p.getByLabel("Protection", { exact: true });
     await expect(protection).toBeHidden();
@@ -263,20 +321,57 @@ try {
     await expect(station("Film room")).toHaveAttribute("aria-current", "page");
     const film = p.getByRole("region", { name: "Game film" });
     const camera = film.getByRole("button", { name: "Camera" });
+    const monitorHeight = () =>
+      film.locator(".csf-film-monitor").evaluate((el) => el.getBoundingClientRect().height);
+    const beforeCamera = await monitorHeight();
     await press(camera);
     await expect(camera).toHaveAttribute("aria-pressed", "true");
     await expect(film.locator("svg.csf-field")).toHaveAttribute("aria-label", /^All-22/);
+    expect(Math.abs((await monitorHeight()) - beforeCamera)).toBeLessThanOrEqual(1);
     const play = film.getByRole("button", { name: "Play", exact: true }),
       pause = film.getByRole("button", { name: "Pause", exact: true });
     const scrub = film.getByRole("slider", { name: "Scrub this snap" });
     await press(play);
     await expect(pause).toBeVisible();
     await expect.poll(async () => Number(await scrub.inputValue())).toBeGreaterThan(0);
+    if (width !== 393) {
+      // Sample actual changes to player positions during a moving play. Runner
+      // load varies, so the timing is diagnostic; a frozen field is a failure.
+      const gaps = await film.locator("svg.csf-field").evaluate(
+        (svg) =>
+          new Promise<number[]>((resolve) => {
+            const times: number[] = [];
+            const observer = new MutationObserver(() => times.push(performance.now()));
+            observer.observe(svg, { subtree: true, attributes: true, attributeFilter: ["transform"] });
+            setTimeout(() => {
+              observer.disconnect();
+              resolve(
+                times
+                  .slice(1)
+                  .map((stamp, i) => stamp - times[i])
+                  .sort((a, b) => a - b),
+              );
+            }, 800);
+          }),
+      );
+      expect(gaps.length).toBeGreaterThan(0);
+      const percentile = (p: number) => Math.round(gaps[Math.floor((gaps.length - 1) * p)]);
+      console.log(
+        `Film motion at ${width}px: ${gaps.length + 1} updates, median ${percentile(0.5)}ms, p95 ${percentile(0.95)}ms`,
+      );
+    }
     await press(pause);
     await expect(play).toBeVisible();
     const pausedAt = await scrub.inputValue();
     await p.waitForTimeout(160);
     expect(await scrub.inputValue()).toBe(pausedAt);
+    await press(play);
+    await scrub.press("End");
+    await expect(play).toBeVisible();
+    await expect(scrub).toHaveValue("100");
+    await scrub.press("ArrowLeft");
+    await expect(scrub).toHaveValue("99");
+    await expect(scrub).toBeFocused();
     const snapLabel = film.locator(".csf-snap-counter");
     const playingSnap = await snapLabel.textContent();
     await press(film.getByRole("button", { name: "Next snap" }));
@@ -324,7 +419,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "Passed first-season entry, team creation, guided kickoff, office, dock, illustrations, play selector, scrolling, scouting, film playback/pause/camera, cut, deep link, stale confirmation, lock/reopen and return at 360, 393 and 1366 CSS pixels. Screens:",
+    "Passed first-season entry, confirmed roster receipts, uniform preview, station switching, play filter contrast, repeated route tracing, keyboard scrubbing, camera stability, reduced motion, cut, deep link, lock focus and return at 360, 393 and 1366 CSS pixels. Screens:",
     directory,
   );
 } finally {

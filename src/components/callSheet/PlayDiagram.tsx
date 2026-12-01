@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { assignmentPath, type Assignment, type Play } from "../../../supabase/functions/_shared/call-sheet/book";
 
 const sx = (x: number) => 160 + x * 5.15;
@@ -9,15 +9,28 @@ interface Props {
   onMove?: (depth: number, bend: number) => void;
   preview?: number;
 }
-function TraceRunner({ path, color }: { path: string; color: string }) {
-  const motion = useRef<SVGAnimateMotionElement>(null);
-  useEffect(() => {
+type FieldPoint = [progress: number, x: number, y: number];
+
+function TraceRunner({ points, color, featured }: { points: FieldPoint[]; color: string; featured: boolean }) {
+  const motion = useRef<SVGAnimateTransformElement>(null);
+  useLayoutEffect(() => {
     if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) motion.current?.beginElement?.();
   }, []);
   return (
     <g aria-hidden="true" className="cs-trace-runner">
-      <circle r="2.8" fill={color} stroke="#102920" strokeWidth="1" />
-      <animateMotion ref={motion} path={path} dur="750ms" begin="indefinite" fill="freeze" />
+      {featured && <circle r="5.3" fill="#102920" stroke={color} strokeWidth=".9" />}
+      <circle r={featured ? 3.3 : 2.6} fill={color} stroke="#102920" strokeWidth=".8" />
+      <animateTransform
+        ref={motion}
+        attributeName="transform"
+        type="translate"
+        values={points.map(([, x, y]) => x + " " + y).join(";")}
+        keyTimes={points.map(([t]) => t).join(";")}
+        calcMode="linear"
+        dur="800ms"
+        begin="indefinite"
+        fill="freeze"
+      />
     </g>
   );
 }
@@ -30,23 +43,35 @@ export function PlayDiagram({ play, selected, onSelect, onMove, preview = 0 }: P
   const scale = 174 / (far - near);
   const sy = (y: number) => 192 - (y - near) * scale;
   const [drag, setDrag] = useState<Pick<Assignment, "slot" | "depth" | "breakX"> | null>(null);
-  const active = play.assignments.find((a) => a.slot === selected);
-  function pointAt(e: PointerEvent<SVGCircleElement>, a: Assignment) {
+  const pointer = useRef<{ id: number; slot: string; x: number; y: number } | null>(null);
+  const editable = Boolean(onMove);
+  useLayoutEffect(() => {
+    pointer.current = null;
+    setDrag(null);
+  }, [play.id, selected, editable]);
+  function dragTarget(e: PointerEvent<SVGCircleElement>, a: Assignment) {
+    const start = pointer.current;
     const matrix = svg.current?.getScreenCTM();
-    if (!matrix) return null;
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse());
-    const x = Math.max(-26, Math.min(26, Math.round((p.x - 160) / 5.15))),
-      y = Math.round(near + (192 - p.y) / scale);
+    if (!start || start.id !== e.pointerId || start.slot !== a.slot || !matrix) return null;
+    const inverse = matrix.inverse();
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(inverse);
+    const origin = new DOMPoint(start.x, start.y).matrixTransform(inverse);
+    // Preserve the finger's offset within the grip, even when it lands near its edge.
+    const bend = a.breakX + Math.round((p.x - origin.x) / 5.15);
     return {
       slot: a.slot,
-      depth: Math.max(-6, Math.min(32, y - a.y)),
-      breakX: Math.max(-26, Math.min(26, x - a.x)),
+      depth: Math.max(-6, Math.min(32, a.depth + Math.round((origin.y - p.y) / scale))),
+      breakX: Math.max(-26, -26 - a.x, Math.min(26, 26 - a.x, bend)),
     };
+  }
+  function endDrag() {
+    pointer.current = null;
+    setDrag(null);
   }
   const tracks = play.assignments.map((source) => {
     const a = drag?.slot === source.slot ? { ...source, ...drag } : source;
     const chosen = a.slot === selected,
-      significant = a.read === 1 || a.task === "carry";
+      significant = a.read === 1 || a.task === "carry" || (play.unit === "defense" && a.slot === "M");
     const color = chosen
       ? "#ffd484"
       : significant
@@ -54,11 +79,14 @@ export function PlayDiagram({ play, selected, onSelect, onMove, preview = 0 }: P
         : play.unit === "defense" && a.task === "rush"
           ? "#c7dfc6"
           : "#a3c4af";
-    const points = assignmentPath(a);
-    const path = points.map(([, x, y], i) => (i ? "L" : "M") + sx(x) + " " + sy(y)).join(" ");
+    const points = assignmentPath(a).map<FieldPoint>(([t, x, y]) => [t, sx(x), sy(y)]);
+    const path = points.map(([, x, y], i) => (i ? "L" : "M") + x + " " + y).join(" ");
     const [, x, y] = points[points.length - 1];
-    return { a, path, color, chosen, significant, x: sx(x), y: sy(y), moving: a.breakX !== 0 || a.depth !== 0 };
+    const moving = points.some(([, px, py]) => px !== points[0][1] || py !== points[0][2]);
+    return { source, a, path, points, color, chosen, significant, x, y, moving };
   });
+  const handle = tracks.find((track) => track.chosen);
+  const active = handle?.source;
   const yardLines = Array.from(
     { length: Math.floor(far / 5) - Math.ceil(near / 5) + 1 },
     (_, i) => (Math.ceil(near / 5) + i) * 5,
@@ -112,21 +140,36 @@ export function PlayDiagram({ play, selected, onSelect, onMove, preview = 0 }: P
       <g key={play.id + "-" + preview} className={preview > 0 ? "cs-drawing" : ""}>
         {tracks
           .filter((v) => v.moving)
-          .map(({ a, path, color, chosen, significant, x, y }) => (
+          .map(({ a, path, points, color, chosen, significant, x, y }) => (
             <g key={a.slot}>
               <path
                 d={path}
-                pathLength="1"
                 className="cs-route-line"
                 stroke={color}
                 fill="none"
+                strokeLinejoin="round"
+                strokeLinecap="round"
                 strokeWidth={chosen ? 2.5 : significant ? 2 : 1.45}
                 opacity={chosen || significant ? 1 : 0.83}
               />
               {(!chosen || !onMove) && (
                 <circle cx={x} cy={y} r="1.8" stroke={color} fill="#1d3730" strokeWidth="1" />
               )}
-              {preview > 0 && <TraceRunner path={path} color={color} />}
+              {preview > 0 && (chosen || significant) && points.slice(1).map(([t, px, py]) => (
+                <rect
+                  key={t}
+                  className="cs-trace-landmark"
+                  x={px - 2}
+                  y={py - 2}
+                  width="4"
+                  height="4"
+                  transform={`rotate(45 ${px} ${py})`}
+                  fill="#18352a"
+                  stroke={color}
+                  strokeWidth="1.2"
+                />
+              ))}
+              {preview > 0 && <TraceRunner points={points} color={color} featured={chosen || significant} />}
             </g>
           ))}
       </g>
@@ -142,7 +185,9 @@ export function PlayDiagram({ play, selected, onSelect, onMove, preview = 0 }: P
           >
             <title>{a.slot + " · " + a.task}</title>
             <circle cx={x} cy={y} r="8" fill="transparent" />
-            {chosen && <circle cx={x} cy={y} r="7" stroke={color} fill="none" strokeWidth="1" />}
+            {chosen && (
+              <circle className="cs-assignment-ring" cx={x} cy={y} r="7" stroke={color} fill="none" strokeWidth="1.25" />
+            )}
             {play.unit === "defense" ? (
               <path
                 d={`M${x - 3.3} ${y - 3.3}l6.6 6.6m0 -6.6l-6.6 6.6`}
@@ -181,36 +226,48 @@ export function PlayDiagram({ play, selected, onSelect, onMove, preview = 0 }: P
           </g>
         );
       })}
-      {active && onMove && (
-        <circle
-          aria-hidden="true"
-          cx={sx(active.x + (drag?.breakX ?? active.breakX))}
-          cy={sy(active.y + (drag?.depth ?? active.depth))}
-          r="8"
-          fill="#f7c76a"
-          fillOpacity=".22"
-          stroke="#ffdf92"
-          strokeDasharray="2 2"
-          style={{ touchAction: "none", cursor: "grab" }}
-          onPointerDown={(e) => {
-            setDrag({ slot: active.slot, depth: active.depth, breakX: active.breakX });
-            e.currentTarget.setPointerCapture(e.pointerId);
-          }}
-          onPointerMove={(e) => {
-            if (drag?.slot === active.slot) {
-              const point = pointAt(e, active);
-              if (point) setDrag(point);
-            }
-          }}
-          onPointerCancel={() => setDrag(null)}
-          onPointerUp={(e) => {
-            if (drag?.slot === active.slot) {
-              const point = pointAt(e, active);
-              if (point) onMove(point.depth, point.breakX);
-            }
-            setDrag(null);
-          }}
-        />
+      {handle && active && onMove && (
+        <g key={active.slot} transform={`translate(${handle.x} ${handle.y})`}>
+          <circle
+            r="7"
+            className="cs-route-grip"
+            data-dragging={drag?.slot === active.slot}
+            fill="#f7c76a"
+            fillOpacity=".22"
+            stroke="#ffdf92"
+            strokeDasharray="2 2"
+          />
+          <circle
+            aria-hidden="true"
+            r="12"
+            fill="transparent"
+            style={{ touchAction: "none", cursor: drag ? "grabbing" : "grab" }}
+            onPointerDown={(e) => {
+              if (pointer.current || e.button > 0) return;
+              pointer.current = { id: e.pointerId, slot: active.slot, x: e.clientX, y: e.clientY };
+              setDrag({ slot: active.slot, depth: active.depth, breakX: active.breakX });
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              const point = dragTarget(e, active);
+              if (point && (point.depth !== drag?.depth || point.breakX !== drag?.breakX)) setDrag(point);
+            }}
+            onPointerCancel={(e) => {
+              if (pointer.current?.id === e.pointerId) endDrag();
+            }}
+            onLostPointerCapture={(e) => {
+              if (pointer.current?.id === e.pointerId) endDrag();
+            }}
+            onPointerUp={(e) => {
+              if (pointer.current?.id !== e.pointerId) return;
+              const point = dragTarget(e, active);
+              endDrag();
+              if (point && (point.depth !== active.depth || point.breakX !== active.breakX)) {
+                onMove(point.depth, point.breakX);
+              }
+            }}
+          />
+        </g>
       )}
     </svg>
   );
