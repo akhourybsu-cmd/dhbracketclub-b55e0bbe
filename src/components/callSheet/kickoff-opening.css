@@ -1,0 +1,206 @@
+.cs-kickoff {
+  --cs-kickoff-ink: #f6f4df;
+  --cs-kickoff-accent: #d4ec81;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: hidden;
+  background: #0c1914;
+  color: var(--cs-kickoff-ink);
+  font-family: "DM Sans", sans-serif;
+}
+
+.cs-kickoff:focus {
+  outline: 0;
+}
+.cs-kickoff-photo,
+.cs-kickoff-shade {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+}
+
+.cs-kickoff-photo {
+  object-fit: cover;
+  object-position: 70% center;
+  animation: cs-kickoff-camera 2.3s ease-out both;
+}
+
+.cs-kickoff-shade {
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #0b1915f0 4%, #0b19159c 42%, transparent 75%),
+    linear-gradient(0deg, #0b1915bf, transparent 36%);
+}
+
+.cs-kickoff-hashes {
+  position: absolute;
+  inset: auto max(6%, env(safe-area-inset-right)) max(1.8rem, env(safe-area-inset-bottom))
+    max(6%, env(safe-area-inset-left));
+  height: 8px;
+  opacity: 0.45;
+  border-bottom: 1px solid #e1e4b3;
+  background: repeating-linear-gradient(90deg, #e1e4b3 0 1px, transparent 1px 26px);
+}
+
+.cs-kickoff-lockup {
+  width: min(48rem, 90%);
+  margin: 0 max(7%, env(safe-area-inset-left));
+  padding: 4rem 0;
+  animation: cs-kickoff-lockup 0.64s cubic-bezier(0.18, 0.78, 0.22, 1) both;
+}
+
+.cs-kickoff-club {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 0.9rem;
+  color: var(--cs-kickoff-accent);
+  font-size: clamp(0.73rem, 2vw, 0.94rem);
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+}
+
+.cs-kickoff-club svg {
+  flex: none;
+}
+.cs-kickoff-lockup h1 {
+  margin: 0;
+  color: var(--cs-kickoff-ink);
+  font-family: "Space Grotesk", "Arial Black", sans-serif;
+  font-size: clamp(3.45rem, 8.8vw, 9rem);
+  font-weight: 700;
+  letter-spacing: -0.077em;
+  line-height: 0.9;
+}
+
+.cs-kickoff-lockup h1 span {
+  display: block;
+}
+.cs-kickoff-lockup h1 span + span {
+  color: var(--cs-kickoff-accent);
+}
+.cs-kickoff-play {
+  width: clamp(10rem, 24vw, 18rem);
+  margin-top: clamp(0.8rem, 2vh, 1.55rem);
+  color: var(--cs-kickoff-accent);
+}
+
+.cs-kickoff-routes path {
+  stroke-dasharray: 1;
+  animation: cs-kickoff-chalk 0.85s 0.25s ease-out backwards;
+}
+
+.cs-kickoff-skip {
+  position: absolute;
+  top: max(1rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid #f6f4df75;
+  border-radius: 99px;
+  background: #101b17da;
+  color: var(--cs-kickoff-ink);
+  font:
+    600 0.875rem/1.2 "DM Sans",
+    sans-serif;
+  cursor: pointer;
+}
+
+.cs-kickoff-skip:hover {
+  background: #294238;
+}
+.cs-kickoff-skip:active {
+  transform: translateY(1px);
+}
+.cs-kickoff-skip:focus-visible {
+  outline: 3px solid var(--cs-kickoff-accent);
+  outline-offset: 3px;
+}
+
+@keyframes cs-kickoff-camera {
+  from {
+    transform: scale(1.045);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes cs-kickoff-lockup {
+  from {
+    opacity: 0.35;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes cs-kickoff-chalk {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (orientation: portrait) {
+  .cs-kickoff {
+    align-items: flex-end;
+  }
+  .cs-kickoff-photo {
+    height: 68%;
+    object-position: 77% center;
+  }
+  .cs-kickoff-shade {
+    background: linear-gradient(0deg, #0c1914 31%, #0c1914ed 35%, #0c191450 57%, transparent 75%);
+  }
+  .cs-kickoff-lockup {
+    width: 86%;
+    margin-bottom: max(5vh, env(safe-area-inset-bottom));
+    padding: 1rem 0 2.5rem;
+  }
+  .cs-kickoff-lockup h1 {
+    font-size: clamp(3.45rem, 14vw, 7rem);
+  }
+}
+
+@media (max-height: 430px) and (orientation: landscape) {
+  .cs-kickoff-lockup {
+    padding: 2.8rem 0;
+  }
+  .cs-kickoff-lockup h1 {
+    font-size: clamp(2.6rem, 14vh, 3.9rem);
+  }
+  .cs-kickoff-club {
+    margin-bottom: 0.45rem;
+  }
+  .cs-kickoff-play {
+    width: 9rem;
+    margin-top: 0.3rem;
+  }
+  .cs-kickoff-hashes {
+    bottom: max(0.7rem, env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-kickoff-photo,
+  .cs-kickoff-lockup,
+  .cs-kickoff-routes path {
+    animation: none;
+  }
+}

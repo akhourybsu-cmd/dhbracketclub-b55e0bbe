@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowRight,
   BadgeCheck,
@@ -20,6 +20,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { Fixture, LeagueState, Team } from "@/lib/callSheet/api";
 import { FranchiseMark, FranchiseHelmet } from "./FranchiseMark";
+import { FirstSeasonRoute } from "./FirstSeasonRoute";
 import { FranchiseEditor } from "./FranchiseEditor";
 import { CrestUpload } from "./CrestArtwork";
 import "./league-office.css";
@@ -33,11 +34,14 @@ interface Props {
   onSeason?: (id: string) => void;
   onRefresh?: () => void;
   hideScores?: boolean;
+  clubId?: string;
+  guideOpen?: boolean;
+  onGuideClose?: () => void;
 }
 type Destination = "schedule" | "standings" | "office";
 type Operation = "caretaker" | "delegate" | "forfeit";
 type Modal =
-  | { kind: "new" | "join" | "cpu" | "start" | "withdraw" | "removeCpu" }
+  | { kind: "new" | "join" | "cpu" | "start" | "invite" | "withdraw" | "removeCpu" }
   | { kind: "exception"; op: Operation; team: Team; game?: Fixture };
 
 function name(team?: Team) {
@@ -86,11 +90,13 @@ function OfficeDialog({
   description,
   children,
   close,
+  afterClose,
 }: {
   title: string;
   description: string;
   children: ReactNode;
   close: () => void;
+  afterClose?: () => void;
 }) {
   return (
     <Dialog
@@ -99,7 +105,16 @@ function OfficeDialog({
         if (!open) close();
       }}
     >
-      <DialogContent className="csf-office-dialog">
+      <DialogContent
+        className="csf-office-dialog"
+        onCloseAutoFocus={
+          afterClose &&
+          ((event) => {
+            event.preventDefault();
+            afterClose();
+          })
+        }
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -672,10 +687,13 @@ function QueueStatus({
   );
 }
 
-function InviteLink() {
+function InviteLink({ clubId, seasonId }: { clubId?: string; seasonId: string }) {
   const [status, setStatus] = useState("");
   const [manual, setManual] = useState(false);
-  const link = new URL(window.location.pathname, window.location.origin).href;
+  const url = new URL("/call-sheet", window.location.origin);
+  if (clubId) url.searchParams.set("club", clubId);
+  url.searchParams.set("season", seasonId);
+  const link = url.href;
   async function copy() {
     try {
       await navigator.clipboard.writeText(link);
@@ -710,18 +728,23 @@ export function LeagueOffice({
   onSeason,
   onRefresh,
   hideScores = true,
+  clubId,
+  guideOpen = false,
+  onGuideClose,
 }: Props) {
   const [tab, setTab] = useState<Destination>("schedule");
   const [modal, setModal] = useState<Modal | null>(null);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
+  const guideAction = useRef<(() => void) | undefined>(undefined);
   const blocked = busy || sending;
   const { season, teams, myTeamId, manager } = state;
   const enrollment = season?.status === "enrollment";
   const archived = season?.status === "archived";
   const own = teams.find((t) => t.id === myTeamId);
-  const canStart =
-    teams.length >= 2 && teams.some((t) => !t.cpu && !t.departed) && !teams.some((t) => t.departed);
+  const full = teams.length >= 32;
+  const departed = teams.some((t) => t.departed);
+  const canStart = teams.length >= 2 && teams.some((t) => !t.cpu && !t.departed) && !departed;
   const current = state.fixtures.filter((f) => f.week === season?.week && f.status !== "preview");
   const game = current.find((f) => f.homeId === myTeamId || f.awayId === myTeamId);
   const opponent = game
@@ -753,21 +776,37 @@ export function LeagueOffice({
       setSending(false);
     }
   }
+  const firstWeek = season?.status === "active" && season.week === 1;
+  const setup = !season || (enrollment && (!full || !!own)) || (firstWeek && !!own && !game?.forfeit);
+  const step = !own ? 0 : locked || film || game?.status === "queued" ? 2 : 1;
   function ticket(): { title: string; description: string; next?: { label: string; click: () => void } } {
     const coachDesk = { label: "Open coaching desk", click: onCoach };
     if (!season)
       return {
-        title: "The league starts here",
+        title: manager ? "Start your club’s first season" : "The season hasn’t opened yet",
         description: manager
-          ? "Open enrollment and invite your club to coach."
-          : "Your commissioner can open the club’s first season.",
+          ? "You coach against other club members. Open enrollment, then build your own team."
+          : "Your commissioner opens enrollment. Then you can create a franchise and coach it through the season.",
         next: manager ? { label: "Open a season", click: () => open({ kind: "new" }) } : undefined,
       };
     if (enrollment) {
+      if (full && !own)
+        return {
+          title: "The field is full",
+          description:
+            "All 32 franchises are entered. You can follow the schedule and watch published games.",
+          next: manager
+            ? canStart
+              ? { label: "Review kickoff", click: () => open({ kind: "start" }) }
+              : { label: "Review franchises", click: () => setTab("office") }
+            : undefined,
+        };
       if (!own)
         return {
-          title: "Claim a franchise",
-          description: "Build a team, choose its colors and take a seat on the sideline.",
+          title: state.returningTeam ? "Bring your franchise back" : "Build your franchise",
+          description: state.returningTeam
+            ? "Enter this season with your team, roster and playbook."
+            : "Choose your name and colors. Your players and starter playbook will be ready when you join.",
           next: {
             label: state.returningTeam ? "Return with " + state.returningTeam.name : "Create your franchise",
             click: () => open({ kind: "join" }),
@@ -775,9 +814,21 @@ export function LeagueOffice({
         };
       return {
         title: "Your franchise is in",
-        description: name(own) + " · " + own.stadium,
+        description: manager
+          ? canStart
+            ? "The field is ready. Review the schedule and publish it to open the first week."
+            : departed
+              ? "A coach has left the club. Open Manage league to replace them before kickoff."
+              : "Bring in another club coach or add a CPU opponent before kickoff."
+          : "Your roster is ready. Try your playbook while the commissioner sets the schedule.",
         next:
-          manager && canStart ? { label: "Review kickoff", click: () => open({ kind: "start" }) } : coachDesk,
+          manager && canStart
+            ? { label: "Review kickoff", click: () => open({ kind: "start" }) }
+            : manager && departed
+              ? { label: "Review franchises", click: () => setTab("office") }
+              : manager
+                ? { label: "Invite a coach", click: () => open({ kind: "invite" }) }
+                : coachDesk,
       };
     }
     if (archived) {
@@ -808,7 +859,9 @@ export function LeagueOffice({
         };
       return {
         title: "Bye week",
-        description: "Your team has the week off. Review your roster and work on your book.",
+        description: firstWeek
+          ? "Your first week is a bye. Try the playbook now. Your call sheet opens for your first matchup."
+          : "Your team has the week off. Review your roster and work on your book.",
         next: coachDesk,
       };
     }
@@ -839,8 +892,9 @@ export function LeagueOffice({
       };
     return {
       title: "Prepare for " + (opponent?.name ?? "kickoff"),
-      description:
-        "Week " + game.week + " · " + (game.homeId === myTeamId ? "Hosting " : "At ") + name(opponent),
+      description: firstWeek
+        ? "Your starter sheet is ready. Review your calls in the coach desk, then lock them for kickoff."
+        : "Week " + game.week + " · " + (game.homeId === myTeamId ? "Hosting " : "At ") + name(opponent),
       next: coachDesk,
     };
   }
@@ -858,7 +912,10 @@ export function LeagueOffice({
   );
   return (
     <div className="csf-league-office">
-      <section className="csf-match-ticket">
+      <section
+        className={"csf-match-ticket" + (setup ? " csf-setup-ticket" : "")}
+        aria-label={setup ? "First season setup" : undefined}
+      >
         <div className="csf-ticket-text">
           <small>
             <i /> {season ? season.name : "League office"} ·{" "}
@@ -866,15 +923,62 @@ export function LeagueOffice({
           </small>
           <h2>{title}</h2>
           <p>{description}</p>
-          {next && (
-            <button className="csf-primary" onClick={next.click} disabled={blocked}>
-              {next.label}
-              <ArrowRight size={16} />
-            </button>
-          )}
+          <div className="csf-ticket-actions">
+            {next && (
+              <button className="csf-primary" onClick={next.click} disabled={blocked}>
+                {next.label}
+                <ArrowRight size={16} />
+              </button>
+            )}
+            {enrollment && own && manager && !canStart && !teams.some((t) => t.cpu || t.departed) && (
+              <button className="csf-setup-alt" disabled={blocked} onClick={() => open({ kind: "cpu" })}>
+                Add CPU opponent
+              </button>
+            )}
+          </div>
         </div>
         <ProgramArt home={home} visitor={visitor} team={emblem} />
+        {setup && <FirstSeasonRoute step={step} />}
       </section>
+      {guideOpen && onGuideClose && (
+        <OfficeDialog
+          title="First-season guide"
+          description="You coach the team. Your players run the game."
+          close={onGuideClose}
+          afterClose={() => {
+            const follow = guideAction.current;
+            guideAction.current = undefined;
+            if (!follow) {
+              document.getElementById("csf-game-menu")?.focus();
+              return;
+            }
+            follow();
+            requestAnimationFrame(() => {
+              if (!document.querySelector('[role="dialog"]')) {
+                document
+                  .querySelector<HTMLElement>('.csf-shell nav [aria-current="page"]')
+                  ?.focus({ preventScroll: true });
+              }
+            });
+          }}
+        >
+          <FirstSeasonRoute expanded step={setup ? step : undefined} />
+          <div className="csf-guide-next">
+            <strong>{title}</strong>
+            <p>{description}</p>
+            <button
+              className="csf-primary"
+              disabled={blocked}
+              onClick={() => {
+                guideAction.current = next?.click;
+                onGuideClose();
+              }}
+            >
+              {next?.label ?? "Back to league office"} <ArrowRight size={16} />
+            </button>
+          </div>
+        </OfficeDialog>
+      )}
       {season && (
         <>
           <div className="csf-office-tabs" aria-label="League office pages">
@@ -914,12 +1018,12 @@ export function LeagueOffice({
                 {season.dueAt && <p className="csf-note">Current window closes {fullDate(season.dueAt)}.</p>}
                 {enrollment && (
                   <div className="csf-actions">
-                    <InviteLink />
+                    {!full && <InviteLink clubId={clubId} seasonId={season.id} />}
                     {manager && (
                       <>
                         <button
                           className="csf-secondary"
-                          disabled={blocked || teams.some((t) => t.cpu)}
+                          disabled={blocked || full || teams.some((t) => t.cpu)}
                           onClick={() => open({ kind: "cpu" })}
                         >
                           Add CPU seat
@@ -934,7 +1038,7 @@ export function LeagueOffice({
                         </button>
                         {!canStart && (
                           <small>
-                            {teams.some((t) => t.departed)
+                            {departed
                               ? "Replace departed coaches before kickoff."
                               : "Enroll two teams, including at least one member coach."}
                           </small>
@@ -1102,6 +1206,15 @@ export function LeagueOffice({
         </>
       )}
       {!modal && modalError}
+      {modal?.kind === "invite" && enrollment && (
+        <OfficeDialog
+          title="Invite a coach"
+          description="Share this link with a club member. They can enter a franchise while enrollment is open."
+          close={() => setModal(null)}
+        >
+          <InviteLink clubId={clubId} seasonId={season.id} />
+        </OfficeDialog>
+      )}
       {modal?.kind === "new" && (
         <OfficeDialog
           close={() => setModal(null)}

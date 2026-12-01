@@ -18,6 +18,7 @@ import { useRoutePrefetch } from "@/hooks/useRoutePrefetch";
 import { useNavVisit } from "@/hooks/useMostUsedTabs";
 import { isHandheldRoute, isMesomonConsole } from "@/lib/appNavigation";
 import { useThemeChrome } from "@/hooks/useThemeChrome";
+import { CallSheetEntry } from "@/components/callSheet/CallSheetEntry";
 import { MemberRouteErrorBoundary } from "@/components/member/MemberRouteErrorBoundary";
 
 // Lazy-loaded pages for code splitting
@@ -272,7 +273,11 @@ function AnimatedRoutes() {
         {/* Compete hub */}
         <Route path="/dh-games" element={<ProtectedPage><DHGamesPage /></ProtectedPage>} />
         <Route path="/compete" element={<ProtectedPage><CompetePage /></ProtectedPage>} />
-        <Route path="/call-sheet" element={<ProtectedPage assetSlug="call-sheet-football"><CallSheetPage /></ProtectedPage>} />
+        <Route path="/call-sheet" element={
+          <AssetGuard slug="call-sheet-football" fallback={<CallSheetEntry />}>
+            <Suspense fallback={<CallSheetEntry />}><CallSheetPage /></Suspense>
+          </AssetGuard>
+        } />
         <Route path="/deep-claim" element={<ProtectedPage assetSlug="deep-claim"><DeepClaimPage /></ProtectedPage>} />
         <Route path="/riftwatch" element={<RiftwatchEntry />} />
         <Route path="/riftwatch/practice" element={
@@ -486,11 +491,12 @@ function AnimatedRoutes() {
 
   const consoleRoute = isHandheldRoute(location.pathname);
   const ConsoleEntry = isMesomonConsole(location.pathname) ? MesomonEntry : PocketEntry;
-  const fallback = consoleRoute ? <ConsoleEntry /> : undefined;
+  const footballRoute = /^\/call-sheet\/?$/i.test(location.pathname);
+  const fallback = consoleRoute ? <ConsoleEntry /> : footballRoute ? <CallSheetEntry /> : undefined;
   return (
     <ProtectedRoute fallback={fallback}>
       <ClubGate fallback={fallback}>
-        <MemberRouteErrorBoundary resetKey={location.pathname} fallback={consoleRoute ? <ConsoleEntry failed /> : undefined}>
+        <MemberRouteErrorBoundary resetKey={location.pathname} fallback={consoleRoute ? <ConsoleEntry failed /> : footballRoute ? <CallSheetEntry failed /> : undefined}>
           {consoleRoute ? routes : <AppLayout>{routes}</AppLayout>}
         </MemberRouteErrorBoundary>
       </ClubGate>

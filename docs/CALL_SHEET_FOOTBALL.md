@@ -2,14 +2,21 @@
 
 A club runs its own football league. Each coach owns a franchise, dresses a roster, writes a weekly sheet and watches the game on their own schedule. The official worker runs on the server. Its recorded snaps supply the broadcast, box score, scout desk, weekly reports and record book.
 
-## Enter the league
+## Coach your first game
 
-1. A club manager installs **Call Sheet Football** from the asset library and makes it visible. Open **Compete → DH Games → Call Sheet Football**. Direct links use `/call-sheet`.
-2. Open enrollment. Each coach creates a franchise or brings their existing club franchise into the new season. A commissioner can add a CPU. Review the schedule preview and absence policy before publishing.
-3. Open **Coach desk**. Each founding team has the same positional talent budget. Coaches can rename players, change legal assignments and edit their depth chart. In **Playbook**, browse the route cards, choose **Trace call** to see the assignments develop, then duplicate a concept to change its routes, protection or coverage. In **Call sheet**, set the opening script, practice allocation and prioritized situational rules.
-4. Review and lock the matchday sheet. If another device changes the roster, book or weekly plan before the lock reaches the server, review the updated sheet and confirm again. A coach may reopen before the game is claimed. Once both sides are ready the worker plays their frozen matchup. Team readiness is independent of other unfinished fixtures.
-5. In **Film room**, choose a week and matchup, scrub a snap, step through a drive, watch the opposite camera or inspect a statistical credit. Personal cuts start private. Publishing a caption makes a cut available to club members after the week settles. Direct links include the club, season, fixture and snap.
-6. When the week closes, open **Scouting**. Select the opponent and a three-week window, inspect the sample size, then follow a clip or apply an adjustment to an editable sheet. The league office has completed-week digests, season records and head-to-head series. Scores start hidden for each member and club.
+1. **Enter the league office.** A club manager installs **Call Sheet Football** from the asset library and makes it visible. Open **Compete → DH Games → Call Sheet Football** or visit `/call-sheet`. A new coach entering from DH Games sees a short kickoff sequence. **Skip intro** goes straight to the office. A season invitation opens its league directly. **Game menu** lets you replay it or reopen the **First-season guide**.
+2. **Open enrollment.** The commissioner chooses **Open a season**, names the season and sets the weekly planning window. If you’re a member waiting for enrollment, your commissioner takes this step.
+3. **Enter your franchise.** Choose **Create your franchise**. Name your team, preview its crest and uniforms, then choose **Enter franchise**. You can keep the starting designs. Your team comes with 53 players and a starter playbook. Returning coaches can bring back their existing franchise.
+4. **Set the first matchup.** The commissioner needs at least two teams, including one member coach. Choose **Invite a coach → Copy league link** to invite a club member to this season. **Add CPU opponent** fills a seat with an automated coach. With the field ready, choose **Review kickoff**, then **Publish and open week one**. Members can work on their playbook while they wait.
+5. **Lock your sheet.** At your first matchup, choose **Open coaching desk**. Keep the starter calls or edit and save them, then choose **Lock sheet → Confirm lock**. If your first week is a bye, your call sheet opens for your first scheduled game.
+6. **Watch the game.** Once both coaches lock their sheets, the server runs the matchup. You can close the app. Open **Film room** when you return, or follow the film button in the office. Club members without a franchise can watch published games once the week settles.
+
+## Between games
+
+- In **Coach desk**, rename players, change assignments and edit the depth chart. In **Playbook**, **Trace call** shows how a play develops. Duplicate a concept to change routes, protection or coverage. **Call sheet** holds your opening script, practice allocation and situational calls.
+- A coach can reopen a sheet before the game is claimed. If another device changes the roster, book or weekly plan while you’re locking a sheet, review the updated version and confirm again. Each matchup starts when its two sides are ready.
+- In **Film room**, scrub a snap, step through a drive, switch cameras or inspect a statistical credit. Personal cuts start private. Publishing a caption makes a cut available to club members after the week settles. Direct links include the club, season, fixture and snap.
+- When the week closes, **Scouting** lets you check a three-week sample, follow a clip and apply an adjustment to an editable sheet. The league office keeps weekly digests, season records and head-to-head series. Scores start hidden for each member and club.
 
 Private drills and exhibitions run locally against a reference team. Their film carries no league standing, injury, development or official statistical credit. A private seed can be reused to compare two installations under the same conditions.
 

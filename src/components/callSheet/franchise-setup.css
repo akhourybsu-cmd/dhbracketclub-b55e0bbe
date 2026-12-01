@@ -1,0 +1,72 @@
+.csf-franchise-setup .csf-setup-stage {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+}
+.csf-setup-title,
+.csf-setup-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.csf-setup-title h3 {
+  margin: 0;
+  font-size: 1.07rem;
+  font-weight: 780;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+.csf-setup-title h3:focus {
+  outline: 0;
+}
+.csf-setup-title > span {
+  color: var(--csf-muted);
+  font:
+    700 0.72rem ui-monospace,
+    monospace;
+  white-space: nowrap;
+}
+.csf-franchise-setup .csf-setup-note {
+  color: var(--csf-muted);
+  font-size: 0.83rem;
+  line-height: 1.35;
+}
+.csf-setup-footer {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  border-block-start: 1px solid var(--csf-line);
+  padding-top: 0.65rem;
+}
+.csf-franchise-setup .csf-setup-footer :is(button, input) {
+  min-height: 44px;
+}
+.csf-setup-previews {
+  min-width: 0;
+}
+.csf-setup-previews summary {
+  display: list-item;
+  width: fit-content;
+  padding: 0.55rem 0.12rem;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.csf-setup-previews[open] > fieldset {
+  margin-bottom: 0.4rem;
+}
+@media (max-width: 420px) {
+  .csf-franchise-setup .csf-setup-footer > button {
+    flex: 1;
+    justify-content: center;
+  }
+}
+.csf-franchise-setup .csf-setup-inputs {
+  border: 0;
+  display: grid;
+  gap: 0.7rem;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}

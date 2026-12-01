@@ -68,6 +68,19 @@ describe('Draft Arena club frame', () => {
     expect(unreadRooms).not.toHaveBeenCalled();
   });
 
+  it.each([false, true])('gives football its own shell and restores club navigation on exit (desktop %s)', desktop => {
+    device.desktop = desktop;
+    const { container } = mount('/CALL-SHEET/');
+    expect(container.querySelector('.app-main-content, .app-desktop-sidebar')).toBeNull();
+    expect(screen.queryByTestId('club-drawer')).toBeNull();
+    expect(screen.queryByText('Club header')).toBeNull();
+    expect(screen.getByTestId('dh-score-sync')).toBeInTheDocument();
+    expect(unreadRooms).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('link', { name: 'Leave arena' }));
+    if (desktop) expect(container.querySelector('.app-desktop-sidebar')).toBeInTheDocument();
+    else expect(screen.getByRole('navigation', { name: 'Club tabs' })).toBeVisible();
+  });
+
   it('restores the mobile club header and tabs on exit, and counts visits while inside the Arena', () => {
     mount('/drafts/lineup');
     expect(screen.queryByText('Club header')).toBeNull();

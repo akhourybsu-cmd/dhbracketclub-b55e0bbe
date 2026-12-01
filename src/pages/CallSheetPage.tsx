@@ -7,8 +7,6 @@ import {
   ChevronRight,
   Clapperboard,
   ClipboardList,
-  Eye,
-  EyeOff,
   Flag,
   Headphones,
   LockKeyhole,
@@ -27,7 +25,10 @@ import {
   type LeagueState,
 } from "@/lib/callSheet/api";
 import CoachDesk, { type CoachPatch } from "@/components/callSheet/CoachDesk";
-import { FilmArchive, FootballMark, FranchiseBanner } from "@/components/callSheet/Sideline";
+import { FilmArchive, FranchiseBanner } from "@/components/callSheet/Sideline";
+import { GameMast } from "@/components/callSheet/GameMast";
+import { CallSheetEntry } from "@/components/callSheet/CallSheetEntry";
+import { KickoffOpening } from "@/components/callSheet/KickoffOpening";
 import LeagueOffice from "@/components/callSheet/LeagueOffice";
 import { FilmRoom } from "@/components/callSheet/FilmRoom";
 import { type FilmGame, type ScoutAdjustment } from "@/components/callSheet/filmData";
@@ -139,6 +140,23 @@ function ClubSession({
           : 30000,
   });
   const bookmarkKey = "dh:csf:" + club + ":" + member;
+  const introKey = bookmarkKey + ":kickoff:v1";
+  const directEntry = ["view", "season", "fixture", "snap"].some((key) => params.has(key));
+  const [entry, setEntry] = useState<"check" | "office" | "replay">(() =>
+    directEntry || pref(introKey) === "seen" ? "office" : "check",
+  );
+  const [guideOpen, setGuideOpen] = useState(false);
+  const shell = useRef<HTMLElement>(null);
+  const focusOffice = useRef(false);
+  const returning = !!(query.data?.myTeamId || query.data?.returningTeam);
+  useLayoutEffect(() => {
+    if (entry === "check" && (directEntry || returning)) setEntry("office");
+    if (entry === "office" && focusOffice.current) {
+      focusOffice.current = false;
+      shell.current?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+  }, [entry, directEntry, returning]);
   const [spoilers, setSpoilers] = useState(() => pref(bookmarkKey + ":hide-scores") !== "false");
   const go = (next: Desk, extra: Record<string, string | null> = {}) => {
     const p = new URLSearchParams(params);
@@ -147,6 +165,7 @@ function ClubSession({
       if (v === null) p.delete(k);
       else p.set(k, v);
     }
+    if (next !== "office") setGuideOpen(false);
     if (p.toString() !== params.toString()) setParams(p);
     setNotice("");
   };
@@ -182,27 +201,43 @@ function ClubSession({
     setSpoilers(hide);
     store(bookmarkKey + ":hide-scores", String(hide));
   };
+  if (entry === "check" && !directEntry && !state && !query.error) return <CallSheetEntry />;
+  if (entry === "replay" || (entry === "check" && !directEntry && state && !returning)) {
+    return (
+      <main className="csf-opening-screen">
+        <KickoffOpening
+          clubName={clubName}
+          onFinish={() => {
+            store(introKey, "seen");
+            focusOffice.current = true;
+            setEntry("office");
+          }}
+        />
+      </main>
+    );
+  }
   return (
-    <main className="csf-shell">
-      <header className="csf-mast">
-        <Link to="/dh-games" aria-label="Return to DH Games">
-          <ArrowLeft size={17} />
-          <span>DH Games</span>
-        </Link>
-        <span className="csf-wordmark">
-          <FootballMark /> CALL SHEET <b>FOOTBALL</b>
-        </span>
-        <button
-          aria-label={spoilers ? "Show results" : "Hide results"}
-          aria-pressed={spoilers}
-          onClick={() => setHide(!spoilers)}
-        >
-          {spoilers ? <EyeOff size={17} /> : <Eye size={17} />}
-          <span>{spoilers ? "Scores hidden" : "Scores shown"}</span>
-        </button>
-      </header>
+    <main className="csf-shell" ref={shell} tabIndex={-1} aria-label="Call Sheet Football">
+      <GameMast
+        clubName={clubName}
+        hideScores={spoilers}
+        onToggleScores={() => setHide(!spoilers)}
+        guideAvailable={!!state}
+        onGuide={() => {
+          go("office", { fixture: null, snap: null });
+          setGuideOpen(true);
+        }}
+        onReplay={() => {
+          go("office", { fixture: null, snap: null });
+          setGuideOpen(false);
+          setEntry("replay");
+        }}
+      />
       {view === "office" && (
-        <section className="csf-pregame">
+        <section
+          className="csf-pregame"
+          data-setup={!!state && (!state.season || state.season.status === "enrollment")}
+        >
           <div className="csf-hero-copy">
             <span className="csf-eyebrow">{clubName}</span>
             <h1>
@@ -267,6 +302,8 @@ function ClubSession({
           <SessionDesk
             key={state.season?.id ?? "offseason"}
             {...{ club, member, view, state, go, action, busy, spoilers, bookmarkKey }}
+            guideOpen={guideOpen}
+            onGuideClose={() => setGuideOpen(false)}
             onReveal={() => setHide(false)}
             onNotice={setNotice}
             fixtureId={params.get("fixture")}
@@ -279,6 +316,8 @@ function ClubSession({
   );
 }
 interface SessionProps {
+  guideOpen: boolean;
+  onGuideClose: () => void;
   club: string;
   member: string;
   view: Desk;
@@ -295,6 +334,8 @@ interface SessionProps {
   onNotice: (message: string) => void;
 }
 function SessionDesk({
+  guideOpen,
+  onGuideClose,
   club,
   member,
   view,
@@ -519,6 +560,9 @@ function SessionDesk({
       return (
         <>
           <LeagueOffice
+            clubId={club}
+            guideOpen={guideOpen}
+            onGuideClose={onGuideClose}
             state={state}
             busy={busy}
             action={action}

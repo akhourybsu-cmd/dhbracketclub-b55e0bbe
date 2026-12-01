@@ -27,7 +27,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const mobileNavItems = useMostUsedTabs(isNavAvailable);
 
   // These game shells own their viewport and navigation. Keep DH Score sync mounted.
-  const standalone = ['/drafts', '/nfl', '/pickem'].some(path => isRouteActive(pathname.toLowerCase(), path));
+  const standalone = ['/drafts', '/nfl', '/pickem', '/call-sheet'].some(path => isRouteActive(pathname.toLowerCase(), path));
   return (
     <>
       <DHScoreSync />

@@ -674,3 +674,115 @@
     min-width: 88px;
   }
 }
+
+.csf-shell:focus {
+  outline: none;
+}
+.csf-opening-screen {
+  min-height: 100dvh;
+  background: #101e18;
+}
+.csf-mast-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.csf-mast-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 7px;
+  border-radius: 4px;
+  font-size: 0.79rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.csf-mast-controls #csf-game-menu {
+  border: 1px solid #506955;
+  background: #223b2d;
+}
+.csf-pregame[data-setup="true"] {
+  min-height: clamp(120px, 15vw, 185px);
+  padding-block: clamp(18px, 2.5vw, 28px);
+}
+.csf-pregame[data-setup="true"] h1 {
+  font-size: clamp(42px, 5.7vw, 76px);
+}
+html .csf-game-menu[role="dialog"] {
+  width: min(92vw, 395px);
+  padding: 18px;
+  gap: 16px;
+  border-radius: 12px;
+  background: #14271d;
+  border: 1px solid #67836b;
+  color: #f3f1e4;
+  font-family: "DM Sans", system-ui, sans-serif;
+}
+.csf-game-menu-heading {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 0 37px 14px 0;
+  border-bottom: 1px solid #455b48;
+}
+.csf-game-menu-heading > svg {
+  flex: none;
+  color: #e5f4a6;
+}
+.csf-game-menu-heading h2 {
+  font:
+    750 1.4rem/1.15 "Space Grotesk",
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.035em;
+}
+.csf-game-menu-heading p {
+  color: #bccfbc;
+  font-size: 0.82rem;
+}
+.csf-game-menu-list {
+  display: grid;
+  gap: 6px;
+}
+.csf-game-menu-list > :is(button, a) {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 50px;
+  text-align: left;
+  background: #24392d;
+  color: #f3f4e5;
+  border: 1px solid #435e48;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-weight: 650;
+}
+.csf-game-menu-list > :is(button, a):is(:hover, :focus-visible) {
+  background: #344e3b;
+}
+.csf-game-menu-list > button:disabled {
+  opacity: 0.55;
+}
+.csf-game-menu-list svg {
+  width: 19px;
+  color: #d7e9a4;
+}
+.csf-game-menu-list svg:last-child {
+  width: 15px;
+  margin-left: auto;
+}
+.csf-game-menu :is(a, button):focus-visible {
+  outline: 3px solid #e7c37a;
+  outline-offset: 2px;
+}
+@media (max-width: 500px) {
+  .csf-mast-controls {
+    gap: 2px;
+  }
+  .csf-mast > a {
+    min-width: 44px;
+  }
+}

@@ -1,6 +1,6 @@
 // Production page, SQL migrations and simulation. Only identity, network and
 // the scheduler transport are substituted. No connection to a production club.
-import { chromium, webkit, expect } from "@playwright/test";
+import { chromium, webkit, expect, type Page } from "@playwright/test";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { createLeagueTestDb } from "./lib/call-sheet-test-db.mjs";
 import { installHomeFixture } from "./dh-home-fixture.mjs";
 import { drainQueue } from "../supabase/functions/call-sheet-worker/worker.ts";
-import { defaultPlan } from "../supabase/functions/_shared/call-sheet/book.ts";
+import { coachFirstSeason } from "./lib/call-sheet-browser-entry.mts";
 
 const env = await createLeagueTestDb(),
   { db, club, users, asUser, action, state } = env;
@@ -25,7 +25,7 @@ const browser =
       });
 const migration = async (file) =>
   db.exec(await readFile(new URL("../supabase/migrations/" + file, import.meta.url), "utf8"));
-const query = async (name: string, args: Record<string, unknown>) => {
+const query = async (name: string, args: Record<string, unknown>, connection = db) => {
   assert.match(name, /^csf_[a-z_]+$/);
   const entries = Object.entries(args).filter(([, v]) => v !== undefined);
   const bindings = entries.map(([k], i) => {
@@ -33,12 +33,50 @@ const query = async (name: string, args: Record<string, unknown>) => {
     return k + "=> $" + (i + 1);
   });
   return (
-    await db.query(
+    await connection.query(
       "select public." + name + "(" + bindings.join(",") + ") as result",
       entries.map(([, v]) => (v && typeof v === "object" ? JSON.stringify(v) : v)),
     )
   ).rows[0].result;
 };
+const base = process.env.CSF_QA_URL || "http://127.0.0.1:8187";
+const fixtureUrl = base + "/scripts/fixtures/call-sheet.html";
+
+async function prepare(p: Page, user: string) {
+  p.on("pageerror", (e) => errors.push(e.message));
+  await installHomeFixture(p, {
+    pocket: { clubId: club, userId: user, admin: user === users[0], installedSlugs: ["call-sheet-football"] },
+  });
+  const allowed = new Set([
+    "csf_state",
+    "csf_action",
+    "csf_scout_week",
+    "csf_film",
+    "csf_cuts",
+    "csf_personnel",
+    "csf_personnel_action",
+    "csf_recover",
+    "csf_record_book",
+  ]);
+  await p.exposeFunction("footballTransport", async (name, args) => {
+    assert.ok(allowed.has(name));
+    try {
+      const data = await db.transaction(async (tx) => {
+        await tx.query("select set_config('test.uid',$1,true),set_config('test.club',$2,true)", [user, club]);
+        return query(name, args, tx);
+      });
+      return { data, error: null };
+    } catch (e) {
+      return { data: null, error: { message: e.message } };
+    }
+  });
+  await p.route("**/src/integrations/supabase/client.ts*", (r) =>
+    r.fulfill({
+      contentType: "text/javascript",
+      body: `export const supabase={rpc:(name,args)=>{const p=window.footballTransport(name,args);p.abortSignal=()=>p;return p;}};`,
+    }),
+  );
+}
 try {
   await db.exec(`create schema cron;create table cron.job(jobname text,schedule text,command text);
     create function cron.schedule(text,text,text) returns bigint language sql as $$ select 1::bigint $$;
@@ -51,28 +89,14 @@ try {
   await migration("20261203094000_csf_scouting.sql");
   await migration("20261203095000_csf_record_book.sql");
   await migration("20261203100000_csf_lock_revisions.sql");
-  const { seasonId } = await action("createSeason", { name: "North County League" });
-  const names = ["Pilots", "Foxes"];
-  for (let i = 0; i < 2; i++) {
-    await asUser(users[i]);
-    await action("join", {
-      seasonId,
-      name: names[i],
-      city: i ? "Grove" : "Harbor",
-      abbr: i ? "FOX" : "HBR",
-      color: i ? "#774530" : "#285447",
-      awayColor: "#ece6d4",
-      crest: "shield",
-      stadium: "County Field",
-    });
-  }
+  await coachFirstSeason(browser, { fixtureUrl, prepare, users, directory });
   await asUser(users[0]);
-  await action("start", { seasonId });
-  const fixture = (await state()).fixtures[0].id;
-  for (let i = 0; i < 2; i++) {
-    await asUser(users[i]);
-    await action("lock", { fixtureId: fixture, data: defaultPlan(), revision: 0 });
-  }
+  const first = await state();
+  assert.equal(first.season.week, 1);
+  assert.equal(first.teams.length, 2);
+  const seasonId = first.season.id;
+  const fixture = first.fixtures.find((f) => f.week === 1).id;
+  assert.equal(first.fixtures.find((f) => f.id === fixture).status, "queued");
   let final = false;
   for (let i = 0; i < 12 && !final; i++) {
     const drained = await drainQueue(query, { chunks: 25, budgetMs: 20000 });
@@ -93,37 +117,8 @@ try {
       reducedMotion: width === 393 ? "reduce" : "no-preference",
     });
     const p = await context.newPage();
-    p.on("pageerror", (e) => errors.push(e.message));
-    await installHomeFixture(p, {
-      pocket: { clubId: club, userId: users[0], admin: true, installedSlugs: ["call-sheet-football"] },
-    });
-    const allowed = new Set([
-      "csf_state",
-      "csf_action",
-      "csf_scout_week",
-      "csf_film",
-      "csf_cuts",
-      "csf_personnel",
-      "csf_personnel_action",
-      "csf_recover",
-      "csf_record_book",
-    ]);
-    await p.exposeFunction("footballTransport", async (name, args) => {
-      assert.ok(allowed.has(name));
-      try {
-        return { data: await query(name, args), error: null };
-      } catch (e) {
-        return { data: null, error: { message: e.message } };
-      }
-    });
-    await p.route("**/src/integrations/supabase/client.ts*", (r) =>
-      r.fulfill({
-        contentType: "text/javascript",
-        body: `export const supabase={rpc:(name,args)=>{const p=window.footballTransport(name,args);p.abortSignal=()=>p;return p;}};`,
-      }),
-    );
-    const base = process.env.CSF_QA_URL || "http://127.0.0.1:8187";
-    const url = base + "/scripts/fixtures/call-sheet.html?theme=" + theme;
+    await prepare(p, users[0]);
+    const url = fixtureUrl + "?theme=" + theme;
     await p.goto(url);
     await expect(p.getByRole("heading", { name: "Call Sheet Football" })).toBeVisible();
     await expect(p.getByText(/Prepare for/i).first()).toBeVisible({ timeout: 15000 });
@@ -308,7 +303,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "Passed office, dock, illustrations, play selector, scrolling, scouting, film playback/pause/camera, cut, deep link, stale confirmation, lock/reopen and return at 360, 393 and 1366 CSS pixels. Screens:",
+    "Passed first-season entry, team creation, guided kickoff, office, dock, illustrations, play selector, scrolling, scouting, film playback/pause/camera, cut, deep link, stale confirmation, lock/reopen and return at 360, 393 and 1366 CSS pixels. Screens:",
     directory,
   );
 } finally {

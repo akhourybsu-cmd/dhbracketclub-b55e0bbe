@@ -91,13 +91,13 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
   'call-sheet-football': {
     featureKey: 'call-sheet-football', displayName: 'Call Sheet Football', shortDescription: 'Coach a franchise in your club’s football league.',
     featureType: 'game', importance: 'standard', version: 1, iconKey: 'Trophy', tags: ['Sports', 'Strategy', 'Seasons'],
-    onboardingTitle: 'Take the headset', onboardingSummary: 'You call the game before kickoff.',
+    onboardingTitle: 'Coach your first game', onboardingSummary: 'You choose the plays. Your players run them on game day.',
     onboardingSteps: [
-      { title: 'Claim a franchise', body: 'Pick your colors and join the season in the league office.', iconKey: 'Users' },
-      { title: 'Lock your sheet', body: 'Set your opening script and practice focus. Kickoff follows when both coaches are ready.', iconKey: 'Check' },
-      { title: 'Go to the tape', body: 'Watch the snaps, check what worked, and prepare for next week.', iconKey: 'Trophy' },
+      { title: 'Your team', body: 'When your commissioner opens enrollment, name your franchise and pick its colors. Your roster and playbook come with it.', iconKey: 'Shield' },
+      { title: 'Call sheet', body: 'For your first matchup, keep the starter calls or choose your own. Lock the sheet when you’re ready.', iconKey: 'Lock' },
+      { title: 'Game film', body: 'The game runs once both sheets are locked. Come back to the film room to see how your calls played out.', iconKey: 'Play' },
     ],
-    primaryCta: { label: 'Open league office', route: '/call-sheet' },
+    primaryCta: { label: 'Enter Call Sheet Football', route: '/call-sheet' },
   },
 
   'deep-claim': {

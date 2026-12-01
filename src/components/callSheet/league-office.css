@@ -969,3 +969,124 @@
     animation: none;
   }
 }
+
+.csf-match-ticket.csf-setup-ticket {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 1.05rem;
+}
+.csf-setup-ticket .csf-ticket-text {
+  align-self: center;
+}
+.csf-ticket-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.csf-ticket-actions:not(:empty) {
+  margin-top: 0.85rem;
+}
+.csf-ticket-actions .csf-primary {
+  margin-top: 0;
+}
+.csf-setup-alt {
+  min-height: 44px;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  border: 1px solid #a9bb96;
+  border-radius: 0.5rem;
+  color: #f1edd6;
+}
+.csf-coach-route,
+.csf-coach-guide {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.csf-coach-route {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+  max-width: 38rem;
+}
+.csf-coach-route li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  color: #d0dbce;
+  padding-top: 0.52rem;
+  border-top: 2px dashed #6a8275;
+}
+.csf-coach-route li[aria-current] {
+  color: #ffe5a1;
+  border-top-style: solid;
+  border-top-color: #f8cb70;
+}
+.csf-coach-route li[data-done] {
+  color: #d6efba;
+  border-top-style: solid;
+  border-top-color: #b7d198;
+}
+.csf-coach-route strong {
+  font-size: 0.74rem;
+}
+.csf-route-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.csf-coach-guide {
+  display: grid;
+  gap: 0.8rem;
+}
+.csf-coach-guide li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+}
+.csf-coach-guide .csf-route-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  background: var(--csf-soft);
+  border: 1px solid var(--csf-line);
+}
+.csf-coach-guide li[aria-current] .csf-route-icon {
+  background: #254636;
+  color: #fff0bb;
+  border-color: #546e4e;
+}
+.csf-coach-guide strong,
+.csf-guide-next strong {
+  display: block;
+  font-size: 0.95rem;
+}
+.csf-coach-guide p,
+.csf-guide-next p {
+  margin: 0.12rem 0 0;
+  line-height: 1.45;
+  font-size: 0.86rem;
+  color: var(--csf-muted);
+}
+.csf-guide-next {
+  border-top: 1px solid var(--csf-line);
+  padding-top: 0.85rem;
+}
+.csf-guide-next button {
+  margin-top: 0.6rem;
+}
+@media (max-width: 460px) {
+  .csf-setup-ticket {
+    column-gap: 0.5rem;
+  }
+  .csf-setup-ticket .csf-program-art {
+    width: clamp(60px, 22vw, 90px);
+  }
+  .csf-coach-route li {
+    gap: 0.25rem;
+  }
+}
