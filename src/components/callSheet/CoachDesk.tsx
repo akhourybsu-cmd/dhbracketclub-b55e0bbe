@@ -116,7 +116,7 @@ function Choice({
   return (
     <label className="cs-field">
       <span>{label}</span>
-      <select value={value} onChange={(e) => change(e.target.value)}>
+      <select aria-label={label} value={value} onChange={(e) => change(e.target.value)}>
         {options.map((opt) => {
           const [id, text] = typeof opt === "string" ? [opt, opt] : opt;
           return (
