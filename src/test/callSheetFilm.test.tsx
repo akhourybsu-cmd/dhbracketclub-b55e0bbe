@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { broadcastCall, playbackClock, recordedFrame } from "@/components/callSheet/playback";
 import { FilmRoom } from "@/components/callSheet/FilmRoom";
 import { Reports } from "@/components/callSheet/Reports";
 import {
@@ -178,6 +179,19 @@ describe("coach playback", () => {
     expect(screen.queryByText("Recorded completion 8")).toBeNull();
     expect(screen.getByText("At the line")).toBeInTheDocument();
   });
+  it("closes an explicitly revealed scorebook when the coach hides results again", () => {
+    const game = fixture("privacy", 2);
+    const view = render(<FilmRoom game={game} spoilerSafe />);
+    fireEvent.click(screen.getByRole("button", { name: "Reveal scorebook" }));
+    expect(screen.getByRole("button", { name: /Burnside, Pass attempts.*show snaps/i })).toBeVisible();
+    view.rerender(<FilmRoom game={game} spoilerSafe={false} />);
+    view.rerender(<FilmRoom game={game} spoilerSafe />);
+    expect(
+      screen.queryByRole("button", { name: /Burnside, Pass attempts.*show snaps/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reveal scorebook" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Broadcast" })).toHaveAttribute("aria-pressed", "true");
+  });
   it("opens scoring cells to their authoritative plays", () => {
     render(<FilmRoom game={fixture("first", 2)} />);
     fireEvent.click(screen.getByRole("button", { name: "Scorebook" }));
@@ -354,4 +368,70 @@ it("loads the calibrated model from the scorebook and keeps sparse samples unsco
   fireEvent.click(screen.getByText("Win probability & expected points"));
   expect(await screen.findByText(/DH Pro v1 uses 320 reference games/)).toBeInTheDocument();
   expect(screen.queryByText(/NaN/)).toBeNull();
+});
+
+describe("broadcast timing and transport", () => {
+  it("holds the formation and final result, and scrubs to the same recorded frame at either pace", () => {
+    expect(recordedFrame(0.04, false, false)).toBe(0);
+    expect(recordedFrame(0.04, true, false)).toBeGreaterThan(0);
+    for (const short of [false, true]) {
+      for (const t of [0, 0.13, 0.72, 1]) {
+        expect(recordedFrame(playbackClock(t, short), short, false)).toBeCloseTo(t);
+      }
+      expect(recordedFrame(0.81, short, false)).toBe(1);
+      expect(recordedFrame(0.99, short, false)).toBe(1);
+    }
+  });
+
+  it("offers stable formation, action and whistle diagrams with reduced motion", () => {
+    const diagrams = Array.from({ length: 100 }, (_, i) => recordedFrame(i / 99, false, true));
+    expect([...new Set(diagrams)]).toEqual([0, 0.54, 1]);
+  });
+
+  it("reads possession and movement cues only after their recorded transitions", () => {
+    const play = snap(1);
+    play.ball.control = [
+      { t: 0, holder: null, kind: "snap" },
+      { t: 0.12, holder: "qb", kind: "held" },
+      { t: 0.48, holder: null, kind: "flight" },
+      { t: 0.77, holder: null, kind: "dead" },
+    ];
+    expect(broadcastCall(play, 0)).toBe("At the line");
+    expect(broadcastCall(play, 0.47)).toBe("#12 · QB");
+    expect(broadcastCall(play, 0.48)).toBe("In flight");
+    expect(broadcastCall(play, 0.78)).toBe("Dead ball");
+  });
+
+  it("puts the seek control on the monitor, preserves a paused frame across controls, and resets on cutting", () => {
+    const game = fixture("spot", 1);
+    render(<FilmRoom game={game} spoilerSafe />);
+    const dial = screen.getByRole("slider", { name: "Scrub this snap" });
+    expect(dial.closest("details")).toBeNull();
+    fireEvent.change(dial, { target: { value: "73" } });
+    fireEvent.click(screen.getByRole("button", { name: "Camera" }));
+    fireEvent.click(screen.getByRole("button", { name: "Playback speed" }));
+    expect(dial).toHaveValue("73");
+    expect(screen.getByRole("img", { name: /All-22 field/ })).toBeInTheDocument();
+    fireEvent.change(dial, { target: { value: "100" } });
+    expect(screen.getByText("Recorded completion 1")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Next snap" }));
+    expect(dial).toHaveValue("0");
+    expect(screen.queryByText("Recorded completion 2")).not.toBeInTheDocument();
+  });
+
+  it("expands supporting clips directly under the selected stat and collapses on a second tap", () => {
+    render(<FilmRoom game={fixture("evidence", 1, 15)} />);
+    fireEvent.click(screen.getByRole("button", { name: "Scorebook" }));
+    const stat = screen.getByRole("button", { name: /Burnside, Pass attempts/i });
+    fireEvent.click(stat);
+    const details = screen.getByRole("region", { name: "Selected statistic film" });
+    expect(stat).toHaveAttribute("aria-controls", details.id);
+    expect(stat.closest("tr")?.nextElementSibling).toContainElement(details);
+    expect(within(details).getAllByRole("button", { name: /Watch snap/ })).toHaveLength(12);
+    fireEvent.click(within(details).getByRole("button", { name: "Show 3 more" }));
+    expect(within(details).getAllByRole("button", { name: /Watch snap/ })).toHaveLength(15);
+    fireEvent.click(stat);
+    expect(stat).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("region", { name: "Selected statistic film" })).toBeNull();
+  });
 });

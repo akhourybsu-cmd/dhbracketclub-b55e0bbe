@@ -17,15 +17,16 @@ describe("private install field", () => {
     fireEvent.click(screen.getByRole("button", { name: "Inspect first rep" }));
     const field = screen.getByRole("img", { name: /field\./ });
     expect(field.querySelectorAll("title")).toHaveLength(22);
+    expect(screen.getByRole("group", { name: "Practice rep film" }).querySelectorAll("button")).toHaveLength(12);
+    fireEvent.click(screen.getByRole("button", { name: /Watch rep 12 ·/ }));
+    expect(screen.getByRole("button", { name: /Watch rep 12 ·/ })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Camera" }));
     expect(screen.getByRole("img", { name: /All-22/ })).toBeInTheDocument();
   });
   it("translates pointer release on the touch board to the same legal keypad grid", () => {
     const play = starterBook().plays.find((p) => p.id === "mesh")!;
     const moves: number[][] = [];
-    const { container } = render(
-      <PlayDiagram play={play} selected="S" onMove={(d, x) => moves.push([d, x])} />,
-    );
+    const { container } = render(<PlayDiagram play={play} selected="S" onMove={(d, x) => moves.push([d, x])} />);
     const svg = container.querySelector("svg")!,
       handle = container.querySelector("circle[aria-hidden]")!;
     Object.defineProperty(svg, "getScreenCTM", { value: () => ({ inverse: () => ({}) }) });

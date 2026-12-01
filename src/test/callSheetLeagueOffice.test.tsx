@@ -89,6 +89,7 @@ describe("Call Sheet league office", () => {
       ["Home ground", "Clay Field"],
     ])
       fireEvent.change(d.getByLabelText(label), { target: { value } });
+    fireEvent.click(d.getByRole("button", { name: "Crest" }));
     fireEvent.click(d.getByRole("button", { name: "bolt crest" }));
     fireEvent.click(d.getByRole("button", { name: "Undo design" }));
     expect(d.getByRole("button", { name: "wing crest" })).toHaveAttribute("aria-pressed", "true");
@@ -106,6 +107,82 @@ describe("Call Sheet league office", () => {
         }),
       ),
     );
+  });
+  it("keeps franchise details when moving between studio panels before enrollment", async () => {
+    mount({ teams: [] });
+    fireEvent.click(screen.getByRole("button", { name: "Create your franchise" }));
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("City or locality"), { target: { value: "Little Creek" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Uniform" }));
+    expect(dialog.getByLabelText("Home uniform", { selector: "input" })).toBeVisible();
+    fireEvent.click(dialog.getByRole("button", { name: "outline" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Complete team identity" }));
+    expect(dialog.getByLabelText("City or locality")).toHaveValue("Little Creek");
+    fireEvent.click(dialog.getByRole("button", { name: "Uniform" }));
+    expect(dialog.getByRole("button", { name: "outline" })).toHaveAttribute("aria-pressed", "true");
+  });
+  it("jumps across a long schedule and marks only settled weeks", () => {
+    const fixtures = Array.from({ length: 12 }, (_, i) => ({ ...fixture, id: "g" + i, week: i + 1 }));
+    mount({ season: { ...season, status: "active", week: 6 }, fixtures, myTeamId: teams[0].id });
+    const rail = screen.getByRole("group", { name: "Jump to week" });
+    expect(within(rail).getAllByRole("button")).toHaveLength(5);
+    expect(screen.getByRole("meter", { name: "Settled weeks" })).toHaveAttribute("aria-valuenow", "5");
+    fireEvent.click(within(rail).getByRole("button", { name: "Show week 8" }));
+    expect(screen.getByRole("heading", { name: "Week 8" })).toBeVisible();
+    expect(screen.getByRole("img", { name: "Inlet Rooks at Inlet Pilots" })).toBeVisible();
+  });
+  it("covers playoff opponents and scores separately for spectators", () => {
+    mount({
+      season: { ...season, status: "archived", week: 7 },
+      fixtures: [{ ...fixture, week: 7, stage: "final", status: "final", homeScore: 37, awayScore: 19 }],
+    });
+    const schedule = within(screen.getByRole("region", { name: "Fixture schedule" }));
+    expect(schedule.queryByText("Inlet Pilots")).not.toBeInTheDocument();
+    fireEvent.click(schedule.getByRole("button", { name: "Reveal matchup" }));
+    expect(schedule.getByText("Inlet Pilots")).toBeVisible();
+    expect(schedule.queryByText("37")).not.toBeInTheDocument();
+  });
+  it("re-covers revealed playoff pairings across weeks when global score hiding is restored", () => {
+    const state: LeagueState = {
+      ...base,
+      season: { ...season, status: "archived", week: 8 },
+      fixtures: [
+        {
+          ...fixture,
+          id: "semi",
+          week: 7,
+          stage: "semifinal",
+          status: "final",
+          homeScore: 37,
+          awayScore: 19,
+        },
+        {
+          ...fixture,
+          id: "championship",
+          week: 8,
+          stage: "final",
+          status: "final",
+          homeScore: 24,
+          awayScore: 21,
+        },
+      ],
+    };
+    const props = { state, action: vi.fn(), busy: false, onCoach: vi.fn(), onGame: vi.fn() };
+    const { rerender } = render(<LeagueOffice {...props} hideScores />);
+    const schedule = within(screen.getByRole("region", { name: "Fixture schedule" }));
+    fireEvent.click(schedule.getByRole("button", { name: "Reveal matchup" }));
+    fireEvent.click(schedule.getByRole("button", { name: "Previous week" }));
+    fireEvent.click(schedule.getByRole("button", { name: "Reveal matchup" }));
+    expect(schedule.getByText("Inlet Pilots")).toBeVisible();
+    rerender(<LeagueOffice {...props} hideScores={false} />);
+    expect(schedule.getByText("37")).toBeVisible();
+    rerender(<LeagueOffice {...props} hideScores />);
+    expect(schedule.getByRole("heading", { name: "Semifinals" })).toBeVisible();
+    expect(schedule.queryByText("Inlet Pilots")).not.toBeInTheDocument();
+    expect(schedule.queryByText("37")).not.toBeInTheDocument();
+    fireEvent.click(schedule.getByRole("button", { name: "Next week" }));
+    expect(schedule.getByRole("heading", { name: "Championship" })).toBeVisible();
+    expect(schedule.getByRole("button", { name: "Reveal matchup" })).toBeVisible();
   });
   it("returns a member's existing franchise and keeps retryable failures visible", async () => {
     const { action } = mount(
@@ -131,7 +208,7 @@ describe("Call Sheet league office", () => {
     expect(screen.getByText("· Bye")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Next week" }));
     expect(screen.getByRole("heading", { name: "Week 2" })).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "League office" }));
+    fireEvent.click(screen.getByRole("button", { name: "Manage league" }));
     fireEvent.click(screen.getByRole("button", { name: "Publish season" }));
     expect(action).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Publish and open week one" }));
@@ -144,7 +221,7 @@ describe("Call Sheet league office", () => {
       teams: [teams[0], { ...teams[1], cpu: true, ownerId: null }],
     });
     expect(screen.getByRole("button", { name: "Review kickoff" })).toBeEnabled();
-    fireEvent.click(screen.getByRole("button", { name: "League office" }));
+    fireEvent.click(screen.getByRole("button", { name: "Manage league" }));
     expect(screen.getByRole("button", { name: "Publish season" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Withdraw this season" }));
     expect(action).not.toHaveBeenCalled();
@@ -168,7 +245,7 @@ describe("Call Sheet league office", () => {
     const open = screen.getAllByRole("button", { name: "Watch live film" })[0];
     fireEvent.click(open);
     expect(onGame).toHaveBeenCalledWith("game");
-    fireEvent.click(screen.getByRole("button", { name: "League office" }));
+    fireEvent.click(screen.getByRole("button", { name: "Manage league" }));
     fireEvent.click(screen.getByRole("button", { name: "Resume from last drive" }));
     await waitFor(() => expect(action).toHaveBeenCalledWith("recover", { fixtureId: "game" }));
   });
@@ -207,7 +284,7 @@ describe("Call Sheet league office", () => {
       season: { ...season, status: "active", week: 1 },
       fixtures: [{ ...fixture, canCaretakeAway: true }],
     });
-    fireEvent.click(screen.getByRole("button", { name: "League office" }));
+    fireEvent.click(screen.getByRole("button", { name: "Manage league" }));
     expect(screen.queryByRole("button", { name: "Record forfeit" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Apply fallback" }));
     const confirm = screen.getByRole("button", { name: "Lock fallback plan" });

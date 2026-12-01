@@ -1,5 +1,6 @@
 // Offline PostgreSQL + production worker/engine. Run node --import tsx scripts/test-call-sheet-worker.mts.
 import assert from "node:assert/strict";
+import { verifyFourTeamSeason } from "./lib/call-sheet-postseason.mts";
 import { simulateGame } from "../supabase/functions/_shared/call-sheet/engine.ts";
 import { readFile, writeFile } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
@@ -105,6 +106,7 @@ try {
       "utf8",
     ),
   );
+  await db.exec(await readFile(new URL("../supabase/migrations/20261203100000_csf_lock_revisions.sql",import.meta.url),"utf8"));
   assert.equal(
     (
       await one(
@@ -253,14 +255,16 @@ try {
       };
     }
     for (let i = 0; i < 2; i++) {
-      const { revision } = await one(
-        "select revision from csf_plans where fixture_id=$1 and team_id=$2",
+      const { revision, book_revision, roster_revision } = await one(
+        "select p.revision, f.book_revision, f.roster_revision from csf_plans p join csf_franchises f on f.id=p.team_id where p.fixture_id=$1 and p.team_id=$2",
         [id, teamIds[i]],
       );
       await act(users[i], "lock", {
         fixtureId: id,
         data: i === 0 ? plan : defaultPlan(),
         revision,
+        bookRevision: book_revision,
+        rosterRevision: roster_revision,
       });
     }
     await assert.rejects(() => film(users[2], id), /settlement/);
@@ -590,6 +594,7 @@ try {
       JSON.stringify(receipt, null, 2) + "\n",
     );
   }
+  if (process.argv.includes("--postseason")) await verifyFourTeamSeason(env, rpc);
 } catch (error) {
   // PGlite attaches SQL and parameters to errors, including complete snapshots.
   console.error(error instanceof Error ? error.message : "Worker check failed");

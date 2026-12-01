@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -12,7 +12,7 @@ import {
   Flag,
   Headphones,
   LockKeyhole,
-  Radio,
+  ShieldCheck,
   RotateCw,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -27,6 +27,7 @@ import {
   type LeagueState,
 } from "@/lib/callSheet/api";
 import CoachDesk, { type CoachPatch } from "@/components/callSheet/CoachDesk";
+import { FilmArchive, FootballMark, FranchiseBanner } from "@/components/callSheet/Sideline";
 import LeagueOffice from "@/components/callSheet/LeagueOffice";
 import { FilmRoom } from "@/components/callSheet/FilmRoom";
 import { type FilmGame, type ScoutAdjustment } from "@/components/callSheet/filmData";
@@ -133,7 +134,9 @@ function ClubSession({
         ? q.state.data.fixtures.some((f) => f.status === "queued")
           ? 6000
           : 24000
-        : false,
+        : q.state.data?.season?.status === "archived" && seasonId
+          ? false
+          : 30000,
   });
   const bookmarkKey = "dh:csf:" + club + ":" + member;
   const [spoilers, setSpoilers] = useState(() => pref(bookmarkKey + ":hide-scores") !== "false");
@@ -144,7 +147,7 @@ function ClubSession({
       if (v === null) p.delete(k);
       else p.set(k, v);
     }
-    setParams(p);
+    if (p.toString() !== params.toString()) setParams(p);
     setNotice("");
   };
   const refresh = async () => {
@@ -167,6 +170,7 @@ function ClubSession({
       await refresh();
     } catch (e) {
       setNotice(message(e));
+      if (name === "lock") await refresh();
       throw e;
     } finally {
       pending.current = false;
@@ -186,7 +190,7 @@ function ClubSession({
           <span>DH Games</span>
         </Link>
         <span className="csf-wordmark">
-          <Radio size={15} /> CALL SHEET <b>FOOTBALL</b>
+          <FootballMark /> CALL SHEET <b>FOOTBALL</b>
         </span>
         <button
           aria-label={spoilers ? "Show results" : "Hide results"}
@@ -214,12 +218,19 @@ function ClubSession({
         </section>
       )}
       <div className="csf-shell-inner">
-        <nav className="csf-stations" aria-label="Football destinations">
+        <nav
+          className="csf-stations"
+          aria-label="Football destinations"
+          style={{ "--csf-station": desks.findIndex((desk) => desk.id === view) } as CSSProperties}
+        >
           {desks.map(({ id, title, icon: Icon }) => (
             <button
               key={id}
               aria-current={view === id ? "page" : undefined}
-              onClick={() => go(id, { fixture: null, snap: null })}
+              onClick={() => {
+                if (id === view && !params.has("fixture")) window.scrollTo(0, 0);
+                go(id, { fixture: null, snap: null });
+              }}
             >
               <Icon size={18} />
               <span>{title}</span>
@@ -244,7 +255,13 @@ function ClubSession({
           <Retry error={query.error} again={() => void query.refetch()} />
         ) : !state ? (
           <p role="status" className="csf-shell-status">
-            Opening league office…
+            {view === "office"
+              ? "Opening league office…"
+              : view === "film"
+                ? "Loading game film…"
+                : view === "report"
+                  ? "Opening scouting…"
+                  : "Opening coach desk…"}
           </p>
         ) : (
           <SessionDesk
@@ -295,12 +312,19 @@ function SessionDesk({
 }: SessionProps) {
   const { season, myTeamId } = state;
   const [dirty, setDirty] = useState(false);
-  const [confirm, setConfirm] = useState(false);
+  const [confirmedSheet, setConfirmedSheet] = useState<string | null>(null);
+  const [archiveWeek, setArchiveWeek] = useState<number | null>(
+    () => state.fixtures.find((f) => f.id === fixtureId)?.week ?? null,
+  );
   const [exhibition, setExhibition] = useState<FilmGame | null>(null);
   const homeTeam = state.teams.find((t) => t.id === myTeamId);
   const mine = state.fixtures.find(
     (f) => f.week === season?.week && (f.homeId === myTeamId || f.awayId === myTeamId),
   );
+  const opponent =
+    mine && state.teams.find((team) => team.id === (mine.homeId === myTeamId ? mine.awayId : mine.homeId));
+  const matchup =
+    opponent && mine ? (mine.homeId === myTeamId ? "vs. " : "at ") + opponent.city + " " + opponent.name : "";
   const locked =
     !!mine && (mine.status !== "scheduled" || (mine.homeId === myTeamId ? mine.homeReady : mine.awayReady));
   const book = useMemo(
@@ -316,6 +340,7 @@ function SessionDesk({
     [state.roster?.data, myTeamId],
   );
   const rev = [state.book?.revision ?? 0, state.plan?.revision ?? 0, state.roster?.revision ?? 0].join("/");
+  const lockReview = mine ? mine.id + ":" + rev : null;
   const draftKey = [club, member, season?.id, myTeamId, season?.week].join(":");
   const frozen = locked || season?.status === "archived";
   const save = async (patch: CoachPatch, base?: string | number) => {
@@ -357,11 +382,17 @@ function SessionDesk({
   });
   const [keepScout, setKeepScout] = useState(false);
   const scoutScroll = useRef(0);
+  const locationKey = view + ":" + (view === "film" ? (fixtureId ?? exhibition?.id ?? "") : "");
+  const previousLocation = useRef(locationKey);
   useLayoutEffect(() => {
-    if (view === "report" && keepScout) window.scrollTo(0, scoutScroll.current);
+    if (previousLocation.current === locationKey) return;
+    previousLocation.current = locationKey;
+    window.scrollTo(0, view === "report" && keepScout ? scoutScroll.current : 0);
     if (view !== "report" && view !== "film") setKeepScout(false);
-  }, [view, keepScout]);
+  }, [view, locationKey, keepScout]);
   const openFilm = (id: string, snap?: number) => {
+    const opened = state.fixtures.find((f) => f.id === id);
+    if (opened) setArchiveWeek(opened.week);
     if (view === "report") {
       setKeepScout(true);
       scoutScroll.current = window.scrollY;
@@ -424,18 +455,27 @@ function SessionDesk({
   const progress = state.bookmarks?.find((b) => b.fixtureId === fixtureId);
   const progressKey = bookmarkKey + ":watch:" + fixtureId;
   const timer = useRef<ReturnType<typeof setTimeout>>();
+  const nextBookmark = useRef<() => void>();
+  const flushBookmark = useCallback(() => {
+    clearTimeout(timer.current);
+    const write = nextBookmark.current;
+    nextBookmark.current = undefined;
+    write?.();
+  }, []);
+  useLayoutEffect(() => flushBookmark, [flushBookmark, club, fixtureId, view]);
   const record = useCallback(
     (seq: number) => {
       if (!fixtureId) return;
       store(progressKey, String(seq));
       clearTimeout(timer.current);
-      timer.current = setTimeout(() => {
+      nextBookmark.current = () => {
         void leagueAction(club, "bookmark", { fixtureId, sequence: seq, spoilerSafe: spoilers }).catch((e) =>
           onNotice("Saved on this device. " + message(e)),
         );
-      }, 500);
+      };
+      timer.current = setTimeout(flushBookmark, 500);
     },
-    [club, fixtureId, progressKey, spoilers, onNotice],
+    [club, fixtureId, progressKey, spoilers, onNotice, flushBookmark],
   );
   const currentTeam = state.teams.find((t) => t.id === myTeamId);
   const apply = async (adjustment: ScoutAdjustment) => {
@@ -496,35 +536,41 @@ function SessionDesk({
         <>
           {currentTeam && season ? (
             <>
-              <header className="csf-room-title">
-                <div>
-                  <span className="csf-eyebrow">{currentTeam.city}</span>
-                  <h1>{currentTeam.name}</h1>
-                </div>
-                <span>{season.status === "enrollment" ? "Preseason" : "Week " + season.week}</span>
-              </header>
+              <FranchiseBanner team={currentTeam} season={season} fixture={mine} />
               {season.status === "active" && (
-                <section className="csf-lock-strip">
-                  <div>
+                <section className="csf-lock-strip" data-locked={locked}>
+                  <span className="csf-sheet-seal" key={locked ? "locked" : "open"} aria-hidden="true">
+                    {locked ? <ShieldCheck size={23} /> : <ClipboardList size={23} />}
+                  </span>
+                  <div className="csf-lock-copy">
                     <b>
                       {!mine
                         ? "Bye week"
-                        : locked
-                          ? mine.status === "queued"
-                            ? "Kickoff queued"
-                            : "Sheet locked"
-                          : "Matchday sheet"}
+                        : mine.status === "final"
+                          ? "Game complete"
+                          : locked
+                            ? mine.status === "queued"
+                              ? "Kickoff queued"
+                              : "Sheet locked"
+                            : "Matchday sheet"}
                     </b>
-                    <small>
+                    <small role="status">
                       {!mine
-                        ? "Your franchise has no fixture this week."
-                        : locked
-                          ? "Your saved calls are on file."
-                          : dirty
-                            ? "Save your changes before locking."
-                            : "Lock your roster, playbook and calls for this game."}
+                        ? "Roster and playbook stay open."
+                        : mine.status === "final"
+                          ? "Final result recorded."
+                          : locked
+                            ? "Your roster and calls are on file."
+                            : dirty
+                              ? "Save your changes before locking."
+                              : matchup || "Ready to lock for kickoff."}
                     </small>
                   </div>
+                  {mine && !mine.forfeit && (mine.status === "final" || (mine.progress?.drives ?? 0) > 0) && (
+                    <button onClick={() => openFilm(mine.id)}>
+                      <Clapperboard size={15} /> Watch film
+                    </button>
+                  )}
                   {mine?.status === "scheduled" &&
                     (locked ? (
                       <button
@@ -534,36 +580,39 @@ function SessionDesk({
                         Reopen
                       </button>
                     ) : (
-                      <button disabled={busy || dirty} onClick={() => setConfirm(true)}>
+                      <button disabled={busy || dirty} onClick={() => setConfirmedSheet(lockReview)}>
                         <LockKeyhole size={15} /> Lock sheet
                       </button>
                     ))}
                 </section>
               )}
-              {confirm && mine && !locked && (
+              {mine && confirmedSheet === lockReview && !locked && (
                 <div className="csf-lock-confirm" role="group" aria-label="Confirm lock">
                   <b>Send this sheet to kickoff?</b>
-                  <p>Once the worker claims the game, both rosters and call sheets are final.</p>
+                  <p>You can reopen your sheet until kickoff.</p>
                   <button
                     disabled={busy || dirty}
                     onClick={() => {
                       void action("lock", {
                         fixtureId: mine.id,
                         revision: state.plan?.revision ?? 0,
+                        bookRevision: state.book?.revision ?? 0,
+                        rosterRevision: state.roster?.revision ?? 0,
                         data: plan,
                       })
-                        .then(() => setConfirm(false))
+                        .then(() => setConfirmedSheet(null))
                         .catch(() => {});
                     }}
                   >
                     <Check size={16} /> Confirm lock
                   </button>
-                  <button onClick={() => setConfirm(false)}>Keep editing</button>
+                  <button onClick={() => setConfirmedSheet(null)}>Keep editing</button>
                 </div>
               )}
               <CoachDesk
                 key={draftKey}
                 draftKey={draftKey}
+                franchiseDraftKey={[club, member, season.id, myTeamId].join(":")}
                 canPlan={!!mine && !locked}
                 condition={state.condition}
                 teamId={myTeamId!}
@@ -602,8 +651,14 @@ function SessionDesk({
     if (exhibition && !fixtureId)
       return (
         <>
-          <button className="csf-text-button" onClick={() => setExhibition(null)}>
-            <ArrowLeft size={16} /> {keepScout ? "Back to scouting" : "All films"}
+          <button
+            className="csf-text-button"
+            onClick={() => {
+              setExhibition(null);
+              go("plan", { fixture: null, snap: null });
+            }}
+          >
+            <ArrowLeft size={16} /> Back to coach desk
           </button>
           <p className="csf-eyebrow">Private exhibition</p>
           <FilmRoom game={exhibition} />
@@ -676,33 +731,22 @@ function SessionDesk({
           <Clapperboard />
         </header>
         {season && <CutShelf clips={cuts.data ?? []} onOpen={openFilm} />}
-        {!films.length ? (
-          <p className="csf-shell-status">
-            The first reel arrives after kickoff. Run a private exhibition from the coach desk to watch one
-            now.
-          </p>
-        ) : (
-          <div className="csf-reel-list">
-            {films.map((f) => (
-              <button key={f.id} onClick={() => openFilm(f.id)}>
-                <span>WK {f.week}</span>
-                <b>
-                  {state.teams.find((t) => t.id === f.awayId)?.abbr} at{" "}
-                  {state.teams.find((t) => t.id === f.homeId)?.abbr}
-                </b>
-                <small>{f.status === "queued" ? "On air" : "Watch film"}</small>
-                <ChevronRight size={17} />
-              </button>
-            ))}
-          </div>
-        )}
+        <FilmArchive
+          key={String(spoilers)}
+          hidePlayoffTeams={spoilers}
+          films={films}
+          teams={state.teams}
+          week={archiveWeek}
+          onWeek={setArchiveWeek}
+          onOpen={openFilm}
+        />
       </>
     );
   };
   return (
     <>
       {(view === "report" || (view === "film" && keepScout)) && (
-        <div hidden={view !== "report"}>
+        <div className="csf-station-pane" hidden={view !== "report"}>
           <ScoutingLibrary
             reportFixtureId={fixtureId}
             {...{ club, member, state, spoilers }}
@@ -712,7 +756,11 @@ function SessionDesk({
           />
         </div>
       )}
-      {renderDesk()}
+      {view !== "report" && (
+        <div className="csf-station-pane" key={view}>
+          {renderDesk()}
+        </div>
+      )}
     </>
   );
 }

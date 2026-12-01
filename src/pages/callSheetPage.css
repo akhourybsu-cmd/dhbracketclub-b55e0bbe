@@ -5,6 +5,7 @@
   --sf-line: #cfcec0;
   --sf-green: #173d30;
   --sf-signal: #e5ff71;
+  --sf-ease: cubic-bezier(0.2, 0.75, 0.2, 1);
   min-height: 100dvh;
   min-width: 0;
   background: var(--sf-paper);
@@ -113,7 +114,7 @@
   background: #10251de6;
   color: #f3f2dc;
   border: 1px solid #90a28588;
-  border-radius: 5px;
+  border-radius: 3px;
   padding: 0.5em 0.75em;
   font-size: 0.75rem;
 }
@@ -124,36 +125,64 @@
   min-width: 0;
 }
 .csf-stations {
+  --rail-inset: 4px;
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 0 0 20px;
-  border-bottom: 1px solid var(--sf-line);
+  margin: 14px 0 18px;
+  padding: var(--rail-inset);
+  background: #172b23;
+  border: 1px solid #3c5244;
+  border-radius: 9px;
+  box-shadow: inset 0 1px #ffffff0e;
+}
+.csf-stations::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: var(--rail-inset);
+  bottom: var(--rail-inset);
+  left: var(--rail-inset);
+  width: calc((100% - var(--rail-inset) * 2) / 4);
+  transform: translateX(calc(100% * var(--csf-station)));
+  transition: transform 180ms var(--sf-ease);
+  background: #e5f4a6;
+  border-radius: 5px;
+  box-shadow:
+    inset 0 -2px #809153,
+    0 1px 3px #09180d50;
 }
 .csf-stations button {
-  min-height: 52px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border-bottom: 3px solid transparent;
-  font-size: 0.87rem;
-  font-weight: 700;
-  color: var(--sf-ink);
-  transition:
-    background-color 0.14s,
-    border-color 0.14s;
+  font-size: 0.86rem;
+  font-weight: 750;
+  color: #d8e0d1;
+  border-radius: 5px;
+  transition: color 120ms;
+}
+.csf-stations button svg {
+  transition: transform 150ms var(--sf-ease);
 }
 .csf-stations button[aria-current] {
-  background: var(--sf-card);
-  border-bottom-color: #759841;
+  color: #182b1c;
 }
-.csf-stations button:hover {
-  background: var(--sf-card);
+.csf-stations button[aria-current] svg {
+  transform: rotate(-5deg);
+}
+@media (hover: hover) {
+  .csf-stations button:not([aria-current]):hover {
+    background: #ffffff10;
+    color: white;
+  }
 }
 .csf-room-title,
 .csf-lock-strip,
 .csf-shell-status,
-.csf-reel-list button,
 .csf-scout-toolbar,
 .csf-exhibition summary {
   display: flex;
@@ -217,25 +246,6 @@
 .csf-lock-confirm p,
 .csf-exhibition p {
   margin: 4px 0 10px;
-}
-.csf-reel-list {
-  display: grid;
-  gap: 6px;
-}
-.csf-reel-list button {
-  background: var(--sf-card);
-  border: 1px solid var(--sf-line);
-  border-radius: 6px;
-  padding: 12px 14px;
-  min-height: 54px;
-}
-.csf-reel-list b {
-  flex: 1;
-  text-align: left;
-}
-.csf-reel-list span,
-.csf-reel-list small {
-  font-size: 0.75rem;
 }
 .csf-scout-toolbar {
   justify-content: flex-start;
@@ -322,12 +332,6 @@
   .csf-exhibition label {
     max-width: 100%;
   }
-  .csf-reel-list small {
-    font-size: 0.68rem;
-  }
-  .csf-stations {
-    margin-bottom: 12px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .csf-shell *,
@@ -353,4 +357,320 @@
   gap: 7px;
   flex-wrap: wrap;
 }
-.csf-records{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin:12px 0}.csf-records>div{padding:10px;border-left:3px solid var(--sf-line)}.csf-records dt{font-size:.74rem}.csf-records dd>b{display:block;font-size:1.65rem}.csf-records button{margin-top:5px}
+.csf-records {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.csf-records > div {
+  padding: 10px;
+  border-left: 3px solid var(--sf-line);
+}
+.csf-records dt {
+  font-size: 0.74rem;
+}
+.csf-records dd > b {
+  display: block;
+  font-size: 1.65rem;
+}
+.csf-records button {
+  margin-top: 5px;
+}
+
+.csf-shell :where(button, summary, a) {
+  touch-action: manipulation;
+}
+.csf-shell :where(button:enabled, summary):active {
+  translate: 0 1px;
+}
+.csf-mast {
+  border-bottom: 1px solid #354b3a;
+}
+.csf-mast > a,
+.csf-mast > button {
+  min-height: 44px;
+  border-radius: 4px;
+}
+.csf-mast > button {
+  min-width: 44px;
+  justify-content: center;
+}
+.csf-pregame {
+  overflow: hidden;
+}
+.csf-pregame::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 5px;
+  opacity: 0.7;
+  background: repeating-linear-gradient(90deg, #d7e09e 0 1px, transparent 1px 12px);
+}
+.csf-franchise-banner {
+  position: relative;
+  isolation: isolate;
+  min-height: clamp(106px, 11vw, 155px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: start;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 16px clamp(14px, 3vw, 32px);
+  overflow: hidden;
+  border-radius: 10px 10px 3px 3px;
+  color: #fcfaed;
+  background: #192d22 url("/games/call-sheet/sideline.webp") right center / cover no-repeat;
+}
+.csf-franchise-banner::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(90deg, #0b1b16e6, #0f25197a 48%, transparent 78%);
+}
+.csf-franchise-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 84%;
+}
+.csf-franchise-identity > :first-child {
+  flex: none;
+  filter: drop-shadow(0 2px 3px #070e09b3);
+}
+.csf-franchise-identity .csf-eyebrow {
+  color: #dbe5c7;
+}
+.csf-franchise-identity h1 {
+  margin: 1px 0 0;
+  font-size: clamp(1.8rem, 4vw, 3.1rem);
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  line-height: 1;
+  text-shadow: 0 2px 4px #0e2114;
+}
+.csf-franchise-period {
+  padding: 2px 8px;
+  border-left: 3px solid var(--sf-signal);
+  background: #142a1ed9;
+  color: #eef4db;
+  font-size: 0.73rem;
+  font-weight: 700;
+}
+.csf-lock-strip {
+  gap: 10px;
+}
+.csf-lock-copy {
+  flex: 1;
+  min-width: 0;
+}
+.csf-sheet-seal {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 39px;
+  height: 39px;
+  background: var(--sf-paper);
+  border: 1px solid var(--sf-line);
+  border-radius: 50%;
+}
+.csf-lock-strip[data-locked="true"] .csf-sheet-seal {
+  background: #e0edac;
+  border-color: #b7ca86;
+  color: #1b3c27;
+}
+.csf-reel-weeks {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  overflow-x: auto;
+  padding: 4px 3px 8px;
+  margin-bottom: 4px;
+  scrollbar-width: thin;
+}
+.csf-reel-weeks button {
+  min-height: 44px;
+  flex: none;
+  border: 1px solid var(--sf-line);
+  border-radius: 5px;
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.csf-reel-weeks button[aria-pressed="true"] {
+  color: #eff7c8;
+  background: #1d3c2c;
+  border-color: #365538;
+}
+.csf-reel-wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 9px;
+}
+.csf-reel-ticket {
+  display: flex;
+  align-items: stretch;
+  padding: 0;
+  min-width: 0;
+  min-height: 84px;
+  text-align: left;
+  border: 1px solid var(--sf-line);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--sf-card);
+  color: var(--sf-ink);
+  transition:
+    border-color 140ms,
+    box-shadow 140ms;
+}
+.csf-reel-ticket:is(:hover, :focus-visible) {
+  border-color: #779466;
+  box-shadow: 0 3px 10px #172e201a;
+}
+.csf-reel-art {
+  flex: 0 0 29%;
+  max-width: 145px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  isolation: isolate;
+  position: relative;
+  background: repeating-linear-gradient(90deg, #204435 0 15px, #254b38 15px 30px);
+  border-right: 3px solid #9bae6f;
+}
+.csf-reel-art::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border-block: 1px solid #97ae7e9e;
+  background: repeating-linear-gradient(90deg, transparent 0 17px, #d1dfb533 17px 18px);
+  z-index: -1;
+}
+.csf-reel-art > * {
+  flex: none;
+  width: clamp(28px, 3vw, 40px);
+  height: auto;
+  filter: drop-shadow(0 2px 1px #10271f);
+}
+.csf-reel-art > :first-child {
+  transform: translate(2px, -5px);
+}
+.csf-reel-art > :nth-child(2) {
+  transform: translate(-2px, 5px);
+}
+.csf-reel-caption {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 9px 12px;
+}
+.csf-reel-caption small,
+.csf-reel-caption > span {
+  font-size: 0.72rem;
+}
+.csf-reel-caption small {
+  font-weight: 750;
+  letter-spacing: 0.08em;
+}
+.csf-reel-caption strong {
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+.csf-reel-caption i {
+  font-size: 0.72em;
+  font-weight: 500;
+}
+.csf-reel-caption > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.csf-ticket-arrow {
+  align-self: center;
+  margin-right: 10px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .csf-station-pane,
+  .csf-reel-wall {
+    animation: csf-desk-arrive 170ms var(--sf-ease);
+  }
+  .csf-shell .csf-lock-confirm,
+  .csf-sheet-seal {
+    animation: csf-seat 190ms var(--sf-ease);
+  }
+  .csf-sheet-seal:has(.lucide-shield-check) {
+    animation: csf-seal-lock 270ms var(--sf-ease);
+  }
+  .csf-hero-copy {
+    animation: csf-desk-arrive 230ms var(--sf-ease);
+  }
+  @keyframes csf-desk-arrive {
+    from {
+      opacity: 0.68;
+      transform: translateY(4px);
+    }
+  }
+  @keyframes csf-seat {
+    from {
+      opacity: 0.72;
+      transform: translateY(-3px);
+    }
+  }
+  @keyframes csf-seal-lock {
+    0% {
+      transform: scale(0.83) rotate(-9deg);
+    }
+    65% {
+      transform: scale(1.06);
+    }
+  }
+}
+@media (max-width: 640px) {
+  .csf-shell {
+    padding-bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+  .csf-shell :where(a, button, summary, input, select, textarea) {
+    scroll-margin-bottom: calc(74px + env(safe-area-inset-bottom));
+  }
+  .csf-shell-inner {
+    padding-top: 10px;
+  }
+  .csf-stations {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 25;
+    margin: 0;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+    border-radius: 10px 10px 0 0;
+    box-shadow: 0 -3px 15px #17271c29;
+  }
+  .csf-stations::before {
+    bottom: calc(4px + env(safe-area-inset-bottom));
+  }
+  .csf-stations button {
+    flex-direction: column;
+    gap: 2px;
+    min-height: 48px;
+    font-size: 0.73rem;
+  }
+  .csf-lock-strip {
+    align-items: center;
+    padding: 11px;
+  }
+  .csf-sheet-seal {
+    width: 32px;
+    height: 32px;
+  }
+  .csf-franchise-banner {
+    min-height: 105px;
+  }
+  .csf-reel-art {
+    min-width: 88px;
+  }
+}

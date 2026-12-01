@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ArrowUpRight, Minus } from "lucide-react";
 import {
   defaultPlan,
   generateRoster,
@@ -20,9 +21,12 @@ interface PracticeResult {
   title: string;
   converted: number;
   pressure: number;
-  game: FilmGame;
+  game: Pick<FilmGame, "week" | "home" | "away">;
+  reps: SnapEvent[];
   seed: number;
 }
+const convertedRep = (e: SnapEvent) =>
+  e.counted && !e.turnover && (e.yards >= e.before.toGo || (e.scoringSide === "home" && e.points === 6));
 async function runPracticeReps(
   book: Playbook,
   plan: WeeklyPlan,
@@ -80,21 +84,17 @@ async function runPracticeReps(
     if (!snap) throw new Error("The practice rep did not complete.");
     events.push(snap);
   }
-  const first = events[0];
   return {
     title:
       (book.plays.find((p) => p.id === off)?.name || off) +
       " vs " +
       (publicBook.plays.find((p) => p.id === def)?.name || def),
-    converted: events.filter(
-      (e) => e.counted && !e.turnover && (e.yards >= 5 || (e.scoringSide === "home" && e.points === 6)),
-    ).length,
+    converted: events.filter(convertedRep).length,
     pressure: events.filter((e) => e.pressureTime !== null).length,
     seed,
+    reps: events,
     game: {
-      id: first.gameId,
       week: 0,
-      events: [first],
       home: {
         id: home.id,
         name: home.name,
@@ -123,6 +123,7 @@ export function PrivatePractice({ book, plan, roster }: { book: Playbook; plan: 
   const [last, setLast] = useState<PracticeResult | null>(null),
     [prior, setPrior] = useState<PracticeResult | null>(null),
     [film, setFilm] = useState(false);
+  const [selectedRep, setSelectedRep] = useState(0);
   async function rehearse() {
     if (busy) return;
     const [invalid] = [
@@ -140,6 +141,7 @@ export function PrivatePractice({ book, plan, roster }: { book: Playbook; plan: 
       const result = await runPracticeReps(book, plan, roster, off, def, seed);
       setPrior(last);
       setLast(result);
+      setSelectedRep(0);
       setFilm(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Practice couldn’t load. Try again.");
@@ -150,7 +152,11 @@ export function PrivatePractice({ book, plan, roster }: { book: Playbook; plan: 
   return (
     <div className="cs-drill">
       <h3>Private install reps</h3>
-      <p>Third and five from midfield. Run twelve reps against a reference defense.</p>
+      <div className="cs-drill-scorebug" aria-label="Third and five from midfield, twelve reps">
+        <strong>3rd &amp; 5</strong>
+        <span>Midfield</span>
+        <b>12 reps</b>
+      </div>
       <label className="cs-field">
         <span>Offensive install</span>
         <select value={off} onChange={(e) => setOff(e.target.value)}>
@@ -203,10 +209,43 @@ export function PrivatePractice({ book, plan, roster }: { book: Playbook; plan: 
               </span>
             )}
           </output>
+          <div className="cs-rep-grid" role="group" aria-label="Practice rep film">
+            {last.reps.map((rep, i) => {
+              const converted = convertedRep(rep);
+              return (
+                <button
+                  type="button"
+                  key={rep.gameId}
+                  aria-label={"Watch rep " + (i + 1) + " · " + rep.outcome + " · " + rep.yards + " yards"}
+                  aria-pressed={film && selectedRep === i}
+                  data-converted={converted}
+                  onClick={() => {
+                    setSelectedRep(i);
+                    setFilm(true);
+                  }}
+                >
+                  {converted ? (
+                    <ArrowUpRight size={12} aria-hidden="true" />
+                  ) : (
+                    <Minus size={12} aria-hidden="true" />
+                  )}
+                  {String(i + 1).padStart(2, "0")}
+                </button>
+              );
+            })}
+          </div>
           <button aria-expanded={film} onClick={() => setFilm((v) => !v)}>
-            {film ? "Close practice film" : "Inspect first rep"}
+            {film
+              ? "Close practice film"
+              : selectedRep === 0
+                ? "Inspect first rep"
+                : "Inspect rep " + (selectedRep + 1)}
           </button>
-          {film && <FilmRoom game={last.game} />}
+          {film && (
+            <FilmRoom
+              game={{ ...last.game, id: last.reps[selectedRep].gameId, events: [last.reps[selectedRep]] }}
+            />
+          )}
         </>
       )}
     </div>

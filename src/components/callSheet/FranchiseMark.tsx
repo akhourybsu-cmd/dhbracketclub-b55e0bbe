@@ -148,3 +148,79 @@ export function UniformSample({ team, away = false }: { team: FranchiseAppearanc
     </svg>
   );
 }
+
+// A side-on equipment plate for the matchup program. The shell, stripe and
+// initials come from the franchise's kit, even when two teams share a color.
+export function FranchiseHelmet({
+  team,
+  away = false,
+  faceLeft = false,
+}: {
+  team: FranchiseAppearance;
+  away?: boolean;
+  faceLeft?: boolean;
+}) {
+  const id = useId().replace(/:/g, "");
+  const fill = away ? team.awayColor || team.color : team.color;
+  const ink = jerseyInk(fill);
+  const shape =
+    "M16 71C8 52 11 32 25 20 39 7 62 4 81 10c20 5 33 19 37 38l-12 6-18-1-7 9 4 16-11 14-28-3-12-12z";
+  return (
+    <svg viewBox="0 0 146 104" focusable="false" aria-hidden="true" className="csf-helmet-plate">
+      <defs>
+        <linearGradient id={id + "-gloss"} x1="0" y1="0" x2=".32" y2="1" gradientUnits="objectBoundingBox">
+          <stop stopColor="white" stopOpacity=".44" />
+          <stop offset=".32" stopColor="white" stopOpacity=".04" />
+          <stop offset=".62" stopColor="#000" stopOpacity=".04" />
+          <stop offset="1" stopColor="#07110b" stopOpacity=".49" />
+        </linearGradient>
+        <clipPath id={id + "-shape"}>
+          <path d={shape} />
+        </clipPath>
+      </defs>
+      <g transform={faceLeft ? "translate(146 0) scale(-1 1)" : undefined}>
+        <path d="M71 71q7 13 22 12l7-7-7-24-19-2z" fill="#151b19" stroke="#89988b" strokeWidth="2" />
+        <path d={shape} fill={fill} stroke="#101814" strokeWidth="2.3" />
+        <g clipPath={"url(#" + id + "-shape)"}>
+          {team.helmetStripe !== "none" && (
+            <path
+              d="M42 4q42-8 67 45"
+              fill="none"
+              stroke={ink}
+              strokeWidth={team.helmetStripe === "double" ? 8 : 5}
+            />
+          )}
+          {team.helmetStripe === "double" && (
+            <path d="M42 4q42-8 67 45" fill="none" stroke={fill} strokeWidth="3" />
+          )}
+          <path d={shape} fill={"url(#" + id + "-gloss)"} />
+          <path d="M17 56q-1-26 22-37" fill="none" stroke="#fff" opacity=".48" strokeWidth="1.4" />
+          <path d="M18 73q23 15 52 16" fill="none" stroke="#fff" opacity=".3" strokeWidth="1.5" />
+        </g>
+        <path d="M78 41l6-4m0 9 5-4" stroke="#151b19" strokeWidth="3" strokeLinecap="round" />
+        <circle cx="66" cy="73" r="5" fill="#131d19" stroke="#a5ae9f" strokeWidth="1.3" />
+        <g stroke="#17201b" strokeWidth="6" fill="none" strokeLinejoin="round" strokeLinecap="round">
+          <path d="m79 67 37 5 20-2-3 14-32 3-22-8m23-24 23 5 11 10m-19-11-3 25" />
+        </g>
+        <g stroke="#b5beb3" strokeWidth="2.6" fill="none" strokeLinejoin="round" strokeLinecap="round">
+          <path d="m79 67 37 5 20-2-3 14-32 3-22-8m23-24 23 5 11 10m-19-11-3 25" />
+        </g>
+        <circle cx="79" cy="67" r="3.6" fill="#d8d7c6" stroke="#424b41" strokeWidth="1.4" />
+        <text
+          x="49"
+          y="54"
+          textAnchor="middle"
+          transform={faceLeft ? "translate(98 0) scale(-1 1)" : undefined}
+          fontFamily="system-ui,sans-serif"
+          fontStyle="italic"
+          fontWeight="900"
+          fontSize="14"
+          letterSpacing="-1"
+          fill={ink}
+        >
+          {team.abbr.slice(0, 4)}
+        </text>
+      </g>
+    </svg>
+  );
+}

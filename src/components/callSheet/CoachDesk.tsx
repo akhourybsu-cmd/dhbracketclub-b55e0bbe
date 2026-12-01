@@ -1,4 +1,27 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  acknowledgedFields,
+  conflicted,
+  fieldRevision,
+  releaseDeskFields,
+  restoreDeskDraft,
+  stageDeskDraft,
+  storeDeskDraft,
+} from "./deskDraft";
+import {
+  ArrowUp,
+  ArrowDown,
+  BookOpen,
+  ClipboardList,
+  FlipHorizontal2,
+  Play as TraceIcon,
+  Shirt,
+  Star,
+  Timer,
+  X,
+} from "lucide-react";
+import { CallMark, PlayIndex } from "./PlayIndex";
+import { PracticePeriods } from "./PracticePeriods";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import {
   playerBio,
   skinColors,
@@ -60,6 +83,7 @@ interface DeskProps {
   roster: Player[];
   onSave: (patch: CoachPatch, baseRevision?: number | string) => Promise<unknown>;
   draftKey?: string;
+  franchiseDraftKey?: string;
   locked?: boolean;
   canPlan?: boolean;
   condition?: Record<
@@ -129,7 +153,7 @@ function Counter({
 }
 function Slider({ label, value, change }: { label: string; value: number; change: (v: number) => void }) {
   return (
-    <label className="cs-slider">
+    <label className="cs-slider" style={{ "--cs-rate": value + "%" } as CSSProperties}>
       <span>
         {label}
         <b>{value}%</b>
@@ -160,6 +184,11 @@ function WeeklyEditor({ book, plan, edit }: { book: Playbook; plan: WeeklyPlan; 
     book.plays.filter((p) => p.unit === u).map((p) => [p.id, p.name]);
   const legal = choices(unit);
   const target = legal.some(([id]) => id === rulePick) ? rulePick : legal[0]?.[0] || "";
+  function shiftScript(index: number, step: number) {
+    const next = [...plan.openingScript];
+    [next[index], next[index + step]] = [next[index + step], next[index]];
+    edit({ ...plan, openingScript: next });
+  }
   const removeRule = (index: number) => edit({ ...plan, rules: plan.rules.filter((_, i) => i !== index) });
   function shiftRule(index: number, step: number) {
     const next = [...plan.rules];
@@ -212,22 +241,44 @@ function WeeklyEditor({ book, plan, edit }: { book: Playbook; plan: WeeklyPlan; 
         <h3>
           Opening script <small>{plan.openingScript.length}/8</small>
         </h3>
-        <ol className="cs-list">
-          {plan.openingScript.map((id, i) => (
-            <li key={i}>
-              <span>
-                {i + 1}. {book.plays.find((p) => p.id === id)?.name || "Unavailable call"}
-              </span>
-              <button
-                type="button"
-                aria-label={"Remove script entry " + (i + 1)}
-                onClick={() => edit({ ...plan, openingScript: plan.openingScript.filter((_, k) => k !== i) })}
-              >
-                Remove
-              </button>
-            </li>
-          ))}
+        <ol className="cs-wristband">
+          {plan.openingScript.map((id, i) => {
+            const call = book.plays.find((v) => v.id === id);
+            return (
+              <li key={i}>
+                <span className="cs-call-number">{String(i + 1).padStart(2, "0")}</span>
+                {call && <CallMark play={call} />}
+                <span className="cs-script-identity">
+                  <strong>{call?.name || "Unavailable call"}</strong>
+                  <small>{call?.formation}</small>
+                </span>
+                <div>
+                  <button
+                    aria-label={"Move script entry " + (i + 1) + " up"}
+                    disabled={i === 0}
+                    onClick={() => shiftScript(i, -1)}
+                  >
+                    <ArrowUp size={14} />
+                  </button>
+                  <button
+                    aria-label={"Move script entry " + (i + 1) + " down"}
+                    disabled={i === plan.openingScript.length - 1}
+                    onClick={() => shiftScript(i, 1)}
+                  >
+                    <ArrowDown size={14} />
+                  </button>
+                  <button
+                    aria-label={"Remove script entry " + (i + 1)}
+                    onClick={() => edit({ ...plan, openingScript: plan.openingScript.filter((_, k) => k !== i) })}
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              </li>
+            );
+          })}
         </ol>
+        {!plan.openingScript.length && <p>Choose the first call for your opening drive.</p>}
         <div className="cs-inline">
           <Choice label="Next scripted call" value={pick} options={choices("offense")} change={setPick} />
           <button
@@ -335,35 +386,47 @@ function PlayEditor({
   return (
     <div className="cs-editor-grid">
       <div>
-        <div className="cs-inline">
-          <Choice
-            label="Unit"
-            value={p.unit}
-            options={["offense", "defense"]}
-            change={(v) => {
-              const first = book.plays.find((q) => q.unit === v);
-              if (first) choose(first.id);
-            }}
-          />
-          <Choice
-            label="Play"
-            value={p.id}
-            options={book.plays
-              .filter((v) => v.unit === p.unit)
-              .map((v) => [v.id, (v.favorite ? "★ " : "") + v.name])}
-            change={choose}
-          />
-        </div>
-        <PlayDiagram
+        <PlayIndex
+          book={book}
           play={p}
-          selected={a.slot}
-          onSelect={editSlot}
-          onMove={locked ? undefined : (depth, breakX) => patchA({ depth, breakX })}
-          preview={draw}
+          onChoose={(id) => {
+            choose(id);
+            setDraw(0);
+            setConfirmRemoval("");
+          }}
         />
+        <div className="cs-play-board">
+          <PlayDiagram
+            play={p}
+            selected={a.slot}
+            onSelect={editSlot}
+            onMove={locked ? undefined : (depth, breakX) => patchA({ depth, breakX })}
+            preview={draw}
+          />
+          <div className="cs-board-caption" aria-live="polite">
+            <strong>{a.slot}</strong>
+            <span>
+              {a.task}
+              {a.read > 0 ? " · read " + a.read : ""}
+            </span>
+            <span>
+              {a.depth !== 0
+                ? (a.depth > 0 ? "+" : "") + a.depth + " yd"
+                : p.kind === "pass"
+                  ? p.protection + " protect"
+                  : p.unit === "defense"
+                    ? p.pressure + " rush"
+                    : p.family}
+            </span>
+          </div>
+        </div>
         <div className="cs-actions">
-          <button onClick={() => setDraw((n) => n + 1)}>Trace call</button>
+          <button className="cs-trace-action" onClick={() => setDraw((n) => n + 1)}>
+            <TraceIcon size={15} aria-hidden="true" />
+            Trace call
+          </button>
           <button disabled={locked} onClick={() => replace(mirrorPlay(p))}>
+            <FlipHorizontal2 size={15} aria-hidden="true" />
             Flip field
           </button>
           <button
@@ -371,7 +434,8 @@ function PlayEditor({
             aria-pressed={p.favorite}
             onClick={() => replace({ ...p, favorite: !p.favorite })}
           >
-            {p.favorite ? "★ Favorite" : "☆ Favorite"}
+            <Star size={15} fill={p.favorite ? "currentColor" : "none"} aria-hidden="true" />
+            Favorite
           </button>
         </div>
         <div className="cs-stamp">
@@ -629,17 +693,20 @@ function LockerRoom({
         <div className="cs-stamp">
           {roster.filter((v) => v.active).length} / 48 dressed · {roster.length} on roster
         </div>
-        <div className="cs-roster">
+        <div className="cs-roster" aria-label={position + " depth chart"}>
           {filtered.map((v) => (
             <button key={v.id} aria-pressed={v.id === p?.id} onClick={() => setPlayerId(v.id)}>
-              <b>#{v.number}</b>
+              <b className="cs-jersey-number">
+                <span aria-hidden="true">#</span>
+                {v.number}
+              </b>
               <span>
                 {v.name}
                 <small>
                   {v.role} · Depth {v.depth}
                 </small>
               </span>
-              <em>{v.active ? "Active" : "Reserve"}</em>
+              <em data-active={v.active}>{v.active ? "Active" : "Reserve"}</em>
             </button>
           ))}
         </div>
@@ -711,8 +778,7 @@ function LockerRoom({
             </div>
           )}
           <p>
-            {p.position}
-            {p.depth} · {p.archetype}
+            {p.archetype}
             {next && " · Next up: " + next.name}
           </p>
           <fieldset disabled={locked}>
@@ -848,26 +914,7 @@ function Practice({
   return (
     <div className="cs-editor-grid">
       <div>
-        <h3>
-          Weekly practice <small>{Object.values(p).reduce((n, v) => n + v, 0)}/6 periods</small>
-        </h3>
-        <fieldset disabled={locked}>
-          <div className="cs-pair">
-            {(["offense", "defense", "special", "recovery"] as const).map((k) => (
-              <Counter
-                key={k}
-                label={k === "special" ? "Special teams" : k}
-                min={0}
-                max={6}
-                value={p[k]}
-                change={(v) => edit({ ...plan, practice: { ...p, [k]: v } })}
-              />
-            ))}
-          </div>
-        </fieldset>
-        <p>
-          Offense and defense rehearse assignments. Specialists work on kicks. Recovery rests the active roster.
-        </p>
+        <PracticePeriods value={p} change={(practice) => edit({ ...plan, practice })} locked={locked} />
         <PrivatePractice book={book} plan={plan} roster={roster} />
       </div>
       <div>
@@ -947,22 +994,6 @@ function Practice({
     </div>
   );
 }
-function readDraft(key: string | undefined): { patch: CoachPatch; revision?: string | number } | null {
-  if (!key) return null;
-  try {
-    const value = JSON.parse(sessionStorage.getItem("csf.draft." + key) || "null");
-    if (!value?.patch || typeof value.patch !== "object" || Array.isArray(value.patch)) return null;
-    if (
-      (value.patch.book && !Array.isArray(value.patch.book.plays)) ||
-      (value.patch.plan && !Array.isArray(value.patch.plan.openingScript)) ||
-      (value.patch.roster && !Array.isArray(value.patch.roster))
-    )
-      return null;
-    return value;
-  } catch {
-    return null;
-  }
-}
 export function CoachDesk(props: DeskProps) {
   const {
     locked = false,
@@ -970,10 +1001,22 @@ export function CoachDesk(props: DeskProps) {
     teamId = props.roster[0]?.id.replace(/-\d+$/, "") || "",
     seasonStarted = false,
   } = props;
-  const [section, setSection] = useState<Section>(props.canPlan === false ? "Playbook" : "Call sheet"),
-    [seed] = useState(() => (locked ? null : readDraft(props.draftKey)));
-  const [patch, setPatch] = useState<CoachPatch>(seed?.patch || {}),
-    [base, setBase] = useState(seed?.revision ?? revision);
+  const [section, setSection] = useState<Section>(props.canPlan === false ? "Playbook" : "Call sheet");
+  const [draft, setDraft] = useState(() => restoreDeskDraft(props.draftKey, props.franchiseDraftKey));
+  const acknowledged = useMemo(
+    () => acknowledgedFields(draft, { book: props.book, plan: props.plan, roster: props.roster }, revision),
+    [draft, props.book, props.plan, props.roster, revision],
+  );
+  useEffect(() => {
+    if (Object.keys(acknowledged).length) setDraft((old) => releaseDeskFields(old, acknowledged));
+  }, [acknowledged]);
+  const patch = useMemo<CoachPatch>(() => {
+    if (locked) return {};
+    if (props.canPlan !== false || !draft.patch.plan) return draft.patch;
+    const remaining = { ...draft.patch };
+    delete remaining.plan;
+    return remaining;
+  }, [draft.patch, locked, props.canPlan]);
   const [saving, setSaving] = useState(false),
     [saveError, setError] = useState(""),
     [saved, setSaved] = useState(false);
@@ -984,27 +1027,24 @@ export function CoachDesk(props: DeskProps) {
     roster = patch.roster ?? props.roster;
   const selected = book.plays.find((p) => p.id === selectedId) || book.plays[0];
   const problems = useMemo(
-    () => [...validateBook(book), ...validatePlan(plan, book), ...validateRoster(roster, teamId)],
-    [book, plan, roster, teamId],
+    () => [
+      ...validateBook(book),
+      ...(props.canPlan === false ? [] : validatePlan(plan, book)),
+      ...validateRoster(roster, teamId),
+    ],
+    [book, plan, roster, teamId, props.canPlan],
   );
-  const conflict = dirty && base !== undefined && revision !== undefined && base !== revision && !saving;
-  const latest = useRef({ patch, props, dirty, conflict, saving, problems, base });
-  latest.current = { patch, props, dirty, conflict, saving, problems, base };
+  const conflict = dirty && conflicted(patch, draft.bases, revision) && !saving;
+  const latest = useRef({ patch, props, dirty, conflict, saving, problems });
+  latest.current = { patch, props, dirty, conflict, saving, problems };
   const pending = useRef(false);
   const { onDirtyChange } = props;
   useEffect(() => {
     onDirtyChange?.(dirty || saving);
   }, [onDirtyChange, dirty, saving]);
   useEffect(() => {
-    if (!props.draftKey) return;
-    try {
-      const key = "csf.draft." + props.draftKey;
-      if (dirty) sessionStorage.setItem(key, JSON.stringify({ patch, revision: base }));
-      else sessionStorage.removeItem(key);
-    } catch {
-      /* Tab storage can be unavailable. Server saving remains available. */
-    }
-  }, [props.draftKey, dirty, patch, base]);
+    storeDeskDraft(draft, props.draftKey, props.franchiseDraftKey);
+  }, [draft, props.draftKey, props.franchiseDraftKey]);
   async function save() {
     const current = latest.current;
     if (!current.dirty || current.conflict || pending.current || current.props.locked || current.problems.length)
@@ -1013,8 +1053,8 @@ export function CoachDesk(props: DeskProps) {
     setSaving(true);
     setError("");
     try {
-      await current.props.onSave(current.patch, current.base);
-      setPatch({});
+      await current.props.onSave(current.patch, current.props.revision);
+      setDraft((previous) => releaseDeskFields(previous, current.patch));
       setSaved(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn’t save this draft. Try again.");
@@ -1032,8 +1072,7 @@ export function CoachDesk(props: DeskProps) {
   }, [patch, dirty, locked, conflict, saving, saveError, problems]);
   function stage(update: CoachPatch) {
     if (locked || pending.current) return;
-    if (!dirty) setBase(revision);
-    setPatch((old) => ({ ...old, ...update }));
+    setDraft((old) => stageDeskDraft(old, update, revision));
     setError("");
     setSaved(false);
   }
@@ -1051,16 +1090,21 @@ export function CoachDesk(props: DeskProps) {
     setId(p.id);
   }
   function discard() {
-    setPatch({});
-    setBase(revision);
+    const handled = conflict
+      ? Object.fromEntries(
+          Object.entries(patch).filter(([field, value]) => conflicted({ [field]: value }, draft.bases, revision)),
+        )
+      : patch;
+    setDraft((old) => releaseDeskFields(old, handled));
     setError("");
     setSaved(false);
   }
+  const sectionIcons = { "Call sheet": ClipboardList, Playbook: BookOpen, "Locker room": Shirt, Practice: Timer };
   return (
-    <section className="cs-desk" aria-label="Coach’s desk">
+    <section className="cs-desk" aria-label="Coach’s desk" data-workspace={section}>
       <div className="cs-desk-head">
-        <h2>Coach’s desk</h2>
-        <span className="cs-stamp" role="status">
+        <h2>{section}</h2>
+        <span className="cs-stamp cs-sync-state" data-pending={dirty || saving} role="status">
           {saving
             ? "Saving…"
             : locked
@@ -1073,11 +1117,15 @@ export function CoachDesk(props: DeskProps) {
         </span>
       </div>
       <nav aria-label="Coaching workspaces">
-        {(["Call sheet", "Playbook", "Locker room", "Practice"] as Section[]).map((s) => (
-          <button key={s} aria-pressed={section === s} onClick={() => setSection(s)}>
-            {s}
-          </button>
-        ))}
+        {(["Call sheet", "Playbook", "Locker room", "Practice"] as Section[]).map((s) => {
+          const Icon = sectionIcons[s];
+          return (
+            <button key={s} aria-pressed={section === s} onClick={() => setSection(s)}>
+              <Icon size={15} aria-hidden="true" />
+              {s}
+            </button>
+          );
+        })}
       </nav>
       {props.canPlan === false && (section === "Call sheet" || section === "Practice") && (
         <p>Weekly planning opens with your next scheduled matchup.</p>
@@ -1148,7 +1196,18 @@ export function CoachDesk(props: DeskProps) {
             {conflict ? (
               <button
                 onClick={() => {
-                  setBase(revision);
+                  setDraft((old) => ({
+                    ...old,
+                    bases: {
+                      ...old.bases,
+                      ...Object.fromEntries(
+                        (Object.keys(patch) as (keyof CoachPatch)[]).map((field) => [
+                          field,
+                          fieldRevision(field, revision),
+                        ]),
+                      ),
+                    },
+                  }));
                   setError("");
                 }}
               >

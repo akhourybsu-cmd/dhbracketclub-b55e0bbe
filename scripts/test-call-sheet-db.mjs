@@ -33,6 +33,7 @@ try {
   for (const migration of [
     "20261203091000_csf_personnel.sql",
     "20261203091500_csf_conditioning.sql",
+    "20261203100000_csf_lock_revisions.sql",
   ])
     await db.exec(
       await readFile(
@@ -327,7 +328,16 @@ try {
             }),
           );
           await asUser(teamUsers.get(f.awayId));
-          await action("lock", { fixtureId: f.id, revision: 0, data: {} });
+          {
+            const reviewed = await state();
+            await action("lock", {
+              fixtureId: f.id,
+              revision: reviewed.plan.revision,
+              bookRevision: reviewed.book.revision,
+              rosterRevision: reviewed.roster.revision,
+              data: {},
+            });
+          }
           await asUser();
           await db.query(
             "update csf_seasons set due_at=now()-interval '1 minute' where id=$1",
@@ -374,15 +384,19 @@ try {
                 action("lock", { fixtureId: f.id, revision: 0, data }),
               );
             }
-            const fresh = (await state()).plan;
+            const fresh = await state();
             await action("lock", {
               fixtureId: f.id,
-              revision: fresh.revision,
+              revision: fresh.plan.revision,
+              rosterRevision: fresh.roster.revision,
+              bookRevision: fresh.book.revision,
               data,
             });
             await action("lock", {
               fixtureId: f.id,
-              revision: fresh.revision,
+              revision: fresh.plan.revision,
+              rosterRevision: fresh.roster.revision,
+              bookRevision: fresh.book.revision,
               data,
             });
             if (k === 0 && count === 2 && s.season.week === 1) {
@@ -497,7 +511,16 @@ try {
   const first = testState.fixtures[0];
   assert.ok(first.homeReady !== first.awayReady);
   const own = testState.myTeamId;
-  await action("lock", { fixtureId: first.id, revision: 0, data: {} });
+  {
+    const reviewed = await state();
+    await action("lock", {
+      fixtureId: first.id,
+      revision: reviewed.plan.revision,
+      bookRevision: reviewed.book.revision,
+      rosterRevision: reviewed.roster.revision,
+      data: {},
+    });
+  }
   const side = own === first.homeId ? "home" : "away",
     pId = own + "-0",
     other = side === "away" ? "home" : "away";
@@ -528,7 +551,16 @@ try {
       ),
   );
   const second = testState.fixtures.find((f) => f.week === 2);
-  await action("lock", { fixtureId: second.id, revision: 0, data: {} });
+  {
+    const reviewed = await state();
+    await action("lock", {
+      fixtureId: second.id,
+      revision: reviewed.plan.revision,
+      bookRevision: reviewed.book.revision,
+      rosterRevision: reviewed.roster.revision,
+      data: {},
+    });
+  }
   const frozen = await one(
     "select snapshot from csf_jobs where fixture_id=$1",
     [second.id],

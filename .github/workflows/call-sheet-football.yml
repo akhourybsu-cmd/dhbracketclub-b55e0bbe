@@ -34,11 +34,12 @@ jobs:
       - run: npm ci
       - name: Full season, worker recovery and private projections
         run: |
+          node --import tsx scripts/test-call-sheet-lock-db.mjs
           node --import tsx scripts/test-call-sheet-db.mjs
-          node --import tsx scripts/test-call-sheet-worker.mts
+          node --import tsx scripts/test-call-sheet-worker.mts --postseason
           node scripts/test-call-sheet-crests-db.mjs
           node scripts/test-call-sheet-records.mjs
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
       - name: Phone and desktop coaching flows
         run: |
           npm run dev -- --host 127.0.0.1 --port 8187 --strictPort >/tmp/football-vite.log 2>&1 &
@@ -48,3 +49,4 @@ jobs:
             sleep 1
           done
           node --import tsx scripts/check-call-sheet-browser.mts
+          CSF_BROWSER=webkit node --import tsx scripts/check-call-sheet-browser.mts

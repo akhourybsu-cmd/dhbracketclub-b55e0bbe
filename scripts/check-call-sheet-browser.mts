@@ -50,6 +50,7 @@ try {
   await migration("20261203092000_csf_worker.sql");
   await migration("20261203094000_csf_scouting.sql");
   await migration("20261203095000_csf_record_book.sql");
+  await migration("20261203100000_csf_lock_revisions.sql");
   const { seasonId } = await action("createSeason", { name: "North County League" });
   const names = ["Pilots", "Foxes"];
   for (let i = 0; i < 2; i++) {
@@ -89,7 +90,7 @@ try {
     const context = await browser.newContext({
       viewport: { width, height },
       hasTouch: width < 500,
-      reducedMotion: "reduce",
+      reducedMotion: width === 393 ? "reduce" : "no-preference",
     });
     const p = await context.newPage();
     p.on("pageerror", (e) => errors.push(e.message));
@@ -131,6 +132,41 @@ try {
         await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
         "Horizontal overflow at " + width,
       );
+    const dock = p.locator(".csf-stations");
+    const station = (name: string) => dock.getByRole("button", { name, exact: true });
+    const capture = (name: string) => p.screenshot({ path: join(directory, width + "-" + name + ".png") });
+    await expect(station("League office")).toHaveAttribute("aria-current", "page");
+    assert.equal(
+      await p.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches),
+      width === 393,
+    );
+    const glide = await dock.evaluate((element) =>
+      Number.parseFloat(getComputedStyle(element, "::before").transitionDuration),
+    );
+    if (width === 393) expect(glide).toBeLessThan(0.001);
+    else expect(glide).toBeGreaterThan(0.05);
+    if (width < 500) {
+      expect(await dock.evaluate((el) => getComputedStyle(el).position)).toBe("fixed");
+      const bounds = await dock.boundingBox();
+      assert.ok(
+        bounds && bounds.y + bounds.height <= height + 1 && bounds.y + bounds.height >= height - 2,
+        "phone dock stays within safe viewport",
+      );
+      for (const control of await dock.getByRole("button").all()) {
+        const box = await control.boundingBox();
+        assert.ok(
+          box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width + 1,
+          "dock destination fits a thumb",
+        );
+      }
+    }
+    const art = await p.evaluate(async () => {
+      const image = new Image();
+      image.src = "/games/call-sheet/sideline.webp";
+      await image.decode();
+      return [image.naturalWidth, image.naturalHeight];
+    });
+    assert.ok(art[0] >= 500 && art[1] > 0, "the sideline illustration decodes at game resolution");
     const press = async (locator) => (width < 500 ? locator.tap() : locator.click());
     await within();
     await p.screenshot({ path: join(directory, width + "-office.png") });
@@ -138,7 +174,41 @@ try {
     await expect(p.getByRole("button", { name: "Lock sheet", exact: true })).toBeVisible();
     await within();
     await press(p.getByRole("button", { name: "Playbook", exact: true }));
-    await p.screenshot({ path: join(directory, width + "-book.png") });
+    await expect(station("Coach desk")).toHaveAttribute("aria-current", "page");
+    await press(p.getByRole("button", { name: "Browse plays" }));
+    const plays = p.getByRole("dialog");
+    await expect(plays).toBeVisible();
+    // A portal can inherit the club dialog surface while retaining the game's heading ink.
+    const contrast = await plays.evaluate((surface) => {
+      const luminance = (color: string) => {
+        const channels = color
+          .match(/[\d.]+/g)!
+          .slice(0, 3)
+          .map((value) => {
+            const s = Number(value) / 255;
+            return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+          });
+        return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+      };
+      const ink = luminance(getComputedStyle(surface.querySelector("h2")!).color);
+      const paper = luminance(getComputedStyle(surface).backgroundColor);
+      return (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05);
+    });
+    expect(contrast).toBeGreaterThanOrEqual(4.5);
+    const filter = plays.getByRole("button", { name: "Pass", exact: true });
+    await press(filter);
+    await expect(filter).toHaveAttribute("aria-pressed", "true");
+    await within();
+    await capture("selector");
+    const selected = plays.getByRole("button", { name: "Select Quick outs", exact: true });
+    if (width < 500) await selected.tap();
+    else {
+      await selected.focus();
+      await p.keyboard.press("Enter");
+    }
+    await expect(plays).not.toBeVisible();
+    await expect(p.getByLabel("Play name", { exact: true })).toHaveValue("Quick outs");
+    await capture("book");
     await press(p.getByRole("button", { name: "Duplicate", exact: true }));
     const playName = "Boundary relay " + width;
     await p.getByLabel("Play name", { exact: true }).fill(playName);
@@ -174,8 +244,35 @@ try {
         .first(),
     );
     await expect(p.locator("svg.csf-field")).toBeVisible({ timeout: 30000 });
-    await p.screenshot({ path: join(directory, width + "-film.png") });
+    await expect(station("Film room")).toHaveAttribute("aria-current", "page");
+    const film = p.getByRole("region", { name: "Game film" });
+    const camera = film.getByRole("button", { name: "Camera" });
+    await press(camera);
+    await expect(camera).toHaveAttribute("aria-pressed", "true");
+    await expect(film.locator("svg.csf-field")).toHaveAttribute("aria-label", /^All-22/);
+    const play = film.getByRole("button", { name: "Play", exact: true }),
+      pause = film.getByRole("button", { name: "Pause", exact: true });
+    const scrub = film.getByRole("slider", { name: "Scrub this snap" });
+    await press(play);
+    await expect(pause).toBeVisible();
+    await expect.poll(async () => Number(await scrub.inputValue())).toBeGreaterThan(0);
+    await press(pause);
+    await expect(play).toBeVisible();
+    const pausedAt = await scrub.inputValue();
+    await p.waitForTimeout(160);
+    expect(await scrub.inputValue()).toBe(pausedAt);
+    const snapLabel = film.locator(".csf-snap-counter");
+    const playingSnap = await snapLabel.textContent();
+    await press(film.getByRole("button", { name: "Next snap" }));
+    await expect(snapLabel).not.toHaveText(playingSnap!);
+    await press(film.getByRole("button", { name: "Previous snap" }));
+    await expect(snapLabel).toHaveText(playingSnap!);
+    await film.locator("svg.csf-field").scrollIntoViewIfNeeded();
+    await capture("film");
     await within();
+    // Return to a consistent play for the same coach across all three device sessions.
+    await p.goto(url + "&view=film&fixture=" + fixture + "&snap=1");
+    await expect(p.getByText(/SNAP 1 ·/)).toBeVisible();
     const cutControl = p.getByRole("button", { name: /^(Save clip|Saved)$/ });
     await expect(cutControl).toBeVisible();
     if (width === 360) await press(cutControl);
@@ -186,6 +283,18 @@ try {
     await expect(p.getByText(/SNAP 3 ·/)).toBeVisible();
     await press(p.getByRole("button", { name: "Coach desk", exact: true }).first());
     await press(p.getByRole("button", { name: "Lock sheet", exact: true }));
+    if (width === 360) {
+      // Another device saves a new playbook version after this coach reviewed it.
+      const remote = await state(seasonId),
+        changed = structuredClone(remote.book.data);
+      changed.plays[0].favorite = !changed.plays[0].favorite;
+      await action("saveBook", { seasonId, revision: remote.book.revision, data: changed });
+      await press(p.getByRole("button", { name: "Confirm lock", exact: true }));
+      await expect(p.getByText(/playbook or roster changed/i)).toBeVisible();
+      assert.equal((await state(seasonId)).plan.locked, false);
+      await expect(p.getByRole("button", { name: "Confirm lock", exact: true })).toHaveCount(0);
+      await press(p.getByRole("button", { name: "Lock sheet", exact: true }));
+    }
     await press(p.getByRole("button", { name: "Confirm lock", exact: true }));
     await expect(p.getByRole("button", { name: "Reopen", exact: true })).toBeVisible();
     const locked = (await state(seasonId)).plan;
@@ -199,7 +308,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "Passed office, playbook, scouting, film, cut, deep link, lock/reopen and return at 360, 393 and 1366 CSS pixels. Screens:",
+    "Passed office, dock, illustrations, play selector, scrolling, scouting, film playback/pause/camera, cut, deep link, stale confirmation, lock/reopen and return at 360, 393 and 1366 CSS pixels. Screens:",
     directory,
   );
 } finally {

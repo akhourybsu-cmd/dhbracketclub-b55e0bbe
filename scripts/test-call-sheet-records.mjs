@@ -15,6 +15,7 @@ try {
     "092000_csf_worker",
     "094000_csf_scouting",
     "095000_csf_record_book",
+    "100000_csf_lock_revisions",
   ])
     await apply("20261203" + name + ".sql");
   const { seasonId } = await action("createSeason", { name: "Film Study" });

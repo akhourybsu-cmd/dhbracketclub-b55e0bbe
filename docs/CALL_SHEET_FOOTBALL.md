@@ -6,9 +6,9 @@ A club runs its own football league. Each coach owns a franchise, dresses a rost
 
 1. A club manager installs **Call Sheet Football** from the asset library and makes it visible. Open **Compete → DH Games → Call Sheet Football**. Direct links use `/call-sheet`.
 2. Open enrollment. Each coach creates a franchise or brings their existing club franchise into the new season. A commissioner can add a CPU. Review the schedule preview and absence policy before publishing.
-3. Open **Coach desk**. Each founding team has the same positional talent budget. Coaches can rename players, change legal assignments and edit their depth chart. In **Playbook**, duplicate a concept, adjust its routes, protection or coverage, then save. In **Call sheet**, set the opening script, practice allocation and prioritized situational rules.
-4. Lock the matchday sheet. A coach may reopen before the game is claimed. Once both sides are ready the worker plays their frozen matchup. Team readiness is independent of other unfinished fixtures.
-5. In **Film room**, step through a drive, watch the opposite camera or inspect a statistical credit. Personal cuts start private. Publishing a caption makes a cut available to club members after the week settles. Direct links include the club, season, fixture and snap.
+3. Open **Coach desk**. Each founding team has the same positional talent budget. Coaches can rename players, change legal assignments and edit their depth chart. In **Playbook**, browse the route cards, choose **Trace call** to see the assignments develop, then duplicate a concept to change its routes, protection or coverage. In **Call sheet**, set the opening script, practice allocation and prioritized situational rules.
+4. Review and lock the matchday sheet. If another device changes the roster, book or weekly plan before the lock reaches the server, review the updated sheet and confirm again. A coach may reopen before the game is claimed. Once both sides are ready the worker plays their frozen matchup. Team readiness is independent of other unfinished fixtures.
+5. In **Film room**, choose a week and matchup, scrub a snap, step through a drive, watch the opposite camera or inspect a statistical credit. Personal cuts start private. Publishing a caption makes a cut available to club members after the week settles. Direct links include the club, season, fixture and snap.
 6. When the week closes, open **Scouting**. Select the opponent and a three-week window, inspect the sample size, then follow a clip or apply an adjustment to an editable sheet. The league office has completed-week digests, season records and head-to-head series. Scores start hidden for each member and club.
 
 Private drills and exhibitions run locally against a reference team. Their film carries no league standing, injury, development or official statistical credit. A private seed can be reused to compare two installations under the same conditions.
@@ -42,6 +42,7 @@ Apply the release's ordered migrations once via the existing DH Supabase migrati
 | `20261203093000_csf_crests.sql` | Private normalized franchise artwork and scoped storage permissions |
 | `20261203094000_csf_scouting.sql` | Lightweight settled-week film for scouts and personal or club-shared cuts |
 | `20261203095000_csf_record_book.sql` | Season leaders, record-linked snaps and club franchise series |
+| `20261203100000_csf_lock_revisions.sql` | Verify that the three reviewed revisions still match when the coach locks a fixture |
 
 The database checks run in disposable local PostgreSQL instances. Identity fixtures, cron and notification transport are isolated. They do not enroll real clubs or write real member records.
 
@@ -49,7 +50,8 @@ The database checks run in disposable local PostgreSQL instances. Identity fixtu
 npm run typecheck
 npm run test:unit -- --maxWorkers=2 --testTimeout=30000
 node --import tsx scripts/test-call-sheet-db.mjs
-node --import tsx scripts/test-call-sheet-worker.mts
+node --import tsx scripts/test-call-sheet-worker.mts --postseason
+node scripts/test-call-sheet-lock-db.mjs
 node scripts/test-call-sheet-crests-db.mjs
 node scripts/test-call-sheet-records.mjs
 npm run build
@@ -57,11 +59,13 @@ npm run build
 
 With Vite running at `127.0.0.1:8187`, run `node --import tsx scripts/check-call-sheet-browser.mts`. Set `CSF_BROWSER=webkit` to exercise WebKit. The test uses two members, the production page and an isolated database with the official worker. It exercises the office, coaching, scouting, first-drive playback, cuts, reload links, and the exit to DH Games. Browser screenshots are written to a temporary directory printed in the output.
 
-The original clubhouse cover is a locally served WebP. Franchise and field visuals are drawn in vector geometry from versioned team designs and official film coordinates. Players can use readable play-by-play, keyboard controls, reduced motion and muted playback.
+The original clubhouse and sideline photographs are locally served WebPs. On phones, the four destinations stay within reach in the bottom dock. Franchise and field visuals are drawn in vector geometry from versioned team designs and official film coordinates. Players can use readable play-by-play, keyboard controls, reduced motion and muted playback.
 
 ## Release evidence
 
 The browser run exercised 360 × 740, 393 × 873 and 1366 × 850 CSS pixels in Chromium and WebKit, with light and dark themes and reduced motion. Each run opened week two, loaded the prior week's official film, saved a private cut, returned directly to snap three, confirmed the cut persisted on the second device, and locked and reopened the next week's sheet against the database. Testing exposed an initialization bug that could select kickoff before a bookmarked drive arrived. The screen now waits for the requested snap.
+
+The postseason regression runs four independently managed franchises through six doubleheaders and a championship with the official worker. It checks that a partially settled week stays open, then re-enrolls a franchise and compares the previous championship film and scorebooks with the archive.
 
 [Phone league office](media/call-sheet/phone-office.webp) · [Desktop film room](media/call-sheet/desktop-film.webp)
 

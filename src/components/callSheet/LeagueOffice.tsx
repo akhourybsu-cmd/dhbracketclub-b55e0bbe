@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowRight,
   BadgeCheck,
@@ -13,13 +13,13 @@ import {
   History,
   Landmark,
   Radio,
-  Shield,
+  LockKeyhole,
   Trophy,
   Users,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { Fixture, LeagueState, Team } from "@/lib/callSheet/api";
-import { FranchiseMark } from "./FranchiseMark";
+import { FranchiseMark, FranchiseHelmet } from "./FranchiseMark";
 import { FranchiseEditor } from "./FranchiseEditor";
 import { CrestUpload } from "./CrestArtwork";
 import "./league-office.css";
@@ -267,6 +267,133 @@ function FormatSheet({ state }: { state: LeagueState }) {
   );
 }
 
+function ProgramArt({ home, visitor, team }: { home?: Team; visitor?: Team; team?: Team }) {
+  if (home && visitor)
+    return (
+      <div
+        className="csf-program-art csf-program-duel"
+        role="img"
+        aria-label={visitor.city + " " + visitor.name + " at " + home.city + " " + home.name}
+      >
+        <span className="csf-program-kit csf-road-kit">
+          <FranchiseHelmet team={visitor} away />
+          <b>{visitor.abbr}</b>
+        </span>
+        <span className="csf-program-divider" aria-hidden="true">
+          @
+        </span>
+        <span className="csf-program-kit csf-home-kit">
+          <FranchiseHelmet team={home} faceLeft />
+          <b>{home.abbr}</b>
+        </span>
+      </div>
+    );
+  if (team)
+    return (
+      <div className="csf-program-art csf-program-solo" aria-hidden="true">
+        <FranchiseHelmet team={team} />
+      </div>
+    );
+  return (
+    <div className="csf-program-art csf-program-clipboard" aria-hidden="true">
+      <svg viewBox="0 0 122 108" focusable="false">
+        <g transform="rotate(-9 62 53)">
+          <rect x="23" y="12" width="81" height="85" rx="6" fill="#193329" stroke="#8d9b7f" strokeWidth="2" />
+          <path d="M29 18h68v72H29z" fill="#d6d4b5" />
+          <path d="M33 27h60m-60 15h60m-60 15h60m-60 15h60" stroke="#a7af96" strokeWidth="1" />
+          <path d="M49 10h28v7H49z" fill="#8d9879" stroke="#324337" strokeWidth="2" />
+          <g fill="none" stroke="#345743" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="40" cy="71" r="3" />
+            <circle cx="59" cy="72" r="3" />
+            <circle cx="82" cy="72" r="3" />
+            <path d="M40 64V48l13-10m-6 0 6-1-1 6m7 20V32m-4 6 4-7 4 7m19 25V51l-8-6" />
+          </g>
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+function SeasonRail({
+  state,
+  weeks,
+  week,
+  onWeek,
+}: {
+  state: LeagueState;
+  weeks: number[];
+  week: number;
+  onWeek: (value: number) => void;
+}) {
+  const current = state.season?.week || 0;
+  const index = weeks.indexOf(week);
+  const start = Math.max(0, Math.min(index - 2, weeks.length - 5));
+  const shown = weeks.slice(start, start + 5);
+  const enrollment = state.season?.status === "enrollment",
+    archived = state.season?.status === "archived";
+  const settled = archived ? weeks.length : weeks.filter((w) => w < current).length;
+  return (
+    <div className="csf-season-rail">
+      <div className="csf-season-ledger">
+        <span>{enrollment ? "Proposed schedule" : "Season progress"}</span>
+        <strong>
+          {enrollment ? weeks.length + " weeks" : settled + " / " + weeks.length + " weeks settled"}
+        </strong>
+      </div>
+      <div
+        className="csf-yard-meter"
+        role="meter"
+        aria-label="Settled weeks"
+        aria-valuenow={settled}
+        aria-valuemin={0}
+        aria-valuemax={weeks.length}
+      >
+        {weeks.map((w) => (
+          <i
+            key={w}
+            data-settled={archived || w < current}
+            data-live={!enrollment && !archived && w === current}
+          />
+        ))}
+      </div>
+      <div className="csf-week-keys" role="group" aria-label="Jump to week">
+        {shown.map((w) => {
+          const fixtures = state.fixtures.filter((f) => f.week === w);
+          const own = state.myTeamId,
+            game = own ? fixtures.find((f) => f.homeId === own || f.awayId === own) : undefined;
+          const rival = game
+            ? state.teams.find((t) => t.id === (game.homeId === own ? game.awayId : game.homeId))
+            : null;
+          const stage = fixtures[0]?.stage;
+          // Advance only from public schedule state. The rail never includes a result, seed or score.
+          const sub =
+            stage === "final" || stage === "decider"
+              ? "Title"
+              : stage === "semifinal"
+                ? "Semi"
+                : rival
+                  ? (game?.homeId === own ? "vs " : "@ ") + rival.abbr
+                  : own
+                    ? "Bye"
+                    : fixtures.length + " game" + (fixtures.length === 1 ? "" : "s");
+          return (
+            <button
+              key={w}
+              type="button"
+              aria-pressed={week === w}
+              aria-label={"Show week " + w}
+              onClick={() => onWeek(w)}
+            >
+              <span>WK {String(w).padStart(2, "0")}</span>
+              <b>{sub}</b>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function Schedule({
   state,
   hideScores,
@@ -279,6 +406,11 @@ function Schedule({
   const current = state.season?.week || 1;
   const scheduledWeeks = Array.from(new Set(state.fixtures.map((f) => f.week))).sort((a, b) => a - b);
   const [selection, setSelection] = useState<number | null>(null);
+  const [revealedPlayoffs, setRevealedPlayoffs] = useState<ReadonlySet<string>>(() => new Set());
+  useEffect(() => {
+    // Ending this hidden-score session also ends each matchup's one-off reveal.
+    if (!hideScores) setRevealedPlayoffs((previous) => (previous.size ? new Set<string>() : previous));
+  }, [hideScores]);
   const week = scheduledWeeks.includes(selection ?? current)
     ? (selection ?? current)
     : (scheduledWeeks[0] ?? 1);
@@ -315,71 +447,108 @@ function Schedule({
           </button>
         </div>
       </div>
-      {rows.map((f) => {
-        const home = teams.get(f.homeId),
-          away = teams.get(f.awayId);
-        if (!home || !away) return null;
-        const showScore = f.status === "final" && !hideScores && !f.forfeit;
-        const live =
-          f.status === "queued" &&
-          !!f.progress &&
-          (f.homeId === state.myTeamId || f.awayId === state.myTeamId);
-        const film =
-          live || (f.status === "final" && !f.forfeit && f.homeScore != null && f.awayScore != null);
-        const bookmark = state.bookmarks?.find((b) => b.fixtureId === f.id);
-        const stage =
-          f.status === "preview"
-            ? "Preview"
-            : f.status === "final"
-              ? f.forfeit
-                ? "Forfeit"
-                : "Final"
-              : f.status === "queued"
-                ? live
-                  ? "Live · Q" + f.progress?.quarter
-                  : "In the booth"
-                : week === current
-                  ? "Plan window"
-                  : "Scheduled";
-        return (
-          <article className="csf-fixture" key={f.id || [week, home.id, away.id].join("-")}>
-            <div className="csf-fixture-title">
-              <span>
-                {home.stadium}
-                {typeof f.wind === "number"
-                  ? " · " +
-                    (f.wind === 0
-                      ? "Calm"
-                      : Math.abs(f.wind) + " mph toward " + (f.wind > 0 ? "home" : "away") + " end")
-                  : ""}
-              </span>
-              <b>{stage}</b>
-            </div>
-            {([away, home] as const).map((t, i) => (
-              <div className="csf-side" key={t.id}>
-                <FranchiseMark team={t} size={33} />
+      <SeasonRail state={state} weeks={scheduledWeeks} week={week} onWeek={setSelection} />
+      <div className="csf-fixture-grid" key={week}>
+        {rows.map((f) => {
+          const participant =
+            !!state.myTeamId && (f.homeId === state.myTeamId || f.awayId === state.myTeamId);
+          if (hideScores && f.stage !== "regular" && !participant && !revealedPlayoffs.has(f.id))
+            return (
+              <article className="csf-fixture csf-playoff-cover" key={f.id}>
+                <LockKeyhole size={17} />
                 <div>
-                  <small>
-                    {i ? "Home" : "Away"}
-                    {t.cpu ? " · CPU" : ""}
-                  </small>
-                  <strong>{name(t)}</strong>
+                  <b>Playoff pairing covered</b>
+                  <small>Team names reveal who advanced.</small>
                 </div>
+                <button
+                  className="csf-secondary"
+                  onClick={() => setRevealedPlayoffs((old) => new Set([...old, f.id]))}
+                >
+                  Reveal matchup
+                </button>
+              </article>
+            );
+          const home = teams.get(f.homeId),
+            away = teams.get(f.awayId);
+          if (!home || !away) return null;
+          const showScore = f.status === "final" && !hideScores && !f.forfeit;
+          const live =
+            f.status === "queued" &&
+            !!f.progress &&
+            (f.homeId === state.myTeamId || f.awayId === state.myTeamId);
+          const film =
+            live || (f.status === "final" && !f.forfeit && f.homeScore != null && f.awayScore != null);
+          const bookmark = state.bookmarks?.find((b) => b.fixtureId === f.id);
+          const stage =
+            f.status === "preview"
+              ? "Preview"
+              : f.status === "final"
+                ? f.forfeit
+                  ? "Forfeit"
+                  : "Final"
+                : f.status === "queued"
+                  ? live
+                    ? "Live · Q" + f.progress?.quarter
+                    : "In the booth"
+                  : week === current
+                    ? "Plan window"
+                    : "Scheduled";
+          return (
+            <article
+              data-mine={!!state.myTeamId && (f.homeId === state.myTeamId || f.awayId === state.myTeamId)}
+              className="csf-fixture"
+              key={f.id || [week, home.id, away.id].join("-")}
+            >
+              <div className="csf-fixture-title">
                 <span>
-                  {showScore ? (i ? f.homeScore : f.awayScore) : week === current ? readiness(f, t, !!i) : ""}
+                  {home.stadium}
+                  {typeof f.wind === "number"
+                    ? " · " +
+                      (f.wind === 0
+                        ? "Calm"
+                        : Math.abs(f.wind) + " mph toward " + (f.wind > 0 ? "home" : "away") + " end")
+                    : ""}
                 </span>
+                <b data-live={live}>{stage}</b>
               </div>
-            ))}
-            {film && (
-              <button className="csf-text-button" onClick={() => onGame(f.id)}>
-                <Radio size={15} />
-                {bookmark?.sequence ? "Resume broadcast" : live ? "Watch live film" : "Watch broadcast"}
-                <ChevronRight size={14} />
-              </button>
-            )}
-          </article>
-        );
-      })}
+              {([away, home] as const).map((t, i) => (
+                <div className="csf-side" key={t.id}>
+                  <FranchiseMark team={t} size={33} />
+                  <div>
+                    <small>
+                      {i ? "Home" : "Away"}
+                      {t.cpu ? " · CPU" : ""}
+                    </small>
+                    <strong>{name(t)}</strong>
+                  </div>
+                  <span>
+                    {showScore
+                      ? i
+                        ? f.homeScore
+                        : f.awayScore
+                      : week === current
+                        ? readiness(f, t, !!i)
+                        : ""}
+                  </span>
+                </div>
+              ))}
+              {f.status === "final" && hideScores && (
+                <span className="csf-score-cover">
+                  <LockKeyhole size={12} />
+                  Scores hidden
+                </span>
+              )}
+              {film && (
+                <button className="csf-text-button" onClick={() => onGame(f.id)}>
+                  <Radio size={15} />
+                  {bookmark?.sequence ? "Resume broadcast" : live ? "Watch live film" : "Watch broadcast"}
+                  <ChevronRight size={14} />
+                </button>
+              )}
+            </article>
+          );
+        })}
+      </div>
       {byes.map((t) => (
         <div className="csf-bye" key={t.id}>
           <Flag size={15} />
@@ -676,6 +845,12 @@ export function LeagueOffice({
     };
   }
   const { title, description, next } = ticket();
+  const clubHighlight =
+    currentFinal?.stage === "regular" ? currentFinal : current.find((f) => f.stage === "regular");
+  const featured = season?.status === "active" ? (own ? game : clubHighlight) : undefined;
+  const home = teams.find((t) => t.id === featured?.homeId),
+    visitor = teams.find((t) => t.id === featured?.awayId);
+  const emblem = archived && !hideScores ? champion : own;
   const modalError = error && (
     <p className="csf-form-error" role="alert">
       {error}
@@ -698,9 +873,7 @@ export function LeagueOffice({
             </button>
           )}
         </div>
-        <div className="csf-ticket-stamp" aria-hidden="true">
-          {own ? <FranchiseMark team={own} size={74} /> : <Shield size={66} strokeWidth={1.2} />}
-        </div>
+        <ProgramArt home={home} visitor={visitor} team={emblem} />
       </section>
       {season && (
         <>
@@ -709,7 +882,7 @@ export function LeagueOffice({
               [
                 { key: "schedule", text: "Schedule", icon: CalendarDays },
                 { key: "standings", text: "Standings", icon: Trophy },
-                { key: "office", text: "League office", icon: Landmark },
+                { key: "office", text: manager ? "Manage league" : "Franchises", icon: Landmark },
               ] as const
             ).map(({ key, text, icon: Icon }) => (
               <button key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>

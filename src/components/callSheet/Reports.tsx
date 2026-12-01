@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { Fragment, lazy, Suspense, useId, useMemo, useState } from "react";
 import { ArrowUpRight, Play, SlidersHorizontal } from "lucide-react";
 import {
   clockLabel,
@@ -135,6 +135,8 @@ export function Scorebook({ game, onClip }: { game: FilmGame; onClip: (s: Public
   const [group, setGroup] = useState<keyof typeof countedStats | "all">("passing"),
     [who, setWho] = useState("team"),
     [selected, setSelected] = useState<{ stat: string; side: Side } | null>(null);
+  const evidenceId = useId();
+  const [showAll, setShowAll] = useState(false);
   const sides = ["away", "home"] as const;
   const players = new Map<string, string>();
   const byCredit = new Map<string, { total: number; snaps: PublicSnap[] }>();
@@ -291,44 +293,68 @@ export function Scorebook({ game, onClip }: { game: FilmGame; onClip: (s: Public
           </tr>
         </thead>
         <tbody>
-          {stats.map((stat) => (
-            <tr key={stat}>
-              <th scope="row">{statLabel(stat)}</th>
-              {sides.map((side) => {
-                const entry = byCredit.get(side + "/" + stat);
-                return (
-                  <td key={side}>
-                    {entry ? (
-                      <button
-                        className="csf-stat-cell"
-                        onClick={() => setSelected({ side, stat })}
-                        aria-label={`${game[side].name}, ${statLabel(stat)}, ${entry.total}, show snaps`}
-                      >
-                        {entry.total}
-                        <ArrowUpRight />
-                      </button>
-                    ) : (
-                      0
-                    )}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
+          {stats.map((stat) => {
+            const open = selected?.stat === stat;
+            const snaps = open ? (byCredit.get(selected.side + "/" + stat)?.snaps ?? []) : [];
+            return (
+              <Fragment key={stat}>
+                <tr>
+                  <th scope="row">{statLabel(stat)}</th>
+                  {sides.map((side) => {
+                    const entry = byCredit.get(side + "/" + stat);
+                    const active = open && selected.side === side;
+                    return (
+                      <td key={side}>
+                        {entry ? (
+                          <button
+                            className="csf-stat-cell"
+                            aria-expanded={active}
+                            aria-controls={active ? evidenceId : undefined}
+                            onClick={() => {
+                              setSelected(active ? null : { side, stat });
+                              setShowAll(false);
+                            }}
+                            aria-label={`${game[side].name}, ${statLabel(stat)}, ${entry.total}, show snaps`}
+                          >
+                            {entry.total}
+                            <ArrowUpRight />
+                          </button>
+                        ) : (
+                          0
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+                {open && (
+                  <tr className="csf-evidence-row">
+                    <td colSpan={3}>
+                      <section id={evidenceId} aria-label="Selected statistic film">
+                        <h3>
+                          {game[selected.side].abbreviation} · {statLabel(stat)}{" "}
+                          <small>
+                            {snaps.length} {snaps.length === 1 ? "snap" : "snaps"}
+                          </small>
+                        </h3>
+                        <div className="csf-control-row">
+                          {(showAll ? snaps : snaps.slice(0, 12)).map((s) => (
+                            <TimeButton key={s.id} snap={s} onClick={() => onClip(s)} />
+                          ))}
+                          {snaps.length > 12 && (
+                            <button onClick={() => setShowAll(!showAll)}>
+                              {showAll ? "Show fewer snaps" : `Show ${snaps.length - 12} more`}
+                            </button>
+                          )}
+                        </div>
+                      </section>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
         </tbody>
       </table>
-      {selected && (
-        <section className="csf-film-note" aria-label="Selected statistic film" aria-live="polite">
-          <h3>
-            {game[selected.side].abbreviation} · {statLabel(selected.stat)}
-          </h3>
-          <div className="csf-control-row">
-            {byCredit.get(selected.side + "/" + selected.stat)?.snaps.map((s) => (
-              <TimeButton key={s.id} snap={s} onClick={() => onClip(s)} />
-            ))}
-          </div>
-        </section>
-      )}
     </div>
   );
 }
