@@ -1,0 +1,31 @@
+// The worker can reduce its compact source stream without ball or player tracks.
+import type { SnapEvent, StatBook } from "./engineTypes.ts";
+type ScoredEvent = Pick<SnapEvent, "before" | "scoringSide" | "points" | "credits">;
+export function scorebook(events: readonly ScoredEvent[]): StatBook {
+  const book: StatBook = {
+    score: { home: 0, away: 0 },
+    quarters: [],
+    teams: { home: {}, away: {} },
+    players: {},
+  };
+  for (const event of events) {
+    const quarter = event.before.period - 1;
+    if (!Number.isInteger(quarter) || quarter < 0) throw new Error("Invalid scoring period");
+    while (book.quarters.length <= quarter) book.quarters.push({ home: 0, away: 0 });
+    if (event.points) {
+      if (!event.scoringSide || !Number.isInteger(event.points) || event.points < 0)
+        throw new Error("Invalid scoring credit");
+      book.score[event.scoringSide] += event.points;
+      book.quarters[quarter][event.scoringSide] += event.points;
+    }
+    for (const credit of event.credits) {
+      const team = book.teams[credit.side];
+      team[credit.stat] = (team[credit.stat] ?? 0) + credit.value;
+      if (credit.player !== null) {
+        const player = book.players[credit.player] ?? (book.players[credit.player] = {});
+        player[credit.stat] = (player[credit.stat] ?? 0) + credit.value;
+      }
+    }
+  }
+  return book;
+}

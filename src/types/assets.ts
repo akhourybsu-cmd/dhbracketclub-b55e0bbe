@@ -48,6 +48,7 @@ export interface InstalledAsset {
 /** Map from nav path → asset slug for filtering */
 export const NAV_ASSET_SLUGS: Record<string, string> = {
   '/showdown':        'dh-showdown',
+  '/call-sheet':      'call-sheet-football',
   '/deep-claim':      'deep-claim',
   '/dh-pocket?game=bellwake': 'bellwake',
   '/dh-pocket?game=chain-rattle': 'chain-rattle',

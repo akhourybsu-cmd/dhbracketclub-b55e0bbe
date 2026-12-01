@@ -88,6 +88,18 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
     primaryCta: { label: 'Open Draft Arena', route: '/drafts' },
   },
 
+  'call-sheet-football': {
+    featureKey: 'call-sheet-football', displayName: 'Call Sheet Football', shortDescription: 'Coach a franchise in your club’s football league.',
+    featureType: 'game', importance: 'standard', version: 1, iconKey: 'Trophy', tags: ['Sports', 'Strategy', 'Seasons'],
+    onboardingTitle: 'Take the headset', onboardingSummary: 'You call the game before kickoff.',
+    onboardingSteps: [
+      { title: 'Claim a franchise', body: 'Pick your colors and join the season in the league office.', iconKey: 'Users' },
+      { title: 'Lock your sheet', body: 'Set your opening script and practice focus. Kickoff follows when both coaches are ready.', iconKey: 'Check' },
+      { title: 'Go to the tape', body: 'Watch the snaps, check what worked, and prepare for next week.', iconKey: 'Trophy' },
+    ],
+    primaryCta: { label: 'Open league office', route: '/call-sheet' },
+  },
+
   'deep-claim': {
     featureKey: 'deep-claim',
     displayName: 'Deep Claim',

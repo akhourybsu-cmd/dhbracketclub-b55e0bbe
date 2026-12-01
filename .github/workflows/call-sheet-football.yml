@@ -1,0 +1,50 @@
+name: Call Sheet Football
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: &football_paths
+      - 'src/components/callSheet/**'
+      - 'src/lib/callSheet/**'
+      - 'src/pages/CallSheetPage.tsx'
+      - 'src/pages/callSheetPage.css'
+      - 'src/test/callSheet*'
+      - 'supabase/migrations/*_csf_*.sql'
+      - 'supabase/functions/_shared/call-sheet/**'
+      - 'supabase/functions/call-sheet-worker/**'
+      - 'supabase/functions/csf-crest/**'
+      - 'scripts/*call-sheet*'
+      - 'scripts/lib/call-sheet*'
+      - 'scripts/fixtures/call-sheet*'
+      - '.github/workflows/call-sheet-football.yml'
+  pull_request:
+    paths: *football_paths
+permissions:
+  contents: read
+jobs:
+  season:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Full season, worker recovery and private projections
+        run: |
+          node --import tsx scripts/test-call-sheet-db.mjs
+          node --import tsx scripts/test-call-sheet-worker.mts
+          node scripts/test-call-sheet-crests-db.mjs
+          node scripts/test-call-sheet-records.mjs
+      - run: npx playwright install --with-deps chromium
+      - name: Phone and desktop coaching flows
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 8187 --strictPort >/tmp/football-vite.log 2>&1 &
+          trap 'kill $!' EXIT
+          for attempt in {1..60}; do
+            if curl --fail --silent http://127.0.0.1:8187/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node --import tsx scripts/check-call-sheet-browser.mts

@@ -57,3 +57,11 @@ verify_jwt = false
 # arcade-run validates the member's bearer token with Supabase Auth before either database client is used.
 [functions.arcade-run]
 verify_jwt = false
+
+# Validates a single-use scheduler ticket or a trusted operator bearer internally.
+[functions.call-sheet-worker]
+verify_jwt = false
+
+# Verifies the signed-in member through Supabase Auth before accepting crest bytes.
+[functions.csf-crest]
+verify_jwt = false

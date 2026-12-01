@@ -1,0 +1,25 @@
+{
+  "source": "nflverse schedule and team weekly statistics, 2024 regular season",
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv",
+      "sha256": "3cafe6d1a2a154912a32119d5f7250436d84e481294869516879ec9b5263aa1e"
+    },
+    {
+      "url": "https://github.com/nflverse/nflverse-data/releases/download/stats_team/stats_team_week_2024.csv",
+      "sha256": "922b9ebdbb99b61b8ea628a9401abfb3083a0e946db63f40ee0a39bab17e8185"
+    }
+  ],
+  "games": 272,
+  "teamGames": 544,
+  "pointsPerTeamGame": 22.912,
+  "offensivePlaysPerTeamGame": 62.154,
+  "netYardsPerOffensivePlay": 5.429,
+  "completionPerAttempt": 0.6529,
+  "sackPerAttemptOrSack": 0.0687,
+  "carriesPerOffensivePlay": 0.4344,
+  "shutoutTeamGames": 2,
+  "oneScoreGames": 152,
+  "gamesWithMarginAtLeast28": 18,
+  "definitions": "Offensive plays = recorded carries + pass attempts + sacks. Net yards include signed sack yards lost. Scores include all phases. Ties are within one score. The reference includes mixed weather and actual professional rosters."
+}

@@ -1,0 +1,462 @@
+import type { GameState, SnapEvent, Outcome, Side } from "./engineTypes.ts";
+import type { GameInput, SnapDecision, Starter } from "./state.ts";
+import {
+  other,
+  pair,
+  stream,
+  integer,
+  direction,
+  kickoff,
+  setSeries,
+  completedDrive,
+  winCheck,
+  award,
+  add,
+  possession,
+  clamp,
+} from "./state.ts";
+export function flow(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDecision): boolean {
+  if (forced) return false;
+  const side = s.offense,
+    opp = other(side),
+    half = s.period % 2 === 0 || (s.period >= 5 && !input.postseason);
+  if (s.phase !== "try" && s.clock === 0 && !s.untimed) {
+    e.outcome = "periodEnd";
+    s.clockRunning = false;
+    if ((s.period === 4 && s.score.home !== s.score.away) || (s.period === 5 && !input.postseason)) {
+      s.phase = "final";
+      e.outcome = "gameEnd";
+      e.commentary = "Final whistle.";
+      return true;
+    }
+    s.period++;
+    s.clock = s.period >= 5 && !input.postseason ? 600 : 900;
+    if (s.period === 3 || (s.period >= 5 && s.period % 2 === 1)) {
+      s.timeouts = pair(s.period >= 5 && !input.postseason ? 2 : 3);
+      const newToss = s.period >= 5 && (s.period - 5) % 4 === 0;
+      if (newToss) s.overtimeReceiver = stream(s.hash, s.seq, 11)() < 0.5 ? "home" : "away";
+      const receiver =
+        s.period === 3
+          ? other(s.openingReceiver)
+          : newToss
+            ? s.overtimeReceiver!
+            : other(s.overtimeReceiver ?? s.openingReceiver);
+      kickoff(s, other(receiver));
+    }
+    s.direction = direction(s.offense, s.period);
+    e.commentary =
+      s.period === 3
+        ? "Halftime. The second-half receiving team takes the field."
+        : s.period === 5
+          ? "Regulation ends level. Overtime begins."
+          : "Teams change ends.";
+    return true;
+  }
+  if (half && !s.untimed && s.clock > 0 && s.clock <= 120 && !s.warnings.includes(s.period)) {
+    s.warnings.push(s.period);
+    s.clockRunning = false;
+    e.outcome = "twoMinute";
+    e.commentary = "Two-minute warning.";
+    return true;
+  }
+  if (s.phase === "snap" && s.clockRunning && !s.untimed) {
+    const margin = s.score[side] - s.score[opp];
+    const defensive = half && s.clock <= 105 && margin > 0 && s.period >= 4 && s.timeouts[opp] > 0;
+    const attacking = half && s.clock <= 41 && margin <= 0 && s.timeouts[side] > 0;
+    if (defensive || attacking) {
+      const who = defensive ? opp : side;
+      s.timeouts[who]--;
+      s.clockRunning = false;
+      e.outcome = "timeout";
+      e.commentary = input[who].name + " calls timeout.";
+      return true;
+    }
+    const hurry = half && margin <= 0 && s.clock <= 145;
+    const drain = hurry
+      ? integer(stream(s.hash, s.seq, 8), 6, 14)
+      : Math.round(40 - input[side].plan.tempo * 0.13 + stream(s.hash, s.seq, 8)() * 4);
+    if (half && !s.warnings.includes(s.period) && s.clock > 120 && s.clock - drain <= 120) {
+      s.clock = 120;
+      s.warnings.push(s.period);
+      s.clockRunning = false;
+      e.outcome = "twoMinute";
+      e.commentary = "Two-minute warning.";
+      return true;
+    }
+    if (s.clock <= drain) {
+      s.clock = 0;
+      s.clockRunning = false;
+      e.outcome = "periodEnd";
+      e.commentary = "The remaining seconds run off the clock.";
+      return true;
+    }
+    s.clock -= drain;
+  }
+  return false;
+}
+const stopped = new Set<Outcome>([
+  "incomplete",
+  "throwaway",
+  "spike",
+  "interception",
+  "fumble",
+  "punt",
+  "blockedKick",
+  "kickoff",
+  "onside",
+  "freeKick",
+  "fieldGoal",
+  "missedFieldGoal",
+  "extraPoint",
+  "twoPoint",
+]);
+const passing = new Set<Outcome>(["complete", "incomplete", "throwaway", "interception", "spike"]);
+export function adjudicate(
+  s: GameState,
+  e: SnapEvent,
+  call: SnapDecision,
+  of: Starter[],
+  df: Starter[],
+  input: GameInput,
+) {
+  const b = e.before,
+    side = b.offense,
+    opp = other(side),
+    x = e.participants;
+  const play = call.outcome;
+  e.outcome = play;
+  e.penalty = call.penalty ? { ...call.penalty } : null;
+  const start = s.yard,
+    goal = s.lineToGain,
+    previouslyRunning = s.clockRunning;
+  s.clock = Math.max(0, s.clock - (call.seconds ?? 6));
+  s.untimed = false;
+  const stopOutside =
+    call.outOfBounds && ((s.period === 2 && s.clock <= 120) || (s.period >= 4 && s.clock <= 300));
+  s.clockRunning = !stopped.has(play) && !stopOutside;
+  const idName = (p: string | undefined) => [...of, ...df].find((v) => v.id === p)?.name ?? "The runner";
+  const kick = of[0];
+  const ret = df[8];
+  const kicker = kick.id;
+  const returnYards = Math.max(0, Math.round(call.returnYards ?? 0));
+  const ground = Math.round(call.yards ?? 0);
+  const pen = e.penalty;
+  if (pen && pen.disposition !== "declined") {
+    e.outcome = "penalty";
+    if (pen.disposition === "accepted") {
+      const attacking = pen.against === side;
+      const requested = Math.abs(pen.yards);
+      const fromGoal = attacking ? start : 100 - start;
+      const enforced =
+        pen.name === "Pass interference"
+          ? Math.min(requested, 99 - start)
+          : requested > fromGoal / 2
+            ? Math.max(0, Math.floor(fromGoal / 2))
+            : requested;
+      s.yard = clamp(start + (attacking ? -enforced : enforced), 1, 99);
+      pen.yards = enforced;
+      if (
+        s.clock <= 60 &&
+        s.period % 2 === 0 &&
+        e.before.clock > 0 &&
+        previouslyRunning &&
+        attacking &&
+        ["False start", "Delay of game"].includes(pen.name)
+      ) {
+        if (s.timeouts[side]) {
+          s.timeouts[side]--;
+          e.evidence.push("Timeout avoids a ten-second runoff.");
+        } else {
+          s.clock = Math.max(0, s.clock - 10);
+          e.evidence.push("Ten-second runoff.");
+        }
+      }
+      add(e, pen.against, null, "penalties");
+      add(e, pen.against, null, "penaltyYards", enforced);
+      if (
+        !attacking &&
+        (s.yard >= goal || pen.name === "Defensive holding" || pen.name === "Pass interference")
+      )
+        setSeries(s, s.yard);
+      else s.toGo = goal - s.yard;
+    }
+    s.untimed = s.clock === 0 && (pen.disposition === "offsetting" || pen.against === opp);
+    s.clockRunning = false;
+    e.commentary =
+      pen.name +
+      ". " +
+      (pen.disposition === "offsetting"
+        ? "Offsetting fouls. Replay the down."
+        : pen.yards + " yards against " + input[pen.against].name + ".");
+    return;
+  }
+  function scoreTD(who: Side, kickReturn = false) {
+    award(e, s, who, 6);
+    s.offense = who;
+    s.direction = direction(who, s.period);
+    s.phase = "try";
+    const margin = s.score[who] - s.score[other(who)];
+    setSeries(s, s.period >= 4 && [-8, -5, -2, 1].includes(margin) ? 98 : 85);
+    // A defensive touchdown before the second overtime opportunity is decisive.
+    if (
+      s.period >= 5 &&
+      ((who !== side && !kickReturn) ||
+        (s.otPossessions[other(who)] > 0 && s.score[who] > s.score[other(who)]))
+    )
+      s.phase = "final";
+    if (s.period === 4 && s.clock === 0 && Math.abs(s.score.home - s.score.away) > 2) s.phase = "final";
+  }
+  function deadReturn(spot: number, who: Side, yards: number, player: string) {
+    e.returnYards = Math.min(yards, 100 - spot);
+    if (e.returnYards) add(e, who, player, "returnYards", e.returnYards);
+    if (spot + e.returnYards >= 100) {
+      const kickReturn = play === "kickoff" || play === "freeKick" || play === "onside";
+      if (kickReturn) completedDrive(s, who);
+      scoreTD(who, kickReturn);
+      add(e, who, player, "returnTD");
+    } else possession(s, who, spot + e.returnYards);
+  }
+  function scrimmageChange(dead: number, advance: number, player: string) {
+    e.turnover = true;
+    completedDrive(s, side);
+    e.participants.returner = player;
+    if (dead >= 100) {
+      possession(s, opp, 20);
+    } else deadReturn(100 - dead, opp, advance, player);
+    winCheck(s);
+  }
+  e.counted = true;
+  for (const player of of) add(e, side, player.id, "snaps");
+  for (const player of df) add(e, opp, player.id, "snaps");
+  if (play === "kickoff" || play === "freeKick" || play === "onside") {
+    e.participants = { kicker, returner: ret.id };
+    e.offenseConcept = play === "onside" ? "Declared onside" : "Free kick";
+    e.defenseConcept = "Return team";
+    e.yards = ground;
+    if (play === "onside" && call.made) {
+      possession(s, side, start + ground);
+      e.commentary = "Declared onside kick recovered by " + input[side].name + ".";
+    } else if (call.touchback) {
+      const spot = call.touchbackSpot ?? 35;
+      possession(s, opp, spot);
+      e.commentary = "Touchback. " + input[opp].name + " ball at the " + spot + ".";
+    } else {
+      deadReturn(clamp(100 - start - ground, 0, 99), opp, returnYards, ret.id);
+      e.commentary = idName(ret.id) + " returns the kick " + e.returnYards + " yards.";
+    }
+    if (play === "onside" && call.made && s.period >= 5) {
+      completedDrive(s, opp);
+      winCheck(s);
+    }
+    return;
+  }
+  if (play === "extraPoint" || play === "twoPoint") {
+    e.participants = play === "extraPoint" ? { kicker } : { qb: of[0].id, runner: of[10].id };
+    e.offenseConcept = play === "extraPoint" ? "Point after" : "Two-point try";
+    e.defenseConcept = "Goal line";
+    add(
+      e,
+      side,
+      play === "extraPoint" ? kicker : null,
+      play === "extraPoint" ? "extraPointsAttempted" : "twoPointAttempts",
+    );
+    if (call.made) {
+      award(e, s, side, play === "extraPoint" ? 1 : 2);
+      add(
+        e,
+        side,
+        play === "extraPoint" ? kicker : null,
+        play === "extraPoint" ? "extraPointsMade" : "twoPointMade",
+      );
+    }
+    e.commentary = play === "extraPoint" ? "Extra point " : "Two-point try ";
+    e.commentary += call.made ? "is good." : "is unsuccessful.";
+    if (call.defensiveTryReturn) {
+      award(e, s, opp, 2);
+      e.participants.returner = ret.id;
+      add(e, opp, ret.id, "defensiveConversions");
+      e.commentary += " The defense returns the ball for two points.";
+    }
+    kickoff(s, side);
+    winCheck(s);
+    return;
+  }
+  if (play === "punt" || play === "fieldGoal" || play === "missedFieldGoal" || play === "blockedKick") {
+    completedDrive(s, side);
+    e.participants = { kicker, returner: ret.id };
+    e.offenseConcept = play === "punt" ? "Punt" : "Field goal";
+    e.defenseConcept = "Kick pressure";
+    if (play === "fieldGoal" || play === "missedFieldGoal") {
+      const length = 117 - start;
+      add(e, side, kicker, "fieldGoalsAttempted");
+      if (play === "fieldGoal") {
+        award(e, s, side, 3);
+        add(e, side, kicker, "fieldGoalsMade");
+        kickoff(s, side);
+      } else possession(s, opp, Math.max(20, 107 - start));
+      e.commentary =
+        idName(kicker) +
+        " from " +
+        length +
+        " yards. " +
+        (play === "fieldGoal" ? "The kick is good." : "The kick misses.");
+    } else if (play === "punt") {
+      e.yards = Math.min(ground, 100 - start);
+      add(e, side, kicker, "punts");
+      add(e, side, kicker, "puntYards", e.yards);
+      if (call.touchback || start + ground >= 100) possession(s, opp, 20);
+      else deadReturn(100 - start - ground, opp, returnYards, ret.id);
+      e.commentary =
+        idName(kicker) +
+        " punts " +
+        e.yards +
+        " yards. " +
+        (call.touchback
+          ? "Touchback."
+          : call.fielding === "fair catch"
+            ? "Fair catch."
+            : call.fielding === "downed"
+              ? "Downed by the coverage unit."
+              : e.returnYards + " on the return.");
+    } else {
+      e.yards = ground;
+      add(e, side, kicker, call.kicked === "punt" ? "punts" : "fieldGoalsAttempted");
+      add(e, opp, df[2].id, "blockedKicks");
+      e.participants.recoverer = ret.id;
+      deadReturn(clamp(100 - start - ground, 0, 100), opp, returnYards, ret.id);
+      e.commentary = "Kick blocked. " + idName(ret.id) + " recovers.";
+    }
+    winCheck(s);
+    return;
+  }
+  s.snaps[side]++;
+  add(e, side, null, "plays");
+  const net = clamp(ground, -start, 100 - start);
+  const dead = start + net;
+  e.yards = net;
+  e.airYards = call.airYards ?? 0;
+  const basis = play === "fumble" ? (call.basis ?? "run") : play;
+  const completed = basis === "complete",
+    groundPlay = basis === "run" || basis === "scramble" || basis === "kneel";
+  if (play === "fumble" && (basis === "sack" || basis === "scramble")) x.runner = x.qb;
+  if (play === "fumble" && completed) x.runner = x.target;
+  if (passing.has(basis) || basis === "sack" || basis === "scramble") {
+    s.dropbacks[side]++;
+    add(e, side, x.qb, "dropbacks");
+  }
+  if (e.pressureTime !== null) add(e, opp, x.rusher, "pressures");
+  if (basis === "sack" || x.hitter) add(e, opp, x.hitter ?? x.rusher, "qbHits");
+  if (play === "incomplete" && x.deflector) add(e, opp, x.deflector, "passBreakups");
+  if (play === "fumble") add(e, opp, basis === "sack" ? x.rusher : x.tackler, "forcedFumbles");
+  if (passing.has(basis)) {
+    add(e, side, x.qb, "passAttempts");
+    if (completed || basis === "incomplete" || basis === "interception") {
+      add(e, side, x.target, "targets");
+      add(e, side, x.target, "airYards", e.airYards);
+    }
+    if (completed) {
+      e.airYards = Math.min(net, e.airYards);
+      e.yac = net - e.airYards;
+      add(e, side, x.qb, "completions");
+      add(e, side, x.qb, "passYards", net);
+      add(e, side, x.target, "receptions");
+      add(e, side, x.target, "receivingYards", net);
+      add(e, side, x.target, "yac", e.yac);
+    }
+  } else if (basis === "sack") {
+    add(e, side, x.qb, "sacksTaken");
+    add(e, side, x.qb, "sackYards", -net);
+    add(e, opp, x.rusher, "sacks");
+  } else if (groundPlay) {
+    if (play === "kneel" || play === "scramble") x.runner = x.qb;
+    add(e, side, x.runner, "rushAttempts");
+    add(e, side, x.runner, "rushYards", net);
+    if (basis === "scramble") s.scrambles[side]++;
+  }
+  if (b.down >= 3) add(e, side, null, b.down === 3 ? "thirdDownAttempts" : "fourthDownAttempts");
+  if (play === "interception" || (play === "fumble" && call.lost)) {
+    const player = x.interceptor ?? df[7].id;
+    if (play === "interception") {
+      x.interceptor = player;
+      add(e, side, x.qb, "interceptionsThrown");
+      add(e, opp, player, "interceptions");
+    } else {
+      x.recoverer = player;
+      add(e, opp, player, "fumbleRecoveries");
+      add(e, side, x.runner, "fumbles");
+      add(e, side, x.runner, "fumblesLost");
+    }
+    scrimmageChange(dead, returnYards, player);
+    e.commentary =
+      idName(player) +
+      (play === "interception" ? " intercepts" : " recovers the fumble") +
+      " and returns it " +
+      e.returnYards +
+      " yards.";
+    return;
+  }
+  if (play === "fumble") {
+    add(e, side, x.runner, "fumbles");
+    x.recoverer = x.runner;
+    add(e, side, x.recoverer, "fumbleRecoveries");
+  }
+  if ((groundPlay || completed || basis === "sack") && dead > 0 && dead < 100 && !call.outOfBounds) {
+    const tackler = basis === "sack" ? x.rusher : x.tackler;
+    add(e, opp, tackler, "tackles");
+    if (net < 0 && basis !== "kneel") add(e, opp, tackler, "tacklesForLoss");
+    if (x.assist) add(e, opp, x.assist, "assists");
+  }
+  if (dead >= goal) {
+    add(e, side, null, "firstDowns");
+    if (b.down >= 3) add(e, side, null, b.down === 3 ? "thirdDownConversions" : "fourthDownConversions");
+  }
+  if (Math.max(start, dead) >= 80 && s.redZoneDrive !== s.drive) {
+    add(e, side, null, "redZoneTrips");
+    s.redZoneDrive = s.drive;
+  }
+  if (dead >= 100) {
+    completedDrive(s, side);
+    scoreTD(side);
+    if (completed) {
+      add(e, side, x.qb, "passingTD");
+      add(e, side, x.target, "receivingTD");
+    } else add(e, side, x.runner, "rushingTD");
+  } else if (dead <= 0) {
+    completedDrive(s, side);
+    award(e, s, opp, 2);
+    add(e, opp, x.tackler, "safeties");
+    kickoff(s, side, true);
+    if (s.period >= 5) s.phase = "final";
+  } else if (dead >= goal) setSeries(s, dead);
+  else if (s.down === 4) {
+    completedDrive(s, side);
+    possession(s, opp, 100 - dead);
+    e.turnover = true;
+    winCheck(s);
+  } else {
+    s.down++;
+    s.yard = dead;
+    s.toGo = goal - dead;
+  }
+  if (completed) e.commentary = idName(x.qb) + " finds " + idName(x.target) + " for " + net + " yards.";
+  else if (passing.has(play))
+    e.commentary =
+      play === "throwaway"
+        ? "The quarterback throws it away."
+        : play === "spike"
+          ? "The quarterback spikes the ball."
+          : "The pass falls incomplete.";
+  else if (play === "sack")
+    e.commentary = idName(x.rusher) + " sacks " + idName(x.qb) + " for a loss of " + -net + ".";
+  else
+    e.commentary =
+      idName(x.runner) +
+      (play === "kneel" ? " kneels" : play === "scramble" ? " scrambles" : " carries") +
+      " for " +
+      net +
+      " yards.";
+  if (e.points) e.commentary += e.points === 6 ? " Touchdown, " + input[side].name + "!" : " Safety.";
+  else if (e.turnover) e.commentary += " Turnover on downs.";
+  if (call.outOfBounds) e.commentary += " Out of bounds.";
+  if (pen?.disposition === "declined") e.commentary += " " + pen.name + " declined.";
+}

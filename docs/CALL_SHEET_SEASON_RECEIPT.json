@@ -1,0 +1,131 @@
+{
+  "environment": "Local PGlite + production worker + synthetic club members",
+  "rulesVersion": 1,
+  "games": 6,
+  "headlessFirstGameMs": 50,
+  "plays": 1016,
+  "filmBytes": 8163190,
+  "gzippedFilmBytes": 787429,
+  "elapsedSeconds": 10,
+  "firstGame": {
+    "fixture": "36912d3f-e9e1-4ff0-877d-d034fed0c4c4",
+    "score": {
+      "away": 24,
+      "home": 25
+    },
+    "plays": 164,
+    "chunks": 21,
+    "weekOpened": 2
+  },
+  "coachingReceipt": {
+    "scoutedFixture": "36912d3f-e9e1-4ff0-877d-d034fed0c4c4",
+    "priorWeek": 1,
+    "opponentFiveRushers": 9,
+    "dropbacks": 32,
+    "exampleSequence": 16,
+    "edit": "Harbor scan out",
+    "protection": 6,
+    "weekTwoFixture": "486111d7-2112-41d5-9670-60201e837c4a",
+    "weekTwoScore": {
+      "away": 26,
+      "home": 16
+    },
+    "sequence": 3,
+    "drive": 1,
+    "clock": 900,
+    "quarter": 1,
+    "observed": "Isaiah Hale finds Emil Miller for 16 yards.",
+    "actors": {
+      "qb": "5fd0ca4b-efae-43af-b3f9-283d7a9abe61-0",
+      "cover": "af68c491-a8b2-4722-ac8b-28f26f89ea6a-41",
+      "assist": "af68c491-a8b2-4722-ac8b-28f26f89ea6a-44",
+      "runner": "5fd0ca4b-efae-43af-b3f9-283d7a9abe61-3",
+      "rusher": "af68c491-a8b2-4722-ac8b-28f26f89ea6a-26",
+      "target": "5fd0ca4b-efae-43af-b3f9-283d7a9abe61-8",
+      "tackler": "af68c491-a8b2-4722-ac8b-28f26f89ea6a-41"
+    },
+    "rushers": 5,
+    "protectors": 6,
+    "callSource": "opening script",
+    "recordedActors": 22,
+    "officialCredits": [
+      {
+        "side": "away",
+        "stat": "passAttempts",
+        "value": 1,
+        "player": "5fd0ca4b-efae-43af-b3f9-283d7a9abe61-0"
+      },
+      {
+        "side": "away",
+        "stat": "passYards",
+        "value": 16,
+        "player": "5fd0ca4b-efae-43af-b3f9-283d7a9abe61-0"
+      },
+      {
+        "side": "away",
+        "stat": "receivingYards",
+        "value": 16,
+        "player": "5fd0ca4b-efae-43af-b3f9-283d7a9abe61-8"
+      }
+    ],
+    "timesCalled": 15,
+    "homePacket": true,
+    "awayPacket": true,
+    "nextWeek": 3
+  },
+  "championship": {
+    "status": "archived",
+    "week": 6,
+    "champion": "Harbor"
+  },
+  "schedule": [
+    {
+      "week": 1,
+      "stage": "regular",
+      "home": "Harbor",
+      "away": "Peak",
+      "home_score": 25,
+      "away_score": 24
+    },
+    {
+      "week": 2,
+      "stage": "regular",
+      "home": "Peak",
+      "away": "Harbor",
+      "home_score": 16,
+      "away_score": 26
+    },
+    {
+      "week": 3,
+      "stage": "regular",
+      "home": "Harbor",
+      "away": "Peak",
+      "home_score": 34,
+      "away_score": 28
+    },
+    {
+      "week": 4,
+      "stage": "regular",
+      "home": "Peak",
+      "away": "Harbor",
+      "home_score": 10,
+      "away_score": 32
+    },
+    {
+      "week": 5,
+      "stage": "regular",
+      "home": "Harbor",
+      "away": "Peak",
+      "home_score": 29,
+      "away_score": 26
+    },
+    {
+      "week": 6,
+      "stage": "regular",
+      "home": "Peak",
+      "away": "Harbor",
+      "home_score": 7,
+      "away_score": 17
+    }
+  ]
+}

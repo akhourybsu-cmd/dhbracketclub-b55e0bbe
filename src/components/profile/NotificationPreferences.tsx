@@ -54,6 +54,7 @@ const GROUPS: PrefGroup[] = [
       { key: 'lockbox', label: 'Lockbox', description: 'Lock created, cracked, and daily reminders', icon: Lock },
       { key: 'nexus', label: 'Nexus Defense', description: 'Operation phases and rewards', icon: Shield },
       { key: 'runedelve', label: 'Rune Delve', description: 'Daily challenge and mastery unlocks', icon: Swords },
+      { key: 'call_sheet', label: 'Call Sheet Football', description: 'Plan reminders, playoff matchups and weekly coaching reports', icon: Trophy },
       { key: 'deep_claim', label: 'Deep Claim', description: 'Batched crew returns, completed work and club projects', icon: Pickaxe },
       { key: 'narrative', label: 'Narrative RPG', description: 'Invites, scenes, and approvals', icon: Drama },
     ],

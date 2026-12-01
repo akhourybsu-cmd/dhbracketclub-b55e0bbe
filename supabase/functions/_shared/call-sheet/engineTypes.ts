@@ -1,0 +1,129 @@
+// Coordinates use a 100 × 53.3 yard field. Yard/lineToGain in a board state
+// are relative to its offense; film points use fixed stadium coordinates.
+export type Side = "home" | "away";
+export type Pair = Record<Side, number>;
+export type Phase = "kickoff" | "snap" | "try" | "freeKick" | "final";
+export interface BoardState {
+  period: number;
+  clock: number;
+  offense: Side;
+  yard: number;
+  lineToGain: number;
+  down: number;
+  toGo: number;
+  direction: 1 | -1;
+  score: Pair;
+  timeouts: Pair;
+  phase: Phase;
+  drive: number;
+  /** Lateral hash mark, projected into fixed world coordinates by film. */
+  ballHash?: -1 | 0 | 1;
+}
+export interface GameState extends BoardState {
+  seq: number;
+  overtimeReceiver?: Side;
+  redZoneDrive?: number;
+  openingReceiver: Side;
+  otPossessions: Pair;
+  clockRunning: boolean;
+  warnings: number[];
+  scriptCursor: Pair;
+  dropbacks: Pair;
+  scrambles: Pair;
+  lastFamilies: Record<Side, string[]>;
+  injuries: Record<string, number>;
+  snaps: Pair;
+  untimed: boolean;
+  hash: number;
+}
+export type Outcome =
+  | "run"
+  | "scramble"
+  | "complete"
+  | "incomplete"
+  | "throwaway"
+  | "sack"
+  | "interception"
+  | "fumble"
+  | "punt"
+  | "fieldGoal"
+  | "missedFieldGoal"
+  | "blockedKick"
+  | "kickoff"
+  | "onside"
+  | "freeKick"
+  | "extraPoint"
+  | "twoPoint"
+  | "penalty"
+  | "kneel"
+  | "spike"
+  | "timeout"
+  | "twoMinute"
+  | "periodEnd"
+  | "gameEnd";
+export type Point = [time: number, x: number, y: number];
+export interface FilmActor {
+  id: string;
+  side: Side;
+  number: number;
+  position: string;
+  /** Assignment visible on the recorded snap, including the actual rush or coverage. */
+  role: string;
+  path: Point[];
+}
+export interface BallTrack {
+  path: Point[];
+  carrier: string | null;
+  control?: { t: number; holder: string | null; kind: "snap" | "held" | "flight" | "loose" | "dead" }[];
+}
+export interface Credit {
+  side: Side;
+  player: string | null;
+  stat: string;
+  value: number;
+}
+export interface SnapEvent {
+  version: 1;
+  gameId: string;
+  id: string;
+  seq: number;
+  driveId: number;
+  before: BoardState;
+  after: BoardState;
+  outcome: Outcome;
+  yards: number;
+  airYards: number;
+  yac: number;
+  returnYards: number;
+  points: number;
+  scoringSide: Side | null;
+  turnover: boolean;
+  penalty: {
+    name: string;
+    against: Side;
+    disposition: "accepted" | "declined" | "offsetting";
+    yards: number;
+  } | null;
+  counted: boolean;
+  offenseConcept: string;
+  defenseConcept: string;
+  situation: string;
+  rushers: number;
+  protectors: number;
+  pressureTime: number | null;
+  evidence: string[];
+  commentary: string;
+  participants: Record<string, string>;
+  credits: Credit[];
+  actors: FilmActor[];
+  ball: BallTrack;
+  /** Resolve in the worker into two owner-only records before storing public film. */
+  privateTrace: Record<Side, { callId: string; label: string; reason: string } | null>;
+}
+export type PublicSnap = Omit<SnapEvent, "privateTrace">;
+export interface StatBook {
+  teams: Record<Side, Record<string, number>>;
+  players: Record<string, Record<string, number>>;
+  quarters: Pair[];
+  score: Pair;
+}

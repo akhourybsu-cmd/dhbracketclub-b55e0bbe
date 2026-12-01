@@ -9,15 +9,15 @@ export interface NotificationPreferences {
   mentions: boolean; lockbox: boolean; portfolio_wars: boolean; pickem: boolean;
   rankings: boolean; posts: boolean; lore: boolean; celebrations: boolean;
   narrative: boolean; brackets: boolean; nexus: boolean; runedelve: boolean;
-  deep_claim: boolean; system: boolean;
+  deep_claim: boolean; call_sheet: boolean; system: boolean;
 }
 export const NOTIFICATION_DEFAULTS: NotificationPreferences = {
   chat_messages: true, polls: true, events: true, drafts: true, mentions: true,
   lockbox: true, portfolio_wars: true, pickem: true, rankings: true, posts: true,
   lore: true, celebrations: true, narrative: true, brackets: true, nexus: true,
-  runedelve: true, deep_claim: true, system: true,
+  runedelve: true, deep_claim: true, call_sheet: true, system: true,
 };
-const columns = Object.keys(NOTIFICATION_DEFAULTS).join(',');
+const fields = Object.keys(NOTIFICATION_DEFAULTS) as (keyof NotificationPreferences)[];
 const message = (error: unknown) => error instanceof Error ? error.message : 'Notification preferences could not sync.';
 
 /** Existing global preferences, shared by Profile and game settings. */
@@ -32,11 +32,15 @@ export function useNotificationPreferences() {
   const query = useQuery({
     queryKey: key, enabled: !!uid && !saving, staleTime: 30_000, retry: 1,
     queryFn: async (): Promise<NotificationPreferences> => {
-      const result = await withTimeout(supabase.from('notification_preferences').select(columns)
+      const result = await withTimeout(supabase.from('notification_preferences').select('*')
         .eq('user_id', uid!).maybeSingle(), QUERY_TIMEOUT_MS, 'Notification preferences');
       if (result.error) throw new Error(result.error.message || 'Notification preferences could not load.');
       const stored = result.data as Partial<NotificationPreferences> | null;
-      return { ...NOTIFICATION_DEFAULTS, ...stored };
+      const preferences = { ...NOTIFICATION_DEFAULTS };
+      for (const field of fields) {
+        if (typeof stored?.[field] === 'boolean') preferences[field] = stored[field];
+      }
+      return preferences;
     },
   });
   const mutation = useMutation({

@@ -65,6 +65,7 @@ const EventsPage = lazyWithRetry(() => import("./pages/EventsPage"));
 const EventDetailPage = lazyWithRetry(() => import("./pages/EventDetailPage"));
 const DHGamesPage = lazyWithRetry(() => import("./pages/DHGamesPage"));
 const CompetePage = lazyWithRetry(() => import("./pages/CompetePage"));
+const CallSheetPage = lazyWithRetry(() => import("./pages/CallSheetPage"));
 const DeepClaimPage = lazyWithRetry(() => import("./pages/DeepClaimPage"));
 const RiftwatchPracticePage = lazyWithRetry(() => import("./pages/RiftwatchPracticePage"));
 const DHPocketPage = lazyWithRetry(() => import("./pages/DHPocketPage"));
@@ -271,6 +272,7 @@ function AnimatedRoutes() {
         {/* Compete hub */}
         <Route path="/dh-games" element={<ProtectedPage><DHGamesPage /></ProtectedPage>} />
         <Route path="/compete" element={<ProtectedPage><CompetePage /></ProtectedPage>} />
+        <Route path="/call-sheet" element={<ProtectedPage assetSlug="call-sheet-football"><CallSheetPage /></ProtectedPage>} />
         <Route path="/deep-claim" element={<ProtectedPage assetSlug="deep-claim"><DeepClaimPage /></ProtectedPage>} />
         <Route path="/riftwatch" element={<RiftwatchEntry />} />
         <Route path="/riftwatch/practice" element={

@@ -1,0 +1,357 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { FilmRoom } from "@/components/callSheet/FilmRoom";
+import { Reports } from "@/components/callSheet/Reports";
+import {
+  downLabel,
+  highlights,
+  scoutCuts,
+  scoutTeam,
+  stadiumX,
+  successful,
+  trackAt,
+} from "@/components/callSheet/filmData";
+import type { BoardState, FilmGame, PublicSnap } from "@/components/callSheet/filmData";
+import { estimate, evaluateHoldout, fitCalibration, playValue } from "@/components/callSheet/calibration";
+afterEach(cleanup);
+const start: BoardState = {
+  period: 1,
+  clock: 900,
+  offense: "home",
+  yard: 37,
+  lineToGain: 42,
+  down: 3,
+  toGo: 5,
+  direction: 1,
+  score: { home: 0, away: 0 },
+  timeouts: { home: 3, away: 3 },
+  phase: "snap",
+  drive: 1,
+};
+function snap(seq: number, patch: Partial<PublicSnap> = {}): PublicSnap {
+  return {
+    version: 1,
+    gameId: "first",
+    id: "first:" + seq,
+    seq,
+    driveId: seq,
+    before: { ...start },
+    after: { ...start },
+    outcome: "complete",
+    points: 0,
+    scoringSide: null,
+    turnover: false,
+    penalty: null,
+    counted: true,
+    yards: 8,
+    airYards: 6,
+    yac: 2,
+    returnYards: 0,
+    offenseConcept: "mesh",
+    defenseConcept: "pressure",
+    situation: "thirdMedium",
+    rushers: 5,
+    protectors: 6,
+    pressureTime: 2.3,
+    evidence: ["The back picked up the extra rusher."],
+    commentary: `Recorded completion ${seq}`,
+    participants: { qb: "qb" },
+    credits: [{ side: "home", player: "qb", stat: "passAttempts", value: 1 }],
+    actors: [
+      {
+        id: "qb",
+        side: "home",
+        number: 12,
+        position: "QB",
+        role: "pass",
+        path: [
+          [0, 35, 20],
+          [1, 37, 20],
+        ],
+      },
+    ],
+    ball: {
+      path: [
+        [0, 37, 22],
+        [1, 45, 30],
+      ],
+      carrier: null,
+    },
+    ...patch,
+  };
+}
+function fixture(id: string, week: number, count = 10, final = true): FilmGame {
+  const events = Array.from({ length: count }, (_, i) =>
+    snap(i + 1, {
+      id: id + ":" + (i + 1),
+      gameId: id,
+      rushers: i === 0 ? 4 : 5,
+    }),
+  );
+  if (final)
+    events.push(
+      snap(count + 1, {
+        id: id + ":final",
+        gameId: id,
+        actors: [],
+        outcome: "gameEnd",
+        counted: false,
+        credits: [],
+        after: { ...start, phase: "final", score: { home: 7, away: 0 } },
+      }),
+    );
+  return {
+    id,
+    week,
+    home: {
+      id: "burn",
+      name: "Burnside",
+      abbreviation: "BRN",
+      color: "#984522",
+    },
+    away: {
+      id: "arches",
+      name: "The Arches",
+      abbreviation: "ARC",
+      color: "#204679",
+    },
+    events,
+  };
+}
+describe("field coordinates and tape", () => {
+  it("honors absolute yard coordinates and reproduces recorded anchor positions in either direction", () => {
+    expect(stadiumX(start, 36)).toBe(36);
+    expect(stadiumX({ ...start, direction: -1 }, 36)).toBe(64);
+    expect(
+      trackAt(
+        [
+          [0, 5, 10],
+          [0.5, 15, 12],
+          [1, 8, 20],
+        ],
+        0.25,
+      ),
+    ).toEqual([10, 11]);
+    expect(
+      trackAt(
+        [
+          [0.3, 14, 20],
+          [0.6, 15, 21],
+        ],
+        0,
+      ),
+    ).toEqual([14, 20]);
+    expect(trackAt([], 1)).toBeNull();
+    expect(downLabel({ ...start, yard: 96, lineToGain: 100 })).toBe("3rd & goal");
+  });
+  it("excludes overturned plays and limits repeated cuts from one drive", () => {
+    const some = [1, 2, 3, 4].map((i) => snap(i, { driveId: 1, turnover: true }));
+    some.push(snap(5, { driveId: 2, counted: false, turnover: true }));
+    expect(highlights(some).map((p) => p.seq)).toEqual([1, 2, 3]);
+    expect(successful(snap(1, { turnover: true }))).toBe(false);
+    expect(successful(snap(2, { outcome: "kneel" }))).toBeNull();
+  });
+  it("derives percentages only from already published matching game tape", () => {
+    const own = fixture("first", 2),
+      future = fixture("next", 4, 30),
+      pending = fixture("unfinished", 1, 40, false),
+      league = fixture("league", 2);
+    league.away = { ...league.away, id: "other" };
+    const r = scoutTeam([own, future, pending, league], "arches", 2, scoutCuts[0]);
+    expect(r.observed.length).toBe(10);
+    expect(r.hits.length).toBe(9);
+    expect(r.misses[0].snap.seq).toBe(1);
+    expect(r.baseN).toBe(10);
+    expect(r.delta).toBe(0);
+    expect(scoutTeam([fixture("small", 1, 5)], "arches", 3, scoutCuts[0]).delta).toBeNull();
+  });
+});
+describe("coach playback", () => {
+  it("switches camera on the same snap and returns a saved identifier", () => {
+    const save = vi.fn();
+    render(<FilmRoom game={fixture("test", 1)} initialSequence={2} spoilerSafe onSaveClip={save} />);
+    fireEvent.click(screen.getByRole("button", { name: "Camera" }));
+    expect(screen.getByRole("img", { name: /All-22 field/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save clip" }));
+    expect(save).toHaveBeenCalledWith(2);
+    fireEvent.click(screen.getByRole("button", { name: "Play by play" }));
+    expect(screen.queryByText("Recorded completion 8")).toBeNull();
+    expect(screen.getByText("At the line")).toBeInTheDocument();
+  });
+  it("opens scoring cells to their authoritative plays", () => {
+    render(<FilmRoom game={fixture("first", 2)} />);
+    fireEvent.click(screen.getByRole("button", { name: "Scorebook" }));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /Burnside, Pass attempts, 10, show snaps/i,
+      }),
+    );
+    expect(
+      within(screen.getByRole("region", { name: "Selected statistic film" })).getAllByRole("button", {
+        name: /Watch snap/,
+      }),
+    ).toHaveLength(10);
+  });
+  it("opens a counterexample by the same fixture and sequence as its source", () => {
+    const open = vi.fn();
+    render(
+      <Reports
+        games={[fixture("first", 1)]}
+        mode="scout"
+        teamId="arches"
+        throughWeek={1}
+        onOpenClip={open}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Counterexample/ }));
+    expect(open).toHaveBeenCalledWith("first", 1);
+  });
+});
+describe("calibration and perspective", () => {
+  it("withholds unsupported cells, scores turnovers from the snap offense, and evaluates independent holdouts", () => {
+    const games = [fixture("train-a", 1), fixture("train-b", 2)].map((g) => g.events);
+    const model = fitCalibration(games, 2);
+    expect(estimate(start, model, "wp")?.mean).toBe(1);
+    expect(estimate({ ...start, yard: 92 }, model, "wp")).toBeNull();
+    const final = snap(23, {
+      after: {
+        ...start,
+        offense: "away",
+        phase: "final",
+        score: { home: 7, away: 0 },
+      },
+    });
+    expect(playValue(final, model).wpa).toBe(0);
+    const stats = evaluateHoldout([fixture("holdout", 20).events], model);
+    expect(stats.all.brier).toBe(0);
+    expect(stats.all.wpCoverage).toBe(1);
+  });
+});
+
+describe("film controls and scorer reconciliation", () => {
+  it("supports paused, keyboard-operable scrubbing and owner-only called-route overlays", () => {
+    const game = fixture("play", 1);
+    game.starterVersion = 1;
+    render(
+      <FilmRoom
+        game={game}
+        ownerTeamId="burn"
+        overlay={[
+          {
+            seq: 1,
+            trace: {
+              callId: "quick-outs",
+              label: "My out package",
+              reason: "Third and medium",
+            },
+          },
+        ]}
+      />,
+    );
+    fireEvent.click(screen.getByText("Viewing controls"));
+    fireEvent.change(screen.getByRole("combobox", { name: "Traces" }), {
+      target: { value: "design" },
+    });
+    expect(screen.getByText(/Gold dashes/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Scrub this snap"), {
+      target: { value: "87" },
+    });
+    expect(screen.getByRole("slider", { name: "Scrub this snap" })).toHaveValue("87");
+  });
+  it("does not offer private designs without an authorized trace", () => {
+    render(<FilmRoom game={fixture("play", 1)} />);
+    fireEvent.click(screen.getByText("Viewing controls"));
+    expect(screen.queryByRole("option", { name: "Called vs. actual" })).toBeNull();
+  });
+  it("opens compact scouting events without rendering animation paths", () => {
+    const game = fixture("compact", 2);
+    const compact = game.events.map(({ actors, ball, ...s }) => s) as PublicSnap[];
+    render(
+      <Reports
+        teamId="burn"
+        mode="review"
+        games={[{ ...game, events: compact }]}
+        throughWeek={2}
+        onOpenClip={() => {}}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "Turning points" })).toBeInTheDocument();
+    expect(screen.getByText("Red-zone touchdowns")).toBeInTheDocument();
+  });
+});
+
+describe("published player guide and zero denominators", () => {
+  it("does not invent a third-down percentage with no attempts", async () => {
+    const { measures, projectMeasure } = await import("@/components/callSheet/statistics");
+    const third = measures.find((m) => m.key === "third")!;
+    expect(projectMeasure([], "home", third).formatted).toBe("—");
+    const s = snap(1, {
+      credits: [
+        { side: "home", stat: "thirdDownAttempts", player: null, value: 1 },
+        { side: "home", stat: "thirdDownConversions", player: null, value: 1 },
+      ],
+    });
+    expect(projectMeasure([s], "home", third)).toMatchObject({
+      formatted: "100%",
+      sum: 1,
+      n: 1,
+      clips: [s],
+    });
+  });
+  it("places turnover points and the probability change on the prior offense", () => {
+    const model = fitCalibration([fixture("one", 1).events, fixture("two", 1).events], 2);
+    const take = snap(1, {
+      turnover: true,
+      points: 6,
+      scoringSide: "away",
+      after: {
+        ...start,
+        offense: "away",
+        phase: "final",
+        score: { home: 0, away: 6 },
+      },
+    });
+    expect(playValue(take, model)).toMatchObject({ epa: -13, wpa: -1 });
+  });
+  it("shows announced depth, strengths and availability before the first game", async () => {
+    const { TeamGuide } = await import("@/components/callSheet/TeamGuide");
+    render(
+      <TeamGuide
+        week={1}
+        name="Branch County"
+        rows={[
+          {
+            name: "May Calder",
+            position: "QB",
+            number: 4,
+            role: "Quarterback",
+            depth: 1,
+            strength: "vision",
+            available: true,
+          },
+          {
+            name: "Kit Moss",
+            position: "P",
+            number: 16,
+            role: "Punter",
+            depth: 1,
+            strength: "power",
+            available: false,
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByRole("rowheader", { name: "#4 May Calder" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Special teams" }));
+    expect(screen.getByText("Out")).toBeInTheDocument();
+    expect(screen.queryByText("May Calder")).toBeNull();
+  });
+});
+
+it("loads the calibrated model from the scorebook and keeps sparse samples unscored", async () => {
+  render(<FilmRoom game={fixture("model", 3)} />);
+  fireEvent.click(screen.getByRole("button", { name: "Scorebook" }));
+  fireEvent.click(screen.getByText("Win probability & expected points"));
+  expect(await screen.findByText(/DH Pro v1 uses 320 reference games/)).toBeInTheDocument();
+  expect(screen.queryByText(/NaN/)).toBeNull();
+});

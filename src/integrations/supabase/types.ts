@@ -9932,6 +9932,7 @@ export type Database = {
           chat_messages: boolean
           club_id: string
           created_at: string
+          call_sheet: boolean
           deep_claim: boolean
           drafts: boolean
           events: boolean
@@ -9958,6 +9959,7 @@ export type Database = {
           chat_messages?: boolean
           club_id?: string
           created_at?: string
+          call_sheet?: boolean
           deep_claim?: boolean
           drafts?: boolean
           events?: boolean
@@ -9984,6 +9986,7 @@ export type Database = {
           chat_messages?: boolean
           club_id?: string
           created_at?: string
+          call_sheet?: boolean
           deep_claim?: boolean
           drafts?: boolean
           events?: boolean

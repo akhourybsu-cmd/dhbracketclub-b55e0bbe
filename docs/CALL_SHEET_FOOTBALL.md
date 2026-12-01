@@ -1,0 +1,76 @@
+# Call Sheet Football
+
+A club runs its own football league. Each coach owns a franchise, dresses a roster, writes a weekly sheet and watches the game on their own schedule. The official worker runs on the server. Its recorded snaps supply the broadcast, box score, scout desk, weekly reports and record book.
+
+## Enter the league
+
+1. A club manager installs **Call Sheet Football** from the asset library and makes it visible. Open **Compete → DH Games → Call Sheet Football**. Direct links use `/call-sheet`.
+2. Open enrollment. Each coach creates a franchise or brings their existing club franchise into the new season. A commissioner can add a CPU. Review the schedule preview and absence policy before publishing.
+3. Open **Coach desk**. Each founding team has the same positional talent budget. Coaches can rename players, change legal assignments and edit their depth chart. In **Playbook**, duplicate a concept, adjust its routes, protection or coverage, then save. In **Call sheet**, set the opening script, practice allocation and prioritized situational rules.
+4. Lock the matchday sheet. A coach may reopen before the game is claimed. Once both sides are ready the worker plays their frozen matchup. Team readiness is independent of other unfinished fixtures.
+5. In **Film room**, step through a drive, watch the opposite camera or inspect a statistical credit. Personal cuts start private. Publishing a caption makes a cut available to club members after the week settles. Direct links include the club, season, fixture and snap.
+6. When the week closes, open **Scouting**. Select the opponent and a three-week window, inspect the sample size, then follow a clip or apply an adjustment to an editable sheet. The league office has completed-week digests, season records and head-to-head series. Scores start hidden for each member and club.
+
+Private drills and exhibitions run locally against a reference team. Their film carries no league standing, injury, development or official statistical credit. A private seed can be reused to compare two installations under the same conditions.
+
+## Data ownership and recovery
+
+The server rechecks installed/visible asset status, club membership, coach ownership and commissioner privileges. A saved team is scoped to its club. A member changing clubs receives a separate query cache, draft and viewing preferences. Official inputs are stored under an immutable match ID with a rules version and seed. The browser receives the owner’s draft and the authorized public or private film projection. A spectator receives published games after settlement.
+
+Drivers commit events and their checkpoint together. Retrying a stale lease cannot append another copy of a drive. Jobs, notices, personal reports, season records, and saved cuts have stable keys. Disabling the asset pauses official work without discarding the league. Returning to an unsettled fixture fetches the next recorded drives. Mobile film starts with the first packet and adds subsequent drives as they arrive.
+
+The headline records use settled **regular-season** player credits. A tie shares the lead. A record links to the last positive credit in the player’s highest-total game. All-time franchise head-to-head includes settled postseason games and recorded forfeits. The three-week scouting window excludes unsettled games and reports an insufficient sample when the denominator is small.
+
+- [League rules, deadlines, league sizes and waivers](CALL_SHEET_LEAGUE.md)
+- [Worker deployment, authorization and report repair](CALL_SHEET_WORKER.md)
+- [Officiating model and supported rulings](CALL_SHEET_RULES.md)
+- [Film, scouting, and expected-points models](CALL_SHEET_FILM.md)
+- [End-to-end championship receipt](CALL_SHEET_SEASON_RECEIPT.json)
+- [Professional football aggregate reference](CALL_SHEET_PRO_REFERENCE.json)
+[Official 2026 professional football rulebook](https://operations.nfl.com/rules-officiating/2026-nfl-rulebook)
+
+## Install and verify
+
+Apply the release's ordered migrations once via the existing DH Supabase migration workflow. Deploy the two Edge functions and their shared modules from the same revision. Use the linked DH backend. Confirm the public functions origin against the deployed client. The cron job needs the public backend origin in Vault under `SUPABASE_URL` and the installed `pg_cron`, `pg_net`, and Vault extensions. The ticket-based scheduler never places a service credential into a job command.
+
+| Migration | Purpose |
+| --- | --- |
+| `20261203090000_csf_league.sql` | Opt-in game catalog entry, seasons, franchises, schedules, frozen weekly locks, standings, settlement and archives |
+| `20261203091000_csf_personnel.sql` | Finite replacement pool, waiver claims and club-published play templates |
+| `20261203091500_csf_conditioning.sql` | Traced practice, availability, roster development and public positional depth |
+| `20261203092000_csf_worker.sql` | Leases, drive checkpoints, authorized broadcasts, report repair, wake tickets and notification delivery |
+| `20261203093000_csf_crests.sql` | Private normalized franchise artwork and scoped storage permissions |
+| `20261203094000_csf_scouting.sql` | Lightweight settled-week film for scouts and personal or club-shared cuts |
+| `20261203095000_csf_record_book.sql` | Season leaders, record-linked snaps and club franchise series |
+
+The database checks run in disposable local PostgreSQL instances. Identity fixtures, cron and notification transport are isolated. They do not enroll real clubs or write real member records.
+
+```sh
+npm run typecheck
+npm run test:unit -- --maxWorkers=2 --testTimeout=30000
+node --import tsx scripts/test-call-sheet-db.mjs
+node --import tsx scripts/test-call-sheet-worker.mts
+node scripts/test-call-sheet-crests-db.mjs
+node scripts/test-call-sheet-records.mjs
+npm run build
+```
+
+With Vite running at `127.0.0.1:8187`, run `node --import tsx scripts/check-call-sheet-browser.mts`. Set `CSF_BROWSER=webkit` to exercise WebKit. The test uses two members, the production page and an isolated database with the official worker. It exercises the office, coaching, scouting, first-drive playback, cuts, reload links, and the exit to DH Games. Browser screenshots are written to a temporary directory printed in the output.
+
+The original clubhouse cover is a locally served WebP. Franchise and field visuals are drawn in vector geometry from versioned team designs and official film coordinates. Players can use readable play-by-play, keyboard controls, reduced motion and muted playback.
+
+## Release evidence
+
+The browser run exercised 360 × 740, 393 × 873 and 1366 × 850 CSS pixels in Chromium and WebKit, with light and dark themes and reduced motion. Each run opened week two, loaded the prior week's official film, saved a private cut, returned directly to snap three, confirmed the cut persisted on the second device, and locked and reopened the next week's sheet against the database. Testing exposed an initialization bug that could select kickoff before a bookmarked drive arrived. The screen now waits for the requested snap.
+
+[Phone league office](media/call-sheet/phone-office.webp) · [Desktop film room](media/call-sheet/desktop-film.webp)
+
+The tuning sweep and independent treatment comparisons are reproducible on a developer machine. The empirical probability tables are calibrated against held-out simulation games. The professional benchmark covers the 2024 regular season, including 272 games and 544 team performances. Raw professional playbooks and club member data are outside the training set.
+
+[Balance results](CALL_SHEET_BALANCE.json) · [Coaching treatment comparisons](CALL_SHEET_COACHING_EFFECTS.md) · [Model validation](CALL_SHEET_CALIBRATION.json)
+
+```sh
+node --import tsx scripts/balance-call-sheet.mts
+node --import tsx scripts/agency-call-sheet.mts
+node --import tsx scripts/calibrate-call-sheet.mts --check
+```

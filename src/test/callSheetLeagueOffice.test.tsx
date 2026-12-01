@@ -1,0 +1,278 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { LeagueOffice } from "@/components/callSheet/LeagueOffice";
+import { jerseyInk } from "@/lib/callSheet/crest";
+import { decodeCrest, encodeCrest } from "../../supabase/functions/csf-crest/png";
+import { checkPng, fitCrest } from "../../supabase/functions/csf-crest/normalize";
+import type { Fixture, LeagueState, Team } from "@/lib/callSheet/api";
+
+afterEach(cleanup);
+const teams: Team[] = ["Pilots", "Rooks", "Lynx"].map((name, i) => ({
+  id: "team" + i,
+  ownerId: "u" + i,
+  city: "Inlet",
+  name,
+  abbr: "T" + i,
+  color: "#264753",
+  awayColor: "#ffffff",
+  crest: "wing",
+  cpu: false,
+  stadium: "Field " + i,
+}));
+const season = {
+  id: "season",
+  number: 1,
+  status: "enrollment" as const,
+  name: "Winter",
+  week: 0,
+  regularWeeks: 6,
+  championId: null,
+  deadlineHours: 0,
+};
+const base: LeagueState = {
+  season,
+  seasons: [season],
+  teams,
+  standings: [],
+  myTeamId: null,
+  fixtures: [],
+  manager: false,
+  book: null,
+  roster: null,
+  plan: null,
+};
+const fixture: Fixture = {
+  id: "game",
+  week: 1,
+  stage: "regular",
+  homeId: "team0",
+  awayId: "team1",
+  status: "scheduled",
+  homeReady: true,
+  awayReady: false,
+  homeScore: null,
+  awayScore: null,
+  forfeit: false,
+};
+function mount(changes: Partial<LeagueState>, action = vi.fn().mockResolvedValue(undefined)) {
+  const onGame = vi.fn(),
+    onCoach = vi.fn(),
+    onSeason = vi.fn();
+  render(
+    <LeagueOffice state={{ ...base, ...changes }} {...{ action, onGame, onCoach, onSeason }} busy={false} />,
+  );
+  return { action, onGame, onCoach, onSeason };
+}
+describe("Call Sheet league office", () => {
+  it("lets a commissioner open enrollment with a disclosed window; spectators cannot create a season", async () => {
+    const { action } = mount({ manager: true, season: null, seasons: [] });
+    fireEvent.click(screen.getByRole("button", { name: "Open a season" }));
+    fireEvent.change(screen.getByLabelText("Season name"), { target: { value: "Harbor Cup" } });
+    fireEvent.click(screen.getByRole("button", { name: "3 days" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open enrollment" }));
+    await waitFor(() =>
+      expect(action).toHaveBeenCalledWith("createSeason", { name: "Harbor Cup", deadlineHours: 72 }),
+    );
+    cleanup();
+    mount({ season: null });
+    expect(screen.queryByRole("button", { name: "Open a season" })).not.toBeInTheDocument();
+  });
+  it("enters original franchise colors and initials, with undo and a small-size crest preview", async () => {
+    const { action } = mount({ teams: [] });
+    fireEvent.click(screen.getByRole("button", { name: "Create your franchise" }));
+    const d = within(screen.getByRole("dialog"));
+    expect(d.getByRole("button", { name: "Enter franchise" })).toBeDisabled();
+    for (const [label, value] of [
+      ["City or locality", "Eastport"],
+      ["Team nickname", "Owls"],
+      ["Scoreboard initials", "epo"],
+      ["Home ground", "Clay Field"],
+    ])
+      fireEvent.change(d.getByLabelText(label), { target: { value } });
+    fireEvent.click(d.getByRole("button", { name: "bolt crest" }));
+    fireEvent.click(d.getByRole("button", { name: "Undo design" }));
+    expect(d.getByRole("button", { name: "wing crest" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(d.getByRole("button", { name: "Enter franchise" }));
+    await waitFor(() =>
+      expect(action).toHaveBeenCalledWith(
+        "join",
+        expect.objectContaining({
+          seasonId: "season",
+          city: "Eastport",
+          name: "Owls",
+          abbr: "EPO",
+          crest: "wing",
+          stadium: "Clay Field",
+        }),
+      ),
+    );
+  });
+  it("returns a member's existing franchise and keeps retryable failures visible", async () => {
+    const { action } = mount(
+      { returningTeam: teams[0] },
+      vi.fn().mockRejectedValueOnce(new Error("League paused")).mockResolvedValue(undefined),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Return with Pilots" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enter this season" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("League paused");
+    fireEvent.click(screen.getByRole("button", { name: "Enter this season" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(action).toHaveBeenCalledWith("join", { seasonId: "season" });
+  });
+  it("shows the actual preview week, rotating byes and confirms schedule publication", async () => {
+    const { action } = mount({
+      manager: true,
+      fixtures: [
+        { ...fixture, status: "preview" },
+        { ...fixture, id: "g2", week: 2, status: "preview", homeId: "team2" },
+      ],
+    });
+    expect(screen.getByText("Inlet Lynx")).toBeVisible();
+    expect(screen.getByText("· Bye")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Next week" }));
+    expect(screen.getByRole("heading", { name: "Week 2" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "League office" }));
+    fireEvent.click(screen.getByRole("button", { name: "Publish season" }));
+    expect(action).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Publish and open week one" }));
+    await waitFor(() => expect(action).toHaveBeenCalledWith("start", { seasonId: "season" }));
+  });
+  it("allows a two-team season with one CPU and confirms withdrawal before changing enrollment", async () => {
+    const { action } = mount({
+      manager: true,
+      myTeamId: teams[0].id,
+      teams: [teams[0], { ...teams[1], cpu: true, ownerId: null }],
+    });
+    expect(screen.getByRole("button", { name: "Review kickoff" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "League office" }));
+    expect(screen.getByRole("button", { name: "Publish season" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Withdraw this season" }));
+    expect(action).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm withdrawal" }));
+    await waitFor(() => expect(action).toHaveBeenCalledWith("leaveEnrollment", { seasonId: "season" }));
+  });
+  it("opens the coach's committed live broadcast and offers a manager safe job recovery", async () => {
+    const { action, onGame } = mount({
+      manager: true,
+      myTeamId: teams[0].id,
+      season: { ...season, status: "active", week: 1 },
+      fixtures: [
+        {
+          ...fixture,
+          status: "queued",
+          progress: { quarter: 2, drives: 4 },
+          job: { chunks: 4, quarter: 2, failures: 1, retryAt: "2099-02-01T00:00:00Z", leaseUntil: null },
+        },
+      ],
+    });
+    const open = screen.getAllByRole("button", { name: "Watch live film" })[0];
+    fireEvent.click(open);
+    expect(onGame).toHaveBeenCalledWith("game");
+    fireEvent.click(screen.getByRole("button", { name: "League office" }));
+    fireEvent.click(screen.getByRole("button", { name: "Resume from last drive" }));
+    await waitFor(() => expect(action).toHaveBeenCalledWith("recover", { fixtureId: "game" }));
+  });
+  it("protects standings and unpublished film while keeping disclosed completed broadcasts available", () => {
+    const { onGame } = mount({
+      season: { ...season, status: "active", week: 1 },
+      fixtures: [{ ...fixture, status: "final", homeScore: null, awayScore: null }],
+      standings: teams.map((t, i) => ({
+        teamId: t.id,
+        wins: 3 - i,
+        losses: i,
+        ties: 0,
+        pf: 4,
+        pa: 2,
+        rank: i + 1,
+      })),
+    });
+    expect(screen.queryByRole("button", { name: "Watch broadcast" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Standings" }));
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reveal standings" }));
+    expect(screen.getByRole("table")).toBeVisible();
+    expect(onGame).not.toHaveBeenCalled();
+    cleanup();
+    const result = mount({
+      season: { ...season, status: "active", week: 1 },
+      fixtures: [{ ...fixture, status: "final", homeScore: 17, awayScore: 10 }],
+    });
+    expect(screen.queryByText("17")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Watch broadcast" }));
+    expect(result.onGame).toHaveBeenCalledWith("game");
+  });
+  it("shows only permitted absence actions and records the affected team and reason", async () => {
+    const { action } = mount({
+      manager: true,
+      season: { ...season, status: "active", week: 1 },
+      fixtures: [{ ...fixture, canCaretakeAway: true }],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "League office" }));
+    expect(screen.queryByRole("button", { name: "Record forfeit" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Apply fallback" }));
+    const confirm = screen.getByRole("button", { name: "Lock fallback plan" });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Reason for the league record"), {
+      target: { value: "Coach left the club" },
+    });
+    fireEvent.click(confirm);
+    await waitFor(() =>
+      expect(action).toHaveBeenCalledWith("caretaker", {
+        fixtureId: "game",
+        teamId: "team1",
+        seasonId: "season",
+        reason: "Coach left the club",
+      }),
+    );
+  });
+});
+describe("franchise images", () => {
+  it("chooses readable ink for dark and bright uniforms", () => {
+    expect(jerseyInk("#151617")).toBe("#fff");
+    expect(jerseyInk("#f3ffdc")).toBe("#101521");
+  });
+  it("decodes independently encoded pixels, removes metadata from public images and rejects corruption", () => {
+    const original = Uint8Array.from(
+      atob(
+        "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAFHRFWHRhcnRpc3QAZmllbGQgbGlicmFyecopcIUAAABCSURBVHic7dGhDQAwEIBASD6//8btFq3B4RAnwOAZZND3vR4QUHjfw/6bgw77b04EEUQQQQQRRBBBBBFEEEEEESAXrh9bwA1ikVQAAAAASUVORK5CYII=",
+      ),
+      (c) => c.charCodeAt(0),
+    );
+    const image = decodeCrest(original);
+    expect(image.width).toBe(32);
+    expect(image.height).toBe(32);
+    for (let y = 0; y < 32; y++)
+      for (let x = 0; x < 32; x++) {
+        const i = (y * 32 + x) * 4;
+        expect(Array.from(image.data.slice(i, i + 4))).toEqual([4 * x, 6 * y, x + y, (x + y) % 3 ? 255 : 0]);
+      }
+    const fresh = encodeCrest(image.data, 32, 32);
+    expect(new TextDecoder().decode(fresh)).not.toContain("field library");
+    expect(decodeCrest(fresh).data).toEqual(image.data);
+    const corrupt = original.slice();
+    corrupt[corrupt.length - 12] ^= 1;
+    expect(() => decodeCrest(corrupt)).toThrow();
+  });
+  it("bounds PNG dimensions and payload prior to decoding", () => {
+    const b = new Uint8Array(33);
+    b.set([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]);
+    const v = new DataView(b.buffer);
+    v.setUint32(16, 32);
+    v.setUint32(20, 512);
+    b[24] = 8;
+    b[25] = 6;
+    expect(() => checkPng(b)).not.toThrow();
+    v.setUint32(16, 300000);
+    expect(() => checkPng(b)).toThrow();
+    expect(() => checkPng(new Uint8Array(600000))).toThrow();
+    b[0] = 23;
+    expect(() => checkPng(b)).toThrow();
+  });
+  it("centers non-square images without distorting the crest and retains transparency", () => {
+    const out = fitCrest(Uint8Array.from([255, 0, 0, 255, 0, 0, 0, 0]), 2, 1, 4);
+    expect(out).toHaveLength(64);
+    expect(Array.from(out.slice(0, 16))).toEqual(Array(16).fill(0));
+    expect(Array.from(out.slice(16, 20))).toEqual([255, 0, 0, 255]);
+    expect(out[31]).toBe(0);
+  });
+});

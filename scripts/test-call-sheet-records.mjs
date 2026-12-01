@@ -1,0 +1,103 @@
+// Read projections and private/share boundaries over the real PostgreSQL schema.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createLeagueTestDb } from "./lib/call-sheet-test-db.mjs";
+const { db, club, users, asUser, action, state } = await createLeagueTestDb();
+const apply = async (file) =>
+  db.exec(await readFile(new URL("../supabase/migrations/" + file, import.meta.url), "utf8"));
+const data = async (sql, args = []) => (await db.query(sql, args)).rows[0]?.result;
+try {
+  await db.exec(`create schema cron;create function cron.schedule(text,text,text) returns bigint language sql as $$select 1::bigint$$;
+    create table notification_preferences(user_id uuid primary key);create table notifications(id uuid default gen_random_uuid(),user_id uuid,club_id uuid,type text,title text,body text,url text);`);
+  for (const name of [
+    "091000_csf_personnel",
+    "091500_csf_conditioning",
+    "092000_csf_worker",
+    "094000_csf_scouting",
+    "095000_csf_record_book",
+  ])
+    await apply("20261203" + name + ".sql");
+  const { seasonId } = await action("createSeason", { name: "Film Study" });
+  const teams = [];
+  for (const [i, u] of users.slice(0, 2).entries()) {
+    await asUser(u);
+    teams.push(
+      (
+        await action("join", {
+          seasonId,
+          name: i ? "Owls" : "Foxes",
+          city: "Harbor",
+          abbr: i ? "OWL" : "FOX",
+          color: "#234537",
+          awayColor: "#fafafa",
+          stadium: "County Field",
+          crest: "shield",
+        })
+      ).teamId,
+    );
+  }
+  await asUser(users[0]);
+  await action("start", { seasonId });
+  const f = (await state()).fixtures.find((g) => g.week === 1);
+  await action("lock", { fixtureId: f.id, revision: 0, data: {} });
+  await asUser(users[1]);
+  await action("lock", { fixtureId: f.id, revision: 0, data: {} });
+  const play = {
+    seq: 1,
+    actors: [{ id: "qb", side: "home" }],
+    ball: { path: [] },
+    evidence: ["A clean pocket"],
+    credits: [{ player: "qb", side: "home", stat: "passYards", value: 16 }],
+  };
+  await db.query(
+    `insert into csf_film_chunks(fixture_id,chunk,first_seq,last_seq,events,home_trace,away_trace) values($1,0,1,1,$2,'[]','[]')`,
+    [f.id, JSON.stringify([play])],
+  );
+  await db.query("update csf_jobs set film_names=$2 where fixture_id=$1", [
+    f.id,
+    JSON.stringify({ home: { qb: "A. Field" }, away: {} }),
+  ]);
+  const cuts = (seq = null, caption = null) =>
+    data("select csf_cuts($1,$2,$3,$4,$5) result", [club, seasonId, f.id, seq, caption]);
+  const scout = () => data("select csf_scout_week($1,$2,1) result", [club, seasonId]);
+  const records = () => data("select csf_record_book($1,$2) result", [club, seasonId]);
+  await asUser(users[0]);
+  assert.equal((await cuts(1))[0].own, true);
+  await assert.rejects(cuts(1, "Private call should stay private"), /private/);
+  await assert.rejects(cuts(2), /unavailable/);
+  await asUser(users[2]);
+  assert.deepEqual(await cuts(), []);
+  await assert.rejects(cuts(1), /private/);
+  await assert.rejects(scout(), /published/);
+  assert.deepEqual(await records(), { awards: [], rivalries: [] });
+  await db.query(
+    "update csf_fixtures set status='final',home_score=7,away_score=3,winner_id=home_id,summary=$2 where id=$1",
+    [f.id, JSON.stringify({ players: { qb: { passYards: 16 } } })],
+  );
+  await db.query("update csf_seasons set week=2 where id=$1", [seasonId]);
+  await asUser(users[0]);
+  await cuts(1, "Watch the pocket");
+  await cuts(1, "Watch the pocket");
+  await asUser(users[2]);
+  assert.equal((await cuts()).length, 1);
+  assert.equal((await cuts())[0].own, false);
+  const [game] = await scout();
+  assert.equal(game.events[0].seq, 1);
+  assert.equal(game.events[0].actors, undefined);
+  assert.equal(game.events[0].privateTrace, undefined);
+  const book = await records();
+  assert.equal(book.awards[0].name, "A. Field");
+  assert.equal(book.awards[0].sequence, 1);
+  assert.equal(book.awards[0].best, 16);
+  assert.equal(book.rivalries[0].homeWins + book.rivalries[0].awayWins, 1);
+  await db.exec("set role authenticated");
+  await assert.rejects(db.query("select * from public.csf_saved_clips"), /permission/);
+  await asUser(users[2], "00000000-0000-4000-8000-000000000002");
+  await assert.rejects(records(), /unavailable/);
+  await assert.rejects(cuts(), /unavailable/);
+  console.log(
+    "Passed public scout windows, record credits, rivalry, private clips, publication, retries, table grants and cross-club denial.",
+  );
+} finally {
+  await db.close();
+}

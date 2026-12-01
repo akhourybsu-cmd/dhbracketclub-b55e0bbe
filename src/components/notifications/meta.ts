@@ -12,6 +12,7 @@ export const NOTIF_META: Record<string, { icon: LucideIcon; color: string }> = {
   reaction: { icon: Heart, color: 'destructive' },
   draft: { icon: Bookmark, color: 'gold' },
   showdown: { icon: Gem, color: 'primary' },
+  call_sheet: { icon: Trophy, color: 'gold' },
   deep_claim: { icon: Pickaxe, color: 'warning' },
   poll: { icon: MessageCircle, color: 'warning' },
   event: { icon: CalendarDays, color: 'success' },
