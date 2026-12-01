@@ -179,21 +179,21 @@ try {
     const plays = p.getByRole("dialog");
     await expect(plays).toBeVisible();
     // A portal can inherit the club dialog surface while retaining the game's heading ink.
-    const contrast = await plays.evaluate((surface) => {
-      const luminance = (color: string) => {
-        const channels = color
-          .match(/[\d.]+/g)!
-          .slice(0, 3)
-          .map((value) => {
-            const s = Number(value) / 255;
-            return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-          });
-        return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
-      };
-      const ink = luminance(getComputedStyle(surface.querySelector("h2")!).color);
-      const paper = luminance(getComputedStyle(surface).backgroundColor);
-      return (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05);
+    const colors = await plays.evaluate((surface) => [
+      getComputedStyle(surface.querySelector("h2")!).color,
+      getComputedStyle(surface).backgroundColor,
+    ]);
+    const [ink, paper] = colors.map((color) => {
+      const channels = color
+        .match(/[\d.]+/g)!
+        .slice(0, 3)
+        .map((value) => {
+          const s = Number(value) / 255;
+          return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        });
+      return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
     });
+    const contrast = (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05);
     expect(contrast).toBeGreaterThanOrEqual(4.5);
     const filter = plays.getByRole("button", { name: "Pass", exact: true });
     await press(filter);
