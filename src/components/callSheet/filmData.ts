@@ -35,6 +35,7 @@ export interface FilmTeam {
 }
 export type CallDesign = Pick<Play, "assignments" | "direction" | "unit">;
 export interface FilmGame {
+  rulesVersion?: 1 | 2;
   designs?: Record<string, CallDesign>;
   starterVersion?: number;
   id: string;

@@ -1,8 +1,9 @@
+import { ENGINE_VERSION } from "../supabase/functions/_shared/call-sheet/state.ts";
 import { agencyScenarios } from "./lib/call-sheet-agency.ts";
 const sample = 5000,
   rows = agencyScenarios(sample);
 console.log(
-  "# Call Sheet coaching effects\n\nRuleset 1, opening quarter, third-and-five from midfield. Each row compares " +
+  `# Call Sheet coaching effects\n\nRuleset ${ENGINE_VERSION}, opening quarter, third-and-five from midfield. Each row compares ` +
     sample.toLocaleString("en-US") +
     " paired snaps with identical seed, game ID, roster and field context. Seeds are `agency-holdout-v1-0` through `agency-holdout-v1-4999`. Offsetting or nullified outcomes remain in the opportunity denominator. Intervals use the paired binary difference standard error across seeds. All values describe the simulator.\n",
 );
@@ -16,5 +17,5 @@ for (const row of rows)
     );
   }
 console.log(
-  "\nThe protection comparison keeps the back in and uses the same downfield progression. Quick outs change route timing and available depth. The spy replaces the Will linebacker’s hook responsibility and trades underneath help for pursuit. Back targets count the feature back’s player ID; underneath completions use fewer than eight air yards. The reference offense starts with balanced founding personnel. These controlled installation reps complement the full-game distribution.\n\nReproduce with `node scripts/agency-call-sheet.mts`.",
+  "\nThe protection comparison keeps the back in and uses the same downfield progression. Quick outs change route timing and available depth. The spy replaces the Will linebacker’s hook responsibility. An earlier throw into that space can beat the rush. Back targets count throws to the feature back, and underneath completions travel fewer than eight air yards. The reference offense starts with balanced founding personnel. These controlled installation reps complement the full-game distribution.\n\nReproduce with `node --import tsx scripts/agency-call-sheet.mts`.",
 );

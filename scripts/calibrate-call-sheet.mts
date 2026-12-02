@@ -7,7 +7,10 @@ import {
   starterBook,
   ratingKeys,
 } from "../supabase/functions/_shared/call-sheet/book.ts";
-import { simulateGame } from "../supabase/functions/_shared/call-sheet/engine.ts";
+import {
+  ENGINE_VERSION,
+  simulateGame,
+} from "../supabase/functions/_shared/call-sheet/engine.ts";
 import {
   evaluateHoldout,
   fitCalibration,
@@ -28,12 +31,20 @@ for (const source of sources) {
 }
 const sourceDigest = hash.digest("hex");
 const artifact = new URL(
-  "../src/components/callSheet/dhProCalibration.json",
+  `../src/components/callSheet/dhProCalibrationV${ENGINE_VERSION}.json`,
   import.meta.url,
 );
+const report = new URL("../docs/CALL_SHEET_CALIBRATION.json", import.meta.url);
+const seedPrefix = `dh-pro-v${ENGINE_VERSION}-calibration-`;
 if (process.argv.includes("--check")) {
   const stored = JSON.parse(await readFile(artifact, "utf8"));
-  if (stored.sourceDigest !== sourceDigest)
+  const metrics = JSON.parse(await readFile(report, "utf8"));
+  if (
+    stored.rulesVersion !== ENGINE_VERSION ||
+    metrics.version !== ENGINE_VERSION ||
+    metrics.sourceDigest !== sourceDigest ||
+    stored.sourceDigest !== sourceDigest
+  )
     throw new Error(
       "Football calibration belongs to a different engine snapshot. Regenerate the reference games.",
     );
@@ -75,37 +86,49 @@ for (let i = 0; i < 400; i++) {
       plan,
     };
   };
-  const id = "dh-pro-v1-calibration-" + i;
-  const { events } = simulateGame({
-    gameId: id,
-    seed: id,
-    home: team(0),
-    away: team(1),
-    postseason: i % 4 === 0,
-    wind: (i * 7) % 16,
-  },false);
+  const id = seedPrefix + i;
+  const { events } = simulateGame(
+    {
+      rulesVersion: ENGINE_VERSION,
+      gameId: id,
+      seed: id,
+      home: team(0),
+      away: team(1),
+      postseason: i % 4 === 0,
+      wind: (i * 7) % 16,
+    },
+    false,
+  );
   if (events[events.length - 1]?.after.phase !== "final")
     throw Error("Unfinished calibration game " + i);
   const compact = events.map((s) => ({
     before: s.before,
     after: s.after,
-    actors: !["periodEnd","twoMinute","timeout","gameEnd"].includes(s.outcome) ? played : [],
+    actors: !["periodEnd", "twoMinute", "timeout", "gameEnd"].includes(
+      s.outcome,
+    )
+      ? played
+      : [],
   }));
   (i % 5 === 0 ? test : train).push(compact);
 }
 const model = fitCalibration(train, 24),
   evaluation = evaluateHoldout(test, model);
-await writeFile(artifact, JSON.stringify({ ...model, sourceDigest }) + "\n");
 await writeFile(
-  new URL("../docs/CALL_SHEET_CALIBRATION.json", import.meta.url),
+  artifact,
+  JSON.stringify({ ...model, rulesVersion: ENGINE_VERSION, sourceDigest }) +
+    "\n",
+);
+await writeFile(
+  report,
   JSON.stringify(
     {
-      version: 1,
+      version: ENGINE_VERSION,
       sources,
       sourceDigest,
       trainingGames: train.length,
       holdoutGames: test.length,
-      seedPrefix: "dh-pro-v1-calibration-",
+      seedPrefix,
       holdoutRule: "index % 5 === 0",
       evaluation,
     },

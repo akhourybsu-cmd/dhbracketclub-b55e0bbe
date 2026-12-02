@@ -11,6 +11,10 @@ import type {
   WeeklyPlan,
 } from "../_shared/call-sheet/book.ts";
 import { initialGame, simulateChunk } from "../_shared/call-sheet/engine.ts";
+import {
+  supportsRules,
+  type RulesVersion,
+} from "../_shared/call-sheet/state.ts";
 import { scorebook } from "../_shared/call-sheet/scorebook.ts";
 import type {
   GameState,
@@ -97,9 +101,10 @@ function teamSnapshot(team: FrozenTeam) {
 
 /** Advance through one drive (or quarter), with a hard packet-size limit. */
 export function runDrive(job: Lease) {
-  if (job.input.rulesVersion !== 1)
+  if (!supportsRules(job.input.rulesVersion))
     throw new Error("Unsupported football rules version");
   const input = {
+    rulesVersion: job.input.rulesVersion,
     gameId: job.fixtureId,
     seed: job.seed,
     home: teamSnapshot(job.input.home),
@@ -122,7 +127,13 @@ export function runDrive(job: Lease) {
     state.period === period &&
     events.length < 24
   );
-  return { events, state, home: input.home, away: input.away };
+  return {
+    events,
+    state,
+    rulesVersion: input.rulesVersion,
+    home: input.home,
+    away: input.away,
+  };
 }
 
 function callPacket(
@@ -254,12 +265,16 @@ function callPacket(
 }
 
 export function finalPacket(
-  game: Pick<ReturnType<typeof runDrive>, "state" | "home" | "away">,
+  game: Pick<ReturnType<typeof runDrive>, "state" | "home" | "away"> & { rulesVersion?: RulesVersion },
   plays: ReportSnap[],
 ) {
   if (plays.length !== game.state.seq || plays.some((p, i) => p.seq !== i + 1))
     throw new Error("Incomplete scoring evidence");
-  const summary = scorebook(plays);
+  const squad =
+    game.rulesVersion === 2
+      ? [...game.home.roster, ...game.away.roster].map((player) => player.id)
+      : undefined;
+  const summary = scorebook(plays, squad);
   if (
     summary.score.home !== game.state.score.home ||
     summary.score.away !== game.state.score.away
@@ -286,7 +301,7 @@ export async function drainQueue(
     const job = await rpc<Lease | null>("csf_claim_job", {});
     if (!job) break;
     const identity = { p_fixture_id: job.fixtureId, p_token: job.token };
-    let stage = job.input.rulesVersion === 1 ? "simulation" : "snapshot";
+    let stage = supportsRules(job.input.rulesVersion) ? "simulation" : "snapshot";
     try {
       const game = runDrive(job);
       let final = null;
@@ -333,9 +348,10 @@ export async function rebuildReports(rpc: Rpc, fixture: string) {
     state: GameState;
     events: ReportSnap[];
   } | null>("csf_rebuild_source", { p_fixture: fixture });
-  if (!source || source.input.rulesVersion !== 1) return false;
+  if (!source || !supportsRules(source.input.rulesVersion)) return false;
   const packet = finalPacket(
     {
+      rulesVersion: source.input.rulesVersion,
       state: source.state,
       home: teamSnapshot(source.input.home),
       away: teamSnapshot(source.input.away),

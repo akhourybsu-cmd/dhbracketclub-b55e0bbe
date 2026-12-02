@@ -26,13 +26,17 @@ import {
   type SnapEvent,
 } from "../supabase/functions/_shared/call-sheet/engine.ts";
 
-const prefix = "csf-release-holdout-v1";
-const counts = {
-  standard: 4000,
-  mirrorSchemes: 2000,
-  contrastingSchemes: 2000,
-  talentGap: 2000,
-};
+// The release sweep reuses the v1 evaluation slate. Tune against a separate development slate.
+const preview = process.argv.includes("--preview");
+const prefix = preview ? "csf-outcome-development" : "csf-release-holdout-v1";
+const counts = preview
+  ? { standard: 300, mirrorSchemes: 80, contrastingSchemes: 80, talentGap: 300 }
+  : {
+      standard: 4000,
+      mirrorSchemes: 2000,
+      contrastingSchemes: 2000,
+      talentGap: 2000,
+    };
 const total = Object.values(counts).reduce((a, b) => a + b, 0);
 const book = starterBook();
 const sides = ["home", "away"] as const;
@@ -58,7 +62,9 @@ if (process.argv.includes("--check")) {
     sourceDigest,
     "The installed rules have changed. Repeat the held-out balance sweep.",
   );
+  assert.equal(stored.rulesVersion, ENGINE_VERSION);
   assert.equal(stored.officialGames, total);
+  assert.equal(stored.talentTrials.seeds, 512);
   assert.equal(stored.seedNamespace, prefix);
   assert.equal(stored.paired.length, 9);
   console.log("Verified balance artifact for", sourceDigest);
@@ -66,7 +72,7 @@ if (process.argv.includes("--check")) {
 }
 const teams = Object.fromEntries(
   sides.flatMap((side) =>
-    [0, 10].map((penalty) => {
+    [0, 3, 6, 10].map((penalty) => {
       const id = "holdout-" + side;
       const roster = generateRoster(id);
       for (const p of roster)
@@ -100,6 +106,7 @@ function gameInput(group: keyof typeof counts, i: number): GameInput {
   const mirror = group === "mirrorSchemes";
   const weak = group === "talentGap" ? (i % 2 ? "home" : "away") : null;
   return {
+    rulesVersion: ENGINE_VERSION,
     gameId: prefix + "-" + group + "-" + i,
     seed: prefix + "-" + i,
     postseason: false,
@@ -140,6 +147,12 @@ const metrics = new Set([
   "plays",
   "passAttempts",
   "completions",
+  "receptions",
+  "receivingYards",
+  "pointsScored",
+  "offensiveSnaps",
+  "defensiveSnaps",
+  "specialTeamsSnaps",
   "rushAttempts",
   "dropbacks",
   "sacksTaken",
@@ -184,6 +197,10 @@ function evaluate(group: keyof typeof counts) {
     const input = gameInput(group, i),
       { events, state } = simulateGame(input, false);
     assert.equal(state.phase, "final");
+    const signed = {
+      home: new Set(input.home.roster.map((p) => p.id)),
+      away: new Set(input.away.roster.map((p) => p.id)),
+    };
     const stats = { home: {} as Stats, away: {} as Stats };
     const drives = { home: new Set<number>(), away: new Set<number>() };
     const redZone = { home: new Set<number>(), away: new Set<number>() };
@@ -196,6 +213,14 @@ function evaluate(group: keyof typeof counts) {
       let officialPlay = false,
         rzEntry = false;
       for (const c of e.credits) {
+        if (c.player !== null && !signed[c.side].has(c.player)) {
+          throw new Error(
+            `Unknown ${c.side} player on ${e.id} / ${c.stat}: ${c.player}`,
+          );
+        }
+        if (!Number.isFinite(c.value))
+          throw new Error("Invalid stat credit on " + e.id);
+        if (c.player !== null) add(all, "playerCredits");
         if (metrics.has(c.stat)) add(stats[c.side], c.stat, c.value);
         if (c.stat === "plays") officialPlay = true;
         if (c.stat === "redZoneTrips") rzEntry = true;
@@ -232,6 +257,32 @@ function evaluate(group: keyof typeof counts) {
     let losses = 0;
     for (const s of sides) {
       const t = stats[s];
+      const opponent = stats[s === "home" ? "away" : "home"];
+      assert.equal(
+        t.completions ?? 0,
+        t.receptions ?? 0,
+        input.gameId + " completed catches",
+      );
+      assert.equal(
+        t.passYards ?? 0,
+        t.receivingYards ?? 0,
+        input.gameId + " receiving yards",
+      );
+      assert.equal(
+        t.pointsScored ?? 0,
+        state.score[s],
+        input.gameId + " scoreboard points",
+      );
+      assert.equal(
+        t.offensiveSnaps ?? 0,
+        opponent.defensiveSnaps ?? 0,
+        input.gameId + " player participation",
+      );
+      assert.equal(
+        t.specialTeamsSnaps ?? 0,
+        opponent.specialTeamsSnaps ?? 0,
+        input.gameId + " special teams participation",
+      );
       for (const [k, v] of Object.entries(t)) add(all, k, v);
       add(
         all,
@@ -292,6 +343,7 @@ function evaluate(group: keyof typeof counts) {
   return {
     games: n,
     teamsPlayed,
+    checkedPlayerCredits: all.playerCredits,
     distribution: dist,
     standardBands: group === "standard" ? bandChecks : undefined,
     tails: Object.fromEntries(
@@ -327,6 +379,7 @@ function evaluate(group: keyof typeof counts) {
     },
     tracking: {
       runShare: frac("rushAttempts", "plays"),
+      yardsPerCarry: frac("rushYards", "rushAttempts"),
       dropbackShare: frac("dropbacks", "plays"),
       sackRate: frac("sacksTaken", "dropbacks"),
       pressureRate: frac("pressured", "dropbacks"),
@@ -410,6 +463,7 @@ function scenario(variant: "protection" | "quickGame" | "spy", defId: string) {
   let eligible = 0;
   for (let i = 0; i < 1000; i++) {
     const shared = {
+      rulesVersion: ENGINE_VERSION,
       gameId: prefix + "-paired-" + defId + "-" + i,
       seed: prefix + "-paired-" + i,
       postseason: false,
@@ -490,10 +544,77 @@ function scenario(variant: "protection" | "quickGame" | "spy", defId: string) {
 const groups = Object.fromEntries(
   (Object.keys(counts) as (keyof typeof counts)[]).map((k) => {
     const result = evaluate(k);
-    console.log("Finished", k, JSON.stringify(result.distribution));
+    console.log(
+      "Finished",
+      k,
+      JSON.stringify({
+        distribution: result.distribution,
+        rates: result.compatibleReferenceMetrics,
+        underdogs: result.tails.underdogWins,
+      }),
+    );
     return [k, result];
   }),
 );
+// Reverse the strength assignment under the same game ID, weather, plans and seed.
+// The separate namespace keeps the trial independent of the distribution sweep.
+function pairedTalent(seeds: number) {
+  const cases = [0, 3, 6, 10].map((gap) => {
+    let strongWins = 0,
+      upsets = 0,
+      ties = 0,
+      homeWins = 0,
+      homeMargin = 0;
+    const pairedMargins: number[] = [];
+    for (let index = 0; index < seeds; index++) {
+      let margin = 0;
+      const gameId =
+        (preview ? "csf-development-matchup-" : "csf-franchise-matchup-") +
+        index;
+      const strongSides: Side[] = gap ? ["home", "away"] : ["home"];
+      for (const stronger of strongSides) {
+        const input: GameInput = {
+          rulesVersion: ENGINE_VERSION,
+          gameId,
+          seed: gameId,
+          home: teams["home" + (stronger === "home" ? 0 : gap)],
+          away: teams["away" + (stronger === "away" ? 0 : gap)],
+          postseason: false,
+          wind: 0,
+        };
+        const { state } = simulateGame(input, false);
+        assert.equal(state.phase, "final");
+        const diff = state.score.home - state.score.away;
+        const signed = stronger === "home" ? diff : -diff;
+        homeWins += Number(diff > 0);
+        homeMargin += diff;
+        strongWins += Number(signed > 0);
+        upsets += Number(signed < 0);
+        ties += Number(signed === 0);
+        margin += signed;
+      }
+      pairedMargins.push(margin / strongSides.length);
+    }
+    const games = seeds * (gap ? 2 : 1);
+    return {
+      ratingGap: gap,
+      games,
+      homeWinRate: rnd(homeWins / games),
+      homeMeanMargin: rnd(homeMargin / games),
+      tieRate: rnd(ties / games),
+      ...(gap
+        ? {
+            strongerWinRate: rnd(strongWins / games),
+            upsetRate: rnd(upsets / games),
+            meanAdvantage: series(pairedMargins).mean,
+          }
+        : {}),
+    };
+  });
+  return { seeds, games: cases.reduce((sum, x) => sum + x.games, 0), cases };
+}
+const talentTrials = pairedTalent(preview ? 48 : 512);
+console.log("Reversed strength assignments", JSON.stringify(talentTrials));
 const paired = (["protection", "quickGame", "spy"] as const).flatMap((test) =>
   ["bear", "three-sky", "two-cloud"].map((d) => scenario(test, d)),
 );
@@ -530,6 +651,7 @@ const report = {
   sourceDigest,
   seedNamespace: prefix,
   officialGames: total,
+  additionalStrengthTrialGames: talentTrials.games,
   pairedContexts: 9000,
   pairedSnapRuns: 18000,
   execution: {
@@ -546,6 +668,8 @@ const report = {
       "Mirrored run/pressure/tempo profiles and equal talent; wind -12..12",
     contrastingSchemes:
       "Opposing tendencies and tempos with equal talent; wind -12..12",
+    reversedStrength:
+      "512 independent game IDs each use a distinct seed. Equal teams play once. For rating gaps of 3, 6, or 10 points, exchange the stronger team between home and away under the same seed and ID. Both play balanced, zero-wind games.",
     talentGap:
       "Default plans and zero wind; alternate home and away underdog. Every underdog rating is lowered by 10, clamped at 45, within the same roster budget.",
   },
@@ -574,11 +698,46 @@ const report = {
   ],
   groups,
   paired,
+  talentTrials,
   proComparison,
 };
-await writeFile(artifact, JSON.stringify(report, null, 2) + "\n");
+if (preview)
+  console.log(
+    "Preview metrics",
+    JSON.stringify({
+      standard: groups.standard.tracking,
+      tails: groups.talentGap.tails,
+      proComparison,
+    }),
+  );
+if (!preview) {
+  for (const [name, band] of Object.entries(
+    groups.standard.standardBands ?? {},
+  )) {
+    assert.ok(
+      band.inBand,
+      name + " is outside the release range " + JSON.stringify(band),
+    );
+  }
+  assert.ok(
+    talentTrials.cases[0].homeWinRate > 0.4 &&
+      talentTrials.cases[0].homeWinRate < 0.6,
+    "Equal-roster home outcomes show an excessive side bias.",
+  );
+  assert.ok(
+    talentTrials.cases[3].meanAdvantage! > talentTrials.cases[1].meanAdvantage!,
+    "A larger roster advantage must improve the average scoring margin.",
+  );
+  assert.ok(
+    talentTrials.cases[3].upsetRate! > 0 &&
+      talentTrials.cases[3].strongerWinRate! > 0.5,
+    "The stronger roster must be favored and remain beatable.",
+  );
+  await writeFile(artifact, JSON.stringify(report, null, 2) + "\n");
+}
+
 console.log(
-  "Wrote Call Sheet balance sweep",
+  preview ? "Preview only" : "Wrote Call Sheet balance sweep",
   sourceDigest,
   report.execution.wallSeconds,
 );

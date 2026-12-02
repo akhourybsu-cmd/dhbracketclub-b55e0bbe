@@ -7,6 +7,7 @@ import {
   type Play,
 } from "../../supabase/functions/_shared/call-sheet/book.ts";
 import {
+  ENGINE_VERSION,
   initialGame,
   simulateSnap,
   type GameInput,
@@ -33,7 +34,7 @@ function observed(e: SnapEvent, metric: Metric): number {
       return flag(e.participants.target === offense.find((p) => p.position === "RB")!.id);
   }
 }
-function setup(o: Play, d: Play): GameInput {
+function setup(o: Play, d: Play, rulesVersion: NonNullable<GameInput["rulesVersion"]>): GameInput {
   for (const p of [o, d]) if (validatePlay(p).length) throw Error("Invalid test call " + p.name);
   const unit = (side: "offense" | "defense", play: Play) => ({
     id: side,
@@ -43,6 +44,7 @@ function setup(o: Play, d: Play): GameInput {
     plan: { ...defaultPlan(), rules: [{ unit: side, situation: "thirdMedium" as const, playId: play.id }] },
   });
   return {
+    rulesVersion,
     gameId: "paired-install",
     seed: "",
     home: unit("offense", o),
@@ -67,7 +69,7 @@ function rep(base: GameInput, seed: string) {
   });
   return simulateSnap(input, s, undefined, false).event;
 }
-export function agencyScenarios(count: number, prefix = "agency-holdout-v1") {
+export function agencyScenarios(count: number, prefix = "agency-holdout-v1", rulesVersion: 1 | 2 = ENGINE_VERSION) {
   const deep = find("verticals"),
     quick = find("quick-outs"),
     blitz = find("press-one"),
@@ -96,16 +98,22 @@ export function agencyScenarios(count: number, prefix = "agency-holdout-v1") {
       ],
     ] as [string, Play, Play, Play, Play][]
   ).map(([name, o, d, treatO, treatD]) => {
-    const control = setup(o, d),
-      treatment = setup(treatO, treatD);
+    const control = setup(o, d, rulesVersion),
+      treatment = setup(treatO, treatD, rulesVersion);
     const keys: Metric[] = ["pressure", "scramble", "underneath", "conversion", "backTarget"];
     const counters = Object.fromEntries(
       keys.map((k) => [k, { control: 0, treatment: 0, discordant: 0 }]),
     ) as Record<Metric, { control: number; treatment: number; discordant: number }>;
+    let changedRushCount = 0;
+    let changedSharedArrival = 0;
     for (let i = 0; i < count; i++) {
       const seed = prefix + "-" + i,
         baseline = rep(control, seed),
         changed = rep(treatment, seed);
+      if (baseline.rushers !== changed.rushers) changedRushCount++;
+      if (baseline.pressureTime !== null && changed.pressureTime !== null && baseline.pressureTime !== changed.pressureTime) {
+        changedSharedArrival++;
+      }
       for (const k of keys) {
         const a = observed(baseline, k),
           b = observed(changed, k);
@@ -131,7 +139,7 @@ export function agencyScenarios(count: number, prefix = "agency-holdout-v1") {
         ];
       }),
     );
-    return { name, count, metrics };
+    return { name, count, metrics, changedRushCount, changedSharedArrival };
   });
   return samples;
 }

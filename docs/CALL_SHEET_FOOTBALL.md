@@ -19,6 +19,7 @@ A club runs its own football league. Each coach owns a franchise, dresses a rost
 - A coach can reopen a sheet before the game is claimed. If another device changes the roster, book or weekly plan while you’re locking a sheet, review the updated version and confirm again. Each matchup starts when its two sides are ready.
 - In **Film room**, scrub a snap, step through a drive, switch cameras or inspect a statistical credit. Personal cuts start private. Publishing a caption makes a cut available to club members after the week settles. Direct links include the club, season, fixture and snap.
 - When the week closes, **Scouting** lets you check a three-week sample, follow a clip and apply an adjustment to an editable sheet. The league office keeps weekly digests, season records and head-to-head series. Scores start hidden for each member and club.
+- Open **League office → Player statistics** to look up any player on a published game roster. Choose a franchise, season or career, then regular season or postseason. Roster appearances, games dressed and games played are counted separately. Older games contribute the statistics their scorekeepers recorded. In a game's **Box score**, select an athlete's credit to see the plays behind it.
 
 Private drills and exhibitions run locally against a reference team. Their film carries no league standing, injury, development or official statistical credit. A private seed can be reused to compare two installations under the same conditions.
 
@@ -53,6 +54,8 @@ Apply the release's ordered migrations once via the existing DH Supabase migrati
 | `20261203095000_csf_record_book.sql` | Season leaders, record-linked snaps and club franchise series |
 | `20261203100000_csf_lock_revisions.sql` | Verify that the three reviewed revisions still match when the coach locks a fixture |
 | `20261203101000_csf_franchise_workshop.sql` | Empty new human franchises, saveable roster and playbook drafts, server-checked kickoff quotas and preservation of returning teams |
+| `20261203102000_csf_fixture_rules_v2.sql` | Pin each fixture to its simulation rules. Previously locked games keep their engine and new fixtures use DH Pro 2. Deploy the version-aware worker before applying this migration. |
+| `20261203103000_csf_player_records.sql` | Club-authorized season and franchise-career player totals derived from each published, played fixture's final scorebook |
 
 The database checks run in disposable local PostgreSQL instances. Identity fixtures, cron and notification transport are isolated. They do not enroll real clubs or write real member records.
 
@@ -61,6 +64,7 @@ npm run typecheck
 npm run test:unit -- --maxWorkers=2 --testTimeout=30000
 node --import tsx scripts/test-call-sheet-db.mjs
 node --import tsx scripts/test-call-sheet-worker.mts --postseason
+node --import tsx scripts/test-call-sheet-player-ledger.mts
 node scripts/test-call-sheet-lock-db.mjs
 node scripts/test-call-sheet-crests-db.mjs
 node scripts/test-call-sheet-records.mjs
@@ -79,11 +83,24 @@ The postseason regression runs four independently managed franchises through six
 
 [Phone league office](media/call-sheet/phone-office.webp) · [Desktop film room](media/call-sheet/desktop-film.webp)
 
-The tuning sweep and independent treatment comparisons are reproducible on a developer machine. The empirical probability tables are calibrated against held-out simulation games. The professional benchmark covers the 2024 regular season, including 272 games and 544 team performances. Raw professional playbooks and club member data are outside the training set.
+The release sweep plays 10,000 official-rules games across four cohorts. Another 3,584 games measure home-side fairness and the effects of a three-, six-, or ten-point roster advantage. Each unequal matchup is played in both directions with the same seed. The scorebook uses a probability table fitted to 320 games of its recorded rules version and evaluated against 80 separate complete games. The professional benchmark covers the 2024 regular season, including 272 games and 544 team performances. Raw professional playbooks and club member data are outside the training set.
+
+| Measured per team in 4,000 balanced games | Archived rules | Current rules | NFL 2024 |
+|---|---:|---:|---:|
+| Points per game | 21.06 | 21.67 | 22.91 |
+| Offensive plays per game | 59.91 | 59.09 | 62.15 |
+| Net yards per offensive play | 5.59 | 5.64 | 5.43 |
+| Passes completed per attempt | 62.01% | 64.66% | 65.29% |
+| Sacks per pass attempt or sack | 5.29% | 7.10% | 6.87% |
+
+Equal rosters won at home in 49.8% of 512 games and tied in 2.0%. After reversing the stronger side under each seed, the weaker team won 33.7%, 23.0% and 9.1% of games across increasing skill gaps. The comparable ten-point underdog won 2.3% under the archived rules. Equal-roster games produced fewer margins of 28 or more than the professional schedule (1.75% and 6.62% respectively).
+
+All 92,182,835 player credits from the four main cohorts were checked against the participating team’s frozen roster. Each team’s completions matched its receptions, passing yards matched receiving yards, and team scoring credits added to its final score. Offensive participation matched the opposing defense on scrimmage plays, and special-teams participation matched across both sides. The 80 held-out calibration games supplied 12,478 snaps. Win probabilities covered 96.2% with a Brier score of 0.180.
 
 [Balance results](CALL_SHEET_BALANCE.json) · [Coaching treatment comparisons](CALL_SHEET_COACHING_EFFECTS.md) · [Model validation](CALL_SHEET_CALIBRATION.json)
 
 ```sh
+node --import tsx scripts/balance-call-sheet.mts --preview
 node --import tsx scripts/balance-call-sheet.mts
 node --import tsx scripts/agency-call-sheet.mts
 node --import tsx scripts/calibrate-call-sheet.mts --check

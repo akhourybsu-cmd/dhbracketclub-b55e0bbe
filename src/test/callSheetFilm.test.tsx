@@ -362,11 +362,11 @@ describe("published player guide and zero denominators", () => {
   });
 });
 
-it("loads the calibrated model from the scorebook and keeps sparse samples unscored", async () => {
-  render(<FilmRoom game={fixture("model", 3)} />);
+it.each([undefined, 1, 2] as const)("opens the matching probability model for a rules-%s reel", async (rulesVersion) => {
+  render(<FilmRoom game={{ ...fixture("model", 3), rulesVersion }} />);
   fireEvent.click(screen.getByRole("button", { name: "Scorebook" }));
   fireEvent.click(screen.getByText("Win probability & expected points"));
-  expect(await screen.findByText(/DH Pro v1 uses 320 reference games/)).toBeInTheDocument();
+  expect(await screen.findByText(new RegExp(`DH Pro v${rulesVersion ?? 1} uses 320 reference games`))).toBeInTheDocument();
   expect(screen.queryByText(/NaN/)).toBeNull();
 });
 

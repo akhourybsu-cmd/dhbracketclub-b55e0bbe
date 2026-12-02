@@ -10,6 +10,14 @@ const makeOps = () => ({
 const post = (headers: Record<string, string>, body = "{}") =>
   new Request("http://worker.local", { method: "POST", headers, body });
 describe("official football worker entry point", () => {
+  it("identifies the deployed engine without claiming or waking a fixture", async () => {
+    const ops = makeOps();
+    const probe = await serveWorker(new Request("http://worker.local"), "service-test", ops);
+    expect(probe.status).toBe(405);
+    expect(probe.headers.get("X-Call-Sheet-Engine")).toBe("2");
+    expect(ops.redeem).not.toHaveBeenCalled();
+    expect(ops.drain).not.toHaveBeenCalled();
+  });
   it("restricts a privileged run to the service role or a redeemed ticket", async () => {
     const ops = makeOps();
     expect(

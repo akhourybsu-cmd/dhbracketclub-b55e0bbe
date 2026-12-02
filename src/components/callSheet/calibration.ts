@@ -13,6 +13,7 @@ export type CalibrationSnap = Pick<PublicSnap, "before" | "after"> & {
 type ModelKind = "ep" | "wp";
 export interface Calibration {
   version: 1;
+  rulesVersion?: 1 | 2;
   trainingGames: number;
   minGames: number;
   ep: Record<string, Cell>;

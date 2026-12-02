@@ -17,6 +17,7 @@ import {
 } from "./filmData";
 import type { Clip, FilmGame, PublicSnap, ScoutAdjustment, Side } from "./filmData";
 import { measures, projectMeasure, driveMetrics } from "./statistics";
+import { playerStatGroups, playerStatLabel as statLabel, v2PlayerStats } from "@/lib/callSheet/playerStats";
 import { scorebook } from "../../../supabase/functions/_shared/call-sheet/scorebook";
 import { ArchiveBoard } from "./ArchiveBoard";
 import "./film.css";
@@ -24,60 +25,21 @@ import "./film.css";
 const ProbabilityPanel = lazy(() => import("./ProbabilityPanel"));
 
 export type { FilmGame, FilmTeam, ScoutAdjustment } from "./filmData";
-const countedStats = {
-  passing: [
-    "passAttempts",
-    "completions",
-    "passYards",
-    "passingTD",
-    "interceptionsThrown",
-    "sacksTaken",
-    "sackYards",
-    "targets",
-    "receptions",
-    "receivingYards",
-    "receivingTD",
-    "airYards",
-    "yac",
-  ],
-  rushing: [
-    "rushAttempts",
-    "rushYards",
-    "rushingTD",
-    "fumbles",
-    "fumblesLost",
+const teamStatGroups: Record<string, readonly string[]> = {
+  ...playerStatGroups,
+  situations: [
+    "plays",
     "firstDowns",
     "thirdDownConversions",
     "thirdDownAttempts",
     "fourthDownConversions",
     "fourthDownAttempts",
     "redZoneTrips",
+    "penalties",
+    "penaltyYards",
   ],
-  defense: [
-    "tackles",
-    "assists",
-    "tacklesForLoss",
-    "sacks",
-    "pressures",
-    "qbHits",
-    "passBreakups",
-    "interceptions",
-    "forcedFumbles",
-    "fumbleRecoveries",
-    "safeties",
-  ],
-  kicking: ["fieldGoalsMade", "fieldGoalsAttempted", "punts", "puntYards", "returnYards", "extraPointsMade"],
 };
-const aliases: Record<string, string> = {
-  passYards: "Gross passing yards",
-  sackYards: "Sack yards lost",
-  yac: "Yards after catch",
-  passingTD: "Passing touchdowns",
-  rushingTD: "Rushing touchdowns",
-  receivingTD: "Receiving touchdowns",
-  qbHits: "QB hits",
-};
-const statLabel = (key: string) => aliases[key] ?? readable(key);
+const sides = ["away", "home"] as const;
 const percent = (n: number, d: number) => (d ? `${Math.round((100 * n) / d)}%` : "—");
 function TimeButton({ snap, onClick, label }: { snap: PublicSnap; onClick: () => void; label?: string }) {
   return (
@@ -132,38 +94,66 @@ export function LineScore({ game }: { game: FilmGame }) {
 }
 export function Scorebook({ game, onClip }: { game: FilmGame; onClip: (s: PublicSnap) => void }) {
   const [forecast, setForecast] = useState(false);
-  const [group, setGroup] = useState<keyof typeof countedStats | "all">("passing"),
+  const [group, setGroup] = useState("passing"),
     [who, setWho] = useState("team"),
     [selected, setSelected] = useState<{ stat: string; side: Side } | null>(null);
   const evidenceId = useId();
   const [showAll, setShowAll] = useState(false);
-  const sides = ["away", "home"] as const;
-  const players = new Map<string, string>();
-  const byCredit = new Map<string, { total: number; snaps: PublicSnap[] }>();
-  for (const s of game.events) {
-    for (const actor of s.actors ?? [])
-      players.set(
-        actor.id,
-        `${game[actor.side].abbreviation} #${actor.number} · ${game[actor.side].players?.[actor.id] ?? actor.position}`,
-      );
-    for (const c of s.credits) {
-      if (c.player && !players.has(c.player))
-        players.set(
-          c.player,
-          game[c.side].players?.[c.player] ?? game[c.side].abbreviation + " · " + c.player.split("-").pop(),
-        );
-      if (who !== "team" && who !== c.player) continue;
-      const key = c.side + "/" + c.stat,
-        bucket = byCredit.get(key) ?? { total: 0, snaps: [] };
-      bucket.total += c.value;
-      if (bucket.snaps[bucket.snaps.length - 1] !== s) bucket.snaps.push(s);
-      byCredit.set(key, bucket);
+  const { players, hasUnitSnaps } = useMemo(() => {
+    const players = new Map<string, { side: Side; label: string; played: boolean }>();
+    for (const side of sides) {
+      for (const [id, name] of Object.entries(game[side].players ?? {}))
+        players.set(id, { side, label: name, played: false });
     }
-  }
+    let hasUnitSnaps = false;
+    for (const snap of game.events) {
+      for (const actor of snap.actors ?? []) {
+        const name = game[actor.side].players?.[actor.id] ?? actor.position;
+        players.set(actor.id, {
+          side: actor.side,
+          label: `#${actor.number} · ${name}`,
+          played: players.get(actor.id)?.played ?? false,
+        });
+      }
+      for (const credit of snap.credits) {
+        if (!credit.player) continue;
+        const player = players.get(credit.player);
+        if (player) player.played ||= snap.counted;
+        else
+          players.set(credit.player, {
+            side: credit.side,
+            label: game[credit.side].players?.[credit.player] ?? credit.player.split("-").pop()!,
+            played: snap.counted,
+          });
+        hasUnitSnaps ||= credit.stat === "offensiveSnaps" || credit.stat === "specialTeamsSnaps";
+      }
+    }
+    return { players, hasUnitSnaps };
+  }, [game]);
+  const byCredit = useMemo(() => {
+    const entries = new Map<string, { total: number; snaps: PublicSnap[] }>();
+    for (const s of game.events) {
+      for (const c of s.credits) {
+        if (who !== "team" && who !== c.player) continue;
+        const key = c.side + "/" + c.stat;
+        const bucket = entries.get(key) ?? { total: 0, snaps: [] };
+        bucket.total += c.value;
+        if (bucket.snaps[bucket.snaps.length - 1] !== s) bucket.snaps.push(s);
+        entries.set(key, bucket);
+      }
+    }
+    return entries;
+  }, [game.events, who]);
+  const player = players.get(who);
+  const statSides = player ? [player.side] : sides;
+  const groups = player ? playerStatGroups : teamStatGroups;
   const stats =
     group === "all"
-      ? [...new Set([...byCredit.keys()].map((k) => k.split("/")[1]))].sort()
-      : countedStats[group];
+      ? [
+          ...new Set([...(player ? ["snaps"] : []), ...[...byCredit.keys()].map((k) => k.split("/")[1])]),
+        ].sort()
+      : (groups[group] ?? []);
+  const final = game.events.some((event) => event.after.phase === "final");
   const list = drives(game.events);
   return (
     <div className="csf-scorebook">
@@ -257,7 +247,7 @@ export function Scorebook({ game, onClip }: { game: FilmGame; onClip: (s: Public
               setSelected(null);
             }}
           >
-            {[...Object.keys(countedStats), "all"].map((k) => (
+            {[...Object.keys(groups), "all"].map((k) => (
               <option value={k} key={k}>
                 {readable(k)}
               </option>
@@ -270,24 +260,41 @@ export function Scorebook({ game, onClip }: { game: FilmGame; onClip: (s: Public
             value={who}
             onChange={(e) => {
               setWho(e.target.value);
+              setGroup(e.target.value === "team" ? "passing" : "all");
               setSelected(null);
             }}
           >
             <option value="team">Team totals</option>
-            {Array.from(players, ([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
+            {sides.map((side) => (
+              <optgroup key={side} label={game[side].name}>
+                {[...players]
+                  .filter(([, p]) => p.side === side)
+                  .sort(
+                    ([, a], [, b]) =>
+                      Number(b.played) - Number(a.played) ||
+                      a.label.localeCompare(b.label, undefined, { numeric: true }),
+                  )
+                  .map(([id, p]) => (
+                    <option key={id} value={id}>
+                      {p.label}
+                    </option>
+                  ))}
+              </optgroup>
             ))}
           </select>
         </label>
       </div>
+      {player && !player.played && (
+        <p className="csf-film-note" role="status">
+          {player.label} · {final ? "Did not play" : "No counted snaps in this film yet"}
+        </p>
+      )}
       <table className="csf-film-table">
         <caption>Official credit totals · select a number for film</caption>
         <thead>
           <tr>
             <th>Statistic</th>
-            {sides.map((side) => (
+            {statSides.map((side) => (
               <th key={side}>{game[side].abbreviation}</th>
             ))}
           </tr>
@@ -300,7 +307,7 @@ export function Scorebook({ game, onClip }: { game: FilmGame; onClip: (s: Public
               <Fragment key={stat}>
                 <tr>
                   <th scope="row">{statLabel(stat)}</th>
-                  {sides.map((side) => {
+                  {statSides.map((side) => {
                     const entry = byCredit.get(side + "/" + stat);
                     const active = open && selected.side === side;
                     return (
@@ -319,6 +326,10 @@ export function Scorebook({ game, onClip }: { game: FilmGame; onClip: (s: Public
                             {entry.total}
                             <ArrowUpRight />
                           </button>
+                        ) : v2PlayerStats.has(stat) &&
+                          !hasUnitSnaps &&
+                          (player || !["twoPointAttempts", "twoPointMade"].includes(stat)) ? (
+                          <span aria-label="Not tracked under these rules">—</span>
                         ) : (
                           0
                         )}
@@ -328,7 +339,7 @@ export function Scorebook({ game, onClip }: { game: FilmGame; onClip: (s: Public
                 </tr>
                 {open && (
                   <tr className="csf-evidence-row">
-                    <td colSpan={3}>
+                    <td colSpan={statSides.length + 1}>
                       <section id={evidenceId} aria-label="Selected statistic film">
                         <h3>
                           {game[selected.side].abbreviation} · {statLabel(stat)}{" "}

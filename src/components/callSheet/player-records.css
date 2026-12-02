@@ -1,0 +1,105 @@
+.csf-player-records {
+  margin-block: 16px;
+  padding: 0 16px;
+  border: 1px solid var(--sf-line);
+  border-radius: 8px;
+  background: var(--sf-card);
+}
+.csf-player-records > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 50px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.csf-player-ledger {
+  display: grid;
+  gap: 12px;
+  padding: 4px 0 16px;
+}
+.csf-ledger-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.csf-ledger-controls label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.csf-player-records :is(select, button) {
+  border: 1px solid var(--sf-line);
+  border-radius: 5px;
+  background: var(--sf-paper);
+  color: var(--sf-ink);
+  padding: 5px 9px;
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+}
+.csf-player-records select {
+  font-size: 1rem;
+}
+.csf-ledger-stages {
+  display: flex;
+  gap: 6px;
+}
+.csf-ledger-stages button[aria-pressed="true"] {
+  color: #f0f5dc;
+  background: var(--sf-green);
+}
+.csf-athlete-card {
+  padding: 12px;
+  border: 1px solid var(--sf-line);
+  border-radius: 6px;
+  display: grid;
+  gap: 10px;
+}
+.csf-athlete-card header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.csf-athlete-number {
+  font:
+    700 1.4rem/1 ui-monospace,
+    monospace;
+  color: #f0f5dc;
+  background: var(--sf-green);
+  border-radius: 4px;
+  padding: 8px;
+}
+.csf-athlete-card h3 {
+  margin: 0;
+  line-height: 1.15;
+}
+.csf-athlete-card p,
+.csf-athlete-card small {
+  font-size: 0.82rem;
+}
+.csf-athlete-card dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 116px), 1fr));
+  gap: 8px;
+}
+.csf-athlete-card dl > div {
+  padding: 8px;
+  background: var(--sf-paper);
+  border-radius: 4px;
+}
+.csf-athlete-card dt {
+  font-size: 0.78rem;
+}
+.csf-athlete-card dd {
+  font-size: 1.1rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.csf-athlete-card summary {
+  padding: 10px 0;
+  min-height: 44px;
+  cursor: pointer;
+}

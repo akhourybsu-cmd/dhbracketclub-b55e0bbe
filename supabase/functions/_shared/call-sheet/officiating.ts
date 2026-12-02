@@ -375,7 +375,14 @@ export function adjudicate(
   }
   if (b.down >= 3) add(e, side, null, b.down === 3 ? "thirdDownAttempts" : "fourthDownAttempts");
   if (play === "interception" || (play === "fumble" && call.lost)) {
-    const player = x.interceptor ?? df[7].id;
+    // The defender at the strip can secure the loose ball. Keep the historical
+    // recovery assignment when replaying games frozen under the first ruleset.
+    const player =
+      play === "fumble" && input.rulesVersion === 2
+        ? basis === "sack"
+          ? x.rusher
+          : x.tackler
+        : (x.interceptor ?? df[7].id);
     if (play === "interception") {
       x.interceptor = player;
       add(e, side, x.qb, "interceptionsThrown");

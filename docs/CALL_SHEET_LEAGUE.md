@@ -43,6 +43,14 @@ Waivers offer one player for each position. Each team may have one pending claim
 
 A coach can publish a named copy of a saved play to the club. Other coaches import a copy into their own book. The public template includes its football diagram and the chosen public name. Weekly scripts, private names and unused conditionals stay on the owning desk.
 
+## Player statistics
+
+Open **Player statistics** in the League office, choose a franchise, then choose a position and player. Regular season and postseason have separate totals. **Franchise career** includes published games through the selected season, so opening an archived season shows what its record book contained at that point.
+
+Each played fixture contributes its settled scorebook once. The frozen game-day roster supplies the athlete identity, position and jersey, including reserves with zero snaps. A player dressed when they were on the active list and available at kickoff. A game played requires at least one credited snap. Waiver signings carry their own athlete identities when they take over a jersey or depth-chart slot. Forfeits, byes, exhibitions and training contribute no official player statistics.
+
+Earlier scorebooks retain their recorded credits. On an older player card, a dash identifies a measure the recorder did not yet collect. A mixed-version career shows the number of games covered by the newer participation and return splits.
+
 ## Verification and recovery
 
 Run the isolated league checks from the repository root.

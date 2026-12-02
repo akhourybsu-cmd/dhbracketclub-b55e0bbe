@@ -1,3 +1,5 @@
+import { ENGINE_VERSION } from "../_shared/call-sheet/state.ts";
+
 type Counters = { written: number; completed: number; failed: number };
 interface Operations {
   redeem(ticket: string): Promise<boolean>;
@@ -6,7 +8,10 @@ interface Operations {
 }
 const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const reply = (body: unknown, status: number) =>
-  Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+  Response.json(body, {
+    status,
+    headers: { "Cache-Control": "no-store", "X-Call-Sheet-Engine": String(ENGINE_VERSION) },
+  });
 
 export async function serveWorker(
   req: Request,

@@ -90,6 +90,7 @@ async function prepare(p: Page, user: string) {
     "csf_personnel_action",
     "csf_recover",
     "csf_record_book",
+    "csf_player_records",
   ]);
   await p.exposeFunction("footballTransport", async (name, args) => {
     assert.ok(allowed.has(name));
@@ -122,6 +123,8 @@ try {
   await migration("20261203095000_csf_record_book.sql");
   await migration("20261203100000_csf_lock_revisions.sql");
   await migration("20261203101000_csf_franchise_workshop.sql");
+  await migration("20261203102000_csf_fixture_rules_v2.sql");
+  await migration("20261203103000_csf_player_records.sql");
   await coachFirstSeason(browser, {
     fixtureUrl,
     prepare,
@@ -310,6 +313,30 @@ try {
     await press(p.getByRole("button", { name: "Reveal results", exact: true }));
     await expect(p.getByRole("heading", { name: "Scout packet" })).toBeVisible({ timeout: 20000 });
     await within();
+    await press(station("League office"));
+    await press(p.getByText("Player statistics", { exact: true }));
+    const ledger = p.locator(".csf-player-records");
+    const position = ledger.getByRole("combobox", { name: "Position", exact: true });
+    await position.selectOption("OL");
+    const player = ledger.getByRole("combobox", { name: "Player", exact: true });
+    const athleteId = await player.inputValue();
+    const totals = await memberRequest(users[0], "csf_player_records", {
+      p_club: club, p_season: seasonId, p_team: first.myTeamId, p_career: false,
+    });
+    const lineman = totals.find((record) => record.id === athleteId);
+    assert.ok(lineman);
+    const card = ledger.getByRole("article", { name: lineman.name + " statistics" });
+    await expect(card).toContainText("1 on roster");
+    await expect(card.getByText("Pass-blocking snaps", { exact: true }).locator("+ dd")).toHaveText(
+      String(lineman.regular.stats.passBlockSnaps ?? 0),
+    );
+    await ledger.getByRole("combobox", { name: "Record", exact: true }).selectOption("career");
+    await press(ledger.getByRole("button", { name: "Postseason", exact: true }));
+    await expect(ledger.getByText(/No published postseason games/)).toBeVisible();
+    await press(ledger.getByRole("button", { name: "Regular season", exact: true }));
+    await expect(card).toContainText("1 on roster");
+    await within();
+    await capture("player-records");
     await press(p.getByRole("button", { name: "Film room", exact: true }));
     await press(
       p

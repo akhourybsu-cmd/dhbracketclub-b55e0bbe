@@ -1,12 +1,13 @@
 import { useMemo } from "react";
-import reference from "./dhProCalibration.json";
+import legacyReference from "./dhProCalibration.json";
+import currentReference from "./dhProCalibrationV2.json";
 import { clockLabel, periodName } from "./filmData";
 import type { FilmGame, PublicSnap } from "./filmData";
 import { playValue, type Calibration } from "./calibration";
 
 export function ProbabilityPanel({
   game,
-  model = reference as Calibration,
+  model = (game.rulesVersion === 2 ? currentReference : legacyReference) as Calibration,
   onClip,
 }: {
   game: FilmGame;
@@ -89,9 +90,10 @@ export function ProbabilityPanel({
         );
       })}
       <p>
-        DH Pro v1 uses {model.trainingGames} reference games. Each estimate needs {model.minGames} independent
-        games in the same situation. Expected points measure the remaining half’s score differential from the
-        offense’s perspective. Possession changes reverse the sign. Ties count as half a win.
+        DH Pro v{model.rulesVersion ?? 1} uses {model.trainingGames} reference games. Each estimate needs{" "}
+        {model.minGames} independent games in the same situation. Expected points measure the remaining half’s
+        score differential from the offense’s perspective. Possession changes reverse the sign. Ties count as
+        half a win.
       </p>
     </section>
   );

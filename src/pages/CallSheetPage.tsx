@@ -38,6 +38,7 @@ import {
   starterBook,
   validatePlan,
 } from "../../supabase/functions/_shared/call-sheet/book";
+import { PlayerRecords } from "@/components/callSheet/PlayerRecords";
 import { SeasonRecords } from "@/components/callSheet/SeasonRecords";
 import { CutShelf } from "@/components/callSheet/CutShelf";
 import { PersonnelDesk } from "@/components/callSheet/PersonnelDesk";
@@ -585,6 +586,7 @@ function SessionDesk({
             onRefresh={onRefresh}
             hideScores={spoilers}
           />
+          <PlayerRecords {...{ club, member, state }} hidden={spoilers} reveal={onReveal} />
           {!spoilers && <SeasonRecords {...{ club, member, state }} onOpen={openFilm} />}
         </>
       );

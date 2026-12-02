@@ -22,14 +22,24 @@ describe("football coaching treatments with matched seeds", () => {
       expect(r.metrics.conversion.treatment).toBeLessThan(r.count);
     }
   });
-  it("trades underneath help for fewer quarterback scrambles", () => {
+  it("trades underneath help for fewer scrambles without changing the pass rush", () => {
     for (const r of rows.slice(4)) {
       expect(r.metrics.scramble.high95).toBeLessThan(0);
       expect(r.metrics.underneath.low95).toBeGreaterThan(0);
-      expect(Math.abs(r.metrics.pressure.deltaPP)).toBeLessThan(1);
+      expect(r.changedRushCount).toBe(0);
+      expect(r.changedSharedArrival).toBe(0);
+      // Earlier outlets can beat the same rush after the linebacker leaves the hook.
+      expect(r.metrics.pressure.high95).toBeLessThan(0);
     }
   });
-  it("writes the observed halftime conditional and the authored play into the recorded film", () => {
+  it("retains the archived spy treatment for version one fixtures", () => {
+    for (const r of agencyScenarios(1600, "regression-pairs-v1", 1).slice(4)) {
+      expect(Math.abs(r.metrics.pressure.deltaPP)).toBeLessThan(1);
+      expect(r.metrics.scramble.high95).toBeLessThan(0);
+      expect(r.metrics.underneath.low95).toBeGreaterThan(0);
+    }
+  });
+  it.each([1, 2] as const)("records the observed halftime adjustment under rules %i", (rulesVersion) => {
     const book = starterBook(),
       homePlan = defaultPlan(),
       awayPlan = defaultPlan();
@@ -37,6 +47,7 @@ describe("football coaching treatments with matched seeds", () => {
     homePlan.openingScript = ["quick-outs"];
     const team = (id: string, plan: typeof homePlan) => ({ id, name: id, plan, roster: generateRoster(id), book });
     const input = {
+      rulesVersion,
       gameId: "agency-install",
       seed: "rep-9",
       home: team("A", homePlan),

@@ -1,7 +1,7 @@
 // The worker can reduce its compact source stream without ball or player tracks.
 import type { SnapEvent, StatBook } from "./engineTypes.ts";
 type ScoredEvent = Pick<SnapEvent, "before" | "scoringSide" | "points" | "credits">;
-export function scorebook(events: readonly ScoredEvent[]): StatBook {
+export function scorebook(events: readonly ScoredEvent[], frozenPlayerIds: readonly string[] = []): StatBook {
   const book: StatBook = {
     score: { home: 0, away: 0 },
     quarters: [],
@@ -27,5 +27,6 @@ export function scorebook(events: readonly ScoredEvent[]): StatBook {
       }
     }
   }
+  for (const id of frozenPlayerIds) book.players[id] ??= { snaps: 0 };
   return book;
 }

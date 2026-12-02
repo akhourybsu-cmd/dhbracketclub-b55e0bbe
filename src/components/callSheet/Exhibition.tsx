@@ -35,7 +35,7 @@ export function Exhibition({
     setBusy(true);
     setError("");
     try {
-      const { simulateGame } = await import("../../../supabase/functions/_shared/call-sheet/engine");
+      const { ENGINE_VERSION, simulateGame } = await import("../../../supabase/functions/_shared/call-sheet/engine");
       const home = team
         ? filmTeam(team)
         : { id: "practice-home", name: "Scout Team", abbreviation: "SCT", color: "#285649" };
@@ -53,6 +53,7 @@ export function Exhibition({
       };
       const id = "practice-" + seed;
       const { events } = simulateGame({
+        rulesVersion: ENGINE_VERSION,
         gameId: id,
         seed,
         home: {
@@ -64,6 +65,7 @@ export function Exhibition({
         away: { ...away, roster: theirRoster, book: starterBook(), plan: opponent },
       });
       onWatch({
+        rulesVersion: ENGINE_VERSION,
         id,
         week: 0,
         home: { ...home, players: Object.fromEntries(ownRoster.map((p) => [p.id, p.name])) },

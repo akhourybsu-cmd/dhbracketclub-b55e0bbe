@@ -7,7 +7,10 @@ export interface EngineTeam {
   book: Playbook;
   plan: WeeklyPlan;
 }
+export type RulesVersion = 1 | 2;
 export interface GameInput {
+  /** Snapshots without a version predate the matchup model. */
+  rulesVersion?: RulesVersion;
   gameId: string;
   seed: string;
   home: EngineTeam;
@@ -34,7 +37,8 @@ export interface SnapDecision {
   touchbackSpot?: 20 | 35;
   kicked?: "punt" | "fieldGoal";
 }
-export const ENGINE_VERSION = 1;
+export const ENGINE_VERSION = 2;
+export const supportsRules = (version: number): version is RulesVersion => version === 1 || version === ENGINE_VERSION;
 export const other = (side: Side): Side => (side === "home" ? "away" : "home");
 export const pair = (n = 0): Pair => ({ home: n, away: n });
 export const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
@@ -56,7 +60,7 @@ export function direction(side: Side, period: number): 1 | -1 {
   return (period % 2 !== 0) === (side === "home") ? 1 : -1;
 }
 export function initialGame(input: GameInput): GameState {
-  const seed = hash(input.seed + "|" + input.gameId + "|DH-PRO-1");
+  const seed = hash(input.seed + "|" + input.gameId + "|DH-PRO-" + (input.rulesVersion ?? 1));
   const receiver: Side = stream(seed, 0, 1)() < 0.5 ? "home" : "away";
   return {
     seq: 0,

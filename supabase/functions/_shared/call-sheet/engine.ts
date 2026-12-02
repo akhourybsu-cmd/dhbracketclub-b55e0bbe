@@ -4,7 +4,10 @@ import type { GameState, SnapEvent } from "./engineTypes.ts";
 import type { EngineTeam, GameInput, SnapDecision, Starter } from "./state.ts";
 import { initialGame, copy, board, other, stream, clamp, integer } from "./state.ts";
 import { flow, adjudicate } from "./officiating.ts";
+import { creditPlayerWork } from "./playerCredits.ts";
 import { buildTracking } from "./tracking.ts";
+import { chooseKick, headwind, resolveKick } from "./kicking.ts";
+import { resolveMatchup, fumbleRisk, tendencyFamily } from "./matchups.ts";
 export * from "./engineTypes.ts";
 export type { EngineTeam, GameInput, SnapDecision } from "./state.ts";
 export { initialGame, ENGINE_VERSION, publicSnap } from "./state.ts";
@@ -186,21 +189,43 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
     late = (s.period % 2 === 0 || (s.period >= 5 && !input.postseason)) && s.clock <= 120;
   const returnRisk = defTeam.plan.returnRisk / 100;
   const directional = p.puntDirection !== "middle";
+  const modern = input.rulesVersion === 2;
+  const wind = headwind(input.wind ?? 0, s.direction);
+  const kickDecision =
+    modern && s.phase === "snap" && (s.down === 4 || s.clock <= 9)
+      ? chooseKick(s, p, lineup(team, true, s, "kick")[0], wind, !!input.postseason, foot)
+      : "play";
   const kickLength = 117 - s.yard,
-    range =
-      p.fieldGoalRange +
-      Math.round((skill(chart(team).get("K")![0], "kickPower") - 75) / 4) -
-      (input.wind ?? 0) / 9;
+    range = modern
+      ? 0
+      : p.fieldGoalRange +
+        Math.round((skill(chart(team).get("K")![0], "kickPower") - 75) / 4) -
+        (input.wind ?? 0) / 9;
   const go =
+    !modern &&
     s.down === 4 &&
     ((late && margin < -3 && s.period >= 4) ||
       (s.yard > 38 && s.toGo <= 1 && foot() < p.aggression / 100) ||
       (late && s.period >= 4 && margin < 0 && -margin <= 3 && kickLength > range));
-  const fieldGoal =
-    (s.down === 4 && !go && kickLength <= range + 2) ||
-    (late && s.clock <= 10 && kickLength <= range + 3 && ((margin <= 0 && margin >= -3) || s.period === 2));
-  const punt = s.down === 4 && !go && !fieldGoal;
-  if (s.phase === "kickoff" || s.phase === "freeKick") {
+  const fieldGoal = modern
+    ? kickDecision === "fieldGoal"
+    : (s.down === 4 && !go && kickLength <= range + 2) ||
+      (late && s.clock <= 10 && kickLength <= range + 3 && ((margin <= 0 && margin >= -3) || s.period === 2));
+  const punt = modern ? kickDecision === "punt" : s.down === 4 && !go && !fieldGoal;
+  const specialistCall = (kind: Parameters<typeof resolveKick>[0]) =>
+    resolveKick(
+      kind,
+      s,
+      p,
+      defTeam.plan.returnRisk,
+      wind,
+      lineup(team, true, s, kind === "punt" ? "punt" : "kick"),
+      kind === "fieldGoal" || kind === "extraPoint" ? def : lineup(defTeam, false, s, "return"),
+      foot,
+    );
+  if (modern && (s.phase === "kickoff" || s.phase === "freeKick")) {
+    call = specialistCall(s.phase);
+  } else if (s.phase === "kickoff" || s.phase === "freeKick") {
     const onside = s.phase === "kickoff" && s.period === 4 && margin < 0 && s.clock < 130;
     const touchback = foot() < 0.48,
       throughLandingZone = touchback && foot() < 0.09;
@@ -216,13 +241,26 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
         };
   } else if (s.phase === "try") {
     const two = s.period >= 4 && [-8, -5, -2, 1].includes(margin);
-    const made = foot() < (two ? 0.48 : 0.945 + (p.practice.special - 1) * 0.004);
-    call = {
-      outcome: two ? "twoPoint" : "extraPoint",
-      made,
-      defensiveTryReturn: !made && foot() < 0.013,
-      seconds: 0,
-    };
+    if (modern && !two) call = specialistCall("extraPoint");
+    else {
+      const twoChance = modern
+        ? clamp(
+            0.48 +
+              (skill(back, "runAfterCatch") - skill(def[4], "tackle")) * 0.004 +
+              (skill(off[3], "runBlock") - skill(def[1], "rush")) * 0.005 +
+              (p.practice.special - 1) * 0.009,
+            0.24,
+            0.75,
+          )
+        : 0.48;
+      const made = foot() < (two ? twoChance : 0.945 + (p.practice.special - 1) * 0.004);
+      call = {
+        outcome: two ? "twoPoint" : "extraPoint",
+        made,
+        defensiveTryReturn: !made && foot() < 0.013,
+        seconds: 0,
+      };
+    }
   } else if (!forced && flags() < 0.037) {
     const against = flags() < 0.61 ? side : opp;
     call = {
@@ -242,6 +280,8 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
       },
       seconds: 0,
     };
+  } else if (modern && (fieldGoal || punt)) {
+    call = specialistCall(fieldGoal ? "fieldGoal" : "punt");
   } else if (fieldGoal || punt) {
     const block = foot() < 0.012;
     if (block)
@@ -306,7 +346,9 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
     const predict = s.lastFamilies[side].filter((f) => f === a.family).length * 0.09;
     const lineman = off[a.direction < 0 ? 2 : 4];
     const grade = (skill(lineman, a.kind === "pass" ? "passBlock" : "runBlock") - skill(rusher, "rush")) / 16;
-    if (a.kind === "run") {
+    if (input.rulesVersion === 2) {
+      ({ call, target, throwTime, contactYards } = resolveMatchup(input, s, e, a, d, off, def));
+    } else if (a.kind === "run") {
       const fit = d.assignments.filter((v) => v.task === "fit" || v.task === "contain").length;
       const leverage =
         0.18 * grade +
@@ -441,13 +483,16 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
         target.name + " ran the " + route.task + " against " + d.shell + " coverage.",
       );
     }
-    s.lastFamilies[side] = [...s.lastFamilies[side].slice(-3), a.family];
+    s.lastFamilies[side] = [
+      ...s.lastFamilies[side].slice(-3),
+      input.rulesVersion === 2 ? tendencyFamily(a) : a.family,
+    ];
     if (
       (call.outcome === "run" ||
         call.outcome === "scramble" ||
         call.outcome === "sack" ||
         call.outcome === "complete") &&
-      r() < 0.01 &&
+      r() < (input.rulesVersion === 2 ? fumbleRisk(call, e, off, def) : 0.01) &&
       s.yard + (call.yards ?? 0) < 100
     ) {
       call = {
@@ -537,6 +582,7 @@ export function simulateSnap(input: GameInput, previous: GameState, forced?: Sna
       );
     }
     adjudicate(s, e, call, offense, defense, input);
+    if (input.rulesVersion === 2) creditPlayerWork(e, call, offense, defense, attack, coverage);
     if (special && call.outcome === "punt")
       e.evidence.push("Punt aimed " + input[e.before.offense].plan.puntDirection + ".");
     if (e.counted && !special) {

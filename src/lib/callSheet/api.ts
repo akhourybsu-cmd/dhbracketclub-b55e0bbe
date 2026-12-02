@@ -154,6 +154,7 @@ export function filmTeam(team: Team): FilmTeam {
   };
 }
 interface FilmChunk {
+  rulesVersion?: 1 | 2;
   designs?: Record<string, { assignments: Assignment[]; direction: 1 | -1; unit: "offense" | "defense" }>;
   starterVersion?: 1 | null;
   chunks: number;
@@ -193,6 +194,7 @@ export async function loadFilm(
           game: {
             id: fixture.id,
             week: fixture.week,
+            rulesVersion: first.rulesVersion ?? 1,
             designs: first.designs,
             starterVersion: first.starterVersion,
             postseason: fixture.stage !== "regular",
@@ -222,6 +224,7 @@ export async function loadFilm(
 }
 
 type ScoutRow = {
+  rulesVersion?: 1 | 2;
   id: string;
   week: number;
   home?: FilmTeam;
@@ -254,7 +257,17 @@ export async function scoutWeek(
       ball: { path: [], carrier: null },
       evidence: s.evidence ?? [],
     }));
-    return [{ id: row.id, week: row.week, home, away, postseason: row.postseason, events }];
+    return [
+      {
+        id: row.id,
+        week: row.week,
+        rulesVersion: row.rulesVersion ?? 1,
+        home,
+        away,
+        postseason: row.postseason,
+        events,
+      },
+    ];
   });
 }
 
@@ -294,3 +307,37 @@ export interface FootballRecords {
 }
 export const recordBook = (club: string, season: string, signal?: AbortSignal) =>
   request<FootballRecords>("csf_record_book", { p_club: club, p_season: season }, signal);
+
+export interface PlayerStatLine {
+  gamesOnRoster: number;
+  gamesDressed: number;
+  gamesPlayed: number;
+  detailedGames: number;
+  stats: Record<string, number>;
+}
+export interface PlayerRecord {
+  id: string;
+  name: string;
+  number: number;
+  position: Player["position"];
+  regular: PlayerStatLine;
+  postseason: PlayerStatLine;
+}
+
+export const playerRecords = (
+  club: string,
+  season: string,
+  team: string,
+  career: boolean,
+  signal?: AbortSignal,
+) =>
+  request<PlayerRecord[]>(
+    "csf_player_records",
+    {
+      p_club: club,
+      p_season: season,
+      p_team: team,
+      p_career: career,
+    },
+    signal,
+  );

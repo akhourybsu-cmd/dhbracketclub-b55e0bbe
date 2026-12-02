@@ -11,6 +11,7 @@ import {
   type Player,
   type WeeklyPlan,
 } from "../../../supabase/functions/_shared/call-sheet/book";
+import type { GameInput } from "../../../supabase/functions/_shared/call-sheet/state";
 import type { SnapEvent } from "../../../supabase/functions/_shared/call-sheet/engineTypes";
 import { FilmRoom } from "./FilmRoom";
 import type { FilmGame } from "./filmData";
@@ -21,7 +22,7 @@ interface PracticeResult {
   title: string;
   converted: number;
   pressure: number;
-  game: Pick<FilmGame, "week" | "home" | "away">;
+  game: Pick<FilmGame, "rulesVersion" | "week" | "home" | "away">;
   reps: SnapEvent[];
   seed: number;
 }
@@ -35,7 +36,9 @@ async function runPracticeReps(
   def: string,
   seed: number,
 ): Promise<PracticeResult> {
-  const { initialGame, simulateChunk } = await import("../../../supabase/functions/_shared/call-sheet/engine");
+  const { ENGINE_VERSION, initialGame, simulateChunk } = await import(
+    "../../../supabase/functions/_shared/call-sheet/engine"
+  );
   const events: SnapEvent[] = [];
   const home = {
     id: "practice:coach",
@@ -59,9 +62,10 @@ async function runPracticeReps(
     },
   };
   for (let i = 0; i < 12; i++) {
-    const input = {
+    const input: GameInput = {
+      rulesVersion: ENGINE_VERSION,
       gameId: `practice-${seed + i}`,
-      seed: `practice:v1:${seed + i}`,
+      seed: `practice:v${ENGINE_VERSION}:${seed + i}`,
       postseason: false,
       home,
       away,
@@ -94,6 +98,7 @@ async function runPracticeReps(
     seed,
     reps: events,
     game: {
+      rulesVersion: ENGINE_VERSION,
       week: 0,
       home: {
         id: home.id,

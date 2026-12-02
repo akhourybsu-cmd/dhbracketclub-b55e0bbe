@@ -38,6 +38,7 @@ jobs:
           node --import tsx scripts/test-call-sheet-workshop-db.mjs
           node --import tsx scripts/test-call-sheet-db.mjs
           node --import tsx scripts/test-call-sheet-worker.mts --postseason
+          node --import tsx scripts/test-call-sheet-player-ledger.mts
           node scripts/test-call-sheet-crests-db.mjs
           node scripts/test-call-sheet-records.mjs
       - run: npx playwright install --with-deps chromium webkit
