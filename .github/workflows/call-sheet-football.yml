@@ -25,6 +25,12 @@ jobs:
   season:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # Keep the bundled browsers in sync with @playwright/test in package-lock.json.
+    container:
+      image: mcr.microsoft.com/playwright:v1.59.1-noble@sha256:b0ab6f3cb99aa7803adbc14d9027ec1785fc6e433b97e134e0f8fe61683b6b53
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,7 +49,6 @@ jobs:
           node --import tsx scripts/test-call-sheet-player-ledger.mts
           node scripts/test-call-sheet-crests-db.mjs
           node scripts/test-call-sheet-records.mjs
-      - run: npx playwright install --with-deps chromium webkit
       - name: Phone and desktop coaching flows
         run: |
           npm run dev -- --host 127.0.0.1 --port 8187 --strictPort >/tmp/football-vite.log 2>&1 &
