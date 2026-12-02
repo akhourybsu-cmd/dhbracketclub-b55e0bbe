@@ -1747,6 +1747,7 @@ export type Database = {
           club_id: string
           id: string
           identity: NonNullable<Json>
+          manual_setup: boolean
           owner_id: string | null
           roster: NonNullable<Json>
           roster_revision: number
@@ -1758,6 +1759,7 @@ export type Database = {
           club_id: string
           id?: string
           identity: NonNullable<Json>
+          manual_setup?: boolean
           owner_id?: string | null
           roster?: NonNullable<Json>
           roster_revision?: number
@@ -1768,6 +1770,7 @@ export type Database = {
           club_id?: string
           id?: string
           identity?: NonNullable<Json>
+          manual_setup?: boolean
           owner_id?: string | null
           roster?: NonNullable<Json>
           roster_revision?: number
@@ -16664,6 +16667,16 @@ export type Database = {
         }[]
       }
       csf_can_access: { Args: { p_club: string }; Returns: boolean }
+      csf_check_roster: {
+        Args: {
+          draft: boolean
+          founding: boolean
+          j: Json
+          previous: Json
+          team: string
+        }
+        Returns: boolean
+      }
       csf_claim_job: { Args: { p_fixture_id?: string }; Returns: Json }
       csf_concepts: {
         Args: Record<PropertyKey, never>
@@ -16760,6 +16773,7 @@ export type Database = {
         }[]
       }
       csf_read_crest: { Args: { p_name: string }; Returns: boolean }
+      csf_ready_for_kickoff: { Args: { team: string }; Returns: boolean }
       csf_rebuild_digest: {
         Args: { p_season: string; p_week: number }
         Returns: boolean
@@ -16829,6 +16843,7 @@ export type Database = {
       }
       csf_tick: { Args: Record<PropertyKey, never>; Returns: number }
       csf_valid_book: { Args: { j: Json }; Returns: boolean }
+      csf_valid_book_draft: { Args: { j: Json }; Returns: boolean }
       csf_valid_plan: { Args: { book: Json; j: Json }; Returns: boolean }
       csf_valid_play: { Args: { p: Json }; Returns: boolean }
       csf_valid_roster: {
