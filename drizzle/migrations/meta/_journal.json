@@ -8,6 +8,20 @@
       "when": 1793205262216,
       "tag": "0000_mark_own_messages_read",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796255045808,
+      "tag": "0001_csf_team_statistics",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796255091529,
+      "tag": "0002_csf_player_season_register",
+      "breakpoints": true
     }
   ]
 }

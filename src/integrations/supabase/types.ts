@@ -2122,6 +2122,42 @@ export type Database = {
           },
         ]
       }
+      csf_season_players: {
+        Row: {
+          athlete_id: string
+          name: string
+          number: number
+          position: string
+          season_id: string
+          team_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_id: string
+          name: string
+          number: number
+          position: string
+          season_id: string
+          team_id: string
+        }
+        Update: {
+          athlete_id?: string
+          name?: string
+          number?: number
+          position?: string
+          season_id?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "csf_season_players_season_id_team_id_fkey"
+            columns: ["season_id", "team_id"]
+            isOneToOne: false
+            referencedRelation: "csf_entries"
+            referencedColumns: ["season_id", "team_id"]
+          },
+        ]
+      }
       csf_seasons: {
         Row: {
           archived_at: string | null
@@ -16731,6 +16767,15 @@ export type Database = {
         Returns: boolean
       }
       csf_claim_job: { Args: { p_fixture_id?: string }; Returns: Json }
+      csf_complete_film_credits: {
+        Args: { p_fixture: string }
+        Returns: {
+          player: string
+          side: string
+          stat: string
+          value: number
+        }[]
+      }
       csf_concepts: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -16879,6 +16924,15 @@ export type Database = {
         Returns: boolean
       }
       csf_redeem_wake: { Args: { p_ticket: string }; Returns: boolean }
+      csf_register_season_roster: {
+        Args: {
+          p_generation: string
+          p_roster: Json
+          p_season: string
+          p_team: string
+        }
+        Returns: undefined
+      }
       csf_report_source: {
         Args: { p_fixture_id: string; p_token: string }
         Returns: Json
@@ -16922,6 +16976,10 @@ export type Database = {
           p_token: string
         }
         Returns: boolean
+      }
+      csf_team_statistics: {
+        Args: { p_club: string; p_season: string; p_team: string }
+        Returns: Json
       }
       csf_tick: { Args: Record<PropertyKey, never>; Returns: number }
       csf_valid_book: { Args: { j: Json }; Returns: boolean }
