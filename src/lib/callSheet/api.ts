@@ -321,6 +321,7 @@ export const recordBook = (club: string, season: string, signal?: AbortSignal) =
   request<FootballRecords>("csf_record_book", { p_club: club, p_season: season }, signal);
 
 export interface PlayerStatLine {
+  creditedGames?: number;
   gamesOnRoster: number;
   gamesDressed: number;
   gamesPlayed: number;

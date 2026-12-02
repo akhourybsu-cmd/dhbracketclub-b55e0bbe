@@ -462,8 +462,16 @@ function useSnapPlayback(
   advance: () => void,
 ) {
   const [frame, setFrame] = useState({ key, fraction: 0, phase: playbackPhase(0) });
+  const lastShown = useRef(frame);
   const time = useRef(0), seekRevision = useRef(0), onAdvance = useRef(advance);
+  const startRecapHold = useRef<(() => void) | null>(null);
   onAdvance.current = advance;
+  useLayoutEffect(() => {
+    if (playing) lastShown.current = frame;
+  }, [frame, playing]);
+  useLayoutEffect(() => {
+    if (frame.key === key && frame.phase === "recap") startRecapHold.current?.();
+  }, [key, frame.key, frame.phase]);
   useEffect(() => {
     time.current = 0;
   }, [key]);
@@ -491,11 +499,21 @@ function useSnapPlayback(
       // it is actually shown so a busy device still gets the entire reading window.
       const boundary = activePhase === "intro" ? timing.intro
         : activePhase === "action" ? timing.intro + timing.action : undefined;
+      const enteringRecap = activePhase === "action" && elapsed >= timing.intro + timing.action;
       if (boundary !== undefined && elapsed >= boundary) {
         startElapsed = boundary;
         elapsed = boundary;
         phaseStart = now;
         activePhase = activePhase === "intro" ? "action" : "recap";
+      }
+      if (enteringRecap) {
+        // React may commit the recap well after this callback on a busy device.
+        startRecapHold.current = () => {
+          if (document.hidden || !stillAtSeek()) return;
+          startRecapHold.current = null;
+          phaseStart = performance.now();
+          timer = window.setTimeout(() => step(performance.now()), timing.recap);
+        };
       }
       const position = positionAt(elapsed, timing);
       const phase = playbackPhase(position);
@@ -509,6 +527,7 @@ function useSnapPlayback(
           return old.key === key && old.fraction === fraction && old.phase === phase ? old : { key, fraction, phase };
         });
       }
+      if (enteringRecap) return;
       if (position >= 3) {
         onAdvance.current();
         return;
@@ -525,26 +544,35 @@ function useSnapPlayback(
     document.addEventListener("visibilitychange", freezeOnHide);
     return () => {
       document.removeEventListener("visibilitychange", freezeOnHide);
+      const waitingForRecap = startRecapHold.current !== null;
+      startRecapHold.current = null;
       // A scrub can set a new position before React commits the pause.
       if (stillAtSeek()) {
-        let elapsed = elapsedNow(hiddenAt ?? performance.now());
+        let elapsed = waitingForRecap ? startElapsed : elapsedNow(hiddenAt ?? performance.now());
         // A pause can arrive before the next animation callback has displayed its phase.
         if (activePhase === "intro") elapsed = Math.min(elapsed, timing.intro);
         if (activePhase === "action") elapsed = Math.min(elapsed, timing.intro + timing.action);
-        time.current = positionAt(elapsed, timing);
+        const shown = lastShown.current;
+        time.current = !reduced && activePhase === "action" && shown.key === key && shown.phase === "action"
+          ? 1 + shown.fraction
+          : positionAt(elapsed, timing);
       }
       cancelAnimationFrame(animation);
       window.clearTimeout(timer);
     };
   }, [playing, key, timing, reduced]);
+  // A discrete pause can overtake a queued animation render. Hold the frame the coach saw.
+  const shown = playing ? frame : lastShown.current;
   return {
-    fraction: frame.key === key ? frame.fraction : 0,
-    phase: frame.key === key ? frame.phase : playbackPhase(0),
+    fraction: shown.key === key ? shown.fraction : 0,
+    phase: shown.key === key ? shown.phase : playbackPhase(0),
     scrub(next: number) {
       seekRevision.current++;
       const position = playbackClock(next);
       time.current = position;
-      setFrame({ key, fraction: recordedFrame(position, false), phase: playbackPhase(position) });
+      const selected = { key, fraction: recordedFrame(position, false), phase: playbackPhase(position) };
+      lastShown.current = selected;
+      setFrame(selected);
     },
   };
 }

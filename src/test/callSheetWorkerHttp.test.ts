@@ -15,6 +15,7 @@ describe("official football worker entry point", () => {
     const probe = await serveWorker(new Request("http://worker.local"), "service-test", ops);
     expect(probe.status).toBe(405);
     expect(probe.headers.get("X-Call-Sheet-Engine")).toBe("4");
+    expect(probe.headers.get("X-Call-Sheet-Credits")).toBe("roster-validated");
     expect(ops.redeem).not.toHaveBeenCalled();
     expect(ops.drain).not.toHaveBeenCalled();
   });

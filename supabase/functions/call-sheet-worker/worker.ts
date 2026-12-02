@@ -276,9 +276,24 @@ export function finalPacket(
 ) {
   if (plays.length !== game.state.seq || plays.some((p, i) => p.seq !== i + 1))
     throw new Error("Incomplete scoring evidence");
+  const rosters = {
+    home: new Set(game.home.roster.map((player) => player.id)),
+    away: new Set(game.away.roster.map((player) => player.id)),
+  };
+  // A side's team total and its named athlete's line must refer to the same
+  // frozen roster. A null player is a legitimate team-only credit.
+  for (const event of plays) {
+    for (const credit of event.credits) {
+      if (
+        (credit.side !== "home" && credit.side !== "away") ||
+        !Number.isFinite(credit.value) ||
+        (credit.player !== null && !rosters[credit.side].has(credit.player))
+      ) throw new Error(`Invalid official credit at snap ${event.seq}`);
+    }
+  }
   const squad =
     (game.rulesVersion ?? 1) >= 2
-      ? [...game.home.roster, ...game.away.roster].map((player) => player.id)
+      ? [...rosters.home, ...rosters.away]
       : undefined;
   const summary = scorebook(plays, squad);
   if (

@@ -20,7 +20,8 @@ A club runs its own football league. Each coach owns a franchise, dresses a rost
 - A coach can reopen a sheet before the game is claimed. If another device changes the roster, book or weekly plan while you’re locking a sheet, review the updated version and confirm again. Each matchup starts when its two sides are ready.
 - In **Film room**, scrub a snap, step through a drive, switch cameras or inspect a statistical credit. Personal cuts start private. Publishing a caption makes a cut available to club members after the week settles. Direct links include the club, season, fixture and snap.
 - When the week closes, **Scouting** lets you check a three-week sample, follow a clip and apply an adjustment to an editable sheet. The league office keeps weekly digests, season records and head-to-head series. Scores start hidden for each member and club.
-- Open **League office → Player statistics** to look up any player on a published game roster. Choose a franchise, season or career, then regular season or postseason. Roster appearances, games dressed and games played are counted separately. Older games contribute the statistics their scorekeepers recorded. In a game's **Box score**, select an athlete's credit to see the plays behind it.
+- Open **League office → Franchise statistics** and select a season and franchise. **Team** shows the record, production, opponent totals and game log. Open a played game to see its film and box score. Regular seasons and playoffs have separate totals. Byes and administrative results contribute no yardage, player appearances or scoring statistics.
+- In **Players**, a coach can look up everyone signed to that franchise during the selected season, including reserves and players released before kickoff. A franchise career combines the same athlete’s credits through the selected season. Appearances, games dressed and games with a snap are distinct. **Rates & opportunities** shows the workload behind each rate. A receiver with one catch on one target and a receiver with ten on ten each caught 100%, but have very different samples.
 
 Private drills and exhibitions run locally against a reference team. Their film carries no league standing, injury, development or official statistical credit. A private seed can be reused to compare two installations under the same conditions.
 
@@ -29,6 +30,10 @@ Private drills and exhibitions run locally against a reference team. Their film 
 The server rechecks installed/visible asset status, club membership, coach ownership and commissioner privileges. A saved team is scoped to its club. A member changing clubs receives a separate query cache, draft and viewing preferences. Official inputs are stored under an immutable match ID with a rules version and seed. The browser receives the owner’s draft and the authorized public or private film projection. A spectator receives published games after settlement.
 
 Drivers commit events and their checkpoint together. Retrying a stale lease cannot append another copy of a drive. Jobs, notices, personal reports, season records, and saved cuts have stable keys. Disabling the asset pauses official work without discarding the league. Returning to an unsettled fixture fetches the next recorded drives. Mobile film starts with the first packet and adds subsequent drives as they arrive.
+
+Season totals aggregate each published fixture once. The game log follows its final score and official team credits. The seasonal player register uses the stable athlete ID captured at signing or kickoff. Archived roster snapshots and game-day rosters supply historical membership. A former signing with no surviving roster or appearance cannot be recovered. The own-coach register can include unpublished signings, while club members can browse the players whose official lineups have already been published.
+
+For future player development, use the official player ID, competition split, production, opportunity count and coverage together. Rates are calculated from summed counts. Zero opportunities yields an unavailable rate. Older rules may have recorded a result before recording its denominator, so an incompatible historical sample is withheld. Blocking and long-snap shares measure workload. This release reads performance evidence without writing player ratings.
 
 The headline records use settled **regular-season** player credits. A tie shares the lead. A record links to the last positive credit in the player’s highest-total game. All-time franchise head-to-head includes settled postseason games and recorded forfeits. The three-week scouting window excludes unsettled games and reports an insufficient sample when the denominator is small.
 
@@ -64,6 +69,8 @@ Apply the release's ordered migrations once via the existing DH Supabase migrati
 | `20261203110000_csf_fixture_rules_v3.sql` | Uses DH Pro 3 for new fixtures and scheduled games with two editable sheets. Deploy and verify the three-version worker first. |
 | `20261203111000_csf_roster_profiles.sql` | Records first official appearances, protects player identities and checks roster and waiver names for duplicates. |
 | `20261203112000_csf_fixture_rules_v4.sql` | Enables DH Pro 4 for new and still-editable fixtures after the four-version worker is deployed. |
+| `20261203114000_csf_team_statistics.sql` | Season and game team/opponent statistics from published results, scorebooks and complete archived film. |
+| `20261203115000_csf_player_season_register.sql` | Private season roster membership, historical backfill and the season/career player projection. |
 
 The database checks run in disposable local PostgreSQL instances. Identity fixtures, cron and notification transport are isolated. They do not enroll real clubs or write real member records.
 
@@ -76,6 +83,8 @@ node --import tsx scripts/test-call-sheet-player-ledger.mts
 node scripts/test-call-sheet-lock-db.mjs
 node scripts/test-call-sheet-crests-db.mjs
 node scripts/test-call-sheet-records.mjs
+node --import tsx scripts/test-call-sheet-team-statistics.mts
+node --import tsx scripts/test-call-sheet-player-seasons.mts
 node --import tsx scripts/test-call-sheet-reset-db.mjs
 node --import tsx scripts/test-call-sheet-competitive-db.mts
 node --import tsx scripts/test-call-sheet-roster-profiles.mts

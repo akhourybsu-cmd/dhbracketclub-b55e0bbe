@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { SnapEvent } from "../../supabase/functions/_shared/call-sheet/engineTypes";
+import type { Credit, SnapEvent } from "../../supabase/functions/_shared/call-sheet/engineTypes";
 import { expect, it } from "vitest";
 import {
   defaultPlan,
@@ -116,4 +116,55 @@ it.each([
   expect(digest(drive.state)).toBe(reference.stateHash);
   expect(digest(finalPacket(drive, events))).toBe(reference.packetHash);
   expect(() => runDrive({ ...job, state: null, input: { ...job.input, rulesVersion: 99 } })).toThrow(/Unsupported/);
+});
+
+it("keeps a substitute's credits under their athlete identity across a persisted game", () => {
+  const home = generateRoster("substitution");
+  const [starter, relief] = home.filter((player) => player.position === "QB");
+  const reliefId = "waiver-quarterback";
+  const job: Lease = {
+    fixtureId: "credited-substitute", token: "test", seed: "quarterback-room", chunk: 0, state: null,
+    input: {
+      rulesVersion: 4, postseason: false,
+      home: {
+        id: "substitution", name: "Harbor",
+        roster: home.map((p) => p.id === relief.id ? { ...p, athleteId: reliefId } : p),
+        condition: { [starter.id]: { stamina: 100, development: 0, workload: 0, unavailable: true } },
+      },
+      away: { id: "visitors", name: "Grove" },
+    },
+  };
+  const tape: SnapEvent[] = [];
+  let drive: ReturnType<typeof runDrive>;
+  do {
+    drive = runDrive(job);
+    tape.push(...drive.events);
+    job.state = drive.state;
+    job.chunk++;
+  } while (drive.state.phase !== "final");
+
+  const { summary } = finalPacket(drive, tape);
+  expect(summary.players[starter.id]).toEqual({ snaps: 0 });
+  expect(summary.players[relief.id]).toBeUndefined();
+  expect(summary.players[reliefId].passAttempts).toBeGreaterThan(0);
+  expect(summary.players[reliefId].passAttempts).toBe(summary.teams.home.passAttempts);
+  for (const e of tape) {
+    for (const side of ["home", "away"] as const) {
+      const work = e.credits.filter((c) => c.side === side);
+      const active = new Set(work.filter((c) => c.stat === "snaps").map((c) => c.player));
+      expect(active.size).toBe(e.counted ? 11 : 0);
+      expect(work.every((c) => c.player === null || active.has(c.player))).toBe(true);
+    }
+  }
+  expect(finalPacket(drive, JSON.parse(JSON.stringify(tape))).summary).toEqual(summary);
+
+  const first = tape[0];
+  for (const corrupt of [
+    { side: "away", player: reliefId, stat: "tackles", value: 1 },
+    { side: "home", player: relief.id, stat: "passAttempts", value: 1 },
+    { side: "home", player: null, stat: "penaltyYards", value: NaN },
+  ] satisfies Credit[]) {
+    const evidence = [{ ...first, credits: [...first.credits, corrupt] }, ...tape.slice(1)];
+    expect(() => finalPacket(drive, evidence)).toThrow(`Invalid official credit at snap ${first.seq}`);
+  }
 });

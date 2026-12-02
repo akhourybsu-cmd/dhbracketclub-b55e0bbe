@@ -98,7 +98,7 @@ async function buildFranchise(
   try {
     await action(page, "Sign player").click();
     await expect(receipt).toHaveAttribute("data-state", "draft");
-    await expect(action(page, "Create player")).toBeFocused();
+    await expect(receipt).toBeFocused();
     expect((await read()).roster?.data).toHaveLength(0);
   } finally {
     release();

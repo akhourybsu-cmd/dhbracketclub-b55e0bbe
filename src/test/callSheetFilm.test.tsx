@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { startTransition } from "react";
 import { broadcastCall, elapsedAt, playbackClock, playbackPhase, positionAt, recordedFrame, snapTiming } from "@/components/callSheet/playback";
 import { FilmRoom } from "@/components/callSheet/FilmRoom";
 import { projectLocalFilm } from "@/components/callSheet/localFilm";
@@ -511,7 +512,10 @@ it.each([undefined, 1, 2, 3, 4] as const)("opens the matching probability model 
   render(<FilmRoom game={{ ...fixture("model", 3), rulesVersion }} />);
   fireEvent.click(screen.getByRole("button", { name: "Scorebook" }));
   fireEvent.click(screen.getByText("Win probability & expected points"));
-  expect(await screen.findByText(new RegExp(`DH Pro v${rulesVersion ?? 1} uses 320 reference games`))).toBeInTheDocument();
+  // The first opening imports four versioned calibration tables. Wait for the actual module
+  // to load even on a busy runner, then verify the version chosen by the real scorebook.
+  await act(async () => { await vi.dynamicImportSettled(); });
+  expect(await screen.findByText(new RegExp(`DH Pro v${rulesVersion ?? 1} uses 320 reference games`), {}, { timeout: 5000 })).toBeInTheDocument();
   expect(screen.queryByText(/NaN/)).toBeNull();
 });
 
@@ -580,6 +584,26 @@ describe("broadcast motion clock", () => {
     expect(screen.getByText("#1")).toBeVisible();
   });
 
+  it("keeps the visible frame paused when a queued animation update lands later", () => {
+    setupClock();
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    elapse(2000);
+    const dial = screen.getByRole<HTMLInputElement>("slider", { name: "Scrub this snap" });
+    const lastVisible = dial.value;
+    act(() => {
+      startTransition(() => { vi.advanceTimersByTime(160); });
+      fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    });
+    expect(screen.getByRole("button", { name: "Play" })).toBeVisible();
+    expect(dial).toHaveValue(lastVisible);
+    elapse(160);
+    expect(dial).toHaveValue(lastVisible);
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    expect(dial).toHaveValue(lastVisible);
+    elapse(160);
+    expect(Number(dial.value)).toBeGreaterThan(Number(lastVisible));
+  });
+
   it.each([1, 2, 4])("announces and holds a normal play at %s×, with manual and background pauses", (speed) => {
     setupClock();
     const room = screen.getByRole("region", { name: "Game film" });
@@ -609,6 +633,20 @@ describe("broadcast motion clock", () => {
     elapse(2499);
     expect(screen.getByText("#1")).toBeVisible();
     elapse(18);
+    expect(screen.getByText("#2")).toBeVisible();
+  });
+
+  it("starts the full recap hold when a delayed render shows the result", () => {
+    setupClock();
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    elapse(1500);
+    // Hold React's commit until 400 ms after the expected whistle.
+    elapse(3600);
+    expect(screen.getByRole("region", { name: "Game film" })).toHaveAttribute("data-phase", "recap");
+    expect(screen.getByText("Recorded completion 1")).toBeVisible();
+    elapse(3499);
+    expect(screen.getByText("#1")).toBeVisible();
+    elapse(1);
     expect(screen.getByText("#2")).toBeVisible();
   });
 

@@ -376,12 +376,42 @@ try {
     ),
   );
   await asUser(users[0]);
+  const originalDesk = await state(first);
+  assert.ok(originalDesk.roster?.data.length && originalDesk.book?.data.plays.length);
+  // An established club can have many archived seasons that this franchise sat out.
+  await db.query(
+    `insert into csf_seasons(club_id,number,name,status,archived_at)
+     select $1,n,'Harbor Cup ' || n,'archived',now() from generate_series(2,41) n`,
+    [club],
+  );
   const { seasonId: second } = await action("createSeason", { name: "Credit Cup II" });
+  const enrollment = await state(second);
+  assert.equal(enrollment.myTeamId, null);
+  assert.equal(enrollment.returningTeam.id, team);
+  assert.deepEqual(
+    enrollment.seasons.map((s: { number: number }) => s.number),
+    Array.from({ length: 42 }, (_, i) => 42 - i),
+  );
+  const oldest = enrollment.seasons.at(-1).id;
+  assert.equal(oldest, first);
   for (const side of [team, rival]) {
     await asUser(coaches.get(side)!);
-    assert.equal((await action("join", { seasonId: second })).teamId, side);
+    const identity = side === team
+      ? { city: "Harbor", name: "Lights", abbr: "LGT", color: "#345241", awayColor: "#eeeedd", crest: "star", stadium: "Bay Field" }
+      : {};
+    assert.equal((await action("join", { seasonId: second, ...identity })).teamId, side);
   }
   await asUser(users[0]);
+  const rejoined = await state(second);
+  assert.equal(rejoined.returningTeam.name, "Lights");
+  assert.deepEqual(rejoined.roster.data, originalDesk.roster.data);
+  assert.deepEqual(rejoined.book.data, originalDesk.book.data);
+  const oldestDesk = await state(oldest);
+  const originalTeam = oldestDesk.teams.find((t: { id: string }) => t.id === team);
+  assert.equal(originalTeam.name, "Seals");
+  assert.equal(originalTeam.crest, "shield");
+  assert.deepEqual(oldestDesk.roster, originalDesk.roster);
+  assert.deepEqual(oldestDesk.book, originalDesk.book);
   await action("start", { seasonId: second });
   const upcoming: Scheduled[] = (await state(second)).fixtures;
   const opener = upcoming.find((f) => f.week === 1)!;
@@ -427,7 +457,7 @@ try {
   await db.query("update club_installed_assets set enabled=false where club_id=$1", [club]);
   await assert.rejects(() => ledger(team, first));
   console.log(
-    "PASS every player and team credit in 14 official games, split workload, inactive athletes, a waiver replacement, mixed rules, regular/postseason/career records, private weeks, forfeit, final-write retries, report repair and cross-club isolation.",
+    "PASS every player and team credit in 14 official games, 42-season archive navigation, renamed returning franchise, roster and playbook continuity, split workload, inactive athletes, a waiver replacement, mixed rules, regular/postseason/career records, private weeks, forfeit, final-write retries, report repair and cross-club isolation.",
   );
 } catch (error) {
   console.error(error instanceof Error ? error.stack : "Player ledger verification failed");

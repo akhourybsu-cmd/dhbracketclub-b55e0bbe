@@ -1,0 +1,175 @@
+.csf-stat-body,
+.csf-stat-team,
+.csf-stat-players,
+.csf-stat-game-detail {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.csf-stat-body {
+  padding: 4px 0 16px;
+}
+.csf-stat-body :is(h3, dl, dd, p, ul) {
+  margin: 0;
+}
+.csf-stat-body :is(select, button, summary):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.csf-stat-filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.csf-stat-filters [role="group"] {
+  display: flex;
+  border: 1px solid var(--sf-line);
+  border-radius: 6px;
+  background: var(--sf-paper);
+}
+.csf-stat-filters button {
+  border: none;
+  font-size: 0.85rem;
+}
+.csf-stat-filters button[aria-pressed="true"] {
+  background: var(--sf-green);
+  color: #fff;
+}
+.csf-stat-scoreline {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  border-block: 2px solid var(--sf-line);
+  font-variant-numeric: tabular-nums;
+}
+.csf-stat-scoreline > div {
+  padding: 10px 6px;
+}
+.csf-stat-scoreline :is(dt, dt small) {
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+.csf-stat-scoreline dt small {
+  white-space: nowrap;
+  opacity: 0.8;
+}
+.csf-stat-scoreline dd {
+  font-size: clamp(1.2rem, 3.4vw, 1.8rem);
+  font-weight: 800;
+}
+.csf-stat-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.csf-stat-table :is(td, th) {
+  text-align: right;
+  padding: 5px 6px;
+  font-variant-numeric: tabular-nums;
+}
+.csf-stat-table th:first-child {
+  text-align: left;
+}
+.csf-stat-table thead th {
+  background: var(--sf-paper);
+  font-size: 0.78rem;
+}
+.csf-stat-table tbody th {
+  font-weight: 550;
+}
+.csf-stat-table tbody tr {
+  border-block-end: 1px solid var(--sf-line);
+}
+.csf-stat-table tbody td:first-of-type {
+  font-weight: 750;
+}
+.csf-stat-extra > summary {
+  padding: 12px 0;
+  min-height: 44px;
+  cursor: pointer;
+}
+.csf-stat-game-log h3,
+.csf-stat-unit h3 {
+  font-size: 1rem;
+  margin-block: 6px;
+}
+.csf-stat-unit h3 small {
+  font-weight: 500;
+}
+.csf-stat-game,
+.csf-stat-bye {
+  border-block-start: 1px solid var(--sf-line);
+}
+.csf-stat-game > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 16px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 2px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.csf-stat-game > summary::-webkit-details-marker {
+  display: none;
+}
+.csf-stat-game summary > span:first-child {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.csf-stat-game[open] > summary > svg,
+.csf-stat-athlete[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.csf-stat-score {
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+.csf-stat-score b {
+  margin-right: 3px;
+}
+.csf-stat-game-detail,
+.csf-stat-game > p,
+.csf-stat-bye {
+  padding: 8px 2px;
+}
+.csf-stat-film {
+  justify-self: start;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.csf-stat-unit ul {
+  list-style: none;
+  padding: 0;
+}
+.csf-stat-unit li {
+  border-block-start: 1px solid var(--sf-line);
+}
+button.csf-stat-athlete {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 2.5em minmax(0, 1fr) auto 15px;
+  gap: 6px;
+  align-items: center;
+  text-align: left;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  padding: 7px 2px;
+}
+.csf-stat-athlete strong {
+  overflow-wrap: anywhere;
+}
+.csf-stat-athlete small {
+  text-align: right;
+  font-size: 0.73rem;
+}
+.csf-stat-position {
+  font:
+    700 0.76rem/1 ui-monospace,
+    monospace;
+}
+.csf-stat-unit .csf-athlete-card {
+  margin-block: 3px 12px;
+}

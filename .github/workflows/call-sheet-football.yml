@@ -48,6 +48,8 @@ jobs:
           node --import tsx scripts/test-call-sheet-db.mjs
           node --import tsx scripts/test-call-sheet-worker.mts --postseason
           node --import tsx scripts/test-call-sheet-player-ledger.mts
+          node --import tsx scripts/test-call-sheet-team-statistics.mts
+          node --import tsx scripts/test-call-sheet-player-seasons.mts
           node scripts/test-call-sheet-crests-db.mjs
           node scripts/test-call-sheet-records.mjs
       - name: Phone and desktop coaching flows

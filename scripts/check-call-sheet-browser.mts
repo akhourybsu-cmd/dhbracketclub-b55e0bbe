@@ -11,6 +11,7 @@ import { installHomeFixture } from "./dh-home-fixture.mjs";
 import { drainQueue } from "../supabase/functions/call-sheet-worker/worker.ts";
 import { coachFirstSeason } from "./lib/call-sheet-browser-entry.mts";
 import { checkBroadcast, checkLiveEdge, recordedSnaps } from "./lib/call-sheet-browser-film.mts";
+import { checkSeasonStatistics, checkHistoricalSeason, returnForNextSeason } from "./lib/call-sheet-browser-statistics.mts";
 import { checkCallCategories, checkRosterDirectory } from "./lib/call-sheet-browser-management.mts";
 
 const rosterWrites = new WeakMap<Page, Promise<void>>();
@@ -93,6 +94,7 @@ async function prepare(p: Page, user: string) {
     "csf_recover",
     "csf_record_book",
     "csf_player_records",
+    "csf_team_statistics",
   ]);
   await p.exposeFunction("footballTransport", async (name, args) => {
     assert.ok(allowed.has(name));
@@ -134,6 +136,8 @@ try {
   await migration("20261203110000_csf_fixture_rules_v3.sql");
   await migration("20261203111000_csf_roster_profiles.sql");
   await migration("20261203112000_csf_fixture_rules_v4.sql");
+  await migration("20261203114000_csf_team_statistics.sql");
+  await migration("20261203115000_csf_player_season_register.sql");
   await coachFirstSeason(browser, {
     fixtureUrl,
     prepare,
@@ -350,29 +354,9 @@ try {
     await expect(p.getByRole("heading", { name: "Scout packet" })).toBeVisible({ timeout: 20000 });
     await within();
     await press(station("League office"));
-    await press(p.getByText("Player statistics", { exact: true }));
-    const ledger = p.locator(".csf-player-records");
-    const position = ledger.getByRole("combobox", { name: "Position", exact: true });
-    await position.selectOption("OL");
-    const player = ledger.getByRole("combobox", { name: "Player", exact: true });
-    const athleteId = await player.inputValue();
-    const totals = await memberRequest(users[0], "csf_player_records", {
-      p_club: club, p_season: seasonId, p_team: first.myTeamId, p_career: false,
-    });
-    const lineman = totals.find((record) => record.id === athleteId);
-    assert.ok(lineman);
-    const card = ledger.getByRole("article", { name: lineman.name + " statistics" });
-    await expect(card).toContainText("1 on roster");
-    await expect(card.getByText("Pass-blocking snaps", { exact: true }).locator("+ dd")).toHaveText(
-      String(lineman.regular.stats.passBlockSnaps ?? 0),
-    );
-    await ledger.getByRole("combobox", { name: "Record", exact: true }).selectOption("career");
-    await press(ledger.getByRole("button", { name: "Postseason", exact: true }));
-    await expect(ledger.getByText(/No published postseason games/)).toBeVisible();
-    await press(ledger.getByRole("button", { name: "Regular season", exact: true }));
-    await expect(card).toContainText("1 on roster");
+    await checkSeasonStatistics(p, club, seasonId, first.myTeamId,
+      (name, args) => memberRequest(users[0], name, args), capture);
     await within();
-    await capture("player-records");
     await press(p.getByRole("button", { name: "Film room", exact: true }));
     await press(
       p
@@ -485,9 +469,26 @@ try {
     await expect(p.getByRole("heading", { name: "DH Games" })).toBeVisible();
     await context.close();
   }
+  const nextSeason = await returnForNextSeason(seasonId, users.slice(0,2), club, memberRequest, async () => {
+    for (let i = 0; i < 16; i++) {
+      const batch = await drainQueue(query, { chunks: 24, budgetMs: 20000 });
+      assert.equal(batch.failed, 0);
+      if (batch.completed) return;
+    }
+    assert.fail("The second-season test requires a settled fixture");
+  });
+  const nextDevice = await browser.newContext({viewport:{width:360,height:740}, hasTouch:true, reducedMotion:"reduce"});
+  try {
+    const stats = await nextDevice.newPage();
+    await prepare(stats, users[0]);
+    await checkHistoricalSeason(stats, fixtureUrl, club, first.myTeamId, seasonId, nextSeason,
+      (name,args) => memberRequest(users[0], name, args));
+  } finally {
+    await nextDevice.close();
+  }
   assert.deepEqual(errors, []);
   console.log(
-    "Passed franchise setup, name and position safeguards, roster directory, used and unused player profiles, weekly and playbook category browsing, play filter contrast, live film follow and pause, coach and spectator calls, exhibition, measured reading windows, film controls, deep links and lock recovery at 360, 393 and 1366 CSS pixels. Screens:",
+    "Passed franchise setup, name and position safeguards, roster directory, used and unused player profiles, weekly and playbook category browsing, play filter contrast, current and archived franchise and player statistics, live film follow and pause, coach and spectator calls, exhibition, measured reading windows, film controls, deep links and lock recovery at 360, 393 and 1366 CSS pixels. Screens:",
     directory,
   );
 } finally {

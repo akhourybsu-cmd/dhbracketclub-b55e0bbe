@@ -103,3 +103,7 @@
   min-height: 44px;
   cursor: pointer;
 }
+.csf-performance .csf-performance-sample {
+  font-size: .78rem;
+  font-weight: 500;
+}

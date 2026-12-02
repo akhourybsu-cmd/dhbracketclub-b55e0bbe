@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { CoachDesk } from "@/components/callSheet/CoachDesk";
 import { defaultPlan, generateRoster, starterBook } from "../../supabase/functions/_shared/call-sheet/book";
 
@@ -10,6 +10,52 @@ afterEach(() => {
   sessionStorage.clear();
 });
 describe("coaching workspace", () => {
+  it("submits a confirmed 51-player scouting class immediately and once", async () => {
+    const signed = inputs.roster.filter((p) => p.position === "QB" || p.position === "WR")
+      .filter((p) => p.depth === 1);
+    let finish!: () => void;
+    const save = vi.fn<React.ComponentProps<typeof CoachDesk>["onSave"]>(
+      () => new Promise<void>((resolve) => { finish = resolve; }),
+    );
+    const props = { ...inputs, teamId: "program", revision: "1/0/2", roster: signed, canPlan: false, onSave: save };
+    const view = render(<CoachDesk {...props} section="Locker room" />);
+    fireEvent.click(screen.getByRole("button", { name: "Scout players" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review remaining players" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign 51 players" }));
+
+    expect(save).toHaveBeenCalledTimes(1);
+    const [patch, base] = save.mock.calls[0];
+    expect(base).toBe("1/0/2");
+    expect(patch.roster).toHaveLength(53);
+    expect(patch.roster?.slice(0, 2)).toEqual(signed);
+    view.rerender(<CoachDesk {...props} roster={[...signed]} section="Locker room" />);
+    expect(save).toHaveBeenCalledTimes(1);
+    const receipt = screen.getByRole("status", { name: "Signing update" });
+    expect(receipt).toHaveAttribute("data-state", "draft");
+    view.rerender(<CoachDesk {...props} roster={patch.roster!} revision="1/0/3" section="Locker room" />);
+    await act(async () => { finish(); });
+    expect(receipt).toHaveAttribute("data-state", "signed");
+    expect(receipt).toHaveTextContent("51 players signed");
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+  it("keeps the autosave deadline when the same official roster is refreshed", async () => {
+    vi.useFakeTimers();
+    try {
+      const save = vi.fn(async () => {});
+      const props = { ...inputs, revision: "1/2/3", onSave: save };
+      const view = render(<CoachDesk {...props} section="Playbook" />);
+      fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+      for (let i = 0; i < 2; i++) {
+        await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+        view.rerender(<CoachDesk {...props} roster={[...inputs.roster]} section="Playbook" />);
+      }
+      expect(save).not.toHaveBeenCalled();
+      await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+      expect(save).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("authors a legal protected quick out with native keyboard-accessible inputs and saves the book revision", async () => {
     const save = vi.fn(async () => {});
     render(<CoachDesk {...inputs} onSave={save} revision="1/2/3" />);

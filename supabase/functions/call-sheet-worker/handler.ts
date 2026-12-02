@@ -10,7 +10,11 @@ const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const reply = (body: unknown, status: number) =>
   Response.json(body, {
     status,
-    headers: { "Cache-Control": "no-store", "X-Call-Sheet-Engine": String(ENGINE_VERSION) },
+    headers: {
+      "Cache-Control": "no-store",
+      "X-Call-Sheet-Engine": String(ENGINE_VERSION),
+      "X-Call-Sheet-Credits": "roster-validated",
+    },
   });
 
 export async function serveWorker(

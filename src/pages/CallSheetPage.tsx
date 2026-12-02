@@ -40,7 +40,7 @@ import {
   starterBook,
   validatePlan,
 } from "../../supabase/functions/_shared/call-sheet/book";
-import { PlayerRecords } from "@/components/callSheet/PlayerRecords";
+import { SeasonStatistics } from "@/components/callSheet/SeasonStatistics";
 import { SeasonRecords } from "@/components/callSheet/SeasonRecords";
 import { CutShelf } from "@/components/callSheet/CutShelf";
 import { PersonnelDesk } from "@/components/callSheet/PersonnelDesk";
@@ -447,7 +447,7 @@ function SessionDesk({
     window.scrollTo(0, view === "report" && keepScout ? scoutScroll.current : 0);
     if (view !== "report" && view !== "film") setScoutOrigin(null);
   }, [view, locationKey, keepScout]);
-  const openFilm = (id: string, snap?: number) => {
+  const openFilm = (id: string, snap?: number, filmSeason = season?.id) => {
     const opened = state.fixtures.find((f) => f.id === id);
     if (opened) setArchiveWeek(opened.week);
     if (view === "report") {
@@ -455,7 +455,7 @@ function SessionDesk({
       scoutScroll.current = window.scrollY;
     }
     setExhibition(null);
-    go("film", { fixture: id, snap: snap ? String(snap) : null });
+    go("film", { fixture: id, season: filmSeason ?? null, snap: snap ? String(snap) : null });
   };
 
   const cutsKey = ["call-sheet", club, member, "cuts", season?.id, fixtureId];
@@ -567,7 +567,14 @@ function SessionDesk({
             onRefresh={onRefresh}
             hideScores={spoilers}
           />
-          <PlayerRecords {...{ club, member, state }} hidden={spoilers} reveal={onReveal} />
+          <SeasonStatistics
+            clubId={club}
+            memberId={member}
+            state={state}
+            hidden={spoilers}
+            reveal={onReveal}
+            onOpen={(fixture, season) => openFilm(fixture, 1, season)}
+          />
           {!spoilers && <SeasonRecords {...{ club, member, state }} onOpen={openFilm} />}
         </>
       );

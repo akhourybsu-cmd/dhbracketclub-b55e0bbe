@@ -893,6 +893,7 @@ export function CoachDesk(props: DeskProps) {
   const latest = useRef({ patch, props, dirty, conflict, saving, problems });
   latest.current = { patch, props, dirty, conflict, saving, problems };
   const pending = useRef(false);
+  const confirmedSigning = useRef<Player[] | null>(null);
   const { onDirtyChange } = props;
   useEffect(() => {
     onDirtyChange?.(dirty || saving);
@@ -918,13 +919,19 @@ export function CoachDesk(props: DeskProps) {
       setSaving(false);
     }
   }
+  const validDraft = problems.length === 0;
   useEffect(() => {
-    if (!dirty || locked || conflict || saving || saveError || problems.length) return;
+    if (!dirty || locked || conflict || saving || saveError || !validDraft) return;
+    if (patch.roster && patch.roster === confirmedSigning.current) {
+      confirmedSigning.current = null;
+      void save();
+      return;
+    }
     const timer = setTimeout(() => {
       void save();
     }, 2200);
     return () => clearTimeout(timer);
-  }, [patch, dirty, locked, conflict, saving, saveError, problems]);
+  }, [patch, dirty, locked, conflict, saving, saveError, validDraft]);
   function stage(update: CoachPatch) {
     if (locked || pending.current) return;
     setDraft((old) => stageDeskDraft(old, update, revision));
@@ -1049,7 +1056,10 @@ export function CoachDesk(props: DeskProps) {
                 savedRoster={props.roster}
                 locked={locked || saving}
                 seasonStarted={seasonStarted}
-                onChange={(v) => stage({ roster: v })}
+                onChange={(players) => {
+                  confirmedSigning.current = players;
+                  stage({ roster: players });
+                }}
               />}
             </LockerRoom>
           )}

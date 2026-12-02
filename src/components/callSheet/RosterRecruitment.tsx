@@ -377,7 +377,9 @@ export function RosterRecruitment({ teamId, roster, savedRoster, seasonStarted, 
           className="csf-office-dialog cs-recruit-dialog"
           onCloseAutoFocus={(e) => {
             const target =
-              trigger.current?.isConnected && !trigger.current.disabled ? trigger.current : receipt.current;
+              !submitted.current && trigger.current?.isConnected && !trigger.current.disabled
+                ? trigger.current
+                : receipt.current;
             if (target) {
               e.preventDefault();
               target.focus();
