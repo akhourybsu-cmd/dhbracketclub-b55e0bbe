@@ -1,12 +1,15 @@
 // Coordinates are recorded as normalized snap time, fixed stadium x and y.
 // This projection reads the resolver's adjudicated distances and participants.
 // No presentation frame, viewer or random stream can alter a play outcome.
+import { passSet, protectionContest, rushLandmarks } from "./rushLane.ts";
 import { assignmentPath, defSlots, offSlots } from "./book.ts";
 import type { Assignment, Play, Player } from "./book.ts";
-import type { BallTrack, BoardState, FilmActor, Outcome, Point, Side } from "./engineTypes.ts";
+import type { BallTrack, BoardState, FilmActor, Outcome, Point, Side, SnapGeometry } from "./engineTypes.ts";
 
 export type FilmStarter = Pick<Player, "id" | "number" | "position"> & { slot?: string };
 export interface TrackingInput {
+  rulesVersion?: number;
+  geometry?: SnapGeometry;
   before: BoardState;
   after?: BoardState;
   outcome: Outcome;
@@ -73,7 +76,7 @@ export function buildTracking(input: TrackingInput): {
   const point = (t: number, spot: Spot): Point => [
     round(t),
     round(cap(origin + b.direction * spot[0], 0, 100)),
-    round(cap(hash + b.direction * spot[1], 0.45, 52.85)),
+    round(input.geometry?.exit ? cap(hash + b.direction * spot[1], 0, 53.3) : cap(hash + b.direction * spot[1], 0.45, 52.85)),
   ];
   const normalize = (pairs: [number, Spot][]) => pairs.map(([t, q]) => point(t, q));
   const kick = kicks.has(o),
@@ -136,16 +139,20 @@ export function buildTracking(input: TrackingInput): {
     -24,
     24,
   );
-  const catchAt: Spot = [cap(input.airYards, -b.yard, 100 - b.yard), targetSide];
+  const route = input.geometry?.route;
+  const run = input.geometry?.run;
+  const window = route?.[route.length - 1];
+  const catchAt: Spot = [window?.[1] ?? cap(input.airYards, -b.yard, 100 - b.yard), window?.[2] ?? targetSide];
   const gap = cap(input.offensePlay?.assignments.find((a) => a.slot === "B")?.breakX ?? 1, -12, 12);
-  const handoff: Spot = [-2.4, gap * 0.2],
+  const handoff: Spot = run?.exchange ?? [-2.4, gap * 0.2],
     end: Spot = [
-      downfield,
-      rushRun || o === "scramble"
-        ? gap + (gap < 0 ? -1 : 1) * Math.min(2, Math.abs(input.yards) / 5)
-        : targetSide,
+      input.geometry?.exit ? (input.geometry.exit.x - origin) * b.direction : downfield,
+      input.geometry?.exit ? (input.geometry.exit.y - hash) * b.direction :
+        rushRun || o === "scramble"
+          ? (run?.lane ?? gap) + ((run?.lane ?? gap) < 0 ? -1 : 1) * Math.min(2, Math.abs(input.yards) / 5)
+          : catchAt[1],
     ];
-  const contact: Spot = [
+  const contact: Spot = run?.contact ?? [
     cap(
       input.contactYards ?? (downfield > 0 ? Math.min(4, downfield * 0.55) : downfield),
       Math.min(downfield, 0),
@@ -181,7 +188,7 @@ export function buildTracking(input: TrackingInput): {
   function motionStart(i: (typeof players)[number]): [number, Spot][] {
     return input.offensePlay?.motion === i.slot && i.side === b.offense
       ? [
-          [0, [i.start[0] - 1, i.start[1] - 4]],
+          [0, [i.start[0] - 1, i.start[1] - 4 * ((input.rulesVersion ?? 1) >= 4 ? input.offensePlay.direction : 1)]],
           [0.09, i.start],
         ]
       : [
@@ -189,6 +196,11 @@ export function buildTracking(input: TrackingInput): {
           [0.09, i.start],
         ];
   }
+  const drawnRush = (input.rulesVersion ?? 1) >= 4 && input.offensePlay?.kind === "pass" && !kick && !rushRun;
+  const rushAssignment = drawnRush ? defense.find((a) => a.player.id === p.rusher)?.assignment : undefined;
+  const protectors = drawnRush ? input.offensePlay!.assignments.filter((a) => a.task === "snap" || a.task === "protect") : [];
+  const rushContest = rushAssignment?.task === "rush" && protectors.length
+    ? protectionContest(rushAssignment, protectors) : undefined;
   const actors: FilmActor[] = players.map((i) => {
     const { player: idPlayer, assignment: a, index, side } = i,
       id = idPlayer.id,
@@ -241,7 +253,7 @@ export function buildTracking(input: TrackingInput): {
           [0, quarterback],
           [0.12, quarterback],
           [0.34, drop],
-          [0.55, o === "sack" ? mix(drop, end, 0.53) : [drop[0] + 0.8, drop[1] + 1.5]],
+          [0.55, o === "sack" ? mix(drop, end, 0.53) : [drop[0] + 0.8, drop[1] + (input.geometry?.exit ? Math.sign(end[1]) * 3 : 1.5)]],
           [qbFumble ? looseAt - 0.02 : 0.94, end],
           [1, end],
         ];
@@ -291,7 +303,8 @@ export function buildTracking(input: TrackingInput): {
           : [a ? start[0] + a.depth * 0.5 : catchAt[0] * 0.48, start[1]];
       path = [
         ...motionStart(i),
-        [0.32, stem],
+        ...(route ? route.slice(1, -1).map(([fraction, depth, lateral]): [number, Spot] =>
+          [0.09 + (caught - 0.09) * fraction, [depth, lateral]]) : [[0.32, stem] as [number, Spot]]),
         [caught, catchAt],
         [
           o === "fumble" ? looseAt - 0.02 : 0.96,
@@ -309,6 +322,21 @@ export function buildTracking(input: TrackingInput): {
         [0.96, turnoverEnd],
         [1, turnoverEnd],
       ];
+    } else if (drawnRush && !off && a?.task === "rush") {
+      const { bend, end: gap } = rushLandmarks(a);
+      const primary = id === p.rusher && rushContest;
+      const pressured = primary && (o === "sack" || input.pressureTime != null);
+      const arrival: Spot = o === "sack" ? end : [drop[0] + 0.55, drop[1] - 0.75];
+      role = pressured ? "pressure" : "rush";
+      path = [[0, start], [0.1, start], [0.21, bend]];
+      if (primary) path.push([0.3, primary.engagement]);
+      path.push([0.41, gap], [Math.max(0.48, rushAt), pressured ? arrival : gap],
+        [1, pressured ? (o === "sack" ? end : mix(arrival, end, 0.21)) : gap]);
+    } else if (drawnRush && off && a && (a.task === "protect" || a.task === "snap")) {
+      const set = passSet(a);
+      const engages = a.slot === rushContest?.blocker.slot && rushContest.engaged;
+      const meets: Spot = engages ? rushContest.engagement : set;
+      path = [...motionStart(i), [0.21, mix(start, meets, 0.6)], [0.3, meets], [0.63, set], [1, set]];
     } else if (!off && id === p.rusher && (o === "sack" || input.pressureTime != null)) {
       role = "pressure";
       const engagement: Spot = [0.55, start[1] * 0.68];
@@ -326,7 +354,7 @@ export function buildTracking(input: TrackingInput): {
       path = [
         [0, start],
         [0.2, start],
-        [0.44, mix(start, target, 0.44)],
+        ...(run ? [[0.49, contact] as [number, Spot]] : [[0.44, mix(start, target, 0.44)] as [number, Spot]]),
         [0.73, mix(target, end, 0.5)],
         [0.96, [end[0] + 0.34, end[1] + 0.4]],
         [1, [end[0] + 0.34, end[1] + 0.4]],

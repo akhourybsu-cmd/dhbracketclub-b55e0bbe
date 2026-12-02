@@ -33,6 +33,10 @@ import {
   callWeights,
   createAuthoredCall,
   defenseTasks,
+  effectiveCoverage,
+  hasCustomDuty,
+  restoreShellDuty,
+  setCoverageShell,
   formations,
   isRoute,
   matchesSituation,
@@ -416,7 +420,8 @@ function PlayEditor({
       p.assignments[0];
   const routeCount = p.assignments.filter((v) => isRoute(v.task)).length;
   function patchA(part: Partial<Assignment>) {
-    const assignments = p.assignments.map((v) => (v.slot === a.slot ? { ...v, ...part } : v));
+    const customDuty = p.unit === "defense" && (part.task !== undefined || part.depth !== undefined || part.breakX !== undefined);
+    const assignments = p.assignments.map((v) => v.slot === a.slot ? { ...v, ...part, ...(customDuty && { customDuty: true as const }) } : v);
     replace({
       ...p,
       assignments,
@@ -504,7 +509,7 @@ function PlayEditor({
                 ["cover3", "Cover 3"],
                 ["quarters", "Quarters"],
               ]}
-              change={(v) => replace({ ...p, shell: v as Shell })}
+              change={(v) => replace(setCoverageShell(p, v as Shell))}
             />
           )}
         </fieldset>
@@ -512,7 +517,7 @@ function PlayEditor({
         <Choice
           label="Player"
           value={a.slot}
-          options={p.assignments.map((v) => [v.slot, v.slot + " · " + v.task])}
+          options={p.assignments.map((v) => [v.slot, v.slot + " · " + v.task + (hasCustomDuty(p, v) ? " · custom" : "")])}
           change={editSlot}
         />
         <fieldset disabled={locked}>
@@ -525,12 +530,19 @@ function PlayEditor({
             />
           )}
           {p.unit === "defense" && (
-            <Choice
-              label="Responsibility"
-              value={a.task}
-              options={[...defenseTasks]}
-              change={(task) => patchA({ task })}
-            />
+            <>
+              <Choice
+                label="Responsibility"
+                value={a.task}
+                options={[...defenseTasks]}
+                change={(task) => patchA({ task })}
+              />
+              {hasCustomDuty(p, a) && (
+                <button type="button" onClick={() => replace(restoreShellDuty(p, a.slot))}>
+                  Use shell assignment for {a.slot}
+                </button>
+              )}
+            </>
           )}
           {p.kind === "run" && ["block", "pull", "lead"].includes(a.task) && (
             <Choice
@@ -854,7 +866,8 @@ export function CoachDesk(props: DeskProps) {
     [saved, setSaved] = useState(false);
   const [selectedId, setId] = useState("quick-outs");
   const dirty = Object.keys(patch).length > 0;
-  const book = patch.book ?? props.book,
+  const storedBook = patch.book ?? props.book;
+  const book = useMemo(() => locked ? storedBook : { ...storedBook, plays: storedBook.plays.map(effectiveCoverage) }, [storedBook, locked]),
     plan = patch.plan ?? props.plan,
     roster = patch.roster ?? props.roster;
   const selected = book.plays.find((p) => p.id === selectedId) || book.plays[0];

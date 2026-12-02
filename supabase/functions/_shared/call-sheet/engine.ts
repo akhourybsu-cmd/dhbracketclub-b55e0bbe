@@ -1,10 +1,11 @@
-import { selectCall, offSlots, defSlots, isRoute, skill } from "./book.ts";
+import { effectiveCoverage, publicDefenseConcept, selectCall, offSlots, defSlots, isRoute, skill } from "./book.ts";
 import type { Player, Position, Formation } from "./book.ts";
 import type { GameState, SnapEvent } from "./engineTypes.ts";
 import type { EngineTeam, GameInput, SnapDecision, Starter } from "./state.ts";
 import { initialGame, copy, board, other, stream, clamp, integer } from "./state.ts";
-import { flow, adjudicate, electPenalty } from "./officiating.ts";
+import { flow, adjudicate, electPenalty, shouldKneelOnTry } from "./officiating.ts";
 import { creditPlayerWork } from "./playerCredits.ts";
+import { resolveBoundary, runLandmarks } from "./spatialGeometry.ts";
 import { buildTracking } from "./tracking.ts";
 import { chooseKick, headwind, resolveKick } from "./kicking.ts";
 import { resolveMatchup, fumbleRisk, tendencyFamily } from "./matchups.ts";
@@ -244,17 +245,19 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
     scriptIndex: s.scriptCursor[side],
     scrambles: s.scrambles[side],
   };
-  const oc = selectCall(team.book, p, c, "offense", stream(s.hash, s.seq, 3));
+  const recordDecisions = (input.rulesVersion ?? 1) >= 4;
+  const oc = selectCall(team.book, p, c, "offense", stream(s.hash, s.seq, 3), recordDecisions);
   const dc = selectCall(
     defTeam.book,
     defTeam.plan,
     { ...c, margin: -c.margin, offensiveFormation: oc.play.formation },
     "defense",
     stream(s.hash, s.seq, 4),
+    recordDecisions,
   );
   const a = oc.play,
-    d = dc.play;
-  const useRoles = input.rulesVersion === 3;
+    d = (input.rulesVersion ?? 1) >= 4 ? effectiveCoverage(dc.play) : dc.play;
+  const useRoles = (input.rulesVersion ?? 1) >= 3;
   const off = lineup(team, true, s, a.formation, useRoles),
     def = lineup(defTeam, false, s, d.formation, useRoles);
   const r = stream(s.hash, s.seq, 5),
@@ -269,7 +272,7 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
   const runner = forced?.outcome === "kneel" || forced?.outcome === "scramble" ? qb : back;
   e.participants = { qb: qb.id, runner: runner.id, rusher: rusher.id, tackler: tackler.id };
   e.offenseConcept = a.family;
-  e.defenseConcept = d.family;
+  e.defenseConcept = (input.rulesVersion ?? 1) >= 4 ? publicDefenseConcept(d) : d.family;
   e.protectors = a.protection;
   e.rushers = d.pressure;
   let call: SnapDecision;
@@ -284,7 +287,7 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
   const wind = headwind(input.wind ?? 0, s.direction);
   const kickDecision =
     modern && s.phase === "snap" && (s.down === 4 || s.clock <= 9)
-      ? chooseKick(s, p, lineup(team, true, s, "kick", useRoles)[0], wind, !!input.postseason, foot)
+      ? chooseKick(s, p, lineup(team, true, s, "kick", useRoles)[0], wind, !!input.postseason, foot, input.rulesVersion)
       : "play";
   const kickLength = 117 - s.yard,
     range = modern
@@ -332,7 +335,8 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
         };
   } else if (s.phase === "try") {
     const two = s.period >= 4 && [-8, -5, -2, 1].includes(margin);
-    if (modern && !two) call = specialistCall("extraPoint");
+    if (shouldKneelOnTry(input, s)) call = { outcome: "twoPoint", kneelTry: true, seconds: 0 };
+    else if (modern && !two) call = specialistCall("extraPoint");
     else {
       const twoChance = modern
         ? clamp(
@@ -429,8 +433,14 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
   } else if (late && margin <= 0 && s.clockRunning && !s.timeouts[side] && s.clock <= 24 && s.down <= 2) {
     call = { outcome: "spike", seconds: 1 };
   } else {
-    e.privateTrace[side] = { callId: a.id, label: a.name, reason: oc.source };
-    e.privateTrace[opp] = { callId: d.id, label: d.name, reason: dc.source };
+    const trace = (selection: typeof oc) => ({
+      callId: selection.play.id,
+      label: selection.play.name,
+      reason: selection.source,
+      ...(selection.eligibleRules && { decisionClock: c.clock, eligibleRules: selection.eligibleRules }),
+    });
+    e.privateTrace[side] = trace(oc);
+    e.privateTrace[opp] = trace(dc);
     if (oc.scriptUsed) s.scriptCursor[side]++;
     const fatigue = (s.snaps[side] / 70) * (2 - p.practice.recovery + p.tempo / 100);
     const trained = (p.practice.offense - defTeam.plan.practice.defense) * 0.07;
@@ -608,7 +618,7 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
             ? 5
             : 10,
       };
-      if (input.rulesVersion === 3 && !offsetting) call.offeredFoul = foul;
+      if ((input.rulesVersion ?? 1) >= 3 && !offsetting) call.offeredFoul = foul;
       else {
         const legacyDecline =
           (defensive && (call.yards ?? 0) > 14) || (!defensive && call.outcome === "interception");
@@ -628,6 +638,18 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
   ) {
     target ??= off[6];
     e.participants.target = target.id;
+  }
+  if ((input.rulesVersion ?? 1) >= 4) {
+    // Forced officiating scenarios replace the sampled play as well as its path.
+    if (forced) {
+      delete e.geometry;
+      const carry = a.assignments.find((v) => v.task === "carry");
+      if (call.outcome === "run" && carry) e.geometry = { run: runLandmarks(carry, Math.min(3, call.yards ?? 0), s) };
+    }
+    const rushSlot = def.find((p) => p.id === e.participants.rusher)?.slot;
+    const rushLane = d.assignments.find((v) => v.slot === rushSlot);
+    const escapeSide = -Math.sign((rushLane?.x ?? 0) + (rushLane?.breakX ?? 0)) || a.direction;
+    resolveBoundary(e, call, a, escapeSide, !!forced);
   }
   // Secondary contacts use a separate stream and cannot change the play result.
   const contact = stream(s.hash, s.seq, 19);
@@ -668,18 +690,18 @@ export function simulateSnap(input: GameInput, previous: GameState, forced?: Sna
     if (special) {
       if (
         ["punt", "kickoff", "onside", "freeKick"].includes(call.outcome) ||
-        (input.rulesVersion === 3 && call.kicked === "punt")
+        ((input.rulesVersion ?? 1) >= 3 && call.kicked === "punt")
       )
-        defense = lineup(input[other(s.offense)], false, s, "return", input.rulesVersion === 3);
+        defense = lineup(input[other(s.offense)], false, s, "return", (input.rulesVersion ?? 1) >= 3);
       offense = lineup(
         input[s.offense],
         true,
         s,
-        kickPackage(call.kicked ?? call.outcome, input.rulesVersion === 3),
-        input.rulesVersion === 3,
+        kickPackage(call.kicked ?? call.outcome, (input.rulesVersion ?? 1) >= 3),
+        (input.rulesVersion ?? 1) >= 3,
       );
     }
-    if (input.rulesVersion === 3 && call.offeredFoul) {
+    if ((input.rulesVersion ?? 1) >= 3 && call.offeredFoul) {
       call.penalty = electPenalty(s, e, call, call.offeredFoul, offense, defense, input);
     }
     adjudicate(s, e, call, offense, defense, input);
@@ -699,16 +721,21 @@ export function simulateSnap(input: GameInput, previous: GameState, forced?: Sna
         e.evidence.push(p.name + " leaves for evaluation.");
       }
     }
-    if (s.phase === "snap" && e.counted) {
+    if (e.outcome === "penalty") delete e.geometry;
+    if (s.phase === "snap" && e.counted && e.geometry?.exit) {
+      s.ballHash = e.geometry.exit.side === "near" ? -1 : 1;
+    } else if (s.phase === "snap" && e.counted) {
       const lateral = call.outOfBounds ? attack.direction : stream(s.hash, s.seq, 17)();
       s.ballHash = call.outOfBounds ? attack.direction : lateral < 0.3 ? -1 : lateral > 0.7 ? 1 : 0;
     }
     e.after = board(s);
     if (tracking) {
       const film = buildTracking({
+        rulesVersion: input.rulesVersion,
+        geometry: e.geometry,
         before: e.before,
         after: e.after,
-        outcome: e.outcome,
+        outcome: call.kneelTry ? "kneel" : e.outcome,
         offensePlay: special ? null : attack,
         defensePlay: special ? null : coverage,
         offenseActors: offense,

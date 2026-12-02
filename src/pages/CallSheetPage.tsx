@@ -32,7 +32,8 @@ import { CallSheetEntry } from "@/components/callSheet/CallSheetEntry";
 import { KickoffOpening } from "@/components/callSheet/KickoffOpening";
 import LeagueOffice from "@/components/callSheet/LeagueOffice";
 import { FilmRoom } from "@/components/callSheet/FilmRoom";
-import { type FilmGame, type ScoutAdjustment } from "@/components/callSheet/filmData";
+import type { LocalFilm } from "@/components/callSheet/localFilm";
+import type { ScoutAdjustment } from "@/components/callSheet/filmData";
 import {
   validatePlay,
   type Play,
@@ -371,7 +372,7 @@ function SessionDesk({
   const [archiveWeek, setArchiveWeek] = useState<number | null>(
     () => state.fixtures.find((f) => f.id === fixtureId)?.week ?? null,
   );
-  const [exhibition, setExhibition] = useState<FilmGame | null>(null);
+  const [exhibition, setExhibition] = useState<LocalFilm | null>(null);
   const homeTeam = state.teams.find((t) => t.id === myTeamId);
   const mine = state.fixtures.find(
     (f) => f.week === season?.week && (f.homeId === myTeamId || f.awayId === myTeamId),
@@ -443,7 +444,7 @@ function SessionDesk({
     team: params.get("team"),
   };
   const scoutScroll = useRef(0);
-  const locationKey = view + ":" + (view === "film" ? (fixtureId ?? exhibition?.id ?? "") : "");
+  const locationKey = view + ":" + (view === "film" ? (fixtureId ?? exhibition?.game.id ?? "") : "");
   const previousLocation = useRef(locationKey);
   useLayoutEffect(() => {
     if (previousLocation.current === locationKey) return;
@@ -657,7 +658,7 @@ function SessionDesk({
             <ArrowLeft size={16} /> Back to coach desk
           </button>
           <p className="csf-eyebrow">Private exhibition</p>
-          <FilmRoom game={exhibition} />
+          <FilmRoom {...exhibition} />
         </>
       );
     if (fixtureId && fixture) {
@@ -681,6 +682,7 @@ function SessionDesk({
             <FilmRoom
               key={fixture.id + ":" + sequence}
               game={current.game}
+              isGrowing={fixture.status === "queued" || film.isPlaceholderData || current.loadedChunks < current.totalChunks}
               ownerTeamId={myTeamId ?? undefined}
               overlay={current.overlays}
               initialSequence={targetSnap}

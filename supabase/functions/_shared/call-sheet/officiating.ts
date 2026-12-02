@@ -16,6 +16,12 @@ import {
   clamp,
   copy,
 } from "./state.ts";
+export function shouldKneelOnTry(input: GameInput, s: GameState) {
+  const margin = s.score[s.offense] - s.score[other(s.offense)];
+  const clockIsFinal = s.period === 4 || (s.period === 5 && !input.postseason);
+  return (input.rulesVersion ?? 1) >= 4 && clockIsFinal && s.clock === 0 && margin > 0 && margin <= 2;
+}
+
 export function flow(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDecision): boolean {
   if (forced) return false;
   const side = s.offense,
@@ -251,7 +257,8 @@ export function adjudicate(
     s.direction = direction(who, s.period);
     s.phase = "try";
     const margin = s.score[who] - s.score[other(who)];
-    setSeries(s, s.period >= 4 && [-8, -5, -2, 1].includes(margin) ? 98 : 85);
+    const fromTheTwo = shouldKneelOnTry(input, s) || (s.period >= 4 && [-8, -5, -2, 1].includes(margin));
+    setSeries(s, fromTheTwo ? 98 : 85);
     // A defensive touchdown before the second overtime opportunity is decisive.
     if (
       s.period >= 5 &&
@@ -286,6 +293,7 @@ export function adjudicate(
   if (play === "kickoff" || play === "freeKick" || play === "onside") {
     e.participants = { kicker, returner: ret.id };
     e.offenseConcept = play === "onside" ? "Declared onside" : "Free kick";
+    if (play === "kickoff" && (input.rulesVersion ?? 1) >= 4) e.offenseConcept = "Kickoff";
     e.defenseConcept = "Return team";
     e.yards = ground;
     if (play === "onside" && call.made) {
@@ -307,6 +315,16 @@ export function adjudicate(
   }
   if (play === "extraPoint" || play === "twoPoint") {
     e.participants = play === "extraPoint" ? { kicker } : { qb: of[0].id, runner: of[10].id };
+    if (call.kneelTry) {
+      e.participants = { qb: of[0].id, runner: of[0].id };
+      e.offenseConcept = "Try kneel";
+      e.defenseConcept = "Goal line";
+      add(e, side, null, "twoPointAttempts");
+      s.phase = "final";
+      s.clockRunning = false;
+      e.commentary = input[side].name + " takes a knee on the try. Final whistle.";
+      return;
+    }
     e.offenseConcept = play === "extraPoint" ? "Point after" : "Two-point try";
     e.defenseConcept = "Goal line";
     add(
@@ -339,7 +357,8 @@ export function adjudicate(
   if (play === "punt" || play === "fieldGoal" || play === "missedFieldGoal" || play === "blockedKick") {
     completedDrive(s, side);
     e.participants = { kicker, returner: ret.id };
-    e.offenseConcept = play === "punt" ? "Punt" : "Field goal";
+    const punt = play === "punt" || ((input.rulesVersion ?? 1) >= 4 && call.kicked === "punt");
+    e.offenseConcept = punt ? "Punt" : "Field goal";
     e.defenseConcept = "Kick pressure";
     if (play === "fieldGoal" || play === "missedFieldGoal") {
       const length = 117 - start;
@@ -383,6 +402,10 @@ export function adjudicate(
     }
     winCheck(s);
     return;
+  }
+  if ((input.rulesVersion ?? 1) >= 4 && (play === "kneel" || play === "spike")) {
+    e.offenseConcept = play === "kneel" ? "Kneel" : "Spike";
+    e.defenseConcept = play === "kneel" ? "Victory defense" : "Clock defense";
   }
   s.snaps[side]++;
   add(e, side, null, "plays");

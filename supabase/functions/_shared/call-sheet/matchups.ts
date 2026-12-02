@@ -1,10 +1,13 @@
 // Ruleset 2. Resolve football contests on the two installed diagrams. Ratings
 // shift a distribution; the score, team identity and chosen winner never enter it.
+import { protectionContest } from "./rushLane.ts";
 import { defSlots, isRoute, offSlots, skill } from "./book.ts";
 import type { Assignment, Play, SkillName } from "./book.ts";
-import type { GameState, SnapEvent } from "./engineTypes.ts";
+import type { GameState, Point, SnapEvent } from "./engineTypes.ts";
 import { clamp, integer, other, stream } from "./state.ts";
 import type { GameInput, SnapDecision, Starter } from "./state.ts";
+
+import { catchWindow, routeShape, runLandmarks } from "./spatialGeometry.ts";
 
 const slotIndex: Record<string, number> = Object.fromEntries([
   ...offSlots.map((s, i) => [s, i]),
@@ -95,9 +98,15 @@ function run(c: Context): Resolution {
     average(off, blockers, "runBlock", blockWeight),
     average(def, front, "tackle", frontWeight),
   );
+  const spatial = (c.input.rulesVersion ?? 1) >= 4;
+  const motionBlock = spatial ? attack.assignments.find((a) => a.slot === attack.motion && a.task === "block") : undefined;
+  // A moving perimeter blocker can reach a near-side fit, but gives up backside leverage.
+  const motionLead = motionBlock
+    ? (aligned(motionBlock.x, gap) - aligned(motionBlock.x - 4 * attack.direction, gap)) * 0.65
+    : 0;
   const leverage = clamp(
     line * 0.017 +
-      c.preparation +
+      c.preparation + motionLead +
       Math.min(lead, 2) * 0.16 -
       Math.min(support, 3) * 0.25 -
       (packed - 5) * 0.082,
@@ -106,6 +115,7 @@ function run(c: Context): Resolution {
   );
   const stuff = rolls() < logistic(-1.25 - leverage);
   const contactYards = stuff ? integer(rolls, -4, 0) : integer(rolls, 0, 5);
+  if (spatial) e.geometry = { run: runLandmarks(carry, contactYards, s) };
   const pursuer = athlete(
     def,
     bestAssignment(
@@ -162,28 +172,35 @@ function pass(c: Context): Resolution {
   const blockers = attack.assignments.filter((a) => a.task === "protect" || a.task === "snap");
   const defenders = coverage.assignments.filter((a) => a.task !== "rush");
   const spy = defenders.find((a) => a.task === "spy");
+  const rushGrades = new Map<Assignment, ReturnType<typeof protectionContest>>();
+  if ((input.rulesVersion ?? 1) >= 4) {
+    for (const a of rush) rushGrades.set(a, protectionContest(a, blockers));
+  }
   const rushLane = bestAssignment(
     rush,
-    (a) => pocket() + (skill(athlete(def, a), "rush") - 75) * 0.012 - Math.max(0, a.y - 2) * 0.035,
+    (a) => pocket() + (skill(athlete(def, a), "rush") - 75) * 0.012 - Math.max(0, a.y - 2) * 0.035
+      - (rushGrades.get(a)?.delay ?? 0) * 0.55,
   );
-  const blocker = bestAssignment(blockers, (a) => aligned(a.x, rushLane.x));
+  const matchup = rushGrades.get(rushLane);
+  const blocker = matchup?.blocker ?? bestAssignment(blockers, (a) => aligned(a.x, rushLane.x));
   const rusher = athlete(def, rushLane);
   e.participants.rusher = rusher.id;
-  e.participants.blocker = athlete(off, blocker).id;
+  const engaged = !matchup || matchup.engaged;
+  if (engaged) e.participants.blocker = athlete(off, blocker).id;
   const blockGrade = average(off, blockers, "passBlock", (a) =>
     a.slot === "Y" || a.slot === "B" ? 0.55 : 1,
   );
   const rushGrade = average(def, rush, "rush", () => 1);
   const protection =
     0.66 * ratingEdge(blockGrade, rushGrade) +
-    0.34 * ratingEdge(skill(athlete(off, blocker), "passBlock"), skill(rusher, "rush"));
+    (engaged ? 0.34 * ratingEdge(skill(athlete(off, blocker), "passBlock"), skill(rusher, "rush")) : 0);
   const arrival = clamp(
     2.79 +
       (pocket() + pocket() - 1) * 1.68 +
       protection * 0.012 +
       (attack.protection - 5) * 0.39 -
       (rush.length - 4) * 0.27 +
-      c.preparation * 0.28,
+      c.preparation * 0.28 + (matchup?.delay ?? 0),
     1.05,
     5,
   );
@@ -199,21 +216,34 @@ function pass(c: Context): Resolution {
       .length >= 2
       ? 0.18
       : 0;
+  const spatial = (input.rulesVersion ?? 1) >= 4;
+  const variation = spatial ? integer(finish, -3, 3) : 0;
+  let targetPath: Point[] | undefined;
+  let targetReady = 0;
   for (const route of routes) {
-    const depth = clamp(route.y + route.depth, -4, fieldLeft + 8);
-    const defender = bestAssignment(defenders, (a) => -coverageDistance(a, route, depth));
+    const shape = spatial ? routeShape(route, s) : undefined;
+    const path = shape && catchWindow(shape, arrival, variation);
+    const catchAt = path?.[path.length - 1];
+    const depth = catchAt ? catchAt[1] : clamp(route.y + route.depth, -4, fieldLeft + 8);
+    // Zones guard the throw window, which can be on the stem before the drawn break.
+    // A trailing man defender has to plant and redirect with the receiver.
+    const windowRoute = catchAt ? { ...route, breakX: catchAt[2] - route.x } : route;
+    const changeOfDirection = shape && path && path.length > 2 ? shape.turn * 2.5 : 0;
+    const windowDistance = (a: Assignment) =>
+      coverageDistance(a, windowRoute, depth) + (a.task === "man" ? changeOfDirection : 0);
+    const defender = bestAssignment(defenders, (a) => -windowDistance(a));
     const db = athlete(def, defender),
       receiver = athlete(off, route);
-    const window = clamp((coverageDistance(defender, route, depth) - 5) / 7, -0.8, 1.25);
+    const window = clamp((windowDistance(defender) - 5) / 7, -0.8, 1.25);
     const coverSkill = defender.task === "man" ? "manCoverage" : "zoneCoverage";
     const breakEdge = ratingEdge(skill(receiver, "routeBreak"), skill(db, coverSkill));
-    const release = 1.25 + Math.max(0, depth) * 0.068 + Math.abs(route.breakX) * 0.025;
+    const release = shape?.ready ?? (1.25 + Math.max(0, depth) * 0.068 + Math.abs(route.breakX) * 0.025);
     const sticks = s.down >= 3 ? Math.min(depth - s.toGo, 0) * 0.043 : 0;
     const jam =
       defender.task === "man" && defender.y <= 2
         ? (depth < 9 ? -0.2 : 0.05) + ratingEdge(skill(receiver, "release"), skill(db, "manCoverage")) * 0.011
         : 0;
-    const underneath = spy && depth < 10 ? 0.46 * aligned(endpoint(route), spy.x) : 0;
+    const underneath = spy && depth < 10 ? 0.46 * aligned(catchAt?.[2] ?? endpoint(route), spy.x) : 0;
     const credit =
       window +
       breakEdge * 0.016 +
@@ -235,17 +265,21 @@ function pass(c: Context): Resolution {
       cover = defender;
       bestScore = score;
       selectedWindow = credit;
+      targetPath = path;
+      targetReady = release;
     }
   }
   const target = athlete(off, best),
     defender = athlete(def, cover);
   Object.assign(e.participants, { target: target.id, cover: defender.id, tackler: defender.id });
-  const depth = Math.round(clamp((best.y + best.depth) * 0.88 + integer(finish, -3, 3), -4, fieldLeft));
+  const catchAt = targetPath?.[targetPath.length - 1];
+  const depth = catchAt
+    ? Math.round(catchAt[1])
+    : Math.round(clamp((best.y + best.depth) * 0.88 + integer(finish, -3, 3), -4, fieldLeft));
   const throwTime = clamp(
-    1.36 +
-      Math.max(0, depth) * 0.082 +
+    (spatial ? targetReady + 0.12 : 1.36 + Math.max(0, depth) * 0.082) +
       (best.read - 1) * 0.115 +
-      Math.abs(best.breakX) * 0.019 +
+      (spatial ? 0 : Math.abs(best.breakX) * 0.019) +
       (pocket() - 0.5) * 0.44 -
       (skill(qb, "composure") - 75) * 0.009,
     1.05,
@@ -325,11 +359,14 @@ function pass(c: Context): Resolution {
         yards: depth + yac,
         airYards: depth,
         seconds: integer(advance, 4, 9),
-        outOfBounds: advance() < (Math.abs(endpoint(best)) >= 22 ? 0.59 : 0.1),
+        outOfBounds: advance() < (Math.abs(catchAt?.[2] ?? endpoint(best)) >= 22 ? 0.59 : 0.1),
       };
     } else {
       call = { outcome: "incomplete", airYards: depth, seconds: integer(advance, 3, 7) };
     }
+  }
+  if (targetPath && ["complete", "incomplete", "interception"].includes(call.outcome)) {
+    e.geometry = { route: targetPath };
   }
   e.evidence.push(
     pressured ? rusher.name + " arrived at " + arrival.toFixed(1) + " s." : qb.name + " had a clean release.",

@@ -9,7 +9,7 @@ import {
   type Playbook,
   type WeeklyPlan,
 } from "../../../supabase/functions/_shared/call-sheet/book";
-import type { FilmGame } from "./filmData";
+import { projectLocalFilm, type LocalFilm } from "./localFilm";
 
 export function Exhibition({
   book,
@@ -24,7 +24,7 @@ export function Exhibition({
   roster: Player[];
   team?: Team;
   readinessIssue?: string;
-  onWatch: (game: FilmGame) => void;
+  onWatch: (film: LocalFilm) => void;
 }) {
   const [seed, setSeed] = useState("sunday-install"),
     [look, setLook] = useState("balanced"),
@@ -64,14 +64,13 @@ export function Exhibition({
         },
         away: { ...away, roster: theirRoster, book: starterBook(), plan: opponent },
       });
-      onWatch({
+      onWatch(projectLocalFilm({
         rulesVersion: ENGINE_VERSION,
         id,
         week: 0,
         home: { ...home, players: Object.fromEntries(ownRoster.map((p) => [p.id, p.name])) },
         away: { ...away, players: Object.fromEntries(theirRoster.map((p) => [p.id, p.name])) },
-        events,
-      });
+      }, events, team ? book : undefined));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not start the scrimmage.");
     } finally {

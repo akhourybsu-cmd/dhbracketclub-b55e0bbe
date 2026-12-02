@@ -32,6 +32,16 @@ The crew compares the outcome of accepting a live-ball foul with the outcome of 
 
 The feature back carries on ordinary downs. The designated third-down back takes the deep-back slot on third down, and Heavy I adds the assigned fullback. Special teams dress the assigned returner for punts and kicks, the gunner on coverage and the holder for placekicks. The engine selects healthy, eligible players by their package role, then by positional depth. Each player can occupy one slot per snap. The same selection supplies the competitive ratings, film actors and official player credits. Earlier fixtures keep the version frozen in their input.
 
+## Competitive fixtures under version 4
+
+On an overtime answering possession, a team facing defeat on a change of possession attempts a conversion or a field goal that can tie or win. A mandatory untimed try at the end of regulation can be a quarterback kneel to protect a one- or two-point lead. The play is a scoreless try in the scorebook.
+
+The quarterback reads the receiver's drawn stem and break. A curl takes time to reach its turnaround. An early ball can meet the receiver before that break. The runner’s starting split and the designed lane determine the exchange and first contact. When a carrier reaches a sideline, the official event records the exit side and spot for the ball, carrier, next hash and camera.
+
+Switching the coverage shell updates the affected responsibilities. Coaches can pin an individual duty or restore the shell's assignment. A drawn stunt contests the blockers along its path. The film shows the same matchup that determined pressure.
+
+The private weekly report counts rule opportunities and calls from the engine's decision after huddle runoff. The coach can see the call, reason and decision-time clock in film. Spectators receive the public concepts.
+
 ## Credits and scope
 
 A stat is tied to the snap that generated it. Team passing yards count the QB's yardage once. Receiver yards and YAC have separate entries. Sack yards lost are positive in the sack column and subtracted for net passing. An interception return counts separately from offensive yards. A completed pass followed by a receiver fumble retains its catch, passing yards and YAC. A player's snap count represents an appearance on a counted play, including special teams.

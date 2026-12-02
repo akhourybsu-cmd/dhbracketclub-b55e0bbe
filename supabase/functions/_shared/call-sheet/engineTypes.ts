@@ -62,6 +62,13 @@ export type Outcome =
   | "periodEnd"
   | "gameEnd";
 export type Point = [time: number, x: number, y: number];
+export interface SnapGeometry {
+  /** Only the observed target path up to the catch window, relative to the scrimmage line and hash. */
+  route?: Point[];
+  run?: { lane: number; exchange: [depth: number, lateral: number]; contact: [depth: number, lateral: number] };
+  /** Fixed stadium coordinates of the official out-of-bounds whistle. */
+  exit?: { x: number; y: number; side: "near" | "far" };
+}
 export interface FilmActor {
   id: string;
   side: Side;
@@ -115,10 +122,19 @@ export interface SnapEvent {
   commentary: string;
   participants: Record<string, string>;
   credits: Credit[];
+  geometry?: SnapGeometry;
   actors: FilmActor[];
   ball: BallTrack;
   /** Resolve in the worker into two owner-only records before storing public film. */
-  privateTrace: Record<Side, { callId: string; label: string; reason: string } | null>;
+  privateTrace: Record<Side, {
+    callId: string;
+    label: string;
+    reason: string;
+    /** Period clock after huddle runoff, at the instant the call was chosen. */
+    decisionClock?: number;
+    /** Ordered indexes into this coach's frozen plan. The first eligible rule fires. */
+    eligibleRules?: number[];
+  } | null>;
 }
 export type PublicSnap = Omit<SnapEvent, "privateTrace">;
 export interface StatBook {

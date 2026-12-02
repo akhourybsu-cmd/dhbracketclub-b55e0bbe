@@ -2,25 +2,57 @@ import type { PublicSnap } from "./filmData";
 
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 
-/** Pause on the formation and finished spot while keeping the official tracking clock linear. */
-export function recordedFrame(clock: number, skipHuddle: boolean, reducedMotion: boolean) {
-  const opening = skipHuddle ? 0 : 0.085;
-  if (reducedMotion) return clock >= 0.8 ? 1 : clock >= playbackClock(0.54, skipHuddle) ? 0.54 : 0;
-  return clamp((clock - opening) / (0.8 - opening));
+export interface SnapTiming {
+  intro: number;
+  action: number;
+  recap: number;
 }
 
-/** Direct scrubbing selects an actual frame, independently of the transport speed and holds. */
-export function playbackClock(frame: number, skipHuddle: boolean) {
-  const opening = skipHuddle ? 0 : 0.085;
-  return opening + clamp(frame) * (0.8 - opening);
+/** Speed applies to the recorded movement. The two reading windows use wall-clock time. */
+export function snapTiming(snap: PublicSnap | undefined, speed: number, skipHuddle: boolean): SnapTiming {
+  const decisive = snap && (
+    snap.points > 0 ||
+    snap.turnover ||
+    snap.credits.some((credit) => credit.stat === "fourthDownAttempts" && credit.value > 0) ||
+    (snap.before.down === 4 && snap.after.phase === "final")
+  );
+  return { intro: skipHuddle ? 300 : 1500, action: 3200 / speed, recap: decisive ? 5000 : 3500 };
 }
 
-/** A still picture can sleep until its next cue. A moving play follows the display clock. */
-export function nextPlaybackCue(clock: number, skipHuddle: boolean, reducedMotion: boolean) {
-  const firstCue = playbackClock(reducedMotion ? 0.54 : 0, skipHuddle);
-  if (clock < firstCue) return firstCue;
-  if (clock >= 0.8) return 1;
-  return reducedMotion ? 0.8 : null;
+// Each phase occupies one unit on the transport: 0–1 intro, 1–2 action, 2–3 recap.
+// Keeping the position in phase units preserves progress when the viewer changes speed.
+export function elapsedAt(position: number, timing: SnapTiming) {
+  return clamp(position) * timing.intro + clamp(position - 1) * timing.action + clamp(position - 2) * timing.recap;
+}
+
+export function positionAt(elapsed: number, timing: SnapTiming) {
+  if (elapsed < timing.intro) return clamp(elapsed / timing.intro);
+  const sinceSnap = elapsed - timing.intro;
+  if (sinceSnap < timing.action) return 1 + clamp(sinceSnap / timing.action);
+  return 2 + clamp((sinceSnap - timing.action) / timing.recap);
+}
+
+export function playbackPhase(position: number) {
+  return position < 1 ? "intro" : position < 2 ? "action" : "recap";
+}
+
+export function recordedFrame(position: number, reducedMotion: boolean) {
+  const frame = clamp(position - 1);
+  if (!reducedMotion) return frame;
+  return frame === 1 ? 1 : frame >= 0.54 ? 0.54 : 0;
+}
+
+/** Direct scrubbing selects an actual frame and preserves the full hold at the whistle. */
+export function playbackClock(frame: number) {
+  return 1 + clamp(frame);
+}
+
+/** Still pictures sleep until their next cue. Only moving action needs animation frames. */
+export function nextPlaybackCue(position: number, reducedMotion: boolean) {
+  if (position < 1) return 1;
+  if (position >= 2) return 3;
+  if (!reducedMotion) return null;
+  return position < 1.54 ? 1.54 : 2;
 }
 
 /** Read only control transitions that have already occurred on the recorder. */

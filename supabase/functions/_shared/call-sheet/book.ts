@@ -338,6 +338,8 @@ export interface Assignment {
   depth: number;
   breakX: number;
   read: number;
+  /** Keep a coach-drawn responsibility when changing the coverage shell. */
+  customDuty?: true;
 }
 /** Local field landmarks used by both the chalkboard and the guarded football engine. */
 export function assignmentPath(a: Assignment): Array<[progress: number, x: number, y: number]> {
@@ -716,6 +718,83 @@ function defensivePlay([id, name, formation, shell, pressure, family]: (typeof d
     })),
   };
 }
+// Shells move coverage responsibilities; the pressure package and pre-snap splits stay installed.
+const defensiveTemplates = new Map(defenseStructures.map((concept) => [concept[0], defensivePlay(concept)]));
+const sameDuty = (a: Assignment, b: Assignment) =>
+  a.task === b.task && a.depth === b.depth && a.breakX === b.breakX;
+
+function shellDuty(play: Play, player: Assignment, shell: Shell): Assignment {
+  const template = defensiveTemplates.get(play.templateId);
+  const base = template?.assignments.find((a) => a.slot === player.slot);
+  if (!base || !template) return player;
+  const { slot, x, y } = player;
+  const set = (task: string, depth: number, bend: number) => ({
+    ...player, task, depth, breakX: Math.max(-26, -26 - x, Math.min(26, 26 - x, bend)),
+  });
+  if (shell === template.shell || ["rush", "contain", "fit", "spy"].includes(base.task))
+    return set(base.task, base.depth, base.breakX * play.direction);
+  const corner = slot === "CB1" || slot === "CB2";
+  const safety = slot === "FS" || slot === "SS";
+  const side = (slot === "CB1" || slot === "FS" || slot === "W" ? -1 : 1) * play.direction;
+  // Target landmarks are measured from the line and ball, so moving the defender
+  // in the formation does not accidentally move their deep half or middle third.
+  const landmark = (task: string, lateral: number, depth: number) =>
+    set(task, Math.max(-6, Math.min(32, depth - y)), lateral - x);
+  if (shell === "man") return slot === "FS" ? landmark("deep third", 0, 22) : set("man", 4, 0);
+  if (shell === "cover2") {
+    if (safety) return landmark("deep half", side * 12, 23);
+    if (corner) return landmark("flat", side * 22, 6);
+  }
+  if (shell === "cover3") {
+    if (corner) return landmark("deep third", side * 18, 21);
+    if (slot === "FS") return landmark("deep third", 0, 23);
+    if (slot === "SS") return landmark("flat", side * 17, 7);
+  }
+  if (shell === "quarters" && (corner || safety))
+    return landmark("quarter", side * (corner ? 21 : 7), corner ? 20 : 22);
+  return landmark("hook", slot === "M" ? 0 : side * 8, 9);
+}
+
+export function hasCustomDuty(play: Play, a: Assignment): boolean {
+  if (play.unit !== "defense") return false;
+  if (a.customDuty === true) return true;
+  // Before shell editing moved zones, the stored responsibilities were those
+  // of the template plus individual overrides. Infer that older format too.
+  const source = defensiveTemplates.get(play.templateId);
+  return !!source && !sameDuty(a, shellDuty(play, a, play.shell)) && !sameDuty(a, shellDuty(play, a, source.shell));
+}
+
+export function restoreShellDuty(play: Play, slot: string): Play {
+  const assignments = play.assignments.map((a) => {
+    if (a.slot !== slot) return a;
+    const duty = shellDuty(play, a, play.shell);
+    const restored = { ...duty };
+    delete restored.customDuty;
+    return restored;
+  });
+  return { ...play, assignments, pressure: assignments.filter((a) => a.task === "rush").length };
+}
+
+export function setCoverageShell(play: Play, shell: Shell): Play {
+  if (play.unit !== "defense") return play;
+  return {
+    ...play, shell,
+    assignments: play.assignments.map((a) => hasCustomDuty(play, a) ? { ...a, customDuty: true } : shellDuty(play, a, shell)),
+  };
+}
+
+const shellNames: Record<Shell, string> = { man: "Cover 1", cover2: "Cover 2", cover3: "Cover 3", quarters: "Quarters" };
+
+export function publicDefenseConcept(play: Play): string {
+  return play.shell === defensiveTemplates.get(play.templateId)?.shell ? play.family : shellNames[play.shell];
+}
+
+/** Interpret legacy shell-only edits for v4. Archived fixtures still use their literal frozen assignments. */
+export function effectiveCoverage(play: Play): Play {
+  if (play.unit !== "defense" || play.shell === defensiveTemplates.get(play.templateId)?.shell) return play;
+  return setCoverageShell(play, play.shell);
+}
+
 export function starterBook(): Playbook {
   return {
     version: 1,
@@ -1015,30 +1094,36 @@ export function selectCall(
   c: CallContext,
   unit: Unit,
   draw: number | (() => number),
+  recordOpportunities = false,
 ) {
-  const rule = p.rules.find(
-    (r) =>
-      r.unit === unit &&
-      matchesSituation(r.situation, c) &&
-      book.plays.some((v) => v.id === r.playId && v.unit === unit),
-  );
+  const eligible = (rule: CallRule) =>
+    rule.unit === unit &&
+    matchesSituation(rule.situation, c) &&
+    book.plays.some((play) => play.id === rule.playId && play.unit === unit);
+  // Frozen plan order is the tie-breaker. The same list powers the selection
+  // and the owner's report, even when several rules request the same play.
+  const eligibleRules = recordOpportunities
+    ? p.rules.flatMap((rule, index) => eligible(rule) ? [index] : [])
+    : undefined;
+  const rule = eligibleRules ? p.rules[eligibleRules[0]] : p.rules.find(eligible);
   if (rule)
     return {
       play: book.plays.find((v) => v.id === rule.playId)!,
       source: "rule: " + situationNames[rule.situation],
       scriptUsed: false,
+      eligibleRules,
     };
   const scripted =
     unit === "offense" && book.plays.find((v) => v.id === p.openingScript[c.scriptIndex] && v.unit === unit);
-  if (scripted) return { play: scripted, source: "opening script", scriptUsed: true };
+  if (scripted) return { play: scripted, source: "opening script", scriptUsed: true, eligibleRules };
   const choices = callWeights(book, p, c, unit);
   if (!choices.length) throw new Error("The book has no legal calls for " + unit);
   let t = Math.max(0, Math.min(1 - Number.EPSILON, typeof draw === "number" ? draw : draw()));
   for (const { play, weight } of choices) {
     t -= weight;
-    if (t < 0) return { play, source: "situation weights", scriptUsed: false };
+    if (t < 0) return { play, source: "situation weights", scriptUsed: false, eligibleRules };
   }
-  return { play: choices[choices.length - 1].play, source: "situation weights", scriptUsed: false };
+  return { play: choices[choices.length - 1].play, source: "situation weights", scriptUsed: false, eligibleRules };
 }
 
 export function setFormation(play: Play, formation: Formation): Play {

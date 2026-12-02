@@ -2,11 +2,12 @@ import { useMemo } from "react";
 import rules1 from "./dhProCalibration.json";
 import rules2 from "./dhProCalibrationV2.json";
 import rules3 from "./dhProCalibrationV3.json";
+import rules4 from "./dhProCalibrationV4.json";
 import { clockLabel, periodName } from "./filmData";
 import type { FilmGame, PublicSnap } from "./filmData";
 import { playValue, type Calibration } from "./calibration";
 
-const references = { 1: rules1, 2: rules2, 3: rules3 };
+const references = { 1: rules1, 2: rules2, 3: rules3, 4: rules4 };
 
 export function ProbabilityPanel({
   game,

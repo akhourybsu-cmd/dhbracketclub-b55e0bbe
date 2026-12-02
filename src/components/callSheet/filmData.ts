@@ -5,6 +5,7 @@ import type {
   BoardState,
   Point,
   PublicSnap,
+  SnapEvent,
   Side,
 } from "../../../supabase/functions/_shared/call-sheet/engineTypes";
 
@@ -34,7 +35,7 @@ export interface FilmTeam {
   crestPath?: string | null;
   players?: Record<string, string>;
 }
-export type CallDesign = Pick<Play, "assignments" | "direction" | "unit">;
+export type CallDesign = Play | Pick<Play, "assignments" | "direction" | "unit">;
 export interface FilmGame {
   rulesVersion?: RulesVersion;
   designs?: Record<string, CallDesign>;
@@ -56,7 +57,7 @@ export interface Clip {
 }
 export type FilmOverlay = {
   seq: number;
-  trace: { callId: string; label: string; reason: string } | null;
+  trace: SnapEvent["privateTrace"][Side];
 };
 export const otherSide = (side: Side): Side =>
   side === "home" ? "away" : "home";

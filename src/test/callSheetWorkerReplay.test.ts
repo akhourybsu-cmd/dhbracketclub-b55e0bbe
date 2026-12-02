@@ -67,7 +67,7 @@ it("resumes an actual overtime game after losing its in-memory worker", () => {
   expect(job.state).toEqual(official.state);
 });
 
-// Reference digests captured by running the published workers at ba6431ad and 104b2f7b.
+// Reference digests captured by running the published workers at ba6431ad, 104b2f7b and c8b3a5c0.
 it.each([
   {
     rulesVersion: 1, fixtureId: "league-before-v2", score: { home: 44, away: 27 },
@@ -80,6 +80,12 @@ it.each([
     eventsHash: "4116e0e814885829847767001a121ec0d306e2d10a14f5923b89124242fa55e7",
     stateHash: "154cb8293785b1764c4f77990dbd00efb2ddae7e83a1065a8e7115ebd7d5e1f6",
     packetHash: "ba29d7bc7596f7d45cadb97f78c39be479f289a7d54548fba3fd9be73fb505d4",
+  },
+  {
+    rulesVersion: 3, fixtureId: "league-before-v4", score: { home: 21, away: 22 },
+    eventsHash: "08d391388590edbb9ef219fabd1f4ae008029354117a2705ed8f259192e422ae",
+    stateHash: "31b497b11a1c902e785daccc8cb23b5d0cfad01d6a91e0d86cff8b8d75ee365e",
+    packetHash: "e37d4dbe4f9f0419796c7a688863415dd98fc783fdcd4c3016022341589370bc",
   },
 ])("reproduces rules v$rulesVersion film, checkpoint and scoring packet", (reference) => {
   const job: Lease = {

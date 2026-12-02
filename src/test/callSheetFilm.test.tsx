@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { broadcastCall, playbackClock, recordedFrame } from "@/components/callSheet/playback";
+import { broadcastCall, elapsedAt, playbackClock, playbackPhase, positionAt, recordedFrame, snapTiming } from "@/components/callSheet/playback";
 import { FilmRoom } from "@/components/callSheet/FilmRoom";
+import { projectLocalFilm } from "@/components/callSheet/localFilm";
+import { starterBook } from "../../supabase/functions/_shared/call-sheet/book";
 import { Reports } from "@/components/callSheet/Reports";
 import {
   downLabel,
@@ -264,6 +266,100 @@ describe("calibration and perspective", () => {
   });
 });
 
+describe("calls at the line", () => {
+  const calls = () => screen.getByRole("group", { name: "Calls at the line" });
+  const trace = { callId: "quick-outs", label: "Trestle Switch", reason: "rule: Protect a late lead", decisionClock: 233 };
+
+  it.each([
+    ["burn", "Your offense", "ARC defense", "Pressure"],
+    ["arches", "Your defense", "BRN offense", "Mesh"],
+  ])("shows %s its recorded decision through the whistle", (owner, unit, opponent, publicCall) => {
+    const game = fixture("rules", 2);
+    game.events[0].before.clock = 249;
+    game.events[0].after.clock = 227;
+    render(<FilmRoom game={game} ownerTeamId={owner} overlay={[{ seq: 1, trace }]} />);
+    const scoreboard = screen.getByLabelText("Broadcast scoreboard");
+    expect(scoreboard).toHaveTextContent("3:53");
+    expect(calls().firstElementChild).toHaveTextContent(unit);
+    expect(calls()).toHaveTextContent("Trestle Switch");
+    expect(calls()).toHaveTextContent("Rule · Protect a late lead · 3:53");
+    expect(calls()).toHaveTextContent(opponent);
+    expect(calls()).toHaveTextContent(publicCall);
+    expect(screen.queryByRole("status", { name: "Snap breakdown" })).toBeNull();
+    expect(screen.queryByText("Recorded completion 1")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Scrub this snap"), { target: { value: "66" } });
+    expect(calls()).toHaveTextContent("Trestle Switch");
+    expect(screen.queryByText("Recorded completion 1")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Scrub this snap"), { target: { value: "100" } });
+    const result = screen.getByRole("status", { name: "Snap breakdown" });
+    expect(scoreboard).toHaveTextContent("3:47");
+    expect(result).toHaveTextContent("Recorded completion 1");
+    expect(result).toHaveTextContent("BRN · 3rd & 5");
+    expect(result).toHaveTextContent("The back picked up the extra rusher.");
+  });
+
+  it("shows spectators both public concepts even if an old private overlay is supplied", () => {
+    render(<FilmRoom game={fixture("public", 2)} ownerTeamId="other-team" overlay={[{ seq: 1, trace }]} />);
+    expect(screen.getByLabelText("Broadcast scoreboard")).toHaveTextContent("15:00");
+    expect(calls()).toHaveTextContent("BRN offenseMesh");
+    expect(calls()).toHaveTextContent("ARC defensePressure");
+    expect(screen.queryByText("Trestle Switch")).toBeNull();
+    expect(screen.queryByText(/Protect a late lead/)).toBeNull();
+    expect(screen.queryByRole("option", { name: "Called vs. actual" })).toBeNull();
+  });
+
+  it.each([
+    ["kneel", "Quarterback kneel"], ["punt", "Punt"], ["spike", "Clock spike"],
+    ["fieldGoal", "Field goal"], ["missedFieldGoal", "Field goal"], ["twoPoint", "Two-point try"],
+    ["extraPoint", "Extra-point kick"], ["timeout", "Team timeout"], ["twoMinute", "Two-minute warning"],
+    ["periodEnd", "End of Q1"],
+  ] as const)("announces the actual %s call on an archived tape", (outcome, label) => {
+    const game = fixture("archive", 1);
+    game.events = [snap(1, { outcome, offenseConcept: "counter", commentary: "Hidden result" })];
+    render(<FilmRoom game={game} />);
+    expect(calls()).toHaveTextContent(label);
+    expect(calls()).not.toHaveTextContent(/counter/i);
+    expect(screen.queryByText("Hidden result")).toBeNull();
+  });
+
+  it("draws a saved shell-only edit as called under each fixture’s original rules", () => {
+    const book = starterBook();
+    const press = book.plays.find((p) => p.id === "press-one")!;
+    const disguised = { ...press, shell: "cover2" as const };
+    book.plays = [disguised];
+    const row = { callId: press.id, label: "Shore patrol", reason: "opening script" };
+    const recorded = { ...snap(1), before: { ...start, offense: "away" as const }, privateTrace: { home: row, away: null } };
+    const project = (rulesVersion: 3 | 4) => projectLocalFilm({ ...fixture("frozen", 1), rulesVersion }, [recorded], book);
+    const film = render(<FilmRoom {...project(3)} />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Traces", hidden: true }), { target: { value: "design" } });
+    const calledPaths = () => Array.from(film.container.querySelectorAll(".csf-field path title"), (t) => t.textContent);
+    const before = calledPaths();
+    expect(before.some((s) => s?.includes("CB1 · man"))).toBe(true);
+    film.rerender(<FilmRoom {...project(4)} />);
+    const after = calledPaths();
+    expect(after.some((s) => s?.includes("CB1 · flat"))).toBe(true);
+    expect(after.some((s) => s?.includes("FS · deep half"))).toBe(true);
+    expect(after).not.toEqual(before);
+  });
+
+  it("projects local film into public events and a single coach's frozen designs", () => {
+    const header = fixture("scrimmage", 0);
+    const recorded = { ...header.events[0], privateTrace: {
+      home: trace, away: { callId: "press-one", label: "Opponent's private pressure", reason: "rule: secret" },
+    } };
+    const owned = projectLocalFilm(header, [recorded], starterBook());
+    expect(owned.overlay).toEqual([{ seq: 1, trace }]);
+    expect(owned.game.events[0]).not.toHaveProperty("privateTrace");
+    expect(Object.keys(owned.game.designs!)).toEqual(["quick-outs"]);
+    expect(JSON.stringify(owned)).not.toContain("Opponent's private pressure");
+    const spectator = projectLocalFilm(header, [recorded]);
+    expect(spectator.overlay).toEqual([]);
+    expect(spectator.ownerTeamId).toBeUndefined();
+    expect(spectator.game.designs).toEqual({});
+    expect(spectator.game.events).toEqual(owned.game.events);
+  });
+});
+
 describe("film controls and scorer reconciliation", () => {
   it("supports paused, keyboard-operable scrubbing and owner-only called-route overlays", () => {
     const game = fixture("play", 1);
@@ -411,7 +507,7 @@ describe("published player guide and zero denominators", () => {
   });
 });
 
-it.each([undefined, 1, 2, 3] as const)("opens the matching probability model for a rules-%s reel", async (rulesVersion) => {
+it.each([undefined, 1, 2, 3, 4] as const)("opens the matching probability model for a rules-%s reel", async (rulesVersion) => {
   render(<FilmRoom game={{ ...fixture("model", 3), rulesVersion }} />);
   fireEvent.click(screen.getByRole("button", { name: "Scorebook" }));
   fireEvent.click(screen.getByText("Win probability & expected points"));
@@ -420,14 +516,13 @@ it.each([undefined, 1, 2, 3] as const)("opens the matching probability model for
 });
 
 describe("broadcast motion clock", () => {
-  function setupClock(reduced = false) {
+  function setupClock(reduced = false, game = fixture("motion", 1), isGrowing = false) {
     vi.useFakeTimers({
       toFake: ["setTimeout", "clearTimeout", "performance", "requestAnimationFrame", "cancelAnimationFrame"],
     });
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
     vi.spyOn(window, "matchMedia").mockReturnValue({ ...preference, matches: reduced });
-    render(<FilmRoom game={fixture("motion", 1)} spoilerSafe />);
-    return screen.getByRole("slider", { name: "Scrub this snap" });
+    return render(<FilmRoom game={game} isGrowing={isGrowing} spoilerSafe />);
   }
   const elapse = (ms: number) =>
     act(() => {
@@ -441,27 +536,29 @@ describe("broadcast motion clock", () => {
   });
 
   it("holds the coach's scrubbed diagram until the next reduced-motion cue without animating frames", () => {
-    const dial = setupClock(true);
+    setupClock(true);
+    const dial = screen.getByRole("slider", { name: "Scrub this snap" });
     const frames = vi.spyOn(window, "requestAnimationFrame");
     fireEvent.change(dial, { target: { value: "73" } });
     fireEvent.click(screen.getByRole("button", { name: "Play" }));
     elapse(500);
     expect(dial).toHaveValue("73");
-    elapse(320);
+    elapse(370);
     expect(dial).toHaveValue("100");
     expect(screen.getByText("Recorded completion 1")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Next snap" }));
     expect(dial).toHaveValue("0");
-    elapse(4_100);
-    expect(dial).toHaveValue("0");
+    elapse(3_250);
+    expect(dial).toHaveValue("54");
     expect(frames).not.toHaveBeenCalled();
   });
 
   it("stops under the scrubber and on backgrounding, then resumes the same snap", () => {
-    const dial = setupClock();
+    setupClock();
+    const dial = screen.getByRole("slider", { name: "Scrub this snap" });
     const play = () => fireEvent.click(screen.getByRole("button", { name: "Play" }));
     play();
-    elapse(1_000);
+    elapse(1_800);
     const first = Number(dial.getAttribute("value"));
     expect(first).toBeGreaterThan(0);
     fireEvent.pointerDown(dial);
@@ -483,6 +580,106 @@ describe("broadcast motion clock", () => {
     expect(screen.getByText("#1")).toBeVisible();
   });
 
+  it.each([1, 2, 4])("announces and holds a normal play at %s×, with manual and background pauses", (speed) => {
+    setupClock();
+    const room = screen.getByRole("region", { name: "Game film" });
+    for (let n = 1; n < speed; n *= 2) fireEvent.click(screen.getByRole("button", { name: "Playback speed" }));
+    const toggle = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+    toggle("Play");
+    elapse(700);
+    toggle("Pause");
+    elapse(4000);
+    expect(room).toHaveAttribute("data-phase", "intro");
+    toggle("Play");
+    elapse(799);
+    expect(room).toHaveAttribute("data-phase", "intro");
+    elapse(1);
+    expect(room).toHaveAttribute("data-phase", "action");
+    elapse(3200 / speed + 16);
+    expect(room).toHaveAttribute("data-phase", "recap");
+    expect(screen.getByText("Recorded completion 1")).toBeVisible();
+    elapse(984);
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    fireEvent(document, new Event("visibilitychange"));
+    elapse(20_000);
+    hidden.mockReturnValue(false);
+    fireEvent(document, new Event("visibilitychange"));
+    expect(screen.getByText("#1")).toBeVisible();
+    toggle("Play");
+    elapse(2499);
+    expect(screen.getByText("#1")).toBeVisible();
+    elapse(18);
+    expect(screen.getByText("#2")).toBeVisible();
+  });
+
+  it("preserves the current frame when speed changes and keeps the recap at its remaining duration", () => {
+    setupClock();
+    const scrubber = screen.getByLabelText("Scrub this snap");
+    fireEvent.change(scrubber, { target: { value: "50" } });
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    elapse(320);
+    expect(Number(scrubber.getAttribute("value"))).toBeCloseTo(60, 0);
+    fireEvent.click(screen.getByRole("button", { name: "Playback speed" }));
+    elapse(656);
+    expect(screen.getByText("Recorded completion 1")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Playback speed" }));
+    elapse(3483);
+    expect(screen.getByText("#1")).toBeVisible();
+    elapse(18);
+    expect(screen.getByText("#2")).toBeVisible();
+  });
+
+  it("follows new drives only after the recap and after the viewer resumes a paused live edge", () => {
+    const game = fixture("queued", 1, 1, false);
+    const viewer = setupClock(false, game, true);
+    const room = screen.getByRole("region", { name: "Game film" });
+    const replay = (count: number) => viewer.rerender(<FilmRoom game={fixture("queued", 1, count, false)} isGrowing spoilerSafe />);
+    const playWhistle = () => {
+      fireEvent.change(screen.getByLabelText("Scrub this snap"), { target: { value: "100" } });
+      fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    };
+    playWhistle();
+    elapse(1000);
+    replay(2);
+    elapse(2499);
+    expect(screen.getByText("#1")).toBeVisible();
+    elapse(1);
+    expect(screen.getByText("#2")).toBeVisible();
+    playWhistle();
+    elapse(3500);
+    expect(room).toHaveAttribute("data-waiting", "true");
+    expect(screen.getByText("Awaiting next drive")).toBeVisible();
+    elapse(60_000);
+    expect(screen.getByText("#2")).toBeVisible();
+    replay(3);
+    expect(screen.getByText("#3")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Pause" })).toBeVisible();
+    playWhistle();
+    elapse(3500);
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    replay(4);
+    elapse(60_000);
+    expect(screen.getByText("#3")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    expect(screen.getByText("#4")).toBeVisible();
+    expect(room).toHaveAttribute("data-phase", "intro");
+  });
+
+  it("keeps five seconds for important plays and allows Next to cut straight to the new formation", () => {
+    const game = fixture("important", 2);
+    game.events[0].points = 6;
+    setupClock(true, game);
+    const room = screen.getByRole("region", { name: "Game film" });
+    fireEvent.change(screen.getByLabelText("Scrub this snap"), { target: { value: "100" } });
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    elapse(4999);
+    expect(screen.getByText("#1")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Next snap" }));
+    expect(screen.getByText("#2")).toBeVisible();
+    expect(room).toHaveAttribute("data-phase", "intro");
+    expect(screen.getByRole("button", { name: "Pause" })).toBeVisible();
+  });
+
   it("keeps the tape still in the play feed when its container receives a transport shortcut", () => {
     setupClock();
     fireEvent.click(screen.getByRole("button", { name: "Play by play" }));
@@ -496,20 +693,27 @@ describe("broadcast motion clock", () => {
 });
 
 describe("broadcast timing and transport", () => {
-  it("holds the formation and final result, and scrubs to the same recorded frame at either pace", () => {
-    expect(recordedFrame(0.04, false, false)).toBe(0);
-    expect(recordedFrame(0.04, true, false)).toBeGreaterThan(0);
-    for (const short of [false, true]) {
-      for (const t of [0, 0.13, 0.72, 1]) {
-        expect(recordedFrame(playbackClock(t, short), short, false)).toBeCloseTo(t);
+  it("maps announcement, action and recap independently and preserves a seek at every speed", () => {
+    for (const skip of [false, true]) {
+      for (const speed of [1, 2, 4]) {
+        const timing = snapTiming(snap(1), speed, skip);
+        expect(timing).toEqual({ intro: skip ? 300 : 1500, action: 3200 / speed, recap: 3500 });
+        const position = (ms: number) => positionAt(ms, timing);
+        expect(playbackPhase(position(timing.intro - 1))).toBe("intro");
+        expect(playbackPhase(position(timing.intro))).toBe("action");
+        expect(playbackPhase(position(timing.intro + timing.action))).toBe("recap");
+        for (const t of [0, 0.13, 0.72, 1]) {
+          expect(recordedFrame(position(elapsedAt(playbackClock(t), timing)), false)).toBeCloseTo(t);
+        }
       }
-      expect(recordedFrame(0.81, short, false)).toBe(1);
-      expect(recordedFrame(0.99, short, false)).toBe(1);
     }
+    const fourth = snap(1, { before: { ...start, down: 4 }, credits: [{ side: "home", player: null, stat: "fourthDownAttempts", value: 1 }] });
+    expect(snapTiming(fourth, 4, false).recap).toBe(5000);
+    expect(snapTiming(snap(1, { turnover: true }), 2, true).recap).toBe(5000);
   });
 
   it("offers stable formation, action and whistle diagrams with reduced motion", () => {
-    const diagrams = Array.from({ length: 100 }, (_, i) => recordedFrame(i / 99, false, true));
+    const diagrams = Array.from({ length: 100 }, (_, i) => recordedFrame(3 * i / 99, true));
     expect([...new Set(diagrams)]).toEqual([0, 0.54, 1]);
   });
 

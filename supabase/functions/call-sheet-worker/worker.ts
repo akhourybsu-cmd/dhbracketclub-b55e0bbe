@@ -214,7 +214,7 @@ function callPacket(
       distance: b.toGo,
       spot: b.yard,
       quarter: b.period,
-      clock: b.clock,
+      clock: trace.decisionClock ?? b.clock,
       margin: b.score[side] - b.score[side === "home" ? "away" : "home"],
       scriptIndex: 0,
       scrambles: scramblesBefore,
@@ -222,15 +222,17 @@ function callPacket(
     };
     const unit = offense ? "offense" : "defense";
     let fired = false;
-    for (const rule of rules) {
-      if (rule.unit !== unit || !matchesSituation(rule.situation, context))
+    for (const [index, rule] of rules.entries()) {
+      const eligible = trace.eligibleRules
+        ? trace.eligibleRules.includes(index)
+        : rule.unit === unit && matchesSituation(rule.situation, context);
+      if (!eligible)
         continue;
       rule.opportunities += 1;
-      if (
-        !fired &&
-        rule.playId === trace.callId &&
-        trace.reason === "rule: " + situationNames[rule.situation]
-      ) {
+      const selected = trace.eligibleRules
+        ? trace.eligibleRules[0] === index
+        : !fired && rule.playId === trace.callId && trace.reason === "rule: " + situationNames[rule.situation];
+      if (selected) {
         fired = true;
         rule.fired += 1;
         if (rule.clips.length < 3) rule.clips.push(play.seq);

@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "sources": [
     "book.ts",
     "engine.ts",
@@ -8,150 +8,152 @@
     "matchups.ts",
     "officiating.ts",
     "playerCredits.ts",
+    "rushLane.ts",
     "scorebook.ts",
+    "spatialGeometry.ts",
     "state.ts",
     "tracking.ts"
   ],
-  "sourceDigest": "f0fac888f1ac499a5a93d12e2d53ba0c9051a8f3464ac26850a06e4f57b24da5",
+  "sourceDigest": "c212c83ea5f935497b122c93a55300f9bbd4f03bc4d51fcac972e75ba948f3fd",
   "trainingGames": 320,
   "holdoutGames": 80,
-  "seedPrefix": "dh-pro-v3-calibration-",
+  "seedPrefix": "dh-pro-v4-calibration-",
   "holdoutRule": "index % 5 === 0",
   "evaluation": {
     "all": {
-      "snaps": 12213,
-      "wpCoverage": 0.959,
-      "wpMean": 0.519,
-      "winRate": 0.514,
-      "brier": 0.183,
+      "snaps": 12323,
+      "wpCoverage": 0.96,
+      "wpMean": 0.521,
+      "winRate": 0.516,
+      "brier": 0.184,
+      "epCoverage": 0.999,
+      "epRmse": 6.15
+    },
+    "clock/early": {
+      "snaps": 5567,
+      "wpCoverage": 0.99,
+      "wpMean": 0.523,
+      "winRate": 0.524,
+      "brier": 0.204,
+      "epCoverage": 0.999,
+      "epRmse": 7.57
+    },
+    "field/1": {
+      "snaps": 4287,
+      "wpCoverage": 0.979,
+      "wpMean": 0.483,
+      "winRate": 0.488,
+      "brier": 0.186,
+      "epCoverage": 0.997,
+      "epRmse": 6.2
+    },
+    "score/tie": {
+      "snaps": 2590,
+      "wpCoverage": 0.91,
+      "wpMean": 0.557,
+      "winRate": 0.546,
+      "brier": 0.25,
+      "epCoverage": 1,
+      "epRmse": 6.85
+    },
+    "field/2": {
+      "snaps": 3171,
+      "wpCoverage": 0.984,
+      "wpMean": 0.521,
+      "winRate": 0.509,
+      "brier": 0.187,
+      "epCoverage": 1,
+      "epRmse": 6.19
+    },
+    "field/3": {
+      "snaps": 2143,
+      "wpCoverage": 0.952,
+      "wpMean": 0.559,
+      "winRate": 0.55,
+      "brier": 0.178,
+      "epCoverage": 1,
+      "epRmse": 6.14
+    },
+    "field/4": {
+      "snaps": 1619,
+      "wpCoverage": 0.907,
+      "wpMean": 0.601,
+      "winRate": 0.604,
+      "brier": 0.187,
+      "epCoverage": 1,
+      "epRmse": 6.18
+    },
+    "score/up1": {
+      "snaps": 3045,
+      "wpCoverage": 0.991,
+      "wpMean": 0.734,
+      "winRate": 0.759,
+      "brier": 0.185,
+      "epCoverage": 0.999,
+      "epRmse": 5.77
+    },
+    "score/down1": {
+      "snaps": 3470,
+      "wpCoverage": 0.994,
+      "wpMean": 0.353,
+      "winRate": 0.331,
+      "brier": 0.216,
+      "epCoverage": 0.998,
+      "epRmse": 5.75
+    },
+    "score/up9": {
+      "snaps": 1432,
+      "wpCoverage": 0.943,
+      "wpMean": 0.948,
+      "winRate": 0.893,
+      "brier": 0.093,
+      "epCoverage": 1,
+      "epRmse": 6.29
+    },
+    "score/down9": {
+      "snaps": 1786,
+      "wpCoverage": 0.93,
+      "wpMean": 0.084,
+      "winRate": 0.11,
+      "brier": 0.095,
+      "epCoverage": 0.998,
+      "epRmse": 6.37
+    },
+    "clock/mid": {
+      "snaps": 3003,
+      "wpCoverage": 0.954,
+      "wpMean": 0.513,
+      "winRate": 0.512,
+      "brier": 0.191,
       "epCoverage": 0.999,
       "epRmse": 5.84
     },
-    "clock/early": {
-      "snaps": 5536,
-      "wpCoverage": 0.982,
-      "wpMean": 0.522,
-      "winRate": 0.514,
-      "brier": 0.204,
-      "epCoverage": 0.999,
-      "epRmse": 7.13
-    },
-    "field/1": {
-      "snaps": 4175,
-      "wpCoverage": 0.977,
-      "wpMean": 0.5,
-      "winRate": 0.499,
-      "brier": 0.175,
-      "epCoverage": 0.997,
-      "epRmse": 5.88
-    },
-    "score/tie": {
-      "snaps": 2735,
-      "wpCoverage": 0.903,
-      "wpMean": 0.544,
-      "winRate": 0.493,
-      "brier": 0.253,
-      "epCoverage": 1,
-      "epRmse": 6.91
-    },
-    "field/2": {
-      "snaps": 3129,
-      "wpCoverage": 0.98,
-      "wpMean": 0.494,
-      "winRate": 0.486,
-      "brier": 0.184,
-      "epCoverage": 1,
-      "epRmse": 5.74
-    },
-    "field/3": {
-      "snaps": 2254,
-      "wpCoverage": 0.957,
-      "wpMean": 0.536,
-      "winRate": 0.515,
-      "brier": 0.191,
-      "epCoverage": 1,
-      "epRmse": 5.87
-    },
-    "field/4": {
-      "snaps": 1624,
-      "wpCoverage": 0.948,
-      "wpMean": 0.606,
-      "winRate": 0.592,
-      "brier": 0.193,
-      "epCoverage": 1,
-      "epRmse": 5.69
-    },
-    "score/up1": {
-      "snaps": 2909,
-      "wpCoverage": 0.998,
-      "wpMean": 0.759,
-      "winRate": 0.727,
-      "brier": 0.187,
-      "epCoverage": 0.998,
-      "epRmse": 5.58
-    },
-    "score/down1": {
-      "snaps": 3575,
-      "wpCoverage": 0.999,
-      "wpMean": 0.349,
-      "winRate": 0.401,
-      "brier": 0.23,
-      "epCoverage": 1,
-      "epRmse": 5.54
-    },
-    "score/up9": {
-      "snaps": 1334,
-      "wpCoverage": 0.892,
-      "wpMean": 0.92,
-      "winRate": 0.957,
-      "brier": 0.04,
-      "epCoverage": 0.999,
-      "epRmse": 5.42
-    },
-    "score/down9": {
-      "snaps": 1660,
-      "wpCoverage": 0.949,
-      "wpMean": 0.12,
-      "winRate": 0.08,
-      "brier": 0.065,
-      "epCoverage": 0.998,
-      "epRmse": 5.29
-    },
-    "clock/mid": {
-      "snaps": 2957,
-      "wpCoverage": 0.957,
-      "wpMean": 0.52,
-      "winRate": 0.501,
-      "brier": 0.193,
-      "epCoverage": 1,
-      "epRmse": 5.46
-    },
     "clock/late": {
-      "snaps": 1942,
-      "wpCoverage": 0.925,
-      "wpMean": 0.514,
-      "winRate": 0.529,
-      "brier": 0.163,
-      "epCoverage": 0.998,
-      "epRmse": 4.27
+      "snaps": 1985,
+      "wpCoverage": 0.92,
+      "wpMean": 0.517,
+      "winRate": 0.498,
+      "brier": 0.165,
+      "epCoverage": 0.999,
+      "epRmse": 4.16
     },
     "clock/2m": {
-      "snaps": 1778,
-      "wpCoverage": 0.928,
-      "wpMean": 0.512,
-      "winRate": 0.522,
-      "brier": 0.116,
-      "epCoverage": 1,
-      "epRmse": 2.52
+      "snaps": 1768,
+      "wpCoverage": 0.921,
+      "wpMean": 0.53,
+      "winRate": 0.516,
+      "brier": 0.124,
+      "epCoverage": 0.998,
+      "epRmse": 2.47
     },
     "field/0": {
-      "snaps": 1031,
-      "wpCoverage": 0.845,
-      "wpMean": 0.499,
-      "winRate": 0.546,
-      "brier": 0.178,
+      "snaps": 1103,
+      "wpCoverage": 0.913,
+      "wpMean": 0.482,
+      "winRate": 0.46,
+      "brier": 0.174,
       "epCoverage": 1,
-      "epRmse": 6.11
+      "epRmse": 5.85
     }
   }
 }

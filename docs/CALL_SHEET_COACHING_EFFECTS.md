@@ -1,39 +1,39 @@
 # Call Sheet coaching effects
 
-Ruleset 3, opening quarter, third-and-five from midfield. Each row compares 5,000 paired snaps with identical seed, game ID, roster and field context. Seeds are `agency-holdout-v1-0` through `agency-holdout-v1-4999`. Offsetting or nullified outcomes remain in the opportunity denominator. Intervals use the paired binary difference standard error across seeds. All values describe the simulator.
+Ruleset 4, opening quarter, third-and-five from midfield. Each row compares 5,000 paired snaps with identical seed, game ID, roster and field context. Seeds are `agency-holdout-v1-0` through `agency-holdout-v1-4999`. Offsetting or nullified outcomes remain in the opportunity denominator. Intervals use the paired binary difference standard error across seeds. All values describe the simulator.
 
 | Installation | Measured outcome | Baseline | Adjustment | Change (percentage points, 95% interval) |
 |---|---|---:|---:|---:|
-| Six vs five protectors / nickel pressure | pressure | 3379/5000 | 2720/5000 | -13.18 [-14.35, -12.01] |
-| Six vs five protectors / nickel pressure | scramble | 357/5000 | 284/5000 | -1.46 [-2.13, -0.79] |
-| Six vs five protectors / nickel pressure | underneath | 448/5000 | 0/5000 | -8.96 [-9.75, -8.17] |
-| Six vs five protectors / nickel pressure | conversion | 2115/5000 | 2218/5000 | 2.06 [1.09, 3.03] |
-| Six vs five protectors / nickel pressure | backTarget | 884/5000 | 0/5000 | -17.68 [-18.74, -16.62] |
-| Six vs five protectors / six-man overload | pressure | 3670/5000 | 3232/5000 | -8.76 [-9.99, -7.53] |
-| Six vs five protectors / six-man overload | scramble | 414/5000 | 352/5000 | -1.24 [-1.95, -0.53] |
-| Six vs five protectors / six-man overload | underneath | 836/5000 | 0/5000 | -16.72 [-17.75, -15.69] |
-| Six vs five protectors / six-man overload | conversion | 2210/5000 | 2148/5000 | -1.24 [-2.35, -0.13] |
-| Six vs five protectors / six-man overload | backTarget | 1663/5000 | 0/5000 | -33.26 [-34.57, -31.95] |
-| Quick outs vs verticals / nickel pressure | pressure | 3379/5000 | 2021/5000 | -27.16 [-28.53, -25.79] |
-| Quick outs vs verticals / nickel pressure | scramble | 357/5000 | 234/5000 | -2.46 [-3.13, -1.79] |
-| Quick outs vs verticals / nickel pressure | underneath | 448/5000 | 1693/5000 | 24.90 [23.54, 26.26] |
-| Quick outs vs verticals / nickel pressure | conversion | 2115/5000 | 2462/5000 | 6.94 [5.73, 8.15] |
-| Quick outs vs verticals / nickel pressure | backTarget | 884/5000 | 69/5000 | -16.30 [-17.33, -15.27] |
-| Quick outs vs verticals / quarters | pressure | 3102/5000 | 783/5000 | -46.38 [-47.76, -45.00] |
-| Quick outs vs verticals / quarters | scramble | 330/5000 | 80/5000 | -5.00 [-5.70, -4.30] |
-| Quick outs vs verticals / quarters | underneath | 136/5000 | 3127/5000 | 59.82 [58.44, 61.20] |
-| Quick outs vs verticals / quarters | conversion | 2182/5000 | 3457/5000 | 25.50 [24.12, 26.88] |
-| Quick outs vs verticals / quarters | backTarget | 270/5000 | 0/5000 | -5.40 [-6.03, -4.77] |
-| Spy vs hook / five-man rush | pressure | 2021/5000 | 1841/5000 | -3.60 [-4.12, -3.08] |
-| Spy vs hook / five-man rush | scramble | 234/5000 | 59/5000 | -3.50 [-4.01, -2.99] |
-| Spy vs hook / five-man rush | underneath | 1693/5000 | 1977/5000 | 5.68 [5.04, 6.32] |
-| Spy vs hook / five-man rush | conversion | 2462/5000 | 2355/5000 | -2.14 [-2.82, -1.46] |
-| Spy vs hook / five-man rush | backTarget | 69/5000 | 80/5000 | 0.22 [0.06, 0.38] |
-| Spy vs hook / robber | pressure | 1483/5000 | 1347/5000 | -2.72 [-3.17, -2.27] |
-| Spy vs hook / robber | scramble | 139/5000 | 36/5000 | -2.06 [-2.46, -1.66] |
-| Spy vs hook / robber | underneath | 1789/5000 | 2026/5000 | 4.74 [4.15, 5.33] |
-| Spy vs hook / robber | conversion | 2495/5000 | 2433/5000 | -1.24 [-1.79, -0.69] |
-| Spy vs hook / robber | backTarget | 286/5000 | 333/5000 | 0.94 [0.65, 1.23] |
+| Six vs five protectors / nickel pressure | pressure | 3193/5000 | 2170/5000 | -20.46 [-21.59, -19.33] |
+| Six vs five protectors / nickel pressure | scramble | 320/5000 | 210/5000 | -2.20 [-2.84, -1.56] |
+| Six vs five protectors / nickel pressure | underneath | 165/5000 | 4/5000 | -3.22 [-3.71, -2.73] |
+| Six vs five protectors / nickel pressure | conversion | 2068/5000 | 2211/5000 | 2.86 [1.99, 3.73] |
+| Six vs five protectors / nickel pressure | backTarget | 342/5000 | 0/5000 | -6.84 [-7.54, -6.14] |
+| Six vs five protectors / six-man overload | pressure | 3826/5000 | 2908/5000 | -18.36 [-19.44, -17.28] |
+| Six vs five protectors / six-man overload | scramble | 441/5000 | 289/5000 | -3.04 [-3.77, -2.31] |
+| Six vs five protectors / six-man overload | underneath | 503/5000 | 17/5000 | -9.72 [-10.55, -8.89] |
+| Six vs five protectors / six-man overload | conversion | 2091/5000 | 2105/5000 | 0.28 [-0.73, 1.29] |
+| Six vs five protectors / six-man overload | backTarget | 914/5000 | 0/5000 | -18.28 [-19.35, -17.21] |
+| Quick outs vs verticals / nickel pressure | pressure | 3193/5000 | 2164/5000 | -20.58 [-21.74, -19.42] |
+| Quick outs vs verticals / nickel pressure | scramble | 320/5000 | 202/5000 | -2.36 [-2.96, -1.76] |
+| Quick outs vs verticals / nickel pressure | underneath | 165/5000 | 1822/5000 | 33.14 [31.78, 34.50] |
+| Quick outs vs verticals / nickel pressure | conversion | 2068/5000 | 2671/5000 | 12.06 [10.96, 13.16] |
+| Quick outs vs verticals / nickel pressure | backTarget | 342/5000 | 70/5000 | -5.44 [-6.12, -4.76] |
+| Quick outs vs verticals / quarters | pressure | 2632/5000 | 1325/5000 | -26.14 [-27.36, -24.92] |
+| Quick outs vs verticals / quarters | scramble | 278/5000 | 133/5000 | -2.90 [-3.49, -2.31] |
+| Quick outs vs verticals / quarters | underneath | 22/5000 | 3275/5000 | 65.06 [63.74, 66.38] |
+| Quick outs vs verticals / quarters | conversion | 2176/5000 | 3378/5000 | 24.04 [22.74, 25.34] |
+| Quick outs vs verticals / quarters | backTarget | 61/5000 | 8/5000 | -1.06 [-1.36, -0.76] |
+| Spy vs hook / five-man rush | pressure | 2164/5000 | 2117/5000 | -0.94 [-1.21, -0.67] |
+| Spy vs hook / five-man rush | scramble | 202/5000 | 78/5000 | -2.48 [-2.93, -2.03] |
+| Spy vs hook / five-man rush | underneath | 1822/5000 | 2065/5000 | 4.86 [4.26, 5.46] |
+| Spy vs hook / five-man rush | conversion | 2671/5000 | 2601/5000 | -1.40 [-1.97, -0.83] |
+| Spy vs hook / five-man rush | backTarget | 70/5000 | 85/5000 | 0.30 [0.12, 0.48] |
+| Spy vs hook / robber | pressure | 1617/5000 | 1545/5000 | -1.44 [-1.78, -1.10] |
+| Spy vs hook / robber | scramble | 167/5000 | 49/5000 | -2.36 [-2.78, -1.94] |
+| Spy vs hook / robber | underneath | 1883/5000 | 2165/5000 | 5.64 [5.00, 6.28] |
+| Spy vs hook / robber | conversion | 2689/5000 | 2673/5000 | -0.32 [-0.94, 0.30] |
+| Spy vs hook / robber | backTarget | 285/5000 | 325/5000 | 0.80 [0.51, 1.09] |
 
 The protection comparison keeps the back in and uses the same downfield progression. Quick outs change route timing and available depth. The spy replaces the Will linebacker’s hook responsibility. An earlier throw into that space can beat the rush. Back targets count throws to a running back on the field, and underneath completions travel fewer than eight air yards. The reference offense starts with balanced founding personnel. These controlled installation reps complement the full-game distribution.
 

@@ -41,6 +41,7 @@ export function chooseKick(
   wind: number,
   postseason: boolean,
   draw: () => number,
+  rulesVersion = 2,
 ): KickDecision {
   const distance = 117 - s.yard;
   const side = s.offense;
@@ -62,6 +63,10 @@ export function chooseKick(
   if (s.down < 4) return "play";
   if (needsTouchdown || (s.period >= 5 && s.otPossessions[other(side)] > 0 && margin < -3)) return "play";
   const inRange = distance <= range;
+  // Surrendering the reply possession completes both overtime opportunities.
+  // The clock and the coach's usual fourth-down aggression cannot save a punt.
+  if (rulesVersion >= 4 && s.period >= 5 && margin < 0 && s.otPossessions[other(side)] > 0)
+    return inRange && margin >= -3 ? "fieldGoal" : "play";
   if (timedEnd && margin >= -3 && margin < 0 && s.clock <= 120) {
     return inRange ? "fieldGoal" : "play";
   }

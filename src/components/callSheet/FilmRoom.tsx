@@ -1,8 +1,9 @@
-import { assignmentPath, starterBook } from "../../../supabase/functions/_shared/call-sheet/book";
+import { assignmentPath, effectiveCoverage, starterBook } from "../../../supabase/functions/_shared/call-sheet/book";
 import type { CallDesign } from "./filmData";
-import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import { ballControl, broadcastCall, nextPlaybackCue, playbackClock, recordedFrame } from "./playback";
+import { ballControl, broadcastCall, elapsedAt, nextPlaybackCue, playbackClock, playbackPhase, positionAt, recordedFrame, snapTiming } from "./playback";
+import type { SnapTiming } from "./playback";
 import {
   ArrowLeft,
   ArrowRight,
@@ -29,12 +30,14 @@ import {
 import type { FilmGame, FilmOverlay, FilmTeam, PublicSnap } from "./filmData";
 import { LineScore, Scorebook } from "./Reports";
 import { FranchiseMark } from "./FranchiseMark";
+import { FilmCalls, SnapBreakdown } from "./FilmCalls";
 import { jerseyInk } from "@/lib/callSheet/crest";
 import "./film.css";
 
 export interface FilmRoomProps {
   game: FilmGame;
   initialSequence?: number;
+  isGrowing?: boolean;
   spoilerSafe?: boolean;
   onReveal?: () => void;
   onSaveProgress?: (sequence: number) => void;
@@ -406,12 +409,15 @@ const ScoreStrip = memo(function ScoreStrip({
   game,
   snap,
   ended,
+  decisionClock,
 }: {
   game: FilmGame;
   snap: PublicSnap;
   ended: boolean;
+  decisionClock?: number;
 }) {
   const board = ended ? snap.after : snap.before;
+  const clock = ended ? board.clock : (decisionClock ?? board.clock);
   return (
     <div className="csf-score-strip" aria-label="Broadcast scoreboard">
       <div className="csf-score-teams">
@@ -437,7 +443,7 @@ const ScoreStrip = memo(function ScoreStrip({
       </div>
       <div className="csf-score-clock">
         <b>{board.phase === "final" ? "FINAL" : periodName(board.period)}</b>
-        <strong>{clockLabel(board.clock)}</strong>
+        <strong>{clockLabel(clock)}</strong>
       </div>
       <div className="csf-score-spot">
         <b>{downLabel(board)}</b>
@@ -451,101 +457,96 @@ const ScoreStrip = memo(function ScoreStrip({
 function useSnapPlayback(
   key: string,
   playing: boolean,
-  duration: number,
+  timing: SnapTiming,
   reduced: boolean,
-  skipHuddle: boolean,
   advance: () => void,
-  stop: () => void,
 ) {
-  const [frame, setFrame] = useState({ key, fraction: 0 });
-  const fraction = frame.key === key ? frame.fraction : 0;
-  const previousHuddle = useRef(skipHuddle);
-  const time = useRef(0),
-    seekRevision = useRef(0),
-    handlers = useRef({ advance, stop });
-  handlers.current = { advance, stop };
+  const [frame, setFrame] = useState({ key, fraction: 0, phase: playbackPhase(0) });
+  const time = useRef(0), seekRevision = useRef(0), onAdvance = useRef(advance);
+  onAdvance.current = advance;
   useEffect(() => {
     time.current = 0;
   }, [key]);
   useEffect(() => {
-    if (previousHuddle.current !== skipHuddle && time.current < 0.8) {
-      time.current = playbackClock(recordedFrame(time.current, previousHuddle.current, false), skipHuddle);
-    }
-    previousHuddle.current = skipHuddle;
-  }, [skipHuddle]);
-  useEffect(() => {
-    if (!playing) return;
-    if (document.hidden) {
-      handlers.current.stop();
-      return;
-    }
+    if (!playing || document.hidden) return;
     const startedAt = performance.now();
-    const from = time.current;
+    let phaseStart = startedAt;
+    let startElapsed = elapsedAt(time.current, timing);
+    let activePhase = playbackPhase(time.current);
     const revision = seekRevision.current;
-    const clockAt = (now: number) => Math.min(1, from + Math.max(0, now - startedAt) / duration);
+    const stillAtSeek = () => seekRevision.current === revision;
+    const elapsedNow = (now: number) => startElapsed + Math.max(0, now - phaseStart);
     let animation = 0;
     let timer = 0;
     let lastPaint = -1;
-    let active = true;
+    let hiddenAt: number | undefined;
+    const freezeOnHide = () => {
+      if (document.hidden && hiddenAt === undefined) hiddenAt = performance.now();
+    };
 
-    function halt() {
-      if (!active) return;
-      active = false;
-      // A seek can update the clock before React commits the pause.
-      if (seekRevision.current === revision) time.current = clockAt(performance.now());
-      cancelAnimationFrame(animation);
-      window.clearTimeout(timer);
-    }
-    function hidden() {
-      if (document.hidden) {
-        halt();
-        handlers.current.stop();
-      }
-    }
     function step(now: number) {
-      if (!active || seekRevision.current !== revision) return;
-      if (document.hidden) {
-        hidden();
-        return;
+      if (document.hidden || !stillAtSeek()) return;
+      let elapsed = elapsedNow(now);
+      // A late frame may hold the last picture longer. Start the next phase when
+      // it is actually shown so a busy device still gets the entire reading window.
+      const boundary = activePhase === "intro" ? timing.intro
+        : activePhase === "action" ? timing.intro + timing.action : undefined;
+      if (boundary !== undefined && elapsed >= boundary) {
+        startElapsed = boundary;
+        elapsed = boundary;
+        phaseStart = now;
+        activePhase = activePhase === "intro" ? "action" : "recap";
       }
-      const clock = clockAt(now);
+      const position = positionAt(elapsed, timing);
+      const phase = playbackPhase(position);
       const paint = Math.floor(((now - startedAt + 0.5) * 60) / 1000);
-      if (reduced || paint !== lastPaint || clock === 1) {
+      if (reduced || paint !== lastPaint || phase === "recap") {
         lastPaint = paint;
-        const recorded = recordedFrame(clock, skipHuddle, reduced);
+        const recorded = recordedFrame(position, reduced);
         setFrame((old) => {
-          // Hold a manually chosen diagram until the next reduced-motion cue.
-          const next = reduced && old.key === key ? Math.max(old.fraction, recorded) : recorded;
-          return old.key === key && old.fraction === next ? old : { key, fraction: next };
+          // Keep a manually chosen diagram until the next reduced-motion cue.
+          const fraction = reduced && old.key === key ? Math.max(old.fraction, recorded) : recorded;
+          return old.key === key && old.fraction === fraction && old.phase === phase ? old : { key, fraction, phase };
         });
       }
-      if (clock === 1) {
-        handlers.current.advance();
+      if (position >= 3) {
+        onAdvance.current();
         return;
       }
-      const cue = nextPlaybackCue(clock, skipHuddle, reduced);
+      const cue = nextPlaybackCue(position, reduced);
       if (cue === null) {
         animation = requestAnimationFrame(step);
       } else {
-        const delay = Math.max(1, Math.ceil((cue - clock) * duration));
+        const delay = Math.max(1, Math.ceil(elapsedAt(cue, timing) - elapsed));
         timer = window.setTimeout(() => step(performance.now()), delay);
       }
     }
     step(startedAt);
-    document.addEventListener("visibilitychange", hidden);
+    document.addEventListener("visibilitychange", freezeOnHide);
     return () => {
-      halt();
-      document.removeEventListener("visibilitychange", hidden);
+      document.removeEventListener("visibilitychange", freezeOnHide);
+      // A scrub can set a new position before React commits the pause.
+      if (stillAtSeek()) {
+        let elapsed = elapsedNow(hiddenAt ?? performance.now());
+        // A pause can arrive before the next animation callback has displayed its phase.
+        if (activePhase === "intro") elapsed = Math.min(elapsed, timing.intro);
+        if (activePhase === "action") elapsed = Math.min(elapsed, timing.intro + timing.action);
+        time.current = positionAt(elapsed, timing);
+      }
+      cancelAnimationFrame(animation);
+      window.clearTimeout(timer);
     };
-  }, [playing, key, duration, reduced, skipHuddle]);
-  return [
-    fraction,
-    (next: number) => {
+  }, [playing, key, timing, reduced]);
+  return {
+    fraction: frame.key === key ? frame.fraction : 0,
+    phase: frame.key === key ? frame.phase : playbackPhase(0),
+    scrub(next: number) {
       seekRevision.current++;
-      time.current = playbackClock(next, skipHuddle);
-      setFrame({ key, fraction: Math.max(0, Math.min(1, next)) });
+      const position = playbackClock(next);
+      time.current = position;
+      setFrame({ key, fraction: recordedFrame(position, false), phase: playbackPhase(position) });
     },
-  ] as const;
+  };
 }
 function useReducedMotion() {
   const [value, setValue] = useState(
@@ -569,6 +570,7 @@ export function FilmRoom(props: FilmRoomProps) {
 function FilmSession({
   game,
   initialSequence = 1,
+  isGrowing = false,
   spoilerSafe = false,
   onReveal,
   onSaveProgress,
@@ -626,15 +628,15 @@ function FilmSession({
   const hidden = spoilerSafe && !released;
   const visible = useMemo(() => (hidden ? all.filter((s) => s.seq <= seen) : all), [hidden, all, seen]);
   const officialFinal = useMemo(() => all.some((s) => s.after.phase === "final"), [all]);
-  function move(next: PublicSnap | undefined, paused = true, completed = false) {
+  const move = useCallback((next: PublicSnap | undefined, paused = true) => {
     if (!next) return;
     if (paused) setPlaying(false);
-    setEnded(completed);
+    setEnded(false);
     setSeq(next.seq);
     setSeen((n) => Math.max(n, next.seq));
     onSaveProgress?.(next.seq);
     setReplay((v) => v + 1);
-  }
+  }, [onSaveProgress]);
   const priorEntry = useRef(initialSequence);
   useEffect(() => {
     if (priorEntry.current === initialSequence) return;
@@ -650,27 +652,52 @@ function FilmSession({
       setReplay((n) => n + 1);
     }
   }, [initialSequence, all, seq]);
-  function advance() {
-    if (index < 0 || index >= playlist.length - 1) {
-      setEnded(true);
+  const nextSnap = useMemo(() => playlist.find((event) => event.seq > seq), [playlist, seq]);
+  const moreExpected = isGrowing && !officialFinal;
+  const awaitingDrive = ended && !nextSnap && moreExpected;
+  const finishSnap = () => {
+    if (nextSnap) move(nextSnap, false);
+    else setEnded(true);
+  };
+  // Do not burn playback time or wake the renderer while a drive is being recorded.
+  // Once paused, newly published drives remain available for the viewer to start.
+  useEffect(() => {
+    if (!playing || !ended) return;
+    if (document.hidden) {
+      setPlaying(false);
+    } else if (nextSnap) {
+      move(nextSnap, false);
+    } else if (!moreExpected) {
       setPlaying(false);
       if (!hidden && snap?.after.phase === "final") setView("scorebook");
-      return;
     }
-    move(playlist[index + 1], false);
-  }
-  const span = condensed ? 4400 : short ? 3000 : 4100;
-  const [fraction, scrub] = useSnapPlayback(
+  }, [playing, ended, nextSnap, moreExpected, move, hidden, snap]);
+  useEffect(() => {
+    if (!playing) return;
+    const onVisibility = () => {
+      if (document.hidden) setPlaying(false);
+    };
+    onVisibility();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [playing]);
+  const timing = useMemo(() => snapTiming(snap, speed, short), [snap, speed, short]);
+  const { fraction, scrub, phase } = useSnapPlayback(
     `${game.id}:${snap?.seq}:${replay}`,
-    playing,
-    span / speed,
+    playing && !ended,
+    timing,
     reduced,
-    short,
-    advance,
-    () => setPlaying(false),
+    finishSnap,
   );
   const t = ended ? 1 : fraction,
-    complete = t === 1;
+    complete = ended || phase === "recap";
+  function next() {
+    if (nextSnap) move(nextSnap, !playing);
+    else if (complete) {
+      setEnded(true);
+      if (!moreExpected && !hidden && snap?.after.phase === "final") setView("scorebook");
+    }
+  }
   useEffect(
     () => () => {
       if (audio.current) void audio.current.close().catch(() => {});
@@ -708,7 +735,7 @@ function FilmSession({
   }, [complete, snap, sound, level, playing]);
   function start() {
     if (!snap) return;
-    if (ended) move(snap, false);
+    if (!playing && ended && !nextSnap && !moreExpected) move(snap, false);
     setPlaying((v) => !v);
   }
   function reveal() {
@@ -746,6 +773,19 @@ function FilmSession({
     () => (game.starterVersion === 1 ? Object.fromEntries(starterBook().plays.map((p) => [p.id, p])) : {}),
     [game.starterVersion],
   );
+  const owner = ownerTeamId === game.home.id ? "home" : ownerTeamId === game.away.id ? "away" : undefined;
+  const trace = useMemo(
+    () => owner ? overlay.find((o) => o.seq === snap?.seq)?.trace : undefined,
+    [owner, overlay, snap?.seq],
+  );
+  const frozenDesign = trace ? (game.designs?.[trace.callId] ?? starterDesigns[trace.callId]) : undefined;
+  const design = useMemo(
+    () => (game.rulesVersion ?? 1) >= 4 && frozenDesign?.unit === "defense" &&
+      "templateId" in frozenDesign && "shell" in frozenDesign
+      ? effectiveCoverage(frozenDesign)
+      : frozenDesign,
+    [frozenDesign, game.rulesVersion],
+  );
   const visibleDrives = view === "feed" ? drives(visible) : [],
     quarters = view === "feed" ? [...new Set(visible.map((s) => s.before.period))] : [];
   if (!snap)
@@ -755,12 +795,12 @@ function FilmSession({
         <p>The recorder will open when this fixture has published snaps.</p>
       </section>
     );
-  const trace = overlay.find((o) => o.seq === snap.seq)?.trace;
   const liveCall = broadcastCall(snap, t);
-  const design = trace ? (game.designs?.[trace.callId] ?? starterDesigns[trace.callId]) : undefined;
   return (
     <section
       className="csf-film"
+      data-phase={ended ? "recap" : phase}
+      data-waiting={playing && awaitingDrive}
       aria-label="Game film"
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget || view !== "field") return;
@@ -770,7 +810,7 @@ function FilmSession({
         }
         if (e.key === "ArrowRight") {
           e.preventDefault();
-          move(playlist[index + 1]);
+          next();
         }
         if (e.key === " ") {
           e.preventDefault();
@@ -820,11 +860,12 @@ function FilmSession({
       </nav>
       {view === "field" && (
         <>
-          <ScoreStrip game={game} snap={snap} ended={complete} />
+          <ScoreStrip game={game} snap={snap} ended={complete} decisionClock={trace?.decisionClock} />
+          <FilmCalls game={game} snap={snap} owner={owner} trace={trace} />
           <div className="csf-film-monitor">
             <div className="csf-film-camera">
               <span className={playing ? "is-playing" : undefined} aria-hidden="true" />
-              {wide ? "ALL–22" : "SIDELINE"} <b>{playing ? "REPLAY" : "PAUSED"}</b>
+              {wide ? "ALL–22" : "SIDELINE"} <b>{playing && awaitingDrive ? "Awaiting next drive" : playing ? "REPLAY" : "PAUSED"}</b>
             </div>
             <Field game={game} snap={snap} wide={wide} fraction={t} traces={traces} design={design} />
           </div>
@@ -865,8 +906,8 @@ function FilmSession({
             <button
               title="Next snap"
               aria-label="Next snap"
-              disabled={index === playlist.length - 1}
-              onClick={() => move(playlist[index + 1])}
+              disabled={!nextSnap && (!complete || ended)}
+              onClick={next}
             >
               <ArrowRight />
             </button>
@@ -883,26 +924,9 @@ function FilmSession({
               {wide ? "All-22" : "Sideline"}
             </button>
           </div>
-          <div key={snap.id} className="csf-film-call" aria-live="polite" aria-atomic="true">
-            <span className="csf-film-tag">
-              SNAP {snap.seq} · {periodName(snap.before.period)} {clockLabel(snap.before.clock)}
-            </span>
-            <strong>
-              {(!hidden && !playing) || complete
-                ? snap.commentary
-                : `${game[snap.before.offense].name} · ${downLabel(snap.before)}`}
-            </strong>
-            {((!hidden && !playing) || complete) && snap.evidence.length > 0 && (
-              <p>{snap.evidence.join(" ")}</p>
-            )}
-            {trace && (
-              <p>
-                <b>My call · {trace.label}</b> {trace.reason}
-              </p>
-            )}
-          </div>
-          {snap.outcome === "periodEnd" && (
-            <Intermission game={game} snap={snap} overlay={overlay} onWatch={(s) => move(s)} />
+          {complete && <SnapBreakdown key={snap.id} game={game} snap={snap} />}
+          {complete && snap.outcome === "periodEnd" && (
+            <Intermission game={game} snap={snap} overlay={owner ? overlay : []} onWatch={(s) => move(s)} />
           )}
           <div className="csf-control-row">
             <button

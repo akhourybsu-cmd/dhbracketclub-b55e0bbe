@@ -12,9 +12,9 @@ import {
   type WeeklyPlan,
 } from "../../../supabase/functions/_shared/call-sheet/book";
 import type { GameInput } from "../../../supabase/functions/_shared/call-sheet/state";
-import type { SnapEvent } from "../../../supabase/functions/_shared/call-sheet/engineTypes";
+import type { PublicSnap, SnapEvent } from "../../../supabase/functions/_shared/call-sheet/engineTypes";
 import { FilmRoom } from "./FilmRoom";
-import type { FilmGame } from "./filmData";
+import { projectLocalFilm, type LocalFilm } from "./localFilm";
 
 const publicBook = starterBook();
 const publicRoster = generateRoster("practice:reference");
@@ -22,11 +22,10 @@ interface PracticeResult {
   title: string;
   converted: number;
   pressure: number;
-  game: Pick<FilmGame, "rulesVersion" | "week" | "home" | "away">;
-  reps: SnapEvent[];
+  reps: LocalFilm[];
   seed: number;
 }
-const convertedRep = (e: SnapEvent) =>
+const convertedRep = (e: PublicSnap) =>
   e.counted && !e.turnover && (e.yards >= e.before.toGo || (e.scoringSide === "home" && e.points === 6));
 async function runPracticeReps(
   book: Playbook,
@@ -88,6 +87,24 @@ async function runPracticeReps(
     if (!snap) throw new Error("The practice rep did not complete.");
     events.push(snap);
   }
+  const header: Omit<LocalFilm["game"], "id" | "events"> = {
+    rulesVersion: ENGINE_VERSION,
+    week: 0,
+    home: {
+      id: home.id,
+      name: home.name,
+      abbreviation: "OUR",
+      color: "#326951",
+      players: Object.fromEntries(roster.map((p) => [p.id, p.name])),
+    },
+    away: {
+      id: away.id,
+      name: away.name,
+      abbreviation: "REF",
+      color: "#455a72",
+      players: Object.fromEntries(publicRoster.map((p) => [p.id, p.name])),
+    },
+  };
   return {
     title:
       (book.plays.find((p) => p.id === off)?.name || off) +
@@ -96,25 +113,7 @@ async function runPracticeReps(
     converted: events.filter(convertedRep).length,
     pressure: events.filter((e) => e.pressureTime !== null).length,
     seed,
-    reps: events,
-    game: {
-      rulesVersion: ENGINE_VERSION,
-      week: 0,
-      home: {
-        id: home.id,
-        name: home.name,
-        abbreviation: "OUR",
-        color: "#326951",
-        players: Object.fromEntries(roster.map((p) => [p.id, p.name])),
-      },
-      away: {
-        id: away.id,
-        name: away.name,
-        abbreviation: "REF",
-        color: "#455a72",
-        players: Object.fromEntries(publicRoster.map((p) => [p.id, p.name])),
-      },
-    },
+    reps: events.map((event) => projectLocalFilm({ ...header, id: event.gameId }, [event], book)),
   };
 }
 export function PrivatePractice({ book, plan, roster }: { book: Playbook; plan: WeeklyPlan; roster: Player[] }) {
@@ -216,12 +215,13 @@ export function PrivatePractice({ book, plan, roster }: { book: Playbook; plan: 
           </output>
           <div className="cs-rep-grid" role="group" aria-label="Practice rep film">
             {last.reps.map((rep, i) => {
-              const converted = convertedRep(rep);
+              const snap = rep.game.events[0];
+              const converted = convertedRep(snap);
               return (
                 <button
                   type="button"
-                  key={rep.gameId}
-                  aria-label={"Watch rep " + (i + 1) + " · " + rep.outcome + " · " + rep.yards + " yards"}
+                  key={rep.game.id}
+                  aria-label={"Watch rep " + (i + 1) + " · " + snap.outcome + " · " + snap.yards + " yards"}
                   aria-pressed={film && selectedRep === i}
                   data-converted={converted}
                   onClick={() => {
@@ -246,11 +246,7 @@ export function PrivatePractice({ book, plan, roster }: { book: Playbook; plan: 
                 ? "Inspect first rep"
                 : "Inspect rep " + (selectedRep + 1)}
           </button>
-          {film && (
-            <FilmRoom
-              game={{ ...last.game, id: last.reps[selectedRep].gameId, events: [last.reps[selectedRep]] }}
-            />
-          )}
+          {film && <FilmRoom {...last.reps[selectedRep]} />}
         </>
       )}
     </div>

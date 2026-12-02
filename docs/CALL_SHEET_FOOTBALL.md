@@ -63,6 +63,7 @@ Apply the release's ordered migrations once via the existing DH Supabase migrati
 | `20261203105700_csf_report_links.sql` | Links each report notification to its franchise, week and applicable fixture, including postseason results and byes. |
 | `20261203110000_csf_fixture_rules_v3.sql` | Uses DH Pro 3 for new fixtures and scheduled games with two editable sheets. Deploy and verify the three-version worker first. |
 | `20261203111000_csf_roster_profiles.sql` | Records first official appearances, protects player identities and checks roster and waiver names for duplicates. |
+| `20261203112000_csf_fixture_rules_v4.sql` | Enables DH Pro 4 for new and still-editable fixtures after the four-version worker is deployed. |
 
 The database checks run in disposable local PostgreSQL instances. Identity fixtures, cron and notification transport are isolated. They do not enroll real clubs or write real member records.
 
@@ -95,17 +96,17 @@ The postseason regression runs four independently managed franchises through six
 
 The release sweep plays 10,000 official-rules games across four cohorts. Another 3,584 games measure home-side fairness and the effects of a three-, six-, or ten-point roster advantage. Each unequal matchup is played in both directions with the same seed. The scorebook uses a probability table fitted to 320 games of its recorded rules version and evaluated against 80 separate complete games. The professional benchmark covers the 2024 regular season, including 272 games and 544 team performances. Raw professional playbooks and club member data are outside the training set.
 
-| Measured per team in 4,000 balanced games | DH Pro 1 | DH Pro 2 | DH Pro 3 | NFL 2024 |
-|---|---:|---:|---:|---:|
-| Points per game | 21.06 | 21.67 | 21.94 | 22.91 |
-| Offensive plays per game | 59.91 | 59.09 | 59.20 | 62.15 |
-| Net yards per offensive play | 5.59 | 5.64 | 5.66 | 5.43 |
-| Passes completed per attempt | 62.01% | 64.66% | 64.79% | 65.29% |
-| Sacks per pass attempt or sack | 5.29% | 7.10% | 7.12% | 6.87% |
+| Measured per team in 4,000 balanced games | DH Pro 1 | DH Pro 2 | DH Pro 3 | DH Pro 4 | NFL 2024 |
+|---|---:|---:|---:|---:|---:|
+| Points per game | 21.06 | 21.67 | 21.94 | 22.03 | 22.91 |
+| Offensive plays per game | 59.91 | 59.09 | 59.20 | 58.96 | 62.15 |
+| Net yards per offensive play | 5.59 | 5.64 | 5.66 | 5.64 | 5.43 |
+| Passes completed per attempt | 62.01% | 64.66% | 64.79% | 62.96% | 65.29% |
+| Sacks per pass attempt or sack | 5.29% | 7.10% | 7.12% | 8.15% | 6.87% |
 
-Under DH Pro 3, equal rosters won at home in 49.8% of 512 games and tied in 1.0%. After reversing the stronger side under each seed, the weaker team won 34.4%, 23.2% and 7.6% of games across three-, six- and ten-point skill gaps. Margins of at least 28 points occurred in 1.68% of the 4,000 balanced games and 6.62% of the professional schedule.
+Under DH Pro 4, the home team won 52.3% of 512 equal-roster games and tied 1.4%. With sides reversed under the same seeds, a team facing a three-, six- or ten-point ratings disadvantage won 31.0%, 22.3% or 8.9% of its games, respectively.
 
-The release sweep checked 92,323,172 player credits against the two frozen rosters. Each team’s completions matched its receptions, passing yards matched receiving yards, and scoring credits added to its final score. Offensive participation matched the opposing defense on scrimmage plays, and special-teams participation matched across both sides. The 80 held-out calibration games supplied 12,213 snaps. Win probabilities covered 95.9% with a Brier score of 0.183.
+The release sweep checked 92,336,647 player credits against frozen rosters. It reconciled passing with receiving, points with the final score, and participation across both units. The 80 held-out calibration games supplied 12,323 snaps. The model covered 96.0% of them with a Brier score of 0.184.
 
 [Balance results](CALL_SHEET_BALANCE.json) · [Coaching treatment comparisons](CALL_SHEET_COACHING_EFFECTS.md) · [Model validation](CALL_SHEET_CALIBRATION.json)
 

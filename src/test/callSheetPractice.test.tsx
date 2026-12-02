@@ -15,6 +15,10 @@ describe("private install field", () => {
     await screen.findByText(/Previous ·/);
     expect(screen.getByRole("status").textContent).toContain(first);
     fireEvent.click(screen.getByRole("button", { name: "Inspect first rep" }));
+    const call = screen.getByRole("group", { name: "Calls at the line" });
+    expect(call).toHaveTextContent("Your offense");
+    expect(call).toHaveTextContent(props.book.plays.find((p) => p.id === "quick-outs")!.name);
+    expect(call).toHaveTextContent("REF defense");
     const field = screen.getByRole("img", { name: /field\./ });
     expect(field.querySelectorAll("title")).toHaveLength(22);
     expect(screen.getByRole("group", { name: "Practice rep film" }).querySelectorAll("button")).toHaveLength(12);

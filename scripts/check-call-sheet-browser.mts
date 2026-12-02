@@ -10,6 +10,7 @@ import { createLeagueTestDb } from "./lib/call-sheet-test-db.mjs";
 import { installHomeFixture } from "./dh-home-fixture.mjs";
 import { drainQueue } from "../supabase/functions/call-sheet-worker/worker.ts";
 import { coachFirstSeason } from "./lib/call-sheet-browser-entry.mts";
+import { checkBroadcast, checkLiveEdge, recordedSnaps } from "./lib/call-sheet-browser-film.mts";
 import { checkCallCategories, checkRosterDirectory } from "./lib/call-sheet-browser-management.mts";
 
 const rosterWrites = new WeakMap<Page, Promise<void>>();
@@ -132,6 +133,7 @@ try {
   await migration("20261203105700_csf_report_links.sql");
   await migration("20261203110000_csf_fixture_rules_v3.sql");
   await migration("20261203111000_csf_roster_profiles.sql");
+  await migration("20261203112000_csf_fixture_rules_v4.sql");
   await coachFirstSeason(browser, {
     fixtureUrl,
     prepare,
@@ -147,6 +149,20 @@ try {
   const seasonId = first.season.id;
   const fixture = first.fixtures.find((f) => f.week === 1).id;
   assert.equal(first.fixtures.find((f) => f.id === fixture).status, "queued");
+  const access = {
+    browser,
+    url: fixtureUrl + "?view=film&fixture=" + fixture,
+    prepare,
+    owner: users[0],
+    spectator: users[2],
+    read: (user: string, chunk: number) => memberRequest(user, "csf_film", {
+      p_club: club, p_fixture: fixture, p_chunk: chunk,
+    }),
+  };
+  await checkLiveEdge(access, async () => {
+    const pass = await drainQueue(query, { chunks: 1, budgetMs: 20000 });
+    assert.equal(pass.failed, 0);
+  });
   let final = false;
   for (let i = 0; i < 12 && !final; i++) {
     const drained = await drainQueue(query, { chunks: 25, budgetMs: 20000 });
@@ -155,6 +171,7 @@ try {
   }
   assert.ok(final, "Fixture must reach the final whistle");
   assert.equal((await state()).season.week, 2);
+  const filmExamples = await recordedSnaps(access, first.myTeamId);
   await asUser(users[0]);
   for (const [width, height, theme] of [
     [360, 740, "light"],
@@ -366,6 +383,10 @@ try {
     await expect(p.locator("svg.csf-field")).toBeVisible({ timeout: 30000 });
     await expect(station("Film room")).toHaveAttribute("aria-current", "page");
     const film = p.getByRole("region", { name: "Game film" });
+    // A kickoff touchback or a stoppage can legitimately have a stationary field.
+    // Measure motion on a recorded, counted scrimmage call with both units on the field.
+    await p.goto(access.url + "&snap=" + filmExamples.offense.seq);
+    await expect(film.locator(".csf-snap-counter")).toHaveText("#" + filmExamples.offense.seq);
     const camera = film.getByRole("button", { name: "Camera" });
     const monitorHeight = () =>
       film.locator(".csf-film-monitor").evaluate((el) => el.getBoundingClientRect().height);
@@ -427,9 +448,10 @@ try {
     await film.locator("svg.csf-field").scrollIntoViewIfNeeded();
     await capture("film");
     await within();
+    await checkBroadcast(p, access, filmExamples, width);
     // Return to a consistent play for the same coach across all three device sessions.
     await p.goto(url + "&view=film&fixture=" + fixture + "&snap=1");
-    await expect(p.getByText(/SNAP 1 ·/)).toBeVisible();
+    await expect(film.locator(".csf-snap-counter")).toHaveText("#1");
     const cutControl = p.getByRole("button", { name: /^(Save clip|Saved)$/ });
     await expect(cutControl).toBeVisible();
     if (width === 360) await press(cutControl);
@@ -437,7 +459,7 @@ try {
     await expect(p.getByText("Saved & shared cuts · 1")).toBeVisible();
     await p.goto(url + "&view=film&fixture=" + fixture + "&snap=3");
     await expect(p.locator("svg.csf-field")).toBeVisible();
-    await expect(p.getByText(/SNAP 3 ·/)).toBeVisible();
+    await expect(film.locator(".csf-snap-counter")).toHaveText("#3");
     await press(p.getByRole("button", { name: "Coach desk", exact: true }).first());
     await press(p.getByRole("button", { name: "Lock sheet", exact: true }));
     if (width === 360) {
@@ -465,7 +487,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "Passed franchise setup, name and position safeguards, roster directory, used and unused player profiles, weekly and playbook category browsing, play filter contrast, film controls, deep links and lock recovery at 360, 393 and 1366 CSS pixels. Screens:",
+    "Passed franchise setup, name and position safeguards, roster directory, used and unused player profiles, weekly and playbook category browsing, play filter contrast, live film follow and pause, coach and spectator calls, exhibition, measured reading windows, film controls, deep links and lock recovery at 360, 393 and 1366 CSS pixels. Screens:",
     directory,
   );
 } finally {

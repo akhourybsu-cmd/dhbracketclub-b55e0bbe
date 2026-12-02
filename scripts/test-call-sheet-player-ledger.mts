@@ -277,7 +277,12 @@ try {
     });
     coaches.set(teamId, coach);
     await action("saveRoster", { seasonId: first, revision: 0, data: generateRoster(teamId) });
-    await action("saveBook", { seasonId: first, revision: 0, data: starterBook() });
+    const book = starterBook();
+    if (i === 0) {
+      const corner = book.plays.find((p) => p.id === "press-one")!.assignments.find((a) => a.slot === "CB1")!;
+      Object.assign(corner, { customDuty: true, privateNote: "Coach only" });
+    }
+    await action("saveBook", { seasonId: first, revision: 0, data: book });
   }
   const [team, rival] = [...coaches.keys()];
   await asUser(users[0]);
@@ -311,7 +316,7 @@ try {
     const fixtures: Scheduled[] = (await state(first)).fixtures.filter((f: Scheduled) => f.week === week);
     assert.equal(fixtures.length, week === 7 ? 1 : 2);
     const prior = [...games];
-    if (week === 2) {
+    if (week === 2 || week === 4) {
       // One coach is still reviewing the first game. The second game has already
       // published a drive. Both need their original rules after the release.
       const [partial, streaming] = fixtures;
@@ -329,8 +334,20 @@ try {
         [streaming.id],
       );
       const saved = await checkpoint();
-      await migrate("110000_csf_fixture_rules_v3");
+      await migrate(week === 2 ? "110000_csf_fixture_rules_v3" : "112000_csf_fixture_rules_v4");
       assert.deepEqual(await checkpoint(), saved);
+      if (week === 4) {
+        await asUser(users[0]);
+        const { templateId } = await rpc<{ templateId: string }>("csf_personnel_action", {
+          p_club: club, p_season: first, p_action: "publish", p_data: { playId: "press-one", name: "Pinned corner" },
+        });
+        const [corner] = await rows<{ pinned: boolean; exposed: boolean }>(
+          `select a->'customDuty'='true'::jsonb pinned, a ? 'privateNote' exposed
+             from csf_templates t cross join jsonb_array_elements(t.play->'assignments') a
+             where t.id=$1 and a->>'slot'='CB1'`, [templateId],
+        );
+        assert.deepEqual(corner, { pinned: true, exposed: false });
+      }
     }
     for (const [i, f] of fixtures.entries()) {
       for (const side of [f.homeId, f.awayId]) {
@@ -339,7 +356,7 @@ try {
       await asUser(users[4]);
       for (const side of [f.homeId, f.awayId]) await verifyLedger(side, first, prior);
       await play(first, f, week === 2 && i === 0);
-      const expectedVersion = f.id === legacy.id ? 1 : week <= 2 ? 2 : 3;
+      const expectedVersion = f.id === legacy.id ? 1 : week <= 2 ? 2 : week <= 4 ? 3 : 4;
       assert.equal(games.at(-1)!.version, expectedVersion);
       if (i < fixtures.length - 1) await verifyLedger(f.homeId, first, prior); // Final result is still private this week.
     }
@@ -376,6 +393,7 @@ try {
   await lock(second, opener, team);
   await lock(second, opener, rival);
   await play(second, opener);
+  assert.equal(games.at(-1)!.version, 4);
   await asUser(users[4]);
   await db.exec("set role authenticated");
   const injuredLine = (await ledger(team, second)).find((p) => p.id === injured.id)!.regular;
