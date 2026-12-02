@@ -16752,7 +16752,10 @@ export type Database = {
       }
       csf_deliver_notices: { Args: Record<PropertyKey, never>; Returns: number }
       csf_digest: { Args: { p_season: string; p_week: number }; Returns: Json }
-      csf_double_absence_eligible: { Args: { p_fixture: string }; Returns: boolean }
+      csf_double_absence_eligible: {
+        Args: { p_fixture: string }
+        Returns: boolean
+      }
       csf_evidence: { Args: { p_fixture_id: string }; Returns: Json }
       csf_film: {
         Args: { p_chunk?: number; p_club: string; p_fixture: string }
@@ -16794,7 +16797,12 @@ export type Database = {
         Returns: undefined
       }
       csf_opening_depth: {
-        Args: { p_condition: Json; p_manual: boolean; p_roster: Json; p_team: string }
+        Args: {
+          p_condition: Json
+          p_manual: boolean
+          p_roster: Json
+          p_team: string
+        }
         Returns: Json
       }
       csf_personnel: {
