@@ -125,6 +125,7 @@ try {
   await migration("20261203101000_csf_franchise_workshop.sql");
   await migration("20261203102000_csf_fixture_rules_v2.sql");
   await migration("20261203103000_csf_player_records.sql");
+  await migration("20261203104000_csf_empty_franchises.sql");
   await coachFirstSeason(browser, {
     fixtureUrl,
     prepare,
@@ -446,7 +447,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "Passed first-season entry, confirmed roster receipts, uniform preview, station switching, play filter contrast, repeated route tracing, keyboard scrubbing, camera stability, reduced motion, cut, deep link, lock focus and return at 360, 393 and 1366 CSS pixels. Screens:",
+    "Passed empty franchise setup, scratch and generated players and plays, discarded previews, persisted edits and quotas, confirmed roster receipts, uniform preview, station switching, play filter contrast, repeated route tracing, keyboard scrubbing, camera stability, reduced motion, cut, deep link, lock focus and return at 360, 393 and 1366 CSS pixels. Screens:",
     directory,
   );
 } finally {

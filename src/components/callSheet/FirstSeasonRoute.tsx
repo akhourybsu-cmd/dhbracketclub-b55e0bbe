@@ -10,14 +10,14 @@ const stops = [
     id: "roster",
     label: "Roster",
     icon: Users,
-    instruction: "Create your players or sign prospects. Fill every position and dress 48 for game day.",
+    instruction: "Build a player from scratch or generate one to edit. Sign 53 players and dress 48.",
   },
   {
     id: "book",
     label: "Playbook",
     icon: BookOpen,
     instruction:
-      "Draw a run, a pass and a defensive call. Browse the templates for ideas and add the ones you want.",
+      "Draw a play or generate one to edit. Add at least one run, one pass and one defensive call.",
   },
   {
     id: "sheet",

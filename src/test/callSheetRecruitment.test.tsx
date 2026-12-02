@@ -2,9 +2,10 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { RosterRecruitment } from "@/components/callSheet/RosterRecruitment";
-import { scoutVacancies } from "@/lib/callSheet/recruitment";
+import { generatePlayerPreview, scoutVacancies } from "@/lib/callSheet/recruitment";
 import {
   generateRoster,
+  ratingCost,
   validateRoster,
   validateRosterDraft,
   type Player,
@@ -98,7 +99,63 @@ describe("founding recruitment", () => {
     cleanup();
     workspace([], true);
     expect(screen.getByRole("button", { name: "Create player" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Generate player" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Scout players" })).toBeDisabled();
+  });
+  it("lets a coach roll, dismiss, edit, then explicitly sign a single generated player", async () => {
+    const signed = workspace([base[0]]);
+    const open = () => fireEvent.click(screen.getByRole("button", { name: "Generate player" }));
+    const playerName = () => screen.getByRole<HTMLInputElement>("textbox", { name: "New player name" });
+    open();
+    const originalName = playerName().value;
+    expect(originalName).not.toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Generate again" }));
+    expect(playerName().value).not.toBe(originalName);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(signed).not.toHaveBeenCalled();
+    open();
+    fireEvent.change(screen.getByRole("combobox", { name: "Position" }), { target: { value: "P" } });
+    fireEvent.change(playerName(), { target: { value: "Arden Fox" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Jersey number" }), { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Balanced" }));
+    fireEvent.click(screen.getByText("Edit ratings"));
+    const power = screen.getByRole("spinbutton", { name: "power" });
+    fireEvent.change(power, { target: { value: "95" } });
+    expect(screen.getByText(/Free up .* talent points/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Sign player" })).toBeDisabled();
+    fireEvent.change(power, { target: { value: "82" } });
+    expect(signed).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Sign player" }));
+    expect(signed).toHaveBeenCalledTimes(1);
+    expect(signed.mock.calls[0][0]).toEqual([
+      base[0],
+      expect.objectContaining({
+        name: "Arden Fox",
+        number: 10,
+        position: "P",
+        role: "Punter",
+        archetype: "Custom",
+        ratings: expect.objectContaining({ power: 82 }),
+      }),
+    ]);
+    expect(validateRosterDraft(signed.mock.calls[0][0], team)).toEqual([]);
+  });
+  it("generates a full legal class without consuming a signing slot or upgrading its talent budget on rerolls", () => {
+    const signed: Player[] = [];
+    // Both ends of the draw range exercise every position, even when the preferred jerseys are taken.
+    for (const founder of base) {
+      const vacancy = scoutVacancies(team, signed).find((p) => p.id === founder.id)!;
+      const first = generatePlayerPreview(vacancy, signed, "", () => 0);
+      const next = generatePlayerPreview(vacancy, signed, first.name, () => 0.99999);
+      expect(next.name).not.toBe(first.name);
+      expect(next.id).toBe(vacancy.id);
+      expect(next.athleteId).toBeUndefined();
+      expect(ratingCost(next.ratings)).toBeLessThanOrEqual(ratingCost(founder.ratings));
+      signed.push(next);
+      expect(validateRosterDraft(signed, team)).toEqual([]);
+    }
+    expect(validateRoster(signed, team)).toEqual([]);
   });
   it("shows the final signing as a draft until the saved roster arrives and keeps keyboard focus", async () => {
     const first52 = base.slice(0, 52);

@@ -19,6 +19,21 @@ select jobname, schedule, active from cron.job where jobname='call-sheet-worker'
 
 Opening enrollment requires an installed and enabled game in the active club. Hiding or disabling the asset pauses the worker and prevents member reads. Re-enabling resumes from the stored input and last drive. Notifications use the club inbox and the member's **Call Sheet Football** preference in Profile. Coaches receive a weekly report link, including a bye report when applicable. Playoff invitations and the optional 12-hour deadline reminder use the same inbox. None of these links includes a score or private call.
 
+### Franchise workshop reset
+
+Apply `20261203104000_csf_empty_franchises.sql` once through the linked project's Supabase migration workflow and publish the matching frontend. The migration also retires open waiver claims against the old rosters and gives an affected timed week a full planning window to rebuild. Queued games retain their original rosters. Subsequent releases and sign-ins retain the coach's new work.
+
+After applying the migration, this count should be zero. It checks whether every human franchise went through the reset and stays valid after coaches start signing new players.
+
+```sql
+select count(*) as human_franchises_awaiting_reset
+from public.csf_franchises f
+where f.roster_reset_at is null
+  and (f.owner_id is not null or exists (
+    select 1 from public.csf_entries e where e.team_id=f.id and not e.cpu
+  ));
+```
+
 ## Simulation and film
 
 For the rules v2 rollout, deploy the dual-version `call-sheet-worker` from the release commit before applying `20261203102000_csf_fixture_rules_v2.sql`. A GET to the deployed function returns HTTP 405 with the header `X-Call-Sheet-Engine: 2` once the dual-version build is serving. This probe never leases a game. The previous worker accepts only v1. The migration pins already locked, queued and completed fixtures to v1. Scheduled fixtures with neither sheet locked and newly scheduled fixtures receive v2. A season already in progress can therefore contain both versions. Each film and scouting packet identifies its own version.

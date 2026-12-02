@@ -4,6 +4,8 @@ import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { leagueState, type LeagueState } from "@/lib/callSheet/api";
 import CallSheetPage from "@/pages/CallSheetPage";
+import { storeDeskDraft } from "@/components/callSheet/deskDraft";
+import { generateRoster, starterBook } from "../../supabase/functions/_shared/call-sheet/book";
 
 const coach = vi.hoisted(() => ({ club: "harbor", member: "jo" }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: coach.member } }) }));
@@ -44,6 +46,7 @@ beforeEach(() => {
   coach.club = "harbor";
   coach.member = "jo";
   localStorage.clear();
+  sessionStorage.clear();
   vi.mocked(leagueState).mockReset().mockResolvedValue(empty);
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
 });
@@ -125,7 +128,7 @@ describe("entering Call Sheet Football", () => {
     expect(leagueState).not.toHaveBeenCalled();
   });
 
-  it("opens an unfinished franchise in its chosen workspace and gates the first kickoff and exhibition", async () => {
+  it("opens a reset franchise empty even with an old draft in the same tab, and gates kickoff and exhibition", async () => {
     const team = {
       id: "pilots",
       city: "Harbor",
@@ -138,9 +141,16 @@ describe("entering Call Sheet Football", () => {
       ownerId: "jo",
       cpu: false,
     };
+    const oldDesk = "harbor:jo:fall:pilots";
+    storeDeskDraft(
+      { patch: { roster: generateRoster(team.id), book: starterBook() }, bases: { roster: "0", book: "0" } },
+      oldDesk + ":1",
+      oldDesk,
+    );
     vi.mocked(leagueState).mockResolvedValue({
       ...empty,
       manualSetup: true,
+      franchiseResetAt: "2026-12-02T12:00:00+00:00",
       myTeamId: team.id,
       season: {
         id: "fall",
@@ -178,6 +188,7 @@ describe("entering Call Sheet Football", () => {
     fireEvent.click(screen.getByText("Private exhibition"));
     expect(screen.getByRole("button", { name: "Run exhibition" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Playbook" }));
+    expect(screen.queryByLabelText("Play name")).toBeNull();
     expect(screen.getByRole("button", { name: "Create play" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Template library" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "League office" }));

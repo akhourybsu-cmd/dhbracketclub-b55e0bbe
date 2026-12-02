@@ -1747,9 +1747,11 @@ export type Database = {
           club_id: string
           id: string
           identity: NonNullable<Json>
+          legacy_desk_before_reset: boolean
           manual_setup: boolean
           owner_id: string | null
           roster: NonNullable<Json>
+          roster_reset_at: string | null
           roster_revision: number
         }
         ComputedFields: never
@@ -1759,9 +1761,11 @@ export type Database = {
           club_id: string
           id?: string
           identity: NonNullable<Json>
+          legacy_desk_before_reset?: boolean
           manual_setup?: boolean
           owner_id?: string | null
           roster?: NonNullable<Json>
+          roster_reset_at?: string | null
           roster_revision?: number
         }
         Update: {
@@ -1770,9 +1774,11 @@ export type Database = {
           club_id?: string
           id?: string
           identity?: NonNullable<Json>
+          legacy_desk_before_reset?: boolean
           manual_setup?: boolean
           owner_id?: string | null
           roster?: NonNullable<Json>
+          roster_reset_at?: string | null
           roster_revision?: number
         }
         Relationships: [

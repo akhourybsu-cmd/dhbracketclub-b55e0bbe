@@ -1,7 +1,11 @@
 import {
+  archetypeRatings,
+  archetypes,
   generateRoster,
+  playerBio,
   positionCounts,
   positionMinimums,
+  rolesFor,
   type Player,
   type Position,
 } from "../../../supabase/functions/_shared/call-sheet/book";
@@ -20,6 +24,63 @@ export const positionNames: Record<Position, string> = {
   P: "Punter",
   LS: "Long snapper",
 };
+
+const jerseyRanges: Record<Position, ReadonlyArray<readonly [number, number]>> = {
+  QB: [[0, 19]],
+  RB: [[0, 49]],
+  WR: [
+    [0, 19],
+    [80, 89],
+  ],
+  TE: [
+    [0, 49],
+    [80, 89],
+  ],
+  OL: [[50, 79]],
+  DL: [
+    [50, 79],
+    [90, 99],
+  ],
+  LB: [
+    [0, 59],
+    [90, 99],
+  ],
+  DB: [[0, 49]],
+  K: [[0, 19]],
+  P: [[0, 19]],
+  LS: [[40, 79]],
+};
+
+/** A proposed signing. The open slot always supplies the position and talent budget. */
+export function generatePlayerPreview(
+  slot: Player,
+  roster: Player[],
+  previousName = "",
+  draw: () => number = Math.random,
+): Player {
+  const pick = <T>(values: readonly T[]) => values[Math.floor(draw() * values.length)];
+  const seed = "prospect-" + Math.floor(draw() * 0x100000000).toString(36);
+  const names = generateRoster(seed)
+    .map((p) => p.name)
+    .filter((name) => name !== previousName);
+  const signedNames = new Set(roster.map((p) => p.name));
+  const name = names.find((candidate) => !signedNames.has(candidate)) ?? names[0];
+  const used = new Set(roster.map((p) => p.number));
+  const jerseys = Array.from({ length: 100 }, (_, n) => n).filter((n) => !used.has(n));
+  const usualJerseys = jerseys.filter((n) =>
+    jerseyRanges[slot.position].some(([lo, hi]) => n >= lo && n <= hi),
+  );
+  const archetype = pick(archetypes);
+  return {
+    ...slot,
+    name,
+    number: pick(usualJerseys.length ? usualJerseys : jerseys),
+    role: pick(rolesFor(slot.position)),
+    archetype,
+    ratings: archetypeRatings(slot, archetype),
+    bio: playerBio({ ...slot, id: seed, athleteId: undefined, bio: undefined }),
+  };
+}
 
 function takeNumber(used: Set<number>, preferred: number, first: number) {
   let value = preferred;

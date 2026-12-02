@@ -1,7 +1,12 @@
 import { useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Check, ClipboardList, Search, Shirt, UserPlus } from "lucide-react";
+import { ArrowLeft, Check, ClipboardList, Dices, Search, Shirt, UserPlus } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { positionNames, rosterPositions, scoutVacancies } from "@/lib/callSheet/recruitment";
+import {
+  generatePlayerPreview,
+  positionNames,
+  rosterPositions,
+  scoutVacancies,
+} from "@/lib/callSheet/recruitment";
 import {
   archetypeRatings,
   archetypes,
@@ -11,7 +16,6 @@ import {
   ratingKeys,
   rolesFor,
   validateRoster,
-  type Archetype,
   type Player,
   type Position,
   type Ratings,
@@ -26,7 +30,7 @@ type Props = {
   seasonStarted: boolean;
   onChange: (updated: Player[]) => void;
 };
-type Mode = "create" | "scout" | "review";
+type Mode = "create" | "generate" | "scout" | "review";
 
 function AttributeCard({ ratings }: { ratings: Ratings }) {
   return (
@@ -48,6 +52,7 @@ function AttributeCard({ ratings }: { ratings: Ratings }) {
 
 function PlayerForm({
   prospect,
+  initial,
   name,
   setName,
   roster,
@@ -56,6 +61,7 @@ function PlayerForm({
   sign,
 }: {
   prospect: Player;
+  initial: Player;
   name: string;
   setName: (name: string) => void;
   roster: Player[];
@@ -63,16 +69,31 @@ function PlayerForm({
   locked: boolean;
   sign: (p: Player) => void;
 }) {
-  const [jersey, setJersey] = useState(String(prospect.number));
-  const [role, setRole] = useState(prospect.role);
-  const [build, setBuild] = useState<Archetype>("Balanced");
-  const ratings = archetypeRatings(prospect, build);
+  const [jersey, setJersey] = useState(String(initial.number));
+  const [role, setRole] = useState(initial.role);
+  const [build, setBuild] = useState(initial.archetype);
+  const [ratings, setRatings] = useState(initial.ratings);
+  const budget = ratingCost(prospect.ratings);
+  const cost = ratingCost(ratings);
+  const inRange = ratingKeys.every(
+    (key) => Number.isInteger(ratings[key]) && ratings[key] >= 45 && ratings[key] <= 95,
+  );
   const legalNumber = /^\d{1,2}$/.test(jersey) && !roster.some((p) => p.number === Number(jersey));
-  const legal = !!name.trim() && legalNumber && !locked;
+  const cleanName = name.trim();
+  const legal =
+    cleanName.length > 0 && cleanName.length <= 48 && legalNumber && inRange && cost <= budget && !locked;
   function submit(event: FormEvent) {
     event.preventDefault();
     if (legal)
-      sign({ ...prospect, name: name.trim(), number: Number(jersey), role, archetype: build, ratings });
+      sign({
+        ...prospect,
+        bio: initial.bio,
+        name: cleanName,
+        number: Number(jersey),
+        role,
+        archetype: build,
+        ratings,
+      });
   }
   return (
     <form className="csf-office-form cs-recruit-form" onSubmit={submit}>
@@ -117,7 +138,10 @@ function PlayerForm({
               type="button"
               key={v}
               aria-pressed={v === build}
-              onClick={() => setBuild(v)}
+              onClick={() => {
+                setBuild(v);
+                setRatings(archetypeRatings(prospect, v));
+              }}
             >
               {v}
             </button>
@@ -125,10 +149,38 @@ function PlayerForm({
         </div>
       </fieldset>
       <AttributeCard ratings={ratings} />
+      <details className="cs-recruit-edit">
+        <summary>Edit ratings</summary>
+        <div>
+          {ratingKeys.map((key) => (
+            <label key={key}>
+              {key}
+              <input
+                type="number"
+                inputMode="numeric"
+                min={45}
+                max={95}
+                step={1}
+                value={ratings[key] || ""}
+                onChange={(e) => {
+                  const value = Number(e.target.value);
+                  setRatings((previous) => ({ ...previous, [key]: value }));
+                  setBuild("Custom");
+                }}
+              />
+            </label>
+          ))}
+        </div>
+      </details>
       <small>
-        Talent budget {ratingCost(ratings)} / {ratingCost(prospect.ratings)}
+        Talent budget {cost} / {budget}
         {seasonStarted ? " · Ratings lock when signed." : ""}
       </small>
+      {!inRange ? (
+        <p role="status">Ratings must be whole numbers from 45 to 95.</p>
+      ) : (
+        cost > budget && <p role="status">Free up {cost - budget} talent points to sign this player.</p>
+      )}
       <button className="csf-primary" type="submit" disabled={!legal}>
         <UserPlus size={16} /> Sign player
       </button>
@@ -170,13 +222,14 @@ export function RosterRecruitment({ teamId, roster, savedRoster, seasonStarted, 
   const [isOpen, setOpen] = useState(false);
   const [departingRoster, setDepartingRoster] = useState<Player[] | null>(null);
   // Keep the scouting board readable during its exit while the live roster updates behind it.
-  const boardRoster = isOpen ? roster : departingRoster ?? roster;
+  const boardRoster = isOpen ? roster : (departingRoster ?? roster);
   const prospects = useMemo(
     () => (boardRoster.length < 53 ? scoutVacancies(teamId, boardRoster) : []),
     [teamId, boardRoster],
   );
   const [pos, setPos] = useState<Position>("QB");
   const [name, setName] = useState("");
+  const [generated, setGenerated] = useState<Player | null>(null);
   const [signing, setSigning] = useState<Player[]>([]);
   const submitted = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -189,11 +242,22 @@ export function RosterRecruitment({ teamId, roster, savedRoster, seasonStarted, 
     () => (mode === "review" ? validateRoster([...boardRoster, ...prospects], teamId) : []),
     [mode, boardRoster, prospects, teamId],
   );
+  function generate(slot: Player) {
+    const next = generatePlayerPreview(slot, roster, generated?.name);
+    setGenerated(next);
+    setName(next.name);
+  }
   function open(which: Mode, button: HTMLButtonElement) {
     trigger.current = button;
     submitted.current = false;
     setDepartingRoster(null);
     if (which === "create") setName("");
+    if (which === "generate") {
+      const vacancies = scoutVacancies(teamId, roster);
+      const slot = vacancies.find((p) => p.position === pos) ?? vacancies[0];
+      if (!slot) return;
+      generate(slot);
+    }
     setMode(which);
     setOpen(true);
   }
@@ -259,6 +323,9 @@ export function RosterRecruitment({ teamId, roster, savedRoster, seasonStarted, 
           <button className="cs-primary" disabled={locked} onClick={(e) => open("create", e.currentTarget)}>
             <UserPlus size={16} /> Create player
           </button>
+          <button disabled={locked} onClick={(e) => open("generate", e.currentTarget)}>
+            <Dices size={16} /> Generate player
+          </button>
           <button disabled={locked} onClick={(e) => open("scout", e.currentTarget)}>
             <Search size={16} /> Scout players
           </button>
@@ -309,14 +376,18 @@ export function RosterRecruitment({ teamId, roster, savedRoster, seasonStarted, 
                 ? "Review remaining players"
                 : mode === "scout"
                   ? "Scouting board"
-                  : "Create a player"}
+                  : mode === "generate"
+                    ? "Generate a player"
+                    : "Create a player"}
             </DialogTitle>
             <DialogDescription>
               {mode === "review"
                 ? `Sign these ${prospects.length} players into your open places. Your current players keep their assignments.`
                 : mode === "scout"
                   ? "Choose a prospect to sign, or review the full class."
-                  : "Choose a position, name your player, and set their strengths."}
+                  : mode === "generate"
+                    ? "Edit this prospect or roll another before signing."
+                    : "Choose a position, name your player, and set their strengths."}
             </DialogDescription>
           </DialogHeader>
           {mode === "review" ? (
@@ -354,21 +425,52 @@ export function RosterRecruitment({ teamId, roster, savedRoster, seasonStarted, 
             </>
           ) : (
             <>
-              <label className="cs-recruit-position">
-                Position
-                <select value={position} onChange={(e) => setPos(e.target.value as Position)}>
-                  {rosterPositions.map((v) => (
-                    <option key={v} value={v} disabled={!prospects.some((p) => p.position === v)}>
-                      {positionNames[v]} ({v}) · {boardRoster.filter((p) => p.position === v).length}/
-                      {positionCounts[v]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {mode === "create" && room[0] && (
+              <div className="cs-recruit-picker">
+                <label className="cs-recruit-position">
+                  Position
+                  <select
+                    value={position}
+                    onChange={(e) => {
+                      const next = e.target.value as Position;
+                      setPos(next);
+                      if (mode === "generate") {
+                        const slot = prospects.find((p) => p.position === next);
+                        if (slot) generate(slot);
+                      }
+                    }}
+                  >
+                    {rosterPositions.map((v) => (
+                      <option key={v} value={v} disabled={!prospects.some((p) => p.position === v)}>
+                        {positionNames[v]} ({v}) · {boardRoster.filter((p) => p.position === v).length}/
+                        {positionCounts[v]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {mode === "generate" && room[0] && (
+                  <>
+                    <span className="sr-only" aria-live="polite">
+                      Generated {generated?.name}
+                    </span>
+                    <button
+                      className="csf-chip"
+                      type="button"
+                      disabled={locked}
+                      onClick={() => generate(room[0])}
+                    >
+                      <Dices size={16} /> Generate again
+                    </button>
+                  </>
+                )}
+              </div>
+              {mode === "generate" && room[0] && generated?.id !== room[0].id && (
+                <p role="status">This roster place changed. Generate again for the next open place.</p>
+              )}
+              {(mode === "create" || (mode === "generate" && generated?.id === room[0]?.id)) && room[0] && (
                 <PlayerForm
-                  key={room[0].id}
+                  key={mode === "generate" ? room[0].id + generated?.name : room[0].id}
                   prospect={room[0]}
+                  initial={mode === "generate" && generated ? generated : room[0]}
                   name={name}
                   setName={setName}
                   roster={boardRoster}

@@ -833,7 +833,7 @@ export function LeagueOffice({
         return {
           title: state.returningTeam ? "Bring your franchise back" : "Build your franchise",
           description: state.returningTeam
-            ? "Enter this season with your team, roster and playbook."
+            ? "Enter this season as head coach of " + name(state.returningTeam) + "."
             : "Name your team and choose its colors. Then sign your players and draw your first calls.",
           next: {
             label: state.returningTeam ? "Return with " + state.returningTeam.name : "Create your franchise",

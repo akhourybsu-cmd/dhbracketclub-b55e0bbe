@@ -1,6 +1,6 @@
 // Exercise the first season through the same member controls used in production.
 // The caller supplies a fresh database and binds each page to its own member.
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect, type Browser, type Locator, type Page } from "@playwright/test";
 import { join } from "node:path";
 import type { LeagueState } from "../../src/lib/callSheet/api";
 
@@ -27,6 +27,8 @@ async function buildFranchise(
   call: string,
 ) {
   const progress = page.getByRole("list", { name: "Season setup progress" });
+  const touch = await page.evaluate(() => navigator.maxTouchPoints > 0);
+  const activate = (control: Locator) => (touch ? control.tap() : control.press("Enter"));
   await expect(progress).toContainText("0/53 signed");
   await expect(progress).toContainText("0/3 types");
   await progress.getByRole("button", { name: "Open playbook" }).click();
@@ -58,6 +60,34 @@ async function buildFranchise(
     .poll(async () => (await read()).book?.data.plays.map((p) => p.name), { timeout: 15000 })
     .toEqual([call]);
 
+  const generatedCall = call + " relay";
+  const generatePlay = action(page, "Generate play");
+  const playDraft = page.getByRole("dialog", { name: "Generate play", exact: true });
+  await activate(generatePlay);
+  await activate(playDraft.getByRole("button", { name: "Pass", exact: true }));
+  await activate(playDraft.getByRole("button", { name: "Generate another", exact: true }));
+  await expect(playDraft.getByLabel("Call name")).not.toHaveValue("");
+  await page.keyboard.press("Escape");
+  await expect(generatePlay).toBeFocused();
+  expect((await read()).book?.data.plays.map((p) => p.name)).toEqual([call]);
+  await activate(generatePlay);
+  await activate(playDraft.getByRole("button", { name: "Pass", exact: true }));
+  const formation = playDraft.getByLabel("Starting formation");
+  const alternative = await formation.evaluate(
+    (el: HTMLSelectElement) =>
+      Array.from(el.options).find((option) => !option.disabled && option.value !== el.value)!.value,
+  );
+  await formation.selectOption(alternative);
+  await playDraft.getByLabel("Call name").fill(generatedCall);
+  expect((await read()).book?.data.plays).toHaveLength(1);
+  await activate(playDraft.getByRole("button", { name: "Add to playbook", exact: true }));
+  await expect
+    .poll(async () => (await read()).book?.data.plays, { timeout: 15000 })
+    .toMatchObject([
+      { name: call, kind: "run" },
+      { name: generatedCall, kind: "pass", formation: alternative },
+    ]);
+
   await workspace(page, "Locker room").click();
   const roster = page.getByRole("region", { name: "Roster recruitment" });
   await roster.getByRole("button", { name: "Create player", exact: true }).click();
@@ -78,10 +108,37 @@ async function buildFranchise(
     .poll(async () => (await read()).roster?.data.map((p) => p.name), { timeout: 15000 })
     .toEqual([player]);
 
-  // Simulate a later visit. The partial roster and playbook already exist in SQL.
+  const generatedPlayer = player + " Jr.";
+  const generatePlayer = roster.getByRole("button", { name: "Generate player", exact: true });
+  const playerDraft = page.getByRole("dialog", { name: "Generate a player" });
+  const generatedName = playerDraft.getByRole("textbox", { name: "New player name" });
+  await activate(generatePlayer);
+  await playerDraft.getByLabel("Position").selectOption("WR");
+  await expect(generatedName).not.toHaveValue("");
+  const initialName = await generatedName.inputValue();
+  await activate(playerDraft.getByRole("button", { name: "Generate again", exact: true }));
+  await expect(generatedName).not.toHaveValue(initialName);
+  await page.keyboard.press("Escape");
+  await expect(generatePlayer).toBeFocused();
+  expect((await read()).roster?.data.map((p) => p.name)).toEqual([player]);
+  await activate(generatePlayer);
+  await playerDraft.getByLabel("Position").selectOption("WR");
+  await generatedName.fill(generatedPlayer);
+  const jersey = (await read()).roster!.data[0].number === 83 ? 84 : 83;
+  await playerDraft.getByLabel("Jersey number").fill(String(jersey));
+  expect((await read()).roster?.data).toHaveLength(1);
+  await activate(playerDraft.getByRole("button", { name: "Sign player", exact: true }));
+  await expect(receipt).toHaveAttribute("data-state", "signed");
+  await expect(receipt).toContainText(generatedPlayer);
+  await expect
+    .poll(async () => (await read()).roster?.data, { timeout: 15000 })
+    .toMatchObject([{ name: player }, { name: generatedPlayer, position: "WR", number: jersey }]);
+
   await page.reload();
-  await expect(progress).toContainText("1/53 signed");
-  await expect(progress).toContainText("1/3 types");
+  await expect(progress).toContainText("2/53 signed");
+  await expect(progress).toContainText("2/3 types");
+  expect((await read()).book?.data.plays.map((p) => p.name)).toEqual([call, generatedCall]);
+  expect((await read()).roster?.data.map((p) => p.name)).toEqual([player, generatedPlayer]);
   await coachDesk(page).click();
   await workspace(page, "Playbook").click();
   await expect(page.getByRole("textbox", { name: "Play name", exact: true })).toHaveValue(call);
@@ -94,12 +151,17 @@ async function buildFranchise(
       .poll(async () => (await read()).book?.data.plays.some((p) => p.name === template), { timeout: 15000 })
       .toBe(true);
   }
-  expect((await read()).book?.data.plays.map((p) => p.name)).toEqual([call, "Quick outs", "One robber"]);
+  expect((await read()).book?.data.plays.map((p) => p.name)).toEqual([
+    call,
+    generatedCall,
+    "Quick outs",
+    "One robber",
+  ]);
   await workspace(page, "Locker room").click();
   await action(page, "Scout players").click();
   await action(page, "Review remaining players").click();
-  expect((await read()).roster?.data).toHaveLength(1);
-  await action(page, "Sign 52 players").click();
+  expect((await read()).roster?.data).toHaveLength(2);
+  await action(page, "Sign 51 players").click();
   await expect.poll(async () => (await read()).roster?.data.length, { timeout: 15000 }).toBe(53);
   await expect(receipt).toHaveAttribute("data-state", "signed");
   await expect(receipt).toBeFocused();

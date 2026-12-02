@@ -36,6 +36,7 @@ jobs:
         run: |
           node --import tsx scripts/test-call-sheet-lock-db.mjs
           node --import tsx scripts/test-call-sheet-workshop-db.mjs
+          node --import tsx scripts/test-call-sheet-reset-db.mjs
           node --import tsx scripts/test-call-sheet-db.mjs
           node --import tsx scripts/test-call-sheet-worker.mts --postseason
           node --import tsx scripts/test-call-sheet-player-ledger.mts

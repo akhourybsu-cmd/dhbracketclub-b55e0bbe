@@ -386,7 +386,10 @@ function SessionDesk({
   );
   const lockIssue = readiness?.kickoffIssue || validatePlan(plan, book)[0];
   const rev = [state.book?.revision ?? 0, state.plan?.revision ?? 0, state.roster?.revision ?? 0].join("/");
-  const draftKey = [club, member, season?.id, myTeamId, season?.week].join(":");
+  const franchiseScope = [club, member, season?.id, myTeamId];
+  if (state.franchiseResetAt) franchiseScope.push(state.franchiseResetAt);
+  const franchiseDraftKey = franchiseScope.join(":");
+  const draftKey = franchiseDraftKey + ":" + season?.week;
   const frozen = locked || season?.status === "archived";
   const save = async (patch: CoachPatch, base?: string | number) => {
     if (base !== undefined && String(base) !== rev)
@@ -618,7 +621,7 @@ function SessionDesk({
               <CoachDesk
                 key={draftKey}
                 draftKey={draftKey}
-                franchiseDraftKey={[club, member, season.id, myTeamId].join(":")}
+                franchiseDraftKey={franchiseDraftKey}
                 canPlan={!!mine && !locked}
                 condition={state.condition}
                 teamId={myTeamId!}

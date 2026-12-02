@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CoachDesk, type CoachPatch } from "@/components/callSheet/CoachDesk";
 import { restoreDeskDraft, storeDeskDraft } from "@/components/callSheet/deskDraft";
+import { generatePlay } from "@/lib/callSheet/playGenerator";
 import {
   createAuthoredCall,
   defaultPlan,
@@ -20,6 +21,7 @@ import {
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
+  vi.useRealTimers();
 });
 const empty: Playbook = { version: 1, plays: [] };
 
@@ -101,10 +103,89 @@ describe("franchise playbook workshop", () => {
   it("keeps reference diagrams available on locked teams and prevents installing a call", () => {
     desk(empty, true);
     expect(screen.getByRole("button", { name: "Create play" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Generate play" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Template library" }));
     const dialog = within(screen.getByRole("dialog"));
     fireEvent.click(dialog.getByRole("button", { name: "Preview Quick outs" }));
     expect(dialog.getByRole("button", { name: "Add to playbook" })).toBeDisabled();
+  });
+
+  it("keeps scratch and random previews out of the book through edits, rerolls, dismissal and autosave", () => {
+    vi.useFakeTimers();
+    const save = desk();
+    for (const title of ["Create play", "Generate play"]) {
+      fireEvent.click(screen.getByRole("button", { name: title }));
+      const form = within(screen.getByRole("dialog", { name: title }));
+      fireEvent.change(form.getByLabelText("Call name"), { target: { value: "Try this call" } });
+      if (title === "Generate play") {
+        fireEvent.click(form.getByRole("button", { name: "Generate another" }));
+        expect(form.getByLabelText("Call name")).not.toHaveValue("Try this call");
+      }
+      act(() => { vi.advanceTimersByTime(3000); });
+      expect(save).not.toHaveBeenCalled();
+      fireEvent.click(form.getByRole("button", { name: "Close" }));
+      expect(screen.queryByLabelText("Play name")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Save now" })).toBeNull();
+    }
+    act(() => { vi.advanceTimersByTime(3000); });
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("fills the next missing play type and installs exactly the formation and routes accepted by the coach", async () => {
+    const existingRun = createAuthoredCall("run", "own-run", "Wedge");
+    const save = desk({ version: 1, plays: [existingRun] });
+    fireEvent.click(screen.getByRole("button", { name: "Generate play" }));
+    const form = within(screen.getByRole("dialog", { name: "Generate play" }));
+    expect(form.getByRole("button", { name: "Pass" })).toHaveAttribute("aria-pressed", "true");
+    const initialName = (form.getByLabelText("Call name") as HTMLInputElement).value;
+    fireEvent.click(form.getByRole("button", { name: "Generate another" }));
+    expect(form.getByLabelText("Call name")).not.toHaveValue(initialName);
+    fireEvent.change(form.getByLabelText("Starting formation"), { target: { value: "Pistol" } });
+    fireEvent.click(form.getByText("Edit assignment"));
+    fireEvent.change(form.getByLabelText("Player"), { target: { value: "Z" } });
+    fireEvent.change(form.getByLabelText("Route"), { target: { value: "corner" } });
+    fireEvent.change(form.getByLabelText("Assignment depth"), { target: { value: "14" } });
+    fireEvent.change(form.getByLabelText("Call name"), { target: { value: "Pier corner" } });
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.click(form.getByRole("button", { name: "Add to playbook" }));
+    expect(screen.getByLabelText("Play name")).toHaveValue("Pier corner");
+    fireEvent.click(screen.getByRole("button", { name: "Save now" }));
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    const [run, pass] = save.mock.calls[0][0].book!.plays;
+    expect(run).toEqual(existingRun);
+    expect(pass).toMatchObject({ kind: "pass", name: "Pier corner", formation: "Pistol" });
+    expect(pass.assignments.find((a) => a.slot === "Z")).toMatchObject({ task: "corner", depth: 14 });
+    expect(validatePlay(pass)).toEqual([]);
+    expect(pass.id).not.toBe(pass.templateId);
+  });
+
+  it("generates legal, varied eleven-player assignments for every play family without mutating reference calls", () => {
+    let seed = 920116;
+    const draw = () => {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+      return seed / 2 ** 32;
+    };
+    const library = starterBook().plays;
+    for (const kind of ["run", "pass", "coverage"] as const) {
+      const seen = new Set<string>(), alignments = new Set<string>(), plays = new Set<string>();
+      let last: Play | undefined;
+      for (let i = 0; i < 240; i++) {
+        const generated = generatePlay(kind, "trial-" + i, last?.templateId, draw);
+        expect(generated.templateId).not.toBe(last?.templateId);
+        expect(validatePlay(generated)).toEqual([]);
+        expect(generated.assignments).toHaveLength(11);
+        const blueprint = library.find((p) => p.id === generated.templateId)!;
+        expect(generated.assignments).not.toEqual(blueprint.assignments);
+        seen.add(generated.templateId);
+        alignments.add(generated.formation);
+        plays.add(JSON.stringify(generated.assignments));
+        last = generated;
+      }
+      expect(seen.size).toBe(library.filter((p) => p.kind === kind).length);
+      expect(alignments.size).toBe(formations[kind === "coverage" ? "defense" : "offense"].length);
+      expect(plays.size).toBeGreaterThan(200);
+    }
+    expect(starterBook().plays).toEqual(library);
   });
 
   it("restores a deliberately emptied book after a reload and safely opens practice", () => {

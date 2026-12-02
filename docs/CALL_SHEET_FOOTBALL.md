@@ -6,9 +6,9 @@ A club runs its own football league. Each coach owns a franchise, dresses a rost
 
 1. **Enter the league office.** A club manager installs **Call Sheet Football** from the asset library and makes it visible. Open **Compete → DH Games → Call Sheet Football** or visit `/call-sheet`. A new coach entering from DH Games sees a short kickoff sequence. **Skip intro** goes straight to the office. A season invitation opens its league directly. **Game menu** lets you replay it or reopen the **First-season guide**.
 2. **Open enrollment.** The commissioner chooses **Open a season**, names the season and sets the weekly planning window. If you’re a member waiting for enrollment, your commissioner takes this step.
-3. **Enter your franchise.** Choose **Create your franchise**, name your team, preview its crest and uniforms, then choose **Enter franchise**. A new human franchise starts with an empty roster and playbook. Returning franchises keep their players and plays.
-4. **Build your roster.** Open **Roster** in the first-season guide. Create individual players or review prospects and sign the ones you want. Fill all 53 spots and dress 48 for game day.
-5. **Write your playbook.** Open **Playbook** to draw your first calls. You can preview and trace templates in the library. **Add to playbook** copies a chosen call into your book for editing. Save at least one run, one pass and one defensive call. The office tracks your saved roster and book, in either order.
+3. **Enter your franchise.** Choose **Create your franchise**, name your team, preview its crest and uniforms, then choose **Enter franchise**. Your roster and playbook start empty. As you build your team, your signed players and saved plays carry into future seasons.
+4. **Build your roster.** Open **Roster** in the first-season guide. Choose **Create player** to build someone from scratch or **Generate player** to get a prospect you can edit or reroll. Sign the player when you're ready. Fill all 53 spots and dress 48 for game day.
+5. **Write your playbook.** Open **Playbook** and draw a call or generate one. You can change the formation and assignments and trace the play before adding it. The template library is available for inspiration. Save at least one run, one pass and one defensive call. The office tracks your saved players and plays in either order.
 6. **Set the first matchup.** The commissioner needs at least two teams, including one member coach. Choose **Invite a coach → Copy league link** to invite a club member to this season. **Add CPU opponent** fills a seat with an automated coach. With the field ready, choose **Review kickoff**, then **Publish and open week one**. Members can sign players and draw plays while they wait.
 7. **Lock your sheet.** Open **Call sheet** for your first matchup. Choose your calls and practice allocation, save your changes, then choose **Lock sheet → Confirm lock**. If you open with a bye, the sheet is available for your first scheduled game.
 8. **Watch the game.** Once both coaches lock their sheets, the server runs the matchup. You can close the app. Open **Film room** when you return, or follow the film button in the office. Club members without a franchise can watch published games once the week settles.
@@ -56,6 +56,7 @@ Apply the release's ordered migrations once via the existing DH Supabase migrati
 | `20261203101000_csf_franchise_workshop.sql` | Empty new human franchises, saveable roster and playbook drafts, server-checked kickoff quotas and preservation of returning teams |
 | `20261203102000_csf_fixture_rules_v2.sql` | Pin each fixture to its simulation rules. Previously locked games keep their engine and new fixtures use DH Pro 2. Deploy the version-aware worker before applying this migration. |
 | `20261203103000_csf_player_records.sql` | Club-authorized season and franchise-career player totals derived from each published, played fixture's final scorebook |
+| `20261203104000_csf_empty_franchises.sql` | One-time reset of editable human rosters, playbooks and open weekly sheets. Existing official results keep the original athletes. Next-generation signings receive distinct career identities. |
 
 The database checks run in disposable local PostgreSQL instances. Identity fixtures, cron and notification transport are isolated. They do not enroll real clubs or write real member records.
 
@@ -68,6 +69,7 @@ node --import tsx scripts/test-call-sheet-player-ledger.mts
 node scripts/test-call-sheet-lock-db.mjs
 node scripts/test-call-sheet-crests-db.mjs
 node scripts/test-call-sheet-records.mjs
+node --import tsx scripts/test-call-sheet-reset-db.mjs
 npm run build
 ```
 

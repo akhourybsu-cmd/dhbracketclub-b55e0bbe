@@ -1,14 +1,31 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowRight, BookOpen, Check, PencilLine, Play as TraceIcon, Search } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Check,
+  Dice5,
+  PencilLine,
+  Play as TraceIcon,
+  Search,
+} from "lucide-react";
+import { generatePlay } from "@/lib/callSheet/playGenerator";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import {
   createAuthoredCall,
+  defenseTasks,
   formations,
+  isRoute,
+  routes,
   setFormation,
+  setRoute,
   starterBook,
+  validatePlay,
+  type Assignment,
   type Formation,
   type Play,
   type Playbook,
+  type Route,
 } from "../../../supabase/functions/_shared/call-sheet/book";
 import { CallMark } from "./PlayIndex";
 import { PlayDiagram } from "./PlayDiagram";
@@ -22,83 +39,182 @@ const examples = starterBook().plays;
 type Kind = Play["kind"];
 type AuthoringProps = { add: (call: Play) => void; disabled: boolean };
 
-function NewCall({ add, disabled }: AuthoringProps) {
-  const [open, setOpen] = useState(false);
-  const [kind, setKind] = useState<Kind>("run");
-  const [formation, setForm] = useState<Formation>("Shotgun");
-  const [name, setName] = useState("");
-  const unit = kind === "coverage" ? "defense" : "offense";
-  const draft = setFormation(createAuthoredCall(kind, "preview", name.trim() || "New call"), formation);
-  function changeKind(next: Kind) {
-    const nextUnit = next === "coverage" ? "defense" : "offense";
-    if (nextUnit !== unit) setForm(formations[nextUnit][0]);
-    setKind(next);
+function NewCall({
+  add,
+  disabled,
+  firstKind,
+  generated = false,
+}: AuthoringProps & { firstKind: Kind; generated?: boolean }) {
+  const [draft, setDraft] = useState<Play | null>(null);
+  const [slot, setSlot] = useState("");
+  const title = generated ? "Generate play" : "Create play";
+  const selected =
+    draft?.assignments.find((a) => a.slot === slot) ??
+    draft?.assignments.find((a) => a.read === 1 || a.task === "carry" || a.slot === "M");
+  const errors = draft ? validatePlay({ ...draft, name: draft.name.trim() || "Untitled" }) : [];
+
+  function start(kind: Kind, previous?: Play) {
+    const id = crypto.randomUUID();
+    const base = generated
+      ? generatePlay(kind, id, previous?.templateId)
+      : createAuthoredCall(kind, id, previous?.name ?? "");
+    setDraft(!generated && previous?.unit === base.unit ? setFormation(base, previous.formation) : base);
+    setSlot("");
   }
-  function create(event: FormEvent) {
+  function editAssignment(change: Partial<Assignment>) {
+    if (!draft || !selected) return;
+    const assignments = draft.assignments.map((a) => (a.slot === selected.slot ? { ...a, ...change } : a));
+    setDraft({
+      ...draft,
+      assignments,
+      pressure:
+        draft.unit === "defense" ? assignments.filter((a) => a.task === "rush").length : draft.pressure,
+    });
+  }
+  function accept(event: FormEvent) {
     event.preventDefault();
-    if (!name.trim() || disabled) return;
-    add({ ...draft, id: crypto.randomUUID() });
-    setOpen(false);
+    if (!draft?.name.trim() || disabled || errors.length) return;
+    add({ ...draft, name: draft.name.trim() });
+    setDraft(null);
   }
+
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (next) {
-          setName("");
-          setKind("run");
-          setForm("Shotgun");
-        }
-        setOpen(next);
-      }}
-    >
+    <Dialog open={draft !== null} onOpenChange={(next) => (next ? start(firstKind) : setDraft(null))}>
       <DialogTrigger asChild>
-        <button type="button" className="cs-primary" disabled={disabled}>
-          <PencilLine size={16} /> Create play
+        <button type="button" className={generated ? undefined : "cs-primary"} disabled={disabled}>
+          {generated ? <Dice5 size={16} /> : <PencilLine size={16} />} {title}
         </button>
       </DialogTrigger>
-      <DialogContent className="cs-desk cs-library-dialog cs-create-call">
-        <DialogTitle>Create play</DialogTitle>
-        <DialogDescription>
-          Pick a formation. On the field, select a player to draw their assignment.
-        </DialogDescription>
-        <form onSubmit={create}>
-          <div className="cs-index-filters" role="group" aria-label="Type of call">
-            {callTypes.map((item) => (
-              <button
-                key={item.kind}
-                type="button"
-                aria-pressed={item.kind === kind}
-                onClick={() => changeKind(item.kind)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-          <PlayDiagram play={draft} />
-          <label className="cs-field">
-            <span>Starting formation</span>
-            <select value={formation} onChange={(e) => setForm(e.target.value as Formation)}>
-              {formations[unit].map((f) => (
-                <option key={f}>{f}</option>
+      {draft && selected && (
+        <DialogContent className="cs-desk cs-library-dialog cs-create-call">
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>
+            {generated
+              ? "Try a call. Add it when it fits your playbook."
+              : "Start with a formation and draw your call."}
+          </DialogDescription>
+          <form onSubmit={accept}>
+            <div className="cs-index-filters" role="group" aria-label="Type of call">
+              {callTypes.map((item) => (
+                <button
+                  key={item.kind}
+                  type="button"
+                  aria-pressed={item.kind === draft.kind}
+                  onClick={() => item.kind !== draft.kind && start(item.kind, draft)}
+                >
+                  {item.label}
+                </button>
               ))}
-            </select>
-          </label>
-          <label className="cs-field">
-            <span>Call name</span>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={48}
-              required
-              autoComplete="off"
+            </div>
+            <PlayDiagram
+              play={draft}
+              selected={selected.slot}
+              onSelect={setSlot}
+              onMove={(depth, breakX) => editAssignment({ depth, breakX })}
             />
-          </label>
-          <button type="submit" className="cs-primary" disabled={disabled || !name.trim()}>
-            Create call <ArrowRight size={15} />
-          </button>
-        </form>
-      </DialogContent>
+            <div className="cs-pair">
+              <label className="cs-field">
+                <span>Starting formation</span>
+                <select
+                  value={draft.formation}
+                  onChange={(e) => setDraft(setFormation(draft, e.target.value as Formation))}
+                >
+                  {formations[draft.unit].map((f) => (
+                    <option key={f}>{f}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="cs-field">
+                <span>Call name</span>
+                <input
+                  value={draft.name}
+                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                  maxLength={48}
+                  required
+                  autoComplete="off"
+                />
+              </label>
+            </div>
+            <details className="cs-fold">
+              <summary>Edit assignment</summary>
+              <div className="cs-fold-body">
+                <label className="cs-field">
+                  <span>Player</span>
+                  <select value={selected.slot} onChange={(e) => setSlot(e.target.value)}>
+                    {draft.assignments.map((a) => (
+                      <option key={a.slot} value={a.slot}>
+                        {a.slot} · {a.task}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {isRoute(selected.task) && (
+                  <label className="cs-field">
+                    <span>Route</span>
+                    <select
+                      value={selected.task}
+                      onChange={(e) => setDraft(setRoute(draft, selected.slot, e.target.value as Route))}
+                    >
+                      {routes.map((route) => (
+                        <option key={route}>{route}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {draft.unit === "defense" && (
+                  <label className="cs-field">
+                    <span>Responsibility</span>
+                    <select value={selected.task} onChange={(e) => editAssignment({ task: e.target.value })}>
+                      {defenseTasks.map((task) => (
+                        <option key={task}>{task}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <div className="cs-pair">
+                  <label className="cs-field">
+                    <span>Depth · {selected.depth} yd</span>
+                    <input
+                      type="range"
+                      aria-label="Assignment depth"
+                      min={-6}
+                      max={32}
+                      value={selected.depth}
+                      onChange={(e) => editAssignment({ depth: Number(e.target.value) })}
+                    />
+                  </label>
+                  <label className="cs-field">
+                    <span>Lateral break · {selected.breakX} yd</span>
+                    <input
+                      type="range"
+                      aria-label="Lateral break"
+                      min={Math.max(-26, -26 - selected.x)}
+                      max={Math.min(26, 26 - selected.x)}
+                      value={selected.breakX}
+                      onChange={(e) => editAssignment({ breakX: Number(e.target.value) })}
+                    />
+                  </label>
+                </div>
+              </div>
+            </details>
+            {errors.length > 0 && <p role="alert">{errors[0]}</p>}
+            <div className="cs-actions">
+              {generated && (
+                <button type="button" onClick={() => start(draft.kind, draft)}>
+                  <Dice5 size={15} /> Generate another
+                </button>
+              )}
+              <button
+                type="submit"
+                className="cs-primary"
+                disabled={disabled || !draft.name.trim() || errors.length > 0}
+              >
+                {generated ? "Add to playbook" : "Create call"} <ArrowRight size={15} />
+              </button>
+            </div>
+          </form>
+        </DialogContent>
+      )}
     </Dialog>
   );
 }
@@ -173,7 +289,12 @@ function TemplateLibrary({ add, disabled }: AuthoringProps) {
                 type="button"
                 disabled={disabled}
                 onClick={() => {
-                  add({ ...structuredClone(selected), id: crypto.randomUUID(), revision: 1, favorite: false });
+                  add({
+                    ...structuredClone(selected),
+                    id: crypto.randomUUID(),
+                    revision: 1,
+                    favorite: false,
+                  });
                   setOpen(false);
                 }}
               >
@@ -256,6 +377,7 @@ export function PlaybookTools({
   locked: boolean;
 }) {
   const full = book.plays.length >= 64;
+  const firstKind = callTypes.find(({ kind }) => !book.plays.some((p) => p.kind === kind))?.kind ?? "run";
   return (
     <section className="cs-playbook-tools" aria-label="Build your playbook">
       <div className="cs-book-progress" aria-label="Kickoff play requirements">
@@ -270,9 +392,9 @@ export function PlaybookTools({
           );
         })}
       </div>
-      {!book.plays.length && <p>Draw your first call, or borrow one from the library.</p>}
       <div className="cs-actions">
-        <NewCall add={add} disabled={locked || full} />
+        <NewCall add={add} disabled={locked || full} firstKind={firstKind} />
+        <NewCall add={add} disabled={locked || full} firstKind={firstKind} generated />
         <TemplateLibrary add={add} disabled={locked || full} />
         {full && <small>64-call limit reached</small>}
       </div>
