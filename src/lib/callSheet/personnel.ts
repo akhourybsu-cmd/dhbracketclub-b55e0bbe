@@ -21,7 +21,7 @@ export interface FreeAgent {
 export interface WaiverClaim {
   candidateId: string;
   slotId: string;
-  status: "pending" | "signed" | "outbid";
+  status: "pending" | "signed" | "outbid" | "ineligible";
   week: number;
 }
 export interface PersonnelData {

@@ -44,6 +44,7 @@ jobs:
           node --import tsx scripts/test-call-sheet-workshop-db.mjs
           node --import tsx scripts/test-call-sheet-reset-db.mjs
           node --import tsx scripts/test-call-sheet-competitive-db.mts
+          node --import tsx scripts/test-call-sheet-roster-profiles.mts
           node --import tsx scripts/test-call-sheet-db.mjs
           node --import tsx scripts/test-call-sheet-worker.mts --postseason
           node --import tsx scripts/test-call-sheet-player-ledger.mts

@@ -1,4 +1,5 @@
 import type { LeagueState } from "./api";
+import { rosterCoverage } from "./recruitment";
 import {
   defaultPlan,
   generateRoster,
@@ -37,12 +38,22 @@ export function franchiseReadiness(teamId: string, roster: Player[], book: Playb
   for (const play of book.plays) calls[play.kind]++;
   const signed = roster.length;
   const dressed = roster.filter((p) => p.active).length;
-  const rosterIssue =
-    signed !== 53
-      ? `${signed}/53 players signed.`
-      : dressed !== 48
-        ? `${dressed}/48 dressed. Adjust your game-day lineup.`
-        : validateRoster(roster, teamId)[0];
+  const rooms = rosterCoverage(roster);
+  const vacancies = rooms.filter((room) => room.signed < room.capacity);
+  const short = rooms.find((room) => room.dressed < room.minimum);
+  let rosterIssue: string | undefined;
+  if (signed !== 53) {
+    const missing = vacancies.length > 0 && vacancies.length <= 3
+      ? " Open places: " + vacancies.map((room) => `${room.position} ×${room.capacity - room.signed}`).join(", ") + "."
+      : "";
+    rosterIssue = `${signed}/53 players signed.${missing}`;
+  } else if (short) {
+    rosterIssue = `Dress at least ${short.minimum} at ${short.position}. ${short.dressed} dressed.`;
+  } else if (dressed !== 48) {
+    rosterIssue = `${dressed}/48 dressed. Adjust your game-day lineup.`;
+  } else {
+    rosterIssue = validateRoster(roster, teamId)[0];
+  }
   const missing = (["run", "pass", "coverage"] as const).filter((kind) => !calls[kind]);
   const bookIssue = missing.length ? "Missing play types · " + missing.join(", ") : validateBook(book)[0];
   return {

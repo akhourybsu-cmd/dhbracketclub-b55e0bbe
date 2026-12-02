@@ -15,7 +15,8 @@ A club runs its own football league. Each coach owns a franchise, dresses a rost
 
 ## Between games
 
-- In **Coach desk**, rename players, change assignments and edit the depth chart. In **Playbook**, **Trace call** shows how a play develops. Duplicate a concept to change routes, protection or coverage. **Call sheet** holds your opening script, practice allocation and situational calls.
+- Open **Locker room** to browse the roster and select a player. Before their first official snap, you can edit their profile. After they play, you can still set their role, depth and game-day status. The position breakdown shows which rooms need signings or dressed players.
+- Use **Run**, **Pass** or **Defense** in the playbook or weekly call sheet to browse your calls. In the playbook, **Trace call** shows how the assignments develop. On the weekly sheet, add a run or pass to the opening script, or assign a call to a specific situation.
 - A coach can reopen a sheet before the game is claimed. If another device changes the roster, book or weekly plan while you’re locking a sheet, review the updated version and confirm again. Each matchup starts when its two sides are ready.
 - In **Film room**, scrub a snap, step through a drive, switch cameras or inspect a statistical credit. Personal cuts start private. Publishing a caption makes a cut available to club members after the week settles. Direct links include the club, season, fixture and snap.
 - When the week closes, **Scouting** lets you check a three-week sample, follow a clip and apply an adjustment to an editable sheet. The league office keeps weekly digests, season records and head-to-head series. Scores start hidden for each member and club.
@@ -61,6 +62,7 @@ Apply the release's ordered migrations once via the existing DH Supabase migrati
 | `20261203105500_csf_scout_rules.sql` | Allows a coach to save the exact first-down and third-down situations shown on the scouting cards. |
 | `20261203105700_csf_report_links.sql` | Links each report notification to its franchise, week and applicable fixture, including postseason results and byes. |
 | `20261203110000_csf_fixture_rules_v3.sql` | Uses DH Pro 3 for new fixtures and scheduled games with two editable sheets. Deploy and verify the three-version worker first. |
+| `20261203111000_csf_roster_profiles.sql` | Records first official appearances, protects player identities and checks roster and waiver names for duplicates. |
 
 The database checks run in disposable local PostgreSQL instances. Identity fixtures, cron and notification transport are isolated. They do not enroll real clubs or write real member records.
 
@@ -75,6 +77,7 @@ node scripts/test-call-sheet-crests-db.mjs
 node scripts/test-call-sheet-records.mjs
 node --import tsx scripts/test-call-sheet-reset-db.mjs
 node --import tsx scripts/test-call-sheet-competitive-db.mts
+node --import tsx scripts/test-call-sheet-roster-profiles.mts
 npm run build
 ```
 

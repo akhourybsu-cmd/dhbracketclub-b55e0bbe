@@ -4,6 +4,7 @@ import {
   fieldRevision,
   releaseDeskFields,
   restoreDeskDraft,
+  restorePlayedProfiles,
   stageDeskDraft,
   storeDeskDraft,
 } from "./deskDraft";
@@ -21,28 +22,21 @@ import {
 } from "lucide-react";
 import { CallMark, PlayIndex } from "./PlayIndex";
 import { PlaybookTools } from "./PlaybookTools";
+import type { FranchiseAppearance } from "./FranchiseMark";
+import { LockerRoom } from "./LockerRoom";
+import { rosterNameConflicts } from "@/lib/callSheet/recruitment";
+import type { RosterProfileLocks } from "@/lib/callSheet/api";
 import { RosterRecruitment } from "./RosterRecruitment";
 import { PracticePeriods } from "./PracticePeriods";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import {
-  playerBio,
-  skinColors,
-  type PlayerBio,
-  archetypes,
-  archetypeRatings,
-  type Archetype,
   callWeights,
   createAuthoredCall,
   defenseTasks,
   formations,
-  generateRoster,
   isRoute,
   matchesSituation,
   mirrorPlay,
-  positionCounts,
-  ratingCost,
-  ratingKeys,
-  rolesFor,
   routes,
   selectCall,
   setFormation,
@@ -51,7 +45,6 @@ import {
   setRoute,
   situationNames,
   unitSituations,
-  skill,
   starterBook,
   validateBookDraft,
   validatePlan,
@@ -63,17 +56,16 @@ import {
   type Play,
   type Playbook,
   type Player,
-  type Position,
   type Route,
   type Shell,
   type Situation,
-  type SkillName,
   type Unit,
   type WeeklyPlan,
 } from "../../../supabase/functions/_shared/call-sheet/book";
 import { PrivatePractice } from "./PrivatePractice";
 import { PlayDiagram } from "./PlayDiagram";
 import "./coach-desk.css";
+import "./call-categories.css";
 
 export interface CoachPatch {
   book?: Playbook;
@@ -86,6 +78,8 @@ interface DeskProps {
   book: Playbook;
   plan: WeeklyPlan;
   roster: Player[];
+  profileLocks?: RosterProfileLocks;
+  franchise?: FranchiseAppearance;
   onSave: (patch: CoachPatch, baseRevision?: number | string) => Promise<unknown>;
   draftKey?: string;
   franchiseDraftKey?: string;
@@ -180,17 +174,25 @@ const dirs: [string, string][] = [
   ["middle", "Middle"],
   ["right", "Right sideline"],
 ];
-function WeeklyEditor({ book, plan, edit }: { book: Playbook; plan: WeeklyPlan; edit: (v: WeeklyPlan) => void }) {
-  const [unit, setUnit] = useState<Unit>("offense"),
-    [requestedPick, setPick] = useState("");
-  const [situation, setSituation] = useState<Situation>("thirdMedium"),
-    [rulePick, setRulePick] = useState("");
-  const choices = (u: Unit): [string, string][] =>
-    book.plays.filter((p) => p.unit === u).map((p) => [p.id, p.name]);
-  const legal = choices(unit);
-  const offense = choices("offense");
-  const pick = offense.some(([id]) => id === requestedPick) ? requestedPick : offense[0]?.[0] || "";
-  const target = legal.some(([id]) => id === rulePick) ? rulePick : legal[0]?.[0] || "";
+function WeeklyEditor({
+  book,
+  plan,
+  edit,
+  disabled,
+  openPlaybook,
+}: {
+  book: Playbook;
+  plan: WeeklyPlan;
+  edit: (v: WeeklyPlan) => void;
+  disabled: boolean;
+  openPlaybook: () => void;
+}) {
+  const [pickId, setPick] = useState("");
+  const [requestedSituation, setSituation] = useState<Situation>("thirdMedium");
+  const call = book.plays.find((p) => p.id === pickId) ?? book.plays[0];
+  const situations = unitSituations(call?.unit ?? "offense");
+  const situation = situations.includes(requestedSituation) ? requestedSituation : "thirdMedium";
+  const ruleCount = plan.rules.filter((rule) => rule.unit === call?.unit).length;
   function shiftScript(index: number, step: number) {
     const next = [...plan.openingScript];
     [next[index], next[index + step]] = [next[index + step], next[index]];
@@ -204,150 +206,181 @@ function WeeklyEditor({ book, plan, edit }: { book: Playbook; plan: WeeklyPlan; 
     edit({ ...plan, rules: next });
   }
   return (
-    <div className="cs-editor-grid">
-      <div>
-        <h3>Base tendencies</h3>
-        <Slider
-          label="Run on neutral downs"
-          value={plan.runRate}
-          change={(runRate) => edit({ ...plan, runRate })}
-        />
-        <Slider
-          label="Send extra pressure"
-          value={plan.pressureRate}
-          change={(pressureRate) => edit({ ...plan, pressureRate })}
-        />
-        <Slider label="Tempo" value={plan.tempo} change={(tempo) => edit({ ...plan, tempo })} />
-        <Slider
-          label="Fourth-down aggression"
-          value={plan.aggression}
-          change={(aggression) => edit({ ...plan, aggression })}
-        />
-        <Fold title="Special teams">
-          <Counter
-            label="Longest field goal (yards)"
-            value={plan.fieldGoalRange}
-            min={30}
-            max={65}
-            change={(fieldGoalRange) => edit({ ...plan, fieldGoalRange })}
-          />
-          <Choice
-            label="Punt direction"
-            value={plan.puntDirection}
-            options={dirs}
-            change={(v) => edit({ ...plan, puntDirection: v as WeeklyPlan["puntDirection"] })}
-          />
-          <Slider
-            label="Return risk"
-            value={plan.returnRisk}
-            change={(returnRisk) => edit({ ...plan, returnRisk })}
-          />
-        </Fold>
-      </div>
-      <div>
-        <h3>
-          Opening script <small>{plan.openingScript.length}/8</small>
-        </h3>
-        <ol className="cs-wristband">
-          {plan.openingScript.map((id, i) => {
-            const call = book.plays.find((v) => v.id === id);
-            return (
-              <li key={i}>
-                <span className="cs-call-number">{String(i + 1).padStart(2, "0")}</span>
-                {call && <CallMark play={call} />}
-                <span className="cs-script-identity">
-                  <strong>{call?.name || "Unavailable call"}</strong>
-                  <small>{call?.formation}</small>
-                </span>
-                <div>
-                  <button
-                    aria-label={"Move script entry " + (i + 1) + " up"}
-                    disabled={i === 0}
-                    onClick={() => shiftScript(i, -1)}
-                  >
-                    <ArrowUp size={14} />
-                  </button>
-                  <button
-                    aria-label={"Move script entry " + (i + 1) + " down"}
-                    disabled={i === plan.openingScript.length - 1}
-                    onClick={() => shiftScript(i, 1)}
-                  >
-                    <ArrowDown size={14} />
-                  </button>
-                  <button
-                    aria-label={"Remove script entry " + (i + 1)}
-                    onClick={() => edit({ ...plan, openingScript: plan.openingScript.filter((_, k) => k !== i) })}
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-        {!plan.openingScript.length && <p>Choose the first call for your opening drive.</p>}
-        <div className="cs-inline">
-          <Choice label="Next scripted call" value={pick} options={offense} change={setPick} />
-          <button
-            disabled={plan.openingScript.length >= 8 || !pick}
-            onClick={() => edit({ ...plan, openingScript: [...plan.openingScript, pick] })}
-          >
-            Add
-          </button>
-        </div>
-        <Fold title={"Priority rules · " + plan.rules.length}>
-          <p>First match wins. The opening script resumes on the next eligible snap.</p>
-          {plan.rules.map((r, i) => (
-            <div className="cs-rule" key={i}>
-              <strong>
-                {i + 1}. {situationNames[r.situation]}
-              </strong>
-              <span>
-                {r.unit} · {book.plays.find((p) => p.id === r.playId)?.name}
-              </span>
-              <div className="cs-actions">
+    <div className="cs-weekly-sheet">
+      <section className="cs-weekly-calls" aria-label="Weekly play caller">
+        <h3>Game calls</h3>
+        {call ? (
+          <>
+            <PlayIndex book={book} play={call} onChoose={setPick} />
+            <div className="cs-call-install">
+              {call.unit === "offense" && (
                 <button
-                  aria-label={"Move rule " + (i + 1) + " up"}
-                  disabled={i === 0}
-                  onClick={() => shiftRule(i, -1)}
+                  type="button"
+                  className="cs-primary"
+                  disabled={disabled || plan.openingScript.length >= 8}
+                  onClick={() => edit({ ...plan, openingScript: [...plan.openingScript, call.id] })}
                 >
-                  ↑
+                  <ClipboardList size={16} aria-hidden="true" />
+                  {plan.openingScript.length >= 8 ? "Opening script full" : "Add to opening script"}
+                  <span aria-hidden="true" className="cs-call-tally">
+                    {plan.openingScript.length}/8
+                  </span>
                 </button>
-                <button
-                  aria-label={"Move rule " + (i + 1) + " down"}
-                  disabled={i === plan.rules.length - 1}
-                  onClick={() => shiftRule(i, 1)}
-                >
-                  ↓
-                </button>
-                <button onClick={() => removeRule(i)}>Remove</button>
-              </div>
+              )}
+              <details key={call.unit} open={call.unit === "defense" || undefined}>
+                <summary>Situational call</summary>
+                <fieldset disabled={disabled}>
+                  <Choice
+                    label="When"
+                    value={situation}
+                    options={situations.map((s) => [s, situationNames[s]])}
+                    change={(v) => setSituation(v as Situation)}
+                  />
+                  <button
+                    type="button"
+                    disabled={ruleCount >= 5}
+                    onClick={() =>
+                      edit({
+                        ...plan,
+                        rules: [...plan.rules, { unit: call.unit, situation, playId: call.id }],
+                      })
+                    }
+                  >
+                    {ruleCount >= 5
+                      ? `${call.unit === "offense" ? "Offense" : "Defense"} rules full`
+                      : "Add priority rule"}
+                  </button>
+                </fieldset>
+              </details>
             </div>
-          ))}
-          <Choice
-            label="Unit"
-            value={unit}
-            options={["offense", "defense"]}
-            change={(v) => {
-              setUnit(v as Unit);
-              if (!unitSituations(v as Unit).includes(situation)) setSituation("thirdMedium");
-            }}
-          />
-          <Choice
-            label="When"
-            value={situation}
-            options={unitSituations(unit).map((s) => [s, situationNames[s]])}
-            change={(v) => setSituation(v as Situation)}
-          />
-          <Choice label="Call" value={target} options={legal} change={setRulePick} />
-          <button
-            disabled={!target || plan.rules.filter((r) => r.unit === unit).length >= 5}
-            onClick={() => edit({ ...plan, rules: [...plan.rules, { unit, situation, playId: target }] })}
-          >
-            Add priority rule
-          </button>
-        </Fold>
-      </div>
+          </>
+        ) : (
+          <div>
+            <p>Add your first play to start calling the game.</p>
+            <button type="button" onClick={openPlaybook}>
+              Open playbook
+            </button>
+          </div>
+        )}
+      </section>
+      <fieldset disabled={disabled}>
+        <div className="cs-editor-grid">
+          <div>
+            <h3>
+              Opening script <small>{plan.openingScript.length}/8</small>
+            </h3>
+            <ol className="cs-wristband">
+              {plan.openingScript.map((id, i) => {
+                const call = book.plays.find((v) => v.id === id);
+                return (
+                  <li key={i}>
+                    <span className="cs-call-number">{String(i + 1).padStart(2, "0")}</span>
+                    {call && <CallMark play={call} />}
+                    <span className="cs-script-identity">
+                      <strong>{call?.name || "Unavailable call"}</strong>
+                      <small>{call?.formation}</small>
+                    </span>
+                    <div>
+                      <button
+                        aria-label={"Move script entry " + (i + 1) + " up"}
+                        disabled={i === 0}
+                        onClick={() => shiftScript(i, -1)}
+                      >
+                        <ArrowUp size={14} />
+                      </button>
+                      <button
+                        aria-label={"Move script entry " + (i + 1) + " down"}
+                        disabled={i === plan.openingScript.length - 1}
+                        onClick={() => shiftScript(i, 1)}
+                      >
+                        <ArrowDown size={14} />
+                      </button>
+                      <button
+                        aria-label={"Remove script entry " + (i + 1)}
+                        onClick={() =>
+                          edit({ ...plan, openingScript: plan.openingScript.filter((_, k) => k !== i) })
+                        }
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+            {!plan.openingScript.length && <p>Choose a run or pass above to script your first snap.</p>}
+            <Fold title={"Priority rules · " + plan.rules.length}>
+              <p>First match wins. The opening script resumes on the next eligible snap.</p>
+              {plan.rules.map((r, i) => (
+                <div className="cs-rule" key={i}>
+                  <strong>
+                    {i + 1}. {situationNames[r.situation]}
+                  </strong>
+                  <span>
+                    {r.unit} · {book.plays.find((p) => p.id === r.playId)?.name}
+                  </span>
+                  <div className="cs-actions">
+                    <button
+                      aria-label={"Move rule " + (i + 1) + " up"}
+                      disabled={i === 0}
+                      onClick={() => shiftRule(i, -1)}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      aria-label={"Move rule " + (i + 1) + " down"}
+                      disabled={i === plan.rules.length - 1}
+                      onClick={() => shiftRule(i, 1)}
+                    >
+                      ↓
+                    </button>
+                    <button onClick={() => removeRule(i)}>Remove</button>
+                  </div>
+                </div>
+              ))}
+            </Fold>
+          </div>
+          <div>
+            <h3>Base tendencies</h3>
+            <Slider
+              label="Run on neutral downs"
+              value={plan.runRate}
+              change={(runRate) => edit({ ...plan, runRate })}
+            />
+            <Slider
+              label="Send extra pressure"
+              value={plan.pressureRate}
+              change={(pressureRate) => edit({ ...plan, pressureRate })}
+            />
+            <Slider label="Tempo" value={plan.tempo} change={(tempo) => edit({ ...plan, tempo })} />
+            <Slider
+              label="Fourth-down aggression"
+              value={plan.aggression}
+              change={(aggression) => edit({ ...plan, aggression })}
+            />
+            <Fold title="Special teams">
+              <Counter
+                label="Longest field goal (yards)"
+                value={plan.fieldGoalRange}
+                min={30}
+                max={65}
+                change={(fieldGoalRange) => edit({ ...plan, fieldGoalRange })}
+              />
+              <Choice
+                label="Punt direction"
+                value={plan.puntDirection}
+                options={dirs}
+                change={(v) => edit({ ...plan, puntDirection: v as WeeklyPlan["puntDirection"] })}
+              />
+              <Slider
+                label="Return risk"
+                value={plan.returnRisk}
+                change={(returnRisk) => edit({ ...plan, returnRisk })}
+              />
+            </Fold>
+          </div>
+        </div>
+      </fieldset>
     </div>
   );
 }
@@ -658,264 +691,6 @@ function PlayEditor({
     </div>
   );
 }
-const featuredSkills: Record<Position, SkillName[]> = {
-  QB: ["shortAccuracy", "deepAccuracy", "composure", "release", "movement"],
-  RB: ["movement", "runAfterCatch", "passBlock", "recognition"],
-  WR: ["release", "routeBreak", "hands", "contestedCatch", "runAfterCatch"],
-  TE: ["hands", "runBlock", "passBlock", "release"],
-  OL: ["passBlock", "runBlock", "recognition"],
-  DL: ["rush", "tackle", "movement"],
-  LB: ["recognition", "zoneCoverage", "tackle", "rush"],
-  DB: ["manCoverage", "zoneCoverage", "recognition", "tackle"],
-  K: ["kickPower", "kickAccuracy"],
-  P: ["hangTime", "placement"],
-  LS: ["placement", "recognition"],
-};
-const words = (s: string) => s.replace(/([a-z])([A-Z])/g, "$1 $2");
-function LockerRoom({
-  roster,
-  edit,
-  teamId,
-  seasonStarted,
-  condition,
-  locked,
-}: {
-  condition?: DeskProps["condition"];
-  locked: boolean;
-  roster: Player[];
-  edit: (r: Player[]) => void;
-  teamId: string;
-  seasonStarted: boolean;
-}) {
-  const [position, setPosition] = useState<Position>("QB"),
-    [playerId, setPlayerId] = useState(""),
-    [query, setQuery] = useState("");
-  const filtered = roster
-    .filter((v) => v.position === position && v.name.toLowerCase().includes(query.trim().toLowerCase()))
-    .sort((a, b) => a.depth - b.depth);
-  const p = filtered.find((v) => v.id === playerId) || filtered[0];
-  const foundation = useMemo(() => generateRoster(teamId), [teamId]);
-  const health = p && condition?.[p.id];
-  const bio = p && playerBio(p);
-  const budget = foundation.find((v) => v.id === p?.id);
-  const next =
-    p &&
-    roster
-      .filter((v) => v.position === position && v.active && v.depth > p.depth)
-      .sort((a, b) => a.depth - b.depth)[0];
-  const update = (patch: Partial<Player>) => edit(roster.map((v) => (v.id === p.id ? { ...v, ...patch } : v)));
-  function promote(depth: number) {
-    const other = roster.find((v) => v.position === position && v.depth === depth);
-    if (!other || other === p) return;
-    edit(roster.map((v) => (v.id === p.id ? { ...p, depth } : v.id === other.id ? { ...v, depth: p.depth } : v)));
-  }
-  return (
-    <div className="cs-editor-grid">
-      <div>
-        <div className="cs-inline">
-          <Choice
-            label="Position room"
-            value={position}
-            options={Object.keys(positionCounts)}
-            change={(v) => setPosition(v as Position)}
-          />
-          <label className="cs-field">
-            <span>Search players</span>
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
-          </label>
-        </div>
-        <div className="cs-stamp">
-          {roster.filter((v) => v.active).length} / 48 dressed · {roster.length} on roster
-        </div>
-        <div className="cs-roster" aria-label={position + " depth chart"}>
-          {filtered.map((v) => (
-            <button key={v.id} aria-pressed={v.id === p?.id} onClick={() => setPlayerId(v.id)}>
-              <b className="cs-jersey-number">
-                <span aria-hidden="true">#</span>
-                {v.number}
-              </b>
-              <span>
-                {v.name}
-                <small>
-                  {v.role} · Depth {v.depth}
-                </small>
-              </span>
-              <em data-active={v.active}>{v.active ? "Active" : "Reserve"}</em>
-            </button>
-          ))}
-        </div>
-        {!p && <p>No players match this search.</p>}
-      </div>
-      {p && (
-        <div className="cs-player">
-          <div className="cs-card-top">
-            <svg viewBox="0 0 86 100" width="72" height="84" aria-hidden="true">
-              <path
-                d="M13 62 8 89l15 4 10-30m40-2 5 28-16 4-9-30"
-                fill={bio.gear === "sleeves" ? "#263c38" : skinColors[bio.skin]}
-                stroke="#243b33"
-                strokeWidth="1.5"
-              />
-              <path
-                d="M21 43 34 39Q42 46 52 39L65 43 78 58 67 67 60 59 62 96H23L25 59 19 66 7 57Z"
-                fill="#2c5348"
-                stroke="#b2c3aa"
-                strokeWidth="2"
-              />
-              <path d="m11 55 9 6m47 1 8-7M32 42q11 14 22-1" stroke="#ebc987" strokeWidth="3" fill="none" />
-              <path
-                d="M29 19q13-14 28 1l-2 15-9 8h-7l-9-8Z"
-                fill={skinColors[bio.skin]}
-                stroke="#27332d"
-                strokeWidth="1.5"
-              />
-              <path
-                d="M26 24C23 0 59-2 61 22l-3 6-5-5-21-1-3 6Z"
-                fill="#335c49"
-                stroke="#c4bd95"
-                strokeWidth="2"
-              />
-              <path d="M38 6q7-2 12 0l1 13-11-1Z" fill="#ebc987" />
-              {bio.gear === "visor" && <path d="m31 22 25 1-4 7-18-1Z" fill="#263e4c" stroke="#a6bec1" />}
-              <path d="M29 24 34 37l17 2 6-13m-26 6 23 2" stroke="#d5d3ba" strokeWidth="2" fill="none" />
-              <text
-                x="43"
-                y="82"
-                textAnchor="middle"
-                fill="#f4f0de"
-                fontSize="24"
-                fontFamily="system-ui"
-                fontWeight="800"
-              >
-                {p.number}
-              </text>
-            </svg>
-            <div>
-              <small>
-                {p.position} · DEPTH {p.depth}
-              </small>
-              <h3>{p.name}</h3>
-            </div>
-          </div>
-          {health && (
-            <div className="cs-metrics" aria-label="Season condition">
-              <span>
-                {health.unavailable ? "Unavailable" : "Available"} <b>{health.stamina}% stamina</b>
-              </span>
-              <progress max={100} value={health.stamina} aria-label="Stamina" />
-              <span>
-                Week {health.week} workload <b>{health.workload} snaps</b>
-              </span>
-              <span>
-                Development <b>{health.development}/3</b>
-              </span>
-            </div>
-          )}
-          <p>
-            {p.archetype}
-            {next && " · Next up: " + next.name}
-          </p>
-          <fieldset disabled={locked}>
-            <label className="cs-field">
-              <span>Player name</span>
-              <input value={p.name} maxLength={48} onChange={(e) => update({ name: e.target.value })} />
-            </label>
-            <div className="cs-pair">
-              <Counter label="Jersey" min={0} max={99} value={p.number} change={(number) => update({ number })} />
-              <Choice
-                label="Depth rank"
-                value={String(p.depth)}
-                options={roster
-                  .filter((v) => v.position === position)
-                  .map((v) => v.depth)
-                  .sort((a, b) => a - b)
-                  .map(String)}
-                change={(v) => promote(Number(v))}
-              />
-            </div>
-            <Choice
-              label="Assignment"
-              value={p.role}
-              options={[...new Set([...rolesFor(position), p.role])]}
-              change={(role) => update({ role })}
-            />
-            <label className="cs-check">
-              <input type="checkbox" checked={p.active} onChange={(e) => update({ active: e.target.checked })} />
-              Dress for game day
-            </label>
-          </fieldset>
-          <Fold title="Player profile">
-            <fieldset disabled={locked}>
-              <div className="cs-pair">
-                <Counter
-                  label="Height (inches)"
-                  value={bio.heightIn}
-                  min={62}
-                  max={84}
-                  change={(heightIn) => update({ bio: { ...bio, heightIn } })}
-                />
-                <Counter
-                  label="Weight (lb)"
-                  value={bio.weightLb}
-                  min={145}
-                  max={390}
-                  change={(weightLb) => update({ bio: { ...bio, weightLb } })}
-                />
-                <Choice
-                  label="Portrait skin tone"
-                  value={bio.skin}
-                  options={Object.keys(skinColors)}
-                  change={(v) => update({ bio: { ...bio, skin: v as PlayerBio["skin"] } })}
-                />
-                <Choice
-                  label="Uniform detail"
-                  value={bio.gear}
-                  options={["standard", "visor", "sleeves"]}
-                  change={(v) => update({ bio: { ...bio, gear: v as PlayerBio["gear"] } })}
-                />
-              </div>
-            </fieldset>
-          </Fold>
-          <Fold title="Player attributes">
-            <div className="cs-metrics">
-              {featuredSkills[p.position].map((s) => (
-                <span key={s}>
-                  {words(s)} <b>{skill(p, s)}</b>
-                </span>
-              ))}
-            </div>
-            {!locked && !seasonStarted && budget && (
-              <>
-                <Choice
-                  label="Founding archetype"
-                  value={p.archetype}
-                  options={[...new Set([...archetypes, p.archetype])]}
-                  change={(v) => {
-                    if (archetypes.includes(v as Archetype))
-                      update({ ratings: archetypeRatings(budget, v as Archetype), archetype: v });
-                  }}
-                />
-                <p>{ratingCost(budget.ratings) - ratingCost(p.ratings)} founding points available</p>
-                <div className="cs-pair">
-                  {ratingKeys.map((k) => (
-                    <Counter
-                      key={k}
-                      label={k}
-                      min={45}
-                      max={95}
-                      value={p.ratings[k]}
-                      change={(v) => update({ archetype: "Custom", ratings: { ...p.ratings, [k]: v } })}
-                    />
-                  ))}
-                </div>
-              </>
-            )}
-          </Fold>
-        </div>
-      )}
-    </div>
-  );
-}
 function Practice({
   book,
   plan,
@@ -1049,7 +824,17 @@ export function CoachDesk(props: DeskProps) {
     setLocalSection(next);
     props.onSectionChange?.(next);
   }
-  const [draft, setDraft] = useState(() => restoreDeskDraft(props.draftKey, props.franchiseDraftKey));
+  const [storedDraft, setDraft] = useState(() => restoreDeskDraft(props.draftKey, props.franchiseDraftKey));
+  const [restoredProfiles, setRestoredProfiles] = useState(false);
+  const draft = useMemo(
+    () => restorePlayedProfiles(storedDraft, props.roster, props.profileLocks),
+    [storedDraft, props.roster, props.profileLocks],
+  );
+  useEffect(() => {
+    if (draft === storedDraft) return;
+    setDraft((current) => (current === storedDraft ? draft : current));
+    setRestoredProfiles(true);
+  }, [draft, storedDraft]);
   const acknowledged = useMemo(
     () => acknowledgedFields(draft, { book: props.book, plan: props.plan, roster: props.roster }, revision),
     [draft, props.book, props.plan, props.roster, revision],
@@ -1078,8 +863,9 @@ export function CoachDesk(props: DeskProps) {
       ...validateBookDraft(book),
       ...(props.canPlan === false ? [] : validatePlan(plan, book)),
       ...validateRosterDraft(roster, teamId),
+      ...(patch.roster ? rosterNameConflicts(roster, props.roster) : []),
     ],
-    [book, plan, roster, teamId, props.canPlan],
+    [book, plan, roster, teamId, props.canPlan, patch.roster, props.roster],
   );
   const conflict = dirty && conflicted(patch, draft.bases, revision) && !saving;
   const latest = useRef({ patch, props, dirty, conflict, saving, problems });
@@ -1174,6 +960,9 @@ export function CoachDesk(props: DeskProps) {
           );
         })}
       </nav>
+      {restoredProfiles && section === "Locker room" && (
+        <p role="status">Your draft was updated with the official player profiles from game day.</p>
+      )}
       {props.canPlan === false && (section === "Call sheet" || section === "Practice") && (
         <p>Weekly planning opens with your next scheduled matchup.</p>
       )}
@@ -1208,29 +997,35 @@ export function CoachDesk(props: DeskProps) {
             />
           )}
           {section === "Call sheet" && (
-            <fieldset disabled={locked || props.canPlan === false}>
-              <WeeklyEditor book={book} plan={plan} edit={(v) => stage({ plan: v })} />
-            </fieldset>
-          )}
-          {section === "Locker room" && teamId && (
-            <RosterRecruitment
-              teamId={teamId}
-              roster={roster}
-              savedRoster={props.roster}
-              locked={locked || saving}
-              seasonStarted={seasonStarted}
-              onChange={(v) => stage({ roster: v })}
+            <WeeklyEditor
+              book={book}
+              plan={plan}
+              edit={(v) => stage({ plan: v })}
+              disabled={locked || props.canPlan === false}
+              openPlaybook={() => setSection("Playbook")}
             />
           )}
-          {section === "Locker room" && roster.length > 0 && (
+          {section === "Locker room" && (
             <LockerRoom
               roster={roster}
               edit={(v) => stage({ roster: v })}
               teamId={teamId}
               seasonStarted={seasonStarted}
               condition={props.condition}
+              profileLocks={props.profileLocks}
+              franchise={props.franchise}
               locked={locked}
-            />
+              saving={saving}
+            >
+              {teamId && <RosterRecruitment
+                teamId={teamId}
+                roster={roster}
+                savedRoster={props.roster}
+                locked={locked || saving}
+                seasonStarted={seasonStarted}
+                onChange={(v) => stage({ roster: v })}
+              />}
+            </LockerRoom>
           )}
         </fieldset>
       )}

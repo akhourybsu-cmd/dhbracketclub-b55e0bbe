@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { leagueAction, type LeagueState } from "@/lib/callSheet/api";
+import { hasPlayerName } from "@/lib/callSheet/recruitment";
 import { loadPersonnel, personnelAction, type PersonnelData } from "@/lib/callSheet/personnel";
 import {
   validatePlay,
@@ -157,7 +158,10 @@ function Waivers({
   const release = teammates.find((p) => p.id === slot) || teammates[0];
   const open = season.status === "active" && season.week < season.regularWeeks;
   const pending = data.claims.find((c) => c.week === season.week && c.status === "pending");
-  const eligible = !!(state.myTeamId && open && data.allowance > 0 && agent?.available && release && !busy);
+  const duplicateName = !!agent && hasPlayerName(roster, agent.name, release?.id);
+  const eligible = !!(
+    state.myTeamId && open && data.allowance > 0 && agent?.available && release && !busy && !duplicateName
+  );
   const names = (id: string) => data.freeAgents.find((a) => a.id === id)?.name || "Free agent";
   const claim = async () => {
     if (!eligible || !agent || !release) return;
@@ -238,6 +242,7 @@ function Waivers({
                 ))}
               </tbody>
             </table>
+            {duplicateName && <p role="status">Another player on your roster already uses the name {agent.name}.</p>}
             {eligible && confirm ? (
               <div className="cs-rule">
                 <p>
@@ -268,7 +273,7 @@ function Waivers({
               <li key={c.week}>
                 <span>
                   Week {c.week} · {names(c.candidateId)}
-                  <small> · {c.status}</small>
+                  <small> · {c.status === "ineligible" ? "Name already on roster" : c.status}</small>
                 </span>
                 {open && c.week === season.week && c.status === "pending" && (
                   <button

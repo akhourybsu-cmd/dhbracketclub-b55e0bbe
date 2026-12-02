@@ -109,7 +109,9 @@ describe("franchise setup and kickoff quotas", () => {
       dressed: 48,
       rosterReady: false,
       ready: false,
+      kickoffIssue: "Dress at least 1 at K. 0 dressed.",
     });
+    expect(franchiseReadiness(teamId, roster.filter((p) => p.position !== "LS"), book).kickoffIssue).toContain("LS ×1");
   });
 
   it("keeps every home call on official film in the three-call book frozen by the club", () => {

@@ -94,6 +94,7 @@ export interface Revision<T> {
   revision: number;
   data: T;
 }
+export type RosterProfileLocks = Readonly<Record<string, "played" | "frozen">>;
 export interface LeagueState {
   /** New coached franchises explicitly sign their roster and install their own calls. */
   manualSetup?: boolean;
@@ -110,7 +111,7 @@ export interface LeagueState {
   myTeamId: string | null;
   fixtures: Fixture[];
   standings: Standing[];
-  roster: Revision<Player[]> | null;
+  roster: (Revision<Player[]> & { profileLocks?: RosterProfileLocks }) | null;
   book: Revision<Playbook> | null;
   plan: (Revision<WeeklyPlan> & { locked: boolean }) | null;
   digests?: {

@@ -10,6 +10,7 @@ import { createLeagueTestDb } from "./lib/call-sheet-test-db.mjs";
 import { installHomeFixture } from "./dh-home-fixture.mjs";
 import { drainQueue } from "../supabase/functions/call-sheet-worker/worker.ts";
 import { coachFirstSeason } from "./lib/call-sheet-browser-entry.mts";
+import { checkCallCategories, checkRosterDirectory } from "./lib/call-sheet-browser-management.mts";
 
 const rosterWrites = new WeakMap<Page, Promise<void>>();
 function holdRosterWrite(page: Page) {
@@ -130,6 +131,7 @@ try {
   await migration("20261203105500_csf_scout_rules.sql");
   await migration("20261203105700_csf_report_links.sql");
   await migration("20261203110000_csf_fixture_rules_v3.sql");
+  await migration("20261203111000_csf_roster_profiles.sql");
   await coachFirstSeason(browser, {
     fixtureUrl,
     prepare,
@@ -219,8 +221,19 @@ try {
     }
     await expect(p.getByRole("button", { name: "Lock sheet", exact: true })).toBeVisible();
     await within();
+    const workspaces = p.getByRole("navigation", { name: "Coaching workspaces" });
+    await press(workspaces.getByRole("button", { name: "Locker room", exact: true }));
+    await checkRosterDirectory(p, () => state(seasonId), width, capture, contrastRatio);
+    await within();
+    await press(workspaces.getByRole("button", { name: "Call sheet", exact: true }));
+    const beforeBrowse = (await state(seasonId)).plan;
+    await checkCallCategories(p, width);
+    await within();
+    await capture("weekly-sheet");
+    assert.deepEqual((await state(seasonId)).plan, beforeBrowse, "Browsing calls keeps the weekly sheet intact");
     await press(p.getByRole("button", { name: "Playbook", exact: true }));
     await expect(station("Coach desk")).toHaveAttribute("aria-current", "page");
+    await checkCallCategories(p, width);
     await press(p.getByRole("button", { name: "Browse plays" }));
     const plays = p.getByRole("dialog");
     await expect(plays).toBeVisible();
@@ -234,6 +247,7 @@ try {
     // Sample the first paint of the switch. Waiting for a screenshot or an assertion
     // first would miss the disappearing labels seen on phones during the transition.
     const filterGroup = plays.getByRole("group", { name: "Play filters" });
+    await press(filterGroup.getByRole("button", { name: "All", exact: true }));
     await filterGroup.evaluate((group) => {
       const samples: string[][] = [];
       const afterSwitch = new MutationObserver(() => {
@@ -451,7 +465,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "Passed empty franchise setup, scratch and generated players and plays, discarded previews, persisted edits and quotas, confirmed roster receipts, uniform preview, station switching, play filter contrast, repeated route tracing, keyboard scrubbing, camera stability, reduced motion, cut, deep link, lock focus and return at 360, 393 and 1366 CSS pixels. Screens:",
+    "Passed franchise setup, name and position safeguards, roster directory, used and unused player profiles, weekly and playbook category browsing, play filter contrast, film controls, deep links and lock recovery at 360, 393 and 1366 CSS pixels. Screens:",
     directory,
   );
 } finally {

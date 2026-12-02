@@ -1,0 +1,404 @@
+.cs-roster-station {
+  display: grid;
+  gap: 1rem;
+}
+.cs-directory {
+  container-type: inline-size;
+  border: 1px solid var(--cs-line);
+  border-radius: 12px;
+  overflow: clip;
+  min-width: 0;
+}
+.cs-directory-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.8rem;
+  padding: 0.92rem 1rem;
+  color: #fffbed;
+  background: repeating-linear-gradient(112deg, transparent 0 24px, #e4f7ce0a 24px 25px), #24473b;
+  border-bottom: 3px solid #d4af62;
+}
+.cs-directory-heading > div {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.cs-directory-heading h3 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.cs-directory-heading > span {
+  color: #e2e8d6;
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
+.cs-directory-heading i {
+  font-style: normal;
+  padding-inline: 0.25em;
+}
+.cs-directory-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.7rem 0.65rem;
+}
+.cs-directory-units {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr auto;
+  flex: 1 1 285px;
+  min-width: 0;
+  background: var(--cs-tint);
+  border-radius: 8px;
+  padding: 2px;
+}
+.cs-desk .cs-directory-units button {
+  min-height: 42px;
+  padding: 0.42rem 0.36rem;
+  font-size: 0.78rem;
+  border-color: transparent;
+  background: transparent;
+}
+.cs-desk .cs-directory-units button[aria-pressed="true"] {
+  color: var(--cs-paper);
+  background: var(--cs-ink);
+}
+.cs-directory-search {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 210px;
+  min-width: 0;
+  color: var(--cs-muted);
+  border: 1px solid var(--cs-line);
+  border-radius: 7px;
+  padding-left: 0.65rem;
+}
+.cs-desk .cs-directory-search input[type="search"] {
+  border: 0;
+  min-width: 0;
+  background: transparent;
+}
+.cs-directory-search:focus-within {
+  outline: 2px solid var(--cs-ink);
+  outline-offset: 1px;
+}
+.cs-directory-search input:focus-visible {
+  outline: 0;
+}
+.cs-directory-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.45rem;
+  padding: 0.3rem 0.7rem;
+  border-block: 1px solid var(--cs-line);
+  background: var(--cs-tint);
+}
+.cs-directory-group-head h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 750;
+  font-size: 0.8rem;
+}
+.cs-directory-group-head h4 b {
+  min-width: 2.1rem;
+  color: var(--cs-muted);
+  font:
+    700 0.72rem/1.65 ui-monospace,
+    monospace;
+}
+.cs-directory-group-head small {
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+.cs-directory-group-head small strong {
+  color: var(--cs-ink);
+}
+.cs-directory-group ul {
+  padding: 0;
+  list-style: none;
+  display: grid;
+}
+.cs-directory-group li {
+  min-width: 0;
+  border-bottom: 1px solid var(--cs-line);
+}
+.cs-directory-group li:last-child {
+  border-bottom: 0;
+}
+.cs-desk button.cs-directory-row {
+  display: flex;
+  width: 100%;
+  min-height: 54px;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.4rem 0.65rem;
+  min-width: 0;
+  text-align: left;
+  border: 0;
+  border-radius: 0;
+}
+.cs-directory-row:focus-visible {
+  outline-offset: -3px;
+}
+@media (hover: hover) {
+  .cs-directory-row:hover {
+    background: var(--cs-tint);
+  }
+}
+.cs-uniform-number {
+  display: grid;
+  flex: 0 0 32px;
+  height: 34px;
+  place-items: center;
+  padding-top: 3px;
+  font:
+    750 0.9rem/1 ui-monospace,
+    monospace;
+  color: var(--cs-roster-number, #fff4d2);
+  background: var(--cs-roster-kit, #335649);
+  clip-path: polygon(
+    0 21%,
+    27% 4%,
+    37% 4%,
+    42% 11%,
+    58% 11%,
+    63% 4%,
+    73% 4%,
+    100% 21%,
+    88% 44%,
+    78% 39%,
+    78% 95%,
+    22% 95%,
+    22% 39%,
+    12% 44%
+  );
+}
+.cs-directory-name {
+  min-width: 0;
+  flex: 1;
+}
+.cs-directory-name strong,
+.cs-directory-name small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.cs-directory-name strong {
+  line-height: 1.25;
+  font-size: 0.91rem;
+}
+.cs-directory-name small {
+  font-size: 0.71rem;
+  font-weight: 500;
+  margin-top: 3px;
+}
+.cs-dress-tag {
+  font-size: 0.69rem;
+  color: var(--cs-muted);
+  font-weight: 500;
+}
+.cs-dress-tag[data-dressed="true"] {
+  color: var(--cs-ink);
+}
+.cs-directory-row > svg {
+  flex-shrink: 0;
+  color: var(--cs-muted);
+}
+.cs-directory .cs-roster-empty {
+  padding: 0.6rem 0.8rem 1rem;
+}
+@container (min-width: 640px) {
+  .cs-directory-group ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cs-directory-group li:nth-child(odd):not(:last-child) {
+    border-right: 1px solid var(--cs-line);
+  }
+  .cs-directory-group li:nth-last-child(2):nth-child(odd) {
+    border-bottom: 0;
+  }
+}
+html .csf-office-dialog.cs-player-dialog[role="dialog"] {
+  background-color: var(--csf-sheet, #fffdf5);
+  color: var(--csf-ink, #1b2c23);
+  gap: 0.85rem;
+}
+.cs-player-dialog[data-state="open"] {
+  animation: cs-player-enter 140ms ease-out;
+}
+@keyframes cs-player-enter {
+  from { translate: 0 3px; }
+  to { translate: 0 0; }
+}
+.cs-card-banner {
+  display: flex;
+  gap: 0.85rem;
+  align-items: center;
+  padding: 0.65rem 2.75rem 0.65rem 0.85rem;
+  background: repeating-linear-gradient(112deg, transparent 0 21px, #ecfce00b 21px 22px), #24473b;
+  color: #fff8dc;
+  border-bottom: 3px solid #d6ae64;
+  border-radius: 8px;
+}
+.cs-card-banner svg {
+  flex: 0 0 60px;
+  width: 60px;
+  height: 75px;
+}
+.cs-card-banner h2 {
+  font-size: clamp(1.3rem, 4vw, 1.7rem);
+  line-height: 1.1;
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+.cs-card-banner > div {
+  min-width: 0;
+}
+.cs-card-banner span {
+  font:
+    700 0.7rem/1.35 ui-monospace,
+    monospace;
+  text-transform: uppercase;
+  color: #f3d893;
+}
+.cs-card-banner p {
+  color: #e3ead9;
+  font-size: 0.8rem;
+}
+.cs-player-dialog > button:last-child {
+  background: var(--csf-sheet);
+  color: var(--csf-ink);
+  opacity: 1;
+  border: 1px solid var(--csf-line);
+}
+.cs-profile-lock {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--csf-muted);
+}
+.cs-profile-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--csf-line);
+  border-radius: 8px;
+}
+.cs-profile-facts > div {
+  padding: 0.48rem 0.55rem;
+}
+.cs-profile-facts > div + div {
+  border-left: 1px solid var(--csf-line);
+}
+.cs-profile-facts dt,
+.cs-player-condition {
+  font-size: 0.73rem;
+  color: var(--csf-muted);
+}
+.cs-profile-facts dd {
+  font-weight: 700;
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+.cs-profile-skills h3 {
+  font-weight: 720;
+  font-size: 0.9rem;
+}
+.cs-profile-skills dl {
+  margin-top: 0.25rem;
+}
+.cs-profile-skills dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--csf-line);
+}
+.cs-profile-skills dt {
+  text-transform: capitalize;
+  font-size: 0.8rem;
+}
+.cs-profile-skills dd {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font:
+    700 0.8rem ui-monospace,
+    monospace;
+}
+.cs-profile-skills meter {
+  width: clamp(45px, 15vw, 100px);
+}
+.cs-profile-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.cs-profile-actions button {
+  min-height: 44px;
+}
+.cs-profile-fields,
+.cs-profile-basics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+.cs-profile-basics {
+  grid-template-columns: minmax(0, 1fr) 4.6rem;
+}
+.cs-profile-fields input,
+.cs-profile-fields select,
+.cs-profile-basics input {
+  min-width: 0;
+}
+.cs-player-form {
+  min-width: 0;
+}
+.cs-profile-fold {
+  min-width: 0;
+  border-top: 1px solid var(--csf-line);
+}
+.cs-profile-fold summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 0.75rem 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+.cs-profile-fold[open] > label {
+  margin-bottom: 0.5rem;
+}
+.cs-player-error {
+  color: #a83d2d;
+  font-size: 0.8rem;
+}
+.dark .cs-player-error {
+  color: #ffac95;
+}
+.csf-office-form label.cs-lineup-dress {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  flex-direction: row;
+  min-height: 44px;
+}
+.csf-office-form .cs-lineup-dress input {
+  min-height: 0;
+  width: 18px;
+  height: 18px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-directory button,
+  .cs-player-dialog {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

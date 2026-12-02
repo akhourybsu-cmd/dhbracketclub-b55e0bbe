@@ -124,6 +124,8 @@ async function buildFranchise(
   expect((await read()).roster?.data.map((p) => p.name)).toEqual([player]);
   await activate(generatePlayer);
   await playerDraft.getByLabel("Position").selectOption("WR");
+  await generatedName.fill(player.toUpperCase());
+  await expect(playerDraft.getByRole("button", { name: "Sign player", exact: true })).toBeDisabled();
   await generatedName.fill(generatedPlayer);
   const jersey = (await read()).roster!.data[0].number === 83 ? 84 : 83;
   await playerDraft.getByLabel("Jersey number").fill(String(jersey));
@@ -169,6 +171,11 @@ async function buildFranchise(
   expect((await read()).roster?.data.some((p) => p.name === player)).toBe(true);
   await expect(lock).toHaveCount(0);
   const complete = await read();
+  const signed = complete.roster!.data;
+  expect(new Set(signed.map((athlete) => athlete.name.trim().toLowerCase())).size).toBe(53);
+  expect(new Set(signed.filter((athlete) => athlete.active).map((athlete) => athlete.position))).toEqual(
+    new Set(["QB", "RB", "WR", "TE", "OL", "DL", "LB", "DB", "K", "P", "LS"]),
+  );
   expect(complete.teams.find((team) => team.id === complete.myTeamId)?.readiness).toEqual({
     ready: true,
     rosterReady: true,

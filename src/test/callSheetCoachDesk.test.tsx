@@ -43,9 +43,12 @@ describe("coaching workspace", () => {
   it("lets a locked coach inspect every positional room while preserving the submitted roster", () => {
     render(<CoachDesk {...inputs} onSave={vi.fn()} locked />);
     fireEvent.click(screen.getByRole("button", { name: "Locker room" }));
-    fireEvent.change(screen.getByLabelText("Position room"), { target: { value: "WR" } });
-    expect(screen.getByLabelText("Player name")).toHaveValue(inputs.roster.find((p) => p.position === "WR")?.name);
-    expect(screen.getByLabelText("Player name")).toBeDisabled();
+    const receiver = inputs.roster.find((p) => p.position === "WR")!;
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search roster" }), { target: { value: "WR" } });
+    fireEvent.click(screen.getByRole("button", { name: `Open ${receiver.name}, WR, number ${receiver.number}` }));
+    expect(screen.getByRole("dialog", { name: receiver.name })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Edit player" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Set lineup" })).not.toBeInTheDocument();
   });
   it("keeps a stale editor from saving over a second device until the coach chooses a resolution", () => {
     const save = vi.fn(async () => {});
@@ -130,13 +133,17 @@ describe("franchise drafts between matchups", () => {
     fireEvent.click(screen.getByRole("button", { name: "Playbook" }));
     fireEvent.change(screen.getByLabelText("Play name"), { target: { value: "Traveling call" } });
     fireEvent.click(screen.getByRole("button", { name: "Locker room" }));
+    const starter = inputs.roster[0];
+    fireEvent.click(screen.getByRole("button", {name: `Open ${starter.name}, QB, number ${starter.number}`}));
+    fireEvent.click(screen.getByRole("button", {name: "Edit player"}));
     fireEvent.change(screen.getByLabelText("Player name"), { target: { value: "Traveling starter" } });
+    fireEvent.click(screen.getByRole("button", {name: "Apply changes"}));
     first.rerender(<CoachDesk {...props} key={week(2)} draftKey={week(2)} revision="4/0/2" />);
     expect(screen.getByLabelText(/Tempo/)).toHaveValue("50");
     fireEvent.click(screen.getByRole("button", { name: "Playbook" }));
     expect(screen.getByLabelText("Play name")).toHaveValue("Traveling call");
     fireEvent.click(screen.getByRole("button", { name: "Locker room" }));
-    expect(screen.getByLabelText("Player name")).toHaveValue("Traveling starter");
+    expect(screen.getByRole("button", { name: /^Open Traveling starter, QB/ })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Save now" }));
     await waitFor(() => expect(save).toHaveBeenCalledOnce());
     const [patch, token] = save.mock.calls[0] as unknown as [Record<string, unknown>, string];
@@ -171,7 +178,7 @@ describe("franchise drafts between matchups", () => {
     fireEvent.click(screen.getByRole("button", { name: "Load latest revision" }));
     expect(screen.getByLabelText("Play name")).toHaveValue("Quick outs");
     fireEvent.click(screen.getByRole("button", { name: "Locker room" }));
-    expect(screen.getByLabelText("Player name")).toHaveValue("Keep this player");
+    expect(screen.getByRole("button", { name: /^Open Keep this player, QB/ })).toBeVisible();
     expect(sessionStorage.getItem("csf.draft." + week(1))).toBeNull();
   });
   it("preserves team changes while a sheet is locked and recognizes an acknowledgement after remount", async () => {

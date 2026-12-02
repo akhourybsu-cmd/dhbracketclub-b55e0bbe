@@ -1,9 +1,13 @@
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Check, ClipboardList, Dices, Search, Shirt, UserPlus } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
+  cleanPlayerName,
   generatePlayerPreview,
+  hasPlayerName,
   positionNames,
+  rosterCoverage,
+  rosterNameConflicts,
   rosterPositions,
   scoutVacancies,
 } from "@/lib/callSheet/recruitment";
@@ -11,7 +15,6 @@ import {
   archetypeRatings,
   archetypes,
   positionCounts,
-  positionMinimums,
   ratingCost,
   ratingKeys,
   rolesFor,
@@ -79,9 +82,11 @@ function PlayerForm({
     (key) => Number.isInteger(ratings[key]) && ratings[key] >= 45 && ratings[key] <= 95,
   );
   const legalNumber = /^\d{1,2}$/.test(jersey) && !roster.some((p) => p.number === Number(jersey));
-  const cleanName = name.trim();
-  const legal =
-    cleanName.length > 0 && cleanName.length <= 48 && legalNumber && inRange && cost <= budget && !locked;
+  const cleanName = cleanPlayerName(name);
+  const duplicateName = !!cleanName && hasPlayerName(roster, cleanName);
+  const nameMessage = useId();
+  const validName = cleanName.length > 0 && cleanName.length <= 48 && !duplicateName;
+  const legal = validName && legalNumber && inRange && cost <= budget && !locked;
   function submit(event: FormEvent) {
     event.preventDefault();
     if (legal)
@@ -104,6 +109,8 @@ function PlayerForm({
             required
             maxLength={48}
             autoComplete="off"
+            aria-invalid={duplicateName}
+            aria-describedby={duplicateName ? nameMessage : undefined}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
@@ -120,6 +127,7 @@ function PlayerForm({
           />
         </label>
       </div>
+      {duplicateName && <p id={nameMessage} role="status">{cleanName} is already on your roster.</p>}
       {!legalNumber && <p role="status">Choose an unused jersey number from 0 to 99.</p>}
       <label>
         Assignment
@@ -231,6 +239,7 @@ export function RosterRecruitment({ teamId, roster, savedRoster, seasonStarted, 
   const [name, setName] = useState("");
   const [generated, setGenerated] = useState<Player | null>(null);
   const [signing, setSigning] = useState<Player[]>([]);
+  const [signingError, setSigningError] = useState("");
   const submitted = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const receipt = useRef<HTMLParagraphElement>(null);
@@ -250,6 +259,7 @@ export function RosterRecruitment({ teamId, roster, savedRoster, seasonStarted, 
   function open(which: Mode, button: HTMLButtonElement) {
     trigger.current = button;
     submitted.current = false;
+    setSigningError("");
     setDepartingRoster(null);
     if (which === "create") setName("");
     if (which === "generate") {
@@ -263,9 +273,15 @@ export function RosterRecruitment({ teamId, roster, savedRoster, seasonStarted, 
   }
   function sign(players: Player[]) {
     if (locked || submitted.current || !players.length) return;
+    const next = [...roster, ...players];
+    const [conflict] = rosterNameConflicts(next, roster);
+    if (conflict) {
+      setSigningError(conflict);
+      return;
+    }
     submitted.current = true;
     setDepartingRoster(roster);
-    onChange([...roster, ...players]);
+    onChange(next);
     setSigning(players);
     setOpen(false);
   }
@@ -293,7 +309,9 @@ export function RosterRecruitment({ teamId, roster, savedRoster, seasonStarted, 
           {added && <b key={signing[0].id}>{single ? single.number : <Check size={15} />}</b>}
         </span>
         <div>
-          <h3 className={added ? "sr-only" : undefined}>Build your roster</h3>
+          <h3 className={added ? "sr-only" : undefined}>
+            {roster.length === 53 ? "Game-day roster" : "Build your roster"}
+          </h3>
           <p
             ref={receipt}
             tabIndex={-1}
@@ -342,17 +360,13 @@ export function RosterRecruitment({ teamId, roster, savedRoster, seasonStarted, 
             </tr>
           </thead>
           <tbody>
-            {rosterPositions.map((v) => (
-              <tr key={v}>
+            {rosterCoverage(roster).map((room) => (
+              <tr key={room.position}>
                 <th scope="row">
-                  {v} <span>{positionNames[v]}</span>
+                  {room.position} <span>{positionNames[room.position]}</span>
                 </th>
-                <td>
-                  {roster.filter((p) => p.position === v).length} / {positionCounts[v]}
-                </td>
-                <td>
-                  {active.filter((p) => p.position === v).length} / {positionMinimums[v]}
-                </td>
+                <td>{room.signed} / {room.capacity}</td>
+                <td>{room.dressed} / {room.minimum}</td>
               </tr>
             ))}
           </tbody>
@@ -390,6 +404,7 @@ export function RosterRecruitment({ teamId, roster, savedRoster, seasonStarted, 
                     : "Choose a position, name your player, and set their strengths."}
             </DialogDescription>
           </DialogHeader>
+          {signingError && <p role="alert">{signingError}</p>}
           {mode === "review" ? (
             <>
               <div className="cs-recruit-class cs-recruit-page">

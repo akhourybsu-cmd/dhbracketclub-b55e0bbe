@@ -1,0 +1,155 @@
+.cs-call-picker {
+  min-width: 0;
+  container-type: inline-size;
+}
+.cs-call-categories {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.cs-desk .cs-call-categories > button {
+  --call-tab: #29543c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(3px, 1vw, 7px);
+  min-width: 0;
+  min-height: 44px;
+  white-space: nowrap;
+  padding: 5px 3px;
+  background: var(--cs-tint);
+  color: var(--cs-ink);
+  border: 1px solid var(--cs-line);
+  border-top: 3px solid var(--call-tab);
+  border-radius: 7px 7px 4px 4px;
+  transition-property: transform;
+}
+@container (max-width: 315px) {
+  .cs-call-categories > button svg { display: none; }
+}
+.cs-call-categories > button[data-kind="pass"] { --call-tab: #324e6e; }
+.cs-call-categories > button[data-kind="coverage"] { --call-tab: #733d2b; }
+.cs-desk .cs-call-categories > button[aria-pressed="true"] {
+  background: var(--call-tab);
+  color: #fff9e7;
+  border-color: var(--call-tab);
+}
+.cs-call-categories button span,
+.cs-call-install .cs-call-tally {
+  padding: 3px 4px;
+  border-radius: 3px;
+  background: var(--cs-paper);
+  color: var(--cs-muted);
+  font: 650 .66rem/1 ui-monospace, monospace;
+}
+.cs-call-categories button[aria-pressed="true"] span,
+.cs-call-install .cs-call-tally {
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+}
+.cs-call-picker .cs-play-index {
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  margin-bottom: 8px;
+}
+.cs-call-picker .cs-index-trigger {
+  gap: 7px;
+  padding: 6px;
+  border-color: #3f5549;
+  background: #203b30;
+  color: #fff8e4;
+}
+.cs-call-picker .cs-index-trigger .cs-call-mark {
+  flex: none;
+  width: clamp(42px, 12vw, 70px);
+  color: #ffda8c;
+  border: 1px solid #738678;
+  background-color: #182f25;
+  background-image: repeating-linear-gradient(0deg, transparent 0 10px, #c3dbc31c 10px 11px);
+}
+.cs-call-picker .cs-index-trigger small,
+.cs-call-picker .cs-index-trigger .cs-page-count {
+  color: #d0dcca;
+}
+.cs-call-picker .cs-index-trigger .cs-page-count {
+  align-self: center;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.cs-library-results .cs-library-card[aria-pressed="true"] {
+  background: var(--cs-tint);
+  color: var(--cs-ink);
+  border-color: var(--cs-ink);
+}
+.cs-weekly-calls {
+  padding: clamp(8px, 1.6vw, 16px);
+  margin-bottom: 14px;
+  border: 1px solid var(--cs-line);
+  border-radius: 11px;
+  background: var(--cs-tint);
+}
+.cs-weekly-calls h3 {
+  margin: 0 0 9px;
+}
+.cs-call-install {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cs-call-install > button,
+.cs-call-install summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.cs-call-install > details {
+  flex: 1 1 125px;
+  min-width: 0;
+}
+.cs-call-install summary {
+  display: list-item;
+  align-content: center;
+  padding: 8px;
+  color: var(--cs-ink);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.cs-desk .cs-call-install fieldset {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.cs-call-install .cs-field {
+  margin: 0;
+  flex: 1 1 150px;
+}
+.cs-call-install fieldset button { min-height: 44px; }
+.cs-weekly-sheet .cs-wristband {
+  margin: 6px 0 10px;
+}
+.cs-weekly-sheet .cs-wristband .cs-call-mark {
+  border: 1px solid #587665;
+}
+@media (min-width: 760px) {
+  .cs-weekly-calls:has(.cs-call-picker) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+    align-items: center;
+    column-gap: clamp(14px, 2.5vw, 28px);
+  }
+  .cs-weekly-calls h3 { grid-column: 1 / -1; }
+  .cs-call-install { flex-direction: column; }
+  .cs-call-install > details { flex-basis: auto; width: 100%; }
+}
+@media (max-width: 380px) {
+  .cs-call-categories > button svg { width: 13px; }
+  .cs-call-categories button span { font-size: .62rem; }
+  .cs-weekly-calls { padding: 7px; }
+  .cs-call-picker .cs-index-trigger .cs-page-count { align-self: start; }
+}

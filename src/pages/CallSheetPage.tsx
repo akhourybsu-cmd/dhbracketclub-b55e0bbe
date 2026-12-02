@@ -606,6 +606,8 @@ function SessionDesk({
                 franchiseDraftKey={franchiseDraftKey}
                 canPlan={!!mine && !locked}
                 condition={state.condition}
+                profileLocks={state.roster?.profileLocks}
+                franchise={homeTeam}
                 teamId={myTeamId!}
                 {...{ book, plan, roster }}
                 section={section}

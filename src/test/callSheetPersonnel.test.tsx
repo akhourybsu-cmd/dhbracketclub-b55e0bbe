@@ -99,4 +99,12 @@ describe("football operations", () => {
     expect(screen.getByRole("button", { name: "Publish to club" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Import private copy" })).toBeDisabled();
   });
+  it("only allows a namesake waiver claim when the conflicting player would be released", async () => {
+    mount({ roster: roster.map((p, i) => i === 0 ? { ...p, name: "CAL   MERCER" } : p) });
+    fireEvent.click(screen.getByRole("button", { name: "Waivers" }));
+    expect(await screen.findByRole("button", { name: "Claim player" })).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("Cal Mercer");
+    fireEvent.change(screen.getByLabelText("Player to release on a successful claim"), { target: { value: roster[0].id } });
+    expect(screen.getByRole("button", { name: "Claim player" })).toBeEnabled();
+  });
 });

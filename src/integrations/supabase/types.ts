@@ -2014,6 +2014,40 @@ export type Database = {
           },
         ]
       }
+      csf_player_appearances: {
+        Row: {
+          athlete_id: string
+          first_fixture_id: string
+          team_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_id: string
+          first_fixture_id: string
+          team_id: string
+        }
+        Update: {
+          athlete_id?: string
+          first_fixture_id?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "csf_player_appearances_first_fixture_id_fkey"
+            columns: ["first_fixture_id"]
+            isOneToOne: false
+            referencedRelation: "csf_fixtures"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "csf_player_appearances_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "csf_franchises"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       csf_reports: {
         Row: {
           data: NonNullable<Json>
@@ -16849,6 +16883,12 @@ export type Database = {
         Args: { p_code?: string; p_fixture_id: string; p_token: string }
         Returns: undefined
       }
+      csf_roster_credited_ids: {
+        Args: { p_players: Json; p_side: Json; p_team: string }
+        Returns: string[]
+      }
+      csf_roster_name_key: { Args: { p_name: string }; Returns: string }
+      csf_roster_profile_locks: { Args: { p_team: string }; Returns: Json }
       csf_schedule: {
         Args: { p_season: string }
         Returns: {
@@ -16882,6 +16922,10 @@ export type Database = {
       csf_valid_play: { Args: { p: Json }; Returns: boolean }
       csf_valid_roster: {
         Args: { founding: boolean; j: Json; previous: Json; team: string }
+        Returns: boolean
+      }
+      csf_waiver_name_conflict: {
+        Args: { p_name: string; p_roster: Json; p_slot: string }
         Returns: boolean
       }
       csf_wake_worker: { Args: Record<PropertyKey, never>; Returns: undefined }

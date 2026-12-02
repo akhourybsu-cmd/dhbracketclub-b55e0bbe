@@ -1,4 +1,6 @@
 import type { CoachPatch } from "./CoachDesk";
+import type { RosterProfileLocks } from "@/lib/callSheet/api";
+import type { Player } from "../../../supabase/functions/_shared/call-sheet/book";
 
 type Field = keyof CoachPatch;
 type Revision = string | number;
@@ -125,6 +127,30 @@ function sameJson(a: unknown, b: unknown): boolean {
     keys.length === Object.keys(right).length &&
     keys.every((k) => Object.prototype.hasOwnProperty.call(right, k) && sameJson(left[k], right[k]))
   );
+}
+
+/** A local edit can outlive the game in which the athlete earned their first snap. */
+export function restorePlayedProfiles(draft: DeskDraft, saved: Player[], locks?: RosterProfileLocks): DeskDraft {
+  const proposed = draft.patch.roster;
+  if (!proposed || !locks) return draft;
+  const recorded = new Map(saved.filter((p) => locks[p.id] === "played").map((p) => [p.id, p]));
+  if (!recorded.size) return draft;
+  let changed = false;
+  const roster = proposed.map((p) => {
+    const athlete = recorded.get(p.id);
+    if (!athlete) return p;
+    recorded.delete(p.id);
+    const current = athlete.athleteId === p.athleteId
+      ? { ...athlete, active: p.active, depth: p.depth, role: p.role }
+      : athlete;
+    if (sameJson(current, p)) return p;
+    changed = true;
+    return current;
+  });
+  if (!changed && !recorded.size) return draft;
+  roster.push(...recorded.values());
+  if (sameJson(roster, saved)) return releaseDeskFields(draft, { roster: proposed });
+  return { ...draft, patch: { ...draft.patch, roster } };
 }
 /** A save acknowledged after unmount may already be present under a newer server revision. */
 export function acknowledgedFields(draft: DeskDraft, server: CoachPatch, revision?: Revision): CoachPatch {
