@@ -17,5 +17,5 @@ for (const row of rows)
     );
   }
 console.log(
-  "\nThe protection comparison keeps the back in and uses the same downfield progression. Quick outs change route timing and available depth. The spy replaces the Will linebacker’s hook responsibility. An earlier throw into that space can beat the rush. Back targets count throws to the feature back, and underneath completions travel fewer than eight air yards. The reference offense starts with balanced founding personnel. These controlled installation reps complement the full-game distribution.\n\nReproduce with `node --import tsx scripts/agency-call-sheet.mts`.",
+  "\nThe protection comparison keeps the back in and uses the same downfield progression. Quick outs change route timing and available depth. The spy replaces the Will linebacker’s hook responsibility. An earlier throw into that space can beat the rush. Back targets count throws to a running back on the field, and underneath completions travel fewer than eight air yards. The reference offense starts with balanced founding personnel. These controlled installation reps complement the full-game distribution.\n\nReproduce with `node --import tsx scripts/agency-call-sheet.mts`.",
 );

@@ -1,6 +1,6 @@
 {
-  "rulesVersion": 2,
-  "sourceDigest": "c03b5a1e2774902c4edaa4194163c52dd8009f4c6f0eeff59e69e6cbfaa0530a",
+  "rulesVersion": 3,
+  "sourceDigest": "f0fac888f1ac499a5a93d12e2d53ba0c9051a8f3464ac26850a06e4f57b24da5",
   "seedNamespace": "csf-release-holdout-v1",
   "officialGames": 10000,
   "additionalStrengthTrialGames": 3584,
@@ -11,7 +11,7 @@
     "platform": "linux-x64",
     "processor": "AMD EPYC 9V74 80-Core Processor",
     "coresUsed": 1,
-    "wallSeconds": 115.594
+    "wallSeconds": 75.1743
   },
   "design": {
     "standard": "Default plans, equal founding starters, zero wind, regular season",
@@ -42,411 +42,411 @@
     "standard": {
       "games": 4000,
       "teamsPlayed": 8000,
-      "checkedPlayerCredits": 37020861,
+      "checkedPlayerCredits": 37109588,
       "distribution": {
         "teamPoints": {
-          "mean": 21.6734,
-          "p05": 7,
+          "mean": 21.9399,
+          "p05": 9,
           "p50": 21,
-          "p95": 36,
+          "p95": 35,
           "min": 0,
-          "max": 52
+          "max": 57
         },
         "offensiveSnaps": {
-          "mean": 59.0915,
+          "mean": 59.1996,
           "p05": 47,
           "p50": 59,
           "p95": 71,
-          "min": 33,
+          "min": 35,
           "max": 91
         },
         "meaningfulPossessions": {
-          "mean": 10.542,
+          "mean": 10.5351,
           "p05": 8,
           "p50": 10,
           "p95": 13,
           "min": 6,
-          "max": 17
+          "max": 18
         },
         "netYardsPerPlay": {
-          "mean": 5.6299,
-          "p05": 4.1148,
-          "p50": 5.6129,
-          "p95": 7.1842,
-          "min": 1.6591,
-          "max": 9.4681
+          "mean": 5.6554,
+          "p05": 4.1132,
+          "p50": 5.6379,
+          "p95": 7.2632,
+          "min": 1.7872,
+          "max": 9.3415
         }
       },
       "standardBands": {
         "teamPoints": {
           "low": 18,
           "high": 29,
-          "mean": 21.6734,
+          "mean": 21.9399,
           "inBand": true
         },
         "offensiveSnaps": {
           "low": 55,
           "high": 75,
-          "mean": 59.0915,
+          "mean": 59.1996,
           "inBand": true
         },
         "meaningfulPossessions": {
           "low": 9,
           "high": 14,
-          "mean": 10.542,
+          "mean": 10.5351,
           "inBand": true
         },
         "netYardsPerPlay": {
           "low": 4.5,
           "high": 6.8,
-          "mean": 5.6299,
+          "mean": 5.6554,
           "inBand": true
         }
       },
       "tails": {
         "oneScore": {
-          "games": 2358,
-          "rate": 0.5895
+          "games": 2341,
+          "rate": 0.5853
         },
         "blowout": {
-          "games": 307,
-          "rate": 0.0768
+          "games": 288,
+          "rate": 0.072
         },
         "zeroTurnoverGames": {
-          "games": 569,
-          "rate": 0.1422
+          "games": 571,
+          "rate": 0.1427
         },
         "shutoutGames": {
-          "games": 41,
-          "rate": 0.0103
+          "games": 30,
+          "rate": 0.0075
         },
         "tied": {
-          "games": 19,
-          "rate": 0.0048
+          "games": 34,
+          "rate": 0.0085
         },
         "overtime": {
-          "games": 229,
-          "rate": 0.0573
+          "games": 242,
+          "rate": 0.0605
         },
         "marginAtLeast28": {
-          "games": 70,
-          "rate": 0.0175
+          "games": 67,
+          "rate": 0.0168
         }
       },
       "compatibleReferenceMetrics": {
-        "pointsPerTeamGame": 21.6734,
-        "offensivePlaysPerTeamGame": 59.0915,
-        "netYardsPerOffensivePlay": 5.6389,
-        "completionPerAttempt": 0.6466,
-        "sackPerAttemptOrSack": 0.071,
-        "carriesPerOffensivePlay": 0.4535,
-        "shutoutTeamRate": 0.0051,
-        "oneScoreGameRate": 0.5895,
-        "marginAtLeast28Rate": 0.0175
+        "pointsPerTeamGame": 21.9399,
+        "offensivePlaysPerTeamGame": 59.1996,
+        "netYardsPerOffensivePlay": 5.6638,
+        "completionPerAttempt": 0.6479,
+        "sackPerAttemptOrSack": 0.0712,
+        "carriesPerOffensivePlay": 0.4523,
+        "shutoutTeamRate": 0.0038,
+        "oneScoreGameRate": 0.5853,
+        "marginAtLeast28Rate": 0.0168
       },
       "tracking": {
         "runShare": {
-          "numerator": 214399,
-          "denominator": 472732,
-          "rate": 0.4535
+          "numerator": 214186,
+          "denominator": 473597,
+          "rate": 0.4523
         },
         "yardsPerCarry": {
-          "numerator": 876236,
-          "denominator": 214399,
-          "rate": 4.0869
+          "numerator": 881551,
+          "denominator": 214186,
+          "rate": 4.1158
         },
         "dropbackShare": {
-          "numerator": 270118,
-          "denominator": 472732,
-          "rate": 0.5714
+          "numerator": 271429,
+          "denominator": 473597,
+          "rate": 0.5731
         },
         "sackRate": {
-          "numerator": 18332,
-          "denominator": 270118,
-          "rate": 0.0679
+          "numerator": 18466,
+          "denominator": 271429,
+          "rate": 0.068
         },
         "pressureRate": {
-          "numerator": 113368,
-          "denominator": 270118,
-          "rate": 0.4197
+          "numerator": 113903,
+          "denominator": 271429,
+          "rate": 0.4196
         },
         "explosives": {
-          "numerator": 31899,
-          "denominator": 472732,
-          "rate": 0.0675
+          "numerator": 32120,
+          "denominator": 473597,
+          "rate": 0.0678
         },
         "completion": {
-          "numerator": 155192,
-          "denominator": 240001,
-          "rate": 0.6466
+          "numerator": 156105,
+          "denominator": 240945,
+          "rate": 0.6479
         },
         "completionByDepth": {
           "Short": {
-            "numerator": 98155,
-            "denominator": 131451,
-            "rate": 0.7467
+            "numerator": 98670,
+            "denominator": 131706,
+            "rate": 0.7492
           },
           "Intermediate": {
-            "numerator": 41854,
-            "denominator": 69006,
-            "rate": 0.6065
+            "numerator": 42035,
+            "denominator": 69195,
+            "rate": 0.6075
           },
           "Deep": {
-            "numerator": 15183,
-            "denominator": 32458,
-            "rate": 0.4678
+            "numerator": 15400,
+            "denominator": 32985,
+            "rate": 0.4669
           }
         },
         "redZoneTDRate": {
-          "numerator": 19920,
-          "denominator": 28305,
-          "rate": 0.7038
+          "numerator": 20273,
+          "denominator": 28520,
+          "rate": 0.7108
         },
         "fieldGoalRate": {
-          "numerator": 10633,
-          "denominator": 12111,
-          "rate": 0.878
+          "numerator": 10596,
+          "denominator": 12130,
+          "rate": 0.8735
         },
         "thirdDownRate": {
-          "numerator": 41505,
-          "denominator": 97017,
-          "rate": 0.4278
+          "numerator": 42015,
+          "denominator": 97135,
+          "rate": 0.4325
         },
         "fourthDownRate": {
-          "numerator": 3281,
-          "denominator": 5605,
-          "rate": 0.5854
+          "numerator": 3317,
+          "denominator": 5698,
+          "rate": 0.5821
         },
         "perTeamGame": {
-          "penalties": 4.848,
-          "punts": 4.3439,
-          "takeaways": 0.9853,
-          "injuryEvaluations": 0.5389
+          "penalties": 4.6644,
+          "punts": 4.2968,
+          "takeaways": 0.9806,
+          "injuryEvaluations": 0.5399
         }
       }
     },
     "mirrorSchemes": {
       "games": 2000,
       "teamsPlayed": 4000,
-      "checkedPlayerCredits": 18573408,
+      "checkedPlayerCredits": 18622159,
       "distribution": {
         "teamPoints": {
-          "mean": 21.0083,
+          "mean": 21.2545,
           "p05": 7,
           "p50": 21,
-          "p95": 36,
+          "p95": 37,
           "min": 0,
-          "max": 59
+          "max": 62
         },
         "offensiveSnaps": {
-          "mean": 59.3503,
+          "mean": 59.4733,
           "p05": 46,
           "p50": 59,
-          "p95": 72,
-          "min": 33,
-          "max": 94
+          "p95": 73,
+          "min": 32,
+          "max": 90
         },
         "meaningfulPossessions": {
-          "mean": 10.6595,
+          "mean": 10.6895,
           "p05": 8,
           "p50": 11,
-          "p95": 13,
-          "min": 6,
+          "p95": 14,
+          "min": 7,
           "max": 17
         },
         "netYardsPerPlay": {
-          "mean": 5.4824,
-          "p05": 3.9091,
-          "p50": 5.45,
-          "p95": 7.1667,
-          "min": 2.4727,
-          "max": 10.0556
+          "mean": 5.5038,
+          "p05": 3.8723,
+          "p50": 5.4773,
+          "p95": 7.1724,
+          "min": 1.9583,
+          "max": 9.5
         }
       },
       "tails": {
         "oneScore": {
-          "games": 1153,
-          "rate": 0.5765
+          "games": 1130,
+          "rate": 0.565
         },
         "blowout": {
-          "games": 142,
-          "rate": 0.071
+          "games": 162,
+          "rate": 0.081
         },
         "zeroTurnoverGames": {
-          "games": 311,
-          "rate": 0.1555
+          "games": 279,
+          "rate": 0.1395
         },
         "shutoutGames": {
-          "games": 29,
-          "rate": 0.0145
+          "games": 32,
+          "rate": 0.016
         },
         "tied": {
-          "games": 17,
-          "rate": 0.0085
+          "games": 15,
+          "rate": 0.0075
         },
         "overtime": {
-          "games": 121,
-          "rate": 0.0605
+          "games": 131,
+          "rate": 0.0655
         },
         "marginAtLeast28": {
-          "games": 28,
-          "rate": 0.014
+          "games": 31,
+          "rate": 0.0155
         }
       },
       "compatibleReferenceMetrics": {
-        "pointsPerTeamGame": 21.0083,
-        "offensivePlaysPerTeamGame": 59.3503,
-        "netYardsPerOffensivePlay": 5.5043,
-        "completionPerAttempt": 0.634,
-        "sackPerAttemptOrSack": 0.075,
-        "carriesPerOffensivePlay": 0.453,
-        "shutoutTeamRate": 0.0073,
-        "oneScoreGameRate": 0.5765,
-        "marginAtLeast28Rate": 0.014
+        "pointsPerTeamGame": 21.2545,
+        "offensivePlaysPerTeamGame": 59.4733,
+        "netYardsPerOffensivePlay": 5.5295,
+        "completionPerAttempt": 0.6329,
+        "sackPerAttemptOrSack": 0.0741,
+        "carriesPerOffensivePlay": 0.452,
+        "shutoutTeamRate": 0.008,
+        "oneScoreGameRate": 0.565,
+        "marginAtLeast28Rate": 0.0155
       },
       "tracking": {
         "runShare": {
-          "numerator": 107554,
-          "denominator": 237401,
-          "rate": 0.453
+          "numerator": 107525,
+          "denominator": 237893,
+          "rate": 0.452
         },
         "yardsPerCarry": {
-          "numerator": 441991,
-          "denominator": 107554,
-          "rate": 4.1095
+          "numerator": 446164,
+          "denominator": 107525,
+          "rate": 4.1494
         },
         "dropbackShare": {
-          "numerator": 135965,
-          "denominator": 237401,
-          "rate": 0.5727
+          "numerator": 136607,
+          "denominator": 237893,
+          "rate": 0.5742
         },
         "sackRate": {
-          "numerator": 9734,
-          "denominator": 135965,
-          "rate": 0.0716
+          "numerator": 9665,
+          "denominator": 136607,
+          "rate": 0.0708
         },
         "pressureRate": {
-          "numerator": 58750,
-          "denominator": 135965,
-          "rate": 0.4321
+          "numerator": 59396,
+          "denominator": 136607,
+          "rate": 0.4348
         },
         "explosives": {
-          "numerator": 15157,
-          "denominator": 237401,
-          "rate": 0.0638
+          "numerator": 15374,
+          "denominator": 237893,
+          "rate": 0.0646
         },
         "completion": {
-          "numerator": 76150,
-          "denominator": 120113,
-          "rate": 0.634
+          "numerator": 76389,
+          "denominator": 120703,
+          "rate": 0.6329
         },
         "completionByDepth": {
           "Short": {
-            "numerator": 48621,
-            "denominator": 65909,
-            "rate": 0.7377
+            "numerator": 48590,
+            "denominator": 65794,
+            "rate": 0.7385
           },
           "Intermediate": {
-            "numerator": 20588,
-            "denominator": 34767,
-            "rate": 0.5922
+            "numerator": 20627,
+            "denominator": 34923,
+            "rate": 0.5906
           },
           "Deep": {
-            "numerator": 6941,
-            "denominator": 15908,
-            "rate": 0.4363
+            "numerator": 7172,
+            "denominator": 16415,
+            "rate": 0.4369
           }
         },
         "redZoneTDRate": {
-          "numerator": 9593,
-          "denominator": 13646,
-          "rate": 0.703
+          "numerator": 9800,
+          "denominator": 13903,
+          "rate": 0.7049
         },
         "fieldGoalRate": {
-          "numerator": 5248,
-          "denominator": 5982,
-          "rate": 0.8773
+          "numerator": 5088,
+          "denominator": 5822,
+          "rate": 0.8739
         },
         "thirdDownRate": {
-          "numerator": 20665,
-          "denominator": 49375,
-          "rate": 0.4185
+          "numerator": 20674,
+          "denominator": 49299,
+          "rate": 0.4194
         },
         "fourthDownRate": {
-          "numerator": 1692,
-          "denominator": 2903,
-          "rate": 0.5828
+          "numerator": 1731,
+          "denominator": 2982,
+          "rate": 0.5805
         },
         "perTeamGame": {
-          "penalties": 4.9533,
-          "punts": 4.552,
-          "takeaways": 0.9885,
-          "injuryEvaluations": 0.565
+          "penalties": 4.6185,
+          "punts": 4.5713,
+          "takeaways": 0.9683,
+          "injuryEvaluations": 0.529
         }
       }
     },
     "contrastingSchemes": {
       "games": 2000,
       "teamsPlayed": 4000,
-      "checkedPlayerCredits": 18147247,
+      "checkedPlayerCredits": 18116629,
       "distribution": {
         "teamPoints": {
-          "mean": 20.0118,
+          "mean": 20.0018,
           "p05": 7,
           "p50": 20,
           "p95": 34,
           "min": 0,
-          "max": 52
+          "max": 51
         },
         "offensiveSnaps": {
-          "mean": 58.6095,
+          "mean": 58.524,
           "p05": 47,
           "p50": 59,
-          "p95": 71,
-          "min": 34,
-          "max": 87
+          "p95": 70,
+          "min": 36,
+          "max": 91
         },
         "meaningfulPossessions": {
-          "mean": 10.54,
+          "mean": 10.485,
           "p05": 8,
           "p50": 10,
           "p95": 13,
-          "min": 6,
-          "max": 17
+          "min": 5,
+          "max": 18
         },
         "netYardsPerPlay": {
-          "mean": 5.3669,
-          "p05": 3.8235,
-          "p50": 5.3396,
-          "p95": 6.9844,
-          "min": 1.725,
-          "max": 9.16
+          "mean": 5.3769,
+          "p05": 3.766,
+          "p50": 5.3667,
+          "p95": 7.0167,
+          "min": 1.9722,
+          "max": 9
         }
       },
       "tails": {
         "oneScore": {
-          "games": 1173,
-          "rate": 0.5865
+          "games": 1099,
+          "rate": 0.5495
         },
         "blowout": {
-          "games": 160,
-          "rate": 0.08
+          "games": 162,
+          "rate": 0.081
         },
         "zeroTurnoverGames": {
-          "games": 328,
-          "rate": 0.164
+          "games": 343,
+          "rate": 0.1715
         },
         "shutoutGames": {
-          "games": 30,
-          "rate": 0.015
+          "games": 35,
+          "rate": 0.0175
         },
         "tied": {
-          "games": 17,
-          "rate": 0.0085
+          "games": 21,
+          "rate": 0.0105
         },
         "overtime": {
-          "games": 129,
-          "rate": 0.0645
+          "games": 106,
+          "rate": 0.053
         },
         "marginAtLeast28": {
           "games": 46,
@@ -454,258 +454,258 @@
         }
       },
       "compatibleReferenceMetrics": {
-        "pointsPerTeamGame": 20.0118,
-        "offensivePlaysPerTeamGame": 58.6095,
-        "netYardsPerOffensivePlay": 5.3752,
-        "completionPerAttempt": 0.6297,
-        "sackPerAttemptOrSack": 0.0746,
-        "carriesPerOffensivePlay": 0.4909,
-        "shutoutTeamRate": 0.0075,
-        "oneScoreGameRate": 0.5865,
+        "pointsPerTeamGame": 20.0018,
+        "offensivePlaysPerTeamGame": 58.524,
+        "netYardsPerOffensivePlay": 5.3877,
+        "completionPerAttempt": 0.6311,
+        "sackPerAttemptOrSack": 0.0751,
+        "carriesPerOffensivePlay": 0.4898,
+        "shutoutTeamRate": 0.0088,
+        "oneScoreGameRate": 0.5495,
         "marginAtLeast28Rate": 0.023
       },
       "tracking": {
         "runShare": {
-          "numerator": 115076,
-          "denominator": 234438,
-          "rate": 0.4909
+          "numerator": 114666,
+          "denominator": 234096,
+          "rate": 0.4898
         },
         "yardsPerCarry": {
-          "numerator": 470865,
-          "denominator": 115076,
-          "rate": 4.0918
+          "numerator": 470455,
+          "denominator": 114666,
+          "rate": 4.1028
         },
         "dropbackShare": {
-          "numerator": 125169,
-          "denominator": 234438,
-          "rate": 0.5339
+          "numerator": 125210,
+          "denominator": 234096,
+          "rate": 0.5349
         },
         "sackRate": {
-          "numerator": 8900,
-          "denominator": 125169,
-          "rate": 0.0711
+          "numerator": 8970,
+          "denominator": 125210,
+          "rate": 0.0716
         },
         "pressureRate": {
-          "numerator": 54917,
-          "denominator": 125169,
-          "rate": 0.4387
+          "numerator": 54747,
+          "denominator": 125210,
+          "rate": 0.4372
         },
         "explosives": {
-          "numerator": 14263,
-          "denominator": 234438,
-          "rate": 0.0608
+          "numerator": 14185,
+          "denominator": 234096,
+          "rate": 0.0606
         },
         "completion": {
-          "numerator": 69557,
-          "denominator": 110462,
-          "rate": 0.6297
+          "numerator": 69710,
+          "denominator": 110460,
+          "rate": 0.6311
         },
         "completionByDepth": {
           "Short": {
-            "numerator": 44306,
-            "denominator": 60212,
-            "rate": 0.7358
+            "numerator": 44183,
+            "denominator": 59877,
+            "rate": 0.7379
           },
           "Intermediate": {
-            "numerator": 18829,
-            "denominator": 31891,
-            "rate": 0.5904
+            "numerator": 19038,
+            "denominator": 32283,
+            "rate": 0.5897
           },
           "Deep": {
-            "numerator": 6422,
-            "denominator": 14933,
-            "rate": 0.4301
+            "numerator": 6489,
+            "denominator": 14954,
+            "rate": 0.4339
           }
         },
         "redZoneTDRate": {
-          "numerator": 9029,
-          "denominator": 13075,
-          "rate": 0.6906
+          "numerator": 9090,
+          "denominator": 13184,
+          "rate": 0.6895
         },
         "fieldGoalRate": {
-          "numerator": 5195,
-          "denominator": 5918,
-          "rate": 0.8778
+          "numerator": 5104,
+          "denominator": 5789,
+          "rate": 0.8817
         },
         "thirdDownRate": {
-          "numerator": 20656,
-          "denominator": 49592,
-          "rate": 0.4165
+          "numerator": 20817,
+          "denominator": 49567,
+          "rate": 0.42
         },
         "fourthDownRate": {
-          "numerator": 1691,
-          "denominator": 2957,
-          "rate": 0.5719
+          "numerator": 1689,
+          "denominator": 2938,
+          "rate": 0.5749
         },
         "perTeamGame": {
-          "penalties": 4.902,
-          "punts": 4.6325,
-          "takeaways": 0.9343,
-          "injuryEvaluations": 0.5317
+          "penalties": 4.5558,
+          "punts": 4.6085,
+          "takeaways": 0.9238,
+          "injuryEvaluations": 0.5138
         }
       }
     },
     "talentGap": {
       "games": 2000,
       "teamsPlayed": 4000,
-      "checkedPlayerCredits": 18441319,
+      "checkedPlayerCredits": 18474796,
       "distribution": {
         "teamPoints": {
-          "mean": 20.9405,
+          "mean": 20.903,
           "p05": 3,
           "p50": 20,
           "p95": 41,
           "min": 0,
-          "max": 62
+          "max": 65
         },
         "offensiveSnaps": {
-          "mean": 59.0063,
-          "p05": 47,
+          "mean": 59.0748,
+          "p05": 46,
           "p50": 59,
           "p95": 71,
-          "min": 33,
-          "max": 84
+          "min": 32,
+          "max": 89
         },
         "meaningfulPossessions": {
-          "mean": 10.7643,
+          "mean": 10.8198,
           "p05": 9,
           "p50": 11,
           "p95": 13,
           "min": 6,
-          "max": 18
+          "max": 16
         },
         "netYardsPerPlay": {
-          "mean": 5.4186,
-          "p05": 3.3818,
-          "p50": 5.4138,
-          "p95": 7.5179,
-          "min": 1.4878,
-          "max": 9.8491
+          "mean": 5.4088,
+          "p05": 3.3077,
+          "p50": 5.3968,
+          "p95": 7.5469,
+          "min": 1.6136,
+          "max": 10.4219
         }
       },
       "tails": {
         "oneScore": {
-          "games": 575,
-          "rate": 0.2875
+          "games": 628,
+          "rate": 0.314
         },
         "blowout": {
-          "games": 651,
-          "rate": 0.3255
+          "games": 618,
+          "rate": 0.309
         },
         "zeroTurnoverGames": {
-          "games": 286,
-          "rate": 0.143
+          "games": 300,
+          "rate": 0.15
         },
         "shutoutGames": {
-          "games": 103,
-          "rate": 0.0515
+          "games": 99,
+          "rate": 0.0495
         },
         "tied": {
-          "games": 7,
-          "rate": 0.0035
+          "games": 10,
+          "rate": 0.005
         },
         "overtime": {
-          "games": 50,
-          "rate": 0.025
+          "games": 52,
+          "rate": 0.026
         },
         "underdogWins": {
-          "games": 175,
-          "rate": 0.0875
+          "games": 180,
+          "rate": 0.09
         },
         "marginAtLeast28": {
-          "games": 291,
-          "rate": 0.1455
+          "games": 282,
+          "rate": 0.141
         }
       },
       "compatibleReferenceMetrics": {
-        "pointsPerTeamGame": 20.9405,
-        "offensivePlaysPerTeamGame": 59.0063,
-        "netYardsPerOffensivePlay": 5.4537,
-        "completionPerAttempt": 0.6199,
-        "sackPerAttemptOrSack": 0.0802,
-        "carriesPerOffensivePlay": 0.4594,
-        "shutoutTeamRate": 0.0258,
-        "oneScoreGameRate": 0.2875,
-        "marginAtLeast28Rate": 0.1455
+        "pointsPerTeamGame": 20.903,
+        "offensivePlaysPerTeamGame": 59.0748,
+        "netYardsPerOffensivePlay": 5.449,
+        "completionPerAttempt": 0.6198,
+        "sackPerAttemptOrSack": 0.0817,
+        "carriesPerOffensivePlay": 0.4574,
+        "shutoutTeamRate": 0.0248,
+        "oneScoreGameRate": 0.314,
+        "marginAtLeast28Rate": 0.141
       },
       "tracking": {
         "runShare": {
-          "numerator": 108421,
-          "denominator": 236025,
-          "rate": 0.4594
+          "numerator": 108074,
+          "denominator": 236299,
+          "rate": 0.4574
         },
         "yardsPerCarry": {
-          "numerator": 452592,
-          "denominator": 108421,
-          "rate": 4.1744
+          "numerator": 452984,
+          "denominator": 108074,
+          "rate": 4.1914
         },
         "dropbackShare": {
-          "numerator": 134275,
-          "denominator": 236025,
-          "rate": 0.5689
+          "numerator": 134915,
+          "denominator": 236299,
+          "rate": 0.571
         },
         "sackRate": {
-          "numerator": 10231,
-          "denominator": 134275,
-          "rate": 0.0762
+          "numerator": 10479,
+          "denominator": 134915,
+          "rate": 0.0777
         },
         "pressureRate": {
-          "numerator": 59899,
-          "denominator": 134275,
-          "rate": 0.4461
+          "numerator": 60141,
+          "denominator": 134915,
+          "rate": 0.4458
         },
         "explosives": {
-          "numerator": 15325,
-          "denominator": 236025,
-          "rate": 0.0649
+          "numerator": 15412,
+          "denominator": 236299,
+          "rate": 0.0652
         },
         "completion": {
-          "numerator": 72754,
-          "denominator": 117373,
-          "rate": 0.6199
+          "numerator": 72977,
+          "denominator": 117746,
+          "rate": 0.6198
         },
         "completionByDepth": {
           "Short": {
-            "numerator": 46344,
-            "denominator": 64153,
-            "rate": 0.7224
+            "numerator": 46450,
+            "denominator": 64346,
+            "rate": 0.7219
           },
           "Intermediate": {
-            "numerator": 19472,
-            "denominator": 33447,
-            "rate": 0.5822
+            "numerator": 19504,
+            "denominator": 33480,
+            "rate": 0.5826
           },
           "Deep": {
-            "numerator": 6938,
-            "denominator": 15920,
-            "rate": 0.4358
+            "numerator": 7023,
+            "denominator": 15981,
+            "rate": 0.4395
           }
         },
         "redZoneTDRate": {
-          "numerator": 9748,
-          "denominator": 13900,
-          "rate": 0.7013
+          "numerator": 9813,
+          "denominator": 13925,
+          "rate": 0.7047
         },
         "fieldGoalRate": {
-          "numerator": 4765,
-          "denominator": 5581,
-          "rate": 0.8538
+          "numerator": 4613,
+          "denominator": 5406,
+          "rate": 0.8533
         },
         "thirdDownRate": {
-          "numerator": 20328,
-          "denominator": 49339,
-          "rate": 0.412
+          "numerator": 20111,
+          "denominator": 49347,
+          "rate": 0.4075
         },
         "fourthDownRate": {
-          "numerator": 1609,
-          "denominator": 3040,
-          "rate": 0.5293
+          "numerator": 1659,
+          "denominator": 3082,
+          "rate": 0.5383
         },
         "perTeamGame": {
-          "penalties": 4.8453,
-          "punts": 4.6543,
-          "takeaways": 0.9838,
-          "injuryEvaluations": 0.5215
+          "penalties": 4.628,
+          "punts": 4.7515,
+          "takeaways": 0.9733,
+          "injuryEvaluations": 0.5387
         }
       }
     }
@@ -719,274 +719,274 @@
         "quick-outs"
       ],
       "defense": "bear",
-      "eligible": 931,
+      "eligible": 946,
       "eligibleRoutes": [
         5,
         4
       ],
       "effects": {
         "pressure": {
-          "base": 0.5349,
-          "adjusted": 0.3512,
-          "difference": -0.1837,
+          "base": 0.4841,
+          "adjusted": 0.3277,
+          "difference": -0.1564,
           "ci95": [
-            -0.2116,
-            -0.1558
+            -0.1839,
+            -0.129
           ]
         },
         "sack": {
-          "base": 0.0999,
-          "adjusted": 0.0655,
-          "difference": -0.0344,
+          "base": 0.0814,
+          "adjusted": 0.0507,
+          "difference": -0.0307,
           "ci95": [
-            -0.0472,
-            -0.0216
+            -0.0428,
+            -0.0185
           ]
         },
         "scramble": {
-          "base": 0.0612,
-          "adjusted": 0.044,
-          "difference": -0.0172,
+          "base": 0.056,
+          "adjusted": 0.0359,
+          "difference": -0.0201,
           "ci95": [
-            -0.0332,
-            -0.0012
-          ]
-        },
-        "shortCompletion": {
-          "base": 0.4146,
-          "adjusted": 0.4243,
-          "difference": 0.0097,
-          "ci95": [
-            -0.0059,
-            0.0253
-          ]
-        },
-        "conversion": {
-          "base": 0.5306,
-          "adjusted": 0.5714,
-          "difference": 0.0408,
-          "ci95": [
-            0.0226,
-            0.059
-          ]
-        },
-        "yards": {
-          "base": 5.4919,
-          "adjusted": 6.449,
-          "difference": 0.957,
-          "ci95": [
-            0.6697,
-            1.2444
-          ]
-        }
-      }
-    },
-    {
-      "variant": "protection",
-      "opponent": "three-sky",
-      "offense": [
-        "quick-outs",
-        "quick-outs"
-      ],
-      "defense": "sky",
-      "eligible": 938,
-      "eligibleRoutes": [
-        5,
-        4
-      ],
-      "effects": {
-        "pressure": {
-          "base": 0.1567,
-          "adjusted": 0.0586,
-          "difference": -0.0981,
-          "ci95": [
-            -0.1171,
-            -0.079
-          ]
-        },
-        "sack": {
-          "base": 0.0341,
-          "adjusted": 0.0245,
-          "difference": -0.0096,
-          "ci95": [
-            -0.0158,
-            -0.0034
-          ]
-        },
-        "scramble": {
-          "base": 0.0267,
-          "adjusted": 0.016,
-          "difference": -0.0107,
-          "ci95": [
-            -0.0185,
-            -0.0029
-          ]
-        },
-        "shortCompletion": {
-          "base": 0.7591,
-          "adjusted": 0.7868,
-          "difference": 0.0277,
-          "ci95": [
-            0.0172,
-            0.0382
-          ]
-        },
-        "conversion": {
-          "base": 0.7313,
-          "adjusted": 0.7484,
-          "difference": 0.0171,
-          "ci95": [
-            0.0073,
-            0.0268
-          ]
-        },
-        "yards": {
-          "base": 7.5117,
-          "adjusted": 7.7559,
-          "difference": 0.2441,
-          "ci95": [
-            0.1088,
-            0.3795
-          ]
-        }
-      }
-    },
-    {
-      "variant": "protection",
-      "opponent": "two-cloud",
-      "offense": [
-        "quick-outs",
-        "quick-outs"
-      ],
-      "defense": "cloud",
-      "eligible": 935,
-      "eligibleRoutes": [
-        5,
-        4
-      ],
-      "effects": {
-        "pressure": {
-          "base": 0.2556,
-          "adjusted": 0.1219,
-          "difference": -0.1337,
-          "ci95": [
-            -0.1573,
-            -0.1101
-          ]
-        },
-        "sack": {
-          "base": 0.0299,
-          "adjusted": 0.0235,
-          "difference": -0.0064,
-          "ci95": [
-            -0.0148,
-            0.002
-          ]
-        },
-        "scramble": {
-          "base": 0.0364,
-          "adjusted": 0.0203,
-          "difference": -0.016,
-          "ci95": [
-            -0.0269,
-            -0.0052
-          ]
-        },
-        "shortCompletion": {
-          "base": 0.5508,
-          "adjusted": 0.5519,
-          "difference": 0.0011,
-          "ci95": [
-            -0.012,
-            0.0142
-          ]
-        },
-        "conversion": {
-          "base": 0.6128,
-          "adjusted": 0.6471,
-          "difference": 0.0342,
-          "ci95": [
-            0.0193,
-            0.0492
-          ]
-        },
-        "yards": {
-          "base": 7.1198,
-          "adjusted": 7.7294,
-          "difference": 0.6096,
-          "ci95": [
-            0.3874,
-            0.8318
-          ]
-        }
-      }
-    },
-    {
-      "variant": "quickGame",
-      "opponent": "bear",
-      "offense": [
-        "verticals",
-        "quick-outs"
-      ],
-      "defense": "bear",
-      "eligible": 930,
-      "eligibleRoutes": [
-        5,
-        5
-      ],
-      "effects": {
-        "pressure": {
-          "base": 0.7591,
-          "adjusted": 0.5344,
-          "difference": -0.2247,
-          "ci95": [
-            -0.2549,
-            -0.1946
-          ]
-        },
-        "sack": {
-          "base": 0.1344,
-          "adjusted": 0.1,
-          "difference": -0.0344,
-          "ci95": [
-            -0.0482,
-            -0.0206
-          ]
-        },
-        "scramble": {
-          "base": 0.0839,
-          "adjusted": 0.0613,
-          "difference": -0.0226,
-          "ci95": [
-            -0.0393,
+            -0.0342,
             -0.0059
           ]
         },
         "shortCompletion": {
-          "base": 0.1989,
-          "adjusted": 0.4151,
-          "difference": 0.2161,
+          "base": 0.3953,
+          "adjusted": 0.3964,
+          "difference": 0.0011,
           "ci95": [
-            0.1831,
-            0.2492
+            -0.0169,
+            0.019
           ]
         },
         "conversion": {
-          "base": 0.4581,
-          "adjusted": 0.5301,
-          "difference": 0.072,
+          "base": 0.5137,
+          "adjusted": 0.5529,
+          "difference": 0.0391,
           "ci95": [
-            0.0425,
-            0.1016
+            0.0195,
+            0.0587
           ]
         },
         "yards": {
-          "base": 5.8935,
-          "adjusted": 5.4817,
-          "difference": -0.4118,
+          "base": 5.6469,
+          "adjusted": 6.5211,
+          "difference": 0.8742,
           "ci95": [
-            -0.8725,
-            0.0488
+            0.5943,
+            1.1541
+          ]
+        }
+      }
+    },
+    {
+      "variant": "protection",
+      "opponent": "three-sky",
+      "offense": [
+        "quick-outs",
+        "quick-outs"
+      ],
+      "defense": "sky",
+      "eligible": 949,
+      "eligibleRoutes": [
+        5,
+        4
+      ],
+      "effects": {
+        "pressure": {
+          "base": 0.1791,
+          "adjusted": 0.0695,
+          "difference": -0.1096,
+          "ci95": [
+            -0.1295,
+            -0.0897
+          ]
+        },
+        "sack": {
+          "base": 0.0274,
+          "adjusted": 0.0137,
+          "difference": -0.0137,
+          "ci95": [
+            -0.0211,
+            -0.0063
+          ]
+        },
+        "scramble": {
+          "base": 0.0274,
+          "adjusted": 0.0211,
+          "difference": -0.0063,
+          "ci95": [
+            -0.014,
+            0.0014
+          ]
+        },
+        "shortCompletion": {
+          "base": 0.7397,
+          "adjusted": 0.7756,
+          "difference": 0.0358,
+          "ci95": [
+            0.024,
+            0.0477
+          ]
+        },
+        "conversion": {
+          "base": 0.7092,
+          "adjusted": 0.7429,
+          "difference": 0.0337,
+          "ci95": [
+            0.0222,
+            0.0452
+          ]
+        },
+        "yards": {
+          "base": 7.2929,
+          "adjusted": 7.7998,
+          "difference": 0.5068,
+          "ci95": [
+            0.3185,
+            0.6952
+          ]
+        }
+      }
+    },
+    {
+      "variant": "protection",
+      "opponent": "two-cloud",
+      "offense": [
+        "quick-outs",
+        "quick-outs"
+      ],
+      "defense": "cloud",
+      "eligible": 913,
+      "eligibleRoutes": [
+        5,
+        4
+      ],
+      "effects": {
+        "pressure": {
+          "base": 0.2651,
+          "adjusted": 0.1566,
+          "difference": -0.1084,
+          "ci95": [
+            -0.131,
+            -0.0859
+          ]
+        },
+        "sack": {
+          "base": 0.0504,
+          "adjusted": 0.0318,
+          "difference": -0.0186,
+          "ci95": [
+            -0.0293,
+            -0.0079
+          ]
+        },
+        "scramble": {
+          "base": 0.0274,
+          "adjusted": 0.0175,
+          "difference": -0.0099,
+          "ci95": [
+            -0.0201,
+            0.0004
+          ]
+        },
+        "shortCompletion": {
+          "base": 0.5279,
+          "adjusted": 0.5268,
+          "difference": -0.0011,
+          "ci95": [
+            -0.0152,
+            0.013
+          ]
+        },
+        "conversion": {
+          "base": 0.6232,
+          "adjusted": 0.6583,
+          "difference": 0.035,
+          "ci95": [
+            0.0191,
+            0.051
+          ]
+        },
+        "yards": {
+          "base": 7.4042,
+          "adjusted": 8.0821,
+          "difference": 0.678,
+          "ci95": [
+            0.3581,
+            0.9978
+          ]
+        }
+      }
+    },
+    {
+      "variant": "quickGame",
+      "opponent": "bear",
+      "offense": [
+        "verticals",
+        "quick-outs"
+      ],
+      "defense": "bear",
+      "eligible": 944,
+      "eligibleRoutes": [
+        5,
+        5
+      ],
+      "effects": {
+        "pressure": {
+          "base": 0.7341,
+          "adjusted": 0.4852,
+          "difference": -0.2489,
+          "ci95": [
+            -0.281,
+            -0.2169
+          ]
+        },
+        "sack": {
+          "base": 0.1261,
+          "adjusted": 0.0816,
+          "difference": -0.0445,
+          "ci95": [
+            -0.0592,
+            -0.0298
+          ]
+        },
+        "scramble": {
+          "base": 0.089,
+          "adjusted": 0.0561,
+          "difference": -0.0328,
+          "ci95": [
+            -0.05,
+            -0.0157
+          ]
+        },
+        "shortCompletion": {
+          "base": 0.1992,
+          "adjusted": 0.3941,
+          "difference": 0.1949,
+          "ci95": [
+            0.161,
+            0.2288
+          ]
+        },
+        "conversion": {
+          "base": 0.4555,
+          "adjusted": 0.5127,
+          "difference": 0.0572,
+          "ci95": [
+            0.0282,
+            0.0862
+          ]
+        },
+        "yards": {
+          "base": 5.9788,
+          "adjusted": 5.6398,
+          "difference": -0.339,
+          "ci95": [
+            -0.7788,
+            0.1009
           ]
         }
       }
@@ -999,64 +999,64 @@
         "quick-outs"
       ],
       "defense": "sky",
-      "eligible": 938,
+      "eligible": 944,
       "eligibleRoutes": [
         5,
         5
       ],
       "effects": {
         "pressure": {
-          "base": 0.6311,
-          "adjusted": 0.1567,
-          "difference": -0.4744,
+          "base": 0.6515,
+          "adjusted": 0.179,
+          "difference": -0.4725,
           "ci95": [
-            -0.5064,
-            -0.4424
+            -0.5043,
+            -0.4406
           ]
         },
         "sack": {
-          "base": 0.1045,
-          "adjusted": 0.0341,
-          "difference": -0.0704,
+          "base": 0.1038,
+          "adjusted": 0.0275,
+          "difference": -0.0763,
           "ci95": [
-            -0.0867,
-            -0.054
+            -0.0932,
+            -0.0593
           ]
         },
         "scramble": {
-          "base": 0.0693,
-          "adjusted": 0.0267,
-          "difference": -0.0426,
+          "base": 0.0742,
+          "adjusted": 0.0275,
+          "difference": -0.0466,
           "ci95": [
-            -0.0609,
-            -0.0244
+            -0.065,
+            -0.0283
           ]
         },
         "shortCompletion": {
-          "base": 0.0522,
-          "adjusted": 0.7591,
-          "difference": 0.7068,
+          "base": 0.0381,
+          "adjusted": 0.7383,
+          "difference": 0.7002,
           "ci95": [
-            0.6777,
-            0.736
+            0.671,
+            0.7295
           ]
         },
         "conversion": {
-          "base": 0.4478,
-          "adjusted": 0.7313,
-          "difference": 0.2836,
+          "base": 0.4841,
+          "adjusted": 0.7076,
+          "difference": 0.2235,
           "ci95": [
-            0.2491,
-            0.3181
+            0.1908,
+            0.2562
           ]
         },
         "yards": {
-          "base": 8.4776,
-          "adjusted": 7.5117,
-          "difference": -0.9659,
+          "base": 9.5403,
+          "adjusted": 7.2405,
+          "difference": -2.2998,
           "ci95": [
-            -1.684,
-            -0.2477
+            -2.9967,
+            -1.6029
           ]
         }
       }
@@ -1069,64 +1069,64 @@
         "quick-outs"
       ],
       "defense": "cloud",
-      "eligible": 935,
+      "eligible": 912,
       "eligibleRoutes": [
         5,
         5
       ],
       "effects": {
         "pressure": {
-          "base": 0.6524,
-          "adjusted": 0.2556,
-          "difference": -0.3968,
+          "base": 0.6732,
+          "adjusted": 0.2664,
+          "difference": -0.4068,
           "ci95": [
-            -0.4284,
-            -0.3651
+            -0.4387,
+            -0.3749
           ]
         },
         "sack": {
-          "base": 0.0824,
-          "adjusted": 0.0299,
-          "difference": -0.0524,
+          "base": 0.1184,
+          "adjusted": 0.0504,
+          "difference": -0.068,
           "ci95": [
-            -0.067,
-            -0.0378
+            -0.0843,
+            -0.0516
           ]
         },
         "scramble": {
-          "base": 0.0802,
-          "adjusted": 0.0364,
-          "difference": -0.0439,
+          "base": 0.0768,
+          "adjusted": 0.0274,
+          "difference": -0.0493,
           "ci95": [
-            -0.0618,
-            -0.0259
+            -0.0655,
+            -0.0331
           ]
         },
         "shortCompletion": {
-          "base": 0.0193,
-          "adjusted": 0.5508,
-          "difference": 0.5316,
+          "base": 0.0252,
+          "adjusted": 0.5274,
+          "difference": 0.5022,
           "ci95": [
-            0.4994,
-            0.5637
+            0.4697,
+            0.5347
           ]
         },
         "conversion": {
-          "base": 0.4941,
-          "adjusted": 0.6128,
-          "difference": 0.1187,
+          "base": 0.5044,
+          "adjusted": 0.6217,
+          "difference": 0.1173,
           "ci95": [
-            0.0868,
-            0.1507
+            0.083,
+            0.1516
           ]
         },
         "yards": {
-          "base": 10.3422,
-          "adjusted": 7.1198,
-          "difference": -3.2225,
+          "base": 9.6656,
+          "adjusted": 7.3772,
+          "difference": -2.2884,
           "ci95": [
-            -3.9124,
-            -2.5325
+            -3.0003,
+            -1.5764
           ]
         }
       }
@@ -1139,64 +1139,64 @@
         "quick-outs"
       ],
       "defense": "bear",
-      "eligible": 931,
+      "eligible": 946,
       "eligibleRoutes": [
         5,
         5
       ],
       "effects": {
         "pressure": {
-          "base": 0.5349,
-          "adjusted": 0.5134,
-          "difference": -0.0215,
+          "base": 0.4841,
+          "adjusted": 0.4651,
+          "difference": -0.019,
           "ci95": [
-            -0.0317,
-            -0.0113
+            -0.0282,
+            -0.0098
           ]
         },
         "sack": {
-          "base": 0.0999,
-          "adjusted": 0.0967,
-          "difference": -0.0032,
+          "base": 0.0814,
+          "adjusted": 0.0761,
+          "difference": -0.0053,
           "ci95": [
-            -0.0069,
-            0.0004
+            -0.0108,
+            0.0002
           ]
         },
         "scramble": {
-          "base": 0.0612,
-          "adjusted": 0.0172,
-          "difference": -0.044,
+          "base": 0.056,
+          "adjusted": 0.0148,
+          "difference": -0.0412,
           "ci95": [
-            -0.0572,
-            -0.0309
+            -0.0542,
+            -0.0282
           ]
         },
         "shortCompletion": {
-          "base": 0.4146,
-          "adjusted": 0.449,
-          "difference": 0.0344,
+          "base": 0.3953,
+          "adjusted": 0.445,
+          "difference": 0.0497,
           "ci95": [
-            0.0223,
-            0.0465
+            0.0358,
+            0.0635
           ]
         },
         "conversion": {
-          "base": 0.5306,
-          "adjusted": 0.4919,
-          "difference": -0.0387,
+          "base": 0.5137,
+          "adjusted": 0.482,
+          "difference": -0.0317,
           "ci95": [
-            -0.0545,
-            -0.0228
+            -0.0482,
+            -0.0153
           ]
         },
         "yards": {
-          "base": 5.4919,
-          "adjusted": 4.9517,
-          "difference": -0.5403,
+          "base": 5.6469,
+          "adjusted": 5.1142,
+          "difference": -0.5328,
           "ci95": [
-            -0.7036,
-            -0.3769
+            -0.7227,
+            -0.3429
           ]
         }
       }
@@ -1209,15 +1209,15 @@
         "quick-outs"
       ],
       "defense": "sky",
-      "eligible": 938,
+      "eligible": 949,
       "eligibleRoutes": [
         5,
         5
       ],
       "effects": {
         "pressure": {
-          "base": 0.1567,
-          "adjusted": 0.1567,
+          "base": 0.1791,
+          "adjusted": 0.1791,
           "difference": 0,
           "ci95": [
             0,
@@ -1225,8 +1225,8 @@
           ]
         },
         "sack": {
-          "base": 0.0341,
-          "adjusted": 0.0341,
+          "base": 0.0274,
+          "adjusted": 0.0274,
           "difference": 0,
           "ci95": [
             0,
@@ -1234,39 +1234,39 @@
           ]
         },
         "scramble": {
-          "base": 0.0267,
-          "adjusted": 0.0053,
-          "difference": -0.0213,
+          "base": 0.0274,
+          "adjusted": 0.0095,
+          "difference": -0.0179,
           "ci95": [
-            -0.0306,
-            -0.0121
+            -0.0264,
+            -0.0095
           ]
         },
         "shortCompletion": {
-          "base": 0.7591,
-          "adjusted": 0.7644,
-          "difference": 0.0053,
+          "base": 0.7397,
+          "adjusted": 0.7429,
+          "difference": 0.0032,
           "ci95": [
-            -0.0002,
-            0.0109
+            -0.0015,
+            0.0078
           ]
         },
         "conversion": {
-          "base": 0.7313,
-          "adjusted": 0.7313,
-          "difference": 0,
+          "base": 0.7092,
+          "adjusted": 0.7123,
+          "difference": 0.0032,
           "ci95": [
-            -0.0135,
-            0.0135
+            -0.0094,
+            0.0157
           ]
         },
         "yards": {
-          "base": 7.5117,
-          "adjusted": 7.8923,
-          "difference": 0.3806,
+          "base": 7.2929,
+          "adjusted": 7.7007,
+          "difference": 0.4078,
           "ci95": [
-            0.2649,
-            0.4963
+            0.313,
+            0.5026
           ]
         }
       }
@@ -1279,64 +1279,64 @@
         "quick-outs"
       ],
       "defense": "cloud",
-      "eligible": 935,
+      "eligible": 912,
       "eligibleRoutes": [
         5,
         5
       ],
       "effects": {
         "pressure": {
-          "base": 0.2556,
-          "adjusted": 0.2342,
-          "difference": -0.0214,
+          "base": 0.2654,
+          "adjusted": 0.2401,
+          "difference": -0.0252,
           "ci95": [
-            -0.0307,
-            -0.0121
+            -0.0354,
+            -0.015
           ]
         },
         "sack": {
-          "base": 0.0299,
-          "adjusted": 0.0289,
-          "difference": -0.0011,
+          "base": 0.0504,
+          "adjusted": 0.0482,
+          "difference": -0.0022,
           "ci95": [
-            -0.0032,
-            0.001
+            -0.0052,
+            0.0008
           ]
         },
         "scramble": {
-          "base": 0.0364,
-          "adjusted": 0.0096,
-          "difference": -0.0267,
+          "base": 0.0263,
+          "adjusted": 0.0099,
+          "difference": -0.0164,
           "ci95": [
-            -0.0371,
-            -0.0164
+            -0.0252,
+            -0.0076
           ]
         },
         "shortCompletion": {
-          "base": 0.5508,
-          "adjusted": 0.5914,
-          "difference": 0.0406,
+          "base": 0.5285,
+          "adjusted": 0.5789,
+          "difference": 0.0504,
           "ci95": [
-            0.028,
-            0.0533
+            0.0362,
+            0.0647
           ]
         },
         "conversion": {
-          "base": 0.6128,
-          "adjusted": 0.6,
-          "difference": -0.0128,
+          "base": 0.6217,
+          "adjusted": 0.6129,
+          "difference": -0.0088,
           "ci95": [
-            -0.0257,
-            0.0001
+            -0.0224,
+            0.0048
           ]
         },
         "yards": {
-          "base": 7.1198,
-          "adjusted": 6.7722,
-          "difference": -0.3476,
+          "base": 7.3761,
+          "adjusted": 7.1305,
+          "difference": -0.2456,
           "ci95": [
-            -0.5171,
-            -0.1781
+            -0.4096,
+            -0.0817
           ]
         }
       }
@@ -1350,86 +1350,86 @@
         "ratingGap": 0,
         "games": 512,
         "homeWinRate": 0.498,
-        "homeMeanMargin": -0.2383,
-        "tieRate": 0.0195
+        "homeMeanMargin": 0.3066,
+        "tieRate": 0.0098
       },
       {
         "ratingGap": 3,
         "games": 1024,
-        "homeWinRate": 0.5107,
-        "homeMeanMargin": -0.1807,
-        "tieRate": 0.0107,
+        "homeWinRate": 0.5049,
+        "homeMeanMargin": 0.3906,
+        "tieRate": 0.0039,
         "strongerWinRate": 0.6523,
-        "upsetRate": 0.3369,
-        "meanAdvantage": 4.4326
+        "upsetRate": 0.3438,
+        "meanAdvantage": 4.5352
       },
       {
         "ratingGap": 6,
         "games": 1024,
-        "homeWinRate": 0.4736,
-        "homeMeanMargin": -0.4561,
-        "tieRate": 0.0078,
-        "strongerWinRate": 0.7627,
-        "upsetRate": 0.2295,
-        "meanAdvantage": 8.3369
+        "homeWinRate": 0.502,
+        "homeMeanMargin": 0.4268,
+        "tieRate": 0.0059,
+        "strongerWinRate": 0.7617,
+        "upsetRate": 0.2324,
+        "meanAdvantage": 8.4482
       },
       {
         "ratingGap": 10,
         "games": 1024,
-        "homeWinRate": 0.4941,
-        "homeMeanMargin": -0.2354,
-        "tieRate": 0.001,
-        "strongerWinRate": 0.9082,
-        "upsetRate": 0.0908,
-        "meanAdvantage": 14.7139
+        "homeWinRate": 0.501,
+        "homeMeanMargin": 0.1357,
+        "tieRate": 0.0039,
+        "strongerWinRate": 0.9199,
+        "upsetRate": 0.0762,
+        "meanAdvantage": 15.2646
       }
     ]
   },
   "proComparison": {
     "pointsPerTeamGame": {
-      "simulation": 21.6734,
+      "simulation": 21.9399,
       "nfl2024": 22.912,
-      "difference": -1.2386
+      "difference": -0.9721
     },
     "offensivePlaysPerTeamGame": {
-      "simulation": 59.0915,
+      "simulation": 59.1996,
       "nfl2024": 62.154,
-      "difference": -3.0625
+      "difference": -2.9544
     },
     "netYardsPerOffensivePlay": {
-      "simulation": 5.6389,
+      "simulation": 5.6638,
       "nfl2024": 5.429,
-      "difference": 0.2099
+      "difference": 0.2348
     },
     "completionPerAttempt": {
-      "simulation": 0.6466,
+      "simulation": 0.6479,
       "nfl2024": 0.6529,
-      "difference": -0.0063
+      "difference": -0.005
     },
     "sackPerAttemptOrSack": {
-      "simulation": 0.071,
+      "simulation": 0.0712,
       "nfl2024": 0.0687,
-      "difference": 0.0023
+      "difference": 0.0025
     },
     "carriesPerOffensivePlay": {
-      "simulation": 0.4535,
+      "simulation": 0.4523,
       "nfl2024": 0.4344,
-      "difference": 0.0191
+      "difference": 0.0179
     },
     "shutoutTeamRate": {
-      "simulation": 0.0051,
+      "simulation": 0.0038,
       "nfl2024": 0.0037,
-      "difference": 0.0014
+      "difference": 0.0001
     },
     "oneScoreGameRate": {
-      "simulation": 0.5895,
+      "simulation": 0.5853,
       "nfl2024": 0.5588,
-      "difference": 0.0307
+      "difference": 0.0265
     },
     "marginAtLeast28Rate": {
-      "simulation": 0.0175,
+      "simulation": 0.0168,
       "nfl2024": 0.0662,
-      "difference": -0.0487
+      "difference": -0.0494
     }
   }
 }

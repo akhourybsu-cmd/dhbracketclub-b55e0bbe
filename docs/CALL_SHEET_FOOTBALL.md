@@ -9,7 +9,7 @@ A club runs its own football league. Each coach owns a franchise, dresses a rost
 3. **Enter your franchise.** Choose **Create your franchise**, name your team, preview its crest and uniforms, then choose **Enter franchise**. Your roster and playbook start empty. As you build your team, your signed players and saved plays carry into future seasons.
 4. **Build your roster.** Open **Roster** in the first-season guide. Choose **Create player** to build someone from scratch or **Generate player** to get a prospect you can edit or reroll. Sign the player when you're ready. Fill all 53 spots and dress 48 for game day.
 5. **Write your playbook.** Open **Playbook** and draw a call or generate one. You can change the formation and assignments and trace the play before adding it. The template library is available for inspiration. Save at least one run, one pass and one defensive call. The office tracks your saved players and plays in either order.
-6. **Set the first matchup.** The commissioner needs at least two teams, including one member coach. Choose **Invite a coach → Copy league link** to invite a club member to this season. **Add CPU opponent** fills a seat with an automated coach. With the field ready, choose **Review kickoff**, then **Publish and open week one**. Members can sign players and draw plays while they wait.
+6. **Set the first matchup.** The commissioner needs at least two teams, including one member coach. Choose **Invite a coach → Copy league link** to invite a club member to this season. **Add CPU opponent** fills a seat with an automated coach. Coaches sign players and build playbooks during enrollment. Choose **Review kickoff** to see which franchises still need players or plays. **Publish and open week one** becomes available when every team is ready.
 7. **Lock your sheet.** Open **Call sheet** for your first matchup. Choose your calls and practice allocation, save your changes, then choose **Lock sheet → Confirm lock**. If you open with a bye, the sheet is available for your first scheduled game.
 8. **Watch the game.** Once both coaches lock their sheets, the server runs the matchup. You can close the app. Open **Film room** when you return, or follow the film button in the office. Club members without a franchise can watch published games once the week settles.
 
@@ -57,6 +57,10 @@ Apply the release's ordered migrations once via the existing DH Supabase migrati
 | `20261203102000_csf_fixture_rules_v2.sql` | Pin each fixture to its simulation rules. Previously locked games keep their engine and new fixtures use DH Pro 2. Deploy the version-aware worker before applying this migration. |
 | `20261203103000_csf_player_records.sql` | Club-authorized season and franchise-career player totals derived from each published, played fixture's final scorebook |
 | `20261203104000_csf_empty_franchises.sql` | One-time reset of editable human rosters, playbooks and open weekly sheets. Existing official results keep the original athletes. Next-generation signings receive distinct career identities. |
+| `20261203105000_csf_competitive_readiness.sql` | Checks every enrolled roster and playbook, publishes Week 1 starters, and records commissioner rulings for two absent teams. |
+| `20261203105500_csf_scout_rules.sql` | Allows a coach to save the exact first-down and third-down situations shown on the scouting cards. |
+| `20261203105700_csf_report_links.sql` | Links each report notification to its franchise, week and applicable fixture, including postseason results and byes. |
+| `20261203110000_csf_fixture_rules_v3.sql` | Uses DH Pro 3 for new fixtures and scheduled games with two editable sheets. Deploy and verify the three-version worker first. |
 
 The database checks run in disposable local PostgreSQL instances. Identity fixtures, cron and notification transport are isolated. They do not enroll real clubs or write real member records.
 
@@ -70,6 +74,7 @@ node scripts/test-call-sheet-lock-db.mjs
 node scripts/test-call-sheet-crests-db.mjs
 node scripts/test-call-sheet-records.mjs
 node --import tsx scripts/test-call-sheet-reset-db.mjs
+node --import tsx scripts/test-call-sheet-competitive-db.mts
 npm run build
 ```
 
@@ -87,17 +92,17 @@ The postseason regression runs four independently managed franchises through six
 
 The release sweep plays 10,000 official-rules games across four cohorts. Another 3,584 games measure home-side fairness and the effects of a three-, six-, or ten-point roster advantage. Each unequal matchup is played in both directions with the same seed. The scorebook uses a probability table fitted to 320 games of its recorded rules version and evaluated against 80 separate complete games. The professional benchmark covers the 2024 regular season, including 272 games and 544 team performances. Raw professional playbooks and club member data are outside the training set.
 
-| Measured per team in 4,000 balanced games | Archived rules | Current rules | NFL 2024 |
-|---|---:|---:|---:|
-| Points per game | 21.06 | 21.67 | 22.91 |
-| Offensive plays per game | 59.91 | 59.09 | 62.15 |
-| Net yards per offensive play | 5.59 | 5.64 | 5.43 |
-| Passes completed per attempt | 62.01% | 64.66% | 65.29% |
-| Sacks per pass attempt or sack | 5.29% | 7.10% | 6.87% |
+| Measured per team in 4,000 balanced games | DH Pro 1 | DH Pro 2 | DH Pro 3 | NFL 2024 |
+|---|---:|---:|---:|---:|
+| Points per game | 21.06 | 21.67 | 21.94 | 22.91 |
+| Offensive plays per game | 59.91 | 59.09 | 59.20 | 62.15 |
+| Net yards per offensive play | 5.59 | 5.64 | 5.66 | 5.43 |
+| Passes completed per attempt | 62.01% | 64.66% | 64.79% | 65.29% |
+| Sacks per pass attempt or sack | 5.29% | 7.10% | 7.12% | 6.87% |
 
-Equal rosters won at home in 49.8% of 512 games and tied in 2.0%. After reversing the stronger side under each seed, the weaker team won 33.7%, 23.0% and 9.1% of games across increasing skill gaps. The comparable ten-point underdog won 2.3% under the archived rules. Equal-roster games produced fewer margins of 28 or more than the professional schedule (1.75% and 6.62% respectively).
+Under DH Pro 3, equal rosters won at home in 49.8% of 512 games and tied in 1.0%. After reversing the stronger side under each seed, the weaker team won 34.4%, 23.2% and 7.6% of games across three-, six- and ten-point skill gaps. Margins of at least 28 points occurred in 1.68% of the 4,000 balanced games and 6.62% of the professional schedule.
 
-All 92,182,835 player credits from the four main cohorts were checked against the participating team’s frozen roster. Each team’s completions matched its receptions, passing yards matched receiving yards, and team scoring credits added to its final score. Offensive participation matched the opposing defense on scrimmage plays, and special-teams participation matched across both sides. The 80 held-out calibration games supplied 12,478 snaps. Win probabilities covered 96.2% with a Brier score of 0.180.
+The release sweep checked 92,323,172 player credits against the two frozen rosters. Each team’s completions matched its receptions, passing yards matched receiving yards, and scoring credits added to its final score. Offensive participation matched the opposing defense on scrimmage plays, and special-teams participation matched across both sides. The 80 held-out calibration games supplied 12,213 snaps. Win probabilities covered 95.9% with a Brier score of 0.183.
 
 [Balance results](CALL_SHEET_BALANCE.json) · [Coaching treatment comparisons](CALL_SHEET_COACHING_EFFECTS.md) · [Model validation](CALL_SHEET_CALIBRATION.json)
 

@@ -14,6 +14,7 @@ import {
   add,
   possession,
   clamp,
+  copy,
 } from "./state.ts";
 export function flow(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDecision): boolean {
   if (forced) return false;
@@ -111,6 +112,60 @@ const stopped = new Set<Outcome>([
   "twoPoint",
 ]);
 const passing = new Set<Outcome>(["complete", "incomplete", "throwaway", "interception", "spike"]);
+// Compare the actual rulings in football order: a clinched result, the score,
+// control of the ball, then the value of the ensuing series and its clock.
+function penaltyPosition(s: GameState, side: Side, postseason: boolean): number[] {
+  const margin = s.score[side] - s.score[other(side)];
+  const expired = s.clock === 0 && !s.untimed && s.phase !== "try";
+  const finished = s.phase === "final" || (expired && (s.period === 4 || (s.period === 5 && !postseason)));
+  if (finished && margin !== 0) return [Math.sign(margin), margin, 0, 0];
+  // After this half there is no field position to carry forward. The next
+  // possession at halftime or an overtime toss is the same for either ruling.
+  if ((expired && s.period === 2) || finished) return [0, margin, 0, 0];
+
+  const possession = s.offense === side ? 1 : -1;
+  // Express the value of preserving a down in yards. Fourth down is costliest:
+  // it can force a kick. Longer distance to the sticks reduces either option.
+  const downCost = [0, 0, 4, 10, 24][s.down];
+  const field = s.yard - downCost - 0.75 * s.toGo;
+  let clockValue = 0;
+  if (s.clockRunning && (s.period === 2 || s.period >= 4) && s.clock <= 120) {
+    // A team protecting a lead values a running clock. In a tie, the side
+    // trying to finish the drive values a stoppage. Available timeouts mitigate it.
+    const needsTime = margin === 0 ? s.offense : margin < 0 ? side : other(side);
+    const lostTime = s.timeouts[needsTime] > 0 ? 3 : Math.min(30, s.clock);
+    clockValue = (needsTime === side ? -1 : 1) * lostTime * (1 - s.clock / 180);
+  }
+  return [0, margin, possession, possession * field + clockValue];
+}
+
+export function electPenalty(
+  state: GameState,
+  event: SnapEvent,
+  call: SnapDecision,
+  foul: NonNullable<SnapDecision["offeredFoul"]>,
+  offense: Starter[],
+  defense: Starter[],
+  input: GameInput,
+): NonNullable<SnapEvent["penalty"]> {
+  const benefiting = other(foul.against);
+  const project = (disposition: "accepted" | "declined") => {
+    const result = copy(state);
+    // adjudicate records credits and can change the carrier/recoverer. Neither
+    // candidate may leak those changes into the official result or the other trial.
+    const trial = { ...event, participants: { ...event.participants }, credits: [], evidence: [] };
+    adjudicate(result, trial, { ...call, penalty: { ...foul, disposition } }, offense, defense, input);
+    return penaltyPosition(result, benefiting, !!input.postseason);
+  };
+  const accept = project("accepted");
+  const decline = project("declined");
+  const decisive = accept.findIndex((value, i) => value !== decline[i]);
+  return {
+    ...foul,
+    disposition: decisive >= 0 && accept[decisive] > decline[decisive] ? "accepted" : "declined",
+  };
+}
+
 export function adjudicate(
   s: GameState,
   e: SnapEvent,
@@ -378,7 +433,7 @@ export function adjudicate(
     // The defender at the strip can secure the loose ball. Keep the historical
     // recovery assignment when replaying games frozen under the first ruleset.
     const player =
-      play === "fumble" && input.rulesVersion === 2
+      play === "fumble" && (input.rulesVersion ?? 1) >= 2
         ? basis === "sack"
           ? x.rusher
           : x.tackler

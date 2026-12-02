@@ -126,6 +126,10 @@ try {
   await migration("20261203102000_csf_fixture_rules_v2.sql");
   await migration("20261203103000_csf_player_records.sql");
   await migration("20261203104000_csf_empty_franchises.sql");
+  await migration("20261203105000_csf_competitive_readiness.sql");
+  await migration("20261203105500_csf_scout_rules.sql");
+  await migration("20261203105700_csf_report_links.sql");
+  await migration("20261203110000_csf_fixture_rules_v3.sql");
   await coachFirstSeason(browser, {
     fixtureUrl,
     prepare,

@@ -16,7 +16,14 @@ export function TeamGuide({
   week: number;
 }) {
   const [unit, setUnit] = useState(0);
-  if (!rows.length) return null;
+  if (!rows.length) {
+    return (
+      <section className="csf-film csf-depth-guide" aria-label="Depth chart pending">
+        <h2>{name}</h2>
+        <p>Week {week} depth chart pending. Starters appear when the roster is ready.</p>
+      </section>
+    );
+  }
   const cards = rows
     .filter((r) => groups[unit].positions.includes(r.position))
     .sort(

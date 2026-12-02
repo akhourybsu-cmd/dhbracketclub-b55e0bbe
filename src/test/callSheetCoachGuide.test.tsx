@@ -26,6 +26,7 @@ const home: Team = {
   awayColor: "#ffffff",
   crest: "wing",
   cpu: false,
+  readiness: { ready: true, rosterReady: true, bookReady: true },
   stadium: "Wharf Field",
 };
 const visitor: Team = { ...home, id: "rooks", name: "Rooks", abbr: "ROK", ownerId: "u2" };

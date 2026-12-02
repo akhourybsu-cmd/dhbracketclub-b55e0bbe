@@ -71,6 +71,25 @@ describe("Call Sheet integration", () => {
     db.rpc.mockResolvedValueOnce({ data: null, error: { message: "Week not published" } });
     await expect(loadFilm("club", fixture, teams)).rejects.toThrow("Week not published");
   });
+  it("refreshes authorized designs from packet zero while retaining the already recorded snaps", async () => {
+    const opener = { unit: "offense", direction: 1, assignments: [] };
+    const counter = { unit: "offense", direction: -1, assignments: [] };
+    const queued = { ...fixture, status: "queued" as const };
+    db.rpc.mockResolvedValueOnce({ data: { chunks: 1, events: [{ seq: 1 }], designs: { opener } } });
+    const first = await loadFilm("club", queued, teams);
+    db.rpc.mockResolvedValueOnce({ data: { chunks: 2, events: [{ seq: 1 }], designs: { opener, counter } } });
+    db.rpc.mockResolvedValueOnce({ data: { chunks: 2, events: [{ seq: 2 }], overlay: [{ seq: 2, trace: { callId: "counter" } }] } });
+    const polled = await loadFilm("club", queued, teams, undefined, first);
+    expect(polled.game.events[0]).toBe(first.game.events[0]);
+    expect(polled.game.events.map((snap) => snap.seq)).toEqual([1, 2]);
+    expect(polled.overlays[0].trace?.callId).toBe("counter");
+    expect(polled.game.designs).toEqual({ opener, counter });
+    expect(first.game.designs).toEqual({ opener });
+    db.rpc.mockResolvedValueOnce({ data: { chunks: 2, events: [{ seq: 1 }], designs: {} } });
+    const refresh = await loadFilm("club", fixture, teams, undefined, polled);
+    expect(refresh.game.designs).toEqual({});
+    expect(refresh.game.events).toBe(polled.game.events);
+  });
   it("keeps the weekly scout independent of full animation packets", async () => {
     db.rpc.mockResolvedValueOnce({
       error: null,

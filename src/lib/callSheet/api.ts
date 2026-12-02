@@ -1,3 +1,4 @@
+import type { RulesVersion } from "../../../supabase/functions/_shared/call-sheet/state";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { QUERY_TIMEOUT_MS, withTimeout } from "@/lib/asyncGuards";
@@ -29,6 +30,7 @@ export interface Season extends SeasonSummary {
   dueAt?: string | null;
 }
 export interface Team {
+  readiness?: { ready: boolean; rosterReady: boolean; bookReady: boolean };
   publicDepth?: PublicDepthRow[];
   id: string;
   name: string;
@@ -75,6 +77,8 @@ export interface Fixture {
   canCaretakeAway?: boolean;
   canForfeitHome?: boolean;
   canForfeitAway?: boolean;
+  canResolveDoubleAbsence?: boolean;
+  doubleAbsence?: boolean;
 }
 export interface Standing {
   seedReason?: string;
@@ -156,7 +160,7 @@ export function filmTeam(team: Team): FilmTeam {
   };
 }
 interface FilmChunk {
-  rulesVersion?: 1 | 2;
+  rulesVersion?: RulesVersion;
   designs?: Record<string, { assignments: Assignment[]; direction: 1 | -1; unit: "offense" | "defense" }>;
   starterVersion?: 1 | null;
   chunks: number;
@@ -191,7 +195,12 @@ export async function loadFilm(
   };
   let reel =
     existing?.game.id === fixture.id && existing.loadedChunks > 0 && existing.loadedChunks <= first.chunks
-      ? { ...existing, totalChunks: first.chunks }
+      ? {
+          ...existing,
+          // Drives are immutable. Packet zero lists every design this coach may see now.
+          game: { ...existing.game, designs: first.designs, starterVersion: first.starterVersion },
+          totalChunks: first.chunks,
+        }
       : {
           game: {
             id: fixture.id,
@@ -226,7 +235,7 @@ export async function loadFilm(
 }
 
 type ScoutRow = {
-  rulesVersion?: 1 | 2;
+  rulesVersion?: RulesVersion;
   id: string;
   week: number;
   home?: FilmTeam;

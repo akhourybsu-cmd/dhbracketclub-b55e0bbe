@@ -67,15 +67,29 @@ it("resumes an actual overtime game after losing its in-memory worker", () => {
   expect(job.state).toEqual(official.state);
 });
 
-it("reproduces a pre-upgrade official game's complete film, checkpoint and scoring packet", () => {
+// Reference digests captured by running the published workers at ba6431ad and 104b2f7b.
+it.each([
+  {
+    rulesVersion: 1, fixtureId: "league-before-v2", score: { home: 44, away: 27 },
+    eventsHash: "b0a30343d71e4c54828c037e00202eeeaca17e2a58615b8c06af10cf35de5383",
+    stateHash: "0146ca03898c8a00d24f3e3fc88e34bc3060d1ba420eed04b1775654dac9d179",
+    packetHash: "ae3e08bbaf8fca09cbee5b3c491b2d925dd499394547988365e3d2d9f7cd4994",
+  },
+  {
+    rulesVersion: 2, fixtureId: "league-before-v3", score: { home: 0, away: 17 },
+    eventsHash: "4116e0e814885829847767001a121ec0d306e2d10a14f5923b89124242fa55e7",
+    stateHash: "154cb8293785b1764c4f77990dbd00efb2ddae7e83a1065a8e7115ebd7d5e1f6",
+    packetHash: "ba29d7bc7596f7d45cadb97f78c39be479f289a7d54548fba3fd9be73fb505d4",
+  },
+])("reproduces rules v$rulesVersion film, checkpoint and scoring packet", (reference) => {
   const job: Lease = {
-    fixtureId: "league-before-v2",
+    fixtureId: reference.fixtureId,
     seed: "kickoff-2026",
     token: "fixture",
     chunk: 0,
     state: null,
     input: {
-      rulesVersion: 1,
+      rulesVersion: reference.rulesVersion,
       home: { id: "home-legacy", name: "Harbor" },
       away: { id: "away-legacy", name: "Grove" },
       postseason: true,
@@ -90,11 +104,10 @@ it("reproduces a pre-upgrade official game's complete film, checkpoint and scori
     job.state = drive.state;
     job.chunk++;
   } while (job.state.phase !== "final");
-  // Captured from the published ba6431ad worker before rules v2.
   const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
-  expect(drive.state.score).toEqual({ home: 44, away: 27 });
-  expect(digest(events)).toBe("b0a30343d71e4c54828c037e00202eeeaca17e2a58615b8c06af10cf35de5383");
-  expect(digest(drive.state)).toBe("0146ca03898c8a00d24f3e3fc88e34bc3060d1ba420eed04b1775654dac9d179");
-  expect(digest(finalPacket(drive, events))).toBe("ae3e08bbaf8fca09cbee5b3c491b2d925dd499394547988365e3d2d9f7cd4994");
+  expect(drive.state.score).toEqual(reference.score);
+  expect(digest(events)).toBe(reference.eventsHash);
+  expect(digest(drive.state)).toBe(reference.stateHash);
+  expect(digest(finalPacket(drive, events))).toBe(reference.packetHash);
   expect(() => runDrive({ ...job, state: null, input: { ...job.input, rulesVersion: 99 } })).toThrow(/Unsupported/);
 });

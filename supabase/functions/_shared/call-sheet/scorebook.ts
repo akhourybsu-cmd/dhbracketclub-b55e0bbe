@@ -1,6 +1,16 @@
 // The worker can reduce its compact source stream without ball or player tracks.
-import type { SnapEvent, StatBook } from "./engineTypes.ts";
+import type { Side, SnapEvent, StatBook } from "./engineTypes.ts";
 type ScoredEvent = Pick<SnapEvent, "before" | "scoringSide" | "points" | "credits">;
+type CreditedSnap = Pick<SnapEvent, "credits">;
+
+export function snapCredit(snap: CreditedSnap, side: Side, stat: string): number {
+  return snap.credits.reduce((sum, c) => sum + (c.side === side && c.stat === stat ? c.value : 0), 0);
+}
+
+export function netScrimmageYards(snap: CreditedSnap, side: Side): number {
+  return snapCredit(snap, side, "rushYards") + snapCredit(snap, side, "passYards") - snapCredit(snap, side, "sackYards");
+}
+
 export function scorebook(events: readonly ScoredEvent[], frozenPlayerIds: readonly string[] = []): StatBook {
   const book: StatBook = {
     score: { home: 0, away: 0 },

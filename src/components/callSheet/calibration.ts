@@ -1,3 +1,4 @@
+import type { RulesVersion } from "../../../supabase/functions/_shared/call-sheet/state";
 // The reference population is completed games from this version of the DH engine.
 // Weight each game once within each cell to keep repeated snaps on one drive
 // from making a small sample look well established.
@@ -13,7 +14,7 @@ export type CalibrationSnap = Pick<PublicSnap, "before" | "after"> & {
 type ModelKind = "ep" | "wp";
 export interface Calibration {
   version: 1;
-  rulesVersion?: 1 | 2;
+  rulesVersion?: RulesVersion;
   trainingGames: number;
   minGames: number;
   ep: Record<string, Cell>;

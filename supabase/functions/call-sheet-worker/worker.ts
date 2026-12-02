@@ -15,7 +15,7 @@ import {
   supportsRules,
   type RulesVersion,
 } from "../_shared/call-sheet/state.ts";
-import { scorebook } from "../_shared/call-sheet/scorebook.ts";
+import { netScrimmageYards, scorebook, snapCredit } from "../_shared/call-sheet/scorebook.ts";
 import type {
   GameState,
   Side,
@@ -141,6 +141,7 @@ function callPacket(
   opponent: ReturnType<typeof teamSnapshot>,
   side: Side,
   plays: readonly ReportSnap[],
+  rulesVersion: RulesVersion = 1,
 ) {
   const calls = new Map<
     string,
@@ -174,7 +175,10 @@ function callPacket(
   for (const play of plays) {
     const offenseSide = play.before.offense;
     const scramblesBefore = scrambles[offenseSide];
-    if (play.counted && play.outcome === "scramble") scrambles[offenseSide]++;
+    const credited = rulesVersion >= 3;
+    const dropback = credited ? snapCredit(play, offenseSide, "dropbacks") > 0 : passOutcomes.has(play.outcome);
+    const scramble = credited ? dropback && snapCredit(play, offenseSide, "rushAttempts") > 0 : play.outcome === "scramble";
+    if (play.counted && scramble) scrambles[offenseSide]++;
     const offenseId = play.privateTrace[offenseSide]?.callId;
     const formation = (offenseSide === side ? teamPlays : opponentPlays).get(
       offenseId ?? "",
@@ -191,16 +195,16 @@ function callPacket(
     if (call.clips.length < 3) call.clips.push(play.seq);
     calls.set(call.callId, call);
     const offense = play.before.offense === side;
-    if (play.counted && passOutcomes.has(play.outcome)) {
+    if (play.counted && dropback) {
       if (offense && play.rushers >= 5) {
         pressureChances++;
         if (play.protectors <= 5) fiveManProtections++;
-        if (play.outcome === "sack") pressureSacks++;
+        if (credited ? snapCredit(play, offenseSide, "sacksTaken") > 0 : play.outcome === "sack") pressureSacks++;
       } else if (!offense) {
         defensiveDropbacks++;
-        if (play.outcome === "scramble") {
+        if (scramble) {
           opposingScrambles++;
-          scrambleYards += play.yards;
+          scrambleYards += credited ? snapCredit(play, offenseSide, "rushYards") : play.yards;
         }
       }
     }
@@ -235,7 +239,7 @@ function callPacket(
     if (play.counted && play.before.phase === "snap") {
       const offenseSucceeded =
         !play.turnover &&
-        (play.yards >= play.before.toGo ||
+        ((credited ? netScrimmageYards(play, offenseSide) : play.yards) >= play.before.toGo ||
           (play.scoringSide === play.before.offense && play.points === 6));
       const clips = offense === offenseSucceeded ? positive : negative;
       if (
@@ -271,7 +275,7 @@ export function finalPacket(
   if (plays.length !== game.state.seq || plays.some((p, i) => p.seq !== i + 1))
     throw new Error("Incomplete scoring evidence");
   const squad =
-    game.rulesVersion === 2
+    (game.rulesVersion ?? 1) >= 2
       ? [...game.home.roster, ...game.away.roster].map((player) => player.id)
       : undefined;
   const summary = scorebook(plays, squad);
@@ -282,8 +286,8 @@ export function finalPacket(
     throw new Error("Official credits and terminal scoreboard differ");
   return {
     summary,
-    home: callPacket(game.home, game.away, "home", plays),
-    away: callPacket(game.away, game.home, "away", plays),
+    home: callPacket(game.home, game.away, "home", plays, game.rulesVersion),
+    away: callPacket(game.away, game.home, "away", plays, game.rulesVersion),
   };
 }
 

@@ -17,6 +17,7 @@ const teams: Team[] = ["Pilots", "Rooks", "Lynx"].map((name, i) => ({
   awayColor: "#ffffff",
   crest: "wing",
   cpu: false,
+  readiness: { ready: true, rosterReady: true, bookReady: true },
   stadium: "Field " + i,
 }));
 const season = {
@@ -214,6 +215,32 @@ describe("Call Sheet league office", () => {
     fireEvent.click(screen.getByRole("button", { name: "Publish and open week one" }));
     await waitFor(() => expect(action).toHaveBeenCalledWith("start", { seasonId: "season" }));
   });
+  it("lists every franchise and its missing requirements before allowing publication", () => {
+    const { action } = mount({
+      manager: true,
+      myTeamId: teams[0].id,
+      teams: [
+        teams[0],
+        { ...teams[1], readiness: { ready: false, rosterReady: true, bookReady: false } },
+        { ...teams[2], readiness: { ready: false, rosterReady: false, bookReady: false } },
+      ],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Review kickoff" }));
+    const review = within(screen.getByRole("region", { name: "Franchise readiness" }));
+    expect(review.getByRole("heading")).toHaveTextContent("1/3 ready");
+    const names = ["Inlet Pilots", "Inlet Rooks", "Inlet Lynx"];
+    const statuses = ["Ready for kickoff", "Playbook incomplete", "Roster and playbook incomplete"];
+    const rows = review.getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    rows.forEach((row, index) => {
+      expect(row).toHaveTextContent(names[index]);
+      expect(row).toHaveTextContent(statuses[index]);
+    });
+    const publish = screen.getByRole("button", { name: "Publish and open week one" });
+    expect(publish).toBeDisabled();
+    fireEvent.click(publish);
+    expect(action).not.toHaveBeenCalled();
+  });
   it("allows a two-team season with one CPU and confirms withdrawal before changing enrollment", async () => {
     const { action } = mount({
       manager: true,
@@ -278,6 +305,37 @@ describe("Call Sheet league office", () => {
     fireEvent.click(screen.getByRole("button", { name: "Watch broadcast" }));
     expect(result.onGame).toHaveBeenCalledWith("game");
   });
+  it.each([
+    ["regular", "Both teams receive a tie in the standings."],
+    ["final", "The higher regular-season seed advances without a game."],
+  ] as const)(
+    "requires a reason and explains the double absence ruling for a %s game",
+    async (stage, rule) => {
+      const { action } = mount({
+        manager: true,
+        season: { ...season, status: "active", week: 1 },
+        fixtures: [{ ...fixture, stage, homeReady: false, canResolveDoubleAbsence: true }],
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Manage league" }));
+      fireEvent.click(screen.getByRole("button", { name: "Resolve double absence" }));
+      const dialog = within(screen.getByRole("dialog", { name: "Resolve a double absence?" }));
+      expect(dialog.getByText(/No points or player statistics/)).toHaveTextContent(rule);
+      expect(dialog.getByText("Inlet Pilots vs. Inlet Rooks")).toBeVisible();
+      const confirm = dialog.getByRole("button", { name: "Confirm double absence" });
+      expect(confirm).toBeDisabled();
+      fireEvent.change(dialog.getByLabelText("Reason for the league record"), {
+        target: { value: "Window expired for both teams" },
+      });
+      fireEvent.click(confirm);
+      await waitFor(() =>
+        expect(action).toHaveBeenCalledWith("resolveDoubleAbsence", {
+          fixtureId: "game",
+          seasonId: "season",
+          reason: "Window expired for both teams",
+        }),
+      );
+    },
+  );
   it("shows only permitted absence actions and records the affected team and reason", async () => {
     const { action } = mount({
       manager: true,
@@ -286,6 +344,7 @@ describe("Call Sheet league office", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Manage league" }));
     expect(screen.queryByRole("button", { name: "Record forfeit" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Resolve double absence" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Apply fallback" }));
     const confirm = screen.getByRole("button", { name: "Lock fallback plan" });
     expect(confirm).toBeDisabled();

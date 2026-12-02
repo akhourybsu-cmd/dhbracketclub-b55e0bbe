@@ -80,7 +80,7 @@ function expectedLedger(team: string, history: Game[]) {
       line.gamesOnRoster++;
       line.gamesDressed += Number(p.active && !side.condition?.[p.id]?.unavailable);
       line.gamesPlayed += Number((stats.snaps ?? 0) > 0);
-      line.detailedGames += Number(game.version === 2);
+      line.detailedGames += Number(game.version >= 2);
       for (const [key, value] of Object.entries(stats)) add(line.stats, key, value);
       athletes.set(id, athlete);
     }
@@ -179,7 +179,7 @@ async function play(season: string, match: Scheduled, loseFinalAck = false) {
       add(line, credit.stat, credit.value);
       stats.set(credit.player, line);
     }
-    if (snapshot.rulesVersion !== 2) continue;
+    if (snapshot.rulesVersion < 2) continue;
     const work = event.credits.filter((c) => c.stat === "snaps");
     const split = event.credits.filter((c) =>
       ["offensiveSnaps", "defensiveSnaps", "specialTeamsSnaps"].includes(c.stat),
@@ -207,7 +207,7 @@ async function play(season: string, match: Scheduled, loseFinalAck = false) {
   assert.deepEqual(summary.score, score);
   for (const side of ["home", "away"] as Side[]) {
     assert.deepEqual(nonzero(summary.teams[side]), nonzero(teams[side]));
-    if (snapshot.rulesVersion === 2) {
+    if (snapshot.rulesVersion >= 2) {
       const own = teams[side],
         other = teams[side === "home" ? "away" : "home"];
       assert.equal(own.pointsScored ?? 0, score[side]);
@@ -219,12 +219,12 @@ async function play(season: string, match: Scheduled, loseFinalAck = false) {
     }
     for (const id of rosterIds[side]) {
       const expected = stats.get(id) ?? {};
-      if (snapshot.rulesVersion === 2)
+      if (snapshot.rulesVersion >= 2)
         assert.ok(Object.hasOwn(summary.players, id), "Unused roster member missing from box score");
       assert.deepEqual(nonzero(summary.players[id] ?? {}), nonzero(expected));
     }
   }
-  if (snapshot.rulesVersion === 2) {
+  if (snapshot.rulesVersion >= 2) {
     assert.deepEqual(new Set(Object.keys(summary.players)), new Set([...rosterIds.home, ...rosterIds.away]));
   }
   if (loseFinalAck) {
@@ -306,18 +306,41 @@ try {
     p_data: { candidateId: replacement, slotId: departed.id },
   });
 
+  const alreadyLocked = new Map<string, Set<string>>([[legacy.id, new Set([legacy.homeId])]]);
   for (let week = 1; week <= 7; week++) {
     const fixtures: Scheduled[] = (await state(first)).fixtures.filter((f: Scheduled) => f.week === week);
     assert.equal(fixtures.length, week === 7 ? 1 : 2);
     const prior = [...games];
+    if (week === 2) {
+      // One coach is still reviewing the first game. The second game has already
+      // published a drive. Both need their original rules after the release.
+      const [partial, streaming] = fixtures;
+      await lock(first, partial, partial.homeId);
+      alreadyLocked.set(partial.id, new Set([partial.homeId]));
+      for (const team of [streaming.homeId, streaming.awayId]) await lock(first, streaming, team);
+      alreadyLocked.set(streaming.id, new Set([streaming.homeId, streaming.awayId]));
+      const firstDrive = await drainQueue(
+        (name, args) => rpc(name, name === "csf_claim_job" ? { ...args, p_fixture_id: streaming.id } : args),
+        { chunks: 1 },
+      );
+      assert.deepEqual(firstDrive, { written: 1, completed: 0, failed: 0 });
+      const checkpoint = () => rows(
+        "select rules_version,snapshot,checkpoint,next_chunk from csf_jobs j join csf_fixtures f on f.id=j.fixture_id where f.id=$1",
+        [streaming.id],
+      );
+      const saved = await checkpoint();
+      await migrate("110000_csf_fixture_rules_v3");
+      assert.deepEqual(await checkpoint(), saved);
+    }
     for (const [i, f] of fixtures.entries()) {
       for (const side of [f.homeId, f.awayId]) {
-        if (f.id !== legacy.id || side !== legacy.homeId) await lock(first, f, side);
+        if (!alreadyLocked.get(f.id)?.has(side)) await lock(first, f, side);
       }
       await asUser(users[4]);
       for (const side of [f.homeId, f.awayId]) await verifyLedger(side, first, prior);
       await play(first, f, week === 2 && i === 0);
-      assert.equal(games.at(-1)!.version, f.id === legacy.id ? 1 : 2);
+      const expectedVersion = f.id === legacy.id ? 1 : week <= 2 ? 2 : 3;
+      assert.equal(games.at(-1)!.version, expectedVersion);
       if (i < fixtures.length - 1) await verifyLedger(f.homeId, first, prior); // Final result is still private this week.
     }
   }

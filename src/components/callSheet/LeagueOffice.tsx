@@ -40,7 +40,7 @@ interface Props {
   onGuideClose?: () => void;
 }
 type Destination = "schedule" | "standings" | "office";
-type Operation = "caretaker" | "delegate" | "forfeit";
+type Operation = "caretaker" | "delegate" | "forfeit" | "resolveDoubleAbsence";
 type Modal =
   | { kind: "new" | "join" | "cpu" | "start" | "invite" | "withdraw" | "removeCpu" }
   | { kind: "exception"; op: Operation; team: Team; game?: Fixture };
@@ -48,6 +48,15 @@ type Modal =
 function name(team?: Team) {
   return team ? team.city + " " + team.name : "Unassigned franchise";
 }
+function kickoffStatus(team: Team) {
+  if (team.departed) return "Coach replacement needed";
+  const readiness = team.readiness;
+  if (!readiness) return "Readiness unavailable";
+  if (readiness.ready) return "Ready for kickoff";
+  if (!readiness.rosterReady && !readiness.bookReady) return "Roster and playbook incomplete";
+  return readiness.rosterReady ? "Playbook incomplete" : "Roster incomplete";
+}
+
 function fullDate(utc: string | null | undefined) {
   const value = utc ? new Date(utc) : null;
   return value && Number.isFinite(value.getTime())
@@ -167,7 +176,7 @@ function SeasonForm({
       </fieldset>
       <p>
         {hours
-          ? "Once the window ends, an available fallback plan can be locked for an absent coach. Both plans must still be played."
+          ? "Once the window ends, an available fallback plan can be locked for an absent coach. The commissioner can settle an unplayed matchup under the absence rules."
           : "Each matchup kicks off as soon as both coaches lock their plans."}
       </p>
       <button className="csf-primary" disabled={!title.trim() || busy}>
@@ -181,12 +190,14 @@ function SeasonForm({
 function ExceptionForm({
   op,
   team,
+  opponent,
   coaches,
   busy,
   save,
 }: {
   op: Operation;
   team: Team;
+  opponent?: Team;
   coaches: { id: string; name: string }[];
   busy: boolean;
   save: (data: Record<string, unknown>) => Promise<void>;
@@ -203,7 +214,10 @@ function ExceptionForm({
     <form className="csf-office-form" onSubmit={submit}>
       <div className="csf-team-line">
         <FranchiseMark team={team} size={36} />
-        <strong>{name(team)}</strong>
+        <strong>
+          {name(team)}
+          {opponent && " vs. " + name(opponent)}
+        </strong>
       </div>
       {op === "delegate" && (
         <label>
@@ -228,12 +242,17 @@ function ExceptionForm({
           onChange={(e) => setReason(e.target.value)}
         />
       </label>
-      <button className={op === "forfeit" ? "csf-warning" : "csf-primary"} disabled={!valid || busy}>
-        {op === "forfeit"
-          ? "Confirm forfeit"
-          : op === "caretaker"
-            ? "Lock fallback plan"
-            : "Confirm coaching handoff"}
+      <button
+        className={op === "forfeit" || op === "resolveDoubleAbsence" ? "csf-warning" : "csf-primary"}
+        disabled={!valid || busy}
+      >
+        {op === "resolveDoubleAbsence"
+          ? "Confirm double absence"
+          : op === "forfeit"
+            ? "Confirm forfeit"
+            : op === "caretaker"
+              ? "Lock fallback plan"
+              : "Confirm coaching handoff"}
         <ArrowRight size={16} />
       </button>
     </form>
@@ -500,7 +519,9 @@ function Schedule({
               ? "Preview"
               : f.status === "final"
                 ? f.forfeit
-                  ? "Forfeit"
+                  ? f.doubleAbsence
+                    ? "Double absence"
+                    : "Forfeit"
                   : "Final"
                 : f.status === "queued"
                   ? live
@@ -745,7 +766,9 @@ export function LeagueOffice({
   const own = teams.find((t) => t.id === myTeamId);
   const full = teams.length >= 32;
   const departed = teams.some((t) => t.departed);
-  const canStart = teams.length >= 2 && teams.some((t) => !t.cpu && !t.departed) && !departed;
+  const hasField = teams.length >= 2 && teams.some((t) => !t.cpu);
+  const readyCount = teams.filter((t) => t.readiness?.ready && !t.departed).length;
+  const canStart = hasField && readyCount === teams.length;
   const current = state.fixtures.filter((f) => f.week === season?.week && f.status !== "preview");
   const game = current.find((f) => f.homeId === myTeamId || f.awayId === myTeamId);
   const opponent = game
@@ -824,7 +847,7 @@ export function LeagueOffice({
           description:
             "All 32 franchises are entered. You can follow the schedule and watch published games.",
           next: manager
-            ? canStart
+            ? hasField
               ? { label: "Review kickoff", click: () => open({ kind: "start" }) }
               : { label: "Review franchises", click: () => setTab("office") }
             : undefined,
@@ -847,12 +870,14 @@ export function LeagueOffice({
             ? "The field is ready. Review the schedule and publish it to open the first week."
             : departed
               ? "A coach has left the club. Open Manage league to replace them before kickoff."
-              : "Bring in another club coach or add a CPU opponent before kickoff."
+              : hasField
+                ? `${readyCount} of ${teams.length} teams ready. Each team needs a game-day roster and playbook.`
+                : "Bring in another club coach or add a CPU opponent before kickoff."
           : build
             ? "You can build your roster and playbook while the commissioner sets the schedule."
             : "Your players and calls are ready. Visit the practice field while the commissioner sets the schedule.",
         next:
-          manager && canStart
+          manager && hasField && !departed
             ? { label: "Review kickoff", click: () => open({ kind: "start" }) }
             : manager && departed
               ? { label: "Review franchises", click: () => setTab("office") }
@@ -962,7 +987,7 @@ export function LeagueOffice({
                 <ArrowRight size={16} />
               </button>
             )}
-            {enrollment && own && manager && !canStart && !teams.some((t) => t.cpu || t.departed) && (
+            {enrollment && own && manager && !hasField && !teams.some((t) => t.cpu || t.departed) && (
               <button className="csf-setup-alt" disabled={blocked} onClick={() => open({ kind: "cpu" })}>
                 Add CPU opponent
               </button>
@@ -1069,17 +1094,19 @@ export function LeagueOffice({
                         </button>
                         <button
                           className="csf-primary"
-                          disabled={blocked || !canStart}
+                          disabled={blocked || !hasField}
                           onClick={() => open({ kind: "start" })}
                         >
-                          Publish season
+                          {canStart ? "Publish season" : "Review readiness"}
                           <ArrowRight size={16} />
                         </button>
                         {!canStart && (
                           <small>
                             {departed
                               ? "Replace departed coaches before kickoff."
-                              : "Enroll two teams, including at least one member coach."}
+                              : hasField
+                                ? `${readyCount} of ${teams.length} teams ready for kickoff.`
+                                : "Enroll two teams, including at least one member coach."}
                           </small>
                         )}
                       </>
@@ -1124,6 +1151,7 @@ export function LeagueOffice({
                         </small>
                       </div>
                     </div>
+                    {enrollment && manager && <small className="csf-note">{kickoffStatus(t)}</small>}
                     {enrollment && (t.id === myTeamId || (t.cpu && manager)) && (
                       <details className="csf-explainer">
                         <summary>Team artwork</summary>
@@ -1206,6 +1234,19 @@ export function LeagueOffice({
                           </div>
                         );
                       })}
+                      {f.canResolveDoubleAbsence && (
+                        <button
+                          className="csf-text-button"
+                          disabled={blocked}
+                          onClick={() => {
+                            const home = teams.find((t) => t.id === f.homeId);
+                            if (home)
+                              open({ kind: "exception", op: "resolveDoubleAbsence", team: home, game: f });
+                          }}
+                        >
+                          Resolve double absence
+                        </button>
+                      )}
                       <QueueStatus
                         game={f}
                         blocked={blocked}
@@ -1229,7 +1270,11 @@ export function LeagueOffice({
                       <li key={i}>
                         <BadgeCheck size={16} />
                         <div>
-                          <strong>{a.action.replace(/_/g, " ")}</strong>
+                          <strong>
+                            {a.action === "resolveDoubleAbsence" || a.action === "double_absence"
+                              ? "Double absence"
+                              : a.action.replace(/_/g, " ")}
+                          </strong>
                           <span>{a.reason}</span>
                           <small>{fullDate(a.at)}</small>
                         </div>
@@ -1339,9 +1384,29 @@ export function LeagueOffice({
           close={() => setModal(null)}
         >
           <FormatSheet state={state} />
+          <section className="csf-field-readiness" aria-label="Franchise readiness">
+            <h3>
+              Kickoff readiness{" "}
+              <small>
+                {readyCount}/{teams.length} ready
+              </small>
+            </h3>
+            <ul>
+              {teams.map((t) => (
+                <li key={t.id}>
+                  <FranchiseMark team={t} size={30} />
+                  <div>
+                    <strong>{name(t)}</strong>
+                    <small>{kickoffStatus(t)}</small>
+                  </div>
+                  {t.readiness?.ready && !t.departed && <Check size={18} aria-hidden="true" />}
+                </li>
+              ))}
+            </ul>
+          </section>
           <button
             className="csf-primary"
-            disabled={blocked}
+            disabled={blocked || !canStart}
             onClick={() => void run("start", { seasonId: season.id })}
           >
             <Check size={16} />
@@ -1354,29 +1419,38 @@ export function LeagueOffice({
         <OfficeDialog
           close={() => setModal(null)}
           title={
-            modal.op === "delegate"
-              ? "Replace the absent coach?"
-              : modal.op === "forfeit"
-                ? "Record a forfeit?"
-                : "Use a fallback plan?"
+            modal.op === "resolveDoubleAbsence"
+              ? "Resolve a double absence?"
+              : modal.op === "delegate"
+                ? "Replace the absent coach?"
+                : modal.op === "forfeit"
+                  ? "Record a forfeit?"
+                  : "Use a fallback plan?"
           }
           description={
-            modal.op === "delegate"
-              ? "The new coach takes charge of this team for the season. The handoff is recorded."
-              : modal.op === "forfeit"
-                ? "This team receives a loss. The league records the reason and creates no game film."
-                : "The absent coach’s legal fallback plan will lock for this matchup. The game is still played."
+            modal.op === "resolveDoubleAbsence"
+              ? modal.game?.stage === "regular"
+                ? "Both teams receive a tie in the standings. No points or player statistics are awarded."
+                : "The higher regular-season seed advances without a game. No points or player statistics are awarded."
+              : modal.op === "delegate"
+                ? "The new coach takes charge of this team for the season. The handoff is recorded."
+                : modal.op === "forfeit"
+                  ? "This team receives a loss. The league records the reason and creates no game film."
+                  : "The absent coach’s legal fallback plan will lock for this matchup. The game is still played."
           }
         >
           <ExceptionForm
             op={modal.op}
             team={modal.team}
+            opponent={
+              modal.op === "resolveDoubleAbsence" ? teams.find((t) => t.id === modal.game?.awayId) : undefined
+            }
             coaches={coaches.filter((c) => !teams.some((t) => t.ownerId === c.id))}
             busy={blocked}
             save={(data) =>
               run(modal.op, {
                 seasonId: season.id,
-                teamId: modal.team.id,
+                ...(modal.op !== "resolveDoubleAbsence" && { teamId: modal.team.id }),
                 ...(modal.game ? { fixtureId: modal.game.id } : {}),
                 ...data,
               })

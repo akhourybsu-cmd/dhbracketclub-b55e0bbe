@@ -13,11 +13,13 @@ import {
   type GameInput,
   type SnapEvent,
 } from "../../supabase/functions/_shared/call-sheet/engine.ts";
+import type { RulesVersion } from "../../supabase/functions/_shared/call-sheet/state.ts";
 
 const library = starterBook();
 const find = (id: string) => structuredClone(library.plays.find((p) => p.id === id)!);
 const offense = generateRoster("agency-offense");
 const defense = generateRoster("agency-defense");
+const runningBacks = new Set(offense.filter((player) => player.position === "RB").map((player) => player.id));
 const flag = (value: boolean) => (value ? 1 : 0);
 type Metric = "pressure" | "scramble" | "underneath" | "conversion" | "backTarget";
 function observed(e: SnapEvent, metric: Metric): number {
@@ -31,10 +33,10 @@ function observed(e: SnapEvent, metric: Metric): number {
     case "conversion":
       return flag(e.counted && !e.turnover && (e.yards >= 5 || (e.scoringSide === "home" && e.points === 6)));
     case "backTarget":
-      return flag(e.participants.target === offense.find((p) => p.position === "RB")!.id);
+      return flag(e.participants.target !== undefined && runningBacks.has(e.participants.target));
   }
 }
-function setup(o: Play, d: Play, rulesVersion: NonNullable<GameInput["rulesVersion"]>): GameInput {
+function setup(o: Play, d: Play, rulesVersion: RulesVersion): GameInput {
   for (const p of [o, d]) if (validatePlay(p).length) throw Error("Invalid test call " + p.name);
   const unit = (side: "offense" | "defense", play: Play) => ({
     id: side,
@@ -69,7 +71,7 @@ function rep(base: GameInput, seed: string) {
   });
   return simulateSnap(input, s, undefined, false).event;
 }
-export function agencyScenarios(count: number, prefix = "agency-holdout-v1", rulesVersion: 1 | 2 = ENGINE_VERSION) {
+export function agencyScenarios(count: number, prefix = "agency-holdout-v1", rulesVersion: RulesVersion = ENGINE_VERSION) {
   const deep = find("verticals"),
     quick = find("quick-outs"),
     blitz = find("press-one"),

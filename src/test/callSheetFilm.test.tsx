@@ -57,7 +57,13 @@ function snap(seq: number, patch: Partial<PublicSnap> = {}): PublicSnap {
     evidence: ["The back picked up the extra rusher."],
     commentary: `Recorded completion ${seq}`,
     participants: { qb: "qb" },
-    credits: [{ side: "home", player: "qb", stat: "passAttempts", value: 1 }],
+    credits: [
+      { side: "home", player: null, stat: "plays", value: 1 },
+      { side: "home", player: "qb", stat: "dropbacks", value: 1 },
+      { side: "home", player: "qb", stat: "passAttempts", value: 1 },
+      { side: "home", player: "qb", stat: "passYards", value: 8 },
+      { side: "away", player: "edge", stat: "pressures", value: 1 },
+    ],
     actors: [
       {
         id: "qb",
@@ -206,6 +212,22 @@ describe("coach playback", () => {
       }),
     ).toHaveLength(10);
   });
+  it("previews the exact scout situation before applying either coaching response", () => {
+    const game = fixture("recommendations", 1);
+    // The same opponent goes on defense on 3rd-and-7 and on offense on 1st-and-10.
+    game.events[0].before = { ...start, toGo: 7 };
+    game.events[1].before = { ...start, offense: "away", down: 1, toGo: 10 };
+    game.events[1].credits = [{ side: "away", player: null, stat: "plays", value: 1 }];
+    const apply = vi.fn();
+    render(<Reports games={[game]} teamId="arches" throughWeek={1} mode="scout" onOpenClip={vi.fn()} onApply={apply} />);
+    for (const cut of scoutCuts.slice(0, 2)) {
+      const card = screen.getByText(cut.title).closest("article")!;
+      fireEvent.click(within(card).getByText("Coaching response"));
+      expect(card.querySelector("details")).toHaveTextContent(cut.label);
+      fireEvent.click(within(card).getByRole("button", { name: cut.adjustment.label }));
+      expect(apply).toHaveBeenLastCalledWith(cut.adjustment);
+    }
+  });
   it("opens a counterexample by the same fixture and sequence as its source", () => {
     const open = vi.fn();
     render(
@@ -277,6 +299,30 @@ describe("film controls and scorer reconciliation", () => {
     fireEvent.click(screen.getByText("Viewing controls"));
     expect(screen.queryByRole("option", { name: "Called vs. actual" })).toBeNull();
   });
+  it("keeps the scrubber in place when a later drive brings a coach's new design", () => {
+    const game = { ...fixture("live", 1), events: [snap(1)] };
+    const build = vi.fn();
+    const viewer = render(<FilmRoom game={game} ownerTeamId="burn" onBuildVariation={build} />);
+    fireEvent.click(screen.getByText("Viewing controls"));
+    fireEvent.change(screen.getByLabelText("Scrub this snap"), { target: { value: "68" } });
+    viewer.rerender(
+      <FilmRoom
+        ownerTeamId="burn"
+        game={{
+          ...game, events: [...game.events, snap(2)],
+          designs: { harbor: { assignments: [], direction: 1, unit: "offense" } },
+        }}
+        overlay={[{ seq: 2, trace: { callId: "harbor", label: "Harbor cross", reason: "Third down" } }]}
+        onBuildVariation={build}
+      />,
+    );
+    expect(screen.getByLabelText("Scrub this snap")).toHaveValue("68");
+    expect(screen.queryByRole("option", { name: "Called vs. actual" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Next snap" }));
+    expect(screen.getByRole("option", { name: "Called vs. actual" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Build variation" }));
+    expect(build).toHaveBeenCalledWith("harbor");
+  });
   it("opens compact scouting events without rendering animation paths", () => {
     const game = fixture("compact", 2);
     const compact = game.events.map(({ actors, ball, ...s }) => s) as PublicSnap[];
@@ -329,7 +375,9 @@ describe("published player guide and zero denominators", () => {
   });
   it("shows announced depth, strengths and availability before the first game", async () => {
     const { TeamGuide } = await import("@/components/callSheet/TeamGuide");
-    render(
+    const { rerender } = render(<TeamGuide week={1} name="Branch County" rows={[]} />);
+    expect(screen.getByRole("region", { name: "Depth chart pending" })).toHaveTextContent("Week 1");
+    rerender(
       <TeamGuide
         week={1}
         name="Branch County"
@@ -355,6 +403,7 @@ describe("published player guide and zero denominators", () => {
         ]}
       />,
     );
+    expect(screen.queryByRole("region", { name: "Depth chart pending" })).not.toBeInTheDocument();
     expect(screen.getByRole("rowheader", { name: "#4 May Calder" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Special teams" }));
     expect(screen.getByText("Out")).toBeInTheDocument();
@@ -362,7 +411,7 @@ describe("published player guide and zero denominators", () => {
   });
 });
 
-it.each([undefined, 1, 2] as const)("opens the matching probability model for a rules-%s reel", async (rulesVersion) => {
+it.each([undefined, 1, 2, 3] as const)("opens the matching probability model for a rules-%s reel", async (rulesVersion) => {
   render(<FilmRoom game={{ ...fixture("model", 3), rulesVersion }} />);
   fireEvent.click(screen.getByRole("button", { name: "Scorebook" }));
   fireEvent.click(screen.getByText("Win probability & expected points"));

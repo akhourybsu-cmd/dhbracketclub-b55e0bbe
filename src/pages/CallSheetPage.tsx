@@ -19,9 +19,11 @@ import {
   leagueAction,
   leagueState,
   loadFilm,
+  type FilmReel,
   type LeagueState,
 } from "@/lib/callSheet/api";
 import CoachDesk, { type CoachPatch, type CoachSection } from "@/components/callSheet/CoachDesk";
+import { scoutPlanPatch } from "@/lib/callSheet/scoutPlan";
 import { franchiseReadiness, resolveFranchiseDesk } from "@/lib/callSheet/franchiseSetup";
 import { FilmArchive, FranchiseBanner } from "@/components/callSheet/Sideline";
 import { MatchdaySheet } from "@/components/callSheet/MatchdaySheet";
@@ -34,7 +36,6 @@ import { type FilmGame, type ScoutAdjustment } from "@/components/callSheet/film
 import {
   validatePlay,
   type Play,
-  setProtection,
   starterBook,
   validatePlan,
 } from "../../supabase/functions/_shared/call-sheet/book";
@@ -167,6 +168,8 @@ function ClubSession({
     const p = new URLSearchParams(params);
     p.set("view", next);
     if (next !== "plan") p.delete("workspace");
+    p.delete("week");
+    p.delete("team");
     for (const [k, v] of Object.entries(extra)) {
       if (v === null) p.delete(k);
       else p.set(k, v);
@@ -416,19 +419,29 @@ function SessionDesk({
     .sort((a, b) => b.week - a.week);
   const fixture = films.find((f) => f.id === fixtureId);
   const cache = useQueryClient();
-  const filmKey = ["call-sheet", club, member, "film", fixture?.id, fixture?.status];
+  const filmScope = ["call-sheet", club, member, "film", fixture?.id, myTeamId];
+  const filmKey = [...filmScope, fixture?.status];
+  const queuedReel =
+    fixture?.status === "final" ? cache.getQueryData<FilmReel>([...filmScope, "queued"]) : undefined;
   const film = useQuery({
     queryKey: filmKey,
     enabled: view === "film" && !!fixture,
     queryFn: ({ signal }) =>
-      loadFilm(club, fixture!, state.teams, signal, cache.getQueryData(filmKey), (packet) => {
+      loadFilm(club, fixture!, state.teams, signal, cache.getQueryData<FilmReel>(filmKey) ?? queuedReel, (packet) => {
         if (!signal.aborted) cache.setQueryData(filmKey, packet);
       }),
+    placeholderData: queuedReel,
     staleTime: fixture?.status === "final" ? Infinity : 3000,
     refetchInterval: fixture?.status === "queued" ? 8000 : false,
     retry: 1,
   });
-  const [keepScout, setKeepScout] = useState(false);
+  const [scoutOrigin, setScoutOrigin] = useState<Record<"fixture" | "week" | "team", string | null> | null>(null);
+  const keepScout = !!scoutOrigin;
+  const reportLink = view === "film" && scoutOrigin ? scoutOrigin : {
+    fixture: fixtureId,
+    week: params.get("week"),
+    team: params.get("team"),
+  };
   const scoutScroll = useRef(0);
   const locationKey = view + ":" + (view === "film" ? (fixtureId ?? exhibition?.id ?? "") : "");
   const previousLocation = useRef(locationKey);
@@ -436,13 +449,13 @@ function SessionDesk({
     if (previousLocation.current === locationKey) return;
     previousLocation.current = locationKey;
     window.scrollTo(0, view === "report" && keepScout ? scoutScroll.current : 0);
-    if (view !== "report" && view !== "film") setKeepScout(false);
+    if (view !== "report" && view !== "film") setScoutOrigin(null);
   }, [view, locationKey, keepScout]);
   const openFilm = (id: string, snap?: number) => {
     const opened = state.fixtures.find((f) => f.id === id);
     if (opened) setArchiveWeek(opened.week);
     if (view === "report") {
-      setKeepScout(true);
+      setScoutOrigin(reportLink);
       scoutScroll.current = window.scrollY;
     }
     setExhibition(null);
@@ -529,42 +542,11 @@ function SessionDesk({
   const apply = async (adjustment: ScoutAdjustment) => {
     if (!mine || frozen || !season || dirty) return;
     try {
-      if (adjustment.kind === "protection") {
-        const base =
-          book.plays.find((p) => p.id === "quick-outs" && p.kind === "pass") ??
-          book.plays.find((p) => p.kind === "pass");
-        if (!base) throw new Error("Create or add a pass in your playbook first.");
-        const id = "scout-protection",
-          p = {
-            ...setProtection(base, 6),
-            id,
-            name: base.name.slice(0, 22) + " · six protect",
-            revision: (book.plays.find((p) => p.id === id)?.revision ?? 0) + 1,
-          };
-        const rules = plan.rules.filter((r) => !(r.unit === "offense" && r.situation === "thirdMedium"));
-        await save({
-          book: { ...book, plays: [...book.plays.filter((play) => play.id !== id), p] },
-          plan: { ...plan, rules: [{ unit: "offense", situation: "thirdMedium", playId: id }, ...rules] },
-        });
-      } else if (adjustment.kind === "coverage") {
-        const calls = book.plays.filter((p) => p.unit === "defense");
-        const front =
-          calls.find((p) => p.templateId === "bear") ??
-          calls.reduce<Play | undefined>(
-            (best, p) => (!best || p.pressure > best.pressure ? p : best),
-            undefined,
-          );
-        if (!front) throw new Error("Create or add a defensive call in your playbook first.");
-        await save({
-          plan: {
-            ...plan,
-            rules: [
-              { unit: "defense", situation: "short", playId: front.id },
-              ...plan.rules.filter((r) => !(r.unit === "defense" && r.situation === "short")),
-            ],
-          },
-        });
-      } else await save({ plan: { ...plan, aggression: Math.min(100, plan.aggression + 10) } });
+      if (adjustment.kind === "fourthDown") {
+        openCoach("Call sheet");
+        return;
+      }
+      await save(scoutPlanPatch(adjustment.kind, book, plan));
       openCoach("Call sheet");
       onNotice("Scout adjustment saved to your draft.");
     } catch (e) {
@@ -687,7 +669,7 @@ function SessionDesk({
         <>
           <button
             className="csf-text-button"
-            onClick={() => go(keepScout ? "report" : "film", { fixture: null, snap: null })}
+            onClick={() => go(keepScout ? "report" : "film", { fixture: null, snap: null, ...scoutOrigin })}
           >
             <ArrowLeft size={16} /> {keepScout ? "Back to scouting" : "All films"}
           </button>
@@ -760,7 +742,10 @@ function SessionDesk({
       {(view === "report" || (view === "film" && keepScout)) && (
         <div className="csf-station-pane" hidden={view !== "report"}>
           <ScoutingLibrary
-            reportFixtureId={fixtureId}
+            key={JSON.stringify([reportLink.team, reportLink.week, reportLink.fixture])}
+            reportFixtureId={reportLink.fixture}
+            reportWeek={reportLink.week}
+            reportTeamId={reportLink.team}
             {...{ club, member, state, spoilers }}
             onReveal={onReveal}
             onOpenClip={openFilm}

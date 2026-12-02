@@ -1130,3 +1130,31 @@
     gap: 0.15rem 0.65rem;
   }
 }
+.csf-field-readiness h3,
+.csf-field-readiness li {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.csf-field-readiness h3 {
+  justify-content: space-between;
+  font-weight: 700;
+}
+.csf-field-readiness ul {
+  margin: 0.4rem 0 0;
+  padding: 0;
+}
+.csf-field-readiness li {
+  border-top: 1px solid var(--csf-line);
+  padding: 0.45rem 0;
+}
+.csf-field-readiness li > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.csf-field-readiness small {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--csf-muted);
+}

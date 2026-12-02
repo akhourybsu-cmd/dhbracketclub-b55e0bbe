@@ -1,5 +1,6 @@
 import type { PublicSnap, Side } from "./filmData";
-import { dropbacks, isScrimmage, successful } from "./filmData";
+import { isScrimmage, otherSide, successful } from "./filmData";
+import { netScrimmageYards, snapCredit as credit } from "../../../supabase/functions/_shared/call-sheet/scorebook";
 export interface Measure {
   key: string;
   title: string;
@@ -13,13 +14,7 @@ function offensive(s: PublicSnap, side: Side) {
   return s.before.offense === side && isScrimmage(s);
 }
 function dropback(s: PublicSnap, side: Side) {
-  return offensive(s, side) && dropbacks.has(s.outcome);
-}
-function credit(s: PublicSnap, side: Side, stat: string) {
-  return s.credits.reduce(
-    (total, c) => total + (c.side === side && c.stat === stat ? c.value : 0),
-    0,
-  );
+  return s.before.offense === side && s.counted && credit(s, side, "dropbacks") > 0;
 }
 export const measures: Measure[] = [
   {
@@ -40,10 +35,10 @@ export const measures: Measure[] = [
     definition:
       "Counted designed runs gaining at least 10 yards or completed passes gaining at least 20.",
     eligible: offensive,
-    value: (s) =>
+    value: (s, side) =>
       Number(
-        (s.outcome === "run" && s.yards >= 10) ||
-          (s.outcome === "complete" && s.yards >= 20),
+        (credit(s, side, "dropbacks") === 0 && credit(s, side, "rushYards") >= 10) ||
+          credit(s, side, "passYards") >= 20,
       ),
   },
   {
@@ -52,9 +47,9 @@ export const measures: Measure[] = [
     unit: "yards",
     precision: 1,
     definition:
-      "Net yards gained before any return per counted scrimmage play. Excludes kicks, tries, kneels, spikes and nullified downs.",
-    eligible: offensive,
-    value: (s) => s.yards,
+      "Official rushing yards plus passing yards, less sack losses, per credited offensive play. Includes kneels and spikes.",
+    eligible: (s, side) => s.counted && s.before.offense === side && credit(s, side, "plays") > 0,
+    value: netScrimmageYards,
   },
   {
     key: "netPass",
@@ -65,7 +60,7 @@ export const measures: Measure[] = [
       "Gross passing yards minus recorded sack losses. Sacks do not count as official pass attempts.",
     eligible: (s, t) => s.before.offense === t && s.counted,
     value: (s, t) =>
-      credit(s, t, "passYards") - Math.abs(credit(s, t, "sackYards")),
+      credit(s, t, "passYards") - credit(s, t, "sackYards"),
   },
   {
     key: "pressure",
@@ -75,7 +70,7 @@ export const measures: Measure[] = [
     definition:
       "Count each recorded pressured dropback once regardless of the number of rushers. Includes sacks, scrambles and throwaways.",
     eligible: dropback,
-    value: (s) => Number(s.pressureTime !== null),
+    value: (s, side) => Number(credit(s, otherSide(side), "pressures") > 0),
   },
   {
     key: "help",
@@ -123,12 +118,8 @@ export const measures: Measure[] = [
     precision: 1,
     definition:
       "Recorded air yards per targeted attempt, excluding untargeted throwaways and sacks.",
-    eligible: (s, t) =>
-      s.before.offense === t &&
-      s.counted &&
-      !!s.participants.target &&
-      ["complete", "incomplete", "interception"].includes(s.outcome),
-    value: (s) => s.airYards,
+    eligible: (s, t) => s.counted && s.before.offense === t && credit(s, t, "targets") > 0,
+    value: (s, t) => credit(s, t, "airYards"),
   },
   {
     key: "fg",

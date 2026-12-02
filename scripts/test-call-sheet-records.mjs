@@ -17,8 +17,27 @@ try {
     "095000_csf_record_book",
     "100000_csf_lock_revisions",
     "103000_csf_player_records",
+    "105500_csf_scout_rules",
   ])
     await apply("20261203" + name + ".sql");
+  const scoutPlan = {
+    version: 1, rules: [], openingScript: [], fieldGoalRange: 50, puntDirection: "middle",
+    runRate: 50, pressureRate: 50, tempo: 50, aggression: 50, returnRisk: 50,
+    practice: { offense: 2, defense: 2, special: 1, recovery: 1 },
+  };
+  const acceptsRules = (rules) => data("select csf_valid_plan($1, $2) result", [
+    JSON.stringify({ ...scoutPlan, rules }), JSON.stringify({ plays: [
+      { id: "six-help", unit: "offense" }, { id: "run-front", unit: "defense" },
+    ] }),
+  ]);
+  const scoutRules = [
+    { playId: "run-front", unit: "defense", situation: "firstDownClose" },
+    { playId: "six-help", unit: "offense", situation: "thirdMediumClose" },
+  ];
+  assert.equal(await acceptsRules(scoutRules), true);
+  assert.equal(await acceptsRules(scoutRules.map(r => ({ ...r, situation: "thirdMedium" }))), true);
+  assert.equal(await acceptsRules([{ ...scoutRules[0], situation: "unknownWindow" }]), false);
+  assert.equal(await acceptsRules([{ ...scoutRules[0], unit: "offense" }]), false);
   const { seasonId } = await action("createSeason", { name: "Film Study" });
   const teams = [];
   for (const [i, u] of users.slice(0, 2).entries()) {

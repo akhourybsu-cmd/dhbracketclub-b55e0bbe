@@ -36,7 +36,7 @@ where f.roster_reset_at is null
 
 ## Simulation and film
 
-For the rules v2 rollout, deploy the dual-version `call-sheet-worker` from the release commit before applying `20261203102000_csf_fixture_rules_v2.sql`. A GET to the deployed function returns HTTP 405 with the header `X-Call-Sheet-Engine: 2` once the dual-version build is serving. This probe never leases a game. The previous worker accepts only v1. The migration pins already locked, queued and completed fixtures to v1. Scheduled fixtures with neither sheet locked and newly scheduled fixtures receive v2. A season already in progress can therefore contain both versions. Each film and scouting packet identifies its own version.
+For the rules v3 rollout, deploy the version-aware `call-sheet-worker` from the release commit before applying `20261203110000_csf_fixture_rules_v3.sql`. A GET to the deployed function returns HTTP 405 with `X-Call-Sheet-Engine: 3` once the worker can serve all three versions. This probe does not lease a game. The migration changes the default for new fixtures and upgrades scheduled fixtures with two editable sheets and no job. A locked sheet, queued job or completed game keeps its original version. The worker reads that version for each drive and report repair. Film and scouting packets carry the same fixture version.
 
 When both sheets are locked, the league creates one durable job with the official seed, rules version, rosters, books and plans. Each claim issues a new 90-second lease. One packet runs until the current drive or period changes, with a maximum of 24 events. A compare-and-swap on the lease and chunk number publishes the packet, authorizes the next checkpoint and releases the lease in one transaction. The final drive renews its lease while retrieving the scoring evidence. The final packet also writes the scorebook, both coaching packets and the league settlement. The server verifies the aggregate score against the terminal game state.
 
@@ -63,7 +63,7 @@ A service-authenticated `POST /functions/v1/call-sheet-worker` with an empty JSO
 {"action":"rebuild-report","fixture":"<fixture UUID>"}
 ```
 
-Rebuild reads the original play evidence, checks for missing sequence numbers and reconciles both final scores. It replaces the two private report rows and the derived scorebook atomically. It preserves standings, week settlement, inbox delivery and the film. Incomplete fixtures and forfeits have no final event log to rebuild. Keep the existing version-1 simulation and scorebook available for old jobs and archived reports when adding a future rules version.
+Rebuild reads the original play evidence, checks for missing sequence numbers and reconciles both final scores. It replaces the two private report rows and the derived scorebook atomically. It preserves standings, week settlement, inbox delivery and the film. Incomplete fixtures and forfeits have no final event log to rebuild. Keep every previously published simulation and scorebook available for old jobs and archived reports when adding a rules version.
 
 ## Local verification
 

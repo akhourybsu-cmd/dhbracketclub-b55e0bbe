@@ -107,6 +107,7 @@ try {
     ),
   );
   await db.exec(await readFile(new URL("../supabase/migrations/20261203100000_csf_lock_revisions.sql",import.meta.url),"utf8"));
+  await db.exec(await readFile(new URL("../supabase/migrations/20261203105700_csf_report_links.sql", import.meta.url), "utf8"));
   assert.equal(
     (
       await one(
@@ -553,15 +554,23 @@ try {
     ).n,
     0,
   );
-  assert.equal(
-    (
-      await one(
-        "select count(*)::int n from notifications where user_id=$1 and type='call_sheet' and url like '%view=report'",
-        [users[0]],
-      )
-    ).n,
-    count,
+  const reportLinks = await db.query<{ url: string; week: number; fixture_id: string | null; team_id: string }>(
+    `select n.url, o.week, o.fixture_id, o.team_id from csf_notice_outbox o
+       join notifications n on n.user_id=o.recipient and n.club_id=$2 and n.type='call_sheet'
+         and n.title='Week '||o.week||' report'
+      where o.season_id=$1 and o.kind='report' and o.recipient=$3`,
+    [seasonId, club, users[0]],
   );
+  assert.equal(reportLinks.rows.length, count);
+  for (const row of reportLinks.rows) {
+    const url = new URL(row.url, "https://football.local");
+    assert.equal(url.pathname, "/call-sheet");
+    assert.deepEqual(Object.fromEntries(url.searchParams), {
+      club, season: seasonId, week: String(row.week),
+      ...(row.fixture_id ? { fixture: row.fixture_id } : {}),
+      team: row.team_id, view: "report",
+    });
+  }
   console.log(
     "PASS offline football worker: service-only leases, interrupted drives, lost acknowledgment, private/public film, paused asset, source-backed report repair, preference-aware dedupe, archived championship.",
   );

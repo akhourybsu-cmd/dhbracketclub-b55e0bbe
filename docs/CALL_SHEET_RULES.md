@@ -1,4 +1,4 @@
-# DH Pro v1
+# DH Pro fixture rules
 
 An official fixture freezes the two teams, their eligible rosters and call sheets, a seed, the rules version and the postseason flag. The same snap engine runs the private practice field. Only a leased server worker can commit a league result.
 
@@ -25,6 +25,12 @@ Version 1 uses integer roster grades and distinct seeded draws for each event an
 A heavy I dresses a second back. Under center uses a second tight end, and spread uses a fourth wideout. Nickel and dime dress five and six defensive backs. A goal-line front dresses a fifth defensive lineman. A player marked unavailable stays off the field, with an emergency-position order when the healthy depth chart is exhausted. Punt and kick returns use a separate receiving unit.
 
 A run contests the directional blocker against the front. A pull, fit assignments, practice, familiar looks and workload affect penetration. First contact, an explosive escape and pursuit determine the gain. The kick model uses distance, power/accuracy, wind, directional coverage, hang time and return policy. Film interpolates the necessary routes from the official decision. Skipping film generation leaves the competitive result and scorebook intact.
+
+## Competitive fixtures under version 3
+
+The crew compares the outcome of accepting a live-ball foul with the outcome of declining it. It adjudicates both from the offended team's side and keeps only the chosen ruling and its official credits. A clinched game, the score and possession take priority. When those are equal, the next down, distance, field position, timeouts and late running clock decide. A touchdown can stand on a two-yard run. Defensive holding can wipe out a deep interception.
+
+The feature back carries on ordinary downs. The designated third-down back takes the deep-back slot on third down, and Heavy I adds the assigned fullback. Special teams dress the assigned returner for punts and kicks, the gunner on coverage and the holder for placekicks. The engine selects healthy, eligible players by their package role, then by positional depth. Each player can occupy one slot per snap. The same selection supplies the competitive ratings, film actors and official player credits. Earlier fixtures keep the version frozen in their input.
 
 ## Credits and scope
 

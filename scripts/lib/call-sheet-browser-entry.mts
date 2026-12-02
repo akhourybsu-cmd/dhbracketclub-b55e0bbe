@@ -37,7 +37,8 @@ async function buildFranchise(
   expect(state.roster?.data).toEqual([]);
   expect(state.book?.data.plays).toEqual([]);
   const lock = action(page, "Lock sheet");
-  await expect(lock).toBeDisabled();
+  await expect(lock).toHaveCount(0);
+  expect(state.teams.find((t) => t.id === state.myTeamId)?.readiness?.ready).toBe(false);
   const library = page.getByRole("dialog", { name: "Template library" });
   await action(page, "Template library").click();
   const preview = library.getByRole("button", { name: "Preview Quick outs", exact: true });
@@ -166,7 +167,13 @@ async function buildFranchise(
   await expect(receipt).toHaveAttribute("data-state", "signed");
   await expect(receipt).toBeFocused();
   expect((await read()).roster?.data.some((p) => p.name === player)).toBe(true);
-  await expect(lock).toBeEnabled();
+  await expect(lock).toHaveCount(0);
+  const complete = await read();
+  expect(complete.teams.find((team) => team.id === complete.myTeamId)?.readiness).toEqual({
+    ready: true,
+    rosterReady: true,
+    bookReady: true,
+  });
 }
 
 async function enroll(page: Page, team: { city: string; name: string; initials: string; crest: string }) {
@@ -282,9 +289,13 @@ export async function coachFirstSeason(
 
   await office.reload();
   await office.getByRole("button", { name: "Review kickoff" }).click();
-  await office.getByRole("button", { name: "Publish and open week one" }).click();
-  await expect.poll(async () => (await readFranchise(users[0])).season?.week).toBe(1);
-  await returning.reload();
+  const check = office.getByRole("region", { name: "Franchise readiness" });
+  const publish = action(office, "Publish and open week one");
+  await expect(check).toContainText("0/2 ready");
+  await expect(check.getByText("Roster and playbook incomplete", { exact: true })).toHaveCount(2);
+  await expect(publish).toBeDisabled();
+  await office.keyboard.press("Escape");
+
   for (const [i, page] of [office, returning].entries()) {
     await buildFranchise(
       page,
@@ -293,7 +304,23 @@ export async function coachFirstSeason(
       ["Eli Moss", "June Park"][i],
       ["Harbor sweep", "Grove cutback"][i],
     );
+  }
+  await office.goto(lobby);
+  await action(office, "Review kickoff").click();
+  await expect(check).toContainText("2/2 ready");
+  await expect(check.getByText("Ready for kickoff", { exact: true })).toHaveCount(2);
+  await publish.click();
+  await expect.poll(async () => (await readFranchise(users[0])).season?.week).toBe(1);
+
+  for (const [i, page] of [office, returning].entries()) {
+    await page.goto(lobby);
+    await action(page, "Scouting").click();
+    const depth = page.getByRole("region", { name: "Published depth chart" });
+    await expect(depth).toBeVisible();
+    await expect(depth).toContainText(i === 0 ? "June Park" : "Eli Moss");
+    await coachDesk(page).click();
     const lock = action(page, "Lock sheet");
+    await expect(lock).toBeEnabled();
     await lock.click();
     await expect(action(page, "Keep editing")).toBeFocused();
     await page.keyboard.press("Escape");

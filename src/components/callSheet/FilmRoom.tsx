@@ -928,7 +928,7 @@ function FilmSession({
             {onBuildVariation &&
               ownerTeamId &&
               [game.home.id, game.away.id].includes(ownerTeamId) &&
-              trace && <button onClick={() => onBuildVariation(trace.callId)}>Build variation</button>}
+              trace && design && <button onClick={() => onBuildVariation(trace.callId)}>Build variation</button>}
           </div>
           <details className="csf-film-details">
             <summary>Viewing controls</summary>

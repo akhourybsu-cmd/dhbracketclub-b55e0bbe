@@ -1,7 +1,8 @@
-import type { Play } from "../../../supabase/functions/_shared/call-sheet/book";
+import type { RulesVersion } from "../../../supabase/functions/_shared/call-sheet/state";
+import { matchesScoutSituation, scoutSituations, situationNames, type Play } from "../../../supabase/functions/_shared/call-sheet/book";
+import { netScrimmageYards, snapCredit } from "../../../supabase/functions/_shared/call-sheet/scorebook";
 import type {
   BoardState,
-  Outcome,
   Point,
   PublicSnap,
   Side,
@@ -35,7 +36,7 @@ export interface FilmTeam {
 }
 export type CallDesign = Pick<Play, "assignments" | "direction" | "unit">;
 export interface FilmGame {
-  rulesVersion?: 1 | 2;
+  rulesVersion?: RulesVersion;
   designs?: Record<string, CallDesign>;
   starterVersion?: number;
   id: string;
@@ -82,18 +83,17 @@ export const readable = (key: string) =>
     .replace(/^./, (c) => c.toUpperCase());
 export const opponentName = (g: FilmGame, team: string) =>
   g[g.home.id === team ? "away" : "home"].name;
-export const dropbacks: ReadonlySet<Outcome> = new Set([
-  "complete",
-  "incomplete",
-  "sack",
-  "scramble",
-  "throwaway",
-  "interception",
-]);
 export const isScrimmage = (s: PublicSnap) =>
-  s.before.phase === "snap" &&
-  s.counted &&
-  (dropbacks.has(s.outcome) || s.outcome === "run" || s.outcome === "fumble");
+  s.before.phase === "snap" && s.counted && s.outcome !== "kneel" &&
+  s.outcome !== "spike" && snapCredit(s, s.before.offense, "plays") > 0;
+
+function matchesScoutSample(s: PublicSnap, kind: keyof typeof scoutSituations) {
+  return matchesScoutSituation(scoutSituations[kind], {
+    down: s.before.down,
+    distance: s.before.toGo,
+    margin: s.before.score.home - s.before.score.away,
+  });
+}
 export function trackAt(path: Point[], time: number): [number, number] | null {
   if (!path.length) return null;
   if (time <= path[0][0]) return [path[0][1], path[0][2]];
@@ -113,7 +113,7 @@ export function successful(s: PublicSnap): boolean | null {
   if (s.turnover) return false;
   if (s.points === 6 && s.scoringSide === s.before.offense) return true;
   return (
-    s.yards >=
+    netScrimmageYards(s, s.before.offense) >=
     s.before.toGo * (s.before.down === 1 ? 0.4 : s.before.down === 2 ? 0.6 : 1)
   );
 }
@@ -189,7 +189,6 @@ export function drives(events: PublicSnap[]) {
             c.value > 0,
         ),
     );
-    const fromScrimmage = list.filter(isScrimmage);
     const endYard =
       terminal.points === 6 && terminal.scoringSide === first.before.offense
         ? 100
@@ -225,8 +224,8 @@ export function drives(events: PublicSnap[]) {
       seconds,
       endYard,
       result,
-      plays: official.length || fromScrimmage.length,
-      yards: fromScrimmage.reduce((n, s) => n + s.yards, 0),
+      plays: official.length,
+      yards: official.reduce((n, s) => n + netScrimmageYards(s, first.before.offense), 0),
     };
   });
 }
@@ -242,28 +241,22 @@ export interface ScoutCut {
 export const scoutCuts: ScoutCut[] = [
   {
     title: "Will they send a fifth rusher?",
-    label: "Third & 4–7 within one score",
+    label: situationNames[scoutSituations.protection],
     unit: "defense",
     test: (s) =>
-      s.counted &&
-      s.before.down === 3 &&
-      Math.abs(s.before.score.home - s.before.score.away) <= 8 &&
-      s.before.toGo >= 4 &&
-      s.before.toGo <= 7 &&
-      dropbacks.has(s.outcome),
+      isScrimmage(s) && matchesScoutSample(s, "protection") &&
+      snapCredit(s, s.before.offense, "dropbacks") > 0,
     hit: (s) => s.rushers >= 5,
     adjustment: { kind: "protection", label: "Add protection help" },
     tradeoff: "Keeping a back in leaves one fewer receiver downfield.",
   },
   {
     title: "Do they run on first down?",
-    label: "First down within one score",
+    label: situationNames[scoutSituations.coverage],
     unit: "offense",
-    test: (s) =>
-      isScrimmage(s) &&
-      s.before.down === 1 &&
-      Math.abs(s.before.score.home - s.before.score.away) <= 8,
-    hit: (s) => s.outcome === "run",
+    test: (s) => isScrimmage(s) && matchesScoutSample(s, "coverage"),
+    hit: (s) => snapCredit(s, s.before.offense, "rushAttempts") > 0 &&
+      snapCredit(s, s.before.offense, "dropbacks") === 0,
     adjustment: { kind: "coverage", label: "Prepare a run front" },
     tradeoff: "Another defender near the line gives the secondary less help.",
   },

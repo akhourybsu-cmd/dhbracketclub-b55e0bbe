@@ -39,7 +39,7 @@ describe("football coaching treatments with matched seeds", () => {
       expect(r.metrics.underneath.low95).toBeGreaterThan(0);
     }
   });
-  it.each([1, 2] as const)("records the observed halftime adjustment under rules %i", (rulesVersion) => {
+  it.each([1, 2, 3] as const)("records the observed halftime adjustment under rules %i", (rulesVersion) => {
     const book = starterBook(),
       homePlan = defaultPlan(),
       awayPlan = defaultPlan();

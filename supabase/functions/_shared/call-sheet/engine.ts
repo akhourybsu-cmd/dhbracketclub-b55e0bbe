@@ -3,7 +3,7 @@ import type { Player, Position, Formation } from "./book.ts";
 import type { GameState, SnapEvent } from "./engineTypes.ts";
 import type { EngineTeam, GameInput, SnapDecision, Starter } from "./state.ts";
 import { initialGame, copy, board, other, stream, clamp, integer } from "./state.ts";
-import { flow, adjudicate } from "./officiating.ts";
+import { flow, adjudicate, electPenalty } from "./officiating.ts";
 import { creditPlayerWork } from "./playerCredits.ts";
 import { buildTracking } from "./tracking.ts";
 import { chooseKick, headwind, resolveKick } from "./kicking.ts";
@@ -45,7 +45,62 @@ function dress(p: Player, slot: string) {
   }
   return starter;
 }
-type Package = Formation | "kick" | "punt" | "return";
+type Package = Formation | "kick" | "placekick" | "punt" | "return";
+
+const offensiveRoles = [
+  "Quarterback",
+  "Left tackle",
+  "Left guard",
+  "Center",
+  "Right guard",
+  "Right tackle",
+  "Split end",
+  "Flanker",
+  "Slot",
+  "Inline end",
+  "Feature back",
+];
+const defensiveRoles = [
+  "Left edge",
+  "Three-technique",
+  "Nose tackle",
+  "Right edge",
+  "Mike",
+  "Will",
+  "Sam",
+  "Boundary corner",
+  "Field corner",
+  "Free safety",
+  "Strong safety",
+];
+
+function packageRoles(offense: boolean, personnel: Package, down: number): (string | undefined)[] {
+  if (personnel === "return" || personnel === "kick" || personnel === "punt" || personnel === "placekick") {
+    const specialists: string[] = [];
+    if (personnel === "return") specialists[8] = "Returner";
+    else if (personnel === "placekick") specialists[10] = "Holder";
+    else specialists[6] = "Gunner";
+    return specialists;
+  }
+  const roles: (string | undefined)[] = [...(offense ? offensiveRoles : defensiveRoles)];
+  if (offense) {
+    if (down === 3) roles[10] = "Third-down back";
+    if (personnel === "Heavy I") roles[8] = "Fullback";
+    if (personnel === "Under center") roles[8] = "Move end";
+    if (personnel === "Spread") roles[9] = undefined; // fourth receiver by depth
+  } else {
+    if (personnel === "Nickel" || personnel === "Dime") roles[6] = "Nickel";
+    if (personnel === "Dime") roles[5] = "Dime";
+    if (personnel === "Goal line") roles[5] = undefined; // fifth defensive lineman
+  }
+  return roles;
+}
+function kickPackage(kind: string, useRoles: boolean): Package {
+  if (kind === "punt") return "punt";
+  if (useRoles && ["extraPoint", "fieldGoal", "missedFieldGoal"].includes(kind)) return "placekick";
+  return "kick";
+}
+
 const emergencyPositions: Partial<Record<Position, Position[]>> = {
   K: ["P", "QB"],
   P: ["K", "QB"],
@@ -59,7 +114,13 @@ const emergencyPositions: Partial<Record<Position, Position[]>> = {
   WR: ["TE", "RB"],
   QB: ["RB", "WR"],
 };
-function lineup(team: EngineTeam, offense: boolean, s: GameState, personnel?: Package): Starter[] {
+function lineup(
+  team: EngineTeam,
+  offense: boolean,
+  s: GameState,
+  personnel: Package,
+  useRoles: boolean,
+): Starter[] {
   const positions = [...(offense ? ofPositions : dePositions)],
     slots: readonly string[] = offense ? offSlots : defSlots;
   if (personnel === "Heavy I") positions[8] = "RB";
@@ -68,9 +129,10 @@ function lineup(team: EngineTeam, offense: boolean, s: GameState, personnel?: Pa
   if (personnel === "Nickel" || personnel === "Dime") positions[6] = "DB";
   if (personnel === "Dime") positions[5] = "DB";
   if (personnel === "Goal line") positions[5] = "DL";
-  if (personnel === "kick" || personnel === "punt") {
+  if (personnel === "kick" || personnel === "placekick" || personnel === "punt") {
     positions[0] = personnel === "punt" ? "P" : "K";
     positions[3] = "LS";
+    if (personnel === "placekick") positions[10] = "QB";
   }
   if (personnel === "return") {
     positions[2] = "LB";
@@ -79,9 +141,37 @@ function lineup(team: EngineTeam, offense: boolean, s: GameState, personnel?: Pa
   }
   const used = new Set<string>(),
     pool = chart(team);
+  const available = (p: Player) => !used.has(p.id) && p.depth <= 53 && !(s.injuries[p.id] > 0);
+  const assignments: (Player | undefined)[] = [];
+  if (useRoles) {
+    // Reserve assigned specialists before filling any vacancies. An emergency
+    // substitute or the second back in Heavy I cannot take another slot's starter.
+    packageRoles(offense, personnel, s.down).forEach((role, i) => {
+      const pos = positions[i];
+      const matches = pool.get(pos)?.filter((p) => p.role === role && available(p));
+      if (!matches?.length) return;
+      const rotate =
+        (pos === "DL" && s.snaps[s.offense] % 7 === 6) ||
+        (role === "Feature back" && s.snaps[s.offense] % 5 === 4);
+      const picked = matches[rotate && matches.length > 1 ? 1 : 0];
+      assignments[i] = picked;
+      used.add(picked.id);
+    });
+    // When neither a specialist nor his backup has the assignment, preserve the
+    // first healthy back for the carry, or the first healthy receiver for the return.
+    const carrierSlot = personnel === "Heavy I" ? 10 : personnel === "return" ? 8 : -1;
+    if (carrierSlot >= 0 && !assignments[carrierSlot]) {
+      const carrier = pool.get(positions[carrierSlot])?.find(available);
+      if (carrier) {
+        assignments[carrierSlot] = carrier;
+        used.add(carrier.id);
+      }
+    }
+  }
   return positions.map((pos, i) => {
+    const assigned = assignments[i];
+    if (assigned) return dress(assigned, slots[i]);
     const choices = pool.get(pos) ?? [];
-    const available = (p: Player) => !used.has(p.id) && p.depth <= 53 && !(s.injuries[p.id] > 0);
     const healthy = choices.filter(available);
     // The working depth chart rotates a reserve into high-load skill/front slots.
     const rotate =
@@ -93,7 +183,7 @@ function lineup(team: EngineTeam, offense: boolean, s: GameState, personnel?: Pa
     const insideDb = pos === "DB" && i < 7;
     const rank = insideDb && healthy.length > 4 ? 4 : (rotate || flexBack) && healthy.length > 1 ? 1 : 0;
     const p =
-      healthy[rank] ??
+      healthy[useRoles ? 0 : rank] ??
       emergencyPositions[pos]?.flatMap((other) => pool.get(other) ?? []).find(available) ??
       team.roster.find((p) => p.active && available(p));
     if (!p) throw Error("Unable to assemble an eleven-player unit");
@@ -164,8 +254,9 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
   );
   const a = oc.play,
     d = dc.play;
-  const off = lineup(team, true, s, a.formation),
-    def = lineup(defTeam, false, s, d.formation);
+  const useRoles = input.rulesVersion === 3;
+  const off = lineup(team, true, s, a.formation, useRoles),
+    def = lineup(defTeam, false, s, d.formation, useRoles);
   const r = stream(s.hash, s.seq, 5),
     flags = stream(s.hash, s.seq, 6),
     foot = stream(s.hash, s.seq, 7);
@@ -189,11 +280,11 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
     late = (s.period % 2 === 0 || (s.period >= 5 && !input.postseason)) && s.clock <= 120;
   const returnRisk = defTeam.plan.returnRisk / 100;
   const directional = p.puntDirection !== "middle";
-  const modern = input.rulesVersion === 2;
+  const modern = (input.rulesVersion ?? 1) >= 2;
   const wind = headwind(input.wind ?? 0, s.direction);
   const kickDecision =
     modern && s.phase === "snap" && (s.down === 4 || s.clock <= 9)
-      ? chooseKick(s, p, lineup(team, true, s, "kick")[0], wind, !!input.postseason, foot)
+      ? chooseKick(s, p, lineup(team, true, s, "kick", useRoles)[0], wind, !!input.postseason, foot)
       : "play";
   const kickLength = 117 - s.yard,
     range = modern
@@ -219,8 +310,8 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
       p,
       defTeam.plan.returnRisk,
       wind,
-      lineup(team, true, s, kind === "punt" ? "punt" : "kick"),
-      kind === "fieldGoal" || kind === "extraPoint" ? def : lineup(defTeam, false, s, "return"),
+      lineup(team, true, s, kickPackage(kind, useRoles), useRoles),
+      kind === "fieldGoal" || kind === "extraPoint" ? def : lineup(defTeam, false, s, "return", useRoles),
       foot,
     );
   if (modern && (s.phase === "kickoff" || s.phase === "freeKick")) {
@@ -346,7 +437,7 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
     const predict = s.lastFamilies[side].filter((f) => f === a.family).length * 0.09;
     const lineman = off[a.direction < 0 ? 2 : 4];
     const grade = (skill(lineman, a.kind === "pass" ? "passBlock" : "runBlock") - skill(rusher, "rush")) / 16;
-    if (input.rulesVersion === 2) {
+    if ((input.rulesVersion ?? 1) >= 2) {
       ({ call, target, throwTime, contactYards } = resolveMatchup(input, s, e, a, d, off, def));
     } else if (a.kind === "run") {
       const fit = d.assignments.filter((v) => v.task === "fit" || v.task === "contain").length;
@@ -485,14 +576,14 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
     }
     s.lastFamilies[side] = [
       ...s.lastFamilies[side].slice(-3),
-      input.rulesVersion === 2 ? tendencyFamily(a) : a.family,
+      (input.rulesVersion ?? 1) >= 2 ? tendencyFamily(a) : a.family,
     ];
     if (
       (call.outcome === "run" ||
         call.outcome === "scramble" ||
         call.outcome === "sack" ||
         call.outcome === "complete") &&
-      r() < (input.rulesVersion === 2 ? fumbleRisk(call, e, off, def) : 0.01) &&
+      r() < ((input.rulesVersion ?? 1) >= 2 ? fumbleRisk(call, e, off, def) : 0.01) &&
       s.yard + (call.yards ?? 0) < 100
     ) {
       call = {
@@ -506,14 +597,9 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
     if (!forced && flags() < 0.041) {
       const defensive = flags() < 0.32;
       const against = defensive ? opp : side;
-      const disposition =
-        flags() < 0.024
-          ? "offsetting"
-          : (defensive && (call.yards ?? 0) > 14) || (!defensive && call.outcome === "interception")
-            ? "declined"
-            : "accepted";
+      const offsetting = flags() < 0.024;
       const interference = defensive && a.kind === "pass" && flags() < 0.36;
-      call.penalty = {
+      const foul = {
         name: defensive ? (interference ? "Pass interference" : "Defensive holding") : "Offensive holding",
         against,
         yards: interference
@@ -521,8 +607,16 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
           : defensive
             ? 5
             : 10,
-        disposition,
       };
+      if (input.rulesVersion === 3 && !offsetting) call.offeredFoul = foul;
+      else {
+        const legacyDecline =
+          (defensive && (call.yards ?? 0) > 14) || (!defensive && call.outcome === "interception");
+        call.penalty = {
+          ...foul,
+          disposition: offsetting ? "offsetting" : legacyDecline ? "declined" : "accepted",
+        };
+      }
     }
   }
   if (forced) call = { ...forced };
@@ -572,17 +666,24 @@ export function simulateSnap(input: GameInput, previous: GameState, forced?: Sna
       "freeKick",
     ].includes(call.outcome);
     if (special) {
-      if (["punt", "kickoff", "onside", "freeKick"].includes(call.outcome))
-        defense = lineup(input[other(s.offense)], false, s, "return");
+      if (
+        ["punt", "kickoff", "onside", "freeKick"].includes(call.outcome) ||
+        (input.rulesVersion === 3 && call.kicked === "punt")
+      )
+        defense = lineup(input[other(s.offense)], false, s, "return", input.rulesVersion === 3);
       offense = lineup(
         input[s.offense],
         true,
         s,
-        call.outcome === "punt" || call.kicked === "punt" ? "punt" : "kick",
+        kickPackage(call.kicked ?? call.outcome, input.rulesVersion === 3),
+        input.rulesVersion === 3,
       );
     }
+    if (input.rulesVersion === 3 && call.offeredFoul) {
+      call.penalty = electPenalty(s, e, call, call.offeredFoul, offense, defense, input);
+    }
     adjudicate(s, e, call, offense, defense, input);
-    if (input.rulesVersion === 2) creditPlayerWork(e, call, offense, defense, attack, coverage);
+    if ((input.rulesVersion ?? 1) >= 2) creditPlayerWork(e, call, offense, defense, attack, coverage);
     if (special && call.outcome === "punt")
       e.evidence.push("Punt aimed " + input[e.before.offense].plan.puntDirection + ".");
     if (e.counted && !special) {

@@ -413,6 +413,8 @@ export const situations = [
   "short",
   "thirdMedium",
   "thirdLong",
+  "firstDownClose",
+  "thirdMediumClose",
   "redZone",
   "goalLine",
   "backedUp",
@@ -428,6 +430,8 @@ export const situationNames: Record<Situation, string> = {
   short: "Two yards or less",
   thirdMedium: "Third and 4–6",
   thirdLong: "Third and 7+",
+  firstDownClose: "First down · any distance · within 8 points",
+  thirdMediumClose: "Third and 4–7 · within 8 points",
   redZone: "Inside their 20",
   goalLine: "Inside their 3",
   backedUp: "Inside our 10",
@@ -947,8 +951,19 @@ export function validatePlan(p: WeeklyPlan, book: Playbook = starterBook()): str
     errors.push("Each rule needs a valid situation and available call for that unit.");
   return errors;
 }
+export const scoutSituations = { coverage: "firstDownClose", protection: "thirdMediumClose" } as const;
+type ScoutSituation = (typeof scoutSituations)[keyof typeof scoutSituations];
+
+export function matchesScoutSituation(s: ScoutSituation, c: Pick<CallContext, "down" | "distance" | "margin">) {
+  if (Math.abs(c.margin) > 8) return false;
+  return s === "firstDownClose" ? c.down === 1 : c.down === 3 && c.distance >= 4 && c.distance <= 7;
+}
+
 export function matchesSituation(s: Situation, c: CallContext): boolean {
   switch (s) {
+    case "firstDownClose":
+    case "thirdMediumClose":
+      return matchesScoutSituation(s, c);
     case "short":
       return c.distance <= 2;
     case "thirdMedium":

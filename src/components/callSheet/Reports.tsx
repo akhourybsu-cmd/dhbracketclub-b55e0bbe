@@ -18,6 +18,7 @@ import {
 import type { Clip, FilmGame, PublicSnap, ScoutAdjustment, Side } from "./filmData";
 import { measures, projectMeasure, driveMetrics } from "./statistics";
 import { playerStatGroups, playerStatLabel as statLabel, v2PlayerStats } from "@/lib/callSheet/playerStats";
+import { situationNames, type Situation } from "../../../supabase/functions/_shared/call-sheet/book";
 import { scorebook } from "../../../supabase/functions/_shared/call-sheet/scorebook";
 import { ArchiveBoard } from "./ArchiveBoard";
 import "./film.css";
@@ -41,12 +42,22 @@ const teamStatGroups: Record<string, readonly string[]> = {
 };
 const sides = ["away", "home"] as const;
 const percent = (n: number, d: number) => (d ? `${Math.round((100 * n) / d)}%` : "—");
-function TimeButton({ snap, onClick, label }: { snap: PublicSnap; onClick: () => void; label?: string }) {
+function TimeButton({
+  snap,
+  onClick,
+  label,
+  description = label ?? "Watch snap",
+}: {
+  snap: PublicSnap;
+  onClick: () => void;
+  label?: string;
+  description?: string;
+}) {
   return (
     <button
       className="csf-time-link"
       onClick={onClick}
-      aria-label={`${label ?? "Watch snap"} · ${periodName(snap.before.period)} ${clockLabel(snap.before.clock)}`}
+      aria-label={`${description} · ${periodName(snap.before.period)} ${clockLabel(snap.before.clock)}`}
     >
       <Play />
       {label && <b>{label}</b>}
@@ -377,29 +388,39 @@ export interface ReportProps {
   mode: "scout" | "review";
   onOpenClip: (gameId: string, sequence: number) => void;
   onApply?: (adjustment: ScoutAdjustment) => void;
-  packet?: {
-    fixtureId?: string;
-    calls?: {
-      callId: string;
-      label: string;
-      count: number;
-      clips?: number[];
-    }[];
-    rules?: {
-      unit: string;
-      situation: string;
-      playId: string;
-      opportunities: number;
-      fired: number;
-      clips: number[];
-    }[];
-    adjustments?: string[];
-  };
+  initialFixtureId?: string;
+  packets?: ReadonlyMap<string, CoachingPacket>;
 }
-export function Reports({ games, teamId, throughWeek, mode, onOpenClip, onApply, packet }: ReportProps) {
+interface CoachingPacket {
+  calls?: {
+    callId: string;
+    label: string;
+    count: number;
+    clips?: number[];
+  }[];
+  rules?: {
+    unit: string;
+    situation: string;
+    playId: string;
+    opportunities: number;
+    fired: number;
+    clips: number[];
+  }[];
+  adjustments?: string[];
+}
+export function Reports({
+  games,
+  teamId,
+  throughWeek,
+  mode,
+  onOpenClip,
+  onApply,
+  initialFixtureId,
+  packets,
+}: ReportProps) {
   const [split, setSplit] = useState<"all" | "home" | "away">("all"),
-    [post, setPost] = useState(false),
-    [week, setWeek] = useState<number | null>(null);
+    [post, setPost] = useState(() => !!games.find((g) => g.id === initialFixtureId)?.postseason),
+    [fixtureId, setFixtureId] = useState(initialFixtureId);
   const settled = useMemo(
     () =>
       games.filter(
@@ -413,7 +434,7 @@ export function Reports({ games, teamId, throughWeek, mode, onOpenClip, onApply,
     .sort((a, b) => b.week - a.week || a.id.localeCompare(b.id));
   const reference = games.find((g) => g.home.id === teamId || g.away.id === teamId);
   const team = reference && (reference.home.id === teamId ? reference.home : reference.away);
-  const game = owned.find((g) => g.week === week) ?? owned[0];
+  const game = fixtureId ? owned.find((g) => g.id === fixtureId) : owned[0];
   const open = (c: Clip) => onOpenClip(c.game.id, c.snap.seq);
   return (
     <section
@@ -439,7 +460,7 @@ export function Reports({ games, teamId, throughWeek, mode, onOpenClip, onApply,
           <select
             value={post ? "post" : "regular"}
             onChange={(e) => {
-              setWeek(null);
+              setFixtureId(undefined);
               setPost(e.target.value === "post");
             }}
           >
@@ -460,9 +481,9 @@ export function Reports({ games, teamId, throughWeek, mode, onOpenClip, onApply,
           owned.length > 0 && (
             <label>
               Report
-              <select value={game?.week ?? ""} onChange={(e) => setWeek(Number(e.target.value))}>
+              <select value={game?.id ?? ""} onChange={(e) => setFixtureId(e.target.value)}>
                 {owned.map((g) => (
-                  <option key={g.id} value={g.week}>
+                  <option key={g.id} value={g.id}>
                     Week {g.week} · {opponentName(g, teamId)}
                   </option>
                 ))}
@@ -527,6 +548,14 @@ export function Reports({ games, teamId, throughWeek, mode, onOpenClip, onApply,
                 {onApply && observed.length > 0 && (
                   <details className="csf-film-details">
                     <summary>Coaching response</summary>
+                    {cut.adjustment.kind !== "fourthDown" && (
+                      <p>
+                        <strong>
+                          {cut.adjustment.kind === "protection" ? "Six-man protection" : "Run front"}
+                        </strong>{" "}
+                        · {cut.label}
+                      </p>
+                    )}
                     <p>{cut.tradeoff}</p>
                     <button className="csf-action" onClick={() => onApply(cut.adjustment)}>
                       <SlidersHorizontal />
@@ -548,9 +577,7 @@ export function Reports({ games, teamId, throughWeek, mode, onOpenClip, onApply,
           game={game}
           past={owned.filter((g) => g.week < game.week)}
           owner={teamId}
-          packet={
-            (!packet?.fixtureId ? game.id === owned[0].id : packet.fixtureId === game.id) ? packet : undefined
-          }
+          packet={packets?.get(game.id)}
           onOpen={onOpenClip}
         />
       ) : (
@@ -572,7 +599,7 @@ function Review({
   game: FilmGame;
   past: FilmGame[];
   owner: string;
-  packet?: ReportProps["packet"];
+  packet?: CoachingPacket;
   onOpen: ReportProps["onOpenClip"];
 }) {
   const side = game.home.id === owner ? "home" : "away",
@@ -607,7 +634,7 @@ function Review({
           {packet.rules.map((r, i) => (
             <div className="csf-report-play" key={i}>
               <b>
-                {readable(r.situation)} · {readable(r.unit)}
+                {situationNames[r.situation as Situation] ?? readable(r.situation)} · {readable(r.unit)}
               </b>
               <p>
                 {r.opportunities === 0
@@ -631,6 +658,17 @@ function Review({
             <div className="csf-report-line" key={c.callId}>
               <b>{c.label}</b>
               <span>{c.count} executed</span>
+              {c.clips?.map((seq) => {
+                const snap = game.events.find((event) => event.seq === seq);
+                return snap ? (
+                  <TimeButton
+                    key={seq}
+                    snap={snap}
+                    description={c.label}
+                    onClick={() => onOpen(game.id, seq)}
+                  />
+                ) : null;
+              })}
             </div>
           ))}
           {packet.adjustments?.map((a) => (

@@ -7,7 +7,7 @@ export interface EngineTeam {
   book: Playbook;
   plan: WeeklyPlan;
 }
-export type RulesVersion = 1 | 2;
+export type RulesVersion = 1 | 2 | 3;
 export interface GameInput {
   /** Snapshots without a version predate the matchup model. */
   rulesVersion?: RulesVersion;
@@ -28,6 +28,8 @@ export interface SnapDecision {
   made?: boolean;
   lost?: boolean;
   penalty?: SnapEvent["penalty"];
+  /** Live v3 foul awaiting the offended team's acceptance or decline. */
+  offeredFoul?: Omit<NonNullable<SnapEvent["penalty"]>, "disposition">;
   touchback?: boolean;
   /** Which team requests a timeout, relative to the possessing side. */
   defensiveTimeout?: boolean;
@@ -37,8 +39,8 @@ export interface SnapDecision {
   touchbackSpot?: 20 | 35;
   kicked?: "punt" | "fieldGoal";
 }
-export const ENGINE_VERSION = 2;
-export const supportsRules = (version: number): version is RulesVersion => version === 1 || version === ENGINE_VERSION;
+export const ENGINE_VERSION = 3;
+export const supportsRules = (version: number): version is RulesVersion => version === 1 || version === 2 || version === ENGINE_VERSION;
 export const other = (side: Side): Side => (side === "home" ? "away" : "home");
 export const pair = (n = 0): Pair => ({ home: n, away: n });
 export const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));

@@ -89,6 +89,21 @@ export async function verifyFourTeamSeason(env: Awaited<ReturnType<typeof create
   const final = archive.fixtures.find((f) => f.stage === "final");
   assert.ok(final && final.homeScore !== null && final.awayScore !== null);
   assert.notEqual(final.homeScore, final.awayScore, "the championship must have a winner");
+  const finalReceipts = await env.db.query<{team_id: string; fixture_id: string | null}>(
+    "select team_id,fixture_id from csf_notice_outbox where season_id=$1 and week=$2 and kind='report'",
+    [seasonId, final.week],
+  );
+  assert.deepEqual(new Set(finalReceipts.rows.map((r) => r.team_id)), new Set([final.homeId, final.awayId]));
+  assert.ok(finalReceipts.rows.every((r) => r.fixture_id === final.id), "eliminated teams receive no playoff bye");
+  // Older releases queued bye notices for eliminated teams. Pending notices from those releases
+  // can still drain after this migration, when only the actual finalists have packets.
+  const eliminated = [...coaches.keys()].find((id) => id !== final.homeId && id !== final.awayId)!;
+  await env.db.query("insert into csf_notice_outbox(season_id,week,team_id,kind,recipient) values($1,$2,$3,'report',$4)",
+    [seasonId, final.week, eliminated, coaches.get(eliminated)]);
+  await rpc("csf_deliver_notices", {});
+  const falseBye = await env.db.query("select 1 from notifications where user_id=$1 and title=$2 and url like $3",
+    [coaches.get(eliminated), "Week " + final.week + " report", "%season=" + seasonId + "&%"]);
+  assert.equal(falseBye.rows.length, 0);
   const winner = final.homeScore > final.awayScore ? final.homeId : final.awayId;
   assert.equal(archive.season?.status, "archived");
   assert.equal(archive.season.championId, winner);
