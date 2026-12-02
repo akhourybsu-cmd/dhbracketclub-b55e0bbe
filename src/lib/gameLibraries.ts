@@ -16,7 +16,7 @@ function modernGame(path: string, title: string, genre: string): LibraryGame {
 }
 
 export const MODERN_GAMES: readonly LibraryGame[] = [
-  { ...modernGame('/call-sheet', 'Call Sheet Football', 'Club football league'), art: '/games/call-sheet/clubhouse.webp' },
+  { ...modernGame('/call-sheet', 'Call Sheet Football', 'Club football league'), art: '/games/call-sheet/game-night.webp' },
   modernGame('/nexus', 'Nexus Defense', 'Endless defense'),
   modernGame('/rune-delve', 'Rune Delve', 'Dungeon RPG'),
   modernGame('/deep-claim', 'Deep Claim', 'Mining & management'),

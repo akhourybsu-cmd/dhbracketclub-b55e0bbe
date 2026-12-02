@@ -93,6 +93,107 @@
     animation: csf-enter-team 800ms linear infinite;
   }
 }
+
+/* The jersey nameplate carries the actual home and road colors into each preview. */
+.csf-franchise-setup .csf-franchise-proof {
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 5px 13px 5px 5px;
+  padding-inline-start: 0.95rem;
+  min-height: 100px;
+}
+.csf-franchise-setup .csf-franchise-proof::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(108deg, transparent 63%, #fff2 63% 64%, transparent 64%),
+    linear-gradient(105deg, transparent 40%, color-mix(in srgb, var(--csf-kit-color) 62%, transparent));
+}
+.csf-franchise-setup .csf-franchise-proof::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 6px;
+  background: linear-gradient(to bottom, var(--csf-kit-color) 0 55%, var(--csf-kit-away) 55%);
+}
+.csf-franchise-setup .csf-franchise-proof strong {
+  font-size: clamp(1.24rem, 4.8vw, 1.8rem);
+}
+.csf-franchise-setup .csf-design-swatch {
+  display: grid;
+  place-items: center;
+  height: 1.85rem;
+}
+.csf-franchise-setup .csf-design-swatch .csf-helmet-plate {
+  width: 2.45rem;
+  height: 1.8rem;
+}
+.csf-franchise-setup .csf-swatch-row > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.csf-swatch-row .csf-chip {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-width: 0;
+  font-size: 0.74rem;
+}
+.csf-franchise-setup .csf-symbol-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(42px, 1fr));
+}
+.csf-franchise-setup .csf-symbol-choices button {
+  width: 100%;
+}
+.csf-franchise-setup .csf-choice-row button[aria-pressed="true"] {
+  border-color: #ba9149;
+  box-shadow: inset 0 -3px #f4cd80;
+}
+.csf-number-swatch {
+  display: grid;
+  align-items: center;
+  min-width: 2.32rem;
+  height: 1.65rem;
+  padding: 1px 4px;
+  border: 1px solid #989e91;
+  border-radius: 4px;
+  color: var(--csf-swatch-ink);
+  background-color: var(--csf-swatch-color);
+  font: 900 1.15rem/1 system-ui, sans-serif;
+}
+.csf-number-swatch[data-lettering="slab"] { font-family: Georgia, serif; }
+.csf-number-swatch[data-lettering="outline"] {
+  color: transparent;
+  -webkit-text-stroke: 1px var(--csf-swatch-ink);
+}
+.csf-endzone-swatch {
+  display: grid;
+  place-items: center;
+  width: 2.45rem;
+  height: 1rem;
+  color: #fbf6de;
+  border: 1px solid #9caf98;
+  background: #28523b;
+  font: 800 0.58rem/1 ui-monospace, monospace;
+  letter-spacing: 0.08em;
+}
+.csf-endzone-swatch[data-mark="stripes"] {
+  background-image: repeating-linear-gradient(115deg, transparent 0 4px, #bfd5a6 4px 6px);
+}
+.csf-endzone-swatch[data-mark="chevrons"] {
+  background-image: linear-gradient(135deg, #bfd5a6 25%, transparent 25%), linear-gradient(225deg, #bfd5a6 25%, transparent 25%);
+  background-size: 7px 13px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .csf-swatch-row [aria-pressed="true"] .csf-design-swatch {
+    animation: csf-show-kit 150ms ease-out;
+  }
+}
+
 @keyframes csf-set-crest {
   from { transform: scale(0.93) rotate(-3deg); }
   65% { transform: scale(1.025) rotate(0deg); }

@@ -7,7 +7,6 @@ import {
   Clapperboard,
   ClipboardList,
   Flag,
-  Headphones,
   RotateCw,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -27,6 +26,7 @@ import { scoutPlanPatch } from "@/lib/callSheet/scoutPlan";
 import { franchiseReadiness, resolveFranchiseDesk } from "@/lib/callSheet/franchiseSetup";
 import { FilmArchive, FranchiseBanner } from "@/components/callSheet/Sideline";
 import { MatchdaySheet } from "@/components/callSheet/MatchdaySheet";
+import { CallSheetWordmark } from "@/components/callSheet/CallSheetTitle";
 import { GameMast } from "@/components/callSheet/GameMast";
 import { CallSheetEntry } from "@/components/callSheet/CallSheetEntry";
 import { KickoffOpening } from "@/components/callSheet/KickoffOpening";
@@ -250,15 +250,8 @@ function ClubSession({
         >
           <div className="csf-hero-copy">
             <span className="csf-eyebrow">{clubName}</span>
-            <h1>
-              Call Sheet
-              <br />
-              <em>Football</em>
-            </h1>
-          </div>
-          <div className="csf-hero-stamp">
-            <Headphones size={18} />
-            {state?.season?.name ?? "League office"}
+            <h1 aria-label="Call Sheet Football"><CallSheetWordmark /></h1>
+            {state?.season && <p className="csf-hero-season">{state.season.name}</p>}
           </div>
         </section>
       )}
@@ -277,7 +270,9 @@ function ClubSession({
                 go(id, { fixture: null, snap: null });
               }}
             >
-              <Icon size={18} />
+              <span className="csf-station-equipment" data-equipment={id} aria-hidden="true">
+                <Icon size={20} />
+              </span>
               <span>{title}</span>
             </button>
           ))}
@@ -581,7 +576,12 @@ function SessionDesk({
         <>
           {currentTeam && season ? (
             <>
-              <FranchiseBanner team={currentTeam} season={season} fixture={mine} />
+              <FranchiseBanner
+                team={currentTeam}
+                season={season}
+                fixture={mine}
+                opponent={spoilers && locked && mine?.stage !== "regular" ? undefined : opponent}
+              />
               {season.status === "active" && (
                 <MatchdaySheet
                   fixture={mine}

@@ -84,7 +84,7 @@ npm run build
 
 With Vite running at `127.0.0.1:8187`, run `node --import tsx scripts/check-call-sheet-browser.mts`. Set `CSF_BROWSER=webkit` to exercise WebKit. The test uses two members, the production page and an isolated database with the official worker. It exercises the office, coaching, scouting, first-drive playback, cuts, reload links, and the exit to DH Games. Browser screenshots are written to a temporary directory printed in the output.
 
-The original clubhouse and sideline photographs are locally served WebPs. On phones, the four destinations stay within reach in the bottom dock. Franchise and field visuals are drawn in vector geometry from versioned team designs and official film coordinates. Players can use readable play-by-play, keyboard controls, reduced motion and muted playback.
+The DH Games cover shows the same night-stadium artwork as the game's lettered title screen. Returning coaches can replay the opening from Game menu. Direct links open their destination immediately. The pennant, clipboard, binoculars and camera identify the four destinations in the phone dock and desktop navigation. The artwork uses locally served WebPs. Franchise and field visuals are drawn in vector geometry from versioned team designs and official film coordinates. Players can use readable play-by-play, keyboard controls, reduced motion and muted playback.
 
 ## Release evidence
 

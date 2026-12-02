@@ -1,0 +1,36 @@
+.cs-cover-wordmark {
+  --cs-cover-paper: #fff5da;
+  --cs-cover-gold: #f4c466;
+  display: inline-flex;
+  width: min(100%, var(--cs-cover-mark-width, 42rem));
+  flex-direction: column;
+  color: var(--cs-cover-paper);
+  vertical-align: middle;
+}
+.cs-cover-words {
+  display: flex;
+  align-items: flex-end;
+  gap: 2.4%;
+  filter: drop-shadow(0 2px 0 #785e35) drop-shadow(0 3px 2px #071611a3);
+}
+.cs-cover-words svg { display: block; height: auto; overflow: visible; }
+.cs-cover-call { width: 42.41%; }
+.cs-cover-sheet { width: 55.19%; }
+.cs-cover-football {
+  display: flex;
+  align-items: center;
+  gap: .9em;
+  margin-top: .38em;
+  padding-left: .44em;
+  color: var(--cs-cover-gold);
+  font: 800 clamp(.7rem, 1.4vw, 1.25rem)/1.3 "DM Sans", system-ui, sans-serif;
+  letter-spacing: .34em;
+  text-transform: uppercase;
+}
+.cs-cover-football::after {
+  content: "";
+  flex: 1;
+  height: 3px;
+  border-block: 1px solid currentColor;
+  opacity: .75;
+}

@@ -33,6 +33,24 @@ describe("categorised play calling", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it("pages from the focused call window without opening the library or editing the draft", () => {
+    const save = vi.fn();
+    render(<CoachDesk {...inputs} onSave={save} />);
+    fireEvent.click(category("Pass"));
+    const passes = book.plays.filter((p) => p.kind === "pass");
+    const picker = current();
+    picker.focus();
+    fireEvent.keyDown(picker, { key: "ArrowRight" });
+    expect(picker).toHaveFocus();
+    expect(picker).toHaveTextContent(passes[1].name);
+    const primary = passes[1].assignments.find((a) => a.read === 1)!;
+    expect(picker).toHaveTextContent(primary.slot + " · " + primary.task);
+    fireEvent.keyDown(picker, { key: "ArrowLeft" });
+    expect(picker).toHaveTextContent(passes[0].name);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it("adds the exact selected pass to the script and the selected defense to its weekly rule", async () => {
     const save = vi.fn(async () => {});
     render(<CoachDesk {...inputs} onSave={save} />);

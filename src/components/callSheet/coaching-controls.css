@@ -1,0 +1,178 @@
+/* The header and rail are one piece of equipment. The panel keeps the club's
+   paper/ink pairing in both themes. */
+.cs-desk[data-workspace] {
+  --cs-console: #122b23;
+  --cs-console-edge: #3e594c;
+  --cs-console-ink: #f7f5df;
+  --cs-amber: #ffd286;
+  --cs-desk-pad: clamp(12px, 2.3vw, 25px);
+  border-top-color: #c69b55;
+}
+.cs-desk[data-workspace] > .cs-desk-head {
+  min-height: 49px;
+  margin: calc(-1 * var(--cs-desk-pad)) calc(-1 * var(--cs-desk-pad)) 0;
+  padding: 10px var(--cs-desk-pad) 8px;
+  border-radius: 12px 12px 0 0;
+  background: var(--cs-console);
+  color: var(--cs-console-ink);
+}
+.cs-desk[data-workspace] > .cs-desk-head h2 {
+  color: inherit;
+  font-size: clamp(1.35rem, 2.7vw, 1.8rem);
+  font-weight: 830;
+  letter-spacing: -.04em;
+}
+.cs-desk[data-workspace] .cs-sync-state {
+  gap: 4px;
+  padding: 4px 7px;
+  color: #d2e4cc;
+  background: #263f34;
+  border: 1px solid #52665a;
+  border-radius: 4px;
+  font-size: .72rem;
+  font-weight: 650;
+}
+.cs-desk[data-workspace] .cs-sync-state::before { content: none; }
+.cs-desk[data-workspace] .cs-sync-state[data-pending="true"] { color: #ffda97; }
+.cs-desk[data-workspace] > .cs-desk-stations {
+  isolation: isolate;
+  position: relative;
+  margin: 0 calc(-1 * var(--cs-desk-pad)) 14px;
+  padding: 0 var(--cs-desk-pad);
+  gap: 0;
+  border: 0;
+  border-bottom: 3px solid #19372b;
+  border-radius: 0;
+  background: var(--cs-console);
+}
+.cs-desk-stations::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  left: var(--cs-desk-pad);
+  width: calc((100% - var(--cs-desk-pad) * 2) / 4);
+  transform: translateX(calc(var(--cs-station-index) * 100%));
+  border-radius: 5px 5px 0 0;
+  border: 1px solid #ebc894;
+  border-bottom: 3px solid #cb9a4d;
+  background: #f3ddac;
+}
+.cs-desk .cs-desk-stations button,
+.cs-desk .cs-desk-stations button[aria-pressed="true"] {
+  min-height: 46px;
+  min-width: 0;
+  border: 0;
+  border-radius: 5px 5px 0 0;
+  box-shadow: none;
+  background: transparent;
+  color: #dde9dc;
+}
+.cs-desk .cs-desk-stations button[aria-pressed="true"] { color: #203727; }
+.cs-desk-stations button:focus-visible { outline-offset: -3px; }
+
+/* Crew call window: drawn formation, first assignment, browse control, and
+   two separate physical keys for paging within the current call family. */
+.cs-desk .cs-call-picker .cs-play-index {
+  grid-template-columns: minmax(0, 1fr) 44px;
+  grid-template-areas: "card prev" "card next";
+  gap: 3px;
+}
+.cs-desk .cs-call-picker .cs-step {
+  border: 1px solid var(--cs-console-edge);
+  color: #e6d6af;
+  background: var(--cs-console);
+  min-height: 44px;
+  box-shadow: inset 0 -2px 0 #091d17;
+}
+.cs-call-picker .cs-step:first-child { grid-area: prev; border-radius: 3px 8px 3px 3px; }
+.cs-call-picker .cs-step:last-child { grid-area: next; border-radius: 3px 3px 8px 3px; }
+.cs-desk .cs-call-picker .cs-index-trigger {
+  --call-edge: #c8a463;
+  grid-area: card;
+  display: grid;
+  grid-template-columns: clamp(52px, 25cqw, 92px) minmax(0, 1fr);
+  align-items: center;
+  align-content: center;
+  position: relative;
+  column-gap: clamp(6px, 1.6vw, 13px);
+  border: 1px solid #456151;
+  border-inline-start: 3px solid var(--call-edge);
+  border-radius: 8px 3px 3px 8px;
+  background: #193a2e;
+  color: var(--cs-console-ink);
+  padding: 9px;
+  box-shadow: inset 0 1px #95aa8b33, inset 0 -2px #061c1473;
+}
+.cs-call-picker[data-call-kind="pass"] .cs-index-trigger { --call-edge: #95c7df; }
+.cs-call-picker[data-call-kind="coverage"] .cs-index-trigger { --call-edge: #eba27c; }
+.cs-call-picker .cs-index-trigger .cs-index-plate {
+  display: grid;
+  gap: 3px;
+  justify-items: start;
+  align-content: center;
+}
+.cs-call-picker .cs-index-trigger .cs-call-mark {
+  width: 100%;
+  border-radius: 5px;
+  background: #102820;
+  border-color: #5b7865;
+}
+.cs-call-picker .cs-index-trigger .cs-index-current {
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  gap: 3px;
+}
+.cs-index-current small {
+  font-variant-caps: all-small-caps;
+  line-height: 1.12;
+}
+.cs-call-picker .cs-index-current > strong {
+  font-size: clamp(1.02rem, 2vw, 1.36rem);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -.035em;
+}
+.cs-call-duty {
+  color: #decdab;
+  font: 600 .68rem/1.23 ui-monospace, monospace;
+}
+.cs-call-picker .cs-index-trigger .cs-page-count {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #cadbc9;
+  font-size: .64rem;
+  line-height: 1;
+}
+.cs-call-picker .cs-page-count > svg { width: 11px; height: 11px; }
+.cs-call-picker .cs-index-trigger:focus-visible,
+.cs-call-picker .cs-step:focus-visible { outline-color: #d3993f; }
+.cs-desk .cs-call-categories > button { box-shadow: inset 0 -2px #14332718; }
+.cs-desk .cs-call-categories > button[data-kind="pass"] { --call-tab: #345571; }
+.cs-desk .cs-call-categories > button[data-kind="coverage"] { --call-tab: #704331; }
+.cs-desk .cs-call-categories > button[aria-pressed="true"] { box-shadow: inset 0 -2px #152c2360; }
+.cs-call-install .cs-call-tally { font-variant-numeric: tabular-nums; }
+
+@media (hover: hover) and (pointer: fine) {
+  .cs-desk .cs-call-picker .cs-index-trigger:hover,
+  .cs-desk .cs-call-picker .cs-step:enabled:hover { border-color: #c8a463; }
+  .cs-desk .cs-desk-stations button:not([aria-pressed="true"]):hover { background: #2a4638; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cs-desk-stations::before { transition: transform 150ms cubic-bezier(.2,.8,.3,1); }
+  .cs-index-trigger .cs-thumb-route {
+    stroke-dasharray: 1;
+    animation: cs-route-chalk 260ms ease-out both;
+  }
+  .cs-call-install .cs-call-tally { animation: cs-slot-seat 170ms ease-out; }
+  .cs-wristband > li { animation: cs-slot-seat 180ms ease-out; }
+  @keyframes cs-route-chalk { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes cs-slot-seat { from { transform: translateY(3px); } to { transform: none; } }
+}
+@container (max-width: 285px) {
+  .cs-desk .cs-call-picker .cs-index-trigger { padding: 7px; }
+}

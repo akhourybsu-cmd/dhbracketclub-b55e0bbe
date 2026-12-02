@@ -35,7 +35,8 @@ export function GameMast({
         <span>DH Games</span>
       </Link>
       <span className="csf-wordmark">
-        <FootballMark /> CALL SHEET <b>FOOTBALL</b>
+        <span className="csf-mast-emblem" aria-hidden="true"><FootballMark /></span>
+        <span>Call Sheet <b>Football</b></span>
       </span>
       <div className="csf-mast-controls">
         <button
@@ -49,7 +50,7 @@ export function GameMast({
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <button id="csf-game-menu" aria-label="Game menu">
-              <Menu size={19} />
+              <Menu size={19} aria-hidden="true" />
               <span>Menu</span>
             </button>
           </DialogTrigger>

@@ -1,4 +1,6 @@
 import { StrictMode } from "react";
+import { MemoryRouter } from "react-router-dom";
+import { CallSheetEntry } from "@/components/callSheet/CallSheetEntry";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { KickoffOpening } from "@/components/callSheet/KickoffOpening";
@@ -26,6 +28,24 @@ describe("Call Sheet Football opening", () => {
     fireEvent.click(screen.getByRole("button", { name: "Skip intro" }));
     act(() => vi.runAllTimers());
     expect(finish).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["Enter", " "])("lets a focused coach advance with the %j key", (key) => {
+    const done = vi.fn();
+    render(<KickoffOpening clubName="North Shore" onFinish={done} />);
+    fireEvent.keyDown(screen.getByRole("region", { name: "Call Sheet Football opening" }), { key });
+    expect(done).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the same title and exit available while loading or recovering from an error", () => {
+    const { rerender } = render(<MemoryRouter><CallSheetEntry /></MemoryRouter>);
+    expect(screen.getByRole("heading", { name: "Call Sheet Football" })).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent("Opening the clubhouse");
+    expect(screen.getByRole("link", { name: "Return to DH Games" })).toHaveAttribute("href", "/dh-games");
+    rerender(<MemoryRouter><CallSheetEntry failed /></MemoryRouter>);
+    expect(screen.getByRole("alert")).toHaveTextContent("couldn’t open");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
+    expect(screen.getByRole("link", { name: "Return to DH Games" })).toBeVisible();
   });
 
   it("keeps the original deadline when its parent rerenders with a new callback", () => {

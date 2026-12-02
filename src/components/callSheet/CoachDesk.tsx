@@ -18,6 +18,10 @@ import {
   Shirt,
   Star,
   Timer,
+  LockKeyhole,
+  Save,
+  Check,
+  LoaderCircle,
   X,
 } from "lucide-react";
 import { CallMark, PlayIndex } from "./PlayIndex";
@@ -70,6 +74,7 @@ import { PrivatePractice } from "./PrivatePractice";
 import { PlayDiagram } from "./PlayDiagram";
 import "./coach-desk.css";
 import "./call-categories.css";
+import "./coaching-controls.css";
 
 export interface CoachPatch {
   book?: Playbook;
@@ -100,6 +105,10 @@ interface DeskProps {
   onShare?: (play: Play) => Promise<unknown>;
 }
 export type CoachSection = "Call sheet" | "Playbook" | "Locker room" | "Practice";
+const workspaces = [
+  ["Call sheet", ClipboardList], ["Playbook", BookOpen], ["Locker room", Shirt], ["Practice", Timer],
+] as const;
+
 function Choice({
   label,
   value,
@@ -226,7 +235,7 @@ function WeeklyEditor({
                 >
                   <ClipboardList size={16} aria-hidden="true" />
                   {plan.openingScript.length >= 8 ? "Opening script full" : "Add to opening script"}
-                  <span aria-hidden="true" className="cs-call-tally">
+                  <span aria-hidden="true" className="cs-call-tally" key={plan.openingScript.length}>
                     {plan.openingScript.length}/8
                   </span>
                 </button>
@@ -945,12 +954,13 @@ export function CoachDesk(props: DeskProps) {
     setError("");
     setSaved(false);
   }
-  const sectionIcons = { "Call sheet": ClipboardList, Playbook: BookOpen, "Locker room": Shirt, Practice: Timer };
+  const SyncIcon = saving ? LoaderCircle : locked ? LockKeyhole : dirty ? Save : Check;
   return (
     <section className="cs-desk" aria-label="Coach’s desk" data-workspace={section}>
       <div className="cs-desk-head">
         <h2>{section}</h2>
         <span className="cs-stamp cs-sync-state" data-pending={dirty || saving} role="status">
+          <SyncIcon size={14} strokeWidth={2} aria-hidden="true" />
           {saving
             ? "Saving…"
             : locked
@@ -962,9 +972,12 @@ export function CoachDesk(props: DeskProps) {
                   : "Plan saved"}
         </span>
       </div>
-      <nav aria-label="Coaching workspaces">
-        {(["Call sheet", "Playbook", "Locker room", "Practice"] as CoachSection[]).map((s) => {
-          const Icon = sectionIcons[s];
+      <nav
+        className="cs-desk-stations"
+        aria-label="Coaching workspaces"
+        style={{ "--cs-station-index": workspaces.findIndex(([name]) => name === section) } as CSSProperties}
+      >
+        {workspaces.map(([s, Icon]) => {
           return (
             <button key={s} aria-pressed={section === s} onClick={() => setSection(s)}>
               <Icon size={15} aria-hidden="true" />
@@ -988,7 +1001,7 @@ export function CoachDesk(props: DeskProps) {
           locked={locked || saving || props.canPlan === false}
         />
       ) : (
-        <fieldset disabled={saving} className="cs-workspace">
+        <fieldset key={section} disabled={saving} className="cs-workspace">
           {section === "Playbook" && <PlaybookTools book={book} add={add} locked={locked || saving} />}
           {section === "Playbook" && selected && (
             <PlayEditor

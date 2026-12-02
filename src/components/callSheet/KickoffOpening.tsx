@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import { ArrowRight } from "lucide-react";
-import { FootballMark } from "./Sideline";
+import { ArrowRight, FlagTriangleRight } from "lucide-react";
+import { CallSheetCoverPhoto, CallSheetWordmark } from "./CallSheetTitle";
 import "./kickoff-opening.css";
 
 export function KickoffOpening({ clubName, onFinish }: { clubName: string; onFinish: () => void }) {
@@ -52,23 +52,21 @@ export function KickoffOpening({ clubName, onFinish }: { clubName: string; onFin
       aria-label="Call Sheet Football opening"
       tabIndex={-1}
       onKeyDown={(event) => {
-        if (event.key === "Escape") {
+        if (event.key === "Escape" || (event.target === event.currentTarget && ["Enter", " "].includes(event.key))) {
           event.preventDefault();
           finish();
         }
       }}
     >
-      <img className="cs-kickoff-photo" src="/games/call-sheet/sideline.webp" alt="" loading="eager" />
+      <CallSheetCoverPhoto />
       <div className="cs-kickoff-shade" aria-hidden="true" />
-      <div className="cs-kickoff-hashes" aria-hidden="true" />
       <div className="cs-kickoff-lockup">
         <div className="cs-kickoff-club">
-          <FootballMark />
+          <FlagTriangleRight size={19} strokeWidth={2} aria-hidden="true" />
           <span>{clubName}</span>
         </div>
         <h1 aria-label="Call Sheet Football">
-          <span>Call Sheet</span>
-          <span>Football</span>
+          <CallSheetWordmark />
         </h1>
         <svg className="cs-kickoff-play" viewBox="0 0 240 56" fill="none" aria-hidden="true">
           <g stroke="currentColor" strokeWidth="1.5">
@@ -89,9 +87,12 @@ export function KickoffOpening({ clubName, onFinish }: { clubName: string; onFin
           </g>
         </svg>
       </div>
-      <button type="button" className="cs-kickoff-skip" onClick={finish}>
-        Skip intro <ArrowRight size={16} aria-hidden="true" />
-      </button>
+      <div className="cs-kickoff-base">
+        <span className="cs-kickoff-hashes" aria-hidden="true" />
+        <button type="button" className="cs-kickoff-skip" onClick={finish}>
+          Skip intro <ArrowRight size={16} aria-hidden="true" />
+        </button>
+      </div>
     </section>
   );
 }

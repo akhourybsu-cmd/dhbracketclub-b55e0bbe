@@ -99,3 +99,18 @@ describe("sideline and reel shelf", () => {
     expect(screen.getByText("Season complete")).toBeVisible();
   });
 });
+
+it("puts the current opponent and host stadium on the coach's matchup marquee, including away games", () => {
+  const hosts = { ...away, stadium: "Grove Bowl" };
+  const visit = { ...regular, status: "scheduled" as const, homeId: hosts.id, awayId: home.id };
+  const ui = render(<FranchiseBanner team={home} opponent={hosts} season={season} fixture={visit} />);
+  expect(screen.getByText("Grove Bowl")).toBeVisible();
+  expect(screen.getByText("Foxes")).toBeVisible();
+  expect(screen.getByText("at")).toBeVisible();
+  ui.rerender(<FranchiseBanner team={home} opponent={hosts} season={season} fixture={regular} />);
+  expect(screen.getByText("Harbor Field")).toBeVisible();
+  expect(screen.getByText("vs.")).toBeVisible();
+  ui.rerender(<FranchiseBanner team={home} opponent={hosts} season={{ ...season, status: "archived" }} fixture={regular} />);
+  expect(screen.queryByText("Foxes")).toBeNull();
+  expect(screen.queryByText("Grove Bowl")).toBeNull();
+});

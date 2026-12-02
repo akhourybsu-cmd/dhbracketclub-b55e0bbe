@@ -491,6 +491,17 @@
   scroll-padding: 1rem;
   padding: 1.2rem;
 }
+.csf-office-dialog:has(> .csf-office-form) {
+  border-block-start: 3px solid #ad8c4f;
+  border-radius: 5px 15px 5px 5px;
+}
+.csf-office-dialog > .csf-office-form > .csf-choice-row > div {
+  gap: 0.35rem;
+}
+.csf-office-dialog > .csf-office-form > .csf-choice-row button {
+  flex: 1 1 62px;
+  min-height: 44px;
+}
 .csf-office-dialog .csf-form-error {
   color: hsl(var(--destructive));
   font-size: 0.83rem;
@@ -973,8 +984,24 @@
 .csf-match-ticket.csf-setup-ticket {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  row-gap: 1.05rem;
+  row-gap: 1rem;
+  border-radius: 6px 18px 6px 6px;
+  border-color: #6b806c;
+  background: #193b30;
+  box-shadow: inset 0 -2px #0d241b;
 }
+.csf-setup-ticket::before {
+  background:
+    linear-gradient(100deg, #10291f 7%, #16382ce6 53%, #20372ee8),
+    url("/games/call-sheet/clubhouse.webp") center 52% / cover;
+}
+.csf-setup-ticket::after {
+  inset: 0 0 auto;
+  width: auto;
+  height: 3px;
+  background: repeating-linear-gradient(119deg, #deba73 0 12px, transparent 12px 16px) right / 85px 100% no-repeat;
+}
+.csf-setup-ticket .csf-program-art::before { opacity: 0.55; }
 .csf-setup-ticket .csf-ticket-text {
   align-self: center;
 }
@@ -1010,12 +1037,39 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.45rem;
-  max-width: 38rem;
+  max-width: 44rem;
+  border-top: 1px solid #70847387;
+  padding-top: 0.7rem;
 }
 .csf-coach-route li {
   min-width: 0;
   color: #d0dbce;
-  border-top: 2px dashed #6a8275;
+  border: 1px solid #6a82756b;
+  border-radius: 4px;
+  background: #0a1d1538;
+}
+.csf-coach-route .csf-route-stop {
+  padding: 0.32rem 0.45rem;
+}
+.csf-route-meter {
+  display: block;
+  width: min(100%, 6.5rem);
+  margin-top: 3px;
+  height: 3px;
+  background: #657969;
+  overflow: hidden;
+}
+.csf-route-meter i {
+  display: block;
+  height: 100%;
+  background: currentColor;
+  transform-origin: left;
+}
+.csf-coach-guide .csf-route-meter { background: var(--csf-line); }
+.csf-coach-route .csf-route-copy { flex: 1; }
+.csf-coach-guide .csf-route-meter { max-width: 5rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .csf-route-meter i { transition: transform 190ms ease-out; }
 }
 .csf-route-stop {
   width: 100%;
@@ -1043,13 +1097,13 @@
 }
 .csf-coach-route li[aria-current] {
   color: #ffe5a1;
-  border-top-style: solid;
-  border-top-color: #f8cb70;
+  border-color: #caac6a;
+  background: #4a482e;
 }
 .csf-coach-route li[data-done] {
   color: #d6efba;
-  border-top-style: solid;
-  border-top-color: #b7d198;
+  border-color: #7a996c;
+  background: #243d2b;
 }
 .csf-coach-route strong {
   font-size: 0.74rem;
@@ -1127,7 +1181,7 @@
   }
   .csf-coach-route {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.15rem 0.65rem;
+    gap: 0.32rem;
   }
 }
 .csf-field-readiness h3,

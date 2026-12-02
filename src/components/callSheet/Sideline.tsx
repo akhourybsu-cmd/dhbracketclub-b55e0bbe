@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { Eye, ChevronRight, Film, Play, Radio } from "lucide-react";
+import { useState, type CSSProperties } from "react";
+import { Eye, ChevronRight, Film, MapPin, Play, Radio } from "lucide-react";
 import type { Fixture, Season, Team } from "@/lib/callSheet/api";
-import { FranchiseMark } from "./FranchiseMark";
+import { FranchiseHelmet, FranchiseMark } from "./FranchiseMark";
+import "./matchday.css";
 
 export function FootballMark() {
   return (
@@ -26,10 +27,12 @@ export function FranchiseBanner({
   team,
   season,
   fixture,
+  opponent,
 }: {
   team: Team;
   season: Season;
   fixture?: Fixture;
+  opponent?: Team;
 }) {
   const period =
     season.status === "archived"
@@ -37,16 +40,37 @@ export function FranchiseBanner({
       : season.status === "enrollment"
         ? "Preseason"
         : weekLabel(season.week, fixture);
+  const playing = season.status === "active" && !!fixture && !!opponent;
+  const isHome = fixture?.homeId === team.id;
+  const venue = playing && !isHome ? opponent.stadium : team.stadium;
   return (
-    <header className="csf-franchise-banner">
-      <div className="csf-franchise-identity">
-        <FranchiseMark team={team} size={52} />
-        <div>
-          <span className="csf-eyebrow">{team.city}</span>
-          <h1>{team.name}</h1>
-        </div>
+    <header className="csf-match-marquee" data-matchup={playing}>
+      <div className="csf-match-skyline" aria-hidden="true" />
+      <div className="csf-match-locator">
+        <span className="csf-match-period">{period}</span>
+        {venue && <span className="csf-match-venue"><MapPin size={12} aria-hidden="true" />{venue}</span>}
       </div>
-      <span className="csf-franchise-period">{period}</span>
+      <div className="csf-match-line">
+        <div className="csf-match-club">
+          <FranchiseMark team={team} size={60} />
+          <div>
+            <span>{team.city}</span>
+            <h1>{team.name}</h1>
+          </div>
+        </div>
+        {playing ? (
+          <>
+            <span className="csf-match-at">{isHome ? "vs." : "at"}</span>
+            <div className="csf-match-club csf-match-rival">
+              <FranchiseMark team={opponent} size={60} />
+              <div>
+                <span>{opponent.city}</span>
+                <strong>{opponent.name}</strong>
+              </div>
+            </div>
+          </>
+        ) : <div className="csf-match-helmet"><FranchiseHelmet team={team} faceLeft /></div>}
+      </div>
     </header>
   );
 }
@@ -107,8 +131,12 @@ export function FilmArchive({
               home = teamById.get(f.homeId);
             const live = f.status === "queued";
             return (
-              <button key={f.id} type="button" className="csf-reel-ticket" onClick={() => onOpen(f.id)}>
-                <span className="csf-reel-art" aria-hidden="true">
+              <button key={f.id} type="button" className="csf-reel-ticket csf-game-reel" data-live={live} onClick={() => onOpen(f.id)}>
+                <span
+                  className="csf-reel-art"
+                  aria-hidden="true"
+                  style={{ "--away-kit": away?.color ?? "#325441", "--home-kit": home?.color ?? "#1b3028" } as CSSProperties}
+                >
                   {away && <FranchiseMark team={away} size={42} />}
                   {home && <FranchiseMark team={home} size={42} />}
                 </span>

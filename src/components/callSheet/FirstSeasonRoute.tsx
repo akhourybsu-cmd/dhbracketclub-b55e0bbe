@@ -75,6 +75,10 @@ export function FirstSeasonRoute({
     sheet: sheetLocked ? "Locked" : readiness && !onVisit?.sheet ? "At matchup" : undefined,
     film: filmReady ? "Ready" : undefined,
   };
+  const quotas = readiness && {
+    roster: readiness.signed < 53 ? [readiness.signed, 53] : [readiness.dressed, 48],
+    book: [covered ?? 0, 3],
+  };
   return (
     <ol
       className={expanded ? "csf-coach-guide" : "csf-coach-route"}
@@ -82,6 +86,7 @@ export function FirstSeasonRoute({
     >
       {stops.map(({ id, label, icon: Icon, instruction }) => {
         const visit = onVisit?.[id];
+        const quota = quotas && (id === "book" || id === "roster") ? quotas[id] : null;
         const stop = (
           <>
             <span className="csf-route-icon" aria-hidden="true">
@@ -91,6 +96,11 @@ export function FirstSeasonRoute({
               <strong>{label}</strong>
               <span id={groupId + id}>
                 {counts[id] && <small>{counts[id]}</small>}
+                {quota && (
+                  <span className="csf-route-meter" aria-hidden="true">
+                    <i style={{ transform: `scaleX(${Math.min(1, quota[0] / quota[1])})` }} />
+                  </span>
+                )}
                 {done[id] && <span className="sr-only">, complete</span>}
                 {expanded && <span className="csf-route-instruction">{instruction}</span>}
               </span>

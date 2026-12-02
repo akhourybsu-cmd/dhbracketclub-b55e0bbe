@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
-import { Check, Clapperboard, ClipboardList, LockKeyhole, ShieldCheck } from "lucide-react";
+import { BookOpen, Check, Clapperboard, ClipboardList, FileCheck2, LockKeyhole, Radio, RotateCcw, ShieldCheck, Users } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { Fixture } from "@/lib/callSheet/api";
+import "./matchday.css";
 
 interface MatchdaySheetProps {
   fixture?: Fixture;
@@ -36,24 +37,19 @@ export function MatchdaySheet({
   const ticket = fixture ? fixture.id + ":" + revision : null;
   const canLock = fixture?.status === "scheduled" && !locked && !dirty && !issue;
   const reviewing = review !== null && (sending || (review === ticket && canLock));
-  const title = !fixture
-    ? "Bye week"
-    : fixture.status === "final"
-      ? "Game complete"
-      : locked
-        ? fixture.status === "queued"
-          ? "Kickoff queued"
-          : "Sheet locked"
-        : "Matchday sheet";
-  const detail = !fixture
-    ? "Roster and playbook stay open."
-    : fixture.status === "final"
-      ? "Final result recorded."
-      : locked
-        ? "Your roster and calls are on file."
-        : dirty
-          ? "Save your changes before locking."
-          : issue || matchup || "Ready to lock for kickoff.";
+  const live = fixture?.status === "queued" && (fixture.progress?.drives ?? 0) > 0;
+  const filed = !!fixture && locked && (fixture.status === "scheduled" || fixture.status === "queued");
+  const showReadiness = fixture?.status === "scheduled" || fixture?.status === "queued";
+  const readyCount = Number(fixture?.homeReady === true) + Number(fixture?.awayReady === true);
+  const state = !fixture ? "bye" : fixture.status === "scheduled" && filed ? "filed" : fixture.status;
+  const [title, detail] = {
+    bye: ["Bye week", "Roster and playbook stay open."],
+    preview: ["Fixture preview", "Your sheet opens when the schedule is published."],
+    scheduled: ["Matchday sheet", dirty ? "Save your changes before locking." : issue || "Ready for kickoff."],
+    filed: ["Sheet locked", "Your roster and calls are on file."],
+    queued: live ? ["On air", "Watch the recorded drives."] : ["Kickoff queued", "Both game plans are in."],
+    final: ["Game complete", fixture?.forfeit ? "Result recorded by the league." : "Final whistle."],
+  }[state];
 
   async function confirm() {
     if (!fixture || !canLock || busy || sending || review !== ticket) return;
@@ -71,20 +67,27 @@ export function MatchdaySheet({
   return (
     <>
       <section
-        className="csf-lock-strip"
+        className="csf-lock-strip csf-match-sheet"
         ref={strip}
-        data-locked={locked}
+        data-locked={filed}
+        data-stage={state}
         aria-label="Matchday sheet"
         tabIndex={-1}
       >
         <span className="csf-sheet-seal" aria-hidden="true">
-          <ClipboardList size={23} className="csf-seal-draft" />
-          <ShieldCheck size={23} className="csf-seal-filed" />
+          {fixture?.status === "final" ? <FileCheck2 size={23} className="csf-seal-draft" /> : <ClipboardList size={23} className="csf-seal-draft" />}
+          {live ? <Radio size={23} className="csf-seal-filed" /> : <ShieldCheck size={23} className="csf-seal-filed" />}
         </span>
         <div className="csf-lock-copy">
           <b>{title}</b>
           <small role="status">{detail}</small>
         </div>
+        {showReadiness && (
+          <div className="csf-filed-meter" role="img" aria-label={`${readyCount} of 2 sheets filed`}>
+            <span aria-hidden="true"><i data-filed={readyCount > 0} /><i data-filed={readyCount === 2} /></span>
+            <small aria-hidden="true">{readyCount}/2 filed</small>
+          </div>
+        )}
         {fixture &&
           !fixture.forfeit &&
           (fixture.status === "final" || (fixture.progress?.drives ?? 0) > 0) && (
@@ -95,7 +98,7 @@ export function MatchdaySheet({
         {fixture?.status === "scheduled" &&
           (locked ? (
             <button ref={trigger} disabled={busy} onClick={() => void onReopen(fixture.id).catch(() => {})}>
-              Reopen
+              <RotateCcw size={14} aria-hidden="true" /> Reopen
             </button>
           ) : (
             <button
@@ -115,7 +118,7 @@ export function MatchdaySheet({
         }}
       >
         <DialogContent
-          className="csf-lock-review"
+          className="csf-lock-review csf-match-review"
           aria-busy={sending}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
@@ -134,6 +137,11 @@ export function MatchdaySheet({
               <DialogDescription>{matchup}</DialogDescription>
             </div>
           </div>
+          <ul className="csf-lock-contents" aria-label="Included in this sheet">
+            <li><Users size={16} aria-hidden="true" />Roster</li>
+            <li><BookOpen size={16} aria-hidden="true" />Playbook</li>
+            <li><ClipboardList size={16} aria-hidden="true" />Weekly plan</li>
+          </ul>
           <p>You can reopen your sheet until kickoff.</p>
           <div className="csf-lock-actions">
             <button ref={keepEditing} disabled={sending} onClick={() => setReview(null)}>

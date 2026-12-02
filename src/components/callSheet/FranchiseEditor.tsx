@@ -1,7 +1,9 @@
-import { useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { jerseyInk } from "@/lib/callSheet/crest";
 import { ArrowRight, ArrowLeft, LoaderCircle, RotateCcw, Undo2, Shield, Shirt, MapPin } from "lucide-react";
 import {
   FranchiseMark,
+  FranchiseHelmet,
   UniformSample,
   type CrestFrame,
   type CrestPattern,
@@ -59,14 +61,16 @@ function Options<T extends string>({
   choices,
   selected,
   choose,
+  swatch,
 }: {
   label: string;
   choices: T[];
   selected: T;
   choose: (value: T) => void;
+  swatch?: (value: T) => ReactNode;
 }) {
   return (
-    <fieldset className="csf-choice-row">
+    <fieldset className={swatch ? "csf-choice-row csf-swatch-row" : "csf-choice-row"}>
       <legend>{label}</legend>
       <div>
         {choices.map((value) => (
@@ -77,6 +81,7 @@ function Options<T extends string>({
             aria-pressed={value === selected}
             onClick={() => choose(value)}
           >
+            {swatch && <span aria-hidden="true" className="csf-design-swatch">{swatch(value)}</span>}
             {value}
           </button>
         ))}
@@ -191,7 +196,14 @@ export function FranchiseEditor({
     else if (named) showPanel(panel === "identity" ? "crest" : "uniform");
   }
   return (
-    <form className="csf-office-form csf-franchise-setup" onSubmit={submit} ref={form} aria-busy={pending}>
+    <form className="csf-office-form csf-franchise-setup" onSubmit={submit} ref={form} aria-busy={pending}
+      style={{
+        "--csf-kit-color": design.color,
+        "--csf-kit-away": design.awayColor,
+        "--csf-swatch-color": preview === "away" ? design.awayColor : design.color,
+        "--csf-swatch-ink": jerseyInk(preview === "away" ? design.awayColor : design.color),
+      } as CSSProperties}
+    >
       <fieldset disabled={pending} className="csf-setup-inputs" aria-label="Franchise setup">
         <div
           className={
@@ -325,12 +337,14 @@ export function FranchiseEditor({
               <Options
                 label="Border"
                 choices={frames}
+                swatch={(crestFrame) => <FranchiseMark team={{ ...team, crestFrame }} size={28} />}
                 selected={design.crestFrame}
                 choose={(crestFrame) => changeDesign({ crestFrame })}
               />
               <Options
                 label="Pattern"
                 choices={patterns}
+                swatch={(crestPattern) => <FranchiseMark team={{ ...team, crestPattern }} size={28} />}
                 selected={design.crestPattern}
                 choose={(crestPattern) => changeDesign({ crestPattern })}
               />
@@ -341,18 +355,21 @@ export function FranchiseEditor({
               <Options
                 label="Helmet stripe"
                 choices={stripes}
+                swatch={(helmetStripe) => <FranchiseHelmet team={{ ...team, helmetStripe }} away={preview === "away"} />}
                 selected={design.helmetStripe}
                 choose={(helmetStripe) => changeUniform({ helmetStripe })}
               />
               <Options
                 label="Jersey numbers"
                 choices={["block", "outline", "slab"]}
+                swatch={(style) => <b className="csf-number-swatch" data-lettering={style}>12</b>}
                 selected={design.numberStyle}
                 choose={(numberStyle) => changeUniform({ numberStyle })}
               />
               <Options
                 label="End zone"
                 choices={["initials", "stripes", "chevrons"]}
+                swatch={(mark) => <b className="csf-endzone-swatch" data-mark={mark}>{mark === "initials" ? team.abbr : null}</b>}
                 selected={design.fieldMark}
                 choose={(fieldMark) => {
                   changeDesign({ fieldMark });

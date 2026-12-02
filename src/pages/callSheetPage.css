@@ -4,7 +4,8 @@
   --sf-card: #fffdf6;
   --sf-line: #cfcec0;
   --sf-green: #173d30;
-  --sf-signal: #e5ff71;
+  --sf-signal: #f6cc79;
+  --sf-brass: #e1b365;
   --sf-ease: cubic-bezier(0.2, 0.75, 0.2, 1);
   min-height: 100dvh;
   min-width: 0;
@@ -28,12 +29,13 @@
 }
 .csf-mast {
   background: #101e18;
+  box-shadow: inset 0 2px #b18d50;
   color: #f5f2e6;
   min-height: 52px;
-  padding: calc(8px + env(safe-area-inset-top)) max(15px, calc((100% - 1180px) / 2)) 8px;
-  display: flex;
+  padding: calc(5px + env(safe-area-inset-top)) max(15px, calc((100% - 1180px) / 2)) 5px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
 }
 .csf-mast > a,
@@ -48,44 +50,42 @@
   white-space: nowrap;
 }
 .csf-wordmark {
-  display: flex;
-  gap: 0.5em;
+  display: inline-flex;
   align-items: center;
-  font-family: "Space Grotesk", system-ui, sans-serif;
-  letter-spacing: 0.12em;
-  font-weight: 800;
-  font-size: 0.83rem;
+  gap: 8px;
+  color: #f8f1df;
+  font: 800 .85rem/1 "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  letter-spacing: .035em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
-.csf-wordmark svg {
-  color: var(--sf-signal);
+.csf-mast-emblem {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 28px;
+  border-inline: 1px solid #8e7d52;
+  color: var(--sf-brass);
+  transform: skewX(-10deg);
 }
-.csf-wordmark b {
-  font-size: 0.67em;
-  color: #b6c3af;
-}
+.csf-mast-emblem svg { width: 23px; }
+.csf-wordmark b { color: #d9c197; font-weight: 650; }
 .csf-pregame {
+  isolation: isolate;
   position: relative;
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 18px;
-  min-height: clamp(185px, 22vw, 315px);
-  background: #203727 url("/games/call-sheet/clubhouse.webp") center 57% / cover no-repeat;
-  color: white;
-  padding: clamp(24px, 4vw, 52px) max(18px, calc((100% - 1180px) / 2));
-  isolation: isolate;
+  align-items: center;
+  min-height: clamp(178px, 21vw, 318px);
+  padding: clamp(18px, 3.5vw, 44px) max(18px, calc((100% - 1170px) / 2));
+  color: #fff5df;
+  background: #142820 url("/games/call-sheet/game-night.webp") center 24% / cover no-repeat;
 }
 .csf-pregame::before {
   content: "";
   position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    rgba(8, 21, 15, 0.87),
-    rgba(13, 29, 19, 0.45) 46%,
-    rgba(13, 28, 19, 0.08) 85%
-  );
   z-index: -1;
+  inset: 0;
+  background: linear-gradient(90deg, #0a1812de, #10241731 52%, transparent 78%);
 }
 .csf-eyebrow {
   display: block;
@@ -95,28 +95,38 @@
   text-transform: uppercase;
   font-weight: 750;
 }
-.csf-hero-copy h1 {
-  font-family: "Space Grotesk", "DM Sans", system-ui, sans-serif;
-  font-weight: 750;
-  letter-spacing: -0.075em;
-  line-height: 0.85;
-  font-size: clamp(48px, 7.6vw, 106px);
-  margin: 0.15em 0 0;
+.csf-hero-copy {
+  display: grid;
+  justify-items: start;
+  gap: clamp(6px, 1vw, 12px);
+  max-width: 62%;
 }
-.csf-hero-copy em {
-  font-style: normal;
-  color: #e8f6b0;
-}
-.csf-hero-stamp {
+.csf-hero-copy .csf-eyebrow {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #10251de6;
-  color: #f3f2dc;
-  border: 1px solid #90a28588;
-  border-radius: 3px;
-  padding: 0.5em 0.75em;
-  font-size: 0.75rem;
+  color: #f0d59c;
+  font: 700 clamp(.63rem, .8vw, .76rem)/1.25 ui-monospace, monospace;
+  letter-spacing: .14em;
+}
+.csf-hero-copy .csf-eyebrow::before {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 3px;
+  background: repeating-linear-gradient(110deg,#e4b970 0 4px,transparent 4px 6px);
+}
+.csf-hero-copy h1 {
+  --cs-cover-mark-width: 100%;
+  width: clamp(200px, 34vw, 440px);
+  max-width: 100%;
+  margin: 0;
+}
+.csf-hero-season {
+  margin: 0;
+  color: #faf4e6;
+  font: 600 clamp(.75rem, 1vw, .9rem)/1.3 "DM Sans", system-ui, sans-serif;
+  text-shadow: 0 1px 3px #000;
 }
 .csf-shell-inner {
   max-width: 1220px;
@@ -125,58 +135,79 @@
   min-width: 0;
 }
 .csf-stations {
-  --rail-inset: 4px;
+  --rail-inset: 5px;
   position: relative;
   isolation: isolate;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 14px 0 18px;
+  margin: 12px 0 16px;
   padding: var(--rail-inset);
-  background: #172b23;
-  border: 1px solid #3c5244;
-  border-radius: 9px;
-  box-shadow: inset 0 1px #ffffff0e;
+  color: #f3eddb;
+  background: #14271f;
+  border: 1px solid #344e3c;
+  border-radius: 10px;
+  box-shadow: inset 0 1px #ffffff1a, 0 2px 0 #07180e, 0 4px 9px #14251b1a;
 }
 .csf-stations::before {
   content: "";
   position: absolute;
-  z-index: 1;
-  pointer-events: none;
-  height: 3px;
-  bottom: var(--rail-inset);
   left: var(--rail-inset);
+  top: var(--rail-inset);
+  bottom: var(--rail-inset);
   width: calc((100% - var(--rail-inset) * 2) / 4);
+  pointer-events: none;
+  border: 1px solid #9d8350;
+  border-radius: 6px;
+  background: linear-gradient(135deg,#394a35,#2d3829);
+  box-shadow: inset 0 -3px #dfb267, inset 0 1px #e6cf9140;
   transform: translateX(calc(100% * var(--csf-station)));
-  transition: transform 180ms var(--sf-ease);
-  background: #d7ec96;
-  border-radius: 99px;
+  transition: transform 170ms var(--sf-ease);
 }
 .csf-stations button {
-  min-height: 44px;
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  font-size: 0.86rem;
-  font-weight: 750;
-  color: #d8e0d1;
+  gap: clamp(7px, 1.3vw, 17px);
+  min-width: 0;
+  min-height: 56px;
   border-radius: 5px;
+  padding: 3px;
+  color: #d5ddcf;
+  font-size: .92rem;
+  line-height: 1.2;
+  font-weight: 750;
 }
-.csf-stations button svg {
+.csf-stations button:not(:first-child)::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 45%;
+  background: #cbe0be21;
+}
+.csf-stations button[aria-current] { color: #fff2ce; }
+.csf-station-equipment {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  background: url("/games/call-sheet/station-kit.webp") 0 center / 400% 100% no-repeat;
   transition: transform 150ms var(--sf-ease);
 }
-.csf-stations button[aria-current] {
-  background: #334c38;
-  color: #ecf8c5;
-}
-.csf-stations button[aria-current] svg {
-  transform: rotate(-5deg);
-}
+.csf-station-equipment[data-equipment="plan"] { background-position-x: 33.333333%; }
+.csf-station-equipment[data-equipment="report"] { background-position-x: 66.666667%; }
+.csf-station-equipment[data-equipment="film"] { background-position-x: 100%; }
+.csf-station-equipment svg { display: none; }
+.csf-stations button[aria-current] .csf-station-equipment { transform: translateY(-1px); }
 @media (hover: hover) {
-  .csf-stations button:not([aria-current]):hover {
-    background: #ffffff10;
-    color: white;
-  }
+  .csf-stations button:hover { color: #fff4d7; }
+  .csf-stations button:hover .csf-station-equipment { transform: translateY(-2px) rotate(-3deg); }
+}
+@media (forced-colors: active) {
+  .csf-station-equipment { background: none; align-items: center; justify-content: center; }
+  .csf-station-equipment svg { display: block; }
+  .csf-stations button[aria-current] { outline: 2px solid Highlight; outline-offset: -3px; }
 }
 .csf-room-title,
 .csf-lock-strip,
@@ -292,6 +323,7 @@
 }
 @media (max-width: 500px) {
   .csf-mast {
+    gap: 5px;
     padding-left: 12px;
     padding-right: 12px;
   }
@@ -302,16 +334,7 @@
   .csf-wordmark b {
     display: none;
   }
-  .csf-stations button {
-    flex-direction: column;
-    gap: 2px;
-    font-size: 0.72rem;
-    min-height: 56px;
-  }
-  .csf-hero-stamp {
-    font-size: 0.67rem;
-    max-width: 40%;
-  }
+  .csf-pregame { background-position: 66% 28%; }
   .csf-shell-status {
     flex-wrap: wrap;
   }
@@ -384,6 +407,7 @@
   min-height: 44px;
   border-radius: 4px;
 }
+.csf-mast > a { justify-self: start; }
 .csf-mast > button {
   min-width: 44px;
   justify-content: center;
@@ -397,7 +421,7 @@
   inset: auto 0 0;
   height: 5px;
   opacity: 0.7;
-  background: repeating-linear-gradient(90deg, #d7e09e 0 1px, transparent 1px 12px);
+  background: repeating-linear-gradient(90deg, #e4c787 0 1px, transparent 1px 12px);
 }
 .csf-franchise-banner {
   position: relative;
@@ -634,7 +658,8 @@
     bottom: 0;
     z-index: 25;
     margin: 0;
-    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+    --rail-inset: 4px;
+    padding: var(--rail-inset) var(--rail-inset) calc(var(--rail-inset) + env(safe-area-inset-bottom));
     border-radius: 10px 10px 0 0;
     box-shadow: 0 -3px 15px #17271c29;
   }
@@ -643,10 +668,12 @@
   }
   .csf-stations button {
     flex-direction: column;
-    gap: 2px;
-    min-height: 48px;
-    font-size: 0.73rem;
+    gap: 1px;
+    min-height: 49px;
+    padding-bottom: 5px;
+    font-size: clamp(.67rem, 3vw, .75rem);
   }
+  .csf-station-equipment { width: 29px; height: 29px; }
   .csf-lock-strip {
     align-items: center;
     padding: 11px;
@@ -671,6 +698,7 @@
   background: #101e18;
 }
 .csf-mast-controls {
+  justify-self: end;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -689,23 +717,24 @@
   white-space: nowrap;
 }
 .csf-mast-controls #csf-game-menu {
-  border: 1px solid #506955;
-  background: #223b2d;
+  border: 1px solid #716c4c;
+  padding-inline: 12px;
+  background: #28392c;
+  box-shadow: inset 0 1px #dae4bd24, 0 2px #070f0a;
 }
 .csf-pregame[data-setup="true"] {
-  min-height: clamp(120px, 15vw, 185px);
-  padding-block: clamp(18px, 2.5vw, 28px);
-}
-.csf-pregame[data-setup="true"] h1 {
-  font-size: clamp(42px, 5.7vw, 76px);
+  min-height: clamp(148px, 16vw, 230px);
+  padding-block: clamp(16px, 2vw, 30px);
 }
 html .csf-game-menu[role="dialog"] {
   width: min(92vw, 395px);
-  padding: 18px;
-  gap: 16px;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
   border-radius: 12px;
   background: #14271d;
-  border: 1px solid #67836b;
+  border: 1px solid #807a53;
+  box-shadow: 0 18px 60px #06130fc7;
   color: #f3f1e4;
   font-family: "DM Sans", system-ui, sans-serif;
 }
@@ -713,14 +742,17 @@ html .csf-game-menu[role="dialog"] {
   display: flex;
   gap: 12px;
   align-items: center;
-  padding: 0 37px 14px 0;
-  border-bottom: 1px solid #455b48;
+  min-height: 112px;
+  padding: 22px 48px 18px 20px;
+  background: linear-gradient(90deg,#0f2019ec 22%,#16291f1a), url("/games/call-sheet/game-night.webp") center 21% / cover;
+  border-bottom: 2px solid #c39c5e;
 }
 .csf-game-menu-heading > svg {
   flex: none;
-  color: #e5f4a6;
+  color: #f3d391;
 }
 .csf-game-menu-heading h2 {
+  color: #fff4df;
   font:
     750 1.4rem/1.15 "Space Grotesk",
     system-ui,
@@ -733,7 +765,8 @@ html .csf-game-menu[role="dialog"] {
 }
 .csf-game-menu-list {
   display: grid;
-  gap: 6px;
+  gap: 7px;
+  padding: 14px;
 }
 .csf-game-menu-list > :is(button, a) {
   display: flex;
@@ -741,9 +774,10 @@ html .csf-game-menu[role="dialog"] {
   align-items: center;
   min-height: 50px;
   text-align: left;
-  background: #24392d;
-  color: #f3f4e5;
-  border: 1px solid #435e48;
+  background: linear-gradient(#2d4133,#24382c);
+  color: #faf3e3;
+  border: 1px solid #516851;
+  box-shadow: inset 0 1px #d8e4ba19, 0 2px #091b10;
   border-radius: 6px;
   padding: 8px 12px;
   font-weight: 650;
@@ -756,11 +790,26 @@ html .csf-game-menu[role="dialog"] {
 }
 .csf-game-menu-list svg {
   width: 19px;
-  color: #d7e9a4;
+  color: #efd097;
 }
 .csf-game-menu-list svg:last-child {
   width: 15px;
   margin-left: auto;
+}
+.csf-game-menu-list > :is(button:enabled, a):active,
+.csf-mast-controls #csf-game-menu:active {
+  translate: 0 1px;
+  box-shadow: inset 0 2px 3px #07150c60;
+}
+.csf-game-menu > button:last-child {
+  color: #fff4df;
+  opacity: 1;
+  padding: 8px;
+  background: #14251ccd;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .csf-game-menu-list > :is(button, a) svg:last-child { transition: transform 110ms ease-out; }
+  .csf-game-menu-list > :is(button:enabled, a):is(:focus-visible,:hover) svg:last-child { transform: translateX(3px); }
 }
 .csf-game-menu :is(a, button):focus-visible {
   outline: 3px solid #e7c37a;
