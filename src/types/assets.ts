@@ -50,6 +50,7 @@ export const NAV_ASSET_SLUGS: Record<string, string> = {
   '/showdown':        'dh-showdown',
   '/call-sheet':      'call-sheet-football',
   '/deep-claim':      'deep-claim',
+  '/vacancy-colony':   'vacancy',
   '/dh-pocket?game=bellwake': 'bellwake',
   '/dh-pocket?game=chain-rattle': 'chain-rattle',
   '/riftwatch':       'riftwatch',

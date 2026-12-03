@@ -68,6 +68,7 @@ const DHGamesPage = lazyWithRetry(() => import("./pages/DHGamesPage"));
 const CompetePage = lazyWithRetry(() => import("./pages/CompetePage"));
 const CallSheetPage = lazyWithRetry(() => import("./pages/CallSheetPage"));
 const DeepClaimPage = lazyWithRetry(() => import("./pages/DeepClaimPage"));
+const VacancyPage = lazyWithRetry(() => import("./pages/VacancyPage"));
 const RiftwatchPracticePage = lazyWithRetry(() => import("./pages/RiftwatchPracticePage"));
 const DHPocketPage = lazyWithRetry(() => import("./pages/DHPocketPage"));
 const MesomonPage = lazyWithRetry(() => import("./pages/MesomonPage"));
@@ -279,6 +280,7 @@ function AnimatedRoutes() {
           </AssetGuard>
         } />
         <Route path="/deep-claim" element={<ProtectedPage assetSlug="deep-claim"><DeepClaimPage /></ProtectedPage>} />
+        <Route path="/vacancy-colony" element={<ProtectedPage assetSlug="vacancy"><VacancyPage /></ProtectedPage>} />
         <Route path="/riftwatch" element={<RiftwatchEntry />} />
         <Route path="/riftwatch/practice" element={
           <Suspense fallback={<PocketEntry />}><RiftwatchPracticePage /></Suspense>
