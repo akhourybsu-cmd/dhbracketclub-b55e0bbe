@@ -1,0 +1,41 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
+import '../_shared/vacancy-engine.js';
+import { handleVacancy, VacancyError, type VacancyServices } from './handler.ts';
+
+const url = Deno.env.get('SUPABASE_URL')!;
+const options = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } };
+const trusted = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, options);
+const rules = (globalThis as unknown as { ColonyEngine: VacancyServices['rules'] }).ColonyEngine;
+
+Deno.serve(request => handleVacancy(request, {
+  rules,
+  async authenticate(token, clubId) {
+    const member = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, {
+      ...options,
+      global: { headers: { Authorization: 'Bearer ' + token } },
+    });
+    const { data, error } = await member.auth.getUser(token);
+    if (error && (!error.status || error.status >= 500)) throw error;
+    if (!data.user || error) throw new VacancyError(401, 'sign_in', 'Sign in to your DH club.');
+    const gate = await member.rpc('vacancy_access_v1', { p_club: clubId }).abortSignal(AbortSignal.timeout(8000));
+    if (gate.error) throw gate.error;
+    if (typeof gate.data !== 'string') throw new VacancyError(403, 'club_unavailable', 'Vacancy is unavailable in this club.');
+    return { playerId: data.user.id, timezone: gate.data };
+  },
+  async snapshot(clubId, memberId, requestId) {
+    const result = await trusted.rpc('vacancy_snapshot_v1', {
+      p_club: clubId, p_member: memberId, p_request: requestId,
+    }).abortSignal(AbortSignal.timeout(8000));
+    if (result.error) throw result.error;
+    return result.data;
+  },
+  async commit(clubId, memberId, revision, state, requestId, action) {
+    const result = await trusted.rpc('vacancy_commit_v1', {
+      p_club: clubId, p_member: memberId, p_expected: revision, p_state: state,
+      p_request: requestId, p_action: action,
+    }).abortSignal(AbortSignal.timeout(8000));
+    if (result.error?.code === '42501') throw new VacancyError(403, 'club_unavailable', 'Vacancy is unavailable in this club.');
+    if (result.error) throw result.error;
+    return result.data;
+  },
+}));
