@@ -4,7 +4,7 @@ import { ReportHeader, ReportLink } from '@/components/pickem/PickemReport';
 const rules = [
   { icon: Target, title: 'Pick a winner', body: 'Choose one team per matchup. Each winning pick earns one point. A game that ends in a tie awards no points.' },
   { icon: CalendarClock, title: 'Change your pick', body: 'Pick a winner, switch teams, or clear your pick until that game kicks off. Later games stay open.' },
-  { icon: LockKeyhole, title: 'Check the deadline', body: 'A postponement keeps the earlier deadline. A commissioner can briefly reopen a scheduled matchup. Live games and finals stay closed.' },
+  { icon: LockKeyhole, title: 'If kickoff moves', body: 'Your deadline follows the new kickoff time. Once the game starts, your pick is final.' },
   { icon: Users, title: 'See club picks', body: 'Club percentages appear once that matchup closes. Picks for games still open stay private.' },
   { icon: Medal, title: 'Break a weekly tie', body: 'Predict the combined score before the featured game kicks off. The player with the most correct picks wins. If players tie, the closer prediction wins. If those match too, the players share the rank.' },
   { icon: Trophy, title: 'Win the season', body: 'Season standings count correct picks as games finish. Ties go to the best average weekly rank, then to the most weekly wins. Those tiebreakers count completed weeks.' },

@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import NFLGameCenterPage from '@/pages/NFLGameCenterPage';
 import PickemHomePage from '@/pages/PickemHomePage';
+import PickemRulesPage from '@/pages/PickemRulesPage';
 import { HomeWidgetHub } from '@/components/home/HomeWidgetHub';
 
 function ClubHome() {
@@ -56,6 +57,11 @@ beforeEach(() => {
   data.retry.mockClear();
 });
 afterEach(cleanup);
+
+it('explains the deadline for a rescheduled matchup on the rules screen', () => {
+  render(<MemoryRouter><PickemRulesPage /></MemoryRouter>);
+  expect(screen.getByText(/deadline follows the new kickoff time/i)).toBeVisible();
+});
 
 describe.each([['Game Center', NFLGameCenterPage], ['Pick’em', PickemHomePage], ['Club home', ClubHome]] as const)('%s weekly card', (_label, Page) => {
   it('counts remaining eligible games and links a scored week directly to results', () => {
