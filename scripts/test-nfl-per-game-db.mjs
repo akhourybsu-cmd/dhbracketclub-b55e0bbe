@@ -6,7 +6,10 @@ import { runAvailabilityChecks } from './test-nfl-availability-db.mjs';
 process.on('uncaughtException',error=>{console.error(error.message,error.detail||'',error.where||'',error.query?.slice(Math.max(0,Number(error.position)-150),Number(error.position)+150)||'');process.exit(1);});
 const db = new PGlite();
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
-const thirty=process.argv.includes('--30m') || process.argv.includes('--bundle');
+const bundle=process.argv.includes('--bundle');
+const thirty=process.argv.includes('--30m') || bundle;
+const bundleFile='../../docs/sql/NFL_PER_GAME_AND_LIVE.sql';
+const applyMigration=async file=>db.exec(await readFile(new URL(`../supabase/migrations/${file}`,import.meta.url),'utf8'));
 let passed=0;
 const check=async(name,run)=>{await run();console.log(`PASS ${name}`);passed++;};
 await db.exec(`
@@ -48,10 +51,10 @@ update nfl_teams set external_id=case when id='${id(5)}' then '1' else '2' end;
 `);
 for(const file of ['20260907120000_nfl_pickem_integrity_and_privacy.sql','20260910150000_nfl_game_center_crazy_chain.sql',
   ...(process.argv.includes('--with-catch-up')?['20260910180000_crazy_chain_remaining_games.sql']:[]),
-  ...(process.argv.includes('--bundle') ? ['../../docs/sql/NFL_PER_GAME_AND_LIVE.sql','../../docs/sql/NFL_PER_GAME_AND_LIVE.sql'] : [
+  ...(bundle ? [bundleFile] : [
   '20260910210000_crazy_chain_per_game_live.sql','20260910213000_pickem_per_game_live.sql',
   '20260910210000_crazy_chain_per_game_live.sql','20260910213000_pickem_per_game_live.sql'])]) {
-  await db.exec(await readFile(new URL(`../supabase/migrations/${file}`,import.meta.url),'utf8'));
+  await applyMigration(file);
 }
 const actor=async(user=3,admin=true,club=1,role='authenticated')=>db.query(
  `select set_config('test.user',$1,false),set_config('test.club',$2,false),set_config('test.admin',$3,false),set_config('test.role',$4,false)`,
@@ -73,42 +76,58 @@ await check('per-game saves preserve other game selections and snapshots',async(
  assert.equal((await db.query('select count(*)::int n from nfl_chain_legs')).rows[0].n,2);
  await assert.rejects(save(9,[later]),/this game only/);
 });
-if(thirty) await check('30-minute migration reopens only Crazy Chain, preserves picks, and is rerunnable',async()=>{
+if(thirty) await check('30-minute migration preserves saved Crazy Chain legs and is rerunnable',async()=>{
  await db.exec("update nfl_games set kickoff_at=now()+interval '2 hours' where id='"+id(9)+"'");
  const prior=(await db.query('select chain_lock_at from nfl_games where id=$1',[id(9)])).rows[0].chain_lock_at;
  const legs=(await db.query('select id,threshold,display_text from nfl_chain_legs order by id')).rows;
- const migration=await readFile(new URL('../supabase/migrations/20260910220000_crazy_chain_30_minute_lock.sql',import.meta.url),'utf8');
- await db.exec(migration);await db.exec(migration);
+ if (!bundle) {
+  await applyMigration('20260910220000_crazy_chain_30_minute_lock.sql');
+  await applyMigration('20260910220000_crazy_chain_30_minute_lock.sql');
+ }
  assert.deepEqual((await db.query('select chain_lock_at from nfl_games where id=$1',[id(9)])).rows[0].chain_lock_at,prior);
  assert.deepEqual((await db.query('select id,threshold,display_text from nfl_chain_legs order by id')).rows,legs);
- assert.equal((await db.query('select is_pick_unlocked($1) open',[id(9)])).rows[0].open,false);
  assert.equal((await db.query('select nfl_chain_game_unlocked($1) open',[id(9)])).rows[0].open,true);
  const board=(await db.query('select get_nfl_chain_board($1) board',[id(8)])).rows[0].board;
  assert.equal(board.mode,'per_game_30m');assert.equal(board.lock_minutes,30);
  await save(9,[first]);await publish();
- await db.query('update nfl_weeks set featured_game_id=$1 where id=$2',[id(9),id(8)]);
- assert.equal((await db.query('select nfl_tiebreaker_unlocked($1) open',[id(8)])).rows[0].open,false);
- await db.query('update nfl_weeks set featured_game_id=$1 where id=$2',[id(10),id(8)]);
- await assert.rejects(db.query('insert into nfl_picks(club_id,user_id,game_id,week_id,season_id,picked_team_id) values($1,$2,$3,$4,$5,$6)',
-  [id(1),id(3),id(9),id(8),id(7),id(5)]),/48 hours/);
  await db.exec("update nfl_games set kickoff_at=now()+interval '31 minutes' where id='"+id(9)+"'");
  await save(9,[first]);
 });
-await check('exact game cutoff closes Thursday but leaves Sunday editable',async()=>{
+// Start the upgrade with real commissioner override state, including a window past kickoff.
+await applyMigration('20260916233118_4648f832-96bc-48d7-ace0-47b9a6d34181.sql');
+await db.exec(`update nfl_games set pickem_unlock_until=case when id='${id(9)}' then now()+interval '10 days' else now()-interval '1 day' end`);
+const kickoffFile=bundle ? bundleFile : '20261209033000_nfl_pickem_kickoff.sql';
+await applyMigration(kickoffFile);
+await applyMigration(kickoffFile);
+
+await check('Crazy Chain closes Thursday while both Weekly Pick’em games remain open',async()=>{
  await db.exec(`update nfl_games set kickoff_at=now()+interval '${thirty?'30 minutes':'48 hours'}' where id='${id(9)}'`);
- assert.equal((await db.query('select is_pick_unlocked($1) open',[id(9)])).rows[0].open,false);
+ assert.equal((await db.query('select is_pick_unlocked($1) open',[id(9)])).rows[0].open,true);
  assert.equal((await db.query('select is_pick_unlocked($1) open',[id(10)])).rows[0].open,true);
  await assert.rejects(save(9,[]),thirty?/30 minutes/:/48 hours/);
  await assert.rejects(db.query('select save_nfl_chain_card($1,$2::uuid[])',[id(8),[later]]),/cannot be removed/);
  await save(10,[]); await save(10,[later]);
  await assert.rejects(publish(),thirty?/30-minute slate/:/48-hour slate/); await publish([markets[1]]);
 });
-await check('postponement cannot reopen a frozen game; earlier time moves cutoff earlier',async()=>{
+await check('Weekly Pick’em follows rescheduled kickoff to the microsecond while Crazy Chain stays frozen',async()=>{
  const column=thirty?'crazy_chain_lock_at':'chain_lock_at';
  const before=(await db.query('select '+column+' deadline from nfl_games where id=$1',[id(9)])).rows[0].deadline;
+ // All SQL inside this DO shares one statement timestamp, including calls to the lock helper.
+ await db.exec(`do $$ begin
+   update nfl_games set kickoff_at=statement_timestamp()+interval '1 microsecond' where id='${id(9)}';
+   if not is_pick_unlocked('${id(9)}') then raise exception 'Pick closed before kickoff'; end if;
+   update nfl_games set kickoff_at=statement_timestamp() where id='${id(9)}';
+   if is_pick_unlocked('${id(9)}') then raise exception 'Override allowed pick at kickoff'; end if;
+ end $$`);
+ const frozen=(await db.query('select '+column+' deadline from nfl_games where id=$1',[id(9)])).rows[0].deadline;
+ assert.ok(frozen < before);
  await db.exec(`update nfl_games set kickoff_at=now()+interval '7 days' where id='${id(9)}'`);
- assert.deepEqual((await db.query('select '+column+' deadline from nfl_games where id=$1',[id(9)])).rows[0].deadline,before);
- await db.exec(`update nfl_games set kickoff_at=now()-interval '1 day' where id='${id(9)}'`);
+ assert.deepEqual((await db.query('select '+column+' deadline from nfl_games where id=$1',[id(9)])).rows[0].deadline,frozen);
+ assert.deepEqual((await db.query('select is_pick_unlocked(id) pick_open,nfl_chain_game_unlocked(id) chain_open from nfl_games where id=$1',[id(9)])).rows[0],{pick_open:true,chain_open:false});
+ await db.query("update nfl_games set status='in_progress' where id=$1",[id(9)]);
+ assert.equal((await db.query('select is_pick_unlocked($1) open',[id(9)])).rows[0].open,false);
+ await db.exec(`update nfl_games set kickoff_at=now()-interval '1 day',status='scheduled' where id='${id(9)}'`);
+ assert.deepEqual((await db.query('select is_pick_unlocked($1) early,is_nfl_week_unlocked($2) week_open,nfl_week_lock_at($2)=kickoff_at next_kickoff from nfl_games where id=$3',[id(9),id(8),id(10)])).rows[0],{early:false,week_open:true,next_kickoff:true});
 });
 await check('no early settlement, cross-club grading, or missing-value zeroes',async()=>{
  await assert.rejects(settle(first,1),/final game/);
@@ -138,13 +157,47 @@ await check('future entry counts stay private and pick disclosure is per game',a
  const visible=(await db.query('select game_id from nfl_picks')).rows;assert.deepEqual(visible.map(r=>r.game_id),[id(9)]);
  await db.exec('reset role');await actor();
 });
-await check('Pickem allows only valid future picks; tiebreaker uses its featured game',async()=>{
- await actor(4,false); await db.exec('set role authenticated');
- await db.query('insert into nfl_picks(club_id,user_id,game_id,week_id,season_id,picked_team_id,is_correct,points_awarded) values($1,$2,$3,$4,$5,$6,true,99)',
- [id(1),id(4),id(10),id(8),id(7),id(5)]);
- const own=(await db.query('select * from nfl_picks where user_id=$1',[id(4)])).rows[0];assert.equal(own.is_correct,null);assert.equal(own.points_awarded,0);
- await assert.rejects(db.query('update nfl_picks set game_id=$1 where id=$2',[id(9),own.id]),/48 hours|identity/);
- await db.query('insert into nfl_tiebreakers(club_id,user_id,week_id,season_id,predicted_total) values($1,$2,$3,$4,42)',[id(1),id(4),id(8),id(7)]);
+const pickForMember=game=>db.query(`insert into nfl_picks(user_id,game_id,week_id,season_id,picked_team_id,is_correct,points_awarded)
+ values(auth.uid(),$1,$2,$3,$4,true,99) returning *`,[id(game),id(8),id(7),id(5)]);
+const tiebreakerForMember=()=>db.query(`insert into nfl_tiebreakers(user_id,week_id,season_id,predicted_total)
+ values(auth.uid(),$1,$2,42) returning *`,[id(8),id(7)]);
+
+await check('a club formed midweek can enter and edit the remaining games and the featured tiebreaker',async()=>{
+ await db.query('insert into clubs values($1)',[id(13)]);
+ await db.query("update nfl_games set kickoff_at=now()+interval '5 minutes' where id=$1",[id(10)]);
+ await db.query('update nfl_weeks set featured_game_id=$1 where id=$2',[id(9),id(8)]);
+ await actor(4,false,13); await db.exec('set role authenticated');
+ await assert.rejects(pickForMember(9),/kicks off/);
+ await assert.rejects(tiebreakerForMember(),/locked tiebreaker/);
+ const own=(await pickForMember(10)).rows[0];
+ assert.equal(own.is_correct,null);assert.equal(own.points_awarded,0);
+ await assert.rejects(db.query('update nfl_picks set game_id=$1 where id=$2',[id(9),own.id]),/kicks off|identity/);
+ assert.deepEqual((await db.query('update nfl_picks set picked_team_id=$1 where id=$2 returning picked_team_id',[id(6),own.id])).rows,[{picked_team_id:id(6)}]);
+ await db.exec('reset role');
+ await db.query('update nfl_weeks set featured_game_id=$1 where id=$2',[id(10),id(8)]);
+ await db.exec('set role authenticated');
+ await tiebreakerForMember();
+ assert.deepEqual((await db.query('update nfl_tiebreakers set predicted_total=43 returning predicted_total')).rows,[{predicted_total:43}]);
+ await actor(3,false,13);
+ assert.deepEqual((await db.query('select id from nfl_picks')).rows,[]);
+ assert.deepEqual((await db.query('select id from nfl_tiebreakers')).rows,[]);
+ await db.exec('reset role');await actor();
+});
+await check('kickoff reveals picks and tiebreakers to clubmates and closes all member writes',async()=>{
+ await db.query('update nfl_games set kickoff_at=statement_timestamp() where id=$1',[id(10)]);
+ await actor(3,false,13);await db.exec('set role authenticated');
+ assert.deepEqual((await db.query('select user_id,picked_team_id from nfl_picks')).rows,[{user_id:id(4),picked_team_id:id(6)}]);
+ assert.deepEqual((await db.query('select user_id,predicted_total from nfl_tiebreakers')).rows,[{user_id:id(4),predicted_total:43}]);
+ await assert.rejects(pickForMember(10),/kicks off/);
+ await assert.rejects(tiebreakerForMember(),/locked tiebreaker/);
+ await actor(4,false,13);
+ assert.deepEqual((await db.query('update nfl_picks set picked_team_id=$1 returning id',[id(5)])).rows,[]);
+ assert.deepEqual((await db.query('delete from nfl_picks returning id')).rows,[]);
+ assert.deepEqual((await db.query('update nfl_tiebreakers set predicted_total=99 returning id')).rows,[]);
+ assert.deepEqual((await db.query('delete from nfl_tiebreakers returning id')).rows,[]);
+ await actor(4,false,2);
+ assert.deepEqual((await db.query('select id from nfl_picks')).rows,[]);
+ assert.deepEqual((await db.query('select id from nfl_tiebreakers')).rows,[]);
  await db.exec('reset role');await actor();
 });
 await check('later final losses reset immediately, independent of the weekly envelope',async()=>{

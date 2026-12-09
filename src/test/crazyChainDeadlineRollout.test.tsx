@@ -24,18 +24,17 @@ function setup() {
     wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
   });
 }
-describe('Independent deadline rollout', () => {
-  it('keeps Crazy Chain open when the same game already passed its Pickem deadline', async () => {
+describe('Crazy Chain deadline rollout', () => {
+  it('keeps Crazy Chain open after the old frozen cutoff on a 30-minute board', async () => {
     const { result } = setup();
     await waitFor(() => expect(result.current.migrationReady).toBe(true));
-    expect(result.current.pickemMigrationReady).toBe(true);
     expect(result.current.locked).toBe(false);
     expect(result.current.lockAt!.getTime()).toBeGreaterThan(Date.now());
   });
-  it('keeps Pickem enabled on the prior migration without offering premature 30-minute saves', async () => {
+  it('blocks Crazy Chain saves when the server still uses the old 48-hour cutoff', async () => {
     state.mode = 'per_game_48h';
     const { result } = setup();
-    await waitFor(() => expect(result.current.pickemMigrationReady).toBe(true));
+    await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.migrationReady).toBe(false);
     expect(result.current.locked).toBe(true);
   });
@@ -43,7 +42,6 @@ describe('Independent deadline rollout', () => {
     state.missing = true;
     const { result } = setup();
     await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current.pickemMigrationReady).toBe(false);
     expect(result.current.migrationReady).toBe(false);
     expect(result.current.locked).toBe(true);
   });

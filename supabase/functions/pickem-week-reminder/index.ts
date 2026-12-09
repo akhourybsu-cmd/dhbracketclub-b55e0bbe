@@ -1,6 +1,6 @@
 // Cron-invoked: every 30 min. Refreshes the active NFL week, then broadcasts:
 //   - "Week N open" once per week
-//   - "Picks lock in 1 hour" once before the lock cutoff
+//   - One reminder per matchup about an hour before kickoff
 // Dedupes via notification_sent_log.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
@@ -45,7 +45,7 @@ Deno.serve(async (req) => {
   // sync-nfl-week performs its own matching cron-secret validation.
   const { data: activeSeason } = await supabase
     .from('nfl_seasons')
-    .select('id, year, current_week, pick_lock_minutes')
+    .select('id, year, current_week')
     .eq('status', 'active')
     .order('year', { ascending: false })
     .limit(1)
@@ -88,19 +88,23 @@ Deno.serve(async (req) => {
       await logSent(w.id, "open");
     }
 
-    // One reminder per game, one hour before its individual 48-hour cutoff.
-    const {data:games}=await supabase.from('nfl_games').select('id,kickoff_at,chain_lock_at').eq('week_id',w.id).eq('status','scheduled');
-    for(const game of games || []){
-      if(!game.chain_lock_at) continue; // SQL rollout has not completed.
-      const targetMs=Date.parse(game.chain_lock_at)-3600_000;
-      if(Math.abs(targetMs-Date.now())>WINDOW_MIN*60_000 || await dedupe(game.id,'game-48h')) continue;
-      const r=await broadcast(
-        'NFL game picks lock in 1 hour',
-        'The game kicking off '+new Date(game.kickoff_at).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' ET closes soon. Later games keep their own deadlines.',
-        '/pickem/week/'+w.week_number,'dh-pickem-'+game.id+'-48h',
+    const target = Date.now() + 60 * 60_000;
+    const { data: games } = await supabase.from("nfl_games")
+      .select("id,kickoff_at").eq("week_id", w.id).eq("status", "scheduled")
+      .gte("kickoff_at", new Date(target - WINDOW_MIN * 60_000).toISOString())
+      .lte("kickoff_at", new Date(target + WINDOW_MIN * 60_000).toISOString());
+    for (const game of games || []) {
+      if (await dedupe(game.id, "game-kickoff")) continue;
+      const kickoff = new Date(game.kickoff_at).toLocaleTimeString("en-US", {
+        timeZone: "America/New_York", hour: "numeric", minute: "2-digit",
+      });
+      const r = await broadcast(
+        "Kickoff in about an hour",
+        `You can change your pick until ${kickoff} ET. Later games stay open until they start.`,
+        `/pickem/week/${w.week_number}`, `dh-pickem-${game.id}-kickoff`,
       );
-      sent+=r?.sent || 0;
-      await logSent(game.id,'game-48h');
+      sent += r?.sent || 0;
+      await logSent(game.id, "game-kickoff");
     }
   }
 

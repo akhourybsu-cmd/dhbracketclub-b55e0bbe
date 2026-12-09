@@ -16,8 +16,6 @@ import { TurfBackdrop } from '@/components/pickem/TurfBackdrop';
 import { KickoffCountdown } from '@/components/pickem/KickoffCountdown';
 import { PickSlipBar } from '@/components/pickem/PickSlipBar';
 import { PickemShell } from '@/components/pickem/PickemShell';
-import { CommissionerUnlockCard } from '@/components/pickem/CommissionerUnlockCard';
-import { useCrazyChainBoard } from '@/hooks/useCrazyChainBoard';
 import { PickemChatShareSheet } from '@/components/pickem/PickemChatShareSheet';
 import { useClubAssets } from '@/hooks/useClubAssets';
 import { useSoundEffect } from '@/hooks/useSoundEffect';
@@ -48,8 +46,8 @@ export default function PickemWeekPage() {
   const { records: teamRecords } = useSeasonTeamRecords(season?.id);
 
   const { lockAt: lockMoment, locked: weekLocked, now } = useWeekLock(games, season);
-  const { pickemMigrationReady: migrationReady, loading: deadlinesLoading, error: deadlinesError, refetch: retryDeadlines } = useCrazyChainBoard(week?.id,games,season);
-  const { insights: pickInsights } = useWeekPickInsights(week?.id, games.some(game => isGameLocked(game,undefined,undefined,now)));
+  const lockedGameIds = games.filter(game => isGameLocked(game, undefined, undefined, now)).map(game => game.id);
+  const { insights: pickInsights } = useWeekPickInsights(week?.id, lockedGameIds);
   const featured = games.find((g) => g.id === week?.featured_game_id);
   const weekStatus = week ? (games.length > 0 ? deriveWeekStatus(games, week.status, now) : week.status) : 'upcoming';
   const pickedCount = picks.length;
@@ -61,7 +59,7 @@ export default function PickemWeekPage() {
     : weekStatus === 'partially_locked' ? 'partial'
     : 'open';
 
-  const boardUnavailable = !user || !club || !migrationReady || !!deadlinesError || !!gamesError;
+  const boardUnavailable = !user || !club || gamesLoading || !!gamesError;
   const interactionsBlocked = boardUnavailable || picksLoading || !!picksError;
   const tiebreakerLocked = !featured || isGameLocked(featured,undefined,undefined,now);
   const tiebreakerRequired = !!featured && !tiebreakerLocked;
@@ -197,18 +195,12 @@ export default function PickemWeekPage() {
         )}
       </TurfBackdrop>
 
-      <p className="text-xs text-muted-foreground px-1">Picks save as you go. Each game normally closes 48 hours before kickoff.</p>
-      {deadlinesError ? <div role="alert" className="glass-card p-3 text-sm">Couldn’t check pick deadlines. <button type="button" className="min-h-11 underline" onClick={() => void retryDeadlines()}>Retry</button></div>
-        : !deadlinesLoading && !migrationReady && <p role="alert" className="glass-card p-3 text-sm">Picking is unavailable until the per-game update is installed. Your existing picks are saved.</p>}
+      <p className="text-xs text-muted-foreground px-1">Picks save as you go. Change your pick until that game kicks off.</p>
       {picksError && <div role="alert" className="glass-card p-3 text-sm">Couldn’t load your picks. <button type="button" className="min-h-11 underline" onClick={() => void refetchPicks()}>Retry</button></div>}
       {tbError && <div role="alert" className="glass-card p-3 text-sm">Couldn’t load your tiebreaker. <button type="button" className="min-h-11 underline" onClick={() => void refetchTb()}>Retry</button></div>}
       {gamesError && <div role="alert" className="glass-card p-3 text-sm">Couldn’t refresh matchups. <button type="button" className="min-h-11 underline" onClick={() => void refreshGames()}>Retry</button></div>}
 
       {visibleWeeks.length > 1 && <WeekNavigator weeks={visibleWeeks} currentWeek={week.week_number} basePath="/pickem/week" />}
-
-      {isAdmin && games.length > 0 && (
-        <CommissionerUnlockCard games={games} now={now} onChanged={refreshGames} />
-      )}
 
       {games.some(game => game.status === 'final') && (
         <Link to={`/pickem/week/${week.week_number}/results?weekId=${encodeURIComponent(week.id)}`}>

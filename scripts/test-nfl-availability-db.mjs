@@ -29,7 +29,7 @@ export async function runAvailabilityChecks({db,id,actor,save,publish,markets,st
   await actor(3,false);await db.exec('set role authenticated');await save(20,[athlete,team]);await db.exec('reset role');
   before=(await db.query('select * from nfl_chain_legs where market_id=$1',[athlete])).rows[0];
   await save(21,[nextWeek]);
-  assert.equal((await db.query('select is_pick_unlocked($1) open',[id(20)])).rows[0].open,false);
+  assert.equal((await db.query('select is_pick_unlocked($1) open',[id(20)])).rows[0].open,true);
   assert.equal((await db.query('select nfl_chain_game_unlocked($1) open',[id(20)])).rows[0].open,true);
  });
  await check('normal users and commissioners cannot submit fabricated automatic cancellations',async()=>{
@@ -56,6 +56,7 @@ export async function runAvailabilityChecks({db,id,actor,save,publish,markets,st
  await check('confirmed absence inside the 30-minute lock voids only the correct game/player without chain penalty',async()=>{
   const chain=(await standing()).current_chain;
   await db.query("update nfl_games set kickoff_at=now()+interval '20 minutes' where id=$1",[id(20)]);
+  assert.equal((await db.query('select is_pick_unlocked($1) open',[id(20)])).rows[0].open,true);
   await actor();await assert.rejects(save(20,[team]),/30 minutes/);await actor(3,true,1,'service_role');
   assert.deepEqual(await cancel(),{cancelled:1,picks_cancelled:1});
   const after=(await db.query('select * from nfl_chain_legs where id=$1',[before.id])).rows[0];

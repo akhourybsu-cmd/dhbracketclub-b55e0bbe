@@ -21,11 +21,11 @@ vi.mock('@/hooks/usePickem', async importOriginal => ({
   useActiveSeason: () => ({ season: { id: 'season', name: '2026 NFL', current_week: 4 } }),
   useCurrentWeek: () => ({ week: { id: 'week', week_number: 4, label: 'Week 4', status: data.weekStatus } }),
   useWeekGames: () => ({ games: [
-    { id: 'too-late', kickoff_at: '2026-10-02T10:00:00Z', status: 'scheduled', away_score: null, home_score: null },
-    { id: 'open', kickoff_at: '2026-10-08T10:00:00Z', status: 'scheduled', away_score: null, home_score: null },
+    { id: 'too-late', kickoff_at: '2026-10-01T12:00:00Z', status: 'scheduled', away_score: null, home_score: null },
+    { id: 'open', kickoff_at: '2026-10-01T18:00:00Z', status: 'scheduled', away_score: null, home_score: null },
   ] }),
   useMyWeekPicks: () => ({ picks: data.saved.map(game_id => ({ game_id })), error: data.error, refetch: data.retry }),
-  useWeekLock: () => ({ now, lockAt: new Date('2026-10-06T10:00:00Z') }),
+  useWeekLock: () => ({ now, lockAt: new Date('2026-10-01T18:00:00Z') }),
   usePickemAdmin: () => ({ isAdmin: false }),
   useSeasonStandings: () => ({ standings: [] }),
   useSeasonWeeks: () => ({ weeks: [] }),
@@ -37,7 +37,7 @@ vi.mock('@/hooks/useCrazyChainWeeks', () => ({
 }));
 vi.mock('@/hooks/useCrazyChainBoard', () => ({
   useCrazyChainBoard: () => ({
-    migrationReady: data.ready, pickemMigrationReady: data.ready, now,
+    migrationReady: data.ready, now,
     board: { games: [{ game_id: 'open', unlocked: data.unlocked }] },
   }),
 }));
@@ -72,11 +72,10 @@ describe.each([['Game Center', NFLGameCenterPage], ['Pick’em', PickemHomePage]
     expect(screen.getByRole('link', {name:'View week results'})).toHaveAttribute('href','/pickem/week/4/results');
   });
 
-  it('keeps the slate readable while writes are unavailable and retries failed pick lookups', () => {
+  it('offers weekly picks when the Crazy Chain board is unavailable and retries failed pick lookups', () => {
     data.ready = false;
     const view = render(<MemoryRouter><Page /></MemoryRouter>);
-    expect(screen.getByRole('link', {name:'View weekly slate'})).toHaveAttribute('href','/pickem/week/4');
-    expect(screen.queryByRole('link', {name:'Make picks'})).toBeNull();
+    expect(screen.getByRole('link', {name:'Make picks'})).toHaveAttribute('href','/pickem/week/4');
     data.error = 'Connection interrupted';
     view.rerender(<MemoryRouter><Page /></MemoryRouter>);
     fireEvent.click(within(screen.getByRole('alert')).getByRole('button', {name:'Try again'}));

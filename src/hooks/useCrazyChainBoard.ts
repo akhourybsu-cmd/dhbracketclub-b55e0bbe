@@ -47,7 +47,7 @@ export function useCrazyChainBoard(weekId: string | undefined, games: NflGame[],
   const board = query.data?.board;
   const lockAt = board?.lock_at ? new Date(board.lock_at) : deadlines.length ? new Date(Math.min(...deadlines)) : null;
   return { board, availabilityReady: board?.availability_mode === 'pick_then_void', migrationReady: query.data?.ready || false,
-    pickemMigrationReady: board?.mode === 'per_game_48h' || board?.mode === 'per_game_30m', lockAt, now,
+    lockAt, now,
     locked: !!query.error || !query.data?.ready || !board?.unlocked || deadlines.length === 0,
     loading: query.isLoading, error: query.error, refetch: query.refetch };
 }

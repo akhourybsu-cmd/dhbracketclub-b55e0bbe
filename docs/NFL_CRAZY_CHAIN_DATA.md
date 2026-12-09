@@ -2,12 +2,10 @@
 
 ## Activate this update
 
-Crazy Chain now closes **30 minutes before kickoff**. Weekly Pick’em and its
-featured-game tiebreaker remain at **48 hours**. If the previous per-game SQL
-and 30-minute SQL are already installed, run only
-[Player availability SQL](sql/CRAZY_CHAIN_PLAYER_AVAILABILITY.sql) for the new
-advisory-only selection and automatic cancellation behavior. Otherwise use the
-combined file below, which includes all changes.
+Weekly Pick’em closes at each scheduled kickoff. The featured game’s kickoff
+also closes the weekly tiebreaker. Crazy Chain closes 30 minutes before kickoff.
+
+For a current installation, apply the [Pick’em kickoff migration](../supabase/migrations/20261209033000_nfl_pickem_kickoff.sql) and deploy `pickem-week-reminder`. The reminder now runs about an hour before each kickoff. For an older installation, follow the combined setup below.
 
 1. Copy/paste the **entire** [combined SQL file](sql/NFL_PER_GAME_AND_LIVE.sql) into the project's SQL editor.
    It is transactional, rerunnable, and upgrades either the original Crazy Chain
@@ -64,23 +62,11 @@ the old deployed scorer can count provisional leaders as weekly winners.
 
 ## Deadlines — both games
 
-- **Crazy Chain:** every matchup closes exactly **30 minutes before kickoff**.
-  A Thursday 8:15 PM game closes Thursday 7:45 PM.
-- **Weekly Pick’em:** still closes **48 hours before kickoff**. The same Thursday
-  game closes Tuesday 8:15 PM. Both use elapsed time, displayed in the viewer’s
-  local timezone.
-- One game closing does not freeze other games. Pick'em saves each team
-  selection on tap. A check on the team confirms the database saved the pick.
-  In Crazy Chain, choose predictions and press the save button for that matchup.
-  Both games allow changes until the displayed deadline. If confirmation fails,
-  the card offers a retry and preserves the last confirmed selection.
-- The Pick'em tiebreaker closes 48 hours before its featured game's kickoff.
-- Saved picks and target snapshots are retained. Upcoming Crazy Chain games
-  previously inside the 48-hour window reopen if still before their 30-minute
-  deadline. Games already live/final, or inside 30 minutes, stay locked.
-- The database keeps separate frozen cutoffs: legacy `chain_lock_at` is Pick’em’s
-  unchanged 48-hour cutoff; `crazy_chain_lock_at` is Crazy Chain’s 30-minute cutoff.
-- Postponement never reopens a deadline. Earlier rescheduling closes it sooner.
+- A Thursday 8:15 PM kickoff closes Weekly Pick’em at 8:15 PM and Crazy Chain at 7:45 PM. The app shows these times in the member’s local timezone.
+- Members can make, change, or clear a Pick’em selection until that game starts. A check on a team confirms the save. A failed save offers a retry while the game remains open.
+- The featured game’s kickoff also closes its tiebreaker. Other matchups in the week keep their own kickoff times.
+- Pick’em uses the scheduled `kickoff_at` and the game’s status. A rescheduled game follows its updated kickoff while scheduled. Live and final games are closed. Earlier commissioner extensions cannot admit a pick after kickoff.
+- Crazy Chain uses its separate frozen `crazy_chain_lock_at` deadline. A postponement cannot extend it, and an earlier kickoff can shorten it. Existing predictions and targets remain on file.
 - Pick'em reveals each matchup's club percentages at its own deadline. Other
   games remain private. Crazy Chain's weekly storage envelope stays private
   until all its game deadlines pass, avoiding leaks of future selection counts.

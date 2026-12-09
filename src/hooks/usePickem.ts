@@ -51,7 +51,7 @@ export type NflGame = {
   kickoff_at: string;
   chain_lock_at?: string | null;
   crazy_chain_lock_at?: string | null;
-  /** Commissioner override: while in the future, picks reopen for this matchup. */
+  /** Historical commissioner window, retained on older schedule records. */
   pickem_unlock_until?: string | null;
   status: 'scheduled' | 'live' | 'final';
   away_score: number | null;
@@ -251,9 +251,10 @@ export function useMyTiebreaker(weekId?: string) {
   return { tiebreaker: query.data || null, loading: query.isLoading, error: query.error?.message || null, refetch: query.refetch, confirmTiebreaker };
 }
 
-export function useWeekPickInsights(weekId?: string, revealed = false) {
-  const query=useNflQuery(['insights',weekId],!!weekId && revealed,async (signal, clubId)=>{
-    const rows=await nflData(supabase.from('nfl_picks').select('game_id,picked_team_id').eq('club_id', clubId).eq('week_id',weekId!).abortSignal(signal));
+export function useWeekPickInsights(weekId: string | undefined, lockedGameIds: string[]) {
+  const revealed = lockedGameIds.length > 0;
+  const query=useNflQuery(['insights', weekId, ...lockedGameIds], !!weekId && revealed,async (signal, clubId)=>{
+    const rows=await nflData(supabase.from('nfl_picks').select('game_id,picked_team_id').eq('club_id', clubId).eq('week_id',weekId!).in('game_id', lockedGameIds).abortSignal(signal));
     const result=new Map<string,NflPickInsight>();
     for(const row of rows || []){
       const current=result.get(row.game_id) || {game_id:row.game_id,total_picks:0,team_counts:{}};
@@ -375,12 +376,7 @@ export function deriveWeekStatus(
   return editable === 0 ? 'closed' : 'partially_locked';
 }
 
-// A commissioner can extend one matchup without changing the original frozen cutoff.
-export function effectivePickDeadline(game: NflGame): number {
-  const cutoff = pickemGameLockAt(game);
-  const extension = Date.parse(game.pickem_unlock_until || '');
-  return Number.isFinite(extension) ? Math.max(extension, Number.isFinite(cutoff) ? cutoff : -Infinity) : cutoff;
-}
+export const effectivePickDeadline = pickemGameLockAt;
 
 /**
  * Returns the next individual game deadline (or the last deadline when closed).

@@ -93,7 +93,7 @@ function FootballCompetition() {
       if (weekResult.error || standingResult.error) throw weekResult.error || standingResult.error;
       const week = weekResult.data;
       const [games, picks] = week ? await Promise.all([
-        supabase.from('nfl_games').select('id,kickoff_at,status,chain_lock_at,pickem_unlock_until').eq('week_id', week.id).abortSignal(signal),
+        supabase.from('nfl_games').select('id,kickoff_at,status').eq('week_id', week.id).abortSignal(signal),
         supabase.from('nfl_picks').select('game_id').eq('week_id', week.id).eq('club_id', club!.id).eq('user_id', user!.id).abortSignal(signal),
       ]) : [{ data: [], error: null }, { data: [], error: null }];
       if (games.error || picks.error) throw games.error || picks.error;

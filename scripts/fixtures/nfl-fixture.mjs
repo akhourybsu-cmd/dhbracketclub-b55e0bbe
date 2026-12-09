@@ -4,19 +4,32 @@ export async function installNflFixture(page, base, theme) {
   const club = 'club';
   const hour = 3_600_000;
   const now = Date.now();
+  let serverTime = now;
+  await page.clock.setFixedTime(now);
   const timestamp = hours => new Date(now + hours * hour).toISOString();
   const season = { id: 'season', name: 'NFL Season', year: 2026, current_week: 1, status: 'active' };
-  const week = { id: 'week', season_id: season.id, week_number: 1, label: 'Week 1', starts_at: timestamp(-1), ends_at: timestamp(168), status: 'open', featured_game_id: 'open' };
+  const week = { id: 'week', season_id: season.id, week_number: 1, label: 'Week 1', starts_at: timestamp(-1), ends_at: timestamp(168), status: 'partially_locked', featured_game_id: 'next' };
   const team = (abbr, city, name) => ({ id: abbr, abbr, city, name, logo_url: null });
   const teams = [
     team('SF', 'San Francisco', '49ers'), team('LAR', 'Los Angeles', 'Rams'),
     team('GB', 'Green Bay', 'Packers'), team('DET', 'Detroit', 'Lions'),
+    team('BUF', 'Buffalo', 'Bills'), team('MIA', 'Miami', 'Dolphins'),
   ];
   const game = (id, away, home, hoursUntilKickoff) => ({
     id, week_id: week.id, season_id: season.id, away_team_id: away, home_team_id: home,
     status: 'scheduled', kickoff_at: timestamp(hoursUntilKickoff), home_score: null, away_score: null,
   });
-  const games = [game('open', 'SF', 'LAR', 96), game('closed', 'GB', 'DET', 2)];
+  const games = [
+    { ...game('closed', 'GB', 'DET', -1), pickem_unlock_until: timestamp(2) },
+    game('next', 'BUF', 'MIA', 2 / 60),
+    game('open', 'SF', 'LAR', 96),
+  ];
+  const kickoff = id => Date.parse(games.find(game => game.id === id)?.kickoff_at);
+  const upcoming = id => serverTime < kickoff(id);
+  const peerPicks = [
+    { user_id: 'peer', club_id: club, week_id: week.id, game_id: 'closed', picked_team_id: 'DET' },
+    { user_id: 'peer', club_id: club, week_id: week.id, game_id: 'next', picked_team_id: 'BUF' },
+  ];
   const market = { club_id: club, week_id: week.id, game_id: 'open', market_type: 'passing_yards',
     operator: 'gte', threshold: 200, source_provider: 'espn-roster', subject_external_id: 'qb', status: 'open' };
   const markets = [
@@ -65,7 +78,7 @@ export async function installNflFixture(page, base, theme) {
     const json = (value, status = 200) => route.fulfill({ status, json: value });
     if (name === 'get_nfl_chain_board') return json({
       mode: 'per_game_30m', availability_mode: 'pick_then_void', unlocked: true,
-      games: games.map(game => ({ game_id: game.id, unlocked: true })),
+      games: games.map(game => ({ game_id: game.id, unlocked: serverTime < kickoff(game.id) - hour / 2 })),
     });
     if (name === 'save_nfl_chain_game' && method === 'POST') {
       const payload = request.postDataJSON();
@@ -82,17 +95,18 @@ export async function installNflFixture(page, base, theme) {
         gate.started();
         if (!await gate.wait) return json({ message: 'Could not save pick. Try again.' }, 409);
       }
-      if (payload.game_id !== 'open') return json({ message: 'Picks locked' }, 409);
+      if (!upcoming(payload.game_id)) return json({ message: 'Picks locked' }, 409);
       const record = { ...payload, club_id: club, id: 'pick-' + payload.game_id };
-      reads.nfl_picks = [record];
+      reads.nfl_picks = [...reads.nfl_picks.filter(pick => pick.game_id !== payload.game_id), record];
       return json(record);
     }
     if (name === 'nfl_picks' && method === 'DELETE') {
-      const removed = reads.nfl_picks.filter(pick => 'eq.' + pick.id === url.searchParams.get('id'));
+      const removed = reads.nfl_picks.filter(pick => 'eq.' + pick.id === url.searchParams.get('id') && upcoming(pick.game_id));
       reads.nfl_picks = reads.nfl_picks.filter(pick => !removed.includes(pick));
       return json(removed);
     }
     if (name === 'nfl_tiebreakers' && method === 'POST') {
+      if (!upcoming(week.featured_game_id)) return json({ message: 'Tiebreaker locked' }, 409);
       reads.nfl_tiebreakers = [{ ...request.postDataJSON(), id: 'tiebreaker', club_id: club }];
       return json(reads.nfl_tiebreakers[0]);
     }
@@ -105,6 +119,7 @@ export async function installNflFixture(page, base, theme) {
     }]);
     if (name in reads && method === 'GET') {
       let rows = reads[name];
+      if (name === 'nfl_picks') rows = [...rows, ...peerPicks.filter(pick => !upcoming(pick.game_id))];
       for (const [key, filter] of url.searchParams) {
         if (filter.startsWith('eq.') && rows.some(row => key in row)) {
           rows = rows.filter(row => String(row[key]) === filter.slice(3));
@@ -116,6 +131,11 @@ export async function installNflFixture(page, base, theme) {
     return json({ message: 'Unexpected NFL fixture request' }, 400);
   });
   return { reads, chainWrites, pickWrites, unexpected,
+    kickoff,
+    async advanceTo(time) {
+      serverTime = time;
+      await page.clock.setFixedTime(time);
+    },
     holdNextPick() {
       let started, release;
       const startedPromise = new Promise(resolve => { started = resolve; });

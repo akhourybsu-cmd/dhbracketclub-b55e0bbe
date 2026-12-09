@@ -60,22 +60,30 @@ describe('Independent NFL deadlines',()=>{
   expect(result.data).toEqual(rows);
   await expect(readAllNflRows(async()=>({data:null,error:{message:'Provider unavailable'}}))).rejects.toThrow('Provider unavailable');
  });
- it('uses absolute hours across daylight-saving boundaries',()=>{
+ it('uses the kickoff instant and the 30-minute chain cutoff across daylight-saving changes',()=>{
   const g={kickoff_at:'2026-11-01T18:00:00Z',status:'scheduled'};
   expect(new Date(chainGameLockAt(g)).toISOString()).toBe('2026-11-01T17:30:00.000Z');
-  expect(new Date(pickemGameLockAt(g)).toISOString()).toBe('2026-10-30T18:00:00.000Z');
+  expect(new Date(pickemGameLockAt(g)).toISOString()).toBe('2026-11-01T18:00:00.000Z');
   expect(chainGameIsOpen(g,chainGameLockAt(g)-1)).toBe(true);
   expect(chainGameIsOpen(g,chainGameLockAt(g))).toBe(false);
  });
- it('keeps same-day Crazy Chain open without reopening Pickem or a started game',()=>{
-  const g={kickoff_at:'2026-09-10T20:00:00Z',chain_lock_at:'2026-09-08T20:00:00Z',status:'scheduled'};
-  expect(chainGameIsOpen(g,Date.parse('2026-09-10T19:29:59.999Z'))).toBe(true);
-  expect(pickemGameIsOpen(g,Date.parse('2026-09-10T19:29:59.999Z'))).toBe(false);
-  expect(chainGameIsOpen(g,Date.parse('2026-09-10T19:30:00Z'))).toBe(false);
-  for(const status of ['live','final']) expect(chainGameIsOpen({...g,status},Date.parse('2026-09-10T18:00:00Z'))).toBe(false);
+ it('keeps weekly picks open after Crazy Chain closes and rejects both at kickoff',()=>{
+  const g = { kickoff_at: '2026-09-10T20:00:00Z', chain_lock_at: '2026-09-08T20:00:00Z', status: 'scheduled' };
+  const kickoff = Date.parse(g.kickoff_at);
+  const chainCutoff = kickoff - 30 * 60_000;
+  expect(chainGameIsOpen(g, chainCutoff - 1)).toBe(true);
+  expect(chainGameIsOpen(g, chainCutoff)).toBe(false);
+  expect(pickemGameIsOpen(g, chainCutoff)).toBe(true);
+  expect(pickemGameIsOpen(g, kickoff - 1)).toBe(true);
+  expect(pickemGameIsOpen(g, kickoff)).toBe(false);
+  for (const status of ['live', 'final', 'postponed', 'canceled']) {
+    expect(chainGameIsOpen({ ...g, status }, chainCutoff - 1)).toBe(false);
+    expect(pickemGameIsOpen({ ...g, status }, kickoff - 1)).toBe(false);
+  }
  });
  it('fails closed for invalid dates and respects a frozen earlier deadline',()=>{
   expect(chainGameIsOpen({kickoff_at:'bad',status:'scheduled'})).toBe(false);
+  expect(pickemGameIsOpen({kickoff_at:'bad',status:'scheduled'})).toBe(false);
   expect(chainGameIsOpen({kickoff_at:'2026-10-01T18:00:00Z',crazy_chain_lock_at:'2026-09-01T18:00:00Z',status:'scheduled'},Date.parse('2026-09-02'))).toBe(false);
  });
 });

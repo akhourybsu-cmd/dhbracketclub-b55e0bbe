@@ -3,9 +3,9 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GamePickCard } from '@/components/pickem/GamePickCard';
 import { TiebreakerInput } from '@/components/pickem/TiebreakerInput';
-import { isGameLocked, weekLockAt, type NflGame, type NflPick, type NflTeam } from '@/hooks/usePickem';
+import type { NflGame, NflPick, NflTeam } from '@/hooks/usePickem';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 function team(id: string, name: string): NflTeam {
   return { id, abbr: id.toUpperCase(), name, city: name, conference: 'AFC', division: 'North', primary_color: null, logo_url: null };
@@ -81,13 +81,28 @@ describe('Weekly Pick’em feedback', () => {
     expect(write).not.toHaveBeenCalled();
   });
 
-  it('uses the commissioner’s later deadline for a reopened matchup', () => {
-    const extended: NflGame = { ...game, kickoff_at: '2026-12-12T21:00:00Z', pickem_unlock_until: '2026-12-11T21:00:00Z' };
-    const before = Date.parse('2026-12-11T20:00:00Z');
-    expect(isGameLocked(extended, undefined, undefined, before)).toBe(false);
-    expect(weekLockAt([extended], undefined, before)?.toISOString()).toBe('2026-12-11T21:00:00.000Z');
-    expect(isGameLocked(extended, undefined, undefined, Date.parse(extended.pickem_unlock_until!))).toBe(true);
-  });
+  it.each(['2026-12-11T21:00:00Z', '2026-12-13T21:00:00Z'])(
+    'uses kickoff for a matchup with a saved commissioner deadline of %s',
+    (override) => {
+      const matchup = {
+        ...game, kickoff_at: '2026-12-12T21:00:00Z',
+        chain_lock_at: '2026-12-10T21:00:00Z', pickem_unlock_until: override,
+      };
+      const kickoff = Date.parse(matchup.kickoff_at);
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(kickoff - 1);
+      const write = vi.fn();
+      const card = <GamePickCard game={matchup} onPick={write} />;
+      const view = render(card);
+      const home = screen.getByRole('button', { name: /pick rams/i });
+      expect(home).toBeEnabled();
+      expect(screen.getByText(/Pick by/)).toHaveAttribute('datetime', new Date(kickoff).toISOString());
+      clock.mockReturnValue(kickoff);
+      fireEvent.click(home);
+      expect(write).not.toHaveBeenCalled();
+      view.rerender(<GamePickCard game={matchup} onPick={write} />);
+      expect(home).toBeDisabled();
+    },
+  );
 
   it('sends only the completed tiebreaker value and keeps a failed draft available for retry', async () => {
     const save = vi.fn().mockRejectedValueOnce(new Error('network')).mockResolvedValue(undefined);

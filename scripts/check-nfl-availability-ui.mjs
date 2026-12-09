@@ -60,6 +60,52 @@ async function weeklyPicks(page, db, touch, snapshotPick) {
   assert.deepEqual(db.reads.nfl_picks, []);
 }
 
+async function lastMinutePicks(page, db, touch) {
+  // The feed still lists the earlier game as scheduled, with a legacy override.
+  const closed = page.getByRole('article', { name: 'GB at DET' });
+  await expect(closed.getByRole('button').first()).toBeDisabled();
+  await expect(closed.getByText('100% of club')).toBeVisible();
+
+  const game = page.getByRole('article', { name: 'BUF at MIA' });
+  const away = game.getByRole('button', { name: /Pick Buffalo/ });
+  const home = game.getByRole('button', { name: /Pick Miami/ });
+  const points = page.getByRole('spinbutton', { name: 'Predict total combined points' });
+  const later = page.getByRole('button', { name: /Pick San Francisco/ });
+  if (touch) await away.tap(); else await away.press('Enter');
+  await expect(away).toHaveAttribute('aria-pressed', 'true');
+  await points.fill('42');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved · 42 total points')).toBeVisible();
+  await home.click();
+  await expect(home).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(home).toHaveAttribute('aria-pressed', 'true');
+  await expect(game.getByText(/% of club/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Share My Pick Card/ })).toHaveCount(0);
+  await expect(points).toHaveValue('42');
+
+  const kickoff = db.kickoff('next');
+  await db.advanceTo(kickoff - 500);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(home).toBeEnabled();
+  await expect(points).toBeEnabled();
+  await db.advanceTo(kickoff);
+  // The page's real deadline timer closes both fields without navigating.
+  await expect(home).toBeDisabled();
+  await expect(away).toBeDisabled();
+  await expect(points).toBeDisabled();
+  await expect(later).toBeEnabled();
+  await page.reload();
+  await expect(home).toBeDisabled();
+  await expect(home).toHaveAttribute('aria-pressed', 'true');
+  await expect(game.getByText('50% of club')).toHaveCount(2);
+  await expect(points).toHaveValue('42');
+  await expect(points).toBeDisabled();
+  await later.click();
+  await expect(later).toHaveAttribute('aria-pressed', 'true');
+  assert.deepEqual(db.reads.nfl_picks.map(pick => [pick.game_id, pick.picked_team_id]), [['next', 'MIA'], ['open', 'SF']]);
+}
+
 async function chainAvailability(page, db) {
   const advisory = page.getByRole('button', { name: /Questionable Quarterback/ });
   await expect(advisory).toBeEnabled();
@@ -92,7 +138,7 @@ async function checkViewport(browser, base, { width, height, theme, motion }) {
     await expect(nav).toBeVisible();
     await checkFits(page, width);
     await expect(page.locator('#nfl-slate-title')).toHaveText('Week 1');
-    await expect(page.locator('.nfl-matchup-row')).toHaveCount(2);
+    await expect(page.locator('.nfl-matchup-row')).toHaveCount(3);
     await expect(page.getByText(/\d+ links? on your card/)).toBeVisible();
     await expect(page.getByText('Loading weekly slate…')).toHaveCount(0);
     await page.screenshot({ path: join(output, `${width}-${theme}-center.png`) });
@@ -100,6 +146,7 @@ async function checkViewport(browser, base, { width, height, theme, motion }) {
     await expect(page).toHaveURL(base + '/pickem');
     await page.locator('main a[href="/pickem/week/1"]').first().click();
     await weeklyPicks(page, db, touch, join(output, `${width}-${theme}-saved-pick.png`));
+    await lastMinutePicks(page, db, touch);
     await checkFits(page, width);
     await page.screenshot({ path: join(output, `${width}-${theme}-picks.png`) });
     await nav.locator('a[href="/nfl/crazy-chain"]').click();
@@ -108,7 +155,7 @@ async function checkViewport(browser, base, { width, height, theme, motion }) {
     await page.screenshot({ path: join(output, `${width}-${theme}-chain.png`) });
     assert.deepEqual(errors, []);
     assert.deepEqual(db.unexpected, []);
-    console.log(`PASS ${width}×${height}, ${theme}, ${motion}: navigation, pick/failed save/retry/restore/remove, deadline and Crazy Chain availability`);
+    console.log(`PASS ${width}×${height}, ${theme}, ${motion}: edits through kickoff, tiebreaker, pick privacy, later games, retry, reload and Crazy Chain availability`);
   } catch (error) {
     console.error('Browser failure', page.url(), errors, (await page.locator('body').innerText().catch(() => '')).slice(-2400));
     await page.screenshot({ path: join(output, `${width}-${theme}-failure.png`) }).catch(() => {});

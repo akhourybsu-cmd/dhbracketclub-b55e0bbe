@@ -17,6 +17,7 @@ import { getDerivedDraftTurn } from '@/lib/draftTurn';
 import { useAuth } from '@/contexts/AuthContext';
 import { readCoreRun } from '@/lib/nexus/core/persistence';
 import { useClub } from '@/contexts/ClubContext';
+import { pickemGameIsOpen } from '../../../supabase/functions/_shared/chainGameRules';
 
 export type AssetStatusTone = 'live' | 'urgent' | 'info' | 'idle';
 
@@ -57,8 +58,8 @@ export function useAssetStatuses(installedSlugs: string[]): { statuses: AssetSta
     if (installedSlugs.includes('nexus-defense')) {
       tasks.push(loadNexusStatus(user.id, club?.id).then(s => ['nexus-defense', s] as const));
     }
-    if (installedSlugs.includes('nfl-pickem')) {
-      tasks.push(loadPickemStatus(user.id).then(s => ['nfl-pickem', s] as const));
+    if (club && installedSlugs.includes('nfl-pickem')) {
+      tasks.push(loadPickemStatus(user.id, club.id).then(s => ['nfl-pickem', s] as const));
     }
     if (installedSlugs.includes('portfolio-wars')) {
       tasks.push(loadPortfolioWarsStatus().then(s => ['portfolio-wars', s] as const));
@@ -131,23 +132,26 @@ async function loadNexusStatus(userId: string, clubId?: string): Promise<AssetSt
   return null;
 }
 
-async function loadPickemStatus(userId: string): Promise<AssetStatus | null> {
+async function loadPickemStatus(userId: string, clubId: string): Promise<AssetStatus | null> {
   try {
-    const { data: season } = await (supabase as any)
+    const { data: season } = await supabase
       .from('nfl_seasons').select('id, current_week, status')
       .order('year', { ascending: false }).limit(1).maybeSingle();
     if (!season || season.status !== 'active') return null;
-    const { data: week } = await (supabase as any)
+    const { data: week } = await supabase
       .from('nfl_weeks').select('id, status').eq('season_id', season.id).eq('week_number', season.current_week).maybeSingle();
     if (!week || week.status === 'upcoming') return null;
-    const [{ count: total }, { count: mine }] = await Promise.all([
-      (supabase as any).from('nfl_games').select('id', { count: 'exact', head: true }).eq('week_id', week.id),
-      (supabase as any).from('nfl_picks').select('id', { count: 'exact', head: true }).eq('week_id', week.id).eq('user_id', userId),
+    const [games, picks] = await Promise.all([
+      supabase.from('nfl_games').select('id,kickoff_at,status').eq('week_id', week.id),
+      supabase.from('nfl_picks').select('game_id').eq('week_id', week.id).eq('club_id', clubId).eq('user_id', userId),
     ]);
-    const remaining = Math.max(0, (total ?? 0) - (mine ?? 0));
+    if (games.error || picks.error || !games.data?.length) return null;
+    const chosen = new Set(picks.data.map(pick => pick.game_id));
+    const open = games.data.filter(game => pickemGameIsOpen(game));
+    const remaining = open.filter(game => !chosen.has(game.id)).length;
     if (remaining > 0) return { text: `${remaining} pick${remaining === 1 ? '' : 's'}`, tone: 'urgent' };
-    if ((total ?? 0) > 0) return { text: 'Card complete', tone: 'info' };
-    return null;
+    if (chosen.size === games.data.length) return { text: 'Card complete', tone: 'info' };
+    return { text: open.length ? 'Picks saved' : 'Picks closed', tone: 'info' };
   } catch { return null; }
 }
 

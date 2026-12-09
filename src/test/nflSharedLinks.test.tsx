@@ -53,26 +53,28 @@ beforeEach(() => {
   context.clubId = 'club-north';
   context.viewer = 'teammate';
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  const kickoff = new Date(Date.now() + 24 * 3600_000).toISOString();
-  const override = new Date(Date.now() + 3600_000).toISOString();
+  const now = Date.now();
+  const kickoff = new Date(now + 10 * 60_000).toISOString();
+  const started = new Date(now - 10 * 60_000).toISOString();
+  const oldCutoff = new Date(now - 48 * 3600_000).toISOString();
   tables = {
     nfl_seasons: [active, archive],
     nfl_weeks: [
       { id: archiveWeek, week_number: 4, label: '2025 Week 4', featured_game_id: 'final', nfl_seasons: archive },
-      { id: currentWeek, week_number: 4, label: '2026 Week 4', featured_game_id: 'reopened', nfl_seasons: active },
+      { id: currentWeek, week_number: 4, label: '2026 Week 4', featured_game_id: 'upcoming', nfl_seasons: active },
     ],
     nfl_teams: ['SEA', 'BUF', 'CLE', 'DEN'].map(abbr => ({ id: abbr, abbr, city: '', name: abbr, logo_url: '/' + abbr + '.png' })),
     nfl_games: [
       { id: 'final', week_id: archiveWeek, kickoff_at: '2025-01-01T00:00:00Z', status: 'final', home_team_id: 'BUF', away_team_id: 'SEA' },
-      { id: 'locked', week_id: currentWeek, kickoff_at: kickoff, status: 'scheduled', home_team_id: 'BUF', away_team_id: 'SEA' },
-      { id: 'reopened', week_id: currentWeek, kickoff_at: kickoff, pickem_unlock_until: override, status: 'scheduled', home_team_id: 'DEN', away_team_id: 'CLE' },
+      { id: 'started', week_id: currentWeek, kickoff_at: started, pickem_unlock_until: kickoff, status: 'scheduled', home_team_id: 'BUF', away_team_id: 'SEA' },
+      { id: 'upcoming', week_id: currentWeek, kickoff_at: kickoff, chain_lock_at: oldCutoff, pickem_unlock_until: oldCutoff, status: 'scheduled', home_team_id: 'DEN', away_team_id: 'CLE' },
     ],
     nfl_picks: [
       { club_id: 'club-north', user_id: author, week_id: archiveWeek, game_id: 'final', picked_team_id: 'SEA', is_correct: true },
       { club_id: 'club-south', user_id: author, week_id: archiveWeek, game_id: 'final', picked_team_id: 'BUF', is_correct: false },
       { club_id: 'club-north', user_id: 'other-author', week_id: archiveWeek, game_id: 'final', picked_team_id: 'BUF', is_correct: false },
-      { club_id: 'club-north', user_id: author, week_id: currentWeek, game_id: 'locked', picked_team_id: 'BUF', is_correct: null },
-      { club_id: 'club-north', user_id: author, week_id: currentWeek, game_id: 'reopened', picked_team_id: 'CLE', is_correct: null },
+      { club_id: 'club-north', user_id: author, week_id: currentWeek, game_id: 'started', picked_team_id: 'BUF', is_correct: null },
+      { club_id: 'club-north', user_id: author, week_id: currentWeek, game_id: 'upcoming', picked_team_id: 'CLE', is_correct: null },
     ],
     nfl_tiebreakers: [
       { club_id: 'club-north', user_id: author, week_id: archiveWeek, predicted_total: 42 },
@@ -143,9 +145,9 @@ describe('NFL shared weeks', () => {
     expect(screen.getByText('0/1 correct')).toBeVisible();
   });
 
-  it('shows an author their own picks, then hides reopened picks and the featured forecast from another viewer', async () => {
-    // A snapshot from before a commissioner correction can still contain a grade.
-    tables.nfl_picks.find(row => row.game_id === 'reopened')!.is_correct = true;
+  it('shows the author all picks and keeps other viewers’ pre-kickoff picks and featured forecast hidden', async () => {
+    // A stale grade must not reveal an upcoming pick in the card totals.
+    tables.nfl_picks.find(row => row.game_id === 'upcoming')!.is_correct = true;
     context.viewer = author;
     const view = render(card(currentWeek), { wrapper: Provider });
     expect(await screen.findByRole('img', { name: 'CLE' })).toBeVisible();
@@ -161,7 +163,7 @@ describe('NFL shared weeks', () => {
   });
 
   it('withholds another author’s featured forecast when its matchup is missing from the returned slate', async () => {
-    tables.nfl_games = tables.nfl_games.filter(row => row.id !== 'reopened');
+    tables.nfl_games = tables.nfl_games.filter(row => row.id !== 'upcoming');
     render(card(currentWeek), { wrapper: Provider });
     expect(await screen.findByRole('img', { name: 'BUF' })).toBeVisible();
     expect(screen.queryByText(/55 total points/)).not.toBeInTheDocument();

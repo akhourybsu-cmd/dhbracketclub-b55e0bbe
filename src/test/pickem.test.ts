@@ -54,21 +54,21 @@ function week(number: number, status: NflWeek['status']): NflWeek {
 }
 
 describe('NFL Pick’em rules', () => {
-  it('locks each matchup exactly 48 hours before kickoff and advances to the next deadline', () => {
+  it('locks each matchup at its kickoff and advances to the next scheduled game', () => {
     const games = [
       game({ id: 'late', kickoff_at: '2026-09-10T03:00:00.000Z' }),
       game({ id: 'early', kickoff_at: '2026-09-10T00:00:00.000Z' }),
     ];
 
-    const before=Date.parse('2026-09-07T23:59:59.999Z');
-    const firstDeadline=Date.parse('2026-09-08T00:00:00.000Z');
-    expect(weekLockAt(games, season,before)?.toISOString()).toBe('2026-09-08T00:00:00.000Z');
-    expect(isGameLocked(games[1],games,season,before)).toBe(false);
-    expect(isGameLocked(games[1],games,season,firstDeadline)).toBe(true);
-    expect(isGameLocked(games[0],games,season,firstDeadline)).toBe(false);
-    expect(isWeekLocked(games,season,firstDeadline)).toBe(false);
-    expect(weekLockAt(games,season,firstDeadline)?.toISOString()).toBe('2026-09-08T03:00:00.000Z');
-    expect(isWeekLocked(games,season,Date.parse('2026-09-08T03:00:00.000Z'))).toBe(true);
+    const firstKickoff = Date.parse(games[1].kickoff_at);
+    const lastKickoff = Date.parse(games[0].kickoff_at);
+    expect(weekLockAt(games, season, firstKickoff - 1)?.getTime()).toBe(firstKickoff);
+    expect(isGameLocked(games[1], games, season, firstKickoff - 1)).toBe(false);
+    expect(isGameLocked(games[1], games, season, firstKickoff)).toBe(true);
+    expect(isGameLocked(games[0], games, season, firstKickoff)).toBe(false);
+    expect(isWeekLocked(games, season, firstKickoff)).toBe(false);
+    expect(weekLockAt(games, season, firstKickoff)?.getTime()).toBe(lastKickoff);
+    expect(isWeekLocked(games, season, lastKickoff)).toBe(true);
   });
 
   it('locks defensively as soon as a game is reported live', () => {
@@ -82,10 +82,10 @@ describe('NFL Pick’em rules', () => {
   });
 
   it('derives open, partial, and closed states from per-game deadlines', () => {
-    const beforeDeadline = Date.parse('2026-09-07T20:00:00.000Z');
+    const beforeDeadline = Date.parse(game().kickoff_at) - 1;
     expect(deriveWeekStatus([game()], 'upcoming', beforeDeadline)).toBe('open');
     expect(deriveWeekStatus([game({ status: 'live' }), game({ id: 'later' })], 'open', beforeDeadline)).toBe('partially_locked');
-    expect(deriveWeekStatus([game()], 'open', Date.parse('2026-09-08T00:00:00.000Z'))).toBe('closed');
+    expect(deriveWeekStatus([game()], 'open', Date.parse(game().kickoff_at))).toBe('closed');
   });
 
   it('honors finalized-schedule and visible-window controls', () => {
