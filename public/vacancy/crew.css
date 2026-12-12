@@ -1,0 +1,162 @@
+/* Crew passes and the open survivor record */
+.card-grid.survivor-grid {
+  grid-template-columns:repeat(auto-fill,minmax(min(262px,100%),1fr));
+  align-items:start;
+}
+.survivor-grid .crew-pass, .crew-id {
+  position:relative;
+  display:grid;
+  background:linear-gradient(140deg,#304537 0%,#1c3028 85%);
+  border:1px solid #65745b;
+  border-radius:7px;
+  box-shadow:inset 0 0 0 3px #16291e70, 0 4px 0 #122019;
+}
+.survivor-grid .crew-pass {
+  padding:0 16px 14px;
+  gap:7px;
+  justify-items:stretch;
+  transition:border-color .16s,transform .16s,box-shadow .16s;
+}
+.survivor-grid .crew-current { border-color:#dfb77a; }
+.crew-pass:hover { border-color:#f9d28e; transform:translateY(-2px); }
+.crew-pass:active { transform:translateY(2px); box-shadow:inset 0 0 0 3px #16291e70,0 1px 0 #122019; }
+.crew-strip, .crew-duty, .crew-readings, .crew-readings > span, .crew-xp, .crew-count, .crew-points, .crew-post, .crew-pass .crew-face {
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+.crew-strip {
+  justify-content:space-between;
+  padding:10px 16px;
+  margin:0 -16px;
+  border-radius:6px 6px 0 0;
+  border-bottom:1px dashed #bac19b55;
+  background:#12231f80;
+}
+.crew-strip .eyebrow { margin:0; letter-spacing:.1em; color:#c2d2c2; font-size:.73rem; }
+.crew-current .crew-strip { background:linear-gradient(110deg,#f1d298,#d7ab6c); border-color:#785932; }
+.crew-current .crew-strip .eyebrow { color:#193229; }
+.crew-duty, .crew-points, .crew-count {
+  padding:4px 8px;
+  border:1px solid #6f887369;
+  border-radius:4px;
+  font:600 .8rem/1.1 var(--sans);
+  background:#18342e;
+  color:#cae9ce;
+}
+.crew-duty .icon, .crew-count .icon, .crew-points .icon { width:14px; height:14px; }
+.crew-duty.crew-alert { background:#56382f; color:#ffdbb8; }
+.crew-points, .crew-count { color:#f7d294; background:#13251e; border-color:#dbb5784d; width:fit-content; }
+.crew-points { margin-top:4px; }
+.crew-pass .crew-face { padding-block:6px 8px; gap:12px; }
+.crew-pass .crew-face > span:nth-child(2) { display:grid; gap:3px; flex:1; min-width:0; }
+.crew-face > .icon { color:var(--gold); width:17px; }
+.crew-face strong { font:500 1.42rem/1.08 var(--serif); }
+.crew-badge {
+  width:58px;
+  height:58px;
+  flex:none;
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  border:2px solid #aa8751;
+  background:radial-gradient(circle at 35% 20%,#405347,#142821 75%);
+  box-shadow:inset 0 0 0 3px #132720,inset 0 0 0 4px #bd975657,0 2px 3px #0f1912a8;
+}
+.crew-badge .job-mark { display:block; width:42px; height:36px; filter:drop-shadow(0 2px 1px #0b1914b3); }
+.crew-readings,.crew-vitals,.crew-xp,.crew-post { color:#e0e7d5; font-size:.84rem; font-weight:600; font-variant-numeric:tabular-nums; }
+.crew-readings { justify-content:space-between; }
+.crew-readings .icon, .crew-vitals .icon { color:var(--gold); width:16px; }
+.crew-readings .energy-marks, .crew-vitals .energy-marks { gap:4px; }
+.crew-readings .energy-marks i, .crew-vitals .energy-marks i { width:17px; height:11px; }
+.crew-readings .energy-marks i.on,.crew-vitals .energy-marks i.on { background:linear-gradient(#f6dca1,#d8a563); }
+.crew-readings .crew-progress { width:80px; }
+.crew-progress, .crew-xp progress {
+  height:8px;
+  background:#0e211b;
+  border:0;
+  border-radius:4px;
+  overflow:hidden;
+  color:var(--tile);
+  appearance:none;
+}
+.crew-progress i { height:100%; background:var(--tile); }
+.crew-xp progress::-webkit-progress-bar { background:#0e211b; }
+.crew-xp progress::-webkit-progress-value { background:var(--tile); }
+.crew-xp progress::-moz-progress-bar { background:var(--tile); }
+.session-tools.crew-switch { justify-content:start; color:var(--muted); font-size:.9rem; flex-wrap:nowrap; }
+.crew-switch .icon { color:var(--gold); }
+.character-head.crew-id {
+  grid-template-columns:auto minmax(0,1fr) auto;
+  padding:14px;
+  gap:10px;
+}
+.crew-id .crew-badge { width:50px; height:50px; }
+.crew-id .crew-badge .job-mark { width:36px; height:30px; }
+.crew-id strong { line-height:1.1; font-size:1.02rem; }
+.crew-id small { font-size:.82rem; }
+.crew-vitals { display:grid; grid-template-columns:auto auto; gap:4px; align-items:center; }
+.crew-vitals .energy-marks, .crew-xp, .crew-post { grid-column:1/-1; }
+.crew-xp { gap:10px; }
+.crew-xp progress { min-width:0; width:100%; flex:1; }
+.crew-post { border-top:1px dashed #ecdda158; padding-top:8px; color:var(--gold); }
+.crew-section-skills h3, .crew-section-pack h3, .crew-section-gear h3 {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:9px;
+}
+.stat-grid.crew-skills { display:grid; grid-template-columns:1fr; gap:0; }
+.stat-grid.crew-skills > div {
+  grid-template-columns:20px minmax(78px,1fr) auto 16px auto;
+  align-items:center;
+  gap:9px;
+  border:0;
+  background:none;
+  border-bottom:1px solid #adbca529;
+  padding:6px 0;
+  border-radius:0;
+}
+.crew-skills .icon { color:#accbb6; }
+.stat-grid.crew-skills span { font-size:.89rem; color:var(--cream); }
+.crew-pips { display:flex; align-items:center; gap:4px; }
+.crew-pips i {
+  width:clamp(15px,5vw,23px);
+  height:10px;
+  transform:skew(-10deg);
+  border:1px solid #637962;
+  border-radius:1px;
+  background:#16271f;
+}
+.crew-pips .filled { border-color:#e4be7d; background:linear-gradient(#f5d894,#d89b56); }
+.crew-skills .btn.crew-upgrade { min-height:44px; min-width:44px; padding:4px; font-size:1rem; }
+.drawer .crew-section-skills p,.drawer .crew-section-gear p { margin-top:8px; font-size:.84rem; line-height:1.36; }
+.crew-goods {
+  list-style:none;
+  padding:0;
+  margin:0;
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:5px;
+}
+.crew-goods li {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  padding:9px 0;
+  background:#15281f;
+  border:1px solid #52634b;
+  border-radius:4px;
+}
+.crew-goods small { width:100%; text-align:center; color:#d4dece; font-size:.76rem; }
+.crew-section-gear .token { font-size:.87rem; }
+.crew-section-gear .job-mark { width:30px; height:26px; }
+@media(max-width:350px) {
+  .character-head.crew-id { padding:11px; gap:8px; }
+  .crew-id .crew-badge { width:44px; height:44px; }
+  .crew-id strong { font-size:.92rem; }
+  .crew-id small { font-size:.74rem; }
+  .stat-grid.crew-skills > div { gap:6px; }
+}

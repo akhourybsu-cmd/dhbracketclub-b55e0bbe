@@ -2,7 +2,7 @@
   'use strict';
   const W=window.VacancyWorld, E=window.ColonyEngine;
   function view(s,who,id,tools){
-    const {esc,trigger,icon,missionRow,clock,rows}=tools;
+    const {esc,trigger,icon,fieldArt,goodsArt,missionRow,clock,rows}=tools;
     const t=s.colony.town,p=s.survivors.find(v=>v.id===who);
     const b=W.place(id)||W.place('depot'),level=t.levels[b.id],open=W.open(s,b.id);
     const assignment=Object.values(s.runs).find(r=>r.crew.some(v=>v.playerId===who)||r.assistants.includes(who));
@@ -11,19 +11,20 @@
     const go=(id,label)=>trigger('hub-place',label,{id,cls:'btn secondary'});
     const extra=(text)=>`<p class="fine">${esc(text)}</p>`;
     const title=(text)=>`<h3>${esc(text)}</h3>`;
-    const icons={bar:'meal',housing:'users',water:'wave',food:'bag',armory:'tool',trade:'crate',news:'radio',depot:'board'};
+    const icons={bar:'journal',housing:'home',water:'wave',food:'meal',armory:'tool',trade:'crate',news:'radio',depot:'board'};
     const shortNames={bar:'Bar',housing:'Rooms',water:'Water',food:'Food',armory:'Armory',trade:'Trade',news:'News',depot:'Depot'};
     const current=E.upkeep(s),free=E.availableSupplies(s);
     const selection=W.facilities.map(k=>{
       const limited=!W.open(s,k.id),status=limited?'Limited hours':'Level '+t.levels[k.id];
-      return `<button type="button" data-action="hub-place" data-id="${k.id}" aria-pressed="${k===b}" aria-label="${shortNames[k.id]} · ${esc(k.name)} · ${status}" class="${limited?'limited':''}">${icon(icons[k.id])}<span class="town-label">${esc(k.name)}<small>${status}</small></span><span class="town-short">${shortNames[k.id]}</span></button>`;
+      return `<button type="button" data-action="hub-place" data-id="${k.id}" aria-pressed="${k===b}" aria-label="${shortNames[k.id]} · ${esc(k.name)} · ${status}" class="${limited?'limited':''}">${fieldArt(icons[k.id])}<span class="town-label">${esc(k.name)}<small>${status}</small></span><span class="town-short">${shortNames[k.id]}</span></button>`;
     }).join('');
     function deposit(k){
       const count=p.goods[k],capacity=W.capacity(s,k),needed=t.short.includes(k),full=!needed&&t.stock[k]>=capacity;
       const badge=needed?'Restock':current.crates.includes(k)?'Tonight':'';
       const name=k[0].toUpperCase()+k.slice(1);
-      return `<div class="stock-row delivery">
+      return `<div class="stock-row delivery">${goodsArt(k)}
         <div><strong>${name} · ${t.stock[k]}/${capacity}</strong>${badge?`<small class="${needed?'needed':''}">${badge}</small>`:''}
+        <progress class="shift-meter" value="${t.stock[k]}" max="${capacity}" aria-label="${name} in storage"></progress>
         ${extra(count+' in pack'+(t.overflow[k]?' · '+t.overflow[k]+' at depot':''))}</div>
         ${cmd('give',k,full?'Full':'Donate 1',!count||full,!count||full)}</div>`;
     }
@@ -129,7 +130,7 @@
     }
     return `<section class="page-view town"><header class="page-heading"><div><p class="eyebrow">Settlement ${s.colony.settlement}</p><h1>Town</h1></div>${p?`<span class="town-purse">${icon('bag')}${p.salvage} salvage</span>`:''}</header><div class="town-layout"><nav aria-label="Town services" class="town-places">${selection}</nav><section class="panel counter">
       <header class="town-sign ${b.id==='depot'?'receiving':''}">
-        ${b.id==='depot'?'<img class="receiving-art" src="assets/receiving.webp" alt="Bob at the motel receiving table.">':icon(icons[b.id])}
+        ${b.id==='depot'?'<img class="receiving-art" src="assets/receiving.webp" alt="Bob at the motel receiving table.">':fieldArt(icons[b.id])}
         <div><p class="eyebrow">Level ${level} · ${esc(b.stages[level-1])}</p><h2>${esc(b.name)}</h2></div>
       </header>
       ${p&&!s.colony.displaced&&guide[b.id]?extra(guide[b.id]):''}${body}${b.id!=='depot'?go('depot','Bob’s ledger and upgrades'):''}</section></div></section>`;

@@ -1,0 +1,479 @@
+/* Enamel, brass and painted field gear. The chrome stays dark against both maps. */
+.game-shell {
+  --brim:#c49659;
+  --rim:#6f6547;
+  --night:#101e1b;
+  --lamp:#ffe1a1;
+  --lacquer:linear-gradient(165deg,#33483d,#20362d 60%,#182c26);
+  --press:inset 0 1px #ffecd11f,0 3px 0 #0c1716;
+}
+.field-art,.job-mark { display:block; flex:none; width:32px; height:32px; filter:drop-shadow(0 2px 1px #0e15188a); }
+.topbar,.game-nav {
+  background:linear-gradient(180deg,#253a31,#142620 62%,#12211e);
+  border-color:var(--rim);
+  box-shadow:inset 0 1px #ffffff0e,0 2px 10px #10191766;
+}
+.topbar { gap:clamp(16px,3vw,48px); }
+.brand-word { color:var(--lamp); text-shadow:0 2px #803c2a; }
+.lodge-id,.hud-item,.lodge-clock {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-height:46px;
+  min-width:0;
+  width:auto;
+  border-radius:7px;
+  padding:3px;
+  gap:7px;
+  font-variant-numeric:tabular-nums;
+  transition:transform .15s,background .15s;
+}
+.lodge-id { max-width:215px; justify-content:flex-start; padding:0; }
+.lodge-id strong { text-overflow:ellipsis; overflow:hidden; white-space:nowrap; line-height:1.15; }
+.lodge-id small,.lodge-clock small,.hud-item .hud-label {
+  font:700 .75rem/1.1 var(--sign);
+  text-transform:uppercase;
+  letter-spacing:.1em;
+  color:#d5c59e;
+}
+.lodge-id small { color:var(--gold); }
+.lodge-patch,.pin-dot {
+  display:grid;
+  flex:none;
+  place-items:center;
+  width:45px;
+  height:45px;
+  border:2px solid #dcb776;
+  border-radius:50%;
+  background:radial-gradient(circle at 50% 35%,#47604b,#1c382f 72%);
+  box-shadow:inset 0 0 0 2px #142824,0 2px #725333,0 3px 4px #0b161980;
+}
+.lodge-patch .job-mark { width:35px; height:31px; }
+.lodge-clock { color:var(--cream); }
+.lodge-clock span { display:grid; text-align:left; gap:2px; }
+.lodge-clock strong { white-space:nowrap; font:600 .93rem/1.2 var(--sans); }
+.lodge-clock .icon { width:16px; height:16px; color:var(--gold); }
+.hud { flex-shrink:0; gap:12px; border:0; padding:0; }
+.hud-item { padding:5px 11px; background:#0f201b; border:1px solid #465b49; box-shadow:inset 0 2px 5px #0a1916; }
+.hud-item strong { font:700 1.1rem/1 var(--sign); }
+.hud-item.resource { color:#c7f0dd; }
+.charge { display:flex; align-items:center; gap:5px; color:var(--gold); }
+.charge .field-art { width:16px; height:17px; }
+.charge .energy-marks { gap:2px; }
+.charge .energy-marks i { width:9px; height:13px; border-radius:2px; }
+.charge .energy-marks .on {
+  background:linear-gradient(#ffe6a4,#e39e3a);
+  border-color:#fac65c;
+  box-shadow:0 0 6px #d9993440;
+}
+.game-nav { gap:10px; position:sticky; top:0; align-self:start; z-index:4; height:calc(100dvh - var(--mast)); min-height:min-content; }
+.game-shell { grid-template-rows:var(--mast) auto; }
+.nav-item {
+  gap:4px;
+  color:#d6dbcb;
+  font:700 .84rem/1 var(--sign);
+  text-transform:uppercase;
+  letter-spacing:.07em;
+  min-height:76px;
+  border-radius:7px;
+  transition:transform .16s, background .2s;
+}
+.nav-item .field-art { width:36px; height:36px; transition:transform .22s,filter .22s; }
+.nav-item.active,.nav-item[aria-current="page"] {
+  color:var(--lamp);
+  border:1px solid var(--brim);
+  background:linear-gradient(#5f5335,#3e3928);
+  box-shadow:inset 0 1px #edd49a54,inset 0 0 0 3px #302e24,0 2px 0 #0e1917;
+}
+.nav-item.active::before { content:none; }
+.nav-item.active .field-art { transform:translateY(-2px) scale(1.1) rotate(-4deg); filter:drop-shadow(0 2px 1px #140c08ab); }
+.lodge-badge,.pin-dot b {
+  position:absolute;
+  display:grid;
+  place-items:center;
+  width:20px;
+  height:20px;
+  top:3px;
+  right:5px;
+  border-radius:50%;
+  background:#b53723;
+  color:#fff6da;
+  border:1.5px solid #ffdda2;
+  font:700 14px/1 var(--sign);
+  box-shadow:0 2px 3px #12191273;
+}
+@media (hover:hover) {
+  .nav-item:not(.active):hover .field-art,.town-places button:hover .field-art { transform:translateY(-2px) rotate(4deg); }
+  .lodge-id:hover,.hud-item:hover,.lodge-clock:hover { background:#ffffff0c; }
+}
+.topbar button:active,.game-nav button:active { transform:scale(.95); }
+@media (max-width:980px) {
+  .topbar { gap:12px; }
+  .lodge-id { max-width:166px; }
+  .hud { gap:6px; }
+  .hud-item { padding:4px 7px; }
+}
+@media (max-width:800px) {
+  :root { --dock:72px; --mast:64px; }
+  .topbar { justify-content:space-between; gap:4px; }
+  .brand { display:none; }
+  .lodge-id { flex:1; max-width:none; gap:6px; }
+  .lodge-id strong { font-size:.91rem; }
+  .lodge-patch { width:38px; height:38px; }
+  .lodge-patch .job-mark { width:28px; height:26px; }
+  .lodge-clock { flex:none; gap:5px; }
+  .lodge-clock .field-art,.resource .field-art { width:25px; height:25px; }
+  .lodge-clock strong,.hud-item strong { font-size:.87rem; }
+  .lodge-clock small,.hud-item .hud-label,.lodge-id small { font-size:.69rem; letter-spacing:.07em; }
+  .game-nav {
+    position:fixed;
+    height:calc(var(--dock) + env(safe-area-inset-bottom));
+    min-height:0;
+    top:auto;
+    gap:4px;
+    padding:6px 8px calc(6px + env(safe-area-inset-bottom));
+    box-shadow:inset 0 1px #ffeeae25,0 -3px 10px #0b191a66;
+    z-index:9;
+  }
+  .game-nav .nav-item { gap:2px; padding:2px; font-size:.76rem; min-height:0; }
+  .nav-item .field-art { width:32px; height:32px; }
+}
+@media (max-width:510px) {
+  .lodge-clock .icon,.charge strong { display:none; }
+  .hud-item { gap:3px; padding:3px 6px; }
+  .charge .energy-marks i { width:7px; }
+  .lodge-clock strong { font-size:.78rem; }
+  .lodge-clock small,.hud-item .hud-label { font-size:.63rem; }
+  .lodge-badge { right:2px; top:0; }
+}
+@media (max-width:380px) {
+  .topbar { padding-inline:6px; }
+  .hud { gap:3px; }
+  .hud-item { padding:3px 4px; }
+  .charge { gap:2px; }
+  .lodge-clock .field-art,.resource .field-art { width:21px; height:21px; }
+  .lodge-clock { gap:3px; }
+  .lodge-id { gap:4px; }
+  .lodge-id strong { font-size:.81rem; }
+  .lodge-patch { width:33px; height:33px; }
+  .game-nav { padding-inline:5px; gap:3px; }
+}
+@media (max-width:346px) {
+  .charge .field-art { display:none; }
+  .lodge-clock .field-art { width:18px; height:18px; }
+  .lodge-clock strong { font-size:.72rem; }
+  .lodge-id .lodge-patch { width:28px; height:28px; }
+  .lodge-patch .job-mark { width:23px; height:22px; }
+  .game-nav .nav-item { font-size:.69rem; }
+}
+
+/* The painted map is the main play surface. Follow its crop for porch lights. */
+.porch-light {
+  position:absolute;
+  pointer-events:none;
+  width:var(--scene-w);
+  height:var(--scene-h);
+  left:50%;
+  top:calc((100% - var(--scene-h)) * var(--anchor));
+  transform:translateX(-50%);
+  background:
+    radial-gradient(ellipse 12% 6% at 11% 50%,#ffac3982,transparent),
+    radial-gradient(ellipse 9% 4% at 80% 23%,#ffe7aa5c,transparent),
+    radial-gradient(ellipse 8% 5% at 77% 54%,#ffa73d96,transparent),
+    radial-gradient(ellipse 13% 5% at 36% 14%,#ffc67f8a,transparent);
+  mix-blend-mode:screen;
+  opacity:.48;
+}
+.map-stage.night .map-art { filter:brightness(.66) sepia(.16) hue-rotate(167deg) saturate(.75); }
+.map-stage.night:not(.regional) .map-art { filter:brightness(.68) saturate(.87); }
+.map-stage.night .map-shade { background:linear-gradient(#152a534a,transparent 54%,#0b191dce); }
+.map-stage.dusk .map-art,.map-stage.dawn .map-art { filter:sepia(.19) saturate(1.21) brightness(.95); }
+.map-stage.dusk .map-shade { background:linear-gradient(#dc763633,transparent 55%,#101c20bd); }
+.map-stage:not(.day) .porch-light { opacity:1; }
+.map-switch {
+  border:1px solid #caaa74;
+  padding:3px;
+  border-radius:9px;
+  background:#152721f5;
+  box-shadow:0 3px 0 #0d191a9c,0 3px 12px #0d191a4f;
+}
+.map-switch button { min-height:37px; border-radius:5px; padding:5px 12px; font:600 .88rem var(--sign); letter-spacing:.04em; text-transform:uppercase; }
+.map-switch [aria-pressed="true"],.tier-tabs [aria-pressed="true"] {
+  background:linear-gradient(#f9dfac,#d7aa65);
+  color:#192820;
+  box-shadow:inset 0 1px #fff2c3,0 1px #784e2c;
+}
+.map-key { min-height:40px; font-weight:600; background:#10231eee; color:var(--cream); border-color:#b7a775; border-radius:8px; padding:7px 11px; }
+.pin-dot {
+  position:relative;
+  width:44px;
+  height:44px;
+  outline:2px solid #18281f;
+  border-color:#ebc17c;
+  box-shadow:inset 0 0 0 2px #0a211c,0 5px 0 #14231abf,0 7px 12px #0e151867;
+  transition:transform .17s;
+}
+.pin-dot .field-art,.pin-dot .job-mark { width:31px; height:31px; }
+.pin-label {
+  border-radius:5px;
+  position:relative;
+  background:#14271ef7;
+  color:#fff3d7;
+  font:700 .92rem var(--sign);
+  border:1px solid #c5ab74;
+  box-shadow:0 2px #15251c;
+}
+.map-pin.objective .pin-dot,.map-pin.occupied .pin-dot { background:radial-gradient(#ffebb0,#d28a39); border-color:#ffea9f; }
+.pin-dot b,.map-pin.my-crew .pin-dot b { right:-9px; top:-8px; }
+.map-pin.my-crew .pin-dot b { background:#235442; color:var(--cream); }
+.map-pin.my-crew .pin-dot::after { display:none; }
+.map-pin.my-crew .pin-label,.map-pin.objective .pin-label { background:#f5cf83; color:#14281e; border-color:#493319; }
+.map-pin:hover .pin-dot { transform:translateY(-3px); }
+.map-pin:active .pin-dot { transform:translateY(2px) scale(.92); }
+.short-place { display:none; }
+@container (max-width:1050px) or (max-height:420px) {
+  .full-place { display:none; }
+  .short-place { display:flex; align-items:center; gap:2px; }
+  .short-place .icon { width:13px; height:13px; }
+}
+@container (max-width:570px) {
+  .map-pin { gap:1px; }
+  .pin-label { font-size:.8rem; padding:3px 6px; }
+  .pin-dot { width:38px; height:38px; }
+  .pin-dot .field-art,.pin-dot .job-mark { width:28px; height:28px; }
+}
+@container (max-height:396px) {
+  .map-key { min-height:34px; font-size:.72rem; }
+  .map-switch button { min-height:30px; }
+  .pin-dot { width:33px; height:33px; }
+  .pin-dot .field-art,.pin-dot .job-mark { width:24px; height:24px; }
+  .pin-label { font-size:.75rem; padding:2px 4px; }
+}
+
+/* Phone players have the Board in the dock. Desktop retains the dispatch rail. */
+.lodge-assignments { display:flex; flex-direction:column; gap:0; }
+.lodge-assignments .mission-list { margin-top:9px; }
+.operations .shift-cue {
+  position:relative;
+  width:100%;
+  background:radial-gradient(circle at 100% 0,#ffe7ae88,transparent 60%),linear-gradient(120deg,#ffe3a7,#e5b971);
+  gap:12px;
+  padding:14px;
+  border-radius:8px;
+  transition:transform .16s,filter .16s;
+}
+.shift-cue .cue-emblem { width:49px; height:49px; box-shadow:inset 0 0 0 2px #1b2a25,inset 0 0 0 3px #98743d,0 2px 0 #b38b4d; }
+.shift-cue .cue-emblem .field-art,.shift-cue .cue-emblem .job-mark { width:35px; height:35px; }
+.shift-cue > span:nth-child(2) { min-width:0; }
+.shift-cue strong { font-size:1.32rem; }
+.shift-meter {
+  width:100%;
+  height:6px;
+  border-radius:4px;
+  appearance:none;
+  border:0;
+  display:block;
+  overflow:hidden;
+  background:#12271f;
+  color:var(--gold);
+}
+.shift-meter::-webkit-progress-bar { background:#12271f; }
+.shift-meter::-webkit-progress-value { background:var(--gold); }
+.shift-meter::-moz-progress-bar { background:var(--gold); }
+.shift-cue .shift-meter { margin-top:6px; color:#25604e; background:#ab864f; }
+.shift-cue .shift-meter::-webkit-progress-bar { background:#ab864f; }
+.shift-cue .shift-meter::-webkit-progress-value { background:#25604e; }
+.shift-cue .shift-meter::-moz-progress-bar { background:#25604e; }
+@media (max-width:800px) {
+  .map-layout { height:calc(100dvh - var(--mast) - var(--dock) - env(safe-area-inset-bottom)); min-height:min-content; }
+  .map-layout .map-stage { flex:1 0 310px; height:auto; }
+  .lodge-assignments { display:none; }
+  .map-layout .operations {
+    flex:none;
+    display:block;
+    border:0;
+    padding:10px max(12px,calc((100vw - 520px)/2)) 14px;
+    background:linear-gradient(#1c2d26,#13251f);
+    box-shadow:0 -8px 14px -4px #0b191991;
+    z-index:1;
+  }
+  .operations .shift-cue,.operations .create-callout { margin:0; }
+  .operations .shift-cue { padding:12px; }
+  .operations .create-callout { min-height:0; padding:10px 14px; }
+  .operations .create-callout h3 { display:none; }
+  .operations .create-callout .btn { margin-top:5px; }
+}
+@media (max-width:375px) {
+  .operations .shift-cue { gap:8px; }
+  .shift-cue strong { font-size:1.12rem; }
+  .shift-cue span span { font-size:.78rem; }
+  .shift-cue .cue-emblem { width:41px; height:41px; }
+  .shift-cue .cue-emblem .field-art,.shift-cue .cue-emblem .job-mark { width:30px; height:30px; }
+}
+
+/* The clock doubles as the practice time control. Keep the departure and the
+   duration of a shift separate, even in the smallest drawer. */
+.clock-readout {
+  --sky:url(assets/motel.webp) center 45%;
+  display:grid;
+  grid-template-columns:auto 1fr;
+  align-items:center;
+  column-gap:12px;
+  padding:18px;
+  border:1px solid #a98e5f;
+  border-radius:8px;
+  background:linear-gradient(90deg,#132820f7,#10241ecc 47%,#10241e0d),var(--sky)/cover;
+  text-shadow:0 2px 4px #08150d;
+}
+.clock-readout.night { --sky:url(assets/arrival.webp) center 50%; }
+.clock-readout.dusk,.clock-readout.dawn { --sky:url(assets/gate.jpg) center 40%; }
+.clock-readout .field-art { grid-row:span 2; width:46px; height:46px; }
+.clock-readout h3 { line-height:1; }
+.schedule-list .clock-shift { display:grid; grid-template-columns:1fr auto; gap:8px; padding:9px 0 12px; }
+.clock-shift span { text-align:right; }
+.clock-shift .shift-meter { grid-column:1/-1; }
+
+.town-places button,.mission-row .mission-icon { box-shadow:inset 0 1px #fff3d30e,0 2px #101e1b; border-radius:7px; }
+.town-places button { background:var(--lacquer); }
+.town-places button[aria-pressed=true] {
+  border-color:var(--brim);
+  box-shadow:inset 0 0 0 2px #333322,0 2px #101e1b;
+  background:linear-gradient(#64573b,#423c2b);
+}
+.town-sign:not(.receiving) > :is(.field-art,.job-mark) { width:51px; height:51px; }
+.mission-row .mission-icon { overflow:visible; }
+.mission-icon :is(.field-art,.job-mark) { width:29px; height:29px; }
+.mission-row.assigned .mission-icon { border-color:#edc176; }
+.town-places button svg,.mission-icon,.mission-row .mission-price { transition:transform .18s; }
+.mission-row:active .mission-icon,.town-places button:active svg { transform:scale(.9); }
+.mission-row:active .mission-price { transform:translateX(-4px); }
+
+:is(.game-shell,.drawer) .btn:not(.quiet,.secondary,.danger,:disabled) {
+  border:1px solid #f8dc9a;
+  border-radius:7px;
+  background:linear-gradient(#ffdfa0,#e4ae65);
+  color:#17291f;
+  box-shadow:inset 0 0 0 2px #e6b363, inset 0 3px #fff0c0,0 3px #8a5835,0 4px 4px #121912a1;
+}
+:is(.game-shell,.drawer) .btn.secondary:not(:disabled) { background:var(--lacquer); box-shadow:var(--press); border-radius:7px; }
+:is(.game-shell,.drawer) .btn:not(:disabled) { transition:transform .12s,filter .12s; }
+@media (hover:hover) {
+  :is(.game-shell,.drawer) .btn:hover:not(:disabled) { filter:brightness(1.09); }
+  .mission-row:hover .mission-icon { transform:translateY(-2px); }
+}
+:is(.game-shell,.drawer) .btn:active:not(:disabled) { transform:translateY(2px); filter:brightness(.92); }
+.drawer-foot .btn { padding:10px 12px; }
+.drawer-foot .btn + .btn { flex:1; }
+@media (max-width:440px) {
+  .drawer-foot .btn { padding:9px 6px; font-size:.88rem; gap:5px; }
+  .drawer-foot .btn .icon { width:16px; height:16px; }
+}
+
+@media (prefers-reduced-motion:no-preference) {
+  .enter-view { animation:vacancy-enter .21s ease-out; }
+  .map-stage.night .porch-light { animation:porch 5s ease-in-out infinite alternate; }
+  .map-pin.objective b { animation:job-hop 1.7s .35s 3; }
+}
+@keyframes vacancy-enter { from { opacity:.48; transform:translateY(3px); } }
+@keyframes porch { from { opacity:.67; } to { opacity:1; } }
+@keyframes job-hop { 12% { transform:translateY(-4px) rotate(9deg); } 24% { transform:translateY(0); } }
+
+@media (max-height:600px) and (orientation:portrait) {
+  :root { --mast:56px; --dock:62px; }
+  .topbar { padding-block:4px; }
+  .map-layout .map-stage { flex-basis:268px; }
+  .map-layout .operations { padding:6px 10px 10px; }
+  .operations .shift-cue { padding:9px 10px; }
+  .nav-item .field-art { width:27px; height:27px; }
+}
+/* In a short landscape viewport there is room for a five-stop rail and a
+   dispatch ticket alongside the map. Keep the whole map visible. */
+@media (orientation:landscape) and (max-height:510px) {
+  :root { --rail:60px; --mast:54px; --dock:0px; }
+  .game-shell {
+    display:grid;
+    grid-template-columns:var(--rail) minmax(0,1fr);
+    grid-template-rows:var(--mast) auto;
+    padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  }
+  .topbar { padding:2px 9px; gap:8px; justify-content:space-between; }
+  .brand { display:none; }
+  .hud { gap:6px; }
+  .lodge-id { flex:1; max-width:none; }
+  .game-nav {
+    display:flex;
+    position:sticky;
+    inset:0 auto auto 0;
+    flex-direction:column;
+    gap:1px;
+    height:calc(100dvh - var(--mast));
+    min-height:216px;
+    padding:3px 4px env(safe-area-inset-bottom);
+  }
+  .game-nav .nav-item { flex:1; min-height:0; gap:2px; padding:1px; font-size:.66rem; }
+  .nav-item .field-art { width:clamp(22px,8dvh,32px); height:clamp(22px,8dvh,32px); }
+  .map-layout {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) clamp(146px,28vw,244px);
+    height:calc(100dvh - var(--mast));
+    min-height:216px;
+  }
+  .map-layout .map-stage { height:100%; }
+  .map-layout .operations { display:flex; padding:8px; justify-content:safe center; overflow-y:auto; }
+  .lodge-assignments { display:none; }
+  .operations .shift-cue { display:flex; flex-direction:column; justify-content:center; margin:0; text-align:center; gap:7px; padding:12px 6px; }
+  .shift-cue > .icon { display:none; }
+  .shift-cue strong { font-size:1.17rem; }
+  .shift-cue span span { font-size:.81rem; }
+  .operations .create-callout { padding:8px; min-height:0; margin:0; }
+  .operations .create-callout h3 { display:none; }
+  .drawer-head { padding-block:8px; }
+  .drawer-foot { padding-block:8px max(11px,env(safe-area-inset-bottom)); }
+  .drawer { padding-right:env(safe-area-inset-right); }
+}
+@container (max-height:355px) {
+  .map-switch { top:5px; left:9px; }
+  .map-switch button { padding:3px 8px; font-size:.79rem; }
+  .map-heading .eyebrow { display:none; }
+  .map-heading h1 { font-size:1.68rem; }
+  .map-heading>div:first-child { bottom:10px; left:11px; }
+  .map-key { bottom:7px; right:9px; }
+  .map-pin { top:clamp(82px,calc(100% * var(--anchor) + var(--scene-h) * (var(--py) - var(--anchor))),calc(100% - 72px)); }
+  .pin-label { white-space:nowrap; }
+}
+@container (max-height:268px) {
+  .map-heading > div:first-child,.map-key { display:none; }
+  .map-pin:not([data-id="Courtyard"]) { top:82px; }
+  .map-pin[data-id="Courtyard"] { top:58%; }
+  .map-pin:is([data-id="Garage"],[data-id="Diner"]) { top:79%; }
+  .regional .map-pin[data-id="Pumping station"] { top:30%; }
+  .regional .map-pin[data-id="County depot"] { top:44%; }
+  .regional .map-pin[data-id="Ferry landing"] { top:72%; }
+  .regional .map-pin[data-id="Motel"] { top:78%; }
+}
+
+/* A crate is represented consistently in the pack, receiving bay and ledger. */
+.crew-goods .field-art { width:26px; height:26px; }
+.town .stock-row.delivery { display:grid; grid-template-columns:auto 1fr auto; }
+.delivery .shift-meter { margin:6px 0; height:5px; }
+.supply-banner,.shelter-status,.upkeep-result { display:flex; align-items:center; gap:12px; }
+.supply-banner {
+  padding:18px;
+  background:linear-gradient(90deg,#152921f7,#193029c7 44%,#10241e17),url(assets/receiving.webp) center 62% / cover;
+  border:1px solid #a98e5f;
+  border-radius:7px;
+  text-shadow:0 1px 4px #061411;
+}
+.supply-banner .field-art { width:52px; height:52px; }
+.supply-banner strong { font:700 2rem/1 var(--sign); }
+.shelter-status { padding:6px 0; }
+.shelter-status span { flex:1; font-weight:600; }
+.shelter-status .shift-meter { margin-top:6px; height:9px; }
+.upkeep-panel h3 { margin-bottom:12px; }
+.upkeep-result { font-size:.86rem; color:#a5dfbf; margin-top:8px; gap:6px; }
+.upkeep-result.short { color:var(--danger); }
+@media (max-width:375px) {
+  .town .stock-row.delivery { gap:6px; }
+  .delivery .field-art { width:25px; height:25px; }
+  .delivery strong { font-size:.85rem; }
+}

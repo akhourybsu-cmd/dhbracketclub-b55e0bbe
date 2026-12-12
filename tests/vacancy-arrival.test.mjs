@@ -174,3 +174,90 @@ test('a newcomer gets a different playable first shift when the cistern crew is 
   await click('.shift-cue');
   assert.equal(find('[data-action=join]').disabled, false);
 });
+
+test('the map, clock, report and survivor card follow the same shift after a reload', async t => {
+  const game = await launch(t);
+  await game.click('[data-arrival=enter]');
+  await register(game);
+  assert.equal(game.find('.map-pin.objective').dataset.id, 'Courtyard');
+  assert.equal(game.find('.hud-item.energy').getAttribute('aria-label'), 'Energy 4 of 4');
+  await game.click('.shift-cue');
+  await game.click('[data-action=join]');
+  assert.equal(game.find('.map-pin.my-crew').dataset.id, 'Courtyard');
+  assert.equal(game.find('.shift-cue progress').max, 40);
+  assert.equal(game.find('.shift-cue progress').value, 0);
+  assert.equal(game.find('.hud-item.energy').getAttribute('aria-label'), 'Energy 3 of 4');
+  await game.click('.drawer [data-action=clock]');
+  await game.click('[data-action=advance]');
+  assert.equal(game.find('.clock-shift progress').value, 5);
+  const { find, click, state, window } = await launch(t, { save: game.saved() });
+  await click('[data-arrival=enter]');
+  assert.equal(find('.shift-cue progress').value, 5);
+  assert.equal(find('.map-pin.my-crew').dataset.id, 'Courtyard');
+  await click('.shift-cue');
+  await click('[data-action=advance]');
+  assert.equal(find('.report-seal').textContent, state().reports[0].outcome);
+  assert.equal(window.document.querySelectorAll('.report-receipt .token').length, state().reports[0].tokens.length);
+  find('.report-receipt .report-emblem');
+  await click('[data-action=close]');
+  assert.equal(window.document.querySelector('.my-crew, .shift-meter, .lodge-badge'), null);
+  assert.equal(find('.hud-item.resource strong').textContent, String(state().colony.supplies));
+  await click('.lodge-id');
+  assert.equal(find('.crew-xp progress').value, state().survivors[0].xp);
+  assert.ok(find('.crew-xp progress').value > 0);
+});
+
+test('map lighting follows saved time and the illustrated controls resolve on both maps, Town and Board', async t => {
+  const game = await launch(t);
+  const { find, click, state, window } = game;
+  const checkArt = () => {
+    const icons = window.document.querySelectorAll('.field-art use');
+    assert.ok(icons.length > 5);
+    for (const use of icons) {
+      const [path, id] = use.getAttribute('href').split('#');
+      assert.ok(read(path).includes('id="' + id + '"'), 'Missing ' + path + '#' + id);
+    }
+  };
+  await click('[data-arrival=enter]');
+  await register(game);
+  checkArt();
+  find('.map-stage.day');
+  await click('[data-action=map-layer][data-id="1"]');
+  checkArt();
+  for (const page of ['town','board','map']) {
+    await click('[data-action=nav][data-id=' + page + ']');
+    checkArt();
+  }
+  await click('.lodge-clock');
+  for (let i = 0; i < 5 && state().minute < 1200; i++) await click('[data-action=advance]');
+  find('.map-stage.night');
+  assert.equal(find('.lodge-clock use').getAttribute('href'), 'assets/field.svg#moon');
+});
+
+test('a promotion in the journal opens the earned upgrade and clears the point badge after spending', async t => {
+  const setup = await launch(t);
+  await setup.click('[data-arrival=enter]');
+  await register(setup);
+  const almost = setup.state();
+  almost.survivors[0].xp = 5;
+  const { click, find, state, window } = await launch(t, { save: JSON.stringify(almost) });
+  await click('[data-arrival=enter]');
+  await click('.hud-item.resource');
+  assert.equal(find('.shelter-status progress').value, almost.colony.shelter);
+  assert.match(find('.upkeep-result').textContent, /Covered/);
+  await click('[data-action=close]');
+  await click('[data-action=nav][data-id=board]');
+  await click('[data-action=mission][data-id=pantry]');
+  await click('[data-action=join]');
+  await click('.drawer [data-action=clock]');
+  await click('[data-action=advance]');
+  await click('[data-action=advance]');
+  assert.match(find('.report-receipt .promotion').textContent, /Kit reached level 2/);
+  find('.nav-item[data-id=survivors] .lodge-badge');
+  await click('.drawer [data-action=my-character]');
+  assert.equal(find('.crew-xp progress').value, 0);
+  await click('[data-action=upgrade][data-id=Dexterity]');
+  assert.equal(state().survivors[0].stats.Dexterity, 3);
+  assert.equal(state().survivors[0].points, 0);
+  assert.equal(window.document.querySelector('.nav-item[data-id=survivors] .lodge-badge'), null);
+});
