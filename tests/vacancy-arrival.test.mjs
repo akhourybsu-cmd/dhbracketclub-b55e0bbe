@@ -9,7 +9,7 @@ const room = 'club.member';
 const saveKey = 'dh.vacancy.playtest.v1:' + room;
 const now = Date.UTC(2026, 11, 12, 14);
 
-async function launch(t, { save, mode = 'local' } = {}) {
+async function launch(t, { save, mode = 'local', sounds } = {}) {
   const { window } = new JSDOM(read('index.html'), {
     url: 'https://club.example/vacancy/index.html?mode=' + mode + '#room=' + room,
     runScripts: 'outside-only',
@@ -23,7 +23,13 @@ async function launch(t, { save, mode = 'local' } = {}) {
 
   // Exercise the same script order as the standalone page, without fetching artwork.
   const { document } = window;
-  for (const script of document.scripts) window.eval(read(script.getAttribute('src')));
+  for (const script of document.scripts) {
+    const src = script.getAttribute('src');
+    window.eval(read(src));
+    if (src === 'audio.js' && sounds) {
+      window.VacancyAudio = { ...window.VacancyAudio, play: cue => sounds.push(cue) };
+    }
+  }
   const find = selector => {
     const el = document.querySelector(selector);
     assert.ok(el, 'Expected ' + selector);
@@ -260,4 +266,76 @@ test('a promotion in the journal opens the earned upgrade and clears the point b
   assert.equal(state().survivors[0].stats.Dexterity, 3);
   assert.equal(state().survivors[0].points, 0);
   assert.equal(window.document.querySelector('.nav-item[data-id=survivors] .lodge-badge'), null);
+});
+
+test('Enter on a job selects it without committing the register', async t => {
+  const { window, find, click, state } = await launch(t);
+  await click('[data-arrival=enter]');
+  const name = find('#survivor-name');
+  name.value = 'Bo';
+  name.dispatchEvent(new window.Event('input', { bubbles:true }));
+  const enter = () => new window.KeyboardEvent('keydown', { key:'Enter', cancelable:true, bubbles:true });
+  assert.equal(name.dispatchEvent(enter()), false);
+  assert.equal(window.document.activeElement, find('[name=background]:checked'));
+  assert.equal(find('[name=background][value=guide]').dispatchEvent(enter()), false);
+  assert.equal(find('[name=background]:checked').value, 'guide');
+  assert.equal(state().survivors.length, 0);
+  await click('[form=survivor-form]');
+  assert.equal(state().survivors[0].background, 'guide');
+});
+
+test('a role changes the preview, the clock keeps keyboard focus, and a confirmed delivery explains its benefit', async t => {
+  const sounds = [];
+  const game = await launch(t, { sounds });
+  const { find, click, state, window } = game;
+  await click('[data-arrival=enter]');
+  await register(game);
+  await click('.map-pin.objective');
+  assert.equal(find('.drawer-foot [data-action=mission]').dataset.id, 'cistern');
+  await click('.drawer-foot [data-action=mission]');
+  await click('[data-action=role][data-id=water1]');
+  await click('[data-action=join]');
+  assert.equal(find('.shift-ticket.stamped strong').textContent, 'Fold filters');
+  await click('.drawer [data-action=clock]');
+  assert.match(find('[data-action=advance]').textContent, /departure/);
+  await click('[data-action=advance]');
+  assert.equal(window.document.activeElement, find('[data-action=advance]'));
+  assert.match(find('[data-action=advance]').textContent, /return/);
+  await click('[data-action=advance]');
+  await click('.drawer [data-action=hub-place][data-id=water]');
+  await click('[data-action=hub-command][data-target=water]');
+  assert.match(find('.delivery-receipt').textContent,/Covers 1 supply tonight/);
+  assert.equal(window.ColonyEngine.upkeep(state()).due, 1);
+  assert.deepEqual(sounds.filter(c => ['checkin','join','depart','reward','water'].includes(c)),
+    ['checkin','join','depart','reward','water']);
+  await click('.delivery-receipt [data-id=board]');
+  await click('[data-action=mission][data-id=depot]');
+  for (const role of ['repair','route']) {
+    await click('[data-action=role][data-id='+role+']');
+    const s = state();
+    const odds = window.ColonyEngine.forecast(s,'depot',s.survivors[0].id,role).checks[0].odds;
+    assert.equal(find('.forecast-check meter').value, odds);
+    assert.equal(find('.role-options .selected').dataset.id,role);
+  }
+});
+
+test('a rejected pledge plays an error without a signed ticket or success cue', async t => {
+  const sounds = [];
+  const game = await launch(t, { sounds });
+  const { click, window, state, find } = game;
+  await click('[data-arrival=enter]');
+  await register(game);
+  await click('.shift-cue');
+  const act = window.ColonyStore.act;
+  window.ColonyStore.act = async () => { throw Error('Disconnected'); };
+  await click('[data-action=join]');
+  assert.equal(sounds.at(-1), 'error');
+  assert.equal(sounds.includes('join'), false);
+  assert.equal(window.document.querySelector('.shift-ticket'), null);
+  assert.match(find('[role=alert]').textContent, /Disconnected/);
+  assert.deepEqual(state().runs, {});
+  window.ColonyStore.act = act;
+  await click('[data-action=join]');
+  find('.shift-ticket');
+  assert.equal(sounds.filter(c => c==='join').length,1);
 });

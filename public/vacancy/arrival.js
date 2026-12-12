@@ -77,14 +77,14 @@
       home();
     } else {
       const welcome = index === 1;
-      const steps = [['board', 'Board', 'Join a crew'], ['journal', 'Journal', 'Read the report'], ['home', 'Town', 'Share your haul']];
+      const steps = [['board', 'Board', 'Join a crew'], ['journal', 'Journal', 'Read the report'], ['town', 'Town', 'Share your haul']];
       stage.innerHTML = '<div class="arrival-copy arrival-dialog">' +
         '<p class="arrival-speaker">' + (welcome ? 'Bob · Front desk' : 'The courtyard') + '</p>' +
         '<h1 id="arrival-title" tabindex="-1">' + (welcome ? 'You’re in luck.' : 'Take a shift.') + '</h1>' +
         (welcome
           ? '<p class="arrival-story">“There’s a bed in room six. Since the blackout, we’ve been living on what folks bring back. Can you lend a hand?”</p>'
           : '<div class="arrival-steps">' + steps.map(([icon, label, detail]) =>
-            '<div><svg class="icon" aria-hidden="true"><use href="#i-' + icon + '"/></svg><strong>' + label + '</strong><span>' + detail + '</span></div>'
+            '<div><svg class="arrival-badge" viewBox="0 0 48 48" aria-hidden="true"><use href="assets/shelf.svg#' + icon + '"/></svg><strong>' + label + '</strong><span>' + detail + '</span></div>'
           ).join('') + '</div><p class="arrival-hint">' +
           (context.practice ? 'Use the practice clock to skip ahead.' : 'Your crew keeps working while you’re away.') + '</p>') +
         (welcome ? action('next', 'How can I help?', true) : action('enter', context.survivor ? 'Back to game' : 'Create survivor', true)) +

@@ -1,0 +1,169 @@
+/* Motel radio. The switch is within thumb reach on each screen. */
+.sound-switch,.drawer-head .sound-switch {
+  display:grid;
+  place-items:center;
+  flex:none;
+  width:44px;
+  height:44px;
+  border-radius:50%;
+  border:1px solid #8f845f;
+  color:#fdd287;
+  background:#14291fee;
+  box-shadow:inset 0 1px #ffffff14,0 2px #07181177;
+  transition:transform .14s, background-color .14s;
+}
+.sound-switch:hover { background:#314139; }
+.sound-switch:active { transform:scale(.93); }
+.sound-switch .icon,.drawer-head .sound-switch .icon { width:21px; height:21px; }
+.sound-switch[aria-pressed=false] { color:#d8ddd3; border-color:#617462; }
+.sound-switch[aria-pressed=true] .radio-off,.sound-switch[aria-pressed=false] .radio-wave { display:none; }
+#arrival .sound-switch { position:absolute; top:max(10px,env(safe-area-inset-top)); right:max(12px,env(safe-area-inset-right)); }
+.drawer-head { gap:7px; align-items:center; }
+.drawer-head > div:first-child { flex:1; min-width:0; overflow-wrap:anywhere; }
+.drawer-head .drawer-close { width:44px; height:44px; }
+.sound-mix > div {
+  display:flex;
+  border:1px solid #526650;
+  padding:3px;
+  background:#12231d;
+  margin-top:9px;
+  border-radius:7px;
+}
+.sound-mix button { min-height:41px; flex:1; font-size:.86rem; font-weight:600; border-radius:4px; }
+.sound-mix button[aria-pressed=true] { color:#1e3024; background:linear-gradient(#fbdba1,#d9ac67); }
+.sound-mix small { color:var(--muted); }
+@media (max-width:1100px) {
+  .topbar { gap:10px; }
+  .lodge-id { flex-shrink:1; }
+}
+@media (max-width:800px) {
+  .topbar { gap:5px; }
+}
+@media (max-width:470px) {
+  .lodge-clock .field-art { display:none; }
+  .hud-item.resource .hud-label { font-size:.59rem; }
+  .topbar { gap:3px; }
+  .topbar .sound-switch { width:40px; height:42px; }
+  .drawer-head h2 { font-size:1.58rem; }
+}
+@media (max-width:380px) {
+  .hud-item.resource .field-art { display:none; }
+  .lodge-id small { font-size:.63rem; }
+  .sound-mix button { padding:3px; font-size:.8rem; }
+}
+@media (max-width:345px) {
+  .topbar .sound-switch { width:36px; }
+  .drawer-head { gap:4px; padding-inline:12px; }
+  .drawer-head h2 { font-size:1.39rem; }
+}
+
+/* The route is a decorative annotation behind the pins. The crew and
+   destination remain fully labelled when there is no animation or SVG. */
+.crew-trail {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  fill:none;
+  stroke:#19241bd9;
+  stroke-width:5;
+  stroke-linecap:round;
+  pointer-events:none;
+}
+.crew-trail path + path { stroke:#ffdb85; stroke-width:2.8; stroke-dasharray:4 8; }
+.regional .crew-trail path:first-child { stroke:#e4d5af; }
+.regional .crew-trail path + path { stroke:#883c26; }
+.map-switch .follow-crew { position:relative; }
+.map-switch .follow-crew::after {
+  content:'';
+  position:absolute;
+  right:-5px;
+  top:-6px;
+  width:10px;
+  height:10px;
+  border-radius:100%;
+  background:#ea5934;
+  border:2px solid #ffe8ac;
+}
+.shift-ticket {
+  position:relative;
+  padding:12px 14px;
+  border-radius:6px;
+  background:linear-gradient(155deg,#384733,#243f32);
+  border:1px solid #b49764;
+  box-shadow:inset 0 0 0 3px #203023,0 3px #0c1919;
+}
+.shift-ticket>div { display:flex; align-items:center; gap:9px; }
+.shift-ticket small { display:block; color:#ffda91; font:700 .74rem var(--sign); text-transform:uppercase; letter-spacing:.11em; }
+.shift-ticket .icon { margin-left:auto; flex:none; color:#c1f0c6; width:30px; height:30px; padding:3px; border:2px solid; border-radius:50%; transform:rotate(-8deg); }
+.shift-ticket .shift-meter { margin:10px 0 6px; }
+.drawer .shift-ticket .shift-tip { color:#e5e6d1; font-size:.84rem; }
+.sr-feedback { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+#app[aria-busy=true] .drawer-foot button { filter:saturate(.58); }
+#app .toast { pointer-events:none; }
+@media (prefers-reduced-motion:no-preference) {
+  .crew-trail path + path { animation:route-dashes 1.75s linear 3; }
+  .map-stage:not(.regional) .motel-weather {
+    background:url("assets/rain.svg");
+    position:absolute;
+    pointer-events:none;
+    inset:-180px 0 0;
+    opacity:.22;
+    animation:rainfall 2.1s linear infinite;
+  }
+  .map-stage.night .motel-weather { opacity:.36; }
+  .game-shell[inert] .map-stage :is(.motel-weather,.porch-light,.crew-trail path) { animation-play-state:paused; }
+  .picked .field-art,.picked .job-mark,.picked .register-patch,.picked .icon,.stamped .icon,.lodge-patch.stamped {
+    animation:vacancy-snap .36s cubic-bezier(.15,.74,.25,1.35) both;
+  }
+  .recalculate meter { animation:vacancy-sweep .3s ease-out; }
+  .stocked { animation:vacancy-highlight .65s ease-out; }
+  .stocked .field-art { animation:vacancy-drop .42s ease-out; }
+  .unfold,.stamped,.reshuffle>* { animation:vacancy-posted .28s ease-out both; }
+  .reshuffle>:nth-child(2) { animation-delay:.03s; }
+  .reshuffle>:nth-child(3) { animation-delay:.06s; }
+  .reshuffle>:nth-child(n+4) { animation-delay:.09s; }
+  .enter-view :is(.crew-pass,.journal-row,.town-places button) { animation:vacancy-posted .24s ease-out both; }
+  .enter-view :is(.crew-pass,.journal-row,.town-places button):nth-child(even) { animation-delay:.045s; }
+  .scrim:not(.updating) :is(.crew-skills .filled,.crew-xp progress) { animation:vacancy-sweep .35s .08s ease-out both; }
+  #app[aria-busy=true] .drawer-foot { background:linear-gradient(to right,#e9be77 50%,transparent 50%) 0 0 / 200% 2px no-repeat,#1b2a23; animation:vacancy-wait 1.4s .18s ease-in-out alternate infinite; }
+}
+@keyframes vacancy-posted { from { opacity:.36; transform:translateY(6px); } }
+@keyframes vacancy-snap { 0% { transform:scale(.78) rotate(10deg); } 65% { transform:scale(1.09) rotate(-7deg); } }
+@keyframes vacancy-highlight { 15% { box-shadow:0 0 0 2px #fcd890,inset 0 0 12px #f8cb7447; } }
+@keyframes vacancy-drop { 0% { transform:translateY(-10px) scale(.92); } 45% { transform:translateY(2px); } 70% { transform:translateY(-3px); } }
+@keyframes route-dashes { to { stroke-dashoffset:-24; } }
+@keyframes vacancy-sweep { from { clip-path:inset(0 100% 0 0); } to { clip-path:inset(0); } }
+@keyframes vacancy-wait { from { background-position:100% 0; } to { background-position:0 0; } }
+.arrival-badge {
+  display:block;
+  width:clamp(30px,6vh,46px);
+  height:clamp(30px,6vh,46px);
+  margin:auto;
+  filter:drop-shadow(0 2px 1px #050d0c);
+}
+.delivery-receipt {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:7px;
+  grid-column:1/-1;
+  background:#162b22;
+  border-radius:5px;
+  padding:9px;
+  border-left:3px solid var(--gold);
+}
+.delivery-receipt > .icon { flex:none; color:#b1dabb; }
+.town .delivery-receipt small { display:block; color:var(--gold); margin:2px 0 0; }
+.delivery-receipt span { flex:1; }
+.delivery-receipt .btn { padding-inline:7px; }
+@media(max-height:430px) {
+  .arrival-badge { width:25px; height:25px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .arrival-steps > div,.stocked .delivery-receipt { animation:vacancy-posted .25s ease-out backwards; }
+  .arrival-steps > div:nth-child(2) { animation-delay:.07s; }
+  .arrival-steps > div:nth-child(3) { animation-delay:.14s; }
+}
+.mission-row.tired .mission-price { color:#ffa990; border-color:#ba7c67; }
+.drawer:has(#survivor-form) .drawer-foot .btn { flex:1; }

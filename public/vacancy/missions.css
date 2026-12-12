@@ -1,10 +1,56 @@
 /* The posted assignments and their individual shift slips share the same landscape. */
 .board-view .page-heading { padding:0; border:0; margin-bottom:15px }
-.board-view .tier-tabs button { min-height:40px }
+.board-view .tier-tabs button { min-height:42px; font:600 .89rem var(--sign); letter-spacing:.04em; text-transform:uppercase }
+.board-view .tier-tabs button:active { transform:translateY(1px) }
+.shift-tally {
+  position:absolute;
+  top:10px;
+  right:11px;
+  display:flex;
+  align-items:center;
+  gap:5px;
+  background:#182b23ed;
+  color:#ffe0a3;
+  border:1px solid #cfaf72;
+  padding:4px 7px;
+  border-radius:5px;
+  text-transform:uppercase;
+  font:600 .76rem var(--sign);
+  letter-spacing:.06em;
+}
+.shift-tally .icon { width:14px; height:14px }
 .board-grid { align-items:start; gap:18px }
 .board-panel { padding:0; overflow:hidden; box-shadow:0 7px 18px #0c1a1629 }
 .board-panel:only-child { max-width:720px }
-.board-panel .mission-list { padding:0 14px }
+.board-panel .mission-list { padding:6px 8px 8px; gap:4px }
+.board-panel .mission-row {
+  min-height:60px;
+  border-radius:6px;
+  padding:9px 8px;
+  gap:10px;
+  background:linear-gradient(100deg,#304636,#263a30);
+  box-shadow:inset 0 1px #b9daaa13,0 1px #11241e;
+  border:none;
+  transition:filter .15s, transform .13s;
+}
+.board-panel .mission-row.assigned { background:linear-gradient(100deg,#554a32,#364434) }
+.board-panel .mission-row.locked { background:#1f3029 }
+.board-panel .mission-row:active { transform:translateY(2px) }
+.board-panel .mission-icon { width:38px; height:38px }
+.mission-row.locked .mission-icon { filter:grayscale(.75); opacity:.74 }
+.mission-row .mission-price {
+  background:#16291fea;
+  border:1px solid #4e614c;
+  border-radius:5px;
+  padding:5px;
+  min-width:33px;
+  justify-content:center;
+  font-variant-numeric:tabular-nums;
+}
+.mission-row.assigned .mission-price { background:#eed18a; color:#22382e; border-color:#edc176 }
+@media (hover:hover) {
+  .board-panel .mission-row:hover { filter:brightness(1.14) }
+}
 
 .shift-tier-1 { background-image:url("assets/motel.webp"); background-position:50% 44% }
 .shift-tier-2 { background-image:url("assets/crew.webp"); background-position:50% 40% }
@@ -58,26 +104,58 @@
 .shift-time dt { color:var(--muted); font-size:.8rem }
 .shift-time dd { font-weight:600; font-variant-numeric:tabular-nums }
 .shift-time div:last-child dd { color:var(--gold) }
-.shift-stakes { display:grid; gap:9px; border-top:1px solid #a9b9984d; padding-top:12px }
-.shift-stakes p { display:flex; gap:9px; line-height:1.4; color:var(--cream); font-size:.9rem }
+.shift-stakes { display:grid; gap:7px }
+.shift-stakes > p:not(.shift-risk,.haul-bonus), .shift-haul > span {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  background:#1b3028;
+  border:1px solid #526250;
+  padding:8px 10px;
+  border-radius:6px;
+}
+.shift-haul { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
+.shift-haul > span { font-size:.89rem; font-weight:600 }
+.drawer .shift-stakes p.haul-bonus { font-size:.8rem; justify-content:center; color:var(--gold); text-align:center }
+.shift-stakes .field-art, .shift-stakes .job-mark { width:29px; height:29px }
+.drawer .shift-stakes p { display:flex; gap:9px; line-height:1.4; color:var(--cream); font-size:.9rem }
 .shift-stakes .icon { color:var(--tile); margin-top:1px }
-.shift-stakes .shift-risk, .shift-stakes .shift-risk .icon { color:#f0c6a3 }
+.drawer .shift-stakes .shift-risk, .shift-stakes .shift-risk .icon { color:#f0c6a3 }
 .drawer-body .shift-tip { color:var(--gold); font-size:.89rem; line-height:1.4 }
 
 .shift-roles .role-options { grid-template-columns:repeat(2,minmax(0,1fr)) }
 .shift-roles .choice {
-  position:relative;
   align-content:center;
-  padding:10px;
-  min-height:58px;
+  grid-template-columns:minmax(0,1fr);
+  border-radius:7px;
+  padding:9px;
+  min-height:62px;
   line-height:1.25;
-  transition:background-color .15s;
+  background:linear-gradient(#2c4337,#263a30);
+  box-shadow:0 2px #10211b;
+  transition:transform .14s;
 }
-.shift-roles .choice strong { padding-right:16px }
-.shift-roles .choice.selected { box-shadow:inset 3px 0 var(--gold) }
-.shift-roles .choice .icon { position:absolute; right:6px; top:10px; width:15px; height:15px; color:var(--gold) }
-.shift-roles .choice:not(.selected) .icon { display:none }
-.shift-forecast meter { width:100%; min-width:0; flex:1; color:var(--tile) }
+.shift-roles .choice:active { transform:translateY(2px) }
+.shift-roles .choice.selected {
+  border-color:#f4ce86;
+  background:linear-gradient(105deg,#524932,#353d2b);
+  box-shadow:inset 0 0 0 2px #312e24,0 2px #10211b;
+}
+.role-skill { display:flex; align-items:center; gap:5px; min-width:0 }
+.role-skill .field-art, .role-skill .job-mark { width:22px; height:22px }
+.shift-roles .role-skill .icon { flex:none; margin-left:auto; width:15px; height:15px; color:var(--gold) }
+.shift-roles .choice:not(.selected) .role-skill .icon { visibility:hidden }
+.shift-roles .role-skill small { color:#cfdacf; overflow-wrap:anywhere }
+.shift-roles .selected .role-skill small { color:#ffe19d }
+.drawer .shift-forecast p { margin-top:5px; font-size:.78rem }
+.shift-forecast meter {
+  width:100%;
+  min-width:0;
+  flex:1;
+  height:14px;
+  color:var(--tile);
+  mask-image:repeating-linear-gradient(90deg,#000 0 calc(100% / 6 - 2px),transparent calc(100% / 6 - 2px) calc(100% / 6));
+}
 .shift-forecast meter::-webkit-meter-bar { background:var(--coal); border:none }
 .shift-forecast meter::-webkit-meter-optimum-value { background:var(--tile) }
 .shift-forecast meter::-moz-meter-bar { background:var(--tile) }
@@ -98,9 +176,21 @@
 @media (max-width:350px) {
   .shift-costs span { font-size:.77rem; gap:3px }
   .shift-costs .icon { width:14px }
-  .shift-roles .choice { padding:9px }
+  .shift-roles .choice { padding:7px; font-size:.81rem }
+  .shift-roles .role-skill { gap:3px }
+  .shift-roles .role-skill small { font-size:.71rem }
+  .shift-roles .role-skill .icon { width:12px; height:12px }
+  .shift-haul > span { font-size:.8rem; padding:6px; gap:5px }
 }
 @media (max-height:480px) {
   .drawer:has(.shift-scene) { overflow-y:auto; display:block }
   .drawer-body:has(.shift-scene) { overflow:visible }
 }
+
+@media (prefers-reduced-motion:no-preference) {
+  .enter-view .board-panel { animation:post-shift .25s ease-out both }
+  .enter-view .board-panel:nth-child(2) { animation-delay:.035s }
+  .enter-view .board-panel:nth-child(3) { animation-delay:.07s }
+  .scrim:not(.updating) .shift-stakes { animation:post-shift .23s .08s ease-out both }
+}
+@keyframes post-shift { from { opacity:0; transform:translateY(5px) } }

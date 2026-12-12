@@ -2,7 +2,7 @@
   'use strict';
   const W=window.VacancyWorld, E=window.ColonyEngine;
   function view(s,who,id,tools){
-    const {esc,trigger,icon,fieldArt,goodsArt,missionRow,clock,rows}=tools;
+    const {esc,trigger,icon,fieldArt,goodsArt,missionRow,clock,rows,delivery}=tools;
     const t=s.colony.town,p=s.survivors.find(v=>v.id===who);
     const b=W.place(id)||W.place('depot'),level=t.levels[b.id],open=W.open(s,b.id);
     const assignment=Object.values(s.runs).find(r=>r.crew.some(v=>v.playerId===who)||r.assistants.includes(who));
@@ -22,11 +22,17 @@
       const count=p.goods[k],capacity=W.capacity(s,k),needed=t.short.includes(k),full=!needed&&t.stock[k]>=capacity;
       const badge=needed?'Restock':current.crates.includes(k)?'Tonight':'';
       const name=k[0].toUpperCase()+k.slice(1);
+      const receipt=delivery?.key===k
+        ? '<div class="delivery-receipt" role="status">'+icon('check')+
+          '<span><strong>'+name+' delivered</strong><small>'+
+          (delivery.restored?'Service restored':delivery.covered?'Covers 1 supply tonight':'Stocked for later')+
+          '</small></span>'+trigger('nav','Board',{id:'board',cls:'btn secondary',icon:'board'})+'</div>'
+        : '';
       return `<div class="stock-row delivery">${goodsArt(k)}
         <div><strong>${name} · ${t.stock[k]}/${capacity}</strong>${badge?`<small class="${needed?'needed':''}">${badge}</small>`:''}
         <progress class="shift-meter" value="${t.stock[k]}" max="${capacity}" aria-label="${name} in storage"></progress>
         ${extra(count+' in pack'+(t.overflow[k]?' · '+t.overflow[k]+' at depot':''))}</div>
-        ${cmd('give',k,full?'Full':'Donate 1',!count||full,!count||full)}</div>`;
+        ${cmd('give',k,full?'Full':'Donate 1',!count||full,!count||full)}${receipt}</div>`;
     }
     const leads=()=>W.missions.filter(m=>W.visible(s,m)).map(m=>missionRow(m)+(s.runs[m.id]?'':extra('Sign up by '+clock(t.leads[m.id])))).join('');
     function fieldbook(){
