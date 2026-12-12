@@ -46,6 +46,7 @@ interface TileMeta {
 }
 
 const ASSET_META: Record<string, TileMeta> = {
+  vacancy: { to: '/vacancy-colony', emblem: '/vacancy/assets/motel-key.svg', tint: '37 65% 62%' },
   'deep-claim':     { to: '/deep-claim', icon: Gem, tint: '37 55% 58%' },
   'draft-arena':    { to: '/drafts',          emblem: draftEmblem,    tint: '45 95% 55%' },
   'rune-delve':     { to: '/rune-delve',      emblem: runedelveEmblem, tint: '152 70% 55%' },

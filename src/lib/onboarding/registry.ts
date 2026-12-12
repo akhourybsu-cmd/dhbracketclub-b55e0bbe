@@ -88,6 +88,18 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
     primaryCta: { label: 'Open Draft Arena', route: '/drafts' },
   },
 
+  vacancy: {
+    featureKey: 'vacancy', displayName: 'Vacancy', shortDescription: 'Keep a roadside motel alive with your club.',
+    featureType: 'game', importance: 'standard', version: 1, iconKey: 'Shield', tags: ['Cooperative', 'Survival'],
+    onboardingTitle: 'A room at the motel', onboardingSummary: 'Your club shares one colony. Each member has a survivor of their own.',
+    onboardingSteps: [
+      {title: 'Sign the register', body: 'Choose a name, a background and one extra strength. Energy refills at noon and midnight in club time.', iconKey: 'Users'},
+      {title: 'Take your first shift', body: 'Open the Board and choose Work the cistern. Friends can join before you leave. You’ll bring back water for the motel.', iconKey: 'Compass'},
+      {title: 'See how it went', body: 'Read the crew’s report in the Journal. In Town, donate your water or ask around at The Ice Machine for a lead.', iconKey: 'BookOpen'},
+    ],
+    primaryCta: { label: 'Enter the motel', route: '/vacancy-colony' },
+  },
+
   'call-sheet-football': {
     featureKey: 'call-sheet-football', displayName: 'Call Sheet Football', shortDescription: 'Coach a franchise in your club’s football league.',
     featureType: 'game', importance: 'standard', version: 1, iconKey: 'Trophy', tags: ['Sports', 'Strategy', 'Seasons'],

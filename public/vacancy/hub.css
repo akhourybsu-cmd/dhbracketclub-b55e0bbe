@@ -1,0 +1,94 @@
+.town { --ledger-edge: #52604d; }
+.town-layout{display:grid;grid-template-columns:minmax(205px,1fr) minmax(0,3fr);gap:clamp(16px,3vw,44px);max-width:1080px;margin:auto;align-items:start}
+.town .page-heading{max-width:1080px;margin-inline:auto}
+.town-places{display:grid;gap:4px;position:sticky;top:16px}
+.town-places button{display:flex;align-items:center;text-align:left;gap:14px;min-height:60px;padding:10px 13px;border-radius:4px;border:1px solid transparent;font-size:.93rem;font-weight:600;color:var(--cream)}
+.town-places .icon{color:var(--tile);flex:none;width:21px;height:21px}
+.town-places button:hover{background:#ffffff08}
+.town-places button[aria-pressed=true]{border-color:#8f7e55;background:linear-gradient(95deg,#494833,#303c2e);color:#ffdda4;box-shadow:inset 3px 0 var(--gold)}
+.town-places [aria-pressed=true] .icon{color:var(--gold)}
+.town small{display:block;font-weight:400;color:var(--muted);font-size:.79rem;margin-top:4px}
+.town-purse{display:block;font-size:.94rem;color:var(--gold)}
+.counter{display:flex;gap:12px;flex-direction:column;align-items:stretch;min-width:0;padding:clamp(18px,2.7vw,36px);border-top:2px solid var(--brass);background:linear-gradient(130deg,#293d33,#21332a 72%)}
+.counter .eyebrow{color:var(--gold)}
+.counter h2{font-size:clamp(1.85rem,3.4vw,2.65rem)}
+.counter h3{margin-top:12px;font-size:1.45rem}
+.counter .fine{color:var(--muted);line-height:1.5;font-size:.86rem}.counter>p{max-width:62ch}
+.counter>.btn{align-self:flex-start}
+.counter .mission-row{width:100%}
+.counter .stock-row,.project,.field-note{padding:10px 0;border-top:1px solid var(--ledger-edge);font-size:.94rem}
+.counter .stock-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.stock-row>.btn{flex-shrink:0}
+.stock-row .fine{margin:4px 0 0}
+.field-note summary,.project summary{cursor:pointer;padding:6px 0;font-weight:600;line-height:1.35}
+.field-note summary::marker,.project summary::marker{color:var(--gold)}
+.field-note summary:hover,.project summary:hover{color:var(--gold)}
+.counter progress{display:block;width:100%;accent-color:var(--tile);height:8px;margin:10px auto 16px}
+.town-actions{display:flex;flex-wrap:wrap;gap:8px}
+.receiving-art,.gate canvas{display:block;max-width:100%;width:100%;border-radius:3px;object-fit:cover}
+.receiving-art{aspect-ratio:2.38;object-position:50% 40%}
+.gate{margin:0 0 16px;display:grid;gap:8px;justify-items:end}
+.gate canvas{aspect-ratio:16/9}
+.gate .btn{min-height:37px;font-size:.82rem}
+.operations>.arrival,.operations>.notice,.operations>.create-callout{margin:0 0 21px;grid-column:1/-1}
+.arrival .btn{width:100%;text-align:left;border-color:var(--brass)}
+.operations>.create-callout .btn{min-height:42px}
+@media(max-width:800px){
+  .game-nav{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .map-stage{height:clamp(320px,48svh,465px)}
+  .town-layout{grid-template-columns:minmax(0,1fr);gap:18px}
+  .town-places{grid-template-columns:repeat(4,minmax(0,1fr));position:static}
+  .town-places button{flex-direction:column;gap:6px;padding:8px 2px;text-align:center;font-size:.82rem;line-height:1.15}
+  .town-places button[aria-pressed=true]{box-shadow:inset 0 -2px var(--gold)}
+  .town-places small{font-size:.71rem}
+  .town-actions>.btn{flex:auto}
+  .ops .btn,.stock-row .btn{font-size:.81rem;padding:8px}
+}
+@media(max-width:375px){
+  .town-places button{font-size:.75rem}
+  .town-places small{font-size:.67rem}
+  .town .stock-row{flex-wrap:wrap}
+  .game-nav .nav-item{font-size:.69rem}
+}
+@media(prefers-reduced-motion:no-preference){
+  .counter,.gate,.arrival{animation:desk-arrive .24s ease-out both}
+  @keyframes desk-arrive{from{opacity:.66;transform:translateY(5px)}to{opacity:1;transform:none}}
+}
+/* Preserve the relationship to the painted scene as its edges crop on phones.
+   Labels and tap targets always remain inside the visible map. */
+.map-stage .map-canvas{
+  --scene-w:max(100cqw,calc(100cqh * var(--ratio)));
+  --scene-h:max(100cqh,calc(100cqw / var(--ratio)));
+  --anchor:.24;
+  position:absolute;inset:0;transform:none;width:100%;height:100%;aspect-ratio:auto
+}
+.regional .map-canvas{--anchor:.5}
+.map-canvas .map-art{object-position:50% calc(100% * var(--anchor))}
+.map-pin{
+  --inset-x:80px;
+  left:clamp(var(--inset-x),calc(50% + var(--scene-w) * (var(--px) - .5)),calc(100% - var(--inset-x)));
+  top:clamp(93px,calc(100% * var(--anchor) + var(--scene-h) * (var(--py) - var(--anchor))),calc(100% - 116px))
+}
+@container (max-width:570px){
+  .map-pin{--inset-x:56px;flex-direction:column;gap:2px}
+  .pin-label{font-size:.69rem;padding:3px 5px}
+  .regional .map-pin[data-id="County depot"]{left:43%;top:41%}
+  .regional .map-pin[data-id="Pumping station"]{left:76%;top:26%}
+  .regional .map-pin[data-id="Ferry landing"]{left:76%;top:57%}
+  .regional .map-pin[data-id="Motel"]{left:28%;top:63%}
+}
+@container (max-height:380px){
+  .map-heading h1{font-size:2.25rem}
+  .map-heading>div:first-child{bottom:14px;left:15px}
+  .map-key{bottom:14px}
+  .map-pin{top:clamp(87px,calc(100% * var(--anchor) + var(--scene-h) * (var(--py) - var(--anchor))),calc(100% - 100px))}
+  .regional .map-pin[data-id="County depot"]{left:43%;top:41%}
+  .regional .map-pin[data-id="Motel"]{top:63%}
+}
+@container (max-width:370px){.map-key{display:none}}
+@container (min-width:1050px){
+  .map-pin[data-id="Diner"]{top:clamp(100px,calc(24% + var(--scene-h) * .26),calc(100% - 208px))}
+}
+
+#connection{background:#ecce96;color:#302914;box-shadow:0 4px 13px #11241e65;position:fixed;z-index:36;inset:0 0 auto;padding:6px 12px;text-align:center;font-size:.8rem;pointer-events:none}
+@media(max-width:460px){.journal-view .page-heading h1{font-size:1.95rem}.journal-view .page-heading .btn{padding:8px 10px;min-width:90px}}

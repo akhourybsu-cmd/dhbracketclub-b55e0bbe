@@ -65,3 +65,7 @@ verify_jwt = false
 # Verifies the signed-in member through Supabase Auth before accepting crest bytes.
 [functions.csf-crest]
 verify_jwt = false
+
+# Auth validates the caller's session before any colony RPC.
+[functions.vacancy-state]
+verify_jwt = false
