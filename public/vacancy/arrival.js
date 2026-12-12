@@ -1,0 +1,134 @@
+/* The arrival sequence is a view over the current save. Only the register creates a survivor. */
+(() => {
+  'use strict';
+
+  const scene = document.getElementById('arrival');
+  const app = document.getElementById('app');
+  const stage = scene.querySelector('.arrival-stage');
+  const title = stage.innerHTML;
+  const landscape = scene.querySelector('.arrival-landscape');
+  const art = landscape.querySelector('img');
+  const frames = ['arrival', 'check-in', 'motel'];
+  let page = 0;
+  let context;
+  let enter;
+  let pendingImage;
+
+  function preload(frame) {
+    if (document.querySelector('link[data-frame="' + frame + '"]')) return;
+    const link = document.createElement('link');
+    link.rel = 'preload';
+    link.as = 'image';
+    link.href = 'assets/' + frame + '.webp';
+    link.dataset.frame = frame;
+    link.fetchPriority = 'low';
+    document.head.append(link);
+  }
+
+  // Keep the previous painting visible until its replacement loads. A missing painting
+  // must never hold up the controls, even if the player skips a scene mid-download.
+  function paint(index) {
+    const file = 'assets/' + frames[index] + '.webp';
+    pendingImage = null;
+    if (art.getAttribute('src') === file) return;
+    const next = new Image();
+    pendingImage = next;
+    next.onload = () => {
+      if (pendingImage !== next || scene.hidden) return;
+      art.src = file;
+      art.classList.remove('scene-reveal');
+      void art.offsetWidth;
+      art.classList.add('scene-reveal');
+    };
+    next.src = file;
+  }
+
+  const action = (id, text, primary = false) =>
+    '<button type="button" class="' + (primary ? 'arrival-action' : 'arrival-link') + '" data-arrival="' + id + '">' +
+      (primary ? '<svg class="icon" aria-hidden="true"><use href="#i-brand"/></svg>' : '') + '<span>' + text + '</span>' +
+      (primary ? '<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>' : '') + '</button>';
+
+  function home() {
+    const { survivor, practice, day } = context;
+    const menu = stage.querySelector('#arrival-menu');
+    preload(survivor ? 'motel' : 'check-in');
+    const next = survivor ? action('enter', 'Continue', true) + action('intro', 'How to play')
+      : action('intro', 'Check in', true) + action('enter', 'Skip intro');
+    if (!menu.querySelector('button') || menu.dataset.saved !== String(!!survivor)) {
+      menu.dataset.saved = String(!!survivor);
+      menu.innerHTML = '<p class="arrival-save"></p>' + next;
+    }
+    if (context.memoryOnly) {
+      menu.querySelector('p').textContent = 'Storage unavailable. Practice lasts for this visit only.';
+      return;
+    }
+    menu.querySelector('p').textContent = survivor
+      ? survivor + '  ·  Day ' + day + (practice ? '  ·  Practice' : '')
+      : practice ? 'Practice on this device' : 'Keep the motel running with your club.';
+  }
+
+  function show(index) {
+    page = index;
+    scene.hidden = false;
+    app.hidden = true;
+    scene.dataset.frame = frames[index];
+    if (!index) {
+      stage.innerHTML = title;
+      home();
+    } else {
+      const welcome = index === 1;
+      const steps = [['board', 'Board', 'Join a crew'], ['journal', 'Journal', 'Read the report'], ['home', 'Town', 'Share your haul']];
+      stage.innerHTML = '<div class="arrival-copy arrival-dialog">' +
+        '<p class="arrival-speaker">' + (welcome ? 'Bob · Front desk' : 'The courtyard') + '</p>' +
+        '<h1 id="arrival-title" tabindex="-1">' + (welcome ? 'You’re in luck.' : 'Take a shift.') + '</h1>' +
+        (welcome
+          ? '<p class="arrival-story">“There’s a bed in room six. Since the blackout, we’ve been living on what folks bring back. Can you lend a hand?”</p>'
+          : '<div class="arrival-steps">' + steps.map(([icon, label, detail]) =>
+            '<div><svg class="icon" aria-hidden="true"><use href="#i-' + icon + '"/></svg><strong>' + label + '</strong><span>' + detail + '</span></div>'
+          ).join('') + '</div><p class="arrival-hint">' +
+          (context.practice ? 'Use the practice clock to skip ahead.' : 'Your crew keeps working while you’re away.') + '</p>') +
+        (welcome ? action('next', 'How can I help?', true) : action('enter', context.survivor ? 'Back to game' : 'Create survivor', true)) +
+        '<div class="arrival-controls">' + action('back', 'Back') + '<span aria-label="Step ' + index + ' of 2">' + index + ' / 2</span>' +
+        (welcome ? action('enter', 'Skip') : '<span></span>') + '</div></div>';
+    }
+    paint(index);
+    if (index === 1) preload('motel');
+    window.scrollTo(0, 0);
+    stage.querySelector('h1').focus({ preventScroll: true });
+  }
+
+  function hide() {
+    pendingImage = null;
+    scene.hidden = true;
+    app.hidden = false;
+    window.scrollTo(0, 0);
+  }
+
+  scene.addEventListener('click', event => {
+    const button = event.target.closest('[data-arrival]');
+    if (!button || scene.hidden || !context) return;
+    switch (button.dataset.arrival) {
+      case 'intro': show(1); break;
+      case 'next': show(2); break;
+      case 'back': show(page - 1); break;
+      case 'enter': hide(); enter(); break;
+    }
+  });
+  scene.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && page && !scene.hidden) show(page - 1);
+  });
+
+  window.VacancyArrival = {
+    update(info, onEnter) {
+      context = info;
+      enter = onEnter;
+      if (scene.hidden) return;
+      if (!page) home();
+      else if (page === 2) {
+        stage.querySelector('[data-arrival="enter"] span').textContent = info.survivor ? 'Back to game' : 'Create survivor';
+      }
+    },
+    replay() { show(1); },
+    hide
+  };
+})();

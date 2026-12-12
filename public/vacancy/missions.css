@@ -1,0 +1,106 @@
+/* The posted assignments and their individual shift slips share the same landscape. */
+.board-view .page-heading { padding:0; border:0; margin-bottom:15px }
+.board-view .tier-tabs button { min-height:40px }
+.board-grid { align-items:start; gap:18px }
+.board-panel { padding:0; overflow:hidden; box-shadow:0 7px 18px #0c1a1629 }
+.board-panel:only-child { max-width:720px }
+.board-panel .mission-list { padding:0 14px }
+
+.shift-tier-1 { background-image:url("assets/motel.webp"); background-position:50% 44% }
+.shift-tier-2 { background-image:url("assets/crew.webp"); background-position:50% 40% }
+.shift-tier-3 { background-image:url("assets/county.webp"); background-position:68% 17% }
+.shift-ferry { background-image:url("assets/ferry.webp"); background-position:center }
+.shift-scene {
+  position:relative;
+  isolation:isolate;
+  display:flex;
+  flex-direction:column;
+  justify-content:flex-end;
+  min-height:clamp(98px,15vh,165px);
+  padding:16px;
+  background-color:#22302b;
+  background-size:cover;
+  border-bottom:1px solid #a9a57975;
+  text-shadow:0 1px 4px #101915;
+}
+.shift-scene::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  background:linear-gradient(10deg,#0f211cf5 5%,#12221faa 32%,#15261f12 85%);
+}
+.shift-scene .eyebrow { color:#f4d198; margin-bottom:5px }
+.shift-tier-3 .eyebrow { color:#ffc4a8 }
+.shift-scene h2 { font-size:2rem }
+.mission-row { transition:background-color .15s,color .15s }
+.mission-row .mission-icon { transition:transform .15s }
+.mission-row:active .mission-icon { transform:scale(.92) }
+.mission-row.locked .mission-copy, .mission-row.locked .mission-price { color:var(--soft) }
+.mission-row.assigned .mission-icon { background:var(--gold); color:var(--dark-ink); border-color:#f2daaa }
+.mission-row.assigned small { color:var(--gold) }
+.mission-row.recruiting:not(.assigned) small { color:#addec9 }
+
+.drawer-body .shift-scene {
+  min-height:clamp(92px,16vh,172px);
+  border-radius:5px;
+  padding:11px;
+  justify-content:space-between;
+  gap:25px;
+  overflow:hidden;
+}
+.drawer-body .shift-scene::before { background:linear-gradient(0deg,#0f211cfa 0%,#0f211c12 70%) }
+.shift-costs { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px }
+.shift-costs span { display:flex; align-items:center; gap:4px; font-size:.82rem; font-weight:600 }
+.shift-costs .icon { color:var(--gold); width:16px; height:16px }
+.shift-time { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); text-align:center; align-items:start }
+.shift-time div + div { border-left:1px solid #b8b79345 }
+.shift-time dt { color:var(--muted); font-size:.8rem }
+.shift-time dd { font-weight:600; font-variant-numeric:tabular-nums }
+.shift-time div:last-child dd { color:var(--gold) }
+.shift-stakes { display:grid; gap:9px; border-top:1px solid #a9b9984d; padding-top:12px }
+.shift-stakes p { display:flex; gap:9px; line-height:1.4; color:var(--cream); font-size:.9rem }
+.shift-stakes .icon { color:var(--tile); margin-top:1px }
+.shift-stakes .shift-risk, .shift-stakes .shift-risk .icon { color:#f0c6a3 }
+.drawer-body .shift-tip { color:var(--gold); font-size:.89rem; line-height:1.4 }
+
+.shift-roles .role-options { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.shift-roles .choice {
+  position:relative;
+  align-content:center;
+  padding:10px;
+  min-height:58px;
+  line-height:1.25;
+  transition:background-color .15s;
+}
+.shift-roles .choice strong { padding-right:16px }
+.shift-roles .choice.selected { box-shadow:inset 3px 0 var(--gold) }
+.shift-roles .choice .icon { position:absolute; right:6px; top:10px; width:15px; height:15px; color:var(--gold) }
+.shift-roles .choice:not(.selected) .icon { display:none }
+.shift-forecast meter { width:100%; min-width:0; flex:1; color:var(--tile) }
+.shift-forecast meter::-webkit-meter-bar { background:var(--coal); border:none }
+.shift-forecast meter::-webkit-meter-optimum-value { background:var(--tile) }
+.shift-forecast meter::-moz-meter-bar { background:var(--tile) }
+.shift-forecast .forecast-check span { min-width:5.2em }
+.shift-forecast .forecast-check strong { min-width:3em; text-align:right }
+.shift-crew li { overflow-wrap:anywhere }
+.shift-breakdown.project { padding:0; border-color:#a9b9984d }
+.shift-breakdown.project summary { color:var(--gold); padding:12px 0 }
+.shift-breakdown p { font-size:.89rem; line-height:1.45; margin-bottom:8px; overflow-wrap:anywhere }
+.shift-breakdown summary:focus-visible { outline:2px solid var(--gold); outline-offset:2px }
+
+@media (max-width:520px) {
+  .board-view .tier-tabs { width:100% }
+  .board-view .tier-tabs button { padding-inline:4px }
+  .board-panel .shift-scene { min-height:98px }
+  .shift-scene h2 { font-size:1.7rem }
+}
+@media (max-width:350px) {
+  .shift-costs span { font-size:.77rem; gap:3px }
+  .shift-costs .icon { width:14px }
+  .shift-roles .choice { padding:9px }
+}
+@media (max-height:480px) {
+  .drawer:has(.shift-scene) { overflow-y:auto; display:block }
+  .drawer-body:has(.shift-scene) { overflow:visible }
+}

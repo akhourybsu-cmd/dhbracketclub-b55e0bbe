@@ -1,0 +1,109 @@
+/* The register stays in the regular game drawer. Its two sets of choices are
+   native radio groups so the arrow keys work as well as the illustrated tiles. */
+.drawer:has(#survivor-form) .drawer-head {
+  align-items: center;
+  min-height: clamp(84px, 16dvh, 156px);
+  background:
+    linear-gradient(90deg, #17251f 5%, #17251feb 33%, #17251f00 73%),
+    url("assets/survivor.webp") 100% 25% / 61% auto no-repeat, #17251f;
+  border-bottom-color: var(--brass);
+  text-shadow: 0 2px 8px #0f1c16;
+}
+.drawer:has(#survivor-form) .drawer-close {
+  align-self: start;
+  width: 44px;
+  height: 44px;
+  border-color: #d2c5a98c;
+  background: #18281fed;
+}
+.drawer:has(#survivor-form) .drawer-head h2 { font-size: clamp(1.65rem, 7.4vw, 2.2rem); }
+#survivor-form {
+  gap: clamp(12px, 2.5dvh, 22px);
+  min-width: 0;
+  font-size: .95rem;
+  font-weight: 600;
+}
+#survivor-form .form-field { gap: 8px; }
+#survivor-form .form-field legend { margin-bottom: 8px; }
+#survivor-name::placeholder { color: #acb3a7; }
+.register-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.register-pick { position: relative; cursor: pointer; touch-action: manipulation; }
+.register-pick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+.register-pick > span {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  min-height: 52px;
+  height: 100%;
+  padding: 8px 3px;
+  background: #182a23;
+  color: var(--muted);
+  border: 1px solid #596c5d;
+  border-radius: 6px;
+  font: 700 .91rem/1.1 var(--sign);
+  letter-spacing: .01em;
+  text-align: center;
+  pointer-events: none;
+  transition: transform .12s ease, border-color .12s ease;
+}
+.register-patch { width: 44px; height: 36px; filter: drop-shadow(0 2px 1px #101c1460); }
+.register-pick input:checked + span {
+  color: var(--cream);
+  background: #394635;
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 1px #e8bd7666;
+}
+.register-pick > span > .icon:last-child {
+  display: none;
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 15px;
+  height: 15px;
+  color: #223127;
+  background: var(--gold);
+  border-radius: 50%;
+  stroke-width: 3;
+}
+.register-pick input:checked + span > .icon:last-child { display: block; }
+.register-pick input:focus-visible + span { outline: 3px solid var(--cream); outline-offset: 1px; }
+@media (hover: hover) { .register-pick:hover > span { border-color: var(--gold); } }
+.register-pick:active > span { transform: translateY(1px) scale(.98); }
+.register-kit { display: grid; gap: 5px; }
+.register-kit > div { display: flex; gap: 6px; flex-wrap: wrap; }
+.register-kit b { font-size: .79rem; color: #b5dfcc; background: #345144; padding: 3px 8px; border-radius: 3px; }
+.register-kit strong { color: var(--cream); }
+#survivor-form p { font-size: .84rem; line-height: 1.4; font-weight: 400; }
+.register-skills small { font: 400 .73rem/1.1 var(--sans); color: var(--muted); }
+@media (max-height: 730px) {
+  .drawer:has(#survivor-form) .drawer-head { min-height: 72px; padding-block: 12px; }
+  .drawer:has(#survivor-form) .drawer-body { padding-block: 12px; }
+  #survivor-form { gap: 12px; }
+  #survivor-form .form-field { gap: 6px; }
+  #survivor-form .form-field legend { margin-bottom: 5px; }
+  .register-pick > span { padding-block: 5px; }
+  .register-patch { height: 30px; }
+}
+@media (max-width: 360px) {
+  .register-options { gap: 5px; }
+  .register-pick > span { font-size: .82rem; }
+  .register-pick > span > .icon:last-child { width: 13px; height: 13px; right: 3px; top: 3px; }
+}
+@media (forced-colors: active) {
+  .register-pick input:checked + span { outline: 2px solid Highlight; }
+  .register-pick > span > .icon:last-child { color: Highlight; }
+}

@@ -8,9 +8,12 @@
   <title>Vacancy · DH Games</title>
   <link rel="icon" href="assets/motel-key.svg" type="image/svg+xml">
   <link rel="preload" href="assets/heading.woff" as="font" type="font/woff" crossorigin>
-  <link rel="preload" href="assets/motel.webp" as="image">
+  <link rel="preload" href="assets/arrival.webp" as="image" fetchpriority="high">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="hub.css">
+  <link rel="stylesheet" href="missions.css">
+  <link rel="stylesheet" href="register.css">
+  <link rel="stylesheet" href="arrival.css">
   <script defer src="calendar.js"></script>
   <script defer src="county.js"></script>
   <script defer src="world.js"></script>
@@ -19,6 +22,7 @@
   <script defer src="return.js"></script>
   <script defer src="hub.js"></script>
   <script defer src="transport.js"></script>
+  <script defer src="arrival.js"></script>
   <script defer src="game.js"></script>
 </head>
 <body>
@@ -55,6 +59,21 @@
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2.1 2.1m9.8 9.8L19 19m0-14-2.1 2.1m-9.8 9.8L5 19"/></symbol>
 </defs></svg>
 <div hidden id="connection" role="status"></div>
-<div id="app"><div class="boot" role="status"><img src="assets/motel-key.svg" alt="">Opening the motel…</div></div>
+<main id="arrival" aria-labelledby="arrival-title">
+  <div class="arrival-landscape" aria-hidden="true">
+    <img class="arrival-art" src="assets/arrival.webp" fetchpriority="high" alt="">
+    <div class="arrival-rain"></div>
+  </div>
+  <div class="arrival-stage">
+    <div class="arrival-copy">
+      <p class="arrival-place">Bellwether County</p>
+      <h1 id="arrival-title" tabindex="-1">Vacancy</h1>
+      <div id="arrival-menu" role="status">
+        <span class="arrival-loading">Opening the motel…</span>
+      </div>
+    </div>
+  </div>
+</main>
+<div id="app" hidden></div>
 <noscript><p>This game needs JavaScript to open the colony map.</p></noscript>
 </body></html>
