@@ -19,8 +19,29 @@ try:
             return p,p.frames[1]
         pa,fa=player('one',390)
         pa.screenshot(path='/tmp/landfall-first.png')
+        # The game gets the space left after the DH Games return strip.
+        # Rotation should leave the full welcome panel and the map usable.
+        pa.set_viewport_size({'width':568,'height':320})
+        fa.wait_for_function("innerWidth===568 && innerHeight===276")
+        assert fa.evaluate("""() => {
+            const aside = document.querySelector('aside').getBoundingClientRect()
+            return aside.bottom === innerHeight && aside.height >= 200
+        }""")
         fa.locator('button[onclick*="join"]').click()
         fa.wait_for_function('s.p[u] && rev===1')
+        for width,height in [(568,320),(667,375),(844,390),(320,568),(390,810)]:
+            pa.set_viewport_size({'width':width,'height':height})
+            fa.wait_for_function("width=>innerWidth===width && !drawFrame",arg=width)
+            assert fa.evaluate("""() => {
+                const rect = id => document.getElementById(id).getBoundingClientRect()
+                const controls = rect('controls'), light = rect('lightbar')
+                const map = document.querySelector('canvas').getBoundingClientRect()
+                const center = document.elementFromPoint(map.x+map.width/2,map.y+map.height/2)
+                return controls.height <= 50 && controls.right <= rect('expand').left
+                    && light.width > 0 && rect('key').right <= light.left
+                    && light.right <= rect('zoom').left && center === cv
+                    && document.body.scrollWidth === innerWidth
+            }"""), (width,height)
         pb,fb=player('two',1280)
         fb.locator('button[onclick*="join"]').click()
         fb.wait_for_function('s.p[u] && rev===2')

@@ -134,7 +134,6 @@ section{padding:14px 16px 36px}h1{font-size:26px}.lotArt{width:52px;height:52px}
 #toast{bottom:auto;top:calc(50dvh - 49px)}
 }
 @media(max-width:370px){#controls button{font-size:10px;padding:4px 5px}#summary b{font-size:10px}#summary small{font-size:8px}#summary>div{padding-left:4px}}
-@media(orientation:landscape) and (max-height:520px){main{grid-template-columns:minmax(0,1fr) 310px;grid-template-rows:100%}header{padding:5px 14px}header strong{font-size:20px}#news{display:none}#controls button{padding:4px 6px;font-size:10px}#summary b{font-size:13px}#expand{width:36px;height:36px}#controls{max-width:calc(100% - 65px)}}
 @media(prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}button:active{transform:none}}
 #atlas #mini{position:absolute;right:12px;top:68px;width:134px;height:94px;cursor:crosshair;box-sizing:content-box;background:#164459e8;border:2px solid #ffffffdc;border-radius:13px;box-shadow:0 5px 13px #0d2e4140;touch-action:manipulation}
 #mini[hidden]{display:none}
@@ -222,6 +221,42 @@ header strong svg{height:24px;width:24px}header strong{font-size:21px;gap:4px}
  @keyframes mastIn{from{opacity:0;transform:translateY(11px)}}
 }
 aside{scroll-padding-top:68px} @media(max-width:760px){aside{scroll-padding-top:52px}}
+/* DH Games keeps a return strip above the frame. Share the remaining height
+   between the map and the ledger even before the first company joins. */
+@media (orientation:landscape) and (max-height:520px){
+ main,.spectator main{grid-template-columns:minmax(0,1fr) clamp(284px,50vw,320px);grid-template-rows:100%}
+ header{padding:4px 12px}header>div:first-child{display:flex;align-items:center;gap:10px}
+ header strong{font-size:20px}header strong svg{width:24px;height:24px}
+ #summary{gap:10px}#summary>div{padding-left:10px}#summary>div b{font-size:13px}
+ #news{display:flex;align-items:center;justify-content:space-between;padding:5px 12px;font-size:11px}
+ #atlas #mini{display:none}
+ #controls{top:6px;left:6px;gap:0;padding:2px;max-width:calc(100% - 54px)}
+ #controls button{min-height:34px;padding:4px 6px;font-size:11px}
+ #controls button svg{display:none}
+ #expand{top:6px;right:6px;width:39px;height:39px}
+ #zoom{right:6px;bottom:48px}#zoom button{width:36px;height:36px}
+ #legend{pointer-events:none;left:6px;bottom:88px;padding:2px 4px;line-height:1.35}
+ nav{padding:5px 6px}nav button{font-size:10px;min-height:44px;gap:3px}
+ section{padding:12px 14px 30px}h1{font-size:24px}.lotArt{width:46px;height:46px}
+ .hero{height:80px;margin-bottom:8px}
+}
+/* Keep the region picker, lighting and zoom on separate hit targets. */
+#atlas{container-type:inline-size}
+@container (max-width:410px){
+ #lightbar{transform:none;left:auto;right:60px;bottom:51px}
+ #lightbar button{font-size:11px;padding:9px 6px}
+ #key{left:6px;bottom:51px;padding:9px 7px;max-width:calc(100% - 200px);white-space:nowrap;text-overflow:ellipsis}
+ #atlas.national #key{max-width:calc(100% - 112px)}
+}
+@container (max-width:315px){
+ #controls button{font-size:10px;padding:4px}
+ #key{font-size:10px;max-width:calc(100% - 183px)}
+ #lightbar{right:50px}#lightbar button{font-size:10px;padding:9px 5px}
+}
+@media (max-width:555px) and (orientation:landscape){
+ main,.spectator main{grid-template-columns:100%;grid-template-rows:230px max(240px,85%);overflow-y:auto}
+ header>div:first-child{display:block}
+}
 
 </style>
 <dialog id="opening" aria-label="Landfall opening">
