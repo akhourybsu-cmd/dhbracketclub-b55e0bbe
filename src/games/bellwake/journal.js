@@ -1,4 +1,6 @@
 import { BELL_BATCH_TICKS } from '../../../supabase/functions/_shared/arcade/bellwake/replay.js';
+import { bankSparks, earnedSparks, lights } from './keeper.js';
+
 export function readSlot(key) {
   try {
     const x = JSON.parse(localStorage.getItem(key));
@@ -27,9 +29,27 @@ export function createJournal(prefix, api, update) {
     out = prefix + ':pending:',
     inflight = new Map();
   const read = () => readSlot(slot);
-  function persist(run) {
-    return write(slot, { ...run, v: 1 });
+  const lampKey = prefix + ':lights';
+  function keeper() {
+    const log = readSlot(lampKey);
+    return Number.isSafeInteger(log?.sparks) && log.sparks >= 0 && Array.isArray(log.receipts)
+      ? log : { v: 1, sparks: 0, equipped: 'plain', receipts: [] };
   }
+  function equip(id) {
+    const log = keeper();
+    if (!lights.some(light => light.id === id && light.at <= log.sparks)) return false;
+    return write(lampKey, { ...log, equipped: id });
+  }
+  function persist(run) {
+    const saved = write(slot, { ...run, v: 1 });
+    if (!saved) return false;
+    const log = keeper();
+    const id = run.ticket?.runId || run.watchId || 'legacy-' + run.seed;
+    const next = bankSparks(log, id, earnedSparks(run.state));
+    return next === log || write(lampKey, next);
+  }
+  // Retain the original record for pre-lantern saves.
+  const bestKey = run => prefix + ':best' + (run.ticket ? ':daily' : run.practice ? ':practice' : '');
   function storeQueue(run) {
     if (run.ticket && run.queue.length) write(out + run.ticket.runId, { v: 1, queue: run.queue });
   }
@@ -126,8 +146,10 @@ export function createJournal(prefix, api, update) {
     flush,
     retryOthers,
     clear: () => remove(slot),
-    best: () => readSlot(prefix + ':best')?.value,
-    bestSave: (value) => write(prefix + ':best', { v: 1, value }),
+    keeper,
+    equip,
+    best: run => readSlot(bestKey(run))?.value,
+    bestSave: (run, value) => write(bestKey(run), { v: 1, value }),
     pendingStart: () => readSlot(prefix + ':start')?.id,
     saveStart: (id) => write(prefix + ':start', { v: 1, id }),
     clearStart: () => remove(prefix + ':start'),

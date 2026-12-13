@@ -119,41 +119,113 @@ export function drawBellposts(g, posts, s, view, reduced) {
   });
 }
 
-export function drawBellBearing(g, posts, s, view) {
-  let nearest = null;
-  let distance = Infinity;
-  for (let i = 0; i < posts.length; i++) {
-    if (s.postUsed[i] || s.tick < (posts[i].at - 5) * 60) continue;
-    const d = (posts[i].x - s.p.x) ** 2 + (posts[i].y - s.p.y) ** 2;
-    if (d < distance) {
-      nearest = posts[i];
-      distance = d;
+// Project from the keeper, not the center of a camera stopped at a map boundary.
+// The HUD and the caption leave a smaller usable rectangle than the canvas.
+function project(kind, point, keeper, view) {
+  const left = 10, right = view.w - 11, top = 25, bottom = view.h - 23;
+  const tx = point.x - view.x, ty = point.y - view.y;
+  if (tx >= left && tx <= right && ty >= top && ty <= bottom) return null;
+  const ox = keeper.x - view.x, oy = keeper.y - view.y;
+  const dx = tx - ox, dy = ty - oy;
+  // Clip to the real screen first. Along the top wall both the keeper and
+  // a distant pickup can lie under the HUD, outside the marker rectangle.
+  const scale = Math.min(
+    1,
+    dx === 0 ? Infinity : ((dx > 0 ? view.w : 0) - ox) / dx,
+    dy === 0 ? Infinity : ((dy > 0 ? view.h : 0) - oy) / dy,
+  );
+  const step = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * Math.PI / 4;
+  return {
+    kind,
+    x: Math.max(left, Math.min(right, Math.round(ox + dx * scale))),
+    y: Math.max(top, Math.min(bottom, Math.round(oy + dy * scale))),
+    ax: Math.round(Math.cos(step)), ay: Math.round(Math.sin(step)),
+  };
+}
+
+function distance2(p, item) {
+  return (item.x - p.x) ** 2 + (item.y - p.y) ** 2;
+}
+
+function glassTarget(s, view) {
+  let best = null, cost = Infinity, visible = 0;
+  for (const gem of s.gems) {
+    // A magnetized shard is already on its way. Don't send the keeper elsewhere.
+    if (gem.magnet) return null;
+    const d = distance2(s.p, gem);
+    const x = gem.x - view.x, y = gem.y - view.y;
+    if (x >= 4 && x < view.w - 4 && y >= 18 && y < view.h - 6) {
+      visible += gem.n;
+      if (d < 48 ** 2 || visible >= 3) return null;
+      continue;
+    }
+    // A cluster just beyond the edge is a better detour than one isolated shard.
+    const score = d / Math.min(6, gem.n);
+    if (score < cost) {
+      best = gem;
+      cost = score;
     }
   }
-  if (!nearest) return;
-  const tx = nearest.x - view.x, ty = nearest.y - view.y;
-  // Place the direction marker below the in-glass HUD, above captions, and inside the glass corners.
-  const left = 9, right = view.w - 10, top = 24, bottom = view.h - 19;
-  if (tx >= left && tx <= right && ty >= top && ty <= bottom) return;
-  const ox = view.w / 2, oy = (top + bottom) / 2;
-  const dx = tx - ox, dy = ty - oy;
-  const scale = Math.min((right - ox) / Math.abs(dx || .01), (bottom - oy) / Math.abs(dy || .01));
-  const x = Math.round(ox + dx * scale), y = Math.round(oy + dy * scale);
-  block(g,x-5,y-6,11,13,INK);
-  block(g,x-6,y-4,13,9,INK);
-  block(g,x-4,y-5,9,1,GOLD);
-  block(g,x-2,y-2,5,4,GOLD);
-  block(g,x-1,y-3,3,1,LIGHT);
-  block(g,x-3,y+2,7,1,LIGHT);
-  block(g,x,y+3,1,1,GOLD);
-  const step = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * Math.PI / 4;
-  const ax = Math.round(Math.cos(step)), ay = Math.round(Math.sin(step));
-  for (let i = 0; i < 3; i++) {
-    const px = x + ax * (6+i), py = y + ay * (6+i);
-    block(g, px, py, 1, 1, LIGHT);
-    if (i < 2) {
-      block(g, px-ay, py+ax, 1, 1, GOLD);
-      block(g, px+ay, py-ax, 1, 1, GOLD);
+  return best && best.n > visible ? best : null;
+}
+
+export function bellBearings(posts, s, view, lastGlassTick = 0) {
+  const markers = [];
+  function add(kind, target) {
+    if (!target) return;
+    const marker = project(kind, target, s.p, view);
+    if (!marker || markers.some(m => Math.abs(m.x - marker.x) < 18 && Math.abs(m.y - marker.y) < 18)) return;
+    markers.push(marker);
+  }
+  // One pickup goal and one bell at most. If bearings coincide, show the rarer reward.
+  let relic = null;
+  for (const item of s.relics) {
+    if (!relic || distance2(s.p, item) < distance2(s.p, relic)) relic = item;
+  }
+  add('relic', relic);
+  let post = null;
+  for (let i = 0; i < posts.length; i++) {
+    if (s.postUsed[i] || s.tick < (posts[i].at - 5) * 60) continue;
+    if (!post || distance2(s.p, posts[i]) < distance2(s.p, post)) post = posts[i];
+  }
+  add('bell', post);
+  if (!relic && s.tick - lastGlassTick >= 6 * 60) add('glass', glassTarget(s, view));
+  return markers;
+}
+
+// Static, whole-pixel silhouettes keep direction legible even with motion reduced.
+export function drawBellBearing(g, posts, s, view, lastGlassTick = 0) {
+  for (const { kind, x, y, ax, ay } of bellBearings(posts, s, view, lastGlassTick)) {
+    const accent = kind === 'glass' ? '#abf3d9' : kind === 'relic' ? '#f4bd74' : GOLD;
+    block(g, x-5, y-6, 11, 13, INK);
+    block(g, x-6, y-4, 13, 9, INK);
+    if (kind === 'glass') {
+      block(g, x-1, y-4, 3, 9, '#4c9895');
+      block(g, x-2, y-2, 5, 5, accent);
+      block(g, x, y-3, 2, 2, accent);
+      block(g, x-1, y-1, 2, 2, '#e3ffec');
+      block(g, x+1, y+1, 2, 2, '#4c9895');
+    } else if (kind === 'relic') {
+      block(g, x-1, y-5, 3, 2, LIGHT);
+      block(g, x, y-3, 1, 2, accent);
+      block(g, x-3, y-2, 7, 7, '#c87a4c');
+      block(g, x-3, y-2, 7, 1, LIGHT);
+      block(g, x-3, y+1, 7, 1, INK);
+      block(g, x-1, y, 3, 3, accent);
+      block(g, x, y+1, 1, 1, LIGHT);
+    } else {
+      block(g, x-2, y-2, 5, 4, GOLD);
+      block(g, x-1, y-3, 3, 1, LIGHT);
+      block(g, x-3, y+2, 7, 1, LIGHT);
+      block(g, x, y+3, 1, 1, GOLD);
+    }
+    for (let i = 0; i < 3; i++) {
+      const px = x + ax * (6+i), py = y + ay * (6+i);
+      block(g, px, py, 1, 1, i === 2 ? LIGHT : accent);
+      if (i < 2) {
+        block(g, px-ay, py+ax, 1, 1, accent);
+        block(g, px+ay, py-ax, 1, 1, accent);
+      }
     }
   }
 }

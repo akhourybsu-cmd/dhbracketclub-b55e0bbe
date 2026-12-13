@@ -70,7 +70,7 @@ async function check(browser, engine, base, viewport) {
   const back = button(page, 'B — Back or pause');
   const finger = engine === 'chromium' ? await context.newCDPSession(page) : null;
   try {
-    await page.goto(base + '/dh-pocket');
+    await page.goto(base + '/dh-pocket', { timeout: 90_000 });
     await expect(page.getByRole('img', { name: 'DH Games' })).toBeVisible();
     await expect(pad).toBeVisible();
     await expect(stick).toHaveCount(0);

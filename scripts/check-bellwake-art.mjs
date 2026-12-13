@@ -134,8 +134,9 @@ async function capture(browser, base, viewport, motion) {
   try {
     const lcd = page.getByRole('main', { name: 'Bellwake game screen' });
     const scene = name => expect(lcd).toHaveAttribute('data-scene', name);
-    await page.goto(`${base}/dh-pocket?game=bellwake`);
-    await scene('title');
+    await page.goto(`${base}/dh-pocket?game=bellwake`, { timeout: 90_000 });
+    // The first load includes Vite's lazy cartridge transform and the Pocket boot sequence.
+    await expect(lcd).toHaveAttribute('data-scene', 'title', { timeout: 20_000 });
     await page.screenshot({ path: path('title') });
     // Control only elapsed wall time. Button presses, layout, HUD, render calls and save loading remain real.
     const clockStart = new Date('2026-11-30T12:00:00Z');
@@ -191,6 +192,45 @@ async function capture(browser, base, viewport, motion) {
     await cards.first().click({ force: true });
     await scene('playing');
     await page.clock.runFor(40);
+    if (!savedSource) {
+      await page.keyboard.press('Escape');
+      await scene('pause');
+      const menuFits = async name => {
+        const overflow = await lcd.locator('.bw-menu').evaluate(el =>
+          Math.max(el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight));
+        assert.ok(overflow <= 1, `${prefix} ${name} overflowed by ${overflow}px`);
+      };
+      const late = stagedWatch();
+      late.watchId = 'dawn';
+      late.startSparks = 9;
+      late.practice = { version: 1, light: 'plain' };
+      late.state.tick = E.END - E.HZ;
+      late.state.bossDead = true;
+      late.state.foes = [];
+      late.state.postUsed = [true, true, true];
+      await openFixture(late, 'playing');
+      await page.clock.runFor(1100);
+      await scene('result');
+      await page.screenshot({ path: path('result') });
+      await menuFits('result');
+      const option = name => lcd.getByRole('button', { name, exact: true });
+      await option('Tide light unlocked').click({ force: true });
+      await scene('lights');
+      await option('Harbor light').click({ force: true });
+      await expect(option('Harbor light')).toHaveAttribute('aria-pressed', 'true');
+      await page.screenshot({ path: path('lights') });
+      await menuFits('lights');
+      await page.keyboard.press('Escape');
+      await scene('result');
+      await option('Play again').click({ force: true });
+      await scene('playing');
+      await page.clock.runFor(100);
+      const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
+      assert.equal(saved.practice.light, 'harbor');
+      assert.equal(saved.state.p.guard, 1);
+      await expect(lcd.getByRole('img', { name: /shielded/ })).toBeVisible();
+      await viewportOK();
+    }
     const stats = await profileArt(browser, base, crowd.state, dimensions.width, dimensions.height, motion === 'reduce');
     assert.ok(stats.coldMs > 0, 'The benchmark must use a running browser clock');
     assert.equal(stats.foes, 115);

@@ -4,6 +4,7 @@ import { drawBellBearing, drawBellposts } from './bells.js';
 import { createBellwakeCover } from './frontispiece.js';
 import { drawBellGround, drawBellAttacks, drawBellWarnings } from './ordnance.js';
 import { createParishMap, drawParishMotion } from './parish.js';
+import { parishLight, drawWatchLight } from './watchLight.js';
 
 // The renderer reads one simulation frame. Only the engine owns time, position and hit detection.
 export function createBellwakeArt() {
@@ -17,7 +18,7 @@ export function createBellwakeArt() {
     idleHandle = undefined;
     if (document.hidden) return;
     if (!parish) {
-      parish = createParishMap(E);
+      parish = parishLight(createParishMap(E), E.SOLIDS);
       scheduleWarmup();
     } else {
       actors ??= createBellwakeActors();
@@ -44,27 +45,19 @@ export function createBellwakeArt() {
     idleHandle = undefined;
   }
 
-  function arena(g, s, reduced = false) {
+  function arena(g, s, reduced = false, lastGlassTick = 0) {
     const {width: w, height: h} = g.canvas;
     // Snap the camera anchor just as the keeper is snapped. Otherwise the
     // keeper flickers between two screen pixels while the terrain scrolls.
     const camera = E.camera({ p: { x: Math.round(s.p.x), y: Math.round(s.p.y) } }, w, h);
     const view = {x: Math.floor(camera.x), y: Math.floor(camera.y), w, h};
-    parish ??= createParishMap(E);
+    parish ??= parishLight(createParishMap(E), E.SOLIDS);
     actors ??= createBellwakeActors();
     g.imageSmoothingEnabled = false;
-    g.drawImage(parish, view.x, view.y, w, h, 0, 0, w, h);
     g.save();
     g.translate(-view.x, -view.y);
+    drawWatchLight(g, parish, s, view, E, reduced);
     drawParishMotion(g, s, view, reduced);
-    // The last minute slowly warms the stone. Actors and combat signals keep their full contrast.
-    const daybreak = Math.min(1, Math.max(0, (s.tick / E.HZ - 540) / 60));
-    if (daybreak) {
-      g.fillStyle = '#f1c47e';
-      g.globalAlpha = daybreak * .12;
-      g.fillRect(view.x, view.y, w, h);
-      g.globalAlpha = 1;
-    }
     drawBellGround(g, s, view, reduced);
     drawBellposts(g, E.POSTS, s, view, reduced);
 
@@ -81,7 +74,7 @@ export function createBellwakeArt() {
     drawBellWarnings(g, s, view, reduced);
     actors.drawKeeper(g, s.p, s.tick, reduced, s.input[0] !== 0 || s.input[1] !== 0);
     g.restore();
-    drawBellBearing(g, E.POSTS, s, view);
+    drawBellBearing(g, E.POSTS, s, view, lastGlassTick);
   }
   return { arena, cover, dispose };
 }

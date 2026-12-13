@@ -9,6 +9,7 @@ import { arcadeClientBuild, arcadeRequest } from '@/lib/arcade/client';
 import { BELLWAKE } from '@/lib/arcade/bellwakeDefinition';
 import { mountBellwake } from './screen.js';
 import './style.css';
+import './progression.css';
 
 export default function BellwakePocket({ movementControl, onExitPocketGame }: PocketGameProps) {
   const { user } = useAuth();

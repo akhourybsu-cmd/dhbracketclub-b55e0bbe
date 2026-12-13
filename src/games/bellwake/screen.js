@@ -2,6 +2,8 @@ import { BellwakeEngine as E } from '../../../supabase/functions/_shared/arcade/
 import { createBellwakeArt } from './art.js';
 import { createJournal } from './journal.js';
 import { ledgerIcon } from './menuIcons.js';
+import { advanceWatch, earnedSparks, lightFor, lights, startPractice, takeUpgrade } from './keeper.js';
+import { loadout, nextGoal, readyToEvolve, upgradeDetail } from './ledger.js';
 
 // Fit the LCD's aperture, which has a different aspect ratio from the device.
 // Stay within the largest view the simulation uses when placing offscreen foes.
@@ -59,7 +61,19 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
   track.setAttribute('aria-label', 'Bellglass toward next level');
   track.setAttribute('aria-valuemin', '0');
   track.append(fill);
-  hud.append(health.group, elapsed.group, experience.group, track);
+  const hearts = el('span', 'bw-hearts');
+  hearts.setAttribute('aria-hidden', 'true');
+  health.group.setAttribute('role', 'img');
+  health.group.prepend(hearts);
+  const target = el('div', 'bw-target');
+  const targetBar = el('i');
+  target.append(el('b', '', 'Bell Eater'), targetBar);
+  target.setAttribute('role', 'meter');
+  target.setAttribute('aria-label', 'Bell Eater health');
+  target.hidden = true;
+  const xp = el('small', 'bw-glass-count');
+  experience.group.append(xp);
+  hud.append(health.group, elapsed.group, experience.group, track, target);
   const hint = el('div', 'bw-hint'),
     menu = el('div', 'bw-menu'),
     world = el('div', 'bw-world');
@@ -88,7 +102,12 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
     notice = '',
     audio = null,
     muted = true,
-    menuBeforeGuide = 'title';
+    menuBeforeGuide = 'title',
+    menuBeforeLights = 'title',
+    lastGem = -1,
+    callout = '',
+    calloutEnd = 0,
+    saveFailed = false;
   const motionPreference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   let reduced = motionPreference?.matches ?? false;
   function motionChanged(event) {
@@ -104,10 +123,25 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
   } catch {
     /* Sound stays off. */
   }
+  function enableAudio() {
+    if (muted || audio?.state === 'running') return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audio ??= new AC();
+      void audio.resume().catch(() => {});
+    } catch { /* Unsupported audio must never interrupt play. */ }
+  }
   function sound(note) {
     if (muted || !audio || audio.state !== 'running') return;
+    // A bell can draw in dozens of shards. Play one rising figure instead of a wall of sound.
+    if (note === 'gem') {
+      if (audio.currentTime - lastGem < .075) return;
+      lastGem = audio.currentTime;
+    }
     const tones = {
-      gem: 620,
+      gem: [523, 659, 784, 880][(run?.state.xp || 0) % 4],
+      claim: 392,
+      evolve: 784,
       level: 480,
       relic: 570,
       bell: 185,
@@ -140,15 +174,9 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
       localStorage.setItem(prefix + ':sound', muted ? 'off' : 'on');
     } catch {}
     if (!muted) {
-      try {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        audio ??= new AC();
-        void audio
-          .resume()
-          .then(() => sound('bell'))
-          .catch(() => {});
-      } catch {}
-    }
+      enableAudio();
+      void audio?.resume().then(() => sound('bell')).catch(() => {});
+    } else void audio?.suspend().catch(() => {});
     drawMenu();
   }
   function neutral() {
@@ -163,6 +191,11 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
     if (!dead && !document.hidden && !raf) raf = requestAnimationFrame(watch);
   }
   function sceneTo(next) {
+    if (next === 'playing') {
+      enableAudio();
+      hudState.second = -1;
+      paintedTick = -1;
+    }
     scene = next;
     index = 0;
     neutral();
@@ -239,17 +272,70 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
       const tool = el('li');
       const gear = E.BOOK[key];
       const name = state.evolved[key] ? gear.evolution : gear.name;
+      const ready = gear.kind === 'weapon' && readyToEvolve(state, key);
       tool.title = name + ' · rank ' + rank;
-      tool.append(ledgerIcon(key), el('span', '', name), el('b', '', String(rank)));
+      if (ready) tool.className = 'bw-ready';
+      tool.append(ledgerIcon(key), el('span', '', name), el('b', '', ready ? 'Ready' : String(rank)));
       tools.append(tool);
     }
     menu.append(tools);
   }
+  function lampMeter(from) {
+    const log = journal.keeper();
+    const next = lights.find(l => l.at > log.sparks);
+    const reached = lights.filter(l => l.at <= log.sparks).at(-1);
+    const newlyLit = from === 'result' && reached.at > (run.startSparks ?? log.sparks);
+    const name = newlyLit ? reached.name + ' unlocked' : 'Lanterns';
+    const n = button(name, () => {
+      menuBeforeLights = from;
+      sceneTo('lights');
+    }, { icon: 'lantern', variant: 'lamp-meter' });
+    const amount = next ? log.sparks + ' / ' + next.at : log.sparks;
+    n.append(el('span', 'bw-sparks', amount + ' sparks'));
+    if (next) {
+      const progress = el('i');
+      progress.style.width = (100 * (log.sparks - reached.at) / (next.at - reached.at)) + '%';
+      n.append(progress);
+    }
+    n.setAttribute('aria-description', amount + ' sparks' + (next ? ' · Next ' + next.name : ' · All unlocked'));
+  }
+
+  function lampRoom() {
+    const log = journal.keeper();
+    title('Lanterns', log.sparks + ' sparks · On this device', 'Equip one for Practice. Daily starts with the original lantern.');
+    const rack = actions('bw-rack');
+    for (const light of lights) {
+      const equipped = lightFor(log).id === light.id;
+      const unlocked = light.at <= log.sparks;
+      if (!unlocked) {
+        const locked = el('div', 'bw-locked');
+        const copy = el('div');
+        copy.append(el('strong', '', light.name), el('div', '', light.effect));
+        locked.append(ledgerIcon(light.icon), copy, el('b', '', light.at + ' ✦'));
+        rack.append(locked);
+        continue;
+      }
+      const pick = button(light.name, () => {
+        notice = journal.equip(light.id) ? '' : 'Could not save the lantern. Check device storage.';
+        drawMenu();
+      }, { icon: light.icon, detail: light.effect, group: rack });
+      pick.setAttribute('aria-pressed', String(equipped));
+      if (equipped) pick.append(el('b', 'bw-equipped', '✓'));
+    }
+    menu.append(el('p', 'bw-spark-guide', 'Sparks in both modes · Level +1 · Bell or evolution +2 · Boss +3 · Dawn +4'));
+    button('Back', () => { notice = ''; sceneTo(menuBeforeLights); }, { icon: 'back', variant: 'minor' });
+  }
+
   function fresh(seed, ticket) {
+    const state = E.newRun(seed);
+    const log = journal.keeper();
     return {
       v: 1,
       ticket,
-      state: E.newRun(seed),
+      state,
+      watchId: ticket?.runId || crypto.randomUUID?.() || seed + '-' + Date.now(),
+      startSparks: log.sparks,
+      practice: ticket ? null : startPractice(state, log),
       seed,
       queue: [],
       open: [],
@@ -270,6 +356,7 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
   let pendingMode = false;
   async function start(rank) {
     if (busy) return;
+    enableAudio();
     busy = true;
     notice = '';
     if (rank) {
@@ -296,7 +383,8 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
       }
       if (dead) return;
       run = fresh(seed, ticket);
-      journal.persist(run);
+      calloutEnd = 0;
+      saveFailed = !journal.persist(run);
       journal.clearStart();
       notice = '';
       sceneTo('playing');
@@ -322,21 +410,27 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
   }
   function save(force = true) {
     if (run) {
-      journal.persist(run);
+      saveFailed = !journal.persist(run);
       if (run.ticket) void journal.flush(run, force);
     }
   }
   function finished() {
     const r = E.result(run.state);
-    const b = journal.best();
-    if (E.better(r, b)) journal.bestSave(r);
+    const b = journal.best(run);
+    if (E.better(r, b)) journal.bestSave(run, r);
     save();
     sceneTo('result');
   }
   function choose(k) {
     if (!run || !run.state.cards.includes(k)) return;
     journal.pick(run, k);
-    E.select(run.state, k);
+    const s = run.state;
+    const card = upgradeDetail(s, k);
+    const evolved = k.startsWith('evolve-');
+    takeUpgrade(run, k);
+    sound(evolved ? 'evolve' : 'claim');
+    callout = card.name + (evolved ? ' · Evolved' : card.max ? ' · Rank ' + s.gear[k] : '');
+    calloutEnd = s.tick + E.HZ * 1.5;
     save();
     sceneTo(run.state.mode === 'choice' ? 'choice' : 'playing');
   }
@@ -362,14 +456,20 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
       const saved = journal.read();
       const primary = actions('bw-primary');
       if (['play', 'choice'].includes(saved?.state?.mode))
-        button('Continue watch', resume, { group: primary, icon: 'play' });
+        button('Continue watch', resume, { group: primary, icon: 'play',
+          tag: (saved.ticket ? 'Daily' : 'Practice') + ' · ' + clock(saved.state.tick) + ' · Lv ' + saved.state.level });
       if (api) button('Daily watch', () => beginNew(true), { group: primary, icon: 'bell', tag: 'Club challenge' });
-      button('Practice', () => beginNew(false), { group: primary, icon: 'compass' });
+      const equipped = lightFor(journal.keeper());
+      button('Practice', () => beginNew(false), { group: primary, icon: 'compass',
+        tag: equipped.at ? equipped.name : '' });
+      lampMeter('title');
       const links = actions('bw-links');
       if (api) button('Club board', showBoard, { group: links, icon: 'board', variant: 'minor' });
       button('Field notes', () => { menuBeforeGuide = 'title'; sceneTo('guide'); },
         { group: links, icon: 'book', variant: 'minor' });
       button('Eject cartridge', exit, { group: links, icon: 'eject', variant: 'minor' });
+    } else if (scene === 'lights') {
+      lampRoom();
     } else if (scene === 'replace') {
       title('Start a new watch?', 'Keeper’s log', 'Your saved watch will be replaced.');
       button('Continue this watch', resume, { icon: 'lantern' });
@@ -377,17 +477,33 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
       button('Back', () => sceneTo('title'), { icon: 'back', variant: 'minor' });
     } else if (scene === 'choice') {
       const state = run.state;
-      title(state.choiceType === 'relic' ? 'Open the reliquary' : 'Choose an upgrade',
-        state.choiceType === 'relic' ? 'Elite reliquary' : 'Keeper · Level ' + state.level);
+      const chest = state.choiceType === 'relic';
+      const recovering = chest && run.practice && !run.ticket && state.p.hp < state.p.max;
+      const level = state.level - state.pending;
+      title(chest ? 'Open the reliquary' : 'Choose an upgrade',
+        chest ? 'Elite reliquary' + (recovering ? ' · +1 heart' : '') : 'Keeper · Level ' + level, loadout(state));
       const cards = actions('bw-upgrades');
       for (const key of state.cards) {
-        const card = E.choice(state, key);
-        button(card.name, () => choose(key), {
+        const card = upgradeDetail(state, key);
+        const n = button(card.name, () => choose(key), {
           detail: card.text, tag: card.tag, icon: key, group: cards, variant: 'upgrade',
         });
+        const stamp = n.querySelector('.bw-stamp');
+        stamp.dataset.kind = key.startsWith('evolve-') ? 'evolution' : E.BOOK[key]?.kind || 'support';
+        if (card.max) {
+          const pips = el('span', 'bw-pips');
+          pips.setAttribute('aria-hidden', 'true');
+          for (let i = 0; i < card.max; i++) pips.append(el('i', i < card.rank ? 'on' : i === card.rank ? 'gain' : ''));
+          stamp.append(pips);
+        }
+        if (card.link) {
+          const link = el('small', 'bw-match', (card.paired ? '◆ ' : '') + card.link);
+          n.querySelector('.bw-detail').append(link);
+        }
       }
     } else if (scene === 'pause') {
-      title('Watch paused', run.ticket ? 'Daily watch' : 'Practice watch');
+      const current = lights.find(l => l.id === run.practice?.light);
+      title('Watch paused', run.ticket ? 'Daily watch' : current?.at ? current.name + ' · Practice' : 'Practice watch', nextGoal(run.state));
       statLine([['Elapsed', clock(run.state.tick)], ['Banished', run.state.kills], ['Level', run.state.level]]);
       button('Resume', () => sceneTo('playing'), { icon: 'play' });
       const links = actions('bw-links bw-pairs');
@@ -397,13 +513,16 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
       button('Save & eject', exit, { icon: 'eject', variant: 'minor' });
     } else if (scene === 'guide') {
       title('Field notes', 'Keeper’s handbook');
-      if (run && menuBeforeGuide === 'pause') kit(run.state);
+      if (run && menuBeforeGuide === 'pause') {
+        kit(run.state);
+        menu.append(el('p', 'bw-receipt', loadout(run.state)));
+      }
       const notes = el('dl', 'bw-notes');
       for (const [symbol, label, description] of [
         ['compass', 'Keep moving', 'Steer with the stick, arrow keys or WASD. Your weapons fire on their own. Hold out until 10:00.'],
-        ['glass', 'Gather bellglass', 'Pick up the glass spirits leave behind to gain levels and choose upgrades.'],
+        ['glass', 'Gather bellglass', 'Follow the mint shards to level up. Carry up to 3 weapons and 2 charms.'],
         ['bell', 'Ring the posts', 'Cross a lit bellpost to stun spirits in its lane and draw in loose glass.'],
-        ['chime', 'Evolve a weapon', 'Carry its matching charm and reach weapon rank 4. Then open an elite’s reliquary.'],
+        ['chime', 'Evolve a weapon', 'Pair a rank 4 weapon with its charm. Open an elite’s chest to evolve it.'],
       ]) {
         const entry = el('div');
         const term = el('dt', '', label);
@@ -412,6 +531,9 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
         notes.append(entry);
       }
       menu.append(notes);
+      if (menuBeforeGuide === 'title' || run?.practice) {
+        menu.append(el('p', 'bw-receipt', 'Practice · Moving draws glass from farther away after 7s without a pickup. Chests restore one heart.'));
+      }
       const links = actions('bw-links bw-pairs');
       settings(links);
       button('Back', () => sceneTo(menuBeforeGuide), { group: links, icon: 'back', variant: 'minor' });
@@ -421,12 +543,17 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
       statLine([['Survived', clock(r.ticks)], ['Banished', r.kills], ['Level', r.level]]);
       if (r.boss) menu.append(el('p', 'bw-distinction', 'Bellbreaker'));
       kit(run.state);
+      menu.append(el('p', 'bw-earnings', '+' + earnedSparks(run.state) + ' sparks · ' + run.state.postUsed.filter(Boolean).length + '/3 bells'));
+      const report = el('div', 'bw-report');
+      report.append(...menu.children);
+      menu.append(report);
+      lampMeter('result');
       if (run.ticket) {
         const sync = el('p', 'bw-receipt', run.rankStatus);
         sync.setAttribute('role', 'status');
         menu.append(sync);
       } else {
-        const best = journal.best();
+        const best = journal.best(run);
         if (best) menu.append(el('p', 'bw-receipt', 'Personal best · ' + clock(best.ticks) + ' · ' + best.kills + ' banished'));
       }
       button('Play again', () => beginNew(Boolean(run.ticket)), { icon: 'play' });
@@ -454,8 +581,8 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
       button('Refresh', showBoard, { group: links, icon: 'retry', variant: 'minor' });
       button('Back', () => { notice = ''; sceneTo('title'); }, { group: links, icon: 'back', variant: 'minor' });
     }
-    if (notice) {
-      const msg = el('p', 'bw-notice', notice);
+    if (notice || saveFailed) {
+      const msg = el('p', 'bw-notice', notice || 'Could not save on this device. Check storage before leaving.');
       msg.setAttribute('role', 'status');
       menu.append(msg);
     }
@@ -502,6 +629,7 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
     else if (scene === 'pause') sceneTo('playing');
     else if (scene === 'title') exit();
     else if (scene === 'guide') sceneTo(menuBeforeGuide);
+    else if (scene === 'lights') { notice = ''; sceneTo(menuBeforeLights); }
     else if (scene === 'choice') {
       /* An upgrade must be chosen before play resumes. */
     } else {
@@ -575,6 +703,17 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
   }
   function updateHud(s) {
     if (hudState.hp !== s.p.hp || hudState.max !== s.p.max || hudState.guard !== s.p.guard) {
+      hearts.replaceChildren();
+      for (let i = 0; i < s.p.max; i++) {
+        const heart = ledgerIcon('heart');
+        if (i >= s.p.hp) heart.classList.add('bw-empty-heart');
+        hearts.append(heart);
+      }
+      if (s.p.guard) {
+        const shield = ledgerIcon('halo');
+        shield.classList.add('bw-guard');
+        hearts.append(shield);
+      }
       health.value.textContent = s.p.hp + '/' + s.p.max + (s.p.guard ? ' ◆' : '');
       health.group.setAttribute('aria-label', 'Health ' + s.p.hp + ' of ' + s.p.max + (s.p.guard ? ', shielded' : ''));
       health.group.dataset.critical = String(s.p.hp <= 2);
@@ -585,24 +724,48 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
       hudState.level = s.level;
     }
     if (hudState.xp !== s.xp || hudState.needed !== s.needed) {
+      xp.textContent = s.xp + '/' + s.needed;
       fill.style.transform = 'scaleX(' + Math.min(1, s.xp / s.needed) + ')';
       track.setAttribute('aria-valuenow', String(s.xp));
       track.setAttribute('aria-valuemax', String(s.needed));
       hudState.xp = s.xp;
       hudState.needed = s.needed;
     }
-    const second = Math.floor(s.tick / 60);
-    const postMask = Number(s.postUsed[0]) | (Number(s.postUsed[1]) << 1) | (Number(s.postUsed[2]) << 2);
-    if (hudState.second !== second || hudState.postMask !== postMask) {
-      elapsed.value.textContent = clock(s.tick);
-      const active = E.POSTS.find((post, i) => !s.postUsed[i] && second >= post.at - 5 && second < post.at + 7);
-      const message = active ? (second < active.at ? 'Bell stirring · ' : 'Bell armed · ') + active.name
-        : second >= 510 && second < 518 ? 'The Bell Eater is here'
-        : second < 5 ? 'Move to collect bellglass' : '';
-      if (hint.textContent !== message) hint.textContent = message;
-      hudState.second = second;
-      hudState.postMask = postMask;
+    const second = Math.floor(s.tick / E.HZ);
+    const boss = second >= 510 && !s.bossDead && s.foes.find(f => f.kind === 'boss');
+    if (hudState.boss !== boss?.hp) {
+      target.hidden = !boss;
+      if (boss) {
+        target.setAttribute('aria-valuemax', String(boss.max));
+        target.setAttribute('aria-valuenow', String(boss.hp));
+        targetBar.style.setProperty('--health', String(boss.hp / boss.max));
+      }
+      hudState.boss = boss?.hp;
     }
+    const postMask = Number(s.postUsed[0]) | (Number(s.postUsed[1]) << 1) | (Number(s.postUsed[2]) << 2);
+    if (hudState.second === second && hudState.postMask === postMask &&
+        hudState.relics === s.relics.length && hudState.bossDead === s.bossDead) return;
+    elapsed.value.textContent = clock(s.tick);
+    if (hudState.second >= 0) {
+      const rung = E.POSTS.find((_, i) => s.postUsed[i] && !(hudState.postMask & (1 << i)));
+      const drop = s.relics.length > hudState.relics;
+      if ((s.bossDead && !hudState.bossDead) || rung || drop) {
+        callout = s.bossDead && !hudState.bossDead ? 'Bell Eater banished'
+          : rung ? rung.name + ' · Bell rung' : 'Reliquary dropped';
+        calloutEnd = s.tick + E.HZ * 3;
+      }
+    }
+    const post = E.POSTS.find((p, i) => !s.postUsed[i] && second >= p.at - 5 && second < p.at + 6);
+    const message = s.tick < calloutEnd ? callout
+      : post ? (second < post.at ? 'Soon · ' : 'Ring ') + post.name
+      : second >= 510 && second < 514 && boss ? 'Dodge the red lanes'
+      : second < 4 ? 'Steer · Wicklight fires for you'
+      : second < 9 && s.level === 1 ? 'Collect green glass to level up'
+      : second < 14 && s.level === 1 ? 'Survive until 10:00'
+      : second >= 594 ? 'Dawn in ' + (600 - second) + 's'
+      : s.p.lureUntil > s.tick ? 'Double reach · ' + Math.ceil((s.p.lureUntil - s.tick) / E.HZ) + 's' : '';
+    if (hint.textContent !== message) hint.textContent = message;
+    Object.assign(hudState, { second, postMask, relics: s.relics.length, bossDead: s.bossDead });
   }
   function watch(t) {
     raf = 0;
@@ -621,7 +784,7 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
         }
         const v = s.tick % 2 === 0 ? E.packed(x || y ? x : stick[0], x || y ? y : stick[1]) : s.input;
         journal.move(run, v[0], v[1]);
-        E.step(s, v);
+        advanceWatch(run, v);
         if (s.sound.length) {
           for (const n of new Set(s.sound)) sound(n);
           s.sound = [];
@@ -632,10 +795,11 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
           sceneTo('choice');
         } else if (s.mode !== 'play') {
           finished();
-        } else if (s.tick % 360 === 0) journal.persist(run);
+        } else if (s.tick % 360 === 0) saveFailed = !journal.persist(run);
       }
     }
-    if (run && (scene === 'playing' || scene === 'pause' || scene === 'choice' || scene === 'result' || (scene === 'guide' && menuBeforeGuide === 'pause'))) {
+    if (run && (scene === 'playing' || scene === 'pause' || scene === 'choice' || scene === 'result' || (scene === 'guide' && menuBeforeGuide === 'pause') ||
+      (scene === 'lights' && menuBeforeLights === 'result'))) {
       let redraw = painted !== 'arena';
       if (viewportDirty || redraw) {
         const view = fitBellwakeCamera(world.clientWidth, world.clientHeight);
@@ -650,7 +814,7 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
       }
       const state = run.state;
       if (redraw || paintedState !== state || paintedTick !== state.tick) {
-        art.arena(ctx, state, reduced);
+        art.arena(ctx, state, reduced, run.lastGlassTick);
         painted = 'arena';
         paintedState = state;
         paintedTick = state.tick;

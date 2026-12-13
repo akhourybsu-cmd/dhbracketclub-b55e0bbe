@@ -582,10 +582,13 @@ export const BellwakeEngine = (() => {
     }
     return true;
   }
-  function pickups(s) {
+  // Practice can supply a local pacing policy. Ranked replay never takes
+  // this argument and never reads a policy from a checkpoint or command.
+  function pickups(s, practice, moved) {
+    const radius = s.tick < s.p.lureUntil ? 38 : moved && practice ? practice.movingReach : 19;
     for (const g of s.gems) {
       const d = Math.hypot(s.p.x - g.x, s.p.y - g.y);
-      if (d < (s.tick < s.p.lureUntil ? 38 : 19)) g.magnet = true;
+      if (d < radius) g.magnet = true;
       if (!g.magnet) continue;
       const step = g.swept ? 3.8 : 1.9;
       if (d <= step + 4) {
@@ -601,7 +604,8 @@ export const BellwakeEngine = (() => {
     while (s.xp >= s.needed) {
       s.xp -= s.needed;
       s.level++;
-      s.needed = 6 + 2 * (s.level - 1) + Math.floor((s.level - 1) ** 1.45);
+      const cost = 6 + 2 * (s.level - 1) + Math.floor((s.level - 1) ** 1.45);
+      s.needed = practice ? practice.cost(s.level, cost) : cost;
       s.pending++;
     }
     if (s.pending) {
@@ -615,7 +619,7 @@ export const BellwakeEngine = (() => {
       draft(s, true);
     }
   }
-  function step(s, input) {
+  function step(s, input, practice) {
     if (s.mode !== 'play') return;
     if (s.tick % 2 === 0) s.input = input ? input.slice() : [0, 0];
     s.tick++;
@@ -636,7 +640,8 @@ export const BellwakeEngine = (() => {
     schedule(s);
     for (let i = 0; i < POSTS.length; i++)
       if (!s.postUsed[i] && s.tick >= POSTS[i].at * HZ && dist2(s.p, POSTS[i]) < 15 ** 2) ring(s, i);
-    weapons(s, Math.hypot(s.p.x - beforeX, s.p.y - beforeY) > 0.05);
+    const moved = Math.hypot(s.p.x - beforeX, s.p.y - beforeY) > 0.05;
+    weapons(s, moved);
     enemies(s);
     s.foes = s.foes.filter((a) => a.hp > 0);
     s.fx = s.fx.filter((f) => f.end > s.tick);
@@ -652,7 +657,7 @@ export const BellwakeEngine = (() => {
       s.sound.push('dawn');
       return;
     }
-    pickups(s);
+    pickups(s, practice, moved);
   }
   function choice(s, k) {
     if (k.startsWith('evolve-')) {
