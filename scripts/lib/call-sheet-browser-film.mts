@@ -208,7 +208,10 @@ export async function checkBroadcast(
   // The coach can manage the weekly plan without launching a local game.
   await page.getByRole("button", { name: "Coach desk", exact: true }).first().click();
   await page.getByRole("button", { name: "Training", exact: true }).click();
-  await expect(page.getByRole("group", { name: "Practice periods" }).getByRole("button")).toHaveCount(6);
+  const periods = page.getByRole("group", { name: "Practice periods", exact: true });
+  await expect(periods.getByRole("button", { name: /period [1-6] of [1-6]$/ })).toHaveCount(6);
+  const allocation = page.getByRole("group", { name: "Allocate practice periods", exact: true });
+  await expect(allocation.getByRole("button")).toHaveCount(4);
   await expect(page.getByText(/Private exhibition|Private practice/)).toHaveCount(0);
   await expect(page.getByLabel(/Replay seed|Practice seed/)).toHaveCount(0);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));

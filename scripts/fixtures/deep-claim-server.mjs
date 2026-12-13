@@ -34,8 +34,10 @@ export function createDeepClaimMiddleware(token) {
         const fields = ['chat_messages','polls','events','drafts','mentions','lockbox','portfolio_wars','pickem','rankings','posts','lore','celebrations','narrative','brackets','nexus','runedelve','deep_claim','system'];
         try {
           if (input.method === 'select') {
-            if (input.column !== 'user_id' || !input.columns.split(',').every(field => fields.includes(field))) throw new Error('Unexpected preference read');
-            const result = await state.database.actorQuery(input.user, `select ${input.columns} from public.notification_preferences where user_id=$1`, [input.value]);
+            // The shared hook reads '*' to support different installed schema versions.
+            const columns = input.columns === '*' ? fields.join(',') : input.columns;
+            if (input.column !== 'user_id' || !columns.split(',').every(field => fields.includes(field))) throw new Error('Unexpected preference read');
+            const result = await state.database.actorQuery(input.user, `select ${columns} from public.notification_preferences where user_id=$1`, [input.value]);
             return reply(response, { data: result.rows[0] ?? null, error: null });
           }
           if (input.method === 'upsert') {
