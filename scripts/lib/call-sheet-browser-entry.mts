@@ -345,6 +345,7 @@ export async function coachFirstSeason(
     if (i === 0) await expect(action(page, "Reopen")).toBeFocused();
   }
 
+  await office.bringToFront();
   await office.getByRole("button", { name: "Game menu", exact: true }).click();
   await office.getByRole("dialog").getByRole("button", { name: "Replay opening" }).click();
   await expect(skip).toBeVisible();
@@ -353,7 +354,11 @@ export async function coachFirstSeason(
   await office.getByRole("dialog").getByRole("button", { name: "First-season guide" }).click();
   const guide = office.getByRole("dialog", { name: "First-season guide" });
   await expect(guide.getByRole("list", { name: "How a season works" })).toBeVisible();
-  await office.keyboard.press("Escape");
+  // WebKit can paint the list before the dialog has taken keyboard focus.
+  const firstStop = guide.getByRole("button", { name: "Open roster", exact: true });
+  await expect(firstStop).toBeFocused();
+  await firstStop.press("Escape");
+  await expect(guide).toHaveCount(0);
   await expect(office.getByRole("button", { name: "Game menu", exact: true })).toBeFocused();
   await office.getByRole("link", { name: "Return to DH Games" }).click();
   await expect(office.getByRole("heading", { name: "DH Games" })).toBeVisible();
