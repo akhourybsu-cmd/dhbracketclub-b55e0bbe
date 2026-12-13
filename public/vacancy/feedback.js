@@ -71,7 +71,7 @@
   function choice(action, id) {
     const sounds = {
       nav:id==='journal'?'page':'tap', home:'map', 'map-layer':'map', place:'map',
-      'raids':'open','hub-place':'open', mission:'open', ledger:'open', guide:'page', report:'page',
+      'patch':'radio','line':'radio','album':'page','requests':'open','request-board':'tap','postcard':'page','raids':'open','hub-place':'open', mission:'open', ledger:'open', guide:'page', report:'page',
       character:'open', 'my-character':'open', clock:'tick', role:'select',
       create:'open', 'create-for':'open', successor:'open', switch:'checkin',
       'board-tier':'tap', tier:'tap', replay:'page'

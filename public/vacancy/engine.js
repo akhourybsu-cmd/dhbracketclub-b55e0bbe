@@ -3,6 +3,7 @@
   if(root)root.ColonyEngine=api;
 })(typeof globalThis==='object'?globalThis:this,function(){
 'use strict';
+const Line=globalThis.VacancyLine, Requests=globalThis.VacancyRequests;
 const L=globalThis.VacancyLoot, P=globalThis.VacancyPace, Shop=globalThis.VacancyShop;
 const W=globalThis.VacancyWorld, R=globalThis.VacancyRaids, calendar=globalThis.ColonyCalendar;
 const STATS=['Charisma','Intelligence','Strength','Dexterity','Composure'];
@@ -47,6 +48,7 @@ MISSIONS.push({...MISSIONS.find(m=>m.id==='pump'),id:'spillway',name:'Descend th
   description:'The filter is running. Beyond the intake, six-hour tides uncover a different section of the old service tunnel.',
   reward:'Recover 6–9 shared supplies and earn up to 4 practice. An exceptional return brings a storm lantern.',
   difficulty:9,window:90});
+MISSIONS.push(...Line.missions);
 const mission=id=>MISSIONS.find(m=>m.id===id);
 const bg=id=>BACKGROUNDS.find(b=>b.id===id);
 const copy=v=>JSON.parse(JSON.stringify(v));
@@ -59,11 +61,12 @@ function clock(t,s){
   const h=Math.floor(t/60)%24;
   return 'Day '+day(t)+' · '+(h%12||12)+':'+String(Math.floor(t)%60).padStart(2,'0')+(h<12?' AM':' PM');
 }
+const initialize=s=>Requests.init(Line.init(L.init(W.init(s))));
 function create(opts={}){
   const now=Number.isFinite(opts.now)?opts.now:Date.now();
-  return L.init(W.init({version:2,minute:540,syncedAt:now,rng:(Number.isFinite(opts.seed)?opts.seed:now)>>>0,seq:0,survivors:[],runs:{},reports:[],
+  return initialize({version:2,minute:540,syncedAt:now,rng:(Number.isFinite(opts.seed)?opts.seed:now)>>>0,seq:0,survivors:[],runs:{},reports:[],
     colony:{supplies:7,shelter:4,upkeep:4,battery:false,batteryDryAt:0,van:false,garden:0,awareness:0,filter:false,trust:0,wellFedUntil:0,pantryDay:0,cookSupplyDay:0,shortageStreak:0,lastUpkeep:null}
-  }));
+  });
 }
 const person=(s,id)=>s.survivors.find(p=>p.id===id);
 const getRole=(m,id)=>m.roles.find(r=>r.id===id);
@@ -202,12 +205,13 @@ function checkPlan(s,m,rows,name){
       (c.role==='route'&&items.includes('Survey compass'))||(c.role==='brace'&&name==='Objective'&&items.includes('Folding rule'))||
       (c.role==='talk'&&items.includes('Hand radio'))||(name==='Return'&&(items.includes('Storm lantern')||items.includes('Pocket lamp')));
   });
-  const points=crew.reduce((n,c)=>n+L.power(c.p,c.stat),0)+Number(bonus);
+  const line=m.line?Line.modifiers(s,m,crew):null;
+  const points=crew.reduce((n,c)=>n+L.power(c.p,c.stat),0)+Number(bonus)+(line?.points||0);
   const pressure=(m.tier>1&&s.colony.awareness>=R.threshold&&m.id!=='ferry')?1:0;
   const goodwill=m.id==='ferry'&&s.colony.trust>=3?1:0;
-  const target=(name==='Return'?7:m.difficulty+P.plan(s,m).challenge)+pressure-goodwill;
+  const target=(name==='Return'?7:m.difficulty+P.plan(s,m).challenge)+pressure-goodwill+(line?.target||0);
   return {name,points,target,odds:Math.min(6,Math.max(0,8+points-target))/6,
-    explanation:crew.map(c=>L.describe(c.p,c.stat)).concat(bonus?['gear or support +1']:[]).join(' + ')||'No crew'};
+    explanation:crew.map(c=>L.describe(c.p,c.stat)).concat(bonus?['gear or support +1']:[],line?.notes||[]).join(' + ')||'No crew'};
 }
 function forecast(s,mid,id,roleId){
   const m=mission(mid);if(!m)return {summary:'Unknown assignment',details:'',checks:[]};
@@ -320,6 +324,10 @@ function finishRun(s,r){
   if(m.supplyCost)tokens.push('Departure · −'+m.supplyCost+' '+(m.supplyCost===1?'supply':'supplies'));
   let result,returnFailed=false;
   if(m.tier===1)result=finishCamp(s,r,m,tokens);
+  else if(m.line){
+    result=Line.resolve(s,r,m,roll(s,r.plans[0]),tokens);
+    for(const row of r.crew)practice(s,person(s,row.playerId),getRole(m,row.role).stat,result.outcome==='Failure'?1:m.energy,tokens);
+  }
   else if(m.faction){
     result=W.resolve(s,r,m,roll(s,r.plans[0]),tokens);
     for(const row of r.crew)practice(s,person(s,row.playerId),getRole(m,row.role).stat,result.outcome==='Failure'?1:2,tokens);
@@ -382,6 +390,7 @@ function finishRun(s,r){
     c.town.favors++;tokens.push('+1 favor');
   }
   W.finish(s,r,m,result,tokens);
+  Requests.credit(s,r,m,result,tokens);
   const finds=L.finish(s,r,m,result,returnFailed,tokens);
   record(s,m.id,m.name,result.outcome,result.story,tokens,result.why,team.concat(r.assistants.map(id=>person(s,id).name+' (camp assist)')));
   if(finds.length)s.reports[0].finds=finds;
@@ -445,7 +454,7 @@ function progress(s,target){
 }
 function sync(input,now=Date.now()){
   if(!Number.isFinite(now))throw Error('Invalid clock.');
-  const s=L.init(W.init(copy(input))),steps=Math.max(0,Math.floor((now-s.syncedAt)/60000));
+  const s=initialize(copy(input)),steps=Math.max(0,Math.floor((now-s.syncedAt)/60000));
   s.colony.town.favors??=0;
   resolveEvents(s);
   if(steps){s.syncedAt+=steps*60000;progress(s,s.minute+steps);}
@@ -459,6 +468,7 @@ function apply(input,a,now=Date.now()){
   if(!a||typeof a!=='object')throw Error('Unknown action.');
   switch(a.type){
     case 'createSurvivor':addPerson(s,a);break;
+    case 'patch':globalThis.VacancyPatch.submit(s,person(s,a.playerId),a.target);break;
     case 'item':L.use(s,person(s,a.playerId),a.target,record);break;
     case 'raid':R.act(s,a,availableSupplies(s),record);break;
     case 'hub':W.act(s,a,availableSupplies(s),record);break;

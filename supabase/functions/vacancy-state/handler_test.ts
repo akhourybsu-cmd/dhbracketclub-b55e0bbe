@@ -5,6 +5,10 @@ import '../_shared/vacancy-pace.js';
 import '../_shared/vacancy-loot.js';
 import '../_shared/vacancy-shop.js';
 import '../_shared/vacancy-raids.js';
+import '../_shared/vacancy-calls.js';
+import '../_shared/vacancy-line.js';
+import '../_shared/vacancy-requests.js';
+import '../_shared/vacancy-patch.js';
 import '../_shared/vacancy-engine.js';
 import { handleVacancy, type VacancyServices } from './handler.ts';
 
@@ -91,6 +95,7 @@ Deno.test('raid requests preserve the authenticated pledge and repair uses the s
   check(preflight.status, 204);
   check(preflight.headers.get('X-Vacancy-Raids'), '1');
   check(preflight.headers.get('X-Vacancy-Progression'), '1');
+  check(preflight.headers.get('X-Vacancy-Night-Line'), '1');
   const repair = { type: 'hub', verb: 'repair' };
   check((await f.send({ ...repair, target: 'depot/shared', playerId: clubId })).status, 403);
   check((await f.send({ ...repair, target: 'depot/shared', amount: -1 })).status, 400);
@@ -412,4 +417,156 @@ Deno.test('loading an old survivor preserves unspent levels, balances and the co
   }
   check(typeof current()?.lootSeed, 'number');
   check(revision(), version + 1);
+});
+
+Deno.test('returning members initialize shared calls and motel requests once without changing their survivors', async () => {
+  const { send, second, current, revision } = await sharedFixture();
+  const saved = current();
+  if (!saved) throw Error('Missing persisted state');
+  saved.syncedAt = Date.now();
+  const colony = saved.colony as Record<string, unknown>;
+  delete colony.line;
+  delete colony.requests;
+  const version = revision();
+  const views = await Promise.all([send(playerId), send(second), send(playerId)]);
+  check(revision(), version + 1);
+  const persisted = current()?.colony as Record<string, unknown>;
+  for (const key of ['line', 'requests']) {
+    check(!!persisted[key], true);
+    for (const view of views) {
+      check(JSON.stringify(view.colony[key]), JSON.stringify(persisted[key]));
+      check(JSON.stringify(view.survivors), JSON.stringify(saved.survivors));
+    }
+  }
+});
+
+type SharedState = NonNullable<Awaited<ReturnType<VacancyServices['snapshot']>>['state']>;
+type LineJob = { id: string; line: string; difficulty: number; stage: number; channel: number };
+const { ColonyEngine, VacancyWorld } = globalThis as unknown as {
+  ColonyEngine: { MISSIONS: LineJob[] };
+  VacancyWorld: { visible(state: SharedState, job: LineJob): boolean };
+};
+function lineJobs(state: SharedState) {
+  return ColonyEngine.MISSIONS.filter(m => m.line && VacancyWorld.visible(state, m));
+}
+
+Deno.test('Night Line serializes opposing choices, retries and offline resolution across club members', async () => {
+  const { send, request, second, current, revision } = await sharedFixture();
+  const saved = current();
+  if (!saved) throw Error('Missing persisted state');
+  saved.syncedAt = Date.now();
+  saved.rng = 1550; // Two sixes, so the crew can see and settle a branch with starter skills.
+  const opening = lineJobs(saved).sort((a, b) => a.difficulty - b.difficulty)[0];
+  const sameCall = (m: LineJob) => m.line === opening.line;
+  const routes = ColonyEngine.MISSIONS.filter(m => sameCall(m) && m.stage);
+  const choices = routes.map(m => m.id);
+  check(choices.length, 2);
+  const join = (missionId: string) => ({ type: 'join', missionId });
+  const start = revision();
+  for (const id of choices) check((await request(second, join(id))).status, 409);
+  check(revision(), start);
+  const response = await request(playerId, join(opening.id), requestId);
+  check(response.status, 200);
+  check(response.headers.get('X-Vacancy-Night-Line'), '1');
+  check((await request(playerId, join(opening.id), requestId)).status, 200);
+  check(revision(), start + 1);
+
+  async function returnOffline(id: string) {
+    const active = current();
+    if (!active) throw Error('Missing persisted state');
+    const runs = active.runs as Record<string, { endsAt: number }>;
+    active.syncedAt -= (runs[id].endsAt - active.minute) * 60000;
+    const before = revision();
+    const views = await Promise.all([send(second), send(playerId)]);
+    check(revision(), before + 1);
+    for (const view of views) {
+      check(view.runs[id], undefined);
+      check(view.reports.filter((r: { missionId: string }) => r.missionId === id).length, 1);
+    }
+    check(JSON.stringify(views[0].colony), JSON.stringify(views[1].colony));
+    return views[0];
+  }
+
+  const first = await returnOffline(opening.id);
+  check(lineJobs(first).filter(sameCall).map(m => m.id).join(), choices.join());
+  check((await request(second, join(opening.id))).status, 409);
+  const members = [playerId, second];
+  const ids = [crypto.randomUUID(), crypto.randomUUID()];
+  const before = revision();
+  const attempts = await Promise.all(members.map((p, i) => request(p, join(choices[i]), ids[i])));
+  check(attempts.map(r => r.status).sort().join(), '200,409');
+  check(revision(), before + 1);
+  const accepted = attempts.findIndex(r => r.ok);
+  const selected = choices[accepted];
+  const committed = await send(second);
+  check(committed.runs[choices[1 - accepted]], undefined);
+  check(committed.runs[selected].crew[0].playerId, members[accepted]);
+  const end = await returnOffline(selected);
+  check(lineJobs(end).some(sameCall), false);
+  const { album, channels } = end.colony.line;
+  check(channels[opening.channel].cleared, 1);
+  check(album[opening.line].ends[routes[accepted].stage - 1], 1);
+  check(album[opening.line].ends[routes[1 - accepted].stage - 1], 0);
+  const replay = await request(members[accepted], join(selected), ids[accepted]);
+  check(replay.status, 200);
+  check((await request(members[1 - accepted], join(choices[1 - accepted]))).status, 409);
+  check(revision(), before + 2);
+  check(JSON.stringify((await replay.json()).state), JSON.stringify(end));
+});
+
+Deno.test('switchboard only accepts canonical board serials and quarter-turn layouts from the owner', async () => {
+  const f = fixture();
+  const patch = { type: 'patch', target: '0/132203112' };
+  check((await f.send({ ...patch, playerId: clubId })).status, 403);
+  for (const invalid of [
+    { type: 'patch' }, { ...patch, type: 'patch ' }, { ...patch, solved: 5 },
+    { ...patch, paid: 0 }, { ...patch, reward: 99 }, { ...patch, target: [patch.target] },
+    ...['', '0/', '/132203112', '-1/132203112', '01/132203112', '00/132203112', '0.1/132203112',
+      '1000000000/132203112', '0/432203112', '0/132203112/', '0/132203112 ', '0/132203112\n',
+      ...[8, 10, 15, 17, 24, 26].map(n => '0/' + '2'.repeat(n)),
+    ].map(target => ({ ...patch, target })),
+  ]) check((await f.send(invalid)).status, 400);
+  check(f.current().revision, 0);
+  for (const target of [patch.target, '1/' + '1'.repeat(16), '999999999/' + '3'.repeat(25)]) {
+    const valid = fixture();
+    check((await valid.send({ type: 'patch', target })).status, 200);
+    check(valid.current().priorAction?.playerId, playerId);
+    check(valid.current().priorAction?.target, target);
+  }
+});
+
+Deno.test('switchboard checks the current puzzle and awards one personal payout across races and retries', async () => {
+  const { request, send, second, current, revision } = await sharedFixture();
+  const saved = current();
+  if (!saved) throw Error('Missing persisted state');
+  saved.syncedAt = Date.now();
+  const before = revision();
+  const patch = { type: 'patch', target: '0/132203112' };
+  for (const target of ['0/000000000', '0/' + '1'.repeat(16), '1/132203112']) {
+    check((await request(playerId, { type: 'patch', target })).status, 409);
+  }
+  check(revision(), before);
+  const ids = [requestId, crypto.randomUUID()];
+  const attempts = await Promise.all(ids.map(id => request(playerId, patch, id)));
+  check(attempts.map(r => r.status).sort().join(), '200,409');
+  const accepted = ids[attempts.findIndex(r => r.ok)];
+  check((await request(playerId, patch, accepted)).status, 200);
+  check((await request(playerId, patch)).status, 409);
+  check((await request(playerId, { ...patch, target: '1/132203112' }, accepted)).status, 409);
+  check(revision(), before + 1);
+  const reload = await send(second);
+  const owner = reload.survivors.find((p: Survivor) => p.id === playerId);
+  const neighbor = reload.survivors.find((p: Survivor) => p.id === second);
+  check(owner.patch.solved, 1);
+  check(owner.salvage, 1);
+  check(neighbor.patch, undefined);
+  check(neighbor.salvage, 0);
+  // Receipts are scoped to the signed-in player, even for the same first board.
+  check((await request(second, patch, accepted)).status, 200);
+  const results = await send(playerId);
+  for (const p of results.survivors) {
+    check(p.patch.solved, 1);
+    check(p.salvage, 1);
+  }
+  check(revision(), before + 2);
 });

@@ -7,6 +7,10 @@ import '../public/vacancy/pace.js';
 import '../public/vacancy/loot.js';
 import '../public/vacancy/shop.js';
 import '../public/vacancy/raids.js';
+import '../public/vacancy/calls.js';
+import '../public/vacancy/line.js';
+import '../public/vacancy/requests.js';
+import '../public/vacancy/patch.js';
 import '../public/vacancy/engine.js';
 
 const { ColonyEngine:E, VacancyWorld:W, VacancyRaids:R }=globalThis;

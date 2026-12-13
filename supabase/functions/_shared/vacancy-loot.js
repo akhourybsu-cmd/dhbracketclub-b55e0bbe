@@ -118,5 +118,5 @@
     const credit=Math.floor(points)+Number(sub<part*4);
     return {roll,credit,total:roll+credit,rounding:part?' (quarter roll → '+credit+')':''};
   }
-  globalThis.VacancyLoot={healthCap,skillCap,items,init,canGive,give,useReason,use,find,outside,weak,power,describe,finish,checkedRoll};
+  globalThis.VacancyLoot={healthCap,skillCap,items,init,canGive,give,scrap,useReason,use,find,outside,weak,power,describe,finish,checkedRoll};
 })();

@@ -7,6 +7,10 @@ import '../supabase/functions/_shared/vacancy-shop.js';
 import '../supabase/functions/_shared/vacancy-raids.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import '../supabase/functions/_shared/vacancy-calls.js';
+import '../supabase/functions/_shared/vacancy-line.js';
+import '../supabase/functions/_shared/vacancy-requests.js';
+import '../supabase/functions/_shared/vacancy-patch.js';
 import '../supabase/functions/_shared/vacancy-engine.js';
 
 const E = globalThis.ColonyEngine;

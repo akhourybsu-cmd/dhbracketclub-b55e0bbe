@@ -20,7 +20,7 @@
 
     const {town,van,displaced}=s.colony;
     const camp=m.tier===1;
-    const station=stations[m.id]??(m.faction?'news':m.delivery?'trade':'depot');
+    const station=stations[m.id]??(m.faction||m.line?'news':m.delivery?'trade':'depot');
     const work=camp?Math.max(1,Math.floor(m.duration/4)):m.duration;
     const upgrades=displaced?0:W.facilities.reduce((n,b)=>n+W.level(s,b.id)-1,0);
     const local=W.open(s,station)?W.level(s,station)-1:0;

@@ -28,7 +28,8 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression',
+  'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression, X-Vacancy-Night-Line',
+  'X-Vacancy-Night-Line': '1',
   'X-Vacancy-Progression': '1',
   'X-Vacancy-Raids': '1',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
@@ -54,6 +55,7 @@ const skills = ['Charisma', 'Intelligence', 'Strength', 'Dexterity', 'Composure'
 const consumables = ['mint', 'coffee', 'meal', 'tonic', 'bandage', 'map', 'padding'];
 const usable = [...consumables, 'winch', 'bell'];
 const stock = [...consumables, 'lantern'];
+const patchTarget = /^(?:0|[1-9][0-9]{0,8})\/(?:[0-3]{9}|[0-3]{16}|[0-3]{25})$/;
 function exactField(value: Record<string, unknown>, key: string, length: number, choices?: string[]): string {
   const text = field(value, key, length);
   if (text !== value[key] || /\p{Cc}/u.test(text) || (choices && !choices.includes(text))) {
@@ -95,6 +97,14 @@ function ownedAction(value: unknown, playerId: string): Action {
       return { type, playerId, missionId: field(value, 'missionId', 80) };
     case 'raid':
       return raidAction(value, playerId);
+    case 'patch': {
+      if (value.type !== type || Object.keys(value).some(key => !['type', 'playerId', 'target'].includes(key))) {
+        return inputError('Invalid switchboard submission.');
+      }
+      const target = exactField(value, 'target', 35);
+      if (!patchTarget.test(target)) return inputError('Invalid switchboard layout.');
+      return { type, playerId, target };
+    }
     case 'hub': {
       const verb = field(value, 'verb', 20);
       if (verb === 'buy') {

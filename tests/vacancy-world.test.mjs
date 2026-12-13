@@ -8,6 +8,10 @@ import '../public/vacancy/pace.js';
 import '../public/vacancy/loot.js';
 import '../public/vacancy/shop.js';
 import '../public/vacancy/raids.js';
+import '../public/vacancy/calls.js';
+import '../public/vacancy/line.js';
+import '../public/vacancy/requests.js';
+import '../public/vacancy/patch.js';
 import '../public/vacancy/engine.js';
 
 const { ColonyEngine:E, ColonyCalendar:C, VacancyWorld:W, VacancyCounty:county }=globalThis;
@@ -26,7 +30,7 @@ const go=(s,id,n=1)=>{
   return tick(s,s.runs[id].endsAt-s.minute);
 };
 test('the browser and host ship identical calendar, county, world and expedition rules',()=>{
-  for(const f of ['calendar','county','world','pace','loot','shop','raids','engine']){
+  for(const f of ['calendar','county','world','pace','loot','shop','raids','calls','line','requests','patch','engine']){
     assert.deepEqual(fs.readFileSync('public/vacancy/'+f+'.js'),fs.readFileSync('supabase/functions/_shared/vacancy-'+f+'.js'));
   }
 });

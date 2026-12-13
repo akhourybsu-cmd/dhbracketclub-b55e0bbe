@@ -170,6 +170,7 @@
     reward:'Supplies and one full water delivery to the tanks.'});
   function visible(s,m){
     if(s.runs[m.id])return true;
+    if(m.line)return globalThis.VacancyLine.visible(s,m);
     if(m.faction)return activeLead(s,m.id);
     if(m.signature)return level(s,m.signature)===4&&!s.colony.town.found[m.signature]&&!s.colony.town.pending[m.signature];
     if(m.delivery)return s.colony.town.short.includes(m.delivery);
@@ -294,7 +295,7 @@
     for(const row of r.crew){
       const p=s.survivors.find(v=>v.id===row.playerId);
       if(result.outcome!=='Failure'){
-        const grant=Math.min(99-p.salvage,m.tier);
+        const grant=Math.min(99-p.salvage,m.line?m.energy:m.tier);
         if(grant>0){p.salvage+=grant;tokens.push(p.name+' · +'+grant+' scrap');}
         const key=m.id==='cistern'||m.id==='waterway'?'water':['meal','pantry','ferry','garden'].includes(m.id)?'food':['depot','pump','install'].includes(m.id)?'parts':'materials';
         if(p.goods[key]<20){p.goods[key]++;tokens.push(p.name+' · +1 '+key);}
