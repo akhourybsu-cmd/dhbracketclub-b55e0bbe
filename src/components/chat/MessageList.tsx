@@ -1,4 +1,5 @@
 import {
+  memo,
   useRef,
   useEffect,
   useCallback,
@@ -117,7 +118,9 @@ function restorePosition(el: HTMLElement, position: TimelinePosition) {
   el.scrollTop = top;
 }
 
-export function MessageList({
+// Keep typing indicators, search input and menu updates outside the message
+// render path. Room changes still remount the list via ChatPage's channel key.
+export const MessageList = memo(function MessageList({
   messages,
   selectedChannel,
   userId,
@@ -189,22 +192,24 @@ export function MessageList({
     positionCallback.current?.(position.current);
   }, []);
 
-  // Unread divider: index of the last already-read message. It remains visible
-  // in history, while opening a conversation always starts at the latest message.
-  // Only messages from other people count as unread — your own never do.
-  const unreadDividerAfterIdx = (() => {
-    if (!lastReadAt || isSearchActive) return -1;
+  // Skip the date scan on scroll, overlay and inline edit updates. The
+  // divider precedes the first unread post from another member.
+  const { unreadDividerAfterIdx, unreadCount } = useMemo(() => {
+    if (!lastReadAt || isSearchActive)
+      return { unreadDividerAfterIdx: -1, unreadCount: 0 };
     const readAt = new Date(lastReadAt).getTime();
-    const firstUnread = messages.findIndex(
+    const unreadDividerAfterIdx = messages.findIndex(
       (m) => m.user_id !== userId && new Date(m.created_at).getTime() > readAt,
     );
-    return firstUnread;
-  })();
+    let unreadCount = 0;
+    if (unreadDividerAfterIdx >= 0) {
+      for (let i = unreadDividerAfterIdx; i < messages.length; i++) {
+        if (messages[i].user_id !== userId) unreadCount++;
+      }
+    }
+    return { unreadDividerAfterIdx, unreadCount };
+  }, [messages, lastReadAt, userId, isSearchActive]);
   const hasUnreadDivider = unreadDividerAfterIdx >= 0;
-  const unreadCount = hasUnreadDivider
-    ? messages.slice(unreadDividerAfterIdx).filter((m) => m.user_id !== userId)
-        .length
-    : 0;
 
   // Each channel mounts its own lane. Place the first populated frame before
   // paint, even if the independently fetched read receipt is still pending.
@@ -559,4 +564,4 @@ export function MessageList({
       </AnimatePresence>
     </div>
   );
-}
+});

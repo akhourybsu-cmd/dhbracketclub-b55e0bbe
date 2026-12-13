@@ -665,7 +665,11 @@ function ChatWorkspace() {
     },
     [selectedChannelId, markRead, messagesLoading, lastReadAt],
   );
-  const loadLatest = async () => {
+  const rememberPosition = useCallback((position: TimelinePosition) => {
+    if (selectedChannelId)
+      timelinePositions.current[selectedChannelId] = position;
+  }, [selectedChannelId]);
+  const loadLatest = useCallback(async () => {
     if (!selectedChannelId) return;
     const channelId = selectedChannelId;
     if (await fetchMessages(channelId)) {
@@ -674,7 +678,7 @@ function ChatWorkspace() {
       setLatestSignal((value) => value + 1);
       void markRead(channelId);
     }
-  };
+  }, [selectedChannelId, fetchMessages, markRead]);
   useEffect(() => {
     if (!selectedChannelId || !currentUserId || managingChannels) return;
     let cancelled = false;
@@ -1597,7 +1601,7 @@ function ChatWorkspace() {
                       onLoadMore={handleLoadMore}
                       hasMore={hasMore}
                       hasNewer={hasNewer}
-                      onLoadLatest={() => void loadLatest()}
+                      onLoadLatest={loadLatest}
                       scrollToBottomTrigger={latestSignal}
                       loadingMore={loadingMore}
                       loading={messagesLoading}
@@ -1606,11 +1610,7 @@ function ChatWorkspace() {
                       savedPosition={
                         timelinePositions.current[selectedChannel?.id || ""]
                       }
-                      onPositionChange={(position) => {
-                        if (selectedChannel)
-                          timelinePositions.current[selectedChannel.id] =
-                            position;
-                      }}
+                      onPositionChange={rememberPosition}
                       isSearchActive={false}
                       lastReadAt={lastReadAt}
                     />
@@ -1627,12 +1627,12 @@ function ChatWorkspace() {
                           animate={{ opacity: 1, height: "auto" }}
                           exit={{ opacity: 0, height: 0 }}
                           transition={{ duration: 0.15 }}
-                          className="px-4 sm:px-5 pt-1.5"
+                          className="px-3 pt-1.5 overflow-hidden"
                         >
-                          <div className="chat-reply-context flex items-center gap-2 rounded-lg bg-muted/25 border border-border/15 pl-3">
+                          <div className="chat-reply-context flex items-center gap-2 rounded-xl pl-3">
                             <Reply className="w-3.5 h-3.5 flex-shrink-0 text-primary/70 -scale-x-100" />
                             <span className="min-w-0 flex-1">
-                              <strong className="block text-xs text-foreground">
+                              <strong className="block truncate text-xs">
                                 {replyingTo.profiles?.display_name ||
                                   "Club member"}
                               </strong>
@@ -1641,8 +1641,12 @@ function ChatWorkspace() {
                               </span>
                             </span>
                             <button
-                              onClick={() => setReplyingTo(null)}
-                              className="ml-auto w-11 h-11 rounded-md flex items-center justify-center hover:bg-muted/50 transition-colors flex-shrink-0"
+                              onMouseDown={(event) => event.preventDefault()}
+                              onClick={() => {
+                                setReplyingTo(null);
+                                composerRef.current?.focus();
+                              }}
+                              className="ml-auto w-11 h-11 rounded-full flex items-center justify-center hover:bg-muted/50 transition-colors flex-shrink-0"
                               aria-label="Cancel reply"
                             >
                               <X className="w-3.5 h-3.5 text-muted-foreground/70" />

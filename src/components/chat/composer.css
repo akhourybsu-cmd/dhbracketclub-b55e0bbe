@@ -5,7 +5,7 @@
   gap: 2px;
   padding: 3px;
   border: 1px solid hsl(var(--border));
-  border-radius: 18px;
+  border-radius: 25px;
   background: hsl(var(--card));
   box-shadow: 0 2px 5px hsl(var(--foreground) / .04);
   transition: box-shadow 120ms, border-color 120ms;
@@ -23,11 +23,17 @@
   overscroll-behavior-y: contain;
   display: block;
   border: none;
-  padding: 11px 5px;
+  padding: 11px 4px;
   background: transparent;
   color: hsl(var(--foreground));
   font-size: 16px;
   caret-color: hsl(var(--primary));
+}
+/* The bar owns focus. Suppress the app-wide input halo inside it. */
+.dh-chat .chat-compose-bar .chat-composer-textarea:focus {
+  outline: none;
+  box-shadow: none !important;
+  transition: none;
 }
 .chat-compose-bar .chat-composer-textarea.chat-compose-compact {
   min-height: 36px;
@@ -42,32 +48,49 @@
   width: 44px;
   height: 44px;
   flex: 0 0 44px;
-  border-radius: 14px;
+  border-radius: 50%;
   color: hsl(var(--muted-foreground));
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   transition: transform 100ms, color 120ms, background-color 120ms;
 }
-.chat-compose-tools::before {
+.chat-compose-tools::before,
+.chat-compose-submit::before {
   content: "";
   position: absolute;
-  inset: 5px;
-  border-radius: 11px;
+  inset: 4px;
+  border-radius: 50%;
   background: hsl(var(--muted));
+  transition: background-color 130ms, transform 130ms;
 }
-.chat-compose-tools svg { position: relative; transition: transform 140ms; }
+.chat-compose-tools svg, .chat-compose-submit svg { position: relative; }
+.chat-compose-tools svg { transition: transform 140ms; }
 .chat-compose-tools[aria-expanded="true"] svg { transform: rotate(45deg); }
-.chat-composer .chat-compose-bar .chat-send-button.chat-compose-submit {
-  background: hsl(var(--primary));
+.chat-compose-control:is(:hover, [aria-expanded="true"]) { color: hsl(var(--primary)); }
+.chat-compose-tools[aria-expanded="true"]::before { background: hsl(var(--primary) / .14); }
+.chat-composer .chat-compose-bar .chat-compose-submit:enabled {
   color: hsl(var(--primary-foreground));
+}
+.chat-compose-submit:enabled::before {
+  background: hsl(var(--primary));
+  transform: scale(1.06);
   box-shadow: inset 0 1px 0 hsl(var(--primary-foreground) / .16);
 }
-.chat-composer .chat-compose-bar .chat-send-button.chat-compose-submit:disabled {
-  background: hsl(var(--muted) / .8);
-  color: hsl(var(--muted-foreground) / .72);
-  box-shadow: none;
+.chat-compose-submit:disabled::before {
+  background: transparent;
 }
-.chat-compose-control:is(:hover, [aria-expanded="true"]) { color: hsl(var(--primary)); }
+.chat-compose-submit[aria-busy="true"]::before {
+  background: hsl(var(--primary) / .13);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chat-compose-submit:enabled svg {
+    animation: chat-send-ready 180ms ease-out;
+  }
+  @keyframes chat-send-ready {
+    from { transform: translateY(3px) scale(.85); }
+    70% { transform: translateY(-1px); }
+  }
+}
 .chat-compose-control:active,
 .chat-composer .chat-compose-bar .chat-send-button.chat-compose-submit:enabled:active,
 .chat-compose-tray button:active,
@@ -159,6 +182,7 @@
 .chat-remove-image svg { color: white; background: rgb(12 17 24 / .82); }
 .chat-remove-file svg { color: hsl(var(--foreground)); background: hsl(var(--muted)); }
 @media (prefers-reduced-motion: reduce) {
+  .chat-compose-submit::before, .chat-compose-tools::before,
   .chat-compose-bar, .chat-compose-control, .chat-compose-tools svg, .chat-compose-submit, .chat-compose-tray button { transition: none !important; }
   .chat-compose-control:active, .chat-compose-submit:active, .chat-compose-tray button:active, .chat-format-strip button:active { transform: none !important; }
 }

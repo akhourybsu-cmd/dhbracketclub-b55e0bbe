@@ -13,10 +13,10 @@
   max-width: 100%;
   min-height: 48px;
   padding: 4px 8px 4px 5px;
-  border: 1px solid hsl(var(--border) / 0.8);
+  border: 1px solid transparent;
   border-radius: 13px;
   color: hsl(var(--foreground));
-  background: hsl(var(--muted) / 0.37);
+  background: transparent;
   text-align: left;
   touch-action: manipulation;
   transition:
@@ -74,29 +74,34 @@
   font-weight: 500;
   line-height: 1.35;
 }
+.chat-switch-subtitle[data-typing="true"] {
+  color: hsl(var(--primary));
+}
 .chat-switch-typing-mark {
   flex: none;
-  width: 3px;
-  height: 3px;
-  margin-inline: 4px;
+  display: inline-flex;
+  gap: 2px;
+}
+.chat-switch-typing-mark::before,
+.chat-switch-typing-mark::after,
+.chat-switch-typing-mark i {
+  content: "";
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
-  color: hsl(var(--primary));
   background: currentColor;
-  box-shadow:
-    -4px 0 currentColor,
-    4px 0 currentColor;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .chat-switch-typing-mark {
-    animation: chat-switch-typing 1.1s ease-in-out infinite alternate;
+  .chat-switch-typing-mark::before,
+  .chat-switch-typing-mark i,
+  .chat-switch-typing-mark::after {
+    animation: chat-switch-typing 1.15s ease-in-out infinite;
   }
+  .chat-switch-typing-mark i { animation-delay: 110ms; }
+  .chat-switch-typing-mark::after { animation-delay: 220ms; }
   @keyframes chat-switch-typing {
-    from {
-      opacity: 0.5;
-    }
-    to {
-      opacity: 1;
-    }
+    0%, 42%, 100% { opacity: .58; transform: translateY(1px); }
+    21% { opacity: 1; transform: translateY(-2px); }
   }
 }
 .chat-switch-affordance {
@@ -104,16 +109,19 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 20px;
+  width: 24px;
   height: 24px;
+  background: hsl(var(--muted) / .8);
+  border-radius: 50%;
 }
 .chat-switch-affordance[data-unread="true"]::after {
   content: "";
   position: absolute;
   top: 0;
   right: 0;
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
+  box-shadow: 0 0 0 2px hsl(var(--card));
   border-radius: 100%;
   background: hsl(var(--primary));
 }
@@ -253,7 +261,7 @@
 }
 @media (hover: hover) {
   .chat-switch-trigger:hover {
-    border-color: hsl(var(--primary) / 0.4);
+    background: hsl(var(--muted) / .48);
   }
 }
 @media (max-width: 374px) {
@@ -262,9 +270,8 @@
     padding-inline: 3px 5px;
   }
   .dh-chat .chat-switch-trigger .chat-room-mark {
-    width: 27px;
-    height: 30px;
-    border-radius: 8px;
+    width: 28px;
+    height: 28px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

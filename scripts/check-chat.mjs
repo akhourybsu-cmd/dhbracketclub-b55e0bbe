@@ -158,6 +158,16 @@ async function checkConversationControls(mobile) {
     }
     await expect(actions).toBeVisible();
   };
+  if (!mobile) {
+    await showActions();
+    await actions.getByRole("button", { name: "Copy text" }).press("Enter");
+    await expect(article).toBeFocused();
+    await showActions();
+    await actions.getByRole("button", { name: "Report message" }).press("Enter");
+    const report = page.getByRole("alertdialog", { name: "Report this message?" });
+    await report.getByRole("button", { name: "Cancel" }).press("Enter");
+    await expect(article).toBeFocused();
+  }
   await showActions();
   await actions.getByRole("button", { name: "React with 🔥", exact: true }).click();
   const reaction = source.locator(".chat-reaction").filter({ hasText: "🔥" });
@@ -191,9 +201,78 @@ async function checkConversationControls(mobile) {
     await openRoomMenu(page, true);
     await expect(roomChoice(page, "sports")).toBeVisible();
     await page.screenshot({ path: join(output, "phone-channels.png") });
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu", { name: "Switch channel" })).toBeHidden();
   }
+  // Hold the acknowledgement across a layout measurement. Neither the
+  // shortcuts appearing nor the next message joining the group should reflow text.
+  const longDraft = "Can you bring the folding chairs? ".repeat(5).trim();
+  await page.evaluate(() => {
+    window.chatQa.beforeMessageInsert = () => new Promise(resolve => {
+      window.acknowledgeMessage = resolve;
+    });
+  });
+  await input.fill(longDraft);
+  await send.click();
+  const outgoing = page.getByRole("article").filter({ hasText: longDraft });
+  await expect(outgoing.getByLabel("Sending", { exact: true })).toBeVisible();
+  const measure = () => outgoing.locator(".chat-message-copy").evaluate(el => [el.offsetWidth, el.offsetHeight]);
+  const pendingSize = await measure();
+  await page.evaluate(() => {
+    window.chatQa.beforeMessageInsert = undefined;
+    window.acknowledgeMessage();
+  });
+  await expect(outgoing.getByLabel("Sent", { exact: true })).toBeVisible();
+  assert.deepEqual(await measure(), pendingSize, "Acknowledgement preserves line breaks");
+  await input.fill("Thanks!");
+  await send.click();
+  await expect(outgoing).toHaveAttribute("data-end-group", "false");
+  assert.deepEqual(await measure(), pendingSize, "Grouping preserves line breaks");
   await page.close();
   console.log(`PASS ${mobile ? "touch" : "keyboard"} actions, submitted quote, reaction toggle and delayed channel switch`);
+}
+
+// Use the touch protocol for an interrupted gesture. A mouse release does
+// not exercise pointercancel when the browser takes over a scroll.
+async function checkSwipeReply() {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
+    reducedMotion: "no-preference",
+  });
+  await open(page);
+  await latest(page);
+  const client = await page.context().newCDPSession(page);
+  const source = page.locator('[data-message-id="message-081"]');
+  const row = source.getByRole("article");
+  const cue = row.locator(".chat-swipe-reply");
+  const cancel = page.getByRole("button", { name: "Cancel reply" });
+  const input = page.getByRole("textbox", { name: "Message", exact: true });
+  for (const end of ["touchCancel", "touchEnd"]) {
+    const rect = await row.locator(".chat-message-copy").boundingBox();
+    const y = rect.y + rect.height / 2;
+    for (const step of [0, 15, 30, 48, 70, 76]) {
+      await client.send("Input.dispatchTouchEvent", {
+        type: step === 0 ? "touchStart" : "touchMove",
+        touchPoints: [{ x: rect.x + 20 + step, y }],
+      });
+    }
+    await expect(cue).toHaveCSS("opacity", "1");
+    const arrow = await cue.boundingBox();
+    assert.ok(arrow.x + arrow.width <= (await row.boundingBox()).x, "Swipe arrow clears the avatar");
+    await client.send("Input.dispatchTouchEvent", { type: end, touchPoints: [] });
+    await expect(cue).toHaveCSS("opacity", "0");
+    if (end === "touchCancel") await expect(cancel).toHaveCount(0);
+  }
+  await expect(cancel).toBeVisible();
+  await expect(input).toBeFocused();
+  await input.fill("Keep my draft.");
+  await cancel.tap();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("Keep my draft.");
+  await expect(cancel).toHaveCount(0);
+  await noPageScroll(page);
+  await page.close();
+  console.log("PASS animated touch reply, swipe cancellation and composer focus");
 }
 
 // Two independently held reads let a superseded response finish while another
@@ -418,6 +497,10 @@ async function checkPhoneChatLinks() {
   await expect(input).toHaveValue("Ask @Jordan, please");
   await input.fill("@Jo");
   await expect(mentions).toBeVisible();
+  await input.press("Escape");
+  await expect(mentions).toBeHidden();
+  await input.press("r");
+  await expect(mentions).toBeVisible();
   await switcher(page).focus();
   await expect(mentions).toBeHidden();
 
@@ -606,6 +689,7 @@ try {
       });
       await page.close();
     }
+  if (engine === "chromium") await checkSwipeReply();
   await checkConversationControls(true);
   await checkConversationControls(false);
   await checkPhoneChatLinks();

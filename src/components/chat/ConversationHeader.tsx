@@ -13,6 +13,7 @@ import {
   Check,
   ChevronDown,
   Menu,
+  MessageCircleMore,
   SlidersHorizontal,
   Ellipsis,
   Link2,
@@ -56,18 +57,18 @@ interface ConversationHeaderProps {
 
 function ChannelMark({ channel }: { channel: Channel }) {
   const { icon: Icon, accent } = getChannelTypeMeta(channel.channel_type);
-  const custom =
-    channel.icon && channel.icon !== "hash"
-      ? channel.icon
-      : CHANNEL_EMOJI[channel.name];
+  const custom = channel.icon && channel.icon !== "hash" ? channel.icon : null;
+  const mark = custom || (channel.name === "general"
+    ? <MessageCircleMore size={20} />
+    : CHANNEL_EMOJI[channel.name]);
   return (
     <span
       className="chat-room-mark"
       style={{ "--room-accent": accent } as CSSProperties}
       aria-hidden="true"
     >
-      {channel.channel_type === "general" && custom ? (
-        custom
+      {channel.channel_type === "general" && mark ? (
+        mark
       ) : (
         <Icon size={18} strokeWidth={1.9} />
       )}
@@ -264,7 +265,9 @@ export function ConversationHeader({
                   <span
                     className="chat-switch-typing-mark"
                     aria-hidden="true"
-                  />
+                  >
+                    <i />
+                  </span>
                 )}
                 <span>{subline}</span>
               </span>

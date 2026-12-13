@@ -58,6 +58,40 @@ afterEach(() => {
 });
 
 describe("chat scroll position", () => {
+  it("keeps the timeline idle when typing indicators change and updates it on new posts", () => {
+    const onlineIds = new Set(["member"]);
+    const presenceCheck = vi.spyOn(onlineIds, "has");
+    function Conversation({ typing, messages = props.messages }: { typing: boolean; messages?: Message[] }) {
+      return <>
+        <MessageList {...props} messages={messages} onlineUserIds={onlineIds} />
+        {typing && <span>Jordan is typing</span>}
+      </>;
+    }
+    const view = render(<Conversation typing={false} />);
+    expect(presenceCheck).toHaveBeenCalledWith("member");
+    presenceCheck.mockClear();
+    view.rerender(<Conversation typing />);
+    view.rerender(<Conversation typing={false} />);
+    expect(presenceCheck).not.toHaveBeenCalled();
+    view.rerender(<Conversation typing={false} messages={rows(0, 13)} />);
+    expect(lane()).toHaveTextContent("Message 12");
+    expect(lane().scrollTop).toBe(576);
+  });
+
+  it("updates the unread count as the read position moves and skips your own posts", () => {
+    const messages = rows(0, 4);
+    messages[2].user_id = "me";
+    const openAt = (index: number) => (
+      <MessageList {...props} messages={messages} lastReadAt={messages[index].created_at} />
+    );
+    const view = render(openAt(0));
+    expect(lane()).toHaveTextContent("2 New Messages");
+    view.rerender(openAt(1));
+    expect(lane()).toHaveTextContent("1 New Message");
+    view.rerender(openAt(3));
+    expect(lane()).not.toHaveTextContent("New Message");
+  });
+
   it("places a populated room at its newest message before paint while read metadata is pending", () => {
     const beforePaint = vi.fn();
     function Conversation() {

@@ -330,6 +330,22 @@ describe("chat composer interactions", () => {
     expect(input).toHaveValue("/shrug ");
   });
 
+  it("keeps a typed mention ready for a late member list and immediate reuse", () => {
+    const props = { value: "@Jo", onChange: vi.fn(), onSend: vi.fn(), userId: "member" };
+    const view = render(<MessageComposer {...props} members={[]} />);
+    const input = screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement;
+    input.setSelectionRange(3, 3);
+    act(() => input.focus());
+    expect(screen.queryByRole("listbox", { hidden: true })).toBeNull();
+    view.rerender(<MessageComposer {...props} members={[{ id: "jo", display_name: "Jordan", avatar_url: null }]} />);
+    expect(input).toHaveAttribute("aria-controls", screen.getByRole("listbox", { hidden: true }).id);
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(input).not.toHaveAttribute("aria-controls");
+    act(() => input.blur());
+    act(() => input.focus());
+    expect(screen.getByRole("option", { hidden: true })).toHaveTextContent("Jordan");
+  });
+
   it("accepts a mention through a normal accessible click", async () => {
     render(<Composer send={vi.fn()} />);
     const input = screen.getByRole("textbox", { name: "Message" });

@@ -260,7 +260,7 @@ export const MessageComposer = forwardRef<
     const [submitting, setSubmitting] = useState(false);
     const sendLock = useRef(false);
     const suggestionId = useId();
-    const [commandsDismissed, setCommandsDismissed] = useState(false);
+    const [suggestionsDismissed, setSuggestionsDismissed] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
     const gifEnabled = isGifProviderConfigured();
     const isMobile = useIsMobile();
@@ -347,7 +347,7 @@ export const MessageComposer = forwardRef<
 
     const detectMention = useCallback(() => {
       const el = textareaRef.current;
-      if (!el || el.selectionStart !== el.selectionEnd || members.length === 0) {
+      if (!el || el.selectionStart !== el.selectionEnd) {
         setMentionQuery(null);
         return;
       }
@@ -367,9 +367,9 @@ export const MessageComposer = forwardRef<
       } else {
         setMentionQuery(null);
       }
-    }, [members]);
+    }, []);
 
-    const suggestionsVisible = inputFocused && !composing && !showAttachMenu && !showEmoji && !showFormatting && !showGifPicker;
+    const suggestionsVisible = inputFocused && !suggestionsDismissed && !composing && !showAttachMenu && !showEmoji && !showFormatting && !showGifPicker;
     const filteredMembers =
       suggestionsVisible && mentionQuery !== null
         ? members
@@ -421,7 +421,7 @@ export const MessageComposer = forwardRef<
     }, [value, applyTextEdit]);
 
     const slashQuery =
-      suggestionsVisible && !commandsDismissed && value.startsWith("/") && !/\s/.test(value.slice(1))
+      suggestionsVisible && value.startsWith("/") && !/\s/.test(value.slice(1))
         ? value.slice(1).toLowerCase()
         : null;
     const matchingCommands =
@@ -647,7 +647,7 @@ export const MessageComposer = forwardRef<
         e.stopPropagation();
         closeAccessories();
         setMentionQuery(null);
-        setCommandsDismissed(true);
+        setSuggestionsDismissed(true);
         return;
       }
       if (mentionQuery !== null && filteredMembers.length > 0) {
@@ -723,7 +723,7 @@ export const MessageComposer = forwardRef<
 
     const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
       onChange(e.target.value);
-      setCommandsDismissed(false);
+      setSuggestionsDismissed(false);
       setCommandIndex(0);
       if (e.target.value.trim()) onTyping?.();
       else onStopTyping?.();
@@ -968,18 +968,16 @@ export const MessageComposer = forwardRef<
                 <Plus className="w-5 h-5" />
               </button>
 
-              <AnimatePresence>
-                {showAttachMenu && !isMobile && (
-                  <ComposerPopover
-                    anchor={toolsButtonRef}
-                    onDismiss={() => setShowAttachMenu(false)}
-                    width={292}
-                    label="Add to message"
-                  >
-                    {toolTray}
-                  </ComposerPopover>
-                )}
-              </AnimatePresence>
+              {showAttachMenu && !isMobile && (
+                <ComposerPopover
+                  anchor={toolsButtonRef}
+                  onDismiss={() => setShowAttachMenu(false)}
+                  width={292}
+                  label="Add to message"
+                >
+                  {toolTray}
+                </ComposerPopover>
+              )}
             </div>
           )}
 
@@ -1019,87 +1017,84 @@ export const MessageComposer = forwardRef<
           />
 
           <div className="relative min-w-0 flex-1">
-            {/* Slash-command suggestions */}
-            <AnimatePresence>
-              {matchingCommands.length > 0 && mentionQuery === null && (
-                <ComposerPopover
-                  anchor={textareaRef}
-                  id={suggestionId}
-                  role="listbox"
-                  label="Message commands"
-                >
-                  <div className="border-b border-border/10 px-3 py-2 text-[9px] font-extrabold uppercase tracking-[0.14em] text-muted-foreground/55">
-                    Commands
-                  </div>
-                  {matchingCommands.map((name, index) => (
-                    <button
-                      key={name}
-                      id={`${suggestionId}-command-${index}`}
-                      role="option"
-                      aria-selected={index === commandIndex}
-                      type="button"
-                      tabIndex={-1}
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => insertSlashCommand(name)}
-                      className={cn(
-                        "flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors",
-                        index === commandIndex
-                          ? "bg-primary/10"
-                          : "hover:bg-muted/35",
-                      )}
-                    >
-                      <span className="rounded-md bg-muted/40 px-1.5 py-1 font-mono text-[11px] font-bold text-primary">
-                        /{name}
-                      </span>
-                      <span className="truncate text-[11px] text-muted-foreground/70">
-                        {SLASH_COMMAND_HINTS[name]}
-                      </span>
-                    </button>
-                  ))}
-                </ComposerPopover>
-              )}
-            </AnimatePresence>
+            {/* Popovers animate in via CSS. Unmount immediately so rapid re-entry
+                never leaves aria-controls pointing at an exiting listbox. */}
+            {matchingCommands.length > 0 && mentionQuery === null && (
+              <ComposerPopover
+                anchor={textareaRef}
+                id={suggestionId}
+                role="listbox"
+                label="Message commands"
+              >
+                <div className="border-b border-border/10 px-3 py-2 text-[9px] font-extrabold uppercase tracking-[0.14em] text-muted-foreground/55">
+                  Commands
+                </div>
+                {matchingCommands.map((name, index) => (
+                  <button
+                    key={name}
+                    id={`${suggestionId}-command-${index}`}
+                    role="option"
+                    aria-selected={index === commandIndex}
+                    type="button"
+                    tabIndex={-1}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => insertSlashCommand(name)}
+                    className={cn(
+                      "flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors",
+                      index === commandIndex
+                        ? "bg-primary/10"
+                        : "hover:bg-muted/35",
+                    )}
+                  >
+                    <span className="rounded-md bg-muted/40 px-1.5 py-1 font-mono text-[11px] font-bold text-primary">
+                      /{name}
+                    </span>
+                    <span className="truncate text-[11px] text-muted-foreground/70">
+                      {SLASH_COMMAND_HINTS[name]}
+                    </span>
+                  </button>
+                ))}
+              </ComposerPopover>
+            )}
 
             {/* Mention autocomplete dropdown */}
-            <AnimatePresence>
-              {mentionQuery !== null && filteredMembers.length > 0 && (
-                <ComposerPopover
-                  anchor={textareaRef}
-                  id={suggestionId}
-                  role="listbox"
-                  label="Mention a member"
-                >
-                  {filteredMembers.map((member, i) => (
-                    <button
-                      key={member.id}
-                      id={`${suggestionId}-mention-${i}`}
-                      type="button"
-                      role="option"
-                      aria-selected={i === mentionIndex}
-                      tabIndex={-1}
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => insertMention(member)}
-                      className={cn(
-                        "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-sm transition-colors",
-                        i === mentionIndex
-                          ? "bg-primary/10 text-primary"
-                          : "hover:bg-muted/40 text-foreground/80",
-                      )}
-                    >
-                      <UserAvatar
-                        userId={member.id}
-                        name={member.display_name}
-                        avatarUrl={member.avatar_url}
-                        size={24}
-                      />
-                      <span className="font-medium truncate">
-                        {member.display_name}
-                      </span>
-                    </button>
-                  ))}
-                </ComposerPopover>
-              )}
-            </AnimatePresence>
+            {mentionQuery !== null && filteredMembers.length > 0 && (
+              <ComposerPopover
+                anchor={textareaRef}
+                id={suggestionId}
+                role="listbox"
+                label="Mention a member"
+              >
+                {filteredMembers.map((member, i) => (
+                  <button
+                    key={member.id}
+                    id={`${suggestionId}-mention-${i}`}
+                    type="button"
+                    role="option"
+                    aria-selected={i === mentionIndex}
+                    tabIndex={-1}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => insertMention(member)}
+                    className={cn(
+                      "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-sm transition-colors",
+                      i === mentionIndex
+                        ? "bg-primary/10 text-primary"
+                        : "hover:bg-muted/40 text-foreground/80",
+                    )}
+                  >
+                    <UserAvatar
+                      userId={member.id}
+                      name={member.display_name}
+                      avatarUrl={member.avatar_url}
+                      size={24}
+                    />
+                    <span className="font-medium truncate">
+                      {member.display_name}
+                    </span>
+                  </button>
+                ))}
+              </ComposerPopover>
+            )}
 
             <textarea
               ref={textareaRef}
@@ -1115,7 +1110,11 @@ export const MessageComposer = forwardRef<
               }
               onChange={handleChange}
               onKeyDown={handleKeyDown}
-              onFocus={() => { setInputFocused(true); detectMention(); }}
+              onFocus={() => {
+                setInputFocused(true);
+                setSuggestionsDismissed(false);
+                detectMention();
+              }}
               onBlur={() => { setInputFocused(false); onStopTyping?.(); }}
               onCompositionStart={() => setComposing(true)}
               onCompositionEnd={(event) => {
@@ -1150,24 +1149,22 @@ export const MessageComposer = forwardRef<
               >
                 <Smile className="w-[22px] h-[22px]" />
               </button>
-              <AnimatePresence>
-                {showEmoji && !isMobile && (
-                  <ComposerPopover
-                    anchor={emojiButtonRef}
-                    onDismiss={() => setShowEmoji(false)}
-                    align="end"
-                    width={324}
-                    label="Emoji"
-                  >
-                    <EmojiPicker
-                      onSelect={(emoji) => {
-                        setShowEmoji(false);
-                        insertAtCursor(emoji);
-                      }}
-                    />
-                  </ComposerPopover>
-                )}
-              </AnimatePresence>
+              {showEmoji && !isMobile && (
+                <ComposerPopover
+                  anchor={emojiButtonRef}
+                  onDismiss={() => setShowEmoji(false)}
+                  align="end"
+                  width={324}
+                  label="Emoji"
+                >
+                  <EmojiPicker
+                    onSelect={(emoji) => {
+                      setShowEmoji(false);
+                      insertAtCursor(emoji);
+                    }}
+                  />
+                </ComposerPopover>
+              )}
             </div>
           )}
 

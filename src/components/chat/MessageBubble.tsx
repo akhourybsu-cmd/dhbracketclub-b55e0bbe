@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { Anchor as PopoverAnchor } from '@radix-ui/react-popover';
 import { Popover, PopoverContent } from '@/components/ui/popover';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { motion, AnimatePresence, useMotionValue, useTransform, useReducedMotion, useDragControls } from 'framer-motion';
+import { motion, AnimatePresence, type MotionValue, useMotionValue, useTransform, useReducedMotion, useDragControls } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { tokenizeChatInline } from '@/lib/chatMarkdown';
 import { format } from 'date-fns';
@@ -282,6 +282,17 @@ interface MessageBubbleProps {
 }
 
 const SWIPE_THRESHOLD = 60;
+const INTERACTIVE_CONTENT = 'button, a, input, textarea, video, audio, [role="button"], .chat-file, .chat-attachment-grid';
+
+function SwipeReplyCue({ dragX, reduced }: { dragX: MotionValue<number>; reduced: boolean }) {
+  const opacity = useTransform(dragX, [12, SWIPE_THRESHOLD], [0, 1]);
+  const scale = useTransform(dragX, [12, SWIPE_THRESHOLD - 1, SWIPE_THRESHOLD], [0.65, 0.88, 1.05]);
+  return (
+    <motion.div aria-hidden="true" className="chat-swipe-reply" style={{ opacity, scale: reduced ? 1 : scale }}>
+      <Reply size={17} />
+    </motion.div>
+  );
+}
 
 function MessageBubbleInner({
   msg, isOwn, sameAuthor, nextSameAuthor,
@@ -307,8 +318,6 @@ function MessageBubbleInner({
 
   const dragX = useMotionValue(0);
   const dragControls = useDragControls();
-  const replyIconOpacity = useTransform(dragX, [0, SWIPE_THRESHOLD], [0, 1]);
-  const replyIconScale = useTransform(dragX, [0, SWIPE_THRESHOLD], [0.5, 1]);
   const swiped = useRef(false);
   const reduceMotion = useReducedMotion();
 
@@ -356,7 +365,7 @@ function MessageBubbleInner({
   }, [isBeingEdited, msg._optimistic, setShowOverlay, tinyHaptic]);
 
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
-    if (isBeingEdited || (e.target as HTMLElement).closest('a, button, input, textarea, [role="button"]')) return;
+    if (isBeingEdited || (e.target as Element).closest(INTERACTIVE_CONTENT)) return;
     e.preventDefault();
     openOverlay();
   }, [isBeingEdited, openOverlay]);
@@ -461,23 +470,28 @@ function MessageBubbleInner({
   const deliveryTime = format(new Date(msg.created_at), 'h:mm a');
   const bubbleCorners = getBubbleCorners(isOwn, isFirstInBlock, isLastInBlock, isSingle);
 
-  function restoreMessageFocus(event: Event) {
+  function focusRow(event: Event) {
     event.preventDefault();
-    if (!handOffFocus.current) rowRef.current?.focus({ preventScroll: true });
+    rowRef.current?.focus({ preventScroll: true });
+  }
+
+  function restoreMessageFocus(event: Event) {
+    if (handOffFocus.current) event.preventDefault();
+    else focusRow(event);
     handOffFocus.current = false;
   }
 
   const actionPanel = () => {
-    const commands = [
-      ...(onReply ? [{ label: 'Reply', icon: Reply, run: () => onReply(msg) }] : []),
-      { label: 'More emoji', icon: SmilePlus, run: () => setShowReactPicker(true) },
+    const commands: { label: string; icon: typeof Reply; run: () => void; movesFocus?: boolean }[] = [
+      ...(onReply ? [{ label: 'Reply', icon: Reply, movesFocus: true, run: () => onReply(msg) }] : []),
+      { label: 'More emoji', icon: SmilePlus, movesFocus: true, run: () => setShowReactPicker(true) },
       { label: msg.is_pinned ? 'Unpin' : 'Pin', icon: Pin, run: () => onTogglePin(msg) },
       ...(visibleText ? [{ label: 'Copy text', icon: Copy, run: handleCopy }] : []),
       { label: 'Share message', icon: Share2, run: handleShare },
       ...(isOwn ? [
-        { label: 'Edit message', icon: Pencil, run: () => onStartEditing(msg) },
-        { label: 'Delete message', icon: Trash2, run: () => setShowDeleteConfirm(true) },
-      ] : [{ label: 'Report message', icon: Flag, run: () => setShowReportConfirm(true) }]),
+        { label: 'Edit message', icon: Pencil, movesFocus: true, run: () => onStartEditing(msg) },
+        { label: 'Delete message', icon: Trash2, movesFocus: true, run: () => setShowDeleteConfirm(true) },
+      ] : [{ label: 'Report message', icon: Flag, movesFocus: true, run: () => setShowReportConfirm(true) }]),
     ];
     return (
       <div className="chat-action-panel">
@@ -491,10 +505,10 @@ function MessageBubbleInner({
           ))}
         </div>
         <div className="chat-action-grid">
-          {commands.map(({ label, icon: Icon, run }) => (
+          {commands.map(({ label, icon: Icon, run, movesFocus }) => (
             <button key={label} type="button" onClick={() => {
               // Release the modal focus trap within the gesture so iOS can open the keyboard.
-              handOffFocus.current = true;
+              handOffFocus.current = !!movesFocus;
               flushSync(() => setShowOverlay(false));
               void run();
             }}
@@ -545,7 +559,8 @@ function MessageBubbleInner({
         dragListener={false}
         onPointerDown={event => {
           if (!isMobile || !onReply || isBeingEdited || msg._optimistic || !event.isPrimary) return;
-          if ((event.target as Element).closest('button, a, input, textarea, video, audio, [role="button"], .chat-file, .chat-attachment-grid')) return;
+          if ((event.target as Element).closest(INTERACTIVE_CONTENT)) return;
+          swiped.current = false;
           dragControls.start(event);
         }}
         dragDirectionLock
@@ -554,24 +569,17 @@ function MessageBubbleInner({
         dragSnapToOrigin
         dragMomentum={false}
         onDrag={(_, info) => {
-          if (info.offset.x > SWIPE_THRESHOLD && !swiped.current) {
-            swiped.current = true;
-            tinyHaptic();
-          }
+          const ready = info.offset.x >= SWIPE_THRESHOLD && dragX.get() >= SWIPE_THRESHOLD;
+          if (ready && !swiped.current) tinyHaptic();
+          swiped.current = ready;
         }}
-        onDragEnd={(_, info) => {
-          if (info.offset.x > SWIPE_THRESHOLD) onReply?.(msg);
+        onDragEnd={(event, info) => {
+          if (event.type !== "pointercancel" && swiped.current && info.offset.x >= SWIPE_THRESHOLD) onReply?.(msg);
           swiped.current = false;
         }}
         onContextMenu={handleContextMenu}
       >
-        {/* Swipe reply icon */}
-        <motion.div
-          className="absolute left-0 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-primary/15 flex items-center justify-center pointer-events-none"
-          style={{ opacity: replyIconOpacity, scale: replyIconScale }}
-        >
-          <Reply className="w-3 h-3 text-primary" />
-        </motion.div>
+        {isMobile && onReply && <SwipeReplyCue dragX={dragX} reduced={!!reduceMotion} />}
 
         {/* Row container: flex left or right */}
         <div className={cn("flex items-end gap-2", isOwn ? "justify-end" : "justify-start")}>
@@ -600,33 +608,13 @@ function MessageBubbleInner({
               </div>
             )}
 
-            {/* Inline-reply quoted reference — Discord-style, above the bubble */}
-            {msg.reply_to && !isBeingEdited && (
-              <div className={cn("flex mb-1", isOwn && "justify-end")}>
-                <button
-                  type="button"
-                  onClick={(e) => { e.stopPropagation(); onReplyJump?.(msg.reply_to!.id); }}
-                  className="chat-quote flex min-h-11 min-w-11 items-center gap-1.5 max-w-full rounded-md text-left group/ref"
-                  title="Jump to message"
-                >
-                  <Reply className="w-3 h-3 flex-shrink-0 text-muted-foreground/45 -scale-x-100" />
-                  <span className="text-[11px] font-semibold text-primary/70 flex-shrink-0">
-                    {msg.reply_to.display_name || 'Player'}
-                  </span>
-                  <span className="text-[11px] text-muted-foreground/55 truncate group-hover/ref:text-muted-foreground/80 transition-colors">
-                    {chatMessagePreview(msg.reply_to.content, 80)}
-                  </span>
-                </button>
-              </div>
-            )}
-
             {/* Bubble + reactions wrapper */}
             <div className="relative">
               {/* The bubble */}
               <div
                 onClick={event => {
                   if (!event.currentTarget.contains(event.target as Node)) return;
-                  if ((event.target as HTMLElement).closest('a, button, textarea, input, audio, video, [role="button"]')) return;
+                  if ((event.target as Element).closest(INTERACTIVE_CONTENT)) return;
                   if (window.getSelection()?.isCollapsed === false) return;
                   handleTap();
                 }}
@@ -643,6 +631,20 @@ function MessageBubbleInner({
                     : 'hsl(var(--chat-incoming))'
                 }}
               >
+                {msg.reply_to && !isBeingEdited && (
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); onReplyJump?.(msg.reply_to!.id); }}
+                    className="chat-quote"
+                    title="Jump to message"
+                  >
+                    <Reply size={14} aria-hidden="true" />
+                    <span className="min-w-0">
+                      <strong className="block truncate">{msg.reply_to.display_name || 'Club member'}</strong>
+                      <span className="block truncate">{chatMessagePreview(msg.reply_to.content, 80)}</span>
+                    </span>
+                  </button>
+                )}
                 {isBeingEdited ? (
                   <div className="flex items-start gap-2">
                     <textarea
@@ -752,6 +754,13 @@ function MessageBubbleInner({
             )}
 
           </div>
+          {msg._optimistic && (
+            <div className="chat-message-tools invisible" aria-hidden="true">
+              {/* Reserve the final width without offering actions before acknowledgement. */}
+              {!isMobile && <>{onReply && <span />}<span /><span /></>}
+              <span />
+            </div>
+          )}
           {!isBeingEdited && !msg._optimistic && (
             <div className="chat-message-tools" role="group" aria-label="Message shortcuts">
               {!isMobile && (
@@ -787,7 +796,7 @@ function MessageBubbleInner({
             collisionPadding={8}
             aria-label="Message actions"
             className="chat-message-popover z-[60] w-72 rounded-2xl p-2"
-            onEscapeKeyDown={() => rowRef.current?.focus({ preventScroll: true })}
+            onInteractOutside={() => { handOffFocus.current = true; }}
             onCloseAutoFocus={restoreMessageFocus}
           >
             {actionPanel()}
@@ -796,7 +805,7 @@ function MessageBubbleInner({
       )}
       {showReactPicker && !isMobile && (
         <Dialog open onOpenChange={setShowReactPicker}>
-          <DialogContent className="w-fit border-0 bg-transparent p-0 pt-8 shadow-none">
+          <DialogContent onCloseAutoFocus={focusRow} className="w-fit border-0 bg-transparent p-0 pt-8 shadow-none">
             <DialogTitle className="sr-only">Choose a reaction</DialogTitle>
             <DialogDescription className="sr-only">Select an emoji to react to this message.</DialogDescription>
             <EmojiPicker autoFocusSearch onSelect={emoji => { handleReaction(emoji); setShowReactPicker(false); }} />
@@ -809,14 +818,14 @@ function MessageBubbleInner({
         </ChatBottomSheet>
       )}
       {isMobile && showReactPicker && (
-        <ChatBottomSheet mobileOnly={false} open={showReactPicker} onOpenChange={setShowReactPicker} title="Choose a reaction">
+        <ChatBottomSheet mobileOnly={false} open={showReactPicker} onOpenChange={setShowReactPicker} onCloseAutoFocus={focusRow} title="Choose a reaction">
           <div className="flex justify-center"><EmojiPicker onSelect={emoji => { handleReaction(emoji); setShowReactPicker(false); }} /></div>
         </ChatBottomSheet>
       )}
 
       {/* Delete confirmation dialog */}
       {showDeleteConfirm && <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
-        <AlertDialogContent>
+        <AlertDialogContent onCloseAutoFocus={focusRow}>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete message?</AlertDialogTitle>
             <AlertDialogDescription>This message will be permanently removed from the conversation.</AlertDialogDescription>
@@ -830,7 +839,7 @@ function MessageBubbleInner({
 
       {/* Report confirmation dialog */}
       {showReportConfirm && <AlertDialog open={showReportConfirm} onOpenChange={setShowReportConfirm}>
-        <AlertDialogContent>
+        <AlertDialogContent onCloseAutoFocus={focusRow}>
           <AlertDialogHeader>
             <AlertDialogTitle>Report this message?</AlertDialogTitle>
             <AlertDialogDescription>An admin will be notified to review it. You can only report each message once.</AlertDialogDescription>
