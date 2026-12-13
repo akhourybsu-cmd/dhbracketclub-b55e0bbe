@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { LeagueOffice } from "@/components/callSheet/LeagueOffice";
+import { SeasonRecords } from "@/components/callSheet/SeasonRecords";
 import { jerseyInk } from "@/lib/callSheet/crest";
 import { decodeCrest, encodeCrest } from "../../supabase/functions/csf-crest/png";
 import { checkPng, fitCrest } from "../../supabase/functions/csf-crest/normalize";
@@ -336,6 +338,85 @@ describe("Call Sheet league office", () => {
       );
     },
   );
+  it.each([
+    ["regular", null, "Administrative tie"],
+    ["final", "team1", "T1 advances by seed"],
+  ] as const)("shows the %s administrative outcome without a score or film", (stage, winnerId, label) => {
+    mount({
+      season: { ...season, status: "active", week: 1 },
+      myTeamId: "team0",
+      fixtures: [{ ...fixture, stage, winnerId, status: "final", forfeit: true, doubleAbsence: true }],
+    });
+    expect(screen.getByText(label)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        winnerId ? "Inlet Rooks advances as the higher seed." : "Both teams receive a tie in the standings.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^(watch|resume)\b/i })).not.toBeInTheDocument();
+    expect(screen.queryByText("Scores hidden")).not.toBeInTheDocument();
+  });
+
+  it("keeps both absence rulings in the weekly digest and opens film only for played games", async () => {
+    const client = new QueryClient();
+    const onOpen = vi.fn();
+    const current = { ...season, status: "active" as const, week: 8 };
+    client.setQueryData(
+      ["call-sheet", "club", "coach", "records", current.id, current.week, current.status],
+      {
+        awards: [],
+        rivalries: [],
+      },
+    );
+    const settled = {
+      homeId: "team0",
+      awayId: "team1",
+      homeScore: null,
+      awayScore: null,
+      forfeit: true,
+      doubleAbsence: true,
+    };
+    const state: LeagueState = {
+      ...base,
+      season: current,
+      digests: [
+        { week: 7, data: { standings: [], games: [{ ...settled, fixtureId: "semi", winnerId: "team1" }] } },
+        { week: 6, data: { standings: [], games: [{ ...settled, fixtureId: "tie", winnerId: null }] } },
+        {
+          week: 5,
+          data: {
+            standings: [],
+            games: [
+              {
+                fixtureId: "played",
+                homeId: "team0",
+                awayId: "team1",
+                homeScore: 17,
+                awayScore: 10,
+                forfeit: false,
+              },
+            ],
+          },
+        },
+      ],
+    };
+    render(
+      <QueryClientProvider client={client}>
+        <SeasonRecords club="club" member="coach" state={state} onOpen={onOpen} />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByText("Season leaders & rivalries"));
+    const week = await screen.findByLabelText("Digest week");
+    expect(screen.getByText(/T1 advances by seed/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /film/i })).not.toBeInTheDocument();
+    fireEvent.change(week, { target: { value: "6" } });
+    expect(screen.getByText(/Administrative tie/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /film/i })).not.toBeInTheDocument();
+    fireEvent.change(week, { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: /10 – 17 · Film/ }));
+    expect(onOpen).toHaveBeenCalledWith("played", 1);
+  });
+
   it("shows only permitted absence actions and records the affected team and reason", async () => {
     const { action } = mount({
       manager: true,

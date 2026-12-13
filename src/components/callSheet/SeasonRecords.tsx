@@ -68,7 +68,9 @@ export function SeasonRecords({
                 {digest.data.games?.map((g) => (
                   <p key={g.fixtureId}>
                     {name(g.awayId)} at {name(g.homeId)} ·{" "}
-                    {g.forfeit ? (
+                    {g.doubleAbsence ? (
+                      g.winnerId ? name(g.winnerId) + " advances by seed" : "Administrative tie"
+                    ) : g.forfeit ? (
                       "Forfeit"
                     ) : (
                       <button onClick={() => onOpen(g.fixtureId, 1)}>

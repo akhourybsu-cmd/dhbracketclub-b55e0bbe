@@ -520,7 +520,9 @@ function Schedule({
               : f.status === "final"
                 ? f.forfeit
                   ? f.doubleAbsence
-                    ? "Double absence"
+                    ? f.winnerId
+                      ? `${teams.get(f.winnerId)?.abbr ?? "Higher seed"} advances by seed`
+                      : "Administrative tie"
                     : "Forfeit"
                   : "Final"
                 : f.status === "queued"
@@ -569,7 +571,7 @@ function Schedule({
                   </span>
                 </div>
               ))}
-              {f.status === "final" && hideScores && (
+              {f.status === "final" && !f.forfeit && hideScores && (
                 <span className="csf-score-cover">
                   <LockKeyhole size={12} />
                   Scores hidden
@@ -930,8 +932,12 @@ export function LeagueOffice({
       };
     if (game.forfeit)
       return {
-        title: "Fixture settled",
-        description: "The commissioner’s decision is in the league record.",
+        title: game.doubleAbsence ? "Double absence" : "Fixture settled",
+        description: game.doubleAbsence
+          ? game.winnerId
+            ? `${name(teams.find((t) => t.id === game.winnerId))} advances as the higher seed.`
+            : "Both teams receive a tie in the standings."
+          : "The commissioner’s decision is in the league record.",
         next: { label: "View league record", click: () => setTab("office") },
       };
     if (game.status === "queued")

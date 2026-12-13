@@ -63,6 +63,7 @@ export interface Fixture {
   homeScore: number | null;
   awayScore: number | null;
   forfeit: boolean;
+  winnerId?: string | null;
   job?: {
     quarter: number;
     chunks: number;
@@ -125,6 +126,8 @@ export interface LeagueState {
         homeScore: number | null;
         awayScore: number | null;
         forfeit: boolean;
+        doubleAbsence?: boolean;
+        winnerId?: string | null;
       }[];
     };
   }[];
