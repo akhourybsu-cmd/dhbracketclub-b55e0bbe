@@ -13,6 +13,12 @@ Landfall is active in the catalog and enabled for Dry Horse as of 2026-12-13. Ot
 - The Edge Function verifies the bearer token with Supabase Auth, checks membership in the active club and derives the company name from the profile. It runs the supplied engine on server time and submits only authoritative changes. The service RPC checks membership and installation again, serializes competing updates by club and writes the revision and request receipt together. A repeated order ID can replay the same action without a second charge.
 - Subscribers receive the club ID and revision only. Clients fetch the new state through the function and invalidate stale quotes. Polling reconciles roughly every 20 seconds while connected or every five seconds without the subscription. Returning to a visible tab triggers a refresh. The countdown uses the last server timestamp plus elapsed time. Only the server can settle a close. An expired quote must be reviewed again.
 
+## Connected developments
+
+The Land map joins lots that share an edge and an owner. A single perimeter and company badge identify each visible group. Tap any lot to inspect it, or use the Owners and Regions layers for individual boundaries. Scenery hides trade and ownership markers.
+
+Orchards share rows, homes share paths, shops share arcades, depots share rails and resorts share lagoons. Different businesses join with walks. Public roads interrupt private links. The same road layout drives traffic and night lights. Four healthy, connected buildings can share a courtyard. Open land, other companies and foreclosures break private connections. The renderer derives these details from the current world snapshot. They never change prices, ownership, bonuses or settlement.
+
 ## Setup for new environments
 
 The managed Lovable deployment records these migrations as `drizzle/migrations/0006_landfall.sql`, `0007_landfall_access.sql` and `0008_landfall_live.sql`. Apply one set only. The activation for Dry Horse changed catalog and installation settings and required no additional schema changes.
@@ -45,7 +51,7 @@ The managed Lovable deployment records these migrations as `drizzle/migrations/0
 
 ## Regression checks
 
-Use the repository dependencies and Node 22 or newer. The six browser scripts require Python Playwright and Chromium. Set `CHROME` to an installed Chromium binary if needed.
+Use the repository dependencies and Node 22 or newer. The seven browser scripts require Python Playwright and Chromium. Set `CHROME` to an installed Chromium binary if needed.
 
 ```sh
 npm run test:landfall
@@ -53,7 +59,7 @@ npm run test:unit -- --maxWorkers=1
 npm run typecheck
 npm run lint:member
 npm run build
-for suite in opening atlas browser environment motion club
+for suite in opening atlas browser environment motion club development
 do
   python3 -B "tests/landfall/${suite}_test.py" || exit 1
 done
