@@ -253,13 +253,19 @@ export async function coachFirstSeason(
   await expect(phone.getByRole("heading", { name: "The season hasn’t opened yet" })).toBeVisible();
   await noIntro(phone);
 
-  await office.goto(fixtureUrl);
+  // A WebKit screenshot can outlast the 2.05s opener. Pause only this
+  // office's clock once the intro renders so Enter must actually dismiss it.
+  await office.clock.install();
+  await office.goto(fixtureUrl, { waitUntil: "domcontentloaded" });
   const skip = office.getByRole("button", { name: "Skip intro", exact: true });
   await expect(skip).toBeVisible();
+  await office.clock.pauseAt(await office.evaluate(() => Date.now() + 150));
   await expect(office.locator("html")).toHaveAttribute("data-receiver-animation", "cs-kickoff-release");
   await office.screenshot({ path: join(directory, "kickoff-opening.png") });
   await skip.focus();
   await office.keyboard.press("Enter");
+  await expect(skip).toHaveCount(0);
+  await office.clock.resume();
   await expect(office.getByRole("heading", { name: "Start your club’s first season" })).toBeVisible();
   await office.getByRole("button", { name: "Open a season", exact: true }).click();
   await office.getByLabel("Season name").fill("North County League");
