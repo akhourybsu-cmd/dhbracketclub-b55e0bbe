@@ -1,8 +1,6 @@
 import { strict as assert } from 'node:assert';
-import { readFileSync } from 'node:fs';
+import { launch } from './vacancy-host.mjs';
 import test from 'node:test';
-import { setImmediate } from 'node:timers/promises';
-import { JSDOM } from 'jsdom';
 import '../public/vacancy/calendar.js';
 import '../public/vacancy/county.js';
 import '../public/vacancy/world.js';
@@ -141,29 +139,10 @@ test('a legendary stays on sale after an unsuccessful purchase, then sells only 
 });
 
 test('Town exposes the cart project, the shared legendary and a purchase receipt through real controls',async t=>{
-  const read=file=>readFileSync(new URL('../public/vacancy/'+file,import.meta.url),'utf8');
-  const {window}=new JSDOM(read('index.html'),{
-    url:'https://club.example/vacancy/index.html?mode=local#room=cart',
-    runScripts:'outside-only',pretendToBeVisual:true,
-  });
-  t.after(()=>window.close());
-  const {document}=window;
-  window.Date.now=()=>now;
-  window.matchMedia=()=>({matches:true});
-  window.scrollTo=()=>{};
-  const key='dh.vacancy.playtest.v1:cart';
   const s=colony();
   s.shopSeed=3045;
-  window.localStorage.setItem(key,JSON.stringify(s));
-  for(const script of document.scripts)window.eval(read(script.getAttribute('src')));
-  await setImmediate();
-  async function click(selector){
-    const el=document.querySelector(selector);
-    assert.ok(el,selector);
-    assert.equal(el.disabled,false,selector);
-    el.click();
-    await setImmediate();
-  }
+  const {click,window,state,refresh}=await launch(t,{save:JSON.stringify(s)});
+  const {document}=window;
   await click('[data-arrival=enter]');
   await click('[data-action=nav][data-id=town]');
   await click('.rare-cart');
@@ -174,11 +153,9 @@ test('Town exposes the cart project, the shared legendary and a purchase receipt
   assert.equal(document.querySelector('.legend [data-id=buy]').disabled,true);
   assert.equal(document.querySelector('.rare-cart'),null);
   assert.match(document.querySelector('.legend').textContent,/Sold/);
-  assert.equal(JSON.parse(window.localStorage.getItem(key)).survivors[0].pack.lantern,1);
+  assert.equal(state().survivors[0].pack.lantern,1);
   const initial=colony(false);
-  window.localStorage.setItem(key,JSON.stringify(initial));
-  window.dispatchEvent(new window.StorageEvent('storage',{key,newValue:JSON.stringify(initial)}));
-  await setImmediate();
+  await refresh(JSON.stringify(initial));
   assert.equal(document.querySelector('.cart-stock'),null);
   await click('.cart-project [data-target="trade/personal"]');
   assert.equal(document.querySelector('.cart-project progress').value,1);

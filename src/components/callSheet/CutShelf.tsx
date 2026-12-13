@@ -35,7 +35,7 @@ export function CutShelf({
     }
   }
   return (
-    <details className="csf-exhibition">
+    <details className="csf-archive-panel">
       <summary>
         <span>Saved & shared cuts · {clips.length}</span>
         <Bookmark size={16} />

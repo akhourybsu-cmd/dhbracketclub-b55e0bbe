@@ -110,7 +110,7 @@ strong,b{font-weight:700}
 .journal-list{max-width:760px;padding:5px clamp(16px,2.6vw,32px)}.journal-row>.icon{width:15px;color:var(--gold)}
 .survivor-grid{grid-template-columns:repeat(auto-fill,minmax(min(225px,100%),1fr))}.survivor-card{display:grid;justify-items:start;align-content:start;text-align:left;gap:10px}.survivor-card .avatar{width:52px;height:56px;font-size:1.4rem}.survivor-card .eyebrow{margin-top:8px;color:var(--tile)}.survivor-card>strong{font:500 1.7rem/1.1 var(--serif)}.survivor-card small{color:var(--muted)}.survivor-card:hover{border-color:#9c9665}
 .energy-marks{display:inline-flex;align-items:center;gap:4px}.energy-marks i{width:11px;height:15px;background:#374336;border:1px solid #66715a;transform:skew(-10deg);border-radius:1px}.energy-marks .on{background:var(--gold);border-color:#d8b579}
-.session-tools{margin-top:20px;display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:650px}
+
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:43px;max-width:100%;padding:10px 16px;background:#dfb87c;color:#243025;border:1px solid #e8c799;border-radius:4px;font-size:.87rem;font-weight:700;text-align:center;line-height:1.25;transition:background .15s,color .15s,transform .12s}
 .btn:hover:not(:disabled){background:#efcd95}.btn .icon{width:17px;height:17px}
 .btn.secondary{background:#2c4034;border-color:#63765b;color:#e8eed9}.btn.secondary:hover:not(:disabled){background:#384f3e}
@@ -165,7 +165,7 @@ strong,b{font-weight:700}
   .topbar{gap:8px;padding-inline:9px}.brand{gap:4px;padding-right:0}.brand-word{font-size:1.16rem}.brand-sub{letter-spacing:.18em}.brand-mark{width:25px;height:33px}.topbar-place{margin-left:auto}
   .topbar-place strong{font-size:.72rem}.hud{padding-left:7px;gap:6px}.hud-item{gap:2px}.hud-item>.icon{width:13px;height:14px}.hud-label{font-size:.57rem}.hud-text strong{font-size:.77rem}.clock-button{min-width:29px;width:30px;height:32px;min-height:32px}
   .map-pin{flex-direction:column;gap:1px}.map-heading .eyebrow{font-size:.69rem}.map-stage{height:clamp(390px,59svh,505px)}
-  .drawer{width:100%;border-left:0}.drawer-head{padding:17px 16px}.drawer-body{padding:16px;gap:14px}.drawer-foot{padding-inline:16px}.session-tools{flex-wrap:wrap}
+  .drawer{width:100%;border-left:0}.drawer-head{padding:17px 16px}.drawer-body{padding:16px;gap:14px}.drawer-foot{padding-inline:16px}
 }
 @media(max-width:350px){.topbar-place .eyebrow{display:none}.hud-item>.icon{display:none}.topbar-place strong{white-space:normal;max-width:68px}.brand-sub{display:none}.topbar-place strong span{padding:0}.map-key{padding:4px;font-size:.64rem}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CoachDesk } from "@/components/callSheet/CoachDesk";
 import { defaultPlan, generateRoster, starterBook } from "../../supabase/functions/_shared/call-sheet/book";
 
-vi.mock("@/components/callSheet/PrivatePractice", () => ({ PrivatePractice: () => null }));
 const book = starterBook();
 const inputs = { book, plan: defaultPlan(), roster: generateRoster("caller") };
 function category(name: string) {

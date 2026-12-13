@@ -463,7 +463,7 @@ function FilmSession({
           </h2>
         </div>
         <div className="csf-film-venue">
-          <b>{game.week === 0 ? "Exhibition" : `Week ${game.week}`}</b>
+          <b>Week {game.week}</b>
           <span>{game.home.venue ?? game.home.name}</span>
         </div>
       </header>

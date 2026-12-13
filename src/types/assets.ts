@@ -45,11 +45,17 @@ export interface InstalledAsset {
   asset: PlatformAsset;
 }
 
+/** These shared worlds require a member-visible installation even for club admins. */
+export function canDiscoverAsset(slug: string, visibleToMembers: boolean, isClubAdmin: boolean) {
+  return visibleToMembers || (isClubAdmin && slug !== 'landfall' && slug !== 'vacancy');
+}
+
 /** Map from nav path → asset slug for filtering */
 export const NAV_ASSET_SLUGS: Record<string, string> = {
   '/showdown':        'dh-showdown',
   '/call-sheet':      'call-sheet-football',
   '/deep-claim':      'deep-claim',
+  '/landfall':        'landfall',
   '/vacancy-colony':   'vacancy',
   '/dh-pocket?game=bellwake': 'bellwake',
   '/dh-pocket?game=chain-rattle': 'chain-rattle',

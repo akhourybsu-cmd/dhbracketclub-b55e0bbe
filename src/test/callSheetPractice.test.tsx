@@ -1,32 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { PrivatePractice } from "@/components/callSheet/PrivatePractice";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import { PlayDiagram } from "@/components/callSheet/PlayDiagram";
-import { assignmentPath, defaultPlan, generateRoster, starterBook } from "../../supabase/functions/_shared/call-sheet/book";
+import { assignmentPath, starterBook } from "../../supabase/functions/_shared/call-sheet/book";
 afterEach(cleanup);
-describe("private install field", () => {
-  it("replays a seeded rehearsal and opens all 22 actors on the real film field", async () => {
-    const props = { book: starterBook(), roster: generateRoster("home"), plan: defaultPlan() };
-    render(<PrivatePractice {...props} />);
-    fireEvent.click(screen.getByRole("button", { name: "Run install" }));
-    await screen.findByRole("button", { name: "Inspect first rep" });
-    const first = screen.getByRole("status").textContent;
-    fireEvent.click(screen.getByRole("button", { name: "Run install" }));
-    await screen.findByText(/Previous ·/);
-    expect(screen.getByRole("status").textContent).toContain(first);
-    fireEvent.click(screen.getByRole("button", { name: "Inspect first rep" }));
-    const call = screen.getByRole("group", { name: "Calls at the line" });
-    expect(call).toHaveTextContent("Your offense");
-    expect(call).toHaveTextContent(props.book.plays.find((p) => p.id === "quick-outs")!.name);
-    expect(call).toHaveTextContent("REF defense");
-    const field = screen.getByRole("img", { name: /field\./ });
-    expect(field.querySelectorAll("title")).toHaveLength(22);
-    expect(screen.getByRole("group", { name: "Practice rep film" }).querySelectorAll("button")).toHaveLength(12);
-    fireEvent.click(screen.getByRole("button", { name: /Watch rep 12 ·/ }));
-    expect(screen.getByRole("button", { name: /Watch rep 12 ·/ })).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(screen.getByRole("button", { name: "Camera" }));
-    expect(screen.getByRole("img", { name: /All-22/ })).toBeInTheDocument();
-  });
+describe("playbook route previews", () => {
   it("previews a route at its authored timing and restarts the runners on a second trace", () => {
     const play = starterBook().plays.find((p) => p.id === "quick-outs")!;
     const receiver = play.assignments.find((a) => a.read === 1)!;

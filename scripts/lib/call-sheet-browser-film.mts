@@ -205,22 +205,12 @@ export async function checkBroadcast(
   if (width === 360) await timeSnap(page, decisive, 4, true);
   if (width === 393) await backgroundAndSkip(page);
 
-  // The coach's exhibition uses local division-neutral film. Verify the coach desk to film flow.
+  // The coach can manage the weekly plan without launching a local game.
   await page.getByRole("button", { name: "Coach desk", exact: true }).first().click();
-  await page.locator("summary").filter({hasText: "Private exhibition"}).click();
-  await page.getByRole("button", {name: "Run exhibition", exact: true}).click();
-  await expect(room(page)).toBeVisible({ timeout: 15000 });
-  await expect(room(page)).toContainText("Exhibition");
-  await expect(calls(page)).toBeVisible();
-  const privateReason = calls(page).locator("small");
-  for (let n = 0; n < 12 && !await privateReason.count(); n++) {
-    await button(page, "Next snap").click();
-  }
-  await expect(calls(page)).toContainText(/Your (offense|defense)/);
-  await expect(privateReason).toBeVisible();
-  await expect(calls(page).locator(".csf-line-call:has(small) strong")).not.toBeEmpty();
-  await expect(breakdown(page)).toBeHidden();
-  await expect(room(page).getByRole("button", {name:"Save clip"})).toHaveCount(0);
+  await page.getByRole("button", { name: "Training", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Practice periods" }).getByRole("button")).toHaveCount(6);
+  await expect(page.getByText(/Private exhibition|Private practice/)).toHaveCount(0);
+  await expect(page.getByLabel(/Replay seed|Practice seed/)).toHaveCount(0);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 
   const guest = await page.context().newPage();

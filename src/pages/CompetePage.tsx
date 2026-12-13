@@ -8,6 +8,7 @@ import pickemEmblem from '@/assets/pickem-emblem-small.webp';
 import { DHGamesLogo } from '@/components/games/DHGamesLogo';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
+import { canDiscoverAsset } from '@/types/assets';
 import { useClubAssets } from '@/hooks/useClubAssets';
 import { useCurrentSeason, useSeasonEntries } from '@/hooks/useDraftSeasons';
 import { useActiveSeason } from '@/hooks/usePickem';
@@ -147,7 +148,7 @@ const activities = [
 export default function CompetePage() {
   const { loading, installedAssetsFailed, refresh, isInstalled, isVisible } = useClubAssets();
   const { club, isClubAdmin } = useClub();
-  const canPlay = (slug: string) => isInstalled(slug) && (isClubAdmin || isVisible(slug));
+  const canPlay = (slug: string) => isInstalled(slug) && canDiscoverAsset(slug, isVisible(slug), isClubAdmin);
   const pocket = visibleLibraryGames('/dh-pocket', canPlay);
   const games = visibleLibraryGames('/dh-games', canPlay);
   const rows = competitions.filter(item => canPlay(item.slug));

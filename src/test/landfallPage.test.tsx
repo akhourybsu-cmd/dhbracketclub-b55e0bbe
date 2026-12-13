@@ -1,0 +1,152 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import LandfallPage from '@/pages/LandfallPage';
+
+const sandbox = vi.hoisted(() => ({
+  member: 'member-a',
+  club: 'club-a',
+  enabled: true,
+  visible: true,
+  gate: vi.fn(),
+  invoke: vi.fn(),
+  getSession: vi.fn(),
+  channel: vi.fn(),
+  removeChannel: vi.fn(),
+}));
+vi.mock('@/contexts/AuthContext', () => ({
+  useAuth: () => ({ user: sandbox.member && { id: sandbox.member } }),
+}));
+vi.mock('@/contexts/ClubContext', () => ({
+  useClub: () => ({ club: sandbox.club && { id: sandbox.club }, isAppAdmin: true }),
+}));
+vi.mock('@/hooks/useClubAssets', () => ({
+  useClubAssets: () => ({
+    isInstalled: (slug: string) => slug === 'landfall' && sandbox.enabled,
+    isVisible: (slug: string) => slug === 'landfall' && sandbox.visible,
+  }),
+}));
+vi.mock('@/integrations/supabase/client', () => ({
+  supabase: {
+    rpc: sandbox.gate,
+    functions: { invoke: sandbox.invoke },
+    auth: { getSession: sandbox.getSession },
+    channel: sandbox.channel,
+    removeChannel: sandbox.removeChannel,
+  },
+}));
+
+const screenForUser = () => (
+  <MemoryRouter initialEntries={['/landfall']}>
+    <Routes>
+      <Route path="/landfall" element={<LandfallPage />} />
+      <Route path="/dh-games" element={<span>Games library</span>} />
+    </Routes>
+  </MemoryRouter>
+);
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  Object.assign(sandbox, { member: 'member-a', club: 'club-a', enabled: true, visible: true });
+  sandbox.channel.mockImplementation(() => ({ on: () => ({ subscribe: () => ({}) }) }));
+  sandbox.gate.mockResolvedValue({ data: true });
+  sandbox.getSession.mockResolvedValue({ data: { session: { user: { id: 'member-a' } } } });
+  sandbox.invoke.mockResolvedValue({ data: { u: 'member-a', state: {}, rev: 1 } });
+});
+afterEach(cleanup);
+
+function message(frame: HTMLIFrameElement, origin = location.origin) {
+  window.dispatchEvent(
+    new MessageEvent('message', {
+      source: frame.contentWindow,
+      origin,
+      data: {
+        id: 1,
+        type: 'landfall',
+        rev: 0,
+        member: 'other-member',
+        club: 'other-club',
+        requestId: 'request',
+        order: { k: 'join' },
+      },
+    }),
+  );
+}
+
+describe('Landfall access and frame', () => {
+  it.each([{ enabled: false }, { visible: false }, { member: '' }, { club: '' }])(
+    'does not mount the game for %j, even with an admin route bypass',
+    async (flags) => {
+      Object.assign(sandbox, flags);
+      render(screenForUser());
+      expect(await screen.findByText('Games library')).toBeVisible();
+      expect(sandbox.gate).not.toHaveBeenCalled();
+      expect(sandbox.channel).not.toHaveBeenCalled();
+      expect(screen.queryByTitle('Landfall')).toBeNull();
+    },
+  );
+  it('fails closed on an inactive catalog entry and lets a transport failure retry', async () => {
+    sandbox.gate.mockRejectedValueOnce(Error('offline')).mockResolvedValueOnce({ data: false });
+    render(screenForUser());
+    fireEvent.click(await screen.findByText('Try again'));
+    expect(await screen.findByText('Games library')).toBeVisible();
+    expect(sandbox.gate).toHaveBeenCalledWith('landfall_access_v1', { p_club: 'club-a' });
+    expect(sandbox.channel).not.toHaveBeenCalled();
+  });
+  it('offers only the shared map and drops the previous session when identity changes', async () => {
+    const page = render(screenForUser());
+    const frame = await screen.findByTitle('Landfall');
+    expect(frame).not.toHaveAttribute('data-slot');
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByRole('link', { name: /DH Games/ })).toHaveAttribute('href', '/dh-games');
+    sandbox.member = 'member-b';
+    sandbox.club = 'club-b';
+    sandbox.gate.mockResolvedValueOnce({ data: false });
+    page.rerender(screenForUser());
+    expect(screen.queryByTitle('Landfall')).toBeNull();
+    expect(await screen.findByText('Games library')).toBeVisible();
+    expect(sandbox.removeChannel).toHaveBeenCalledOnce();
+    expect(sandbox.gate).toHaveBeenLastCalledWith('landfall_access_v1', { p_club: 'club-b' });
+  });
+  it('accepts messages only from the mounted frame and supplies host identity to the function', async () => {
+    render(screenForUser());
+    const frame = (await screen.findByTitle('Landfall')) as HTMLIFrameElement;
+    message(frame, 'https://example.org');
+    message(document.createElement('iframe'));
+    expect(sandbox.getSession).not.toHaveBeenCalled();
+    message(frame);
+    await waitFor(() =>
+      expect(sandbox.invoke).toHaveBeenCalledWith(
+        'landfall',
+        expect.objectContaining({
+          body: { club: 'club-a', member: 'member-a', rev: 0, requestId: 'request', order: { k: 'join' } },
+        }),
+      ),
+    );
+    sandbox.invoke.mockResolvedValueOnce({ data: { blocked: true } });
+    message(frame);
+    expect(await screen.findByText('Games library')).toBeVisible();
+    expect(sandbox.removeChannel).toHaveBeenCalledOnce();
+  });
+  it('keeps the map mounted during a server interruption and restores the sync indicator', async () => {
+    render(screenForUser());
+    const frame = (await screen.findByTitle('Landfall')) as HTMLIFrameElement;
+    message(frame);
+    expect(await screen.findByText('Periodic sync')).toBeVisible();
+    sandbox.invoke.mockResolvedValueOnce({ data: { unavailable: true, error: 'Retry' } });
+    message(frame);
+    expect(await screen.findByText('Connecting…')).toBeVisible();
+    expect(screen.getByTitle('Landfall')).toBe(frame);
+    message(frame);
+    expect(await screen.findByText('Periodic sync')).toBeVisible();
+    expect(sandbox.removeChannel).not.toHaveBeenCalled();
+  });
+  it('removes the previous map when the authenticated account changes before an order', async () => {
+    render(screenForUser());
+    const frame = (await screen.findByTitle('Landfall')) as HTMLIFrameElement;
+    sandbox.getSession.mockResolvedValueOnce({ data: { session: { user: { id: 'member-b' } } } });
+    await act(async () => message(frame));
+    expect(await screen.findByText('Games library')).toBeVisible();
+    expect(sandbox.invoke).not.toHaveBeenCalled();
+  });
+});

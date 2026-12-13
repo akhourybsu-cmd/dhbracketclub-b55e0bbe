@@ -84,8 +84,6 @@
 .crew-xp progress::-webkit-progress-bar { background:#0e211b; }
 .crew-xp progress::-webkit-progress-value { background:var(--tile); }
 .crew-xp progress::-moz-progress-bar { background:var(--tile); }
-.session-tools.crew-switch { justify-content:start; color:var(--muted); font-size:.9rem; flex-wrap:nowrap; }
-.crew-switch .icon { color:var(--gold); }
 .character-head.crew-id {
   grid-template-columns:auto minmax(0,1fr) auto;
   padding:14px;

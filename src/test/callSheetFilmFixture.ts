@@ -1,7 +1,7 @@
-import { publicSnap } from "../../../supabase/functions/_shared/call-sheet/state";
-import type { SnapEvent } from "../../../supabase/functions/_shared/call-sheet/engineTypes";
-import type { Playbook } from "../../../supabase/functions/_shared/call-sheet/book";
-import type { FilmGame, FilmOverlay } from "./filmData";
+import { publicSnap } from "../../supabase/functions/_shared/call-sheet/state";
+import type { SnapEvent } from "../../supabase/functions/_shared/call-sheet/engineTypes";
+import type { Playbook } from "../../supabase/functions/_shared/call-sheet/book";
+import type { FilmGame, FilmOverlay } from "@/components/callSheet/filmData";
 
 export interface LocalFilm {
   game: FilmGame;
@@ -9,7 +9,7 @@ export interface LocalFilm {
   overlay: FilmOverlay[];
 }
 
-/** A local rehearsal exposes the same single-coach view as an official film packet. */
+/** Build a fixture in the shape of an authorized film packet. */
 export function projectLocalFilm(header: Omit<FilmGame, "events">, events: SnapEvent[], ownBook?: Playbook): LocalFilm {
   const overlay = ownBook ? events.map((e) => ({ seq: e.seq, trace: e.privateTrace.home })) : [];
   const used = new Set(overlay.map((row) => row.trace?.callId));

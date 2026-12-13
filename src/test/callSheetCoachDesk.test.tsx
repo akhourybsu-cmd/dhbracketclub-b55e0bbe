@@ -3,7 +3,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { CoachDesk } from "@/components/callSheet/CoachDesk";
 import { defaultPlan, generateRoster, starterBook } from "../../supabase/functions/_shared/call-sheet/book";
 
-vi.mock("@/components/callSheet/PrivatePractice", () => ({ PrivatePractice: () => null }));
 const inputs = { book: starterBook(), plan: defaultPlan(), roster: generateRoster("program") };
 afterEach(() => {
   cleanup();
@@ -138,7 +137,7 @@ describe("sideline controls", () => {
   it("reassigns one practice period without leaving an invalid intermediate plan", async () => {
     const save = vi.fn(async () => {});
     render(<CoachDesk {...inputs} onSave={save} />);
-    fireEvent.click(screen.getByRole("button", { name: "Practice" }));
+    fireEvent.click(screen.getByRole("button", { name: "Training" }));
     fireEvent.click(screen.getByRole("button", { name: "Offense · 2 periods" }));
     expect(screen.queryByRole("button", { name: "Save now" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Move one offense period to Recovery" }));

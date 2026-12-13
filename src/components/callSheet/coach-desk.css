@@ -408,7 +408,7 @@
 }
 .cs-workspace > .cs-editor-grid,
 .cs-workspace > fieldset > .cs-editor-grid,
-.cs-desk[data-workspace="Practice"] > .cs-editor-grid {
+.cs-desk[data-workspace="Training"] > .cs-editor-grid {
   animation: cs-open-workspace 0.18s ease-out both;
 }
 @keyframes cs-open-workspace {
@@ -874,63 +874,9 @@ html .cs-desk.cs-library-dialog[role="dialog"] {
     animation: none !important;
   }
 }
-.cs-drill-scorebug {
-  display: flex;
-  align-items: stretch;
-  gap: 0;
-  margin: 6px 0 11px;
-  border: 1px solid var(--cs-line);
-  color: var(--cs-ink);
-  border-radius: 6px;
-  overflow: hidden;
-  background: var(--cs-tint);
-  font-size: 0.79rem;
-}
-.cs-drill-scorebug > * {
-  padding: 6px 9px;
-}
-.cs-drill-scorebug strong {
-  background: var(--cs-ink);
-  color: var(--cs-paper);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-.cs-drill-scorebug b {
-  margin-left: auto;
-  font-family: ui-monospace, monospace;
-}
-.cs-rep-grid {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 4px;
-  margin: 7px 0;
-}
-.cs-rep-grid button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  min-height: 38px;
-  padding: 2px;
-  font:
-    700 0.73rem ui-monospace,
-    monospace;
-  border-bottom-width: 3px;
-}
-.cs-rep-grid button[data-converted="true"] {
-  border-bottom-color: var(--cs-turf);
-}
-.cs-rep-grid button[data-converted="false"] {
-  border-bottom-color: var(--cs-highlight);
-}
 .cs-library-results .cs-library-card[aria-pressed="true"] {
   color: var(--cs-ink);
   background: var(--cs-tint);
-}
-@media (max-width: 640px) {
-  .cs-rep-grid button {
-    min-height: 44px;
-  }
 }
 
 .cs-playbook-tools {

@@ -1,6 +1,6 @@
 # Call Sheet broadcast and scouting
 
-Each play has the durable identity `fixture UUID:sequence`. A bookmark, stat cell, private rule and scout packet all refer to that same sequence. A browser never resolves the result of a competitive play. The recorder supplies the before and after ruling, official stat credits and player/ball coordinates. A coach can play a private exhibition with a separate seed.
+Each play has the durable identity `fixture UUID:sequence`. A bookmark, stat cell, private rule and scout packet all refer to that same sequence. A browser never resolves the result of a competitive play. The recorder supplies the before and after ruling, official stat credits and player/ball coordinates.
 
 ## Field and controls
 
@@ -10,7 +10,7 @@ The broadcast holds the call for 1.5 seconds (0.3 with Skip huddles), plays 3.2 
 
 Player movement follows the display clock up to 60 updates per second. Reduced motion uses three snap diagrams. Pausing, changing the camera or playback speed, and backgrounding a tab preserve the selected snap. Arrows step between snaps and Space toggles playback when the film room has focus. A native range control scrubs the snap with the keyboard or touch. The original two-note sound cues are silent on entry and use the Web Audio API following a user action.
 
-The call strip above the field shows the coach’s exact saved call and the opposing public concept. Spectators see the two public concepts. Private exhibitions and install reps use the same one-coach projection. The breakdown appears at the whistle with the ruling, the ensuing down or score, and a recorded observation when available.
+The call strip above the field shows the coach’s exact saved call and the opposing public concept. Spectators see the two public concepts. The breakdown appears at the whistle with the ruling, the ensuing down or score, and a recorded observation when available.
 
 Snap sequences, recorded uniforms, custom labels in an owning coach’s overlay, progress and links survive changes to the current book. The public report exposes observable calls/families and official credits. The owner’s design overlay reads only that game's frozen call and only if the owning coach's trace exists. The server checks whether current opponents or other members may open a fixture. Week scouting requires a settled week.
 

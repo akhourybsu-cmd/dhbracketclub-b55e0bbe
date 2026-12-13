@@ -49,7 +49,7 @@
       (primary ? '<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>' : '') + '</button>';
 
   function home() {
-    const { survivor, practice, day } = context;
+    const { survivor, day } = context;
     const menu = stage.querySelector('#arrival-menu');
     preload(survivor ? 'motel' : 'check-in');
     const next = survivor ? action('enter', 'Continue', true) + action('intro', 'How to play')
@@ -58,13 +58,9 @@
       menu.dataset.saved = String(!!survivor);
       menu.innerHTML = '<p class="arrival-save"></p>' + next;
     }
-    if (context.memoryOnly) {
-      menu.querySelector('p').textContent = 'Storage unavailable. Practice lasts for this visit only.';
-      return;
-    }
     menu.querySelector('p').textContent = survivor
-      ? survivor + '  ·  Day ' + day + (practice ? '  ·  Practice' : '')
-      : practice ? 'Practice on this device' : 'Keep the motel running with your club.';
+      ? survivor + '  ·  Day ' + day
+      : 'Keep the motel running with your club.';
   }
 
   function show(index) {
@@ -86,7 +82,7 @@
           : '<div class="arrival-steps">' + steps.map(([icon, label, detail]) =>
             '<div><svg class="arrival-badge" viewBox="0 0 48 48" aria-hidden="true"><use href="assets/shelf.svg#' + icon + '"/></svg><strong>' + label + '</strong><span>' + detail + '</span></div>'
           ).join('') + '</div><p class="arrival-hint">' +
-          (context.practice ? 'Use the practice clock to skip ahead.' : 'Your crew keeps working while you’re away.') + '</p>') +
+          'Your crew keeps working while you’re away.</p>') +
         (welcome ? action('next', 'How can I help?', true) : action('enter', context.survivor ? 'Back to game' : 'Create survivor', true)) +
         '<div class="arrival-controls">' + action('back', 'Back') + '<span aria-label="Step ' + index + ' of 2">' + index + ' / 2</span>' +
         (welcome ? action('enter', 'Skip') : '<span></span>') + '</div></div>';

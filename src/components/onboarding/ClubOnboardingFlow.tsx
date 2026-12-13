@@ -25,6 +25,7 @@ import { resolveOnboarding, isVisibleToRole } from '@/lib/onboarding/registry';
 import { ONBOARDING_ICONS as ICON_BY_NAME } from '@/lib/onboarding/icons';
 
 const EMBLEM_BY_SLUG: Record<string, string> = {
+  landfall:        '/landfall/crest.svg',
   'draft-arena':   draftEmblem,
   'rune-delve':    runedelveEmblem,
   'nexus-defense': nexusEmblem,

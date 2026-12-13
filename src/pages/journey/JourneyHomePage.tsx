@@ -1,34 +1,34 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, Feather, Play, Plus, RotateCcw, PenTool } from 'lucide-react';
+import { BookOpen, Feather, Play, Plus, RotateCcw } from 'lucide-react';
 import { JourneyLayout, JourneyError, JourneySkeleton } from '@/components/journey/JourneyLayout';
 import { StoryIntroduction } from '@/components/journey/StoryIntroduction';
 import { prologueFor } from '@/lib/journey/prologues';
 import { protagonistFor } from '@/lib/journey/protagonists';
 import { useJourneyLibrary } from '@/hooks/useJourneyLibrary';
-import { useClub } from '@/contexts/ClubContext';
 import type { CampaignRow, HeroRow } from '@/lib/journey/types';
-
 
 /** The campaign hall: continue an existing journey, or begin a new one. */
 export default function JourneyHomePage() {
   const navigate = useNavigate();
-  const { campaigns, runs, heroes, loading, error, refresh, createHero, startRun, currentRun } = useJourneyLibrary();
-  const { isAppAdmin, isPlatformOwner } = useClub();
-  const canAuthor = isAppAdmin || isPlatformOwner;
+  const { campaigns, runs, heroes, loading, error, refresh, createHero, startRun } = useJourneyLibrary();
   const [picking, setPicking] = useState<CampaignRow | null>(null);
   const [intro, setIntro] = useState<CampaignRow | null>(null);
   const [starting, setStarting] = useState(false);
 
-
   const playable = useMemo(
-    () => campaigns.filter((c) => c.status === 'published' || c.status === 'testing'),
+    () => campaigns.filter((c) => c.status === 'published'),
     [campaigns],
   );
   const campaignById = useMemo(
-    () => new Map(campaigns.map((c) => [c.id, c])), [campaigns],
+    () => new Map(playable.map((c) => [c.id, c])), [playable],
   );
-  const activeRuns = runs.filter((r) => r.status === 'active');
+  // The library returns the most recently played runs first, including Studio
+  // sessions for authors. All three ways back into a story use the same saves.
+  const activeRuns = runs.filter((r) =>
+    r.status === 'active' && !r.is_test_run && campaignById.has(r.campaign_id),
+  );
+  const currentRun = activeRuns[0];
 
   const begin = async (campaign: CampaignRow, hero: HeroRow) => {
     setStarting(true);
@@ -62,22 +62,9 @@ export default function JourneyHomePage() {
       ) : (
         <div className="space-y-8">
           <header className="pt-2">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="jy-eyebrow">Mesoplasia awaits</div>
-                <h1 className="jy-display mt-1 text-3xl">The Splendid Journey</h1>
-                <p className="jy-secondary mt-1 text-sm italic">of Unimaginable Consequence</p>
-              </div>
-              {canAuthor && (
-                <button
-                  className="jy-btn jy-btn-ghost jy-btn-sm shrink-0"
-                  onClick={() => navigate('/journey/studio')}
-                  title="Author, import & publish campaigns"
-                >
-                  <PenTool className="h-4 w-4" aria-hidden /> Studio
-                </button>
-              )}
-            </div>
+            <div className="jy-eyebrow">Mesoplasia awaits</div>
+            <h1 className="jy-display mt-1 text-3xl">The Splendid Journey</h1>
+            <p className="jy-secondary mt-1 text-sm italic">of Unimaginable Consequence</p>
             <div className="jy-rule mt-4" />
           </header>
 
@@ -116,7 +103,7 @@ export default function JourneyHomePage() {
               <div className="jy-panel p-6 text-center">
                 <Feather className="mx-auto mb-2 h-5 w-5" style={{ color: 'hsl(var(--jy-gold))' }} aria-hidden />
                 <p className="jy-secondary text-sm">
-                  No campaigns have been published yet. Authors can import a campaign package from the Studio.
+                  No campaigns have been published yet.
                 </p>
               </div>
             ) : (
@@ -130,13 +117,8 @@ export default function JourneyHomePage() {
                           <img src={c.cover_image} alt="" className="h-36 w-full object-cover" loading="lazy" decoding="async" />
                         </div>
                       )}
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <h3 className="jy-display text-lg">{c.title}</h3>
-                          {c.subtitle && <p className="jy-secondary text-sm italic">{c.subtitle}</p>}
-                        </div>
-                        {c.status === 'testing' && <span className="jy-chip shrink-0">Testing</span>}
-                      </div>
+                      <h3 className="jy-display text-lg">{c.title}</h3>
+                      {c.subtitle && <p className="jy-secondary mt-1 text-sm italic">{c.subtitle}</p>}
                       {c.description && <p className="jy-prose mt-2 text-sm">{c.description}</p>}
                       {protagonistFor(c.slug) && (
                         <p className="jy-secondary mt-2 text-sm italic">{protagonistFor(c.slug)!.blurb}</p>

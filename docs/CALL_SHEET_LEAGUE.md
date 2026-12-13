@@ -37,7 +37,7 @@ Whenever a criterion separates part of a tied group, the smaller remaining group
 
 Every franchise receives the same position budgets and 53 founding slots. Human teams start empty. A coach can build a player from scratch, edit a generated prospect or sign someone from scouting. Exactly 48 dress for kickoff. Number, active-position minima and depth-chart checks apply on the server. Founding allocations obey a per-slot budget with escalating cost above ratings of 70 and 80. The playbook starts empty and needs one run, one pass and one defensive call for kickoff. Coaches can draw their own calls, edit a generated call or pick one from the template library. CPU teams enter with playable defaults.
 
-The first official snap fixes an athlete’s name, jersey, build, appearance, archetype and base ratings for their franchise career. Coaches can still change depth, assignments and game-day status. The game also freezes the profiles of available, dressed players when a lineup is locked. After the fixture, a coach can edit the profile of a reserve who has yet to play an official snap. Private practice and administrative results do not count as appearances.
+The first official snap fixes an athlete’s name, jersey, build, appearance, archetype and base ratings for their franchise career. Coaches can still change depth, assignments and game-day status. The game also freezes the profiles of available, dressed players when a lineup is locked. After the fixture, a coach can edit the profile of a reserve who has yet to play an official snap. Training and administrative results do not count as appearances.
 
 New signings and edits must have a unique full name within the team. Names with different capitalization or extra spaces count as the same name. Existing teammates who already share a name keep their records. Waiver claims are checked when filed and again when awarded.
 
@@ -53,7 +53,7 @@ A coach can publish a named copy of a saved play to the club. Other coaches impo
 
 Open **Player statistics** in the League office, choose a franchise, then choose a position and player. Regular season and postseason have separate totals. **Franchise career** includes published games through the selected season, so opening an archived season shows what its record book contained at that point.
 
-Each played fixture contributes its settled scorebook once. The frozen game-day roster supplies the athlete identity, position and jersey, including reserves with zero snaps. A player dressed when they were on the active list and available at kickoff. A game played requires at least one credited snap. Waiver signings carry their own athlete identities when they take over a jersey or depth-chart slot. Forfeits, byes, exhibitions and training contribute no official player statistics.
+Each played fixture contributes its settled scorebook once. The frozen game-day roster supplies the athlete identity, position and jersey, including reserves with zero snaps. A player dressed when they were on the active list and available at kickoff. A game played requires at least one credited snap. Waiver signings carry their own athlete identities when they take over a jersey or depth-chart slot. Forfeits, byes and training contribute no official player statistics.
 
 Earlier scorebooks retain their recorded credits. On an older player card, a dash identifies a measure the recorder did not yet collect. A mixed-version career shows the number of games covered by the newer participation and return splits.
 

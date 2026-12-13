@@ -18255,6 +18255,7 @@ export type Database = {
         Args: { _campaign_id: string; _version: number }
         Returns: Json
       }
+      landfall_access_v1: { Args: { p_club: string }; Returns: boolean }
       log_admin_action: {
         Args: {
           _action: string

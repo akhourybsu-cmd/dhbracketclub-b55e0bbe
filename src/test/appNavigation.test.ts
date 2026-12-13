@@ -61,7 +61,7 @@ describe('shared app navigation', () => {
 
   it.each([
     ['/mesomon', '/dh-pocket'], ['/dh-pocket', '/dh-pocket'], ['/riftwatch/practice', '/dh-pocket'],
-    ['/nexus/battle/endless', '/dh-games'], ['/deep-claim', '/dh-games'], ['/showdown/duel', '/dh-games'],
+    ['/landfall', '/dh-games'], ['/nexus/battle/endless', '/dh-games'], ['/deep-claim', '/dh-games'], ['/showdown/duel', '/dh-games'],
     ['/readshift', '/dh-games'], ['/rune-delve', '/dh-games'], ['/narrative/campaign', '/dh-games'],
     ['/journey', '/dh-games'], ['/lockbox/code', '/dh-games'], ['/dh-games', '/dh-games'],
   ])('groups %s under %s in usage, drawer and tab context', (route, collection) => {
@@ -106,6 +106,9 @@ describe('shared app navigation', () => {
 
   it('identifies immersive game routes without treating community routes as games', () => {
     expect(isGameShellRoute('/nexus/battle/1')).toBe(true);
+    expect(isGameShellRoute('/LANDFALL/')).toBe(true);
+    expect(isGameShellRoute('/landfall-news')).toBe(false);
+    expect(getRouteTitle('/landfall')).toBe('Landfall');
     expect(isGameShellRoute('/workouts/log')).toBe(true);
     expect(isGameShellRoute('/nfl/crazy-chain')).toBe(true);
     expect(isGameShellRoute('/chat')).toBe(false);

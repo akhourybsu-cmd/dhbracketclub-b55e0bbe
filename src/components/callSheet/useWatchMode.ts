@@ -13,7 +13,7 @@ export function useWatchMode(available: boolean) {
     if (!active || !screen.current) return;
     const button = control.current;
     const player = screen.current;
-    // The top layer escapes transformed ancestors in the practice room.
+    // The top layer escapes transformed ancestors in the film room.
     if (typeof player.showPopover === "function") {
       player.setAttribute("popover", "manual");
       try {

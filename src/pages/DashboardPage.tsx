@@ -5,6 +5,7 @@ import { Download, X, ChevronDown } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
+import { canDiscoverAsset } from '@/types/assets';
 import { useClubAssets } from '@/hooks/useClubAssets';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
 import {
@@ -64,7 +65,7 @@ function DashboardHome() {
   const { installedAssets, allAssets, loading: assetsLoading, installedAssetsFailed, refresh: refreshAssets, isInstalled, isVisible } = useClubAssets();
   const { canInstall, install: doInstall } = usePwaInstall();
 
-  const available = (slug: string) => isInstalled(slug) && (isClubAdmin || isVisible(slug));
+  const available = (slug: string) => isInstalled(slug) && canDiscoverAsset(slug, isVisible(slug), isClubAdmin);
   const hasFeed = available('feed');
   const hasEvents = available('events');
   const hasDrafts = available('draft-arena');
@@ -101,7 +102,7 @@ function DashboardHome() {
   const showCelebrationsOnHome = hasCelebrations && (celebrationSettings?.show_on_home !== false);
 
   const enabledAssets = useMemo(
-    () => installedAssets.filter(ia => ia.enabled && (ia.visible_to_members || isClubAdmin)),
+    () => installedAssets.filter(ia => ia.enabled && canDiscoverAsset(ia.asset.slug, ia.visible_to_members, isClubAdmin)),
     [installedAssets, isClubAdmin],
   );
 

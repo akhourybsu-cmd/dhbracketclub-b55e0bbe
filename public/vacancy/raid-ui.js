@@ -5,7 +5,7 @@
   const percent=plan=>Math.round(plan.odds*100)+'%';
   const art={ 'bandit-0':'14% 36%','bandit-2':'76% 66%','regime-0':'59% 16%' };
 
-  window.VacancyRaidUI=(s,p,ui,{esc,icon,trigger,fieldArt,clock,duration,practice})=>{
+  window.VacancyRaidUI=(s,p,ui,{esc,icon,trigger,fieldArt,clock,duration})=>{
     const c=s.colony,t=c.town,events=R.events(s);
     const eventById=id=>events.find(e=>e.id===id);
     const broken=W.broken(s,'depot');
@@ -113,7 +113,7 @@
       }else if(!p)foot=trigger('create','Create survivor');
       const risk=defending?danger:'Win +'+event.loot+' shared supplies. Failure adds 1 notoriety. Each raider spends 1 energy at the end.';
       return {kicker:(defending?'Motel defense':'County raid')+' · '+duration(event.endsAt-s.minute)+' left',title:defending?'Hold the gate':event.name,body:
-        odds(event,preview)+(event.bell?'<p class="shift-saving">'+window.VacancyPack.art('bell')+'Night bell · +1 with a volunteer</p>':'')+'<div class="raid-time">'+icon('clock')+esc(clock(event.endsAt))+(practice?trigger('raid-skip',!row?'Skip without joining':'Resolve now',{id,cls:'text-link',disabled:!!(row&&preview)}):'')+'</div>'+
+        odds(event,preview)+(event.bell?'<p class="shift-saving">'+window.VacancyPack.art('bell')+'Night bell · +1 with a volunteer</p>':'')+'<div class="raid-time">'+icon('clock')+esc(clock(event.endsAt))+'</div>'+
         '<p class="raid-risk">'+esc(risk)+'</p>'+(error?'<p class="notice">'+esc(error)+'</p>':'')+options+
         '<section class="raid-roster"><h3>On duty · '+event.crew.length+'</h3>'+(crew?'<ul>'+crew+'</ul>':'<p>No one has pledged yet.</p>')+'</section>'+
         trigger('raids','County bases',{cls:'btn secondary',icon:'compass'}),foot};

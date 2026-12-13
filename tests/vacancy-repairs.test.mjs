@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { launch } from './vacancy-host.mjs';
 import test from 'node:test';
-import { setImmediate } from 'node:timers/promises';
-import { JSDOM } from 'jsdom';
 import '../public/vacancy/calendar.js';
 import '../public/vacancy/county.js';
 import '../public/vacancy/world.js';
@@ -178,32 +176,12 @@ test('raid commitments block town actions and double booking, including across a
 });
 
 test('the Town interface shows the repair price, spends the selected resource and restores project controls', async t => {
-  const read = file => readFileSync(new URL('../public/vacancy/' + file, import.meta.url), 'utf8');
-  const { window } = new JSDOM(read('index.html'), {
-    url: 'https://club.example/vacancy/index.html?mode=local#room=repairs',
-    runScripts: 'outside-only', pretendToBeVisual: true,
-  });
-  t.after(() => window.close());
-  const { document } = window;
-  window.Date.now = () => now;
-  window.matchMedia = () => ({ matches: true });
-  window.scrollTo = () => {};
-  const key = 'dh.vacancy.playtest.v1:repairs';
   const s = camp();
   s.survivors[0].salvage = 1;
   s.colony.supplies = 7;
   W.damage(s, 'depot');
-  window.localStorage.setItem(key, JSON.stringify(s));
-  for (const script of document.scripts) window.eval(read(script.getAttribute('src')));
-  await setImmediate();
-  const find = selector => document.querySelector(selector);
-  async function click(selector) {
-    const button = find(selector);
-    assert.ok(button, selector);
-    assert.equal(button.disabled, false, selector);
-    button.click();
-    await setImmediate();
-  }
+  const { click, window, state } = await launch(t, { save: JSON.stringify(s) });
+  const find = selector => window.document.querySelector(selector);
   await click('[data-arrival=enter]');
   await click('[data-action=nav][data-id=town]');
   await click('[data-action=hub-place][data-id=depot]');
@@ -215,7 +193,7 @@ test('the Town interface shows the repair price, spends the selected resource an
   for (let i = 0; i < 7; i++) await click('[data-id=repair][data-target="depot/shared"]');
   assert.equal(find('.depot-repair'), null);
   assert.ok(find('.project'));
-  const saved = JSON.parse(window.localStorage.getItem(key));
+  const saved = state();
   assert.equal(saved.survivors[0].salvage, 0);
   assert.equal(saved.colony.supplies, 0);
   assert.equal(W.open(saved, 'depot'), true);

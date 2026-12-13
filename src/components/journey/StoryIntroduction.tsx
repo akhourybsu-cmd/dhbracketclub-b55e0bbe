@@ -45,18 +45,10 @@ export function StoryIntroduction({
               <div className="jy-rule mx-auto mt-6 w-24" />
             </div>
           ) : (
-            <div>
-              <div
-                className="flex min-h-[104px] items-center justify-center rounded-sm px-4 py-5 text-center"
-                style={{ background: 'hsl(var(--jy-ink) / 0.35)', border: '1px solid hsl(var(--jy-brass) / 0.18)' }}
-              >
-                <p className="jy-muted text-xs italic">{panel.visual_brief}</p>
-              </div>
-              <div className="mt-4 space-y-3">
-                {panel.paragraphs.map((p, i) => (
-                  <p key={i} className="jy-prose text-sm">{p}</p>
-                ))}
-              </div>
+            <div className="space-y-3">
+              {panel.paragraphs.map((p, i) => (
+                <p key={i} className="jy-prose text-sm">{p}</p>
+              ))}
             </div>
           )}
         </div>

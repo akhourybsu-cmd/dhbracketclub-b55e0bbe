@@ -1,6 +1,6 @@
 # DH Pro fixture rules
 
-An official fixture freezes the two teams, their eligible rosters and call sheets, a seed, the rules version and the postseason flag. The same snap engine runs the private practice field. Only a leased server worker can commit a league result.
+An official fixture freezes the two teams, their eligible rosters and call sheets, a seed, the rules version and the postseason flag. Only a leased server worker can commit a league result.
 
 ## Clock and possession
 

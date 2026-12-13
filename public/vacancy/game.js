@@ -8,7 +8,7 @@
   const W=window.VacancyWorld, R=window.VacancyRaids;
   const patch=window.VacancyPatchUI;
   const nightLine=()=>window.VacancyLineUI(state,actor(),{esc,trigger,icon,fieldArt,duration,shiftTime,clock});
-  const raids=()=>window.VacancyRaidUI(state,actor(),ui,{esc,icon,trigger,fieldArt,clock,duration,practice:store.canAdvance});
+  const raids=()=>window.VacancyRaidUI(state,actor(),ui,{esc,icon,trigger,fieldArt,clock,duration});
   const store = window.ColonyStore;
   const arrival = window.VacancyArrival;
   const fx = window.VacancyFeedback;
@@ -37,9 +37,6 @@
   const ui = { view: 'map', region: false, tier: 1, boardTier: 0, drawer: null, busy: false, role: '', delivery: null, toast: '', notice: '', pendingMission: '', replacing: '', draft: null };
   let accessLost=false;
   let state, currentId = '', latestTrigger, messageTimer, busySequence = 0;
-  const room = store?.roomId || 'local';
-  const activeKey = 'vacancy-active-survivor:' + room;
-
   function esc(value) {
     return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   }
@@ -52,14 +49,8 @@
       (options.disabled ? ' disabled' : '') + (options.label ? ' aria-label="' + esc(options.label) + '"' : '') + '>' +
       (options.icon ? icon(options.icon) : '') + esc(label) + '</button>';
   }
-  const lastKey='vacancy:last-report:'+store?.mode+':'+room;
+  const lastKey='vacancy:last-report:club:'+store?.roomId;
   function readLast(){try{return localStorage.getItem(lastKey);}catch{return null;}}
-  function readActive() { try { return localStorage.getItem(activeKey) || ''; } catch { return ''; } }
-  function setActive(id) {
-    currentId = id || '';
-    if (store.mode !== 'table') return;
-    try { localStorage.setItem(activeKey, currentId); } catch { /* Selection survives within this tab. */ }
-  }
   function actor() { return state.survivors.find(s => s.id === currentId); }
   function person(id) { return state.survivors.find(s => s.id === id); }
   function mission(id) { return E.MISSIONS.find(m => m.id === id); }
@@ -138,7 +129,6 @@
   }
   function header() {
     const who = actor(), now = state.minute, charge = available(who);
-    const clockName = store.canAdvance ? 'Practice clock' : 'Colony clock';
     const avatarButton = who
       ? '<button class="actor-summary lodge-id" type="button" data-action="my-character">' +
         '<span class="lodge-patch">' + occupation(who.background) + '</span>' +
@@ -152,9 +142,9 @@
       '<button type="button" class="hud-item energy" aria-label="' + (who ? 'Energy ' + charge + ' of '+who.maxEnergy : 'Energy unavailable until check-in') + '" data-action="' + (who ? 'my-character' : 'create') + '">' +
         '<span class="hud-text"><span class="hud-label">Energy</span><span class="charge">' + fieldArt('lightning') +
         (who ? energyMarks(who) + '<strong>' + chargeText(who) + '</strong>' : '—') + '</span></span></button></div>' +
-      '<button type="button" class="lodge-clock" data-action="clock" aria-label="' + clockName + ', ' + esc(clock(now)) + '">' +
+      '<button type="button" class="lodge-clock" data-action="clock" aria-label="Colony clock, ' + esc(clock(now)) + '">' +
         fieldArt(daylight()==='night'?'moon':'sun') + '<span><small>Day ' + day(now) + '</small><strong>' + esc(timeOfDay(now)) +
-        '</strong></span>' + (store.canAdvance ? icon('fastforward') : icon('clock')) + '</button>' + fx.switchMarkup() + '</header>';
+        '</strong></span>' + icon('clock') + '</button>' + fx.switchMarkup() + '</header>';
   }
   function nav() {
     const items = [['map','Colony'],['town','Town'],['board','Board'],['survivors','Crew'],['journal','Journal']];
@@ -206,8 +196,7 @@
         '>' + icon(i?'compass':'home') + v + '</button>').join('') +
       '</div></header>' + trigger('guide','Field guide',{cls:'map-key',icon:'book'}) + '</section>' + operations(active) + '</div>';
   }
-  // The meter uses only the saved shift window. Skipping time in practice and
-  // refreshing a club colony both redraw the very same progress.
+  // The meter follows the saved shift window.
   function shiftMeter(m) {
     const run=state.runs[m.id];
     if (!run) return '';
@@ -273,8 +262,8 @@
       const working = run.phase === 'active';
       const at = working ? run.endsAt : run.departsAt;
       const when = (working ? 'Returns ' : 'Departs ') + (day(at)===day(state.minute) ? timeOfDay(at) : clock(at));
-      return cue('clock', working ? 'On shift' : 'Signed up', shift.name, when + (store.canAdvance ? ' · Skip ahead' : ' · View crew'),
-        store.canAdvance ? 'clock' : 'mission', shift.id, shiftMeter(shift));
+      return cue('clock', working ? 'On shift' : 'Signed up', shift.name, when + ' · View crew',
+        'mission', shift.id, shiftMeter(shift));
     }
     const stranded = state.survivors.filter(p => p.condition === 'Stranded').sort((a,b) => a.rescueBy - b.rescueBy)[0];
     if (stranded) return cue('plus','Rescue',stranded.name + ' is stranded','Return by ' + clock(stranded.rescueBy),'mission','rescue');
@@ -293,7 +282,7 @@
     if (canStoreWater()) return cue('wave','In your pack','Water for the motel','Visit the tanks in Town','hub-place','water');
     if(available(who)<1&&Object.keys(who.pack).some(key=>L.items[key]?.energy))return cue('bag','Low energy','Use a provision','Open your pack','my-character','pack');
     if (available(who)<1) return cue('lightning','Off duty','Energy refills ' + clock(E.nextRefill(state.minute,state)),
-      store.canAdvance ? 'Skip ahead in practice' : 'View colony clock','clock','');
+      'View colony clock','clock','');
     if (who.points > 0 && who.condition === 'Ready') return cue('survivors','Level ' + who.level,'Choose your upgrade','Max energy or a skill','my-character',who.id);
     const pending=state.colony.line?.channels.findIndex(slot=>slot.branch&&!window.VacancyLine.jobs(slot.call).some(m=>state.runs[m.id]));
     if(pending>=0)return cue('radio','Night Line',window.VacancyLine.story(state.colony.line.channels[pending].call).title,'Choose how the story ends','line',pending);
@@ -350,7 +339,7 @@
       const post=R.busy(state,s.id);
       const duty=post?(post.mode==='defense'?'On watch':'Raiding'):shift?(shift.phase==='recruiting'?'Signed up':'On shift'):s.condition;
       const mark=post?'shield':shift?'clock':s.condition==='Ready'?'check':'plus';
-      const points=s.points>0&&s.condition==='Ready'&&(selected||store.canAdvance);
+      const points=s.points>0&&s.condition==='Ready'&&selected;
       return '<button type="button" class="survivor-card crew-pass panel'+(selected?' crew-current':'')+'" data-action="character"'+attr(s.id)+'>'+
         '<span class="crew-strip"><span class="eyebrow">'+(selected?'Your survivor':'Level '+esc(s.level))+'</span>'+
         '<span class="crew-duty'+(s.condition!=='Ready'?' crew-alert':'')+'">'+icon(mark)+esc(duty)+'</span></span>'+
@@ -358,17 +347,13 @@
         '<span><strong>'+esc(s.name)+'</strong><small>'+esc(back(s.background)?.name||s.background)+(selected?' · Level '+esc(s.level):'')+'</small></span>'+icon('chevron')+'</span>'+
         '<span class="crew-readings"><span>'+icon('lightning')+'Energy '+chargeText(s)+'</span>'+energyMarks(s)+'</span>'+
         '<span class="crew-readings"><span>'+icon('plus')+'Health '+s.health+'/4</span><span>'+s.salvage+' scrap</span></span>'+
-        '<span class="crew-readings"><span>'+icon('book')+'Practice '+esc(s.xp)+'/6</span><span class="crew-progress" aria-hidden="true"><i style="width:'+Math.min(100,Math.max(0,s.xp/6*100))+'%"></i></span></span>'+
+        '<span class="crew-readings"><span>'+icon('book')+'XP '+esc(s.xp)+'/6</span><span class="crew-progress" aria-hidden="true"><i style="width:'+Math.min(100,Math.max(0,s.xp/6*100))+'%"></i></span></span>'+
         (points?'<span class="crew-points">'+icon('plus')+esc(s.points)+' level point'+(s.points===1?'':'s')+'</span>':'')+
         '</button>';
     });
-    return '<section class="page-view survivors-view">' + pageHeading(store.mode==='club'?'Club colony':'Practice · Shared device','Survivors',store.mode==='club' && actor() ? '' : trigger('create','Create survivor',{icon:'plus'})) +
+    return '<section class="page-view survivors-view">' + pageHeading('Club colony','Survivors',actor() ? '' : trigger('create','Create survivor',{icon:'plus'})) +
       (cards.length ? '<div class="card-grid survivor-grid">'+cards.join('')+'</div>' :
-      '<div class="empty-card panel"><h2>The register is open.</h2><p>Name a survivor and choose what they did before the blackout.</p></div>') + roomTools() + '</section>';
-  }
-  function roomTools() {
-    if (store.mode !== 'table' || state.survivors.length<2) return '';
-    return '<div class="session-tools crew-switch">'+icon('users')+'<p>Open a card and choose <strong>Play as</strong> to switch turns.</p></div>';
+      '<div class="empty-card panel"><h2>The register is open.</h2><p>Name a survivor and choose what they did before the blackout.</p></div>') + '</section>';
   }
   function journalView() {
     const reports = state.reports || [];
@@ -431,7 +416,7 @@
     const canPick=signing&&who&&!helping&&!mine&&!joinReason;
     const tip=st.phase==='active'?'The report goes to your Journal on return.'
       :cr.length<m.minCrew?'Needs '+(m.minCrew-cr.length)+' more to leave. If nobody joins, you get your energy back.'
-      :store.canAdvance?'Skip to departure and return with the practice clock.':'You can leave the game. Check the Journal when the crew returns.';
+      :'You can leave the game. Check the Journal when the crew returns.';
     const artwork=m.id==='ferry'||m.faction==='town-0'?'shift-ferry':'shift-tier-'+m.tier;
     let body='<div class="shift-scene '+(call?'line-job-img':artwork)+'">'+(call?nightLine().art(call.id):'')+'<div class="mission-status">'+phaseBadge(st)+'</div>'+
       '<div class="shift-costs"><span>'+icon('lightning')+m.energy+' energy</span><span>'+icon('users')+seats+' crew</span>'+
@@ -496,14 +481,13 @@
     } else if(!who) foot=trigger('create-for','Create a survivor to join',{id:m.id,icon:'plus'});
     else if(mine||helping) {
       foot='<p class="sr-feedback" role="status">'+esc(who.name)+(helping?' is supporting from camp.':' is on this crew.')+'</p>';
-      foot+=store.canAdvance?trigger('clock','Practice clock',{icon:'clock'}):trigger('close','Back to game',{icon:'check'});
+      foot+=trigger('close','Back to game',{icon:'check'});
       if(signing) foot+=trigger('leave','Withdraw',{id:m.id,cls:'btn secondary',label:'Withdraw before departure'});
     } else if(signing) {
       foot=(joinReason?'<p class="foot-note">'+esc(joinReason)+'</p>':'')+trigger('join','Join crew · '+m.energy+' energy',{id:m.id,disabled:!!joinReason,icon:'users'})+
         (!assistReason?trigger('assist','Assist from camp · 1 energy',{id:m.id,cls:'btn secondary',icon:'bag'}):'');
     } else {
       foot='<p class="foot-note">Crew away until '+esc(clock(st.endsAt))+'.</p>';
-      if(store.canAdvance) foot+=trigger('clock','Open practice clock',{cls:'btn secondary',icon:'clock'});
     }
     if(call){
       const link=trigger('line',st.phase==='locked'?'Back to calls':'Night Line',{id:m.channel,icon:'radio',cls:'btn secondary'});
@@ -536,7 +520,7 @@
   }
   function characterDetail(s) {
     if(!s)return null;
-    const b=back(s.background),selected=currentId===s.id,control=store.mode!=='club'||store.playerId===s.id;
+    const b=back(s.background),selected=currentId===s.id,control=store.playerId===s.id;
     const assignment=R.busy(state,s.id)||ongoing().find(m=>onShift(state.runs[m.id],s.id));
     const bag=s.items||[];
     const points=s.points||0;
@@ -550,7 +534,7 @@
     }).join('');
     const body='<div class="character-head crew-id"><span class="crew-badge">'+occupation(s.background)+'</span><span><strong>'+esc(b?.name||s.background)+'</strong><small>Level '+esc(s.level)+' · '+esc(s.condition)+'</small></span>'+
       '<span class="crew-vitals">'+icon('lightning')+'Energy '+chargeText(s)+energyMarks(s)+'</span>'+
-      '<span class="crew-xp"><span>Practice</span><progress value="'+esc(s.xp)+'" max="6" aria-label="Practice toward next level"></progress>'+esc(s.xp)+'/6</span>'+
+      '<span class="crew-xp"><span>XP</span><progress value="'+esc(s.xp)+'" max="6" aria-label="Experience toward next level"></progress>'+esc(s.xp)+'/6</span>'+
       '<span class="crew-post">'+icon(assignment?'clock':'home')+esc(assignment?assignment.name:s.condition==='Ready'?'At the motel':s.condition)+'</span></div>'+
       Pack.status(s)+Pack.prepared(s)+Pack.tabs(s,opened)+
       (opened?Pack.bag(state,s,selected,ui,{trigger,esc})+
@@ -559,7 +543,7 @@
         (bag.length?'<ul class="token-list">'+gear+'</ul>':'<p>No gear in the personal stash.</p>')+
         (b?.perk?'<p>'+esc(b.perk)+'</p>':'')+'</section>':
         Pack.training(s,ready,{trigger,icon}));
-    let foot=!selected&&store.mode!=='club'?trigger('switch','Play as '+s.name,{id:s.id,icon:'users'}):selected?trigger('nav','Find an assignment',{id:'board',icon:'board'}):'';
+    let foot=selected?trigger('nav','Find an assignment',{id:'board',icon:'board'}):'';
     if(opened&&selected&&s.condition==='Ready')foot=trigger('hub-place','Trading post',{id:'trade',icon:'crate'})+trigger('nav','Board',{id:'board',cls:'btn secondary'});
     let condition='';
     if(s.condition==='Stranded') {
@@ -663,26 +647,20 @@
       '<details class="guide-chapter"><summary>'+icon('compass')+'Field status'+icon('chevron')+'</summary>'+rows([['Ferry goodwill',c.trust||0],['Notoriety',c.awareness+'/'+R.threshold],['Favors',c.town.favors],['Filter assembly',c.filter?'Recovered':'Missing'],['Well Fed',c.wellFedUntil>state.minute?'Until '+clock(c.wellFedUntil):'Inactive']])+'</details>',foot:trigger('mission','Check the pantry',{id:'pantry',icon:'bag',cls:'btn secondary'})+trigger('hub-place','Bob’s depot',{id:'depot'})};
   }
   function clockDetail() {
-    const now=state.minute,next=E.nextEvent(state),delta=Math.max(1,Math.ceil(next-now));
+    const now=state.minute,next=E.nextEvent(state);
     const eventTime=run=>run.phase==='active'?run.endsAt:run.departsAt;
     const shifts=ongoing().sort((a,b)=>eventTime(state.runs[a.id])-eventTime(state.runs[b.id]));
-    const upcoming=shifts.find(m=>eventTime(state.runs[m.id])===next);
     const watches=R.events(state);
-    const jump=watches.some(e=>e.endsAt===next)?'Skip to raid result':upcoming?(state.runs[upcoming.id].phase==='active'?'Skip to return':'Skip to departure')
-      :next===E.nextRefill(now,state)?'Skip to refill':'Next event';
     const live=watches.map(e=>'<li class="clock-shift">'+trigger('raids',e.name,{id:e.id,cls:'text-link',icon:'shield'})+'<span>'+esc(clock(e.endsAt))+'</span></li>').join('')+shifts.map(m=>{
       const s=status(m), at=s.phase==='active'?s.endsAt:s.departsAt;
       return '<li class="clock-shift"><strong>'+esc(m.name)+'</strong><span>'+(s.phase==='active'?'Returns ':'Departs ')+esc(clock(at))+'</span>'+shiftMeter(m)+'</li>';
     }).join('');
 
-    return {kicker:store.mode==='club'?'Club colony':'Practice',title:'Colony clock',body:'<div class="clock-readout '+daylight()+'" role="status">'+fieldArt(daylight()==='night'?'moon':'sun')+'<span class="eyebrow">Day '+day(now)+'</span><h3>'+esc(timeOfDay(now))+'</h3></div>'+
-      rows([['Next refill',clock(E.nextRefill(now,state))],['Next event',clock(next)]])+(live?'<h3>Upcoming assignments</h3><ul class="schedule-list">'+live+'</ul>':'<p>Sign up for an assignment to schedule a departure.</p>')+(store.canAdvance?'<p>Skip ahead here. Only your practice save changes.</p>':'<p>Your crew keeps working while you’re away.</p>') + (actor()?.condition==='Ready'&&!state.colony.displaced?trigger('patch','Play switchboard · No energy',{icon:'radio',cls:'btn secondary'}):'') + fx.controls(),
-      foot:store.canAdvance?trigger('advance',jump,{id:delta,icon:'fastforward'})+trigger('advance','Advance 30 minutes',{id:30,cls:'btn secondary'}):''};
+    return {kicker:'Club colony',title:'Colony clock',body:'<div class="clock-readout '+daylight()+'" role="status">'+fieldArt(daylight()==='night'?'moon':'sun')+'<span class="eyebrow">Day '+day(now)+'</span><h3>'+esc(timeOfDay(now))+'</h3></div>'+
+      rows([['Next refill',clock(E.nextRefill(now,state))],['Next event',clock(next)]])+(live?'<h3>Upcoming assignments</h3><ul class="schedule-list">'+live+'</ul>':'<p>Sign up for an assignment to schedule a departure.</p>')+'<p>Your crew keeps working while you’re away.</p>' + (actor()?.condition==='Ready'&&!state.colony.displaced?trigger('patch','Play switchboard · No energy',{icon:'radio',cls:'btn secondary'}):'') + fx.controls()};
   }
   function fieldGuide() {
-    const timing = store.canAdvance
-      ? 'Use the clock to jump to departure, then return. Practice stays on this device.'
-      : 'Shifts run while you’re away. The clock follows ' + (state.calendar?.zone || 'club time') + '.';
+    const timing = 'Shifts run while you’re away. The clock follows ' + (state.calendar?.zone || 'club time') + '.';
     const chapters = [
       ['wave','First shift','On the Board, choose Work the cistern. Pick a role and sign up. When you’re back, open the Journal and take your water to the tanks in Town.'],
       ['lightning','Energy & timing','Start with 4 energy. Refill to your maximum and recover 1 health at noon and midnight. Withdraw before departure to get your pledge back. If the crew is too small, everyone gets a refund. ' + timing],
@@ -778,20 +756,9 @@
       const scope = panel ? root.querySelector('.drawer') : root;
       const match = [...scope.querySelectorAll('button[data-action]:not(:disabled),button[data-sound]:not(:disabled)')].find(el =>
         ['action','id','target','sound'].every(k => el.dataset[k] === lastButton.dataset[k]));
-      // The next event's duration changes after each skip. Preserve the same
-      // control even if both choices happen to advance exactly thirty minutes.
-      let focus = match;
-      if (oldDrawer && lastButton.dataset.action==='advance') {
-        const index = [...oldDrawer.querySelectorAll('[data-action=advance]')].indexOf(lastButton);
-        focus = scope.querySelectorAll('[data-action=advance]')[index];
-      }
-      if(focus) focus.focus({preventScroll:true});
+      if(match) match.focus({preventScroll:true});
       else if(panel) (scope.querySelector('.drawer-foot button:not(:disabled)') || scope.querySelector('.drawer-close'))?.focus({preventScroll:true});
     }
-  }
-  function bindActor() {
-    if(store.mode==='club') {currentId=store.playerId||''; return;}
-    if(!state.survivors.some(s=>s.id===currentId))setActive(state.survivors[0]?.id||'');
   }
   function show(kind,id) {
     if(!ui.drawer) {
@@ -815,7 +782,7 @@
   }
   function openCreation(pending='', replacement='') {
     ui.replacing=replacement;
-    if(store.mode==='club'&&actor()&&!replacement){show('character',actor().id);return;}
+    if(actor()&&!replacement){show('character',actor().id);return;}
     ui.draft={name:'',background:E.BACKGROUNDS[0].id,strength:''};ui.pendingMission=pending;show('create');
   }
   async function mutate(action,after) {
@@ -837,7 +804,6 @@
       ui.busy=false;
       root.removeAttribute('aria-busy');
     }
-    bindActor();
     if (after) after(before);
     render();
     fx.settled(action,before,state,currentId);
@@ -903,14 +869,6 @@
           toast(pledge?'Pledge saved':'Pledge withdrawn');
         });break;
       }
-      case 'raid-skip':{
-        const event=raids().eventById(id);
-        if(!store.canAdvance||!event)return;
-        await mutate({type:'advance',minutes:event.endsAt-state.minute},()=>{
-          const report=state.reports.find(r=>r.eventId===id);
-          if(report)show('report',report.id);
-        });break;
-      }
       case 'map-layer': ui.region=id==='1';render();break;
       case 'tier': ui.tier=Number(id);render();break;
       case 'board-tier': ui.boardTier=Number(id);render();break;
@@ -930,33 +888,18 @@
       case 'create':openCreation();break;
       case 'create-for':openCreation(id);break;
       case 'successor':
-        if((store.mode==='table'||store.playerId===id) && E.canReplace(state,id)) openCreation('',id);
+        if(store.playerId===id && E.canReplace(state,id)) openCreation('',id);
         break;
       case 'role':ui.role=id;ui.notice='';render();break;
       case 'close':closeDrawer();break;
-      case 'switch':
-        if(store.mode==='club'||!person(id))return;
-        setActive(id);navigate('map');break;
       case 'join':case 'leave':case 'assist':
         if(!actor()){openCreation(id);return;}
         await mutate({type:a,playerId:currentId,missionId:id,...(a==='join'&&ui.role?{role:ui.role}:{})});break;
-      case 'advance':{
-        if(!store.canAdvance)return;
-        const minutes=Number(id);if(!Number.isFinite(minutes)||minutes<1)return;
-        await mutate({type:'advance',minutes},before=>{
-          const report=state.reports.find(r=>r.eventId&&!before.reports.some(v=>v.id===r.id))||state.reports?.[0];
-          if(report&&report.id!==before.reports?.[0]?.id){ui.drawer={kind:'report',id:report.id};ui.notice='';}
-        });break;
-      }
       case 'upgrade':{
-        const sid=ui.drawer?.id;if(!sid||(store.mode==='club'&&sid!==store.playerId))return;
+        const sid=ui.drawer?.id;if(!sid||sid!==store.playerId)return;
         await mutate({type:'upgrade',playerId:sid,stat:id},()=>toast((id==='Energy'?'Max energy':id)+' +¼'));break;
       }
       case 'retry':window.location.reload();break;
-      case 'reset-broken':
-        if(store.mode==='table'&&window.confirm('Erase the unreadable private practice save and start a new table?')){
-          try {await store.act({type:'reset'});window.location.reload();} catch(e){loadError(e);}
-        }break;
     }
     fx.choice(a,id);
   }
@@ -978,14 +921,12 @@
   root.addEventListener('submit',e=>{
     if(e.target.id!=='survivor-form')return;
     e.preventDefault();const draft=ui.draft;if(!draft||ui.busy)return;
-    if(store.mode==='club'&&actor()&&!ui.replacing){show('character',currentId);return;}
-    const id=ui.replacing || (store.mode==='club'?store.playerId:(window.crypto?.randomUUID?.()||('local-'+Date.now()+'-'+Math.random().toString(36).slice(2,10))));
+    if(actor()&&!ui.replacing){show('character',currentId);return;}
+    const id=store.playerId;
     if(!id){ui.notice='Club identity is unavailable. Reopen the game from DH Games.';render();return;}
     const target=ui.pendingMission;
     mutate({type:'createSurvivor',playerId:id,name:draft.name.trim(),background:draft.background,strength:draft.strength},()=>{
-      const created=state.survivors.find(s=>s.id===id);if(created)setActive(created.id);
       ui.draft=null;ui.notice='';ui.pendingMission='';ui.replacing='';ui.role='';
-      if(store.memoryOnly)toast('Storage unavailable. Practice ends when you leave.');
       ui.drawer=target?{kind:'mission',id:target}:null;
       latestTrigger=null;
       if (!target) {
@@ -1024,7 +965,7 @@
     else if(!e.shiftKey&&document.activeElement===els[els.length-1]){e.preventDefault();els[0].focus();}
   });
   function updateArrival() {
-    arrival.update({survivor:actor()?.name, practice:store.canAdvance, memoryOnly:store.memoryOnly, day:day(state.minute)}, () => {
+    arrival.update({survivor:actor()?.name, day:day(state.minute)}, () => {
       if (!actor()) openCreation();
       else {
         render();
@@ -1039,19 +980,19 @@
       document.getElementById('arrival').hidden = true;
       root.hidden = false;
     }
-    root.innerHTML='<main class="page-view"><section class="panel"><h1>Colony unavailable</h1><p>'+esc(error?.message||'Your colony could not be opened.')+'</p>'+trigger('retry','Try again',{icon:'clock'})+(store?.mode==='table'&&/saved playtest/.test(error?.message||'')?trigger('reset-broken','Start a new local table',{cls:'btn secondary'}):'')+'</section></main>';
+    root.innerHTML='<main class="page-view"><section class="panel"><h1>Colony unavailable</h1><p>'+esc(error?.message||'Your colony could not be opened.')+'</p>'+trigger('retry','Try again',{icon:'clock'})+'</section></main>';
   }
   async function boot() {
     try {
       if(!E||!store||!arrival||!fx||!window.VacancyHub||!window.MotelReturns)throw new Error('The game files could not be loaded. Refresh this page.');
-      state=await store.load();if(accessLost)return;currentId=store.mode==='club'?(store.playerId||''):readActive();bindActor();
+      state=await store.load();if(accessLost)return;currentId=store.playerId||'';
       updateArrival();
       store.subscribe?.(next=>{
         if(ui.busy||!next||accessLost)return;
         const changed=JSON.stringify(next)!==JSON.stringify(state);
         if(!changed)return;
         const before=state;
-        state=next;bindActor();ui.delivery=null;
+        state=next;ui.delivery=null;
         if(ui.drawer?.kind==='raids'&&R.events(before).some(e=>e.id===ui.drawer.id)&&!raids().eventById(ui.drawer.id)){
           const report=state.reports.find(r=>r.eventId===ui.drawer.id);
           if(report)ui.drawer={kind:'report',id:report.id};

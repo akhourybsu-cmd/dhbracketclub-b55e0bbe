@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useClub } from '@/contexts/ClubContext';
 import { useAuth } from '@/contexts/AuthContext';
 import type { PlatformAsset, InstalledAsset } from '@/types/assets';
-import { NAV_ASSET_SLUGS } from '@/types/assets';
+import { canDiscoverAsset, NAV_ASSET_SLUGS } from '@/types/assets';
 import { libraryHasGames } from '@/lib/gameLibraries';
 import { HYDRATE_TIMEOUT_MS, QUERY_TIMEOUT_MS, withTimeout } from '@/lib/asyncGuards';
 
@@ -50,7 +50,11 @@ export function useClubAssets(): UseClubAssetsReturn {
   const clubId = club?.id;
   const { user } = useAuth();
   const [installedAssets, setInstalledAssets] = useState<InstalledAsset[]>([]);
-  const clubAssets = useMemo(() => installedAssets.filter(asset => asset.club_id === clubId), [installedAssets, clubId]);
+  // Inactive catalog rows can be visible to platform admins or null under member RLS.
+  // Neither is a playable installation, even if its club flag is still enabled.
+  const clubAssets = useMemo(() => installedAssets.filter(row =>
+    row.club_id === clubId && row.asset && row.asset.is_active !== false,
+  ), [installedAssets, clubId]);
   const [allAssets, setAllAssets] = useState<PlatformAsset[]>([]);
   const [loading, setLoading] = useState(true);
   const [failedClubId, setFailedClubId] = useState<string | null>(null);
@@ -145,7 +149,7 @@ export function useClubAssets(): UseClubAssetsReturn {
   const filterNavPaths = useCallback((paths: string[]) => {
     return paths.filter(p => {
       if (p === '/dh-pocket' || p === '/dh-games') {
-        return libraryHasGames(p, isClubAdmin ? isInstalled : isVisible);
+        return libraryHasGames(p, slug => isInstalled(slug) && canDiscoverAsset(slug, isVisible(slug), isClubAdmin));
       }
       // Retain legacy navigation in clubs without a populated catalog.
       if (allAssets.length === 0) return true;

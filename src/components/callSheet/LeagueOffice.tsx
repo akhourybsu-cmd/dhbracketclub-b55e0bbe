@@ -30,7 +30,7 @@ interface Props {
   state: LeagueState;
   action: (name: string, data: Record<string, unknown>) => Promise<void>;
   busy: boolean;
-  onCoach: (section?: "Locker room" | "Playbook" | "Call sheet" | "Practice") => void;
+  onCoach: (section?: "Locker room" | "Playbook" | "Call sheet" | "Training") => void;
   onGame: (id: string) => void;
   onSeason?: (id: string) => void;
   onRefresh?: () => void;
@@ -877,7 +877,7 @@ export function LeagueOffice({
                 : "Bring in another club coach or add a CPU opponent before kickoff."
           : build
             ? "You can build your roster and playbook while the commissioner sets the schedule."
-            : "Your players and calls are ready. Visit the practice field while the commissioner sets the schedule.",
+            : "Your roster and playbook are ready. You can still edit both before kickoff.",
         next:
           manager && hasField && !departed
             ? { label: "Review kickoff", click: () => open({ kind: "start" }) }

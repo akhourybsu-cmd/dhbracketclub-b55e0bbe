@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
+import { canDiscoverAsset } from '@/types/assets';
 import { useClubAssets } from '@/hooks/useClubAssets';
 import {
   type FeatureOnboarding,
@@ -67,6 +68,10 @@ export function useClubOnboarding(): UseClubOnboardingReturn {
   const { record, bump, userId, clubId } = useRecord();
   const { isClubAdmin } = useClub();
   const { installedAssets, loading: assetsLoading } = useClubAssets();
+  const tourAssets = useMemo(
+    () => installedAssets.filter(ia => ia.enabled && canDiscoverAsset(ia.asset.slug, ia.visible_to_members, isClubAdmin)),
+    [installedAssets, isClubAdmin],
+  );
 
   // Existing-user grace: if the user has no record yet AND the club already
   // has assets installed AND they're not a brand-new admin, default the
@@ -75,12 +80,11 @@ export function useClubOnboarding(): UseClubOnboardingReturn {
   useEffect(() => {
     if (!userId || !clubId || assetsLoading) return;
     if (record.introStatus !== 'not_started') return;
-    const clubAlreadyHasAssets = installedAssets.filter(ia => ia.enabled).length >= 3;
+    const clubAlreadyHasAssets = tourAssets.length >= 3;
     if (clubAlreadyHasAssets && !isClubAdmin) {
       // Snapshot current features as "seen" so they don't all surface as "new"
       // on first dashboard load.
-      const promptable = installedAssets
-        .filter(ia => ia.enabled)
+      const promptable = tourAssets
         .map(ia => resolveOnboarding(ia.asset))
         .filter(o => isPromptable(o) && isVisibleToRole(o, isClubAdmin));
       markFeaturesSeenInBatch(
@@ -100,8 +104,7 @@ export function useClubOnboarding(): UseClubOnboardingReturn {
     // When completing the intro, also batch-mark all currently-installed
     // promptable features as "seen" so we don't immediately turn around and
     // prompt the user for everything they just toured.
-    const promptable = installedAssets
-      .filter(ia => ia.enabled)
+    const promptable = tourAssets
       .map(ia => resolveOnboarding(ia.asset))
       .filter(o => isPromptable(o) && isVisibleToRole(o, isClubAdmin));
     markFeaturesSeenInBatch(
@@ -110,23 +113,22 @@ export function useClubOnboarding(): UseClubOnboardingReturn {
     );
     updateIntroStatus(userId, clubId, 'completed');
     bump();
-  }, [userId, clubId, installedAssets, isClubAdmin, bump]);
+  }, [userId, clubId, tourAssets, isClubAdmin, bump]);
 
   const dismiss = useCallback(() => {
     if (!userId || !clubId) return;
     // Same batch-seen behavior on dismiss — user skipped but we should still
     // suppress New Feature spam for things that already existed.
-    const installed = installedAssets.filter(ia => ia.enabled);
     markFeaturesSeenInBatch(
       userId, clubId,
-      installed.map(ia => {
+      tourAssets.map(ia => {
         const o = resolveOnboarding(ia.asset);
         return { featureKey: o.featureKey, version: o.version };
       }),
     );
     updateIntroStatus(userId, clubId, 'dismissed');
     bump();
-  }, [userId, clubId, installedAssets, bump]);
+  }, [userId, clubId, tourAssets, bump]);
 
   const reset = useCallback(() => {
     if (!userId || !clubId) return;
@@ -164,7 +166,7 @@ export function useNewFeatures(): UseNewFeaturesReturn {
     if (assetsLoading) return [];
     if (!hasCompletedIntro(record)) return []; // suppressed until intro is resolved
     return installedAssets
-      .filter(ia => ia.enabled)
+      .filter(ia => ia.enabled && canDiscoverAsset(ia.asset.slug, ia.visible_to_members, isClubAdmin))
       .map(ia => resolveOnboarding(ia.asset))
       .filter(o => isPromptable(o))
       .filter(o => isVisibleToRole(o, isClubAdmin))

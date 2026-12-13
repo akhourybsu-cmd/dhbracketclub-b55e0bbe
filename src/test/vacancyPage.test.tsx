@@ -1,0 +1,74 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import VacancyPage from '@/pages/VacancyPage';
+
+const session = vi.hoisted(() => ({
+  member: 'member-a',
+  club: 'club-a',
+  visible: true,
+  attach: vi.fn(),
+  detach: vi.fn(),
+}));
+vi.mock('@/contexts/AuthContext', () => ({
+  useAuth: () => ({ user: session.member && { id: session.member } }),
+}));
+vi.mock('@/contexts/ClubContext', () => ({
+  useClub: () => ({
+    club: session.club && { id: session.club, name: 'Dry Horse' },
+    isAppAdmin: true,
+    isClubAdmin: true,
+  }),
+}));
+vi.mock('@/hooks/useClubAssets', () => ({
+  useClubAssets: () => ({
+    isVisible: (slug: string) => slug === 'vacancy' && session.visible,
+  }),
+}));
+vi.mock('@/lib/vacancyBridge', () => ({ attachVacancyBridge: session.attach }));
+
+const page = () => (
+  <MemoryRouter initialEntries={['/vacancy-colony?mode=local']}>
+    <Routes>
+      <Route path="/vacancy-colony" element={<VacancyPage />} />
+      <Route path="/dh-games" element={<span>Games library</span>} />
+    </Routes>
+  </MemoryRouter>
+);
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  Object.assign(session, { member: 'member-a', club: 'club-a', visible: true });
+  session.attach.mockReturnValue(session.detach);
+});
+afterEach(cleanup);
+
+describe('Vacancy club access', () => {
+  it('has one club frame and no private play toggle, even from an old link', () => {
+    const view = render(page());
+    const first = screen.getByTitle('Vacancy club colony');
+    expect(first).toHaveAttribute('src', '/vacancy/index.html?mode=club#room=club-a.member-a');
+    expect(screen.getByRole('link', { name: 'DH Games' })).toHaveAttribute('href', '/dh-games');
+    expect(screen.getByText('Dry Horse')).toBeVisible();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(session.attach).toHaveBeenCalledWith(first, 'club-a', 'member-a');
+
+    session.member = 'member-b';
+    session.club = 'club-b';
+    view.rerender(page());
+    const second = screen.getByTitle('Vacancy club colony');
+    expect(second).not.toBe(first);
+    expect(session.detach).toHaveBeenCalledOnce();
+    expect(session.attach).toHaveBeenLastCalledWith(second, 'club-b', 'member-b');
+  });
+
+  it.each([{ member: '' }, { club: '' }, { visible: false }])(
+    'does not mount a fallback for %j even for an admin',
+    async flags => {
+      Object.assign(session, flags);
+      render(page());
+      expect(await screen.findByText('Games library')).toBeVisible();
+      expect(session.attach).not.toHaveBeenCalled();
+    },
+  );
+});

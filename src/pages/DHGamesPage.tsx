@@ -7,6 +7,7 @@ import { AfterimageMark } from '@/components/showdown/AfterimageMark';
 import { CipherMark } from '@/components/showdown/cipher/CipherMark';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
+import { canDiscoverAsset } from '@/types/assets';
 import { useClubAssets } from '@/hooks/useClubAssets';
 import { visibleLibraryGames } from '@/lib/gameLibraries';
 import './dhGamesPage.css';
@@ -42,7 +43,7 @@ function LoadingLibrary() {
 function ClubGames({ isClubAdmin }: { isClubAdmin: boolean }) {
   const { isInstalled, isVisible, loading, installedAssetsFailed, refresh } = useClubAssets();
   if (loading) return <LoadingLibrary />;
-  const games = visibleLibraryGames('/dh-games', slug => isInstalled(slug) && (isClubAdmin || isVisible(slug)));
+  const games = visibleLibraryGames('/dh-games', slug => isInstalled(slug) && canDiscoverAsset(slug, isVisible(slug), isClubAdmin));
   if (installedAssetsFailed || !games.length) return <div className="dhg-empty">
     <Gamepad2 aria-hidden="true" />
     <h2>{installedAssetsFailed ? 'Couldn’t load your games' : 'No games available'}</h2>

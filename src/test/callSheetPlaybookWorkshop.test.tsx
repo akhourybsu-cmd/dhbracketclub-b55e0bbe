@@ -192,7 +192,7 @@ describe("franchise playbook workshop", () => {
     storeDeskDraft({ patch: { book: empty }, bases: { book: 1 } }, "week", "franchise");
     expect(restoreDeskDraft("week", "franchise").patch.book).toEqual(empty);
     desk();
-    fireEvent.click(screen.getByRole("button", { name: "Practice" }));
+    fireEvent.click(screen.getByRole("button", { name: "Training" }));
     expect(screen.getByText("Add a call for offense in your playbook.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Sample another call" })).toBeDisabled();
   });

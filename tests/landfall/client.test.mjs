@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { test } from 'node:test';
+
+const file = path => new URL('../../' + path, import.meta.url);
+const text = path => readFileSync(file(path), 'utf8');
+
+test('client projections and server settlements share the original economic engine', () => {
+  const html = text('src/games/landfall/index.html');
+  const engine = text('supabase/functions/landfall/engine.mjs').replaceAll('export ', '');
+  assert.ok(html.includes(engine), 'Rebuild the game with the authoritative engine');
+  assert.doesNotMatch(html, /practice|resetGame|swapCity|function rival|landfall-v1|\+ Day|\+ Week|location.search/i);
+  assert.match(html, /if\(parent!==window\)/);
+  assert.doesNotMatch(text('src/pages/LandfallPage.tsx'), /practice|data-slot|data-mode/i);
+});
+
+test('the standalone game cannot be opened directly from public assets', () => {
+  assert.equal(existsSync(file('public/landfall/index.html')), false);
+  assert.match(text('src/App.tsx'), /path="\/landfall"[^\n]*<ProtectedPage assetSlug="landfall">/);
+  assert.doesNotMatch(text('src/games/landfall/index.html'), /SUPABASE_SERVICE_ROLE_KEY|supabase\.co\/|access_token/);
+});

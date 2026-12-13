@@ -73,7 +73,7 @@
       nav:id==='journal'?'page':'tap', home:'map', 'map-layer':'map', place:'map',
       'patch':'radio','line':'radio','album':'page','requests':'open','request-board':'tap','postcard':'page','raids':'open','hub-place':'open', mission:'open', ledger:'open', guide:'page', report:'page',
       character:'open', 'my-character':'open', clock:'tick', role:'select',
-      create:'open', 'create-for':'open', successor:'open', switch:'checkin',
+      create:'open', 'create-for':'open', successor:'open',
       'board-tier':'tap', tier:'tap', replay:'page'
     };
     if (Object.hasOwn(sounds, action)) sound?.play(sounds[action]);
@@ -92,18 +92,17 @@
     const to = after.survivors.find(p=>p.id===id);
     const shift = save => Object.values(save.runs).find(run => run.crew.some(c=>c.playerId===id) || run.assistants.includes(id));
     const previous = shift(before), current = shift(after);
-    const latest = after.reports[0];
     let cue;
-    if (action?.type === 'advance' || !action) {
+    if (!action) {
       const raid = after.reports.find(r=>r.eventId && !before.reports.some(v=>v.id===r.id));
-      const report = raid || (action ? latest : previous && !current && after.reports.find(r=>r.missionId===previous.missionId));
+      const report = raid || (previous && !current && after.reports.find(r=>r.missionId===previous.missionId));
       if (report && !before.reports.some(r=>r.id===report.id)) {
         cue = setback(report) ? 'trouble' : 'reward';
         pulse(root.querySelector('.nav-item[data-id=journal]'),'picked');
       } else if (current?.phase === 'active' && previous?.phase === 'recruiting') {
         cue = 'depart';
         pulse(root.querySelector('.clock-readout, .shift-ticket'),'stamped');
-      } else if (action) cue = 'tick';
+      }
       if (from && to && to.level > from.level) cue = 'level';
     } else if (action.type === 'raid') {
       cue = action.verb === 'launch' ? 'depart' : action.verb === 'withdraw' ? 'close' : 'repair';

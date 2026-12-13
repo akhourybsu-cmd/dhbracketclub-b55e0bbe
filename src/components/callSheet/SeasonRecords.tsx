@@ -35,7 +35,7 @@ export function SeasonRecords({
   const digest = state.digests?.find((d) => d.week === week) ?? state.digests?.[0];
   if (!s) return null;
   return (
-    <details className="csf-exhibition" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details className="csf-archive-panel" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>
         <span>{s.status === "archived" ? "Season awards & rivalries" : "Season leaders & rivalries"}</span>
         <History size={16} />

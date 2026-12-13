@@ -488,7 +488,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "Passed franchise setup, name and position safeguards, roster directory, used and unused player profiles, weekly and playbook category browsing, play filter contrast, current and archived franchise and player statistics, live film follow and pause, coach and spectator calls, exhibition, measured reading windows, film controls, deep links and lock recovery at 360, 393 and 1366 CSS pixels. Screens:",
+    "Passed franchise setup, name and position safeguards, roster directory, used and unused player profiles, weekly and playbook category browsing, play filter contrast, current and archived franchise and player statistics, live film follow and pause, coach and spectator calls, weekly training, measured reading windows, film controls, deep links and lock recovery at 360, 393 and 1366 CSS pixels. Screens:",
     directory,
   );
 } finally {

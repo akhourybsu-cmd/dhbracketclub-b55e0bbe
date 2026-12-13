@@ -126,6 +126,7 @@ const ROUTE_TITLES: Array<[RegExp, string]> = [
   [/^\/showdown/, 'DH Showdown'],
   [/^\/call-sheet/, 'Call Sheet Football'],
   [/^\/deep-claim/, 'Deep Claim'],
+  [/^\/landfall(?:\/|$)/i, 'Landfall'],
   [/^\/vacancy-colony(?:\/|$)/i, 'Vacancy'],
   [/^\/mesomon(?:\/|$)/, 'Mesomon'],
   [/^\/dh-pocket\/?$/i, 'DH Pocket'],
@@ -193,6 +194,7 @@ export const GAME_SHELL_PREFIXES = [
   '/showdown',
   '/call-sheet',
   '/deep-claim',
+  '/landfall',
   '/vacancy-colony',
   '/mesomon',
   '/dh-pocket',
@@ -213,7 +215,7 @@ export function isHandheldRoute(pathname: string): boolean {
 
 export function isGameShellRoute(pathname: string): boolean {
   return GAME_SHELL_PREFIXES.some(prefix => {
-    if (prefix === '/dh-pocket' || prefix === '/mesomon' || prefix === '/riftwatch') {
+    if (prefix === '/dh-pocket' || prefix === '/mesomon' || prefix === '/riftwatch' || prefix === '/landfall') {
       const path = pathname.toLowerCase();
       return path === prefix || path.startsWith(`${prefix}/`);
     }

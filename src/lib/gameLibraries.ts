@@ -21,6 +21,7 @@ export const MODERN_GAMES: readonly LibraryGame[] = [
   modernGame('/rune-delve', 'Rune Delve', 'Dungeon RPG'),
   modernGame('/deep-claim', 'Deep Claim', 'Mining & management'),
   { ...modernGame('/vacancy-colony', 'Vacancy', 'Cooperative colony survival'), art: '/vacancy/assets/arrival.webp' },
+  { ...modernGame('/landfall', 'Landfall', 'Real estate strategy'), art: '/landfall/cover.svg' },
   modernGame('/showdown', 'DH Showdown', 'Head-to-head puzzles'),
   modernGame('/lockbox', 'DH Lockbox', 'Daily codebreaking'),
   modernGame('/readshift', 'READSHIFT', 'Social deduction'),

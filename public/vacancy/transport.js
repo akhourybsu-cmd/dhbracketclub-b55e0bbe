@@ -1,12 +1,11 @@
-/* One store contract for the solo-device rehearsal and the authenticated DH club game. */
+/* The authenticated DH host is the sole source of colony state. */
 (function () {
   "use strict";
 
-  const params = new URLSearchParams(window.location.search);
-  const club = params.get("mode") === "club";
-  // A fragment scopes on-device saves without sending member IDs to the static host.
-  const room = new URLSearchParams(window.location.hash.slice(1)).get('room') || params.get('room') || 'local';
-  const saveKey = 'dh.vacancy.playtest.v1'+(room==='local'?'':':'+room);
+  // The host passes the room in the URL fragment to scope retry receipts.
+  // Older shells may still open a local frame. Never send its commands to a real colony.
+  const room = new URLSearchParams(window.location.search).get('mode') === 'club'
+    ? new URLSearchParams(window.location.hash.slice(1)).get('room') : null;
   const receiptKey = 'vacancy:pending:'+room;
   let uncertain = null;
   try { uncertain=JSON.parse(sessionStorage.getItem(receiptKey)||'null'); } catch { /* Storage may be disabled. */ }
@@ -27,10 +26,8 @@
   let clubRevision = -1;
   let latestClubState = null;
   let queue = Promise.resolve();
-  let memoryState = null;
   let lastReported = "";
   let poll = null;
-  let storageUnavailable = false;
 
   function publish(state) {
     const stamp = JSON.stringify(state);
@@ -41,51 +38,20 @@
     }
   }
 
-  function readTable() {
-    let raw;
-    try { raw = localStorage.getItem(saveKey); }
-    catch { storageUnavailable = true; }
-    if (storageUnavailable && memoryState) return memoryState;
-    if (raw) {
-      try { return JSON.parse(raw); } catch { throw new Error("The saved playtest could not be read. Start a new local table to continue."); }
-    }
-    return memoryState;
-  }
-
-  function writeTable(state) {
-    memoryState = state;
-    try { localStorage.setItem(saveKey, JSON.stringify(state)); }
-    catch { storageUnavailable = true; }
-    return state;
-  }
-
   function inTurn(fn) {
     const run = () => (navigator.locks && navigator.locks.request)
-      ? navigator.locks.request(saveKey, fn)
+      ? navigator.locks.request(receiptKey, fn)
       : fn();
     const task = queue.then(run, run);
     queue = task.catch(() => {});
     return task;
   }
 
-  function table(action) {
-    return inTurn(() => {
-      const rules = window.ColonyEngine;
-      const now = Date.now();
-      if (action && action.type === "reset") return writeTable(rules.create({ now }));
-      const previous = readTable();
-      const state = previous || rules.create({ now });
-      const next = action ? rules.apply(state, action, now) : rules.sync(state, now);
-      return (!previous || action || JSON.stringify(next) !== JSON.stringify(previous))
-        ? writeTable(next) : previous;
-    });
-  }
-
   let accessLost=false;
   const link=detail=>window.dispatchEvent(new CustomEvent('vacancy-link',{detail}));
   function askHost(op, action, id = requestId()) {
     if(accessLost)return Promise.reject(new Error('Reopen Vacancy to use the active account.'));
-    if (window.parent === window) {
+    if (!room || window.parent === window) {
       return Promise.reject(new Error("Open this colony from the DH Games launcher to use your club account."));
     }
     return new Promise((resolve, reject) => {
@@ -102,7 +68,7 @@
   }
 
   window.addEventListener("message", event => {
-    if (!club || event.origin !== window.location.origin || event.source !== window.parent) return;
+    if (event.origin !== window.location.origin || event.source !== window.parent) return;
     const packet = event.data;
     if (!packet || packet.source !== "vacancy-host") return;
     const request = pending.get(packet.id);
@@ -142,7 +108,6 @@
     catch (error) { if(uncertain)throw error; }
   }
   function load() {
-    if(!club)return table(null);
     return inTurn(async () => (await reconcile()) ?? askHost('load'));
   }
   function act(action) {
@@ -150,11 +115,11 @@
     // Keep its original receipt so a manual retry can never charge twice.
     const retryId = uncertain && JSON.stringify(uncertain.action) === JSON.stringify(action)
       ? uncertain.id : undefined;
-    return (club ? inTurn(async()=>{
+    return inTurn(async()=>{
       if (uncertain && uncertain.id !== retryId) await reconcile();
       return askHost('act', action, retryId);
-    }) : table(action)).catch(error=>{
-      if(club&&uncertain)link('Save unconfirmed. Retry the same action or reopen Vacancy to check it.');
+    }).catch(error=>{
+      if(uncertain)link('Save unconfirmed. Retry the same action or reopen Vacancy to check it.');
       throw error;
     }).then(state => {
       publish(state);
@@ -163,32 +128,28 @@
   }
   let checking = false;
   async function refresh() {
-    if (accessLost || checking || document.hidden || !listeners.size || (club && pending.size)) return;
+    if (accessLost || checking || document.hidden || !listeners.size || pending.size) return;
     checking = true;
     try {
       publish(await load());
     } catch {
-      if (club && !accessLost) link(uncertain
+      if (!accessLost) link(uncertain
         ? 'Save unconfirmed. Retrying when connected…'
         : 'Connection interrupted. Showing the last saved colony. Retrying…');
     }
     finally { checking = false; }
   }
 
-  window.addEventListener("storage", event => { if (!club && event.key === saveKey) refresh(); });
   window.addEventListener("focus", refresh);
   window.addEventListener("online", refresh);
   document.addEventListener("visibilitychange", refresh);
   window.ColonyStore = {
-    mode: club ? "club" : "table",
     roomId: room,
-    canAdvance: !club,
     get playerId() { return playerId; },
-    get memoryOnly() { return storageUnavailable; },
     load, act,
     subscribe(listener) {
       listeners.add(listener);
-      if (!poll) poll = window.setInterval(refresh, club ? 30000 : 15000);
+      if (!poll) poll = window.setInterval(refresh, 30000);
       return () => {
         listeners.delete(listener);
         if (!listeners.size) { window.clearInterval(poll); poll = null; }

@@ -70,7 +70,6 @@ import {
   type Unit,
   type WeeklyPlan,
 } from "../../../supabase/functions/_shared/call-sheet/book";
-import { PrivatePractice } from "./PrivatePractice";
 import { Chalkboard } from "./Chalkboard";
 import { aimRun } from "./runLane";
 import "./coach-desk.css";
@@ -106,9 +105,9 @@ interface DeskProps {
   seasonStarted?: boolean;
   onShare?: (play: Play) => Promise<unknown>;
 }
-export type CoachSection = "Call sheet" | "Playbook" | "Locker room" | "Practice";
+export type CoachSection = "Call sheet" | "Playbook" | "Locker room" | "Training";
 const workspaces = [
-  ["Call sheet", ClipboardList], ["Playbook", BookOpen], ["Locker room", Shirt], ["Practice", Timer],
+  ["Call sheet", ClipboardList], ["Playbook", BookOpen], ["Locker room", Shirt], ["Training", Timer],
 ] as const;
 
 function Choice({
@@ -717,16 +716,14 @@ function PlayEditor({
     </div>
   );
 }
-function Practice({
+function Training({
   book,
   plan,
-  roster,
   edit,
   locked,
 }: {
   book: Playbook;
   plan: WeeklyPlan;
-  roster: Player[];
   edit: (p: WeeklyPlan) => void;
   locked: boolean;
 }) {
@@ -752,7 +749,6 @@ function Practice({
     <div className="cs-editor-grid">
       <div>
         <PracticePeriods value={p} change={(practice) => edit({ ...plan, practice })} locked={locked} />
-        <PrivatePractice book={book} plan={plan} roster={roster} />
       </div>
       <div>
         <h3>What would we call?</h3>
@@ -1010,14 +1006,13 @@ export function CoachDesk(props: DeskProps) {
       {restoredProfiles && section === "Locker room" && (
         <p role="status">Your draft was updated with the official player profiles from game day.</p>
       )}
-      {props.canPlan === false && (section === "Call sheet" || section === "Practice") && (
+      {props.canPlan === false && (section === "Call sheet" || section === "Training") && (
         <p>Weekly planning opens with your next scheduled matchup.</p>
       )}
-      {section === "Practice" ? (
-        <Practice
+      {section === "Training" ? (
+        <Training
           book={book}
           plan={plan}
-          roster={roster}
           edit={(v) => stage({ plan: v })}
           locked={locked || saving || props.canPlan === false}
         />

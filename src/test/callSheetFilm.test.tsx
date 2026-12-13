@@ -5,7 +5,7 @@ import { broadcastCall, elapsedAt, playbackClock, playbackPhase, positionAt, rec
 import { ballFrame, broadcastCamera } from "@/components/callSheet/broadcastFrame";
 import { broadcastResult } from "@/components/callSheet/broadcastResult";
 import { FilmRoom } from "@/components/callSheet/FilmRoom";
-import { projectLocalFilm } from "@/components/callSheet/localFilm";
+import { projectLocalFilm } from "./callSheetFilmFixture";
 import { starterBook } from "../../supabase/functions/_shared/call-sheet/book";
 import { Reports } from "@/components/callSheet/Reports";
 import {

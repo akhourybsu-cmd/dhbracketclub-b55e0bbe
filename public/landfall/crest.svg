@@ -1,0 +1,12 @@
+<svg viewBox="0 0 112 112" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Landfall">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#173b56"/><stop offset="1" stop-color="#10897c"/></linearGradient></defs>
+<path d="M56 4 102 29V82L56 108 10 82V29Z" fill="url(#sky)" stroke="#ffda87" stroke-width="4"/>
+<circle cx="68" cy="43" r="23" fill="#ffd578"/>
+<path d="M13 58 30 46 58 65 78 52 99 65V80L56 105 13 80Z" fill="#72bd90"/>
+<path d="M25 76V48l15-5v33m3 0V29l13-9 7 5v51m3 0V46l12-4 6 4v30" fill="#112d44"/>
+<path d="M43 29 56 20V76H43m-18 0V48l10-3v31m31 0V46l11-4v34" fill="#227670"/>
+<path d="M48 34h4m-4 7h4m-4 7h4m-4 7h4m18-3h4m-4 6h4m-45-5h3m-3 6h3" stroke="#ffe2a2" stroke-width="3"/>
+<path d="M13 64Q39 60 74 82L56 105 13 80Z" fill="#32a589"/>
+<path d="M98 62Q72 64 32 91L56 105 99 80Z" fill="#10635e"/>
+<path d="M95 65Q70 69 37 93L49 101Q66 81 95 65" fill="#ffde92"/>
+</svg>

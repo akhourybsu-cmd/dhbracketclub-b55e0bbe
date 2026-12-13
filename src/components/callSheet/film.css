@@ -704,7 +704,6 @@
   .csf-line-call + .csf-line-call { border-inline-start: 1px solid var(--film-line); padding-inline-start: 14px; }
 }
 
-/* The field feed also runs inside the private practice page. */
 .csf-film[data-phase] {
   --film-base: #0b1921;
   --film-panel: #192e35;

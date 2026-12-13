@@ -23,7 +23,7 @@ A club runs its own football league. Each coach owns a franchise, dresses a rost
 - Open **League office → Franchise statistics** and select a season and franchise. **Team** shows the record, production, opponent totals and game log. Open a played game to see its film and box score. Regular seasons and playoffs have separate totals. Byes and administrative results contribute no yardage, player appearances or scoring statistics.
 - In **Players**, a coach can look up everyone signed to that franchise during the selected season, including reserves and players released before kickoff. A franchise career combines the same athlete’s credits through the selected season. Appearances, games dressed and games with a snap are distinct. **Rates & opportunities** shows the workload behind each rate. A receiver with one catch on one target and a receiver with ten on ten each caught 100%, but have very different samples.
 
-Private drills and exhibitions run locally against a reference team. Their film carries no league standing, injury, development or official statistical credit. A private seed can be reused to compare two installations under the same conditions.
+- In **Coach desk → Training**, split the six weekly periods between offense, defense, special teams and recovery. Use **What would we call?** to preview how the sheet would respond to a specific down and distance. Sampling a call leaves the weekly plan unchanged.
 
 ## Data ownership and recovery
 

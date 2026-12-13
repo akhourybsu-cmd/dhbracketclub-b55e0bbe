@@ -88,6 +88,19 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
     primaryCta: { label: 'Open Draft Arena', route: '/drafts' },
   },
 
+  landfall: {
+    featureKey: 'landfall', displayName: 'Landfall', shortDescription: 'Build a property empire on a shared map.',
+    featureType: 'game', importance: 'standard', version: 1, iconKey: 'Compass', tags: ['Strategy', 'Seasons'],
+    onboardingTitle: 'Your first neighborhood',
+    onboardingSummary: 'Your club shares one map for 90 days. The company with the highest net worth wins.',
+    onboardingSteps: [
+      { title: 'Start a company', body: 'You start with an orchard and $18,000. The first company starts the clock for everyone.', iconKey: 'Users' },
+      { title: 'Build next door', body: 'Tap an open lot to check the price. Leave enough cash to build on it.', iconKey: 'Compass' },
+      { title: 'Check the daily close', body: 'Income and upkeep settle every 24 hours. Check your forecast in Empire and vote in Region.', iconKey: 'BookOpen' },
+    ],
+    primaryCta: { label: 'Open Landfall', route: '/landfall' },
+  },
+
   vacancy: {
     featureKey: 'vacancy', displayName: 'Vacancy', shortDescription: 'Keep a roadside motel alive with your club.',
     featureType: 'game', importance: 'standard', version: 1, iconKey: 'Shield', tags: ['Cooperative', 'Survival'],

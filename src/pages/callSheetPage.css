@@ -224,7 +224,7 @@
 .csf-lock-strip,
 .csf-shell-status,
 .csf-scout-toolbar,
-.csf-exhibition summary {
+.csf-archive-panel summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -276,7 +276,7 @@
 }
 .csf-shell-status,
 .csf-lock-strip,
-.csf-exhibition {
+.csf-archive-panel {
   padding: 15px 18px;
   border: 1px solid var(--sf-line);
   border-radius: 8px;
@@ -285,7 +285,7 @@
 }
 .csf-shell-status button,
 .csf-lock-strip button,
-.csf-exhibition button,
+.csf-archive-panel button,
 .csf-selector button {
   min-height: 42px;
   padding: 7px 13px;
@@ -308,7 +308,7 @@
   display: block;
   font-size: 0.8rem;
 }
-.csf-exhibition p {
+.csf-archive-panel p {
   margin: 4px 0 10px;
 }
 .csf-scout-toolbar {
@@ -325,14 +325,14 @@
   background: transparent;
 }
 .csf-scout-toolbar label,
-.csf-exhibition label {
+.csf-archive-panel label {
   display: grid;
   gap: 3px;
   font-size: 0.78rem;
   font-weight: bold;
 }
 .csf-scout-toolbar select,
-.csf-exhibition :is(select, input) {
+.csf-archive-panel :is(select, input) {
   max-width: 100%;
   background: var(--sf-card);
   border: 1px solid var(--sf-line);
@@ -342,21 +342,21 @@
   color: var(--sf-ink);
   font-size: 1rem;
 }
-.csf-exhibition {
+.csf-archive-panel {
   margin: 18px 0 0;
 }
-.csf-exhibition summary {
+.csf-archive-panel summary {
   min-height: 44px;
   cursor: pointer;
   font-weight: 750;
 }
-.csf-exhibition > div {
+.csf-archive-panel > div {
   display: flex;
   align-items: end;
   gap: 12px;
   flex-wrap: wrap;
 }
-.csf-exhibition p {
+.csf-archive-panel p {
   flex-basis: 100%;
 }
 .csf-text-button {
@@ -385,7 +385,7 @@
   .csf-lock-strip button {
     flex: none;
   }
-  .csf-exhibition label {
+  .csf-archive-panel label {
     max-width: 100%;
   }
 }
@@ -407,7 +407,7 @@
 .csf-cut button {
   min-height: 36px;
 }
-.csf-exhibition form {
+.csf-archive-panel form {
   display: flex;
   align-items: end;
   gap: 7px;
@@ -986,34 +986,4 @@ html .csf-lock-review[role="dialog"] {
   .csf-stations button { min-height: 44px; }
 }
 
-.csf-exhibition .csf-scout-looks {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  width: min(100%, 580px);
-}
-.csf-exhibition .csf-scout-looks button {
-  flex-direction: column;
-  padding: 8px 4px;
-  background: #19353b;
-  border: 2px solid #314d50;
-  box-shadow: inset 0 -2px #102328;
-  text-align: center;
-  line-height: 1.15;
-  min-width: 0;
-}
-.csf-scout-looks svg { width: 100%; max-width: 125px; }
-.csf-scout-looks b { font-size: clamp(.72rem, 2.8vw, .9rem); }
-.csf-scout-looks small { color: #c3d7cf; font-size: .67rem; margin-top: auto; }
-.csf-exhibition .csf-scout-looks [aria-pressed=true] {
-  color: #ffd381;
-  background: #10433d;
-  border-color: #eca533;
-  box-shadow: inset 0 -2px #bf8530;
-}
-.csf-exhibition-seed { display: flex; flex: 1 1 330px; gap: 6px; flex-wrap: wrap; align-items: end; min-width: 0; }
-.csf-exhibition-seed label { flex: 1 1 145px; min-width: 0; }
-.csf-exhibition-seed input { min-width: 0; width: 100%; }
-.csf-exhibition-seed button:last-child { flex: 1 1 auto; }
-.csf-exhibition-seed button:not(:last-child) { padding: 0; width: 44px; }
-.csf-room-title + .csf-exhibition { margin: 0 0 10px; }
+.csf-room-title + .csf-archive-panel { margin: 0 0 10px; }

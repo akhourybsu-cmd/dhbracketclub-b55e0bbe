@@ -3,6 +3,9 @@ import { StrictMode } from 'react';
 import { Link, MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useClubAssets } from '@/hooks/useClubAssets';
+import { useClubOnboarding, useNewFeatures } from '@/hooks/useOnboarding';
+import { readRecord, updateIntroStatus } from '@/lib/onboarding/storage';
+import DHGamesPage from '@/pages/DHGamesPage';
 import { useMostUsedTabs, useNavVisit } from '@/hooks/useMostUsedTabs';
 import { QUERY_TIMEOUT_MS } from '@/lib/asyncGuards';
 
@@ -11,7 +14,7 @@ const source = vi.hoisted(() => ({
   member: 'member' as string | null,
   admin: false,
   failure: null as 'platform_assets' | 'club_installed_assets' | 'timeout' | null,
-  rows: [] as { club_id: string; enabled: boolean; visible_to_members: boolean; asset: { slug: string } }[],
+  rows: [] as { club_id: string; enabled: boolean; visible_to_members: boolean; asset: { slug: string; is_active?: boolean } | null }[],
 }));
 vi.mock('@/contexts/ClubContext', () => ({
   useClub: () => ({ club: source.club && { id: source.club }, isClubAdmin: source.admin }),
@@ -97,6 +100,59 @@ describe('game collection access in the shared navigation', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(visible()).toEqual(['/dashboard', '/dh-games']);
     expect(result.current.installedAssets.map(row => row.asset.slug)).toEqual(['dh-showdown']);
+  });
+});
+
+describe('Landfall discovery', () => {
+  const installation = {
+    club_id: 'club-a', enabled: true, visible_to_members: true, asset: { slug: 'landfall', is_active: true },
+  };
+
+  it.each([
+    ['inactive catalog', { asset: { slug: 'landfall', is_active: false } }],
+    ['restricted catalog row', { asset: null }],
+    ['disabled installation', { enabled: false }],
+    ['hidden installation', { visible_to_members: false }],
+    ['different club', { club_id: 'club-b' }],
+  ] as const)('keeps Landfall out of the library and onboarding (%s)', async (_, override) => {
+    source.rows = [{ ...installation, ...override }];
+    updateIntroStatus('member', 'club-a', 'completed');
+    const { result } = renderHook(useNewFeatures);
+    render(<MemoryRouter><DHGamesPage /></MemoryRouter>);
+    await screen.findByText('No games available');
+    expect(screen.queryByText('Landfall')).not.toBeInTheDocument();
+    expect(result.current.newFeatures).toEqual([]);
+  });
+
+  it.each(['landfall', 'vacancy'])('does not advertise hidden %s as an admin preview', async (slug) => {
+    source.admin = true;
+    source.rows = [{ ...installation, asset: { slug, is_active: true }, visible_to_members: false }];
+    updateIntroStatus('member', 'club-a', 'completed');
+    const { result } = renderHook(useNewFeatures);
+    render(<MemoryRouter><DHGamesPage /></MemoryRouter>);
+    await screen.findByText('No games available');
+    expect(result.current.newFeatures).toEqual([]);
+  });
+
+  it('leaves hidden games unseen during the tour, then offers the tutorial and cover when released', async () => {
+    source.rows = [{ ...installation, visible_to_members: false }];
+    const intro = renderHook(useClubOnboarding);
+    await waitFor(() => expect(intro.result.current.needsFirstTime).toBe(true));
+    act(() => intro.result.current.complete());
+    expect(readRecord('member', 'club-a').features.landfall).toBeUndefined();
+    intro.unmount();
+
+    source.rows = [installation];
+    const { result } = renderHook(useNewFeatures);
+    render(<MemoryRouter><DHGamesPage /></MemoryRouter>);
+    const card = await screen.findByRole('link', { name: /Landfall/ });
+    expect(card).toHaveAttribute('href', '/landfall');
+    expect(card.querySelector('img')).toHaveAttribute('src', '/landfall/cover.svg');
+    await waitFor(() => expect(result.current.newFeatures).toHaveLength(1));
+    const [tutorial] = result.current.newFeatures;
+    expect(tutorial.featureKey).toBe('landfall');
+    expect(tutorial.onboardingSteps).toHaveLength(3);
+    expect(tutorial.primaryCta.route).toBe(card.getAttribute('href'));
   });
 });
 

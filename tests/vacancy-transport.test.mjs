@@ -43,3 +43,20 @@ test('reconnecting and tapping retry together use the original donation receipt'
   assert.equal(frame.sessionStorage.getItem(key), null);
   assert.equal((await store.act(donation)).water, 2);
 });
+
+test('a stale local frame cannot read from or write to a real club', async t => {
+  const { window } = new JSDOM('<iframe src="/vacancy/index.html?mode=local#room=club.member"></iframe>', {
+    url: 'https://club.example/vacancy-colony',
+    runScripts: 'outside-only',
+  });
+  t.after(() => window.close());
+  const frame = window.frames[0];
+  const requests = [];
+  window.postMessage = message => requests.push(message);
+  frame.eval(transport);
+  await assert.rejects(frame.ColonyStore.load(), /DH Games/);
+  await assert.rejects(frame.ColonyStore.act({ type: 'join', missionId: 'cistern' }), /DH Games/);
+  assert.deepEqual(requests, []);
+  assert.equal(frame.localStorage.length, 0);
+  assert.equal(frame.sessionStorage.length, 0);
+});

@@ -1,0 +1,93 @@
+import os
+import subprocess
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+fixture = Path(__file__).resolve().with_name('club_fixture.mjs')
+child = subprocess.Popen(['node', str(fixture)], stdout=subprocess.PIPE, text=True)
+try:
+    port=int(child.stdout.readline())
+    with sync_playwright() as pw:
+        b=pw.chromium.launch(executable_path=os.getenv('CHROME') or None,args=['--no-sandbox'])
+        errors=[]
+        def player(path,width):
+            p=b.new_page(viewport={'width':width,'height':810},reduced_motion='reduce')
+            p.on('pageerror',lambda e:errors.append(str(e)))
+            p.set_default_timeout(6500)
+            p.goto('http://127.0.0.1:'+str(port)+'/'+path)
+            p.frame_locator('iframe').locator('button[onclick*="join"]').wait_for()
+            return p,p.frames[1]
+        pa,fa=player('one',390)
+        pa.screenshot(path='/tmp/landfall-first.png')
+        fa.locator('button[onclick*="join"]').click()
+        fa.wait_for_function('s.p[u] && rev===1')
+        pb,fb=player('two',1280)
+        fb.locator('button[onclick*="join"]').click()
+        fb.wait_for_function('s.p[u] && rev===2')
+        pa.get_by_text('Live',exact=True).wait_for()
+        fa.wait_for_function('rev===2')
+        lot=fa.evaluate('s.p[u].home+1')
+        for f in (fa,fb):f.evaluate('i=>focusLot(i)',lot)
+        fa.get_by_text('Buy land',exact=False).first.click()
+        fa.wait_for_function('rev===3')
+
+        fb.wait_for_function('rev===3')
+        assert fb.evaluate('s.lots[sel].o!==u && s.p[u].cash===18000')
+        fa.locator('[onclick*="build"]').first.click()
+        fa.wait_for_function('rev===4')
+        fb.wait_for_function('rev===4 && s.lots[sel].lv===1',timeout=2500)
+        fa.get_by_text('List for sale',exact=True).click()
+        fa.wait_for_function('rev===5')
+
+        fb.wait_for_function('rev===5')
+        fb.locator('[onclick*="buy"]').first.click()
+        fb.locator('#approve').click()
+        fb.wait_for_function('rev===6 && s.lots[sel].o===u')
+        fa.wait_for_function('rev===6 && s.lots[sel].o!==u',timeout=2500)
+        fb.locator('#ask').fill('4999')
+        fa.evaluate("send('fund',0,true)")
+        fb.wait_for_function('rev===7',timeout=2500)
+        assert fb.locator('#ask').input_value()=='4999'
+        fb.get_by_text('List for sale',exact=True).click()
+        fa.wait_for_function('rev===8',timeout=2500)
+        fa.locator('[onclick*="buy"]').first.click()
+        fa.locator('#approve').wait_for()
+        fb.evaluate("send('list',0,true)")
+        fa.wait_for_function('rev===9 && !document.getElementById("verify").open',timeout=2500)
+        pa.evaluate('window.drop()')
+        pa.get_by_text('Periodic sync',exact=True).wait_for()
+        fb.evaluate("send('shield',0,true)")
+        fa.wait_for_function('rev===10',timeout=8500)
+        fa.evaluate('show(3)')
+        fa.get_by_text('Club activity',exact=True).wait_for()
+        pa.reload()
+        pa.frame_locator('iframe').get_by_text('Empire',exact=True).click()
+        fa=pa.frames[1]
+        fa.wait_for_function('rev===10')
+        assert fa.evaluate('i=>s.lots[i].o!==u && book(s,u).ids.length===1',lot)
+        for f in (fa,fb):f.evaluate('i=>{focusLot(i);show(4)}',lot)
+        fb.locator('.council summary').click()
+        fb.locator('.ballot').first.click()
+        fa.wait_for_function('rev===11 && countVotes(s,census(s)[terrain[sel].r])[0]===1',timeout=2500)
+        fb.locator('.ballot').nth(1).click()
+        fa.wait_for_function('rev===12 && countVotes(s,census(s)[terrain[sel].r]).join()==="0,1,0"',timeout=2500)
+        assert fa.evaluate('tab===4')
+        fb.evaluate("send('loan',0,true)")
+        fa.wait_for_function('rev===13 && s.lots[sel].debt>0',timeout=2500)
+        fb.evaluate("send('repay',0,true)")
+        fa.wait_for_function('rev===14 && !s.lots[sel].debt',timeout=2500)
+        for page in (pa,pb):
+            assert not page.locator('header button').count()
+            assert page.get_by_role('link',name='← DH Games').count()==1
+            assert page.frames[1].evaluate("!document.body.innerText.match(/practice|switch player|[+] Day|[+] Week/i)")
+        pa.reload()
+        pa.frame_locator('iframe').get_by_text('Empire',exact=True).wait_for()
+        assert pa.frames[1].evaluate("rev===14 && !!s.p[u]")
+        assert pa.frames[1].evaluate("serverEpoch>0 && clockText().includes('Close in')")
+        # A bad local clock must not accelerate the close or the displayed countdown.
+        assert pa.frames[1].evaluate("()=>{const before=clockText();Date.now=()=>9999999999999;return before===clockText()}")
+        assert not errors,errors
+        print('PASS two browser contexts, React frame bridge, live join, purchase, build, listing, resale, draft, stale modal, fallback, league, reload, vote changes, mortgage and repayment')
+finally:
+    child.terminate()
+    child.wait(timeout=15)

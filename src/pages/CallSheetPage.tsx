@@ -32,7 +32,6 @@ import { CallSheetEntry } from "@/components/callSheet/CallSheetEntry";
 import { KickoffOpening } from "@/components/callSheet/KickoffOpening";
 import LeagueOffice from "@/components/callSheet/LeagueOffice";
 import { FilmRoom } from "@/components/callSheet/FilmRoom";
-import type { LocalFilm } from "@/components/callSheet/localFilm";
 import type { ScoutAdjustment } from "@/components/callSheet/filmData";
 import {
   validatePlay,
@@ -45,7 +44,6 @@ import { SeasonRecords } from "@/components/callSheet/SeasonRecords";
 import { CutShelf } from "@/components/callSheet/CutShelf";
 import { PersonnelDesk } from "@/components/callSheet/PersonnelDesk";
 import { ScoutingLibrary } from "@/components/callSheet/ScoutingLibrary";
-import { Exhibition } from "@/components/callSheet/Exhibition";
 import { StadiumSoundProvider } from "@/components/callSheet/StadiumSound";
 import { useSheetSound } from "@/components/callSheet/useFilmSound";
 import "./callSheetPage.css";
@@ -61,7 +59,7 @@ const workspaces: Record<CoachSection, string> = {
   "Locker room": "roster",
   Playbook: "playbook",
   "Call sheet": "sheet",
-  Practice: "practice",
+  Training: "practice",
 };
 function pref(key: string) {
   try {
@@ -378,7 +376,6 @@ function SessionDesk({
   const [archiveWeek, setArchiveWeek] = useState<number | null>(
     () => state.fixtures.find((f) => f.id === fixtureId)?.week ?? null,
   );
-  const [exhibition, setExhibition] = useState<LocalFilm | null>(null);
   const homeTeam = state.teams.find((t) => t.id === myTeamId);
   const mine = state.fixtures.find(
     (f) => f.week === season?.week && (f.homeId === myTeamId || f.awayId === myTeamId),
@@ -450,7 +447,7 @@ function SessionDesk({
     team: params.get("team"),
   };
   const scoutScroll = useRef(0);
-  const locationKey = view + ":" + (view === "film" ? (fixtureId ?? exhibition?.game.id ?? "") : "");
+  const locationKey = view + ":" + (view === "film" ? (fixtureId ?? "") : "");
   const previousLocation = useRef(locationKey);
   useLayoutEffect(() => {
     if (previousLocation.current === locationKey) return;
@@ -465,7 +462,6 @@ function SessionDesk({
       setScoutOrigin(reportLink);
       scoutScroll.current = window.scrollY;
     }
-    setExhibition(null);
     go("film", { fixture: id, season: filmSeason ?? null, snap: snap ? String(snap) : null });
   };
 
@@ -560,18 +556,6 @@ function SessionDesk({
       onNotice(message(e));
     }
   };
-  const scrimmage = (
-    <Exhibition
-      {...{ book, plan, roster }}
-      team={homeTeam}
-      readinessIssue={homeTeam ? lockIssue : undefined}
-      onWatch={(g) => {
-        setExhibition(g);
-        if (view === "film") window.scrollTo(0, 0);
-        go("film", { fixture: null, snap: null });
-      }}
-    />
-  );
   const renderDesk = () => {
     if (view === "report") return null;
     if (view === "office")
@@ -602,86 +586,65 @@ function SessionDesk({
         </>
       );
     if (view === "plan")
-      return (
+      return currentTeam && season ? (
         <>
-          {currentTeam && season ? (
-            <>
-              <FranchiseBanner
-                team={currentTeam}
-                season={season}
-                fixture={mine}
-                opponent={spoilers && locked && mine?.stage !== "regular" ? undefined : opponent}
-              />
-              {season.status === "active" && (
-                <MatchdaySheet
-                  fixture={mine}
-                  revision={rev}
-                  issue={lockIssue}
-                  {...{ locked, dirty, busy, matchup }}
-                  onWatch={openFilm}
-                  onReopen={(id) => action("reopen", { fixtureId: id })}
-                  onLock={(id) =>
-                    action("lock", {
-                      fixtureId: id,
-                      revision: state.plan?.revision ?? 0,
-                      bookRevision: state.book?.revision ?? 0,
-                      rosterRevision: state.roster?.revision ?? 0,
-                      data: plan,
-                    })
-                  }
-                />
-              )}
-              <CoachDesk
-                key={draftKey}
-                draftKey={draftKey}
-                franchiseDraftKey={franchiseDraftKey}
-                canPlan={!!mine && !locked}
-                condition={state.condition}
-                profileLocks={state.roster?.profileLocks}
-                franchise={homeTeam}
-                teamId={myTeamId!}
-                {...{ book, plan, roster }}
-                section={section}
-                onSectionChange={openCoach}
-                onSave={save}
-                locked={season.status === "archived"}
-                revision={rev}
-                onDirtyChange={setDirty}
-                seasonStarted={season.status !== "enrollment"}
-              />
-              <PersonnelDesk
-                {...{ club, member, state, book, roster }}
-                locked={season.status === "archived" || dirty || busy}
-                onNotice={onNotice}
-                onImport={async (play) => save({ book: { ...book, plays: [...book.plays, play] } })}
-              />
-            </>
-          ) : (
-            <div className="csf-shell-status">
-              <p>Enter a franchise in the league office to open its coaching desk.</p>
-              <button onClick={() => go("office")}>
-                League office <ChevronRight size={16} />
-              </button>
-            </div>
+          <FranchiseBanner
+            team={currentTeam}
+            season={season}
+            fixture={mine}
+            opponent={spoilers && locked && mine?.stage !== "regular" ? undefined : opponent}
+          />
+          {season.status === "active" && (
+            <MatchdaySheet
+              fixture={mine}
+              revision={rev}
+              issue={lockIssue}
+              {...{ locked, dirty, busy, matchup }}
+              onWatch={openFilm}
+              onReopen={(id) => action("reopen", { fixtureId: id })}
+              onLock={(id) =>
+                action("lock", {
+                  fixtureId: id,
+                  revision: state.plan?.revision ?? 0,
+                  bookRevision: state.book?.revision ?? 0,
+                  rosterRevision: state.roster?.revision ?? 0,
+                  data: plan,
+                })
+              }
+            />
           )}
-          {scrimmage}
+          <CoachDesk
+            key={draftKey}
+            draftKey={draftKey}
+            franchiseDraftKey={franchiseDraftKey}
+            canPlan={!!mine && !locked}
+            condition={state.condition}
+            profileLocks={state.roster?.profileLocks}
+            franchise={homeTeam}
+            teamId={myTeamId!}
+            {...{ book, plan, roster }}
+            section={section}
+            onSectionChange={openCoach}
+            onSave={save}
+            locked={season.status === "archived"}
+            revision={rev}
+            onDirtyChange={setDirty}
+            seasonStarted={season.status !== "enrollment"}
+          />
+          <PersonnelDesk
+            {...{ club, member, state, book, roster }}
+            locked={season.status === "archived" || dirty || busy}
+            onNotice={onNotice}
+            onImport={async (play) => save({ book: { ...book, plays: [...book.plays, play] } })}
+          />
         </>
-      );
-    if (exhibition && !fixtureId)
-      return (
-        <>
-          <button
-            className="csf-text-button"
-            onClick={() => {
-              setExhibition(null);
-              go("plan", { fixture: null, snap: null });
-            }}
-          >
-            <ArrowLeft size={16} /> Back to coach desk
+      ) : (
+        <div className="csf-shell-status">
+          <p>Enter a franchise in the league office to open its coaching desk.</p>
+          <button onClick={() => go("office")}>
+            League office <ChevronRight size={16} />
           </button>
-          <p className="csf-eyebrow">Private exhibition</p>
-          <FilmRoom {...exhibition} />
-        </>
+        </div>
       );
     if (fixtureId && fixture) {
       const current = film.data;
@@ -750,7 +713,6 @@ function SessionDesk({
           </div>
           <Clapperboard />
         </header>
-        {!films.length && scrimmage}
         {season && <CutShelf clips={cuts.data ?? []} onOpen={openFilm} />}
         <FilmArchive
           key={String(spoilers)}

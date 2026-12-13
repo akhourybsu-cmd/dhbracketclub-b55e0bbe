@@ -1,53 +1,34 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { defaultPlan, generateRoster, starterBook } from "../../supabase/functions/_shared/call-sheet/book";
-import { PrivatePractice } from "@/components/callSheet/PrivatePractice";
+import { CoachDesk } from "@/components/callSheet/CoachDesk";
 import { PracticePeriods } from "@/components/callSheet/PracticePeriods";
 
 afterEach(cleanup);
 
-describe("practice drills", () => {
-  it("runs a selected defensive call against a scout run from the two, without editing the weekly plan", async () => {
-    const props = { book: starterBook(), plan: defaultPlan(), roster: generateRoster("team") };
-    const before = JSON.stringify(props);
-    render(<PrivatePractice {...props} />);
-    fireEvent.click(screen.getByRole("button", { name: "Defense" }));
-    fireEvent.click(screen.getByRole("button", { name: /3rd & goal/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Your defense/ }));
-    const defense = await screen.findByRole("dialog", { name: "Your defense" });
-    fireEvent.change(within(defense).getByRole("searchbox"), { target: { value: "Tampa" } });
-    fireEvent.click(within(defense).getByRole("button", { name: /Tampa carry/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Scout offense/ }));
-    const offense = await screen.findByRole("dialog", { name: "Scout offense" });
-    const inside = props.book.plays.find((p) => p.id === "inside-zone")!;
-    fireEvent.click(within(offense).getByRole("button", { name: new RegExp(inside.name) }));
-    fireEvent.click(screen.getByRole("button", { name: "Run install" }));
-    const film = await screen.findByRole("group", { name: "Practice rep film" });
-    expect(within(film).getAllByRole("button")).toHaveLength(12);
-    expect(screen.getByRole("status")).toHaveTextContent("Tampa carry vs " + inside.name);
-    expect(screen.getByRole("status")).toHaveTextContent(/\d+\/\d+ stops/);
-    fireEvent.click(within(film).getAllByRole("button")[0]);
-    const call = screen.getByRole("group", { name: "Calls at the line" });
-    expect(call).toHaveTextContent("Your defense");
-    expect(call).toHaveTextContent("Tampa carry");
-    expect(call).toHaveTextContent("REF offense");
-    expect(screen.getByLabelText("Broadcast scoreboard")).toHaveTextContent("3rd & goal");
-    expect(screen.getByLabelText("Broadcast scoreboard")).toHaveTextContent("Opp 2");
-    expect(JSON.stringify(props)).toBe(before);
+describe("weekly training", () => {
+  it("uses the weekly plan and call forecast without offering a separate game", () => {
+    const save = vi.fn();
+    render(<CoachDesk book={starterBook()} plan={defaultPlan()} roster={generateRoster("team")}
+      section="Training" onSave={save} />);
+    expect(within(screen.getByRole("group", { name: "Practice periods" })).getAllByRole("button")).toHaveLength(6);
+    expect(screen.queryByText("Private practice")).toBeNull();
+    expect(screen.queryByLabelText("Practice seed")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Run install" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sample another call" }));
+    expect(screen.getByRole("heading", { name: "What would we call?" })).toBeVisible();
+    expect(save).not.toHaveBeenCalled();
   });
 
-  it("rehearses the longer distance at the correct spot and prevents invalid seeds", async () => {
-    render(<PrivatePractice book={starterBook()} plan={defaultPlan()} roster={generateRoster("team")} />);
-    fireEvent.click(screen.getByRole("button", { name: /3rd & 10/ }));
-    const run = screen.getByRole("button", { name: "Run install" });
-    const seed = screen.getByLabelText("Practice seed");
-    fireEvent.change(seed, { target: { value: "0" } });
-    expect(run).toBeDisabled();
-    fireEvent.change(seed, { target: { value: "12" } });
-    fireEvent.click(run);
-    fireEvent.click(await screen.findByRole("button", { name: "Inspect first rep" }));
-    expect(screen.getByLabelText("Broadcast scoreboard")).toHaveTextContent("3rd & 10");
-    expect(screen.getByLabelText("Broadcast scoreboard")).toHaveTextContent("Own 25");
+  it("only allows repairing an incomplete practice allocation before locking", () => {
+    const change = vi.fn();
+    const period = { offense: 2, defense: 2, special: 1, recovery: 0 };
+    const ui = render(<PracticePeriods value={period} change={change} locked />);
+    const restore = screen.getByRole("button", { name: "Restore six periods" });
+    expect(restore).toBeDisabled();
+    ui.rerender(<PracticePeriods value={period} change={change} locked={false} />);
+    fireEvent.click(restore);
+    expect(change).toHaveBeenCalledWith(defaultPlan().practice);
   });
 
   it("can move a period into an empty unit, cancel a selection and inspect locked periods", () => {

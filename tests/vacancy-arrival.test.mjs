@@ -1,52 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { setImmediate } from 'node:timers/promises';
-import { JSDOM } from 'jsdom';
-
-const read = file => readFileSync(new URL('../public/vacancy/' + file, import.meta.url), 'utf8');
-const room = 'club.member';
-const saveKey = 'dh.vacancy.playtest.v1:' + room;
-const now = Date.UTC(2026, 11, 12, 14);
-
-async function launch(t, { save, mode = 'local', sounds } = {}) {
-  const { window } = new JSDOM(read('index.html'), {
-    url: 'https://club.example/vacancy/index.html?mode=' + mode + '#room=' + room,
-    runScripts: 'outside-only',
-    pretendToBeVisual: true,
-  });
-  t.after(() => window.close());
-  window.Date.now = () => now;
-  window.matchMedia = () => ({ matches: true });
-  window.scrollTo = () => {};
-  if (save) window.localStorage.setItem(saveKey, save);
-
-  // Exercise the same script order as the standalone page, without fetching artwork.
-  const { document } = window;
-  for (const script of document.scripts) {
-    const src = script.getAttribute('src');
-    window.eval(read(src));
-    if (src === 'audio.js' && sounds) {
-      window.VacancyAudio = { ...window.VacancyAudio, play: cue => sounds.push(cue) };
-    }
-  }
-  const find = selector => {
-    const el = document.querySelector(selector);
-    assert.ok(el, 'Expected ' + selector);
-    return el;
-  };
-  const click = async selector => {
-    const el = find(selector);
-    assert.equal(el.closest('[hidden], [inert], :disabled'), null, 'Unavailable ' + selector);
-    el.focus();
-    el.click();
-    await setImmediate();
-  };
-  const saved = () => window.localStorage.getItem(saveKey);
-  assert.ok(find('#app').hidden, 'Do not let players act while the save is loading');
-  await setImmediate();
-  return { find, click, saved, state: () => JSON.parse(saved()), window };
-}
+import { launch, now, read } from './vacancy-host.mjs';
 
 async function register(game) {
   const { find, click, window } = game;
@@ -67,7 +21,7 @@ test('check-in explains the loop, supports backtracking and writes only on regis
   await click('[data-arrival=intro]');
   assert.equal(window.document.activeElement, find('#arrival-title'));
   await click('[data-arrival=next]');
-  assert.match(find('.arrival-hint').textContent, /clock/i);
+  assert.match(find('.arrival-hint').textContent, /working while you’re away/i);
   await click('[data-arrival=back]');
   find('#arrival-title').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   await click('[data-arrival=intro]');
@@ -84,7 +38,7 @@ test('check-in explains the loop, supports backtracking and writes only on regis
   assert.deepEqual(state().runs, {});
 });
 
-test('skip, first shift, continue, report and water donation use the real practice save', async t => {
+test('first shift, continue, report and water donation use the saved club colony', async t => {
   const game = await launch(t);
   await game.click('[data-arrival=enter]');
   await register(game);
@@ -92,15 +46,16 @@ test('skip, first shift, continue, report and water donation use the real practi
   await game.click('[data-action=role][data-id=water1]');
   await game.click('[data-action=join]');
   assert.equal(game.state().runs.cistern.crew[0].role, 'water1');
-  const { find, click, state } = await launch(t, { save: game.saved() });
+  const { find, click, state, advance, openReport } = await launch(t, { save: game.saved() });
   assert.match(find('.arrival-save').textContent, /Kit/);
   await click('[data-arrival=enter]');
   assert.equal(state().survivors.length, 1);
-  assert.equal(find('.shift-cue').dataset.action, 'clock');
+  assert.equal(find('.shift-cue').dataset.action, 'mission');
   await click('.shift-cue');
-  await click('[data-action=advance]');
+  await advance();
   assert.equal(state().runs.cistern.phase, 'active');
-  await click('[data-action=advance]');
+  await advance();
+  await openReport();
   assert.equal(state().reports[0].missionId, 'cistern');
   assert.equal(state().survivors[0].goods.water, 1);
   await click('.drawer [data-action=hub-place][data-id=water]');
@@ -126,32 +81,24 @@ test('replaying the intro from the Journal leaves the registered survivor untouc
   assert.equal(saved(), before);
 });
 
-test('an unreadable local save offers recovery and is never silently replaced', async t => {
-  const { find, saved } = await launch(t, { save: 'broken' });
-  assert.ok(find('#arrival').hidden);
-  assert.equal(find('#app').hidden, false);
-  find('[data-action=retry]');
-  find('[data-action=reset-broken]');
-  assert.equal(saved(), 'broken');
-});
-
-test('opening club mode without the DH host cannot fall back to practice', async t => {
-  const { find, saved } = await launch(t, { mode: 'club' });
-  assert.ok(find('#arrival').hidden);
-  assert.match(find('#app').textContent, /DH Games/);
-  assert.equal(saved(), null);
-});
+for (const mode of ['club', 'local', '']) {
+  test('a standalone Vacancy page cannot open a colony with mode=' + mode, async t => {
+    const { find, saved, window } = await launch(t, { mode, hosted: false });
+    assert.ok(find('#arrival').hidden);
+    assert.match(find('#app').textContent, /DH Games/);
+    assert.equal(saved(), null);
+    assert.equal(window.document.querySelector('[data-action=reset-broken]'), null);
+  });
+}
 
 test('another tab registering during the intro changes the next step without losing the save', async t => {
-  const { find, click, window, saved } = await launch(t);
+  const { find, click, window, saved, refresh } = await launch(t);
   await click('[data-arrival=intro]');
   await click('[data-arrival=next]');
   const other = await launch(t);
   await other.click('[data-arrival=enter]');
   await register(other);
-  window.localStorage.setItem(saveKey, other.saved());
-  window.dispatchEvent(new window.StorageEvent('storage', { key: saveKey, newValue: other.saved() }));
-  await setImmediate();
+  await refresh(other.saved());
   assert.ok(find('#app').hidden);
   await click('[data-arrival=enter]');
   assert.equal(window.document.getElementById('survivor-form'), null);
@@ -161,16 +108,13 @@ test('another tab registering during the intro changes the next step without los
 
 test('a newcomer gets a different playable first shift when the cistern crew is already away', async t => {
   const game = await launch(t);
-  const { find, click, state, window } = game;
-  await click('[data-arrival=enter]');
+  await game.click('[data-arrival=enter]');
   await register(game);
-  await click('.shift-cue');
-  await click('[data-action=join]');
-  await click('.drawer [data-action=clock]');
-  await click('[data-action=advance]');
-  await click('[data-action=close]');
-  await click('[data-action=nav][data-id=survivors]');
-  await click('[data-action=create]');
+  await game.click('.shift-cue');
+  await game.click('[data-action=join]');
+  await game.advance();
+  const { find, click, state, window } = await launch(t, { save: game.saved(), member: 'jo' });
+  await click('[data-arrival=enter]');
   const name = find('#survivor-name');
   name.value = 'Jo';
   name.dispatchEvent(new window.Event('input', { bubbles: true }));
@@ -193,15 +137,17 @@ test('the map, clock, report and survivor card follow the same shift after a rel
   assert.equal(game.find('.shift-cue progress').max, 9);
   assert.equal(game.find('.shift-cue progress').value, 0);
   assert.equal(game.find('.hud-item.energy').getAttribute('aria-label'), 'Energy 3 of 4');
-  await game.click('.drawer [data-action=clock]');
-  await game.click('[data-action=advance]');
+  await game.click('.drawer-close');
+  await game.click('.lodge-clock');
+  await game.advance();
   assert.equal(game.find('.clock-shift progress').value, 1);
-  const { find, click, state, window } = await launch(t, { save: game.saved() });
+  const { find, click, state, window, advance, openReport } = await launch(t, { save: game.saved() });
   await click('[data-arrival=enter]');
   assert.equal(find('.shift-cue progress').value, 1);
   assert.equal(find('.map-pin.my-crew').dataset.id, 'Courtyard');
   await click('.shift-cue');
-  await click('[data-action=advance]');
+  await advance();
+  await openReport();
   assert.equal(find('.report-seal').textContent, state().reports[0].outcome);
   assert.equal(window.document.querySelectorAll('.report-receipt .token').length, state().reports[0].tokens.length);
   find('.report-receipt .report-emblem');
@@ -235,7 +181,7 @@ test('map lighting follows saved time and the illustrated controls resolve on bo
     checkArt();
   }
   await click('.lodge-clock');
-  for (let i = 0; i < 5 && state().minute < 1200; i++) await click('[data-action=advance]');
+  await game.advance(1200);
   find('.map-stage.night');
   assert.equal(find('.lodge-clock use').getAttribute('href'), 'assets/field.svg#moon');
 });
@@ -246,7 +192,7 @@ test('a promotion in the journal opens the earned upgrade and clears the point b
   await register(setup);
   const almost = setup.state();
   almost.survivors[0].xp = 5;
-  const { click, find, state, window } = await launch(t, { save: JSON.stringify(almost) });
+  const { click, find, state, window, advance, openReport } = await launch(t, { save: JSON.stringify(almost) });
   await click('[data-arrival=enter]');
   await click('.hud-item.resource');
   assert.equal(find('.shelter-status progress').value, almost.colony.shelter);
@@ -255,9 +201,9 @@ test('a promotion in the journal opens the earned upgrade and clears the point b
   await click('[data-action=nav][data-id=board]');
   await click('[data-action=mission][data-id=pantry]');
   await click('[data-action=join]');
-  await click('.drawer [data-action=clock]');
-  await click('[data-action=advance]');
-  await click('[data-action=advance]');
+  await advance();
+  await advance();
+  await openReport();
   assert.match(find('.report-receipt .promotion').textContent, /Kit reached level 2/);
   find('.nav-item[data-id=survivors] .lodge-badge');
   await click('.drawer [data-action=my-character]');
@@ -296,12 +242,16 @@ test('a role changes the preview, the clock keeps keyboard focus, and a confirme
   await click('[data-action=role][data-id=water1]');
   await click('[data-action=join]');
   assert.equal(find('.shift-ticket.stamped strong').textContent, 'Fold filters');
-  await click('.drawer [data-action=clock]');
-  assert.match(find('[data-action=advance]').textContent, /departure/);
-  await click('[data-action=advance]');
-  assert.equal(window.document.activeElement, find('[data-action=advance]'));
-  assert.match(find('[data-action=advance]').textContent, /return/);
-  await click('[data-action=advance]');
+  await click('.drawer-close');
+  await click('.lodge-clock');
+  assert.equal(window.document.querySelector('[data-action=advance]'), null);
+  assert.match(find('.clock-shift').textContent, /Departs/);
+  find('.drawer-close').focus();
+  await game.advance();
+  assert.equal(window.document.activeElement, find('.drawer-close'));
+  assert.match(find('.clock-shift').textContent, /Returns/);
+  await game.advance();
+  await game.openReport();
   await click('.drawer [data-action=hub-place][data-id=water]');
   await click('[data-action=hub-command][data-target=water]');
   assert.match(find('.delivery-receipt').textContent,/Covers 1 supply tonight/);
@@ -362,14 +312,14 @@ test('county pin opens a costed raid, persists one pledge across reload and retu
   await game.click('[data-action=raid-gear]');
   await game.click('[data-action=raid-favor]');
   assert.match(game.find('.raid-forecast').textContent, /100%/);
-  assert.equal(game.find('[data-action=raid-skip]').disabled, true);
+  assert.equal(game.window.document.querySelector('[data-action=raid-skip]'), null);
   await game.click('[data-action=raid-pledge]');
   const back = await launch(t, { save: game.saved() });
   await back.click('[data-arrival=enter]');
   await back.click('.outbound');
   assert.equal(back.find('[data-action=raid-favor]').getAttribute('aria-pressed'), 'true');
   assert.equal(back.state().colony.town.raid.crew.length, 1);
-  await back.click('[data-action=raid-skip]');
+  await back.advance(back.state().colony.town.raid.endsAt);
   assert.match(back.find('.report-seal').textContent, /Raid won/);
   assert.equal(back.state().colony.supplies, 10);
   assert.equal(back.state().survivors[0].kitUses, 1);
@@ -390,7 +340,7 @@ test('incoming raid opens a defense, then a loss links directly to the broken de
   await game.click('[data-action=raid-pledge]');
   assert.equal(game.state().colony.town.defense.crew.length, 1);
   await game.click('[data-action=raid-withdraw]');
-  await game.click('[data-action=raid-skip]');
+  await game.advance(game.state().colony.town.defense.endsAt);
   assert.match(game.find('.report-seal').textContent, /Failure/);
   await game.click('.drawer [data-action=hub-place][data-id=depot]');
   await game.click('[data-id=repair][data-target="depot/personal"]');
@@ -411,9 +361,9 @@ test('Night Line plays through the Board, resumes a choice after reload, and kee
   assert.equal(first.find('.line-print h3').textContent,'The lunch pail');
   await first.click('.line-job');
   await first.click('[data-action=join]');
-  await first.click('.drawer [data-action=clock]');
-  await first.click('[data-action=advance]');
-  await first.click('[data-action=advance]');
+  await first.advance();
+  await first.advance();
+  await first.openReport();
   assert.match(first.find('.report-story').textContent,/stranded road crew/);
   await first.click('.drawer [data-action=line]');
   assert.equal(first.window.document.querySelectorAll('.line-job').length,2);
@@ -423,9 +373,9 @@ test('Night Line plays through the Board, resumes a choice after reload, and kee
   await second.click('.line-desk [data-action=line]');
   await second.click('.line-job[data-id=line-lunchpail-2]');
   await second.click('[data-action=join]');
-  await second.click('.drawer [data-action=clock]');
-  await second.click('[data-action=advance]');
-  await second.click('[data-action=advance]');
+  await second.advance();
+  await second.advance();
+  await second.openReport();
   await second.click('.drawer [data-action=postcard]');
   assert.match(second.find('.line-ending p').textContent,/eleven men/);
   assert.equal(second.window.document.querySelectorAll('.line-ending').length,1);

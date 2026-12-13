@@ -1,6 +1,6 @@
 import { AdminLayout } from '@/components/admin/AdminLayout';
 import { AdminSectionCard } from '@/components/admin/AdminPrimitives';
-import { Trophy, Bookmark, Swords, BarChart3, Sliders, Users } from 'lucide-react';
+import { Trophy, Bookmark, Swords, BarChart3, BookOpen } from 'lucide-react';
 
 export default function AdminCompetitionsPage() {
   return (
@@ -11,6 +11,7 @@ export default function AdminCompetitionsPage() {
       <div className="space-y-2 mb-5">
         <AdminSectionCard to="/pickem/admin" icon={Trophy} label="NFL Game Center Admin" description="Seasons, weeks, games, scoring, and markets" color="gold" />
         <AdminSectionCard to="/drafts" icon={Bookmark} label="Drafts Hub" description="Manage drafts & league seasons" color="accent" />
+        <AdminSectionCard to="/journey/studio" icon={BookOpen} label="Journey Studio" description="Create and publish campaigns" color="primary" />
       </div>
 
       <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground/70 mb-2 px-1">

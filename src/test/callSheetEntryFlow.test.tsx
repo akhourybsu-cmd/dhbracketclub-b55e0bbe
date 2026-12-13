@@ -128,7 +128,17 @@ describe("entering Call Sheet Football", () => {
     expect(leagueState).not.toHaveBeenCalled();
   });
 
-  it("opens a reset franchise empty even with an old draft in the same tab, and gates kickoff and exhibition", async () => {
+  it.each([
+    ["film", "Your first league reel arrives after kickoff."],
+    ["plan", "Enter a franchise in the league office to open its coaching desk."],
+  ])("keeps %s tied to the league before enrollment", async (view, status) => {
+    enter("/call-sheet?view=" + view);
+    expect(await screen.findByText(status)).toBeVisible();
+    expect(screen.queryByText("Private exhibition")).toBeNull();
+    expect(screen.queryByLabelText("Replay seed")).toBeNull();
+  });
+
+  it("opens a reset franchise empty even with an old draft in the same tab, and gates kickoff", async () => {
     const team = {
       id: "pilots",
       city: "Harbor",
@@ -185,8 +195,7 @@ describe("entering Call Sheet Football", () => {
     const locker = await screen.findByRole("region", { name: "Roster recruitment" });
     expect(within(locker).getByRole("progressbar", { name: "Signed players" })).toHaveValue(0);
     expect(screen.getByRole("button", { name: "Lock sheet" })).toBeDisabled();
-    fireEvent.click(screen.getByText("Private exhibition"));
-    expect(screen.getByRole("button", { name: "Run exhibition" })).toBeDisabled();
+    expect(screen.queryByText("Private exhibition")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Playbook" }));
     expect(screen.queryByLabelText("Play name")).toBeNull();
     expect(screen.getByRole("button", { name: "Create play" })).toBeVisible();

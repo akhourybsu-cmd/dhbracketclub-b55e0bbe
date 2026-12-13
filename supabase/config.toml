@@ -69,3 +69,7 @@ verify_jwt = false
 # Auth validates the caller's session before any colony RPC.
 [functions.vacancy-state]
 verify_jwt = false
+
+# The Landfall function verifies getUser and checks DH club access.
+[functions.landfall]
+verify_jwt = false

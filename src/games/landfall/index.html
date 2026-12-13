@@ -1,0 +1,2033 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Landfall • DH Games</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#102f2c;color:#fbf5df;font:14px system-ui;height:100dvh;display:flex;flex-direction:column}header,nav,.row,.bar{display:flex;align-items:center;gap:8px}header{padding:13px 18px;justify-content:space-between}strong,h1,h2{font-family:Georgia,serif;margin:0;font-weight:normal}strong{font-size:29px;letter-spacing:-1px}small,label{font:600 10px system-ui;letter-spacing:1px;text-transform:uppercase}small{color:#98bfac;display:block}main{display:grid;grid-template-columns:1fr 355px;min-height:0;flex:1}#atlas{position:relative;overflow:hidden}canvas{width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}.bar{position:absolute;left:12px;top:12px;flex-wrap:wrap}.bar button,#zoom button{background:#123630;color:white;box-shadow:0 2px 5px #102f2c44}#zoom{position:absolute;right:12px;bottom:12px;display:grid;gap:5px}button,input{font:600 13px system-ui;color:inherit;cursor:pointer;background:#e6e6d6;border:0;padding:11px;border-radius:7px}button:hover{filter:brightness(.92)}button:disabled{opacity:.55}aside{background:#faf6e9;color:#143a32;overflow:auto}nav{position:sticky;top:0;background:#faf6e9;padding:10px;gap:3px;z-index:2}nav button{flex:1;padding:10px 3px;background:none}button.on,.go{background:#154f43;color:white}.gold{background:#f8bd53;color:#19332e}section{padding:8px 18px 24px}.row{justify-content:space-between;padding:10px 0;border-bottom:1px solid #143a3220}.wide{display:block;width:100%;margin:9px 0}p{line-height:1.55;color:#476458}h1{font-size:29px;margin:4px 0}h2{margin-top:18px}label{color:#56786b}input{width:105px;background:white;border:1px solid #acbbaf}#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#102f2c;color:white;border-radius:9px;padding:12px;z-index:4;pointer-events:none}#toast:empty{display:none}#summary{display:flex;gap:22px}#summary b{font-size:17px}.down{color:#d76646}#key{position:absolute;bottom:12px;left:12px;background:#fff9e4e8;color:#15392e;padding:7px;border-radius:5px;font-size:11px}
+@media(max-width:760px){main{grid-template-columns:1fr;grid-template-rows:46% 54%}header{padding:8px 10px}strong{font-size:22px}#summary{gap:10px}#summary b{font-size:13px}small{font-size:9px}.bar{left:7px;top:7px;gap:4px}.bar button,#zoom button{padding:9px;font-size:12px}nav{padding:5px}section{padding-top:4px}h1{font-size:24px}}
+#motion{position:absolute;inset:0;pointer-events:none}.paper{background:#e5ecdc;border-radius:10px;padding:13px;margin:10px 0;line-height:1.55}.paper h2{margin:3px 0}.paper p{margin:5px 0}.chart{height:76px;display:flex;align-items:end;gap:4px;border-bottom:1px solid #93a699}.chart div{flex:1;border-radius:4px 4px 0 0}#news{background:#20483e;color:#f6e8b8;padding:8px 15px;text-align:left;border-radius:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}nav button{font-size:12px}#key{pointer-events:none}#panel{overflow-wrap:anywhere}
+@media(max-width:430px){nav button{font-size:11px;padding:9px 1px}#summary b{font-size:11px}#summary{gap:6px}.bar button{padding:8px 6px}}
+:root{--navy:#102e40;--green:#00675b;--paper:#fffaf0}
+body{background:var(--navy);font-family:system-ui,sans-serif}
+header{padding:14px 20px}strong{font-size:33px;font-weight:bold;color:#fff5ce;letter-spacing:-1.6px}small{color:#bcdbd8}#summary b{font-variant-numeric:tabular-nums}
+#news{background:#164552;color:#fff1c3;border-bottom:1px solid #fffbef44;letter-spacing:.2px}
+main{grid-template-columns:minmax(0,1fr) 386px}
+#atlas{background:#176987}
+#atlas canvas{height:calc(100% - 42px)}
+#owners{height:42px;display:flex;align-items:center;gap:6px;overflow:auto;background:var(--navy);padding:4px 10px}
+#owners button{white-space:nowrap;background:#ffffff12;color:#fffdf0;font-size:12px;padding:4px 10px 4px 5px}
+#owners button.selected{box-shadow:inset 0 0 0 2px #f9d478}
+.crest,.regionNum{display:inline-block;font:700 11px system-ui;min-width:24px;text-align:center;color:white;border:1px solid #ffffff88;border-radius:5px;padding:3px;margin-right:6px}
+.regionNum{color:#162e3c}
+.bar{gap:4px;background:#0f2e40ee;border:1px solid #ffffff44;padding:4px;border-radius:12px;box-shadow:0 3px 12px #16344a35}
+.bar button,#zoom button{box-shadow:none;background:transparent;padding:9px 12px}
+#zoom{bottom:55px;background:var(--navy);border-radius:10px;gap:0}
+#zoom button{font-size:17px}
+.bar .active{background:#ffdb7d;color:#182e3b}
+#key{pointer-events:auto;bottom:55px;background:#102e40ed;color:#fff9e8;font-size:12px;padding:9px 12px}
+#picker{border:0;background:var(--paper);color:var(--navy);border-radius:20px;padding:20px;width:min(92vw,490px);max-height:86dvh}
+#picker::backdrop{background:#071d30a6}
+.places{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:12px}.places button{text-align:left;padding:7px 4px}.modes{display:flex;flex-wrap:wrap;gap:5px;margin-top:12px}.modes button{flex:auto}
+aside,nav{background:var(--paper);color:var(--navy)}
+nav{border-bottom:1px solid #d5dcd7;box-shadow:0 3px 10px #36442b08}
+nav button{font-size:12px}
+button.on,.go{background:var(--green)}
+section{padding:17px 21px 36px}h1{font-size:32px;letter-spacing:-.9px;font-weight:bold}h2{letter-spacing:-.4px;font-weight:bold}
+label{color:#447566}.paper{background:#e8f0e6;border-left:3px solid #62a381}
+p{color:#425d62}button{transition:filter .15s;background:#e7ece7}button:active{filter:brightness(.85)}
+.gold{background:#ffca54;color:var(--navy)}.wide{min-height:43px}
+#toast{bottom:8px;max-width:92vw;width:max-content;background:#102e40;color:white}
+#legend{position:absolute;left:12px;bottom:96px;background:#fffbeeeb;color:#183d41;font-size:11px;line-height:1.9;border-radius:7px;padding:6px 9px}#legend:empty{display:none}
+@media(max-width:760px){
+main{grid-template-columns:100%;grid-template-rows:50% 50%}header{padding:7px 11px}strong{font-size:23px}#news{padding:7px 11px;font-size:11px}#summary{gap:9px}#summary b{font-size:12px}
+.bar{top:7px;left:7px;gap:0;padding:3px}.bar button{font-size:11px;padding:9px 8px}#zoom button{padding:7px 9px}#key{font-size:11px;padding:7px 10px}nav button{font-size:11px}section{padding:12px 16px 35px}h1{font-size:26px}
+}
+@media(max-width:365px){.bar button{padding:8px 5px}#summary{gap:4px}#summary b{font-size:10px}.places button{font-size:11px}strong{font-size:20px}}
+.cup{font-size:12px;background:#f9eac5;color:#765117;padding:8px 10px;margin-top:5px}
+.competition{padding:14px 15px;border-radius:10px;background:#143a49;color:#fff9e5;margin:12px 0}.competition label{color:#ffd184}.competition h2{margin:4px 0}.competition p{color:#d4e9eb;margin:6px 0}.competition summary{cursor:pointer;color:#ffd585;margin-top:10px}.competition .row{border-color:#ffffff22;font-size:13px}
+#atlas.national #zoom{display:flex;gap:0;bottom:49px}#atlas.national #zoom button{padding:5px 10px}
+@media(max-width:760px) and (max-height:690px){#atlas.national #zoom{display:none}#atlas.national #key{bottom:45px;padding:5px}}
+:root{--ease:cubic-bezier(.2,.76,.26,1);--line:#1735481c}
+body{background:#0b2838;-webkit-font-smoothing:antialiased;overflow:hidden}
+header{background:linear-gradient(105deg,#0c2e41,#0e3c49);padding:13px 21px}
+header strong{font-size:31px;letter-spacing:-1.2px}
+#news{background:linear-gradient(90deg,#1a5260,#164653);padding:10px 21px;font-size:12px;letter-spacing:.1px;color:#ffedbb}
+#summary>div{position:relative;padding-left:20px;border-left:1px solid #ffffff20}
+#summary b{display:inline-block;margin-top:2px}
+#summary output{position:absolute;top:100%;left:50%;transform:translateX(-50%);z-index:5;background:#fff1c3;color:#142d39;border-radius:15px;box-shadow:0 3px 12px #10293840;padding:5px 10px;font-size:12px;font-weight:750;pointer-events:none}
+button{position:relative;overflow:hidden;isolation:isolate;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .16s var(--ease),background-color .2s,box-shadow .18s,filter .18s;border-radius:10px}
+button:focus-visible,canvas:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #e79c37;outline-offset:-3px}
+button:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at var(--px) var(--py),#ffffff61,transparent 70%);opacity:0;transition:opacity .18s}
+button.pressed:after{opacity:1}
+button:active{transform:scale(.96);filter:brightness(.95)}
+button svg{width:17px;height:17px;pointer-events:none;vertical-align:middle;flex-shrink:0}
+#controls,.bar{background:#0b293df2;padding:4px;border-radius:15px;box-shadow:0 3px 10px #002d3c26,0 9px 26px #14383029;gap:2px}
+#controls button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:39px;padding:8px 12px}
+#controls button:nth-child(4){box-shadow:inset 1px 0 #ffffff29;color:#ffe2a1}
+#zoom,#expand,#key{background:#0c2d40f5;box-shadow:0 3px 16px #09293e36;border:1px solid #ffffff4d;border-radius:13px}
+#expand{position:absolute;right:12px;top:12px;width:44px;height:44px;display:grid;place-items:center;color:#fff;padding:0}
+#expand svg{width:19px;height:19px}
+#zoom{overflow:hidden;gap:0}#zoom button{width:42px;height:42px;padding:0}
+#zoom button+button{border-top:1px solid #ffffff1f}
+#locate{rotate:var(--angle);color:#ffca54!important}
+#owners{padding-left:13px;gap:9px;background:#102f41}
+#owners button{border:1px solid #ffffff18;border-radius:9px;flex-shrink:0}
+#owners button.selected{border-color:#efd384;background:#295467;box-shadow:none}
+.crest{margin-right:6px;font-weight:800}
+#atlas canvas:first-child{cursor:grab;user-select:none}
+#atlas canvas.panning{cursor:grabbing}
+#target{position:absolute;opacity:0;border:3px solid #fff5ac;pointer-events:none;border-radius:9px;box-shadow:0 0 16px #ffd64b}
+.expanded main{display:block}.expanded #atlas{height:100%}.expanded aside,.expanded #news{display:none}
+aside{scrollbar-width:thin;scrollbar-color:#bdcfc4 transparent;overscroll-behavior:contain;box-shadow:-4px 0 20px #163e401c}
+nav{padding:8px 9px;gap:2px}
+nav button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;font-size:11px;min-height:51px;font-weight:650;padding:6px 0}
+nav button.on,.go{background:linear-gradient(140deg,#087462,#005d56);box-shadow:inset 0 1px 0 #ffffff30,0 3px 6px #17433420}
+nav button.on svg{color:#fff4c6}
+section{padding:18px 20px 36px}
+h1{font-size:30px}h2{font-size:22px}
+p{line-height:1.5}
+label{font-size:10px;letter-spacing:.8px}
+.paper,.competition{border-radius:14px}
+.competition{background:linear-gradient(125deg,#123546,#165260)}
+.gold{background:linear-gradient(110deg,#ffd373,#f9ba48);box-shadow:inset 0 1px 0 #fff6d990,0 3px 8px #8e570b1a}
+.lotArt{float:right;width:61px;height:61px;border-radius:14px;pointer-events:none;margin:0 0 4px 9px;box-shadow:0 0 0 3px #fff,0 4px 12px #18382f33}
+.cup{clear:both}
+.trail{display:flex;align-items:center;gap:6px;margin:0 0 13px}
+.trail span{margin-left:auto;font-size:12px;font-weight:bold}
+.trail button{min-width:38px;min-height:38px;padding:6px 11px;color:#086556}
+.trail button[aria-label]{font-size:21px}
+.property{padding:3px 0}
+.property button{width:100%;display:flex;align-items:center;text-align:left;padding:10px 4px;background:transparent;gap:5px}
+.property span{flex:1}
+.property small{letter-spacing:.4px;font-size:10px;color:#577573;margin-top:4px}
+.property b{font-variant-numeric:tabular-nums}
+.property svg{color:#678485}
+#toast{bottom:calc(14px + env(safe-area-inset-bottom));border:1px solid #ffffff33;box-shadow:0 5px 20px #0002;font-size:13px}
+#verify{width:min(390px,90vw);border-radius:21px;color:#122f3f;background:#fffaf0;padding:23px;border:none}
+#verify::backdrop,#picker::backdrop{background:#061d31a6;backdrop-filter:blur(4px)}
+#verify h1{margin-top:9px}
+.choices{display:flex;justify-content:flex-end;gap:9px;margin-top:20px}
+.choices button{min-height:43px}
+dialog[open]{animation:arrive .21s var(--ease)}
+@keyframes arrive{from{opacity:0;transform:translateY(12px) scale(.98)}}
+.saving #panel button{pointer-events:none;opacity:.68}.saving #news{background:linear-gradient(90deg,#164653,#2c817e,#164653);background-size:200% 100%;animation:syncing 1.2s linear infinite}
+@keyframes syncing{to{background-position:200% 0}}
+@media(hover:hover){
+button:hover{filter:brightness(1.055)}
+button:not(:active):hover.go,button:not(:active):hover.gold{transform:translateY(-1px);box-shadow:0 4px 10px #123e382e}
+#controls button:not(.active):hover,#zoom button:hover,#owners button:hover{background-color:#ffffff25}
+nav button:not(.on):hover,.property button:hover{background:#e4ede4}
+}
+@media(max-width:960px){
+#controls button svg{display:none}
+#controls button{min-height:35px;padding:8px}
+}
+@media(max-width:760px){
+header{padding:7px 11px}header strong{font-size:22px}
+#summary{gap:6px}#summary>div{padding-left:7px}
+#news{font-size:11px;padding:8px 12px}
+#controls{padding:3px;gap:0;max-width:calc(100% - 59px);border-radius:12px}
+#controls button{padding:5px 7px;min-height:34px}
+#expand{width:39px;height:39px;top:7px;right:7px}
+#zoom button{width:36px;height:36px}
+nav{padding:5px 7px}nav button{gap:3px;font-size:10px;min-height:44px}
+section{padding:14px 16px 36px}h1{font-size:26px}.lotArt{width:52px;height:52px}
+#key{padding:8px 10px}
+#owners{gap:6px;padding-left:9px}
+#toast{bottom:auto;top:calc(50dvh - 49px)}
+}
+@media(max-width:370px){#controls button{font-size:10px;padding:4px 5px}#summary b{font-size:10px}#summary small{font-size:8px}#summary>div{padding-left:4px}}
+@media(orientation:landscape) and (max-height:520px){main{grid-template-columns:minmax(0,1fr) 310px;grid-template-rows:100%}header{padding:5px 14px}header strong{font-size:20px}#news{display:none}#controls button{padding:4px 6px;font-size:10px}#summary b{font-size:13px}#expand{width:36px;height:36px}#controls{max-width:calc(100% - 65px)}}
+@media(prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}button:active{transform:none}}
+#atlas #mini{position:absolute;right:12px;top:68px;width:134px;height:94px;cursor:crosshair;box-sizing:content-box;background:#164459e8;border:2px solid #ffffffdc;border-radius:13px;box-shadow:0 5px 13px #0d2e4140;touch-action:manipulation}
+#mini[hidden]{display:none}
+.ledger{display:grid;grid-template-columns:repeat(3,1fr);padding:13px 12px;background:#eaf0e9;border-radius:12px;gap:9px 4px;margin-top:10px;font-variant-numeric:tabular-nums;font-size:15px;font-weight:730}
+.ledger small{font-size:9px;color:#4c666a;letter-spacing:.7px;margin-bottom:2px}
+.ledger .gain{color:#026756}.ledger .loss{color:#a6442d}
+.health{grid-column:1/-1;display:flex;align-items:center;gap:12px;color:#456066;font-weight:600;font-size:11px}
+.health b{flex:1;height:5px;border-radius:5px;overflow:hidden;background:#c6d9ce}
+.health i{height:100%;display:block;border-radius:6px;transform-origin:left;animation:fillbar .4s var(--ease)}
+@keyframes fillbar{from{transform:scaleX(.25)}}
+#panel summary{cursor:pointer}
+#panel button:disabled{cursor:default}
+@media(max-width:760px){#atlas #mini{display:none}}
+#lightbar{position:absolute;display:flex;bottom:54px;left:50%;transform:translateX(-50%);background:#0b293df2;border:1px solid #ffffff4d;border-radius:14px;overflow:hidden;box-shadow:0 4px 13px #12334326}
+#lightbar[hidden]{display:none}#lightbar button{background:none;color:#fff6d2;padding:10px;font-size:12px;white-space:nowrap}
+#lightbar button[aria-pressed=true]{background:#f5c96b;color:#122e3e}
+.previousLight{pointer-events:none;position:absolute;top:0;left:0}
+.festival{background:radial-gradient(ellipse at 100% 0,#9a457240,transparent 70%),linear-gradient(130deg,#19233e,#312352);color:white;border-radius:16px;padding:17px;margin:12px 0;border-top:3px solid var(--accent)}
+.festival h2{margin:5px 0 3px;font-size:26px}.festival label,.festival small{color:var(--accent)}.festival p{color:#eae4ff;margin:8px 0;font-size:13px}.festival button{background:var(--accent);color:#141932}
+.council{padding:13px;background:#f0eadb;border-radius:12px}.council summary{font-weight:bold}.ballot{display:block;width:100%;text-align:left;margin:6px 0;padding:11px;background:white;font-weight:400;line-height:1.55}.ballot.chosen{background:#c8ecda;box-shadow:inset 0 0 0 2px #217661}
+@media(max-width:620px){#lightbar{left:auto;right:59px;transform:none;bottom:55px}#lightbar button{padding:9px 7px;font-size:11px}}
+@media(max-width:360px){#lightbar{right:53px}#key{font-size:10px;max-width:120px}}
+@media(max-width:420px){#season{font-size:8px;letter-spacing:.5px}#lightbar{bottom:55px}#key{max-width:126px}}
+@media(max-width:360px){#season{font-size:7px}#lightbar button{font-size:10px;padding:8px 5px}}
+@media(max-width:760px){#toast{top:18px;bottom:auto;max-width:94vw;padding:9px 13px;background:#103948;font-size:12px}}
+header strong{display:flex;gap:7px;align-items:center}header strong svg{width:34px;height:34px}
+#closeTime{padding-left:13px;border-left:1px solid #ffffff55;margin-left:14px;font-variant-numeric:tabular-nums}
+.spectator #tabs,.spectator #owners,.spectator #controls button:nth-child(2){display:none}
+.spectator #atlas canvas{height:100%}
+.spectator #key,.spectator #zoom{bottom:12px}
+.spectator #news{pointer-events:none}
+.spectator #panel{padding-top:14px}
+.hero{height:155px;background:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4MDAgNDUwIiB3aWR0aD0iODAwIiBoZWlnaHQ9IjQ1MCI+CjxkZWZzPgo8bGluZWFyR3JhZGllbnQgaWQ9InN1bnNldCIgeDI9IjAiIHkyPSIxIj48c3RvcCBzdG9wLWNvbG9yPSIjMTMzNzRkIi8+PHN0b3Agb2Zmc2V0PSIuNDkiIHN0b3AtY29sb3I9IiM2ODljYTAiLz48c3RvcCBvZmZzZXQ9Ii44IiBzdG9wLWNvbG9yPSIjZmNhODVlIi8+PC9saW5lYXJHcmFkaWVudD4KPGxpbmVhckdyYWRpZW50IGlkPSJmaWVsZCIgeDI9Ii45NSIgeTI9Ii41Ij48c3RvcCBzdG9wLWNvbG9yPSIjMTE3ODZmIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDk0NDRlIi8+PC9saW5lYXJHcmFkaWVudD4KPHBhdHRlcm4gaWQ9IndpbmRvd3MiIHdpZHRoPSIxMiIgaGVpZ2h0PSIxOCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHJlY3QgeD0iMSIgd2lkdGg9IjUiIGhlaWdodD0iOSIgZmlsbD0iI2ZlZDc4OSIvPjwvcGF0dGVybj4KPGcgaWQ9InRvd2VyIj48cGF0aCBkPSJNMCAyMjBWMjVMMzUgMCA2NSAxOFYyMjAiIGZpbGw9IiMxMzM2NDgiLz48cGF0aCBkPSJNMCAyMjBWMjVMMzUgMFYyMjAiIGZpbGw9IiMxZTYyNjgiLz48cGF0aCBkPSJNNSAzNWgyN3YxNzJINXptMzgtOWgxNnYxNzZINDMiIGZpbGw9InVybCgjd2luZG93cykiLz48L2c+CjxnIGlkPSJwaW5lIj48cGF0aCBkPSJtMCAwLTIzIDU1aDEwbC0yMCAzOWg2NkwxMyA1NWgxMFoiIGZpbGw9IiMwYzNkNDgiLz48cGF0aCBkPSJtMCAwLTIzIDU1aDEwbC0yMCAzOUgwIiBmaWxsPSIjMjM2NzVkIi8+PC9nPgo8L2RlZnM+CjxwYXRoIGZpbGw9InVybCgjc3Vuc2V0KSIgZD0iTTAgMGg4MDB2NDUwSDB6Ii8+CjxjaXJjbGUgY3g9IjQzOCIgY3k9IjE3NyIgcj0iMTIwIiBmaWxsPSIjZmZkYzg4Ii8+CjxwYXRoIGQ9Im0wIDE5NiAxMzItMTA5IDE0MCAxMDUgMzAtMzIgMTQwIDg4IDE1OC0xMTcgNTMgMzggNjAtNzAgODcgODR2MTQwSDAiIGZpbGw9IiMyMjU2NjgiIG9wYWNpdHk9Ii42Ii8+CjxwYXRoIGQ9Ik0wIDI1N1ExNTYgMTc3IDM5MCAyNDRUODAwIDIxMFY0NTBIMFoiIGZpbGw9IiM0ZTk3ODEiLz4KPHVzZSBocmVmPSIjdG93ZXIiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDI2MyAxNTUpIHNjYWxlKC42NSkiLz48dXNlIGhyZWY9IiN0b3dlciIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzE2IDEwMykgc2NhbGUoLjk0KSIvPjx1c2UgaHJlZj0iI3Rvd2VyIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzNzUgNTkpIHNjYWxlKDEuMTQpIi8+PHVzZSBocmVmPSIjdG93ZXIiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQ1MyAxNjIpIHNjYWxlKC42NSkiLz48dXNlIGhyZWY9IiN0b3dlciIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNTA1IDEyOCkgc2NhbGUoLjg3KSIvPgo8cGF0aCBkPSJNMCAyMTBRMjAzIDE5OCA0OTcgMzMwTDgwMCAzMTBWNDUwSDBaIiBmaWxsPSIjOGJiNDY2Ii8+CjxwYXRoIGQ9Ik04MDAgMjMzUTY1MCAxOTQgMjI1IDM4NUwwIDQxNnYzNGg4MDBaIiBmaWxsPSJ1cmwoI2ZpZWxkKSIvPgo8cGF0aCBkPSJNNDc2IDI4MVEyOTggMzI2IDQyNyAzNjVUNTY3IDQ1MEgzODdRNDMxIDQxMyAzNDEgMzc5VDQ3NiAyODEiIGZpbGw9IiNmZmQyNzciLz4KPHBhdGggZD0iTTAgMjg3UTIxMiAyOTYgMzYzIDQ1MEgwWiIgZmlsbD0iIzE2NGE0NiIvPgo8dXNlIGhyZWY9IiNwaW5lIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyMzMgMjMwKSIvPjx1c2UgaHJlZj0iI3BpbmUiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE2MSAyMDgpIHNjYWxlKDEuNjUpIi8+PHVzZSBocmVmPSIjcGluZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoOTAgMTUzKSBzY2FsZSgyLjUpIi8+PHVzZSBocmVmPSIjcGluZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNTc4IDIxNCkgc2NhbGUoMS4xMikiLz48dXNlIGhyZWY9IiNwaW5lIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2NzYgMTc0KSBzY2FsZSgyLjIpIi8+CjxwYXRoIGQ9Ik04MDAgMzMwUTY5NyAzMDkgNTM1IDQ1MEg4MDAiIGZpbGw9IiMxMTM3NDkiLz4KPC9zdmc+Cg==) center 46%/cover;position:relative;border-radius:15px;overflow:hidden;margin:0 0 17px}
+.hero span{position:absolute;left:12px;bottom:10px;background:#0d3041ed;color:white;font-size:12px;font-weight:bold;border-radius:8px;padding:7px 11px}
+.arrival p{font-size:14px}
+#summary>div b{font-size:clamp(13px,1.6vw,17px)}
+#summary>div{border-color:#ffffff29}
+@media(max-width:760px){
+header strong svg{height:24px;width:24px}header strong{font-size:21px;gap:4px}
+#summary>div b{font-size:clamp(10px,3.1vw,13px)}
+#news{display:flex;align-items:center;justify-content:space-between}
+#news .bulletin{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#closeTime{padding-left:6px;margin-left:5px}
+.spectator main{grid-template-rows:46% 54%}
+.hero{height:clamp(82px,13dvh,118px);margin-bottom:10px}
+.arrival h1{font-size:25px}
+}
+@media(max-width:375px){#summary>div b{font-size:10px}header strong{font-size:19px}#summary{gap:4px}}
+#atlas.national #zoom{bottom:49px}
+.spectator #atlas.national #zoom{bottom:9px}
+.spectator #atlas.national #key{bottom:9px;max-width:190px}
+@media(max-width:380px){#atlas.national #key{font-size:10px;padding:7px;max-width:168px}}
+.estimate{display:block;font-size:12px;letter-spacing:0;text-transform:none;line-height:1.5;color:#12664e}.estimate.loss{color:#994538}
+.outlook{background:#153c49;color:#fff6d4;border-radius:14px;padding:15px;margin:12px 0}.outlook label{color:#ffdd7e}.outlook h2{margin:5px 0}.outlook p{margin:7px 0 0;color:#e1f2ed;font-size:12px}
+.outlook.warning{background:#7b3825}.nearby{color:#09483c;background:#e0eddf}
+
+#opening{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;overflow:hidden;background:#13374d;color:#fff6d9;text-align:center;animation:none;box-shadow:none}
+#opening::backdrop{background:transparent}
+#opening .horizon{position:absolute;inset:0;display:flex;justify-content:center;align-items:end}
+#opening .vista{width:max(100vw,110dvh);height:auto;flex:none;display:block}
+#opening .horizon:after{content:'';position:absolute;inset:0;background:linear-gradient(#082635b3,transparent 42%,transparent 73%,#062b38bd)}
+#opening .mast{position:absolute;top:clamp(12px,7dvh,90px);width:100%;text-shadow:0 3px 20px #09283b}
+#opening .mast span{font:800 clamp(10px,1.55dvh,16px) system-ui;letter-spacing:.34em;color:#ffdb83}
+#opening .mast div{font:bold min(19vw,12dvh)/1.16 Georgia,serif;letter-spacing:-.06em;padding-right:.06em}
+#opening .mast em{font:600 clamp(12px,1.8dvh,18px) system-ui;letter-spacing:.07em}
+#skipIntro{position:absolute;bottom:max(20px,env(safe-area-inset-bottom));right:22px;color:white;background:#0f3548cf;border:1px solid #ffffff63;padding:12px 19px;border-radius:24px}
+#skipIntro:focus-visible{outline:2px solid #ffe199;outline-offset:3px}
+@media(min-aspect-ratio:6/5){
+ #opening .vista{width:max(100vw,178dvh);height:auto;align-self:center}
+ #opening .mast{top:10%;left:6%;width:auto;text-align:left}
+ #opening .mast div{font-size:min(9vw,15dvh)}
+ #opening .horizon:after{background:linear-gradient(120deg,#052336de,transparent 55%),linear-gradient(transparent 75%,#092b3b91)}
+}
+@media(prefers-reduced-motion:no-preference){
+ #opening[open] .dawn{animation:sunrise 1.55s cubic-bezier(.2,.7,.3,1) both}
+ #opening[open] .skyline{animation:buildUp 1.2s cubic-bezier(.2,.78,.35,1) both}
+ #opening[open] .grove{animation:forest 2.8s ease-out both}
+ #opening[open] .flock{animation:birds 3.4s linear both}
+ #opening[open] .mast{animation:mastIn .68s ease-out both}
+ #opening[open] .mast em{display:block;animation:mastIn .45s .36s ease-out both}
+ @keyframes sunrise{from{transform:translateY(114px)}}
+ @keyframes buildUp{from{transform:translateY(33px)}}
+ @keyframes forest{from{transform:translateY(19px) scale(1.03);transform-origin:center bottom}}
+ @keyframes birds{to{transform:translate(138px,-40px)}}
+ @keyframes mastIn{from{opacity:0;transform:translateY(11px)}}
+}
+aside{scroll-padding-top:68px} @media(max-width:760px){aside{scroll-padding-top:52px}}
+
+</style>
+<dialog id="opening" aria-label="Landfall opening">
+<div class="horizon"><svg aria-hidden="true" class="vista" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450"><defs><linearGradient id="sunset" x2="0" y2="1"><stop stop-color="#13374d"/><stop offset=".49" stop-color="#689ca0"/><stop offset=".8" stop-color="#fca85e"/></linearGradient><linearGradient id="field" x2=".95" y2=".5"><stop stop-color="#11786f"/><stop offset="1" stop-color="#09444e"/></linearGradient><pattern id="windows" width="12" height="18" patternUnits="userSpaceOnUse"><rect x="1" width="5" height="9" fill="#fed789"/></pattern><g id="tower"><path d="M0 220V25L35 0 65 18V220" fill="#133648"/><path d="M0 220V25L35 0V220" fill="#1e6268"/><path d="M5 35h27v172H5zm38-9h16v176H43" fill="url(#windows)"/></g><g id="pine"><path d="m0 0-23 55h10l-20 39h66L13 55h10Z" fill="#0c3d48"/><path d="m0 0-23 55h10l-20 39H0" fill="#23675d"/></g></defs><path fill="url(#sunset)" d="M0 0h800v450H0z"/><g class="dawn"><circle cx="438" cy="177" r="120" fill="#ffdc88"/></g><path d="m0 196 132-109 140 105 30-32 140 88 158-117 53 38 60-70 87 84v140H0" fill="#225668" opacity=".6"/><path d="M0 257Q156 177 390 244T800 210V450H0Z" fill="#4e9781"/><g class="skyline"><use href="#tower" transform="translate(263 155) scale(.65)"/><use href="#tower" transform="translate(316 103) scale(.94)"/><use href="#tower" transform="translate(375 59) scale(1.14)"/><use href="#tower" transform="translate(453 162) scale(.65)"/><use href="#tower" transform="translate(505 128) scale(.87)"/></g><path d="M0 210Q203 198 497 330L800 310V450H0Z" fill="#8bb466"/><path d="M800 233Q650 194 225 385L0 416v34h800Z" fill="url(#field)"/><path d="M476 281Q298 326 427 365T567 450H387Q431 413 341 379T476 281" fill="#ffd277"/><path d="M0 287Q212 296 363 450H0Z" fill="#164a46"/><g class="grove"><use href="#pine" transform="translate(233 230)"/><use href="#pine" transform="translate(161 208) scale(1.65)"/><use href="#pine" transform="translate(90 153) scale(2.5)"/><use href="#pine" transform="translate(578 214) scale(1.12)"/><use href="#pine" transform="translate(676 174) scale(2.2)"/><path d="M800 330Q697 309 535 450H800" fill="#113749"/></g><g class="flock" stroke="#fff6ca" fill="none" stroke-width="2.5" stroke-linecap="round"><path d="M244 65q7 -2 11 5q4 -9 12 -9M212 81q5 -2 9 4q3 -7 10 -7M258 97q6 -2 9 4q4 -7 10 -7"/></g></svg></div>
+<div class="mast"><span>DH &nbsp; / &nbsp; GAMES</span><div>Landfall</div><em>24 regions &nbsp; · &nbsp; 27,039 parcels</em></div>
+<button id="skipIntro" autofocus>Skip intro &nbsp; ›</button>
+</dialog>
+<header><div><strong><svg viewBox="0 0 112 112" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Landfall">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#173b56"/><stop offset="1" stop-color="#10897c"/></linearGradient></defs>
+<path d="M56 4 102 29V82L56 108 10 82V29Z" fill="url(#sky)" stroke="#ffda87" stroke-width="4"/>
+<circle cx="68" cy="43" r="23" fill="#ffd578"/>
+<path d="M13 58 30 46 58 65 78 52 99 65V80L56 105 13 80Z" fill="#72bd90"/>
+<path d="M25 76V48l15-5v33m3 0V29l13-9 7 5v51m3 0V46l12-4 6 4v30" fill="#112d44"/>
+<path d="M43 29 56 20V76H43m-18 0V48l10-3v31m31 0V46l11-4v34" fill="#227670"/>
+<path d="M48 34h4m-4 7h4m-4 7h4m-4 7h4m18-3h4m-4 6h4m-45-5h3m-3 6h3" stroke="#ffe2a2" stroke-width="3"/>
+<path d="M13 64Q39 60 74 82L56 105 13 80Z" fill="#32a589"/>
+<path d="M98 62Q72 64 32 91L56 105 99 80Z" fill="#10635e"/>
+<path d="M95 65Q70 69 37 93L49 101Q66 81 95 65" fill="#ffde92"/>
+</svg>Landfall</strong><small id=season></small></div><div id=summary></div></header><button id=news onclick="show(4)">The Landfall Gazette</button>
+<main><div id=atlas><canvas tabindex="0" aria-label="Landfall map. Use arrows to move and plus or minus to zoom."></canvas><canvas id=motion></canvas><canvas id=mini width=240 height=168 hidden aria-label="Country overview. Select a destination."></canvas><div id=lightbar><button id=light onclick="changeLight()"></button><button id=scene onclick="toggleScene()">Scenery</button></div><div id=target></div><div class=bar id=controls></div><button id=expand onclick="expandMap()" aria-label="Expand map"></button><div id=zoom><button hidden id=locate aria-label="Return to selected lot" onclick="recenter()">➤</button><button aria-label="Zoom in" onclick="scale(1.6)">＋</button><button aria-label="Zoom out" onclick="scale(.625)">−</button></div><button id=key onclick="choose(true)">Regions</button><div id=legend></div><div id=owners></div><dialog id=picker></dialog></div>
+<aside><nav id=tabs></nav><section id=panel>Connecting to the land registry…</section></aside></main><dialog id=verify></dialog><div id=toast role=status></div>
+<script>
+const W=240,H=168,day=86400000,terms=90
+const names="Westhaven Northmere Alderwick Fairview Kingsport Eastreach Mossbank Glenwood Bellmont Crownvale Lakehurst Ashport Redcliff Willowdale Highgate Sterling Woodbury Seabright Goldbay Southbank Oakmont Brighton Rosefield Tidewater".split(" ")
+const plans=["Vacant","Orchard","Homes","Shops","Depot","Resort"],cost=[0,2400,4800,5800,6500,8500],gross=[0,290,480,500,590,630],fees=[0,55,115,150,190,240]
+const colors=['#f8ba45','#e87971','#8eb9ff','#bc91ef','#64d9be','#f591c9','#cad86a']
+function noise(x,y){let a=Math.sin(x*12.9898+y*78.233)*43758.545;return a-Math.floor(a)}
+function land(x,y){
+ if(x<0||x>=W||y<0||y>=H)return false
+ let a=(x-120)/118,b=(y-84)/79
+ return a*a+b*b<.94+.09*Math.sin(x*.17+y*.07)+.08*Math.cos(y*.24-x*.08)+.035*Math.sin(x*.7+y*.51)&&((x-147)**2+2*(y-66)**2>175)&&((x-74)**2+3*(y-102)**2>90)
+}
+function plot(i){
+ let x=i%W,y=Math.floor(i/W)
+ if(!Number.isInteger(i)||!land(x,y))return null
+ let r=Math.floor(x/40)+6*Math.floor(y/42),near=[i-1,i+1,i-W,i+W],shore=near.some(j=>!land(j%W,Math.floor(j/W))),road=x%20===10||y%21===10
+ let z=shore?5:road?4:1+Math.floor(noise(x,y)*3),price=1800+Math.floor(noise(y,x)*12)*100+(shore?1800:road?900:0)
+ return {i,x,y,r,near,z,price,road,shore}
+}
+function fresh(now){return {start:now,d:0,p:{},lots:{},log:[],fund:{}}}
+function value(i,l){return plot(+i).price+Math.floor(cost[l.b]*l.lv*.8)}
+const cache=new WeakMap()
+const events=[
+ ['Farmers’ market','Orchards +25% · Shops +12%',0,25,0,12,0,0],
+ ['Moving season','Homes +25% · Depots +10%',0,0,25,0,10,0],
+ ['Heat wave','Orchards −30% · Resorts +25%',0,-30,0,0,0,25],
+ ['Freight strike','Depots −25% · Shops −16%',0,0,0,-16,-25,0],
+ ['Arts festival','Resorts +30% · Shops +18%',0,0,0,18,0,30],
+ ['Storm front','Resorts −35% · Homes −12%',0,0,-12,0,0,-35],
+ ['Export contract','Depots +25% · Orchards +15%',0,15,0,0,25,0],
+ ['Quiet season','Shops −15% · Homes +10%',0,0,10,-15,0,0]]
+function outlook(d,r){return events[(Math.floor(d/3)*3+r*5+Math.floor(d/24))%events.length]}
+const platforms=[
+ {name:'Nia Vale',title:'Garden districts',rates:[0,9,8,0,-4,0]},
+ {name:'Orin Pike',title:'Freight express',rates:[0,4,-4,3,10,0]},
+ {name:'Tess Sol',title:'Late nights',rates:[0,0,-3,7,0,10]}
+]
+const shows=[
+ {name:'Neon Harbor',kind:'Rooftop synth tour',line:'The Glass Orbits play an open-air set above the streets.',rates:[0,0,-3,8,0,12],color:'#ff68bb'},
+ {name:'After the Rain',kind:'Outdoor cinema',line:'The new mystery serial premieres under the stars.',rates:[0,0,3,9,0,6],color:'#73e4ff'},
+ {name:'Field Notes',kind:'Food & vinyl fair',line:'Local growers and record collectors share the market stalls.',rates:[0,12,0,6,4,0],color:'#ffd05f'},
+ {name:'Cloud Circuit',kind:'Arcade finals',line:'Teams compete in the regional arcade championship.',rates:[0,0,0,10,6,5],color:'#b7adff'}
+]
+function culture(d,r){return shows[(Math.floor(d/7)+r)%4]}
+function council(s,r){return platforms[s.councils?.[r]?.winner]||null}
+function countVotes(s,a){
+ let votes=[0,0,0]
+ for(let [id,n] of Object.entries(s.ballots?.[a.r]||{}))if(a.owners[id])votes[n]++
+ return votes
+}
+function elect(s,regions){
+ let councils={}
+ for(let a of regions){
+  let tally=countVotes(s,a),high=Math.max(...tally)
+  if(!high)continue
+  let winner=tally.filter(n=>n===high).length===1?tally.indexOf(high):null
+  councils[a.r]={winner,tally,day:s.d+1}
+  note(s,a.name+' · '+(winner===null?'Council deadlock · regular rates':platforms[winner].name+' elected · '+platforms[winner].title))
+ }
+ s.councils=councils;s.ballots={}
+}
+function census(s){
+ if(cache.has(s))return cache.get(s)
+ let all=names.map((name,r)=>({name,r,units:[0,0,0,0,0,0],pop:s.residents?.[r]??160,jobs:0,traffic:0,total:0,transit:s.fund[r]>=12000,owners:{},anchor:null}))
+ for(let [id,l] of Object.entries(s.lots)){
+ if(!l.o||!l.b)continue
+ let a=all[plot(+id).r],units=l.lv*l.hp/100
+ if(l.hp>=80&&[3,5].includes(l.b)&&(!a.venue||l.lv>s.lots[a.venue].lv))a.venue=+id
+ a.units[l.b]+=units;a.total+=units;a.anchor??=+id
+ a.owners[l.o]=(a.owners[l.o]||0)+units
+ }
+ for(let a of all)forecast(a)
+ cache.set(s,all);return all
+}
+function forecast(a){
+ let [,farms,homes,stores,depots,resorts]=a.units
+ a.jobs=Math.round(80+farms*9+stores*22+depots*32+resorts*40)
+ a.beds=Math.round(160+homes*60)
+ a.traffic=Math.max(0,Math.ceil((a.total-7-depots*3-(a.transit?14:0))/2))
+ let target=Math.min(a.beds,a.jobs*2+Math.round(stores*12)+(a.transit?50:0))
+ a.move=Math.sign(target-a.pop)*Math.min(Math.abs(target-a.pop),Math.ceil(Math.abs(target-a.pop)*.3))
+ a.stage=a.pop>=600?'City':a.pop>=300?'Town':a.pop>160?'Village':'Frontier'
+ a.leader=Object.entries(a.owners).sort((a,b)=>b[1]-a[1])[0]?.[0]
+}
+function local(s,i,l){
+ let r=plot(+i).r,a=census(s)[r],old=s.lots[i]
+ if(old!==l){
+ a={...a,units:[...a.units]}
+ for(let [item,k] of [[old,-1],[l,1]])if(item?.b&&item.o){
+ let delta=k*item.lv*item.hp/100;a.units[item.b]+=delta;a.total+=delta
+ }
+ forecast(a)
+ }
+ let [,f,h,m,d,v]=a.units
+ let modifiers=[0,Math.min(20,Math.floor(5*d+3*m)),Math.floor(30*(a.pop/a.beds-1)),Math.min(30,Math.floor((a.pop-160)/12+3*f))-Math.min(42,Math.ceil(Math.max(0,m-a.pop/70)*8)),Math.min(25,Math.floor(3*(f+m))),Math.min(25,Math.floor(5*m+2*h))-Math.min(40,Math.ceil(Math.max(0,v-a.pop/100)*10))]
+ let weather=outlook(s.d,r)[l.b+2]
+ if(weather<0&&(s.shields?.[r]||0)>=6000)weather=Math.ceil(weather/4)
+ let civic=council(s,r)?.rates[l.b]??0
+ let hasVenue=a.venue
+ if(old!==l&&l.o&&l.hp>=80&&[3,5].includes(l.b))hasVenue=true
+ let festival=hasVenue&&s.d%7<3?culture(s.d,r).rates[l.b]:0
+ let congestion=l.b?Math.min(25,a.traffic*3):0
+ return {civic,festival,market:modifiers[l.b],weather,congestion}
+}
+const mandates=[
+ ['Main Street','Operate homes and shops in this region',1800],
+ ['Freight network','Operate an orchard and a depot here',2100],
+ ['Regional HQ','Operate four developed lots here',2600]]
+function progress(s,u,c){
+ let types=Object.entries(s.lots).filter(([i,l])=>l.o===u&&l.b&&l.hp>=80&&plot(+i).r===c.r).map(([,l])=>l.b)
+ return c.n===2?Math.min(4,types.length):(c.n===0?[2,3]:[1,4]).filter(k=>types.includes(k)).length
+}
+function closeDay(s,u,p,net,ids){
+ let c=p.contract
+ if(c&&c.end===s.d+1){
+ let ok=progress(s,u,c)===(c.n===2?4:2)
+ p.cash+=ok?mandates[c.n][2]:-700
+ p.lastContract='Day '+c.end+' · '+mandates[c.n][0]+(ok?' delivered +$'+mandates[c.n][2]:' missed −$700')
+ note(s,p.name+' · '+p.lastContract)
+ p.contract=null
+ }
+ p.history??=[]
+ p.history.push({day:s.d+1,profit:net,lots:ids.length,cash:p.cash})
+ if(p.history.length>14)p.history.shift()
+}
+function stats(s,i,l){
+ let t=plot(+i),adj=t.near.map(j=>s.lots[j]).filter(a=>a?.o&&a.b&&a.hp>=60)
+ let bonus=(t.z===l.b?30:0)+adj.filter(a=>a.o===l.o).length*4+(s.fund[t.r]>=12000?15:0)
+ if(l.b===3)bonus+=Math.min(3,adj.filter(a=>a.b===2).length)*18
+ if(l.b===2&&adj.some(a=>a.b===3))bonus+=12
+ let hot=1+(Math.floor(s.d/7)+t.r)%5
+ if(l.b===hot)bonus+=20
+ let effects=local(s,i,l)
+ bonus=Math.max(-85,bonus+effects.civic+effects.festival+effects.market+effects.weather-effects.congestion)
+ let income=Math.floor(gross[l.b]*l.lv*(100+bonus)*l.hp/10000)
+ let charge=85+fees[l.b]*l.lv+Math.ceil(l.debt*.025)+(l.care?24:0)
+ return {...effects,income,charge,net:income-charge,bonus,hot}
+}
+function overhead(count){return Math.min(390,Math.max(0,count-6)*12)}
+function book(s,u){
+ let ids=Object.keys(s.lots).filter(i=>s.lots[i].o===u),worth=s.p[u].cash,net=0,debt=0
+ for(let i of ids){let l=s.lots[i];worth+=value(i,l)-l.debt;debt+=l.debt;net+=stats(s,i,l).net}
+ let offices=s.p[u].offices||[],covered=ids.filter(i=>offices.includes(plot(+i).r)).length
+ let admin=overhead(ids.length)*(ids.length-covered)+Math.ceil(overhead(ids.length)*.45)*covered+offices.length*60
+ return {ids,worth,net:net-admin,debt,admin}
+}
+function note(s,msg){s.log.unshift('D'+s.d+' · '+msg);s.log.length=Math.min(60,s.log.length)}
+function mortgage(s,u,i){let l=s.lots[i];l.debt=Math.floor(value(i,l)*.5);s.p[u].cash+=l.debt;l.ask=0;note(s,s.p[u].name+' mortgaged #'+i)}
+// Only the strongest healthy development per sector counts each day.
+function focusIndustry(d,r){return 1+(Math.floor(d/7)*3+r+2)%5}
+function influence(s){
+ let table=names.map(()=>({}))
+ for(let [i,l] of Object.entries(s.lots)){
+ if(!l.o||!l.b||l.hp<80)continue
+ let r=plot(+i).r,scores=table[r]
+ let sectors=scores[l.o]??=[0,0,0,0,0,0]
+ sectors[l.b]=Math.max(sectors[l.b],l.lv+2)
+ if(l.builder===l.o&&l.improved===Math.floor(s.d/7)){
+ sectors[0]=Math.max(sectors[0],l.b===focusIndustry(s.d,r)?6:2)
+ }
+ }
+ return table.map((byOwner,r)=>Object.fromEntries(Object.entries(byOwner).map(([id,sectors])=>[id,sectors.reduce((a,b)=>a+b,0)+(s.crowns?.[r]&&!s.crowns[r].winners.includes(id)&&sectors.slice(1).filter(Boolean).length>=2?2:0)])))
+}
+function standings(s,r){
+ let totals=s.influence?.[r]||{},today=influence(s)[r]
+ return Object.keys(s.p).map(id=>({id,points:totals[id]||0,today:today[id]||0})).filter(v=>v.points||v.today).sort((a,b)=>b.points-a.points||b.today-a.today)
+}
+function regionalClose(s){
+ let daily=influence(s)
+ s.influence??=names.map(()=>({}))
+ for(let [r,scores] of daily.entries()){
+ let cumulative=s.influence[r]
+ for(let [id,n] of Object.entries(scores))cumulative[id]=(cumulative[id]||0)+n
+ }
+ if((s.d+1)%7!==0&&s.d+1!==terms)return
+ s.crowns={};let payouts={}
+ for(let [r,table] of s.influence.entries()){
+ let top=Math.max(0,...Object.values(table))
+ if(top<36)continue
+ let winners=Object.keys(table).filter(id=>table[id]===top)
+ s.crowns[r]={winners,top,day:s.d+1}
+ for(let id of winners){
+ let p=s.p[id]
+ p.titles=(p.titles||0)+1
+ payouts[id]=(payouts[id]||0)+Math.floor(1200/winners.length)
+ }
+ note(s,names[r]+' · '+winners.map(id=>s.p[id].name).join(' & ')+' won with '+top+' points')
+ }
+ for(let [id,p] of Object.entries(s.p)){
+ p.award=Math.min(2400,payouts[id]||0)
+ p.cash+=p.award
+ }
+ s.influence=names.map(()=>({}))
+}
+function rank(s){
+ return Object.entries(s.p).map(([id,a])=>({id,...a,...book(s,id)})).sort((a,b)=>b.worth-a.worth||b.ids.length-a.ids.length||(b.titles||0)-(a.titles||0)||a.index-b.index)
+}
+function settle(s,now){
+ while(s.d<Math.min(terms,Math.floor((now-s.start)/day))){
+ let regions=census(s)
+ regionalClose(s)
+ let statements=Object.keys(s.p).map(u=>{
+ let b=book(s,u)
+ let weakest=b.ids.reduce((i,j)=>i===null||stats(s,j,s.lots[j]).net<stats(s,i,s.lots[i]).net?j:i,null)
+ return [u,{...b,weakest}]
+ })
+ for(let [u,{net,ids,weakest}] of statements){
+ let p=s.p[u];p.cash+=net;p.last=net;p.crews=Math.min(6,(p.crews??4)+2);p.permits=Math.min(12,(p.permits??6)+4)
+ closeDay(s,u,p,net,ids)
+ for(let i of ids){let l=s.lots[i];l.hp=l.care?100:Math.max(20,l.hp-5)}
+ if(p.cash>=0){p.late=0;continue}
+ let free=ids.filter(i=>!s.lots[i].debt).sort((a,b)=>value(a,s.lots[a])-value(b,s.lots[b]))
+ if(free.length)mortgage(s,u,free[0])
+ if(p.cash>=0){p.late=0;continue}
+ if(++p.late>=3&&ids.length){
+ let i=weakest,l=s.lots[i]
+ l.ask=Math.floor(value(i,l)*.7);p.cash+=l.ask-l.debt;l.o=null;l.debt=0;l.until=s.d+8;p.late=0
+ note(s,'Foreclosure • #'+i+' from '+p.name)
+ }
+ }
+ if((s.d+1)%7===0)elect(s,regions)
+ s.residents=regions.map(a=>a.pop+a.move)
+ s.d++
+ cache.delete(s)
+ for(let a of census(s))if(a.stage!==regions[a.r].stage)note(s,a.name+' is now a '+a.stage+' · '+a.pop+' residents')
+ for(let [i,l] of Object.entries(s.lots))if(!l.o&&s.d>=l.until)delete s.lots[i]
+ }
+}
+function check(ok,msg='Action unavailable'){if(!ok)throw Error(msg)}
+function act(s,u,a,name){
+ cache.delete(s)
+ try{return execute(s,u,a,name)}finally{cache.delete(s)}
+}
+function execute(s,u,a,name){
+ check(s.d<terms,'Season complete')
+ let p=s.p[u],i=a.i,t=plot(i),l=s.lots[i],n=a.n
+ if(a.k==='join'){
+ check(!p)
+ let index=Object.keys(s.p).length
+ let candidates=[]
+ for(let j=0;j<W*H;j++){let q=plot(j);if(q&&!s.lots[j]&&q.z===1&&q.price===2300)candidates.push(j)}
+ check(candidates.length,'World full')
+ let interior=candidates.filter(j=>{let q=plot(j);return q.near.every(k=>plot(k)?.r===q.r)&&!q.shore})
+ if(interior.length>0&&index>0)candidates=interior
+ let homes=Object.values(s.p).map(v=>plot(v.home))
+ let distance=j=>{let q=plot(j);return Math.min(...homes.map(h=>(q.x-h.x)**2+(q.y-h.y)**2),100000)}
+ i=homes.length?candidates.sort((a,b)=>distance(b)-distance(a))[0]:candidates[Math.floor(candidates.length/2)]
+ s.p[u]={name:String(name||'Developer').slice(0,26),permits:6,crews:4,cash:18000,home:i,late:0,index}
+ s.lots[i]={o:u,b:1,lv:1,hp:100,care:true,debt:0,ask:0}
+ note(s,s.p[u].name+' opened in '+names[plot(i).r]);return
+ }
+ check(p&&t)
+ function pay(m){check(p.cash>=m,'Insufficient cash');p.cash-=m}
+ if(a.k==='vote'){
+ check(s.d<84&&Number.isInteger(n)&&n>=0&&n<platforms.length,'Voting closed or invalid ballot')
+ check(census(s)[t.r].owners[u],'Operate a business in this region to vote')
+ s.ballots??={};s.ballots[t.r]??={};s.ballots[t.r][u]=n
+ return
+ }
+ if(a.k==='buy'){
+ check(p.permits>0,'No permits left today')
+ check(!l||l.ask&&l.o!==u,'Already owned')
+ let amount=l?l.ask:t.price;check(a.price===amount,'Price changed');pay(amount);p.permits--
+ if(l?.o)s.p[l.o].cash+=amount-l.debt
+ s.lots[i]={b:0,lv:0,hp:100,care:false,...l,o:u,ask:0,debt:0,builder:null}
+ note(s,p.name+' bought #'+i+' for $'+amount);return
+ }
+ if(a.k==='closeOffice'){
+ check(p.offices?.includes(t.r));p.offices=p.offices.filter(r=>r!==t.r)
+ note(s,p.name+' closed the '+names[t.r]+' office');return
+ }
+ if(a.k==='recover'){
+ check(!p.recovered&&book(s,u).ids.length===0&&p.cash<4200&&!p.contract,'Recovery unavailable')
+ p.cash=4200;p.offices=[];p.recovered=true;p.late=0
+ note(s,p.name+' received a one-time restart grant');return
+ }
+ if(a.k==='office'){
+ check(!p.offices?.includes(t.r)&&book(s,u).ids.filter(i=>plot(+i).r===t.r).length>=6,'Requires six regional properties')
+ pay(18500);p.offices??=[];p.offices.push(t.r)
+ note(s,p.name+' opened a regional office in '+names[t.r]);return
+ }
+ if(a.k==='mandate'){
+ check(Number.isInteger(n)&&n>=0&&n<3&&!p.contract&&s.d+5<=terms,'No contract available')
+ p.contract={i,n,r:t.r,end:s.d+5}
+ note(s,p.name+' signed '+mandates[n][0]+' in '+names[t.r]);return
+ }
+ if(a.k==='shield'){
+ let f=s.shields?.[t.r]||0;check(f<6000);pay(1000);s.shields??={};s.shields[t.r]=f+1000
+ note(s,p.name+' funded resilience in '+names[t.r]);return
+ }
+ if(a.k==='fund'){let f=s.fund[t.r]||0;check(f<12000);pay(1000);s.fund[t.r]=f+1000;note(s,p.name+' backed '+names[t.r]);return}
+ check(l?.o===u)
+ switch(a.k){
+ case 'build':check((p.crews??4)>0,'Crews busy. Two more at the next close.');check(Number.isInteger(n)&&n>=1&&n<=5&&(!l.b||l.b===n)&&l.lv<3&&!l.ask);pay(cost[n]);p.crews=(p.crews??4)-1;l.builtDay=s.d;l.improved=Math.floor(s.d/7);l.builder=u;l.b=n;l.lv++;l.care=true;break
+ case 'care':l.care=!l.care;break
+ case 'repair':check(l.hp<100);pay((100-l.hp)*12);l.hp=100;break
+ case 'loan':check(!l.debt);mortgage(s,u,i);return
+ case 'repay':check(l.debt);pay(l.debt);l.debt=0;break
+ case 'list':check(Number.isInteger(n)&&(n===0||n>=Math.ceil(value(i,l)*.6)&&n<=value(i,l)*2),'Outside market range');l.ask=n;break
+ case 'sell':p.cash+=Math.floor(value(i,l)*.6)-l.debt;delete s.lots[i];break
+ default:throw Error('Unknown order')
+ }
+ const action={build:(l.lv>1?'upgraded':'built')+' '+plans[l.b]+' · Tier '+l.lv+' on',care:l.care?'resumed care at':'paused care at',repair:'restored',repay:'repaid the mortgage on',list:n?'listed for $'+n+' ·':'withdrew',sell:'sold to the bank ·'}[a.k]
+ note(s,p.name+' '+action+' #'+i)
+}
+
+// Isolated quotations run the same orders as settlement. No permits, money or logs are spent.
+function quote(state,who,i,build=0){
+ const before=book(state,who),lot=state.lots[i],buy=lot?.o!==who
+ const price=buy?(lot?.ask||plot(i).price):0
+ const sim={...state,lots:{...state.lots},p:{...state.p},log:[]}
+ if(lot)sim.lots[i]={...lot}
+ const total=price+(build?cost[build]:0)
+ if(lot?.o)sim.p[lot.o]={...state.p[lot.o]}
+ sim.p[who]={...state.p[who],cash:total,permits:1,crews:1}
+ if(buy)act(sim,who,{k:'buy',price,i})
+ if(build)act(sim,who,{k:'build',n:build,i})
+ const after=book(sim,who)
+ return {spend:total,left:state.p[who].cash-total,admin:after.admin-before.admin,change:after.net-before.net,net:after.net}
+}
+function outlookClose(state,who){
+ const copy=structuredClone(state),p=copy.p[who],cash=p.cash
+ if(copy.d>=terms)return null
+ const here=book(copy,who)
+ settle(copy,copy.start+(copy.d+1)*day)
+ const after=book(copy,who)
+ return {balance:p.cash,operations:here.net,additional:p.cash-cash-here.net,loan:Math.max(0,after.debt-here.debt),foreclosed:here.ids.length>after.ids.length,late:p.late}
+}
+
+const $=id=>document.getElementById(id),cv=document.querySelector('canvas'),cash=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}),esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+let ctx=cv.getContext('2d'),s,u,rev=0,sel,tab=0,cx=120,cy=84,z=4,busy=false,seq=0,timer,layer=false
+const terrain=Array.from({length:W*H},(_,i)=>plot(i))
+const ink=['','#9fc383','#c7ce9b','#e1c08c','#bbb6a9','#f4db99']
+const palettes=['#9dcbb9','#f2ce84','#90ccdf','#c9b5dd','#ebad85','#c1da8e','#adc995','#e8a6a3','#93d5cd','#e9d29c','#b1bcef','#96c796']
+const companyPaint=['#0068bd','#c73246','#7740af','#007655','#a54e00','#b02284','#346174','#6d6300','#4646bf','#006e7e','#9a432c','#515f3a']
+function paintOf(p){return !p?'#4a515b':companyPaint[p.index]||'hsl('+((p.index*137.51)%360)+' 68% 34%)'}
+function code(p){return p?String(p.index+1).padStart(2,'0'):'B'}
+const groups=names.map((name,i)=>{
+ let all=terrain.filter(t=>t?.r===i)
+ let x=all.reduce((v,t)=>v+t.x,0)/all.length,y=all.reduce((v,t)=>v+t.y,0)/all.length
+ return {name,all,mid:all.reduce((b,t)=>Math.hypot(t.x-x,t.y-y)<Math.hypot(b.x-x,b.y-y)?t:b)}
+})
+let mode='Land',filter=-1,atlasView=false,labels=[],markerRects=[]
+const base=document.createElement('canvas');base.width=W*4;base.height=H*4
+const zones=document.createElement('canvas');zones.width=W;zones.height=H
+const regionHue=r=>palettes[(r+(Math.floor(r/6)*3))%12]
+let painted=null
+function paint(){
+ if(painted===layer)return
+ painted=layer
+ let c=base.getContext('2d'),m=zones.getContext('2d')
+ for(let t of terrain)if(t){
+ let {x,y,r}=t
+ let n=Math.sin(x*.12+y*.14)+Math.cos(y*.29-x*.07)+noise(x,y)
+ t.green=habitat(r)[1]
+ c.fillStyle=layer?ink[t.z]:t.shore?'#f4db9d':t.green
+ c.fillRect(x*4,y*4,4,4)
+ if(!layer&&!t.shore){c.fillStyle=n<-.2?'#184d4038':n<.65?'#16553819':n<1.7?'#ffe97915':'#fff9a338';c.fillRect(x*4,y*4,4,4)}
+ if(t.shore&&!layer)for(let [j,dx,dy] of [[t.i-1,-1,0],[t.i+1,1,0],[t.i-W,0,-1],[t.i+W,0,1]])if(!terrain[j]){
+ c.fillStyle='#94dbca';c.fillRect(x*4+Math.max(0,dx)*3,y*4+Math.max(0,dy)*3,dx?1:4,dy?1:4)
+ }
+ if(!layer&&t.road){c.fillStyle='#eed69e';if(x%20===10)c.fillRect(x*4+2,y*4,1,4);if(y%21===10)c.fillRect(x*4,y*4+2,4,1)}
+ m.fillStyle=regionHue(r);m.fillRect(x,y,1,1)
+ }
+ draw()
+}
+function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
+function oval(x,y,w,h,color){ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,Math.PI*2);ctx.fillStyle=color;ctx.fill()}
+function poly(color,...pts){ctx.beginPath();for(let i=0;i<pts.length;i+=2)ctx.lineTo(pts[i],pts[i+1]);ctx.closePath();ctx.fillStyle=color;ctx.fill()}
+function stripe(x,y,X,Y,color,width){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X,Y);ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke()}
+function pill(x,y,w,h,color,r=6){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=color;ctx.fill()}
+function titleText(text,x,y,size,color){ctx.fillStyle=color;ctx.font='bold '+size+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,x,y+.5)}
+function tree(x,y,r,pine,fruit){
+ oval(x+3,y+1,r*1.15,r*.45,'#254e3938')
+ rect(x-1.3,y-r,2.6,r+1,'#805535')
+ if(pine){
+ for(let j=0;j<3;j++){
+ let u=y-3-j*r*.56,w=r*(1-j*.19)
+ poly(['#226650','#30825c','#46a36b'][j],x-w,u,x,u-r*1.66,x+w,u)
+ poly('#124f493e',x,u-r*1.66,x+w,u,x,u+1)
+ }
+ }else{
+ oval(x,y-r,r,r,'#346a43');oval(x-1,y-r*1.27,r*.93,r*.85,fruit?'#4d984a':'#63a547')
+ oval(x-r*.38,y-r*1.62,r*.48,r*.38,'#9ccf58')
+ if(fruit){oval(x-3,y-r,2,2,'#ffbb33');oval(x+3,y-r-3,2,2,'#fa7337')}
+ }
+}
+// Miniature streets. World lighting is cosmetic and never advances the economic clock.
+const climates=[
+ ['Pine uplands','#8ba778','#356352','#89b46d','#aa4e42','#e6d7bc'],
+ ['River meadows','#a3bf67','#35795a','#8ebd51','#42768d','#f6deac'],
+ ['Amber valley','#c3b96e','#6b844c','#cca846','#bb6233','#ffe4b3'],
+ ['Coast gardens','#81b991','#246952','#60b171','#27859a','#ffefd8'],
+ ['Orchard hills','#96b667','#2e7255','#94bd53','#ba543c','#f8dfb9'],
+ ['Stone ridges','#95ad88','#285e53','#699e74','#4b647d','#e9ded3']
+]
+function habitat(r){return climates[(r+Math.floor(r/6)*2)%6]}
+let sun=0,scenic=false,seasonArt=-1
+const seasonNames=['Spring','Summer','Autumn','Winter']
+function seasonAt(d){return Math.min(3,Math.floor(d*4/90))}
+function updateSeason(){
+ let next=seasonAt(s?.d||0)
+ if(next===seasonArt)return
+ seasonArt=next
+ sprites.clear()
+ const c=sheets.getContext('2d');c.resetTransform();c.clearRect(0,0,sheets.width,sheets.height)
+ cacheGround()
+}
+const sunNames=['Day','Dusk','Night','Dawn']
+const sceneActive=()=>mode==='Land'&&z>=25&&!atlasView
+
+function wash(x,y,r,c){
+ let g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,c);g.addColorStop(1,'transparent')
+ ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r)
+}
+function woodland(x,y,r,t,style=0){
+ let p=habitat(t.r)
+ let hue=seasonArt===3?'#d6eeee':seasonArt===2?['#db6738','#ffb449','#ac482a','#daa134'][Math.abs(Math.round(x+y))%4]:seasonArt===0&&style===2?'#f8bab2':p[3]
+ oval(x+4,y,r*1.34,r*.48,'#183d3947')
+ rect(x-1.3,y-r,2.6,r+2,'#654535')
+ if(style===1||p===climates[0]||p===climates[5]){
+ for(let j=0;j<3;j++){
+ let w=r*(1-j*.2),h=y-r*(j*.67+.15)
+ poly(j===0?'#204f43':p[2],x-w,h,x,h-r*1.75,x+w,h)
+ poly(seasonArt===3?'#deebe9':j===2?p[3]:'#ffffff36',x-w,h,x,h-r*1.75,x-.14*w,h-.18*r)
+ }
+ }else{
+ for(let j of [-.42,.45,0]){
+ let a=x+r*j,b=y-r*(j===0?1.83:1.11)
+ oval(a,b,r*.8,r*.84,p[2]);oval(a-.12*r,b-.2*r,r*.7,r*.64,hue)
+ oval(a-.29*r,b-.41*r,r*.4,r*.32,'#fff49076')
+ }
+ }
+}
+function wild(t){
+ let {x,y}=t,n=noise(x,y),h=habitat(t.r)
+ for(let j=0;j<13;j++){
+ let a=4+noise(x+j,y)*90,b=4+noise(y+j,x)*90
+ oval(a,b,1+j%5,1.2,j%3?'#123e3720':'#fff6bd68')
+ }
+ if(seasonArt===0&&n>.32)for(let i=0;i<6;i++){oval(15+noise(x+i,5)*70,24+noise(y,i+4)*67,2,1.6,'#fff1d5')}
+ if(t.road){
+ function lane(){
+ rect(33,0,34,100,'#d1b889');rect(36,0,28,100,'#495963')
+ rect(38,0,24,100,'#637078')
+ for(let j=0;j<100;j+=20)rect(49,j,1.6,10,'#ffeab0')
+ }
+ if(x%20===10)lane()
+ if(y%21===10){ctx.save();ctx.translate(100,0);ctx.rotate(Math.PI/2);lane();ctx.restore()}
+ woodland(15,34,8,t);woodland(81,89,9,t,1)
+ }else if(t.shore){
+ for(let j=0;j<5;j++){let a=14+n*51+j*5,b=40+Math.sin(j)*15;oval(a,b,5,3,'#8a81638f');oval(a-1,b-1,3,2,'#f5ecc5')}
+ woodland(19,74,8,t)
+ }else if(n>.21){
+ let count=n>.8?10:n>.55?6:n>.38?3:1
+ for(let j=0;j<count;j++)woodland(15+noise(x+6+j,y)*69,31+58*(j+1)/count,6+noise(y,j+x)*6,t,j%4===1?1:n>.9&&j%3===2?2:0)
+ }else if(n<.09){
+ for(let j=0;j<5;j++){let a=12+j*16,b=64+Math.sin(j)*11
+ poly('#6b786a',a-9,b,a-4,b-10,a+3,b-13,a+12,b,a,b+4)
+ poly('#d2ceb5',a-9,b,a-4,b-10,a+3,b-13,a,b)
+ }
+ }else{
+ for(let j=0;j<9;j++){let a=noise(x,j+4)*60+15,b=35+noise(y,j)*40
+ oval(a,b,2.1,1.6,j%2?'#fff6b6':'#f5cb5d')}
+ }
+}
+function lights(x,y,r,color='#ffe398'){
+ if(!sun)return
+ wash(x,y,r,color+'6e');oval(x,y,1.7,1.5,color)
+}
+function townhouse(t,x,y,w,stories,kind,roof){
+ let color=habitat(t.r),depth=Math.round(w*.25),height=stories*9+6,top=y-height
+ let shadow=sun===1?23:11
+ poly('#152e3947',x,y,x+w,y,x+w+depth,y-8,x+w+depth+shadow,y+1,x+w+shadow,y+8,x+9,y+8)
+ rect(x,top,w,height,color[5])
+ poly('#9d8771',x+w,top,x+w+depth,top-8,x+w+depth,y-8,x+w,y)
+ rect(x,y-3,w,3,'#977859')
+ for(let j=0;j<stories;j++){
+ let b=top+4+j*9
+ rect(x,b-1,w,1.2,'#4c434037')
+ for(let a=x+3;a<x+w-4;a+=8){
+ let warm=sun&&noise(t.i+a,j)>.31
+ rect(a,b,5,5.7,warm?'#ffdc7e':'#34536a')
+ rect(a,b,4,1.6,warm?'#fff8c3':'#76b7bf')
+ rect(a-1,b+5.7,7,1,'#fff2d6')
+ }
+ if(depth>5)poly('#485565',x+w+2,b-1,x+w+depth-2,b-6,x+w+depth-2,b-1,x+w+2,b+4)
+ if(kind===5)rect(x-1,b+5,w+2,2,'#fef8dd')
+ }
+ if(stories>2||kind===3||kind===4){
+ rect(x-1,top-2,w+2,3,roof)
+ poly('#ede5c9',x-1,top-2,x+depth,top-10,x+w+depth+1,top-10,x+w+1,top-2)
+ poly('#909e9b',x+5,top-4,x+depth+1,top-8,x+w+depth-4,top-8,x+w-3,top-4)
+ rect(x+w*.35,top-11,10,5,'#fff8da');rect(x+w*.35,top-7,10,2,'#82877b')
+ }else{
+ poly('#77433c',x-3,top+1,x+w*.5,top-12,x+w+3,top+1)
+ poly(roof,x+w*.5,top-12,x+w*.5+depth,top-19,x+w+depth+3,top-6,x+w+3,top+1)
+ poly('#faf0c9',x,top,x+w*.5,top-9,x+w,top)
+ rect(x+w*.48-1,top-6,3,4,'#597389')
+ rect(x+depth+w*.59,top-18,4,9,'#9b5a3e')
+ }
+ rect(x+w*.42,y-9,6,9,'#514137')
+ if(kind===3){
+ let hue=['#da6543','#368e91','#b74061'][t.i%3]
+ rect(x+2,y-12,w-4,11,sun?'#f8b85f':'#366273')
+ for(let j=0;j<w;j+=5)rect(x+j,y-15,5,6,j%2?hue:'#fff3d2')
+ rect(x+w*.47,y-9,2,9,'#374655')
+ rect(x+w*.2,y-21,w*.6,5,sun?'#ff7998':hue);rect(x+w*.26,y-19,w*.47,1,'#fff5cb')
+ }
+}
+function development(t,l){
+ if(!l.b)return
+ let r=t.r,p=habitat(r),lv=l.lv,kind=l.b
+ let distressed=l.hp<65||!l.o
+ rect(0,0,100,100,distressed?'#b8aa8e':kind===1?'#98b84f':kind===4?'#a0a6a0':'#c9c6ac')
+ rect(0,0,100,15,'#e5d8b2');rect(0,0,15,100,'#e5d8b2')
+ rect(0,0,100,11,'#435462');rect(0,0,11,100,'#435462')
+ for(let j=16;j<100;j+=21){rect(j,5,10,1,'#f5d98b');rect(5,j,1,10,'#f5d98b')}
+ for(let j=0;j<4;j++)rect(12+j*3,1,1.5,9,'#ddd9bf')
+ rect(17,15,80,80,kind===1?'#98b74e':kind===4?'#919c9f':'#a4bd75')
+ if(kind===1){
+ for(let j=0;j<5;j++){
+ rect(17,19+j*15,75,10,'#777c36');rect(16,18+j*15,75,7,'#c2bc4e')
+ for(let k=0;k<4;k++)if(j>1||!k)tree(24+k*19,27+j*15,6.5,false,true)
+ }
+ townhouse(t,46,47,31,1,1,'#bc4d32')
+ if(lv>=2){rect(84,25,9,21,'#d4d5b8');oval(88,25,5,3,'#b75038')}
+ if(lv===3){rect(18,82,63,7,'#e8ead1');for(let a=19;a<78;a+=8)rect(a,83,6,4,'#9ac6c4')}
+ }else if(kind===2){
+ rect(20,62,76,13,'#ecd5a8')
+ if(lv===1){townhouse(t,43,48,31,1,kind,p[4]);townhouse(t,20,76,33,1,kind,p[4])}
+ else{
+ townhouse(t,49,65,32,lv===3?5:3,kind,p[4])
+ townhouse(t,21,79,34,lv===3?4:2,kind,p[4])
+ }
+ woodland(84,83,9,t);woodland(22,46,7,t,1)
+ }else if(kind===3){
+ rect(16,16,81,80,'#dfc5a2')
+ townhouse(t,34,62,45,lv+(lv===3?1:0),3,p[4])
+ if(lv>1)townhouse(t,19,79,30,1,3,'#456378')
+ for(let j=0;j<3;j++){let x=61+j*10;oval(x,75,6,3,'#604b3b40');rect(x,66,1,8,'#654533');oval(x,66,5,3,j===1?'#ef9061':'#fff8da')}
+ woodland(88,80,7,t)
+ }else if(kind===4){
+ for(let j=0;j<lv;j++){let x=73-j*10;rect(x,18+j*4,7,37,'#955140');rect(x,20+j*4,7,6,'#f6e8bc');oval(x+3,18+j*4,4,2,'#3d4550')}
+ townhouse(t,22,67,50,lv===3?3:2,4,'#d6a553')
+ for(let k=0;k<3;k++){rect(24+16*k,54,13,13,'#526574');rect(25+16*k,55,11,7,'#92a4ae')}
+ for(let j=0;j<2+lv;j++){let x=18+j*14;rect(x,73,12,9,['#c24d32','#d79931','#30768b'][j%3]);rect(x,71,12,3,'#f3c688')}
+ }else{
+ rect(20,54,72,33,'#fbeaca')
+ townhouse(t,31,64,44,lv+1,5,'#336e99')
+ pill(34,66,46,16,sun?'#48edff':'#39bddd',6)
+ rect(43,69,24,2,'#cefafa')
+ woodland(23,81,8,t);woodland(87,72,8,t)
+ }
+ if(seasonArt===3){
+ for(let i=0;i<7;i++)oval(22+i*11,84+noise(t.i,i)*8,8,3,'#d5ebefc9')
+ if(kind!==1)rect(15,13,82,3,'#dae9f1')
+ }
+ if(distressed){
+ rect(12,12,88,85,'#4d3f3660')
+ for(let j=0;j<8;j++){
+ let x=20+noise(t.i,j)*64,y=67+noise(j,t.i)*19
+ oval(x,y,3,1.5,'#604b34');stripe(x,y,x-2,y-4,'#928b47',1.4);stripe(x,y,x+2,y-5,'#688048',1.1)
+ }
+ if(l.hp<=40||!l.o){
+ for(let k=0;k<3;k++){
+ let x=29+k*13
+ rect(x,45,10,12,'#493e3c');stripe(x,46,x+10,54,'#d4a45f',2.6);stripe(x,55,x+10,49,'#b18652',2)
+ }
+ }
+ for(let j=0;j<5;j++)stripe(22+j*12,63,28+j*12,58,'#875536',2)
+ rect(16,17,19,14,'#b64329');titleText('!',25,24,12,'white')
+ }
+}
+function roadside(t){
+ let occupied=t.near.filter(i=>s.lots[i]?.b)
+ if(!occupied.length||t.road||t.shore)return
+ if(occupied.length>=2){
+ let style=t.i%4
+ pill(5,6,90,88,seasonArt===3?'#dbe3e2':'#83a561',10)
+ rect(45,0,9,100,'#e1cb9e');rect(0,48,100,8,'#e1cb9e')
+ if(style===1){
+ pill(20,24,61,54,'#f9e4b6',5);rect(23,27,55,48,'#438d7c')
+ ctx.strokeStyle='#f4e7bc';ctx.lineWidth=1.4;ctx.strokeRect(29,32,43,38)
+ rect(50,26,1.5,50,'#e5f2d8');rect(29,50,43,1,'#fff4ca')
+ }else if(style===2){
+ for(let j=0;j<4;j++){rect(18,20+j*16,62,10,'#7e642e')
+ for(let k=0;k<7;k++)oval(23+8*k,24+j*16,3,3,['#f8b944','#ec7660','#f6e4ac'][j%3])}
+ }else if(style===3){
+ oval(48,58,31,12,'#43614567');rect(29,40,4,23,'#f7eccf');rect(64,40,4,23,'#f7eccf')
+ poly('#da6640',16,44,49,17,79,44);poly('#a14028',49,17,79,44,59,44)
+ rect(26,63,44,4,'#dbc195')
+ }else{
+ oval(49,50,21,15,'#d5cfa7');oval(49,50,17,12,'#568c8c');oval(49,49,15,10,sun===2?'#6bcfed':'#74ced4')
+ oval(49,48,6,3,'#e4f4dd')
+ rect(47,39,4,10,'#f6f2dc')
+ }
+ woodland(16,39,9,t);woodland(82,86,10,t);woodland(18,81,7,t)
+ }
+ for(let j of occupied){
+ if(j===t.i+1)rect(96,0,4,100,'#c9d1b6')
+ if(j===t.i+W)rect(0,96,100,4,'#c9d1b6')
+ }
+}
+function sunset(w,h,X,Y){
+ if(!sceneActive()||!s)return
+ let r=terrain[Math.floor(cx)+Math.floor(cy)*W]?.r??terrain[sel]?.r
+ if(r===undefined)return
+ let weather=outlook(s.d,r)
+ let grad=ctx.createLinearGradient(0,0,w*.8,h)
+ let shades=[['#ffdf6310','#0b4b611c'],['#ff922e55','#7729528c'],['#07165ba2','#071440b8'],['#fda18452','#36538870']][sun]
+ grad.addColorStop(0,shades[0]);grad.addColorStop(1,shades[1]);rect(0,0,w,h,grad)
+ if(weather===events[5])rect(0,0,w,h,'#1b345c38')
+ if(weather===events[2])rect(0,0,w,h,'#ff96201c')
+ if(z<29)return
+ if(sun){
+ ctx.save();ctx.globalCompositeOperation='screen'
+ for(let y=Math.max(0,Math.floor(cy-h/(2*z)));y<Math.min(H,cy+h/(2*z));y++){
+ for(let x=Math.max(0,Math.floor(cx-w/(2*z)));x<Math.min(W,cx+w/(2*z));x++){
+ let t=terrain[y*W+x]
+ if(!t||s.lots[t.i])continue
+ if(t.road&&(x+y)%2===0){let a=X(x+.35),b=Y(y+.35);wash(a,b,z*.24,'#ffd9777f');oval(a,b,1.4,1.4,'#fff4c3')}
+ if(!t.shore&&!t.road&&t.near.filter(j=>s.lots[j]?.b).length>=2){
+ let a=X(x+.5),b=Y(y+.5);wash(a,b,z*.53,t.i%4===0?'#2acaff7a':'#ffbd6557')
+ if(t.i%4===0)oval(a,b,z*.12,z*.08,'#58dbf5a6')
+ oval(a-z*.3,b+z*.22,1.5,1.5,'#ffe1a8')
+ }
+ }}
+ ctx.restore()
+ }
+ for(let [i,l] of Object.entries(s.lots)){
+ let t=terrain[i],x=X(t.x),y=Y(t.y)
+ if(x<-z||y<-z||x>w||y>h||!l.b)continue
+ ctx.save();ctx.translate(x,y);ctx.scale(z/100,z/100)
+ if(sun&&l.o){
+ ctx.globalCompositeOperation='screen'
+ lights(13,12,24)
+ if(sun===2){
+ stripe(1,5.5,100,5.5,'#99b9ea30',8)
+ stripe(5.5,1,5.5,100,'#99b9ea30',8)
+ lights(85,13,18,'#ffe7a1')
+ }
+ if(l.hp>=65){
+ let d=kindWindows(l)
+ for(let [a,b,n,m] of d)for(let j=0;j<m;j++)for(let k=0;k<n;k++){
+ if(noise(+i+k,j)<.38)continue
+ let xw=a+k*8,yw=b+j*9
+ rect(xw,yw,4,4,noise(k,i)>.7?'#98e7ff':'#ffda78')
+ }
+ if(l.b===5){wash(52,74,27,'#16edef86');pill(35,66,44,13,'#37f3f994',5)}
+ if(l.b===3){rect(44,42,24,3,'#ff5a9f');wash(57,43,24,'#f14ba785')}
+ if(l.b===4)lights(76,18,10,'#ff5249')
+ }
+ }
+ ctx.restore()
+ }
+}
+function kindWindows(l){
+ let n=l.lv
+ if(l.b===1)return [[49,36,3,1]]
+ if(l.b===2)return n===1?[[46,37,3,1],[23,65,3,1]]:[[52,n===3?18:36,3,n===3?5:3],[24,n===3?41:59,3,n===3?4:2]]
+ if(l.b===3)return [[37,60-(n===3?4:n)*9,5,n===3?4:n]]
+ if(l.b===4)return [[25,n===3?38:47,5,n===3?2:1]]
+ return [[34,62-(n+1)*9,5,n+1]]
+}
+
+function plotArt(t,l){
+ if(l)development(t,l)
+ else if(!layer)wild(t)
+}
+function dot(p,a,b,size){
+ pill(a-size/2-1,b-9,size+2,18,'#fffdf3',5)
+ pill(a-size/2,b-8,size,16,paintOf(p),4);titleText(code(p),a,b,10,'white')
+}
+// Rasterize repeating terrain once. Buildings and overlays stay live.
+const sheets=document.createElement('canvas'),sprites=new Map()
+const stride=144
+sheets.width=20*stride;sheets.height=14*stride
+function cacheGround(){
+ let old=ctx
+ try{
+ ctx=sheets.getContext('2d')
+ for(let t of terrain)if(t){
+ const {x,y}=t,n=noise(x,y)
+ const kind=t.road?(x%20===10?(y%21===10?'cross':'vertical'):'horizontal'):t.shore?'shore':n>.77?'grove':n>.5?'trees':n>.29?'tree':n<.13?'rocks':'meadow'
+ const key=habitat(t.r)[0]+kind+'-'+(t.i%(t.road?1:6))
+ if(!sprites.has(key)){
+ const a=sprites.size%20*stride,b=Math.floor(sprites.size/20)*stride
+ sprites.set(key,[a,b])
+ ctx.setTransform(1.40,0,0,1.40,a+2,b+2);plotArt(t,null)
+ }
+ t.stamp=sprites.get(key)
+ }
+ }finally{ctx=old}
+}
+updateSeason()
+const borders=[]
+for(let j=1;j<6;j++)for(let y=0;y<H;y++)if(terrain[y*W+j*40]&&terrain[y*W+j*40-1])borders.push([j*40,y,0,1])
+for(let j=1;j<4;j++)for(let x=0;x<W;x++)if(terrain[j*42*W+x]&&terrain[(j*42-1)*W+x])borders.push([x,j*42,1,0])
+function draw(){
+ updateSeason()
+ let w=cv.clientWidth,h=cv.clientHeight,d=Math.min(devicePixelRatio,2)
+ if(!w||!h)return
+ document.getElementById('atlas').classList.toggle('national',atlasView)
+ if(atlasView){z=Math.max(.6,Math.min((w-25)/W,(h-103)/H));cx=120;cy=84}
+ if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}
+ ctx.setTransform(d,0,0,d,0,0)
+ let fx=$('motion');fx.getContext('2d').clearRect(0,0,fx.width,fx.height)
+ let X=x=>w/2+(x-cx)*z,Y=y=>h/2+(y-cy)*z
+ let sea=ctx.createLinearGradient(0,0,w,h);sea.addColorStop(0,'#176987');sea.addColorStop(1,'#4db7b4');rect(0,0,w,h,sea)
+ for(let j=0;j<160;j++){let x=noise(j,33)*w,y=noise(1,j)*h;stripe(x,y,x+9,y,'#ffffff30',1.2)}
+ let overview=atlasView||z<12,regions=mode==='Regions'||(overview&&mode==='Land')
+ ctx.imageSmoothingEnabled=false
+ ctx.shadowColor=overview?'#9ee3d6':'transparent';ctx.shadowBlur=overview&&z<5?6:0;ctx.shadowOffsetY=overview?3:0
+ const image=regions?zones:base
+ let left=Math.max(0,Math.floor(cx-w/(2*z))),top=Math.max(0,Math.floor(cy-h/(2*z)))
+ let cols=Math.min(W-left,Math.ceil(w/z)+2),rows=Math.min(H-top,Math.ceil(h/z)+2)
+ const res=regions?1:4
+ ctx.drawImage(image,left*res,top*res,cols*res,rows*res,X(left),Y(top),cols*z,rows*z)
+ ctx.shadowBlur=ctx.shadowOffsetY=0
+ if(regions){
+ ctx.globalAlpha=.13;ctx.drawImage(base,left*4,top*4,cols*4,rows*4,X(left),Y(top),cols*z,rows*z);ctx.globalAlpha=1
+ if(overview)for(let [j,g] of groups.entries()){
+ for(let k=6;k<g.all.length;k+=23){
+ let t=g.all[k],x=X(t.x),y=Y(t.y)
+ if(t.road||t.shore||x<0||y<0||x>w||y>h)continue
+ let n=Math.min(4,z*.8)
+ if(noise(t.x,t.y)>.43){
+ poly('#20443524',x-n,y,x,y-2*n,x+n,y)
+ poly('#ffffff50',x-n*.4,y-1.3*n,x,y-2*n,x+.4*n,y-1.3*n)
+ }else oval(x,y,n,.7*n,'#28553622')
+ }
+ }
+ }
+ if(mode==='Owners'){rect(0,0,w,h,'#f0f3e590')}
+ if(!overview){
+ const detailed=z>=25&&mode!=='Regions'&&mode!=='Owners'
+
+ ctx.imageSmoothingEnabled=true
+ for(let y=Math.max(0,Math.floor(cy-h/2/z));y<Math.min(H,cy+h/2/z);y++)
+ for(let x=Math.max(0,Math.floor(cx-w/2/z));x<Math.min(W,cx+w/2/z);x++){
+ let i=x+y*W,t=terrain[i];if(!t)continue
+ let l=s?.lots[i],a=X(x),b=Y(y)
+ if(detailed){
+ ctx.globalAlpha=clamp((z-25)/9,0,1)
+ if(!l&&!layer){
+ const [sx,sy]=t.stamp
+ if(seasonArt===3&&!t.shore)rect(a,b,z+.2,z+.2,'#e5f3fac9')
+ if(seasonArt===2&&!t.shore)rect(a,b,z+.2,z+.2,'#e3a1456b')
+ if(seasonArt===0&&!t.shore)rect(a,b,z+.2,z+.2,'#afe5832a')
+ ctx.drawImage(sheets,sx+2,sy+2,140,140,a,b,z,z)
+ if(t.near.some(j=>s.lots[j]?.b)){
+ ctx.save();ctx.translate(a,b);ctx.scale(z/100,z/100);roadside(t);ctx.restore()
+ }
+ }else if(l){
+ ctx.save();ctx.translate(a,b);ctx.scale(z/100,z/100);plotArt(t,l);ctx.restore()
+ }
+ ctx.globalAlpha=1
+ }
+ if(!scenic||mode!=='Land'){ctx.lineWidth=1;ctx.strokeStyle='#21472d38';ctx.strokeRect(a,b,z,z)}
+ }
+ }
+ ctx.beginPath()
+ for(const [x,y,dx,dy] of borders){
+  let a=X(x),b=Y(y)
+  if(a<-z||a>w+2||b<-z||b>h+2)continue
+  ctx.moveTo(a,b);ctx.lineTo(a+dx*z,b+dy*z)
+ }
+ ctx.lineWidth=overview?1.4:4;ctx.strokeStyle='#16465aa8';ctx.stroke()
+ sunset(w,h,X,Y)
+ labels=[];markerRects=[]
+ if(overview)for(let [j,{name,mid}] of groups.entries()){
+ let x=X(mid.x+.5),y=Y(mid.y+.5),compact=z<2.3
+ let label=compact?(z<1.1?String(j+1):name.slice(0,3).toUpperCase()+' '+(j+1)):name,size=compact?9:Math.min(15,9+z*.68)
+ if(overview&&z<2.3){x=X(20+40*(j%6));y=Y(21+42*Math.floor(j/6))}
+ ctx.font='bold '+size+'px system-ui'
+ let len=ctx.measureText(label).width+12
+ let champions=s?.crowns?.[j]?.winners||[]
+ let champion=champions.length===1?s.p[champions[0]]:null
+ if(champions.length)pill(x-len/2-2,y-11,len+4,22,'#ffe993',9)
+ pill(x-len/2,y-9,len,18,champion?paintOf(champion):'#173b45ed',7);titleText(label,x,y,size,'#fffbe7')
+ labels.push({x,y,len,j})
+ }
+ let pins=new Map()
+ for(let [i,l] of Object.entries(s?.lots||{})){
+ let t=terrain[i],p=s.p[l.o],active=filter===-1||p?.index===filter,a=X(t.x),b=Y(t.y),color=paintOf(p)
+ if(a+z<0||a>w||b+z<0||b>h)continue
+ ctx.globalAlpha=active?1:.15
+ if(overview){
+ rect(a,b,Math.max(z,3),Math.max(z,3),color)
+ if(active&&p&&!pins.has(p.index+'-'+t.r))pins.set(p.index+'-'+t.r,{a,b,p,i})
+ }else{
+ if(mode==='Owners'||mode==='Regions'||z<27||!l.b){ctx.globalAlpha*=.88;rect(a+1,b+1,z-2,z-2,color);ctx.globalAlpha=active?1:.15}
+ if(scenic&&sceneActive()&&l.b){ctx.globalAlpha=1;continue}
+ ctx.lineWidth=z>32?2.5:1.5;ctx.strokeStyle=color;ctx.strokeRect(a+1.5,b+1.5,z-3,z-3)
+ if(z>=31){dot(p,a+z*.5,b+z-9,Math.max(20,code(p).length*6+5))
+ if(l.ask){pill(a+z-16,b+1,15,16,'#123c40',4);titleText('$',a+z-8,b+9,12,'#ffe16e')}
+ if(l.lv>1)for(let k=0;k<l.lv;k++)rect(a+3+5*k,b+4,4,4,'#fff7c3')
+ }else if(z>=17)titleText(code(p),a+z/2,b+z/2,9,'white')
+ }
+ ctx.globalAlpha=1
+ }
+ if(overview)for(let {a,b,p,i} of pins.values()){
+ let ox=a+z/2,oy=b+z/2
+ let spot=[[0,-17],[0,17],[-19,0],[19,0],[-21,19],[21,-19],[-28,-21],[28,21],[0,36],[0,-36]].map(([dx,dy])=>({x:ox+dx,y:oy+dy})).find(({x,y})=>x>12&&x<w-12&&y>52&&y<h-14&&!labels.some(q=>Math.abs(q.x-x)<q.len/2+12&&Math.abs(q.y-y)<19)&&!markerRects.some(q=>Math.abs(q.x-x)<24&&Math.abs(q.y-y)<19))
+ if(!spot)continue
+ let {x,y}=spot
+ stripe(ox,oy,x,y,paintOf(p),2);dot(p,x,y,22);markerRects.push({x,y,i:+i})
+ }
+ if(sel!==undefined&&!overview&&!(scenic&&sceneActive())){
+ let t=terrain[sel],x=X(t.x),y=Y(t.y)
+ ctx.lineWidth=6;ctx.strokeStyle='#143342';ctx.strokeRect(x-1,y-1,z+2,z+2)
+ ctx.lineWidth=3;ctx.strokeStyle='#fff5b0';ctx.strokeRect(x-1,y-1,z+2,z+2)
+ }
+ cityLabel()
+ if(quiet.matches&&sceneActive()){
+ for(let id in s.lots){
+  let t=terrain[id],l=s.lots[id],a=X(t.x),b=Y(t.y)
+  if(a<-z||a>w||b<-z||b>h||!l.b)continue
+  ctx.save();ctx.translate(a,b);ctx.scale(z/100,z/100)
+  if(census(s)[t.r].venue===t.i&&s.d%7<3)marquee(t,0)
+  else if(l.builtDay===s.d)crane(0)
+  ctx.restore()
+ }
+ }
+ miniMap(w,h)
+ let follow=$('locate')
+ if(sel!==undefined){
+ let t=terrain[sel],dx=X(t.x+.5)-w/2,dy=Y(t.y+.5)-h/2
+ follow.hidden=atlasView||Math.hypot(dx,dy)<z*.65
+ follow.style.setProperty('--angle',Math.atan2(dy,dx)+'rad')
+ }else follow.hidden=true
+ let center=terrain[Math.min(W-1,Math.floor(cx))+W*Math.min(H-1,Math.floor(cy))]
+ $('key').textContent=atlasView?'24 regions · 27,039 lots ▾':center?(center.r+1)+'  /  '+names[center.r]+'  ▾':'Regions  ▾'
+}
+const quiet=matchMedia('(prefers-reduced-motion: reduce)')
+const clamp=(n,min,max)=>Math.max(min,Math.min(max,n))
+const screenFit=()=>Math.max(.6,Math.min((cv.clientWidth-25)/W,(cv.clientHeight-103)/H))
+let flight=0,glide=0,drawFrame=0,zoomGoal=0,trip=null,route=null,initial=true
+const panelHost=document.querySelector('aside')
+const pointers=new Map()
+let gesture=null
+function scheduleDraw(){
+ if(!drawFrame)drawFrame=requestAnimationFrame(()=>{drawFrame=0;draw()})
+}
+function stopCamera(){
+ cancelAnimationFrame(flight);cancelAnimationFrame(glide)
+ flight=glide=zoomGoal=0
+ $('atlas').classList.remove('flying')
+}
+function position(x,y,k){
+ cx=clamp(x,0,W-.001);cy=clamp(y,0,H-.001);z=clamp(k,Math.min(1,screenFit()),106)
+}
+function ripple(){
+ let t=terrain[sel],el=$('target')
+ if(!t||quiet.matches||atlasView||z<20)return
+ el.getAnimations().forEach(a=>a.cancel())
+ Object.assign(el.style,{width:z+'px',height:z+'px',left:(cv.clientWidth/2+(t.x-cx)*z)+'px',top:(cv.clientHeight/2+(t.y-cy)*z)+'px'})
+ el.animate([{transform:'scale(.95)',opacity:1},{transform:'scale(1.52)',opacity:0}],{duration:460,easing:'cubic-bezier(.17,.67,.4,1)'})
+}
+function travel(x,y,k,{wide=false,instant=false,pulse=true,anchor=false}={}){
+ stopCamera()
+ $('target').getAnimations().forEach(a=>a.cancel())
+ const a=cx,b=cy,c=z,dist=Math.hypot(a-x,b-y),span=dist*Math.min(c,k)/Math.max(1,Math.min(cv.clientWidth,cv.clientHeight))
+ const duration=anchor?175:clamp(230+Math.log1p(span)*142+Math.abs(Math.log(k/c))*68,230,810)
+ const dip=anchor?0:Math.max(0,Math.log(Math.min(c,k)/Math.max(screenFit(),Math.min(cv.clientWidth,cv.clientHeight)*.96/(dist||1))))
+ atlasView=false
+ function finish(){
+  position(x,y,k);atlasView=wide;flight=zoomGoal=0
+  $('atlas').classList.remove('flying')
+  draw();if(pulse)ripple()
+  $('controls').firstElementChild?.classList.toggle('active',wide)
+ }
+ if(instant||quiet.matches||document.hidden||(dist<.001&&Math.abs(c-k)<.01)){finish();return}
+ const start=performance.now()
+ $('atlas').classList.add('flying')
+ if(anchor)zoomGoal=k
+ function step(now){
+  let t=clamp((now-start)/duration,0,1)
+  if(t>=1||quiet.matches){finish();return}
+  let u=anchor?1-(1-t)**3:t*t*(3-2*t)
+  let scaleNow= Math.exp(Math.log(c)*(1-u)+Math.log(k)*u-dip*Math.sin(Math.PI*u)**2)
+  let f=anchor&&k!==c?(1/c-1/scaleNow)/(1/c-1/k):u
+  if(!anchor){
+   let weight=clamp(Math.sqrt(c/k),.12,8)
+   f=u/(u+(1-u)*weight)
+   if(dip>0)f=f*f*(3-2*f)
+  }
+  position(a+(x-a)*f,b+(y-b)*f,scaleNow)
+  draw()
+  flight=requestAnimationFrame(step)
+ }
+ flight=requestAnimationFrame(step)
+}
+function releaseAtlas(){
+ if(atlasView||mode==='Regions'&&z<12){atlasView=false;mode='Land';controls()}
+ $('controls').firstElementChild?.classList.remove('active')
+}
+function scale(f,dx=0,dy=0){
+ releaseAtlas()
+ const k=clamp((zoomGoal||z)*f,screenFit(),106)
+ travel(cx+dx*(1/z-1/k),cy+dy*(1/z-1/k),k,{anchor:true,pulse:false})
+}
+function stateHere(){return {cx,cy,z,mode,layer,sel,tab,filter,atlasView,scroll:panelHost.scrollTop}}
+function restore(){
+ if(!trip)return
+ let q=trip;trip=route=null
+ sel=q.sel;mode=q.mode;layer=q.layer;filter=q.filter
+ paint();show(q.tab);panelHost.scrollTop=q.scroll
+ travel(q.cx,q.cy,q.z,{wide:q.atlasView,pulse:false})
+}
+function world(){
+ if(!atlasView&&!trip)trip=stateHere()
+ route=null;mode='Regions';layer=false;filter=-1;paint();controls()
+ travel(120,84,screenFit(),{wide:true,pulse:false})
+}
+function focusLot(i,kind='jump'){
+ i=Number(i);let t=terrain[i];if(!t)return
+ if(kind==='jump'&&tab!==0&&!initial){
+  trip=stateHere()
+  route=tab===1||tab===2?[...$('panel').querySelectorAll('[data-lot]')].map(e=>Number(e.dataset.lot)):null
+ }else if(kind==='tap'&&tab!==0){trip=stateHere();route=null}
+ if(kind==='home'){trip=null;route=null}
+ if(kind!=='filter'&&filter>=0&&s.p[s.lots[i]?.o]?.index!==filter){filter=-1;mode='Land'}
+ let k=kind==='tap'&&z>=33?z:cv.clientWidth<600?59:74
+ sel=i
+ if(mode==='Regions')mode='Land'
+ show(0)
+ travel(t.x+.5,t.y+.5,k,{instant:initial&&kind!=='arrival'})
+ initial=false
+}
+function goRegion(j){
+ let g=groups[j],t=g.mid
+ if(!trip||tab!==0)trip=stateHere()
+ route=null;mode='Land';layer=false;filter=-1;sel=t.i;paint()
+ const k=clamp(Math.min(cv.clientWidth/43,(cv.clientHeight-80)/43)*Math.sqrt(1600/g.all.length),6,19)
+ show(4);travel(t.x+.5,t.y+.5,k,{pulse:false})
+}
+function jumpCompany(n){
+ const id=Object.keys(s.p).find(id=>s.p[id].index===n)
+ if(!id)return
+ const a=s.p[id],ids=book(s,id).ids
+ if(!ids.length)return msg(a.name+' has no properties')
+ const best=s.lots[a.home]?.o===id?a.home:+ids.sort((a,b)=>value(b,s.lots[b])-value(a,s.lots[a]))[0]
+ focusLot(best)
+}
+function stepLot(d){
+ if(!route?.length)return
+ focusLot(route[(route.indexOf(sel)+d+route.length)%route.length],'step')
+}
+function trail(){
+ if(!trip||tab!==0)return ''
+ const back=['Map','Empire','Market','League','Region','Guide'][trip.tab]
+ const n=route?.indexOf(sel)??-1
+ return '<div class=trail>'+btn('‹ '+back,'restore()')+(n>=0&&route.length>1?'<span>'+ (n+1)+' / '+route.length+'</span><button aria-label="Previous property" onclick="stepLot(-1)">‹</button><button aria-label="Next property" onclick="stepLot(1)">›</button>':'')+'</div>'
+}
+function offset(e){let r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
+function pinchPair(){
+ let [[x,y],[xx,yy]]=[...pointers.values()]
+ return [(x+xx-cv.clientWidth)/2,(y+yy-cv.clientHeight)/2,Math.max(1,Math.hypot(x-xx,y-yy))]
+}
+function grab(x,y,moved=false){gesture={x,y,cx,cy,z,px:x,py:y,time:performance.now(),vx:0,vy:0,moved}}
+cv.onpointerdown=e=>{
+ if(e.button!==0)return
+ stopCamera()
+ cv.setPointerCapture(e.pointerId)
+ const [x,y]=offset(e);pointers.set(e.pointerId,[x,y]);grab(x,y,pointers.size>1)
+ if(pointers.size>1)gesture.pinch=pinchPair()
+}
+cv.onpointermove=e=>{
+ if(!pointers.has(e.pointerId)||!gesture)return
+ const [x,y]=offset(e),g=gesture
+ pointers.set(e.pointerId,[x,y])
+ if(pointers.size>=2){
+  const [dx,dy,dist]=pinchPair(),[ax,ay,d]=g.pinch
+  const k=clamp(g.z*dist/d,screenFit(),106)
+  releaseAtlas();position(g.cx+ax/g.z-dx/k,g.cy+ay/g.z-dy/k,k)
+ }else{
+  if(!g.moved&&Math.hypot(x-g.x,y-g.y)<5)return
+  if(!g.moved)releaseAtlas()
+  g.moved=true
+  let now=performance.now(),dt=Math.max(6,now-g.time)
+  g.vx=.48*g.vx+.52*(g.px-x)/dt;g.vy=.48*g.vy+.52*(g.py-y)/dt
+  g.px=x;g.py=y;g.time=now
+  position(g.cx+(g.x-x)/z,g.cy+(g.y-y)/z,z)
+ }
+ cv.classList.add('panning');scheduleDraw()
+}
+function coast(g){
+ if(quiet.matches||performance.now()-g.time>85||Math.hypot(g.vx,g.vy)<.16)return
+ let start=performance.now(),a=cx,b=cy
+ function step(now){
+  let t=(now-start)/112,k=106*(1-Math.exp(-t))/z
+  position(a+clamp(g.vx,-2.3,2.3)*k,b+clamp(g.vy,-2.3,2.3)*k,z)
+  draw()
+  glide=t<4?requestAnimationFrame(step):0
+ }
+ glide=requestAnimationFrame(step)
+}
+cv.onpointerup=e=>{
+ const g=gesture
+ if(!pointers.delete(e.pointerId)||!g)return
+ if(pointers.size){grab(...pointers.values().next().value,true);if(pointers.size>1)gesture.pinch=pinchPair();return}
+ cv.classList.remove('panning');gesture=null
+ if(g.moved){coast(g);return}
+ if(!s)return
+ const [px,py]=offset(e),x=Math.floor(cx+(px-cv.clientWidth/2)/z),y=Math.floor(cy+(py-cv.clientHeight/2)/z)
+ let pin=markerRects.find(q=>Math.abs(q.x-px)<12&&Math.abs(q.y-py)<10),label=labels.find(q=>Math.abs(q.x-px)<q.len/2&&Math.abs(q.y-py)<10)
+ if(pin)focusLot(pin.i,'tap')
+ else if(label&&atlasView)goRegion(label.j)
+ else if(label)focusLot(groups[label.j].mid.i,'tap')
+ else if(land(x,y))focusLot(x+y*W,'tap')
+}
+cv.onpointercancel=()=>{pointers.clear();gesture=null;cv.classList.remove('panning')}
+cv.onwheel=e=>{
+ e.preventDefault()
+ const [x,y]=offset(e)
+ scale(Math.exp(-clamp(e.deltaY*(e.deltaMode?15:1),-160,160)*.0026),x-cv.clientWidth/2,y-cv.clientHeight/2)
+}
+cv.onkeydown=e=>{
+ const dir={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key]
+ if(dir){e.preventDefault();let x=Math.floor(cx)+dir[0],y=Math.floor(cy)+dir[1];if(land(x,y))focusLot(y*W+x,'tap')}
+ if(e.key==='+'||e.key==='=')scale(1.5)
+ if(e.key==='-')scale(1/1.5)
+ if(e.key==='Home')home()
+ if(e.key==='Escape')restore()
+}
+new ResizeObserver(scheduleDraw).observe(cv)
+
+function badge(p){return '<i class=crest style="background:'+paintOf(p)+'">'+code(p)+'</i>'}
+function controls(){
+ $('legend').innerHTML=layer?plans.slice(1).map((n,i)=>'<div><b style="background:'+ink[i+1]+';padding:1px 5px">'+n+'</b></div>').join(''):''
+ $('controls').innerHTML=btn('Country','world()',atlasView?'active':'')+btn('Home','home()')+btn(mode==='Land'?'Layers ▾':mode+' ▾','choose()')+btn('Refresh','sync()')
+ decorateControls()
+ $('owners').innerHTML=Object.values(s?.p||{}).sort((a,b)=>(b===s.p[u])-(a===s.p[u])).map(p=>btn(badge(p)+esc(p===s.p[u]?'You':p.name),'highlight('+p.index+')',filter===p.index?'selected':'')).join('')
+}
+function home(){mode='Land';layer=false;filter=-1;paint();focusLot(homeLot(),'home')}
+function highlight(n){
+ filter=filter===n?-1:n
+ let id=Object.keys(s.p).find(k=>s.p[k].index===n)
+ mode=filter<0?'Land':'Owners';layer=false
+ if(filter>=0){
+ let ids=book(s,id).ids
+ if(ids.length){let q=ids.map(i=>terrain[i]).sort((a,b)=>Math.hypot(a.x-cx,a.y-cy)-Math.hypot(b.x-cx,b.y-cy))[0];focusLot(q.i,'filter')}
+ }
+ paint();controls()
+}
+function setMode(m){if((m==='Land'||m==='Best use')&&atlasView){let t=terrain[sel]||groups[7].mid;travel(t.x+.5,t.y+.5,58)}mode=m;layer=m==='Best use';filter=-1;$('picker').close();paint();render()}
+function choose(regionsOnly=false){
+ let p=$('picker')
+ p.innerHTML='<div class=row><h1>Atlas</h1>'+btn('Close',"$('picker').close()")+'</div><div class=modes>'+['Land','Owners','Regions','Best use'].map(m=>btn(m,"setMode('"+m+"')",mode===m?'on':'')).join('')+'</div><p>Tap a company below the map to isolate its holdings. Tap again to restore all owners.</p><h2>Regions</h2><div class=places>'+groups.map(({name},r)=>btn('<i class=regionNum style="background:'+regionHue(r)+'">'+(r+1)+'</i>'+name,"$('picker').close();goRegion("+r+")")).join('')+'</div>'
+ p.showModal()
+}
+
+const paths={
+ expand:'M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6',
+ collapse:'M4 10h6V4m4 0v6h6M4 14h6v6m4 0v-6h6',
+ Parcel:'M12 22s7-8 7-13a7 7 0 1 0-14 0c0 5 7 13 7 13ZM9.5 9a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0',
+ Empire:'M3 21V8l9-5 9 5v13ZM8 11h1m6 0h1M8 15h1m6 0h1M11 21v-3h2v3',
+ Market:'M4 11v10h16V11M2 10l3-7h14l3 7a3 3 0 0 1-5 0 3 3 0 0 1-5 0 3 3 0 0 1-5 0 3 3 0 0 1-5 0M9 21v-6h6v6',
+ League:'M6 3h12v5c0 9-12 9-12 0ZM6 5H2q0 7 6 7m10-7h4q0 7-6 7m-4 3v5m-5 1h10',
+ Region:'M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15m6-12v15',
+ Guide:'M12 6Q8 2 2 4v15q6-2 10 2 4-4 10-2V4q-6-2-10 2v15',
+ next:'M9 5l7 7-7 7',search:'M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-2 6 6 6',
+ Country:'M2 12a10 10 0 1 1 20 0 10 10 0 1 1-20 0Zm0 0h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20',
+ Home:'M2 11l10-9 10 9M5 10v11h5v-6h4v6h5V10',
+ layers:'M2 7l10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5'
+}
+function svg(name){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[name]+'"/></svg>'}
+function expandMap(){
+ const active=document.body.classList.toggle('expanded')
+ $('expand').innerHTML=svg(active?'collapse':'expand')
+ $('expand').setAttribute('aria-label',active?'Restore panels':'Expand map')
+ if(!quiet.matches)$('atlas').animate([{opacity:.8},{opacity:1}],{duration:175})
+}
+$('expand').innerHTML=svg('expand')
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&document.body.classList.contains('expanded')&&!document.querySelector('dialog[open]'))expandMap()
+})
+function recenter(){
+ const t=terrain[sel]
+ if(!t)return
+ travel(t.x+.5,t.y+.5,z<30?57:z)
+}
+function popToast(){
+ if(quiet.matches)return
+ const el=$('toast')
+ el.getAnimations().forEach(a=>a.cancel())
+ el.animate([{opacity:0,translate:'0 6px'},{opacity:1,translate:'0 0',offset:.12},{opacity:1,offset:.85},{opacity:0}],{duration:2250,fill:'forwards'})
+}
+function holding(i,owned){
+ let t=terrain[i],l=s.lots[i],p=s.p[l.o],daily=stats(s,i,l).net
+ return '<div class="row property"><button data-lot="'+i+'" onclick="focusLot('+i+')">'+badge(p)+'<span>'+plans[l.b]+(l.lv?' · '+l.lv:'')+'<small>'+names[t.r]+' #'+i+(!p?' · Bank':'')+'</small></span><b class="'+(owned&&daily<0?'down':'')+'">'+(owned?cash(daily)+'/d':cash(l.ask))+'</b>'+svg('next')+'</button></div>'
+}
+let previousMoney
+function polish(){
+ document.querySelectorAll('#tabs button').forEach((b,i)=>{
+  b.setAttribute('aria-pressed',i===tab?'true':'false')
+  b.insertAdjacentHTML('afterbegin',svg(b.textContent))
+ })
+ const p=s.p[u]
+ if(!p)return
+ if(s.d>=terms)document.querySelectorAll('button[onclick^="send("]').forEach(b=>{b.disabled=true})
+ let money=$('summary').querySelector('b')
+ if(previousMoney!==undefined&&p.cash!==previousMoney&&!quiet.matches){
+  const delta=p.cash-previousMoney
+  money.animate([{color:delta>0?'#83faca':'#ffba95',transform:'scale(1.08)'},{color:'#fff9ea',transform:'none'}],{duration:490,easing:'ease-out'})
+  let tag=document.createElement('output')
+  tag.textContent=(delta>0?'+':'')+cash(delta)
+  money.parentElement.append(tag)
+  let a=tag.animate([{opacity:0,translate:'0 6px'},{opacity:1,translate:'0 0',offset:.18},{opacity:1,offset:.76},{opacity:0,translate:'0 -5px'}],{duration:1340})
+  a.onfinish=()=>tag.remove()
+ }
+ previousMoney=p.cash
+ if(tab===0&&terrain[sel]){
+  let title=$('panel').querySelector('h1')
+  if(title){
+   const thumb=document.createElement('canvas')
+   thumb.width=thumb.height=156;thumb.className='lotArt'
+   let t=terrain[sel],l=s.lots[sel]
+   const art=thumb.getContext('2d')
+   const stamp=document.createElement('canvas');stamp.width=stamp.height=156
+   const copy=stamp.getContext('2d');copy.scale(1.56,1.56)
+   copy.fillStyle=t.shore?'#f4db9d':t.green||'#a4c876';copy.fillRect(0,0,100,100)
+   const old=ctx
+   try{ctx=copy;plotArt(t,l)}finally{ctx=old}
+   art.drawImage(stamp,0,0)
+   title.before(thumb)
+  }
+ }
+}
+function decorateControls(){
+ ;[...$('controls').children].slice(0,3).forEach((b,j)=>b.insertAdjacentHTML('afterbegin',svg(['Country','Home','layers'][j])))
+}
+function feedback(a){
+ if(!a||!s.p[u])return
+ const title={vote:'Ballot saved',buy:'Property acquired',build:plans[a.n]+' · Tier '+s.lots[a.i]?.lv,loan:'Mortgage issued',repay:'Mortgage cleared',list:a.n?'Listed for '+cash(a.n):'Listing withdrawn',sell:'Sold to bank',repair:'Condition restored',care:s.lots[a.i]?.care?'Maintenance resumed':'Maintenance paused',fund:'Transit contribution recorded',shield:'Protection contribution recorded',office:'Regional office opened',closeOffice:'Office closed',mandate:'Contract signed',recover:'Restart funded'}[a.k]
+ if(!title)return
+ msg(title+' · '+names[terrain[a.i].r])
+ if(a.i===sel&&['buy','build','repair','sell'].includes(a.k)){
+  if(!flight)ripple()
+  panelHost.scrollTop=0
+  if(!quiet.matches)document.querySelector('.lotArt')?.animate([{opacity:.25,transform:'translateY(5px) scale(.85)'},{transform:'scale(1.05)',offset:.7},{opacity:1,transform:'none'}],{duration:320})
+ }
+}
+function review(k,n){
+ let t=terrain[sel],l=s.lots[sel],price=l?value(sel,l):0
+ let copy={
+  sell:['Sell to bank','Receive '+cash(Math.floor(price*.6)-(l?.debt||0))+'. This clears the building and mortgage.'],
+  buy:['Purchase listing','Pay '+cash(l?.ask||0)+' and use one permit to take ownership.'],
+  loan:['Mortgage property','Receive '+cash(Math.floor(price/2))+'. Interest costs '+cash(Math.ceil(Math.floor(price/2)*.025))+' per day until repayment.'],
+  fund:['Back regional transit','Contribute $1,000 to the shared transit project.'],
+  shield:['Fund storm protection','Contribute $1,000 to protect this region.'],
+  office:['Open regional office','Pay $18,500 today and $60 per day. Closing gives no refund.'],
+  closeOffice:['Close regional office','Local administration savings end immediately. There is no refund.'],
+  mandate:['Accept contract',mandates[n]?.[0]+' · Earn '+cash(mandates[n]?.[2]||0)+' at close '+(s.d+5)+' or pay $700 if you miss the requirements.'],
+  recover:['Restart company','Set cash to $4,200 and close offices. This grant is available once.']
+ }[k]
+ if(!copy||(k==='buy'&&!l?.ask))return false
+ let modal=$('verify'),i=sel,v=rev
+ modal.innerHTML='<label>'+names[t.r]+' · #'+i+'</label><h1>'+copy[0]+'</h1><p>'+copy[1]+'</p><div class=choices><button id=cancel>Cancel</button><button id=approve class=go>'+copy[0]+'</button></div>'
+ $('cancel').onclick=()=>modal.close()
+ $('approve').onclick=()=>{
+  modal.close()
+  if(sel!==i||rev!==v)return msg('World changed. Review the property again.')
+  send(k,n,true)
+ }
+ modal.showModal();return true
+}
+document.addEventListener('pointerdown',e=>{
+ let b=e.target.closest('button')
+ if(!b||quiet.matches||b.disabled)return
+ let r=b.getBoundingClientRect()
+ b.style.setProperty('--px',(e.clientX-r.x)+'px')
+ b.style.setProperty('--py',(e.clientY-r.y)+'px')
+ b.classList.add('pressed')
+ setTimeout(()=>b.classList.remove('pressed'),225)
+})
+function finances(st,l){
+ let c=l.hp>75?'#1d9978':l.hp>45?'#d69725':'#d16d48'
+ return '<div class=ledger><div><small>Income</small>'+cash(st.income)+'</div><div><small>Expenses</small>'+cash(st.charge)+'</div><div class="'+(st.net>=0?'gain':'loss')+'"><small>Net / day</small>'+cash(st.net)+'</div><div class=health><span>Condition · '+l.hp+'%</span><b><i style="width:'+l.hp+'%;background:'+c+'"></i></b></div></div>'
+}
+const mini=$('mini'),miniCtx=mini.getContext('2d')
+function miniMap(w,h){
+ const visible=w>620&&h>400&&!atlasView&&z>10
+ mini.hidden=!visible
+ if(!visible)return
+ const c=miniCtx
+ c.clearRect(0,0,W,H);c.drawImage(zones,0,0)
+ for(let [id,l] of Object.entries(s?.lots||{})){
+  if(filter!==-1&&s.p[l.o]?.index!==filter)continue
+  let t=terrain[id]
+  c.fillStyle=paintOf(s.p[l.o]);c.fillRect(t.x-2,t.y-2,5,5)
+ }
+ let ww=Math.max(9,w/z),hh=Math.max(7,h/z)
+ c.strokeStyle='#10394b';c.lineWidth=5;c.strokeRect(cx-ww/2,cy-hh/2,ww,hh)
+ c.strokeStyle='#fffce6';c.lineWidth=2.4;c.strokeRect(cx-ww/2,cy-hh/2,ww,hh)
+}
+mini.onclick=e=>{
+ let x=Math.floor(e.offsetX*W/mini.clientWidth),y=Math.floor(e.offsetY*H/mini.clientHeight)
+ if(!land(x,y))return msg('Choose land on the overview map')
+ let nearest=Object.keys(s?.lots||{}).map(id=>terrain[id]).filter(t=>Math.hypot(t.x-x,t.y-y)<5).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0]
+ if(nearest)focusLot(nearest.i,'tap')
+ else focusLot(x+y*W,'tap')
+}
+
+function cityLabel(){
+ const box=$('lightbar')
+ box.hidden=!s||mode!=='Land'||atlasView||z<24
+ const label=['☀ Day','◒ Dusk','☾ Night','☼ Dawn'][sun]
+ if($('light').textContent!==label)$('light').textContent=label
+ $('scene').setAttribute('aria-pressed',String(scenic))
+ $('scene').textContent=scenic?'Show lots':'Scenery'
+}
+function changeLight(){
+ let old
+ document.querySelectorAll('.previousLight').forEach(e=>e.remove())
+ if(!quiet.matches){
+ old=document.createElement('canvas');old.width=cv.width;old.height=cv.height
+ old.getContext('2d').drawImage(cv,0,0)
+ old.className='previousLight'
+ cv.after(old)
+ }
+ sun=(sun+1)%4;draw()
+ if(old){let transition=old.animate([{opacity:1},{opacity:0}],{duration:560,easing:'ease-in-out'});transition.onfinish=()=>old.remove()}
+}
+function toggleScene(){scenic=!scenic;draw()}
+function impact(rates){
+ return rates.map((n,i)=>n?plans[i]+' '+signed(n)+'%':'').filter(Boolean).join(' · ')
+}
+let ballotOpen=false
+function community(r){
+ const a=census(s)[r],current=council(s,r),act=culture(s.d,r),live=a.venue&&s.d%7<3,tally=countVotes(s,a),vote=s.ballots?.[r]?.[u]
+ let h='<article class=festival style="--accent:'+act.color+'"><label>'+habitat(r)[0]+' · '+(live?'Now playing':s.d%7<3?'Venue needed':'Tour ended')+'</label><h2>'+act.name+'</h2><b>'+act.kind+'</b><p>'+act.line+'</p>'
+ if(live)h+='<p>'+impact(act.rates)+'</p>'+btn('Visit the show · #'+a.venue,'visitShow('+a.venue+')','wide')
+ else if(s.d%7<3)h+='<p>Open or restore a shop or resort to 80% condition to bring the show here.</p>'
+ if(s.d<84)h+='<small>Next week · '+culture(s.d+7,r).name+'</small>'
+ h+='</article><details class=council ontoggle="if(this.isConnected)ballotOpen=this.open" '+(ballotOpen?'open':'')+'><summary>City council · '+(current?current.name:'Open floor')+'</summary>'
+ h+='<p>'+(current?current.title+' · '+impact(current.rates):'Standard rates. Ties and empty ballots leave the next term at standard rates.')+'</p>'
+ if(s.d<84){
+ h+='<p>One ballot per local operator at the close of day '+(7*(Math.floor(s.d/7)+1))+'. Change your pick until then. Results apply next week.</p>'
+ if(!a.owners[u])h+='<p>Operate a developed property here to vote.</p>'
+ for(let [n,p] of platforms.entries())h+='<button class="ballot '+(n===vote?'chosen':'')+'" '+(!a.owners[u]?'disabled':'')+' onclick="send(\'vote\','+n+')"><b>'+(n===vote?'✓ ':'')+p.name+' · '+tally[n]+'</b><br>'+p.title+'<br>'+impact(p.rates)+'</button>'
+ }else h+='<p>Final term. Voting has closed.</p>'
+ return h+'</details>'
+}
+function visitShow(i){
+ focusLot(i)
+ let t=terrain[i]
+ travel(t.x+.5,t.y+.5,102)
+}
+function getRoutes(){
+ const regions=census(s)
+ if(trafficCache?.ref===regions)return trafficCache
+ let rows=new Map(),cols=new Map(),streets=[]
+ function segment(set,index,at){
+  if(!set.has(index))set.set(index,[])
+  set.get(index).push(at)
+ }
+ for(let i in s.lots){
+  let t=terrain[i],l=s.lots[i]
+  if(!l.b)continue
+  segment(rows,t.y,t.x);segment(cols,t.x,t.y)
+
+ }
+ for(let [map,vertical] of [[rows,false],[cols,true]])for(let [index,steps] of map){
+  let start=steps[0]
+  for(let j=0;j<steps.length;j++)if(steps[j+1]!==steps[j]+1){
+   let end=steps[j]+1
+   if(end-start>=2)streets.push({index,start,end,vertical})
+   start=steps[j+1]
+  }
+ }
+ return trafficCache={ref:regions,streets}
+}
+let trafficCache=null
+function car(x,y,angle,body,long){
+ ctx.save();ctx.translate(x,y);ctx.rotate(angle)
+ let k=long?18:12
+ if(sun){
+ ctx.globalCompositeOperation='screen'
+ poly('#ffef9f55',k/2-1,-2,20,-6,20,6,k/2-1,2)
+ ctx.globalCompositeOperation='source-over'
+ }
+ pill(-k/2+1,-2,k,6,'#14222d75',1)
+ pill(-k/2,-3,k,5.6,body,1.6)
+ rect(-k/2+2,-2,k-5,3.8,long?'#e6efe8':'#263e52')
+ rect(-2,-2,3.5,4,body)
+ rect(k/2-1,-2,1.4,4,'#fff2a4');rect(-k/2,-2,1,3,'#ed5737')
+ ctx.restore()
+}
+function pedestrians(t,l,time,crowd){
+ let count=crowd?9:l.b===3?3:l.b===2?2:1
+ for(let j=0;j<count;j++){
+  let f=(time*.085+noise(t.i,j))%1
+  let x=crowd?20+j*8:17+69*f,y=crowd?78+Math.cos(j)*3+Math.sin(time*4+j)*1.4:14+Math.sin(time*5+j)*.4
+  oval(x+1,y+1,2.5,1,'#1c263555')
+  rect(x-1.3,y-3,2.7,3,['#fdc250','#4d8cc7','#ff817c','#ffedbc'][j%4]);oval(x,y-4,1.45,1.45,'#ffe6b4')
+ }
+}
+function marquee(t,time){
+ const which=(Math.floor(s.d/7)+t.r)%4,theme=shows[which].color
+ ctx.save()
+ ctx.translate(51,48)
+ if(sun){
+ ctx.globalCompositeOperation='screen'
+ wash(0,0,69,theme+'bc')
+ for(let j of [-1,1]){
+ let x=Math.sin(time*1.6+j)*28+j*20
+ poly(theme+'63',j*19,-1,x-12,-57,x+12,-57)
+ }
+ ctx.globalCompositeOperation='source-over'
+ }
+ rect(-27,-18,55,33,'#171932');rect(-26,-17,53,2,theme)
+ if(which===0){
+ for(let j=0;j<13;j++){
+ let h=6+Math.sin(time*3+j*2)*4+Math.cos(j+time)*3
+ rect(j*3.5-22,8-h,2.4,h,j%2?'#53e9ee':theme)
+ }
+ }else if(which===1){
+ rect(-23,-14,47,24,'#6ab5ce');oval(-11,-6,5,5,'#ffe98f')
+ poly('#2d5373',-23,8,-8,-6,0,3,9,-9,23,8)
+ rect((time*12)%42-22,5,7,3,'#f8c26b')
+ }else if(which===2){
+ for(let j=0;j<8;j++)rect(-24+j*6,-12,6,11,j%2?'#ffcc59':'#fff0d4')
+ oval(0,4,9,7,'#d85a4e');oval(2,-1,4,2,'#52bb84')
+ }else{
+ for(let j=0;j<4;j++)for(let k=0;k<2;k++)rect(-18+j*10,-12+k*6,7,4,j%2?'#ae8bff':'#6be7ea')
+ rect(Math.sin(time*3)*15-6,9,11,2,'#ffe395');oval(Math.sin(time*3)*15,4+Math.sin(time*6)*3,1.6,1.6,'white')
+ }
+ for(let j=-4;j<=4;j++){
+ let y=-19-Math.abs(j)*2;oval(j*8,y,1.75,1.75,j%2?'#fffaa1':theme)
+ if(sun)wash(j*8,y,5,theme+'99')
+ }
+ ctx.restore()
+}
+function crane(time){
+ let dx=Math.sin(time)*7
+ ctx.save()
+ ctx.translate(23,14)
+ rect(-2,0,5,60,'#fdb847');rect(-3,-3,62,4,'#ffcd54')
+ for(let j=1;j<6;j++){stripe(-2,j*10,3,j*10+8,'#9b532c',1);stripe(2,0,j*10,0,'#e5a62f',.75)}
+ stripe(2,-8,54,-2,'#593a31',1);stripe(1,-8,-7,0,'#594940',1)
+ stripe(38+dx,0,38+dx,25+dx,'#403b3d',1)
+ rect(32+dx,24+dx,13,7,'#d9783b')
+ rect(-6,-4,13,9,'#ffb939');rect(0,-2,5,5,'#335567')
+ ctx.restore()
+}
+function animateStreets(w,h,time){
+ if(!sceneActive())return
+ const X=x=>w/2+(x-cx)*z,Y=y=>h/2+(y-cy)*z
+ let r=terrain[Math.floor(cx)+Math.floor(cy)*W]?.r??terrain[sel]?.r
+ if(r===undefined)return
+ const event=outlook(s.d,r),regions=census(s),{streets}=getRoutes(),old=ctx
+ const night=sun===2,dusk=sun===1,scale=z/100
+ ctx=pen
+ try{
+ const palette=['#e6794d','#eff0e7','#f2c75e','#85d4e5','#cc5768']
+ for(let route of streets){
+ let {start,end,index,vertical}=route
+ let screen=vertical?X(index):Y(index)
+ if(screen<-z||screen>(vertical?w:h))continue
+ const length=end-start-.23
+ const load=Math.max(1,Math.ceil(length/(regions[r].transit?2.4:3)))
+ for(let j=0;j<load;j++){
+ let m=(time*(.47+noise(index,start)*.42)/length+noise(start,index)+j/load)%2
+ let u=start+.115+length*(m<1?m:2-m),v=index+(m<1?.075:.032)
+ let x=X(vertical?v:u),y=Y(vertical?u:v)
+ if(x<-15||x>w+15||y<-15||y>h+15)continue
+ ctx.save();ctx.translate(x,y);ctx.scale(scale,scale)
+ car(0,0,(vertical?Math.PI/2:0)+(m>=1?Math.PI:0),palette[(start+j)%5],j===0&&regions[r].transit)
+ ctx.restore()
+ }
+ }
+ for(let i in s.lots){
+ let t=terrain[i],l=s.lots[i],x=X(t.x),y=Y(t.y)
+ if(!l.b||x<-z||y<-z||x>w||y>h+z*.3)continue
+ let show=regions[t.r].venue===t.i&&s.d%7<3
+ ctx.save();ctx.translate(x,y);ctx.scale(scale,scale)
+ if(l.o)pedestrians(t,l,time,show)
+ if(regions[t.r].transit&&t.x%4===0){rect(15,9,7,4,'#ffe08a');rect(15,13,7,2,'#126981')}
+ if(l.b===4&&l.o){
+ for(let k=0;k<4;k++){
+ let f=(time*.36+k*.25+t.i*.27)%1
+ oval(76+f*18,18-f*34,2+f*6,2+f*5,'rgba(243,237,217,'+((1-f)*.5)+')')
+ }
+ }
+ if(show)marquee(t,time)
+ if(l.builtDay===s.d&&!show)crane(time)
+ if(l.hp<65||!l.o){rect(15,16,12,12,'#bb5228');titleText('!',21,22,11,'#fff3cc')}
+ ctx.restore()
+ }
+ if(seasonArt===3&&event!==events[2]){
+ for(let i=0;i<Math.min(320,w*h/1500);i++){
+ let x=(noise(i,16)*w+time*15+Math.sin(time+i)*5+w)%w,y=(noise(i,12)*h+time*(18+i%40))%h
+ oval(x,y,1.2,1.2,'#ffffffbd')
+ }
+ }else if(event===events[5]){
+ ctx.strokeStyle='#d4f4ff80';ctx.lineWidth=.9;ctx.beginPath()
+ for(let i=0;i<Math.round(w*h/1600);i++){
+ let x=(noise(i,26)*w+time*58)%w,y=(noise(i,5)*h+time*405)%h
+ ctx.moveTo(x,y);ctx.lineTo(x+2,y+10)
+ }
+ ctx.stroke()
+ if(night||dusk){for(let i=0;i<16;i++)oval((noise(i,r)*w+time*35)%w,noise(r,i)*h,10,2,'#f9e6bb26')}
+ }else if(!night){
+ for(let k=0;k<4;k++){
+ let x=(time*9+k*331)%(w+400)-200,y=h*(.16+k*.22)
+ wash(x,y,170,'#fff4ce1d')
+ }
+ for(let j=0;j<4;j++){
+ let x=(time*22+j*16)%(w+210)-105,y=h*.22+Math.sin(time*.38)*18+j*7,a=2.6*Math.sin(time*5+j)
+ stripe(x-4,y-a,x,y,'#152c3f99',1.2);stripe(x,y,x+4,y-a,'#152c3f99',1.2)
+ }
+ }
+ for(let j=0;j<55;j++){
+ let x=noise(j,8)*w,y=noise(9,j)*h
+ let tx=Math.floor(cx+(x-w/2)/z),ty=Math.floor(cy+(y-h/2)/z)
+ if(!land(tx,ty))oval(x,y,3+2*Math.cos(time*2+j),.8,'#f4f7d780')
+ }
+ }finally{ctx=old}
+}
+
+
+function clockText(){
+ if(!s||s.d>=terms)return 'Season complete'
+ let minutes=Math.ceil(Math.max(0,s.start+(s.d+1)*day-marketTime())/60000)
+ return minutes?'Close in '+Math.floor(minutes/60)+'h '+minutes%60+'m':'Closing…'
+}
+function entry(){
+ const count=Object.keys(s.p).length
+ let rows=rank(s).slice(0,3).map((a,j)=>row(badge(a)+(j+1)+'. '+esc(a.name),cash(a.worth))).join('')
+ return '<div class="arrival"><div class=hero><span>'+count+' '+(count===1?'company':'companies')+' · 24 regions</span></div><h1>'+(s.d>=90?'Final standings':'Start your company')+'</h1>'+
+ (s.d>=90?'':order('join',count?'Join on day '+s.d+' · '+(terms-s.d)+' closes left':'Start the 90-day season',0,'wide gold')+
+ '<p>You start with an orchard and $18,000. Buy a neighboring lot and develop it to grow your income. The company with the highest net worth after 90 daily closes wins.</p><p>'+(count?'Joining now gives you the standard starting assets. The existing season keeps running.':'The first company starts the clock for the club.')+' Each close happens after 24 hours, even while everyone is away.</p>')+rows+'</div>'
+}
+function releaseUI(){
+ const active=!!s?.p[u]
+ document.body.classList.toggle('spectator',!active)
+ if(!active){
+ $('news').textContent=Object.keys(s.p).length?'Club standings · '+clockText():'Explore the country · 27,039 parcels'
+ $('summary').innerHTML='<div><small>Season</small><b>Day '+s.d+' / 90</b></div>'
+ }
+ const el=$('closeTime')
+ if(el)el.textContent=clockText()
+}
+setInterval(()=>{if(s&&$('closeTime'))$('closeTime').textContent=clockText()},15000)
+function forecastCard(){
+ const next=outlookClose(s,u)
+ if(!next)return ''
+ const risk=next.foreclosed?'Foreclosure projected':next.late?'Cash shortfall projected':next.loan?'Automatic mortgage projected':'Next close'
+ let text='<div class="outlook '+((next.foreclosed||next.late||next.loan)?'warning':'')+'"><label>'+risk+' · Day '+(s.d+1)+'</label><h2>'+cash(next.balance)+' cash</h2>'
+ if(next.loan)text+='<p>Includes a new '+cash(next.loan)+' mortgage. Raise cash before the close to avoid borrowing.</p>'
+ if(next.foreclosed)text+='<p>Sell or refinance before the close to keep control of which lot you give up.</p>'
+ return text+'<p>Operations '+cash(next.operations)+' · Other changes '+cash(next.additional)+'. Assumes no further orders from any player.</p></div>'
+}
+function quoteLine(i,n){
+ if(s.d>=terms)return ""
+ const q=quote(s,u,i,n)
+ return '<small class="estimate '+(q.left<0||q.change<0?'loss':'')+'">'+(q.change>0?'+':'')+cash(q.change)+'/day across company · '+(q.left<0?cash(-q.left)+' short':cash(q.left)+' left')+'</small>'
+}
+function nextDoor(i){
+ const opts=terrain[i].near.filter(j=>terrain[j]&&!s.lots[j])
+ if(!opts.length)return ''
+ const best=opts.sort((a,b)=>terrain[a].price-terrain[b].price)[0]
+ return btn('Inspect next door · '+cash(terrain[best].price),'focusLot('+best+')','wide nearby')
+}
+
+let filmTimer
+const film=$('opening'),filmKey='landfall-opening-8-club'
+function homeLot(){
+ const h=s.p[u]?.home
+ if(h==null)return sel??groups[7].mid.i
+ if(s.lots[h]?.o===u)return h
+ return book(s,u).ids[0]??h
+}
+function arrive(joined){
+ trip=route=null;mode='Land';filter=-1;layer=false;paint()
+ focusLot(homeLot(),joined?'arrival':'home')
+}
+function endFilm(skip=false){
+ if(!film.open)return
+ clearTimeout(filmTimer)
+ const finish=()=>{
+  if(!film.open)return
+  film.close()
+  film.getAnimations().forEach(a=>a.cancel())
+  if(!quiet.matches&&!flight&&tab===0&&s?.p[u])ripple()
+ }
+ if(skip||quiet.matches)return finish()
+ film.animate([{opacity:1},{opacity:0}],{duration:250,easing:'ease-out',fill:'forwards'}).onfinish=finish
+}
+function openFilm(replay=false){
+ if(film.open)return
+ if(!replay){
+  if(quiet.matches)return
+  try{
+   if(localStorage.getItem(filmKey))return
+   localStorage.setItem(filmKey,'1')
+  }catch{}
+ }
+ film.showModal()
+ filmTimer=setTimeout(()=>endFilm(),replay?2900:1550)
+}
+$('skipIntro').onclick=()=>endFilm(true)
+film.oncancel=e=>{e.preventDefault();endFilm(true)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)endFilm(true)})
+
+function msg(m){$('toast').textContent=m;popToast();clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',3500)}
+const btn=(label,fn,cl='')=>'<button class="'+cl+'" onclick="'+fn+'">'+label+'</button>',row=(a,b)=>'<div class=row><span>'+a+'</span><b>'+b+'</b></div>',order=(k,title,n=0,cl='go wide')=>btn(title,"send('"+k+"',"+n+")",cl)
+function show(j){
+ if(document.body.classList.contains('expanded'))expandMap()
+ const old=tab;tab=j
+ panelHost.scrollTop=0;render()
+ if(!quiet.matches){
+  $('panel').getAnimations().forEach(a=>a.cancel())
+  const x=Math.sign(j-old)*10
+  $('panel').animate([{opacity:.52,transform:'translate('+x+'px,0px)'},{opacity:1,transform:'none'}],{duration:180,easing:'ease-out'})
+ }
+}
+function signed(n){return (n>0?'+':'')+n}
+function contest(r){
+ const list=standings(s,r),c=s.crowns?.[r],due=Math.min(90,7*(Math.floor(s.d/7)+1))
+ let h='<div class=competition><label>Regional cup · '+(s.d>=90?'Final':'Close '+due)+'</label><h2>'+names[r]+'</h2>'
+ h+='<p>'+(c?'Defending champion · '+c.winners.map(id=>esc(s.p[id].name)).join(' & ')+' ('+c.top+' pts)':'Open title · 36 points to qualify')+'</p>'
+ if(s.d<90){
+ h+='<p>Build or upgrade '+plans[focusIndustry(s.d,r)]+' for +6 points per close this round. Other development gives +2. Only the best bonus counts.</p>'
+ if(c)h+='<p>Challengers with two healthy industries get +2 per close against the defending champion.</p>'
+ for(let v of list){let p=s.p[v.id];h+=row(badge(p)+esc(p.name),v.points+' pts · +'+v.today+' today')}
+ h+='<details><summary>How to win $1,200</summary><p>Each close, your best building in each industry scores its tier plus two at 80% condition or better. Keep your new development at 80% or higher to retain the bonus. Buyers do not inherit it. Lead with at least 36 points by the weekly close. Ties split the prize. Total payout is capped at $2,400 per company per round. The last round ends on day 90.</p></details>'
+ }
+ return h+'</div>'
+}
+function cupList(){
+ let h='<h2>Regional cups</h2><p>Gold outlines on the country map mark last round’s winners.</p>'
+ for(let [i,g] of groups.entries()){
+ let c=s.crowns?.[i]
+ if(!c)continue
+ h+=row(btn(g.name,'goRegion('+i+')'),c.winners.map(id=>badge(s.p[id])+esc(s.p[id].name)).join(' & '))
+ }
+ return h
+}
+
+function brief(t,p){
+ let a=census(s)[t.r],ev=outlook(s.d,t.r),next=outlook(s.d+3,t.r),c=p.contract,f=s.shields?.[t.r]||0
+ let h='<label>'+seasonNames[seasonAt(s.d)]+' / '+a.stage+'</label><h1>'+a.name+'</h1><div class=paper><label>Today · '+(3-s.d%3)+' days left</label><h2>'+ev[0]+'</h2>'+ev[1]+'<p>Next · '+next[0]+'<br>'+next[1]+'</p></div>'
+ h+=community(t.r)+contest(t.r)
+ h+=row('Residents / capacity',a.pop+' / '+a.beds)+row('Migration tonight',signed(a.move))+row('Local jobs',a.jobs)+row('Traffic penalty',Math.min(25,a.traffic*3)+'%')+row('Largest operator',a.leader?badge(s.p[a.leader])+esc(s.p[a.leader].name):'Open')
+ h+='<p>'+(a.traffic?'Build a depot or fund transit to reduce congestion. ':a.pop>=a.beds?'Housing is full. Build homes to welcome new residents. ':a.move>0?'New households are moving in. Shops benefit from a larger market. ':'Build businesses to attract more workers. ')+(a.units[3]>a.pop/70?'Retail is saturated. More homes can restore demand.':'')+'</p>'
+ h+='<h2>Company contracts</h2>'
+ if(c){let m=mandates[c.n];h+=row(m[0]+' · '+names[c.r],progress(s,u,c)+' / '+(c.n===2?4:2))+'<p>'+m[1]+'. Hold at 80% condition or higher through close '+c.end+'. Earn '+cash(m[2])+' or pay $700.</p>'+btn('Visit contract region','focusLot('+c.i+')','wide')}
+ else if(s.d<=85){h+='<p>Choose one five-day commitment in '+a.name+'. Qualifying lots need 80% condition at the deadline. Miss it and pay $700.</p>'
+ mandates.forEach(([title,goal,amt],n)=>{h+=row('<b>'+title+'</b><br>'+goal,order('mandate','Sign +'+cash(amt),n,'go'))})}
+ let ids=book(s,u).ids,count=ids.filter(i=>plot(+i).r===t.r).length,rate=overhead(ids.length)
+ h+='<h2>Regional office</h2><p>'+count+' local holdings · '+cash(rate)+' per lot in daily administration before savings. An office cuts local fees by 55% and costs $60/day. Permanent, no resale value.</p>'
+ h+=p.offices?.includes(t.r)?row('Office active · net savings/day',cash((rate-Math.ceil(rate*.45))*count-60)):count>=6?order('office','Open · $18,500 · save '+cash((rate-Math.ceil(rate*.45))*count-60)+'/day'):'<p>Own six local lots to open an office.</p>'
+ h+='<h2>Storm protection</h2><p>'+cash(f)+' / $6,000 · Completing this shared project reduces negative event effects by 75% for everyone here.</p>'+(f<6000?order('shield','Fund protection · $1,000',0,'wide'):'')
+ if(p.offices?.includes(t.r))h+=order('closeOffice','Close office · no refund',0,'wide')
+ h+='<h2>Local supply</h2><p>Occupied tiers count toward supply in proportion to their condition. Depots relieve traffic. An oversupply of stores or resorts reduces their earnings.</p>'
+ for(let n=1;n<=5;n++)h+=row(plans[n],Number(a.units[n].toFixed(1)))
+ h+='<h2>Across the country</h2>'
+ for(let q of census(s).filter(q=>q.anchor!==null).sort((a,b)=>b.pop-a.pop))h+=row(q.name+' · '+q.pop+' people',btn(outlook(s.d,q.r)[0],'focusLot('+q.anchor+')'))
+ return h
+}
+function journal(p){
+ let series=p.history||[]
+ if(!series.length)return '<p>Daily profit history begins after the first settlement.</p>'
+ let max=Math.max(1,...series.map(v=>Math.abs(v.profit)))
+ return '<h2>Operating profit</h2><div class=chart>'+series.map(v=>'<div title="'+cash(v.profit)+'" style="height:'+Math.max(3,Math.round(Math.abs(v.profit)*64/max))+'px;background:'+(v.profit<0?'#c46045':'#338267')+'"></div>').join('')+'</div><p>Days '+series[0].day+'–'+series.at(-1).day+' · Total '+cash(series.reduce((a,v)=>a+v.profit,0))+'</p>'
+}
+function render(){
+ if(!s)return
+ if(route)route=route.filter(i=>trip?.tab===1?s.lots[i]?.o===u:s.lots[i]?.ask)
+ draw()
+ let p=s.p[u],b=p&&book(s,u),t=terrain[sel],l=s.lots[sel],v=l&&value(sel,l),st=l&&stats(s,sel,l)
+ $('season').textContent='Club · '+s.d+'/90 · '+seasonNames[seasonAt(s.d)]
+ $('summary').innerHTML=p?['Cash','Net / day','Estates'].map((a,i)=>'<div><small>'+a+'</small><b>'+[cash(p.cash),cash(b.net),b.ids.length][i]+'</b></div>').join(''):''
+ controls()
+ $('legend').innerHTML=layer?plans.slice(1).map((n,i)=>'<div><b style="background:'+ink[i+1]+';padding:1px 5px">'+n+'</b></div>').join(''):''
+ $('tabs').innerHTML=['Parcel','Empire','Market','League','Region','Guide'].map((a,j)=>btn(a,'show('+j+')',tab===j?'on':'')).join('')
+ let h=''
+ if(t&&p){let a=census(s)[t.r];$('news').textContent='◆ '+a.name+' · '+outlook(s.d,t.r)[0]+' · '+a.pop+' residents '+(a.move?'('+signed(a.move)+')':'')+'  ›'}
+ if(p){
+ const line=$('news').textContent
+ $('news').innerHTML='<span class=bulletin>'+esc(line)+'</span><span id=closeTime></span>'
+ }
+ if(!p)h=entry()
+ else if(tab===0&&t){
+ h='<label>'+names[t.r]+' / Lot '+sel+' / '+p.permits+' permits · '+(p.crews??4)+' crews'+'</label><h1>'+(l?plans[l.b]+(l.lv?' · Tier '+l.lv:''):'Open land')+'</h1>'
+ if(!l)h+=order('buy','Buy land · '+cash(t.price),0,'wide gold')+quoteLine(sel,0)
+ else if(l.o!==u&&l.ask){
+
+ h+=order('buy','Buy listing · '+cash(l.ask),0,'wide gold')+quoteLine(sel,0)
+ }
+ if(l?.o===u&&s.d<terms&&b.ids.length===1)h+=nextDoor(sel)
+ if(l?.b&&(st.festival||st.civic))h+=btn('Local effects · '+signed(st.civic+st.festival)+'% gross  ›','show(4)','cup')
+ if(p&&s.d<terms){let sc=standings(s,t.r).find(v=>v.id===u)
+ h+=btn('Regional cup · '+(sc?.points||0)+' pts · +'+(sc?.today||0)+' today  ›','show(4)','cup')}
+ if(!l&&!t.shore&&!t.road&&t.near.filter(j=>s.lots[j]?.b).length>=2)h+='<p>Temporary neighborhood green. Buying the lot clears the landscaping.</p>'
+ h+='<p>'+(t.shore?'Waterfront':t.road?'Highway frontage':'Inland')+' · Best for '+plans[t.z]+' (+30%) · '+plans[1+(Math.floor(s.d/7)+t.r)%5]+' in demand (+20%)</p>'
+ if(!l&&b.ids.length>=6)h+='<p>Management rate rises to '+cash(overhead(b.ids.length+1))+'/lot after purchase, before office savings.</p>'
+ if(!l)h+='<p>Vacant carrying cost $85/day. Leave enough cash to build.</p>'
+ else{
+ h+=row(l.o?badge(s.p[l.o])+esc(s.p[l.o].name):'Bank foreclosure',cash(v))+finances(st,l)
+ if(l.b)h+='<details><summary style="padding:10px 0;cursor:pointer">Why this earns '+cash(st.net)+'/day</summary>'+row('Council policy',signed(st.civic)+'%')+row('Culture calendar',signed(st.festival)+'%')+row('Regional market',signed(st.market)+'%')+row(outlook(s.d,t.r)[0],signed(st.weather)+'%')+row('Congestion','−'+st.congestion+'%')+row('All bonuses combined',signed(st.bonus)+'%')+'<p>Includes terrain, adjacency, weekly demand and transit. Condition applies after bonuses.</p></details>'
+ if(l.o!==u)h+=l.ask?'':'<p>Privately held</p>'
+ else{
+ if(l.ask)h+=order('list','Withdraw listing · '+cash(l.ask))
+ if(l.b&&l.lv<3&&!l.ask){
+
+ h+=order('build','Upgrade · '+cash(cost[l.b]),l.b)+quoteLine(sel,l.b)
+ }
+ h+=order('care',l.care?'Pause care · save $24/day':'Enable care · $24/day',0,'wide')
+ if(l.hp<100)h+=order('repair','Restore · '+cash((100-l.hp)*12))
+ h+=l.debt?order('repay','Repay mortgage · '+cash(l.debt)):order('loan','Mortgage · receive '+cash(Math.floor(v/2))+' at 2.5% daily',0,'wide')
+ if(!l.ask)h+='<div class=row><input aria-label="Asking price" id=ask type=number value='+v+'>'+order('list','List for sale',"+$('ask').value",'go')+'</div>'
+ h+=order('sell','Sell to bank · '+cash(Math.floor(v*.6)-l.debt),0,'wide')
+ }}
+ if(!l||(!l.b&&l.o===u&&!l.ask)){
+ h+='<h2>Development</h2><p>Each option uses one crew. Daily changes include administration and effects on other holdings. Cash left includes land and construction.</p>'
+ for(let n=1;n<=5;n++)h+=row('<b>'+plans[n]+'</b>'+quoteLine(sel,n),l?order('build',cash(cost[n]),n,'go'):cash(cost[n]))}
+ let f=s.fund[t.r]||0;h+='<h2>Regional transit</h2><p>'+cash(f)+' of $12,000 funded. All developers here earn 15% extra gross income at completion.</p>'+(f<12000?order('fund','Contribute $1,000',0,'wide'):'')
+ }else if(tab===1||tab===2){
+ let ids=tab===1?b.ids:Object.keys(s.lots).filter(i=>s.lots[i].ask).sort((a,b)=>Number(s.lots[a].o===u)-Number(s.lots[b].o===u)||s.lots[a].ask-s.lots[b].ask)
+ h=tab===1?'<h1>Your empire</h1>'+forecastCard()+row('Net worth',cash(b.worth))+row('Mortgage debt',cash(b.debt))+row('Administration / day',cash(b.admin))+row('Last settlement',cash(p.last||0)):'<h1>Market</h1><p>Select a listing to visit the property. Your listings appear last.</p>'
+ if(tab===1){
+ h+='<p>Each property above six adds $12 to the daily rate on every lot, capped at $390 per lot. Regional offices reduce this cost.</p>'
+ h+=row('Construction crews', (p.crews??4)+' of 6')+row('Regional titles',p.titles||0)+row('Last cup payment',cash(p.award||0))
+ h+=journal(p)
+ let alerts=b.ids.filter(i=>s.lots[i].hp<80||stats(s,i,s.lots[i]).net<0)
+ if(alerts.length)h+=row('Needs attention · '+alerts.length+' lots',btn('Inspect weakest','focusLot('+alerts.sort((i,j)=>stats(s,i,s.lots[i]).net-stats(s,j,s.lots[j]).net)[0]+')'))
+ if(p.lastContract)h+='<div class=paper>'+esc(p.lastContract)+'</div>'
+
+ if(p.contract)h+=btn(mandates[p.contract.n][0]+' · '+(p.contract.end-s.d)+' days left','goRegion('+p.contract.r+')','wide')
+ h+='<h2>Properties</h2>'
+ ids.sort((a,b)=>stats(s,a,s.lots[a]).net-stats(s,b,s.lots[b]).net)
+ }
+ if(!ids.length&&tab===1&&!p.recovered&&p.cash<4200&&!p.contract)h+=order('recover','One-time restart · reset cash to $4,200 and close offices')
+ if(!ids.length)h+='<p>No properties here yet.</p>'
+ for(let i of ids)h+=holding(i,tab===1)
+ }else if(tab===3){
+ h='<h1>League standings</h1><p>Ranked by net worth. Ties go to more holdings, then more regional titles, then earlier entry.</p>'
+ rank(s).forEach((a,i)=>h+=row(badge(a)+(i+1)+'. '+esc(a.name)+' · '+a.ids.length+' lots',btn(cash(a.worth),'jumpCompany('+a.index+')')))
+ h+='<h2>Club activity</h2>'+s.log.slice(0,6).map(m=>row(esc(m),'')).join('')
+ h+=cupList()
+ if(s.log.length>6)h+='<h2>Registry</h2>'+s.log.slice(6).map(m=>row(esc(m),'')).join('')
+ }else if(tab===4)h=brief(t,p)
+ else h='<h1>Field guide</h1><p>Tap the lighting button to move through day, dusk, night and dawn without spending a turn. Scenery hides ownership markings. The map changes with each season. Cranes mark work completed this game day.</p><p>In Region, vote on next week’s policy or visit a touring show. One healthy shop or resort hosts the first three days of each game week. Highest tier hosts, with the lowest lot number breaking ties. The effects apply across the region. Local operators can change their votes until the weekly close.</p><p>Construction and upgrades use one crew each. Start with four, recover two daily, and keep up to six. Each purchase uses one permit. Start with six and earn four per day, capped at twelve. Buy a neighboring lot, then build. Check daily profit before committing. Country zooms out. Best use colors each lot by its preferred development. Use + and − to zoom.</p><p>Adjacent owned businesses at 60% condition or better add 4% gross each. Vacant and foreclosed properties provide no neighbor benefits. Shops gain 18% per neighboring housing lot (up to three). Homes gain 12% near shops, even a rival’s. Demand rotates weekly. Upgrades multiply base income and operating costs up to tier 3.</p><p>Care restores condition at settlement. Without care condition falls 5 points daily to 20%, reducing revenue. Mortgage interest is charged daily. Negative cash triggers one automatic mortgage per day if available. Three consecutive negative closes force a sale of your weakest earner at 70% appraisal. The bank lists it for seven days.</p><p>List at 60–200% appraisal. Debt clears from proceeds. Immediate bank sales pay 60% and remove buildings. Net worth includes cash plus land and 80% of construction costs less debt. Highest worth after 90 days wins.</p><p>Each close happens 24 hours after the last one. Finances and votes are visible to other players in your club.</p>'
+ if(tab===5)h+=btn('Replay opening','openFilm(true)','wide')
+ if(s.d>=terms){
+ let winner=rank(s)[0]
+ h='<div class=paper><label>Season champion</label><h2>'+esc(winner.name)+'</h2>'+cash(winner.worth)+' · '+winner.ids.length+' holdings</div>'+h
+ }
+ $('panel').innerHTML=trail()+(s.d>=terms?'<p>Season complete · View League for results.</p>':p?.late?'<p class=down>Negative close '+p.late+'/3 · Raise cash before foreclosure.</p>':'')+h
+ releaseUI();polish()
+}
+function send(k,n,confirmed=false){
+ if(busy){msg('Syncing the registry. Please try again in a moment.');return}
+ if(!navigator.onLine){msg('Offline. Reconnect to place an order.');return}
+ if(wanted>rev){queueRead();msg('Market update arriving. Check the new price before ordering.');return}
+ if(needsRefresh){msg('Refreshing the world. Review the order again.');sync();return}
+ if(!confirmed&&review(k,n))return
+ sync({k,n,i:sel,price:s.lots[sel]?.ask||terrain[sel]?.price})
+}
+let serverEpoch=0,receivedAt=0
+function marketTime(){return serverEpoch?serverEpoch+performance.now()-receivedAt:Date.now()}
+let live=false,wanted=0,catchUp=false,pulse,lastRead=0,retryAt=0
+function queueRead(force=false){
+ catchUp ||= force
+ clearTimeout(pulse)
+ pulse=setTimeout(()=>{
+  if(document.hidden||busy||!navigator.onLine||(!catchUp&&wanted<=rev))return
+  catchUp=false
+  sync()
+ },100)
+}
+let timeout,pendingOrder,retried=false,lastRequest,needsRefresh=false
+function sync(order,repeat=false){
+ if(busy)return
+ if(!repeat){retried=false;lastRequest=order?crypto.randomUUID():null}
+ pendingOrder=order;busy=true;document.body.classList.toggle('saving',!!order)
+ parent.postMessage({type:'landfall',id:++seq,order,rev,requestId:lastRequest},window.origin)
+ timeout=setTimeout(()=>{
+  busy=false;document.body.classList.remove('saving')
+  if(!retried){retried=true;sync(order,true);return}
+  needsRefresh=true;retryAt=performance.now()+5000
+  msg('No response. Refresh before your next order.')
+  if(!s)$('panel').innerHTML=btn('Retry connection','sync()','wide')
+ },21000)
+}
+if(parent!==window){
+ openFilm()
+ addEventListener('message',e=>{
+ if(e.origin!==window.origin||e.source!==parent)return
+ if(e.data?.type==='landfall-live'){
+  live=e.data.connected
+  if(Number.isSafeInteger(e.data.rev)){
+   wanted=Math.max(wanted,e.data.rev)
+   if(wanted>rev)queueRead()
+  }else if(live&&s)queueRead(true)
+  return
+ }
+ if(e.data?.type!=='landfall-result'||e.data.id!==seq||!busy)return
+ clearTimeout(timeout);busy=false;document.body.classList.remove('saving')
+ let r=e.data.result
+ if(r.blocked){
+   endFilm(true)
+   wanted=0;rev=0;catchUp=false;s=null;sel=undefined;stopCamera();$('summary').replaceChildren();$('tabs').replaceChildren()
+   $('owners').replaceChildren();$('controls').replaceChildren();$('news').textContent='Club access required'
+   $('verify').close();$('picker').close();draw()
+   $('panel').innerHTML=esc(r.error)+btn('Check access','sync()','wide')
+   return
+ }
+ if(r.error)msg(r.error)
+ if(!r.state){
+  if(!s)endFilm(true)
+  if(r.unavailable||r.error?.includes('Refresh')||!s){
+   needsRefresh=true
+   retryAt=performance.now()+5000
+  }
+  if(!s)$('panel').innerHTML=esc(r.error)+btn('Retry','sync()','wide')
+  if(catchUp||(!retryAt&&wanted>rev))queueRead()
+  return
+ }
+ lastRead=performance.now()
+ retryAt=0
+ if(Number.isFinite(r.serverNow)){
+  serverEpoch=r.serverNow;receivedAt=lastRead
+  if($('closeTime'))$('closeTime').textContent=clockText()
+ }
+ if(wanted>r.rev||catchUp)queueRead()
+ needsRefresh=false
+ let first=!s?.p[r.u]
+ if(s&&rev===r.rev&&!r.error&&s.d===r.state.d)return
+ const passive=s&&!pendingOrder&&!r.error
+ const edit=passive&&$('ask'),draft=edit&&edit.value,focused=edit&&edit===document.activeElement
+ const scroll=panelHost.scrollTop,prior=s?.log[0]
+ if($('verify').open&&r.rev!==rev){$('verify').close();msg('Market changed. Review the order again.')}
+ s=r.state;rev=r.rev;u=r.u
+ if(first&&s.p[u])arrive(pendingOrder?.k==='join')
+ else{if(!s.p[u]&&first&&sel===undefined){mode='Regions';atlasView=true;paint()}render()}
+ if(passive){
+  if(edit&&$('ask')){$('ask').value=draft;if(focused)$('ask').focus({preventScroll:true})}
+  panelHost.scrollTop=scroll
+  if(prior!==s.log[0]&&s.log[0]&&!focused)msg(s.log[0])
+ }
+ if(!r.error&&pendingOrder){
+  if(r.replay)msg('Order already recorded. Showing current holdings.')
+  else feedback(pendingOrder)
+ }
+ })
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)queueRead(true)})
+ addEventListener('online',()=>queueRead(true))
+ sync()
+ setInterval(()=>{
+  if(document.hidden||busy||!navigator.onLine)return
+  const now=performance.now(),due=s&&s.d<terms&&marketTime()>=s.start+(s.d+1)*day
+  if(retryAt){if(now>=retryAt)queueRead(true);return}
+  if(now-lastRead>=(live?20000:5000)||(due&&now-lastRead>=5000))queueRead(true)
+ },1000)
+}else{
+ $('panel').textContent='Open Landfall from DH Games.'
+}
+paint()
+const fx=$('motion'),pen=fx.getContext('2d')
+function animate(){
+ if(!s||document.hidden||flight||glide||gesture||quiet.matches)return
+ let w=cv.clientWidth,h=cv.clientHeight,time=performance.now()/1000
+ let ratio=Math.min(devicePixelRatio,2)
+ if(fx.width!==Math.round(w*ratio)||fx.height!==Math.round(h*ratio)){fx.width=Math.round(w*ratio);fx.height=Math.round(h*ratio)}
+ pen.setTransform(ratio,0,0,ratio,0,0)
+ pen.clearRect(0,0,w,h)
+ animateStreets(w,h,time)
+}
+let lastMotion=0
+function ambient(now){
+ if(now-lastMotion>32){animate();lastMotion=now}
+ requestAnimationFrame(ambient)
+}
+requestAnimationFrame(ambient)
+quiet.addEventListener('change',()=>{
+ if(quiet.matches){
+  endFilm(true)
+  document.getAnimations().forEach(a=>a.cancel())
+ }
+ draw()
+})
+
+</script></html>
