@@ -22,6 +22,7 @@ with club_server() as url:
             p.goto(url+'/'+path)
             p.frame_locator('iframe').locator('#opening').wait_for()
             f=p.frames[1]
+            assert f.locator('#opening .vista .skyline').count()==1
             if path=='two':
                 f.locator('#skipIntro').click()
                 assert not f.locator('#opening').is_visible()
@@ -29,6 +30,23 @@ with club_server() as url:
             f.locator('#opening').wait_for(state='hidden')
             join=f.locator('button[onclick*="join"]')
             join.wait_for()
+            assert f.locator('.starter b').all_inner_texts()==['1 orchard','$18,000','4 crews']
+            warning=f.locator('.arrival .terms')
+            assert ('whole club' if path=='one' else 'in progress') in warning.inner_text()
+            assert warning.bounding_box()['y'] < join.bounding_box()['y']
+            if path=='one':
+                for width,height in [(320,568),(568,320),(390,844)]:
+                    p.set_viewport_size(dict(width=width,height=height))
+                    # The warning and the full action must be visible without a scroll.
+                    p.wait_for_function('''() => {
+                        const frame=document.querySelector('iframe')
+                        const doc=frame.contentDocument
+                        const start=doc.querySelector('.arrival .gold').getBoundingClientRect()
+                        const warning=doc.querySelector('.terms').getBoundingClientRect()
+                        return frame.clientWidth===innerWidth && start.bottom<=frame.clientHeight
+                            && warning.top>=0 && warning.bottom<=start.top && start.height>=44
+                            && doc.documentElement.scrollWidth<=frame.clientWidth
+                    }''')
             assert f.evaluate('atlasView && !trip && !s.p[u]')
             join.click()
             f.wait_for_function('s.p[u] && flight>0')
@@ -46,6 +64,9 @@ with club_server() as url:
             f=enter(page,url)
             assert f.evaluate('!film.open && !flight && s.lots[sel].o===u && sel!==s.p[u].home')
             f.get_by_text('Guide',exact=True).click()
+            f.locator('.manual summary').filter(has_text='Crews and permits').click()
+            f.evaluate('render()')  # A club revision redraws the panel.
+            assert f.get_by_text('Each purchase uses one permit.',exact=False).is_visible()
             f.get_by_text('Replay opening',exact=True).click()
             f.locator('#opening').wait_for()
             page.keyboard.press('Escape')

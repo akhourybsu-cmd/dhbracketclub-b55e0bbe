@@ -5,6 +5,7 @@ import { useClub } from '@/contexts/ClubContext';
 import { useClubAssets } from '@/hooks/useClubAssets';
 import { supabase } from '@/integrations/supabase/client';
 import { QUERY_TIMEOUT_MS, withTimeout } from '@/lib/asyncGuards';
+import skyline from '../../public/landfall/cover.svg?raw';
 
 type Identity = { club: string; member: string };
 type Admission = 'loading' | 'allowed' | 'denied' | 'error';
@@ -113,7 +114,7 @@ function LandfallFrame({
       <small
         ref={badge}
         role="status"
-        className="absolute right-[max(.75rem,env(safe-area-inset-right))] top-[calc(env(safe-area-inset-top)+13px)] whitespace-nowrap font-bold text-white"
+        className="absolute right-[max(.75rem,env(safe-area-inset-right))] top-[calc(env(safe-area-inset-top)+10px)] inline-flex items-center gap-1.5 rounded-full bg-white/5 px-2.5 py-1 text-xs font-semibold text-white before:h-1.5 before:w-1.5 before:rounded-full before:bg-current"
       >
         Connecting…
       </small>
@@ -150,7 +151,8 @@ function LandfallSession({ club, member }: Identity) {
         'Landfall client',
       );
       if (active) {
-        setSource(game.default);
+        // Animate the same layered artwork displayed on the DH Games shelf.
+        setSource(game.default.replace('<!--landfall-skyline-->', () => skyline));
         setAccess('allowed');
       }
     }
@@ -163,17 +165,18 @@ function LandfallSession({ club, member }: Identity) {
   }, [club, member, attempt]);
   return (
     <main className="relative flex h-[100dvh] flex-col bg-[#102e40] text-white">
-      <header className="flex shrink-0 items-center pl-[max(.75rem,env(safe-area-inset-left))] pt-[env(safe-area-inset-top)] text-sm">
-        <Link className="inline-flex min-h-11 items-center" to="/dh-games">
+      <header className="flex shrink-0 items-center bg-[#0a2332] pl-[max(.75rem,env(safe-area-inset-left))] pt-[env(safe-area-inset-top)] text-sm">
+        <Link className="inline-flex min-h-11 items-center font-semibold text-[#fff1cc] hover:text-white" to="/dh-games">
           ← DH Games
         </Link>
       </header>
       {access === 'denied' ? (
         <Navigate to="/dh-games" replace />
       ) : access === 'loading' ? (
-        <p className="m-auto" role="status">
+        <div className="m-auto grid justify-items-center gap-3" role="status">
+          <img className="size-16 motion-safe:animate-pulse" src="/landfall/crest.svg" alt="" />
           Opening Landfall…
-        </p>
+        </div>
       ) : access === 'error' ? (
         <div className="m-auto p-4 text-center" role="alert">
           Couldn’t open Landfall.

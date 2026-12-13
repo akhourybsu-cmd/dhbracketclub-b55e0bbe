@@ -1,5 +1,6 @@
 // Local-only test fixture. No DH or Supabase credentials or network calls.
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 import { act, fresh, day, plot, settle } from '../../supabase/functions/landfall/engine.mjs';
@@ -20,7 +21,7 @@ const result = await esbuild.build({
     resolveDir: repo,
   },
   absWorkingDir: repo,
-  loader: { '.html': 'text' },
+  loader: { '.html': 'text', '.svg': 'text' },
   bundle: true,
   write: false,
   jsx: 'automatic',
@@ -29,7 +30,10 @@ const result = await esbuild.build({
     {
       name: 'fixtures',
       setup(build) {
-        // Vite's ?raw asset import keeps standalone practice out of public/.
+        // Match the two raw imports used by the Vite page.
+        build.onResolve({ filter: /landfall\/cover\.svg\?raw$/ }, () => ({
+          path: fileURLToPath(new URL('../../public/landfall/cover.svg', import.meta.url)),
+        }));
         build.onResolve({ filter: /landfall\/index\.html\?raw$/ }, () => ({
           path: fileURLToPath(new URL('../../src/games/landfall/index.html', import.meta.url)),
         }));
@@ -105,6 +109,9 @@ const server = createServer(async (request, response) => {
       response.write(': ready\n\n');
       clients.add(response);
       response.on('close', () => clients.delete(response));
+    } else if (path === '/landfall/cover.svg' || path === '/landfall/crest.svg') {
+      response.setHeader('Content-Type', 'image/svg+xml');
+      response.end(readFileSync(repo + 'public' + path));
     } else if (path === '/one' || path === '/two') {
       response.setHeader('Content-Type', 'text/html');
       response.end(

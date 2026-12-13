@@ -47,6 +47,19 @@ with club_server() as url, sync_playwright() as pw:
         p.wait_for_function('!flight')
         assert p.evaluate('markerRects.every(m=>labels.every(l=>Math.abs(m.x-l.x)>=l.len/2+12||Math.abs(m.y-l.y)>=19))')
         assert p.evaluate("document.body.scrollWidth===innerWidth")
+        if w==390:
+            for width,height in [(320,568),(568,320),(390,844)]:
+                page.set_viewport_size(dict(width=width,height=height))
+                p.wait_for_function("""width => {
+                    const {left,top}=cv.getBoundingClientRect()
+                    return innerWidth===width && cv.width===cv.clientWidth && cv.height===cv.clientHeight
+                        && labels.length===24 && labels.every(({x,y}) =>
+                            document.elementFromPoint(left+x,top+y)===cv)
+                }""",arg=width)
+            # The first region must remain selectable after rotating the phone.
+            x,y=p.evaluate('[labels[0].x,labels[0].y]')
+            p.locator('#atlas canvas').first.click(position={'x':x,'y':y})
+            p.wait_for_function("!flight && terrain[sel].r===0 && tab===4")
         assert not errors,errors
         print(w,'atlas, 10 companies and resale passed')
         page.close()

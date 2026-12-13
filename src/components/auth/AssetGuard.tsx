@@ -1,4 +1,4 @@
-import { Navigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { useClubAssets } from "@/hooks/useClubAssets";
 import { useClub } from "@/contexts/ClubContext";
 
@@ -19,12 +19,28 @@ export function AssetGuard({
   children: React.ReactNode;
   fallback?: React.ReactNode;
 }) {
-  const { isInstalled, loading } = useClubAssets();
+  const { isInstalled, loading, installedAssetsFailed, refresh } = useClubAssets();
   const { isAppAdmin } = useClub();
 
   // Wait for asset list to load before deciding — avoids flicker-redirects
-  if (loading) return fallback ?? null;
+  if (loading) return fallback ?? (slug === "landfall" ? (
+    <main role="status" className="grid h-[100dvh] place-items-center bg-[#102e40] text-white">
+      Opening Landfall…
+    </main>
+  ) : null);
   if (isAppAdmin) return <>{children}</>;
+  // Keep the protected game unmounted until the club lookup succeeds.
+  if (slug === "landfall" && installedAssetsFailed) {
+    return (
+      <main className="grid h-[100dvh] place-content-center gap-3 bg-[#102e40] text-center text-white">
+        <p role="alert">Couldn’t load your club’s games.</p>
+        <button type="button" className="min-h-11 font-bold text-[#ffda88]" onClick={refresh}>
+          Retry loading club games
+        </button>
+        <Link className="inline-flex min-h-11 items-center justify-center" to="/dh-games">← DH Games</Link>
+      </main>
+    );
+  }
   if (!isInstalled(slug)) return <Navigate to="/dashboard" replace />;
 
   return <>{children}</>;

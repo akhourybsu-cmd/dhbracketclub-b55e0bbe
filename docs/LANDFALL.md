@@ -1,8 +1,8 @@
 # Landfall 8 in DH Games
 
-## Release hold
+## Availability
 
-Keep the catalog row inactive and leave it uninstalled in every club until the owner approves launch. Registration creates no world, grants no club access and starts no clock. There is no independent local game or public testing route. The server controls access to club data.
+Landfall is active in the catalog and enabled for Dry Horse as of 2026-12-13. Other clubs opt in through the asset library. Enabling the title or opening the map leaves the season clock stopped until a member starts a company. There is no independent local game or public testing route. The server controls access to club data.
 
 ## How it works
 
@@ -13,7 +13,9 @@ Keep the catalog row inactive and leave it uninstalled in every club until the o
 - The Edge Function verifies the bearer token with Supabase Auth, checks membership in the active club and derives the company name from the profile. It runs the supplied engine on server time and submits only authoritative changes. The service RPC checks membership and installation again, serializes competing updates by club and writes the revision and request receipt together. A repeated order ID can replay the same action without a second charge.
 - Subscribers receive the club ID and revision only. Clients fetch the new state through the function and invalidate stale quotes. Polling reconciles roughly every 20 seconds while connected or every five seconds without the subscription. Returning to a visible tab triggers a refresh. The countdown uses the last server timestamp plus elapsed time. Only the server can settle a close. An expired quote must be reviewed again.
 
-## Install without launching
+## Setup for new environments
+
+The managed Lovable deployment records these migrations as `drizzle/migrations/0006_landfall.sql`, `0007_landfall_access.sql` and `0008_landfall_live.sql`. Apply one set only. The activation for Dry Horse changed catalog and installation settings and required no additional schema changes.
 
 1. Verify the target and its backup, existing Vacancy catalog row, active club helpers, private-account restrictions and `supabase_realtime` publication. Review the target migration ledger. Stop on mismatched versions or unrelated pending changes.
 2. Apply the following three files from `supabase/migrations/` in order through the project's migration workflow. Skip recorded versions. On Lovable Cloud use the managed migration process and check its migration history before applying any equivalent SQL a second time.
@@ -38,7 +40,8 @@ Keep the catalog row inactive and leave it uninstalled in every club until the o
    ```
 
 5. Check the inactive title is absent from discovery and the route rejects access. Reserve hosted gameplay checks for a separate authorized staging environment. Use two signed-in members to race for a parcel, compare both balances, trade a building, switch accounts and verify Realtime delivers changes before periodic reconciliation. Never use a production join for a smoke test.
-6. If a rollout fails, keep the title disabled and restore the matching function and web build. Preserve worlds and receipts.
+6. For an approved launch, activate the catalog entry and enable the installation and member visibility for the selected club. Confirm the club settings and world count before announcing availability. Leave unrelated club installations unchanged.
+7. If a rollout fails, disable access and restore the matching function and web build. Preserve worlds and receipts.
 
 ## Regression checks
 
