@@ -7415,6 +7415,90 @@ export type Database = {
           },
         ]
       }
+      landfall_receipts: {
+        Row: {
+          action: NonNullable<Json>
+          club_id: string
+          created_at: string
+          member_id: string
+          request_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: NonNullable<Json>
+          club_id: string
+          created_at?: string
+          member_id: string
+          request_id: string
+        }
+        Update: {
+          action?: NonNullable<Json>
+          club_id?: string
+          created_at?: string
+          member_id?: string
+          request_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "landfall_receipts_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "landfall_worlds"
+            referencedColumns: ["club_id"]
+          },
+        ]
+      }
+      landfall_signals: {
+        Row: {
+          club_id: string
+          rev: number
+        }
+        ComputedFields: never
+        Insert: {
+          club_id: string
+          rev: number
+        }
+        Update: {
+          club_id?: string
+          rev?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "landfall_signals_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: true
+            referencedRelation: "landfall_worlds"
+            referencedColumns: ["club_id"]
+          },
+        ]
+      }
+      landfall_worlds: {
+        Row: {
+          club_id: string
+          rev: number
+          state: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          club_id: string
+          rev?: number
+          state: NonNullable<Json>
+        }
+        Update: {
+          club_id?: string
+          rev?: number
+          state?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "landfall_worlds_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: true
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lockbox_attempts: {
         Row: {
           attacker_id: string
@@ -18253,6 +18337,18 @@ export type Database = {
       }
       journey_world_content: {
         Args: { _campaign_id: string; _version: number }
+        Returns: Json
+      }
+      landfall_access_v1: { Args: { p_club: string }; Returns: boolean }
+      landfall_sync_v1: {
+        Args: {
+          p_club: string
+          p_expected?: number
+          p_member: string
+          p_next?: Json
+          p_order: Json
+          p_request: string
+        }
         Returns: Json
       }
       log_admin_action: {
