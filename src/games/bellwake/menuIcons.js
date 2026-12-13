@@ -1,6 +1,8 @@
 // Sixteen-pixel woodcut stamps for the keeper's field ledger. The three inks
 // inherit the night, brass and paper palette of the button or HUD around them.
 const stamps = {
+  chest: ['M2 4h1V3h10v1h1v1h1v9H1V5h1z', 'M2 7h12v1H9v2H7V8H2z M4 4h7v1H4z M3 9h1v4H3z M12 9h1v4h-1z'],
+  dawn: ['M1 11h14v1H1z M4 10V7h1V6h1V5h4v1h1v1h1v3z M7 1h2v3H7z M2 3h2v2H2z M12 3h2v2h-2z M1 8h2v1H1z M13 8h2v1h-2z M4 13h8v1H4z','M5 9V7h1V6h2v1H7v1H6v1z'],
   bell: ['M3 11h1V7h1V5h2V3h2v2h2v2h1v4h1v2H3z M6 14h4v1H6z', 'M6 7h1v4H6z M7 5h2v1H7z'],
   lantern: ['M5 1h6v1H5z M4 2h1v2h6V2h1v2h1v2H3V4h1z M4 7h8v6h1v2H3v-2h1z', 'M6 7h4v5H6z M6 14h4v1H6z'],
   compass: ['M5 1h6v1h2v2h1v2h1v4h-1v2h-2v2h-2v1H6v-1H4v-2H2v-2H1V6h1V4h2V2h1z', 'M11 4 9 10l-5 3 3-7z'],

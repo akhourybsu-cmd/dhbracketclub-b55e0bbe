@@ -75,8 +75,8 @@ describe('Bellwake pacing', () => {
     expect(upgradeDetail(s, 'wick')).toMatchObject({ rank: 1, max: 4, link: 'Pair with Split Lens' });
     Object.assign(s.gear, { wick: 3, lens: 1, cord: 1, chime: 4 });
     expect(loadout(s)).toBe('2/3 weapons · 2/2 charms');
-    expect(upgradeDetail(s, 'stone').link).toBe('No free charm slot');
-    expect(upgradeDetail(s, 'wick').link).toBe('Ready for a reliquary');
+    expect(upgradeDetail(s, 'stone').link).toBe('Charms full · No evolution');
+    expect(upgradeDetail(s, 'wick').link).toBe('Open a chest to evolve');
     expect(readyToEvolve(s, 'wick')).toBe(false);
     s.gear.wick = 4;
     s.p.hp = 3;

@@ -122,17 +122,18 @@ export function drawBellposts(g, posts, s, view, reduced) {
 // Project from the keeper, not the center of a camera stopped at a map boundary.
 // The HUD and the caption leave a smaller usable rectangle than the canvas.
 function project(kind, point, keeper, view) {
-  const left = 10, right = view.w - 11, top = 25, bottom = view.h - 23;
+  // Nine pixels around each center include the arrow's dark outline.
+  const left = 10, right = view.w - 11, top = (view.top ?? 16) + 9, bottom = view.h - (view.bottom ?? 14) - 10;
   const tx = point.x - view.x, ty = point.y - view.y;
   if (tx >= left && tx <= right && ty >= top && ty <= bottom) return null;
   const ox = keeper.x - view.x, oy = keeper.y - view.y;
   const dx = tx - ox, dy = ty - oy;
-  // Clip to the real screen first. Along the top wall both the keeper and
-  // a distant pickup can lie under the HUD, outside the marker rectangle.
+  // Intersect the bearing with the usable edge instead of projecting onto
+  // the full LCD and sliding back along it, which skews diagonal cues.
   const scale = Math.min(
     1,
-    dx === 0 ? Infinity : ((dx > 0 ? view.w : 0) - ox) / dx,
-    dy === 0 ? Infinity : ((dy > 0 ? view.h : 0) - oy) / dy,
+    dx === 0 ? Infinity : ((dx > 0 ? right : left) - ox) / dx,
+    dy === 0 ? Infinity : ((dy > 0 ? bottom : top) - oy) / dy,
   );
   const step = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * Math.PI / 4;
   return {
@@ -147,14 +148,24 @@ function distance2(p, item) {
   return (item.x - p.x) ** 2 + (item.y - p.y) ** 2;
 }
 
+export function nearestBell(posts, s, leadSeconds = 5) {
+  let post = null;
+  for (let i = 0; i < posts.length; i++) {
+    if (s.postUsed[i] || s.tick < (posts[i].at - leadSeconds) * 60) continue;
+    if (!post || distance2(s.p, posts[i]) < distance2(s.p, post)) post = posts[i];
+  }
+  return post;
+}
+
 function glassTarget(s, view) {
   let best = null, cost = Infinity, visible = 0;
+  const top = (view.top ?? 16) + 4, bottom = view.h - (view.bottom ?? 14) - 4;
   for (const gem of s.gems) {
     // A magnetized shard is already on its way. Don't send the keeper elsewhere.
     if (gem.magnet) return null;
     const d = distance2(s.p, gem);
     const x = gem.x - view.x, y = gem.y - view.y;
-    if (x >= 4 && x < view.w - 4 && y >= 18 && y < view.h - 6) {
+    if (x >= 4 && x < view.w - 4 && y >= top && y < bottom) {
       visible += gem.n;
       if (d < 48 ** 2 || visible >= 3) return null;
       continue;
@@ -174,7 +185,7 @@ export function bellBearings(posts, s, view, lastGlassTick = 0) {
   function add(kind, target) {
     if (!target) return;
     const marker = project(kind, target, s.p, view);
-    if (!marker || markers.some(m => Math.abs(m.x - marker.x) < 18 && Math.abs(m.y - marker.y) < 18)) return;
+    if (!marker || markers.some(m => Math.abs(m.x - marker.x) < 19 && Math.abs(m.y - marker.y) < 19)) return;
     markers.push(marker);
   }
   // One pickup goal and one bell at most. If bearings coincide, show the rarer reward.
@@ -183,14 +194,26 @@ export function bellBearings(posts, s, view, lastGlassTick = 0) {
     if (!relic || distance2(s.p, item) < distance2(s.p, relic)) relic = item;
   }
   add('relic', relic);
-  let post = null;
-  for (let i = 0; i < posts.length; i++) {
-    if (s.postUsed[i] || s.tick < (posts[i].at - 5) * 60) continue;
-    if (!post || distance2(s.p, posts[i]) < distance2(s.p, post)) post = posts[i];
-  }
-  add('bell', post);
+  add('bell', nearestBell(posts, s));
   if (!relic && s.tick - lastGlassTick >= 6 * 60) add('glass', glassTarget(s, view));
   return markers;
+}
+
+// A broad, outlined chevron stays distinct from the gold bell and sea glass.
+// Diagonal tips have horizontal and vertical arms to avoid fuzzy rotations.
+function chevron(g, x, y, ax, ay, accent) {
+  const diagonal = ax !== 0 && ay !== 0;
+  const radius = diagonal ? 7 : 8;
+  const tx = x + radius * ax, ty = y + radius * ay;
+  for (const outline of [true, false]) {
+    const pad = outline ? 1 : 0;
+    for (let i = -3; i <= 3; i++) {
+      const inward = Math.abs(i);
+      const dx = diagonal ? ax * Math.max(i, 0) : ax * inward + ay * i;
+      const dy = diagonal ? ay * Math.max(-i, 0) : ay * inward - ax * i;
+      block(g, tx - dx - pad, ty - dy - pad, 1 + 2 * pad, 1 + 2 * pad, outline ? INK : inward < 2 ? LIGHT : accent);
+    }
+  }
 }
 
 // Static, whole-pixel silhouettes keep direction legible even with motion reduced.
@@ -219,13 +242,6 @@ export function drawBellBearing(g, posts, s, view, lastGlassTick = 0) {
       block(g, x-3, y+2, 7, 1, LIGHT);
       block(g, x, y+3, 1, 1, GOLD);
     }
-    for (let i = 0; i < 3; i++) {
-      const px = x + ax * (6+i), py = y + ay * (6+i);
-      block(g, px, py, 1, 1, i === 2 ? LIGHT : accent);
-      if (i < 2) {
-        block(g, px-ay, py+ax, 1, 1, accent);
-        block(g, px+ay, py-ax, 1, 1, accent);
-      }
-    }
+    chevron(g, x, y, ax, ay, accent);
   }
 }

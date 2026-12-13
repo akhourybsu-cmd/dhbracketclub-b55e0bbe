@@ -3,11 +3,11 @@ import { BellwakeEngine as E } from '../../../supabase/functions/_shared/arcade/
 // Sparks are a local collection, never part of a ranked score or replay.
 // Each light changes one aspect of a new Practice watch. They don't stack.
 export const lights = [
-  { id: 'plain', at: 0, name: 'Keeper’s light', effect: 'The original lantern. No bonus.', icon: 'lantern' },
-  { id: 'harbor', at: 5, name: 'Harbor light', effect: 'Start with a shield against one hit.', icon: 'halo' },
-  { id: 'tide', at: 22, name: 'Tide light', effect: 'Double pickup reach for 6s after each level.', icon: 'glass' },
-  { id: 'chapel', at: 60, name: 'Chapel light', effect: 'Recover a heart at each bell you ring.', icon: 'bell' },
-  { id: 'dawn', at: 135, name: 'Dawn light', effect: 'Your first evolution grants two extra hearts.', icon: 'heart' },
+  { id: 'plain', at: 0, name: 'Keeper’s light', effect: 'No bonus.', icon: 'lantern' },
+  { id: 'harbor', at: 5, name: 'Harbor light', effect: 'Start with a one-hit shield.', icon: 'halo' },
+  { id: 'tide', at: 22, name: 'Tide light', effect: 'Double glass reach for 6s on level-up.', icon: 'glass' },
+  { id: 'chapel', at: 60, name: 'Chapel light', effect: 'Heal 1 heart per bell.', icon: 'bell' },
+  { id: 'dawn', at: 135, name: 'Dawn light', effect: 'First evolution grants 2 extra hearts.', icon: 'heart' },
 ];
 
 export function lightFor(log) {

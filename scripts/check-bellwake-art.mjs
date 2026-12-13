@@ -149,6 +149,22 @@ async function capture(browser, base, viewport, motion) {
   try {
     const lcd = page.getByRole('main', { name: 'Bellwake game screen' });
     const scene = name => expect(lcd).toHaveAttribute('data-scene', name);
+    const menuFits = async name => {
+      const overflow = await lcd.locator('.bw-menu').evaluate(el =>
+        Math.max(el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight));
+      assert.ok(overflow <= 1, `${prefix} ${name} overflowed by ${overflow}px`);
+    };
+    const option = name => lcd.getByRole('button', { name, exact: true });
+    const hudFits = async () => {
+      const overflow = await lcd.locator('.bw-hud').evaluate(el => {
+        const bounds = el.getBoundingClientRect();
+        const visible = [...el.querySelectorAll('.bw-health,.bw-time,.bw-level,.bw-gear,.bw-boost,.bw-target,.bw-objective')]
+          .map(n => n.getBoundingClientRect()).filter(r => r.width);
+        return visible.some((r, i) => r.left < bounds.left || r.right > bounds.right ||
+          visible.slice(i + 1).some(b => b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top));
+      });
+      assert.ok(!overflow, prefix + ' HUD collision');
+    };
     await page.goto(`${base}/dh-pocket?game=bellwake`, { timeout: 90_000 });
     // The first load includes Vite's lazy cartridge transform and the Pocket boot sequence.
     await expect(lcd).toHaveAttribute('data-scene', 'title', { timeout: 20_000 });
@@ -161,6 +177,7 @@ async function capture(browser, base, viewport, motion) {
     await scene('playing');
     await page.clock.runFor(240);
     await page.screenshot({ path: path('playing') });
+    if (!savedSource) await hudFits();
     const canvas = lcd.locator('canvas');
     const viewportOK = async () => {
       for (const loc of [canvas, page.getByRole('group', { name: 'Movement joystick' }), page.getByRole('button', { name: /Back or pause/ })]) {
@@ -173,6 +190,15 @@ async function capture(browser, base, viewport, motion) {
     await page.keyboard.press('Escape');
     await scene('pause');
     await page.screenshot({ path: path('pause') });
+    if (!savedSource) {
+      await menuFits('pause');
+      await expect(lcd.getByRole('img', { name: /Parish map/ })).toBeVisible();
+      await option('Field notes').click({force: true});
+      await page.screenshot({ path: path('guide') });
+      await menuFits('guide');
+      await page.keyboard.press('Escape');
+      await scene('pause');
+    }
     async function openFixture(watch, next) {
       await page.getByRole('button', { name: 'Save & eject' }).click({ force: true });
       const cart = page.getByRole('button', { name: 'Play Bellwake' });
@@ -186,35 +212,80 @@ async function capture(browser, base, viewport, motion) {
       await page.clock.runFor(80);
       await viewportOK();
     }
-    await openFixture(stagedWatch(), 'playing');
+    const full = stagedWatch();
+    full.state.p.lureUntil = full.state.tick + E.HZ * 20;
+    full.state.p.guard = 1;
+    full.state.p.max = 8;
+    full.state.p.hp = 7;
+    await openFixture(full, 'playing');
     await page.screenshot({ path: path('boss') });
+    if (!savedSource) {
+      await hudFits();
+      await expect(lcd.locator('.bw-hud .bw-socket:not(:empty)')).toHaveCount(5);
+      await expect(option('View loadout')).toHaveAttribute('aria-description', /Forklight.*Evolved/);
+      if (mobile) await option('View loadout').tap({force: true});
+      else {
+        await option('View loadout').focus();
+        await page.keyboard.press('Enter');
+      }
+      await scene('loadout');
+      await page.clock.runFor(2800);
+      await page.screenshot({ path: path('loadout') });
+      await menuFits('loadout');
+      await expect(lcd.locator('.bw-equipment')).toContainText('Forklight');
+      if (await option('Charms & boosts').count()) {
+        await option('Charms & boosts').click({ force: true });
+        await page.screenshot({ path: path('boosts') });
+        await menuFits('boosts');
+      }
+      await expect(lcd.locator('.bw-effects')).toBeVisible();
+      await expect(lcd.locator('.bw-equipment')).toContainText('Shield');
+      await expect(lcd.locator('.bw-equipment')).toContainText('20s');
+      await page.keyboard.press('Escape');
+      await scene('playing');
+      await page.clock.runFor(80);
+      await expect(lcd.locator('.bw-boost')).toContainText('20s');
+    }
     await page.keyboard.press('Escape');
     await scene('pause');
+    if (!savedSource) {
+      await page.screenshot({ path: path('map') });
+      await menuFits('map');
+      await option('Loadout').click({ force: true });
+      await scene('loadout');
+      await page.keyboard.press('Escape');
+      await scene('pause');
+    }
     const crowd = crowdedWatch();
     await openFixture(crowd, 'playing');
     await page.screenshot({ path: path('crowd') });
+    if (!savedSource) await hudFits();
     const dimensions = await canvas.evaluate(el => ({ width: el.width, height: el.height }));
     await page.keyboard.press('Escape');
     await scene('pause');
     const upgrade = upgradeWatch();
     await openFixture(upgrade, 'choice');
-    const cards = lcd.getByRole('button');
+    const cards = lcd.locator('.bw-upgrades').getByRole('button');
     await expect(cards).toHaveCount(3);
     for (const key of upgrade.state.cards) {
       assert.ok((await cards.allTextContents()).some(text => text.includes(E.choice(upgrade.state, key).name)));
     }
     await page.screenshot({ path: path('upgrade') });
+    if (!savedSource) {
+      await menuFits('upgrade');
+      await option('Loadout').click({ force: true });
+      await scene('loadout');
+      await option('Back to upgrades').click({ force: true });
+      await scene('choice');
+      await expect(cards).toHaveCount(3);
+      await expect(cards.first()).toHaveAccessibleName(E.choice(upgrade.state, upgrade.state.cards[0]).name);
+    }
     await cards.first().click({ force: true });
     await scene('playing');
     await page.clock.runFor(40);
     if (!savedSource) {
       await page.keyboard.press('Escape');
       await scene('pause');
-      const menuFits = async name => {
-        const overflow = await lcd.locator('.bw-menu').evaluate(el =>
-          Math.max(el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight));
-        assert.ok(overflow <= 1, `${prefix} ${name} overflowed by ${overflow}px`);
-      };
       const late = stagedWatch();
       late.watchId = 'dawn';
       late.startSparks = 9;
@@ -228,7 +299,6 @@ async function capture(browser, base, viewport, motion) {
       await scene('result');
       await page.screenshot({ path: path('result') });
       await menuFits('result');
-      const option = name => lcd.getByRole('button', { name, exact: true });
       await option('Tide light unlocked').click({ force: true });
       await scene('lights');
       await option('Harbor light').click({ force: true });
@@ -247,6 +317,22 @@ async function capture(browser, base, viewport, motion) {
       await viewportOK();
       await page.keyboard.press('Escape');
       await scene('pause');
+      const detour = stagedWatch();
+      const s = detour.state;
+      s.tick = 4 * 60 * E.HZ;
+      s.foes = [];
+      s.postUsed = [false, false, false];
+      s.relics = [];
+      s.p.lureUntil = s.tick + 20 * E.HZ;
+      s.level = 13;
+      s.xp = 100;
+      s.needed = 160;
+      await openFixture(detour, 'playing');
+      await hudFits();
+      await expect(lcd.locator('.bw-objective')).toContainText('Ring Ferry Steps');
+      await page.screenshot({ path: path('bearing') });
+      await page.keyboard.press('Escape');
+      await scene('pause');
       await openFixture(finalSwarm(), 'playing');
       await page.screenshot({ path: path('surge') });
     }
@@ -256,7 +342,7 @@ async function capture(browser, base, viewport, motion) {
     assert.equal(stats.gems, 100);
     assert.ok(stats.immutable && stats.repeatable, 'Rendering the full encounter is deterministic and leaves replay state unchanged.');
     assert.deepEqual(errors, []);
-    console.log(`PASS ${prefix} · title, play, pause, boss, crowd, upgrade, controls fit, repeatable render, immutable state`);
+    console.log(`PASS ${prefix} · title, HUD, chart, notes, loadout, boss, crowd, upgrade, controls fit, repeatable render, immutable state`);
     console.log(`  ${dimensions.width}×${dimensions.height} · 115 foes, 100 drops · first create + draw ${stats.coldMs.toFixed(1)} ms · warm median ${stats.medianMs.toFixed(1)} ms, p95 ${stats.p95Ms.toFixed(1)} ms`);
   } finally { await context.close(); }
 }
@@ -270,7 +356,7 @@ try {
     args: ['--no-sandbox'],
   });
   try {
-    for (const [width, height, motion] of [[393, 852, 'no-preference'], [852, 393, 'reduce'], [1280, 800, 'no-preference']]) {
+    for (const [width, height, motion] of [[393, 852, 'no-preference'], [852, 393, 'reduce'], [320, 568, 'reduce'], [667, 375, 'reduce'], [1280, 800, 'no-preference']]) {
       await capture(browser, base, { width, height }, motion);
     }
   } finally { await browser.close(); }

@@ -4,7 +4,8 @@ import { createBellwakeArt } from './art.js';
 import { createJournal } from './journal.js';
 import { ledgerIcon } from './menuIcons.js';
 import { advanceWatch, earnedSparks, lightFor, lights, startPractice, takeUpgrade } from './keeper.js';
-import { loadout, nextGoal, readyToEvolve, upgradeDetail } from './ledger.js';
+import { clock, loadout, nextGoal, pickupSeconds, readyToEvolve, upgradeDetail, watchObjective } from './ledger.js';
+import { chartPanel, el, gearStrip, loadoutPanel, rankPips, upgradeReceipt } from './instruments.js';
 
 // Fit the LCD's aperture, which has a different aspect ratio from the device.
 // Stay within the largest view the simulation uses when placing offscreen foes.
@@ -17,10 +18,6 @@ export function fitBellwakeCamera(lcdWidth, lcdHeight) {
   return { width, height };
 }
 
-const clock = (ticks) => {
-  const s = Math.floor(ticks / 60);
-  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-};
 const directions = {
   ArrowUp: [0, -1],
   KeyW: [0, -1],
@@ -31,13 +28,6 @@ const directions = {
   ArrowRight: [1, 0],
   KeyD: [1, 0],
 };
-const el = (tag, cl, txt) => {
-  const n = document.createElement(tag);
-  if (cl) n.className = cl;
-  if (txt !== undefined) n.textContent = txt;
-  return n;
-};
-
 export function mountBellwake(root, { prefix, api, onContext, onExit }) {
   const canvas = el('canvas', 'bw-canvas');
   canvas.width = E.VW;
@@ -74,7 +64,17 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
   target.hidden = true;
   const xp = el('small', 'bw-glass-count');
   experience.group.append(xp);
-  hud.append(health.group, elapsed.group, experience.group, track, target);
+  elapsed.group.append(el('small', 'bw-limit', '/ ' + clock(E.END)));
+  const instruments = el('div', 'bw-tools'),
+    inspect = el('button', 'bw-inspect'),
+    boost = el('span', 'bw-boost'),
+    objective = el('span', 'bw-objective');
+  inspect.type = 'button';
+  inspect.setAttribute('aria-label', 'View loadout');
+  inspect.addEventListener('click', openLoadout);
+  boost.hidden = true;
+  instruments.append(inspect, boost, objective, target);
+  hud.append(health.group, elapsed.group, experience.group, instruments, track);
   const hint = el('div', 'bw-hint'),
     menu = el('div', 'bw-menu'),
     world = el('div', 'bw-world');
@@ -192,14 +192,18 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
   function requestPaint() {
     if (!dead && !document.hidden && !raf) raf = requestAnimationFrame(watch);
   }
-  function sceneTo(next) {
+  function sceneTo(next, selected = 0) {
     if (next === 'playing') {
       enableAudio();
       hudState.second = -1;
+      const gear = gearStrip(run.state);
+      inspect.replaceChildren(gear, el('span', 'bw-peek', '›'));
+      inspect.setAttribute('aria-description', gear.title);
+      viewportDirty = true;
       paintedTick = -1;
     }
     scene = next;
-    index = 0;
+    index = selected;
     neutral();
     onContext(next + '-' + ++serial);
     drawMenu();
@@ -267,6 +271,27 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
     }
     menu.append(list);
   }
+  let inspectFrom, inspectIndex, compact, showBoosts;
+  function compactKit() {
+    return world.clientHeight < 300 || (world.clientHeight < 563 && world.clientWidth < 530);
+  }
+  function openLoadout() {
+    if (!run || !['playing', 'choice', 'pause'].includes(scene)) return;
+    showBoosts = false;
+    inspectFrom = scene;
+    inspectIndex = index;
+    if (scene === 'playing') save();
+    sceneTo('loadout');
+  }
+  function closeLoadout() {
+    sceneTo(inspectFrom, inspectIndex);
+  }
+  function loadoutButton() {
+    const row = button('Loadout', openLoadout, { icon: 'book', variant: 'inspect-row' });
+    const gear = gearStrip(run.state);
+    row.append(gear, el('span', 'bw-peek', '›'));
+    row.setAttribute('aria-description', gear.title);
+  }
   function kit(state) {
     const tools = el('ul', 'bw-kit');
     tools.setAttribute('aria-label', 'Keeper loadout');
@@ -277,7 +302,7 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
       const ready = gear.kind === 'weapon' && readyToEvolve(state, key);
       tool.title = name + ' · rank ' + rank;
       if (ready) tool.className = 'bw-ready';
-      tool.append(ledgerIcon(key), el('span', '', name), el('b', '', ready ? 'Ready' : String(rank)));
+      tool.append(ledgerIcon(key), el('span', '', name), el('b', '', state.evolved[key] ? '✦' : ready ? 'Ready' : String(rank)));
       tools.append(tool);
     }
     menu.append(tools);
@@ -304,7 +329,7 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
 
   function lampRoom() {
     const log = journal.keeper();
-    title('Lanterns', log.sparks + ' sparks · On this device', 'Equip one for Practice. Daily starts with the original lantern.');
+    title('Lanterns', log.sparks + ' sparks · On this device', 'Practice only. Daily uses the Keeper’s light.');
     const rack = actions('bw-rack');
     for (const light of lights) {
       const equipped = lightFor(log).id === light.id;
@@ -324,7 +349,7 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
       pick.setAttribute('aria-pressed', String(equipped));
       if (equipped) pick.append(el('b', 'bw-equipped', '✓'));
     }
-    menu.append(el('p', 'bw-spark-guide', 'Sparks in both modes · Level +1 · Bell or evolution +2 · Boss +3 · Dawn +4'));
+    menu.append(el('p', 'bw-spark-guide', 'Sparks · Level +1 · Bell or evolution +2 · Boss +3 · Dawn +4'));
     button('Back', () => { notice = ''; sceneTo(menuBeforeLights); }, { icon: 'back', variant: 'minor' });
   }
 
@@ -415,7 +440,7 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
       }
       run = next;
       pendingWatch = null;
-      calloutEnd = 0;
+      calloutEnd = hitEnd = 0;
       saveFailed = !previous && !journal.persist(run);
       journal.clearStart();
       notice = '';
@@ -459,10 +484,11 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
     const s = run.state;
     const card = upgradeDetail(s, k);
     const evolved = k.startsWith('evolve-');
+    const healthBefore = s.p.hp;
     takeUpgrade(run, k);
     sound(evolved ? 'evolve' : 'claim');
-    callout = card.name + (evolved ? ' · Evolved' : card.max ? ' · Rank ' + s.gear[k] : '');
-    calloutEnd = s.tick + E.HZ * 1.5;
+    callout = upgradeReceipt(s, k, card, healthBefore);
+    calloutEnd = s.tick + E.HZ * 2;
     save();
     sceneTo(run.state.mode === 'choice' ? 'choice' : 'playing');
   }
@@ -528,8 +554,10 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
       const chest = state.choiceType === 'relic';
       const recovering = chest && (state.revision === 2 || run.practice) && state.p.hp < state.p.max;
       const level = state.level - state.pending;
-      title(chest ? 'Open the reliquary' : 'Choose an upgrade',
-        chest ? 'Elite reliquary' + (recovering ? ' · +1 heart' : '') : 'Keeper · Level ' + level, loadout(state));
+      const evolution = state.cards[0].startsWith('evolve-');
+      const source = chest ? 'Elite chest' + (recovering ? ' · +1 heart' : '') : 'Level ' + level;
+      title(evolution ? 'Evolve a weapon' : 'Choose an upgrade',
+        source + ' · ' + state.p.hp + '/' + state.p.max + ' hearts', loadout(state));
       const cards = actions('bw-upgrades');
       for (const key of state.cards) {
         const card = upgradeDetail(state, key);
@@ -538,41 +566,56 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
         });
         const stamp = n.querySelector('.bw-stamp');
         stamp.dataset.kind = key.startsWith('evolve-') ? 'evolution' : E.BOOK[key]?.kind || 'support';
-        if (card.max) {
-          const pips = el('span', 'bw-pips');
-          pips.setAttribute('aria-hidden', 'true');
-          for (let i = 0; i < card.max; i++) pips.append(el('i', i < card.rank ? 'on' : i === card.rank ? 'gain' : ''));
-          stamp.append(pips);
-        }
+        if (card.max) stamp.append(rankPips(card.rank, card.max, true));
         if (card.link) {
           const link = el('small', 'bw-match', (card.paired ? '◆ ' : '') + card.link);
           n.querySelector('.bw-detail').append(link);
         }
       }
+      loadoutButton();
+    } else if (scene === 'loadout') {
+      title('Loadout', 'Level ' + run.state.level + ' · ' + run.state.p.hp + '/' + run.state.p.max + ' hearts');
+      compact = compactKit();
+      const panel = loadoutPanel(run);
+      menu.append(panel);
+      const group = actions('bw-links');
+      if (compact) {
+        panel.dataset.page = showBoosts ? 'boosts' : 'weapons';
+        button(showBoosts ? 'Weapons' : 'Charms & boosts', () => {
+          showBoosts = !showBoosts;
+          drawMenu();
+        }, { icon: showBoosts ? 'wick' : 'lens', group, variant: 'minor' });
+      }
+      button(inspectFrom === 'playing' ? 'Resume' : inspectFrom === 'choice' ? 'Back to upgrades' : 'Back', closeLoadout, {
+        icon: inspectFrom === 'playing' ? 'play' : 'back', group,
+      });
     } else if (scene === 'pause') {
-      const current = lights.find(l => l.id === run.practice?.light);
-      title('Watch paused', run.ticket ? 'Daily watch' : current?.at ? current.name + ' · Practice' : 'Practice watch', nextGoal(run.state));
-      statLine([['Elapsed', clock(run.state.tick)], ['Banished', run.state.kills], ['Level', run.state.level]]);
+      const s = run.state;
+      title('Watch paused', (run.ticket ? 'Daily' : 'Practice') + ' · Survive until ' + clock(E.END), nextGoal(s));
+      statLine([['Elapsed', clock(s.tick)], ['Banished', s.kills], ['Level', s.level]]);
+      menu.append(chartPanel(s));
+      const report = el('div', 'bw-report');
+      report.append(...menu.children);
+      menu.append(report);
       button('Resume', () => sceneTo('playing'), { icon: 'play' });
+      loadoutButton();
       const links = actions('bw-links bw-pairs');
-      button('Loadout & field notes', () => { menuBeforeGuide = 'pause'; sceneTo('guide'); },
+      button('Field notes', () => { menuBeforeGuide = 'pause'; sceneTo('guide'); },
         { group: links, icon: 'book', variant: 'minor' });
       settings(links);
       button('Save & eject', exit, { group: links, icon: 'eject', variant: 'minor' });
       button(run.ticket ? 'Abandon Daily' : 'Restart Practice', () => askReset(run),
         { group: links, icon: 'retry', variant: 'minor' });
     } else if (scene === 'guide') {
-      title('Field notes', 'Keeper’s handbook');
-      if (run && menuBeforeGuide === 'pause') {
-        kit(run.state);
-        menu.append(el('p', 'bw-receipt', loadout(run.state)));
-      }
+      title('Field notes', 'Survive until dawn · 10:00');
       const notes = el('dl', 'bw-notes');
       for (const [symbol, label, description] of [
-        ['compass', 'Keep moving', 'Steer with the stick, arrow keys or WASD. Your weapons fire on their own. Hold out until 10:00.'],
-        ['glass', 'Gather bellglass', 'Follow the mint shards to level up. Carry up to 3 weapons and 2 charms.'],
-        ['bell', 'Ring the posts', 'Cross a lit bellpost to stun spirits in its lane and draw in loose glass.'],
-        ['chime', 'Evolve a weapon', 'Pair a rank 4 weapon with its charm. Open an elite’s chest to evolve it.'],
+        ['compass', 'Steer to dodge', 'Stick, arrows or WASD. Auto-fire is on. Dodge red lanes.'],
+        ['glass', 'Level up', 'Green glass earns upgrades. Carry 3 weapons and 2 charms.'],
+        ['bell', 'Optional bells', 'Cross a lit bell to stun its lane and draw in glass.'],
+        ['chest', 'Elite chests', 'Walk over a fallen elite’s chest for an upgrade.'],
+        ['chime', 'Evolve', 'Rank 4 + paired charm. When ↑ appears, find a chest.'],
+        ['book', 'Check your kit', 'Tap gear for effects. Bars show rank. Pause for the map.'],
       ]) {
         const entry = el('div');
         const term = el('dt', '', label);
@@ -582,7 +625,7 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
       }
       menu.append(notes);
       if (menuBeforeGuide === 'title' || run?.practice || run?.state.revision === 2) {
-        menu.append(el('p', 'bw-receipt', 'Keep moving to draw in distant glass after 7s without a pickup. Chests restore a heart.'));
+        menu.append(el('p', 'bw-receipt', 'Miss glass for 7s? Move to pull from farther away. Chests heal 1 heart.'));
       }
       const links = actions('bw-links bw-pairs');
       settings(links);
@@ -677,6 +720,7 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
     if (busy) return;
     if (scene === 'playing') pause();
     else if (scene === 'pause') sceneTo('playing');
+    else if (scene === 'loadout') closeLoadout();
     else if (scene === 'reset') keepWatch();
     else if (scene === 'title') exit();
     else if (scene === 'guide') sceneTo(menuBeforeGuide);
@@ -741,7 +785,9 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
   let viewWidth = E.VW, viewHeight = E.VH;
   let paintedState = null, paintedTick = -1;
   const hudState = {};
+  let insets;
   function resizeView() {
+    if (scene === 'loadout' && compact !== compactKit()) drawMenu();
     viewportDirty = true;
     requestPaint();
   }
@@ -752,8 +798,16 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
       pause();
     } else requestPaint();
   }
+  let hitMessage = '', hitEnd = 0;
   function updateHud(s) {
+    const previousHealth = hudState.hp;
     if (hudState.hp !== s.p.hp || hudState.max !== s.p.max || hudState.guard !== s.p.guard) {
+      if (hudState.second >= 0 && (s.p.hp < hudState.hp || s.p.guard < hudState.guard)) {
+        const shielded = s.p.guard < hudState.guard;
+        hitMessage = shielded ? 'Shield blocked a hit' : '−1 heart · ' + s.p.hp + ' left';
+        hitEnd = s.tick + E.HZ;
+        health.group.dataset.hit = shielded ? 'shield' : 'hurt';
+      }
       hearts.replaceChildren();
       for (let i = 0; i < s.p.max; i++) {
         const heart = ledgerIcon('heart');
@@ -793,16 +847,37 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
       }
       hudState.boss = boss?.hp;
     }
+    const seconds = pickupSeconds(s);
+    if (hudState.boost !== seconds) {
+      boost.hidden = !seconds;
+      if (seconds) {
+        boost.replaceChildren('Pull ×2', el('b', '', seconds + 's'));
+        boost.setAttribute('aria-label', 'Double glass reach for ' + seconds + ' seconds');
+      }
+      hudState.boost = seconds;
+    }
+    const hit = s.tick < hitEnd;
+    const receipt = s.tick < calloutEnd;
     const postMask = Number(s.postUsed[0]) | (Number(s.postUsed[1]) << 1) | (Number(s.postUsed[2]) << 2);
-    if (hudState.second === second && hudState.postMask === postMask &&
+    // The nearest live bell can change between clock ticks as the keeper moves.
+    if (hudState.second === second && hudState.postMask === postMask && hudState.hit === hit &&
+        hudState.receipt === receipt && hudState.objectiveTick === Math.floor(s.tick / 12) &&
         hudState.relics === s.relics.length && hudState.bossDead === s.bossDead) return;
-    elapsed.value.textContent = clock(s.tick);
+    if (!hit && hudState.hit) delete health.group.dataset.hit;
+    if (hudState.second !== second) elapsed.value.textContent = clock(s.tick);
+    const goal = watchObjective(s);
+    if (objective.hidden !== !!boss) objective.hidden = !!boss;
+    if (goal.label !== hudState.goal) {
+      objective.dataset.icon = goal.icon;
+      objective.replaceChildren(ledgerIcon(goal.icon), goal.label);
+      hudState.goal = goal.label;
+    }
     if (hudState.second >= 0) {
       const rung = E.POSTS.find((_, i) => s.postUsed[i] && !(hudState.postMask & (1 << i)));
       const drop = s.relics.length > hudState.relics;
       if ((s.bossDead && !hudState.bossDead) || rung || drop) {
         callout = s.bossDead && !hudState.bossDead ? 'Bell Eater banished'
-          : rung ? rung.name + ' · Bell rung' : 'Reliquary dropped';
+          : rung ? 'Bell rung · Lane stunned' + (s.p.hp > previousHealth ? ' · +1 heart' : '') : 'Elite down · Chest dropped';
         calloutEnd = s.tick + E.HZ * 3;
       }
     }
@@ -810,18 +885,20 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
     // Flights start outside the LCD. Warn once before the leading edge arrives.
     const front = s.revision === 2 && fronts.find(([at]) => second >= at && second < at + 3);
     if (front && second === front[0] && hudState.second >= 0 && hudState.second < second) sound('surge');
-    const message = s.tick < calloutEnd ? callout
-      : post ? (second < post.at ? 'Soon · ' : 'Ring ') + post.name
-      : second >= 510 && second < 514 && boss ? 'Dodge the red lanes'
+    const message = second >= 594 ? 'Dawn in ' + (600 - second) + 's'
       : front ? (front === fronts.at(-1) ? 'Last swarm' : front[1] >= 4 ? 'Moth swarm · Find a gap' : 'Moths incoming')
+      : second >= 510 && second < 514 && boss ? 'Dodge the red lanes'
+      : hit ? hitMessage
+      : s.tick < calloutEnd ? callout
+      : post ? (second < post.at ? post.name + ' lights soon' : post.name + ' · Bell lit')
+      : E.ELITES.some(at => second >= at && second < at + 3) && s.foes.some(f => f.kind === 'elite') ? 'Elite · Defeat it for a chest'
       : second < 4 ? 'Steer · Wicklight fires for you'
       : second < 9 && s.level === 1 ? 'Collect green glass to level up'
       : second < 14 && s.level === 1 ? 'Survive until 10:00'
-      : second >= 594 ? 'Dawn in ' + (600 - second) + 's'
-      : s.p.lureUntil > s.tick ? 'Double reach · ' + Math.ceil((s.p.lureUntil - s.tick) / E.HZ) + 's' : '';
-    hint.classList.toggle('bw-surge', !!front && message !== callout && !post);
+      : second >= 15 && second < 19 ? 'Tap gear to see your loadout' : '';
+    hint.classList.toggle('bw-surge', !!front || (message === hitMessage && hit) || (!!boss && second < 514));
     if (hint.textContent !== message) hint.textContent = message;
-    Object.assign(hudState, { second, postMask, relics: s.relics.length, bossDead: s.bossDead });
+    Object.assign(hudState, { second, hit, receipt: s.tick < calloutEnd, objectiveTick: Math.floor(s.tick / 12), postMask, relics: s.relics.length, bossDead: s.bossDead });
   }
   function watch(t) {
     raf = 0;
@@ -854,13 +931,18 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
         } else if (s.tick % 360 === 0) saveFailed = !journal.checkpoint(run);
       }
     }
-    if (run && (scene === 'playing' || scene === 'pause' || scene === 'choice' || scene === 'result' || (scene === 'guide' && menuBeforeGuide === 'pause') ||
+    if (run && (scene === 'playing' || scene === 'pause' || scene === 'loadout' || scene === 'choice' || scene === 'result' || (scene === 'guide' && menuBeforeGuide === 'pause') ||
       (scene === 'lights' && menuBeforeLights === 'result') || (scene === 'reset' && resetFrom === 'pause'))) {
       let redraw = painted !== 'arena';
       if (viewportDirty || redraw) {
         const view = fitBellwakeCamera(world.clientWidth, world.clientHeight);
         viewWidth = view.width;
         viewHeight = view.height;
+        if (!hud.hidden && world.clientHeight) {
+          const scale = viewHeight / world.clientHeight;
+          insets = { top: hud.offsetHeight * scale, bottom: 34 * scale };
+        }
+        redraw = true;
         viewportDirty = false;
       }
       if (canvas.width !== viewWidth || canvas.height !== viewHeight) {
@@ -870,7 +952,7 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
       }
       const state = run.state;
       if (redraw || paintedState !== state || paintedTick !== state.tick) {
-        art.arena(ctx, state, reduced, run.lastGlassTick);
+        art.arena(ctx, state, reduced, run.lastGlassTick, insets);
         painted = 'arena';
         paintedState = state;
         paintedTick = state.tick;

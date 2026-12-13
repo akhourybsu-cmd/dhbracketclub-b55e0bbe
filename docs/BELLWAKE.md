@@ -11,6 +11,16 @@ The shared engine uses the same 60 Hz clock and offscreen spawn boundaries for e
 - **Cinder Stitch** rewards drawing a crowd through the trail. Afterglow flares 36 ticks after each ember drops, even with Tallow Seal.
 - **Sounding Stone** clears a path ahead. Undertow Bell hits again on the way back.
 
+## Reading the watch
+
+Survive until the clock reaches 10:00. Bells, chests and defeating the Bell Eater are optional. Pause with A or Escape for a map. Mint marks your position. The three posts show their opening times, then light up, then get checked off. Elites leave copper chests. The edge arrows point toward the nearest available bell and chest. A glass arrow can appear when you have missed pickups for six seconds.
+
+Tap the gear strip, or select **Loadout** from pause or a draft. Weapons use the first three sockets, charms the last two. Filled bars show current rank. A fourth-rank weapon with its matching charm shows ↑ until you evolve it at an elite chest. ✦ marks an evolution. On shorter displays, **Charms & boosts** opens the second page. The watch stays frozen throughout inspection.
+
+A shield blocks one hit. The pull timer measures doubled pickup reach in simulation seconds. Mend, Bell Burst and Hush apply immediately. The equipment screen describes the current watch, including its original lantern and rules revision. No UI state is added to saves or Daily commands.
+
+Run `node scripts/check-bellwake-art.mjs` and `node scripts/check-bellwake-pocket.mjs` with `BELLWAKE_BROWSER=chromium` or `BELLWAKE_BROWSER=webkit`. The checks use local fixtures, including paused boosts, pending upgrades and a late swarm.
+
 ## Reproduce the tuning pass
 
 Run `BELL_SEEDS=24 node scripts/check-bellwake-balance.mjs` from the repository root. The script repeats the same 24 seeds for each strategy with an unmodified lantern. It steers toward glass, bells and chests and samples the 176 × 279 portrait view once a second. The table gives bot clears, median time to level 16 among runs reaching it, and median peak visible foes in minutes one and ten among runs entering each minute. The bot uses supporting equipment, so these figures compare build priorities and cannot predict human win rates.
