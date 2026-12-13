@@ -1444,9 +1444,12 @@ async function titleFiles() {
     await keep.press('Enter');
     await expect(confirm).toHaveCount(0);
     await expect(deleteFile(1)).toBeFocused();
-    await deleteFile(1).click();
-    await p.keyboard.press('Escape');
-    await expect(confirm).toHaveCount(0);
+    for (const key of ['Escape','b','x','Escape']) {
+      await deleteFile(1).click();
+      await p.keyboard.press(key);
+      await expect(confirm).toHaveCount(0);
+      await expect(deleteFile(1)).toBeFocused();
+    }
     assert.equal(await deleteCalls(), 0);
     assert.equal((await save(p)).slot, 1);
 

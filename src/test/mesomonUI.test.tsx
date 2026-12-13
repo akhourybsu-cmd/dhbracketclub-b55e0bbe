@@ -733,6 +733,38 @@ describe('Mesomon game shell', () => {
     expect(screen.getByRole('button', {name:'File 1'})).toBeVisible();
   });
 
+  it('cancels repeated file prompts immediately without ejecting or deleting', async () => {
+    fixture.save = createNewSave();
+    const eject = vi.fn();
+    render(<MemoryRouter><MesomonGame userId={USER} clubId={CLUB} onExitPocketGame={eject} /></MemoryRouter>);
+    const trigger = await screen.findByRole('button', {name:'Delete File 1'});
+    for (const key of ['Escape', 'b', 'x', 'Escape']) {
+      fireEvent.click(trigger);
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+      fireEvent.keyDown(window, {key});
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      await waitFor(() => expect(trigger).toHaveFocus());
+    }
+    expect(eject).not.toHaveBeenCalled();
+    expect(fixture.deleteSave).not.toHaveBeenCalled();
+  });
+
+  it('keeps the prompt open while a confirmed deletion is in flight', async () => {
+    fixture.save = createNewSave();
+    let finish!: () => void;
+    const pending = new Promise<void>(resolve => { finish = resolve; });
+    fixture.deleteSave.mockImplementationOnce(() => pending);
+    mount();
+    fireEvent.click(await screen.findByRole('button', {name:'Delete File 1'}));
+    fireEvent.click(screen.getByRole('button', {name:'Delete file'}));
+    fireEvent.keyDown(window, {key:'Escape'});
+    fireEvent.keyDown(window, {key:'b'});
+    expect(screen.getByRole('alertdialog')).toHaveAttribute('aria-busy','true');
+    expect(fixture.deleteSave).toHaveBeenCalledTimes(1);
+    await act(async () => { fixture.save = null; finish(); await pending; });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
   it('keeps a failed deletion recoverable on the title and opens a fresh journey after a successful retry', async () => {
     fixture.save = createNewSave();
     fixture.save.player.mapId = 'harbor';

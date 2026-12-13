@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useLayoutEffect, useState, useRef } from "react";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import { BookOpen, Trash2 } from "lucide-react";
 import "./deleteFileDialog.css";
@@ -17,6 +17,22 @@ export function DeleteFileDialog({ slot, location, minutes, cloud, onDelete, onD
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
+  const keep = useRef<HTMLButtonElement>(null);
+
+  // A fast second open can receive Escape before Radix has registered its
+  // dismissable layer. Handle Back before paint and never forward it to
+  // the cartridge shelf or dismiss a deletion that's already in flight.
+  useLayoutEffect(() => {
+    function back(event: KeyboardEvent) {
+      if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+      if (!["escape", "b", "x"].includes(event.key.toLowerCase())) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat && !submitting.current) keep.current?.click();
+    }
+    window.addEventListener("keydown", back, true);
+    return () => window.removeEventListener("keydown", back, true);
+  }, []);
 
   async function confirm() {
     if (submitting.current) return;
@@ -52,7 +68,7 @@ export function DeleteFileDialog({ slot, location, minutes, cloud, onDelete, onD
         </AlertDialog.Description>
         {error && <p role="alert" className="mm-file-error">{error}</p>}
         <div className="mm-file-choices">
-          <AlertDialog.Cancel asChild><button type="button" disabled={busy}>Keep file</button></AlertDialog.Cancel>
+          <AlertDialog.Cancel asChild><button ref={keep} type="button" disabled={busy}>Keep file</button></AlertDialog.Cancel>
           <button type="button" disabled={busy} onClick={() => void confirm()}>
             <Trash2 size={15} aria-hidden="true" /> {busy ? "Deleting…" : "Delete file"}
           </button>
