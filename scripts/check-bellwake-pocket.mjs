@@ -70,8 +70,8 @@ async function check(browser, engine, base, viewport) {
   const back = button(page, 'B — Back or pause');
   const finger = engine === 'chromium' ? await context.newCDPSession(page) : null;
   try {
-    await page.goto(base + '/dh-pocket', { timeout: 90_000 });
-    await expect(page.getByRole('img', { name: 'DH Games' })).toBeVisible();
+    await page.goto(base + '/dh-pocket', { waitUntil: 'domcontentloaded', timeout: 90_000 });
+    await expect(page.getByRole('img', { name: 'DH Games' })).toBeVisible({ timeout: 20_000 });
     await expect(pad).toBeVisible();
     await expect(stick).toHaveCount(0);
     await cart.tap();
@@ -107,6 +107,12 @@ async function check(browser, engine, base, viewport) {
     await expect(cart).toHaveAttribute('aria-current', 'true');
     await page.reload();
     await cart.tap();
+    await button(page, 'Reset run').tap();
+    await scene('reset');
+    await expect(button(page, 'Keep run')).toHaveAttribute('data-active', 'true');
+    await back.tap();
+    await scene('title');
+    assert.equal((await readWatch(page)).watchId, initial.watchId);
     await button(page, 'Continue watch').tap();
     await scene('playing');
     await page.keyboard.down('w');
@@ -117,12 +123,36 @@ async function check(browser, engine, base, viewport) {
     assert.equal(resumed.seed, initial.seed);
     assert.ok(resumed.state.tick > diagonal.state.tick && resumed.state.p.y < diagonal.state.p.y,
       'Keyboard movement continues the same saved watch');
+
+    const restart = button(page, 'Restart Practice');
+    await restart.tap();
+    await scene('reset');
+    await page.keyboard.press('Escape');
+    await scene('pause');
+    assert.deepEqual(await readWatch(page), resumed);
+    await restart.tap();
+    await button(page, 'Start fresh').tap();
+    await scene('playing');
+    const fresh = await readWatch(page);
+    assert.notEqual(fresh.watchId, resumed.watchId);
+    assert.equal(fresh.state.tick, 0);
+    assert.equal(fresh.state.level, 1);
+    await back.tap();
     await button(page, 'Save & eject').tap();
     await expect(pad).toBeVisible();
+    await cart.tap();
+    await button(page, 'Reset run').tap();
+    await button(page, 'Discard run').tap();
+    await scene('title');
+    await expect(button(page, 'Continue watch')).toHaveCount(0);
+    await expect(button(page, 'Reset run')).toHaveCount(0);
+    await button(page, 'Eject cartridge').tap();
+    await expect(pad).toBeVisible();
+    assert.equal(await readWatch(page), null, 'Power-off and eject must not revive a discarded watch');
     await button(page, 'Close handheld and return to DH Club').tap();
     await expect(page).toHaveURL(base + '/dashboard');
     assert.deepEqual(errors, []);
-    console.log(`PASS ${engine} ${viewport.width}×${viewport.height} · boot, shelf, analog movement, pause, eject, resume, keyboard, power`);
+    console.log(`PASS ${engine} ${viewport.width}×${viewport.height} · boot, shelf, analog movement, pause, eject, resume, keyboard, restart, discard, power`);
   } catch (error) {
     console.error(page.url(), errors, await page.locator('body').innerText().catch(() => ''));
     throw error;

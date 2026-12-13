@@ -31,17 +31,18 @@ export function bankSparks(log, id, total) {
 export function startPractice(s, log) {
   const light = lightFor(log);
   if (light.id === 'harbor') s.p.guard = 1;
-  return { version: 1, light: light.id };
+  s.revision = 2;
+  return { version: 2, light: light.id };
 }
 
 // Keep the opening eight shards and spread later choices across the watch.
 // A moving keeper who has missed glass for several seconds gets a wider pull.
-const practice = {
+const legacyPractice = {
   movingReach: 19,
   cost: (level, base) => Math.round(base * (1 + Math.min(0.52, Math.max(0, level - 6) * 0.065))),
 };
-const searching = { ...practice, movingReach: 33 };
-const practiceLight = run => !run.ticket && run.practice?.version === 1 ? run.practice.light : null;
+const searching = { ...legacyPractice, movingReach: 33 };
+const practiceLight = run => !run.ticket && (run.practice?.version === 1 || run.practice?.version === 2) ? run.practice.light : null;
 
 export function advanceWatch(run, input) {
   const s = run.state;
@@ -50,7 +51,7 @@ export function advanceWatch(run, input) {
   const { xp, level } = s;
   const bells = light === 'chapel' && s.postUsed.filter(Boolean).length;
   const missed = s.tick - (run.lastGlassTick ?? 0) >= 7 * E.HZ;
-  E.step(s, input, light ? (missed ? searching : practice) : undefined);
+  E.step(s, input, light && s.revision !== 2 ? (missed ? searching : legacyPractice) : undefined);
   if (level !== s.level || xp !== s.xp) run.lastGlassTick = s.tick;
   if (light === 'tide' && s.level !== level) {
     s.p.lureUntil = Math.max(s.p.lureUntil, s.tick + 6 * E.HZ);
@@ -65,7 +66,7 @@ export function takeUpgrade(run, id) {
   const fromChest = s.choiceType === 'relic';
   const firstEvolution = id.startsWith('evolve-') && !Object.keys(s.evolved).length;
   if (!E.select(s, id)) return false;
-  if (practiceLight(run) && fromChest) s.p.hp = Math.min(s.p.max, s.p.hp + 1);
+  if (practiceLight(run) && s.revision !== 2 && fromChest) s.p.hp = Math.min(s.p.max, s.p.hp + 1);
   if (practiceLight(run) === 'dawn' && firstEvolution) {
     s.p.max += 2;
     s.p.hp += 2;

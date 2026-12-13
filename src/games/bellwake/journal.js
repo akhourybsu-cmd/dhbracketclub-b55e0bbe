@@ -20,10 +20,14 @@ function write(key, data) {
 function remove(key) {
   try {
     localStorage.removeItem(key);
+    return true;
   } catch {
-    /* Storage may be private. */
+    return false;
   }
 }
+const watchId = run => run.ticket?.runId || run.watchId || 'legacy-' + run.seed;
+const unfinished = run => ['play', 'choice'].includes(run?.state?.mode);
+
 export function createJournal(prefix, api, update) {
   const slot = prefix + ':slot',
     out = prefix + ':pending:',
@@ -40,16 +44,34 @@ export function createJournal(prefix, api, update) {
     if (!lights.some(light => light.id === id && light.at <= log.sparks)) return false;
     return write(lampKey, { ...log, equipped: id });
   }
-  function persist(run) {
-    const saved = write(slot, { ...run, v: 1 });
-    if (!saved) return false;
+  function bank(run) {
     const log = keeper();
-    const id = run.ticket?.runId || run.watchId || 'legacy-' + run.seed;
-    const next = bankSparks(log, id, earnedSparks(run.state));
+    const next = bankSparks(log, watchId(run), earnedSparks(run.state));
     return next === log || write(lampKey, next);
   }
-  // Retain the original record for pre-lantern saves.
-  const bestKey = run => prefix + ':best' + (run.ticket ? ':daily' : run.practice ? ':practice' : '');
+  function persist(run) {
+    return write(slot, { ...run, v: 1 }) && bank(run);
+  }
+  function current(run) {
+    const saved = read();
+    return !!saved && watchId(saved) === watchId(run);
+  }
+  // Only replace the exact unfinished watch the keeper saw in the prompt.
+  // A Daily ticket expires normally on the server. It never gets a fabricated final frame.
+  function reset(previous, replacement = null) {
+    const saved = read();
+    if (!unfinished(saved) || watchId(previous) !== watchId(saved) ||
+        saved.state.tick !== previous.state.tick || saved.state.mode !== previous.state.mode) return false;
+    if (!bank(saved)) return false;
+    if (saved.ticket && !remove(out + saved.ticket.runId)) return false;
+    return replacement ? write(slot, { ...replacement, v: 1 }) : remove(slot);
+  }
+  // Preserve records earned under each earlier Practice curve.
+  function bestKey(run) {
+    if (run.ticket) return prefix + ':best:daily';
+    if (!run.practice) return prefix + ':best';
+    return prefix + ':best:practice' + (run.practice.version >= 2 ? ':v' + run.practice.version : '');
+  }
   function storeQueue(run) {
     if (run.ticket && run.queue.length) write(out + run.ticket.runId, { v: 1, queue: run.queue });
   }
@@ -59,7 +81,7 @@ export function createJournal(prefix, api, update) {
     run.open = [];
     run.openTicks = 0;
     storeQueue(run);
-    persist(run);
+    if (current(run)) persist(run);
   }
   function move(run, x, y) {
     if (!run.ticket || run.rankClosed) return;
@@ -73,6 +95,10 @@ export function createJournal(prefix, api, update) {
   }
   async function flush(run, force = false) {
     if (!run?.ticket || !api) return;
+    // A reset may arrive while a checkpoint is in flight. Finished watches
+    // still sync from the outbox even after a new game has started.
+    const dropped = () => run.state ? unfinished(run) && !current(run) : !readSlot(out + run.ticket.runId);
+    if (dropped()) return;
     if (force || run.openTicks >= BELL_BATCH_TICKS) seal(run);
     const id = run.ticket.runId;
     if (inflight.has(id)) return inflight.get(id);
@@ -81,6 +107,7 @@ export function createJournal(prefix, api, update) {
         const next = run.queue[0];
         try {
           const r = await api.step(id, next.sequence, next.commands);
+          if (dropped()) return;
           if (!Number.isInteger(r.next) || r.next <= next.sequence)
             throw Error('The club has not confirmed this checkpoint.');
           // A response to an old retry acknowledges only the entry whose digest the server compared.
@@ -141,6 +168,8 @@ export function createJournal(prefix, api, update) {
   return {
     read,
     persist,
+    checkpoint: run => current(run) && persist(run),
+    reset,
     move,
     pick,
     flush,

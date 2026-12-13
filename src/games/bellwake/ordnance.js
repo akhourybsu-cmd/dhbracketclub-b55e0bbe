@@ -210,7 +210,7 @@ function weights(g, s, view, reduced) {
         to = outer ? angle + 0.48 : angle;
       arc(g, s.p.x, s.p.y, radius, from, to, outer ? TIDE : '#986845');
     }
-    const reach = 5 * area;
+    const reach = (s.revision === 2 ? 7 : 5) * area;
     arc(g, p.x, p.y, reach, angle - 0.72, angle + 0.72, outer ? MINT : GOLD);
     stamp(g, outer ? 'grand' : 'copper', p.x, p.y);
   });

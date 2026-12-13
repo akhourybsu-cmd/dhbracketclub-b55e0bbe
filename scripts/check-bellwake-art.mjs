@@ -81,6 +81,21 @@ function upgradeWatch() {
   return watch;
 }
 
+// Let the real last flight enter from beyond the edges of the LCD.
+function finalSwarm() {
+  const s = E.newRun(31, 2);
+  Object.assign(s, {
+    tick: 578 * E.HZ - 1, level: 19, needed: 259, bossDead: true, postUsed: [true, true, true],
+    gear: { wick: 4, lens: 2, stitch: 4, chime: 4, seal: 2 }, evolved: { wick: true, stitch: true }, foes: [],
+  });
+  for (let i = 0; i < 5 * E.HZ; i++) {
+    E.step(s, E.packed(Math.cos(i * .013), Math.sin(i * .013)));
+    s.sound = [];
+  }
+  assert.ok(s.foes.length > 55 && s.mode === 'play');
+  return { v: 1, seed: s.seed, state: s, watchId: 'surge', practice: { version: 2, light: 'plain' }, ticket: null };
+}
+
 // Playwright clocks are context-wide, so real CPU timings need a separate context as well as a fresh module graph.
 async function profileArt(browser, base, snapshot, width, height, reduced) {
   const context = await browser.newContext({ serviceWorkers: 'block' });
@@ -230,6 +245,10 @@ async function capture(browser, base, viewport, motion) {
       assert.equal(saved.state.p.guard, 1);
       await expect(lcd.getByRole('img', { name: /shielded/ })).toBeVisible();
       await viewportOK();
+      await page.keyboard.press('Escape');
+      await scene('pause');
+      await openFixture(finalSwarm(), 'playing');
+      await page.screenshot({ path: path('surge') });
     }
     const stats = await profileArt(browser, base, crowd.state, dimensions.width, dimensions.height, motion === 'reduce');
     assert.ok(stats.coldMs > 0, 'The benchmark must use a running browser clock');

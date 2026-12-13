@@ -1,5 +1,5 @@
 import { handleBellwake } from './bellwake.ts';
-import { BELL_RULES } from '../_shared/arcade/bellwake/replay.js';
+import { BELL_REVISION, BELL_RULES } from '../_shared/arcade/bellwake/replay.js';
 import type { ArcadeScope, ArcadeSummary, ArcadeRunSession, ArcadeVerifiedResult } from '../_shared/arcade/contracts.ts';
 import { arcadeValidators, chainShotValidator } from '../_shared/arcade/validators.ts';
 import { CHAIN_BATCH_LIMIT, type ChainSession } from '../_shared/arcade/chainContracts.ts';
@@ -22,7 +22,8 @@ const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Expose-Headers': 'X-DH-Arcade-Rulesets',
+  'Access-Control-Expose-Headers': 'X-DH-Arcade-Rulesets, X-DH-Bellwake-Revision',
+  'X-DH-Bellwake-Revision': String(BELL_REVISION),
   'X-DH-Arcade-Rulesets': [...arcadeValidators.map(rule => rule.version), chainShotValidator.version, BELL_RULES].join(', '),
   'Cache-Control': 'no-store',
 };

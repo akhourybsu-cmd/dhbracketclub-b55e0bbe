@@ -1,5 +1,8 @@
 import { BellwakeEngine as E } from './engine.js';
 export const BELL_RULES = 'bellwake-1.0.0';
+// The recording format and scoring stay on v1. Revisions only change the simulation.
+export const BELL_REVISION = 2;
+export const BELL_BUILD_SUFFIX = ':bw' + BELL_REVISION;
 export const BELL_BATCH_TICKS = 360;
 const ids = new Set([
   ...Object.keys(E.BOOK),
@@ -35,9 +38,12 @@ export function validCommands(commands) {
   }
   return true;
 }
-export function simulateBatch(seed, state, commands) {
+export function simulateBatch(seed, state, commands, initialRevision = 1) {
   if (!validCommands(commands)) throw Error('Invalid inputs');
-  const s = state ?? E.newRun(Number(seed) >>> 0);
+  // Old checkpoints have no revision field. Never migrate a watch mid-run.
+  const revision = state == null ? initialRevision : state.revision ?? 1;
+  if (revision !== 1 && revision !== BELL_REVISION) throw Error('Unsupported Bellwake checkpoint');
+  const s = state ?? E.newRun(Number(seed) >>> 0, revision);
   for (const c of commands) {
     if (c[0] === 'c') {
       if (!E.select(s, c[1])) throw Error('Invalid choice');

@@ -1,4 +1,5 @@
 import { BellwakeEngine as E } from '../../../supabase/functions/_shared/arcade/bellwake/engine.js';
+import { fronts } from '../../../supabase/functions/_shared/arcade/bellwake/tides.js';
 import { createBellwakeArt } from './art.js';
 import { createJournal } from './journal.js';
 import { ledgerIcon } from './menuIcons.js';
@@ -146,6 +147,7 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
       relic: 570,
       bell: 185,
       notice: 270,
+      surge: 196,
       hurt: 130,
       boss: 200,
       end: 110,
@@ -153,12 +155,12 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
     };
     const o = audio.createOscillator(),
       g = audio.createGain();
-    o.type = note === 'hurt' ? 'triangle' : 'sine';
+    o.type = note === 'hurt' || note === 'surge' ? 'triangle' : 'sine';
     o.frequency.value = tones[note] || 330;
     const now = audio.currentTime,
-      duration = note === 'gem' ? 0.05 : 0.16;
+      duration = note === 'gem' ? 0.05 : note === 'surge' ? 0.46 : 0.16;
     o.frequency.exponentialRampToValueAtTime(
-      o.frequency.value * (note === 'hurt' ? 0.62 : 1.35),
+      o.frequency.value * (note === 'hurt' ? 0.62 : note === 'surge' ? 0.5 : 1.35),
       now + duration,
     );
     g.gain.setValueAtTime(0.0001, now);
@@ -327,7 +329,7 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
   }
 
   function fresh(seed, ticket) {
-    const state = E.newRun(seed);
+    const state = E.newRun(seed, ticket ? ticket.revision ?? 1 : 2);
     const log = journal.keeper();
     return {
       v: 1,
@@ -344,17 +346,42 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
       rankStatus: ticket ? 'In progress' : 'Practice',
     };
   }
+  let pendingWatch, resetFrom;
+  function askReset(watch) {
+    pendingWatch = watch;
+    resetFrom = scene;
+    notice = '';
+    sceneTo('reset');
+  }
+  function keepWatch() {
+    notice = '';
+    sceneTo(resetFrom);
+  }
+  function discard() {
+    if (!journal.reset(pendingWatch)) {
+      notice = 'Couldn’t reset this watch. Check the save and try again.';
+      drawMenu();
+      return;
+    }
+    // No later eject, power-off or pagehide should resave the discarded watch.
+    run = null;
+    pendingWatch = null;
+    notice = '';
+    saveFailed = false;
+    sceneTo('title');
+  }
   function beginNew(rank = false) {
     const existing = journal.read();
     if (existing && ['play', 'choice'].includes(existing.state?.mode)) {
       pendingMode = rank;
+      pendingWatch = existing;
       sceneTo('replace');
       return;
     }
     start(rank);
   }
   let pendingMode = false;
-  async function start(rank) {
+  async function start(rank, previous = null) {
     if (busy) return;
     enableAudio();
     busy = true;
@@ -382,9 +409,14 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
         seed = a[0];
       }
       if (dead) return;
-      run = fresh(seed, ticket);
+      const next = fresh(seed, ticket);
+      if (previous && !journal.reset(previous, next)) {
+        throw Error('Couldn’t replace the saved watch. Check the save and try again.');
+      }
+      run = next;
+      pendingWatch = null;
       calloutEnd = 0;
-      saveFailed = !journal.persist(run);
+      saveFailed = !previous && !journal.persist(run);
       journal.clearStart();
       notice = '';
       sceneTo('playing');
@@ -410,7 +442,7 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
   }
   function save(force = true) {
     if (run) {
-      saveFailed = !journal.persist(run);
+      saveFailed = !journal.checkpoint(run);
       if (run.ticket) void journal.flush(run, force);
     }
   }
@@ -455,9 +487,13 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
       title('Bellwake', 'The Drowned Parish');
       const saved = journal.read();
       const primary = actions('bw-primary');
-      if (['play', 'choice'].includes(saved?.state?.mode))
-        button('Continue watch', resume, { group: primary, icon: 'play',
+      if (['play', 'choice'].includes(saved?.state?.mode)) {
+        const row = el('div', 'bw-saved');
+        primary.append(row);
+        button('Continue watch', resume, { group: row, icon: 'play',
           tag: (saved.ticket ? 'Daily' : 'Practice') + ' · ' + clock(saved.state.tick) + ' · Lv ' + saved.state.level });
+        button('Reset run', () => askReset(saved), { group: row, icon: 'retry', variant: 'minor' });
+      }
       if (api) button('Daily watch', () => beginNew(true), { group: primary, icon: 'bell', tag: 'Club challenge' });
       const equipped = lightFor(journal.keeper());
       button('Practice', () => beginNew(false), { group: primary, icon: 'compass',
@@ -470,15 +506,27 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
       button('Eject cartridge', exit, { group: links, icon: 'eject', variant: 'minor' });
     } else if (scene === 'lights') {
       lampRoom();
+    } else if (scene === 'reset') {
+      const daily = !!pendingWatch.ticket;
+      const restart = resetFrom === 'pause' && !daily;
+      const { tick, level } = pendingWatch.state;
+      title(restart ? 'Restart Practice?' : daily ? 'Abandon Daily?' : 'Reset saved run?',
+        (daily ? 'Daily' : 'Practice') + ' · ' + clock(tick) + ' · Level ' + level,
+        (daily ? 'This run won’t post a score.' : 'You’ll lose this run.') + ' Sparks, lanterns and records stay.');
+      button('Keep run', keepWatch, { icon: 'back' });
+      button(restart ? 'Start fresh' : 'Discard run', restart ? () => start(false, pendingWatch) : discard,
+        { icon: 'retry', variant: 'discard' });
     } else if (scene === 'replace') {
-      title('Start a new watch?', 'Keeper’s log', 'Your saved watch will be replaced.');
+      title('Start a new watch?', 'Keeper’s log', pendingWatch.ticket
+        ? 'This Daily run will end without a score. You keep your sparks.'
+        : 'Your saved watch will be replaced. You keep your sparks.');
       button('Continue this watch', resume, { icon: 'lantern' });
-      button('Start new watch', () => start(pendingMode), { icon: 'bell' });
+      button('Start new watch', () => start(pendingMode, pendingWatch), { icon: 'bell' });
       button('Back', () => sceneTo('title'), { icon: 'back', variant: 'minor' });
     } else if (scene === 'choice') {
       const state = run.state;
       const chest = state.choiceType === 'relic';
-      const recovering = chest && run.practice && !run.ticket && state.p.hp < state.p.max;
+      const recovering = chest && (state.revision === 2 || run.practice) && state.p.hp < state.p.max;
       const level = state.level - state.pending;
       title(chest ? 'Open the reliquary' : 'Choose an upgrade',
         chest ? 'Elite reliquary' + (recovering ? ' · +1 heart' : '') : 'Keeper · Level ' + level, loadout(state));
@@ -510,7 +558,9 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
       button('Loadout & field notes', () => { menuBeforeGuide = 'pause'; sceneTo('guide'); },
         { group: links, icon: 'book', variant: 'minor' });
       settings(links);
-      button('Save & eject', exit, { icon: 'eject', variant: 'minor' });
+      button('Save & eject', exit, { group: links, icon: 'eject', variant: 'minor' });
+      button(run.ticket ? 'Abandon Daily' : 'Restart Practice', () => askReset(run),
+        { group: links, icon: 'retry', variant: 'minor' });
     } else if (scene === 'guide') {
       title('Field notes', 'Keeper’s handbook');
       if (run && menuBeforeGuide === 'pause') {
@@ -531,8 +581,8 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
         notes.append(entry);
       }
       menu.append(notes);
-      if (menuBeforeGuide === 'title' || run?.practice) {
-        menu.append(el('p', 'bw-receipt', 'Practice · Moving draws glass from farther away after 7s without a pickup. Chests restore one heart.'));
+      if (menuBeforeGuide === 'title' || run?.practice || run?.state.revision === 2) {
+        menu.append(el('p', 'bw-receipt', 'Keep moving to draw in distant glass after 7s without a pickup. Chests restore a heart.'));
       }
       const links = actions('bw-links bw-pairs');
       settings(links);
@@ -627,6 +677,7 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
     if (busy) return;
     if (scene === 'playing') pause();
     else if (scene === 'pause') sceneTo('playing');
+    else if (scene === 'reset') keepWatch();
     else if (scene === 'title') exit();
     else if (scene === 'guide') sceneTo(menuBeforeGuide);
     else if (scene === 'lights') { notice = ''; sceneTo(menuBeforeLights); }
@@ -756,14 +807,19 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
       }
     }
     const post = E.POSTS.find((p, i) => !s.postUsed[i] && second >= p.at - 5 && second < p.at + 6);
+    // Flights start outside the LCD. Warn once before the leading edge arrives.
+    const front = s.revision === 2 && fronts.find(([at]) => second >= at && second < at + 3);
+    if (front && second === front[0] && hudState.second >= 0 && hudState.second < second) sound('surge');
     const message = s.tick < calloutEnd ? callout
       : post ? (second < post.at ? 'Soon · ' : 'Ring ') + post.name
       : second >= 510 && second < 514 && boss ? 'Dodge the red lanes'
+      : front ? (front === fronts.at(-1) ? 'Last swarm' : front[1] >= 4 ? 'Moth swarm · Find a gap' : 'Moths incoming')
       : second < 4 ? 'Steer · Wicklight fires for you'
       : second < 9 && s.level === 1 ? 'Collect green glass to level up'
       : second < 14 && s.level === 1 ? 'Survive until 10:00'
       : second >= 594 ? 'Dawn in ' + (600 - second) + 's'
       : s.p.lureUntil > s.tick ? 'Double reach · ' + Math.ceil((s.p.lureUntil - s.tick) / E.HZ) + 's' : '';
+    hint.classList.toggle('bw-surge', !!front && message !== callout && !post);
     if (hint.textContent !== message) hint.textContent = message;
     Object.assign(hudState, { second, postMask, relics: s.relics.length, bossDead: s.bossDead });
   }
@@ -795,11 +851,11 @@ export function mountBellwake(root, { prefix, api, onContext, onExit }) {
           sceneTo('choice');
         } else if (s.mode !== 'play') {
           finished();
-        } else if (s.tick % 360 === 0) saveFailed = !journal.persist(run);
+        } else if (s.tick % 360 === 0) saveFailed = !journal.checkpoint(run);
       }
     }
     if (run && (scene === 'playing' || scene === 'pause' || scene === 'choice' || scene === 'result' || (scene === 'guide' && menuBeforeGuide === 'pause') ||
-      (scene === 'lights' && menuBeforeLights === 'result'))) {
+      (scene === 'lights' && menuBeforeLights === 'result') || (scene === 'reset' && resetFrom === 'pause'))) {
       let redraw = painted !== 'arena';
       if (viewportDirty || redraw) {
         const view = fitBellwakeCamera(world.clientWidth, world.clientHeight);

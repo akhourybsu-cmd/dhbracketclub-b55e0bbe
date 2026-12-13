@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
 import { arcadeClientBuild, arcadeRequest } from '@/lib/arcade/client';
 import { BELLWAKE } from '@/lib/arcade/bellwakeDefinition';
+import { BELL_BUILD_SUFFIX } from '../../../supabase/functions/_shared/arcade/bellwake/replay.js';
 import { mountBellwake } from './screen.js';
 import './style.css';
 import './progression.css';
@@ -23,9 +24,10 @@ export default function BellwakePocket({ movementControl, onExitPocketGame }: Po
   const api = useMemo(() => {
     if (!club?.id || !user?.id) return null;
     const scope = { clubId: club.id, gameKey: BELLWAKE.key, rulesetVersion: BELLWAKE.rulesetVersion };
+    // Existing verifiers accept the same request shape and return an unversioned v1 ticket.
+    const clientBuild = arcadeClientBuild.slice(0, 80 - BELL_BUILD_SUFFIX.length) + BELL_BUILD_SUFFIX;
     return {
-      start: (requestId: string) =>
-        arcadeRequest({ ...scope, action: 'start', requestId, clientBuild: arcadeClientBuild }),
+      start: (requestId: string) => arcadeRequest({ ...scope, action: 'start', requestId, clientBuild }),
       step: (runId: string, sequence: number, commands: unknown[]) =>
         arcadeRequest({ ...scope, action: 'step', runId, sequence, commands }, 20000),
       board: () => arcadeRequest({ ...scope, action: 'board' }),

@@ -9,8 +9,8 @@ function practice(equipped = 'plain') {
   const state = E.newRun(68);
   return { state, seed: 68, watchId: 'watch-a', practice: startPractice(state, { equipped, sparks: 150 }) };
 }
-function missedGlass() {
-  const s = E.newRun(68);
+function missedGlass(version = 1) {
+  const s = E.newRun(68, version);
   s.tick = 7 * E.HZ;
   s.timers.wick = 10 * E.HZ; // Isolate the staged shard from drops on the opening volley.
   s.gems.push({ x: s.p.x + 29, y: s.p.y, n: 1, magnet: false, swept: false });
@@ -20,8 +20,8 @@ const idle = [0, 0];
 const right = [127, 0];
 
 describe('Bellwake pacing', () => {
-  it('preserves the opening, slows later picks, caps the increase and carries leftover XP', () => {
-    const watch = practice();
+  it.each([1, 2])('preserves the opening and carries leftover XP at the revision %i cost', version => {
+    const watch = version === 1 ? { state: E.newRun(68), practice: { version, light: 'plain' } } : practice();
     const s = watch.state;
     expect(s.needed).toBe(8);
     for (let level = 2; level <= 18; level++) {
@@ -31,13 +31,14 @@ describe('Bellwake pacing', () => {
       expect(s).toMatchObject({ level, mode: 'choice', xp: 1 });
       if (level <= 6) expect(s.needed).toBe(original);
       if (level > 6) expect(s.needed).toBeGreaterThan(original);
-      if (level >= 14) expect(s.needed).toBe(Math.round(original * 1.52));
+      if (version === 1 && level >= 14) expect(s.needed).toBe(Math.round(original * 1.52));
+      if (version === 2 && level >= 17) expect(s.needed).toBe(Math.round(original * 2.4));
       expect(takeUpgrade(watch, s.cards[0])).toBe(true);
     }
   });
 
   it('helps moving keepers after a dry spell and resets the reach on pickup', () => {
-    const watch = { ...practice(), state: missedGlass() };
+    const watch = { ...practice(), state: missedGlass(2) };
     const s = watch.state;
     advanceWatch(watch, idle);
     advanceWatch(watch, idle);

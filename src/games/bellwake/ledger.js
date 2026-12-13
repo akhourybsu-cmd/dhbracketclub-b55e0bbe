@@ -14,6 +14,12 @@ const effects = {
   core: ['Attack cooldowns −10%', 'Attack cooldowns −20% total'],
 };
 
+const tideEffects = {
+  ...effects,
+  lens: ['Wicklight reach +16%', 'Wicklight reach +32% total'],
+  stitch: ['Lay a trail of burning cinders.', 'Wider trail · 3 → 4 damage', 'Longer burn · 4 → 5 damage', 'Wider trail · 5 → 6 damage'],
+};
+
 export function readyToEvolve(s, key) {
   return !s.evolved[key] && s.gear[key] === 4 && !!s.gear[E.BOOK[key].pair];
 }
@@ -36,7 +42,7 @@ export function upgradeDetail(s, key) {
     else if (weaponRank === 4) link = 'Ready for a reliquary';
     else link = E.BOOK[weapon].name + ' IV + chest';
   }
-  return { name: card.name, tag, text: effects[key][rank], link, rank, max, paired };
+  return { name: card.name, tag, text: (s.revision === 2 ? tideEffects : effects)[key][rank], link, rank, max, paired };
 }
 
 export function loadout(s) {

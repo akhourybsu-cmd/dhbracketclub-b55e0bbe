@@ -23,8 +23,20 @@
   content: ''; display: block; height: 100%; background: #ee8a6d; border-top: 1px solid #ffd99d;
   transform-origin: left; transform: scaleX(var(--health));
 }
+.bw-screen .bw-surge {
+  padding-inline: 13px; color: #ffdaa5; background: #422732f2; border-color: #de9371;
+  box-shadow: inset 3px 0 #dd815e, inset -3px 0 #dd815e, 0 2px #191e27;
+}
 .bw-screen .bw-hint { width: max-content; max-width: 93%; font-size: clamp(10px, 2.9cqmin, 13px); }
-.bw-screen[data-scene="lights"] .bw-canvas { object-fit: cover; object-position: 36% center; }
+.bw-screen:is([data-scene="lights"], [data-scene="reset"]) .bw-canvas { object-fit: cover; object-position: 36% center; }
+.bw-saved { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px; }
+.bw-saved .bw-option.bw-minor { flex-direction: column; justify-content: center; padding: 4px 9px; gap: 2px; }
+.bw-saved .bw-option::after { display: none; }
+.bw-saved .bw-minor:not([data-active="true"]), .bw-discard:not([data-active="true"]) {
+  color: #eeb39b; border-color: #895e51;
+}
+.bw-option.bw-discard[data-active="true"] { color: #301f1a; background: #edaa88; border-color: #f5c3a8; }
+.bw-screen[data-scene="pause"] .bw-option.bw-minor { min-height: clamp(34px, 11cqmin, 46px); }
 .bw-option.bw-lamp-meter {
   gap: 7px; border-color: #5c7666; background: #132a2c; color: #d8e4cf;
   padding: 5px 10px 7px; min-height: clamp(36px, 8cqmin, 46px);
@@ -105,6 +117,10 @@
   .bw-rack .bw-option .bw-detail { margin-top: 1px; line-height: 1.15; }
   .bw-screen[data-scene="title"] .bw-primary .bw-option { min-height: 35px; padding-block: 4px; }
   .bw-screen[data-scene="title"] .bw-links .bw-option { min-height: 36px; padding: 4px 2px; }
+}
+@container bw-lcd (max-width: 315px) {
+  .bw-saved .bw-option { gap: 5px; padding-inline: 6px; }
+  .bw-saved .bw-tag { font-size: 8px; letter-spacing: .04em; }
 }
 @container bw-lcd (max-height: 285px) {
   .bw-screen .bw-lamp-meter { min-height: 28px; padding-block: 3px; }

@@ -1,4 +1,6 @@
-// Bellwake rules v1. Fixed-step, input-driven, and independent of DOM and audio.
+import { flightAt, shardCost, tideAt } from './tides.js';
+
+// Missing revision is the original watch. Fixed-step, input-driven, and independent of DOM and audio.
 export const BellwakeEngine = (() => {
   'use strict';
   const HZ = 60,
@@ -104,7 +106,7 @@ export const BellwakeEngine = (() => {
     s.random[stream] = x >>> 0;
     return s.random[stream] / 4294967296;
   }
-  function newRun(seed) {
+  function newRun(seed, revision = 1) {
     seed = seed >>> 0;
     const s = {
       seed,
@@ -137,6 +139,7 @@ export const BellwakeEngine = (() => {
       history: [],
       shieldCount: 0,
     };
+    if (revision === 2) s.revision = 2;
     foe(s, 'drifter', 409, 144);
     foe(s, 'drifter', 441, 132);
     return s;
@@ -173,6 +176,14 @@ export const BellwakeEngine = (() => {
         elite: [40 + Math.floor(sec / 5), 15, 8],
         boss: [465, 15, 11],
       }[kind];
+    if (s.revision === 2) {
+      if (kind === 'moth') data[0] = sec < 300 ? 2 : 4;
+      if (kind === 'drifter') {
+        data[0] = 3 + Math.floor(sec / 125);
+        data[1] = 15 + sec / 59;
+      }
+      if (kind === 'bearer') data[0] = 10 + Math.floor(sec / 65);
+    }
     const a = {
       id: s.nextId++,
       kind,
@@ -213,6 +224,38 @@ export const BellwakeEngine = (() => {
           return { x, y };
       }
   }
+  function flood(s, sec) {
+    const pairs = flightAt(s.tick);
+    if (pairs && s.foes.length < 111) {
+      const origin = entry(s);
+      if (origin) {
+        const cam = camera(s, VW, PORTRAIT_MAX_HEIGHT);
+        const vertical = origin.x < cam.x || origin.x > cam.x + VW;
+        const heading = unit(s.p.x - origin.x, s.p.y - origin.y);
+        for (let i = 1; i <= pairs && s.foes.length < 111; i++) {
+          for (const sign of [-1, 1]) {
+            const offset = sign * (i * 12 + 4);
+            const x = origin.x + (vertical ? 0 : offset);
+            const y = origin.y + (vertical ? offset : 0);
+            if (!free(x, y, 3) || s.foes.length >= 111) continue;
+            const moth = foe(s, 'moth', x, y);
+            moth.ax = heading.x;
+            moth.ay = heading.y;
+          }
+        }
+      }
+    }
+    if (s.tick < s.timers.spawn) return;
+    const [, interval, budget] = tideAt(sec);
+    s.timers.spawn = s.tick + interval;
+    if (s.foes.length >= budget) return;
+    const pos = entry(s);
+    if (!pos) return;
+    const roll = rand(s, 'spawn');
+    const kind = sec >= 215 && roll < .04 && s.foes.filter(a => a.kind === 'choir').length < 4
+      ? 'choir' : sec >= 112 && roll < .17 ? 'bearer' : sec >= 50 && roll < .36 ? 'skimmer' : 'drifter';
+    foe(s, kind, pos.x, pos.y);
+  }
   function schedule(s) {
     const t = s.tick,
       sec = t / HZ;
@@ -222,6 +265,7 @@ export const BellwakeEngine = (() => {
       if (at) foe(s, t === 510 * HZ ? 'boss' : 'elite', at.x, at.y);
       s.sound.push('notice');
     }
+    if (s.revision === 2) return flood(s, sec);
     if (t >= s.timers.formation) {
       s.timers.formation += (sec > 360 ? 67 : 96) * HZ;
       const e = entry(s);
@@ -287,7 +331,10 @@ export const BellwakeEngine = (() => {
     if (a.hp > 0) return;
     s.kills++;
     const major = a.kind === 'elite' || a.kind === 'boss';
-    gem(s, a.x, a.y, major ? 9 : a.kind === 'bearer' || a.kind === 'choir' ? 2 : 1);
+    // A flight is worth roughly one ordinary group, even in the closing rush.
+    if (s.revision !== 2 || a.kind !== 'moth' || a.id % 3 === 0) {
+      gem(s, a.x, a.y, major ? 9 : a.kind === 'bearer' || a.kind === 'choir' ? 2 : 1);
+    }
     if (a.kind === 'elite') s.relics.push({ x: a.x, y: a.y });
     if (a.kind === 'boss') {
       s.bossDead = true;
@@ -421,6 +468,7 @@ export const BellwakeEngine = (() => {
     return best;
   }
   function weapons(s, moving) {
+    const tide = s.revision === 2;
     const p = s.p,
       t = s.tick,
       cooldown = 1 - 0.1 * rank(s, 'core'),
@@ -428,7 +476,7 @@ export const BellwakeEngine = (() => {
     const wr = rank(s, 'wick');
     if (t >= s.timers.wick) {
       const hit = [],
-        reach = 79 * (1 + 0.22 * rank(s, 'lens'));
+        reach = tide ? 62 * (1 + .16 * rank(s, 'lens')) : 79 * (1 + .22 * rank(s, 'lens'));
       let fired = false;
       for (let k = 0; k < (wr >= 4 ? 3 : wr >= 3 ? 2 : 1); k++) {
         const a = nearest(s, p.x, p.y, reach, hit);
@@ -439,23 +487,23 @@ export const BellwakeEngine = (() => {
         harm(s, a, 3 + wr);
         if (s.evolved.wick) {
           let from = a;
-          for (let j = 0; j < 3; j++) {
+          for (let j = 0; j < (tide ? 2 : 3); j++) {
             const b = nearest(s, from.x, from.y, 57, hit);
             if (!b) break;
             hit.push(b.id);
             fx(s, 'fork', from.x, from.y, b.x, b.y);
-            harm(s, b, 6);
+            harm(s, b, tide ? 5 : 6);
             from = b;
           }
         }
       }
-      s.timers.wick = t + (fired ? Math.round((52 - 3 * wr) * cooldown) : 5);
+      s.timers.wick = t + (fired ? Math.round((tide ? 50 - wr : 52 - 3 * wr) * cooldown) : 5);
     }
     const cr = rank(s, 'chime');
     if (cr)
       for (const point of orbitPoints(s))
         for (const a of s.foes) {
-          if (a.hp > 0 && a.orbit <= t && dist2(a, point) < (a.r + 5 * area) ** 2) {
+          if (a.hp > 0 && a.orbit <= t && dist2(a, point) < (a.r + (tide ? 7 : 5) * area) ** 2) {
             harm(s, a, 2 + cr);
             a.orbit = t + Math.round(23 * cooldown);
           }
@@ -465,20 +513,22 @@ export const BellwakeEngine = (() => {
       s.embers.push({
         x: p.x,
         y: p.y,
-        r: (5 + sr) * area,
+        r: (tide ? 11 + sr * 1.85 : 5 + sr) * area,
+        ...(tide ? { flareAt: t + 36 } : {}),
         end: t + Math.round((68 + sr * 12) * (1 + 0.4 * rank(s, 'seal'))),
       });
-      s.timers.stitch = t + Math.round(15 * cooldown);
+      s.timers.stitch = t + Math.round((tide ? 12 : 15) * cooldown);
     }
     for (const e of s.embers) {
-      if (e.end === t && s.evolved.stitch) {
-        fx(s, 'poof', e.x, e.y, e.r * 2.2, 0);
-        for (const a of s.foes) if (dist2(a, e) < (a.r + e.r * 2.2) ** 2) harm(s, a, 8);
+      if ((tide ? e.flareAt : e.end) === t && s.evolved.stitch) {
+        const spread = e.r * (tide ? 1.6 : 2.2);
+        fx(s, 'poof', e.x, e.y, spread, 0);
+        for (const a of s.foes) if (dist2(a, e) < (a.r + spread) ** 2) harm(s, a, 8);
       } else
         for (const a of s.foes)
           if (a.hp > 0 && a.burn <= t && dist2(a, e) < (a.r + e.r) ** 2) {
-            harm(s, a, 1 + sr);
-            a.burn = t + 22;
+            harm(s, a, (tide ? 2 : 1) + sr);
+            a.burn = t + (tide ? 18 : 22);
           }
     }
     s.embers = s.embers.filter((e) => e.end > t);
@@ -489,13 +539,13 @@ export const BellwakeEngine = (() => {
         y: p.y,
         vx: p.dx * 1.9,
         vy: p.dy * 1.9,
-        r: (3 + st) * area,
+        r: (tide ? 5 + 1.6 * st : 3 + st) * area,
         travel: 0,
         max: 84 + st * 13,
         back: false,
         hits: [],
       });
-      s.timers.stone = t + Math.round((74 - 4 * st) * cooldown);
+      s.timers.stone = t + Math.round(((tide ? 67 : 74) - 4 * st) * cooldown);
     }
     for (const w of s.waves) {
       w.x += w.vx;
@@ -572,6 +622,7 @@ export const BellwakeEngine = (() => {
             walk(a, 16 * u.x, 16 * u.y, a.r);
           }
         }
+    if (s.revision === 2 && s.choiceType === 'relic') s.p.hp = Math.min(s.p.hp + 1, s.p.max);
     s.history.push([s.tick, k]);
     s.cards = [];
     s.input = [0, 0];
@@ -585,13 +636,17 @@ export const BellwakeEngine = (() => {
   // Practice can supply a local pacing policy. Ranked replay never takes
   // this argument and never reads a policy from a checkpoint or command.
   function pickups(s, practice, moved) {
-    const radius = s.tick < s.p.lureUntil ? 38 : moved && practice ? practice.movingReach : 19;
+    const reach = s.revision === 2
+      ? (s.tick - (s.lastPickup ?? 0) > 7 * HZ ? 33 : 19)
+      : (practice?.movingReach ?? 19);
+    const radius = s.tick < s.p.lureUntil ? 38 : moved ? reach : 19;
     for (const g of s.gems) {
       const d = Math.hypot(s.p.x - g.x, s.p.y - g.y);
       if (d < radius) g.magnet = true;
       if (!g.magnet) continue;
       const step = g.swept ? 3.8 : 1.9;
       if (d <= step + 4) {
+        if (s.revision === 2) s.lastPickup = s.tick;
         s.xp += g.n;
         g.n = 0;
         s.sound.push('gem');
@@ -605,7 +660,7 @@ export const BellwakeEngine = (() => {
       s.xp -= s.needed;
       s.level++;
       const cost = 6 + 2 * (s.level - 1) + Math.floor((s.level - 1) ** 1.45);
-      s.needed = practice ? practice.cost(s.level, cost) : cost;
+      s.needed = s.revision === 2 ? shardCost(s.level, cost) : practice ? practice.cost(s.level, cost) : cost;
       s.pending++;
     }
     if (s.pending) {
@@ -665,7 +720,7 @@ export const BellwakeEngine = (() => {
       const desc = {
         wick: 'Sparks leap through nearby spirits.',
         chime: 'A second ring sweeps in reverse.',
-        stitch: 'Each fading ember flares again.',
+        stitch: s.revision === 2 ? 'Fresh embers burst after 0.6s.' : 'Each fading ember flares again.',
         stone: 'Each wave returns along its path.',
       };
       return { tag: 'EVOLUTION', name: BOOK[id].evolution, text: desc[id] };
@@ -673,6 +728,7 @@ export const BellwakeEngine = (() => {
     if (UTILITY[k]) return { tag: 'SUPPORT', name: UTILITY[k][0], text: UTILITY[k][1] };
     const e = BOOK[k],
       n = rank(s, k);
+    const gain = s.revision === 2 && k === 'lens' ? 'Wicklight reach +16% per rank.' : e.gain;
     const partner = e.pair
       ? BOOK[e.pair].name
       : Object.keys(BOOK)
@@ -682,7 +738,7 @@ export const BellwakeEngine = (() => {
     return {
       tag: e.kind.toUpperCase() + ' · ' + (n ? n + ' → ' + (n + 1) : 'NEW'),
       name: e.name,
-      text: (n ? e.gain : e.text) + ' Pairs with ' + partner + '.',
+      text: (n ? gain : e.text) + ' Pairs with ' + partner + '.',
     };
   }
   function result(s) {
