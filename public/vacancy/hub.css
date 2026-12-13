@@ -126,3 +126,38 @@
 
 #connection{background:#ecce96;color:#302914;box-shadow:0 4px 13px #11241e65;position:fixed;z-index:36;inset:0 0 auto;padding:6px 12px;text-align:center;font-size:.8rem;pointer-events:none}
 @media(max-width:460px){.journal-view .page-heading h1{font-size:1.95rem}.journal-view .page-heading .btn{padding:8px 10px;min-width:90px}}
+
+/* Brass price tags and a timber shelf stand out from Bob’s construction ledger. */
+.town-places .rare-cart{position:relative;border-color:#f5cd77}
+.town-places .rare-cart:after{content:"✦";position:absolute;top:1px;right:5px;color:#ffdf86;font-size:1.2rem;text-shadow:0 0 7px #f5af32}
+.cart-project,.cart-stock{display:grid;gap:10px;min-width:0}
+.cart-project>h3,.cart-head h3{margin:0}
+.cart-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.cart-head>span{display:inline-flex;align-items:center;gap:5px;font-size:.83rem;color:var(--gold);font-variant-numeric:tabular-nums}
+.cart-head>span .icon{width:16px;height:16px}
+.cart-head .fine{flex:1 1 155px;font-size:.78rem;line-height:1.32}
+.cart-head .btn{min-height:44px;padding:7px 10px}
+.cart-shelf{display:grid;gap:8px;min-width:0}
+.cart-good{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;min-height:78px;padding:9px 10px 12px;background:linear-gradient(155deg,#253a31,#13241f);border:1px solid #52614e;border-bottom:3px solid #936d44;border-radius:7px;box-shadow:inset 0 -4px #503620,inset 0 -5px #ae8359,0 2px #13221c}
+.cart-art{display:grid;place-items:center;width:52px;height:52px;border-radius:8px;background:#0e1b16;border:1px solid #7f704d;box-shadow:inset 0 4px 6px #0a100db0}
+.cart-art svg{display:block;width:44px;height:44px;filter:drop-shadow(0 2px 2px #0e1411)}
+.cart-good strong{font:1.25rem/1.12 var(--sign);overflow-wrap:anywhere}
+.cart-good small{line-height:1.3;margin-top:3px;overflow-wrap:anywhere}
+.cart-good .cart-owned{color:#a9dbc4}
+.cart-good .btn{display:grid;justify-items:center;align-content:center;gap:0;min-height:48px;min-width:88px;padding:6px 8px;font-variant-numeric:tabular-nums}
+.cart-good .btn small{margin:1px 0 0;font-size:.77rem;color:inherit}
+.cart-good .btn:disabled{opacity:1;background:#28392f;color:#d5d8c6;border:1px solid #67715e}
+.cart-good.legend{border-color:#eab460;background:linear-gradient(125deg,#614122,#231f1a);color:#ffe2a4}
+.cart-good.legend .eyebrow{display:block;font-size:.73rem;letter-spacing:.04em;margin-bottom:4px}
+.cart-good.legend .cart-art{background:#3d2919;border-color:#e2b458;box-shadow:0 0 12px #fbb73033}
+@media (max-width:410px) {
+  .cart-good{gap:7px;padding-inline:7px}
+  .cart-good .btn{min-width:74px;padding-inline:4px}
+  .cart-art{width:40px;height:44px}
+  .cart-art svg{width:36px;height:36px}
+  .cart-good strong{font-size:1.11rem}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .cart-good .cart-art{transition:transform .16s}
+  .cart-good:focus-within .cart-art,.cart-good:active .cart-art{transform:translateY(-2px) rotate(-4deg)}
+}

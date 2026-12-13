@@ -190,15 +190,15 @@ test('the map, clock, report and survivor card follow the same shift after a rel
   await game.click('.shift-cue');
   await game.click('[data-action=join]');
   assert.equal(game.find('.map-pin.my-crew').dataset.id, 'Courtyard');
-  assert.equal(game.find('.shift-cue progress').max, 40);
+  assert.equal(game.find('.shift-cue progress').max, 9);
   assert.equal(game.find('.shift-cue progress').value, 0);
   assert.equal(game.find('.hud-item.energy').getAttribute('aria-label'), 'Energy 3 of 4');
   await game.click('.drawer [data-action=clock]');
   await game.click('[data-action=advance]');
-  assert.equal(game.find('.clock-shift progress').value, 5);
+  assert.equal(game.find('.clock-shift progress').value, 1);
   const { find, click, state, window } = await launch(t, { save: game.saved() });
   await click('[data-arrival=enter]');
-  assert.equal(find('.shift-cue progress').value, 5);
+  assert.equal(find('.shift-cue progress').value, 1);
   assert.equal(find('.map-pin.my-crew').dataset.id, 'Courtyard');
   await click('.shift-cue');
   await click('[data-action=advance]');
@@ -263,7 +263,7 @@ test('a promotion in the journal opens the earned upgrade and clears the point b
   await click('.drawer [data-action=my-character]');
   assert.equal(find('.crew-xp progress').value, 0);
   await click('[data-action=upgrade][data-id=Dexterity]');
-  assert.equal(state().survivors[0].stats.Dexterity, 3);
+  assert.equal(state().survivors[0].stats.Dexterity, 2.25);
   assert.equal(state().survivors[0].points, 0);
   assert.equal(window.document.querySelector('.nav-item[data-id=survivors] .lodge-badge'), null);
 });

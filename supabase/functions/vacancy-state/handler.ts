@@ -28,7 +28,8 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Expose-Headers': 'X-Vacancy-Raids',
+  'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression',
+  'X-Vacancy-Progression': '1',
   'X-Vacancy-Raids': '1',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
   'Cache-Control': 'no-store',
@@ -49,6 +50,17 @@ function field(object: Record<string, unknown>, key: string, maxLength: number):
   }
   return value.trim();
 }
+const skills = ['Charisma', 'Intelligence', 'Strength', 'Dexterity', 'Composure'];
+const consumables = ['mint', 'coffee', 'meal', 'tonic', 'bandage', 'map', 'padding'];
+const usable = [...consumables, 'winch', 'bell'];
+const stock = [...consumables, 'lantern'];
+function exactField(value: Record<string, unknown>, key: string, length: number, choices?: string[]): string {
+  const text = field(value, key, length);
+  if (text !== value[key] || /\p{Cc}/u.test(text) || (choices && !choices.includes(text))) {
+    return inputError('Invalid ' + key + '.');
+  }
+  return text;
+}
 function raidAction(value: Record<string, unknown>, playerId: string): Action {
   const { verb } = value;
   if (value.type !== 'raid' || (verb !== 'launch' && verb !== 'pledge' && verb !== 'withdraw')) {
@@ -57,19 +69,12 @@ function raidAction(value: Record<string, unknown>, playerId: string): Action {
   const keys = ['type', 'playerId', 'verb', 'target'];
   if (verb === 'pledge') keys.push('stat', 'gear', 'support', 'favor');
   if (Object.keys(value).some(key => !keys.includes(key))) return inputError('Unexpected raid field.');
-  function raidField(key: string, length: number, choices?: string[]) {
-    const text = field(value, key, length);
-    if (text !== value[key] || /\p{Cc}/u.test(text) || (choices && !choices.includes(text))) {
-      return inputError('Invalid ' + key + '.');
-    }
-    return text;
-  }
-  const action: Action = { type: 'raid', playerId, verb, target: raidField('target', 80) };
+  const action: Action = { type: 'raid', playerId, verb, target: exactField(value, 'target', 80) };
   if (verb === 'pledge') {
-    action.stat = raidField('stat', 20, ['Charisma', 'Intelligence', 'Strength', 'Dexterity', 'Composure']);
-    if ('gear' in value) action.gear = raidField('gear', 20, ['kit', 'Pocket lamp', 'Storm lantern']);
-    if ('support' in value) action.support = raidField('support', 40);
-    if ('favor' in value) action.favor = raidField('favor', 3, ['yes']);
+    action.stat = exactField(value, 'stat', 20, skills);
+    if ('gear' in value) action.gear = exactField(value, 'gear', 20, ['kit', 'Pocket lamp', 'Storm lantern', 'sling', 'lantern']);
+    if ('support' in value) action.support = exactField(value, 'support', 40);
+    if ('favor' in value) action.favor = exactField(value, 'favor', 3, ['yes']);
   }
   return action;
 }
@@ -92,6 +97,19 @@ function ownedAction(value: unknown, playerId: string): Action {
       return raidAction(value, playerId);
     case 'hub': {
       const verb = field(value, 'verb', 20);
+      if (verb === 'buy') {
+        if (value.type !== type || value.verb !== verb ||
+          Object.keys(value).some(key => !['type', 'playerId', 'verb', 'target'].includes(key))) {
+          return inputError('Invalid depot purchase.');
+        }
+        const target = exactField(value, 'target', 60);
+        const [item, rotation] = target.split('/');
+        const period = Number(rotation);
+        if (!stock.includes(item) || !Number.isSafeInteger(period) || period < 0 || target !== item + '/' + period) {
+          return inputError('Invalid shop listing.');
+        }
+        return { type, playerId, verb, target };
+      }
       if (verb === 'repair') {
         if (value.type !== type || value.verb !== verb ||
           Object.keys(value).some(key => !['type', 'playerId', 'verb', 'target'].includes(key)) ||
@@ -105,8 +123,16 @@ function ownedAction(value: unknown, playerId: string): Action {
       }
       return {type, playerId, verb, ...(value.target ? {target:field(value,'target',80)} : {})};
     }
+    case 'item':
+      if (value.type !== type || Object.keys(value).some(key => !['type', 'playerId', 'target'].includes(key))) {
+        return inputError('Invalid pack item.');
+      }
+      return { type, playerId, target: exactField(value, 'target', 20, usable) };
     case 'upgrade':
-      return { type, playerId, stat: field(value, 'stat', 40) };
+      if (value.type !== type || Object.keys(value).some(key => !['type', 'playerId', 'stat'].includes(key))) {
+        return inputError('Invalid level choice.');
+      }
+      return { type, playerId, stat: exactField(value, 'stat', 20, [...skills, 'Energy']) };
     default:
       return inputError('This action is unavailable in a shared club.');
   }
@@ -116,10 +142,12 @@ function sameAction(left: Action, right: Action) {
     && Object.entries(left).every(([key, value]) => right[key] === value);
 }
 function publicState(state: ClubState) {
-  // Dice state belongs to the host. Forecasts use public crew stats and difficulty.
+  // Expose the current stock and finds, never the next shop, loot or dice rolls.
   const view = { ...state };
   delete view.seed;
   delete view.rng;
+  delete view.shopSeed;
+  delete view.lootSeed;
   return view;
 }
 
@@ -166,8 +194,10 @@ export async function handleVacancy(request: Request, services: VacancyServices)
         catch (error) { throw new VacancyError(409, 'action_unavailable', error instanceof Error ? error.message : 'This assignment changed.'); }
       } else {
         next = services.rules.sync(base, now);
-        // Loading an older colony can open a defense watch even within the same minute.
-        if (!migrated && previous.state && next.minute === previous.state.minute && next.seq === previous.state.seq) {
+        // First loads can initialize packs, roll shared stock or open a watch
+        // without advancing time. Persist those changes through the same CAS.
+        if (!migrated && previous.state && next.minute === previous.state.minute &&
+          JSON.stringify(next) === JSON.stringify(previous.state)) {
           return json({ playerId, revision: previous.revision, state: publicState(next) });
         }
       }

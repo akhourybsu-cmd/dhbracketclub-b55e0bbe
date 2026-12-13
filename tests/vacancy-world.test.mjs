@@ -4,6 +4,9 @@ import fs from 'node:fs';
 import '../public/vacancy/calendar.js';
 import '../public/vacancy/county.js';
 import '../public/vacancy/world.js';
+import '../public/vacancy/pace.js';
+import '../public/vacancy/loot.js';
+import '../public/vacancy/shop.js';
 import '../public/vacancy/raids.js';
 import '../public/vacancy/engine.js';
 
@@ -23,7 +26,7 @@ const go=(s,id,n=1)=>{
   return tick(s,s.runs[id].endsAt-s.minute);
 };
 test('the browser and host ship identical calendar, county, world and expedition rules',()=>{
-  for(const f of ['calendar','county','world','raids','engine']){
+  for(const f of ['calendar','county','world','pace','loot','shop','raids','engine']){
     assert.deepEqual(fs.readFileSync('public/vacancy/'+f+'.js'),fs.readFileSync('supabase/functions/_shared/vacancy-'+f+'.js'));
   }
 });

@@ -1,7 +1,7 @@
 // Shared by the colony host and the local practice table. Only the host rolls for a club.
 (() => {
   'use strict';
-  const W=globalThis.VacancyWorld;
+  const W=globalThis.VacancyWorld,L=globalThis.VacancyLoot;
   const threshold=4, watchMinutes=360, raidMinutes=60, cooldown=1440;
   const bases=[
     ['bandit-0','Intelligence',8,4],
@@ -19,7 +19,7 @@
   function watch(s,record){
     const c=s.colony,t=c.town;
     if(c.displaced||t.defense||c.awareness<threshold)return;
-    t.defense={...home,id:'watch-'+(++s.seq),mode:'defense',endsAt:s.minute+watchMinutes,crew:[]};
+    t.defense={...home,bell:!!t.fixtures.bell,id:'watch-'+(++s.seq),mode:'defense',endsAt:s.minute+watchMinutes,crew:[]};
     record(s,'defense','Tracks at the motel','Incoming raid',
       'Someone followed the last crew home. The night clerk needs volunteers at the gate.',
       ['6 hours to defend','No energy needed'],'Four marks of notoriety drew the patrol.');
@@ -52,7 +52,8 @@
     return choices;
   }
   const gearOptions=p=>W.equipment.filter(item=>p.items.includes(item)&&(item!==W.kit||p.kitUses>0))
-    .map(item=>({id:item===W.kit?'kit':item,name:item,bonus:item===W.kit?2:1}));
+    .map(item=>({id:item===W.kit?'kit':item,name:item,bonus:item===W.kit?2:1}))
+    .concat(['sling','lantern'].filter(id=>p.pack?.[id]).map(id=>({id,name:L.items[id].name,bonus:L.items[id].bonus})));
   const effect=(p,event,stat)=>p.stats[stat]+Number(event.stat===stat);
   const best=(p,event)=>Object.keys(p.stats).reduce((a,b)=>effect(p,event,a)>=effect(p,event,b)?a:b,event.stat);
   function contribution(s,event,p,a){
@@ -68,7 +69,7 @@
       ...(gear?{gear:gear.id}:{}),...(ally?{support:ally.id,ally:ally.name}:{}),...(a.favor?{favor:'yes'}:{})};
   }
   function forecast(event,preview){
-    const points=event.crew.reduce((n,row)=>n+(preview?.playerId===row.playerId?0:row.points),preview?.points||0);
+    const points=event.crew.reduce((n,row)=>n+(preview?.playerId===row.playerId?0:row.points),preview?.points||0)+Number(!!event.bell&&!!(event.crew.length||preview));
     const need=event.target-points;
     return {points,need,odds:Math.max(0,Math.min(6,7-need))/6};
   }
@@ -111,7 +112,7 @@
       if(event.mode==='raid')p.energy--;
       if(row.gear==='kit')p.kitUses--;
       if(row.support&&p.support?.id===row.support)delete p.support;
-      const details=[row.stat,row.gear==='kit'?'kit −1':row.gear,row.ally,row.favor&&'favor −1'].filter(Boolean);
+      const details=[row.stat,row.gear==='kit'?'kit −1':L.items[row.gear]?.name||row.gear,row.ally,row.favor&&'favor −1'].filter(Boolean);
       tokens.push(row.name+' · '+details.join(' + ')+' · '+row.points+' pts');
     }
   }
@@ -139,8 +140,9 @@
       s.reports[0].eventId=event.id;
       return;
     }
-    const {points}=forecast(event),roll=die(s),won=points+roll>=event.target;
-    const tokens=[];
+    const {points}=forecast(event),{roll,rounding,total}=L.checkedRoll(s,points,die),won=total>=event.target;
+    const tokens=event.bell&&event.crew.length?['Night bell +1']:[];
+    const finds=[];
     consume(s,event,tokens);
     let story;
     if(defending){
@@ -160,11 +162,17 @@
       if(won){c.supplies+=event.loot;tokens.unshift('+'+event.loot+' shared supplies');}
       else{c.awareness++;tokens.unshift('Notoriety +1');}
       tokens.push('1 energy per raider');
+      for(const row of event.crew){
+        const p=s.survivors.find(v=>v.id===row.playerId);
+        const id=L.find(s,p,tokens,won);
+        if(id)finds.push({playerId:p.id,id});
+      }
     }
     delete t[event.mode];
     record(s,event.mode,defending?'Defense · Motel':'Raid · '+event.name,won?(defending?'Held the gate':'Raid won'):'Failure',
-      story,tokens,points+' crew + roll '+roll+' = '+(points+roll)+' vs '+event.target+'.',event.crew.map(v=>v.name));
+      story,tokens,points+' crew'+rounding+' + roll '+roll+' = '+total+' vs '+event.target+'.',event.crew.map(v=>v.name));
     s.reports[0].eventId=event.id;
+    if(finds.length)s.reports[0].finds=finds;
   }
   function cancel(s,record){
     for(const event of events(s)){

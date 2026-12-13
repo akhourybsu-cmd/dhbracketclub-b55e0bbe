@@ -1,6 +1,9 @@
 import '../_shared/vacancy-calendar.js';
 import '../_shared/vacancy-county.js';
 import '../_shared/vacancy-world.js';
+import '../_shared/vacancy-pace.js';
+import '../_shared/vacancy-loot.js';
+import '../_shared/vacancy-shop.js';
 import '../_shared/vacancy-raids.js';
 import '../_shared/vacancy-engine.js';
 import { handleVacancy, type VacancyServices } from './handler.ts';
@@ -18,7 +21,7 @@ function fixture() {
   let firstWrite = true;
   const services: VacancyServices = {
     rules: {
-      create: ({ now }) => ({ minute: 0, syncedAt: now, participants: 0, rng: 12345 }),
+      create: ({ now }) => ({ minute: 0, syncedAt: now, participants: 0, rng: 12345, shopSeed: 123, lootSeed: 456 }),
       sync: state => ({ ...state }),
       apply: (state, action) => {
         if (action.playerId !== playerId) throw new Error('Wrong survivor');
@@ -49,6 +52,8 @@ Deno.test('shared actions retry revisions and replay a request without applying 
   check(replay.state.participants, 1);
   check(replay.playerId, playerId);
   check(replay.state.rng, undefined);
+  check(replay.state.shopSeed, undefined);
+  check(replay.state.lootSeed, undefined);
   check(f.current().revision, 1);
   check((await f.send({ type: 'leave', missionId: 'depot' })).status, 409);
 });
@@ -85,6 +90,7 @@ Deno.test('raid requests preserve the authenticated pledge and repair uses the s
   const preflight = await handleVacancy(new Request('https://test/vacancy-state', { method: 'OPTIONS' }), f.services);
   check(preflight.status, 204);
   check(preflight.headers.get('X-Vacancy-Raids'), '1');
+  check(preflight.headers.get('X-Vacancy-Progression'), '1');
   const repair = { type: 'hub', verb: 'repair' };
   check((await f.send({ ...repair, target: 'depot/shared', playerId: clubId })).status, 403);
   check((await f.send({ ...repair, target: 'depot/shared', amount: -1 })).status, 400);
@@ -98,7 +104,7 @@ Deno.test('raid requests preserve the authenticated pledge and repair uses the s
   }
   const { STATS } = (globalThis as unknown as { ColonyEngine: { STATS: string[] } }).ColonyEngine;
   for (const stat of STATS) {
-    for (const gear of ['kit', 'Pocket lamp', 'Storm lantern']) {
+    for (const gear of ['kit', 'Pocket lamp', 'Storm lantern', 'sling', 'lantern']) {
       const run = fixture();
       const pledge = { type: 'raid', verb: 'pledge', target: 'raid-1', stat, gear, support: 'guest-1', favor: 'yes' };
       check((await run.send(pledge)).status, 200);
@@ -257,4 +263,153 @@ Deno.test('the last depot repair cannot spend shared supplies twice in a race', 
   const repaired = await send(second);
   check(repaired.colony.town.damage.depot, undefined);
   check(repaired.colony.supplies, start.colony.supplies - 1);
+});
+
+Deno.test('only the owner can choose a level, spend an item or buy a listed item at the server price', async () => {
+  const f = fixture();
+  const upgrade = { type: 'upgrade', stat: 'Energy' };
+  const item = { type: 'item', target: 'mint' };
+  const buy = { type: 'hub', verb: 'buy', target: 'mint/9' };
+  for (const action of [upgrade, item, buy]) {
+    check((await f.send({ ...action, playerId: clubId })).status, 403);
+    check((await f.send({ ...action, amount: 4 })).status, 400);
+    check((await f.send({ ...action, type: action.type + ' ' })).status, 400);
+  }
+  for (const invalid of [
+    { ...upgrade, stat: 'Luck' }, { ...upgrade, stat: ' Energy' }, { ...upgrade, stat: ['Energy'] },
+    { ...upgrade, points: 4 }, { ...upgrade, stat: 'constructor' },
+    { ...item, target: 'lantern' }, { ...item, target: 'sling' }, { ...item, target: 'mint ' },
+    { ...item, energy: 4 }, { ...item, target: '__proto__' },
+    { ...buy, price: 0 }, { ...buy, stock: ['lantern'] }, { ...buy, verb: ' buy' },
+    ...['', 'mint', 'mint/-2', 'mint/09', 'mint/0/1', 'mint/0.0', 'mint/1e2',
+      'mint/9007199254740992', 'mint/3\u0000', 'winch/9', 'constructor/1'].map(target => ({ ...buy, target })),
+  ]) check((await f.send(invalid)).status, 400);
+  check(f.current().revision, 0);
+  for (const action of [
+    ...['Energy', 'Strength', 'Dexterity', 'Intelligence', 'Composure', 'Charisma'].map(stat => ({ ...upgrade, stat })),
+    ...['mint', 'coffee', 'meal', 'tonic', 'bandage', 'map', 'padding', 'winch', 'bell'].map(target => ({ ...item, target })),
+    ...['mint', 'coffee', 'meal', 'tonic', 'bandage', 'map', 'padding', 'lantern'].map(id => ({ ...buy, target: id + '/9' })),
+  ]) {
+    const example = fixture();
+    check((await example.send(action)).status, 200);
+    check(example.current().priorAction?.playerId, playerId);
+    for (const [key, value] of Object.entries(action)) check(example.current().priorAction?.[key], value);
+  }
+});
+
+type Survivor = {
+  id: string; points: number; maxEnergy: number; energy: number; salvage: number; pack: Record<string, number>;
+};
+type TradingTown = {
+  levels: { trade: number };
+  shop?: { rotation: number; stock: string[]; buyer?: string };
+};
+Deno.test('a new depot initializes once even on two simultaneous same-minute reads and hides its future rolls', async () => {
+  const { send, second, revision, current } = await sharedFixture();
+  const saved = current();
+  if (!saved) throw Error('Missing persisted state');
+  saved.syncedAt = Date.now();
+  const { town } = saved.colony as { town: TradingTown };
+  town.levels.trade = 2;
+  delete town.shop;
+  delete saved.shopSeed;
+  const version = revision();
+  const views = await Promise.all([send(playerId), send(second), send(playerId)]);
+  const persisted = current();
+  if (!persisted) throw Error('Missing new stock');
+  const shop = (persisted.colony as { town: TradingTown }).town.shop;
+  check(shop?.rotation, Math.floor(saved.minute / 60));
+  check(typeof persisted.shopSeed, 'number');
+  for (const view of views) {
+    check(JSON.stringify(view.colony.town.shop), JSON.stringify(shop));
+    check(view.shopSeed, undefined);
+    check(view.lootSeed, undefined);
+    check(view.rng, undefined);
+  }
+  check(revision(), version + 1);
+});
+
+Deno.test('only one member pays for the shared legendary and a replay cannot charge the winner again', async () => {
+  const { send, request, second, current, revision } = await sharedFixture();
+  const saved = current();
+  if (!saved) throw Error('Missing persisted state');
+  saved.syncedAt = Date.now();
+  const { town } = saved.colony as { town: TradingTown };
+  town.levels.trade = 2;
+  const rotation = Math.floor(saved.minute / 60);
+  town.shop = { rotation, stock: ['mint', 'coffee', 'bandage', 'lantern'] };
+  saved.shopSeed = 10;
+  for (const p of saved.survivors as Survivor[]) p.salvage = 99;
+  const purchase = { type: 'hub', verb: 'buy', target: 'lantern/' + rotation };
+  check((await request(playerId, { ...purchase, target: 'lantern/' + (rotation + 1) })).status, 409);
+  const version = revision();
+  const players = [playerId, second];
+  const responses = await Promise.all(players.map(id => request(id, purchase, requestId)));
+  check(responses.map(r => r.status).sort().join(), '200,409');
+  const winner = players[responses.findIndex(r => r.ok)];
+  const loser = players.find(id => id !== winner)!;
+  check((await request(winner, purchase, requestId)).status, 200);
+  check((await request(loser, purchase)).status, 409);
+  check((await request(winner, { ...purchase, target: 'mint/' + rotation }, requestId)).status, 409);
+  const after = await send(loser);
+  check(revision(), version + 1);
+  check(after.colony.town.shop.buyer, winner);
+  const { items } = (globalThis as unknown as { VacancyLoot: { items: { lantern: { price: number } } } }).VacancyLoot;
+  for (const p of after.survivors as Survivor[]) {
+    check(p.salvage, p.id === winner ? 99 - items.lantern.price : 99);
+    check(p.pack.lantern ?? 0, Number(p.id === winner));
+  }
+});
+
+Deno.test('multiple tabs spend a single level choice and a single energy item at most once', async () => {
+  const { send, request, second, current, revision } = await sharedFixture();
+  const saved = current();
+  if (!saved) throw Error('Missing persisted state');
+  saved.syncedAt = Date.now();
+  const p = (saved.survivors as Survivor[]).find(v => v.id === playerId)!;
+  p.points = 1;
+  p.energy = 1;
+  p.pack.mint = 1;
+  const version = revision();
+  const use = { type: 'item', target: 'mint' };
+  const level = { type: 'upgrade', stat: 'Energy' };
+  const attempts = await Promise.all([request(playerId, use, requestId), request(playerId, use, requestId)]);
+  for (const response of attempts) check(response.status, 200);
+  check((await request(playerId, use)).status, 409);
+  check((await request(second, use)).status, 409);
+  const used = await send(playerId);
+  const consumed = (used.survivors as Survivor[]).find(v => v.id === playerId)!;
+  check(consumed.pack.mint ?? 0, 0);
+  check(consumed.energy, 2);
+  const choices = await Promise.all([request(playerId, level), request(playerId, level)]);
+  check(choices.map(r => r.status).sort().join(), '200,409');
+  const after = await send(second);
+  const upgraded = (after.survivors as Survivor[]).find(v => v.id === playerId)!;
+  check(upgraded.maxEnergy, 4.25);
+  check(upgraded.points, 0);
+  check(revision(), version + 2);
+});
+
+Deno.test('loading an old survivor preserves unspent levels, balances and the converted pack across devices', async () => {
+  const { send, second, current, revision } = await sharedFixture();
+  const saved = current();
+  if (!saved) throw Error('Missing persisted state');
+  saved.syncedAt = Date.now();
+  const legacy = (saved.survivors as Partial<Survivor>[]).find(v => v.id === playerId)!;
+  legacy.points = 2;
+  legacy.salvage = 11;
+  delete legacy.maxEnergy;
+  delete legacy.pack;
+  delete saved.lootSeed;
+  const version = revision();
+  for (const view of [await send(second), await send(playerId)]) {
+    const p = (view.survivors as Survivor[]).find(v => v.id === playerId)!;
+    check(p.maxEnergy, 4);
+    check(p.points, 8);
+    check(p.salvage, 11);
+    check(Object.keys(p.pack).length, 0);
+    check(view.lootSeed, undefined);
+  }
+  check(typeof current()?.lootSeed, 'number');
+  check(revision(), version + 1);
 });

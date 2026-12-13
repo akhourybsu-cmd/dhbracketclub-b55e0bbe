@@ -3,6 +3,7 @@
   if(root)root.ColonyEngine=api;
 })(typeof globalThis==='object'?globalThis:this,function(){
 'use strict';
+const L=globalThis.VacancyLoot, P=globalThis.VacancyPace, Shop=globalThis.VacancyShop;
 const W=globalThis.VacancyWorld, R=globalThis.VacancyRaids, calendar=globalThis.ColonyCalendar;
 const STATS=['Charisma','Intelligence','Strength','Dexterity','Composure'];
 const BACKGROUNDS=[
@@ -60,9 +61,9 @@ function clock(t,s){
 }
 function create(opts={}){
   const now=Number.isFinite(opts.now)?opts.now:Date.now();
-  return W.init({version:2,minute:540,syncedAt:now,rng:(Number.isFinite(opts.seed)?opts.seed:now)>>>0,seq:0,survivors:[],runs:{},reports:[],
+  return L.init(W.init({version:2,minute:540,syncedAt:now,rng:(Number.isFinite(opts.seed)?opts.seed:now)>>>0,seq:0,survivors:[],runs:{},reports:[],
     colony:{supplies:7,shelter:4,upkeep:4,battery:false,batteryDryAt:0,van:false,garden:0,awareness:0,filter:false,trust:0,wellFedUntil:0,pantryDay:0,cookSupplyDay:0,shortageStreak:0,lastUpkeep:null}
-  });
+  }));
 }
 const person=(s,id)=>s.survivors.find(p=>p.id===id);
 const getRole=(m,id)=>m.roles.find(r=>r.id===id);
@@ -94,7 +95,7 @@ function addPerson(s,a){
     s.survivors=s.survivors.filter(row=>row.id!==id);
   }else if(s.survivors.length>=24)throw Error('All 24 survivor places are occupied.');
   s.survivors.push({id,name,background:b.id,stats:Object.fromEntries(STATS.map(k=>[k,b.stats.includes(k)||a.strength===k?2:1])),energy:4,xp:0,level:1,points:0,condition:'Ready',rescueBy:0,items:[b.item],practiced:[],lastCampPractice:-1,lastAssistDay:0});
-  W.init(s);
+  L.init(W.init(s));
   if(former)record(s,'succession',name+' takes a room key','New survivor',former.name+' remains in the motel register.',[b.name],'The rescue window closed and dawn arrived.',[name]);
 }
 function availableEnergy(s,id){
@@ -128,7 +129,7 @@ function lockReason(s,m){
   if(m.id==='rescue'){
     const p=stranded(s);
     if(!p)return 'Available when a survivor is stranded.';
-    if((s.runs.rescue?.endsAt??s.minute+m.window+m.duration)>p.rescueBy)return 'A rescue cannot return before the deadline.';
+    if((s.runs.rescue?.endsAt??s.minute+P.plan(s,m).window+P.plan(s,m).duration)>p.rescueBy)return 'A rescue cannot return before the deadline.';
   }
   return '';
 }
@@ -170,7 +171,8 @@ function canAssist(s,id,mid){
 function join(s,a){
   const error=canJoin(s,a.playerId,a.missionId,a.role);if(error)throw Error(error);
   const m=mission(a.missionId);
-  const r=s.runs[m.id]||{missionId:m.id,phase:'recruiting',crew:[],assistants:[],departsAt:s.minute+m.window,endsAt:s.minute+m.window+m.duration};
+  const pace=P.plan(s,m);
+  const r=s.runs[m.id]||{missionId:m.id,phase:'recruiting',crew:[],assistants:[],pace,departsAt:s.minute+pace.window,endsAt:s.minute+pace.window+pace.duration};
   r.crew.push({playerId:a.playerId,role:a.role||unused(m,r.crew).id});s.runs[m.id]=r;
 }
 function leave(s,a){
@@ -191,7 +193,7 @@ function checkPlan(s,m,rows,name){
       {...first,stat:'Dexterity'}, {...second,stat:'Composure'}
     ]));
     if(options.length)crew=options.sort((a,b)=>(
-      b[0].p.stats.Dexterity+b[1].p.stats.Composure-a[0].p.stats.Dexterity-a[1].p.stats.Composure
+      L.power(b[0].p,'Dexterity')+L.power(b[1].p,'Composure')-L.power(a[0].p,'Dexterity')-L.power(a[1].p,'Composure')
     ))[0];else crew=crew.map(c=>({...c,stat:c.role==='lookout'?'Composure':'Dexterity'}));
   }
   const bonus=W.bonus(s,m,crew)||crew.some(c=>{
@@ -200,12 +202,12 @@ function checkPlan(s,m,rows,name){
       (c.role==='route'&&items.includes('Survey compass'))||(c.role==='brace'&&name==='Objective'&&items.includes('Folding rule'))||
       (c.role==='talk'&&items.includes('Hand radio'))||(name==='Return'&&(items.includes('Storm lantern')||items.includes('Pocket lamp')));
   });
-  const points=crew.reduce((n,c)=>n+Math.min(3,c.p.stats[c.stat]),0)+Number(bonus);
+  const points=crew.reduce((n,c)=>n+L.power(c.p,c.stat),0)+Number(bonus);
   const pressure=(m.tier>1&&s.colony.awareness>=R.threshold&&m.id!=='ferry')?1:0;
   const goodwill=m.id==='ferry'&&s.colony.trust>=3?1:0;
-  const target=(name==='Return'?7:m.difficulty)+pressure-goodwill;
+  const target=(name==='Return'?7:m.difficulty+P.plan(s,m).challenge)+pressure-goodwill;
   return {name,points,target,odds:Math.min(6,Math.max(0,8+points-target))/6,
-    explanation:crew.map(c=>c.p.name+' '+c.stat+' '+c.p.stats[c.stat]).concat(bonus?['gear or support +1']:[]).join(' + ')||'No crew'};
+    explanation:crew.map(c=>L.describe(c.p,c.stat)).concat(bonus?['gear or support +1']:[]).join(' + ')||'No crew'};
 }
 function forecast(s,mid,id,roleId){
   const m=mission(mid);if(!m)return {summary:'Unknown assignment',details:'',checks:[]};
@@ -222,15 +224,19 @@ function dieRoll(s){
   return 1+Math.floor(s.rng/4294967296*6);
 }
 function roll(s,plan){
-  const die=dieRoll(s),total=die+plan.points,delta=total-plan.target;
+  const {roll:die,total,rounding}=L.checkedRoll(s,plan.points,dieRoll),delta=total-plan.target;
   const outcome=delta<=-2?'Failure':delta<=0?'Costly success':delta<=2?'Clean success':'Exceptional success';
-  return {outcome,why:plan.name+': '+plan.explanation+' + roll '+die+' = '+total+' vs '+plan.target+'.'};
+  return {outcome,why:plan.name+': '+plan.explanation+rounding+' + roll '+die+' = '+total+' vs '+plan.target+'.'};
 }
 function practice(s,p,stat,n,tokens){
   if(!p||!n)return;
   if(!p.practiced.includes(stat))p.practiced.push(stat);
   p.xp+=n;tokens.push(p.name+' · +'+n+' '+stat+' practice');
-  while(p.xp>=6){p.xp-=6;p.level++;if(p.points<STATS.reduce((n,k)=>n+3-p.stats[k],0))p.points++;tokens.push(p.name+' reached level '+p.level);}
+  while(p.xp>=6){
+    p.xp-=6;p.level++;p.points++;
+    p.energy=p.maxEnergy;p.tired=false;
+    tokens.push(p.name+' reached level '+p.level,p.name+' · energy refilled');
+  }
 }
 function campPractice(s,p,stat,tokens){
   if(p.lastCampPractice!==half(s.minute,s)){p.lastCampPractice=half(s.minute,s);practice(s,p,stat,1,tokens);}
@@ -254,7 +260,16 @@ function departure(s,r){
     if(m.difficulty&&p.support)p.support.departed=true;
   }
   for(const id of r.assistants){const p=person(s,id);p.energy--;p.lastAssistDay=day(s.minute,s);}
-  if(m.difficulty)r.plans=forecast(s,m.id).checks;
+  if(m.difficulty){
+    // Freeze boosts at actual departure. A cancelled or underfilled shift never spends them.
+    r.plans=forecast(s,m.id).checks;
+    for(const row of r.crew){
+      const p=person(s,row.playerId);
+      if(p.prepared.map)row.notes=true;
+      if(p.prepared.padding)row.padded=true;
+      p.prepared={};
+    }
+  }
 }
 function finishCamp(s,r,m,tokens){
   const c=s.colony,p=person(s,r.crew[0].playerId);
@@ -345,7 +360,7 @@ function finishRun(s,r){
           const who=person(s,row.playerId);
           if(r.wellFed||who.items.includes('First-aid pouch'))tokens.push(who.name+' · fatigue prevented');
           else{
-            if(who.energy)who.energy--;
+            if(who.energy>=1)who.energy--;
             else who.tired=true;
             tokens.push(who.name+' · −1 energy'+(who.tired?' at next refill':''));
           }
@@ -367,7 +382,9 @@ function finishRun(s,r){
     c.town.favors++;tokens.push('+1 favor');
   }
   W.finish(s,r,m,result,tokens);
+  const finds=L.finish(s,r,m,result,returnFailed,tokens);
   record(s,m.id,m.name,result.outcome,result.story,tokens,result.why,team.concat(r.assistants.map(id=>person(s,id).name+' (camp assist)')));
+  if(finds.length)s.reports[0].finds=finds;
   if(result.returnScene)s.reports[0].returnScene=result.returnScene;
   delete s.runs[m.id];
 }
@@ -415,7 +432,10 @@ function progress(s,target){
     if(calendar.civil(t,s)%720===0){
       if(calendar.civil(t,s)%1440===0)settle(s);
       W.refill(s,record);
-      for(const p of s.survivors)if(p.condition!=='Lost'){p.energy=p.tired?3:4;p.tired=false;}
+      for(const p of s.survivors)if(p.condition!=='Lost'){
+        p.energy=p.maxEnergy-Number(!!p.tired);p.tired=false;
+        p.health=Math.min(L.healthCap,p.health+1);
+      }
     }
     for(const p of s.survivors)if(p.condition==='Stranded'&&p.rescueBy<=t){
       p.condition='Lost';p.rescueBy=0;p.successorAt=calendar.next(t,s,1440,360);record(s,'rescue','A name in the register','Survivor lost','The rescue window for '+p.name+' has closed. The camp records their name in the register.',[p.name+' lost'],'The posted 24-hour rescue window elapsed.',[p.name]);
@@ -425,12 +445,13 @@ function progress(s,target){
 }
 function sync(input,now=Date.now()){
   if(!Number.isFinite(now))throw Error('Invalid clock.');
-  const s=W.init(copy(input)),steps=Math.max(0,Math.floor((now-s.syncedAt)/60000));
+  const s=L.init(W.init(copy(input))),steps=Math.max(0,Math.floor((now-s.syncedAt)/60000));
   s.colony.town.favors??=0;
   resolveEvents(s);
   if(steps){s.syncedAt+=steps*60000;progress(s,s.minute+steps);}
   // Let a returning club respond even if its last failed mission was days ago.
   R.watch(s,record);
+  Shop.refresh(s);
   return s;
 }
 function apply(input,a,now=Date.now()){
@@ -438,6 +459,7 @@ function apply(input,a,now=Date.now()){
   if(!a||typeof a!=='object')throw Error('Unknown action.');
   switch(a.type){
     case 'createSurvivor':addPerson(s,a);break;
+    case 'item':L.use(s,person(s,a.playerId),a.target,record);break;
     case 'raid':R.act(s,a,availableSupplies(s),record);break;
     case 'hub':W.act(s,a,availableSupplies(s),record);break;
     case 'join':join(s,a);break;
@@ -449,12 +471,19 @@ function apply(input,a,now=Date.now()){
     }
     case 'upgrade':{
       const p=person(s,a.playerId);
-      if(!p||p.condition!=='Ready'||p.points<1||!p.practiced.includes(a.stat)||p.stats[a.stat]>=3)throw Error('Choose a practiced stat below 3 and spend an available level point.');
-      p.points--;p.stats[a.stat]++;break;
+      if(!p||p.condition!=='Ready'||p.points<1)throw Error('You need a level point and a ready survivor.');
+      if(a.stat==='Energy'){
+        p.maxEnergy+=.25;p.energy+=.25;
+      }else{
+        if(!STATS.includes(a.stat)||p.stats[a.stat]>=L.skillCap)throw Error('Choose a skill below '+L.skillCap+'.');
+        p.stats[a.stat]+=.25;
+      }
+      p.points--;break;
     }
     default:throw Error('Unknown action.');
   }
   R.watch(s,record);
+  Shop.refresh(s);
   return s;
 }
 return {upkeep,STATS,BACKGROUNDS,MISSIONS,create,sync,apply,status,forecast,canJoin,canAssist,availableEnergy,availableSupplies,nextEvent,nextRefill,clock,day,canReplace};

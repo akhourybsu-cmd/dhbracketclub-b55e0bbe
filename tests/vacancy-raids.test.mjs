@@ -3,6 +3,9 @@ import test from 'node:test';
 import '../public/vacancy/calendar.js';
 import '../public/vacancy/county.js';
 import '../public/vacancy/world.js';
+import '../public/vacancy/pace.js';
+import '../public/vacancy/loot.js';
+import '../public/vacancy/shop.js';
 import '../public/vacancy/raids.js';
 import '../public/vacancy/engine.js';
 

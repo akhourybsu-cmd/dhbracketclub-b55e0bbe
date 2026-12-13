@@ -19,7 +19,7 @@
   const empty=()=>Object.fromEntries(goods.map(k=>[k,0]));
   function blankTown(){
     return {stock:empty(),overflow:empty(),short:[],levels:Object.fromEntries(facilities.map(b=>[b.id,1])),
-      decisions:{},work:{},pending:{},damage:{},found:{},rack:[],guests:[],taken:[],heard:[],visits:0,leads:{},standing:{},favors:0,
+      decisions:{},work:{},pending:{},damage:{},fixtures:{},found:{},rack:[],guests:[],taken:[],heard:[],visits:0,leads:{},standing:{},favors:0,
       rumors:0,heardAt:-1,offer:null,offersAt:-1,tradeAt:-1,tradeCount:0,ledger:[]};
   }
   const residents=[
@@ -54,7 +54,7 @@
     const cost=repairCost(s,id);
     const t=s.colony.town;
     t.damage[id]={cost,paid:0};
-    log(s,'Bob','Depot closed · '+cost+' salvage or supplies needed for repairs');
+    log(s,'Bob','Depot closed · '+cost+' scrap or supplies needed for repairs');
     return true;
   }
   const rumorLimit=s=>1+Number(staffed(s,'bar')>=2)+Number(staffed(s,'news')>=4)+Number(staffed(s,'bar')===5);
@@ -158,7 +158,7 @@
     id:'lead-'+f.id,faction:f.id,name:tasks[i],tier:2,location:f.name,duration:90+(i%3)*15,window:45,
     energy:2,supplyCost:0,minCrew:1,maxCrew:2,difficulty:i>=24?8:7,
     roles:[{id:'field',name:'Lead the visit',stat:stats[i%5]},{id:'route',name:'Guide the return',stat:i%5?'Dexterity':'Charisma'}],
-    description:f.hook,ending:endings[i],reward:'Shared supplies, personal salvage and a chance to verify a local connection.',
+    description:f.hook,ending:endings[i],reward:'Shared supplies, personal scrap and a chance to verify a local connection.',
     risk:'A failed visit adds 1 notoriety. No mortal risk.'
   }));
   const book=missions.find(m=>m.faction==='town-0');
@@ -295,7 +295,7 @@
       const p=s.survivors.find(v=>v.id===row.playerId);
       if(result.outcome!=='Failure'){
         const grant=Math.min(99-p.salvage,m.tier);
-        if(grant>0){p.salvage+=grant;tokens.push(p.name+' · +'+grant+' salvage');}
+        if(grant>0){p.salvage+=grant;tokens.push(p.name+' · +'+grant+' scrap');}
         const key=m.id==='cistern'||m.id==='waterway'?'water':['meal','pantry','ferry','garden'].includes(m.id)?'food':['depot','pump','install'].includes(m.id)?'parts':'materials';
         if(p.goods[key]<20){p.goods[key]++;tokens.push(p.name+' · +1 '+key);}
       }
@@ -308,11 +308,11 @@
     if(!p||p.condition!=='Ready'||campLost(s))throw Error('A ready survivor and a standing camp are required.');
     if(globalThis.VacancyRaids?.busy(s,p.id))throw Error('Finish the raid or withdraw before using town services.');
     if(Object.values(s.runs).some(r=>r.crew.some(v=>v.playerId===p.id)||r.assistants.includes(p.id)))throw Error('Finish your assignment or withdraw before using town services.');
-    const spend=n=>{if(p.salvage<n)throw Error('Earn '+n+' personal salvage before doing that.');p.salvage-=n;};
+    const spend=n=>{if(p.salvage<n)throw Error('Earn '+n+' personal scrap before doing that.');p.salvage-=n;};
     const contribute=source=>{
       if(source==='personal')spend(1);
       else if(source==='shared'){if(free<1)throw Error('No unpledged supplies are available.');s.colony.supplies--;}
-      else throw Error('Choose salvage or shared supplies.');
+      else throw Error('Choose scrap or shared supplies.');
     };
     const requireDepot=()=>{if(broken(s,'depot'))throw Error('Repair Bob’s depot first.');};
     const requireOpen=id=>{if(!open(s,id))throw Error('Restore the '+place(id).supply+' delivery first.');};
@@ -353,7 +353,7 @@
         const repair=t.damage.depot,source=key.split('/')[1];
         contribute(source);
         repair.paid++;
-        note='Depot repairs · '+repair.paid+'/'+repair.cost+' · '+(source==='personal'?'1 salvage':'1 shared supply');
+        note='Depot repairs · '+repair.paid+'/'+repair.cost+' · '+(source==='personal'?'1 scrap':'1 shared supply');
         if(repair.paid===repair.cost){
           delete t.damage.depot;
           for(const id of Object.keys(t.pending))t.pending[id]=calendar.next(s.minute,s);
@@ -362,7 +362,7 @@
             t.overflow[k]-=take;t.stock[k]+=take;
           }
           note='Depot repaired · '+repair.cost+'/'+repair.cost+' paid';
-          record(s,'town','Bob’s depot','Repaired','Bob rolls up the shutter and checks the crates against his list.',['Level '+t.levels.depot+' restored','Building projects resumed'],repair.cost+' salvage and shared supplies covered the repairs.',[p.name]);
+          record(s,'town','Bob’s depot','Repaired','Bob rolls up the shutter and checks the crates against his list.',['Level '+t.levels.depot+' restored','Building projects resumed'],repair.cost+' scrap and shared supplies covered the repairs.',[p.name]);
         }
         break;
       }
@@ -380,11 +380,12 @@
         if(t.work[id]>=need)t.pending[id]=calendar.next(s.minute,s);
         note=b.name+' · '+t.work[id]+'/'+need+' funded from '+source+' stock';break;
       }
+      case 'buy':requireOpen('trade');note=globalThis.VacancyShop.buy(s,p,key);break;
       case 'trade':{
         requireOpen('trade');const h=period(s);
         if(t.tradeAt!==h){t.tradeAt=h;t.tradeCount=0;}
-        if(t.tradeCount>=tradeLimit(s))throw Error('The next cart arrives at the refill.');
-        spend(rate(s));t.tradeCount++;s.colony.supplies++;note='Traded salvage for one shared supply';break;
+        if(t.tradeCount>=tradeLimit(s))throw Error('The supply exchange reopens at the next refill.');
+        spend(rate(s));t.tradeCount++;s.colony.supplies++;note='Traded scrap for one shared supply';break;
       }
       case 'kit':{
         requireOpen('armory');

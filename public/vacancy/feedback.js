@@ -111,7 +111,7 @@
     } else if (action.type === 'hub') {
       const verb = action.verb;
       cue = verb === 'give' && action.target === 'water' ? 'water'
-        : ['trade','give','hire','claim','invite','store'].includes(verb) ? 'trade'
+        : ['trade','buy','give','hire','claim','invite','store'].includes(verb) ? 'trade'
         : ['kit','pledge','repair'].includes(verb) ? 'repair'
         : verb==='listen' ? 'radio' : 'reward';
       const target = Array.from(root.querySelectorAll('[data-action="hub-command"]')).find(el=>
@@ -131,9 +131,12 @@
       cue = 'checkin';
       pulse(root.querySelector('.lodge-patch'),'stamped');
       pulse(root.querySelector('.shift-cue'),'unfold');
+    } else if (action.type === 'item') {
+      cue = window.VacancyLoot.items[action.target].kind==='fixture'?'repair':'reward';
+      pulse(root.querySelector('.field-status'),'stocked');
     } else if (action.type === 'upgrade') {
       cue = 'level';
-      const row=Array.from(root.querySelectorAll('.crew-skills > div')).find(el=>el.querySelector('span')?.textContent===action.stat);
+      const row=Array.from(root.querySelectorAll('.crew-skills > div')).find(el=>el.querySelector('span')?.textContent===(action.stat==='Energy'?'Max energy':action.stat));
       pulse(row,'stocked');
     }
     if (before.colony.supplies !== after.colony.supplies) pulse(root.querySelector('.hud-item.resource'),'stocked');

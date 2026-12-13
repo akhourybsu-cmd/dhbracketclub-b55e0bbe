@@ -6,6 +6,9 @@ import { JSDOM } from 'jsdom';
 import '../public/vacancy/calendar.js';
 import '../public/vacancy/county.js';
 import '../public/vacancy/world.js';
+import '../public/vacancy/pace.js';
+import '../public/vacancy/loot.js';
+import '../public/vacancy/shop.js';
 import '../public/vacancy/raids.js';
 import '../public/vacancy/engine.js';
 
@@ -56,7 +59,7 @@ test('repairs reject invalid requests, missing salvage, busy survivors and reser
     assert.throws(() => hub(s, 'repair', target), /repair contribution/);
   }
   assert.throws(() => act(s, 'hub', { playerId: 'ada', verb: 'repair', target: 'depot/shared', paid: 50 }), /repair contribution/);
-  assert.throws(() => repair(s), /salvage/);
+  assert.throws(() => repair(s), /scrap/);
   s.colony.supplies = 3;
   s = act(s, 'join', { playerId: 'ada', missionId: 'pump' });
   assert.throws(() => hub(s, 'repair', 'depot/shared'), /assignment/);

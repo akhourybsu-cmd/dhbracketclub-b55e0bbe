@@ -44,8 +44,9 @@
     }
     function odds(event,preview){
       const plan=R.forecast(event,preview);
-      const faces=[1,2,3,4,5,6].map(n=>'<i class="'+(n>=plan.need?'win':'')+'">'+n+'</i>').join('');
-      const need=plan.need>6?'More help needed':plan.need<=1?'All rolls win':'Roll '+plan.need+' or higher';
+      const faces=[1,2,3,4,5,6].map(n=>'<i class="'+(n>=plan.need?'win':n+1>plan.need?'partial':'')+'">'+n+'</i>').join('');
+      const need=plan.need>=7?'More help needed':plan.need<=1?'All rolls win':
+        !Number.isInteger(plan.need)?Math.round((1-plan.need%1)*100)+'% on a '+Math.floor(plan.need):'Roll '+plan.need+' or higher';
       return '<div class="raid-forecast" aria-live="polite"><div><small>'+(preview?'If pledged':'Crew odds')+'</small><strong>'+percent(plan)+'</strong></div>'+
         '<div><b>'+plan.points+' + roll vs '+event.target+'</b><div class="raid-die" aria-hidden="true">'+faces+'</div><small>'+need+'</small></div></div>';
     }
@@ -87,18 +88,19 @@
       const defending=event.mode==='defense',row=R.member(event,p?.id);
       const error=R.reason(s,p,event),draft=!error&&selection(event);
       const choice=(field,id,label,value,symbol,hint='')=>
-        '<button type="button" data-action="raid-'+field+'" data-id="'+esc(id)+'" aria-pressed="'+(draft[field]===id)+'">'+icon(symbol)+
+        '<button type="button" data-action="raid-'+field+'" data-id="'+esc(id)+'" aria-pressed="'+(draft[field]===id)+'">'+(field==='gear'&&window.VacancyLoot.items[id]?window.VacancyPack.art(id):icon(symbol))+
           '<span>'+esc(label)+(hint?'<small>'+esc(hint)+'</small>':'')+'</span><b>+'+value+'</b></button>';
       const crew=event.crew.map(v=>'<li>'+icon('check')+'<span><b>'+esc(v.playerId===p?.id?'You':v.name)+'</b><small>'+
-        esc([v.stat,v.gear==='kit'?'Field kit':v.gear,v.ally,v.favor&&'Favor'].filter(Boolean).join(' · '))+'</small></span><strong>+'+v.points+'</strong></li>').join('');
+        esc([v.stat,v.gear==='kit'?'Field kit':window.VacancyLoot.items[v.gear]?.name||v.gear,v.ally,v.favor&&'Favor'].filter(Boolean).join(' · '))+'</small></span><strong>+'+v.points+'</strong></li>').join('');
       let preview,options='',foot='';
       if(draft){
         const allies=R.helpers(s,p,row),gear=R.gearOptions(p),favors=t.favors+Number(!!row?.favor);
         if(!allies.some(g=>g.id===draft.support))delete draft.support;
         if(!gear.some(g=>g.id===draft.gear))delete draft.gear;
         if(!favors)delete draft.favor;
-        const changed=['stat','gear','support','favor'].some(key=>row?.[key]!==draft[key]);
-        if(changed)preview=R.contribution(s,event,p,draft);
+        const plan=R.contribution(s,event,p,draft);
+        const changed=plan.points!==row?.points||['stat','gear','support','favor'].some(key=>row?.[key]!==draft[key]);
+        if(changed)preview=plan;
         const choices=E.STATS.map(stat=>choice('stat',stat,stat,R.effect(p,event,stat),skillArt[stat])).join('');
         const extras=gear.map(g=>choice('gear',g.id,g.id==='kit'?'Field kit':g.name,g.bonus,'bag',g.id==='kit'?'Uses 1 of '+p.kitUses:'Reusable')).join('')+
           allies.map(g=>choice('support',g.id,g.name,1+Number((g.stat||g.strength)===draft.stat),'users',g.stat||g.strength)).join('')+
@@ -111,7 +113,7 @@
       }else if(!p)foot=trigger('create','Create survivor');
       const risk=defending?danger:'Win +'+event.loot+' shared supplies. Failure adds 1 notoriety. Each raider spends 1 energy at the end.';
       return {kicker:(defending?'Motel defense':'County raid')+' · '+duration(event.endsAt-s.minute)+' left',title:defending?'Hold the gate':event.name,body:
-        odds(event,preview)+'<div class="raid-time">'+icon('clock')+esc(clock(event.endsAt))+(practice?trigger('raid-skip',!row?'Skip without joining':'Resolve now',{id,cls:'text-link',disabled:!!(row&&preview)}):'')+'</div>'+
+        odds(event,preview)+(event.bell?'<p class="shift-saving">'+window.VacancyPack.art('bell')+'Night bell · +1 with a volunteer</p>':'')+'<div class="raid-time">'+icon('clock')+esc(clock(event.endsAt))+(practice?trigger('raid-skip',!row?'Skip without joining':'Resolve now',{id,cls:'text-link',disabled:!!(row&&preview)}):'')+'</div>'+
         '<p class="raid-risk">'+esc(risk)+'</p>'+(error?'<p class="notice">'+esc(error)+'</p>':'')+options+
         '<section class="raid-roster"><h3>On duty · '+event.crew.length+'</h3>'+(crew?'<ul>'+crew+'</ul>':'<p>No one has pledged yet.</p>')+'</section>'+
         trigger('raids','County bases',{cls:'btn secondary',icon:'compass'}),foot};
