@@ -1,0 +1,190 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import '../public/vacancy/calendar.js';
+import '../public/vacancy/county.js';
+import '../public/vacancy/world.js';
+import '../public/vacancy/raids.js';
+import '../public/vacancy/engine.js';
+
+const { ColonyEngine:E, VacancyWorld:W, VacancyRaids:R }=globalThis;
+const now=Date.UTC(2026,11,12,14);
+const apply=(s,type,fields)=>E.apply(s,{type,...fields},s.syncedAt);
+const advance=(s,minutes)=>apply(s,'advance',{minutes});
+const town=s=>s.colony.town;
+const raid=(s,verb,target,extra={},playerId='a')=>apply(s,'raid',{playerId,verb,target,...extra});
+const join=(s,missionId,playerId='a')=>apply(s,'join',{playerId,missionId});
+const defend=s=>E.sync(s,now);
+const gear={stat:'Composure',gear:'kit',support:'guest-0',favor:'yes'};
+function camp(awareness=0,seed=1){
+  let s=E.create({now,seed});
+  for(const id of ['a','b','c'])s=apply(s,'createSurvivor',{playerId:id,name:id,background:'guide',strength:'Intelligence'});
+  s.colony.awareness=awareness;
+  const a=s.survivors[0];
+  a.items.push(W.kit,'Storm lantern');
+  a.kitUses=2;
+  town(s).guests.push({id:'guest-0',name:'June Mercer',background:'cook',strength:'Composure'});
+  town(s).favors=1;
+  return s;
+}
+
+test('a failed mission triggers exactly one watch, including an offline return',()=>{
+  const s=join(camp(3),'ferry');
+  const missed=E.sync(s,now+300*60000);
+  const event=town(missed).defense;
+  assert.equal(missed.reports.find(r=>r.missionId==='ferry').outcome,'Failure');
+  assert.equal(missed.colony.awareness,4);
+  assert.equal(event.endsAt,missed.minute+360);
+  const again=E.sync(missed,now+450*60000);
+  assert.equal(again.reports.filter(r=>r.outcome==='Incoming raid').length,1);
+  assert.deepEqual(town(again).defense,event);
+  const old=camp(4);
+  delete old.colony.town.favors;
+  const migrated=E.sync(old,now+600*60000);
+  assert.equal(town(migrated).defense.endsAt,migrated.minute+360);
+  assert.equal(town(migrated).favors,0);
+});
+test('loss hits each nonempty store and overflow once, preserves mission reserves and personal packs',()=>{
+  let s=defend(camp(4));
+  const t=town(s);
+  Object.assign(t.stock,{parts:2,water:1,materials:0,food:4});
+  Object.assign(t.overflow,{parts:5,water:0});
+  s.survivors[0].goods.parts=7;
+  s=advance(s,345);
+  s=join(s,'depot');
+  const end=advance(s,15);
+  assert.equal(end.colony.supplies,5); // 7 less one third of 6 unpledged
+  assert.equal(E.availableSupplies(end),4);
+  assert.deepEqual(town(end).stock,{parts:1,water:0,materials:0,food:2});
+  assert.equal(town(end).overflow.parts,3);
+  assert.equal(end.survivors[0].goods.parts,7);
+  assert.equal(W.broken(end,'depot'),true);
+  assert.equal(town(end).damage.depot.cost,8);
+  assert.equal(end.colony.awareness,0);
+  assert(!town(end).defense);
+  assert.deepEqual(E.sync(end,end.syncedAt),end);
+  assert.throws(()=>raid(end,'pledge',t.defense.id,gear),/closed/);
+  assert.equal(advance(end,15).runs.depot.phase,'active');
+});
+test('depot breakage has both outcomes and a repeat hit retains paid repairs',()=>{
+  assert.equal(W.broken(advance(defend(camp(4,3)),360),'depot'),false);
+  const s=defend(camp(4));
+  W.damage(s,'depot');
+  town(s).damage.depot.paid=3;
+  assert.equal(town(advance(s,360)).damage.depot.paid,3);
+});
+test('a shared defense reserves a guest and favor, allows revisions and releases them on withdrawal',()=>{
+  let s=defend(camp(4));
+  s.survivors[0].energy=0;
+  const id=town(s).defense.id;
+  s=raid(s,'pledge',id,gear);
+  assert.equal(town(s).favors,0);
+  assert.equal(W.availableResidents(s).length,0);
+  assert.throws(()=>raid(s,'pledge',id,{stat:'Charisma',support:'guest-0'},'b'),/companion/);
+  assert.throws(()=>raid(s,'pledge',id,{stat:'Dexterity',favor:'yes'},'b'),/favor/);
+  assert.throws(()=>apply(s,'hub',{playerId:'a',verb:'store',target:W.kit}),/withdraw/);
+  assert.match(E.canJoin(s,'a','ferry'),/assignment/);
+  s=raid(s,'pledge',id,{...gear,stat:'Dexterity'});
+  assert.equal(town(s).defense.crew.length,1);
+  assert.equal(town(s).defense.crew[0].points,7);
+  assert.equal(town(s).favors,0);
+  s=raid(s,'withdraw',id);
+  assert.equal(town(s).favors,1);
+  assert.equal(W.availableResidents(s).length,1);
+  assert.equal(s.survivors[0].kitUses,2);
+  assert.throws(()=>raid(s,'withdraw',id),/joined/);
+});
+test('guaranteed defense matches the preview, spends pledged gear once and preserves the depot',()=>{
+  let s=defend(camp(4));
+  const id=town(s).defense.id;
+  s=raid(s,'pledge',id,gear);
+  assert.deepEqual(R.forecast(town(s).defense),{points:9,need:-1,odds:1});
+  const result=E.sync(JSON.parse(JSON.stringify(s)),now+361*60000);
+  assert.equal(result.colony.supplies,7);
+  assert.equal(result.reports[0].outcome,'Held the gate');
+  assert.equal(W.open(result,'depot'),true);
+  assert.equal(town(result).favors,0);
+  assert.equal(result.survivors[0].kitUses,1);
+  assert.equal(W.availableResidents(result).length,1);
+  assert.equal(E.sync(result,now+362*60000).survivors[0].kitUses,1);
+});
+test('the county route charges the launch, pays the listed loot, then locks the target',()=>{
+  let s=raid(camp(),'launch','bandit-0');
+  const event=town(s).raid;
+  assert.equal(E.availableEnergy(s,'a'),3);
+  assert.equal(s.colony.supplies,6);
+  assert.equal(event.crew[0].stat,'Intelligence');
+  assert.equal(R.forecast(event).odds,2/6);
+  assert.throws(()=>raid(s,'launch','bandit-2',{},'b'),/already/);
+  s=raid(s,'pledge',event.id,gear);
+  s=raid(s,'pledge',event.id,{stat:'Charisma'},'b');
+  s=advance(s,60);
+  assert.equal(s.colony.supplies,10);
+  assert.equal(s.reports[0].outcome,'Raid won');
+  assert.deepEqual(s.survivors.map(p=>p.energy),[3,3,4]);
+  assert.equal(town(s).favors,0);
+  assert.equal(s.survivors[0].kitUses,1);
+  assert.throws(()=>raid(s,'launch','bandit-0'),/on alert/);
+  assert.equal(town(raid(advance(s,1380),'launch','bandit-0')).raid.baseId,'bandit-0');
+});
+test('an unsuccessful county raid can draw a patrol, an abandoned raid cannot farm or raise notoriety',()=>{
+  const s=raid(camp(3),'launch','regime-0');
+  const end=advance(s,60);
+  assert.equal(end.colony.awareness,4);
+  assert(town(end).defense);
+  assert.throws(()=>raid(end,'launch','bandit-0'),/Defend/);
+  const withdrawn=advance(raid(s,'withdraw',town(s).raid.id),60);
+  assert.equal(withdrawn.colony.supplies,6);
+  assert.equal(withdrawn.colony.awareness,3);
+  assert.equal(withdrawn.survivors[0].energy,4);
+});
+test('only known bases, idle people, real gear and recruited helpers contribute',()=>{
+  const s=camp();
+  assert.throws(()=>raid(s,'launch','__proto__'),/county base/);
+  assert.throws(()=>raid(join(s,'ferry'),'launch','bandit-0'),/assignment/);
+  s.colony.supplies=1;
+  assert.throws(()=>raid(join(s,'depot','b'),'launch','bandit-0'),/supply/);
+  const open=raid(s,'launch','bandit-0'),id=town(open).raid.id;
+  for(const pick of [{stat:'constructor'},{gear:'kit'},{support:'guest-7'},{favor:'no'}]){
+    assert.throws(()=>raid(open,'pledge',id,{stat:'Strength',...pick},'b'));
+  }
+  open.colony.awareness=4;
+  const both=defend(open);
+  assert.throws(()=>raid(both,'pledge',town(both).defense.id,gear),/already/);
+  assert.equal(town(raid(both,'pledge',town(both).defense.id,{stat:'Strength'},'b')).defense.crew.length,1);
+});
+test('clearing a county lead earns a spendable favor as well as a recruited resident',()=>{
+  let s=camp(0,1337);
+  town(s).guests=[];
+  town(s).favors=0;
+  s=apply(s,'hub',{verb:'listen',playerId:'a'});
+  const lead=s.reports[0].missionId;
+  s=join(join(s,lead),lead,'b');
+  s=advance(s,s.runs[lead].endsAt-s.minute);
+  assert.equal(town(s).favors,1);
+  assert.equal(town(s).guests.length,1);
+});
+test('a watch at the midnight shortage releases all reservations when the camp is evacuated',()=>{
+  const s=camp(4);
+  s.minute=1400;
+  s.colony.supplies=0;
+  s.colony.shelter=1;
+  s.colony.shortageStreak=1;
+  const start=defend(s);
+  const end=advance(raid(start,'pledge',town(start).defense.id,gear),360);
+  assert.equal(end.colony.displaced,true);
+  assert.equal(town(end).favors,1);
+  assert.equal(end.survivors[0].kitUses,2);
+  assert.equal(R.events(end).length,0);
+  assert.equal(end.reports.filter(r=>r.outcome==='Called off').length,1);
+});
+test('an assigned companion stays through refill and is unavailable to another crew until settlement',()=>{
+  const s=camp(4);
+  const booked=apply(s,'hub',{playerId:'a',verb:'invite',target:'guest-0'});
+  const id=town(booked).defense.id;
+  const promised=raid(booked,'pledge',id,{stat:'Composure',support:'guest-0',gear:'Storm lantern'});
+  assert.equal(town(promised).defense.crew[0].points,6);
+  const end=advance(promised,360);
+  assert.equal(end.survivors[0].support,undefined);
+  assert.equal(W.availableResidents(end).length,1);
+  assert.equal(end.survivors[0].kitUses,2);
+});

@@ -28,6 +28,8 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Expose-Headers': 'X-Vacancy-Raids',
+  'X-Vacancy-Raids': '1',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
   'Cache-Control': 'no-store',
 };
@@ -47,6 +49,30 @@ function field(object: Record<string, unknown>, key: string, maxLength: number):
   }
   return value.trim();
 }
+function raidAction(value: Record<string, unknown>, playerId: string): Action {
+  const { verb } = value;
+  if (value.type !== 'raid' || (verb !== 'launch' && verb !== 'pledge' && verb !== 'withdraw')) {
+    return inputError('Unknown raid action.');
+  }
+  const keys = ['type', 'playerId', 'verb', 'target'];
+  if (verb === 'pledge') keys.push('stat', 'gear', 'support', 'favor');
+  if (Object.keys(value).some(key => !keys.includes(key))) return inputError('Unexpected raid field.');
+  function raidField(key: string, length: number, choices?: string[]) {
+    const text = field(value, key, length);
+    if (text !== value[key] || /\p{Cc}/u.test(text) || (choices && !choices.includes(text))) {
+      return inputError('Invalid ' + key + '.');
+    }
+    return text;
+  }
+  const action: Action = { type: 'raid', playerId, verb, target: raidField('target', 80) };
+  if (verb === 'pledge') {
+    action.stat = raidField('stat', 20, ['Charisma', 'Intelligence', 'Strength', 'Dexterity', 'Composure']);
+    if ('gear' in value) action.gear = raidField('gear', 20, ['kit', 'Pocket lamp', 'Storm lantern']);
+    if ('support' in value) action.support = raidField('support', 40);
+    if ('favor' in value) action.favor = raidField('favor', 3, ['yes']);
+  }
+  return action;
+}
 function ownedAction(value: unknown, playerId: string): Action {
   if (!record(value)) return inputError('Missing survivor action.');
   if (value.playerId !== undefined && value.playerId !== playerId) {
@@ -62,8 +88,18 @@ function ownedAction(value: unknown, playerId: string): Action {
     case 'leave':
     case 'assist':
       return { type, playerId, missionId: field(value, 'missionId', 80) };
+    case 'raid':
+      return raidAction(value, playerId);
     case 'hub': {
       const verb = field(value, 'verb', 20);
+      if (verb === 'repair') {
+        if (value.type !== type || value.verb !== verb ||
+          Object.keys(value).some(key => !['type', 'playerId', 'verb', 'target'].includes(key)) ||
+          (value.target !== 'depot/personal' && value.target !== 'depot/shared')) {
+          return inputError('Invalid depot repair.');
+        }
+        return { type, playerId, verb, target: value.target };
+      }
       if (!['listen','decision','passbook','give','pledge','trade','kit','store','claim','invite','hire','release'].includes(verb)) {
         return inputError('Unknown town service.');
       }
@@ -130,7 +166,8 @@ export async function handleVacancy(request: Request, services: VacancyServices)
         catch (error) { throw new VacancyError(409, 'action_unavailable', error instanceof Error ? error.message : 'This assignment changed.'); }
       } else {
         next = services.rules.sync(base, now);
-        if (!migrated && previous.state && next.minute === previous.state.minute) {
+        // Loading an older colony can open a defense watch even within the same minute.
+        if (!migrated && previous.state && next.minute === previous.state.minute && next.seq === previous.state.seq) {
           return json({ playerId, revision: previous.revision, state: publicState(next) });
         }
       }

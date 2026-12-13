@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Enamel county markers. The paper outline separates the silhouette from the map. -->
+  <symbol id="bandit-0" viewBox="0 0 64 64">
+    <g stroke-linejoin="round" stroke-linecap="round" stroke="#18251e" stroke-width="2">
+      <path d="M32 5 4 18v8h4v21H4v10h56V47h-4V26h4v-8Z" stroke="#fbe2a2" stroke-width="5"/>
+      <path fill="#785941" d="M7 21h50v31H7z"/>
+      <path fill="#cf8e50" d="M4 18 32 5l28 13v7H4Z"/>
+      <path fill="#365d55" d="m14 18 18-9 18 9Z"/>
+      <path d="M9 22h46M7 49h50" stroke="#ffe5a2"/>
+      <path fill="#e2b977" d="M9 25h7v22H9zm13 0h6v22h-6zm14 0h6v22h-6zm12 0h7v22h-7zM4 47h56v9H4z"/>
+      <path d="M6 52h51" stroke="#825335"/>
+      <circle cx="32" cy="15" r="3.3" fill="#ffe196"/>
+    </g>
+  </symbol>
+  <symbol id="bandit-2" viewBox="0 0 64 64">
+    <g stroke-linejoin="round" stroke-linecap="round" stroke="#192521" stroke-width="2.5">
+      <path stroke="#ffe4a8" stroke-width="6" d="M6 52h52v-8L47 30v-6a11 11 0 0 0-10-11h-6V6H15v14h17v-4h5q7 0 7 8v4H24v-5H10v9h6v12H6Z"/>
+      <path fill="#b45536" d="M6 45h52v8H6z"/>
+      <path fill="#be8547" d="M17 31h27l11 14H17z"/>
+      <path fill="#426e65" d="M6 44h18l8-12h15v12h10v-5l-7-11H19L7 34z"/>
+      <path fill="#e9b767" d="M16 6h16v14H16zm-6 17h14v8H10z"/>
+      <path fill="none" stroke-width="5" d="M32 15h5q9 0 9 11"/>
+      <path fill="none" stroke="#ffcc75" stroke-width="2" d="M32 15h5q9 0 9 11"/>
+      <circle cx="17" cy="49" r="8" fill="#36433b"/><circle cx="47" cy="49" r="8" fill="#36433b"/>
+      <circle cx="17" cy="49" r="3" fill="#dcb06d"/><circle cx="47" cy="49" r="3" fill="#dcb06d"/>
+    </g>
+  </symbol>
+  <symbol id="regime-0" viewBox="0 0 64 64">
+    <g stroke-linejoin="round" stroke-linecap="round" stroke="#192521" stroke-width="2">
+      <path stroke="#ffe4a8" stroke-width="6" d="M6 56V23H4v-8h32v8h-2v6l23-19 4 5-27 23v18Z"/>
+      <path fill="#d9b276" d="M7 22h26v34H7z"/>
+      <path fill="#9c4a34" d="M4 15h32v8H4zM7 47h26v9H7z"/>
+      <path fill="#33635d" d="M10 26h20v13H10Z"/>
+      <path stroke="#96c1a4" d="m14 33 4-4m3 6 5-5"/>
+      <path fill="#f6da96" d="m27 35 30-25 4 5-30 25Z"/>
+      <path fill="#bb5333" stroke="none" d="m34 30 5-4 2 6-5 4zm10-8 5-4 2 6-5 4zm10-8 3-3 3 4-4 3Z"/>
+      <circle cx="30" cy="38" r="5" fill="#af6239"/><path d="M9 18h20" stroke="#ef9a56"/>
+    </g>
+  </symbol>
+</svg>

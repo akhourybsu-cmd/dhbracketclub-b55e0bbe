@@ -1,6 +1,7 @@
 import '../_shared/vacancy-calendar.js';
 import '../_shared/vacancy-county.js';
 import '../_shared/vacancy-world.js';
+import '../_shared/vacancy-raids.js';
 import { createClient } from 'npm:@supabase/supabase-js@2.103.3';
 import '../_shared/vacancy-engine.js';
 import { handleVacancy, VacancyError, type VacancyServices } from './handler.ts';

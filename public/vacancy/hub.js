@@ -5,8 +5,10 @@
     const {esc,trigger,icon,fieldArt,goodsArt,missionRow,clock,rows,delivery}=tools;
     const t=s.colony.town,p=s.survivors.find(v=>v.id===who);
     const b=W.place(id)||W.place('depot'),level=t.levels[b.id],open=W.open(s,b.id);
+    const depotDown=W.broken(s,'depot');
     const assignment=Object.values(s.runs).find(r=>r.crew.some(v=>v.playerId===who)||r.assistants.includes(who));
-    const unavailable=p?.condition!=='Ready'||!!assignment;
+    const raiding=p&&globalThis.VacancyRaids?.busy(s,p.id);
+    const unavailable=p?.condition!=='Ready'||!!assignment||raiding;
     const cmd=(verb,target,label,disabled=false,quiet=false)=>`<button type="button" class="btn ${quiet?'secondary':''}" data-action="hub-command" data-id="${esc(verb)}" data-target="${esc(target)}" ${disabled||unavailable?'disabled':''}>${esc(label)}</button>`;
     const go=(id,label)=>trigger('hub-place',label,{id,cls:'btn secondary'});
     const extra=(text)=>`<p class="fine">${esc(text)}</p>`;
@@ -15,7 +17,7 @@
     const shortNames={bar:'Bar',housing:'Rooms',water:'Water',food:'Food',armory:'Armory',trade:'Trade',news:'News',depot:'Depot'};
     const current=E.upkeep(s),free=E.availableSupplies(s);
     const selection=W.facilities.map(k=>{
-      const limited=!W.open(s,k.id),status=limited?'Limited hours':'Level '+t.levels[k.id];
+      const limited=!W.open(s,k.id),status=W.broken(s,k.id)?'Repairs needed':limited?'Limited hours':'Level '+t.levels[k.id];
       return `<button type="button" data-action="hub-place" data-id="${k.id}" aria-pressed="${k===b}" aria-label="${shortNames[k.id]} · ${esc(k.name)} · ${status}" class="${limited?'limited':''}">${fieldArt(icons[k.id])}<span class="town-label">${esc(k.name)}<small>${status}</small></span><span class="town-short">${shortNames[k.id]}</span></button>`;
     }).join('');
     function deposit(k){
@@ -31,8 +33,19 @@
       return `<div class="stock-row delivery">${goodsArt(k)}
         <div><strong>${name} · ${t.stock[k]}/${capacity}</strong>${badge?`<small class="${needed?'needed':''}">${badge}</small>`:''}
         <progress class="shift-meter" value="${t.stock[k]}" max="${capacity}" aria-label="${name} in storage"></progress>
-        ${extra(count+' in pack'+(t.overflow[k]?' · '+t.overflow[k]+' at depot':''))}</div>
+        ${extra(count+' in pack'+(t.overflow[k]?' · '+t.overflow[k]+(depotDown?' locked at depot':' at depot'):''))}</div>
         ${cmd('give',k,full?'Full':'Donate 1',!count||full,!count||full)}${receipt}</div>`;
+    }
+    function repairPanel(){
+      const {paid,cost}=t.damage.depot;
+      return `<section class="depot-repair" aria-label="Depot repairs">
+        <div class="repair-counter"><strong>Depot closed</strong><span aria-live="polite">${paid} / ${cost} paid</span></div>
+        <progress value="${paid}" max="${cost}" aria-label="Depot repair progress"></progress>
+        ${extra('Repairs cost twice the build price · 2 × '+(cost/2)+' = '+cost+'.')}
+        <div class="town-actions">${cmd('repair','depot/personal','Give 1 salvage',!p.salvage)}${cmd('repair','depot/shared','Use 1 shared supply',free<1,true)}</div>
+        ${extra('Parts, materials and overflow are locked away. Building projects resume after repairs.')}
+        ${!p.salvage&&free<1?go('water','Earn supplies at the cistern'):''}
+      </section>`;
     }
     const leads=()=>W.missions.filter(m=>W.visible(s,m)).map(m=>missionRow(m)+(s.runs[m.id]?'':extra('Sign up by '+clock(t.leads[m.id])))).join('');
     function fieldbook(){
@@ -74,27 +87,32 @@
     if(!p)body=trigger('create','Create survivor',{icon:'plus'});
     else if(s.colony.displaced)body=missionRow(E.MISSIONS.find(m=>m.id==='resettle'));
     else {
-      if(!open)body+=`<p class="notice">Limited hours · restore the ${esc(b.supply)} delivery.</p>`+missionRow(E.MISSIONS.find(m=>m.id==='service-'+b.supply));
-      if(p.support)body+=extra(p.support.name+' · +1 on '+p.support.stat+' checks during your next expedition')+cmd('release','','Release companion',false,true);
-      if(assignment)body+='<p class="notice">Town services unlock when you finish your assignment or withdraw.</p>';
+      if(b.id==='depot'&&depotDown)body+=repairPanel();
+      if(t.short.includes(b.supply))body+=`<p class="notice">${depotDown&&b.id==='depot'?'Separate shortage':'Limited hours'} · restore the ${esc(b.supply)} delivery.</p>`+missionRow(E.MISSIONS.find(m=>m.id==='service-'+b.supply));
+      if(raiding&&p.support&&globalThis.VacancyRaids?.reserved(s,p.support.id))body+=extra(p.support.name+' · assigned to '+raiding.name);
+      else if(p.support)body+=extra(p.support.name+' · +1 on '+p.support.stat+' checks during your next expedition')+cmd('release','','Release companion',false,true);
+      if(assignment||raiding)body+='<p class="notice">Town services unlock when you finish your assignment or withdraw.</p>';
       else if(p.condition!=='Ready'&&!E.canReplace(s,who))body+=extra('You’ll need a ready survivor to use town services.');
       switch(b.id){
         case 'depot':
           body+=rows([['Shared supplies',free+' available'],['Due tonight',current.due+' '+(current.due===1?'supply':'supplies')]]);
-          if(free+current.production<=current.due)body+='<p class="notice">Save supplies for tonight. Use personal salvage for upgrades.</p>';
-          if(!unavailable&&!W.goods.some(k=>p.goods[k])&&p.waterDay!==E.day(s.minute,s))body+=go('water','Get water at the cistern');
-          body+=title('Deliveries')+'<div class="deliveries">'+W.goods.map(deposit).join('')+'</div>';
-          body+=title('Building projects')+extra('Pledges are final. Finished buildings open at the next refill.')+projects();
+          if(free+current.production<=current.due)body+='<p class="notice">Save supplies for tonight. Use personal salvage for '+(depotDown?'repairs':'upgrades')+'.</p>';
+          if(depotDown)body+=extra('Take food and water straight to the food stores and water tanks.');
+          else {
+            if(!unavailable&&!W.goods.some(k=>p.goods[k])&&p.waterDay!==E.day(s.minute,s))body+=go('water','Get water at the cistern');
+            body+=title('Deliveries')+'<div class="deliveries">'+W.goods.map(deposit).join('')+'</div>';
+            body+=title('Building projects')+extra('Pledges are final. Finished buildings open at the next refill.')+projects();
+          }
           if(t.ledger.length)body+='<details class="field-note"><summary>Receiving log</summary>'+t.ledger.slice(0,6).map(v=>extra(clock(v.minute)+' · '+v.name+' · '+v.text)).join('')+'</details>';
           break;
         case 'bar':{
           const remaining=W.rumorLimit(s)-(t.heardAt===W.period(s)?t.rumors:0);
           body+=cmd('listen','','Ask around',!open||remaining<=0)+extra(remaining>0?remaining+' conversation'+(remaining===1?'':'s')+' left this shift.':'More visitors at '+clock(E.nextRefill(s.minute,s))+'.');
-          if(t.passbook==='held')body+=title('The passenger list')+extra('Return the list to the ferryman for a water lead, or keep it for 2 salvage at the cost of his trust.')+`<div class="town-actions">${cmd('passbook','return','Return the list',!open)}${cmd('passbook','keep','Keep it',!open,true)}</div>`;
+          if(t.passbook==='held')body+=title('The passenger list')+extra('Return it for a water lead and a favor, or keep it for 2 salvage at the cost of the ferryman’s trust.')+`<div class="town-actions">${cmd('passbook','return','Return the list',!open)}${cmd('passbook','keep','Keep it',!open,true)}</div>`;
           for(const [id,v] of Object.entries(W.decisions)){
             if(t.decisions[id]!=='open')continue;
             body+=title(v[0])+extra('Choose once for the club. Two points of local standing add 1 to future visits, within the equipment cap.')+
-              '<div class="town-actions">'+cmd('decision',id+'/favor',v[1]+' · +1 standing',!open)+cmd('decision',id+'/stock',v[2]+' · +3 supplies, +1 awareness',!open,true)+'</div>';
+              '<div class="town-actions">'+cmd('decision',id+'/favor',v[1]+' · +1 standing, +1 favor',!open)+cmd('decision',id+'/stock',v[2]+' · +3 supplies, +1 notoriety',!open,true)+'</div>';
           }
           if(t.offer)body+=title(t.offer.name)+extra('One expedition · +1 on '+t.offer.stat+' checks. The fee is refunded if you withdraw before departure.')+cmd('hire','','Reserve for 4 salvage',!!p.support||p.salvage<4||!open);
           if(leads())body+=title('Open leads')+leads();
@@ -121,7 +139,7 @@
         }
         case 'armory':{
           const owns=p.items.includes(W.kit);
-          body+=deposit('parts')+title('Equipment bench');
+          body+=(depotDown?extra('Parts storage is locked until Bob’s depot is repaired.'):deposit('parts'))+title('Equipment bench');
           if(!owns)body+=cmd('kit','make','Make field kit · 5 salvage',!open||p.salvage<5);
           else body+=extra('Field kit · '+p.kitUses+' uses remaining')+cmd('kit','repair','Restore kit · 1 salvage',!open||level<2||!p.salvage||p.kitUses>=W.maxUses(s,p))+cmd('kit','fit','Add two uses · 3 salvage',!open||level<3||p.fitted||p.salvage<3,true);
           if(level<3)body+=extra(level===1?'Repairs at level 2 · Fittings at level 3':'Fittings at level 3');
@@ -139,7 +157,7 @@
         ${b.id==='depot'?'<img class="receiving-art" src="assets/receiving.webp" alt="Bob at the motel receiving table.">':fieldArt(icons[b.id])}
         <div><p class="eyebrow">Level ${level} · ${esc(b.stages[level-1])}</p><h2>${esc(b.name)}</h2></div>
       </header>
-      ${p&&!s.colony.displaced&&guide[b.id]?extra(guide[b.id]):''}${body}${b.id!=='depot'?go('depot','Bob’s ledger and upgrades'):''}</section></div></section>`;
+      ${p&&!s.colony.displaced&&guide[b.id]&&!W.broken(s,b.id)?extra(guide[b.id]):''}${body}${b.id!=='depot'?go('depot',depotDown?'Repair Bob’s depot':'Bob’s ledger and upgrades'):''}</section></div></section>`;
   }
   window.VacancyHub={view};
 })();

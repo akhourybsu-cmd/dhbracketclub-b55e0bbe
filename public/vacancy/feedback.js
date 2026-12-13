@@ -71,7 +71,7 @@
   function choice(action, id) {
     const sounds = {
       nav:id==='journal'?'page':'tap', home:'map', 'map-layer':'map', place:'map',
-      'hub-place':'open', mission:'open', ledger:'open', guide:'page', report:'page',
+      'raids':'open','hub-place':'open', mission:'open', ledger:'open', guide:'page', report:'page',
       character:'open', 'my-character':'open', clock:'tick', role:'select',
       create:'open', 'create-for':'open', successor:'open', switch:'checkin',
       'board-tier':'tap', tier:'tap', replay:'page'
@@ -86,7 +86,7 @@
     if (action === 'hub-place') pulse(root.querySelector('.counter'),'unfold');
     if (action === 'nav') pulse(root.querySelector('.nav-item.active'),'picked');
   }
-  const setback = report => ['Failure','Survivor lost','Displaced','Shortfall','Did not depart','Closed'].includes(report.outcome);
+  const setback = report => ['Failure','Incoming raid','Survivor lost','Displaced','Shortfall','Did not depart','Closed'].includes(report.outcome);
   function settled(action, before, after, id) {
     const from = before.survivors.find(p=>p.id===id);
     const to = after.survivors.find(p=>p.id===id);
@@ -95,7 +95,8 @@
     const latest = after.reports[0];
     let cue;
     if (action?.type === 'advance' || !action) {
-      const report = action ? latest : previous && !current && after.reports.find(r=>r.missionId===previous.missionId);
+      const raid = after.reports.find(r=>r.eventId && !before.reports.some(v=>v.id===r.id));
+      const report = raid || (action ? latest : previous && !current && after.reports.find(r=>r.missionId===previous.missionId));
       if (report && !before.reports.some(r=>r.id===report.id)) {
         cue = setback(report) ? 'trouble' : 'reward';
         pulse(root.querySelector('.nav-item[data-id=journal]'),'picked');
@@ -104,11 +105,14 @@
         pulse(root.querySelector('.clock-readout, .shift-ticket'),'stamped');
       } else if (action) cue = 'tick';
       if (from && to && to.level > from.level) cue = 'level';
+    } else if (action.type === 'raid') {
+      cue = action.verb === 'launch' ? 'depart' : action.verb === 'withdraw' ? 'close' : 'repair';
+      pulse(root.querySelector('.raid-forecast'),'stamped');
     } else if (action.type === 'hub') {
       const verb = action.verb;
       cue = verb === 'give' && action.target === 'water' ? 'water'
         : ['trade','give','hire','claim','invite','store'].includes(verb) ? 'trade'
-        : ['kit','pledge'].includes(verb) ? 'repair'
+        : ['kit','pledge','repair'].includes(verb) ? 'repair'
         : verb==='listen' ? 'radio' : 'reward';
       const target = Array.from(root.querySelectorAll('[data-action="hub-command"]')).find(el=>
         el.dataset.id===verb && el.dataset.target===action.target);

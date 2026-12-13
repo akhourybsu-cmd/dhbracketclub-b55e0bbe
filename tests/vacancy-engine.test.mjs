@@ -1,6 +1,7 @@
 import '../supabase/functions/_shared/vacancy-calendar.js';
 import '../supabase/functions/_shared/vacancy-county.js';
 import '../supabase/functions/_shared/vacancy-world.js';
+import '../supabase/functions/_shared/vacancy-raids.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import '../supabase/functions/_shared/vacancy-engine.js';

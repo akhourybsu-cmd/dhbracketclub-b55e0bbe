@@ -19,14 +19,14 @@
   const empty=()=>Object.fromEntries(goods.map(k=>[k,0]));
   function blankTown(){
     return {stock:empty(),overflow:empty(),short:[],levels:Object.fromEntries(facilities.map(b=>[b.id,1])),
-      decisions:{},work:{},pending:{},found:{},rack:[],guests:[],taken:[],heard:[],visits:0,leads:{},standing:{},
+      decisions:{},work:{},pending:{},damage:{},found:{},rack:[],guests:[],taken:[],heard:[],visits:0,leads:{},standing:{},favors:0,
       rumors:0,heardAt:-1,offer:null,offersAt:-1,tradeAt:-1,tradeCount:0,ledger:[]};
   }
   const residents=[
     ['June Mercer','cook','Composure'],['Hal Price','mechanic','Strength'],['Kit Archer','carpenter','Charisma'],
     ['Tess Vale','guide','Charisma'],['Sal Doyle','dispatcher','Intelligence'],['Lee Molina','medic','Dexterity']
   ].map(([name,background,strength],i)=>({id:'guest-'+i,name,background,strength}));
-  const availableResidents=s=>s.colony.town.guests.filter(g=>!s.survivors.some(p=>p.support?.id===g.id));
+  const availableResidents=s=>s.colony.town.guests.filter(g=>!globalThis.VacancyRaids?.reserved(s,g.id)&&!s.survivors.some(p=>p.support?.id===g.id));
   function claim(s,id){
     const guest=availableResidents(s).find(g=>g.id===id);
     if(!guest)throw Error('This resident is away or has already taken a room key.');
@@ -36,10 +36,27 @@
     return guest;
   }
   const level=(s,id)=>s.colony.town.levels[id];
-  const open=(s,id)=>!s.colony.displaced&&!s.colony.town.short.includes(place(id).supply);
+  const broken=(s,id)=>id==='depot'&&!!s.colony.town.damage?.[id];
+  const open=(s,id)=>!s.colony.displaced&&!broken(s,id)&&!s.colony.town.short.includes(place(id).supply);
   const staffed=(s,id)=>open(s,id)?level(s,id):1;
-  const capacity=(s,k)=>['water','food'].includes(k)?4+2*level(s,k):6+3*level(s,'depot');
-  const projectCost=(s,id)=>[0,4,7,10,13,0][level(s,id)];
+  const depotStock=k=>k==='parts'||k==='materials';
+  const capacity=(s,k)=>depotStock(k)?6+3*level(s,'depot'):4+2*level(s,k);
+  const buildCosts=[0,4,7,10,13,0];
+  const projectCost=(s,id)=>buildCosts[level(s,id)];
+  function repairCost(s,id){
+    if(id!=='depot')throw Error('Choose Bob’s depot for repairs.');
+    // Price the existing stage, never the next upgrade (zero at the cap).
+    // The starter depot uses the first paid stage as its replacement value.
+    return s.colony.town.damage?.[id]?.cost??2*buildCosts[Math.max(1,level(s,id)-1)];
+  }
+  function damage(s,id){
+    if(broken(s,id)||campLost(s))return false;
+    const cost=repairCost(s,id);
+    const t=s.colony.town;
+    t.damage[id]={cost,paid:0};
+    log(s,'Bob','Depot closed · '+cost+' salvage or supplies needed for repairs');
+    return true;
+  }
   const rumorLimit=s=>1+Number(staffed(s,'bar')>=2)+Number(staffed(s,'news')>=4)+Number(staffed(s,'bar')===5);
   const tradeLimit=s=>1+Number(staffed(s,'trade')>=2)+Number(staffed(s,'trade')>=5);
   const rate=s=>Math.max(2,5-staffed(s,'trade'));
@@ -57,6 +74,7 @@
     c.town ||= blankTown();
     c.established ??= Math.floor(s.syncedAt/60000);
     c.town.decisions ||= {};
+    c.town.damage ||= {};
     c.settlement ||= 1;
     c.displaced ??= c.shelter===0;
     for(const p of s.survivors){
@@ -70,7 +88,7 @@
     const t=s.colony.town,h=period(s);
     if(campLost(s))return;
     for(const [id,at] of Object.entries(t.pending)){
-      if(at>s.minute)continue;
+      if(at>s.minute||broken(s,'depot'))continue;
       delete t.pending[id];delete t.work[id];
       const next=++t.levels[id],b=place(id);
       record(s,'town',b.stages[next-1]+' opens','Town upgrade','Bob signs off on the work at '+b.name+'. His red folding chair has survived another move.',['Level '+next+' of 5'],'The depot received the final contribution before this refill.');
@@ -78,7 +96,7 @@
     if(t.offersAt===h)return;
     t.offersAt=h;
     for(const p of s.survivors){
-      if(p.support&&!p.support.departed&&p.support.until<=h&&!Object.values(s.runs).some(r=>r.crew.some(row=>row.playerId===p.id)))release(s,p);
+      if(p.support&&!p.support.departed&&p.support.until<=h&&!globalThis.VacancyRaids?.reserved(s,p.support.id)&&!Object.values(s.runs).some(r=>r.crew.some(row=>row.playerId===p.id)))release(s,p);
     }
     if(t.offer?.until<=h)t.offer=null;
     if(!t.offer&&open(s,'bar')){
@@ -96,6 +114,7 @@
   function relocate(s){
     const old=s.colony.town,t=blankTown();
     for(const field of ['heard','visits','standing','taken','decisions'])t[field]=old[field];
+    t.favors=old.favors||0;
     s.colony.town=t;
     for(const p of s.survivors){release(s,p);}
   }
@@ -140,7 +159,7 @@
     energy:2,supplyCost:0,minCrew:1,maxCrew:2,difficulty:i>=24?8:7,
     roles:[{id:'field',name:'Lead the visit',stat:stats[i%5]},{id:'route',name:'Guide the return',stat:i%5?'Dexterity':'Charisma'}],
     description:f.hook,ending:endings[i],reward:'Shared supplies, personal salvage and a chance to verify a local connection.',
-    risk:'A failed visit draws patrol attention. No mortal risk.'
+    risk:'A failed visit adds 1 notoriety. No mortal risk.'
   }));
   const book=missions.find(m=>m.faction==='town-0');
   book.description='Inez slides two brass passes across the bar. A collector bearing a road seal came for a ferry passenger. Find the damp passbook and ask who sent him.';
@@ -162,7 +181,7 @@
     return [
       {...camp('cistern','Work the cistern','Courtyard',35,'Strength','Strain the night’s rain through a clean cloth. Each survivor can haul once a day.','One shared supply and one personal water crate per worker. The first haul each day also earns one bonus supply.'),maxCrew:4,roles:['Strength','Dexterity','Composure','Intelligence'].map((stat,i)=>({id:'water'+i,name:['Draw water','Fold filters','Check the line','Read the gauge'][i],stat}))},
       camp('resettle','Find a new foothold','Motel office',45,'Composure','The roof has given way. Move the survivors and their personal bags to another roadside stop.','New shelter and emergency supplies. The county journal travels with you.'),
-      ...goods.map(k=>({...camp('service-'+k,'Restore the '+k+' delivery','Motel office',30,'Dexterity','The night ledger shows a missing '+k+' crate. Check the overflow sheds.','Reopen both services covered by this delivery.'),delivery:k})),
+      ...goods.map(k=>({...camp('service-'+k,'Restore the '+k+' delivery','Motel office',30,'Dexterity','The night ledger shows a missing '+k+' crate. Check the overflow sheds.',k==='materials'?'Clear the materials shortage. Depot repairs are separate.':'Reopen both services covered by this delivery.'),delivery:k})),
       ...facilities.map(b=>({...camp('fetch-'+b.id,'Recover the '+b.signature,'Garage',50,'Intelligence','Bob has traced the final component for '+b.name+' to the salvage yard.','Secure the '+b.signature+' for the last upgrade.'),signature:b.id}))
     ];
   }
@@ -198,7 +217,7 @@
     delete t.leads[m.id];
     const result={outcome:check.outcome,why:check.why};
     if(check.outcome==='Failure'){
-      s.colony.awareness++;tokens.push('Patrol awareness +1');
+      s.colony.awareness++;tokens.push('Notoriety +1');
       result.story='A second set of tracks follows the crew into '+f.place+'. An unfamiliar voice calls the motel’s room numbers over the radio. The crew turns back before the next roll call.';
       return result;
     }
@@ -237,7 +256,7 @@
   function deliver(s,key){
     const t=s.colony.town;
     if(t.short.includes(key)){t.short=t.short.filter(x=>x!==key);return 'Services restored';}
-    if(t.stock[key]<capacity(s,key)){t.stock[key]++;return 'In storage';}
+    if((!depotStock(key)||!broken(s,'depot'))&&t.stock[key]<capacity(s,key)){t.stock[key]++;return 'In storage';}
     t.overflow[key]++;return 'Held at the depot';
   }
   function bill(s,day){
@@ -248,14 +267,14 @@
     const base=Math.min(4,roster.length+1)+Math.floor(Math.max(0,active-3)*0.8);
     const saving=Number(c.pantryDay===day)+Number(staffed(s,'water')+staffed(s,'food')>=5);
     const total=Math.max(1,base-saving);
-    const crates=goods.filter(k=>t.stock[k]>0).slice(0,total);
+    const crates=goods.filter(k=>t.stock[k]>0&&(!depotStock(k)||!broken(s,'depot'))).slice(0,total);
     return {base,crates,due:total-crates.length,production:Number(c.garden>=2)};
   }
   function charge(s,summary,shortfall){
     const t=s.colony.town;
     for(const key of summary.crates){
       t.stock[key]--;
-      if(t.overflow[key]){t.overflow[key]--;t.stock[key]++;}
+      if(t.overflow[key]&&!broken(s,'depot')){t.overflow[key]--;t.stock[key]++;}
     }
     const priority=goods.map((_,i)=>goods[(i+date(s))%4]).filter(k=>!summary.crates.includes(k));
     t.short=priority.slice(0,shortfall);
@@ -287,8 +306,15 @@
   function act(s,a,free,record){
     const t=s.colony.town,p=s.survivors.find(v=>v.id===a.playerId),key=a.target||'';
     if(!p||p.condition!=='Ready'||campLost(s))throw Error('A ready survivor and a standing camp are required.');
+    if(globalThis.VacancyRaids?.busy(s,p.id))throw Error('Finish the raid or withdraw before using town services.');
     if(Object.values(s.runs).some(r=>r.crew.some(v=>v.playerId===p.id)||r.assistants.includes(p.id)))throw Error('Finish your assignment or withdraw before using town services.');
     const spend=n=>{if(p.salvage<n)throw Error('Earn '+n+' personal salvage before doing that.');p.salvage-=n;};
+    const contribute=source=>{
+      if(source==='personal')spend(1);
+      else if(source==='shared'){if(free<1)throw Error('No unpledged supplies are available.');s.colony.supplies--;}
+      else throw Error('Choose salvage or shared supplies.');
+    };
+    const requireDepot=()=>{if(broken(s,'depot'))throw Error('Repair Bob’s depot first.');};
     const requireOpen=id=>{if(!open(s,id))throw Error('Restore the '+place(id).supply+' delivery first.');};
     let note;
     switch(a.verb){
@@ -296,36 +322,60 @@
       case 'decision':{
         requireOpen('bar');
         const [id,choice]=key.split('/');
-        if(t.decisions[id]!=='open'||!['favor','stock'].includes(choice))throw Error('This question has already been settled.');
+        if(key!==id+'/'+choice||t.decisions[id]!=='open'||!['favor','stock'].includes(choice))throw Error('This question has already been settled.');
         const v=decisions[id],favor=choice==='favor';
         t.decisions[id]=choice;
-        if(favor)t.standing[id]=(t.standing[id]||0)+1;
+        if(favor){t.standing[id]=(t.standing[id]||0)+1;t.favors=(t.favors||0)+1;}
         else {s.colony.supplies+=3;s.colony.awareness++;}
-        note=v[0]+' · '+v[favor?1:2];
-        record(s,'town',v[0],'Decision',v[favor?3:4],favor?['Local standing +1']:['+3 shared supplies','Patrol awareness +1'],p.name+' made the decision at The Ice Machine.',[p.name]);
+        note=v[0]+' · '+v[favor?1:2]+(favor?' · +1 favor':'');
+        record(s,'town',v[0],'Decision',v[favor?3:4],favor?['Local standing +1','+1 favor']:['+3 shared supplies','Notoriety +1'],p.name+' made the decision at The Ice Machine.',[p.name]);
         break;
       }
       case 'passbook':
         requireOpen('bar');
         if(t.passbook!=='held'||!['return','keep'].includes(key))throw Error('The passenger list has already been settled.');
         t.passbook=key;
-        if(key==='return'){t.leads.waterway=s.minute+2880;s.colony.trust++;note='Returned the list. A water run is open at Six Bells.';}
+        if(key==='return'){
+          t.leads.waterway=s.minute+2880;s.colony.trust++;t.favors=(t.favors||0)+1;
+          note='Returned the list · +1 favor and a water run at Six Bells.';
+          record(s,'town','The passenger list','Returned','The ferryman tucks the list under his coat. “You ever need a hand, just ask.”',['+1 favor','Ferry trust +1','Water run at Six Bells'],p.name+' returned the passenger list.',[p.name]);
+        }
         else {p.salvage=Math.min(99,p.salvage+2);s.colony.trust--;note='Kept the passenger list for leverage. Ferry trust fell by one.';}
         break;
       case 'give':
+        if(depotStock(key))requireDepot();
         if(!goods.includes(key)||!p.goods[key])throw Error('You have no crate of that type.');
         if(!t.short.includes(key)&&t.stock[key]>=capacity(s,key))throw Error('Storage is full. Keep this crate for now.');
         p.goods[key]--;note='Donated 1 '+key+' · '+deliver(s,key);break;
+      case 'repair':{
+        if(!['depot/personal','depot/shared'].includes(key)||Object.keys(a).some(k=>!['type','playerId','verb','target'].includes(k)))throw Error('Choose a depot repair contribution.');
+        if(!broken(s,'depot'))throw Error('The depot needs no repairs.');
+        const repair=t.damage.depot,source=key.split('/')[1];
+        contribute(source);
+        repair.paid++;
+        note='Depot repairs · '+repair.paid+'/'+repair.cost+' · '+(source==='personal'?'1 salvage':'1 shared supply');
+        if(repair.paid===repair.cost){
+          delete t.damage.depot;
+          for(const id of Object.keys(t.pending))t.pending[id]=calendar.next(s.minute,s);
+          for(const k of goods){
+            const take=Math.min(t.overflow[k],Math.max(0,capacity(s,k)-t.stock[k]));
+            t.overflow[k]-=take;t.stock[k]+=take;
+          }
+          note='Depot repaired · '+repair.cost+'/'+repair.cost+' paid';
+          record(s,'town','Bob’s depot','Repaired','Bob rolls up the shutter and checks the crates against his list.',['Level '+t.levels.depot+' restored','Building projects resumed'],repair.cost+' salvage and shared supplies covered the repairs.',[p.name]);
+        }
+        break;
+      }
       case 'pledge':{
+        requireDepot();
         const [id,source]=key.split('/');
-        const b=place(id);if(!b||!['personal','shared'].includes(source))throw Error('Choose a building and a funding source.');
+        const b=place(id);if(!b||key!==id+'/'+source||!['personal','shared'].includes(source))throw Error('Choose a building and a funding source.');
         const need=projectCost(s,id);
         if(!need||t.pending[id])throw Error('This project is already funded.');
         const slots=staffed(s,'depot')>=3?2:1;
         if(!t.work[id]&&Object.values(t.work).filter(Boolean).length>=slots)throw Error('Finish an active project first.');
         if(t.work[id]===need-1&&level(s,id)===4&&!t.found[id])throw Error('Recover the '+b.signature+' before the final contribution.');
-        if(source==='shared'){if(free<1)throw Error('All remaining supplies are pledged.');s.colony.supplies--;}
-        else spend(1);
+        contribute(source);
         t.work[id]=(t.work[id]||0)+1;
         if(t.work[id]>=need)t.pending[id]=calendar.next(s.minute,s);
         note=b.name+' · '+t.work[id]+'/'+need+' funded from '+source+' stock';break;
@@ -375,5 +425,5 @@
     }
     log(s,p.name,note);
   }
-  globalThis.VacancyWorld={decisions,facilities,goods,place,level,open,capacity,period,projectCost,rumorLimit,rate,tradeLimit,kit,equipment,maxUses,availableResidents,claim,init,refill,relocate,missions,campMissions,visible,resolve,deliver,bill,charge,bonus,release,finish,act};
+  globalThis.VacancyWorld={decisions,facilities,goods,place,level,open,broken,damage,repairCost,capacity,period,projectCost,rumorLimit,rate,tradeLimit,kit,equipment,maxUses,availableResidents,claim,init,refill,relocate,missions,campMissions,visible,resolve,deliver,bill,charge,bonus,release,finish,act};
 })();

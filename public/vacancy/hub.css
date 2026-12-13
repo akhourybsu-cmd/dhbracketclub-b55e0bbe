@@ -43,6 +43,13 @@
 .field-note summary:hover,.project summary:hover{color:var(--gold)}
 .counter progress{display:block;width:100%;accent-color:var(--tile);height:8px;margin:10px auto 16px}
 .town-actions{display:flex;flex-wrap:wrap;gap:8px}
+.depot-repair{padding:14px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr);border:1px solid #ac7957;border-top:4px solid #df9767;border-radius:4px;background:#302922}
+.repair-counter{display:flex;justify-content:space-between;flex-wrap:wrap;align-items:center;gap:6px}
+.repair-counter strong{color:#ffc299;font-size:1.13rem}
+.repair-counter span{font-weight:600;color:var(--gold);font-variant-numeric:tabular-nums}
+.depot-repair progress{accent-color:var(--gold);margin:0;height:12px}
+.depot-repair .fine{color:#e7dac3;margin:0}
+.depot-repair .btn{min-height:44px;flex:1 1 max-content;white-space:normal}
 .receiving-art,.gate canvas{display:block;max-width:100%;width:100%;border-radius:3px;object-fit:cover}
 .gate{margin:0 0 16px;display:grid;gap:8px;justify-items:end}
 .gate canvas{aspect-ratio:16/9}

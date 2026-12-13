@@ -3,7 +3,7 @@
   if(root)root.ColonyEngine=api;
 })(typeof globalThis==='object'?globalThis:this,function(){
 'use strict';
-const W=globalThis.VacancyWorld, calendar=globalThis.ColonyCalendar;
+const W=globalThis.VacancyWorld, R=globalThis.VacancyRaids, calendar=globalThis.ColonyCalendar;
 const STATS=['Charisma','Intelligence','Strength','Dexterity','Composure'];
 const BACKGROUNDS=[
   ['mechanic','Mechanic','Intelligence','Dexterity','Test meter','Adds 1 when testing a battery or diagnosing the station intake.'],
@@ -25,12 +25,12 @@ const MISSIONS=[
   {id:'depot',name:'Recover the van battery',tier:2,location:'County depot',duration:120,window:30,energy:2,supplyCost:1,minCrew:1,maxCrew:2,
     roles:[role('repair','Test the battery','Intelligence'),role('route','Guide the return','Dexterity')],difficulty:8,
     description:'A shelf at the depot may still hold a working battery. Test it before the patrol passes.',
-    risk:'A wet battery needs a day to dry. Failure or costly success adds 1 patrol awareness. No mortal risk.',
+    risk:'A wet battery needs a day to dry. Failure or costly success adds 1 notoriety. No mortal risk.',
     reward:'Recover a van battery. An exceptional run awards the repair volunteer a pocket lamp.'},
   {id:'ferry',name:'Trade at the ferry',tier:2,location:'Ferry landing',duration:135,window:30,energy:2,supplyCost:0,minCrew:1,maxCrew:2,
     roles:[role('talk','Negotiate a trade','Charisma'),role('load','Carry the provisions','Strength')],difficulty:6,
     description:'The operator has dry provisions and needs two hands on the freight before the next crossing.',
-    risk:'Failure costs ferry goodwill. No mortal risk.',reward:'Earn 2–5 supplies on success. A second hauler and a restored van each add 1.'},
+    risk:'Failure costs ferry goodwill and adds 1 notoriety. No mortal risk.',reward:'Earn 2–5 supplies on success. A second hauler and a restored van each add 1.'},
   {id:'pump',name:'Enter the flooded station',tier:3,location:'Pumping station',duration:360,window:45,energy:4,supplyCost:2,minCrew:2,maxCrew:3,
     roles:[role('intake','Reopen the intake','Intelligence'),role('brace','Brace the gate','Strength'),role('lookout','Watch the crossing','Composure')],difficulty:8,
     description:'A marsh beast nests beneath the pump room. Recover the filter and cross the damaged catwalk.',
@@ -99,7 +99,7 @@ function addPerson(s,a){
 }
 function availableEnergy(s,id){
   const p=person(s,id);if(!p)return 0;
-  return p.energy-Object.values(s.runs).filter(r=>r.phase==='recruiting').reduce((n,r)=>n+(r.crew.some(c=>c.playerId===id)?mission(r.missionId).energy:0)+Number(r.assistants.includes(id)),0);
+  return p.energy-Number(R.busy(s,id)?.mode==='raid')-Object.values(s.runs).filter(r=>r.phase==='recruiting').reduce((n,r)=>n+(r.crew.some(c=>c.playerId===id)?mission(r.missionId).energy:0)+Number(r.assistants.includes(id)),0);
 }
 function availableSupplies(s){
   return s.colony.supplies-Object.values(s.runs).filter(r=>r.phase==='recruiting').reduce((n,r)=>n+mission(r.missionId).supplyCost,0);
@@ -109,6 +109,7 @@ function lockReason(s,m){
   const c=s.colony;
   if(!m)return 'Unknown assignment.';
   if(c.displaced&&!['resettle','rescue'].includes(m.id))return 'Find a new foothold at the motel office first.';
+  if(m.signature&&W.broken(s,'depot'))return 'Repair Bob’s depot to resume building projects.';
   if(!W.visible(s,m))return 'This assignment is not available right now.';
   if(m.id==='resettle'&&Object.values(s.runs).some(r=>r.missionId!=='resettle'))return 'Wait for the last expedition before relocating.';
   if(m.id==='spillway'&&stranded(s))return 'Rescue the stranded survivor first.';
@@ -136,7 +137,7 @@ function status(s,id){
   if(r)return {...copy(r),reason:r.phase==='recruiting'?'Sign-up is open.':'Returns at '+clock(r.endsAt,s)+'.'};
   return {phase:why?'locked':'open',reason:why,crew:[],assistants:[],departsAt:null,endsAt:null};
 }
-const busy=(s,id)=>Object.values(s.runs).some(r=>r.crew.some(c=>c.playerId===id)||r.assistants.includes(id));
+const busy=(s,id)=>!!R.busy(s,id)||Object.values(s.runs).some(r=>r.crew.some(c=>c.playerId===id)||r.assistants.includes(id));
 const unused=(m,crew)=>m.roles.find(r=>!crew.some(c=>c.role===r.id));
 function canJoin(s,id,mid,roleId){
   const m=mission(mid),p=person(s,id),r=m?s.runs[mid]:null,locked=lockReason(s,m);
@@ -200,7 +201,7 @@ function checkPlan(s,m,rows,name){
       (c.role==='talk'&&items.includes('Hand radio'))||(name==='Return'&&(items.includes('Storm lantern')||items.includes('Pocket lamp')));
   });
   const points=crew.reduce((n,c)=>n+Math.min(3,c.p.stats[c.stat]),0)+Number(bonus);
-  const pressure=(m.tier>1&&s.colony.awareness>=4&&m.id!=='ferry')?1:0;
+  const pressure=(m.tier>1&&s.colony.awareness>=R.threshold&&m.id!=='ferry')?1:0;
   const goodwill=m.id==='ferry'&&s.colony.trust>=3?1:0;
   const target=(name==='Return'?7:m.difficulty)+pressure-goodwill;
   return {name,points,target,odds:Math.min(6,Math.max(0,8+points-target))/6,
@@ -216,9 +217,12 @@ function forecast(s,mid,id,roleId){
   const checks=r?.plans||stages.map(k=>checkPlan(s,m,rows,k));
   return {summary:checks.map(c=>c.name+' '+Math.round(c.odds*100)+'%').join(' · '),details:checks.map(c=>c.explanation+' + d6 vs '+c.target).join('. '),checks};
 }
-function roll(s,plan){
+function dieRoll(s){
   s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;
-  const die=1+Math.floor(s.rng/4294967296*6),total=die+plan.points,delta=total-plan.target;
+  return 1+Math.floor(s.rng/4294967296*6);
+}
+function roll(s,plan){
+  const die=dieRoll(s),total=die+plan.points,delta=total-plan.target;
   const outcome=delta<=-2?'Failure':delta<=0?'Costly success':delta<=2?'Clean success':'Exceptional success';
   return {outcome,why:plan.name+': '+plan.explanation+' + roll '+die+' = '+total+' vs '+plan.target+'.'};
 }
@@ -297,9 +301,9 @@ function finishCamp(s,r,m,tokens){
   return {story,outcome:'Complete',why:'The pledged shift met the project requirement.'};
 }
 function finishRun(s,r){
-  const m=mission(r.missionId),c=s.colony,team=names(s,r),tokens=[];
+  const m=mission(r.missionId),c=s.colony,prior=c.awareness,team=names(s,r),tokens=[];
   if(m.supplyCost)tokens.push('Departure · −'+m.supplyCost+' '+(m.supplyCost===1?'supply':'supplies'));
-  let result;
+  let result,returnFailed=false;
   if(m.tier===1)result=finishCamp(s,r,m,tokens);
   else if(m.faction){
     result=W.resolve(s,r,m,roll(s,r.plans[0]),tokens);
@@ -318,7 +322,7 @@ function finishRun(s,r){
     if(m.id==='depot'){
       if(won){c.battery=true;c.batteryDryAt=r.assistants.length?s.minute:s.minute+1440;
         tokens.push('+1 van battery',r.assistants.length?'Battery dry · ready to fit':'Battery dry at '+clock(c.batteryDryAt,s));}
-      if(!won||o==='Costly success'){c.awareness++;tokens.push('Patrol awareness +1');}
+      if(!won||o==='Costly success'){c.awareness++;tokens.push('Notoriety +1');}
       if(exceptional)award(person(s,r.crew.find(x=>x.role==='repair')?.playerId),'Pocket lamp',tokens);
       story=won?team.join(' and ')+(team.length===1?' finds':' find')+' a working battery on the bottom shelf. '+(r.assistants.length?'The wrap from camp keeps it dry through the crossing.':'Water seeps into the case. It needs a day in the garage to dry.')+
         (o==='Costly success'?' A patrol slows at the turnoff as the crew heads home.':''):'The last shelf has been picked clean. The crew returns without the battery, and the patrol notices fresh tracks.';
@@ -334,8 +338,8 @@ function finishRun(s,r){
         c.filter=true;c.supplies+=cargo;
         tokens.push(m.id==='pump'?'Filter recovered':'Spillway cleared','+'+cargo+' shared supplies');
       }
-      if(o==='Costly success'){c.awareness++;tokens.push('Enemy awareness +1');}
-      if(ret==='Failure'){exposed.condition='Stranded';exposed.rescueBy=s.minute+1440;tokens.push(exposed.name+' stranded','Rescue by '+clock(exposed.rescueBy,s));}
+      if(o==='Costly success'){c.awareness++;tokens.push('Notoriety +1');}
+      if(ret==='Failure'){returnFailed=true;exposed.condition='Stranded';exposed.rescueBy=s.minute+1440;tokens.push(exposed.name+' stranded','Rescue by '+clock(exposed.rescueBy,s));}
       else if(ret==='Costly success'){
         for(const row of r.crew){
           const who=person(s,row.playerId);
@@ -356,6 +360,12 @@ function finishRun(s,r){
     result={outcome:o,story,why:rolls.map(r=>r.why).join(' ')};
   }
   for(const id of r.assistants)campPractice(s,person(s,id),'Dexterity',tokens);
+  if((result.outcome==='Failure'||returnFailed)&&c.awareness===prior){
+    c.awareness++;tokens.push('Notoriety +1');
+  }
+  if(m.faction&&['Clean success','Exceptional success'].includes(result.outcome)){
+    c.town.favors++;tokens.push('+1 favor');
+  }
   W.finish(s,r,m,result,tokens);
   record(s,m.id,m.name,result.outcome,result.story,tokens,result.why,team.concat(r.assistants.map(id=>person(s,id).name+' (camp assist)')));
   if(result.returnScene)s.reports[0].returnScene=result.returnScene;
@@ -373,19 +383,19 @@ function settle(s){
   if(c.shortageStreak>1)c.shelter=Math.max(0,c.shelter-1);
   W.charge(s,summary,due-paid);
   c.lastUpkeep={minute:s.minute,produced,due,paid,crates};
-  c.awareness=Math.max(0,c.awareness-1);
+  if(c.awareness<R.threshold)c.awareness=Math.max(0,c.awareness-1);
   const missing=c.town.short;
   record(s,'upkeep','Overnight upkeep',paid===due?'Paid':'Shortfall',
     paid===due?'The night watch signs off on a quiet ledger.':'Missing deliveries put services on limited hours. Recovery shifts are posted on the board.',
     ['Upkeep −'+paid,'Garden +'+produced,...crates.map(k=>'Used 1 '+k),...missing.map(k=>'Needed · '+k)],
     'Base cost '+summary.base+' less pantry and storage savings. Mission pledges remain reserved.');
   if(c.shelter===0){
-    c.displaced=true;
+    c.displaced=true;R.cancel(s,record);
     record(s,'resettle','The last room is flooded','Displaced','Take the relocation job at the office. Survivors keep their packs and their county journal.',['New shelter needed'],'Consecutive shortages exhausted the remaining shelter.');
   }
 }
 function nextEvent(s){
-  const times=[nextRefill(s.minute,s)];
+  const times=[nextRefill(s.minute,s),...R.events(s).map(e=>e.endsAt)];
   for(const r of Object.values(s.runs))times.push(r.phase==='recruiting'?r.departsAt:r.endsAt);
   for(const p of s.survivors){
     if(p.condition==='Stranded')times.push(p.rescueBy);
@@ -394,10 +404,14 @@ function nextEvent(s){
   if(s.colony.battery&&s.colony.batteryDryAt>s.minute)times.push(s.colony.batteryDryAt);
   return Math.min(...times.filter(t=>t>s.minute));
 }
+function resolveEvents(s){
+  for(const e of R.events(s))if(e.endsAt<=s.minute)R.resolve(s,e,availableSupplies(s),dieRoll,record);
+}
 function progress(s,target){
   while(s.minute<target){
     const t=nextEvent(s);if(t>target){s.minute=target;break;}s.minute=t;
     for(const r of Object.values(s.runs))if(r.phase==='active'&&r.endsAt<=t)finishRun(s,r);
+    resolveEvents(s);
     if(calendar.civil(t,s)%720===0){
       if(calendar.civil(t,s)%1440===0)settle(s);
       W.refill(s,record);
@@ -412,13 +426,19 @@ function progress(s,target){
 function sync(input,now=Date.now()){
   if(!Number.isFinite(now))throw Error('Invalid clock.');
   const s=W.init(copy(input)),steps=Math.max(0,Math.floor((now-s.syncedAt)/60000));
-  if(steps){s.syncedAt+=steps*60000;progress(s,s.minute+steps);}return s;
+  s.colony.town.favors??=0;
+  resolveEvents(s);
+  if(steps){s.syncedAt+=steps*60000;progress(s,s.minute+steps);}
+  // Let a returning club respond even if its last failed mission was days ago.
+  R.watch(s,record);
+  return s;
 }
 function apply(input,a,now=Date.now()){
   const s=sync(input,now);
   if(!a||typeof a!=='object')throw Error('Unknown action.');
   switch(a.type){
     case 'createSurvivor':addPerson(s,a);break;
+    case 'raid':R.act(s,a,availableSupplies(s),record);break;
     case 'hub':W.act(s,a,availableSupplies(s),record);break;
     case 'join':join(s,a);break;
     case 'leave':leave(s,a);break;
@@ -434,6 +454,7 @@ function apply(input,a,now=Date.now()){
     }
     default:throw Error('Unknown action.');
   }
+  R.watch(s,record);
   return s;
 }
 return {upkeep,STATS,BACKGROUNDS,MISSIONS,create,sync,apply,status,forecast,canJoin,canAssist,availableEnergy,availableSupplies,nextEvent,nextRefill,clock,day,canReplace};

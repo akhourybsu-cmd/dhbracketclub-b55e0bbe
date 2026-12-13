@@ -339,3 +339,60 @@ test('a rejected pledge plays an error without a signed ticket or success cue', 
   find('.shift-ticket');
   assert.equal(sounds.filter(c => c==='join').length,1);
 });
+
+test('county pin opens a costed raid, persists one pledge across reload and returns the correct journal receipt', async t => {
+  const setup = await launch(t);
+  const E = setup.window.ColonyEngine;
+  const colony = E.apply(E.create({ now, seed: 1 }), {
+    type: 'createSurvivor', playerId: 'ava', name: 'Ava', background: 'guide', strength: 'Intelligence',
+  }, now);
+  colony.survivors[0].items.push('County field kit');
+  colony.survivors[0].kitUses = 2;
+  colony.colony.town.favors = 1;
+  const game = await launch(t, { save: JSON.stringify(colony) });
+  await game.click('[data-arrival=enter]');
+  await game.click('[data-action=map-layer][data-id="1"]');
+  await game.click('.raid-pin');
+  await game.click('.raid-site[data-id=bandit-0]');
+  assert.match(game.find('.raid-forecast').textContent, /33%/);
+  assert.equal(game.state().colony.supplies, 7);
+  await game.click('[data-action=raid-start]');
+  assert.equal(game.state().colony.supplies, 6);
+  assert.equal(game.find('[data-action=raid-pledge]').disabled, true);
+  await game.click('[data-action=raid-gear]');
+  await game.click('[data-action=raid-favor]');
+  assert.match(game.find('.raid-forecast').textContent, /100%/);
+  assert.equal(game.find('[data-action=raid-skip]').disabled, true);
+  await game.click('[data-action=raid-pledge]');
+  const back = await launch(t, { save: game.saved() });
+  await back.click('[data-arrival=enter]');
+  await back.click('.outbound');
+  assert.equal(back.find('[data-action=raid-favor]').getAttribute('aria-pressed'), 'true');
+  assert.equal(back.state().colony.town.raid.crew.length, 1);
+  await back.click('[data-action=raid-skip]');
+  assert.match(back.find('.report-seal').textContent, /Raid won/);
+  assert.equal(back.state().colony.supplies, 10);
+  assert.equal(back.state().survivors[0].kitUses, 1);
+});
+
+test('incoming raid opens a defense, then a loss links directly to the broken depot', async t => {
+  const setup = await launch(t);
+  const E = setup.window.ColonyEngine;
+  const colony = E.apply(E.create({ now, seed: 1 }), {
+    type: 'createSurvivor', playerId: 'ava', name: 'Ava', background: 'guide', strength: 'Intelligence',
+  }, now);
+  colony.colony.awareness = 4;
+  colony.survivors[0].salvage = 2;
+  const game = await launch(t, { save: JSON.stringify(colony) });
+  await game.click('[data-arrival=enter]');
+  assert.match(game.find('.alarm').textContent, /Defend the motel/);
+  await game.click('.alarm');
+  await game.click('[data-action=raid-pledge]');
+  assert.equal(game.state().colony.town.defense.crew.length, 1);
+  await game.click('[data-action=raid-withdraw]');
+  await game.click('[data-action=raid-skip]');
+  assert.match(game.find('.report-seal').textContent, /Failure/);
+  await game.click('.drawer [data-action=hub-place][data-id=depot]');
+  await game.click('[data-id=repair][data-target="depot/personal"]');
+  assert.equal(game.state().colony.town.damage.depot.paid, 1);
+});
