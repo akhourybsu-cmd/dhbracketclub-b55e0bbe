@@ -1,13 +1,14 @@
 import type { BattleState, SpeciesId } from './types';
 
 /** Original Port Marche artwork, loaded only by the Mesomon route. */
-const version = 6;
+const version = 7;
 // Keep unchanged images available under the URLs already held in browser caches.
 const originalArtVersion = 4;
 const harborArtVersion = 5;
 const artUrl = (path: string, revision = originalArtVersion) => `/games/mesomon/${path}.png?v=${revision}`;
 
 export const MESOMON_ASSETS = {
+  closing: "/games/mesomon/one-voice.webp",
   fieldcase: artUrl('fieldcase'),
   version,
   root: '/games/mesomon/',

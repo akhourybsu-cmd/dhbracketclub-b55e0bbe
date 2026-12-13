@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "original": true,
   "tileSize": 16,
   "scenery": {
@@ -166,6 +166,7 @@
     "cabin-2-2": 48
   },
   "assets": [
+    "one-voice.webp",
     "harbor-tiles.png",
     "people.png",
     "mesomon.png",

@@ -36,6 +36,11 @@ describe('Mesomon original asset geometry', () => {
       firstBond: { version: number; size: number[]; files: string[] };
     };
     expect(manifest.version).toBe(MESOMON_ASSETS.version);
+    const closing = MESOMON_ASSETS.closing.slice(MESOMON_ASSETS.root.length);
+    expect(manifest.assets).toContain(closing);
+    const plate = readFileSync(resolve(root, closing));
+    expect(plate.subarray(8, 12).toString()).toBe('WEBP');
+    expect(plate.byteLength).toBeLessThan(280 * 1024);
     for (const url of [MESOMON_ASSETS.people, MESOMON_ASSETS.creatures]) {
       expect(url.endsWith(`?v=${manifest.version}`)).toBe(true);
     }

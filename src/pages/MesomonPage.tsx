@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useCallback, useContext, useEffect, useRef, useState } from "react";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import {
   ChevronRight,
@@ -32,7 +32,9 @@ import {
 } from "@/lib/mesomon/engine";
 import { isDirection, keyboardAction, WALK_STEP_MS } from "@/lib/mesomon/input";
 import { BattlePanel } from "@/components/mesomon/BattlePanel";
-import { MESOMON_ASSETS, fieldPlateUrl } from "@/lib/mesomon/assets";
+import { ChartPrompt, ChapterClose, RiftDial } from "@/components/mesomon/ChapterPanels";
+import { pulseAccuracy, sealPhase, SEAL_PASS } from "@/lib/mesomon/seal";
+import { MESOMON_ASSETS } from "@/lib/mesomon/assets";
 import { readingVoice } from "@/lib/mesomon/reading";
 import { PocketDevice, PocketDpad, PocketActionKeys } from "@/components/pocket/PocketHandheld";
 import { PocketDeviceContext } from "@/components/pocket/deviceContext";
@@ -49,9 +51,9 @@ import type {
   MesomonSettings,
 } from "@/lib/mesomon/types";
 import "@/components/mesomon/mesomon.css";
+import "@/components/mesomon/portMarche.css";
 
 const DIRECTIONS: Direction[] = ["up", "right", "down", "left"];
-const SEAL_PERIOD_MS = 1800;
 const SAVE_LABELS = {
   saving: "Saving",
   saved: "Saved",
@@ -179,6 +181,7 @@ function Chapter({
     restoreMenuFocus.current = true;
     setMenu(null);
   }, []);
+  const mapTrigger = useRef<HTMLButtonElement | null>(null);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const restoreMenuFocus = useRef(false);
   const [viewError, setViewError] = useState<string | null>(null);
@@ -189,7 +192,6 @@ function Chapter({
   const [hidden, setHidden] = useState(() => document.hidden);
   const [revealed, setRevealed] = useState(false);
   const [textCount, setTextCount] = useState(0);
-  const [sealProgress, setSealProgress] = useState(0);
   const lastCheckpoint = useRef("");
   const audioMoment = useRef({ cuffGlowing: false, bonded: false, sealed: false, battle: "" });
   const adoptedSave = useRef<GameSession["save"] | null | undefined>(undefined);
@@ -202,8 +204,7 @@ function Chapter({
   const flush = useRef(sync.flush);
   const playingRef = useRef(playing);
   const menuRef = useRef(menu);
-  const sealOrigin = useRef(0);
-  const pausedSealTime = useRef(0);
+  const sealClock = useRef({ origin: 0, paintedAccuracy: 0 });
   const lastSave = useRef<GameSession["save"] | null>(null);
   current.current = session;
   saveLocal.current = sync.saveLocal;
@@ -222,7 +223,7 @@ function Chapter({
     ? session.dialogue.lines[session.dialogue.index]?.bondShot : undefined;
   const showBondScene = playing && !!bondShot;
   const layersCovered = !!menu || opening || !!fileToDelete;
-  const fieldPaused = !playing || hidden || layersCovered || showBondScene;
+  const fieldPaused = !playing || hidden || layersCovered || showBondScene || phase === "ending" || phase === "seal";
   const pauseOnViewLoad = useRef(fieldPaused);
   pauseOnViewLoad.current = fieldPaused;
   const scenePaused = !playing || !sceneReady || layersCovered || hidden || sync.blocked;
@@ -429,7 +430,9 @@ function Chapter({
       });
     if (!layersCovered && restoreMenuFocus.current) {
       restoreMenuFocus.current = false;
-      menuTrigger.current?.focus({ preventScroll: true });
+      const trigger = mapTrigger.current?.isConnected ? mapTrigger.current : menuTrigger.current;
+      mapTrigger.current = null;
+      trigger?.focus({ preventScroll: true });
     }
   }, [layersCovered, playing]);
   const approaching = session?.dialogue?.approach?.actor;
@@ -450,9 +453,11 @@ function Chapter({
   // Show the complete question alongside its replies, including on a resumed choice.
   const choicePrompt = session?.dialogue && session.dialogue.index === session.dialogue.lines.length - 1
     ? session.dialogue.choices : undefined;
+  const [reply, setReply] = useState<number | null>(null);
   const textComplete = !!choicePrompt?.length || reducedMotion || revealed || textSpeed === "fast" || textCount >= textLength;
-  useEffect(() => {
+  useLayoutEffect(() => {
     setRevealed(false);
+    setReply(null);
     setTextCount(0);
   }, [lineKey]);
   useEffect(() => {
@@ -483,20 +488,39 @@ function Chapter({
   }, []);
   const hitSeal = useCallback(() => {
     const save = current.current?.save;
-    if (!save) return;
-    const progress = ((performance.now() - sealOrigin.current) % SEAL_PERIOD_MS) / SEAL_PERIOD_MS;
-    const accuracy =
-      save.settings.sealAssist || save.settings.reducedMotion
-        ? 1
-        : Math.max(0, 1 - Math.abs(progress - 0.72) / 0.3);
+    if (!save || scenePaused || !save.seal.active || current.current?.dialogue) return;
+    // Honor the frame still on screen during a dropped frame. Sample the
+    // input before waking audio, which may block on the first touch.
+    const progress = sealPhase(performance.now() - sealClock.current.origin);
+    const accuracy = save.settings.sealAssist || save.settings.reducedMotion
+      ? 1 : Math.max(sealClock.current.paintedAccuracy, pulseAccuracy(progress));
+    awakenAudio();
     dispatch({ type: "seal", accuracy });
-    audio.current?.cue("confirm");
-    if (save.settings.haptics) navigator.vibrate?.(15);
-  }, [dispatch]);
+    audio.current?.cue(accuracy >= SEAL_PASS ? "cuff-answer" : "cancel");
+    if (save.settings.haptics) navigator.vibrate?.(accuracy >= SEAL_PASS ? 20 : 8);
+  }, [dispatch, scenePaused, awakenAudio]);
   const press = useCallback(
     (action: InputAction) => {
       if (sync.blocked || openingRef.current) return;
+      if (action === "confirm" && current.current?.save.seal.active && !current.current.dialogue) {
+        hitSeal();
+        return;
+      }
       awakenAudio();
+      // A fast string of A presses must never pick Tavian’s answer.
+      if (choicePrompt?.length && !scenePaused && action !== "menu") {
+        if (isDirection(action)) {
+          const step = action === "up" || action === "left" ? -1 : 1;
+          const count = choicePrompt.length;
+          setReply(index => index === null ? (step > 0 ? 0 : count - 1) : (index + step + count) % count);
+          audio.current?.cue("menu");
+        } else if (action === "cancel") setReply(null);
+        else if (action === "confirm" && reply !== null && choicePrompt[reply]) {
+          dispatch({ type: "choice", id: choicePrompt[reply].id });
+          audio.current?.cue("confirm");
+        }
+        return;
+      }
       if (
         isDirection(action) &&
         playingRef.current &&
@@ -519,14 +543,6 @@ function Chapter({
         return;
       }
       if (scenePaused || current.current?.dialogue?.approach) return;
-      if (
-        action === "confirm" &&
-        current.current?.save.seal.active &&
-        !current.current.dialogue
-      ) {
-        hitSeal();
-        return;
-      }
       if (action === "confirm" && line && !textComplete) {
         setRevealed(true);
         return;
@@ -544,6 +560,8 @@ function Chapter({
       hitSeal,
       line,
       textComplete,
+      reply,
+      choicePrompt,
       manualStep,
     ],
   );
@@ -615,28 +633,6 @@ function Chapter({
     const timer = window.setInterval(() => pressRef.current(held), WALK_STEP_MS);
     return () => clearInterval(timer);
   }, [held, scenePaused, phase]);
-  const sealActive = session?.save.seal.active ?? false;
-  const dialogueActive =
-    session?.dialogue !== null && session?.dialogue !== undefined;
-  const sealAssist = session?.save.settings.sealAssist ?? false;
-  useEffect(() => {
-    if (!sealActive) {
-      pausedSealTime.current = 0;
-      return;
-    }
-    if (!playing || dialogueActive || hidden || layersCovered || reducedMotion || sealAssist) return;
-    const now = performance.now();
-    sealOrigin.current = now - pausedSealTime.current;
-    setSealProgress(pausedSealTime.current / SEAL_PERIOD_MS);
-    const timer = window.setInterval(() => {
-      setSealProgress(((performance.now() - sealOrigin.current) % SEAL_PERIOD_MS) / SEAL_PERIOD_MS);
-    }, 40);
-    return () => {
-      clearInterval(timer);
-      pausedSealTime.current = (performance.now() - sealOrigin.current) % SEAL_PERIOD_MS;
-    };
-  }, [sealActive, dialogueActive, hidden, layersCovered, reducedMotion, sealAssist, playing]);
-
   const begin = (event: React.MouseEvent<HTMLButtonElement>) => {
     if (sync.blocked || sync.loading || fileToDelete || sync.deleting) return;
     setFileDeleted(false);
@@ -904,57 +900,12 @@ function Chapter({
                     </div>
                   </div>
                 )}
-                {playing && phase === "seal" && !session.dialogue && (
-                  <div className="mm-seal" aria-label="Rift seal">
-                    <p>Close the rift</p>
-                    <div className="mm-seal-circles" aria-hidden="true">
-                      <i />
-                      <b
-                        style={{
-                          transform: `scale(${session.save.settings.sealAssist || session.save.settings.reducedMotion ? 0.94 : 0.22 + sealProgress})`,
-                        }}
-                      />
-                    </div>
-                    <div
-                      className="mm-seal-pips"
-                      aria-label={`${session.save.seal.pulses} of 3 pulses aligned`}
-                    >
-                      {[0, 1, 2].map((i) => (
-                        <span key={i} data-lit={i < session.save.seal.pulses}>
-                          ◆
-                        </span>
-                      ))}
-                    </div>
-                    <button className="mm-primary" onClick={hitSeal}>
-                      Seal pulse
-                    </button>
-                    <span>
-                      {session.save.settings.sealAssist ||
-                      session.save.settings.reducedMotion
-                        ? "Press three times. No timing needed."
-                        : "Press A when the rings meet."}
-                    </span>
-                  </div>
+                {playing && phase === "seal" && (
+                  <RiftDial seal={session.save.seal} assisted={reducedMotion || session.save.settings.sealAssist}
+                    paused={scenePaused} clock={sealClock.current} onPulse={hitSeal} />
                 )}
-                {playing && phase === "ending" && !session.dialogue && (
-                  <div className="mm-end">
-                    <img src={fieldPlateUrl("rillik")} alt="Rillik" />
-                    <small>MESOMON · CHAPTER I: PORT MARCHE</small>
-                    <h2>
-                      The harbor
-                      <br />
-                      has one voice.
-                    </h2>
-                    <p>
-                      In the morning, Tavian and Nia will ask who saw Edda on the inland road. Tonight his bag stays under the bench.
-                    </p>
-                    <button
-                      className="mm-primary"
-                      onClick={() => dispatch({ type: "advance" })}
-                    >
-                      Revisit the harbor
-                    </button>
-                  </div>
+                {playing && phase === "ending" && (
+                  <ChapterClose revisit={() => dispatch({ type: "advance" })} />
                 )}
               </div>
             </div>
@@ -970,7 +921,7 @@ function Chapter({
                   </p>
                 ) : line && voice ? (
                   <>
-                    <div className="mm-speaker">
+                    <div className="mm-speaker" key={voice.credit}>
                       {voice.portrait && (
                         <img
                           key={voice.portrait}
@@ -996,7 +947,7 @@ function Chapter({
                       </strong>
                     </div>
                     <p className="mm-dialogue-text">
-                      <span aria-hidden="true">
+                      <span aria-hidden="true" data-rest={textComplete ? undefined : line.text.slice(textCount) + " ▾"}>
                         {readyText}
                         <span className="mm-continue-mark">
                           {textComplete ? " ▾" : ""}
@@ -1010,11 +961,18 @@ function Chapter({
                         {line.text}
                       </span>
                     </p>
+                    {session.dialogue && !choicePrompt?.length && session.dialogue.lines.length > 1 && (
+                      <span className="mm-leaf" aria-hidden="true">
+                        {session.dialogue.index + 1} / {session.dialogue.lines.length}
+                        <i style={{width: ((session.dialogue.index + 1) / session.dialogue.lines.length * 100) + "%"}} />
+                      </span>
+                    )}
                     {choicePrompt?.length ? (
                       <div className="mm-tone-choices">
-                        {choicePrompt.map((choice) => (
+                        {choicePrompt.map((choice, index) => (
                           <button
                             key={choice.id}
+                            aria-pressed={reply === index}
                             onClick={() =>
                               dispatch({ type: "choice", id: choice.id })
                             }
@@ -1044,11 +1002,17 @@ function Chapter({
                     onAction={battleAction}
                     onContinue={() => dispatch({ type: "advance" })}
                   />
-                ) : (
+                ) : phase === "seal" ? (
+                  <p className="mm-objective" role="status">{session.notice || "Match the beat of Rillik’s crystal."}</p>
+                ) : phase === "explore" ? (
                   <>
-                    <p className="mm-objective" data-mm-objective>
-                      {getObjective(session.save)}
-                    </p>
+                    <ChartPrompt save={session.save} open={(button) => {
+                      mapTrigger.current = button;
+                      setHeld(null);
+                      cancelWalk();
+                      setMenu("chart");
+                      audio.current?.cue("menu");
+                    }} />
                     <p className="mm-notice" role="status">
                       {session.notice}
                     </p>
@@ -1071,7 +1035,7 @@ function Chapter({
                       ))}
                     </div>
                   </>
-                )}
+                ) : null}
               </section>
             )}
           </main>
@@ -1087,23 +1051,25 @@ function Chapter({
                 <button
                   aria-label="Current Sense"
                   disabled={
-                    !session.save.party.length ||
-                    !!session.dialogue ||
-                    !!session.save.battle
+                    !session.save.party.length || phase !== "explore"
                   }
                   onClick={() => dispatch({ type: "sense" })}
                 >
                   <Compass size={17} />
                   <span>Sense</span>
                 </button>
-                <span className="mm-control-hint">
-                  {session.save.party.length
+                <span className="mm-control-hint" aria-live="polite">
+                  {choicePrompt?.length ? (reply === null ? "↑ ↓ Choose" : choicePrompt[reply]?.label)
+                    : phase === "seal" ? "A to pulse"
+                    : session.save.party.length
                     ? (session.save.questFlags.companion_released ? "Rillik walks beside you" : "Rillik is resting")
                     : "Tap ground to walk"}
                 </span>
               </div>
               <PocketActionKeys onConfirm={() => press("confirm")} onBack={() => press("cancel")}
-                confirmLabel="Confirm" backLabel="Cancel" confirmCaption="LOOK / TALK" />
+                confirmLabel="Confirm" backLabel="Cancel"
+                confirmCaption={choicePrompt?.length ? "REPLY" : phase === "seal" ? "PULSE" :
+                  line ? (textComplete ? "NEXT" : "READ") : "LOOK / TALK"} />
             </div>
           )}
           {playing && (phase === "battle" || phase === "ending") && (

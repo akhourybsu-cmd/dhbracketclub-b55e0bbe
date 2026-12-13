@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mountBattleBackdrop } from './battleStage';
+import { mountBattleBackdrop, paintBattleAmbience } from './battleStage';
 
 function stageFixture(cached = false) {
   const source = { naturalWidth: 640, naturalHeight: 576, src: '', onload: null as (() => void) | null,
@@ -21,6 +21,27 @@ function stageFixture(cached = false) {
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe('the loaded battle arena', () => {
+  it('lights each plate at its own waterline on the native pixel grid and stops under reduced motion', () => {
+    const arenas = ['gleamwing-encounter', 'passage-encounter', 'chamber-boss'] as const;
+    const frames = arenas.map(id => {
+      const g = { fillStyle: vi.fn(), fillRect: vi.fn() };
+      paintBattleAmbience(g, id, 1400, true);
+      expect(g.fillRect).not.toHaveBeenCalled();
+      paintBattleAmbience(g, id, 1400, false);
+      const frame = g.fillRect.mock.calls;
+      expect(frame.length).toBeLessThanOrEqual(22);
+      for (const [x, y, w, h] of frame) {
+        expect([x, y, w, h].every(n => Number.isInteger(n * 4))).toBe(true);
+        expect(x >= 0 && y >= 0 && x + w <= 160 && y + h <= 144).toBe(true);
+      }
+      g.fillRect.mockClear();
+      paintBattleAmbience(g, id, 2000, false);
+      expect(g.fillRect.mock.calls).not.toEqual(frame);
+      return JSON.stringify(frame);
+    });
+    expect(new Set(frames).size).toBe(3);
+  });
+
   it('paints a field immediately, then mounts the plate at the same scale and removes it on departure', () => {
     const f = stageFixture();
     expect(f.fallback.fillRect).toHaveBeenCalled();

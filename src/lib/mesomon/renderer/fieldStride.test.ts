@@ -3,7 +3,7 @@ import { WALK_STEP_MS } from '../input';
 import { MAPS } from '../data/maps';
 import { createNewSave, canWalk } from '../engine';
 import type { TileKind } from '../types';
-import { creatureIdleCel, paintCastShadow, paintFootfall, strideLift, type FieldStep } from './fieldStride';
+import { companionStep, fieldFoot, humanFrame, paintSensePulse, creatureIdleCel, paintCastShadow, paintFootfall, strideLift, type FieldStep } from './fieldStride';
 import { foregroundForMap, paintForeground } from './foreground';
 
 function print(surface: TileKind, age = 0, direction: FieldStep['direction'] = 'down') {
@@ -79,5 +79,38 @@ describe('grounding on the walking map', () => {
       expect(marks.size).toBeLessThan(piece.width * piece.height * 0.8);
       expect(piece.footY).toBe(piece.y + piece.height - 1);
     }
+  });
+});
+
+describe('native pixel choreography', () => {
+  const left = { x: 8, y: 13 }, right = { x: 24, y: 13 }, next = { x: 24, y: 29 };
+  it('plants the whole foot at a corner and starts the next leg from that tile', () => {
+    expect(fieldFoot(left, right, 1.12)).toEqual(right);
+    expect(fieldFoot(right, next, -.2)).toEqual(right);
+    expect(fieldFoot(right, next, .33)).toEqual({ x: 24, y: 18 });
+    expect(companionStep(left, right, next, .5)).toEqual({ x: 16, y: 13, lift: 0 });
+  });
+  it('clears Tavian on both reversal axes and lands back on the trail', () => {
+    expect(companionStep(left, right, left, .5)).toEqual({ x: 16, y: 20, lift: 3 });
+    expect(companionStep(next, right, next, .5)).toEqual({ x: 31, y: 21, lift: 3 });
+    expect(companionStep(next, right, next, 1)).toEqual({ ...right, lift: 0 });
+  });
+  it('alternates boots, blinks, and keeps gestures on the correct atlas row', () => {
+    expect([0, .4, .7, .95, 1].map(t => humanFrame(0, 'right', t, 0, false))).toEqual([7, 6, 8, 6, 6]);
+    expect(humanFrame(0, 'down', 1, 4000, false)).toBe(14);
+    expect(humanFrame(2, 'down', 1, 5200, false)).toBe(42);
+    expect(humanFrame(2, 'down', 1, 10900, false)).toBe(43);
+    expect(humanFrame(2, 'down', 1, 10900, true)).toBe(30);
+  });
+  it('draws one short Current Sense wave and holds it still with reduced motion', () => {
+    function wave(t: number, reduced = false) {
+      const marks: number[][] = [];
+      paintSensePulse({ fillStyle() {}, fillRect(...bounds) { marks.push(bounds); } }, 18, 37, t, reduced);
+      return marks;
+    }
+    expect(wave(40)).toHaveLength(26);
+    expect(wave(40)).not.toEqual(wave(640));
+    expect(wave(40, true)).toEqual(wave(640, true));
+    expect(wave(720)).toEqual([]);
   });
 });

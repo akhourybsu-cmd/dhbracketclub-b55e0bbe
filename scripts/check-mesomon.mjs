@@ -258,6 +258,8 @@ async function verifyPrintedPage(p, panel, dialogue) {
     const controls = [...panel.querySelectorAll('button, .mm-speaker img')].map(node => node.getBoundingClientRect());
     return {
       rows: lines.length,
+      collision: lines.find(r => controls.some(c => r.right > c.left && r.left < c.right &&
+        r.bottom > c.top && r.top < c.bottom))?.toJSON(),
       inside: lines.every(r => r.left >= Math.max(0, box.left) - 1 && r.right <= Math.min(innerWidth, box.right) + 1 &&
         r.top >= Math.max(0, box.top) - 1 && r.bottom <= Math.min(innerHeight, box.bottom) + 1),
       clear: lines.every(r => controls.every(c => r.right <= c.left || r.left >= c.right || r.bottom <= c.top || r.top >= c.bottom)),
@@ -1178,6 +1180,12 @@ async function chapter() {
   chapterReaders.add(p);
   try {
     await start(p); await drain(p);
+    const compass = p.getByRole('button', {name:'Open route map'});
+    await compass.click();
+    await expect(startMenu(p)).toHaveAttribute('data-section','chart');
+    await p.keyboard.press('m');
+    await expect(compass).toBeFocused();
+    check(engine+'-compass-opens-map-and-restores-focus');
     await checkDeckDetour(p);
     await tapMapObject(p,'captain');
     await expect(p.locator('[data-mm-object="captain"]')).toBeVisible();
@@ -1322,7 +1330,16 @@ async function chapter() {
     await openStart(p); await startSection(fieldcase, 'Settings');
     const assist=p.getByRole('switch',{name:/Seal Assist/i}); if(await assist.getAttribute('aria-checked')!=='true')await assist.click();
     await closeStart(p, 'm');
-    for(let index=0;index<3;index++) await p.getByRole('button',{name:/Seal pulse/i}).click();
+    await expect(p.locator('.mm-seal-circles')).toHaveAttribute('data-aligned','true');
+    await p.screenshot({path:join(output,engine+'-rift-dial.png')});
+    for(let index=1;index<3;index++) {
+      await p.getByRole('button',{name:/Seal pulse/i}).tap();
+      await expect.poll(async () => (await save(p)).seal.pulses).toBe(index);
+    }
+    // A touch must not carry through into the first line after the seal.
+    await controls(p, 'confirm').tap();
+    await expect.poll(async () => (await save(p)).dialogue?.index).toBe(0);
+    assert.equal((await save(p)).dialogue.id, 'sealed');
     await drain(p); assert.equal((await save(p)).rifts['port-marche'],'sealed'); check(engine+'-three-pulse-assisted-rift-seal');
     await inspectField(p,'chamber','rift-sealed',{state:'after'});
     const zones = Object.entries(zoneTitles).map(([id,title]) => ({title, image: nativeZones.get(id)}));
@@ -1337,6 +1354,8 @@ async function chapter() {
     await inspectField(p,'workshop','kettle-warm',{state:'after',motionWindow:[74,84,13,19]});
     await interact(p,'closing',false);await drain(p,{inspectChoices:true,expectedId:'closing',choiceId:'wry'}); assert.equal((await save(p)).questFlags.chapter_complete,true); check(engine+'-complete-real-chapter-through-closing');
     check(engine + '-chapter-dialogue-readable-at-320x568', { pages: narrowPages.size, longestPage });
+    await expect(p.locator('.mm-supper img')).toHaveJSProperty('naturalWidth', 960);
+    await expect(p.getByRole('button',{name:'Revisit the harbor'})).toBeInViewport();
     await audit(p, engine + '-chapter-complete-fit');
     await p.screenshot({path:join(output,engine+'-chapter-complete.png')});
     await noShellCommands(p);

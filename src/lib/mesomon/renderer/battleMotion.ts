@@ -1,5 +1,5 @@
 import { CREATURES } from '../assets';
-import type { BattleBeat, SpeciesId } from '../types';
+import type { BattleBeat, MesomonSettings, SpeciesId } from '../types';
 
 export const FIELD_SCREEN = { width: 160, height: 144 } as const;
 // At 4× camera zoom, each 192px cel is drawn at its source resolution inside
@@ -19,7 +19,7 @@ type Pose = { x: number; y: number; spark: boolean; cel: typeof BATTLE_POSES[num
 
 export function fighterMotion(side: FighterSide, beat: BattleBeat | null, hit: FighterSide | null): Motion {
   if (!beat) return 'ready';
-  if (hit === side) return 'hit';
+  if (hit === side || (beat.side === 'field' && beat.cue === 'rift-lash' && side === 'enemy')) return 'hit';
   if (beat.cue === 'dodge') return side !== beat.side ? 'dodge' : 'ready';
   if (beat.cue === 'flee' && beat.side === 'field') return side === 'ally' ? 'withdraw' : 'ready';
   if (beat.cue === 'switch' && beat.side === 'field') return side === 'ally' ? 'arrive' : 'ready';
@@ -51,35 +51,110 @@ export function battleOpacity(conscious: boolean, hit: boolean, elapsedMs: numbe
   return 1 - 0.65 * Math.min(1, Math.max(0, (elapsedMs - 110) / 170));
 }
 
-/** One-shot action poses follow the committed beat. Idle breathing stays anchored to the landing. */
-export function battlePose(side: FighterSide, cue: Motion, elapsedMs: number, reducedMotion: boolean): Pose {
+type Speed = MesomonSettings['battleSpeed'];
+
+// Draw in the same time domain as the saved declaration. The last few frames
+// are held so contact is still legible on a device drawing at 30 fps.
+export function actionClock(elapsedMs: number, speed: Speed) {
+  return Math.max(0, elapsedMs) * (speed === 'fast' ? 1 : 340 / 520);
+}
+
+const snap = (n: number) => Math.round(n * BATTLE_RENDER_SCALE) / BATTLE_RENDER_SCALE;
+type Key = readonly [time: number, forward: number, lift: number];
+type Gait = {
+  period: number;
+  breathe: readonly [from: number, to: number];
+  lunge: readonly Key[];
+  recoil: number;
+};
+
+// Each key is a paw position, relative to the landing. Repeated positions
+// deliberately hold a silhouette through the quickest part of an exchange.
+const gaits: Record<SpeciesId, Gait> = {
+  rillik: {
+    period: 2100, breathe: [900, 1460], recoil: 4,
+    lunge: [[0, 0, 0], [56, -2, 0], [99, 5, 2], [149, 5, 2], [217, 2, 0], [289, 0, 0]],
+  },
+  muddren: {
+    period: 2960, breathe: [920, 1860], recoil: 2,
+    // A heavy stone back rears just enough to drive both forefeet down.
+    lunge: [[0, 0, 0], [67, -1, 1], [104, 2, 0], [188, 2, 0], [296, 0, 0]],
+  },
+  gleamwing: {
+    period: 860, breathe: [230, 590], recoil: 5,
+    lunge: [[0, 0, 0], [47, -1, 3], [94, 8, 1], [139, 8, 1], [210, 3, 4], [290, 0, 0]],
+  },
+  tressel: {
+    period: 1740, breathe: [790, 1140], recoil: 4,
+    lunge: [[0, 0, 0], [67, -2, 0], [98, 5, 2], [181, 5, 2], [232, 1, 0], [283, 0, 0]],
+  },
+  'rift-wretch': {
+    period: 2390, breathe: [1080, 1370], recoil: 3,
+    lunge: [[0, 0, 0], [69, -2, 2], [98, 3, 2], [181, 3, 2], [214, 1, 1], [257, 1, 1], [277, 0, 0]],
+  },
+};
+
+function interpolate(keys: readonly Key[], t: number) {
+  for (let i = 1; i < keys.length; i++) {
+    const [end, x, y] = keys[i];
+    if (t > end) continue;
+    const [start, x0, y0] = keys[i - 1];
+    const u = (t - start) / (end - start);
+    const p = u * u * (3 - 2 * u);
+    return { forward: x0 + (x - x0) * p, lift: y0 + (y - y0) * p };
+  }
+  return { forward: 0, lift: 0 };
+}
+const dodge: Key[] = [[0, 0, 0], [67, -5, 3], [135, -5, 3], [195, -2, 1], [260, 0, 0]];
+const recoil: Key[] = [[0, 0, 0], [32, -1, 1], [104, -1, 1], [158, -.5, .25], [245, 0, 0]];
+
+/** No tweens or timers survive a skip. A continuous idle clock prevents the
+ * inactive fighter from restarting its breathing cycle on every new line. */
+export function battlePose(
+  side: FighterSide, cue: Motion, elapsedMs: number, reducedMotion: boolean,
+  species: SpeciesId = 'rillik', speed: Speed = 'fast', clockMs = elapsedMs,
+): Pose {
   const { x, y } = BATTLE_LANDING[side];
   const facing = side === 'ally' ? 1 : -1;
-  const t = Math.max(0, elapsedMs);
   if (reducedMotion) {
     const cel = cue === 'act' || cue === 'cast' ? 'action' : cue === 'hit' ? 'recoil' : cue === 'brace' || cue === 'dodge' ? 'ready' : 'rest';
     return { x, y, cel, spark: false };
   }
-  if (cue === 'ready') {
-    // The two fighters do not breathe in unison.
-    const breath = (t + (side === 'enemy' ? 460 : 0)) % 2100;
-    return { x, y, cel: breath >= 900 && breath < 1460 ? 'ready' : 'rest', spark: false };
+
+  const gait = gaits[species];
+  const breath = (clockMs + (side === 'enemy' ? 460 : 0)) % gait.period;
+  const hover = species === 'gleamwing' ? Math.max(0, -Math.cos(2 * Math.PI * breath / gait.period)) * 2.25
+    : species === 'rift-wretch' ? Math.max(0, 1 - Math.abs(1200 - breath) / 510) * 1.5 : 0;
+  // Airborne fighters move relative to their own flight line. Otherwise the
+  // start of a turn knocks them down to the platform for a frame.
+  const pose = (cel: Pose['cel'], forward = 0, lift = 0, spark = false): Pose =>
+    ({ x: snap(x + facing * forward), y: snap(y - hover - lift), cel, spark });
+
+  // Impact, substitutions and dodges fit the shortest two-pulse window.
+  const t = cue === 'act' || cue === 'cast' ? actionClock(elapsedMs, speed) : Math.max(0, elapsedMs);
+  switch (cue) {
+    case 'ready':
+      return pose(breath >= gait.breathe[0] && breath < gait.breathe[1] ? 'ready' : 'rest');
+    case 'act': {
+      const { forward, lift } = interpolate(gait.lunge, t);
+      return pose(t < 69 ? 'ready' : t < 213 ? 'action' : t < 274 ? 'ready' : 'rest', forward, lift);
+    }
+    case 'hit': {
+      const { forward, lift } = interpolate(recoil, t);
+      return pose(t < 164 ? 'recoil' : t < 218 ? 'ready' : 'rest', forward * gait.recoil, lift, t < 140);
+    }
+    case 'cast':
+      return pose(t < 69 ? 'ready' : t < 235 ? 'action' : t < 272 ? 'ready' : 'rest');
+    case 'brace':
+      return pose('ready', 0, t < 180 ? -1 : 0);
+    case 'dodge': {
+      const { forward, lift } = interpolate(dodge, t);
+      return pose(t < 245 ? 'ready' : 'rest', forward, lift);
+    }
+    case 'arrive':
+    case 'withdraw': {
+      const distance = cue === 'arrive' ? Math.max(0, 1 - t / 240) : Math.min(1, t / 240);
+      return pose(distance > 0 && distance < 1 ? 'ready' : 'rest', -6 * distance ** 2);
+    }
   }
-  if (cue === 'act') {
-    const stride = t < 65 ? -2 : t < 140 ? 5 : t < 210 ? 3 : t < 260 ? 1 : 0;
-    const cel = t < 65 ? 'ready' : t < 210 ? 'action' : t < 260 ? 'ready' : 'rest';
-    return { x: x + stride * facing, y: y - (stride > 2 ? 2 : 0), cel, spark: false };
-  }
-  if (cue === 'hit') {
-    const recoil = t < 90 ? 4 : t < 155 ? 2 : 0;
-    return { x: x - recoil * facing, y: y - (recoil ? 1 : 0), cel: recoil ? 'recoil' : 'rest', spark: t < 140 };
-  }
-  if (cue === 'cast') return { x, y, cel: t < 65 ? 'ready' : t < 265 ? 'action' : 'rest', spark: false };
-  if (cue === 'brace') return { x, y: y + (t < 180 ? 1 : 0), cel: 'ready', spark: false };
-  if (cue === 'dodge') {
-    const step = t < 55 ? 1 : t < 165 ? 5 : t < 245 ? 2 : 0;
-    return { x: x - step * facing, y: y - (step > 2 ? 3 : 0), cel: step ? 'ready' : 'rest', spark: false };
-  }
-  const distance = cue === 'arrive' ? Math.max(0, 1 - t / 240) : Math.min(1, t / 240);
-  return { x: x - facing * Math.round(6 * distance), y, cel: distance > 0 && distance < 1 ? 'ready' : 'rest', spark: false };
 }

@@ -83,3 +83,58 @@ export function paintFootfall(g: EnvironmentMotionGraphics, step: FieldStep, age
     g.fillRect(cx + side * bend, cy - 3, 1, 1);
   }
 }
+
+interface Foot { x: number; y: number }
+
+/** Interpolate between two committed tile centres, never a previous frame's
+ * partial position. A turn can't shave a corner off a pier. */
+export function fieldFoot(from: Foot, to: Foot, progress: number) {
+  const t = Math.min(1, Math.max(0, progress));
+  return { x: Math.round(from.x + (to.x - from.x) * t), y: Math.round(from.y + (to.y - from.y) * t) };
+}
+
+/** On a reversal the companion bounds past Tavian. The grounded shadow
+ * stays on the gangway, even if there is only a single plank to stand on. */
+export function companionStep(from: Foot, to: Foot, player: Foot, progress: number) {
+  const foot = fieldFoot(from, to, progress);
+  const crossing = from.x === player.x && from.y === player.y && (from.x !== to.x || from.y !== to.y);
+  const arc = crossing && progress > 0 && progress < 1 ? 4 * progress * (1 - progress) : 0;
+  const side = Math.round(arc * 7);
+  if (from.x === to.x) foot.x += side;
+  else foot.y += side;
+  return { ...foot, lift: Math.round(arc * 3) };
+}
+
+const stand: Record<Direction, number> = { down: 0, left: 3, right: 6, up: 9 };
+/** The atlas has two opposing foot plants, a neutral passing pose, two
+ * hand gestures and a blink. Vary idle phase by actor, never by frame rate. */
+export function humanFrame(row: number, facing: Direction, progress: number, clock: number, reduced: boolean, seed = 0) {
+  const base = row * 15;
+  let frame = stand[facing];
+  if (reduced) return base + frame;
+  if (progress < 1) {
+    if (progress < .38) frame += 1;
+    else if (progress >= .5 && progress < .88) frame += 2;
+  } else if (facing === 'down') {
+    const time = clock + seed * 173;
+    if (time % 3980 < 110 && time > 200) frame = 14;
+    else if (row !== 0 && time % 5680 >= 5100) frame = 12 + Math.floor(time / 5680) % 2;
+  }
+  return base + frame;
+}
+
+/** A stepped, native-pixel ripple coupled to the player's Current Sense
+ * input. A static highlight replaces it with reduced motion. */
+export function paintSensePulse(g: EnvironmentMotionGraphics, x: number, y: number, elapsed: number, reduced: boolean) {
+  if (elapsed < 0 || elapsed >= 720) return;
+  const p = reduced ? 0.28 : elapsed / 720;
+  const radius = 6 + Math.round(28 * (1 - (1 - p) ** 2));
+  g.fillStyle(0xb1ffe5, 0.95 * (1 - p));
+  for (let i = 0; i < 24; i++) {
+    const angle = i * Math.PI / 12;
+    const dx = Math.round(Math.cos(angle) * radius), dy = Math.round(Math.sin(angle) * radius * .56);
+    g.fillRect(x + dx - 1, y + dy, 2, 1);
+  }
+  g.fillStyle(0xffedb1, 1 - p);
+  for (const dx of [-radius, radius]) g.fillRect(x + dx, y - 1, 1, 3);
+}

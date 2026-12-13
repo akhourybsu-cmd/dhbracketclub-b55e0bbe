@@ -14,7 +14,7 @@ The first-play duration of 15–25 minutes is a design target. Automated walkthr
 
 Pick a file on the title screen. **Begin journey** opens with the Wayfarer approaching Port Marche. **Skip opening** takes you straight to the deck. **Continue journey** goes directly to your saved position. The gear opens Settings, and the exit returns to Compete.
 
-Tap a clear patch of ground to walk there. Tapping a distant person or landmark walks Tavian up to it. Tap again or press A to interact. The small gold pointer marks what A will select. The first step from rest responds immediately. Tap paths, the D-pad and the keyboard share a 200 ms stride, including when the player switches controls mid-walk. Open **Start → Map** to see the route to the next known stop and read its walking directions. Cargo racks, cutting benches, quay rails and tideworks machinery shape the walking paths. The pocket chart marks their footprints. Walking directions also account for people and the current state of the tideworks. Closing or reopening the game keeps Tavian on the last tile he reached.
+Tap a clear patch of ground to walk there. Tapping a distant person or landmark walks Tavian up to it. Tap again or press A to interact. The small gold pointer marks what A will select. The first step from rest responds immediately. Tap paths, the D-pad and the keyboard share a 200 ms stride, including when the player switches controls mid-walk. The compass points along the first walkable leg. Tap it or open **Start → Map** to see the route to the next known stop and read its walking directions. Cargo racks, cutting benches, quay rails and tideworks machinery shape the walking paths. The pocket chart marks their footprints. Walking directions also account for people and the current state of the tideworks. Closing or reopening the game keeps Tavian on the last tile he reached.
 
 Press **Start** on the console or **M** on a keyboard to pause. The menu holds Companions, Field Guide, Journal, Map, Settings, Save file and Exit game. Settings includes sound and full screen on supported devices. **Back** returns to the menu. **Resume** continues the current scene, and **Exit game** saves locally and returns to Compete.
 
@@ -28,7 +28,13 @@ A turn starts when you choose a move or an item. Action priority decides who goe
 
 The release manifest identifies this system as rules version 3. The private save format stays at version 1. Existing companions keep their maximum vitality and receive their previous species combat values when loading an older file.
 
+After the fight, press A as the moving ring meets the fixed ring. Each of the three lit diamonds means a successful pulse. Start freezes the current beat. Seal Assist and reduced motion let the player advance at their own pace. The visible ring and input share one phase calculation in `seal.ts`.
+
 ## Writing and staging a scene
+
+Tavian promised his survey crew one day ashore. His bunk, Nia’s unfinished letter and the spare pencil in Edda’s page tie the voyage to supper. The D-pad highlights a reply and A confirms it. Players can also tap a reply. Keep the return crossing in the captain’s dialogue for players who skip the opening. The last choice changes the way Tavian answers Nia. He stays to look for Edda with her in every version.
+
+Reserve the unprinted part of the page while text appears. The reader announces the full sentence once. Check each speaker, portrait, page counter and reply at 320×568 when changing the type or spacing.
 
 The tide gate opens a gangway to Rillik’s landing. On the plank, the Edenite in Tavian’s bracelet lights up, Rillik answers, and a blue crystal forms where its paw touches the brass. Each close-up belongs to a saved line of dialogue. Players advance at their own pace, and reopening a file resumes that line. The existing first-bond event adds Rillik to the party when the encounter finishes. Earlier saves retain the dialogue they were reading.
 

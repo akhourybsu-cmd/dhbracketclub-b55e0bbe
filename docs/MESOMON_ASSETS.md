@@ -5,10 +5,11 @@ Port Marche combines native pixel art for the world with illustrated creature pl
 ## Pixel specification
 
 - World tiles:16×16px. Native camera:160×144px, with smoothing disabled and integer logical positions.
-- Tavian and people:16×16px cells. Each row has down/left/right/up × idle/two walking frames, then interaction, bracing and hurt frames. Tavian's anatomical left cuff is explicitly placed per direction.
+- Tavian and people:16×16px cells. Each row has down/left/right/up × idle/two walking frames, then two hand gestures and a blink. Tavian's anatomical left cuff is explicitly placed per direction.
 - Creature overworld atlas:16×16px cells with a dedicated front, profile and back drawing for each species. Down, left, right and up each have two movement frames. Boots and paws meet the lower tile edge. The winged species hovers above a grounded shadow.
 - Human dialogue portraits use 48×48px cells. Five original full-body creature illustrations supply both battle poses and Field Guide plates. Rillik’s sea-glass tail ring, Muddren’s layered scutes, Gleamwing’s lantern windows, Tressel’s curled rope tail and the Wretch’s floating shards remain legible in silhouette.
 - The 1280×720 Port Marche title illustration places Tavian and Rillik together on the wet timber jetty. A cropped portrait frame keeps both faces in view. The hand-held scene uses the original generated plate in `art/mesomon/title/port-marche.png`. The asset builder exports both the title WebP and the 320×180 indexed discovery thumbnail.
+- Asset revision 7 adds the original 960×640 workshop illustration in `public/games/mesomon/one-voice.webp`. The built-in image generator made this scene for the last page of the chapter. The runtime loads it when supper ends. If the painting is unavailable, the Rillik plate fills the frame.
 - The 216×90px Fieldcase still life shows Tavian’s brass survey cuff and unlit Edenite core beside cord and a folded letter in a felt-lined travel case.
 - The transparent 128×64px scenery atlas holds a 48×48px cargo crane, a 32×32px tide-stair wheel and a 48×32px skiff. The underwharf sluice has its own 16×24px lever cabinet. Its red grip drops and the counterweight rises when the crossing drains.
 - `renderer/interiors.ts` paints room illustrations into the cached map at native resolution. Edda’s workbench, the unfinished sail and her tide plots sit on the workshop floor plan. The passage’s barred outfall, tide staff and pier posts follow its existing masonry and walking lanes.
@@ -28,7 +29,7 @@ The battle camera draws the atlas on a 640×576 backing canvas while preserving 
 
 `exteriors.ts` paints the ferry and quay architecture. `workshop.ts` places Edda’s furniture, documents and exit against the interaction grid. `tideworks.ts` paints the wheel rack, crossing and basin from their saved story flags. The renderer rebuilds the relevant cached room when its mechanism changes. `environmentMotion.ts` draws short sequences of integer-pixel water, light and air details within the camera bounds. Opening the chart pauses the scene.
 
-One cached lighting texture places daylight, lanterns and shallow-water reflections in world coordinates. Moving sprites cross the same pools of light as the scenery, while interaction markers sit above them. The chamber changes from violet spill to sea-green after sealing.
+One cached lighting texture places daylight, lanterns and shallow-water reflections in world coordinates. The room texture takes most of the light at build time. Moving sprites receive a lighter pass through the same pools, keeping their contours legible. Interaction markers sit above them. The chamber changes from violet spill to sea-green after sealing.
 
 Foreground fixtures have a world-space foot position so an actor can walk behind the hoist, lantern and tide gauge. In the lower quay, the bell and rope rack share their workers’ tiles and the survey compass lies flush with the paving. Transparent interaction art sits directly on the scene. Taps on a painted desk, doorway or gangplank use the visible object’s bounds. In the chamber, the basin water blocks movement and a dry service platform leads up to the rift.
 
@@ -56,6 +57,8 @@ Before starting the scene, the browser decodes the local PNG sheets. The rendere
 The maintenance sluice, lantern alcove and rift chamber each have a painted waterline and two landing surfaces aligned to the creatures’ feet. The cropped original environment artwork is in `art/mesomon/battle-scenes/`. Run `python scripts/build-mesomon-battle-scenes.py` to compile the 640×576 WebP stages or use `--check` to verify the shipped files. The game requests a stage on entering that encounter. Native geometry supports the entire fight while the image loads or if the device is offline.
 
 Version 3 turns store the move or field action on each beat. Phaser uses this to place the water jet, splinters, veil, healing glints and rift pulses on the right fighter. Reduced motion uses fixed cues. Older saved turns can finish with their original action and impact poses.
+
+The move stamp follows each command into the action readout. Vitality meters use the committed snapshots on successive beats for the gain or loss, including enemy Stability in the chamber. Motion profiles in `battleMotion.ts` set each creature’s weight, anticipation, recoil and return to rest. Airborne species keep their place in the hover cycle across beats. The stage and attack cues share the battle clock.
 
 ## Audio
 

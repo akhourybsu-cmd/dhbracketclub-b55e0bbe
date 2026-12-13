@@ -6,7 +6,7 @@ import { PocketDevice } from '@/components/pocket/PocketHandheld';
 import { MesomonGame } from '@/pages/MesomonPage';
 import { createNewSave, createSession, getObjective, getQuestSteps, reduceGame } from '@/lib/mesomon/engine';
 import { createBattle, makeCompanion, startBattleTurn } from '@/lib/mesomon/battle';
-import { DIALOGUES } from '@/lib/mesomon/data/dialogue';
+import { CLOSING_CHOICES, DIALOGUES } from '@/lib/mesomon/data/dialogue';
 import type { MesomonSaveV1 } from '@/lib/mesomon/types';
 
 const fixture = vi.hoisted(() => ({
@@ -210,12 +210,14 @@ describe('Mesomon game shell', () => {
       expect(visibleLine()?.textContent).toBe('');
       act(() => vi.advanceTimersByTime(24));
       expect(visibleLine()?.textContent).toBe(lines[0].text.slice(0, 2));
+      expect(visibleLine()).toHaveAttribute('data-rest', lines[0].text.slice(2) + ' ▾');
       const menu = openStart();
       fireEvent.click(menu.getByRole('button', { name: 'Settings' }));
       fireEvent.click(menu.getByRole('switch', { name: /Reduced motion/ }));
       fireEvent.click(menu.getByRole('button', { name: 'Back' }));
       fireEvent.click(menu.getByRole('button', { name: 'Resume' }));
       expect(visibleLine()).toHaveTextContent(lines[0].text);
+      expect(visibleLine()).not.toHaveAttribute('data-rest');
       fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
       expect(visibleLine()).toHaveTextContent(lines[1].text);
     } finally { vi.useRealTimers(); }
@@ -591,6 +593,25 @@ describe('Mesomon game shell', () => {
     }
   });
 
+  it('requires a deliberate D-pad selection and A to answer Nia on a resumed last page', async () => {
+    fixture.save = createNewSave();
+    const lines = DIALOGUES.closing;
+    fixture.save.dialogue = {id:'closing', lines, index: lines.length - 1, choices:CLOSING_CHOICES};
+    fixture.save.settings.reducedMotion = true;
+    mount();
+    await begin();
+    const a = screen.getByRole('button', { name: 'A — Confirm' });
+    fireEvent.click(a);
+    const final = screen.getByRole('button', { name: /Direct/ });
+    expect(final).toHaveAttribute('aria-pressed','false');
+    fireEvent.keyDown(window, {key:'ArrowUp'});
+    fireEvent.keyUp(window, {key:'ArrowUp'});
+    expect(final).toHaveAttribute('aria-pressed','true');
+    fireEvent.click(a);
+    expect(fixture.saveLocal.mock.calls.at(-1)?.[0].questFlags.response_tone).toBe('direct');
+    expect(document.querySelector('.mm-dialogue-text')).toHaveTextContent(CLOSING_CHOICES[2].text);
+  });
+
   it('preserves a timed seal pulse while the player uses the Start menu', async () => {
     fixture.save = createNewSave();
     fixture.save.questFlags.boss_defeated = true;
@@ -600,6 +621,7 @@ describe('Mesomon game shell', () => {
     vi.useFakeTimers({toFake:['performance', 'setInterval', 'clearInterval']});
     try {
       fireEvent.click(continueJourney);
+      expect(screen.getByRole('button', {name:'Current Sense'})).toBeDisabled();
       act(() => vi.advanceTimersByTime(1280));
       const start = openStart();
       fireEvent.click(start.getByRole('button', {name:'Journal'}));

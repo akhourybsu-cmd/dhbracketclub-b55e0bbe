@@ -95,3 +95,54 @@ export function paintBattleStage(stage: Phaser.GameObjects.Graphics, boss: boole
     for (const [x, y, w, h] of [[82, 0, 2, 7], [80, 6, 2, 6], [78, 10, 2, 5], [80, 15, 2, 4], [76, 14, 2, 3]]) rect(0xaa89ac, x, y, w, h);
   }
 }
+
+// Plate coordinates, in 640 x 576 source pixels. Little paths of reflected
+// light lead back to the brass lantern, open gates or split in the masonry.
+const reflectedLight = {
+  'gleamwing-encounter': { tint: 0xffcb70, streaks: [[120, 284], [114, 302], [131, 329], [335, 270], [360, 303], [348, 344]] },
+  'passage-encounter': { tint: 0xaff4f1, streaks: [[218, 257], [213, 274], [232, 300], [203, 320], [381, 327], [398, 376]] },
+  'chamber-boss': { tint: 0xedc6ff, streaks: [[350, 242], [336, 263], [356, 284], [341, 304], [364, 341], [347, 375]] },
+} as const;
+
+/** One quiet environmental layer below the techniques. Tied to the battle
+ * clock so opening Start freezes the wavelets and resuming never jumps. */
+export function paintBattleAmbience(
+  g: Pick<Phaser.GameObjects.Graphics, 'fillStyle' | 'fillRect'>, id: BattleState['id'], elapsedMs: number, reduced: boolean,
+) {
+  if (reduced) return;
+  const { tint, streaks } = reflectedLight[id];
+  const pixel = (x: number, y: number, w: number, h: number, alpha: number) => {
+    g.fillStyle(tint, alpha);
+    g.fillRect(Math.round(x) / 4, Math.round(y) / 4, w / 4, h / 4);
+  };
+  // Deliberately animate the far field on a lower cadence than the action.
+  const step = Math.floor(elapsedMs / 90);
+  for (let i = 0; i < streaks.length; i++) {
+    const [x, y] = streaks[i];
+    const phase = ((step + 13 * i) % 36) / 36;
+    const strength = Math.sin(Math.PI * phase);
+    const drift = (phase - .5) * (i % 2 ? 32 : -24);
+    pixel(x + drift, y + strength * 2, 4 + Math.round(strength * 18), 2, strength * .39);
+    pixel(x + drift + 13, y + strength * 2 + 4, 8, 1, strength * .3);
+  }
+  if (id === 'passage-encounter') {
+    // Droplets coming through the slotted gate under the wharf.
+    for (let i = 0; i < 4; i++) {
+      const fall = (i * 5 + step) % 14;
+      const x = 191 + i * 16;
+      if (fall < 9) pixel(x, 221 + .25 * fall * fall, 2, 4, .55);
+      else pixel(x - fall + 7, 244, (fall - 7) * 2, 2, (14 - fall) / 12);
+    }
+  } else {
+    // Drifting motes in the light of the lamp or the seam above the pool.
+    const lamp = id === 'gleamwing-encounter';
+    for (let i = 0; i < 5; i++) {
+      const phase = ((step + i * 17) % 53) / 53;
+      const x = (lamp ? 95 : 300) + i * 18 + Math.sin(phase * Math.PI * 2) * 6;
+      const y = (lamp ? 177 : 218) - phase * (lamp ? 90 : 118);
+      const alpha = Math.sin(phase * Math.PI) * .72;
+      pixel(x, y, 3, 3, alpha);
+      pixel(x + 1, y - 2, 1, 7, alpha * .6);
+    }
+  }
+}

@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import type { BattleBeat, BattleCue } from '../types';
 import { createBattle, makeCompanion, startBattleTurn } from '../battle';
+import { battleBeatDuration } from '../battlePlayback';
 import { impactDefense, paintBattleEffect } from './battleEffects';
 import { battleOpacity, battlePose, fighterMotion } from './battleMotion';
 
@@ -9,7 +10,7 @@ function frame(side: BattleBeat['side'], kind: BattleBeat['kind'], cue?: BattleC
   return { side, kind, cue, text: 'Turn', activeIndex: 0, allyVitality: [30], enemyVitality: 30, agitation: 30, stability: 0 };
 }
 
-function render(beat: BattleBeat, elapsed = 180, reduced = false, second = false) {
+function render(beat: BattleBeat, elapsed = 180, reduced = false, second = false, speed: 'normal' | 'fast' = 'fast') {
   const strokes: { shape: string; color: number; alpha: number; args: number[] }[] = [];
   let color = 0, alpha = 1;
   const trace = {
@@ -26,7 +27,7 @@ function render(beat: BattleBeat, elapsed = 180, reduced = false, second = false
     fillEllipse(...args: number[]) { strokes.push({ shape: 'fill-oval', color, alpha, args }); return trace; },
     fillRect(...args: number[]) { strokes.push({ shape: 'rectangle', color, alpha, args }); return trace; },
   };
-  paintBattleEffect(trace as unknown as Phaser.GameObjects.Graphics, beat, elapsed, reduced, second);
+  paintBattleEffect(trace as unknown as Phaser.GameObjects.Graphics, beat, elapsed, reduced, second, speed);
   return strokes;
 }
 
@@ -57,6 +58,24 @@ describe('Port Marche battle choreography', () => {
     expect(shapes[cues.indexOf('bank-break')].filter(stroke => stroke.shape === 'triangle')).toHaveLength(3);
   });
 
+  it('releases the jet on the action cel and reaches the other landing just before contact at both speeds', () => {
+    const battle = startBattleTurn(createBattle([makeCompanion('rillik')], 'tressel'), { type: 'move', moveId: 'brine-snap' }, {});
+    const playback = battle.playback!;
+    const index = playback.beats.findIndex(b => b.cue === 'brine-snap' && b.kind === 'action');
+    const beat = playback.beats[index];
+    for (const speed of ['normal', 'fast'] as const) {
+      const duration = battleBeatDuration({ ...battle, playback: { ...playback, index } }, speed);
+      const position = (fraction: number) => render(beat, fraction * duration, false, false, speed)
+        .find(stroke => stroke.shape === 'disc')!.args;
+      expect(position(.18)).toEqual(position(0));
+      expect(battlePose('ally', 'act', .18 * duration, false, 'rillik', speed).cel).toBe('ready');
+      expect(position(.36)[0]).toBeGreaterThan(position(0)[0]);
+      expect(battlePose('ally', 'act', .36 * duration, false, 'rillik', speed).cel).toBe('action');
+      expect(position(.68)[0]).toBeLessThan(position(1)[0]);
+      expect(position(.94)).toEqual(position(1));
+    }
+  });
+
   it('anchors a tincture, brace, substitution and mud to the correct fighter', () => {
     for (const cue of ['guard', 'tidal-veil', 'tincture', 'reedstep', 'mud-wrap'] as const) {
       const support = frame('ally', 'notice', cue);
@@ -77,6 +96,7 @@ describe('Port Marche battle choreography', () => {
     for (const shield of ['tidal-veil', 'guard', 'mud-wrap'] as const) {
       const stance = frame('ally', 'notice', shield);
       const beats = [stance, frame('enemy', 'action', 'rift-lash'), frame('enemy', 'impact', 'rift-lash'), frame('enemy', 'impact', 'rift-lash')];
+      expect(impactDefense({ ...battle, playback: { beats, index: 1 } }, null)).toBe(stance);
       expect(impactDefense({ ...battle, playback: { beats, index: 2 } }, 'ally')).toBe(stance);
       expect(impactDefense({ ...battle, playback: { beats, index: 3 } }, 'ally')).toBe(shield === 'mud-wrap' ? null : stance);
       expect(impactDefense({ ...battle, playback: { beats, index: 2 } }, null)).toBeNull();
@@ -106,6 +126,8 @@ describe('Port Marche battle choreography', () => {
     const hit = frame('enemy', 'impact', 'rift-lash');
     expect(render(hit, 100, false, true)).not.toEqual(render(hit, 100, false, false));
     expect(render(frame('field', 'notice', 'rift-lash')).every(stroke => stroke.args[0] > 80)).toBe(true);
+    expect(fighterMotion('enemy', frame('field', 'notice', 'rift-lash'), null)).toBe('hit');
+    expect(fighterMotion('ally', frame('field', 'notice', 'rift-lash'), null)).toBe('ready');
     const dodge = frame('enemy', 'impact', 'dodge');
     expect(render(dodge).every(stroke => stroke.args[0] < 80)).toBe(true);
     expect(fighterMotion('ally', dodge, null)).toBe('dodge');

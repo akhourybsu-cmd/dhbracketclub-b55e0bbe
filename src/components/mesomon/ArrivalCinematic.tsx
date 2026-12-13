@@ -7,7 +7,7 @@ import "./arrivalCinematic.css";
 const SHOTS = [
   {
     id: "sea", duration: 7200, label: "Tavian Merrow", title: "Aboard the Wayfarer",
-    caption: "I left at sixteen to chart the coast. I packed for one summer. That was four years ago.",
+    caption: "I left at sixteen to chart the coast. Packed for one summer. That was four years ago.",
     description: "A ferry approaches the harbor.",
   },
   {
@@ -17,7 +17,7 @@ const SHOTS = [
   },
   {
     id: "quay", duration: 6700, label: "Tavian Merrow", title: "Port Marche",
-    caption: "I left my charts with the crew and took the first boat home. I’ve been looking for her lamp since dawn.",
+    caption: "I took the first boat home. By now I should be able to pick out her lamp.",
     description: "The quay comes into view.",
   },
 ] as const;

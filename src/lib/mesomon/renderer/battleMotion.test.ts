@@ -43,4 +43,41 @@ describe('the Port Marche battle atlas', () => {
       }
     }
   });
+
+  it('distinguishes the five weight and flight profiles while keeping every fighter on source pixels', () => {
+    const profiles = CREATURES.map(species => {
+      const frames: number[] = [];
+      for (let elapsed = 0; elapsed <= 520; elapsed += 8) {
+        // Align the normally staggered idle clocks to compare their lunges.
+        const ally = battlePose('ally', 'act', elapsed, false, species, 'normal', elapsed + 460);
+        const enemy = battlePose('enemy', 'act', elapsed, false, species, 'normal');
+        expect(Number.isInteger(ally.x * BATTLE_RENDER_SCALE)).toBe(true);
+        expect(Number.isInteger(ally.y * BATTLE_RENDER_SCALE)).toBe(true);
+        expect(ally.x - 45).toBe(116 - enemy.x);
+        expect(98 - ally.y).toBe(67 - enemy.y);
+        frames.push(ally.x, ally.y);
+      }
+      const idle = battlePose('ally', 'ready', 520, false, species, 'normal', 980);
+      expect(frames.slice(-2)).toEqual([idle.x, idle.y]);
+      return JSON.stringify(frames);
+    });
+    expect(new Set(profiles).size).toBe(CREATURES.length);
+    const stone = battlePose('ally', 'hit', 80, false, 'muddren');
+    const wing = battlePose('ally', 'hit', 80, false, 'gleamwing');
+    expect(stone.x).toBeGreaterThan(wing.x);
+  });
+
+  it('keeps airborne idles continuous across a new beat and still in reduced motion', () => {
+    for (const species of ['gleamwing', 'rift-wretch'] as const) {
+      const peak = species === 'gleamwing' ? 430 : 1200;
+      const held = battlePose('ally', 'ready', 90, false, species, 'normal', peak);
+      expect(held.y).toBeLessThan(98);
+      expect(battlePose('ally', 'ready', 0, false, species, 'normal', peak)).toEqual(held);
+      for (const cue of ['act', 'hit', 'dodge', 'cast'] as const) {
+        expect(battlePose('ally', cue, 0, false, species, 'normal', peak).y).toBe(held.y);
+      }
+      expect(battlePose('ally', 'ready', 0, true, species, 'normal', peak))
+        .toEqual(battlePose('ally', 'ready', 1200, true, species, 'normal', 0));
+    }
+  });
 });

@@ -1,5 +1,6 @@
 import { bondFighter, createBattle, makeCompanion, startBattleTurn, tinctureRecovery } from './battle';
 import { advanceBattleBeat } from './battlePlayback';
+import { SEAL_PASS } from './seal';
 import { CLOSING_CHOICES } from './data/dialogue';
 import { beginNarrativeBeat } from './narrative';
 import { MAPS, WALKABLE_TILES } from './data/maps';
@@ -90,21 +91,21 @@ export function getPhase(session: GameSession): 'explore' | 'dialogue' | 'battle
 }
 
 const QUEST_STEPS = [
-  ['captain_met', 'I spent four years charting the coast. Then Edda wrote about a sound in our harbor and asked me to bring my cuff.'],
+  ['captain_met', 'Four years at sea. Edda needs my cuff. I promised the crew I’d be back tomorrow.'],
   ['disembarked', 'I’m back on the pier I left at sixteen. I wish I’d said goodbye to Nia.'],
-  ['nia_met', 'Nia came to meet me. Edda missed supper last night, and her workshop lamp was still burning.'],
-  ['workshop_entered', 'My chair is still under Edda’s bench. No sign of her.'],
-  ['clues_complete', 'Edda marked the second beat on her chart. It keeps time as the tide turns. Her map points to the old stairs.'],
-  ['bram_met', 'Bram saw Edda take her lamp down the stairs. The water drops when we hear metal ring below the steps.'],
+  ['nia_met', 'Nia met me. Edda missed supper and never answered the door after the tremor.'],
+  ['workshop_entered', 'My old chair’s still here. Nia fixed the wobble. No sign of Edda.'],
+  ['clues_complete', 'The second beat keeps time when the tide turns. Edda circled the old stairs.'],
+  ['bram_met', 'Bram saw Edda go down with her lamp. Each time the metal rings, the water drops.'],
   ['rillik_bonded', 'Rillik came back for me. When it lifted its paw, I could still feel its heartbeat in my wrist.'],
   ['current_eddy', 'Rillik found a drain behind the passage wall.'],
   ['sluice_open', 'When the boards drained, I found a bootprint. Anyone on the pump crew could have left it.'],
   ['tutorial_complete', 'Tressel’s nest was soaked through. It was piling splinters on the dry boards.'],
   ['currents_followed', 'We followed the foam uphill to the chamber.'],
-  ['boss_defeated', 'The shards hit the stone basin. That’s the ringing we heard up on the steps.'],
-  ['rift_sealed', 'Rillik kept its paw on my cuff for all three pulses. The basin drains toward the sea again.'],
-  ['page_found', 'Edda took a reading a mile inland after the tremor. It’s in her own handwriting. I want Nia to see it.'],
-  ['chapter_complete', 'In the morning Nia and I will ask the carters if they saw Edda. Tonight there’s a place for me at the table.'],
+  ['boss_defeated', 'The ringing came from the shards. One waited for Rillik to finish humming.'],
+  ['rift_sealed', 'Three pulses together. The basin drains out to sea. I still feel a beat inland.'],
+  ['page_found', 'Edda’s page puts her a mile inland after the tremor. I want Nia to see it.'],
+  ['chapter_complete', 'I’m staying. Nia and I will ask the carters about Edda at first light.'],
 ] as const;
 export function getQuestSteps(save: MesomonSaveV1) {
   const first = QUEST_STEPS.findIndex(([key]) => !flag(save, key));
@@ -115,7 +116,7 @@ export function getHarborNotes(save: MesomonSaveV1): string[] {
   if (flag(save, 'whistle_imitation')) notes.push('Pell missed a note. Rillik copied the squeak. Now they play it that way on purpose.');
   else if (flag(save, 'whistle_returned')) notes.push('Pell has the whistle back. I can pick out those first two notes from across the quay.');
   else if (flag(save, 'whistle_found')) notes.push('Found the tin whistle. Bring it back to Pell.');
-  else if (flag(save, 'whistle_accepted')) notes.push('Pell lost a tin whistle in the reeds below the market.');
+  else if (flag(save, 'whistle_accepted')) notes.push('Pell lost a tin whistle in the reeds east of the arrival pier.');
   if (flag(save, 'wrong_catch')) notes.push('Rillik helped free the Muddren from the fisher’s net.');
   else if (flag(save, 'visited:fisher')) notes.push('A Muddren has its foot caught in the fisher’s net.');
   if (flag(save, 'heard:bram-lamp')) notes.push('Bram remembers Edda striking a match on the stairs.');
@@ -330,7 +331,7 @@ function event(session: GameSession, name?: StoryEvent): GameSession {
     case 'clues-complete': save.questFlags.clues_complete = true; break;
     case 'bram-met': save.questFlags.bram_met = true; break;
     case 'gate-opened': save.questFlags.gate_opened = true; break;
-    case 'first-bond': firstBond(save); session.notice = 'Rillik is bonded to you and walks beside you.'; break;
+    case 'first-bond': firstBond(save); session.notice = 'Rillik will walk beside you.'; break;
     case 'boss-introduced': save.questFlags.boss_introduced = true; save.rifts['port-marche'] = 'found'; save.battle = createBattle(save.party, 'rift-wretch', 'chamber-boss', habitatSeed(save, 'chamber-boss')); break;
     case 'sealed': save.questFlags.rift_sealed = true; save.rifts['port-marche'] = 'sealed'; save.seal.active = false; break;
     case 'page-found': save.questFlags.page_found = true; break;
@@ -358,14 +359,14 @@ function finishBattle(session: GameSession): GameSession {
     if (flag(save, 'page_found')) return short(session, 'Tavian', 'Dry boards. We can catch our breath here.');
     return short(session, 'Nia', 'Here, Tav. Sit on the dry step.', battle.id === 'chamber-boss' ? 'Your cuff’s left a mark. Give me your wrist a minute.' : 'I’ve got the gate. Take as long as you need.');
   }
-  if (battle.phase === 'escaped') { session.notice = 'You stepped back. The creature has room.'; return session; }
+  if (battle.phase === 'escaped') { session.notice = 'You backed away.'; return session; }
   if (battle.phase === 'resonated') {
     const member = bondFighter(battle.enemy);
     if (member && !save.collection[member.id] && save.party.length < 3 && (save.inventory['crystal-bud'] ?? 0) > 0) { save.party.push(member); save.collection[member.id] = clone(member); save.inventory['crystal-bud']--; }
   }
   if (battle.id === 'passage-encounter') {
     save.questFlags.tutorial_complete = true;
-    return short(session, 'Tavian', battle.phase === 'resonated' ? 'You can come with us. We’ll leave the nest alone.' : 'Easy. Keep your dry corner. We only need the passage.', flag(save, 'current_channel') ? 'We can get through to the chamber now.' : 'The next current is above the crossing.');
+    return short(session, 'Tavian', battle.phase === 'resonated' ? 'Come on, then. We’ll leave the nest safe here.' : 'Easy. Keep your dry corner. We only need the passage.', flag(save, 'current_channel') ? 'We can get through to the chamber now.' : 'Look at that foam north of the crossing. Let’s follow it.');
   }
   if (battle.id === 'gleamwing-encounter') { save.questFlags.gleamwing_complete = true; session.notice = battle.phase === 'resonated' ? 'Gleamwing answered · a new crystal rests beside Rillik’s' : 'The lantern is quiet again.'; return session; }
   save.questFlags.boss_defeated = true; save.questFlags.companion_released = true; save.seal = { active: true, pulses: 0, attempts: 0 };
@@ -404,7 +405,7 @@ function interact(session: GameSession, requestedId?: string): GameSession {
 
 function interactWithObject(session: GameSession, id: string): GameSession {
   const save = session.save;
-  if (id === 'captain') return flag(save, 'captain_met') ? short(session, 'Captain', 'Gangplank’s aft. Mind the third board.') : scene(session, 'captain', 'captain-met');
+  if (id === 'captain') return flag(save, 'captain_met') ? short(session, 'Captain', 'Your bunk’s booked. Gangplank’s aft. Mind the third board.') : scene(session, 'captain', 'captain-met');
   if (id === 'gangplank') {
     if (!flag(save, 'captain_met')) return short(session, 'Captain', 'Tavian. A word before you go ashore.');
     save.questFlags.disembarked = true; teleport(session, 'harbor', 26, 30, 'up'); session.notice = ''; return meetOnQuay(session, 'nia');
@@ -433,15 +434,15 @@ function interactWithObject(session: GameSession, id: string): GameSession {
     save.questFlags.brace_found = true;
     return short(session, 'Tavian', flag(save, 'visited:gate-wheel')
       ? 'Long enough to slip under that wheel. Still sound, too.'
-      : 'Good solid timber. I’ll take it up to the gate.');
+      : 'Solid timber. Could brace the wheel with this.');
   }
   if (id === 'gate-wheel') {
-    if (flag(save, 'gate_opened')) return short(session, 'Tavian', 'It’s holding. Nia’s brace is better than the old bracket.');
+    if (flag(save, 'gate_opened')) return short(session, 'Tavian', 'The brace is holding. Nia’s done a good job.');
     if (!flag(save, 'brace_found')) return scene(session, 'gate-blocked');
     return scene(session, 'gate-opened', 'gate-opened');
   }
   if (id === 'rillik-bond') return flag(save, 'gate_opened') ? scene(session, 'first-bond', 'first-bond') : short(session, 'Tavian', 'Its paw’s caught behind the bars. We need to raise the gate.');
-  if (id === 'passage-door') return !missingTideRequirement(save, 'passage') ? teleport(session, 'passage', 4, 19) : short(session, 'Nia', flag(save, 'gate_opened') ? 'There, on the lower landing. I think it’s waiting for you.' : 'Tav, give me a hand at the wheel first. It’s still caught down there.');
+  if (id === 'passage-door') return !missingTideRequirement(save, 'passage') ? teleport(session, 'passage', 4, 19) : short(session, 'Nia', flag(save, 'gate_opened') ? 'On the lower landing, Tav. I think it’s waiting for you.' : 'Tav, give me a hand at the wheel first. It’s still caught down there.');
   if (id === 'passage-exit') return teleport(session, 'tide-stairs', 15, 6, 'left');
   if (id === 'sense-eddy' || id === 'sense-channel') {
     if (!flag(save, 'rillik_bonded')) return session;
@@ -455,7 +456,7 @@ function interactWithObject(session: GameSession, id: string): GameSession {
   }
   if (id === 'sluice') {
     if (flag(save, 'sluice_open')) return short(session, 'Tavian', 'Handle’s down. The boards are dry.');
-    if (!flag(save, 'current_eddy')) return short(session, 'Tavian', 'Which channel does this drain? Let Rillik check the current.');
+    if (!flag(save, 'current_eddy')) return short(session, 'Tavian', 'Which channel does this drain? Rillik, let’s check that eddy.');
     save.questFlags.sluice_open = true; return scene(session, 'sluice');
   }
   if (id === 'tressel') {
@@ -581,7 +582,7 @@ export function reduceGame(previous: GameSession, action: GameAction): GameSessi
   if (action.type === 'seal') {
     if (!save.seal.active || session.dialogue || !flag(save, 'boss_defeated') || flag(save, 'rift_sealed') || !Number.isFinite(action.accuracy)) return previous;
     save.seal.attempts++;
-    if (save.settings.sealAssist || save.settings.reducedMotion || action.accuracy >= 0.72) save.seal.pulses++;
+    if (save.settings.sealAssist || save.settings.reducedMotion || action.accuracy >= SEAL_PASS) save.seal.pulses++;
     else { session.notice = 'Wait for the rings to meet, then press A.'; return session; }
     if (save.seal.pulses >= 3) { save.seal.active = false; return scene(session, 'sealed', 'sealed'); }
     session.notice = `${save.seal.pulses}/3 pulses aligned`; return session;

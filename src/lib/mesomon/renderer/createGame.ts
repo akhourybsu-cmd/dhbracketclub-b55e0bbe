@@ -1,7 +1,7 @@
 import type PhaserTypes from 'phaser';
 import type { Direction, GameSession, MapDefinition, MapObject, SpeciesId, TileKind } from '../types';
 import { CREATURES, MESOMON_ASSETS, PEOPLE, SCENERY, TILES, personArt, propArt } from '../assets';
-import { mountBattleBackdrop } from './battleStage';
+import { mountBattleBackdrop, paintBattleAmbience } from './battleStage';
 import { BATTLE_SHADOW_FOOT, prepareBattleShadows, shadowFrame } from './battleShadows';
 import { BATTLE_CELL, BATTLE_LANDING, BATTLE_POSES, BATTLE_RENDER_SCALE, FIELD_SCREEN, battleFrame, battleOpacity, battlePose, fighterMotion } from './battleMotion';
 import { impactDefense, paintBattleEffect } from './battleEffects';
@@ -15,7 +15,7 @@ import { paintExteriors } from './exteriors';
 import { paintQuaySquare } from './quaySquare';
 import { paintTideworks, type TideworksState } from './tideworks';
 import { paintEnvironmentMotion } from './environmentMotion';
-import { creatureIdleCel, paintCastShadow, paintFootfall, strideLift, type FieldStep } from './fieldStride';
+import { companionStep, creatureIdleCel, fieldFoot, humanFrame, paintCastShadow, paintFootfall, paintSensePulse, strideLift, type FieldStep } from './fieldStride';
 import { foregroundForMap, paintForeground } from './foreground';
 import { INTERACTION_ART, interactionArtKey, paintInteractionArt } from './interactionsArt';
 import { WALK_STEP_MS } from '../input';
@@ -48,7 +48,10 @@ export interface MesomonView {
   sealAccuracy(): number;
   destroy(): void;
 }
-const DIRECTION_FRAME: Record<Direction, number> = { down: 0, left: 3, right: 6, up: 9 };
+function faceNeighbor(x: number, y: number, fallback: Direction): Direction {
+  if (Math.abs(x) + Math.abs(y) !== 1) return fallback;
+  return x ? x > 0 ? 'right' : 'left' : y > 0 ? 'down' : 'up';
+}
 const CREATURE_DIRECTION: Record<Direction, number> = { down: 0, left: 2, right: 4, up: 6 };
 const TILE: Record<TileKind, string> = { water: 'water', stone: 'stone', wood: 'dock', wall: 'wall', roof: 'roof', reeds: 'reeds', sand: 'sand', floor: 'floor', 'dark-water': 'water2', stairs: 'stair', grass: 'grass' };
 
@@ -142,7 +145,10 @@ export async function createMesomonView(parent: HTMLElement, options: MesomonVie
     private beatElapsedMs = 0;
     private hitSide: 'ally' | 'enemy' | null = null;
     private battleStage: PhaserTypes.GameObjects.Graphics | null = null;
-    private frameAt = 0;
+    private battleClockMs = 0;
+    private fieldClockMs = 0;
+    private lastSense?: number;
+    private senseStart = -Infinity;
     private approachKey = '';
     private approachElapsed = 0;
     private moveStart = 0;
@@ -150,6 +156,7 @@ export async function createMesomonView(parent: HTMLElement, options: MesomonVie
     private from = { x: 0, y: 0 };
     private target = { x: 0, y: 0 };
     private companionFacing: Direction = 'down';
+    private talkFacing?: Direction;
     private playerShadow: PhaserTypes.GameObjects.Ellipse | null = null;
     private companionShadow: PhaserTypes.GameObjects.Ellipse | null = null;
     private previousPosition = '';
@@ -224,32 +231,41 @@ export async function createMesomonView(parent: HTMLElement, options: MesomonVie
       const signature = visible.map(o => `${o.id}:${o.sprite}:${o.x}:${o.y}:${o.direction ?? ''}`).join('|') + `:${tide.gateOpen}:${tide.sluiceOpen}:${tide.sealed}`;
       if (signature !== this.objectSignature) { this.rebuildObjects(visible, tide); this.objectSignature = signature; }
       const { player } = session.save;
+      const sense = Number(session.save.questFlags.sense_pulse ?? 0);
+      if (this.lastSense !== undefined && sense > this.lastSense) this.senseStart = this.fieldClockMs;
+      this.lastSense = sense;
+      const speaker = session.dialogue && !session.dialogue.approach && visible.find(o =>
+        o.kind === 'npc' && Math.abs(o.x - player.x) + Math.abs(o.y - player.y) === 1 &&
+        (o.id === session.dialogue?.id || session.dialogue?.lines.some(l => l.speaker === o.label.split(' · ')[0])));
+      this.talkFacing = speaker ? faceNeighbor(speaker.x - player.x, speaker.y - player.y, player.facing) : undefined;
       const nextPosition = `${player.mapId}:${player.x}:${player.y}`;
       const next = { x: player.x * 16 + 8, y: player.y * 16 + 16 };
       if (nextPosition !== this.previousPosition) {
-        const jump = this.previousPosition.split(':')[0] !== player.mapId || !this.tavian || Math.abs(next.x - this.target.x) + Math.abs(next.y - this.target.y) > 18;
+        const jump = !this.previousPosition || Math.abs(next.x - this.target.x) + Math.abs(next.y - this.target.y) !== 16;
         if (jump) this.fieldStep = undefined;
         else {
           const x = (this.target.x - 8) / 16, y = this.target.y / 16 - 1;
           const direction = next.x > this.target.x ? 'right' : next.x < this.target.x ? 'left' : next.y > this.target.y ? 'down' : 'up';
           this.fieldStep = { x, y, surface: map.tiles[y][x], direction };
         }
-        this.from = jump ? next : { x: this.tavian?.x ?? next.x, y: this.tavian?.y ?? next.y };
-        const adjacent = [[0, 1], [-1, 0], [1, 0], [0, -1]].find(([dx, dy]) => canWalk(session.save, player.x + dx, player.y + dy));
+        this.from = jump ? next : this.target;
         const previousFollower = this.companionTarget;
-        this.companionTarget = jump ? { x: next.x + (adjacent?.[0] ?? 0) * 16, y: next.y + (adjacent?.[1] ?? 0) * 16 } : { ...this.target };
-        this.companionFrom = jump ? this.companionTarget : {
-          x: this.companion?.visible ? this.companion.x : previousFollower.x,
-          y: this.companion?.visible ? this.companion.y : previousFollower.y,
-        };
+        if (jump) {
+          const step = DELTAS[player.facing];
+          const behind = { x: -step.x, y: -step.y };
+          const offset = [behind, ...Object.values(DELTAS)].find(d =>
+            canWalk(session.save, player.x + d.x, player.y + d.y, visible));
+          this.companionTarget = { x: next.x + (offset?.x ?? 0) * 16, y: next.y + (offset?.y ?? 0) * 16 };
+        } else this.companionTarget = this.target;
+        this.companionFrom = jump ? this.companionTarget : previousFollower;
         const dx = jump ? next.x - this.companionTarget.x : this.companionTarget.x - previousFollower.x;
         const dy = jump ? next.y - this.companionTarget.y : this.companionTarget.y - previousFollower.y;
         if (dx !== 0) this.companionFacing = dx > 0 ? 'right' : 'left';
         else if (dy !== 0) this.companionFacing = dy > 0 ? 'down' : 'up';
-        this.target = next; this.moveStart = this.time.now; this.previousPosition = nextPosition;
+        this.target = next; this.moveStart = this.fieldClockMs; this.previousPosition = nextPosition;
         if (jump) this.tavian?.setPosition(next.x, next.y);
       }
-      this.tavian?.setVisible(!session.save.battle).setFrame(DIRECTION_FRAME[player.facing]);
+      this.tavian?.setVisible(!session.save.battle);
       this.companion?.setVisible(!session.save.battle && session.save.party.length > 0 && session.save.questFlags.companion_released === true);
       const hasBattle = Boolean(session.save.battle);
       if (hasBattle !== this.battleMode) { this.battleMode = hasBattle; this.setupBattle(session); }
@@ -305,16 +321,28 @@ export async function createMesomonView(parent: HTMLElement, options: MesomonVie
           context.drawImage(images[sheets.length], skiff.x, skiff.y, skiff.width, skiff.height, 21 * 16, 31 * 16, skiff.width, skiff.height);
         }
         // The same map data remains the collision source; these marks never add invisible blockers.
-        texture.refresh(); this.background = this.add.image(0, 0, this.mapTexture).setOrigin(0).setDepth(-100);
+        this.background = this.add.image(0, 0, this.mapTexture).setOrigin(0).setDepth(-100);
       }
       const lightKey = `ms:lighting:${map.id}`;
       const light = this.textures.createCanvas(lightKey, map.width * 16, map.height * 16);
       if (light) {
         paintFieldLighting(light.context, map, pageFound, tide.sealed);
+        // Bake most of the light into the ground once per room. Only a
+        // little spills onto moving actors, so a face stays legible even
+        // next to the amber window or in the violet light of the rift.
+        if (texture) {
+          const ctx = texture.context;
+          ctx.save();
+          ctx.globalCompositeOperation = 'overlay';
+          ctx.globalAlpha = .68;
+          ctx.drawImage(light.canvas, 0, 0);
+          ctx.restore();
+        }
         light.refresh();
         this.fieldLight = this.add.image(0, 0, lightKey).setOrigin(0).setDepth(2000)
-          .setBlendMode(Phaser.BlendModes.OVERLAY).setVisible(!this.battleMode);
+          .setAlpha(.36).setBlendMode(Phaser.BlendModes.OVERLAY).setVisible(!this.battleMode);
       }
+      texture?.refresh();
       this.cameras.main.setBounds(0, 0, map.width * 16, map.height * 16);
       if (entering) {
         this.previousPosition = '';
@@ -343,7 +371,7 @@ export async function createMesomonView(parent: HTMLElement, options: MesomonVie
         const actor = peopleRow >= 0 || creatureRow >= 0;
         const objectTile = data.sprite === 'rift' && latest?.save.rifts['port-marche'] === 'sealed' ? 'stone' : data.id === 'tide-lattice' && latest?.save.questFlags.gate_opened === true ? 'bridge' : propArt(data.sprite);
         const texture = peopleRow >= 0 ? 'ms:people' : creatureRow >= 0 ? 'ms:creatures' : 'ms:tiles';
-        const frame = peopleRow >= 0 ? peopleRow * 15 + DIRECTION_FRAME[data.direction ?? 'down'] : creatureRow >= 0 ? creatureRow * 8 + CREATURE_DIRECTION[data.direction ?? 'down'] : Math.max(0, TILES.indexOf(objectTile as typeof TILES[number]));
+        const frame = peopleRow >= 0 ? humanFrame(peopleRow, data.direction ?? 'down', 1, 0, true) : creatureRow >= 0 ? creatureRow * 8 + CREATURE_DIRECTION[data.direction ?? 'down'] : Math.max(0, TILES.indexOf(objectTile as typeof TILES[number]));
         const x = data.x * 16 + 8, y = data.y * 16 + 16;
         const landmark = data.sprite === 'crane' ? 'crane' : data.id === 'gate-wheel' ? 'wheel' : null;
         let shadow: PhaserTypes.GameObjects.Ellipse | null = null;
@@ -374,6 +402,7 @@ export async function createMesomonView(parent: HTMLElement, options: MesomonVie
     private setupBattle(session: GameSession): void {
       this.battleBeatKey = '';
       this.beatElapsedMs = 0;
+      this.battleClockMs = 0;
       this.hitSide = null;
       this.battleStage?.destroy(); this.battleStage = null;
       this.battleSprites.forEach(s => s.destroy()); this.battleSprites = [];
@@ -426,14 +455,17 @@ export async function createMesomonView(parent: HTMLElement, options: MesomonVie
       const activeIndex = beat?.activeIndex ?? battle.activeIndex;
       const ally = battle.allies[activeIndex];
       this.beatElapsedMs += Math.min(64, delta);
+      this.battleClockMs += Math.min(64, delta);
       this.effects.clear();
       const reduced = session.save.settings.reducedMotion;
+      const speed = session.save.settings.battleSpeed;
+      if (this.game.canvas.dataset.battleBackdrop) paintBattleAmbience(this.effects, battle.id, this.battleClockMs, reduced);
       if (beat && battle.playback) {
         const prior = battle.playback.beats[battle.playback.index - 1];
         const secondPulse = prior?.kind === 'impact' && prior.side === beat.side;
         const defense = impactDefense(battle, this.hitSide);
         if (defense) paintBattleEffect(this.effects, defense, this.beatElapsedMs, true, false);
-        paintBattleEffect(this.effects, beat, this.beatElapsedMs, reduced, secondPulse);
+        paintBattleEffect(this.effects, beat, this.beatElapsedMs, reduced, secondPulse, speed);
       }
       for (const [index, sprite] of this.battleSprites.entries()) {
         const side = index === 0 ? 'ally' : 'enemy';
@@ -441,10 +473,11 @@ export async function createMesomonView(parent: HTMLElement, options: MesomonVie
         const hp = index === 0 ? beat?.allyVitality[activeIndex] : beat?.enemyVitality;
         const conscious = (hp ?? fighter.vitality) > 0;
         const cue = fighterMotion(side, beat, this.hitSide);
-        const pose = battlePose(side, cue, this.beatElapsedMs, reduced || (!conscious && cue === 'ready'));
+        const pose = battlePose(side, cue, this.beatElapsedMs, reduced || (!conscious && cue === 'ready'), fighter.speciesId, speed, this.battleClockMs);
         const frame = battleFrame(fighter.speciesId, pose.cel);
         if (Number(sprite.frame.name) !== frame) sprite.setFrame(frame);
-        const opacity = battleOpacity(conscious, side === this.hitSide, this.beatElapsedMs, reduced);
+        const reaction = cue === 'hit' || (!conscious && beat?.kind === 'impact');
+        const opacity = battleOpacity(conscious, reaction, this.beatElapsedMs, reduced);
         sprite.setPosition(pose.x, pose.y).setAlpha(opacity);
         const shadow = this.battleShadows[index];
         if (shadow) {
@@ -466,32 +499,41 @@ export async function createMesomonView(parent: HTMLElement, options: MesomonVie
         }
       }
     }
-    update(time: number, delta: number): void {
+    update(_now: number, delta: number): void {
       const session = latest;
       if (!session || !this.ready || disposed || paused || !this.tavian || !this.effects || !this.decorations) return;
       const reduced = session.save.settings.reducedMotion;
-      const map = getMap(session.save);
-      const progress = reduced ? 1 : Math.min(1, Math.max(0, time - this.moveStart) / WALK_STEP_MS);
-      this.tavian.setPosition(Math.round(this.from.x + (this.target.x - this.from.x) * progress), Math.round(this.from.y + (this.target.y - this.from.y) * progress));
-      const walking = progress < 1 && (this.from.x !== this.target.x || this.from.y !== this.target.y);
-      this.tavian.setFrame(DIRECTION_FRAME[session.save.player.facing] + (walking ? 1 + Math.floor(progress * 2) : 0)).setDepth(this.tavian.y + 1);
-      const lift = walking ? strideLift(progress) : 0;
-      this.tavian.setDisplayOrigin(8, 16 + lift);
-      this.playerShadow?.setVisible(this.tavian.visible).setPosition(this.tavian.x + 1, this.tavian.y - 2).setScale(lift ? 0.8 : 1, 1).setDepth(this.tavian.y - 0.5);
-      this.companionShadow?.setVisible(Boolean(this.companion?.visible));
-      if (!this.battleMode) this.cameras.main.centerOn(this.tavian.x, this.tavian.y - 8);
-      if (this.companion?.visible) {
-        const x = Math.round(this.companionFrom.x + (this.companionTarget.x - this.companionFrom.x) * progress), y = Math.round(this.companionFrom.y + (this.companionTarget.y - this.companionFrom.y) * progress);
-        const species = session.save.party[0].speciesId;
-        const cel = walking ? Math.floor(progress * 2) : creatureIdleCel(species, time, reduced);
-        const frame = CREATURES.indexOf(species) * 8 + CREATURE_DIRECTION[this.companionFacing] + cel;
-        this.companion.setPosition(x, y).setDepth(y).setFrame(frame);
-        this.companionShadow?.setPosition(x, y - 2).setDepth(y - 0.5);
-      }
       this.decorations.clear();
+      this.playerShadow?.setVisible(this.tavian.visible);
+      this.companionShadow?.setVisible(Boolean(this.companion?.visible));
       if (this.battleMode) {
         this.drawBattle(session, delta);
         return;
+      }
+      // Scene-local time freezes with Start, hidden tabs and close-ups.
+      this.fieldClockMs += Math.min(100, delta);
+      const time = this.fieldClockMs;
+      const map = getMap(session.save);
+      const progress = reduced || !this.fieldStep ? 1 : Math.min(1, (time - this.moveStart) / WALK_STEP_MS);
+      const foot = fieldFoot(this.from, this.target, progress);
+      // Tap-to-walk commits the facing of a destination NPC on arrival.
+      // Finish walking in the original direction before turning toward them.
+      const facing = progress < 1 && this.fieldStep ? this.fieldStep.direction : this.talkFacing ?? session.save.player.facing;
+      const frame = humanFrame(0, facing, progress, time, reduced);
+      this.tavian.setPosition(foot.x, foot.y).setDepth(foot.y + 1);
+      if (Number(this.tavian.frame.name) !== frame) this.tavian.setFrame(frame);
+      const lift = strideLift(progress);
+      this.tavian.setDisplayOrigin(8, 16 + lift);
+      this.playerShadow?.setPosition(foot.x + 1, foot.y - 2).setScale(lift ? 0.8 : 1, 1).setDepth(foot.y - 0.5);
+      this.cameras.main.centerOn(foot.x, foot.y - 8);
+      if (this.companion?.visible) {
+        const step = companionStep(this.companionFrom, this.companionTarget, this.target, progress);
+        const species = session.save.party[0].speciesId;
+        const cel = progress < 1 ? Math.floor(progress * 2) : creatureIdleCel(species, time, reduced);
+        const frame = CREATURES.indexOf(species) * 8 + CREATURE_DIRECTION[this.companionFacing] + cel;
+        if (Number(this.companion.frame.name) !== frame) this.companion.setFrame(frame);
+        this.companion.setPosition(step.x, step.y).setDepth(step.y).setDisplayOrigin(8, 16 + step.lift);
+        this.companionShadow?.setPosition(step.x, step.y - 2).setDepth(step.y - 0.5);
       }
       this.effects.clear();
       const view = this.cameras.main.worldView;
@@ -510,13 +552,7 @@ export async function createMesomonView(parent: HTMLElement, options: MesomonVie
         this.decorations.lineStyle(1, 0xf1d098, 0.9);
         this.decorations.strokeRect(x, y, 10, 3);
       }
-      if (time - this.frameAt > 600) {
-        this.frameAt = time;
-        for (const o of this.objects) {
-          const worker = PEOPLE.indexOf(personArt(o.data.id, o.data.sprite) as typeof PEOPLE[number]);
-          if (worker >= 7) o.sprite.setFrame(worker * 15 + (!reduced && (o.data.direction ?? 'down') === 'down' && Math.floor(time / 1200) % 2 ? 12 : DIRECTION_FRAME[o.data.direction ?? 'down']));
-        }
-      }
+      if (this.companion?.visible) paintSensePulse(this.effects, this.companion.x, this.companion.y - 5, time - this.senseStart, reduced);
       const approach = session.dialogue?.approach;
       if (!approach) this.approachKey = '';
       for (const o of this.objects) {
@@ -524,6 +560,13 @@ export async function createMesomonView(parent: HTMLElement, options: MesomonVie
           const species = o.data.sprite as SpeciesId;
           const cel = creatureIdleCel(species, time, reduced);
           const frame = CREATURES.indexOf(species) * 8 + CREATURE_DIRECTION[o.data.direction ?? 'down'] + cel;
+          if (Number(o.sprite.frame.name) !== frame) o.sprite.setFrame(frame);
+        }
+        if (o.sprite.texture.key === 'ms:people' && o.data.id !== approach?.actor) {
+          const row = PEOPLE.indexOf(personArt(o.data.id, o.data.sprite) as typeof PEOPLE[number]);
+          const player = session.save.player;
+          const facing = faceNeighbor(player.x - o.data.x, player.y - o.data.y, o.data.direction ?? 'down');
+          const frame = humanFrame(row, facing, 1, time, reduced, o.data.x + o.data.y * 13);
           if (Number(o.sprite.frame.name) !== frame) o.sprite.setFrame(frame);
         }
         if (approach && o.data.id === approach.actor) {
@@ -535,7 +578,7 @@ export async function createMesomonView(parent: HTMLElement, options: MesomonVie
           const x = Math.round((o.data.x + step.x * progress) * 16) + 8;
           const y = Math.round((o.data.y + step.y * progress) * 16) + 16;
           const row = PEOPLE.indexOf(personArt(o.data.id, o.data.sprite) as typeof PEOPLE[number]);
-          o.sprite.setPosition(x, y).setDepth(y).setFrame(row * 15 + DIRECTION_FRAME[direction] + (progress < .5 ? 1 : 2));
+          o.sprite.setPosition(x, y).setDepth(y).setFrame(humanFrame(row, direction, progress, time, reduced)).setDisplayOrigin(8, 16 + strideLift(progress));
           o.shadow?.setPosition(x, y - 1).setDepth(y - .5);
         }
         if (o.shadow && o.sprite.x >= view.left - 16 && o.sprite.x <= view.right + 16 &&
@@ -546,7 +589,8 @@ export async function createMesomonView(parent: HTMLElement, options: MesomonVie
           const area = paintedHits[o.data.id];
           const x = o.data.x * 16 + (area ? Math.round(area[0] + area[2] / 2) : 8);
           const top = area ? o.data.y * 16 + area[1] : o.sprite.y - o.sprite.height;
-          const y = Math.max(Math.round(view.top) + 3, top - 5);
+          const bob = !reduced && Math.floor(time / 390) % 2 ? 1 : 0;
+          const y = Math.max(Math.round(view.top) + 2, top - 6 - bob);
           this.effects.fillStyle(0x263638, 1).fillTriangle(x - 4, y, x + 4, y, x, y + 5);
           this.effects.fillStyle(0xf0cc81, 1).fillTriangle(x - 2, y + 1, x + 2, y + 1, x, y + 3);
         }
@@ -557,10 +601,19 @@ export async function createMesomonView(parent: HTMLElement, options: MesomonVie
           this.effects.strokeEllipse(o.data.x * 16 + 8, o.data.y * 16 + 10, radius * 2, radius);
         }
         if (o.data.id !== this.nearbyTarget && ['clue', 'pickup', 'crystal'].includes(o.data.kind)) {
-          this.effects.fillStyle(0xE8E1C6, 0.85); this.effects.fillRect(o.sprite.x - 1, o.sprite.y - 19, 2, 2);
+          const x = o.sprite.x, y = o.sprite.y - 18;
+          const glint = reduced ? 0 : Math.floor(time / 120 + o.data.x * 3 + o.data.y) % 19;
+          this.effects.fillStyle(0x364343, .9).fillRect(x - 2, y - 2, 4, 4);
+          if (glint < 3) {
+            const reach = glint === 1 ? 4 : 2;
+            this.effects.fillStyle(0xffdc81, 1);
+            this.effects.fillRect(x - reach, y - 1, 2 * reach, 2);
+            this.effects.fillRect(x - 1, y - reach, 2, 2 * reach);
+          }
+          this.effects.fillStyle(0xfffde1, 1).fillRect(x - 1, y - 1, 2, 2);
         }
       }
-      if (session.save.seal.active && options.sealRing) this.drawSeal(time, reduced);
+      if (session.save.seal.active && options.sealRing) this.drawSeal(this.time.now, reduced);
     }
     private drawSeal(time: number, reduced: boolean): void {
       if (!this.effects) return;

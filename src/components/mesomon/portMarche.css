@@ -1,0 +1,330 @@
+/* A lacquered instrument case around the page. The map stays on Phaser's
+   native grid. Never translate or scale the screen for transitions. */
+.mesomon .mm-pixels canvas[data-scene="field"] {
+  image-rendering: crisp-edges !important;
+  image-rendering: pixelated !important;
+  filter: contrast(1.11) saturate(1.18);
+}
+.mesomon:is(.mm-phase-explore, .mm-phase-dialogue, .mm-phase-seal) .mm-game {
+  background: var(--mm-metal), #132d2b;
+}
+.mesomon.mm-phase-explore .mm-event,
+.mesomon.mm-phase-dialogue .mm-event {
+  --mm-card-edge: #bf9e61;
+  border-radius: 4px;
+  border: 2px solid var(--mm-card-edge);
+  box-shadow: 0 0 0 2px #0b1d1e, inset 0 0 0 2px #fff3cf, 0 3px 0 #09191b;
+}
+.mesomon.mm-phase-explore .mm-event {
+  min-height: 0;
+  background: linear-gradient(100deg,#fff3d4, #e7d8af);
+  padding: 9px 11px;
+}
+.mm-course {
+  display: grid;
+  grid-template-columns: 50px 1fr;
+  align-items: center;
+  gap: 12px;
+}
+.mm-course strong,
+.mm-coda small,
+.mm-seal > p {
+  display: block;
+  font: 800 10px/1.25 ui-monospace, monospace;
+  letter-spacing: .105em;
+  text-transform: uppercase;
+}
+.mm-course strong {
+  color: #794f2b;
+  margin-bottom: 3px;
+}
+.mm-course .mm-objective { font-size: clamp(13px, 1vw, 16px); font-weight: 700; text-wrap: pretty; }
+.mesomon .mm-chart-key {
+  min-height: 52px;
+  padding: 0 4px 4px;
+  border: 1px solid #2e4236;
+  background: #254c46;
+  color: #fff5d5;
+  font: 800 10px/1 ui-monospace, monospace;
+  text-transform: uppercase;
+  letter-spacing: .13em;
+  box-shadow: inset 0 0 0 2px #587265, 0 2px #192e2d;
+}
+.mm-chart-key svg { margin-inline: auto; width: 34px; height: 34px; }
+.mesomon .mm-nearby:empty { display:none; }
+.mesomon .mm-nearby button { flex: auto; font-size: 13px; gap: 5px; }
+.mesomon .mm-nearby button.mm-facing-target {
+  color: #fff4d3;
+  border-color: #172a29;
+  background: #215550;
+  box-shadow: inset 0 1px #679180,0 2px #143535;
+}
+.mm-nearby kbd { width: 22px; height: 22px; font-weight: 900; font-size: 12px; }
+.mm-nearby svg { margin-left: auto; }
+.mm-course ~ .mm-notice { color: #33524b; font-weight: 700; font-size: 12px; }
+
+/* Reserve the exact measure of each line before the first letter prints.
+   It keeps the camera fixed and individual words on their final row. */
+.mm-dialogue-text [data-rest]::after { content: attr(data-rest); visibility: hidden; }
+.mesomon .mm-dialogue[data-voice] {
+  padding: 11px 15px 50px;
+  min-height: 130px;
+}
+.mesomon .mm-dialogue[data-voice="speech"] {
+  background: linear-gradient(100deg,#fff5d9, #eddfbc);
+}
+.mesomon .mm-dialogue[data-voice="scene"] {
+  --mm-card-edge: #81aa96;
+  background: linear-gradient(100deg, #193a39, #224f4b);
+  box-shadow: inset 0 0 0 2px #102825;
+}
+.mesomon .mm-dialogue[data-voice="document"] {
+  border-left: 6px double #9a6135;
+  background: #ffedc4;
+}
+.mesomon .mm-dialogue-text {
+  max-width: 60ch;
+  line-height: 1.37;
+  min-height: 2.74em;
+  font-weight: 550;
+}
+.mm-dialogue[data-voice="scene"] .mm-dialogue-text {
+  margin-top: .4em;
+  font-style: italic;
+  color: #fff5d6;
+}
+.mm-speaker { padding-right: 56px; }
+.mm-dialogue .mm-speaker img {
+  width: 52px;
+  height: 52px;
+  right: 12px;
+  top: -31px;
+  border-color: #f4d694;
+  box-shadow: 0 0 0 2px #182f30, 0 3px #847247;
+  background: #173f40;
+}
+.mm-dialogue .mm-speaker strong { font-size: 11px; }
+.mm-dialogue .mm-leaf {
+  position: absolute;
+  left: 15px;
+  bottom: 10px;
+  color: #66522f;
+  font: 700 11px/1.5 ui-monospace, monospace;
+  width: 72px;
+  background: linear-gradient(#a78e5d57,#a78e5d57) 0 100% / 100% 3px no-repeat;
+}
+.mm-dialogue .mm-leaf i { display: block; height: 3px; background: currentColor; }
+.mm-dialogue[data-voice="scene"] .mm-leaf { color: #bce4c6; }
+.mesomon .mm-dialogue .mm-dialogue-next {
+  font-size: 13px !important;
+  font-weight: 800;
+  padding: 4px 9px !important;
+  bottom: 1px;
+}
+.mesomon .mm-dialogue[data-voice]:has(.mm-tone-choices) { padding-bottom: 9px; }
+.mm-dialogue .mm-tone-choices button { display: flex; align-items:center; gap:8px; }
+.mm-dialogue .mm-tone-choices button[aria-pressed="true"] {
+  background: #1e4a42;
+  color: #fff3d5;
+  box-shadow: inset 5px 0 #efbe69;
+}
+.mm-dialogue .mm-tone-choices button[aria-pressed="true"] small { color: #ffdb8e; }
+.mm-dialogue .mm-tone-choices small { margin:0; flex:0 0 auto; }
+.mm-dialogue .mm-tone-choices button:is(:hover,:focus-visible) { background:#234e47; color:#fff4d3; }
+.mm-dialogue .mm-tone-choices button:is(:hover,:focus-visible) small { color:#ffdc8d; }
+
+/* Three beats from the Edenite cuff. The live window and dial both use
+   the same clock as the A button, even across Start and backgrounding. */
+.mesomon .mm-seal {
+  display: grid;
+  grid-template-columns: 1fr;
+  justify-items:center;
+  gap: min(2cqh,12px);
+  padding: 3cqh 12px;
+  background: radial-gradient(ellipse at 50% 36%, #1b605981, #0a1829ef 74%);
+}
+.mm-seal > p { color: #ffe7ad; font-size: clamp(11px, 4cqw, 16px); }
+.mm-seal .mm-seal-circles {
+  position: relative;
+  inset: auto;
+  width: min(46cqh,195px);
+  height: auto;
+  aspect-ratio: 1;
+  transform: none;
+}
+.mm-seal-circles svg { width: 100%; }
+.mm-seal .mm-seal-circles i {
+  width: 78.3333%;
+  height: 78.3333%;
+  border: 2px solid #92dcce;
+}
+.mm-seal .mm-seal-circles b {
+  width: 83.3333%;
+  height: 83.3333%;
+  border-color: #ffcf79;
+}
+.mm-seal-circles[data-aligned="true"] i {
+  color: #e0ffec;
+  box-shadow: 0 0 14px #98ffdf, inset 0 0 12px #82ffe6;
+}
+.mm-seal-circles[data-aligned="true"] b { border-color: #fffbd4; }
+.mm-seal .mm-seal-pips { line-height: 1; color: #96b4ae; }
+.mm-seal-pips [data-lit="true"] { color: #ffd57c; text-shadow: 0 0 8px #ffcb54; }
+.mesomon .mm-seal > span { font-size: 12px; color:#fff8d5; }
+.mm-phase-seal .mm-event { min-height: 0; text-align: center; }
+
+.mm-bookplate { display: none; }
+@media (orientation: portrait) {
+  .mesomon.mm-phase-ending[data-playing="true"] .mm-display-slot { flex: 1; }
+  .mesomon.mm-phase-ending[data-playing="true"] .mm-screen { width: 100%; height: 100%; aspect-ratio: auto; }
+}
+/* The last light on the quay. Keep the bench, lantern and tail together
+   at all sizes, with a quiet alternative if the plate cannot load. */
+.mesomon .mm-end {
+  padding: 0;
+  gap: 0;
+  justify-content: flex-start;
+  background: #0e212d;
+  color: #fff1d4;
+}
+.mesomon .mm-supper {
+  position: absolute;
+  width: 100%;
+  top: 0;
+  aspect-ratio: 3 / 2;
+}
+.mesomon .mm-supper img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.mm-supper:not([data-fallback])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 95% 39%, #ffb24566, transparent 16%),
+    radial-gradient(circle at 68% 65%, #97ffe648, transparent 10%);
+  mix-blend-mode: screen;
+}
+.mm-coda {
+  position: relative;
+  width: 100%;
+  margin-top: auto;
+  padding: min(14cqh, 85px) 8px 4cqh;
+  display: grid;
+  justify-items: center;
+  gap: 2cqh;
+  background: linear-gradient(#0e212d00,#0e212df2 39%,#0e212d 74%);
+}
+.mm-coda small { color:#ffd58e; font-size: clamp(10px, 2.8cqw, 15px); }
+.mm-end .mm-coda h2 { font: 700 clamp(18px,5.7cqw,41px)/1.04 Georgia,serif; color:#fff6de; }
+.mm-end .mm-coda p { font-size:clamp(12px, 3.5cqw, 18px); max-width: 36ch; color:#c4ddd3; }
+.mm-end .mm-coda button { width: min(80%,290px); min-height: 44px; font-size:clamp(13px,3.4cqw,16px); }
+
+@container (max-height: 385px) {
+  .mm-coda { gap: 1.9cqh; padding-bottom: 3cqh; padding-top: 20cqh; }
+  .mm-coda p { display: none; }
+}
+@container (max-height: 300px) {
+  .mesomon .mm-seal {
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1fr);
+    gap: 5px;
+    padding-inline: 9px;
+    align-content: center;
+  }
+  .mm-seal .mm-seal-circles { grid-column: 1; grid-row: 1/5; width: min(100%,160px); }
+  .mesomon .mm-seal > :not(.mm-seal-circles) { margin: 0; max-width: 100%; }
+}
+@media (max-height: 680px) {
+  .mesomon .mm-dialogue[data-voice] { min-height: 113px; padding: 7px 11px 50px; }
+  .mm-dialogue .mm-speaker img { width: 48px; height: 48px; top: -32px; }
+  .mesomon.mm-phase-explore .mm-event { padding: 7px 9px; }
+  .mm-course { gap: 8px; grid-template-columns: 44px 1fr; }
+  .mesomon .mm-chart-key { min-height: 44px; padding: 0 1px 3px; }
+  .mm-chart-key svg { width: 28px; height: 28px; }
+  .mm-course strong { font-size: 9px; }
+  .mm-course .mm-objective { font-size: 12px; }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  .mesomon.mm-phase-explore .mm-event { display:flex; gap: 6px; align-items:center; flex-wrap: wrap; }
+  .mm-course { flex: 1 1 215px; }
+  .mm-course ~ .mm-notice { order:3; flex-basis:100%; margin-top: 0 !important; }
+  .mm-course ~ .mm-nearby { margin-top: 0; }
+  .mm-dialogue .mm-tone-choices button { display: block; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mesomon[data-playing="true"]:not([data-reduced-motion]) .mm-supper::after { animation: mm-lamplight 3s ease-in-out infinite alternate; }
+  .mesomon:not([data-reduced-motion]) .mm-speaker img { animation: mm-portrait-arrive .16s steps(4); }
+  .mesomon:not([data-reduced-motion]) .mm-leaf i { transition: width .18s steps(5); }
+  .mesomon:not([data-reduced-motion]) .mm-nearby button { animation:mm-letter-key .15s steps(4); }
+  .mesomon:not([data-reduced-motion]) .mm-end { animation: mm-last-light .55s ease-out; }
+}
+@keyframes mm-letter-key { from {opacity: .5; transform:translateY(3px)} }
+@keyframes mm-portrait-arrive { from {opacity: .45; transform: translateY(-4px)} }
+@keyframes mm-lamplight { from { opacity: .24; } to { opacity: 1; } }
+@keyframes mm-last-light { from {opacity:0} to {opacity:1} }
+
+/* Cut brass and sea glass. Keep the actual touch boxes fixed. */
+.mesomon:where([data-map-id]) .mm-dpad-center {
+  background: radial-gradient(circle, #223f39 0 30%, #517261 32%, #38534b 42%);
+}
+.mesomon:where([data-map-id]) .mm-direction {
+  background: linear-gradient(#536f61, #314e47);
+  box-shadow: inset 0 2px #99b79988, inset 0 -3px #29423b, 0 4px #0b1f1e;
+  color: #f5e9ca;
+}
+.mesomon:where([data-map-id]) .mm-direction[aria-pressed="true"] {
+  box-shadow: inset 0 3px #172d2a66, 0 2px #0b1f1e;
+  color: #0b2220;
+}
+.mesomon:where([data-map-id]) .mm-a {
+  background: radial-gradient(ellipse at 40% 16%, #ffe6a2, #d5a755 59%, #a57539 85%, #e4b36b);
+  box-shadow: inset 1px 2px #ffecb6, inset 0 -2px #c49757, 0 4px #775029, 0 6px #0a2220, 0 0 0 5px #172f29;
+}
+.mesomon:where([data-map-id]) .mm-b {
+  background: radial-gradient(ellipse at 40% 16%, #c0d8b3, #80aa8d 59%, #5b816b 85%, #98bda1);
+  box-shadow: inset 1px 2px #d9eccb, inset 0 -2px #6b9580, 0 4px #436150, 0 6px #0a2220, 0 0 0 5px #172f29;
+}
+.mesomon:where([data-map-id]) .mm-ab > span { color: #d3dec7; letter-spacing: .08em; font-weight: 700; }
+.mesomon:where([data-map-id]) .mm-ab button:active { box-shadow: inset 0 2px 4px #172d2a55, 0 2px #0a2220, 0 0 0 5px #172f29; }
+
+
+/* A tall pocket screen has room for the crest and the morning's lead. */
+@container (max-aspect-ratio: 9/10) and (min-height: 420px) {
+  .mesomon .mm-end {
+    justify-content: center;
+    gap: min(4cqh, 24px);
+    background: radial-gradient(ellipse at 50% 20%, #264046, #0d202c 68%);
+  }
+  .mm-bookplate {
+    display: grid;
+    justify-items: center;
+    gap: 1.2cqh;
+    color: #f3d390;
+    font: bold clamp(20px, 7cqw, 36px)/1 Georgia, serif;
+    text-transform: uppercase;
+    letter-spacing: .16em;
+    padding-left: .16em;
+  }
+  .mm-bookplate svg { width: min(38cqw, 22cqh); }
+  .mesomon .mm-supper {
+    position: relative;
+    width: min(100%, 69cqh);
+    flex: none;
+    box-shadow: 0 -1px #e3bc79, 0 1px #e3bc79, 0 7px 20px #040f18;
+  }
+  .mm-end .mm-coda {
+    padding: 2px 12px 5px;
+    margin: 0;
+    gap: 1.8cqh;
+    background: none;
+  }
+  .mm-end .mm-coda small { letter-spacing: .12em; font-weight: 700; }
+  .mm-end .mm-coda h2 { font-size: min(6.5cqw, 4.6cqh); }
+  .mm-end .mm-coda p { font-size: min(4cqw, 2.75cqh); max-width: 29ch; }
+  .mm-end .mm-coda button { margin-top: 1.5cqh; min-height: clamp(44px, 6.5cqh, 60px); }
+}
+@container (min-aspect-ratio: 3/4) and (max-aspect-ratio: 9/10) and (min-height: 420px) {
+  .mm-bookplate { display: none; }
+}
