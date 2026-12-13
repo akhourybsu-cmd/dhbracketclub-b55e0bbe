@@ -805,7 +805,7 @@ function Chapter({
                 <div
                   ref={pixels}
                   className="mm-pixels"
-                  aria-hidden={showBondScene || undefined}
+                  aria-hidden={showBondScene || phase === "ending" || undefined}
                   role="img"
                   aria-label={`Port Marche game view. Tavian at ${session.save.player.x}, ${session.save.player.y} in ${getMap(session.save).name}.`}
                 />
@@ -904,10 +904,10 @@ function Chapter({
                   <RiftDial seal={session.save.seal} assisted={reducedMotion || session.save.settings.sealAssist}
                     paused={scenePaused} clock={sealClock.current} onPulse={hitSeal} />
                 )}
-                {playing && phase === "ending" && (
-                  <ChapterClose revisit={() => dispatch({ type: "advance" })} />
-                )}
               </div>
+              {playing && phase === "ending" && (
+                <ChapterClose revisit={() => dispatch({ type: "advance" })} />
+              )}
             </div>
             {playing && (
               <section

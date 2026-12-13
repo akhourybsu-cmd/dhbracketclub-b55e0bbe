@@ -174,13 +174,16 @@
 .mm-phase-seal .mm-event { min-height: 0; text-align: center; }
 
 .mm-bookplate { display: none; }
+.mesomon.mm-phase-ending .mm-display-slot { position: relative; }
 @media (orientation: portrait) {
   .mesomon.mm-phase-ending[data-playing="true"] .mm-display-slot { flex: 1; }
-  .mesomon.mm-phase-ending[data-playing="true"] .mm-screen { width: 100%; height: 100%; aspect-ratio: auto; }
 }
 /* The last light on the quay. Keep the bench, lantern and tail together
    at all sizes, with a quiet alternative if the plate cannot load. */
 .mesomon .mm-end {
+  width: min(100%, 111.11111cqh);
+  margin-inline: auto;
+  z-index: 1;
   padding: 0;
   gap: 0;
   justify-content: flex-start;
