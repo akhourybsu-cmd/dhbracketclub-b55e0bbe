@@ -14,7 +14,7 @@ import {
   BookOpen,
   ClipboardList,
   FlipHorizontal2,
-  Play as TraceIcon,
+  ArrowRight,
   Shirt,
   Star,
   Timer,
@@ -71,10 +71,12 @@ import {
   type WeeklyPlan,
 } from "../../../supabase/functions/_shared/call-sheet/book";
 import { PrivatePractice } from "./PrivatePractice";
-import { PlayDiagram } from "./PlayDiagram";
+import { Chalkboard } from "./Chalkboard";
+import { aimRun } from "./runLane";
 import "./coach-desk.css";
 import "./call-categories.css";
 import "./coaching-controls.css";
+import "./playbook-folio.css";
 
 export interface CoachPatch {
   book?: Playbook;
@@ -193,14 +195,18 @@ function WeeklyEditor({
   edit,
   disabled,
   openPlaybook,
+  pickId,
+  setPick,
 }: {
   book: Playbook;
   plan: WeeklyPlan;
   edit: (v: WeeklyPlan) => void;
   disabled: boolean;
   openPlaybook: () => void;
+  pickId: string;
+  setPick: (id: string) => void;
 }) {
-  const [pickId, setPick] = useState("");
+  const caller = useRef<HTMLElement>(null);
   const [requestedSituation, setSituation] = useState<Situation>("thirdMedium");
   const call = book.plays.find((p) => p.id === pickId) ?? book.plays[0];
   const situations = unitSituations(call?.unit ?? "offense");
@@ -220,7 +226,7 @@ function WeeklyEditor({
   }
   return (
     <div className="cs-weekly-sheet">
-      <section className="cs-weekly-calls" aria-label="Weekly play caller">
+      <section ref={caller} className="cs-weekly-calls" aria-label="Weekly play caller">
         <h3>Game calls</h3>
         {call ? (
           <>
@@ -288,11 +294,24 @@ function WeeklyEditor({
                 return (
                   <li key={i}>
                     <span className="cs-call-number">{String(i + 1).padStart(2, "0")}</span>
-                    {call && <CallMark play={call} />}
-                    <span className="cs-script-identity">
-                      <strong>{call?.name || "Unavailable call"}</strong>
-                      <small>{call?.formation}</small>
-                    </span>
+                    {call ? (
+                      <button
+                        type="button"
+                        className="cs-script-preview"
+                        aria-label={`Show call ${i + 1}, ${call.name}`}
+                        onClick={() => {
+                          setPick(id);
+                          caller.current?.querySelector<HTMLButtonElement>(".cs-index-trigger")?.focus({ preventScroll: true });
+                          caller.current?.scrollIntoView?.({ block: "nearest" });
+                        }}
+                      >
+                        <CallMark play={call} />
+                        <span className="cs-script-identity">
+                          <strong>{call.name}</strong>
+                          <small>{call.formation}</small>
+                        </span>
+                      </button>
+                    ) : <span className="cs-script-identity">Unavailable call</span>}
                     <div>
                       <button
                         aria-label={"Move script entry " + (i + 1) + " up"}
@@ -406,7 +425,9 @@ function PlayEditor({
   share,
   remove,
   locked,
+  openSheet,
 }: {
+  openSheet?: () => void;
   remove?: (p: Play) => void;
   locked: boolean;
   book: Playbook;
@@ -443,7 +464,7 @@ function PlayEditor({
   };
   const changes = validatePlay(p);
   return (
-    <div className="cs-editor-grid">
+    <div className="cs-editor-grid cs-book-editor">
       <div>
         <PlayIndex
           book={book}
@@ -452,40 +473,21 @@ function PlayEditor({
             choose(id);
             setTrace(null);
             setConfirmRemoval("");
+            setPhase(null);
           }}
         />
-        <div className="cs-play-board">
-          <PlayDiagram
-            key={p.id}
-            play={p}
-            selected={a.slot}
-            onSelect={editSlot}
-            onMove={locked ? undefined : (depth, breakX) => patchA({ depth, breakX })}
-            preview={trace?.play === p ? trace.run : 0}
-          />
-          <div className="cs-board-caption" aria-live="polite">
-            <strong>{a.slot}</strong>
-            <span>
-              {a.task}
-              {a.read > 0 ? " · read " + a.read : ""}
-            </span>
-            <span>
-              {a.depth !== 0
-                ? (a.depth > 0 ? "+" : "") + a.depth + " yd"
-                : p.kind === "pass"
-                  ? p.protection + " protect"
-                  : p.unit === "defense"
-                    ? p.pressure + " rush"
-                    : p.family}
-            </span>
-          </div>
-        </div>
-        {!locked && <p className="cs-board-tip">Tap a player, then drag the gold handle to draw their path.</p>}
-        <div className="cs-actions">
-          <button className="cs-trace-action" onClick={() => setTrace((last) => ({ play: p, run: (last?.run ?? 0) + 1 }))}>
-            <TraceIcon size={15} aria-hidden="true" />
-            Trace call
-          </button>
+        <Chalkboard
+          play={p}
+          selected={a}
+          pick={editSlot}
+          move={(depth, breakX) => patchA({ depth, breakX })}
+          change={replace}
+          trace={() => setTrace((last) => ({ play: p, run: (last?.run ?? 0) + 1 }))}
+          preview={trace?.play === p ? trace.run : 0}
+          locked={locked}
+        />
+        {!locked && <p className="cs-board-tip">Pick a player. Drag the gold ring to set their path.</p>}
+        <div className="cs-actions cs-board-actions">
           <button disabled={locked} onClick={() => replace(mirrorPlay(p))}>
             <FlipHorizontal2 size={15} aria-hidden="true" />
             Flip field
@@ -498,6 +500,11 @@ function PlayEditor({
             <Star size={15} fill={p.favorite ? "currentColor" : "none"} aria-hidden="true" />
             Favorite
           </button>
+          {openSheet && (
+            <button type="button" className="cs-primary" disabled={!!changes.length} onClick={openSheet}>
+              Open in call sheet <ArrowRight size={14} aria-hidden="true" />
+            </button>
+          )}
         </div>
       </div>
       <div>
@@ -570,9 +577,7 @@ function PlayEditor({
                 ["middle", "Middle"],
                 ["right", "Right"],
               ]}
-              change={(v) =>
-                patchA({ breakX: Math.max(-26, Math.min(26, (v === "left" ? -6 : v === "right" ? 6 : 0) - a.x)) })
-              }
+              change={(v) => replace(aimRun(p, v))}
             />
           )}
           <Fold title="Advanced settings">
@@ -874,6 +879,15 @@ export function CoachDesk(props: DeskProps) {
     [saveError, setError] = useState(""),
     [saved, setSaved] = useState(false);
   const [selectedId, setId] = useState("quick-outs");
+  const [weeklyId, setWeeklyId] = useState("");
+  const desk = useRef<HTMLElement>(null);
+  const focusCall = useRef(false);
+  useEffect(() => {
+    if (!focusCall.current || section !== "Call sheet") return;
+    focusCall.current = false;
+    desk.current?.querySelector<HTMLButtonElement>(".cs-index-trigger")?.focus({ preventScroll: true });
+    desk.current?.scrollIntoView?.({ block: "start" });
+  }, [section]);
   const dirty = Object.keys(patch).length > 0;
   const storedBook = patch.book ?? props.book;
   const book = useMemo(() => locked ? storedBook : { ...storedBook, plays: storedBook.plays.map(effectiveCoverage) }, [storedBook, locked]),
@@ -963,7 +977,7 @@ export function CoachDesk(props: DeskProps) {
   }
   const SyncIcon = saving ? LoaderCircle : locked ? LockKeyhole : dirty ? Save : Check;
   return (
-    <section className="cs-desk" aria-label="Coach’s desk" data-workspace={section}>
+    <section ref={desk} className="cs-desk" aria-label="Coach’s desk" data-workspace={section}>
       <div className="cs-desk-head">
         <h2>{section}</h2>
         <span className="cs-stamp cs-sync-state" data-pending={dirty || saving} role="status">
@@ -1015,6 +1029,11 @@ export function CoachDesk(props: DeskProps) {
               book={book}
               selected={selected}
               choose={setId}
+              openSheet={locked || props.canPlan === false ? undefined : () => {
+                setWeeklyId(selected.id);
+                focusCall.current = true;
+                setSection("Call sheet");
+              }}
               remove={
                 plan.openingScript.includes(selected.id) || plan.rules.some((r) => r.playId === selected.id)
                   ? undefined
@@ -1035,6 +1054,8 @@ export function CoachDesk(props: DeskProps) {
               plan={plan}
               edit={(v) => stage({ plan: v })}
               disabled={locked || props.canPlan === false}
+              pickId={weeklyId}
+              setPick={setWeeklyId}
               openPlaybook={() => setSection("Playbook")}
             />
           )}

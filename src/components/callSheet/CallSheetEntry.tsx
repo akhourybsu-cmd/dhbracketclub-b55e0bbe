@@ -6,6 +6,7 @@ export function CallSheetEntry({ failed = false }: { failed?: boolean }) {
   return (
     <main className="cs-kickoff cs-kickoff-entry">
       <CallSheetCoverPhoto />
+      <span className="cs-stadium-rain" aria-hidden="true" />
       <div className="cs-kickoff-shade" aria-hidden="true" />
       <div className="cs-kickoff-lockup">
         <h1 aria-label="Call Sheet Football"><CallSheetWordmark /></h1>

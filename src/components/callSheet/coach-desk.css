@@ -251,12 +251,12 @@
   stroke-linejoin: round;
 }
 .cs-drawing .cs-route-line {
-  stroke-dasharray: 190;
+  stroke-dasharray: 1;
   animation: cs-draw 650ms ease-out 1;
 }
 @keyframes cs-draw {
   from {
-    stroke-dashoffset: 190;
+    stroke-dashoffset: 1;
   }
   to {
     stroke-dashoffset: 0;
@@ -530,7 +530,7 @@
 .cs-trace-runner {
   opacity: 0;
   pointer-events: none;
-  animation: cs-mark-run 900ms linear both;
+  animation: cs-mark-run 1070ms linear both;
 }
 @keyframes cs-mark-run {
   0% {

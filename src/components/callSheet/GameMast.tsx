@@ -9,6 +9,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { StadiumSoundButton } from "./StadiumSound";
 import { FootballMark } from "./Sideline";
 
 export function GameMast({
@@ -39,6 +40,7 @@ export function GameMast({
         <span>Call Sheet <b>Football</b></span>
       </span>
       <div className="csf-mast-controls">
+        <StadiumSoundButton />
         <button
           aria-label={hideScores ? "Show results" : "Hide results"}
           aria-pressed={hideScores}

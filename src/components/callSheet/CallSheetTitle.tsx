@@ -28,7 +28,7 @@ export function CallSheetCoverPhoto() {
   return (
     <img
       className="cs-kickoff-photo"
-      src="/games/call-sheet/game-night.webp"
+      src="/games/call-sheet/under-lights.webp"
       alt=""
       loading="eager"
       decoding="async"

@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { startTransition } from "react";
 import { broadcastCall, elapsedAt, playbackClock, playbackPhase, positionAt, recordedFrame, snapTiming } from "@/components/callSheet/playback";
+import { ballFrame, broadcastCamera } from "@/components/callSheet/broadcastFrame";
+import { broadcastResult } from "@/components/callSheet/broadcastResult";
 import { FilmRoom } from "@/components/callSheet/FilmRoom";
 import { projectLocalFilm } from "@/components/callSheet/localFilm";
 import { starterBook } from "../../supabase/functions/_shared/call-sheet/book";
@@ -176,7 +178,95 @@ describe("field coordinates and tape", () => {
     expect(scoutTeam([fixture("small", 1, 5)], "arches", 3, scoutCuts[0]).delta).toBeNull();
   });
 });
+describe("broadcast tracking", () => {
+  it("follows both end zones and sidelines at phone and widescreen aspect ratios", () => {
+    for (const aspect of [.66, 1, 2.5, 3.2]) {
+      for (const x of [-10, 0, 50, 100, 110]) {
+        for (const y of [0, 27, 53.3]) {
+          for (const wide of [false, true]) {
+            const [left, top, width, height] = broadcastCamera(snap(1), [x, y], aspect, wide);
+            expect(x).toBeGreaterThanOrEqual(left);
+            expect(x).toBeLessThanOrEqual(left + width);
+            expect(y).toBeGreaterThanOrEqual(top);
+            expect(y).toBeLessThanOrEqual(top + height);
+          }
+        }
+      }
+    }
+  });
+  it("changes direction only at a recorded interception and rewinds without exposing the returner", () => {
+    const intercepted = snap(1, {
+      outcome: "interception", turnover: true,
+      actors: [...snap(1).actors, { id: "corner", side: "away", position: "CB", number: 24, role: "coverage", path: [] }],
+      ball: {
+        carrier: "corner", path: [[0, 35, 20], [0.7, 55, 25], [1, 36, 25]],
+        control: [
+          { t: 0, holder: "qb", kind: "held" }, { t: .3, holder: null, kind: "flight" },
+          { t: .7, holder: "corner", kind: "held" },
+        ],
+      },
+    });
+    expect(ballFrame(intercepted, .71)).toMatchObject({ direction: -1, holder: { id: "corner" } });
+    expect(ballFrame(intercepted, .5)).toMatchObject({ direction: 1, holder: undefined, lift: 1 });
+    expect(ballFrame(intercepted, .1)).toMatchObject({ direction: 1, holder: { id: "qb" } });
+  });
+});
+
 describe("coach playback", () => {
+  it("keeps the same paused snap and field when entering and leaving full view", () => {
+    const { unmount } = render(<><button>Leave game</button><FilmRoom game={fixture("wide", 1)} /></>);
+    const outside = screen.getByText("Leave game");
+    const scrub = screen.getByLabelText("Scrub this snap");
+    fireEvent.change(scrub, { target: { value: "62" } });
+    const enter = screen.getByRole("button", { name: "Full view" });
+    fireEvent.click(enter);
+    expect(outside).toHaveAttribute("inert");
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    expect(screen.getByLabelText("Scrub this snap")).toBe(scrub);
+    expect(scrub).toHaveValue("62");
+    fireEvent.keyDown(enter, { key: "Escape" });
+    expect(enter).toHaveFocus();
+    expect(outside).not.toHaveAttribute("inert");
+    expect(scrub).toHaveValue("62");
+    fireEvent.click(enter);
+    unmount();
+    expect(document.documentElement.style.overflow).toBe("");
+  });
+  it("reveals a return touchdown only at the whistle and hides it on rewind", () => {
+    const game = fixture("return", 1);
+    game.events[0] = snap(1, { outcome: "interception", turnover: true, scoringSide: "away", points: 6,
+      after: { ...start, phase: "try", offense: "away", score: { home: 0, away: 6 } } });
+    render(<FilmRoom game={game} spoilerSafe />);
+    const seek = (value: number) => fireEvent.change(screen.getByLabelText("Scrub this snap"), { target: { value } });
+    seek(98);
+    expect(screen.queryByText("Touchdown")).toBeNull();
+    seek(100);
+    expect(screen.getByText("Touchdown")).toBeVisible();
+    expect(screen.getByLabelText("Broadcast scoreboard")).toHaveTextContent("6");
+    seek(40);
+    expect(screen.queryByText("Touchdown")).toBeNull();
+  });
+  it("uses official credits and rulings instead of raw ball travel", () => {
+    expect(broadcastResult(snap(1, { yards: 27 }))).toMatchObject({ label: "+8 yds" });
+    expect(broadcastResult(snap(1, { outcome: "interception", yards: 27, turnover: true })).label).toBe("Intercepted");
+    expect(broadcastResult(snap(1, { outcome: "penalty", yards: 71 })).tone).toBe("flag");
+    expect(broadcastResult(snap(1, { points: 2, scoringSide: "away" })).label).toBe("Safety");
+    expect(broadcastResult(snap(1, { before: { ...start, phase: "try" }, points: 2,
+      scoringSide: "away" })).label).toBe("Try return");
+    expect(broadcastResult(snap(1, { before: { ...start, phase: "try" }, outcome: "twoPoint",
+      offenseConcept: "Try kneel" })).label).toBe("Kneel");
+  });
+
+  it("distinguishes a return from a touchback or an unfielded kick at the whistle", () => {
+    const kick = snap(1, { outcome: "kickoff", credits: [
+      { side: "home", player: "k", stat: "kickoffTouchbacks", value: 1 },
+    ] });
+    expect(broadcastResult(kick).label).toBe("Touchback");
+    expect(broadcastResult(snap(1, { outcome: "punt", yards: 48, returnYards: 9 })).label).toBe("9 yd return");
+    expect(broadcastResult(snap(1, { outcome: "punt", yards: 48, credits: [] })).label).toBe("Punt");
+    expect(broadcastResult(snap(1, { outcome: "onside" })).label).toBe("Recovered");
+  });
+
   it("switches camera on the same snap and returns a saved identifier", () => {
     const save = vi.fn();
     render(<FilmRoom game={fixture("test", 1)} initialSequence={2} spoilerSafe onSaveClip={save} />);

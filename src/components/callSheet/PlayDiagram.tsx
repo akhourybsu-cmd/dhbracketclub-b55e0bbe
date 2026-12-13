@@ -27,7 +27,7 @@ function TraceRunner({ points, color, featured }: { points: FieldPoint[]; color:
         values={points.map(([, x, y]) => x + " " + y).join(";")}
         keyTimes={points.map(([t]) => t).join(";")}
         calcMode="linear"
-        dur="800ms"
+        dur="950ms"
         begin="indefinite"
         fill="freeze"
       />
@@ -92,22 +92,28 @@ export function PlayDiagram({ play, selected, onSelect, onMove, preview = 0 }: P
     (_, i) => (Math.ceil(near / 5) + i) * 5,
   );
   return (
-    <svg ref={svg} viewBox="0 0 320 214" className="cs-chalk" aria-label={play.name + " assignments"} role="group">
+    <svg ref={svg} viewBox="0 0 320 214" className="cs-chalk" aria-label={(play.name || "New call") + " assignments"} role="group">
       <defs>
         <pattern id={id + "grass"} width="6" height="6" patternUnits="userSpaceOnUse">
           <path d="M1 1h1m2 3h1" stroke="#a6b8a8" opacity=".085" strokeWidth=".7" />
         </pattern>
-        <linearGradient id={id + "field"} x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
-          <stop stopColor="#1f413b" />
-          <stop offset="1" stopColor="#132a27" />
-        </linearGradient>
+        <radialGradient id={id + "field"} cx=".46" cy=".39" r=".76">
+          <stop stopColor="#286452" />
+          <stop offset=".76" stopColor="#19493d" />
+          <stop offset="1" stopColor="#10312d" />
+        </radialGradient>
+        <pattern id={id + "stripe"} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+          <path d="M1 0v6" stroke="#f4e4b2" strokeWidth="2.2" opacity=".32" />
+        </pattern>
       </defs>
       <rect width="320" height="214" rx="9" fill={"url(#" + id + "field)"} />
       <rect width="320" height="214" rx="9" fill={"url(#" + id + "grass)"} />
+      <path d="M0 0H6V214H0ZM314 0H320V214H314Z" fill={"url(#" + id + "stripe)"} />
+      <path d="M6 0V214 M314 0V214" stroke="#e2efce" strokeWidth="1.4" opacity=".66" />
       {yardLines.map((y) => (
         <g key={y}>
           {y % 10 === 0 && (
-            <rect x="6" width="308" y={sy(y + 5)} height={scale * 5} fill="#b4d3ae" opacity=".025" />
+            <rect x="6" width="308" y={sy(y + 5)} height={scale * 5} fill="#b4d3ae" opacity=".055" />
           )}
           {y !== 0 && (
             <path
@@ -118,9 +124,10 @@ export function PlayDiagram({ play, selected, onSelect, onMove, preview = 0 }: P
             />
           )}
           {y > 0 && (
-            <text x="10" y={sy(y) - 3} fontSize="6" fill="#9fb6a7" opacity=".85" fontFamily="monospace">
-              +{y}
-            </text>
+            <g fontSize="7" fill="#e2efce" opacity=".76" fontWeight="bold" fontFamily="monospace">
+              <text x="9" y={sy(y) - 3}>+{y}</text>
+              <text x="311" textAnchor="end" y={sy(y) - 3}>+{y}</text>
+            </g>
           )}
         </g>
       ))}
@@ -142,8 +149,12 @@ export function PlayDiagram({ play, selected, onSelect, onMove, preview = 0 }: P
           .filter((v) => v.moving)
           .map(({ a, path, points, color, chosen, significant, x, y }) => (
             <g key={a.slot}>
+              {(chosen || significant) && (
+                <path d={path} stroke="#071f1e" strokeWidth="4.5" strokeLinejoin="round" opacity=".5" fill="none" />
+              )}
               <path
                 d={path}
+                pathLength="1"
                 className="cs-route-line"
                 stroke={color}
                 fill="none"
@@ -153,7 +164,7 @@ export function PlayDiagram({ play, selected, onSelect, onMove, preview = 0 }: P
                 opacity={chosen || significant ? 1 : 0.83}
               />
               {(!chosen || !onMove) && (
-                <circle cx={x} cy={y} r="1.8" stroke={color} fill="#1d3730" strokeWidth="1" />
+                <circle cx={x} cy={y} r="2.2" stroke={color} fill="#1d3730" strokeWidth="1.2" />
               )}
               {preview > 0 && (chosen || significant) && points.slice(1).map(([t, px, py]) => (
                 <rect
@@ -228,6 +239,8 @@ export function PlayDiagram({ play, selected, onSelect, onMove, preview = 0 }: P
       })}
       {handle && active && onMove && (
         <g key={active.slot} transform={`translate(${handle.x} ${handle.y})`}>
+          <circle r="8" fill="#123127" opacity=".8" />
+          <path d="M-4 0h8M0 -4v8" stroke="#ffdf92" strokeWidth="1.6" strokeLinecap="round" />
           <circle
             r="7"
             className="cs-route-grip"
@@ -237,9 +250,17 @@ export function PlayDiagram({ play, selected, onSelect, onMove, preview = 0 }: P
             stroke="#ffdf92"
             strokeDasharray="2 2"
           />
+          {drag && (
+            <g transform={`translate(${Math.min(320 - handle.x - 90, Math.max(6 - handle.x, -42))} ${handle.y < 56 ? 26 : -34})`} pointerEvents="none">
+              <rect width="84" height="17" rx="4" fill="#0c211e" stroke="#ffe0a2" />
+              <text x="42" y="11.5" textAnchor="middle" fill="#ffe0a2" fontSize="8" fontFamily="monospace">
+                {drag.depth} yd · {drag.breakX === 0 ? "straight" : Math.abs(drag.breakX) + (drag.breakX < 0 ? " left" : " right")}
+              </text>
+            </g>
+          )}
           <circle
             aria-hidden="true"
-            r="12"
+            r="15"
             fill="transparent"
             style={{ touchAction: "none", cursor: drag ? "grabbing" : "grab" }}
             onPointerDown={(e) => {

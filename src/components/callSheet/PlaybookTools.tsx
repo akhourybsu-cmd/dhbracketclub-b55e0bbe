@@ -2,10 +2,7 @@ import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
-  Check,
   Dice5,
-  PencilLine,
   Play as TraceIcon,
   Search,
 } from "lucide-react";
@@ -27,6 +24,8 @@ import {
   type Playbook,
   type Route,
 } from "../../../supabase/functions/_shared/call-sheet/book";
+import { Chalkboard } from "./Chalkboard";
+import { FolioArt } from "./FolioArt";
 import { CallMark } from "./PlayIndex";
 import { PlayDiagram } from "./PlayDiagram";
 
@@ -47,6 +46,7 @@ function NewCall({
 }: AuthoringProps & { firstKind: Kind; generated?: boolean }) {
   const [draft, setDraft] = useState<Play | null>(null);
   const [slot, setSlot] = useState("");
+  const [trace, setTrace] = useState<{ call: Play; run: number } | null>(null);
   const title = generated ? "Generate play" : "Create play";
   const selected =
     draft?.assignments.find((a) => a.slot === slot) ??
@@ -63,7 +63,9 @@ function NewCall({
   }
   function editAssignment(change: Partial<Assignment>) {
     if (!draft || !selected) return;
-    const assignments = draft.assignments.map((a) => (a.slot === selected.slot ? { ...a, ...change } : a));
+    const assignments = draft.assignments.map((a) =>
+      a.slot === selected.slot ? { ...a, ...change, ...(draft.unit === "defense" && { customDuty: true as const }) } : a,
+    );
     setDraft({
       ...draft,
       assignments,
@@ -82,17 +84,13 @@ function NewCall({
     <Dialog open={draft !== null} onOpenChange={(next) => (next ? start(firstKind) : setDraft(null))}>
       <DialogTrigger asChild>
         <button type="button" className={generated ? undefined : "cs-primary"} disabled={disabled}>
-          {generated ? <Dice5 size={16} /> : <PencilLine size={16} />} {title}
+          <FolioArt tool={generated ? "dice" : "pencil"} />{title}
         </button>
       </DialogTrigger>
       {draft && selected && (
         <DialogContent className="cs-desk cs-library-dialog cs-create-call">
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>
-            {generated
-              ? "Try a call. Add it when it fits your playbook."
-              : "Start with a formation and draw your call."}
-          </DialogDescription>
+          <DialogDescription>Pick a player. Drag the gold ring to set their path.</DialogDescription>
           <form onSubmit={accept}>
             <div className="cs-index-filters" role="group" aria-label="Type of call">
               {callTypes.map((item) => (
@@ -106,11 +104,14 @@ function NewCall({
                 </button>
               ))}
             </div>
-            <PlayDiagram
+            <Chalkboard
               play={draft}
-              selected={selected.slot}
-              onSelect={setSlot}
-              onMove={(depth, breakX) => editAssignment({ depth, breakX })}
+              selected={selected}
+              pick={setSlot}
+              move={(depth, breakX) => editAssignment({ depth, breakX })}
+              change={setDraft}
+              trace={() => setTrace({ call: draft, run: (trace?.run ?? 0) + 1 })}
+              preview={trace?.call === draft ? trace.run : 0}
             />
             <div className="cs-pair">
               <label className="cs-field">
@@ -130,6 +131,7 @@ function NewCall({
                   value={draft.name}
                   onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                   maxLength={48}
+                  placeholder="Name your play"
                   required
                   autoComplete="off"
                 />
@@ -198,7 +200,7 @@ function NewCall({
               </div>
             </details>
             {errors.length > 0 && <p role="alert">{errors[0]}</p>}
-            <div className="cs-actions">
+            <div className="cs-actions cs-call-submit">
               {generated && (
                 <button type="button" onClick={() => start(draft.kind, draft)}>
                   <Dice5 size={15} /> Generate another
@@ -256,7 +258,7 @@ function TemplateLibrary({ add, disabled }: AuthoringProps) {
     >
       <DialogTrigger asChild>
         <button type="button">
-          <BookOpen size={16} /> Template library
+          <FolioArt tool="library" />Template library
         </button>
       </DialogTrigger>
       <DialogContent
@@ -334,7 +336,7 @@ function TemplateLibrary({ add, disabled }: AuthoringProps) {
                 </button>
               ))}
             </div>
-            <div className="cs-library-results" aria-label="Reference calls" ref={list}>
+            <div className="cs-library-results" aria-label="Reference calls" ref={list} key={filter}>
               {choices.map((p) => (
                 <button
                   type="button"
@@ -355,7 +357,6 @@ function TemplateLibrary({ add, disabled }: AuthoringProps) {
                       {p.formation} · {p.family}
                     </small>
                   </span>
-                  <ArrowRight size={14} />
                 </button>
               ))}
               {!choices.length && <p role="status">No matching templates.</p>}
@@ -379,25 +380,17 @@ export function PlaybookTools({
   const full = book.plays.length >= 64;
   const firstKind = callTypes.find(({ kind }) => !book.plays.some((p) => p.kind === kind))?.kind ?? "run";
   return (
-    <section className="cs-playbook-tools" aria-label="Build your playbook">
-      <div className="cs-book-progress" aria-label="Kickoff play requirements">
-        {callTypes.map(({ kind, label }) => {
-          const count = book.plays.filter((p) => p.kind === kind).length;
-          return (
-            <span key={kind} data-ready={count > 0}>
-              <span>{label}</span>
-              <b>{count}</b>
-              {count > 0 ? <Check size={13} aria-label="Ready" /> : <small>need 1</small>}
-            </span>
-          );
-        })}
-      </div>
+    <section className="cs-playbook-tools" aria-label="Build your playbook" data-empty={!book.plays.length}>
+      {!book.plays.length && <h3>Build your first three calls</h3>}
+      {!book.plays.length && <div className="cs-book-progress" aria-label="Kickoff play requirements">
+        {callTypes.map(({ kind, label }) => <span key={kind}>1 {label}</span>)}
+      </div>}
       <div className="cs-actions">
         <NewCall add={add} disabled={locked || full} firstKind={firstKind} />
         <NewCall add={add} disabled={locked || full} firstKind={firstKind} generated />
         <TemplateLibrary add={add} disabled={locked || full} />
-        {full && <small>64-call limit reached</small>}
       </div>
+      {full && <small>64-call limit reached</small>}
     </section>
   );
 }

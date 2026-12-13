@@ -16,6 +16,28 @@ afterEach(() => {
 });
 
 describe("categorised play calling", () => {
+  it("edits a route from the field and stages that play on the call sheet only when asked", async () => {
+    const save = vi.fn(async () => {});
+    render(<CoachDesk {...inputs} onSave={save} />);
+    fireEvent.click(screen.getByRole("button", { name: "Playbook" }));
+    fireEvent.click(screen.getByRole("button", { name: "S run corner" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trace call" }));
+    expect(screen.getByRole("button", { name: "S run corner" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Open in call sheet" }));
+    expect(current()).toHaveTextContent("S · corner");
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Add to opening script" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save now" }));
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({
+      book: expect.objectContaining({ plays: expect.arrayContaining([
+        expect.objectContaining({ id: "quick-outs", assignments: expect.arrayContaining([
+          expect.objectContaining({ slot: "S", task: "corner" }),
+        ]) }),
+      ]) }),
+      plan: expect.objectContaining({ openingScript: [...inputs.plan.openingScript, "quick-outs"] }),
+    }), undefined));
+  });
+
   it("remembers each category's last call and pages only through that category", () => {
     const save = vi.fn();
     render(<CoachDesk {...inputs} onSave={save} />);

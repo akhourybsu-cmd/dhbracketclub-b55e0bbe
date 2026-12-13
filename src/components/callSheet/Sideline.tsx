@@ -95,7 +95,7 @@ export function FilmArchive({
     return (
       <p className="csf-shell-status">
         <Film aria-hidden="true" size={20} />
-        Your first reel arrives after kickoff. For a practice game, open Private exhibition in the coach desk.
+        Your first league reel arrives after kickoff.
       </p>
     );
   const weeks = [...new Set(films.map((fixture) => fixture.week))].sort((a, b) => b - a);

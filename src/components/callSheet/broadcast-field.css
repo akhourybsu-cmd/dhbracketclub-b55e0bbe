@@ -1,0 +1,33 @@
+.csf-field-possession {
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 48%;
+  padding: 4px 7px;
+  background: #0a1923f2;
+  border: 1px solid #e7daaa80;
+  border-radius: 4px;
+  color: #fff3cf;
+  font: 800 10px/1.1 ui-monospace, monospace;
+  text-transform: uppercase;
+  pointer-events: none;
+  box-shadow: 0 2px 3px #0c20265c;
+}
+.csf-field-possession span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.csf-field-possession i {
+  color: #ffc656;
+  font-style: normal;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .csf-field-possession { animation: csf-possession-in 140ms ease-out }
+  @keyframes csf-possession-in {
+    from { opacity: .65; transform: translateY(-2px) }
+  }
+}

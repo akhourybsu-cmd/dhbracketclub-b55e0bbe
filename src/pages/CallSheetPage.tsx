@@ -46,6 +46,8 @@ import { CutShelf } from "@/components/callSheet/CutShelf";
 import { PersonnelDesk } from "@/components/callSheet/PersonnelDesk";
 import { ScoutingLibrary } from "@/components/callSheet/ScoutingLibrary";
 import { Exhibition } from "@/components/callSheet/Exhibition";
+import { StadiumSoundProvider } from "@/components/callSheet/StadiumSound";
+import { useSheetSound } from "@/components/callSheet/useFilmSound";
 import "./callSheetPage.css";
 
 const desks = [
@@ -103,13 +105,9 @@ export default function CallSheetPage() {
     );
   }
   return (
-    <ClubSession
-      key={club.id + user.id}
-      club={club.id}
-      member={user.id}
-      clubName={club.name}
-      admin={isClubAdmin}
-    />
+    <StadiumSoundProvider key={club.id + user.id}>
+      <ClubSession club={club.id} member={user.id} clubName={club.name} admin={isClubAdmin} />
+    </StadiumSoundProvider>
   );
 }
 
@@ -128,6 +126,7 @@ function ClubSession({
   const seasonId = params.get("season") || null;
   const requested = params.get("view");
   const view = desks.find((d) => d.id === requested)?.id ?? "office";
+  const confirmSheet = useSheetSound();
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
@@ -155,6 +154,16 @@ function ClubSession({
   const [guideOpen, setGuideOpen] = useState(false);
   const shell = useRef<HTMLElement>(null);
   const focusOffice = useRef(false);
+  // The mobile dock is fixed. Opening another room must not carry a long
+  // roster's scroll position into the middle of the next screen.
+  const room = [view, seasonId, params.get("fixture")].join(".");
+  const lastRoom = useRef(room);
+  useLayoutEffect(() => {
+    if (room !== lastRoom.current) {
+      lastRoom.current = room;
+      window.scrollTo(0, 0);
+    }
+  }, [room]);
   const returning = !!(query.data?.myTeamId || query.data?.returningTeam);
   useLayoutEffect(() => {
     if (entry === "check" && (directEntry || returning)) setEntry("office");
@@ -193,6 +202,7 @@ function ClubSession({
         setNotice(reset ? "Worker requeued." : "The worker already holds a healthy lease.");
       } else {
         const receipt = await leagueAction(club, name, data);
+        if (name === "saveDesk" || name === "lock") confirmSheet();
         if (name === "createSeason" && typeof receipt.seasonId === "string")
           go("office", { season: receipt.seasonId, fixture: null, snap: null });
       }
@@ -227,7 +237,7 @@ function ClubSession({
     );
   }
   return (
-    <main className="csf-shell" ref={shell} tabIndex={-1} aria-label="Call Sheet Football">
+    <main className="csf-shell" data-room={view} ref={shell} tabIndex={-1} aria-label="Call Sheet Football">
       <GameMast
         clubName={clubName}
         hideScores={spoilers}
@@ -248,6 +258,7 @@ function ClubSession({
           className="csf-pregame"
           data-setup={!!state && (!state.season || state.season.status === "enrollment")}
         >
+          <span aria-hidden="true" className="cs-stadium-rain" />
           <div className="csf-hero-copy">
             <span className="csf-eyebrow">{clubName}</span>
             <h1 aria-label="Call Sheet Football"><CallSheetWordmark /></h1>
@@ -273,7 +284,7 @@ function ClubSession({
               <span className="csf-station-equipment" data-equipment={id} aria-hidden="true">
                 <Icon size={20} />
               </span>
-              <span>{title}</span>
+              <span className="csf-station-label">{title}</span>
             </button>
           ))}
         </nav>
@@ -549,6 +560,18 @@ function SessionDesk({
       onNotice(message(e));
     }
   };
+  const scrimmage = (
+    <Exhibition
+      {...{ book, plan, roster }}
+      team={homeTeam}
+      readinessIssue={homeTeam ? lockIssue : undefined}
+      onWatch={(g) => {
+        setExhibition(g);
+        if (view === "film") window.scrollTo(0, 0);
+        go("film", { fixture: null, snap: null });
+      }}
+    />
+  );
   const renderDesk = () => {
     if (view === "report") return null;
     if (view === "office")
@@ -641,15 +664,7 @@ function SessionDesk({
               </button>
             </div>
           )}
-          <Exhibition
-            {...{ book, plan, roster }}
-            team={homeTeam}
-            readinessIssue={homeTeam ? lockIssue : undefined}
-            onWatch={(g) => {
-              setExhibition(g);
-              go("film", { fixture: null, snap: null });
-            }}
-          />
+          {scrimmage}
         </>
       );
     if (exhibition && !fixtureId)
@@ -735,6 +750,7 @@ function SessionDesk({
           </div>
           <Clapperboard />
         </header>
+        {!films.length && scrimmage}
         {season && <CutShelf clips={cuts.data ?? []} onOpen={openFilm} />}
         <FilmArchive
           key={String(spoilers)}

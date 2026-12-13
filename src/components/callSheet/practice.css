@@ -1,0 +1,163 @@
+.cs-period-planner .cs-period-track button {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  padding: 5px 0;
+  border: 1px solid #0f2a29;
+  border-radius: 6px;
+  font: 700 .75rem ui-monospace, monospace;
+  box-shadow: inset 0 1px #ffffff3d, inset 0 -2px #0c241738;
+}
+.cs-period-planner .cs-period-track button[aria-pressed="true"] {
+  border-color: #ffd57f;
+  box-shadow: 0 0 0 2px #986723, inset 0 -4px #ffd57f;
+  transform: translateY(-2px);
+}
+.cs-period-planner .cs-period-track { gap: 5px; }
+.cs-period-planner .cs-period-options { gap: 5px; }
+.cs-period-planner .cs-period-options button {
+  min-height: 48px;
+  padding: 6px 7px;
+  text-align: left;
+  gap: 2px;
+  font-size: .785rem;
+  box-shadow: inset 0 -2px #14272917;
+}
+.cs-period-options button b small {
+  display: block;
+  margin-top: 2px;
+  font-size: .68rem;
+  color: inherit;
+  opacity: .87;
+  font-weight: 550;
+}
+.cs-period-options button span { font-variant-numeric: tabular-nums; }
+.cs-period-planner .cs-period-options button[aria-pressed="true"] {
+  color: #152a2e;
+  background: #ffd684;
+  border-color: #ba8332;
+}
+.cs-desk .cs-period-options button:disabled, .cs-period-track button:disabled { opacity: .78; }
+.cs-desk .cs-drill {
+  container-type: inline-size;
+  padding-top: 8px;
+  border-top: 1px dashed var(--cs-line);
+}
+.cs-drill-switch, .cs-drill-presets, .cs-drill-matchup, .cs-drill-launch {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 6px;
+}
+.cs-drill .cs-drill-switch {
+  background: #0a2126;
+  padding: 4px;
+  border-radius: 8px;
+  box-shadow: inset 0 -2px #05171c;
+}
+.cs-drill .cs-drill-switch button {
+  min-height: 42px;
+  color: #e8e8d0;
+  background: transparent;
+  border: none;
+  font-weight: 750;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  font-size: .78rem;
+}
+.cs-drill .cs-drill-switch button[aria-pressed="true"],
+.cs-drill .cs-drill-launch button.cs-primary {
+  color: #142925;
+  background: linear-gradient(#ffe19d, #efb961);
+  box-shadow: inset 0 1px #ffefce, inset 0 -3px #b77b39;
+  border-color: #c69a57;
+}
+.cs-drill .cs-drill-presets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cs-drill .cs-drill-presets button { min-height: 48px; line-height: 1.24; padding: 5px 2px; }
+.cs-drill .cs-drill-presets button small { display: block; color: inherit; font-size: .67rem; }
+.cs-drill .cs-drill-presets button[aria-pressed="true"] { color: #fff3d1; background: #1b4c43; border-color: #557968; }
+.cs-drill .cs-drill-card {
+  display: grid;
+  align-content: start;
+  align-items: start;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 7px 4px 9px;
+  border-color: #697e76;
+  background: linear-gradient(147deg, #1d4741, #102927);
+  box-shadow: inset 0 1px #ffffff1f, inset 0 -2px #0b2123;
+  color: #ffefcc;
+}
+.cs-drill .cs-drill-card + .cs-drill-card { background: linear-gradient(147deg, #244152, #112731); }
+.cs-drill-card > span {
+  display: flex;
+  align-items: center;
+  color: #ffce79;
+  gap: 2px;
+  text-transform: uppercase;
+  font: 700 .67rem/1.15 ui-monospace, monospace;
+}
+.cs-drill-card .cs-call-mark {
+  width: min(74%, 90px);
+  background: #0e262b;
+  border: 1px solid #88aa983a;
+}
+.cs-drill-card strong { font-size: .84rem; overflow-wrap: anywhere; }
+.cs-drill .cs-drill-launch { grid-template-columns: minmax(0, .95fr) minmax(0, 1.15fr); }
+.cs-drill-launch label,
+.cs-drill .cs-drill-launch button,
+.cs-drill .cs-watch-rep {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+}
+.cs-drill-launch label { font: 700 .76rem ui-monospace, monospace; color: var(--cs-muted); }
+.cs-drill .cs-drill-launch label input[type=number] { min-width: 0; padding: 4px; }
+.cs-drill .cs-practice-result { color: var(--cs-ink); overflow-wrap: anywhere; }
+.cs-drill .cs-practice-result > span:nth-child(3) { margin-top: 3px; color: var(--cs-muted); }
+.cs-drill .cs-rep-grid button {
+  display: grid;
+  min-height: 49px;
+  padding: 3px 1px;
+  background: var(--cs-tint);
+  border-bottom-color: var(--cs-line);
+  line-height: 1.12;
+}
+.cs-drill .cs-rep-grid button span {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: .64rem;
+}
+.cs-drill .cs-rep-grid button[data-converted=true] {
+  border-color: #4a7961;
+  background: #1b5646;
+  color: #ffedc9;
+}
+.cs-drill .cs-rep-grid button[aria-pressed=true] {
+  border-color: #b7803c;
+  background: #ffd687;
+  color: #152d2a;
+}
+.cs-drill .cs-watch-rep { width: 100%; margin: 6px 0; }
+@container (width < 280px) {
+  .cs-drill .cs-rep-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cs-period-track button { animation: cs-period-in 145ms ease-out; }
+  .cs-drill-card .cs-thumb-route { animation: cs-route-chalk 310ms ease-out both; stroke-dasharray: 1; }
+  .cs-drill .cs-rep-grid button {
+    animation: cs-period-in 170ms ease-out backwards;
+    animation-delay: calc(var(--rep-order) * 22ms);
+  }
+  @keyframes cs-period-in {
+    from { transform: translateY(3px); opacity: .4; }
+    to { transform: none; opacity: 1; }
+  }
+}

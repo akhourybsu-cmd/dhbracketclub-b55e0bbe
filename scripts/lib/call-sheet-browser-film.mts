@@ -177,6 +177,29 @@ export async function checkBroadcast(
     await expect(calls(page)).toContainText(new RegExp(readable(unit === "offense" ? snap.defenseConcept : snap.offenseConcept), "i"));
     await expect(breakdown(page)).toBeHidden();
   }
+  // The same player expands in place, preserving even a manually scrubbed frame.
+  const normal = page.viewportSize()!;
+  const scrub = room(page).getByRole("slider", { name: "Scrub this snap" });
+  await scrub.focus();
+  await page.keyboard.press("ArrowRight");
+  const frame = await scrub.inputValue();
+  await button(page, "Full view").click();
+  await expect(page.locator(".csf-stations")).toHaveAttribute("inert", "");
+  const full = button(page, "Exit full view");
+  await expect(full).toBeInViewport();
+  await expect(button(page, "Play")).toBeInViewport();
+  if (width === 360) {
+    await page.setViewportSize({ width: normal.height, height: normal.width });
+    await expect(full).toBeInViewport();
+    await expect(button(page, "Play")).toBeInViewport();
+    await expect(room(page).locator("svg.csf-field")).toBeInViewport();
+    await page.setViewportSize(normal);
+  }
+  if (width === 1366) await page.keyboard.press("Escape");
+  else await full.tap();
+  await expect(scrub).toHaveValue(frame);
+  await expect(page.locator(".csf-stations")).not.toHaveAttribute("inert", "");
+  await visit(page, access.url, defense.seq);
   await timeSnap(page, defense, width === 360 ? 1 : width === 393 ? 2 : 4);
   await visit(page, access.url, decisive.seq);
   if (width === 360) await timeSnap(page, decisive, 4, true);

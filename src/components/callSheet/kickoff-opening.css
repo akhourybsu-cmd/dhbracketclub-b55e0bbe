@@ -188,3 +188,28 @@
   .cs-kickoff-play { width: 8rem; margin-top: .5rem; }
   .cs-kickoff-base { bottom: max(.45rem, env(safe-area-inset-bottom)); }
 }
+
+/* The painted stadium is shared by the opening and league office. */
+.cs-stadium-rain {
+  position: absolute;
+  inset: -160px -40% 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("/games/call-sheet/shower.svg") repeat 0 0 / 184px 160px;
+  mask-image: linear-gradient(100deg, transparent 25%, black 54%, #0006 69%, black);
+  opacity: .56;
+}
+.cs-kickoff-shade {
+  background: linear-gradient(90deg,#05111fc2,transparent 68%),linear-gradient(0deg,#04101edb,transparent 32%);
+}
+@media (orientation: portrait) {
+  .cs-kickoff-photo { object-position: 70% center; }
+  .cs-kickoff-shade { background: linear-gradient(0deg,#041320 2%,#061928d9 22%,#09152175 52%,transparent 80%); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cs-stadium-rain { animation: cs-stadium-shower 650ms linear infinite; }
+  @keyframes cs-stadium-shower { to { transform: translateY(160px); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-stadium-rain { display: none; }
+}

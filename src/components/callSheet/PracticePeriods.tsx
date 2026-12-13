@@ -1,14 +1,17 @@
 import { useState } from "react";
-import { ArrowRight, Check, RotateCcw } from "lucide-react";
+import { ArrowRight, Check, HeartPulse, Goal, Route, RotateCcw, Shield } from "lucide-react";
 import { defaultPlan, type WeeklyPlan } from "../../../supabase/functions/_shared/call-sheet/book";
+import "./practice.css";
+
 type Allocation = WeeklyPlan["practice"];
 const groups = [
-  ["offense", "O", "Offense"],
-  ["defense", "D", "Defense"],
-  ["special", "ST", "Special teams"],
-  ["recovery", "R", "Recovery"],
+  ["offense", "O", "Offense", "Execution", Route],
+  ["defense", "D", "Defense", "Containment", Shield],
+  ["special", "ST", "Special teams", "Kicking", Goal],
+  ["recovery", "R", "Recovery", "Less fatigue", HeartPulse],
 ] as const;
 type Group = (typeof groups)[number][0];
+
 export function PracticePeriods({
   value,
   change,
@@ -19,11 +22,23 @@ export function PracticePeriods({
   locked: boolean;
 }) {
   const [selected, setSelected] = useState<Group | null>(null);
-  const source = selected && value[selected] > 0 ? selected : null;
+  const source = !locked && selected && value[selected] > 0 ? selected : null;
   const total = groups.reduce((n, [g]) => n + value[g], 0);
   const invalid = total !== 6 || groups.some(([k]) => !Number.isInteger(value[k]) || value[k] < 0 || value[k] > 6);
+
+  function move(unit: Group) {
+    if (locked) return;
+    if (!source) {
+      setSelected(unit);
+      return;
+    }
+    if (source !== unit) change({ ...value, [source]: value[source] - 1, [unit]: value[unit] + 1 });
+    setSelected(null);
+  }
   return (
-    <div className="cs-period-planner">
+    <div className="cs-period-planner" onKeyDown={(e) => {
+      if (e.key === "Escape") setSelected(null);
+    }}>
       <div className="cs-unit-head">
         <h3>Weekly practice</h3>
         <span>{total}/6 periods</span>
@@ -42,24 +57,35 @@ export function PracticePeriods({
         </button>
       ) : (
         <>
-          <div className="cs-period-track" aria-hidden="true">
-            {groups.flatMap(([k, abbr]) =>
+          <div className="cs-period-track" role="group" aria-label="Practice periods">
+            {groups.flatMap(([k, abbr, name, , Icon]) =>
               Array.from({ length: value[k] }, (_, i) => (
-                <span key={k + i} data-unit={k}>
+                <button
+                  type="button"
+                  key={k + i}
+                  disabled={locked}
+                  data-unit={k}
+                  aria-label={source && source !== k
+                    ? "Transfer to " + name
+                    : `${name} period ${i + 1} of ${value[k]}`}
+                  aria-pressed={source === k}
+                  onClick={() => move(k)}
+                >
+                  <Icon size={16} aria-hidden />
                   {abbr}
-                </span>
+                </button>
               )),
             )}
           </div>
           {!locked && (
-            <p>
+            <p aria-live="polite">
               {source
                 ? "Give one " + groups.find(([k]) => k === source)![2].toLowerCase() + " period to…"
-                : "Choose a unit to move one of its periods."}
+                : "Tap a period, then the unit you want to train."}
             </p>
           )}
           <div role="group" aria-label="Allocate practice periods" className="cs-period-options">
-            {groups.map(([k, , name]) => (
+            {groups.map(([k, , name, skill]) => (
               <button
                 type="button"
                 key={k}
@@ -70,16 +96,10 @@ export function PracticePeriods({
                     ? "Move one " + source + " period to " + name
                     : name + " · " + value[k] + " periods"
                 }
-                onClick={() => {
-                  if (!source) {
-                    setSelected(k);
-                    return;
-                  }
-                  if (source !== k) change({ ...value, [source]: value[source] - 1, [k]: value[k] + 1 });
-                  setSelected(null);
-                }}
+                aria-description={skill}
+                onClick={() => move(k)}
               >
-                <b>{name}</b>
+                <b>{name}<small>{skill}</small></b>
                 <span>
                   {source === k ? <Check size={14} /> : source ? <ArrowRight size={14} /> : null}
                   {value[k]}

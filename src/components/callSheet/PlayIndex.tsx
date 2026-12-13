@@ -35,7 +35,7 @@ function callDetail(p: Play) {
   const carrier = p.assignments.find((a) => a.task === "carry");
   if (!carrier) return p.family;
   const lane = carrier.x + carrier.breakX;
-  return `${carrier.slot} · ${Math.abs(lane) < 2 ? "Inside" : lane < 0 ? "Left lane" : "Right lane"}`;
+  return `${carrier.slot} · ${Math.abs(lane) <= 2 ? "Inside" : lane < 0 ? "Left lane" : "Right lane"}`;
 }
 
 /** Draw the authored routes and formation on the same miniature field. */
@@ -118,7 +118,7 @@ export function PlayIndex({
               type="button"
               data-kind={kind}
               aria-label={name}
-              aria-description={`${calls.length} saved ${calls.length === 1 ? "call" : "calls"}`}
+              aria-description={calls.length ? `${calls.length} saved ${calls.length === 1 ? "call" : "calls"}` : "Need one for kickoff"}
               aria-pressed={kind === play.kind}
               disabled={!calls.length}
               onClick={() => {
@@ -127,7 +127,7 @@ export function PlayIndex({
               }}
             >
               <Icon size={16} aria-hidden="true" /> {name}
-              <span aria-hidden="true">{calls.length}</span>
+              <span aria-hidden="true">{calls.length || "Need 1"}</span>
             </button>
           );
         })}
@@ -175,6 +175,7 @@ export function PlayIndex({
               </span>
               <span key={play.id} className="cs-index-current">
                 <small>
+                  {play.favorite && <Star size={12} aria-label="Starred" fill="currentColor" />}
                   {label(play)} · {play.formation}
                 </small>
                 <strong>{play.name}</strong>
@@ -218,7 +219,7 @@ export function PlayIndex({
                 </button>
               ))}
             </div>
-            <div className="cs-library-results" aria-label="Available plays">
+            <div className="cs-library-results" aria-label="Available plays" key={filter}>
               {choices.map((p) => (
                 <button
                   type="button"

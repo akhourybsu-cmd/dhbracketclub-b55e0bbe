@@ -59,6 +59,7 @@ export function KickoffOpening({ clubName, onFinish }: { clubName: string; onFin
       }}
     >
       <CallSheetCoverPhoto />
+      <span className="cs-stadium-rain" aria-hidden="true" />
       <div className="cs-kickoff-shade" aria-hidden="true" />
       <div className="cs-kickoff-lockup">
         <div className="cs-kickoff-club">

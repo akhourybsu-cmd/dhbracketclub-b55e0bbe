@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Play, RefreshCw } from "lucide-react";
+import { Dices, Play, RefreshCw } from "lucide-react";
 import { filmTeam, type Team } from "@/lib/callSheet/api";
 import {
   defaultPlan,
@@ -10,6 +10,12 @@ import {
   type WeeklyPlan,
 } from "../../../supabase/functions/_shared/call-sheet/book";
 import { projectLocalFilm, type LocalFilm } from "./localFilm";
+
+const defenses = [
+  { name: "Balanced", pressure: 28, deep: 2 },
+  { name: "Pressure", pressure: 65, deep: 1 },
+  { name: "Coverage first", pressure: 12, deep: 3 },
+] as const;
 
 export function Exhibition({
   book,
@@ -27,11 +33,11 @@ export function Exhibition({
   onWatch: (film: LocalFilm) => void;
 }) {
   const [seed, setSeed] = useState("sunday-install"),
-    [look, setLook] = useState("balanced"),
+    [look, setLook] = useState<(typeof defenses)[number]>(defenses[0]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   async function play() {
-    if (busy || readinessIssue) return;
+    if (busy || readinessIssue || !seed.trim()) return;
     setBusy(true);
     setError("");
     try {
@@ -49,7 +55,7 @@ export function Exhibition({
         theirRoster = generateRoster(away.id);
       const opponent = {
         ...defaultPlan(),
-        pressureRate: look === "pressure" ? 65 : look === "umbrella" ? 12 : 28,
+        pressureRate: look.pressure,
       };
       const id = "practice-" + seed;
       const { events } = simulateGame({
@@ -90,21 +96,42 @@ export function Exhibition({
               ? "Try your saved calls against the scout team."
               : "Try an exhibition with two scout teams.")}
         </p>
-        <label>
-          Reference defense
-          <select value={look} onChange={(e) => setLook(e.target.value)}>
-            <option value="balanced">Balanced</option>
-            <option value="pressure">Pressure</option>
-            <option value="umbrella">Coverage first</option>
-          </select>
-        </label>
-        <label>
-          Replay seed
-          <input maxLength={48} value={seed} onChange={(e) => setSeed(e.target.value)} />
-        </label>
-        <button disabled={busy || !!readinessIssue || !seed.trim()} onClick={() => void play()}>
-          {busy ? <RefreshCw size={15} /> : <Play size={15} />} Run exhibition
-        </button>
+        <div className="csf-scout-looks" role="group" aria-label="Reference defense">
+          {defenses.map((d) => (
+            <button type="button" key={d.name} aria-pressed={look === d} disabled={busy} onClick={() => setLook(d)}>
+              <svg viewBox="0 0 108 44" aria-hidden="true">
+                <path d="M0 34h108" stroke="#93a99c" strokeDasharray="4 4" />
+                {Array.from({ length: d.deep }, (_, i) => (
+                  <path key={i} d={`M${(i + .5) * (108 / d.deep)} 8v9`}
+                    stroke="#92cfcc" strokeWidth={46 / d.deep} strokeLinecap="round" opacity=".24" />
+                ))}
+                {[11, 28, 45, 63, 80, 97].map((x, i) => {
+                  const blitz = i >= d.deep - 1 && i <= 6 - d.deep;
+                  const y = blitz ? 23 : 12;
+                  return (
+                    <g key={x}>
+                      <circle cx={x} cy={y} r="3.6" fill={blitz ? "#ffd68e" : "#ade7de"} />
+                      {blitz && <path d={`M${x} 27v13m-3-4 3 4 3-4`} stroke="#ffd68e" strokeWidth="1.5" fill="none" />}
+                    </g>
+                  );
+                })}
+              </svg>
+              <b>{d.name}</b>
+              <small>{d.pressure}% pressure setting</small>
+            </button>
+          ))}
+        </div>
+        <div className="csf-exhibition-seed">
+          <label>
+            Replay seed
+            <input maxLength={48} disabled={busy} value={seed} onChange={(e) => setSeed(e.target.value)} />
+          </label>
+          <button aria-label="New replay seed" title="New replay seed" disabled={busy}
+            onClick={() => setSeed(crypto.randomUUID().slice(0, 8))}><Dices size={19} /></button>
+          <button disabled={busy || !!readinessIssue || !seed.trim()} onClick={() => void play()}>
+            {busy ? <RefreshCw size={15} className="motion-safe:animate-spin" /> : <Play size={15} />} Run exhibition
+          </button>
+        </div>
         {error && <p role="alert">{error}</p>}
       </div>
     </details>

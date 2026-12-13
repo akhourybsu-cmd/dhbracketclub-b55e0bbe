@@ -1,8 +1,8 @@
-import { assignmentPath, effectiveCoverage, starterBook } from "../../../supabase/functions/_shared/call-sheet/book";
-import type { CallDesign } from "./filmData";
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { effectiveCoverage, starterBook } from "../../../supabase/functions/_shared/call-sheet/book";
+import { Field, type TraceMode } from "./BroadcastField";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import { ballControl, broadcastCall, elapsedAt, nextPlaybackCue, playbackClock, playbackPhase, positionAt, recordedFrame, snapTiming } from "./playback";
+import { broadcastCall, elapsedAt, nextPlaybackCue, playbackClock, playbackPhase, positionAt, recordedFrame, snapTiming } from "./playback";
 import type { SnapTiming } from "./playback";
 import {
   ArrowLeft,
@@ -13,8 +13,8 @@ import {
   Pause,
   Play,
   Repeat2,
-  Volume2,
-  VolumeX,
+  Maximize2,
+  Minimize2,
 } from "lucide-react";
 import {
   clockLabel,
@@ -24,14 +24,15 @@ import {
   highlights,
   periodName,
   readable,
-  stadiumX,
-  trackAt,
 } from "./filmData";
-import type { FilmGame, FilmOverlay, FilmTeam, PublicSnap } from "./filmData";
+import type { FilmGame, FilmOverlay, PublicSnap } from "./filmData";
 import { LineScore, Scorebook } from "./Reports";
 import { FranchiseMark } from "./FranchiseMark";
 import { FilmCalls, SnapBreakdown } from "./FilmCalls";
-import { jerseyInk } from "@/lib/callSheet/crest";
+import { StadiumSoundControls, StadiumSoundButton } from "./StadiumSound";
+import { useFilmSound } from "./useFilmSound";
+import { useWatchMode } from "./useWatchMode";
+import { broadcastResult } from "./broadcastResult";
 import "./film.css";
 
 export interface FilmRoomProps {
@@ -46,364 +47,6 @@ export interface FilmRoomProps {
   ownerTeamId?: string;
   overlay?: FilmOverlay[];
   savedClips?: number[];
-}
-type TraceMode = "off" | "paths" | "rush" | "duel" | "design";
-// The turf, team marks and yard lines are painted once for the whole recording.
-const FieldSurface = memo(function FieldSurface({ game, stripe }: { game: FilmGame; stripe: string }) {
-  return (
-    <g aria-hidden="true">
-      <defs>
-        <pattern id={stripe} width="10" height="53.3" patternUnits="userSpaceOnUse">
-          <rect width="10" height="53.3" fill="#215943" />
-          <rect width="5" height="53.3" fill="#265f49" />
-          <path d="M0 0V53.3" fill="none" stroke="#e2efd5" strokeWidth=".20" />
-          <path d="M5 0V53.3" fill="none" stroke="#bed5b5" strokeWidth=".12" />
-          {[1, 2, 3, 4, 6, 7, 8, 9].map((x) => (
-            <path key={x} d={`M${x} 0v.7m0 22.9v.6m0 4.9v.6m0 23v.6`} stroke="#cedcc6" strokeWidth=".17" />
-          ))}
-        </pattern>
-        <pattern
-          id={stripe + "-end"}
-          width="3"
-          height="3"
-          patternUnits="userSpaceOnUse"
-          patternTransform="rotate(-35)"
-        >
-          <path d="M0 0v3" stroke="#fff4d9" opacity=".12" strokeWidth=".65" />
-        </pattern>
-      </defs>
-      <rect x="-15" y="-5" width="130" height="64" fill="#17332d" />
-      <rect width="100" height="53.3" fill={`url(#${stripe})`} />
-      {(["home", "away"] as const).map((side, i) => (
-        <g key={side}>
-          <rect x={i ? 100 : -10} width="10" height="53.3" fill={game[side].color} />
-          <rect x={i ? 100 : -10} width="10" height="53.3" fill="#09141a" opacity=".45" />
-          <rect x={i ? 100 : -10} width="10" height="53.3" fill={`url(#${stripe}-end)`} />
-          <text
-            transform={`translate(${i ? 104 : -4} 26.65) rotate(${i ? 90 : -90})`}
-            textAnchor="middle"
-            fill="#f7f2dd"
-            fontSize="4"
-            fontWeight="900"
-            letterSpacing="1"
-          >
-            {game[side].abbreviation}
-          </text>
-        </g>
-      ))}
-      <rect x="-10" width="120" height="53.3" fill="none" stroke="#e5ecce" strokeWidth=".55" />
-      {[0, 100].map((x) => (
-        <g key={x}>
-          <path d={`M${x} 0v53.3`} stroke="#f5efc9" strokeWidth=".42" />
-          {[0, 53.3].map((y) => (
-            <rect key={y} x={x - 0.24} y={y - 0.34} width=".48" height=".68" fill="#ff9958" />
-          ))}
-        </g>
-      ))}
-      {[10, 20, 30, 40, 50, 60, 70, 80, 90].map((x) => (
-        <g
-          key={x}
-          fill="#cfdfc5"
-          fontFamily="monospace"
-          fontStyle="italic"
-          fontWeight="bold"
-          textAnchor="middle"
-          fontSize="2.25"
-        >
-          <text x={x} y="6">
-            {Math.min(x, 100 - x)}
-          </text>
-          <text transform={`translate(${x} 47) rotate(180)`}>{Math.min(x, 100 - x)}</text>
-        </g>
-      ))}
-      <g transform="translate(50 26.65)" opacity=".37" stroke="#dddcc0" fill="none" strokeWidth=".52">
-        {game.home.fieldMark === "stripes" ? (
-          <path d="m-6 -2 4 4m0-4 4 4m0-4 4 4" />
-        ) : game.home.fieldMark === "chevrons" ? (
-          <path d="m-5 -2 2 2-2 2m4-4 2 2-2 2m4-4 2 2-2 2" />
-        ) : (
-          <text
-            textAnchor="middle"
-            y="1.1"
-            stroke="none"
-            fill="#d9ddbf"
-            fontSize="3.4"
-            fontWeight="900"
-            fontStyle="italic"
-          >
-            {game.home.abbreviation}
-          </text>
-        )}
-      </g>
-      {[0, 1].map((i) => (
-        <g key={i} transform={`translate(0 ${i ? 54.5 : -1.3})`}>
-          <path d="M-9 0H109" stroke="#6d7867" strokeWidth=".16" />
-          {[16, 27, 38, 49, 60, 71, 82].map((x) => (
-            <g key={x}>
-              <rect x={x} y="-.45" width="6" height=".9" fill={i ? game.home.color : game.away.color} />
-              <path d={`M${x} -.5h6`} stroke="#d4c9a9" strokeWidth=".18" />
-            </g>
-          ))}
-        </g>
-      ))}
-    </g>
-  );
-});
-// The enclosing position changes every frame. The player's kit stays on the SVG.
-const Jersey = memo(function Jersey({
-  team,
-  home,
-  number,
-}: {
-  team: FilmTeam;
-  home: boolean;
-  number: number;
-}) {
-  const jersey = home ? team.color : (team.awayColor ?? team.color);
-  const ink = jerseyInk(jersey);
-  return (
-    <>
-      <ellipse cx=".13" cy=".69" rx="1.13" ry=".67" fill="#08170f" opacity=".46" />
-      {home ? (
-        <circle r="1.12" fill={jersey} stroke="#f4e6b6" strokeWidth=".27" />
-      ) : (
-        <rect
-          x="-1.09"
-          y="-1.09"
-          width="2.18"
-          height="2.18"
-          rx=".38"
-          fill={jersey}
-          stroke="#cedcff"
-          strokeWidth=".26"
-        />
-      )}
-      <path
-        d={home ? "M-.88 -.32q.11-.56.65-.67" : "M-.82 -.17v-.43q0-.24.29-.24h.35"}
-        fill="none"
-        stroke="#fff"
-        opacity=".5"
-        strokeWidth=".12"
-      />
-      {team.helmetStripe && team.helmetStripe !== "none" && (
-        <path
-          d={team.helmetStripe === "double" ? "M-.48 -.88h.36m.21 0h.36" : "M-.34 -.89h.68"}
-          stroke={ink}
-          strokeWidth=".16"
-        />
-      )}
-      <text
-        textAnchor="middle"
-        y=".44"
-        fill={ink}
-        stroke={team.numberStyle === "outline" ? "#486259" : jersey}
-        strokeWidth=".17"
-        paintOrder="stroke"
-        fontFamily={team.numberStyle === "slab" ? "Georgia, serif" : "monospace"}
-        fontSize="1.35"
-        fontWeight="900"
-      >
-        {number}
-      </text>
-    </>
-  );
-});
-
-function Field({
-  game,
-  snap,
-  fraction,
-  wide,
-  traces,
-  design,
-}: {
-  game: FilmGame;
-  snap: PublicSnap;
-  fraction: number;
-  wide: boolean;
-  traces: TraceMode;
-  design?: CallDesign;
-}) {
-  const stripe = useId().replace(/:/g, ""),
-    los = stadiumX(snap.before, snap.before.yard);
-  const ball = trackAt(snap.ball.path, fraction);
-  const control = ballControl(snap, fraction);
-  const tail =
-    control?.kind === "flight" ? trackAt(snap.ball.path, Math.max(control.t, fraction - 0.055)) : null;
-  const heading =
-    ball && tail && (tail[0] !== ball[0] || tail[1] !== ball[1])
-      ? (Math.atan2(ball[1] - tail[1], ball[0] - tail[0]) * 180) / Math.PI
-      : -25;
-  const field = useRef<SVGSVGElement>(null),
-    [aspect, setAspect] = useState(1.16);
-  useEffect(() => {
-    if (!field.current || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
-      if (width > 0 && height > 0) setAspect(width / height);
-    });
-    observer.observe(field.current);
-    return () => observer.disconnect();
-  }, []);
-  const span = Math.max(60, Math.min(84, aspect * 56));
-  const frameHeight = Math.min(59.3, span / aspect);
-  const centerY = Math.max(
-    frameHeight / 2 - 3,
-    Math.min(56.3 - frameHeight / 2, (ball?.[1] ?? 26.65) * 0.72 + 26.65 * 0.28),
-  );
-  const center = Math.max(span / 2 - 11, Math.min(111 - span / 2, (ball?.[0] ?? los) * 0.7 + los * 0.3));
-  const vb = wide
-    ? "-11 -3 122 59.3"
-    : `${center - span / 2} ${centerY - frameHeight / 2} ${span} ${frameHeight}`;
-  return (
-    <svg
-      ref={field}
-      viewBox={vb}
-      className={`csf-field ${wide ? "is-wide" : "is-tight"}`}
-      aria-label={`${wide ? "All-22" : "Sideline"} field. ${downLabel(snap.before)}, ${fieldPosition(snap.before)}.`}
-      role="img"
-    >
-      <FieldSurface game={game} stripe={stripe} />
-      {snap.before.phase === "snap" && (
-        <g>
-          <path d={`M${los} 0v53.3`} stroke="#c1d9ff" strokeWidth=".37" />
-          <path
-            d={`M${stadiumX(snap.before, snap.before.lineToGain)} 0v53.3`}
-            stroke="#ffca5e"
-            strokeWidth=".42"
-            strokeDasharray="1.2 .45"
-          />
-        </g>
-      )}
-      {traces === "design" &&
-        design &&
-        design.assignments
-          .filter((a) => a.depth || a.breakX)
-          .map((a) => {
-            const centerY = snap.ball.path[0]?.[2] ?? 26.65;
-            const pts = assignmentPath(a)
-              .map(([, lateral, forward], i) => {
-                const x = Math.max(0, Math.min(100, los + snap.before.direction * forward));
-                const y = Math.max(0.45, Math.min(52.85, centerY + snap.before.direction * lateral));
-                return (i ? "L" : "M") + x + " " + y;
-              })
-              .join(" ");
-            return (
-              <path
-                key={a.slot}
-                d={pts}
-                fill="none"
-                stroke="#f8d16f"
-                strokeWidth=".38"
-                strokeDasharray=".9 .45"
-              >
-                <title>
-                  {a.slot} · {a.task} · called path
-                </title>
-              </path>
-            );
-          })}
-      {traces !== "off" && ball && (
-        <polyline
-          points={snap.ball.path
-            .filter((p) => p[0] < fraction)
-            .map((p) => p[1] + "," + p[2])
-            .concat(ball.join(","))
-            .join(" ")}
-          fill="none"
-          stroke="#fff3cb"
-          strokeWidth=".21"
-          strokeDasharray=".3 .38"
-        />
-      )}
-      {snap.actors.map((a) => {
-        const pos = trackAt(a.path, fraction);
-        if (!pos) return null;
-        const featured =
-          traces === "duel" &&
-          [
-            snap.participants.rusher ?? snap.participants.tackler,
-            snap.participants.runner ?? snap.participants.qb,
-          ].includes(a.id);
-        const draw =
-          featured ||
-          (traces === "design" &&
-            !!design &&
-            a.side ===
-              (design.unit === "offense"
-                ? snap.before.offense
-                : snap.before.offense === "home"
-                  ? "away"
-                  : "home")) ||
-          traces === "paths" ||
-          (traces === "rush" && /rush|blitz|pressure/i.test(a.role));
-        const home = a.side === "home",
-          team = game[a.side];
-        return (
-          <g key={a.id}>
-            <title>
-              {game[a.side].players?.[a.id] ?? a.position} · #{a.number} · {a.role}
-            </title>
-            {(featured || control?.holder === a.id) && (
-              <circle cx={pos[0]} cy={pos[1]} r="1.65" fill="none" stroke="#ffcc73" strokeWidth=".22" />
-            )}
-            {draw && (
-              <polyline
-                points={a.path
-                  .filter((p) => p[0] < fraction)
-                  .map((p) => `${p[1]},${p[2]}`)
-                  .concat(pos.join(","))
-                  .join(" ")}
-                fill="none"
-                stroke={home ? "#fff2c1" : "#a3daff"}
-                strokeWidth=".28"
-                opacity=".82"
-                strokeDasharray={home ? undefined : ".65 .4"}
-              />
-            )}
-            <g transform={`translate(${pos[0]} ${pos[1]})`}>
-              <Jersey team={team} home={home} number={a.number} />
-            </g>
-          </g>
-        );
-      })}
-      {ball && (
-        <>
-          {tail && (
-            <line
-              x1={tail[0]}
-              y1={tail[1]}
-              x2={ball[0]}
-              y2={ball[1]}
-              stroke="#ffe2a1"
-              strokeWidth=".46"
-              strokeLinecap="round"
-              opacity=".7"
-            />
-          )}
-          <g transform={`translate(${ball[0]} ${ball[1]})`} aria-hidden="true">
-            <ellipse
-              cx=".15"
-              cy={tail ? 1.1 : 0.55}
-              rx={tail ? 0.7 : 0.83}
-              ry=".27"
-              fill="#0a170f"
-              opacity=".64"
-            />
-            <g transform={`rotate(${heading})`}>
-              <path
-                d="M-1 0Q-.33-.85.56-.44L1.03 0Q.32.78-.57.41Z"
-                fill="#9d4925"
-                stroke="#ffedc3"
-                strokeWidth=".19"
-              />
-              <path d="M-.35-.05h.64m-.41-.17v.29m.21-.29v.29" stroke="#fff3d8" strokeWidth=".13" />
-            </g>
-          </g>
-        </>
-      )}
-    </svg>
-  );
 }
 const ScoreStrip = memo(function ScoreStrip({
   game,
@@ -424,15 +67,17 @@ const ScoreStrip = memo(function ScoreStrip({
         {(["away", "home"] as const).map((side) => (
           <div
             key={side}
-            style={{ borderLeftColor: game[side].color }}
-            aria-label={`${game[side].name}, ${board.score[side]} points${side === board.offense ? ", in possession" : ""}`}
+            style={{ "--csf-kit": game[side].color } as CSSProperties}
+            data-ball={side === board.offense && board.phase !== "final"}
+            data-score={ended && snap.scoringSide === side && snap.points > 0}
+            aria-label={`${game[side].name}, ${board.score[side]} points${side === board.offense && board.phase !== "final" ? ", in possession" : ""}`}
           >
-            <span aria-hidden="true">{side === board.offense ? "◆" : " "}</span>
+            <span aria-hidden="true">{side === board.offense && board.phase !== "final" ? "◆" : " "}</span>
             <abbr title={game[side].name}>
               <FranchiseMark team={{ ...game[side], abbr: game[side].abbreviation }} size={16} />
               {game[side].abbreviation}
             </abbr>
-            <b>{board.score[side]}</b>
+            <b key={board.score[side]}>{board.score[side]}</b>
             <span className="csf-to" aria-label={`${board.timeouts[side]} timeouts`}>
               {[1, 2, 3].map((n) => (
                 <i className={n <= board.timeouts[side] ? "lit" : ""} key={n} />
@@ -460,8 +105,10 @@ function useSnapPlayback(
   timing: SnapTiming,
   reduced: boolean,
   advance: () => void,
-) {
-  const [frame, setFrame] = useState({ key, fraction: 0, phase: playbackPhase(0) });
+): { fraction: number; phase: ReturnType<typeof playbackPhase>; scrub: (frame: number) => void } {
+  const [frame, setFrame] = useState<{ key: string; fraction: number; phase: ReturnType<typeof playbackPhase> }>(
+    { key, fraction: 0, phase: "intro" },
+  );
   const lastShown = useRef(frame);
   const time = useRef(0), seekRevision = useRef(0), onAdvance = useRef(advance);
   const startRecapHold = useRef<(() => void) | null>(null);
@@ -570,7 +217,7 @@ function useSnapPlayback(
       seekRevision.current++;
       const position = playbackClock(next);
       time.current = position;
-      const selected = { key, fraction: recordedFrame(position, false), phase: playbackPhase(position) };
+      const selected: typeof frame = { key, fraction: recordedFrame(position, false), phase: playbackPhase(position) };
       lastShown.current = selected;
       setFrame(selected);
     },
@@ -624,20 +271,8 @@ function FilmSession({
     [family, setFamily] = useState(""),
     [zone, setZone] = useState(""),
     [down, setDown] = useState("");
-  const [sound, setSound] = useState(false),
-    [level, setLevel] = useState(() => {
-      try {
-        const stored = localStorage.getItem("csf:film:audioLevel");
-        const n = Number(stored);
-        return stored !== null && Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0.2;
-      } catch {
-        return 0.2;
-      }
-    }),
-    [replay, setReplay] = useState(0),
+  const [replay, setReplay] = useState(0),
     [ended, setEnded] = useState(false);
-  const audio = useRef<AudioContext | null>(null),
-    lastTone = useRef("");
   const reduced = useReducedMotion(),
     clipList = useMemo(() => highlights(all), [all]);
   const playlist = condensed && clipList.length ? clipList : all,
@@ -717,6 +352,8 @@ function FilmSession({
     reduced,
     finishSnap,
   );
+  useFilmSound(snap, replay, playing && !ended, phase, fraction);
+  const watch = useWatchMode(view === "field" && !!snap);
   const t = ended ? 1 : fraction,
     complete = ended || phase === "recap";
   function next() {
@@ -726,41 +363,6 @@ function FilmSession({
       if (!moreExpected && !hidden && snap?.after.phase === "final") setView("scorebook");
     }
   }
-  useEffect(
-    () => () => {
-      if (audio.current) void audio.current.close().catch(() => {});
-    },
-    [],
-  );
-  useEffect(() => {
-    if (
-      !snap ||
-      !playing ||
-      !sound ||
-      !audio.current ||
-      !complete ||
-      !(snap.points > 0 || snap.turnover) ||
-      lastTone.current === snap.id
-    )
-      return;
-    lastTone.current = snap.id;
-    const ctx = audio.current,
-      note = ctx.createOscillator(),
-      gain = ctx.createGain();
-    note.frequency.value = snap.points > 0 ? 440 : 240;
-    note.frequency.exponentialRampToValueAtTime(snap.points > 0 ? 660 : 180, ctx.currentTime + 0.17);
-    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, level * 0.15), ctx.currentTime + 0.025);
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.22);
-    note.connect(gain);
-    gain.connect(ctx.destination);
-    note.start();
-    note.stop(ctx.currentTime + 0.23);
-    note.onended = () => {
-      note.disconnect();
-      gain.disconnect();
-    };
-  }, [complete, snap, sound, level, playing]);
   function start() {
     if (!snap) return;
     if (!playing && ended && !nextSnap && !moreExpected) move(snap, false);
@@ -824,9 +426,12 @@ function FilmSession({
       </section>
     );
   const liveCall = broadcastCall(snap, t);
+  const result = complete ? broadcastResult(snap) : null;
   return (
     <section
       className="csf-film"
+      ref={watch.screen}
+      data-watch={watch.active}
       data-phase={ended ? "recap" : phase}
       data-waiting={playing && awaitingDrive}
       aria-label="Game film"
@@ -888,6 +493,14 @@ function FilmSession({
       </nav>
       {view === "field" && (
         <>
+          <div className="csf-broadcast-bar">
+            {watch.active && <span>{game.away.abbreviation} at {game.home.abbreviation}</span>}
+            {watch.active && <StadiumSoundButton />}
+            <button type="button" ref={watch.control} onClick={watch.toggle} aria-pressed={watch.active}>
+              {watch.active ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
+              {watch.active ? "Exit full view" : "Full view"}
+            </button>
+          </div>
           <ScoreStrip game={game} snap={snap} ended={complete} decisionClock={trace?.decisionClock} />
           <FilmCalls game={game} snap={snap} owner={owner} trace={trace} />
           <div className="csf-film-monitor">
@@ -897,9 +510,9 @@ function FilmSession({
             </div>
             <Field game={game} snap={snap} wide={wide} fraction={t} traces={traces} design={design} />
           </div>
-          <div className="csf-scrub-line">
+          <div className="csf-scrub-line" data-ruling={result?.tone}>
             <span className="csf-phase" key={snap.id + liveCall}>
-              {liveCall}
+              {result?.label ?? liveCall}
             </span>
             <input
               aria-label="Scrub this snap"
@@ -952,6 +565,13 @@ function FilmSession({
               {wide ? "All-22" : "Sideline"}
             </button>
           </div>
+          {watch.active && !complete && (
+            <div className="csf-watch-guide" aria-label="Field key">
+              <span><i />Line of scrimmage</span>
+              <span><i />First down</span>
+              <span><i />Ball carrier</span>
+            </div>
+          )}
           {complete && <SnapBreakdown key={snap.id} game={game} snap={snap} />}
           {complete && snap.outcome === "periodEnd" && (
             <Intermission game={game} snap={snap} overlay={owner ? overlay : []} onWatch={(s) => move(s)} />
@@ -1019,41 +639,7 @@ function FilmSession({
               {traces === "design" && design && (
                 <span className="csf-film-legend">Gold dashes · your call / team colors · actual paths</span>
               )}
-              {typeof AudioContext !== "undefined" && (
-                <>
-                  <button
-                    aria-pressed={sound}
-                    onClick={() => {
-                      if (!sound) {
-                        audio.current ??= new AudioContext();
-                        void audio.current.resume().catch(() => {});
-                      }
-                      setSound((v) => !v);
-                    }}
-                  >
-                    {sound ? <Volume2 /> : <VolumeX />}Sound
-                  </button>
-                  <label>
-                    Crowd volume
-                    <input
-                      type="range"
-                      min="0"
-                      max="1"
-                      step=".05"
-                      value={level}
-                      onChange={(e) => {
-                        const value = Number(e.target.value);
-                        setLevel(value);
-                        try {
-                          localStorage.setItem("csf:film:audioLevel", String(value));
-                        } catch {
-                          /* Device storage can be disabled. */
-                        }
-                      }}
-                    />
-                  </label>
-                </>
-              )}
+              <StadiumSoundControls />
               {officialFinal && <button onClick={reveal}>Show final result</button>}
             </div>
           </details>
