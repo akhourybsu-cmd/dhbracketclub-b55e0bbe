@@ -1,0 +1,121 @@
+/* Match the role badge on the board to the same position in the pick sheet. */
+.da-lineup-role-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 25px;
+  height: 25px;
+  border-radius: 7px;
+  background: hsl(var(--primary) / .1);
+  color: hsl(var(--primary));
+  font: 800 11px/1 ui-monospace, monospace;
+}
+.da-lineup-role-mark svg { width: 16px; height: 16px; }
+.da-lineup-slot-picker legend { width: 100%; }
+.da-lineup-slot-picker legend span:last-child { float: right; color: hsl(var(--foreground)); }
+.da-lineup-slot-picker .da-lineup-slot-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
+}
+.da-lineup-slot-picker .da-lineup-slot-options:has(> button:nth-child(4):last-child) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.da-lineup-slot-picker .da-lineup-slot-option {
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.2;
+  padding: 7px;
+  border-bottom-width: 2px;
+}
+.da-lineup-slot-picker .da-lineup-slot-option:focus-visible { outline-offset: -3px; outline-color: currentColor; }
+.da-lineup-slot-option[data-selected="true"] .da-lineup-role-mark {
+  background: hsl(var(--primary-foreground));
+  border-radius: 50%;
+}
+.da-lineup-slot-option[data-filled="true"] .da-lineup-role-mark { color: inherit; background: none; }
+.da-lineup-slot-picker .da-lineup-slot-option[data-filled="true"] { opacity: 1; background: transparent; border-style: dashed; }
+.da-lineup-slot-note {
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  color: hsl(var(--muted-foreground));
+}
+.da-lineup-slot-note:not(:empty) { margin-top: 8px; }
+.da-lineup-slot-note strong { color: hsl(var(--foreground)); }
+
+.da-lineup-room-tabs > button { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.da-lineup-room-tabs svg { width: 16px; height: 16px; flex: none; }
+.da-lineup-room .da-lineup-player-switcher button[aria-pressed="true"] > span {
+  color: hsl(var(--primary-foreground));
+  background: hsl(var(--primary));
+}
+.da-lineup-player-switcher small { font-variant-numeric: tabular-nums; }
+.da-lineup-roster .da-lineup-progress { display: flex; height: 6px; gap: 3px; background: none; }
+.da-lineup-roster .da-lineup-progress > span { flex: 1; }
+.da-lineup-roster .da-lineup-progress > span[data-filled="false"] { background: hsl(var(--foreground) / .13); }
+.da-lineup-tile { position: relative; display: flex; flex-direction: column; }
+.da-lineup-tile .da-lineup-empty-slot {
+  flex: 1;
+  background-image: radial-gradient(hsl(var(--foreground) / .07) 1px, transparent 1px);
+  background-size: 12px 12px;
+  overflow-wrap: anywhere;
+}
+.da-lineup-tile .da-lineup-empty-slot:enabled { color: hsl(var(--foreground)); }
+.da-lineup-tile .da-lineup-empty-slot:enabled::after { content: ""; position: absolute; inset: 0; }
+.da-lineup-empty-slot:enabled small { color: hsl(var(--muted-foreground)); font-size: 11px; }
+.da-lineup-tile .da-lineup-edit-pick { margin-top: auto; font-size: 12px; }
+.da-lineup-tile .da-lineup-edit-pick:focus-visible { outline-offset: -4px; }
+.da-lineup-tile .da-lineup-edit-pick svg { color: hsl(var(--primary)); }
+.da-lineup-tile .da-lineup-tile-caption > span { font-size: 11px; }
+.da-lineup-pick-thumb {
+  display: block;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  font-size: 12px;
+}
+.da-lineup-edit-role { display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; }
+.da-lineup-edit-role .da-lineup-pick-thumb { width: 32px; height: 32px; }
+.da-lineup-pick-log:empty, html[data-da-short-viewport="true"] .da-lineup-edit-role { display: none; }
+.da-lineup-log-empty { display: flex; justify-content: center; align-items: center; gap: 9px; padding: 20px; color: hsl(var(--muted-foreground)); }
+.da-lineup-pick-log > li[data-mine="true"] { box-shadow: inset 3px 0 hsl(var(--primary)); }
+.da-lineup-pick-log > li > span { font-variant-numeric: tabular-nums; }
+.da-lineup-pick-log > li > div:last-child { min-width: 0; }
+.da-lineup-pick-log > li p { font-size: 12px; }
+@media (max-width: 767px) {
+  .da-lineup-room .da-lineup-room-tabs > button { flex-direction: column; gap: 3px; padding: 6px 1px; font-size: 11px; line-height: 1.15; }
+  .da-lineup-room .da-lineup-pick-log > li { padding: 9px; gap: 7px; }
+  .da-lineup-tile-role h4 { letter-spacing: 0; }
+}
+@media (max-width: 398px) {
+  .da-lineup-tile .da-lineup-tile-role { gap: 4px; padding-inline: 6px; }
+  .da-lineup-tile-role .da-lineup-role-mark { width: 20px; height: 22px; }
+  .da-lineup-tile[data-filled="true"] .da-lineup-tile-role .da-lineup-role-mark { display: none; }
+  .da-lineup-tile-role h4 { text-transform: none; }
+}
+@media (hover: hover) {
+  .da-lineup-slot-option:enabled:hover, .da-lineup-edit-pick:hover,
+  .da-lineup-player-switcher button:hover, .da-lineup-tile:has(.da-lineup-empty-slot:enabled:hover) {
+    box-shadow: inset 0 0 0 1px hsl(var(--primary) / .65);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .da-lineup-slot-option, .da-lineup-room-tabs button, .da-lineup-player-switcher button, .da-lineup-edit-pick,
+  .da-lineup-brief button > svg:last-child, .da-lineup-roster .da-lineup-progress span {
+    transition: transform 130ms ease-out, background-color 140ms, color 140ms;
+  }
+  .da-lineup-slot-option:enabled:active, .da-lineup-room-tabs button:active,
+  .da-lineup-player-switcher button:active, .da-lineup-edit-pick:active { transform: scale(.97); }
+  .da-lineup-slot-option[data-selected="true"] .da-lineup-role-mark,
+  .da-lineup-room-tabs button[aria-selected="true"] svg,
+  .da-lineup-tile[data-new-pick] .da-lineup-tile-role > svg {
+    animation: da-lineup-confirm 210ms cubic-bezier(.2,.8,.35,1.4);
+  }
+}
+@keyframes da-lineup-confirm {
+  from { transform: scale(.72) rotate(-9deg); }
+  to { transform: scale(1) rotate(0); }
+}

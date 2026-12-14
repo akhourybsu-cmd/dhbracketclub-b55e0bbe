@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import './selectionDesk.css';
 import { Check, ChevronLeft, ChevronRight, ImageIcon, Loader2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -79,13 +80,13 @@ function ImagePickerSession({ open, onOpenChange, pickName, enrichment, onImageS
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="da-appearance-panel da-lounge da-arena-dialog da-image-dialog">
         <DialogHeader className="da-image-heading pr-8 text-left">
-          <p className="text-[9px] font-extrabold uppercase tracking-[0.2em] text-primary">Pick artwork</p>
+          <p className="da-gallery-label"><ImageIcon size={14} aria-hidden="true" />Pick artwork</p>
           <DialogTitle className="da-image-title dl-display break-words text-xl" title={pickName}>{pickName}</DialogTitle>
-          <DialogDescription className="text-xs">Choose the image that represents your pick.</DialogDescription>
+          <DialogDescription className="sr-only">Preview a photo, then use the selected artwork for your pick.</DialogDescription>
         </DialogHeader>
         <div className="da-image-preview relative overflow-hidden rounded-xl border border-border/60 bg-background/50">
           {selected ? <DraftPickArtwork key={selected.url} artwork={{ image_url: selected.url, thumbnail_url: selected.thumbnail }} label={selected.label} detail contain eager onStateChange={previewChanged} /> : <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground"><ImageIcon aria-hidden="true" /><span className="text-xs">No artwork available</span></div>}
-          {selected && <span className="da-image-source absolute bottom-2 left-2 max-w-[calc(100%-1rem)] truncate rounded-lg bg-background/90 px-2 py-1 text-[10px] font-semibold text-foreground" title={artworkProviderLabel(selected.source)}>{previewState === 'unavailable' ? 'Image unavailable · Choose another' : artworkProviderLabel(selected.source)}</span>}
+          {selected && <span role="status" className="da-image-source absolute bottom-2 left-2 max-w-[calc(100%-1rem)] truncate rounded-lg bg-background/90 px-2 py-1 text-[10px] font-semibold text-foreground" title={artworkProviderLabel(selected.source)}>{previewState === 'unavailable' ? 'Image unavailable · Choose another' : previewState === 'loading' ? 'Loading preview…' : artworkProviderLabel(selected.source)}</span>}
         </div>
         {options.length > 0 ? <div className="da-image-candidates" role="group" aria-label="Artwork choices">
           {options.slice(visiblePage * PAGE_SIZE, (visiblePage + 1) * PAGE_SIZE).map((option, index) => {
@@ -108,12 +109,12 @@ function ImagePickerSession({ open, onOpenChange, pickName, enrichment, onImageS
         </div> : <p className="text-center text-xs text-muted-foreground">Artwork appears here when a source finds a match.</p>}
         <div className="da-image-page-controls flex items-center justify-between gap-2" aria-label="Artwork pages">
           <Button type="button" variant="ghost" className="h-11 w-11 p-0" aria-label="Previous artwork page" disabled={visiblePage === 0 || saving} onClick={() => setPage(Math.max(0, visiblePage - 1))}><ChevronLeft className="h-4 w-4" /></Button>
-          <span className="text-[10px] font-bold tabular-nums text-muted-foreground">{options.length} {options.length === 1 ? 'image' : 'images'} · {visiblePage + 1}/{pageCount}</span>
+          <span aria-live="polite" className="text-xs font-bold tabular-nums text-muted-foreground">{options.length} {options.length === 1 ? 'image' : 'images'} · {visiblePage + 1}/{pageCount}</span>
           <Button type="button" variant="ghost" className="h-11 w-11 p-0" aria-label="Next artwork page" disabled={visiblePage + 1 >= pageCount || saving} onClick={() => setPage(Math.min(pageCount - 1, visiblePage + 1))}><ChevronRight className="h-4 w-4" /></Button>
         </div>
         {saveError && <p className="text-xs text-destructive" role="alert">{saveError}</p>}
-        <Button type="button" className="da-image-confirm min-h-11 w-full rounded-xl font-extrabold" disabled={!canSave || !canEdit || saving} onClick={() => void confirm()}>
-          {saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />Saving artwork…</> : currentUrl && selected?.url === currentUrl && options.length <= 1 ? 'Current artwork' : 'Use selected artwork'}
+        <Button type="button" aria-busy={saving} className="da-image-confirm min-h-11 w-full rounded-xl font-extrabold" disabled={!canSave || !canEdit || saving} onClick={() => void confirm()}>
+          {saving ? <><Loader2 className="mr-2 h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />Saving artwork…</> : currentUrl && selected?.url === currentUrl && options.length <= 1 ? 'Current artwork' : 'Use selected artwork'}
         </Button>
       </DialogContent>
     </Dialog>

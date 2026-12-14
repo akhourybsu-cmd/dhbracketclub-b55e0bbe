@@ -1,4 +1,6 @@
-import { Sparkles, Info } from 'lucide-react';
+import { Scale, X } from 'lucide-react';
+import { Close } from '@radix-ui/react-popover';
+import './selectionDesk.css';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 interface Props {
@@ -26,40 +28,19 @@ export function JudgingScopeButton({ aiContext, aiContextOverride }: Props) {
           type="button"
           aria-label="View judging scope"
           title="Judging scope"
-          className="p-2 rounded-lg text-muted-foreground/60 hover:text-primary active:text-primary transition-colors"
+          className="da-scope-button"
         >
-          <Info className="w-4 h-4" />
+          <Scale size={18} aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={6} className="w-[280px] p-3">
-        <div className="flex items-start gap-2">
-          <div
-            className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
-            style={{
-              background: hasOverride
-                ? 'hsl(var(--da-gold-bright) / 0.15)'
-                : 'hsl(var(--primary) / 0.12)',
-            }}
-          >
-            <Sparkles
-              className="w-3.5 h-3.5"
-              style={{ color: hasOverride ? 'hsl(var(--da-gold-bright))' : 'hsl(var(--primary))' }}
-            />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">
-              {hasOverride ? 'Judging Scope (Override)' : 'Judging Scope'}
-            </p>
-            <p className="text-[12px] leading-snug mt-1 whitespace-pre-wrap break-words">
-              {effective}
-            </p>
-            {hasOverride && (
-              <p className="text-[10px] text-muted-foreground/60 mt-1.5 italic">
-                Set by the commissioner.
-              </p>
-            )}
-          </div>
-        </div>
+      <PopoverContent align="end" sideOffset={6} collisionPadding={12} className="da-appearance-panel da-scope-panel" aria-label="Judging scope">
+        <header>
+          <Scale size={18} aria-hidden="true" />
+          <strong>Judging scope</strong>
+          <Close type="button" aria-label="Close judging scope"><X size={18} aria-hidden="true" /></Close>
+        </header>
+        {hasOverride && <small>Set by the commissioner</small>}
+        <p>{effective}</p>
       </PopoverContent>
     </Popover>
   );

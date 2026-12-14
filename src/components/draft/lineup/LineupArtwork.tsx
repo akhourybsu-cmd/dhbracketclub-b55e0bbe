@@ -1,4 +1,30 @@
 import { useId } from 'react';
+import {
+  BrickWall, CakeSlice, Car, Coffee, Cpu, Drum, EggFried, Footprints, Guitar, Handshake,
+  Fingerprint, Laugh, Lightbulb, Mic, Music, PersonStanding, Route, Salad, Shield, Sparkles,
+  Star, Target, VenetianMask, Zap, type LucideIcon,
+} from 'lucide-react';
+
+// Match the displayed label so a renamed template slot never carries its old icon.
+const roleMarks = new Map<string, LucideIcon>([
+  ['Drink', Coffee], ['Entrée', EggFried], ['Side', Salad], ['Dessert', CakeSlice],
+  ['Quarterback', Target], ['Running back', Footprints], ['Tight end', Shield],
+  ['Receiver 1', Route], ['Receiver 2', Route], ['Receiver 3', Route],
+  ['Left tackle', BrickWall], ['Right tackle', BrickWall], ['Center', PersonStanding],
+  ['Left guard', Shield], ['Right guard', Shield],
+  ['Lead vocals', Mic], ['Guitar', Guitar], ['Bass', Music], ['Drums', Drum],
+  ['Mastermind', Lightbulb], ['Infiltrator', Fingerprint], ['Technician', Cpu],
+  ['Muscle', Zap], ['Getaway driver', Car],
+  ['Hero', Star], ['Villain', VenetianMask], ['Partner', Handshake], ['Mentor', Lightbulb],
+  ['Wildcard', Sparkles], ['Comic relief', Laugh],
+]);
+
+export function LineupRoleMark({ label, index }: { label: string; index: number }) {
+  const Icon = roleMarks.get(label);
+  return <span className="da-lineup-role-mark" aria-hidden="true">
+    {Icon ? <Icon /> : String(index + 1).padStart(2, '0')}
+  </span>;
+}
 
 /** Small original vector scenes share the slot shapes used on the live roster. */
 export function LineupArtwork({ template = 'custom', className = '' }: { template?: string; className?: string }) {

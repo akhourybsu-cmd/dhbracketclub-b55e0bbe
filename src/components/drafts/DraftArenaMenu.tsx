@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
-  Archive, ArrowUpRight, Info, BarChart3, BookOpen, Bookmark, Home,
-  Menu, MonitorPlay, Palette, Plus, Radio, ShieldCheck, Swords, Trophy, LayoutGrid,
+  Archive, ArrowUpRight, Info, BarChart3, BookOpen, Home,
+  Menu, MonitorPlay, Palette, Plus, ShieldCheck, Swords, Trophy,
 } from 'lucide-react';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Button } from '@/components/ui/button';
@@ -17,37 +17,45 @@ import { getArenaFormat } from '@/lib/draft/arenaFormat';
 import { useFeatureFlag } from '@/hooks/useFeatureFlags';
 import { DraftArenaPaletteList } from './DraftArenaAppearance';
 
-const primaryLinks = [
-  { to: '/drafts', label: 'Draft rooms', icon: Bookmark, tab: 'drafts' },
-  { to: '/drafts/lineup', label: 'Lineup Drafts', icon: LayoutGrid, pathPrefix: '/drafts/lineup' },
-  { to: '/drafts/live', label: 'LIVE arena', icon: Radio, pathPrefix: '/drafts/live' },
-  { to: '/drafts?tab=season', label: 'Season standings', icon: Trophy, tab: 'season' },
+import { DraftFormatSelector } from './DraftFormatSelector';
+import { RoomJumpMenu } from './RoomShortcuts';
+
+const recordLinks = [
+  { to: '/drafts?tab=season&view=standings', label: 'Season standings', icon: Trophy, tab: 'season' },
   { to: '/drafts?tab=stats', label: 'Career stats', icon: BarChart3, tab: 'stats' },
-  { to: '/drafts/seasons', label: 'Season archives', icon: Archive, pathPrefix: '/drafts/seasons' },
+  { to: '/drafts/seasons', label: 'Season archives', icon: Archive, tab: 'archive' },
 ] as const;
 
 /** One-handed navigation; display choices are a separate, bounded drawer view. */
 export function DraftArenaMenu() {
   const [open, setOpen] = useState(false);
+  const jumpTarget = useRef<string | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
   const params = useParams<{ draftId?: string; seasonId?: string }>();
   const search = new URLSearchParams(location.search);
   const requestedTab = search.get('tab') ?? 'drafts';
   const activeTab = ['drafts', 'season', 'stats', 'commissioner'].includes(requestedTab) ? requestedTab : 'drafts';
-  const isLiveMagazine = location.pathname.endsWith('/magazine') && search.get('live') === '1';
+  const magazine = location.pathname.endsWith('/magazine');
   const format = getArenaFormat(location.pathname, location.search);
   const isLive = format === 'live';
   const isLineup = format === 'lineup';
   const inDraftRoom = Boolean(params.draftId) && !location.pathname.startsWith('/drafts/seasons');
   useEffect(() => setOpen(false), [location.key]);
 
-  const isActive = (link: (typeof primaryLinks)[number]) => {
-    if (link.to === '/drafts/live' && isLiveMagazine) return true;
-    if ('pathPrefix' in link && link.pathPrefix) return location.pathname.startsWith(link.pathPrefix);
-    if (location.pathname !== '/drafts' || !('tab' in link)) return false;
-    return activeTab === link.tab;
-  };
+  const selectedSeason = params.seasonId ?? (location.pathname === '/drafts' ? search.get('season') || undefined : undefined);
+  const selectedRecord = location.pathname.startsWith('/drafts/seasons') ? 'archive'
+    : location.pathname === '/drafts' ? activeTab : null;
+
+  function focusRoomTab(event: Event) {
+    const id = jumpTarget.current;
+    jumpTarget.current = null;
+    const target = id && document.getElementById(id);
+    if (!target) return;
+    event.preventDefault();
+    target.focus({ preventScroll: true });
+    target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -57,11 +65,12 @@ export function DraftArenaMenu() {
           <Menu size={19} aria-hidden="true" /><span>More</span>
         </Button>
       </SheetTrigger>
-      <SheetContent side="right" className="da-mode da-lounge da-appearance-panel da-arena-drawer">
+      <SheetContent side="right" onCloseAutoFocus={focusRoomTab} className="da-mode da-lounge da-appearance-panel da-arena-drawer">
         <SheetHeader className="da-arena-drawer-header">
           <span className="da-arena-drawer-mark" aria-hidden="true"><img src={draftEmblem} width={44} height={44} alt="" /></span>
           <div>
-            <SheetTitle>Draft Arena menu</SheetTitle>
+            <span aria-hidden="true" className="da-menu-kicker">Draft Arena</span>
+            <SheetTitle aria-label="Draft Arena menu">Game menu</SheetTitle>
             <SheetDescription className="sr-only">Draft rooms, season records and display settings.</SheetDescription>
           </div>
         </SheetHeader>
@@ -71,38 +80,39 @@ export function DraftArenaMenu() {
             <TabsTrigger value="display"><Palette size={15} />Display</TabsTrigger>
           </TabsList>
           <TabsContent value="arena" className="da-arena-drawer-body" tabIndex={0}>
+            <DraftFormatSelector menu onNavigate={() => setOpen(false)} />
+            {inDraftRoom && params.draftId && <>
+              <RoomJumpMenu onJump={(id) => { jumpTarget.current = id; setOpen(false); }} />
+              {!isLineup && <nav className="da-room-media" aria-label="Draft extras">
+                {(isLive || magazine) && <Link to={`/drafts/${isLive ? 'live/' : ''}${encodeURIComponent(params.draftId)}`} onClick={() => setOpen(false)}>
+                  <Swords aria-hidden="true" />{isLive ? 'Player room' : 'Draft room'}
+                </Link>}
+                {!magazine && <Link to={`/drafts/${encodeURIComponent(params.draftId)}/magazine${isLive ? '?live=1' : ''}`} onClick={() => setOpen(false)}>
+                  <BookOpen aria-hidden="true" />Magazine
+                </Link>}
+                <Link to={`/drafts/${encodeURIComponent(params.draftId)}/kiosk`} target={isLive ? '_blank' : undefined} rel={isLive ? 'noreferrer' : undefined} onClick={() => setOpen(false)}>
+                  <MonitorPlay aria-hidden="true" />Projector{isLive && <ArrowUpRight size={12} aria-hidden="true" />}
+                </Link>
+              </nav>}
+            </>}
+            {!location.pathname.endsWith('/create') && (isLive ? <LiveHostShortcut onNavigate={() => setOpen(false)} /> : <Link to={isLineup ? '/drafts/lineup/create' : '/drafts/create'} onClick={() => setOpen(false)} className="da-arena-drawer-create da-cta">
+              <Plus size={18} aria-hidden="true" />{isLineup ? 'Create lineup' : 'Create draft'}<ArrowUpRight size={17} aria-hidden="true" />
+            </Link>)}
             <nav className="da-arena-drawer-links" aria-label="Draft Arena navigation">
-              {primaryLinks.map((item) => {
+              {recordLinks.map(item => {
                 const Icon = item.icon;
-                return (
-                  <Link key={item.to} to={item.to} onClick={() => setOpen(false)}
-                    aria-current={isActive(item) ? 'page' : undefined}
-                    className={cn('da-arena-drawer-link', isActive(item) && 'is-active')}>
-                    <Icon aria-hidden="true" />
-                    <span><b>{item.label}</b></span>
-                    <ArrowUpRight className="da-arena-link-arrow" aria-hidden="true" />
-                  </Link>
-                );
+                const active = selectedRecord === item.tab;
+                const to = item.tab === 'season' && selectedSeason ? item.to + '&season=' + encodeURIComponent(selectedSeason) : item.to;
+                return <Link key={item.to} to={to} onClick={() => setOpen(false)}
+                  aria-current={active ? 'page' : undefined} className={cn('da-arena-drawer-link', active && 'is-active')}>
+                  <Icon aria-hidden="true" />
+                  <span><b>{item.label}</b></span>
+                  <ArrowUpRight className="da-arena-link-arrow" aria-hidden="true" />
+                </Link>;
               })}
             </nav>
             <SeasonShortcuts showGuide={format === 'classic'} onOpen={() => setOpen(false)}
-              selectedSeason={params.seasonId ?? (location.pathname === '/drafts' ? search.get('season') || undefined : undefined)}
-              inOffice={location.pathname === '/drafts' && activeTab === 'commissioner'} />
-            {inDraftRoom && params.draftId && (
-              <div className="da-arena-room-shortcuts">
-                <p className="da-arena-eyebrow">THIS DRAFT</p>
-                <div>
-                  {isLive && <Link to={`/drafts/live/${encodeURIComponent(params.draftId)}`} onClick={() => setOpen(false)}><Swords size={17} aria-hidden="true" />Player room</Link>}
-                  {isLineup ? <Link to={`/drafts/lineup/${encodeURIComponent(params.draftId)}?view=results`} onClick={() => setOpen(false)}><BookOpen size={17} aria-hidden="true" />Lineup results</Link> : <>
-                    <Link to={`/drafts/${encodeURIComponent(params.draftId)}/magazine${isLive ? '?live=1' : ''}`} onClick={() => setOpen(false)}><BookOpen size={17} aria-hidden="true" />Magazine</Link>
-                    <Link to={`/drafts/${encodeURIComponent(params.draftId)}/kiosk`} target={isLive ? '_blank' : undefined} rel={isLive ? 'noreferrer' : undefined} onClick={() => setOpen(false)}><MonitorPlay size={17} aria-hidden="true" />Projector{isLive && <ArrowUpRight size={14} aria-hidden="true" />}</Link>
-                  </>}
-                </div>
-              </div>
-            )}
-            {isLive ? <LiveHostShortcut onNavigate={() => setOpen(false)} /> : <Link to={isLineup ? '/drafts/lineup/create' : '/drafts/create'} onClick={() => setOpen(false)} className="da-arena-drawer-create da-cta">
-              <Plus size={18} aria-hidden="true" />{isLineup ? 'Create lineup' : 'Create draft'}<ArrowUpRight size={17} aria-hidden="true" />
-            </Link>}
+              selectedSeason={selectedSeason} inOffice={selectedRecord === 'commissioner'} />
           </TabsContent>
           <TabsContent value="display" className="da-arena-drawer-body" tabIndex={0}>
             <div className="da-arena-display-mode">

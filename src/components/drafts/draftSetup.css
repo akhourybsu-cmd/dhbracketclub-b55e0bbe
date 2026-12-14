@@ -94,13 +94,81 @@
 .da-setup-hint { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; margin-top: 8px; color: hsl(var(--muted-foreground)); font-size: 12px; line-height: 1.4; }
 .da-setup-hint span { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .da-setup-pick-total { color: hsl(var(--primary)); text-transform: none; font-size: 13px; letter-spacing: normal; }
-.da-setup .da-setup-rounds button { position: relative; font: 800 18px/1 var(--setup-face); }
-.da-setup-rounds svg { position: absolute; top: 3px; right: 3px; width: 12px; height: 12px; stroke-width: 3; }
+.da-setup-rules {
+  padding: 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 14px;
+  background: linear-gradient(115deg, var(--setup-light), transparent 80%);
+}
+.da-setup-rules:focus-within { border-color: var(--setup-edge); }
+.da-setup-hint progress { display: block; width: 58px; height: 4px; margin-top: 4px; accent-color: hsl(var(--primary)); }
+.da-setup-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  font: 800 15px/1.1 ui-monospace,monospace;
+  text-transform: none;
+  letter-spacing: .02em;
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
+}
+.da-setup-clock svg { width: 14px; height: 14px; }
+.da-setup .da-setup-keys > button {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 46px;
+  padding: 9px 3px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 10px;
+  background: var(--setup-plate);
+  box-shadow: inset 0 -2px hsl(var(--foreground) / .07);
+  font: 800 15px/1.2 var(--setup-face);
+  font-variant-numeric: tabular-nums;
+}
+.da-setup .da-setup-rounds > button { font-size: 20px; min-height: 52px; }
+.da-setup .da-setup-keys > button[aria-pressed=true] {
+  color: hsl(var(--primary-foreground));
+  background: linear-gradient(135deg, rgb(255 255 255 / .12), transparent 54%), hsl(var(--primary));
+  border-color: hsl(var(--primary));
+  box-shadow: inset 0 -2px hsl(var(--primary-foreground) / .16), 0 3px 10px var(--setup-light);
+}
+.da-setup-keys .lucide-check { position: absolute; top: 3px; right: 3px; width: 11px; height: 11px; stroke-width: 3; }
 .da-setup .da-live-stage-tabs > button { display: flex; justify-content: center; align-items: center; gap: 7px; min-width: 0; }
 .da-setup .da-live-stage-tabs svg { width: 15px; height: 15px; flex: none; }
-.da-setup .da-create-stage button[aria-pressed] { min-height: 44px; }
-.da-setup .da-live-timeout-hint, .da-setup .da-live-presentation-options button > span:first-child { font-size: 12px; }
-.da-setup .da-live-presentation-options [aria-pressed=true] { border-color: var(--setup-edge); background: var(--setup-light); }
+.da-setup .da-live-timeout-options > button { font-size: 12px; text-wrap: balance; }
+.da-setup .da-live-timeout-options svg:first-child { height: 18px; width: 18px; }
+.da-setup .da-live-timeout-hint { font-size: 12px; color: hsl(var(--muted-foreground)); border-left: 2px solid var(--setup-edge); padding-left: 8px; margin-top: 10px; }
+.da-setup .da-live-timeout-hint > span { display: block; }
+.da-setup-toggle {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid hsl(var(--border));
+  background: var(--setup-plate);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.35;
+  text-align: left;
+}
+.da-setup-toggle > svg { width: 30px; height: 30px; padding: 6px; border-radius: 9px; color: hsl(var(--muted-foreground)); background: hsl(var(--background)); }
+.da-setup-toggle[aria-pressed=true] { border-color: var(--setup-edge); background: var(--setup-light); }
+.da-setup-toggle[aria-pressed=true] > svg { color: hsl(var(--primary)); }
+.da-setup-switch { display: block; width: 40px; height: 23px; border-radius: 20px; background: hsl(var(--muted-foreground) / .65); padding: 3px; }
+.da-setup-switch::before { content: ''; display: block; height: 17px; width: 17px; border-radius: 50%; background: hsl(var(--background)); }
+.da-setup-toggle[aria-pressed=true] .da-setup-switch { background: hsl(var(--primary)); }
+.da-setup-toggle[aria-pressed=true] .da-setup-switch::before { background: hsl(var(--primary-foreground)); transform: translateX(17px); }
 .da-setup .da-setup-ticket {
   position: relative;
   border-radius: 10px;
@@ -131,13 +199,29 @@
 .da-setup .da-create-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
 .da-setup .da-create-actions button[type=submit] { flex-grow: 2; padding: 6px; height: auto; letter-spacing: .055em; }
 .da-setup .da-create-actions button svg { width: 17px; height: 17px; flex: none; }
-.da-setup .da-lineup-template[data-selected=true] { background: var(--setup-light); }
+.da-setup .da-lineup-template[data-selected=true] {
+  border-color: hsl(var(--primary));
+  background: linear-gradient(0deg, var(--setup-light), transparent);
+  box-shadow: 0 0 0 1px var(--setup-edge), 0 5px 15px var(--setup-light);
+}
+.da-setup .da-lineup-template-preview > button { justify-self: stretch; background: var(--setup-light); border-color: var(--setup-edge); font-size: 13px; }
+.da-setup .da-lineup-template-preview .da-lineup-slot-chips > span { background: var(--setup-plate); border-style: solid; font-size: 12px; }
+.da-setup .da-lineup-slot-editor-row:focus-within { border-color: var(--setup-edge); box-shadow: inset 3px 0 hsl(var(--primary)); }
+.da-setup .da-lineup-slot-number { border-radius: 6px; padding: 5px 3px; font-weight: 800; background: var(--setup-light); color: hsl(var(--primary)); }
+.da-setup .da-lineup-slot-tools { gap: 5px; }
+.da-setup .da-lineup-slot-tools > button { background: var(--setup-plate); margin-left: 0; border: 1px solid hsl(var(--border)); }
+.da-setup .da-lineup-slot-tools > button:last-child { background: hsl(var(--destructive) / .07); }
+.da-setup .da-lineup-slot-tools > button:disabled { opacity: .35; }
+.da-setup .da-lineup-slot-tools svg { width: 17px; height: 17px; }
 .da-setup .da-lineup-template[data-selected=true] .da-lineup-template-size { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
 .da-setup .da-lineup-template-size { font-size: 11px; }
 .da-setup .da-lineup-template-copy > small { font-size: 11px; }
 .da-setup .da-lineup-slot-editor-fields input[aria-invalid="true"] { box-shadow: inset 0 -2px hsl(var(--destructive)); }
 .da-setup-template-art { display: block; width: min(35%, 130px); flex: none; }
 .da-setup .da-setup-guidance { padding-top: 12px; font-size: 13px; font-weight: 700; color: hsl(var(--primary)); }
+@media (max-width: 639px) {
+  .da-setup .da-live-clock-options > button { flex-basis: calc(25% - 6px); }
+}
 @media (min-width: 1024px) {
   .da-setup.da-create-page { max-width: 646px; padding-top: min(4vh, 42px); }
   .da-setup.da-create-page .da-create-form { flex: 0 1 auto; }
@@ -157,13 +241,15 @@
 @media (prefers-reduced-motion:no-preference) {
   .da-setup :is(button,a) { transition: transform .12s, background-color .18s, border-color .18s, box-shadow .18s; }
   .da-setup button:not(:disabled):active { transform: translateY(1px) scale(.975); }
-  .da-setup .da-live-presentation-options button > span:last-child > span { transition: left .17s ease-out; }
+  .da-setup-switch::before { transition: transform .17s ease-out; }
+  .da-setup-switch { transition: background-color .17s; }
+  .da-setup :is(.da-setup-keys [aria-pressed=true] svg, .da-setup-clock, .da-lineup-slot-number, .da-setup-toggle[aria-pressed=true] > svg) { animation: da-setup-take .2s ease-out; }
   .da-setup .da-setup-route { stroke-dasharray: 1; animation: da-setup-trace .58s ease-out both; }
   .da-setup :is(.da-setup-pick-total, .da-lineup-template[data-selected=true] .da-lineup-art, .da-lineup-slot-chips, .da-setup-step svg) { animation: da-setup-take .2s ease-out; }
-  .da-setup :is(.da-lineup-setup-stage > div, .da-live-stage-panel > div, .da-setup-ticket) { animation: da-setup-slide .19s ease-out; }
+  .da-setup :is(.da-lineup-setup-stage > div, .da-live-stage-panel > div, .da-setup-live > div, .da-live-timeout-hint > span, .da-setup-ticket) { animation: da-setup-slide .19s ease-out; }
 }
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {
-  .da-setup :is(.da-lineup-template, .da-setup-rounds button, .da-create-actions button, .da-lineup-create-actions button):not(:disabled):hover:not(:active) { transform: translateY(-2px); }
+  .da-setup :is(.da-lineup-template, .da-setup-keys button, .da-setup-toggle, .da-lineup-slot-tools button, .da-create-actions button, .da-lineup-create-actions button):not(:disabled):hover:not(:active) { transform: translateY(-2px); }
 }
 @keyframes da-setup-trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes da-setup-take { from { transform: scale(.91); } 65% { transform: scale(1.035); } to { transform: scale(1); } }

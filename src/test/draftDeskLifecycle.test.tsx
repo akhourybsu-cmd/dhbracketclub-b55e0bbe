@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
 import { PersonalDraftDesk } from '@/components/draft/PersonalDraftDesk';
@@ -50,6 +50,34 @@ beforeEach(() => {
   backend.save.mockResolvedValue({ data: null, error: null });
 });
 afterEach(cleanup);
+
+describe('Draft desk shortcuts', () => {
+  it('previews available ideas in priority order without changing the full list', async () => {
+    const onChoose = vi.fn();
+    const data = ['First', 'Already taken', 'Favorite film', 'Next up', 'Reserve']
+      .map((id, position) => ({
+        ...idea(id, 'alice', 'draft-a'), position,
+        is_favorite: position === 1 || position === 2, is_on_deck: position === 3,
+      }));
+    backend.read.mockResolvedValue({ data, error: null });
+    render(<PersonalDraftDesk compact draftId="draft-a" userId="alice" taken={new Set(['already taken'])} onChoose={onChoose} />);
+    const quick = within(await screen.findByRole('group', { name: 'Quick picks' })).getAllByRole('button');
+    expect(quick.map(b => b.getAttribute('aria-label'))).toEqual(['Choose Next up', 'Choose Favorite film', 'Choose First']);
+    fireEvent.click(quick[1]);
+    expect(onChoose).toHaveBeenCalledWith('Favorite film');
+    fireEvent.click(screen.getByRole('button', { name: /My Draft Desk/ }));
+    expect(screen.getAllByRole('button', { name: 'Move up' })[0]).toBeDisabled();
+    expect(within(screen.getByRole('group', { name: 'First' })).getByRole('button', { name: 'Move up' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /^Favorites/ }));
+    expect(screen.getAllByRole('button', { name: 'Choose' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Move up' })).toBeNull();
+    expect(screen.getByText('Already picked')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /^Available/ }));
+    expect(screen.queryByText('Already picked')).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Choose' })).toHaveLength(4);
+    expect(backend.insert).not.toHaveBeenCalled();
+  });
+});
 
 describe('Private draft desk session ownership', () => {
   it.each(['draft', 'account'] as const)('clears the form and ignores an old refresh after a %s change', async (scope) => {

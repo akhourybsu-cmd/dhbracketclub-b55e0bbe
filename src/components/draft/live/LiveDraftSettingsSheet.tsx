@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { X, Check } from 'lucide-react';
+import { BellRing, ChartNoAxesCombined, Check, CircleOff, Clock3, GalleryHorizontal, Megaphone, MonitorPlay, Radio, SkipForward, Sparkles, Timer, Volume2, X } from 'lucide-react';
+import './liveControls.css';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from '@/components/ui/dialog';
 import { useDraftArenaPalette } from '@/hooks/useDraftArenaPalette';
@@ -19,7 +20,19 @@ interface LiveDraftSettingsSheetProps {
   onSave: (patch: Partial<LiveDraftSettings>) => Promise<void> | void;
 }
 
-const BEHAVIORS: PickTimeoutBehavior[] = ['alert', 'auto_skip', 'none'];
+const BEHAVIORS = [
+  ['alert', BellRing], ['auto_skip', SkipForward], ['none', CircleOff],
+] as const satisfies readonly (readonly [PickTimeoutBehavior, typeof BellRing])[];
+
+const ROOM_OPTIONS = [
+  ['autoStartClock', 'Start the next clock automatically', Timer],
+  ['announce', 'Announce each pick on the big screen', Megaphone],
+  ['ticker', 'Ticker tape of recent picks', GalleryHorizontal],
+  ['sound', 'Kiosk sound effects', Volume2],
+  ['ceremony', 'Dramatic pick-order reveal on projector', Sparkles],
+  ['broadcast', 'Broadcast moments and milestones', Radio],
+  ['reportBroadcast', 'Broadcast the full draft report', ChartNoAxesCombined],
+] as const satisfies readonly (readonly [keyof LiveDraftSettings, string, typeof Timer])[];
 
 /** Host settings retain the existing model and are saved only on confirmation. */
 export function LiveDraftSettingsSheet({ open, onClose, settings, onSave }: LiveDraftSettingsSheetProps) {
@@ -105,8 +118,8 @@ export function LiveDraftSettingsSheet({ open, onClose, settings, onSave }: Live
 
           <div className="da-live-settings-body min-h-0 min-w-0 space-y-5 overflow-y-auto overscroll-contain pr-1">
             <section>
-              <p className="form-label">Time per pick</p>
-              <div className="flex flex-wrap gap-2" role="group" aria-label="Time per pick">
+              <p className="form-label"><Clock3 size={15} aria-hidden="true" />Time per pick</p>
+              <div className="da-live-times" role="group" aria-label="Time per pick">
                 {PICK_SECONDS_OPTIONS.map(sec => (
                   <button key={sec} type="button" disabled={saving} aria-pressed={draft.pickSeconds === sec}
                     onClick={() => setDraft(d => ({ ...d, pickSeconds: sec }))}
@@ -119,13 +132,14 @@ export function LiveDraftSettingsSheet({ open, onClose, settings, onSave }: Live
             </section>
 
             <section>
-              <p className="form-label">When the clock hits zero</p>
+              <p className="form-label"><Timer size={15} aria-hidden="true" />When the clock hits zero</p>
               <div className="space-y-2" role="group" aria-label="Clock expiry">
-                {BEHAVIORS.map(b => (
+                {BEHAVIORS.map(([b, Icon]) => (
                   <button key={b} type="button" disabled={saving} aria-pressed={draft.timeoutBehavior === b}
                     onClick={() => setDraft(d => ({ ...d, timeoutBehavior: b }))}
-                    className={cn('min-h-11 w-full rounded-xl border p-3 text-left disabled:opacity-50',
+                    className={cn('da-live-expiry min-h-11 w-full rounded-xl border p-3 text-left disabled:opacity-50',
                       draft.timeoutBehavior === b ? 'border-primary bg-primary/10' : 'border-border/70')}>
+                    <Icon className="da-live-option-icon" aria-hidden="true" />
                     <span className="flex items-center gap-2">
                       <span className="dl-display min-w-0 flex-1 text-[13px] font-bold">{TIMEOUT_BEHAVIOR_LABELS[b]}</span>
                       {draft.timeoutBehavior === b && <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
@@ -137,22 +151,15 @@ export function LiveDraftSettingsSheet({ open, onClose, settings, onSave }: Live
             </section>
 
             <section className="space-y-2">
-              <p className="form-label">Room theatrics</p>
-              {([
-                ['autoStartClock', 'Start the next clock automatically'],
-                ['announce', 'Announce each pick on the big screen'],
-                ['ticker', 'Ticker tape of recent picks'],
-                ['sound', 'Kiosk sound effects'],
-                ['ceremony', 'Dramatic pick-order reveal on projector'],
-                ['broadcast', 'Broadcast moments and milestones'],
-                ['reportBroadcast', 'Broadcast the full draft report'],
-              ] as [keyof LiveDraftSettings, string][]).map(([key, label]) => (
+              <p className="form-label"><MonitorPlay size={15} aria-hidden="true" />Room theatrics</p>
+              {ROOM_OPTIONS.map(([key, label, Icon]) => (
                 <button key={String(key)} type="button" role="switch" aria-checked={Boolean(draft[key])} disabled={saving}
                   onClick={() => setDraft(d => ({ ...d, [key]: !d[key] }))}
                   className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-border/70 p-3 text-left disabled:opacity-50">
-                  <span className="min-w-0 text-[13px] font-semibold">{label}</span>
+                  <Icon className="da-live-option-icon" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 text-[13px] font-semibold">{label}</span>
                   <span aria-hidden="true" className={cn('relative h-6 w-11 shrink-0 rounded-full', draft[key] ? 'bg-primary' : 'bg-muted')}>
-                    <span className="absolute top-0.5 h-5 w-5 rounded-full bg-background" style={{ left: draft[key] ? 22 : 2 }} />
+                    <span className="da-live-thumb absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-background" />
                   </span>
                 </button>
               ))}

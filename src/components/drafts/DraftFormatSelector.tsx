@@ -1,24 +1,18 @@
 import { Link, useLocation } from 'react-router-dom';
 import { DraftBadge } from './DraftBadge';
-import { getArenaFormat } from '@/lib/draft/arenaFormat';
+import { arenaFormats, getArenaFormat, isArenaSection } from '@/lib/draft/arenaFormat';
 
-const formats = [
-  { id: 'classic', to: '/drafts', label: 'Classic', detail: 'Snake draft' },
-  { id: 'lineup', to: '/drafts/lineup', label: 'Lineup', detail: 'Roster slots' },
-  { id: 'live', to: '/drafts/live', label: 'LIVE', detail: 'Hosted event' },
-] as const;
-
-export function DraftFormatSelector() {
+export function DraftFormatSelector({ menu, onNavigate }: { menu?: boolean; onNavigate?: () => void } = {}) {
   const { pathname, search } = useLocation();
   const active = getArenaFormat(pathname, search);
   const path = pathname.replace(/\/$/, '');
-  const tab = new URLSearchParams(search).get('tab');
-  const isFormat = !path.startsWith('/drafts/seasons') && !(path === '/drafts' && ['season', 'stats'].includes(tab ?? ''));
-  return <nav className="da-format-selector" aria-label="Draft experiences">
-    {formats.map(({ id, to, label, detail }) => {
+  const isFormat = !isArenaSection(pathname, search);
+  return <nav className={menu ? 'da-drawer-formats' : 'da-format-selector'} aria-label={menu ? 'Switch format' : 'Draft experiences'}>
+    {arenaFormats.map(({ id, to, label, detail, menuLabel }) => {
       const selected = active === id && isFormat;
-      return <Link key={id} to={to} aria-label={label} title={label + ' · ' + detail}
-        aria-current={selected ? (path === to ? 'page' : 'location') : undefined}
+      return <Link key={id} to={to} onClick={onNavigate} replace={path === to && !search}
+        aria-label={menu ? menuLabel : label} title={label + ' · ' + detail}
+        aria-current={selected ? (path === to || menu ? 'page' : 'location') : undefined}
         className={selected ? 'is-selected' : undefined}>
         <span className="da-format-glyph" aria-hidden="true"><DraftBadge badge={id} /></span>
         <span className="da-format-label"><strong>{label}</strong><small>{detail}</small></span>

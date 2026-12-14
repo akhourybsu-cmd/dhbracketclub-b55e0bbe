@@ -94,6 +94,26 @@ describe('Draft Arena navigation and display controls', () => {
     expect(within(await screen.findByRole('dialog', { name: 'Draft Arena menu' })).getByRole('link', { name: /Career stats/ })).toHaveAttribute('aria-current', 'page');
   });
 
+  it.each(['season', 'stats', 'commissioner'])('returns from %s to the rooms before offering Exit', async tab => {
+    render(<MemoryRouter initialEntries={['/drafts?tab=' + tab]}><DraftArenaHUD /></MemoryRouter>);
+    const formats = screen.getByRole('navigation', { name: 'Draft experiences' });
+    expect(formats.querySelector('[aria-current]')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to draft rooms' }));
+    expect(await screen.findByRole('button', { name: 'Exit Draft Arena' })).toBeVisible();
+    expect(within(formats).getByRole('link', { name: 'Classic' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('opens standings for the selected season and marks only the active destination', async () => {
+    render(<MemoryRouter initialEntries={['/drafts?tab=stats&season=season-3']}><DraftArenaHUD /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Draft Arena menu' }));
+    const menu = await screen.findByRole('dialog');
+    expect(menu.querySelectorAll('[aria-current]')).toHaveLength(1);
+    expect(within(menu).getByRole('link', { name: 'Career stats' })).toHaveAttribute('aria-current', 'page');
+    expect(within(menu).getByRole('link', { name: 'Season standings' }))
+      .toHaveAttribute('href', '/drafts?tab=season&view=standings&season=season-3');
+  });
+
   it('retains exit cancellation and destination while clearing stale confirmation after navigation', async () => {
     let navigate: ReturnType<typeof useNavigate>;
     function Harness() {

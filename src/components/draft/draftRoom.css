@@ -17,6 +17,11 @@
     position: relative; min-width: 56px; flex-direction: column;
     padding: 4px 7px; gap: 3px; font-size: 11px;
   }
+  .da-room .da-room-tabs:has(button:nth-child(5)) { gap:2px; align-items:stretch; }
+  .da-room .da-room-tabs:has(button:nth-child(5)) > button {
+    flex:1 1 0; min-width:0; padding-inline:1px; line-height:1.12;
+    white-space:normal; overflow-wrap:anywhere;
+  }
   .da-room .da-room-tabs > button > small {
     position: absolute; top: 2px; right: 1px; padding: 0 2px;
     font-size: 9px; color: hsl(var(--primary)); background: hsl(var(--card));

@@ -1,0 +1,149 @@
+/* Pick sheet and artwork are portaled. Use Arena tokens and preserve the
+   VisualViewport sizing and single scroll area in draftArenaKeyboard. */
+.da-arena-dialog:is(.da-pick-dialog, .da-image-dialog) {
+  border-color: hsl(var(--primary) / .32);
+  background-image: linear-gradient(115deg, hsl(var(--primary) / .09), transparent 54%),
+    repeating-linear-gradient(118deg, transparent 0 6px, hsl(var(--primary) / .05) 6px 10px);
+  background-size: 100% 100%, 26% 68px;
+  background-position: top left, top right;
+  background-repeat: no-repeat;
+}
+.da-pick-dialog-heading h2 span { color: hsl(var(--primary)); white-space: nowrap; }
+.da-pick-dialog-heading > button, .da-image-dialog > button:last-child {
+  background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 12px;
+}
+.da-pick-dialog .da-compose-line input {
+  padding-inline: 12px; font-size: 16px; font-weight: 650; background: hsl(var(--background));
+}
+.da-pick-dialog .da-compose-line input:focus { border-color: hsl(var(--primary)); box-shadow: inset 3px 0 hsl(var(--primary)); }
+.da-pick-dialog .da-compose-line input[aria-invalid=true] { box-shadow: inset 3px 0 hsl(var(--warning,38 92% 50%)); }
+.da-compose-line .da-pick-lock { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.da-compose-line .da-pick-lock:enabled, .da-image-dialog .da-image-confirm:enabled {
+  box-shadow: inset 0 2px 0 hsl(0 0% 100% / .22), inset 0 -3px 0 hsl(0 0% 0% / .17);
+}
+.da-pick-compose .da-pick-advisory > div { padding: 5px 8px; font-size: 13px; }
+.da-pick-advisory span > button { min-height: 44px; display: inline-block; text-align: left; overflow-wrap: anywhere; }
+.da-pick-advisory [aria-label="Dismiss"] { color: hsl(var(--muted-foreground)); }
+
+.da-shortlist { container-type: inline-size; }
+.da-shortlist .da-desk-heading { gap: 10px; padding: 12px; }
+.da-shortlist .da-desk-heading strong { font-size: 15px; line-height: 1.15; }
+.da-shortlist .da-desk-heading small, .da-shortlist .da-desk-toggle {
+  display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600;
+}
+.da-shortlist .da-desk-mark { flex: none; width: 36px; height: 38px; }
+.da-shortlist .da-desk-toggle {
+  color: hsl(var(--primary)); padding: 6px 8px; border-radius: 8px; background: hsl(var(--primary) / .09);
+}
+.da-shortlist .da-desk-heading[aria-expanded=true] .da-desk-toggle svg { rotate: 180deg; }
+.da-shortlist .da-desk-body { padding: 0 10px 10px; }
+.da-shortlist .da-desk-quick { padding: 0 10px 10px; display: grid; gap: 5px; }
+.da-desk-quick button {
+  display: flex; gap: 8px; align-items: center; min-height: 44px; border-radius: 10px;
+  padding: 8px 11px; text-align: left; background: hsl(var(--secondary) / .65);
+  border: 1px solid hsl(var(--border)); font-size: 13px;
+}
+.da-desk-quick strong { flex: 1; overflow-wrap: anywhere; }
+.da-desk-quick svg { flex: none; color: hsl(var(--primary)); }
+.da-shortlist .da-idea > span, .da-desk-quick span {
+  color: hsl(var(--primary)); text-transform: uppercase; font-size: 10px;
+  letter-spacing: .07em; font-weight: 800;
+}
+.da-shortlist .da-desk-add { display: grid; gap: 7px; grid-template-columns: minmax(0,1fr) auto; }
+.da-shortlist .da-desk-add :is(input,textarea,button) { min-height: 44px; height: 44px; border-radius: 10px; }
+.da-shortlist .da-desk-add :is(input,textarea) { font-size: 16px; min-width: 0; padding-inline: 11px; }
+.da-shortlist .da-desk-add textarea { grid-column: 1/-1; grid-row: 2; }
+.da-shortlist .da-desk-add button { padding: 0 13px; font-size: 13px; gap: 5px; }
+.da-desk-filters { margin-top: 10px; display: grid; grid-template-columns: auto 1fr 1fr; gap: 3px; }
+.da-desk-filters button {
+  min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 4px;
+  font-size: 12px; font-weight: 700; color: hsl(var(--muted-foreground));
+  border-radius: 10px; padding-inline: 8px;
+}
+.da-desk-filters span { font-size: 11px; font-variant-numeric: tabular-nums; }
+.da-shortlist button[aria-pressed=true] {
+  background: hsl(var(--primary) / .13); color: hsl(var(--primary)); box-shadow: inset 0 0 0 1px hsl(var(--primary) / .24);
+}
+.da-shortlist .da-desk-list { margin-top: 8px; }
+.da-shortlist .da-idea { line-height: 1.3; overflow-wrap: anywhere; }
+.da-shortlist .da-idea > p { font-size: 14px; font-weight: 750; }
+.da-shortlist .da-idea > small { font-size: 12px; color: hsl(var(--muted-foreground)); white-space: pre-wrap; }
+.da-shortlist .da-desk-item.is-taken { opacity: 1; background: hsl(var(--background) / .6); }
+.da-shortlist .is-taken .da-idea :is(span,p) { color: hsl(var(--muted-foreground)); }
+.da-shortlist .is-taken .da-idea p { text-decoration: line-through; }
+.da-shortlist .da-desk-actions button:last-child { margin-left: auto; }
+.da-shortlist .da-desk-actions button:last-child:hover { color: hsl(var(--destructive)); }
+.da-shortlist .da-desk-actions button[aria-label="Set on deck"] { flex: 0 1 auto; width: auto; padding: 0 8px; display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; }
+@container (min-width: 560px) {
+  .da-shortlist .da-desk-add { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) auto; }
+  .da-shortlist .da-desk-add textarea { grid-column: auto; grid-row: auto; }
+  .da-shortlist .da-desk-filters { display: flex; gap: 8px; }
+  .da-shortlist .da-desk-filters button { padding-inline: 15px; }
+  .da-shortlist .da-desk-item { grid-template-columns: 44px minmax(0, 1fr) auto auto; }
+  .da-shortlist .da-desk-item .da-desk-actions { grid-column: 4; grid-row: 1; padding: 0; border: 0; }
+}
+@container (max-width: 285px) {
+  .da-shortlist .da-desk-heading { gap: 6px; padding-inline: 8px; }
+  .da-shortlist .da-desk-mark, .da-shortlist .da-desk-toggle svg { display: none; }
+  .da-desk-filters button { font-size: 11px; padding-inline: 3px; }
+  .da-shortlist .da-desk-actions button[aria-label="Set on deck"] span { display: none; }
+}
+
+.da-scope-button, .da-scope-panel header button {
+  display: inline-grid; place-items: center; min-width: 44px; min-height: 44px;
+  border: 1px solid hsl(var(--border) / .65); border-radius: 11px; color: hsl(var(--muted-foreground));
+}
+.da-scope-button:is(:hover,[data-state=open]) { color: hsl(var(--primary)); background: hsl(var(--primary) / .12); }
+.da-scope-panel.da-appearance-panel {
+  z-index: 95; width: min(340px, calc(100vw - 24px)); max-height: var(--radix-popover-content-available-height);
+  overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px 14px; border-radius: 16px;
+}
+.da-scope-panel header { display: flex; gap: 8px; align-items: center; color: hsl(var(--primary)); }
+.da-scope-panel header strong { flex: 1; font-size: 15px; color: hsl(var(--foreground)); }
+.da-scope-panel small { font-weight: 700; color: hsl(var(--muted-foreground)); font-size: 12px; }
+.da-scope-panel p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.5; margin-top: 9px; }
+
+.da-image-dialog .da-gallery-label {
+  display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 800;
+  text-transform: uppercase; letter-spacing: .14em; color: hsl(var(--primary));
+}
+.da-image-dialog .da-image-preview {
+  background: repeating-linear-gradient(120deg, transparent 0 8px, hsl(var(--foreground) / .03) 8px 10px),
+    hsl(var(--secondary));
+}
+.da-image-dialog .da-image-source, .da-image-dialog .da-image-choice-label {
+  background: hsl(220 18% 9% / .87); color: white; font-size: 10px;
+}
+.da-image-dialog .da-image-source { font-size: 11px; }
+.da-image-dialog .da-image-candidate[aria-pressed=true] .da-image-choice-label {
+  color: hsl(var(--primary-foreground)); background: hsl(var(--primary));
+}
+.da-image-dialog .da-image-page-controls { gap: 16px; }
+.da-image-dialog .da-image-page-controls > span { text-align: center; min-width: 100px; }
+
+:is(.da-shortlist,.da-compose-line,.da-image-dialog,.da-scope-panel) button:focus-visible,
+.da-scope-button:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 1px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .da-shortlist :is(.da-desk-body,.da-desk-quick), .da-image-dialog .da-image-preview [data-art-state=ready],
+  .da-image-dialog .da-image-candidate[aria-pressed=true] svg, .da-shortlist .da-desk-star[aria-pressed=true] svg,
+  .da-pick-dialog .da-pick-dialog-heading { animation: da-selection-arrive 170ms ease-out; }
+  .da-shortlist .da-desk-toggle svg { transition: rotate 160ms; }
+  .da-selection-overlay { animation-duration: 150ms; }
+  :is(.da-shortlist,.da-image-dialog,.da-scope-panel) button,
+  .da-scope-button { transition: scale 110ms ease-out, background-color 140ms, border-color 140ms, color 140ms; }
+  :is(.da-shortlist,.da-image-dialog,.da-scope-panel) button:active:enabled,
+  .da-scope-button:active { scale: .97; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .da-selection-overlay, .da-scope-panel[data-state] { animation: none; }
+  .da-shortlist .da-desk-item:hover { transform: none; }
+}
+@media (hover: hover) {
+  .da-desk-quick button:hover, .da-image-dialog .da-image-candidate:hover { border-color: hsl(var(--primary)); }
+  .da-shortlist .da-desk-filters button:hover { color: hsl(var(--primary)); }
+}
+@keyframes da-selection-arrive {
+  from { opacity: .55; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}

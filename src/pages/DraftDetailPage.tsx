@@ -88,6 +88,7 @@ import { useDraftLastVisit } from '@/hooks/useDraftLastVisit';
 import { PersonalDraftDesk } from '@/components/draft/PersonalDraftDesk';
 import { PreDraftCeremony } from '@/components/draft/PreDraftCeremony';
 import { DraftBroadcastFeed } from '@/components/draft/DraftBroadcastFeed';
+import { RoomShortcuts } from '@/components/drafts/RoomShortcuts';
 import '@/components/draft/draftRoom.css';
 
 type RoomView = 'board' | 'log' | 'desk' | 'host' | 'results' | 'teams' | 'briefing';
@@ -1255,6 +1256,10 @@ function DraftDetailSession() {
         {(isSetup || isDraftComplete || isLiveDraft || isPlayoffDraft || roomView !== 'board') && <div className="da-room-position"><b>{isSetup ? participants.length : isDraftComplete ? picks.length : currentRound}</b><span>{isSetup ? 'players' : isDraftComplete ? 'picks' : `of ${draft.num_rounds} rounds`}</span></div>}
         {isMyTurn && isInProgress && !isDraftComplete && !isPlayoffDraft && <button type="button" className="da-room-pick-shortcut da-cta" aria-label="Make selection" onClick={() => { openPickSheet(); }}><Send size={16} aria-hidden="true" /><span>Pick</span></button>}
       </header>
+      <RoomShortcuts choices={roomTabs.map(tab => ({
+        tabId: `draft-room-tab-${tab.id}`, label: tab.label, icon: <tab.icon aria-hidden="true" />,
+        current: roomView === tab.id, select: () => setRoomSelection({ draftId, view: tab.id }),
+      }))} />
       <nav className="da-room-tabs" role="tablist" aria-label="Draft room views" onKeyDown={(event) => {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
         const controls = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];

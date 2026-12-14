@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { MotionConfig, useReducedMotion } from 'framer-motion';
 import { useLocation } from 'react-router-dom';
+import { RoomShortcutProvider } from './RoomShortcuts';
 import { DraftBadgeSheet } from './DraftBadge';
 import { DraftArenaHUD } from './DraftArenaHUD';
 import { useDraftArenaOpening } from './useDraftArenaOpening';
@@ -14,6 +15,7 @@ import './draftArenaForms.css';
 import './draftArenaKeyboard.css';
 import './draftArenaFormats.css';
 import './draftArenaGame.css';
+import './arenaMenus.css';
 
 export function DraftArenaLayout({ children }: { children: ReactNode }) {
   const { palette } = useDraftArenaPalette();
@@ -44,6 +46,7 @@ export function DraftArenaLayout({ children }: { children: ReactNode }) {
 
   return (
     <MotionConfig reducedMotion="user">
+    <RoomShortcutProvider>
     <div ref={shell} className={`da-mode da-lounge da-shell da-arena-shell${isLive ? ' da-live-arena' : ''}${isLineup ? ' da-lineup-arena' : ''}`} data-da-palette={palette} data-da-live={isLive || undefined}
       data-da-motion={reducedMotion ? 'reduced' : 'full'} data-da-hidden={hidden} data-da-opening={opening || undefined}>
       <DraftBadgeSheet />
@@ -58,6 +61,7 @@ export function DraftArenaLayout({ children }: { children: ReactNode }) {
 
       {!isLive && !isLineup && <DraftSeasonWelcomeController />}
     </div>
+    </RoomShortcutProvider>
     </MotionConfig>
   );
 }

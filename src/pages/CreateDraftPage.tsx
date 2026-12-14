@@ -10,7 +10,10 @@ import { toast } from 'sonner';
 import { motion, useReducedMotion } from 'framer-motion';
 import { DaInfoRow } from '@/components/draft/ui/DraftKit';
 
-import { ArrowLeft, ArrowRight, Check, Clock3, Layers3, Loader2, Sparkles, Radio, MonitorPlay, ClipboardList } from 'lucide-react';
+import {
+  ArrowLeft, ArrowRight, BellRing, Check, Clock3, ClipboardList, Layers3, ListOrdered,
+  Loader2, MonitorPlay, Radio, SkipForward, Sparkles, TimerOff, Volume2,
+} from 'lucide-react';
 import { useFeatureFlag } from '@/hooks/useFeatureFlags';
 import { fetchCommissionerPlan, fetchCommissionerPresets, type CommissionerPlan, type CommissionerPreset, type CommissionerPresetConfig } from '@/lib/draft/commissioner';
 import {
@@ -27,6 +30,8 @@ import '@/components/drafts/draftSetup.css';
 
 const STEPS = ['Basics', 'Judging', 'Format', 'Review'] as const;
 const LIVE_STEPS = ['Topic', 'Rules', 'Stage', 'Review'] as const;
+
+const EXPIRY_ICONS = { alert: BellRing, auto_skip: SkipForward, none: TimerOff } as const;
 
 // A miniature pick board shows how the order reverses, without assigning seats.
 function SnakeOrder() {
@@ -154,12 +159,12 @@ export default function CreateDraftPage() {
   const wantsLive = dedicatedLive || isLive;
   const liveUnavailable = liveFlagLoading || !liveEnabled;
   const submitDisabled = loading || !topic.trim() || (step === steps.length - 1 && (!club?.id || (wantsLive && liveUnavailable)));
-  const presentationChoices: [string, boolean, (value: boolean) => void][] = [
-    ['Announce each pick on the big screen', announce, setAnnounce],
-    ['Ticker tape of recent picks', ticker, setTicker],
-    ['Projector sound effects', kioskSoundOn, setKioskSoundOn],
-    ['Pre-draft order ceremony', ceremony, setCeremony],
-    ['Broadcast moments and milestones', broadcast, setBroadcast],
+  const presentationChoices = [
+    { name: 'Reveals', label: 'Announce each pick on the big screen', icon: MonitorPlay, value: announce, set: setAnnounce },
+    { name: 'Ticker', label: 'Ticker tape of recent picks', icon: ListOrdered, value: ticker, set: setTicker },
+    { name: 'Sound', label: 'Projector sound effects', icon: Volume2, value: kioskSoundOn, set: setKioskSoundOn },
+    { name: 'Ceremony', label: 'Pre-draft order ceremony', icon: Sparkles, value: ceremony, set: setCeremony },
+    { name: 'Broadcast', label: 'Broadcast moments and milestones', icon: Radio, value: broadcast, set: setBroadcast },
   ];
   const roundSummary = `${numRounds} ${numRounds === 1 ? 'pick' : 'picks'} each`;
   const roundsControl = (
@@ -168,18 +173,65 @@ export default function CreateDraftPage() {
         <span>Rounds</span>
         <span className="da-setup-pick-total" key={numRounds}>{roundSummary}</span>
       </p>
-      <div className="da-setup-rounds flex gap-2" role="group" aria-label="Rounds">
+      <div className="da-setup-rounds da-setup-keys flex gap-1.5" role="group" aria-label="Rounds">
         {[...new Set([3, 5, 7, 10, numRounds])].sort((a, b) => a - b).map(n => (
-          <button key={n} type="button" onClick={() => setNumRounds(n)} aria-pressed={numRounds === n}
-            className={`flex-1 min-h-11 py-2.5 rounded-lg text-xs font-bold transition-all btn-press ${numRounds === n ? 'shadow-md' : 'text-muted-foreground'}`}
-            style={numRounds === n
-              ? { background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))', boxShadow: 'inset 0 1px 0 hsl(var(--foreground) / 0.12)' }
-              : { background: 'hsl(var(--muted) / 0.6)', border: '1px solid hsl(var(--gold) / 0.18)' }}>
+          <button key={n} type="button" onClick={() => setNumRounds(n)} aria-pressed={numRounds === n}>
             {n}
             {numRounds === n && <Check aria-hidden="true" />}
           </button>
         ))}
       </div>
+    </div>
+  );
+
+  const clockSummary = timeoutBehavior === 'none' ? 'Count up' : `${pickSeconds}s per pick`;
+  const clockControls = (
+    <div className="da-live-clock-settings space-y-4">
+      <div>
+        <p className="form-label flex items-center justify-between gap-2">
+          Time per pick
+          <span className="da-setup-clock" key={timeoutBehavior === 'none' ? 'open' : pickSeconds}>
+            <Clock3 aria-hidden="true" />
+            {timeoutBehavior === 'none' ? 'Count up' : `${Math.floor(pickSeconds / 60)}:${String(pickSeconds % 60).padStart(2, '0')}`}
+          </span>
+        </p>
+        <div className="da-live-clock-options da-setup-keys flex flex-wrap gap-1.5" role="group" aria-label="Time per pick">
+          {[...new Set([...PICK_SECONDS_OPTIONS, pickSeconds])].sort((a, b) => a - b).map(seconds => (
+            <button key={seconds} type="button" aria-pressed={pickSeconds === seconds} onClick={() => setPickSeconds(seconds)}>
+              {seconds % 60 === 0 ? `${seconds / 60}m` : `${seconds}s`}
+              {pickSeconds === seconds && <Check aria-hidden="true" />}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div>
+        <p className="form-label">When the clock hits zero</p>
+        <div className="da-live-timeout-options da-setup-keys grid grid-cols-3 gap-1.5" role="group" aria-label="Clock expiry">
+          {(['alert', 'auto_skip', 'none'] as const).map(behavior => {
+            const Icon = EXPIRY_ICONS[behavior];
+            return (
+              <button key={behavior} type="button" aria-pressed={timeoutBehavior === behavior}
+                onClick={() => setTimeoutBehavior(behavior)}>
+                <Icon aria-hidden="true" />
+                {TIMEOUT_BEHAVIOR_LABELS[behavior]}
+                {timeoutBehavior === behavior && <Check aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
+        <p className="da-live-timeout-hint" role="status"><span key={timeoutBehavior}>{TIMEOUT_BEHAVIOR_HINTS[timeoutBehavior]}</span></p>
+      </div>
+    </div>
+  );
+  const presentationControls = (
+    <div className="da-live-presentation-options space-y-2" role="group" aria-label="Presentation">
+      {presentationChoices.map(({ label, icon: Icon, value, set }) => (
+        <button key={label} type="button" aria-pressed={value} onClick={() => set(!value)} className="da-setup-toggle">
+          <Icon aria-hidden="true" />
+          <span>{label}</span>
+          <span className="da-setup-switch" aria-hidden="true" />
+        </button>
+      ))}
     </div>
   );
 
@@ -362,19 +414,11 @@ export default function CreateDraftPage() {
           </>)}
           {step === 1 && (<>
           {dedicatedLive && roundsControl}
-          {/* AI Judging Context — elevated into a gold "smart-assist" panel so
-              it reads as the field that steers how the AI report judges picks,
-              distinct from the plain topic/description inputs. */}
-          <div
-            className="rounded-xl p-3.5 relative overflow-hidden"
-            style={{ background: 'linear-gradient(135deg, hsl(var(--gold) / 0.07), transparent 72%)', border: '1px solid hsl(var(--gold) / 0.2)' }}
-          >
-            <div className="flex flex-wrap items-center gap-1.5 mb-2">
-              <span className="inline-flex items-center justify-center w-5 h-5 rounded-md" style={{ background: 'hsl(var(--gold) / 0.16)' }}>
-                <Sparkles className="w-3 h-3" style={{ color: 'hsl(var(--gold))' }} />
-              </span>
-              <label htmlFor="draft-judging-context" className="text-[11px] font-extrabold uppercase tracking-[0.12em]" style={{ color: 'hsl(var(--gold))' }}>AI Judging Context</label>
-              <span className="text-[10px] font-medium text-muted-foreground/60 normal-case tracking-normal">optional</span>
+          <div className="da-setup-rules">
+            <div className="flex flex-wrap items-center gap-2 mb-2">
+              <Sparkles aria-hidden="true" className="size-4 text-primary" />
+              <label htmlFor="draft-judging-context" className="text-sm font-bold">AI Judging Context</label>
+              <span className="ml-auto text-xs text-muted-foreground">Optional</span>
             </div>
             <Textarea
               id="draft-judging-context"
@@ -386,7 +430,10 @@ export default function CreateDraftPage() {
               rows={4}
               className="form-input min-h-[96px] resize-none text-[13px] leading-snug"
             />
-            <div className="da-setup-hint"><p id="draft-judging-hint">What counts as a valid pick? Leave blank to judge by topic.</p><span>{aiContext.length}/1000</span></div>
+            <div className="da-setup-hint">
+              <p id="draft-judging-hint">What counts as a valid pick? Leave blank to judge by topic.</p>
+              <span>{aiContext.length}/1000<progress aria-hidden="true" max={1000} value={aiContext.length} /></span>
+            </div>
           </div>
 
           </>)}
@@ -407,123 +454,25 @@ export default function CreateDraftPage() {
               >{panel === 'clock' ? <><Clock3 aria-hidden="true" />Clock</> : <><MonitorPlay aria-hidden="true" />Presentation</>}</button>)}
             </div>
             <div id="live-stage-panel" role="tabpanel" aria-labelledby={`live-stage-${stagePanel}`} className="da-live-stage-panel">
-              {stagePanel === 'clock' ? <div className="da-live-clock-settings space-y-3">
-                <div>
-                  <p className="form-label">Time per pick</p>
-                  <div className="da-live-clock-options grid grid-cols-4 gap-1.5" role="group" aria-label="Time per pick">
-                    {[...new Set([...PICK_SECONDS_OPTIONS, pickSeconds])].sort((a, b) => a - b).map((seconds) => <button key={seconds} type="button" aria-pressed={pickSeconds === seconds}
-                      onClick={() => setPickSeconds(seconds)} className={`min-h-11 rounded-lg border px-2 text-xs font-bold ${pickSeconds === seconds ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground'}`}>
-                      {seconds >= 60 && seconds % 60 === 0 ? `${seconds / 60}m` : `${seconds}s`}
-                    </button>)}
-                  </div>
-                </div>
-                <div>
-                  <p className="form-label">When the clock hits zero</p>
-                  <div className="da-live-timeout-options grid grid-cols-3 gap-1.5" role="group" aria-label="Clock expiry">
-                    {(['alert', 'auto_skip', 'none'] as PickTimeoutBehavior[]).map((behavior) => <button key={behavior} type="button" aria-pressed={timeoutBehavior === behavior}
-                      onClick={() => setTimeoutBehavior(behavior)} className={`min-h-11 rounded-lg border p-2 text-[11px] font-bold leading-tight ${timeoutBehavior === behavior ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'}`}>
-                      {TIMEOUT_BEHAVIOR_LABELS[behavior]}
-                    </button>)}
-                  </div>
-                  <p className="da-live-timeout-hint mt-2 text-[10px] leading-snug text-muted-foreground" role="status">{TIMEOUT_BEHAVIOR_HINTS[timeoutBehavior]}</p>
-                </div>
-              </div> : <div className="da-live-presentation-options space-y-2">
-                {presentationChoices.map(([label, value, set]) => <button key={label} type="button" aria-pressed={value} onClick={() => set(!value)}
-                  className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border border-border p-2.5 text-left">
-                  <span className="text-[11px] font-semibold leading-snug">{label}</span>
-                  <span className={`relative h-[22px] w-10 shrink-0 rounded-full ${value ? 'bg-primary' : 'bg-muted'}`} aria-hidden="true"><span className="absolute top-0.5 h-[18px] w-[18px] rounded-full bg-background" style={{ left: value ? 20 : 2 }} /></span>
-                </button>)}
-              </div>}
+              {stagePanel === 'clock' ? clockControls : presentationControls}
             </div>
           </div>)}
           {step === 2 && !dedicatedLive && (<>
           {/* Live draft hosting — host the room in person, project the board. */}
           {(liveEnabled || isLive) && (
-            <div
-              className="rounded-xl p-3.5"
-              style={{
-                background: 'linear-gradient(135deg, hsl(var(--primary) / 0.08), transparent 72%)',
-                border: '1px solid hsl(var(--primary) / 0.28)',
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => setIsLive(v => !v)}
-                aria-pressed={isLive}
-                className="w-full flex items-center gap-2.5 text-left btn-press min-h-11"
-              >
-                <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg" style={{ background: 'hsl(var(--primary) / 0.16)' }}>
-                  <Radio className="w-3.5 h-3.5 text-primary" />
+            <div className="da-setup-live">
+              <button type="button" onClick={() => setIsLive(v => !v)} aria-pressed={isLive} className="da-setup-toggle">
+                <Radio aria-hidden="true" />
+                <span>
+                  <span className="block text-sm font-bold">Live draft</span>
+                  <span className="block font-normal text-muted-foreground">Everyone picks on their own device while you run the clock and project the board.</span>
                 </span>
-                <span className="flex-1 min-w-0">
-                  <span className="block text-[12px] font-extrabold uppercase tracking-[0.12em] text-primary">Live draft</span>
-                  <span className="block text-[11px] text-muted-foreground leading-snug">
-                    Everyone picks on their own device while you run the clock and project the board.
-                  </span>
-                </span>
-                <span className={`w-11 h-6 rounded-full relative transition-colors shrink-0 ${isLive ? 'bg-primary' : 'bg-muted'}`}>
-                  <span className="absolute top-0.5 w-5 h-5 rounded-full bg-background transition-all" style={{ left: isLive ? 22 : 2 }} />
-                </span>
+                <span className="da-setup-switch" aria-hidden="true" />
               </button>
-
               {isLive && (
                 <div className="mt-3.5 space-y-3.5">
-                  <div>
-                    <p className="form-label">Time per pick</p>
-                    <div className="flex flex-wrap gap-2" role="group" aria-label="Time per pick">
-                      {[...new Set([...PICK_SECONDS_OPTIONS, pickSeconds])].sort((a, b) => a - b).map(sec => (
-                        <button
-                          key={sec}
-                          type="button"
-                          aria-pressed={pickSeconds === sec}
-                          onClick={() => setPickSeconds(sec)}
-                          className={`px-3 h-9 rounded-lg text-[12px] font-bold tabular-nums btn-press border ${
-                            pickSeconds === sec ? 'bg-primary text-primary-foreground border-primary' : 'text-muted-foreground border-border/70'
-                          }`}
-                        >
-                          {sec >= 60 && sec % 60 === 0 ? `${sec / 60}m` : `${sec}s`}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <p className="form-label">When the clock hits zero</p>
-                    <div className="space-y-2">
-                      {(['alert', 'auto_skip', 'none'] as PickTimeoutBehavior[]).map(b => (
-                        <button
-                          key={b}
-                          type="button"
-                          aria-pressed={timeoutBehavior === b}
-                          onClick={() => setTimeoutBehavior(b)}
-                          className={`w-full text-left rounded-lg p-2.5 border btn-press ${
-                            timeoutBehavior === b ? 'border-primary bg-primary/10' : 'border-border/70'
-                          }`}
-                        >
-                          <span className="block text-[12px] font-bold">{TIMEOUT_BEHAVIOR_LABELS[b]}</span>
-                          <span className="block text-[10px] text-muted-foreground leading-snug">{TIMEOUT_BEHAVIOR_HINTS[b]}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    {presentationChoices.map(([label, value, set]) => (
-                      <button
-                        key={label}
-                        type="button"
-                        aria-pressed={value}
-                        onClick={() => set(!value)}
-                        className="w-full flex items-center justify-between rounded-lg p-2.5 border border-border/70 btn-press"
-                      >
-                        <span className="text-[12px] font-semibold text-left">{label}</span>
-                        <span className={`w-10 h-5.5 rounded-full relative transition-colors shrink-0 ${value ? 'bg-primary' : 'bg-muted'}`} style={{ height: 22 }}>
-                          <span className="absolute top-0.5 w-[18px] h-[18px] rounded-full bg-background transition-all" style={{ left: value ? 20 : 2 }} />
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-
+                  {clockControls}
+                  {presentationControls}
                   <p className="flex items-start gap-1.5 text-[10px] text-muted-foreground/80 leading-snug">
                     <MonitorPlay className="w-3.5 h-3.5 text-primary shrink-0 mt-px" />
                     A projector link and room code are created with the draft. Live drafts stay out of season standings unless you add them yourself.
@@ -545,11 +494,15 @@ export default function CreateDraftPage() {
               <DaInfoRow icon={Sparkles} label="AI judging context" value={aiContext.trim() ? 'Added' : 'None'} />
               <DaInfoRow icon={Layers3} label="Rounds" value={roundSummary} />
               {appliedPlan && <p className="text-[11px] leading-snug text-muted-foreground">Started from plan: {appliedPlan}. After creation, add the draft to the intended season and attach it in Planner.</p>}
-              {(liveEnabled || wantsLive) && <DaInfoRow icon={Radio} label={dedicatedLive ? 'Pick clock' : 'Live draft'} value={wantsLive ? `${dedicatedLive ? '' : 'On · '}${pickSeconds}s per pick` : 'Off'} />}
+              {(liveEnabled || wantsLive) && <DaInfoRow icon={Radio} label={dedicatedLive ? 'Pick clock' : 'Live draft'} value={wantsLive ? `${dedicatedLive ? '' : 'On · '}${clockSummary}` : 'Off'} />}
               {wantsLive && <>
                 <DaInfoRow icon={Clock3} label="Clock expiry" value={TIMEOUT_BEHAVIOR_LABELS[timeoutBehavior]} />
                 <div className="da-live-review-show flex flex-wrap gap-1.5" aria-label="Presentation settings">
-                  {presentationChoices.map(([label, value]) => <span key={label} className="rounded-md border border-border px-2 py-1 text-[9px] text-muted-foreground" title={label} data-enabled={value}>{label.startsWith('Announce') ? 'Reveals' : label.startsWith('Ticker') ? 'Ticker' : label.startsWith('Projector') ? 'Sound' : label.startsWith('Pre-draft') ? 'Ceremony' : 'Broadcast'} · {value ? 'On' : 'Off'}</span>)}
+                  {presentationChoices.map(({ label, name, value, icon: Icon }) => (
+                    <span key={label} className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-muted-foreground" title={label} data-enabled={value}>
+                      <Icon aria-hidden="true" className="size-3" />{name} · {value ? 'On' : 'Off'}
+                    </span>
+                  ))}
                 </div>
                 <p className="da-live-create-note text-[11px] leading-snug text-muted-foreground">Create the room, invite your crew, then start when everyone is ready.</p>
               </>}

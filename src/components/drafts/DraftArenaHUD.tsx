@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ChartNoAxesColumnIncreasing, LogOut, Trophy } from 'lucide-react';
 import draftEmblem from '@/assets/draft-emblem.webp';
-import { getArenaFormat } from '@/lib/draft/arenaFormat';
+import { getArenaFormat, isArenaSection } from '@/lib/draft/arenaFormat';
 import { DraftArenaExitDialog } from './DraftArenaExitDialog';
 import { DraftArenaMenu } from './DraftArenaMenu';
 import { DraftFormatSelector } from './DraftFormatSelector';
@@ -18,17 +18,19 @@ export function DraftArenaHUD() {
   const format = getArenaFormat(path, location.search);
   const lobby = format === 'classic' ? '/drafts' : '/drafts/' + format;
   const isRoot = path === '/drafts';
+  const tab = new URLSearchParams(location.search).get('tab');
+  const canExit = isRoot && !isArenaSection(path, location.search);
   const magazine = !!draftId && path.endsWith('/magazine');
   const isArchiveDetail = path.startsWith('/drafts/seasons/');
   const backTo = magazine ? (format === 'live' ? '/drafts/live/' : '/drafts/') + encodeURIComponent(draftId)
     : isArchiveDetail ? '/drafts/seasons' : path === lobby ? '/drafts' : lobby;
-  const backLabel = isRoot ? 'Exit Draft Arena'
+  const backLabel = canExit ? 'Exit Draft Arena'
+    : isRoot ? 'Back to draft rooms'
     : magazine ? (format === 'live' ? 'Back to live room' : 'Back to draft room')
     : isArchiveDetail ? 'Back to season archives'
     : backTo === '/drafts/live' ? 'Back to LIVE arena'
     : backTo === '/drafts/lineup' ? 'Back to Lineup Drafts' : 'Back to Draft Arena';
-  const tab = new URLSearchParams(location.search).get('tab');
-  const BackIcon = isRoot ? LogOut : ArrowLeft;
+  const BackIcon = canExit ? LogOut : ArrowLeft;
 
   return <>
     <aside className="da-arena-console" aria-label="Draft Arena controls">
@@ -43,8 +45,8 @@ export function DraftArenaHUD() {
         <Link to="/drafts?tab=stats" aria-current={isRoot && tab === 'stats' ? 'page' : undefined}><ChartNoAxesColumnIncreasing aria-hidden="true" />Career stats</Link>
       </nav>
       <button type="button" className="da-console-back" aria-label={backLabel} title={backLabel}
-        onClick={() => isRoot ? setExitOpen(true) : navigate(backTo)}>
-        <BackIcon aria-hidden="true" /><span>{isRoot ? 'Exit' : 'Back'}</span>
+        onClick={() => canExit ? setExitOpen(true) : navigate(backTo)}>
+        <BackIcon aria-hidden="true" /><span>{canExit ? 'Exit' : 'Back'}</span>
       </button>
       <DraftArenaMenu />
       <div className="da-console-signal" aria-hidden="true" />

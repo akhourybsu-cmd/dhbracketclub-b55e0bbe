@@ -159,14 +159,14 @@ export function LiveHostPanel({
           type="button"
           onClick={() => setSettingsOpen(true)}
           disabled={disabled}
-          className="w-11 h-11 rounded-lg flex items-center justify-center text-muted-foreground border border-border/70 btn-press"
+          className="dl-host-btn shrink-0"
           aria-label="Live draft settings"
         >
-          <Settings2 className="w-5 h-5" />
+          <Settings2 className="w-4 h-4" aria-hidden="true" /> Settings
         </button>
       </div>
 
-      <div className="flex items-center gap-4">
+      <div className="da-host-clock flex items-center gap-3">
         <LiveClockDial clock={clock} size={104} />
         <div className="min-w-0 flex-1">
           <p className="dl-eyebrow">On the clock</p>
@@ -180,7 +180,7 @@ export function LiveHostPanel({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="da-host-clock-actions grid grid-cols-2 gap-2" role="group" aria-label="Pick clock controls">
         {clock.running && !clock.paused ? (
           <button type="button" disabled={disabled} onClick={() => void run('pause', onPause)} className="dl-host-btn">
             <Pause className="w-4 h-4" /> Pause
@@ -245,18 +245,18 @@ export function LiveHostPanel({
         </div>
       </div>}
 
-      <div className="grid grid-cols-2 gap-2 pt-1 border-t border-border/60">
-        <button type="button" disabled={disabled} onClick={() => void run('copyPlayer', copyPlayerInvite)} className="dl-host-btn mt-2 col-span-2">
+      <div className="da-host-sharing grid grid-cols-2 gap-2 pt-3 border-t border-border/60" role="group" aria-label="Player invites and projector">
+        <button type="button" disabled={disabled} onClick={() => void run('copyPlayer', copyPlayerInvite)} className="dl-host-btn col-span-2">
           <Link2 className="w-4 h-4" /> Copy player invite
         </button>
-        <Link to={kioskPath(draftId)} target="_blank" rel="noreferrer" className="dl-host-btn mt-2">
+        <Link to={kioskPath(draftId)} target="_blank" rel="noreferrer" className="dl-host-btn">
           <MonitorPlay className="w-4 h-4" /> Open projector
         </Link>
-        <button type="button" disabled={disabled} onClick={() => void run('copyProjector', copyProjectorLink)} className="dl-host-btn mt-2">
+        <button type="button" disabled={disabled} onClick={() => void run('copyProjector', copyProjectorLink)} className="dl-host-btn">
           <Link2 className="w-4 h-4" /> Copy projector link
         </button>
         {kioskCode && (
-          <p className="col-span-2 text-center text-[11px] text-muted-foreground">
+          <p className="da-host-code col-span-2 text-center text-xs text-muted-foreground">
             Room code <span className="dl-display font-bold tracking-[0.2em]">{kioskCode}</span>
           </p>
         )}

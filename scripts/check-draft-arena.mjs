@@ -324,6 +324,53 @@ async function drawer(page) {
   await expect(panel).toBeVisible(); return panel;
 }
 
+async function menuJourney(width, height, theme) {
+  const { page, context } = await setup(width, height, theme);
+  const label = `menu-${width}x${height}-${theme}`;
+  try {
+    const jump = async (name, id, results = false) => {
+      const menu = await drawer(page);
+      const views = menu.getByRole('navigation', { name: 'Jump to room view' });
+      await expect(views).toBeVisible();
+      await expect(views.getByRole('button', { name: 'Results', exact: true })).toHaveCount(results ? 1 : 0);
+      await settle(page); await shot(page, label + '-' + id);
+      await views.getByRole('button', { name, exact: true }).click();
+      await expect(menu).toHaveCount(0);
+      const tab = page.getByRole('tab', { selected: true, name: new RegExp('^' + name) });
+      await expect(tab).toBeFocused();
+      await settle(page);
+      await fit(page, label + '-' + id + '-target');
+      await shot(page, label + '-' + id + '-target');
+    };
+    await go(page, '/drafts/active', { theme });
+    await jump('My desk', 'classic');
+    await jump('Pick log', 'history');
+    const menu = await drawer(page);
+    await menu.getByRole('link', { name: 'Season standings' }).click();
+    await expect(page.locator('.da-season-content[data-season-view="standings"]')).toBeVisible();
+    await page.getByRole('button', { name: 'Back to draft rooms' }).click();
+    await expect(page.locator('.da-lobby-hero')).toBeVisible();
+    await go(page, '/drafts/lineup/lineup-active', { theme, stress: 'lineup' });
+    await jump('All lineups', 'lineup');
+    await go(page, '/drafts/lineup/lineup-complete', { theme, stress: 'lineup' });
+    await jump('Results', 'final', true);
+    const more = await drawer(page);
+    await more.getByRole('link', { name: 'LIVE arena' }).click();
+    await expect(page.locator('.da-live-hub')).toBeVisible();
+    await expect(page.locator('.da-format-selector .is-selected')).toHaveAttribute('href', '/drafts/live');
+    await go(page, '/drafts/live/active', { theme, stress: 'live-actions' });
+    await jump('Board', 'live');
+    await jump('Host controls', 'host');
+    await expect(page.locator('.da-live-host-panel')).toBeVisible();
+    await go(page, '/drafts/live/active', { theme, stress: 'live-actions', user: 'u2' });
+    const memberMenu = await drawer(page);
+    await expect(memberMenu.getByRole('button', { name: 'Host controls' })).toHaveCount(0);
+    await expect(memberMenu.getByRole('button', { name: 'My desk' })).toBeVisible();
+    report.checks.push({ label, ok: true });
+    console.log('PASS', label);
+  } finally { await context.close(); }
+}
+
 async function viewportJourney(width, height, theme, motion) {
   const { page, context } = await setup(width, height, theme, motion);
   const label = `${width}x${height}-${theme}-${motion}`;
@@ -397,6 +444,11 @@ async function submitPick() {
     await expect(composer).toContainText("Round 3 · Pick #7");
     await expect(composer).toBeVisible(); await fit(page, "pick-composer", '[role="dialog"]');
     const input = composer.getByPlaceholder("Enter your pick…");
+    await composer.getByRole('button', { name: 'Choose Interstellar', exact: true }).click();
+    await expect(input).toHaveValue('Interstellar');
+    await expect(input).toBeFocused();
+    assert.equal(await page.evaluate(() => window.daQa.tables.draft_picks.filter(pick => pick.draft_id === 'active').length), before.length);
+    report.checks.push({ label: 'quick-pick-edits-without-submitting', ok: true });
     await input.fill('千と千尋の神隠し');
     await input.dispatchEvent('compositionstart', { data: '千と千尋の神隠し' });
     await input.dispatchEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 229, which: 229, isComposing: true });
@@ -2203,7 +2255,9 @@ async function keyboardOtherForms(page, width, keyboardHeight, keyboardTop, them
 
 try {
   await start();
-  if (arrivalsOnly) {
+  if (process.env.DRAFT_QA_SECTION === 'menus') {
+    for (const args of [[320,568,'light'],[390,844,'dark'],[844,390,'light'],[1440,900,'dark']]) await menuJourney(...args);
+  } else if (arrivalsOnly) {
     await arrivalsWhileReading();
     await submitPick();
     await projectorSmoke(320, 568);
@@ -2232,6 +2286,7 @@ try {
   for (const args of [[320,568,'dark'],[844,390,'light']]) await liveCreationLayout(...args);
   for (const args of [[320,568],[844,390],[1440,900]]) await projectorSmoke(...args);
   await recoveryStates();
+  await menuJourney(390,844,'dark');
   await hostSettingsDialog();
   for (const args of [[320,568,'dark'],[844,390,'light'],[1440,900,'dark']]) await secondaryJourney(...args);
   for (const args of [[320,568,'dark'],[390,844,'light'],[844,390,'dark'],[1440,900,'light']]) await artworkStress(...args);

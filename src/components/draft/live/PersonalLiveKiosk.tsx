@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { ArrowLeft, Maximize2, Minimize2, MonitorPlay, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, LayoutGrid, Maximize2, Minimize2, MonitorPlay, NotebookPen, Radio, SlidersHorizontal, Sparkles, Users, Volume2, VolumeX } from 'lucide-react';
+import './liveControls.css';
 import { LiveClockDial } from './LiveClockDial';
 import { formatClock, type LiveClockState } from '@/lib/draft/liveDraft';
 import { DraftArenaAppearance } from '@/components/drafts/DraftArenaAppearance';
@@ -64,11 +65,11 @@ function PlayerScreenSession(props: PersonalLiveKioskProps) {
   const panelId = useId();
   const activeView = view === 'host' && !props.hostControls ? 'board' : view;
   const views = [
-    { id: 'board', label: 'Board' },
-    { id: 'team', label: 'My team' },
-    { id: 'desk', label: 'Draft desk' },
-    { id: 'feed', label: 'Live feed' },
-    ...(props.hostControls ? [{ id: 'host', label: 'Host' }] : []),
+    { id: 'board', label: 'Board', icon: LayoutGrid },
+    { id: 'team', label: 'My team', icon: Users },
+    { id: 'desk', label: 'Draft desk', icon: NotebookPen },
+    { id: 'feed', label: 'Live feed', icon: Radio },
+    ...(props.hostControls ? [{ id: 'host', label: 'Host', icon: SlidersHorizontal }] : []),
   ];
   const rootRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
@@ -305,13 +306,19 @@ function PlayerScreenSession(props: PersonalLiveKioskProps) {
                   setView(views[next].id);
                   document.getElementById(`${panelId}-${views[next].id}-tab`)?.focus();
                 }}
-              >{item.label}</button>
+              >
+                <item.icon size={16} aria-hidden="true" />
+                <span>{item.label}</span>
+              </button>
             ))}
           </nav>
           <div ref={panelsRef} className="da-pk-view-panels">
           <section className="da-pk-board" role="tabpanel" id={`${panelId}-board-panel`} aria-labelledby={`${panelId}-board-tab`} hidden={activeView !== 'board'}>{props.board}</section>
           <section className="dl-card p-4" role="tabpanel" id={`${panelId}-team-panel`} aria-labelledby={`${panelId}-team-tab`} hidden={activeView !== 'team'}>
             <p className="dl-eyebrow">My team · {props.myPicks.length} of {props.numRounds}</p>
+            <div className="da-player-roster-track" aria-hidden="true">
+              <span style={{ width: `${Math.min(100, props.myPicks.length / Math.max(1, props.numRounds) * 100)}%` }} />
+            </div>
             {props.myPicks.length === 0 ? (
               <p className="text-sm text-muted-foreground mt-2">Your picks will land here.</p>
             ) : (
@@ -338,7 +345,7 @@ function PlayerScreenSession(props: PersonalLiveKioskProps) {
               ) : (
                 <ul className="mt-2 space-y-1.5">
                   {props.recentPicks.map(p => (
-                    <li key={p.id} className="flex items-baseline gap-2 text-sm">
+                    <li key={p.id} className="da-pk-feed-row flex items-baseline gap-2 text-sm">
                       <span className="da-pk-num">{p.pick_number}</span>
                       <span className="font-semibold break-words flex-1">{p.pick_text}</span>
                       <span className="text-[11px] text-muted-foreground">{p.name}</span>

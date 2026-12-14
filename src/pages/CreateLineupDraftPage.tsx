@@ -48,6 +48,8 @@ function LineupSetup({ userId, clubId, requestedTemplate, previousConfig, previo
   const active = useRef(true);
   const stage = useRef<HTMLDivElement>(null);
   const previousStep = useRef(step);
+  const pendingSlot = useRef<string | null>(null);
+  const [moveNotice, setMoveNotice] = useState('');
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   useEffect(() => {
     if (previousStep.current === step) return;
@@ -73,9 +75,15 @@ function LineupSetup({ userId, clubId, requestedTemplate, previousConfig, previo
     setConfig(previous => ({ ...previous, slots: previous.slots.map((slot, position) => position === index ? { ...slot, [field]: value } : slot) }));
     setError('');
   };
+  const addSlot = () => {
+    const id = `slot-${crypto.randomUUID().slice(0, 8)}`;
+    pendingSlot.current = id;
+    setConfig(previous => ({ ...previous, slots: [...previous.slots, { id, label: '', description: '' }] }));
+  };
   const moveSlot = (index: number, direction: number) => {
     const target = index + direction;
     if (target < 0 || target >= config.slots.length) return;
+    setMoveNotice(`${config.slots[index].label.trim() || 'Slot'} moved to position ${target + 1} of ${config.slots.length}.`);
     setConfig(previous => {
       const slots = [...previous.slots];
       [slots[index], slots[target]] = [slots[target], slots[index]];
@@ -151,12 +159,21 @@ function LineupSetup({ userId, clubId, requestedTemplate, previousConfig, previo
             </button>)}
           </div>}
           {editingSlots ? <div className="da-lineup-slot-editor" role="region" aria-label="Lineup slots">
+            <span role="status" className="sr-only">{moveNotice}</span>
             {config.slots.map((slot, index) => <div className="da-lineup-slot-editor-row" key={slot.id}>
-              <span className="da-lineup-slot-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-              <div className="da-lineup-slot-editor-fields"><Input aria-label={`Slot ${index + 1} name`} placeholder="Slot name" aria-invalid={!slot.label.trim()} value={slot.label} maxLength={36} onChange={event => changeSlot(index, 'label', event.target.value)} /><Input aria-label={`Slot ${index + 1} guidance`} placeholder="Role guidance (optional)" value={slot.description ?? ''} maxLength={120} onChange={event => changeSlot(index, 'description', event.target.value)} /></div>
+              <span className="da-lineup-slot-number" key={index} aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+              <div className="da-lineup-slot-editor-fields">
+                <Input ref={input => {
+                  if (input && pendingSlot.current === slot.id) {
+                    pendingSlot.current = null;
+                    input.focus();
+                  }
+                }} aria-label={`Slot ${index + 1} name`} placeholder="Slot name" aria-invalid={!slot.label.trim()} value={slot.label} maxLength={36} onChange={event => changeSlot(index, 'label', event.target.value)} />
+                <Input aria-label={`Slot ${index + 1} guidance`} placeholder="Role guidance (optional)" value={slot.description ?? ''} maxLength={120} onChange={event => changeSlot(index, 'description', event.target.value)} />
+              </div>
               <div className="da-lineup-slot-tools"><Button variant="ghost" type="button" size="icon" aria-label={`Move slot ${index + 1} up`} disabled={index === 0} onClick={() => moveSlot(index, -1)}><ArrowUp aria-hidden="true" /></Button><Button variant="ghost" type="button" size="icon" aria-label={`Move slot ${index + 1} down`} disabled={index === config.slots.length - 1} onClick={() => moveSlot(index, 1)}><ArrowDown aria-hidden="true" /></Button><Button variant="ghost" type="button" size="icon" aria-label={`Remove slot ${index + 1}`} disabled={config.slots.length <= 2} onClick={() => setConfig(previous => ({ ...previous, slots: previous.slots.filter((_, position) => position !== index) }))}><Trash2 aria-hidden="true" /></Button></div>
             </div>)}
-            <Button type="button" variant="outline" className="da-lineup-add-slot" disabled={config.slots.length >= 20} onClick={() => setConfig(previous => ({ ...previous, slots: [...previous.slots, { id: `slot-${crypto.randomUUID().slice(0, 8)}`, label: '', description: '' }] }))}><Plus aria-hidden="true" />Add slot<span>{config.slots.length}/20</span></Button>
+            <Button type="button" variant="outline" className="da-lineup-add-slot" disabled={config.slots.length >= 20} onClick={addSlot}><Plus aria-hidden="true" />Add slot<span>{config.slots.length}/20</span></Button>
           </div> : <div className="da-lineup-template-preview"><div><b>{template?.name ?? 'Your lineup'}</b><span>{config.slots.length} picks each · fill in any order</span></div><div className="da-lineup-slot-chips" key={config.template_id}>{config.slots.map(slot => <span key={slot.id}>{slot.label}</span>)}</div><Button type="button" variant="outline" className="min-h-11" onClick={() => setEditingSlots(true)}><Pencil aria-hidden="true" />Edit slots</Button></div>}
         </>}
         {step === 1 && <div className="da-lineup-topic-form">

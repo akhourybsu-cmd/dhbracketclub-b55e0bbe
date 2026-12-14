@@ -1,11 +1,12 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useRef, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { AlertTriangle, Check, Loader2, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, LockKeyhole, Loader2, Sparkles, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { PersonalDraftDesk } from '@/components/draft/PersonalDraftDesk';
 import { Dialog, DialogOverlay, DialogPortal, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { useDraftArenaPalette } from '@/hooks/useDraftArenaPalette';
+import './selectionDesk.css';
 
 export interface PickSuggestionState {
   corrected_text?: string | null;
@@ -52,7 +53,7 @@ export function PickComposerFields({
   return (
     <div className="da-pick-compose">
       {slotPicker}
-      <div className="flex gap-2">
+      <div className="da-compose-line flex gap-2">
         <Input
           ref={inputRef}
           value={pickText}
@@ -79,7 +80,7 @@ export function PickComposerFields({
           aria-busy={submitting}
           className="da-pick-lock dl-cta h-12 px-3"
         >
-          {submitting ? <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Check className="w-4 h-4" aria-hidden="true" />}
+          {submitting ? <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <LockKeyhole className="w-4 h-4" aria-hidden="true" />}
           {submitting ? 'Locking…' : 'Lock in'}
         </button>
       </div>
@@ -94,7 +95,7 @@ export function PickComposerFields({
             transition={{ duration: reducedMotion ? 0 : .16 }}
             animate={{ opacity: 1, y: 0, height: 'auto' }}
             exit={{ opacity: 0, y: -4, height: 0 }}
-            className="overflow-hidden"
+            className="da-pick-advisory overflow-hidden" role="status"
           >
             {suggestion.corrected_text && (
               <div className="mt-2 flex items-center gap-2 px-3 py-2 rounded-xl bg-primary/10 border border-primary/20 text-xs">
@@ -171,10 +172,17 @@ export function MakePickSheet({
   const { palette } = useDraftArenaPalette();
   const localInput = useRef<HTMLInputElement>(null);
   const input = fields.inputRef ?? localInput;
+  const chooseIdea = (value: string) => {
+    fields.onTextChange(value);
+    // Restore the field after choosing farther down the list without panning
+    // the page behind the dialog or moving the keyboard viewport.
+    input.current?.focus({ preventScroll: true });
+    input.current?.scrollIntoView?.({ block: 'nearest' });
+  };
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
       <DialogPortal>
-      <DialogOverlay className="z-[80]" />
+      <DialogOverlay className="da-selection-overlay z-[80]" />
       <DialogPrimitive.Content
         className="da-appearance-panel da-arena-dialog da-pick-dialog da-lounge fixed left-1/2 top-1/2 z-[90] w-[calc(100%-1rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-2xl border p-5 shadow-2xl"
         data-da-palette={palette}
@@ -189,7 +197,7 @@ export function MakePickSheet({
               <div>
                 <p className="dl-eyebrow">Your Pick</p>
                 <DialogTitle className="dl-display text-lg font-bold text-foreground">
-                  Round {currentRound} · Pick #{currentPickNumber}
+                  Round {currentRound} · <span>Pick #{currentPickNumber}</span>
                 </DialogTitle>
                 <DialogDescription className="mt-1 text-xs">{fields.topic}</DialogDescription>
               </div>
@@ -205,13 +213,13 @@ export function MakePickSheet({
             <div className="da-pick-dialog-content">
               <PickComposerFields {...fields} inputRef={input} autoFocus={false} />
               <div className="da-pick-dialog-desk">
-              <PersonalDraftDesk
-                compact
-                draftId={draftId}
-                userId={userId}
-                taken={taken}
-                onChoose={fields.readOnly ? undefined : fields.onTextChange}
-              />
+                <PersonalDraftDesk
+                  compact
+                  draftId={draftId}
+                  userId={userId}
+                  taken={taken}
+                  onChoose={fields.readOnly ? undefined : chooseIdea}
+                />
               </div>
             </div>
       </DialogPrimitive.Content>

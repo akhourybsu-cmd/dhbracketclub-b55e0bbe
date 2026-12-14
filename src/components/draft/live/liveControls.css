@@ -1,0 +1,137 @@
+/* Live draft controls. Projector displays keep their separate broadcast styles. */
+.da-greenroom .da-greenroom-hero {
+  background: linear-gradient(108deg, hsl(var(--card)) 30%, hsl(var(--primary) / .1)), hsl(var(--card));
+  box-shadow: inset 4px 0 hsl(var(--primary));
+}
+.da-greenroom-wave {
+  position: absolute;
+  inset: 0 6% 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: none;
+  opacity: .12;
+  transform: skewX(-15deg);
+}
+.da-greenroom-wave i { width: 7px; border-radius: 3px; background: hsl(var(--primary)); }
+.da-greenroom .da-greenroom-avatar {
+  position: relative;
+  margin-right: 3px;
+  color: hsl(var(--primary-foreground));
+  background: hsl(var(--primary));
+}
+.da-greenroom-avatar > svg {
+  position: absolute;
+  right: -4px;
+  bottom: -2px;
+  padding: 1px;
+  border-radius: 50%;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  box-shadow: 0 0 0 1px hsl(var(--border));
+}
+.da-greenroom .da-greenroom-roster li { background: linear-gradient(105deg, hsl(var(--primary) / .06), transparent); }
+.da-greenroom .da-greenroom-roster li > span:last-child { font-size: 12px; }
+.da-greenroom .da-greenroom-rules article > span { font-size: 11px; }
+.da-greenroom .da-greenroom-invite-url { font-size: 12px; color: hsl(var(--foreground)); }
+.da-greenroom .da-greenroom-code code,
+.da-host-code > span { color: hsl(var(--foreground)); font-size: 15px; font-variant-numeric: tabular-nums; }
+.da-greenroom .da-greenroom-player-invite .dl-host-btn:first-child,
+.da-host-sharing > button:first-child,
+.da-pk .da-pk-icon[aria-pressed="true"] {
+  color: hsl(var(--foreground));
+  background: hsl(var(--primary) / .11);
+  border-color: hsl(var(--primary) / .45);
+}
+
+/* Keep the host's clock controls separate from links and pass confirmation. */
+.da-host-clock {
+  border-radius: 14px;
+  padding: 6px 10px;
+  background: linear-gradient(112deg, hsl(var(--primary) / .1), transparent);
+  border: 1px solid hsl(var(--primary) / .21);
+}
+.da-live-host-panel .dl-host-btn { min-width: 0; padding: 8px; overflow-wrap: anywhere; line-height: 1.3; text-align: center; }
+.da-live-host-panel .dl-host-btn svg { flex-shrink: 0; }
+.da-live-host-panel .da-host-clock-actions > button:first-child,
+.da-pk .da-pk-view-tabs > button[aria-selected="true"] {
+  color: hsl(var(--primary-foreground));
+  background: linear-gradient(hsl(var(--primary-foreground) / .1), transparent 58%), hsl(var(--primary));
+  border-color: hsl(var(--primary));
+  box-shadow: inset 0 -2px hsl(var(--primary-foreground) / .12), 0 2px 6px hsl(var(--primary) / .15);
+}
+.da-host-clock-actions > button.col-span-2 { border-style: dashed; background: transparent; }
+.da-host-pass-confirmation .dl-host-btn-danger { height: auto; white-space: normal; }
+.da-host-code { padding: 4px; overflow-wrap: anywhere; }
+
+/* Settings are one continuous list, keeping switches and unsaved choices in view. */
+.da-live-settings-dialog .da-live-settings-body { scrollbar-width: thin; scrollbar-color: hsl(var(--primary) / .4) transparent; }
+.da-live-settings-body .form-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 8px;
+  color: hsl(var(--foreground));
+  font-size: 12px;
+}
+.da-live-settings-body .form-label svg { color: hsl(var(--primary)); }
+.da-live-times { display: grid; grid-template-columns: repeat(4, minmax(44px, 1fr)); gap: 6px; }
+.da-live-times > button { padding: 0 3px; font-size: 14px; }
+@media (min-width: 435px) {
+  .da-live-times { grid-template-columns: repeat(7, minmax(44px, 1fr)); }
+}
+.da-live-settings-body .da-live-expiry { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; }
+.da-live-option-icon { width: 18px; height: 18px; flex-shrink: 0; color: hsl(var(--muted-foreground)); }
+.da-live-expiry > .da-live-option-icon { grid-row: 1/3; align-self: center; }
+.da-live-expiry > span:last-child { font-size: 12px; }
+.da-live-settings-body :is([aria-pressed="true"],[aria-checked="true"]) .da-live-option-icon { color: hsl(var(--primary)); }
+.da-live-settings-body [role="switch"][aria-checked="true"] { background: hsl(var(--primary) / .055); border-color: hsl(var(--primary) / .32); }
+.da-live-settings-body [role="switch"] > span:last-child { box-shadow: inset 0 0 0 1px hsl(var(--foreground) / .18); }
+.da-live-thumb { box-shadow: 0 1px 3px hsl(var(--foreground) / .2); }
+.da-live-settings-body [aria-checked="true"] .da-live-thumb { transform: translateX(20px); background: hsl(var(--primary-foreground)); }
+
+/* Icon stacks fit all five tabs on narrow phones. Keep horizontal overflow for text zoom. */
+.da-pk .da-pk-view-tabs { gap: 3px; }
+.da-pk .da-pk-view-tabs > button { flex: 1 1 0; min-width: 44px; padding: 3px; font-size: 12px; }
+.da-pk .da-pk-view-tabs > button svg { flex-shrink: 0; }
+@media (max-width: 660px) {
+  .da-pk .da-pk-view-tabs > button { flex-direction: column; gap: 3px; font-size: 11px; line-height: 1.15; }
+}
+.da-player-roster-track { height: 5px; margin-block: 10px 14px; background: hsl(var(--muted)); border-radius: 3px; }
+.da-player-roster-track > span { display: block; height: 100%; border-radius: inherit; background: hsl(var(--primary)); }
+.da-pk :is(.da-pk-feed-row, .da-pk-team-row) {
+  padding: 8px;
+  border-radius: 9px;
+  background: hsl(var(--muted) / .5);
+  overflow-wrap: anywhere;
+}
+.da-pk .da-pk-feed-row > span:last-child { max-width: 36%; text-align: right; }
+.da-pk :is(.da-pk-feed-row, .da-pk-team-row) > .da-pk-num { background: hsl(var(--primary) / .14); color: hsl(var(--foreground)); }
+
+:is(.da-live-host-panel, .da-greenroom, .da-live-settings-body) :is(button,a):focus-visible {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  :is(.da-live-host-panel, .da-greenroom, .da-live-settings-body, .da-pk-view-tabs) :is(button:enabled, a.dl-host-btn):hover {
+    box-shadow: inset 0 0 0 1px hsl(var(--primary) / .55);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .da-live-settings-body button, .da-pk-view-tabs > button, .da-pk .da-pk-icon {
+    transition: background-color 150ms, color 150ms, border-color 150ms, transform 130ms;
+  }
+  .da-live-settings-body button:enabled:active, .da-pk-view-tabs > button:active { transform: scale(.97); }
+  .da-live-thumb { transition: transform 160ms ease-out; }
+  .da-player-roster-track > span { transition: width 220ms ease-out; }
+  .da-pk-view-panels > [role="tabpanel"]:not([hidden]),
+  .da-greenroom-roster li,
+  .da-pk-feed-row,
+  .da-pk-team-row,
+  .da-host-pass-confirmation { animation: da-live-control-in 190ms ease-out; }
+  .da-greenroom-wave i { animation: da-live-wave-in 250ms ease-out backwards; }
+  .da-greenroom-wave i:nth-child(2n) { animation-delay: 45ms; }
+  .da-greenroom-wave i:nth-child(3n) { animation-delay: 80ms; }
+  @keyframes da-live-control-in { from { opacity: .45; transform: translateY(4px); } }
+  @keyframes da-live-wave-in { from { transform: scaleY(.1); } }
+}

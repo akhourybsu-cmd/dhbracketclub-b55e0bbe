@@ -72,6 +72,7 @@ export function LiveGreenRoom({
   return (
     <section className="da-greenroom min-w-0" aria-labelledby={headingId}>
       <header className="da-greenroom-hero">
+        <span className="da-greenroom-wave" aria-hidden="true">{[2, 3, 1, 4, 7, 3, 5, 8, 4, 2, 6, 3, 1, 4, 2].map((height, i) => <i key={i} style={{ height: height * 8 }} />)}</span>
         <p className="da-greenroom-eyebrow"><Radio size={14} aria-hidden="true" />Live draft<span>Green room</span></p>
         <h2 id={headingId} className="dl-display" title={topic}>{topic}</h2>
       </header>
@@ -95,7 +96,7 @@ export function LiveGreenRoom({
             const name = participant.profiles?.display_name?.trim() || 'Player';
             const initials = draftInitials(name);
             return <li key={participant.user_id}>
-              <span className="da-greenroom-avatar" aria-hidden="true">{initials}</span>
+              <span className="da-greenroom-avatar" aria-hidden="true">{initials}<Check size={12} strokeWidth={3} /></span>
               <span title={name}>{name}</span>
             </li>;
           })}</ul> : <p className="da-greenroom-empty">No players yet.</p>}
