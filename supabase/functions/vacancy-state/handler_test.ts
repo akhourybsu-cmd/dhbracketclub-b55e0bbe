@@ -10,6 +10,8 @@ import '../_shared/vacancy-calls.js';
 import '../_shared/vacancy-line.js';
 import '../_shared/vacancy-requests.js';
 import '../_shared/vacancy-patch.js';
+import '../_shared/vacancy-desk-puzzles.js';
+import '../_shared/vacancy-desk.js';
 import '../_shared/vacancy-engine.js';
 import { handleVacancy, type VacancyServices } from './handler.ts';
 
@@ -710,4 +712,61 @@ Deno.test('switchboard checks the current puzzle and awards one personal payout 
     check(p.salvage, 1);
   }
   check(revision(), before + 2);
+});
+
+Deno.test('desk accepts only the authenticated member’s bounded button tape', async () => {
+  const f = fixture();
+  const job = {type:'desk', kind:'keys', ticket:'0', moves:'0A3F', shift:'-'};
+  check((await f.send({...job, playerId:clubId})).status,403);
+  for (const invalid of [
+    {...job,minutes:5}, {...job,reward:'scrap'}, {...job,endsAt:0}, {...job,supplied:true},
+    {...job,type:'desk '}, {...job,kind:'map'}, {...job,kind:'constructor'},
+    {...job,ticket:'01'}, {...job,ticket:1}, {...job,shift:'ferry@never'}, {...job,shift:undefined},
+    ...['','0ax','0F\n','A'.repeat(65), '012 '].map(moves => ({...job,moves})),
+  ]) check((await f.send(invalid)).status,400);
+  check(f.current().revision,0);
+  const result = await f.send(job);
+  check(result.headers.get('X-Vacancy-Desk'),'1');
+  check(result.status,200);
+  check(f.current().priorAction?.playerId,playerId);
+});
+
+Deno.test('a racing desk solution cuts a shared shift once and a receipt retry cannot pay again', async () => {
+  const { send, request, current, revision, second } = await sharedFixture();
+  const { VacancyDesk: D, VacancyDeskPuzzles: P } = globalThis as unknown as {
+    VacancyDesk: {
+      quote(s: unknown, p: unknown): {shift:string};
+      board(s: unknown, p: unknown, kind: string): unknown;
+    };
+    VacancyDeskPuzzles: { solve(b:unknown):string };
+  };
+  await send(playerId,{type:'join',missionId:'depot',role:'repair'});
+  await send(second,{type:'join',missionId:'depot',role:'route'});
+  const saved = current();
+  if (!saved) throw Error('No shared crew');
+  saved.syncedAt = Date.now() - 31 * 60_000;
+  const state = await send(playerId);
+  const player = state.survivors.find((p: Survivor) => p.id === playerId);
+  const shift = D.quote(state,player).shift;
+  const job = (kind:string) => ({type:'desk',kind,ticket:'0',shift,moves:P.solve(D.board(state,player,kind))});
+  const initial = revision();
+  check((await request(playerId,{...job('route'),moves:'0'})).status,409);
+  const ids = [crypto.randomUUID(),crypto.randomUUID()];
+  const results = await Promise.all(ids.map(id => request(playerId,job('route'),id)));
+  check(results.map(r=>r.status).sort().join(),'200,409');
+  const receipt = ids[results.findIndex(r=>r.ok)];
+  check((await request(playerId,job('route'),receipt)).status,200);
+  check((await request(playerId,job('water'),receipt)).status,409);
+  check(revision(),initial+1);
+  await Promise.all([send(playerId,job('water')),send(playerId,job('keys'))]);
+  const reload = await send(second);
+  check(reload.runs.depot.endsAt,state.runs.depot.endsAt-12);
+  check(reload.runs.depot.departsAt,state.runs.depot.departsAt);
+  check(reload.colony.supplies,state.colony.supplies+1);
+  const owner = reload.survivors.find((p: Survivor) => p.id === playerId);
+  check(owner.desk.cards,1);
+  check(owner.salvage,player.salvage+1);
+  check(owner.energy,player.energy);
+  check(reload.survivors.find((p: Survivor) => p.id === second).desk,undefined);
+  check(reload.rng,undefined);
 });

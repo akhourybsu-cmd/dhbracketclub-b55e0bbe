@@ -10,6 +10,8 @@ import '../_shared/vacancy-calls.js';
 import '../_shared/vacancy-line.js';
 import '../_shared/vacancy-requests.js';
 import '../_shared/vacancy-patch.js';
+import '../_shared/vacancy-desk-puzzles.js';
+import '../_shared/vacancy-desk.js';
 import { createClient } from 'npm:@supabase/supabase-js@2.103.3';
 import '../_shared/vacancy-engine.js';
 import { handleVacancy, VacancyError, type VacancyServices } from './handler.ts';

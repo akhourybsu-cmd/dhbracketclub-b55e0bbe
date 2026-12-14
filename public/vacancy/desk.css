@@ -1,0 +1,97 @@
+/* Brass room tags, carbon paper and rubber stamps at the motel desk. */
+.fd-art{width:52px;height:52px;flex:none;filter:drop-shadow(0 3px 2px #101b1699)}
+.fd-link,.fd-jobs button{
+  display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 14px;
+  text-align:left;line-height:1.22;border-radius:10px;color:var(--cream);
+  border:1px solid #78977e;box-shadow:inset 0 1px #ffffff16,0 3px #12221b;
+  background:linear-gradient(103deg,#375649,#223b32);
+}
+.fd-link .fd-art{width:38px;height:38px}
+.fd-link>span,.fd-jobs button>span{flex:1;min-width:0}
+.fd-link b,.fd-jobs b,.fd-card strong,.fd-ticket strong,.fd-receipt strong{
+  display:block;font:600 1.24rem/1.15 var(--sign);letter-spacing:.005em
+}
+.fd-link small,.fd-jobs small,.fd-card small,.fd-card span,.fd-ticket span,.fd-history>span{
+  display:block;font-size:.84rem;line-height:1.34;margin-top:3px;color:#cfdece
+}
+.fd-link>svg.icon{color:var(--gold);flex:none;width:20px}
+.operations .fd-link{margin:8px 0 12px}
+.board-view>.fd-link{margin:0 0 14px;max-width:520px}
+.fd-jobs{display:grid;gap:10px}
+.fd-jobs button{background:linear-gradient(100deg,#434b37,#24392e);border-color:#756e51}
+.fd-jobs button:nth-child(2){background:linear-gradient(100deg,#304e4a,#203731);border-color:#4c7266}
+.fd-jobs button:nth-child(3){background:linear-gradient(100deg,#524034,#302e26);border-color:#84604a}
+.fd-jobs em{
+  font:600 .82rem/1.1 var(--sign);color:#f5d997;display:flex;gap:2px;align-items:center;
+  border:1px dashed #dabd7677;padding:6px 7px;border-radius:6px;text-transform:uppercase
+}
+.fd-jobs em.is-stamped{color:#bce9bf;border:2px solid #92bc99;transform:rotate(-5deg)}
+.fd-jobs em .icon{height:14px;width:14px}
+.fd-ticket,.fd-card,.fd-receipt,.fd-note{border-radius:9px;padding:15px}
+.fd-ticket{display:flex;gap:12px;align-items:center;background:#13271fea;border:1px solid #507263}
+.fd-ticket>.icon{width:28px;height:28px;flex:none;color:var(--tile)}
+.fd-ticket b,.fd-card b,.fd-receipt b{display:block;margin-top:7px;color:#ffda91;font-size:.92rem}
+.fd-card{border:1px dashed #ccb47a88;background:#13231d99}
+.fd-card small{border-top:1px dashed #d9c58e52;padding-top:8px;margin-top:8px}
+.fd-history{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.fd-note{margin:0;background:linear-gradient(96deg,#ded0a9,#f2eace);box-shadow:0 3px #161e1880;color:#243b31;font:1.08rem/1.5 var(--serif)}
+.fd-note small{display:block;font:600 .86rem/1.2 var(--sign);color:#84442d;text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px}
+.fd-receipt{text-align:center;background:#1a2a21;border:1px solid #577564}
+.fd-receipt .fd-art{width:88px;height:88px;margin:auto}
+.fd-receipt strong{font-size:2rem;color:#ffdb8b;margin-bottom:7px}
+.fd-receipt p{margin:10px auto 0}
+.fd-work{display:grid;justify-items:center;min-width:0;gap:10px}
+.fd-tools{display:grid;grid-template-columns:repeat(3,1fr);width:min(100%,368px);gap:6px}
+.fd-tools .btn{min-width:0;min-height:44px;padding:6px;font-size:.92rem}
+.fd-clue{color:#ffd78a;text-align:center;font-size:.85rem}
+.fd-clue:empty{display:none}
+.drawer p.fd-story{margin:0 auto;max-width:368px;text-align:center;font:italic 1.04rem/1.35 var(--serif);color:#d5d8bf}
+.drawer[data-panel^=desk] .drawer-body{padding-block:16px;gap:14px}
+.drawer[data-panel=desk-task] .drawer-body{justify-content:safe center}
+.drawer[data-panel^=desk] .drawer-foot .btn{min-height:44px}
+@media(hover:hover){
+ .fd-link:hover,.fd-jobs button:hover{border-color:#eacd8a;filter:brightness(1.12)}
+}
+@media(max-width:375px){
+ .fd-jobs button,.fd-link{padding:9px;gap:8px}
+ .fd-jobs .fd-art{width:37px;height:37px}
+ .fd-jobs em{font-size:.74rem;padding:5px}
+ .fd-jobs b{font-size:1.14rem}
+}
+@media(max-height:680px){
+ .drawer[data-panel^=desk] .drawer-head,.drawer[data-panel^=desk] .drawer-body{padding-block:9px;gap:9px}
+ .drawer[data-panel^=desk] .drawer-head h2{font-size:1.55rem}
+ .drawer[data-panel^=desk] .drawer-foot{padding-top:8px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+ .fd-work{gap:6px}
+ .operations .fd-link{margin-bottom:0;padding-block:6px}
+}
+@media(max-height:600px){
+ .drawer[data-panel=desk] .fd-ticket,.drawer[data-panel=desk] .fd-card{padding:9px 12px}
+ .drawer[data-panel=desk] .fd-jobs{gap:7px}
+ .drawer[data-panel=desk] .fd-jobs button{padding-block:6px}
+ .drawer[data-panel=desk] .fd-card b{font-size:.86rem;margin-top:4px}
+}
+@media(min-width:540px) and (max-height:520px){
+ .drawer[data-panel=desk-task]{width:min(680px,100%);display:grid;grid-template-columns:minmax(304px,1.45fr) 1fr;grid-template-rows:auto minmax(0,1fr)}
+ .drawer[data-panel=desk-task] .drawer-head{grid-column:2;padding:10px}
+ .drawer[data-panel=desk-task] .drawer-body{grid-column:1;grid-row:1/3;padding:6px}
+ .drawer[data-panel=desk-task] .drawer-foot{grid-column:2;flex-direction:column;justify-content:center;align-items:stretch;padding:10px;overflow:auto}
+ .drawer[data-panel=desk-task] .drawer-foot .btn{flex:0 0 auto}
+ .drawer[data-panel=desk-task] .drawer-foot .notice{flex:0 0 auto}
+ .drawer[data-panel=desk-task] .fd-story{display:none}
+}
+/* Leave space for DH Games navigation on a 320px-high phone. */
+@media(min-width:540px) and (max-height:315px){
+ .drawer[data-panel=desk-task] .drawer-body{padding-block:4px}
+ .fd-work,.vd-board{gap:4px}
+ .vd-surface:not(.vd-water){width:clamp(180px,calc(100dvh - 94px),216px)}
+ .vd-surface.vd-water{gap:2px;padding:3px}
+ .vd-can svg{height:clamp(35px,calc(100dvh - 240px),66px)}
+ .vd-can b{display:inline}
+}
+@media(prefers-reduced-motion:no-preference){
+ .fd-link,.fd-jobs button{transition:transform .12s,border-color .18s}
+ .fd-link:active,.fd-jobs button:active{transform:translateY(2px) scale(.99)}
+ .scrim:not(.updating) .fd-receipt .fd-art,.scrim:not(.updating) .fd-note{animation:fd-stamp .28s ease-out both}
+ @keyframes fd-stamp{from{opacity:0;transform:translateY(-9px) rotate(-3deg) scale(1.1)}}
+}

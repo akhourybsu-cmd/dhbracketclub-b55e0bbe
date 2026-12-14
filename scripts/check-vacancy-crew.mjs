@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit, expect } from '@playwright/test';
 
-for (const part of 'calendar county world pace loot shop raid-puzzles raids calls line requests patch engine'.split(' ')) {
+for (const part of 'calendar county world pace loot shop raid-puzzles raids calls line requests patch desk-puzzles desk engine'.split(' ')) {
   await import('../supabase/functions/_shared/vacancy-' + part + '.js');
 }
 const server = globalThis.ColonyEngine;

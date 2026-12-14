@@ -1,0 +1,144 @@
+/* Front desk objects use their own surfaces inside the standard drawer. */
+.vd-board {
+  display:grid; grid-template-columns:minmax(0,1fr); justify-items:center;
+  gap:10px; min-width:0; width:100%; color:#f5ecda;
+}
+.vd-caption {
+  display:flex; gap:9px; align-items:center; justify-content:space-between;
+  width:min(100%,368px); font-size:.88rem; line-height:1.35;
+}
+.vd-progress {
+  flex:none; color:#ffdb92; font:600 .98rem/1.15 var(--sign);
+  letter-spacing:.02em; font-variant-numeric:tabular-nums;
+}
+.vd-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.vd-surface {
+  display:grid; position:relative; grid-template-columns:repeat(4,minmax(0,1fr));
+  grid-template-rows:repeat(4,minmax(0,1fr));
+  width:min(100%,clamp(216px,39dvh,306px)); aspect-ratio:1;
+  border-radius:8px; box-shadow:0 3px #101c18,0 5px 10px #101c184d;
+}
+.vd-surface svg,.vd-surface button > * { pointer-events:none; }
+.vd-surface button {
+  display:grid; place-items:center; position:relative; min-width:0; min-height:0; padding:0;
+  border-radius:6px;
+}
+.vd-square:disabled { opacity:1; cursor:default; }
+.vd-surface button:focus-visible {
+  outline:3px solid #fff6da; outline-offset:-4px; box-shadow:inset 0 0 0 5px #142f2a;
+}
+.vd-square > svg { width:78%; height:78%; }
+.vd-surface .vd-hint {
+  outline:3px solid #89ffe3; outline-offset:-4px; box-shadow:inset 0 0 0 6px #173832;
+}
+.vd-surface .vd-hint .vd-mark {
+  position:absolute; right:2px; top:2px; width:16px; height:16px;
+  border-radius:50%; background:#89ffe3; box-shadow:0 0 0 1px #153a30;
+}
+
+/* The paper folds follow the grid. Ink stays behind the tap targets. */
+.vd-map {
+  border:3px double #876944;
+  background:
+    linear-gradient(to right,#fff3b00f 49.5%,#70523340 50%,#fff7cc5c 51%,transparent 54%),
+    linear-gradient(#c79e6e50 49%,#79552e52 50%,#ffebba85 51%,transparent 55%),
+    radial-gradient(ellipse,#efe1ba,#dec99a 72%,#c1a071);
+}
+.vd-map-ink { position:absolute; inset:0; width:100%; height:100%; }
+.vd-map .vd-here { background:#fcebb785; box-shadow:inset 0 0 0 2px #803621; }
+.vd-map button:enabled { background:#ffffff45; }
+.vd-map button:enabled > svg:not(.vd-mark) { border-radius:50%; background:#fffad3; }
+.vd-stop {
+  display:block; width:17%; aspect-ratio:1; border-radius:50%;
+  background:#493a2a; box-shadow:0 0 0 2px #ffedbf;
+}
+.vd-map button:enabled .vd-stop {
+  width:35%; background:#12463f; border:4px solid #ffebaf;
+  box-shadow:0 0 0 3px #15473d,0 3px 7px #2b271f8f;
+}
+.vd-crossed { background:#ffd79c; box-shadow:0 0 0 3px #7f3920; }
+
+/* Small numbered brass plates, chalk circles and a hook for each room. */
+.vd-rack {
+  gap:4px; padding:6px; border:1px solid #bb8a55;
+  background:repeating-linear-gradient(174deg,#6f4732,#4e3225 4px,#492f24 8px);
+  box-shadow:inset 0 0 0 2px #331e14,0 3px #120e0a,0 4px 12px #090e0a66;
+}
+.vd-rack .vd-square {
+  grid-template-rows:35% 65%; border-radius:4px;
+  background:#39291e; box-shadow:inset 0 2px 5px #120c06bb,0 1px #976640;
+}
+.vd-tag {
+  padding:0 5px; background:#dcc08c; color:#34231c; border-radius:2px;
+  font:650 .8rem/1.1 var(--sign); font-variant-numeric:tabular-nums; letter-spacing:.07em;
+}
+.vd-rack .vd-vacant {
+  background:#235147; box-shadow:inset 0 0 0 1px #a7d5b8, inset 0 3px 6px #031d1a9e;
+}
+.vd-hook {
+  height:62%; aspect-ratio:1; border:2px dashed #ace0c8;
+  display:grid; place-items:center; border-radius:50%;
+}
+.vd-hook::before {
+  content:""; width:39%; aspect-ratio:1; border-radius:50%;
+  box-shadow:inset 0 -2px #997147,0 3px 3px #0006; background:#ebd9ad;
+}
+.vd-rack .vd-occupied {
+  background:repeating-linear-gradient(120deg,#453326 0 4px,#35251d 4px 8px);
+}
+.vd-occupied .vd-hook { border:0; }
+.vd-occupied .vd-hook::before { width:70%; aspect-ratio:4; border-radius:1px; background:#b99a71; box-shadow:none; }
+.vd-rack .vd-hung { background:#644422; box-shadow:inset 0 0 0 2px #d3a663,inset 0 3px 6px #351903; }
+.vd-hung .vd-tag { background:#ffda84; }
+.vd-rack .vd-square svg:not(.vd-mark) { height:100%; width:80%; }
+.vd-nailed .vd-tag,.vd-occupied .vd-tag { color:#e0c499; background:#281c17; }
+
+/* Two independent windows on the same gauge. The amber dash is the target. */
+.vd-surface.vd-water {
+  width:min(100%,342px); aspect-ratio:auto; gap:6px;
+  grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto;
+  background:#162e2b; padding:6px; border:1px solid #647b6b;
+}
+.vd-can {
+  display:flex; flex-direction:column; align-items:center; gap:4px;
+  padding-bottom:4px; font:600 .94rem/1.1 var(--sign); color:#c5d9cf;
+}
+.vd-can svg { width:100%; height:clamp(70px,12dvh,115px); }
+.vd-can span { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.vd-can b { color:#172820; background:#a4c8bc; padding:0 6px; border-radius:3px; margin-right:6px; }
+.vd-can strong { color:var(--cream); font-size:1.15rem; }
+.vd-measured b { background:#ffdd87; }
+.vd-measured strong { color:#ffdd87; }
+.vd-liquid { transform:translateY(var(--vd-to)); }
+.vd-water .vd-valve {
+  display:flex; align-items:center; justify-content:center;
+  min-height:44px; padding:4px; gap:7px; line-height:1.12; font-weight:600;
+  color:#e2f8eb; border:1px solid #799d8c;
+  background:linear-gradient(#366155,#24463f); box-shadow:0 2px #0a1814;
+}
+.vd-valve .vd-flow { width:20px; height:20px; stroke:currentColor; stroke-width:2.3; fill:none; }
+.vd-water .vd-transfer { background:linear-gradient(#976136,#744629); border-color:#e7ba7c; color:#fff5d6; }
+.vd-water .vd-valve:disabled { opacity:1; color:#92a99e; background:#1a312b; border-color:#435149; box-shadow:none; }
+@media (hover:hover) {
+  .vd-surface button:enabled:hover { filter:brightness(1.24); }
+}
+.vd-surface button:enabled:active { transform:translateY(2px) scale(.96); }
+@media (prefers-reduced-motion:no-preference) {
+  .vd-surface button:enabled { transition:transform .11s,filter .15s; }
+  .vd-mark,.vd-truck { animation:vd-land .23s ease-out both; }
+  .vd-liquid { animation:vd-pour .26s ease-out both; }
+  .vd-last svg { animation:vd-hook .32s ease-out both; transform-origin:center 15%; }
+  @keyframes vd-land { from { transform:translateY(-3px) scale(.8) } 65% { transform:scale(1.1) } }
+  @keyframes vd-pour { from { transform:translateY(var(--vd-from)); } }
+  @keyframes vd-hook { from { transform:rotate(28deg) } 65% { transform:rotate(-9deg) } }
+}
+@media (max-height:680px) {
+  .vd-board { gap:6px; }
+  .vd-caption { font-size:.83rem; line-height:1.22; gap:6px; }
+  .vd-progress { font-size:.89rem; }
+  .vd-surface.vd-water { gap:4px; padding:4px; }
+  .vd-can { flex-direction:row; justify-content:center; gap:2px; padding:0; font-size:.82rem; }
+  .vd-can b { display:block; width:fit-content; }
+  .vd-can svg { width:min(54%,80px); height:66px; }
+  .vd-water .vd-valve { font-size:.9rem; gap:5px; }
+}

@@ -61,7 +61,11 @@ function clock(t,s){
   const h=Math.floor(t/60)%24;
   return 'Day '+day(t)+' · '+(h%12||12)+':'+String(Math.floor(t)%60).padStart(2,'0')+(h<12?' AM':' PM');
 }
-const initialize=s=>Requests.init(Line.init(L.init(W.init(s))));
+function initialize(s){
+  // Also signals support to newer clients during a rolling Edge release.
+  s.colony.frontDesk??={supplied:null};
+  return Requests.init(Line.init(L.init(W.init(s))));
+}
 function create(opts={}){
   const now=Number.isFinite(opts.now)?opts.now:Date.now();
   return initialize({version:2,minute:540,syncedAt:now,rng:(Number.isFinite(opts.seed)?opts.seed:now)>>>0,seq:0,survivors:[],runs:{},reports:[],
@@ -98,6 +102,8 @@ function addPerson(s,a){
     s.survivors=s.survivors.filter(row=>row.id!==id);
   }else if(s.survivors.length>=24)throw Error('All 24 survivor places are occupied.');
   s.survivors.push({id,name,background:b.id,stats:Object.fromEntries(STATS.map(k=>[k,b.stats.includes(k)||a.strength===k?2:1])),energy:4,xp:0,level:1,points:0,condition:'Ready',rescueBy:0,items:[b.item],practiced:[],lastCampPractice:-1,lastAssistDay:0});
+  // The register belongs to the member, even when a new survivor takes over.
+  if(former?.desk)person(s,id).desk=former.desk;
   L.init(W.init(s));
   if(former)record(s,'succession',name+' takes a room key','New survivor',former.name+' remains in the motel register.',[b.name],'The rescue window closed and dawn arrived.',[name]);
 }
@@ -175,7 +181,9 @@ function join(s,a){
   const error=canJoin(s,a.playerId,a.missionId,a.role);if(error)throw Error(error);
   const m=mission(a.missionId);
   const pace=P.plan(s,m);
-  const r=s.runs[m.id]||{missionId:m.id,phase:'recruiting',crew:[],assistants:[],pace,departsAt:s.minute+pace.window,endsAt:s.minute+pace.window+pace.duration};
+  const desk=s.colony.frontDesk;
+  if(!s.runs[m.id])desk.dispatched=(desk.dispatched||0)+1;
+  const r=s.runs[m.id]||{missionId:m.id,dispatchId:desk.dispatched,phase:'recruiting',crew:[],assistants:[],pace,departsAt:s.minute+pace.window,endsAt:s.minute+pace.window+pace.duration};
   r.crew.push({playerId:a.playerId,role:a.role||unused(m,r.crew).id});s.runs[m.id]=r;
 }
 function leave(s,a){
@@ -389,6 +397,7 @@ function finishRun(s,r){
   if(m.faction&&['Clean success','Exceptional success'].includes(result.outcome)){
     c.town.favors++;tokens.push('+1 favor');
   }
+  if(r.deskMinutes)tokens.push('Front desk · '+r.deskMinutes+' min saved');
   W.finish(s,r,m,result,tokens);
   Requests.credit(s,r,m,result,tokens);
   const finds=L.finish(s,r,m,result,returnFailed,tokens);
@@ -468,6 +477,11 @@ function apply(input,a,now=Date.now()){
   if(!a||typeof a!=='object')throw Error('Unknown action.');
   switch(a.type){
     case 'createSurvivor':addPerson(s,a);break;
+    case 'desk':{
+      const due=globalThis.VacancyDesk.submit(s,person(s,a.playerId),a);
+      if(due)finishRun(s,due);
+      break;
+    }
     case 'patch':globalThis.VacancyPatch.submit(s,person(s,a.playerId),a.target);break;
     case 'item':L.use(s,person(s,a.playerId),a.target,record);break;
     case 'raid':R.act(s,a,availableSupplies(s),record);break;

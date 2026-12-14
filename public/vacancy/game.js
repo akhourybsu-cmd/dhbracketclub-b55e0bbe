@@ -7,6 +7,7 @@
   const chargeText=p=>Pack.amount(available(p))+'/'+Pack.amount(p.maxEnergy);
   const W=window.VacancyWorld, R=window.VacancyRaids;
   const patch=window.VacancyPatchUI;
+  const frontDesk=()=>window.VacancyDeskUI(state,actor(),{trigger,esc,icon,time,mission});
   const nightLine=()=>window.VacancyLineUI(state,actor(),{esc,trigger,icon,fieldArt,duration,shiftTime,time});
   const paths=()=>window.VacancyRaidPaths(state,actor(),ui,{esc,icon,trigger,duration});
   const raids=()=>window.VacancyRaidUI(state,actor(),ui,{esc,icon,trigger,fieldArt,clock,duration});
@@ -292,7 +293,7 @@
       const onsite=helping||shift.tier===1;
       const when=(working?'':(onsite?'Starts ':'Leaves ')+time(run.departsAt)+' · ')+(onsite?'Ends ':'Back ')+time(run.endsAt);
       return cue('clock', helping?'Camp assist':(working?'On shift':'Signed up')+' · '+locationOf(shift), shift.name, when,
-        'mission', shift.id, shiftMeter(shift));
+        'mission', shift.id, shiftMeter(shift)) + frontDesk().link();
     }
     const stranded = state.survivors.filter(p => p.condition === 'Stranded').sort((a,b) => a.rescueBy - b.rescueBy)[0];
     if (stranded) return cue('plus','Rescue',stranded.name + ' is stranded','Return by ' + clock(stranded.rescueBy),'mission','rescue');
@@ -357,7 +358,7 @@
         (badge?'<span class="shift-tally">'+icon(mine?'check':'users')+esc(badge)+'</span>':'')+
         '<span class="eyebrow">'+icon(t.icon)+esc(banners[t.id])+'</span><h2>'+esc(t.name)+'</h2></header>'+listMissions(items,true)+'</section>';
     });
-    return '<section class="page-view board-view">'+pageHeading('Motel office','Assignment board',trigger('clock','Schedule',{cls:'duty-agenda',icon:'clock'}))+raids().banner()+(!ui.boardTier||ui.boardTier===2?nightLine().desk():'')+tierTabs(ui.boardTier,true)+
+    return '<section class="page-view board-view">'+pageHeading('Motel office','Assignment board',trigger('clock','Schedule',{cls:'duty-agenda',icon:'clock'}))+raids().banner()+frontDesk().link()+(!ui.boardTier||ui.boardTier===2?nightLine().desk():'')+tierTabs(ui.boardTier,true)+
       '<div class="card-grid board-grid">'+groups.join('')+'</div></section>';
   }
   function journalView() {
@@ -432,13 +433,13 @@
       const active=st.phase==='active';
       const line=(title,value)=>'<div><dt>'+esc(title)+'</dt><dd>'+esc(value)+'</dd></div>';
       body+='<dl class="shift-time">'+line(active?'Started':st.phase==='recruiting'?'Starts':'Sign-up',st.phase==='open'?duration(signTime):time(depart))+
-        line(active?'Time left':'Shift',duration(active?backAt-state.minute:pace.duration))+
+        line(active?'Time left':'Shift',duration(active?backAt-state.minute:backAt-depart))+
         line(m.tier===1||helping?'Ends':'Back at',time(backAt))+'</dl>';
       if(mine||helping) {
         const duty=participants.find(([id])=>id===currentId)?.[1] || 'Crew';
         body+='<div class="shift-ticket"><div>'+occupation(who.background)+'<span><small>'+
           (active?'On shift':'Signed up')+'</small><strong>'+esc(duty)+'</strong></span>'+icon('check')+'</div>'+
-          shiftMeter(m)+'<p class="shift-tip">'+esc(tip)+'</p></div>';
+          shiftMeter(m)+'<p class="shift-tip">'+esc(tip)+'</p></div>'+frontDesk().link();
       }
     }
     if(crewMarkup)body+='<section class="crew-section shift-crew"><h3>'+(st.phase==='active'?'On duty':'Signed up')+' <small>'+cr.length+'/'+m.maxCrew+'</small></h3><ul class="crew-list">'+crewMarkup+'</ul></section>';
@@ -448,6 +449,7 @@
     }
     if(m.faction&&signing&&state.colony.town.leads[m.id]>state.minute)body+='<p class="notice">Lead expires '+esc(clock(state.colony.town.leads[m.id]))+'.</p>';
     if(m.faction)body+='<p class="intro">'+esc(m.description)+'</p>';
+    if(st.deskMinutes)body+='<p class="shift-saving">'+icon('clock')+'Front desk · '+st.deskMinutes+' min saved</p>';
     if(pace.reason)body+='<p class="shift-saving">'+icon('clock')+esc(pace.reason)+'</p>';
     body+='<div class="shift-stakes">'+reward+
       (L.outside(m)?'<p class="shift-finds">'+Pack.art('map')+'<span>Chance to find supplies or gear</span></p>':'')+
@@ -664,7 +666,7 @@
   function clockDetail() {
     const now=state.minute,next=E.nextEvent(state);
     return {kicker:'Club colony',title:'Colony clock',body:'<div class="clock-readout '+daylight()+'" role="status">'+fieldArt(daylight()==='night'?'moon':'sun')+'<span class="eyebrow">Day '+day(now)+'</span><h3>'+esc(timeOfDay(now))+'</h3></div>'+
-      rows([['Next refill',clock(E.nextRefill(now,state))],['Next event',clock(next)]])+desk().agenda()+
+      rows([['Next refill',clock(E.nextRefill(now,state))],['Next event',clock(next)]])+frontDesk().link()+desk().agenda()+
       trigger('nav','See all crew',{id:'survivors',icon:'users',cls:'btn secondary'}) + (actor()?.condition==='Ready'&&!state.colony.displaced?trigger('patch','Play switchboard · No energy',{icon:'radio',cls:'btn secondary'}):'') + fx.controls()};
   }
   function fieldGuide() {
@@ -678,8 +680,9 @@
       ['crate','Scrap & the trader','The county trades in scrap. Your old salvage is worth one scrap apiece. Upgrade the Trading Post at Bob’s depot. A new cart arrives hourly. The Keeper’s lantern appears on 1 in 2,000 carts, with a single copy for the colony.'],
       ['radio','Night Line','Open the Board or the motel office. Each line has a different caller. Anyone can take the next job. Choose a route together or go alone. Failure leaves a trail bonus, up to +3. Complete a call to earn a postcard and hear the next caller.'],
       ['bolt','Switchboard','Follow the gold wires from the lightning bolt. Tap a tile to turn it a quarter turn. Even the power tile turns unless it has four bolts. Tap “Fix one tile” to turn a wire automatically. A check shows which one moved. A lit wire can point the wrong way, so a branch may go dark. Fixes are free. Light every socket and press Connect. The first board each refill earns 1 scrap.'],
+      ['board','Front desk','Open the desk on the Board or your shift. Trace a dry route, measure water or sort keys. Each job saves up to 5 minutes, up to a quarter of the work for the whole crew. Sign-up and raid clocks stay put. Earn one stamp of each kind for a story page and a chance to restock the motel. No energy needed.'],
       ['book','Postcards & requests','Find postcards in the Journal. Each story has two endings and eight possible postmarks. Stories return after a circuit of eight. Motel requests on the Board reward successful shifts automatically, even while you’re away.'],
-      ['clock','Shorter shifts','The right building, a working van and a yard winch save time. After eight building upgrades, repeat leads and the spillway can pay two extra scrap for a tougher check. Your return time is set at sign-up.'],
+      ['clock','Shorter shifts','The right building, a working van and a yard winch save time. After eight building upgrades, repeat leads and the spillway can pay two extra scrap for a tougher check. The front desk can still shorten a signed shift.'],
       ['users','Crews & risk','Each role uses one skill. Gear and support improve your odds. Even a successful trip can have a dangerous return. Check the Journal for the roll.'],
       ['crate','Supplies & shelter','The motel uses supplies at midnight. Stored crates help pay the bill. Donate missing goods or take a delivery shift to reopen services. If the shelter floods, choose Find a new foothold.'],
       ['tool','Upgrades & leads','Ask around at The Ice Machine in Town for new work. Bring scrap or shared supplies to Bob’s depot. Projects open at the next refill. Final upgrades need a special part.'],
@@ -698,6 +701,8 @@
     const {kind,id}=ui.drawer;
     let d;
     switch(kind) {
+      case 'desk':case 'desk-task':case 'desk-receipt':case 'desk-book':
+        d=frontDesk().detail(kind,id);break;
       case 'patch': d=patch.detail(state,actor(),{trigger,icon,channel:id});break;
       case 'line': d=nightLine().panel(Number(id));break;
       case 'album': d=nightLine().album(Number(id));break;
@@ -853,6 +858,19 @@
       case 'takeover':
         await mutate({type:'createSurvivor',playerId:currentId,residentId:id},()=>navigate('map'));
         break;
+      case 'desk':case 'desk-book':show(a);break;
+      case 'desk-open':show('desk-task',id);break;
+      case 'desk-play':case 'desk-undo':case 'desk-hint':case 'desk-reset':
+        ui.notice='';frontDesk().edit(ui.drawer.id,button);return;
+      case 'desk-submit':{
+        const task=frontDesk().submission(ui.drawer.id,id);
+        if(task)await mutate(task,()=>{
+          if(window.VacancyDesk.open(state,actor()))show('desk-receipt');
+          else closeDrawer();
+          sound?.play('reward');
+        });
+        break;
+      }
       case 'patch':show('patch',ui.drawer?.kind==='line'?ui.drawer.id:undefined);break;
       case 'patch-turn':case 'patch-reset':case 'patch-hint':ui.notice='';patch.edit(state,actor(),button);return;
       case 'patch-submit':{

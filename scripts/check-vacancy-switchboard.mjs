@@ -21,6 +21,8 @@ for (const part of [
   'line',
   'requests',
   'patch',
+  'desk-puzzles',
+  'desk',
   'engine',
 ]) {
   await import('../supabase/functions/_shared/vacancy-' + part + '.js');

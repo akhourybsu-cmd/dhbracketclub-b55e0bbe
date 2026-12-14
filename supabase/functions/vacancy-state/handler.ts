@@ -28,7 +28,8 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression, X-Vacancy-Night-Line, X-Vacancy-Paths',
+  'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression, X-Vacancy-Night-Line, X-Vacancy-Paths, X-Vacancy-Desk',
+  'X-Vacancy-Desk': '1',
   'X-Vacancy-Paths': '1',
   'X-Vacancy-Night-Line': '1',
   'X-Vacancy-Progression': '2',
@@ -108,6 +109,21 @@ function ownedAction(value: unknown, playerId: string): Action {
       return { type, playerId, missionId: field(value, 'missionId', 80) };
     case 'raid':
       return raidAction(value, playerId);
+    case 'desk': {
+      if (value.type !== type || Object.keys(value).some(key =>
+        !['type', 'playerId', 'kind', 'ticket', 'moves', 'shift'].includes(key))) {
+        return inputError('Unexpected front desk field.');
+      }
+      const kind = exactField(value, 'kind', 5, ['route', 'water', 'keys']);
+      const ticket = exactField(value, 'ticket', 10);
+      const moves = exactField(value, 'moves', 64);
+      const shift = exactField(value, 'shift', 100);
+      if (!/^(0|[1-9][0-9]*)$/.test(ticket) || !/^[0-9A-F]+$/.test(moves)
+        || !/^(?:-|[a-z0-9_-]+@[0-9]+@[0-9]+)$/.test(shift)) {
+        return inputError('Invalid front desk job.');
+      }
+      return { type, playerId, kind, ticket, moves, shift };
+    }
     case 'patch': {
       if (value.type !== type || Object.keys(value).some(key => !['type', 'playerId', 'target'].includes(key))) {
         return inputError('Invalid switchboard submission.');
