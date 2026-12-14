@@ -118,6 +118,7 @@
     if(!p)body=trigger('create','Create survivor',{icon:'plus'});
     else if(s.colony.displaced)body=missionRow(E.MISSIONS.find(m=>m.id==='resettle'));
     else {
+      if(p.escortRefund)body+=extra('Escort refund · '+p.escortRefund+' scrap will return as you spend.');
       if(b.id==='depot'&&depotDown)body+=repairPanel();
       if(t.short.includes(b.supply))body+=`<p class="notice">${depotDown&&b.id==='depot'?'Separate shortage':'Limited hours'} · restore the ${esc(b.supply)} delivery.</p>`+missionRow(E.MISSIONS.find(m=>m.id==='service-'+b.supply));
       if(raiding&&p.support&&globalThis.VacancyRaids?.reserved(s,p.support.id))body+=extra(p.support.name+' · assigned to '+raiding.name);
@@ -139,7 +140,7 @@
         case 'bar':{
           const remaining=W.rumorLimit(s)-(t.heardAt===W.period(s)?t.rumors:0);
           body+=cmd('listen','','Ask around',!open||remaining<=0)+extra(remaining>0?remaining+' conversation'+(remaining===1?'':'s')+' left this shift.':'More visitors at '+clock(E.nextRefill(s.minute,s))+'.');
-          if(t.passbook==='held')body+=title('The passenger list')+extra('Return it for a water lead and a favor, or keep it for 2 scrap at the cost of the ferryman’s trust.')+`<div class="town-actions">${cmd('passbook','return','Return the list',!open)}${cmd('passbook','keep','Keep it',!open,true)}</div>`;
+          if(t.passbook==='held')body+=title('The passenger list')+extra('Return it for a water lead and a favor, or keep it for 2 scrap at the cost of the ferryman’s trust.')+`<div class="town-actions">${cmd('passbook','return','Return the list',!open)}${cmd('passbook','keep',p.salvage>97?'Need room for 2 scrap':'Keep it',!open||p.salvage>97,true)}</div>`;
           for(const [id,v] of Object.entries(W.decisions)){
             if(t.decisions[id]!=='open')continue;
             body+=title(v[0])+extra('Choose once for the club. Two points of local standing add 1 to future visits, within the equipment cap.')+

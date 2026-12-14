@@ -31,7 +31,7 @@ const cors = {
   'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression, X-Vacancy-Night-Line, X-Vacancy-Paths',
   'X-Vacancy-Paths': '1',
   'X-Vacancy-Night-Line': '1',
-  'X-Vacancy-Progression': '1',
+  'X-Vacancy-Progression': '2',
   'X-Vacancy-Raids': '1',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
   'Cache-Control': 'no-store',

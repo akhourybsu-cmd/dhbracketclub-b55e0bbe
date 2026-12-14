@@ -180,6 +180,8 @@
     }
     return losses;
   }
+  // A patrol already at the motel owns its four marks until the watch rolls.
+  const extraMarks=s=>Math.max(0,s.colony.awareness-(s.colony.town.defense?threshold:0));
   function payTrails(s,trips,won,tokens){
     const c=s.colony;
     for(const trip of trips){
@@ -194,7 +196,7 @@
         else L.scrap(p,1,tokens);
       }
       if(reward===4){
-        if(c.awareness>0){
+        if(extraMarks(s)>0){
           c.awareness--;
           tokens.push(p.name+' · Notoriety −1');
         }else tokens.push(p.name+' · No tracks left to clear');
@@ -247,8 +249,8 @@
       }
     }
     const trips=activeTrails(event);
-    payTrails(s,trips,won,tokens);
     delete t[event.mode];
+    payTrails(s,trips,won,tokens);
     record(s,event.mode,defending?'Defense · Motel':'Raid · '+event.name,won?(defending?'Held the gate':'Raid won'):'Failure',
       story,tokens,points+' crew'+rounding+' + roll '+roll+' = '+total+' vs '+event.target+'.',event.crew.map(v=>v.name));
     s.reports[0].eventId=event.id;
@@ -268,5 +270,5 @@
       s.reports[0].site=event.baseId||'defense';
     }
   }
-  globalThis.VacancyRaids={threshold,watchMinutes,raidMinutes,bases,home,events,member,busy,reserved,watch,reason,launchReason,helpers,gearOptions,effect,best,contribution,forecast,trail,activeTrails,sweep,challenge,act,resolve,cancel};
+  globalThis.VacancyRaids={threshold,watchMinutes,raidMinutes,bases,home,events,member,busy,reserved,watch,reason,launchReason,helpers,gearOptions,effect,best,contribution,forecast,trail,activeTrails,extraMarks,sweep,challenge,act,resolve,cancel};
 })();

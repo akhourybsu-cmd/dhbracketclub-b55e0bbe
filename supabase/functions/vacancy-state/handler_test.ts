@@ -127,7 +127,7 @@ Deno.test('raid requests preserve the authenticated pledge and repair uses the s
   const preflight = await handleVacancy(new Request('https://test/vacancy-state', { method: 'OPTIONS' }), f.services);
   check(preflight.status, 204);
   check(preflight.headers.get('X-Vacancy-Raids'), '1');
-  check(preflight.headers.get('X-Vacancy-Progression'), '1');
+  check(preflight.headers.get('X-Vacancy-Progression'), '2');
   check(preflight.headers.get('X-Vacancy-Night-Line'), '1');
   check(preflight.headers.get('X-Vacancy-Paths'), '1');
   check(preflight.headers.get('Access-Control-Expose-Headers')?.split(', ').includes('X-Vacancy-Paths'), true);

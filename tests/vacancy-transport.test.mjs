@@ -60,3 +60,106 @@ test('a stale local frame cannot read from or write to a real club', async t => 
   assert.equal(frame.localStorage.length, 0);
   assert.equal(frame.sessionStorage.length, 0);
 });
+
+function deferredClub(t) {
+  const { window } = new JSDOM('<iframe src="/vacancy/index.html?mode=club#room=club.member"></iframe>', {
+    url: 'https://club.example/vacancy-colony',
+    runScripts: 'outside-only',
+    pretendToBeVisual: true,
+  });
+  t.after(() => window.close());
+  const frame = window.frames[0];
+  const requests = [];
+  const notices = [];
+  frame.addEventListener('vacancy-link', e => notices.push(e.detail));
+  window.postMessage = message => requests.push(message);
+  frame.eval(transport);
+  const reply = packet => frame.dispatchEvent(new frame.MessageEvent('message', {
+    source: window, origin: frame.location.origin,
+    data: { ...packet, source: 'vacancy-host', id: requests.at(-1).id },
+  }));
+  return { store:frame.ColonyStore, frame, requests, notices, reply };
+}
+
+const tick = () => new Promise(resolve => setTimeout(resolve, 5));
+const donation = { type:'hub', verb:'give', target:'water' };
+const snapshot = revision => ({ playerId:'member', revision, state:{ survivors:[], water:revision } });
+
+test('an unreadable save keeps the same donation receipt until the retry is confirmed', async t => {
+  const { store, requests, reply, notices } = deferredClub(t);
+  const attempt = store.act(donation);
+  await tick();
+  reply({ ...snapshot(2), state:{} });
+  await assert.rejects(attempt, /unreadable save/);
+  assert.match(notices.at(-1), /unconfirmed/);
+  const retry = store.act(donation);
+  await tick();
+  reply(snapshot(2));
+  assert.equal((await retry).water, 2);
+  assert.equal(requests[0].id, requests[1].id);
+  assert.equal(notices.at(-1), '');
+});
+
+test('if another player closes a job during a tap, show the new state even after a rejection', async t => {
+  const { store, frame, requests, reply } = deferredClub(t);
+  const shown = [];
+  let busy = false;
+  store.subscribe(state => { if (!busy) shown.push(state.water); });
+  frame.dispatchEvent(new frame.Event('online'));
+  await tick();
+  assert.equal(requests[0].op, 'load');
+  busy = true;
+  const joining = store.act({ type:'join', missionId:'cistern' }).finally(() => { busy=false; });
+  reply(snapshot(3));
+  await tick();
+  assert.equal(requests[1].op, 'act');
+  reply({ code:'action_unavailable', error:'Already underway' });
+  await assert.rejects(joining, /underway/);
+  await tick();
+  // A late poll from an older revision cannot undo that update.
+  frame.dispatchEvent(new frame.Event('online'));
+  await tick();
+  reply(snapshot(2));
+  await tick();
+  assert.deepEqual(shown, [3]);
+  const next = store.act(donation);
+  await tick();
+  reply(snapshot(4));
+  await next;
+  assert.deepEqual(shown, [3,4]);
+});
+
+test('a definitive refusal after a lost reply clears the unconfirmed save warning and receipt', async t => {
+  const { store, frame, notices, reply } = deferredClub(t);
+  const initial = store.act(donation);
+  await tick();
+  reply({code:'unavailable', error:'Lost reply'});
+  await assert.rejects(initial, /Lost reply/);
+  assert.match(notices.at(-1), /unconfirmed/);
+  const retry = store.act(donation);
+  await tick();
+  reply({code:'action_unavailable', error:'No water'});
+  await assert.rejects(retry, /No water/);
+  assert.equal(frame.sessionStorage.getItem('vacancy:pending:club.member'), null);
+  assert.equal(notices.at(-1), '');
+});
+
+test('a reconnect explains if the earlier request expired while the player was offline', async t => {
+  const { store, frame, requests, notices, reply } = deferredClub(t);
+  const initial = store.act(donation);
+  await tick();
+  reply({code:'unavailable', error:'Lost reply'});
+  await assert.rejects(initial, /Lost reply/);
+  const shown = [];
+  store.subscribe(state => shown.push(state.water));
+  frame.dispatchEvent(new frame.Event('online'));
+  await tick();
+  assert.equal(requests[0].id, requests[1].id);
+  reply({code:'action_unavailable', error:'No water'});
+  await tick();
+  assert.equal(requests[2].op, 'load');
+  reply(snapshot(8));
+  await tick();
+  assert.deepEqual(shown, [8]);
+  assert.match(notices.at(-1), /No water/);
+});

@@ -223,3 +223,22 @@ test('switchboard runs alongside a crew without changing mission outcomes or min
   s.colony.displaced=true;
   assert.throws(()=>submit(s,'16/'+solve(Patch.board(s,s.survivors[0]))),/working motel/);
 });
+
+test('quiet endings protect an active patrol and award a favor if no extra marks remain', () => {
+  const job = N.missions.find(m => m.stage && N.story(m.line).routes[m.stage-1][5] === 'quiet');
+  for (const [marks, final, favors] of [[0, 0, 1], [3, 2, 0], [4, 4, 1], [5, 4, 0]]) {
+    let s = create();
+    s.colony.awareness = marks;
+    const ch = slot(s, job.channel);
+    ch.call = job.line;
+    ch.branch = true;
+    s = E.sync(s, now);
+    const watch = s.colony.town.defense?.id;
+    const tokens = [];
+    N.resolve(s, { crew: [{playerId:'jo'}] }, job, {outcome:'Clean success',why:'test'}, tokens);
+    assert.equal(s.colony.awareness, final);
+    assert.equal(s.colony.town.favors, favors);
+    assert.equal(s.colony.town.defense?.id, watch);
+    assert.ok(tokens.includes(favors ? '+1 favor' : 'Notoriety −1'));
+  }
+});

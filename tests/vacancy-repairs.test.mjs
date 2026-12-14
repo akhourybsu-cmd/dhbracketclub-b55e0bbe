@@ -198,3 +198,28 @@ test('the Town interface shows the repair price, spends the selected resource an
   assert.equal(saved.colony.supplies, 0);
   assert.equal(W.open(saved, 'depot'), true);
 });
+
+test('Town preserves a legacy over-cap refund and credits it exactly once as room opens', async t => {
+  const s = camp();
+  s.survivors[0].salvage = 101;
+  s.colony.town.passbook = 'held';
+  const { click, window, state } = await launch(t, { save: JSON.stringify(s) });
+  const find = selector => window.document.querySelector(selector);
+  const choose = place => click('[data-action=hub-place][data-id=' + place + ']');
+  await click('[data-arrival=enter]');
+  await click('[data-action=nav][data-id=town]');
+  await choose('bar');
+  assert.match(find('.town-purse').textContent, /99 scrap/);
+  assert.match(find('.counter').textContent, /Escort refund · 2 scrap/);
+  assert.equal(find('[data-id=passbook][data-target=keep]').disabled, true);
+  assert.equal(find('[data-id=passbook][data-target=return]').disabled, false);
+  await choose('trade');
+  await click('[data-id=trade][data-action=hub-command]');
+  assert.equal(state().survivors[0].salvage, 101 - W.rate(s));
+  assert.equal(state().survivors[0].escortRefund, undefined);
+  assert.doesNotMatch(find('.counter').textContent, /Escort refund/);
+  await choose('bar');
+  await click('[data-id=passbook][data-target=keep]');
+  assert.equal(state().survivors[0].salvage, 99);
+  assert.equal(state().colony.town.passbook, 'keep');
+});

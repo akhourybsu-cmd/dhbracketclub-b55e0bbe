@@ -50,7 +50,9 @@
     function odds(event,preview){
       const plan=R.forecast(event,preview);
       const faces=[1,2,3,4,5,6].map(n=>'<i class="'+(n>=plan.need?'win':n+1>plan.need?'partial':'')+'">'+n+'</i>').join('');
-      const need=plan.need>=7?'Need '+(plan.need-6)+' more pts for a chance':plan.need<=1?'All rolls win':
+      // On a six even a quarter point can round up to close the last gap.
+      const shortfall=plan.need-7+0.25;
+      const need=plan.need>=7?'Need '+shortfall+' more '+(shortfall===1?'pt':'pts')+' for a chance':plan.need<=1?'All rolls win':
         !Number.isInteger(plan.need)?Math.round((1-plan.need%1)*100)+'% on a '+Math.floor(plan.need)+(plan.need<6?' · Higher wins':''):'Roll '+plan.need+' or higher';
       return '<div class="raid-forecast" aria-live="polite"><div><small>'+(preview?'If pledged':'Crew odds')+'</small><strong>'+percent(plan)+'</strong></div>'+
         '<div><b>'+plan.points+' pts + die vs '+event.target+'</b><div class="raid-die" aria-hidden="true">'+faces+'</div><small>'+need+'</small></div></div>';

@@ -151,6 +151,13 @@ try {
     expect(await game.locator('.patch-counter').textContent()).toBe(count);
     await press(button('patch-reset'));
     assert.equal(await label(), initial);
+    await expect(hint).toHaveAccessibleName('Fix one tile automatically for free');
+    await press(hint);
+    await expect(grid.locator('.traced em')).toBeVisible();
+    await expect(game.locator('.patch-guide')).toContainText(/Row .* fixed/);
+    await snap('assist');
+    await press(button('patch-reset'));
+    await expect(grid.locator('.traced')).toHaveCount(0);
     if (!serial) {
       // Manual wiring, including a full extra turn on a corner and the supply.
       for (const [i, n] of [5, 3, 2, 2, 4, 3, 1, 1, 2].entries()) {
@@ -161,6 +168,7 @@ try {
       for (let i = 0; i < 25 && (await save.isDisabled()); i++) await press(hint);
     }
     await expect(save).toBeEnabled();
+    await expect(game.locator('.patch-guide')).toContainText('Press Connect');
     await expect(hint).toBeDisabled();
     await expect(game.locator('.patch-tile:not(.lit)')).toHaveCount(0);
     assert.equal(revision, 1);

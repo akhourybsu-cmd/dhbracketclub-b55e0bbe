@@ -318,3 +318,49 @@ test('concurrent watch and county routes are attributed to their own crew and de
   assert.equal(second.survivors[0].salvage, 1);
   assert.equal(R.events(second).length, 0);
 });
+
+test('Goodwill clears surplus marks once and leaves an active patrol’s four marks for the watch', () => {
+  const crew = complete(complete(join(join(start(), 'b'), 'c'), 2, 0, 'a'), 2, 0, 'b');
+  for (const surplus of [0, 1, 2, 3]) {
+    crew.colony.awareness = R.threshold + surplus;
+    const both = E.sync(crew, clock);
+    const afterRaid = settle(both);
+    assert.equal(afterRaid.reports[0].outcome, 'Raid won');
+    assert.deepEqual(event(afterRaid), both.colony.town.defense);
+    assert.equal(afterRaid.colony.awareness, R.threshold + Math.max(0, surplus - 2));
+    assert.equal(afterRaid.reports[0].tokens.filter(t => t.endsWith('Notoriety −1')).length, Math.min(2, surplus));
+    const afterWatch = settle(afterRaid);
+    assert.equal(afterWatch.colony.awareness, Math.max(0, surplus - 2));
+  }
+  const watch = complete(start('defense'), 2, 0);
+  watch.colony.awareness = R.threshold + 1;
+  assert.equal(settle(watch).colony.awareness, 0);
+});
+
+test('the zero-odds explanation accounts for quarter-point skills and an active watch reserves marks on both routes', t => {
+  const { window } = new JSDOM('', { runScripts: 'outside-only' });
+  t.after(() => window.close());
+  Object.assign(window, {
+    ColonyEngine: E, VacancyWorld: globalThis.VacancyWorld, VacancyRaids: R,
+    VacancyRaidPuzzles: P, VacancyRaidStories: stories, VacancyLoot: globalThis.VacancyLoot,
+  });
+  for (const file of ['raid-path-ui', 'raid-ui']) {
+    window.eval(readFileSync(new URL('../public/vacancy/' + file + '.js', import.meta.url), 'utf8'));
+  }
+  const helpers = { esc: String, icon: String, trigger: String, duration: String, clock: String };
+  const s = start('bandit-2');
+  const odds = () => {
+    const view = window.VacancyRaidUI(s, s.survivors[0], {}, helpers).detail(event(s).id);
+    window.document.body.innerHTML = view.body;
+    return window.document.querySelector('.raid-forecast').textContent;
+  };
+  assert.match(odds(), /0\.25 more/);
+  s.survivors[0].stats.Dexterity += 0.25;
+  assert.match(odds(), /25% on a 6/);
+  s.colony.awareness = R.threshold;
+  for (const mission of [s, start('defense')]) {
+    const open = explore(mission, 2);
+    const paths = window.VacancyRaidPaths(open, open.survivors[0], {}, helpers);
+    assert.match(paths.detail(event(open), false).body, /No extra marks/);
+  }
+});

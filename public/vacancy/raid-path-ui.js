@@ -114,7 +114,7 @@
         return card('raid-choice',i,poses[kind],action.label,benefits[trip.route][i],window.VacancyRaidPuzzles.titles[kind]);
       };
       const cap=trip.route===1&&p.salvage>=99?' Your scrap is full.':'';
-      const quiet=trip.route===2&&s.colony.awareness<=(event.mode==='defense'?R.threshold:0)?' No extra marks to clear right now.':'';
+      const quiet=trip.route===2&&!R.extraMarks(s)?' No extra marks to clear right now.':'';
       return {title:scene.title,kicker,body:lead+'<p class="report-story">'+esc(scene.scene)+'</p>'+
         '<div class="trail-stack">'+scene.choices.map(choiceCard).join('')+'</div>'+
         '<p class="trail-copy">Try either puzzle. Only the first one you finish counts.'+cap+quiet+'</p>',foot:back};

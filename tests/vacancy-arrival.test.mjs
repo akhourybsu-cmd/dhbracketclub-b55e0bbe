@@ -484,3 +484,68 @@ test('a defense deadline can arrive in the middle of a puzzle without granting a
   assert.equal(state().reports[0].eventId,watch.id);
   assert.deepEqual(state().reports[0].raidResult.trails,[]);
 });
+
+test('Fix one tile explains changing power, marks the corrected tile, and never charges for help', async t => {
+  const game = await launch(t);
+  const { click, find, window, state, saved, advance } = game;
+  await click('[data-arrival=enter]');
+  await register(game);
+  const start = saved();
+  await click('.lodge-clock');
+  await click('[data-action=patch]');
+  const hint = '[data-action=patch-hint]';
+  const reset = '[data-action=patch-reset]';
+  const turn = i => click('[data-action=patch-turn][data-id="' + i + '"]');
+  assert.equal(find(hint).textContent, 'Fix one tile');
+  assert.match(find('.patch-pay').textContent, /Free fixes/);
+  await click(hint);
+  assert.equal(find('.traced').dataset.id, '1');
+  assert.match(find('.patch-guide').textContent, /Row 1, column 2 fixed. 2 more sockets lit/);
+  await click(reset);
+  await turn(4);
+  await click(hint);
+  assert.match(find('.patch-guide').textContent, /A lit wire needed turning/);
+  await click(reset);
+  for (const i of [3, 3, 3, 4]) await turn(i);
+  assert.equal(find('.patch-counter').textContent, '3 / 9 lit');
+  await click(hint);
+  assert.equal(find('.patch-counter').textContent, '2 / 9 lit');
+  assert.match(find('.patch-guide').textContent, /Row 2, column 2 fixed. Reconnect the dark branch/);
+  assert.equal(find('.traced').dataset.id, '4');
+  assert.equal(saved(), start);
+  await advance(state().minute + 1);
+  assert.equal(find('.traced').dataset.id, '4');
+  await turn(0);
+  assert.equal(window.document.querySelector('.traced'), null);
+  await click(reset);
+  assert.match(find('.patch-guide').textContent, /Tap wires/);
+  for (let k = 0; k < 9 && !find(hint).disabled; k++) await click(hint);
+  assert.equal(window.document.activeElement, find('[data-action=patch-submit]'));
+  assert.match(find('.patch-guide').textContent, /Press Connect/);
+  const p = () => state().survivors[0];
+  const before = p();
+  await click('[data-action=patch-submit]');
+  assert.equal(p().energy, before.energy);
+  assert.equal(p().salvage, before.salvage + 1);
+  assert.equal(window.document.querySelector('.traced'), null);
+  await click('.drawer-foot [data-action=clock]');
+  assert.equal(find('.drawer').dataset.panel, 'clock');
+});
+
+test('the journal distinguishes clearing a notoriety mark from gaining one on the same raid', async t => {
+  const game = await launch(t);
+  const { click, state, refresh, openReport, window } = game;
+  await click('[data-arrival=enter]');
+  await register(game);
+  const s = state();
+  s.reports.unshift({
+    id: 'return', title: 'Carbon Copy', missionId: 'raid', outcome: 'Failure', minute: s.minute,
+    crew: ['Kit'], story: 'The gate stays shut.', tokens: ['Notoriety +1', 'Kit · Notoriety −1'],
+  });
+  await refresh(JSON.stringify(s));
+  await openReport();
+  const tokens = window.document.querySelectorAll('.report-receipt .token');
+  assert.equal(tokens.length, 2);
+  assert.ok(tokens[0].classList.contains('warning'));
+  assert.ok(!tokens[1].classList.contains('warning'));
+});

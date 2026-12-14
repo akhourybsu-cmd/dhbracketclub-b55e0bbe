@@ -6,7 +6,7 @@
   const channels=['Local','County','After dark'];
   const decks=channels.map((_,i)=>calls.filter((_,n)=>n%channels.length===i));
   const rewards={water:'1 water crate',food:'1 food crate',materials:'1 materials crate',parts:'1 parts crate',
-    favor:'1 favor',quiet:'−1 notoriety or a favor at zero'};
+    favor:'1 favor',quiet:'−1 notoriety or a favor if all marks are in use'};
   const marks=[
     {name:'Clear skies',detail:'One extra supply for a clean or exceptional trip.',clean:true},
     {name:'Crossed wires',stat:'Intelligence'},
@@ -93,7 +93,7 @@
     }
     const [, , , ,story,reward]=call.routes[m.stage-1];
     const favor=()=>{s.colony.town.favors++;tokens.push('+1 favor');};
-    if(reward==='favor'||(reward==='quiet'&&!s.colony.awareness))favor();
+    if(reward==='favor'||(reward==='quiet'&&!globalThis.VacancyRaids.extraMarks(s)))favor();
     else if(reward==='quiet'){s.colony.awareness--;tokens.push('Notoriety −1');}
     else tokens.push(rewards[reward]+' · '+W.deliver(s,reward));
     const entry=line.album[m.line]??={ends:[0,0],stamps:0};

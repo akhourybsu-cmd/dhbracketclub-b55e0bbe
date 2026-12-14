@@ -69,6 +69,14 @@
     t.ledger.unshift({minute:s.minute,name,text});
     t.ledger.length=Math.min(30,t.ledger.length);
   };
+  // An escort can be cancelled after a survivor has filled their purse.
+  // Keep the unreturned part of that fee until the next purchase makes room.
+  function refund(p,fee=0){
+    const total=p.salvage+(p.escortRefund||0)+fee;
+    p.salvage=Math.min(99,total);
+    if(total>99)p.escortRefund=total-99;
+    else delete p.escortRefund;
+  }
   function init(s){
     const c=s.colony;
     c.town ||= blankTown();
@@ -80,6 +88,7 @@
     for(const p of s.survivors){
       p.goods ||= empty();
       p.salvage ??= 0;
+      if(p.salvage>99||p.escortRefund)refund(p);
       p.kitUses ??= 0;
     }
     return s;
@@ -96,7 +105,11 @@
     if(t.offersAt===h)return;
     t.offersAt=h;
     for(const p of s.survivors){
-      if(p.support&&!p.support.departed&&p.support.until<=h&&!globalThis.VacancyRaids?.reserved(s,p.support.id)&&!Object.values(s.runs).some(r=>r.crew.some(row=>row.playerId===p.id)))release(s,p);
+      if(!p.support||p.support.departed||p.support.until>h||globalThis.VacancyRaids?.reserved(s,p.support.id))continue;
+      // Only a risky expedition reserves an escort while it recruits.
+      const committed=Object.values(s.runs).some(r=>r.phase==='recruiting'&&r.crew.some(row=>row.playerId===p.id)&&
+        globalThis.ColonyEngine.MISSIONS.some(m=>m.id===r.missionId&&m.difficulty));
+      if(!committed)release(s,p);
     }
     if(t.offer?.until<=h)t.offer=null;
     if(!t.offer&&open(s,'bar')){
@@ -286,7 +299,7 @@
   function release(s,p){
     if(!p.support)return;
     if(p.support.fee&&!p.support.departed){
-      p.salvage+=p.support.fee;
+      refund(p,p.support.fee);
       if(p.support.until>period(s)&&!s.colony.town.offer)s.colony.town.offer=p.support;
     }
     delete p.support;
@@ -335,13 +348,14 @@
       case 'passbook':
         requireOpen('bar');
         if(t.passbook!=='held'||!['return','keep'].includes(key))throw Error('The passenger list has already been settled.');
+        if(key==='keep'&&p.salvage>97)throw Error('Make room for 2 scrap before keeping the list.');
         t.passbook=key;
         if(key==='return'){
           t.leads.waterway=s.minute+2880;s.colony.trust++;t.favors=(t.favors||0)+1;
           note='Returned the list · +1 favor and a water run at Six Bells.';
           record(s,'town','The passenger list','Returned','The ferryman tucks the list under his coat. “You ever need a hand, just ask.”',['+1 favor','Ferry trust +1','Water run at Six Bells'],p.name+' returned the passenger list.',[p.name]);
         }
-        else {p.salvage=Math.min(99,p.salvage+2);s.colony.trust--;note='Kept the passenger list for leverage. Ferry trust fell by one.';}
+        else {p.salvage+=2;s.colony.trust--;note='Kept the passenger list for leverage. Ferry trust fell by one.';}
         break;
       case 'give':
         if(depotStock(key))requireDepot();
@@ -425,6 +439,7 @@
       case 'release':release(s,p);note='Released the escort';break;
       default:throw Error('Unknown town service.');
     }
+    if(p.escortRefund)refund(p);
     log(s,p.name,note);
   }
   globalThis.VacancyWorld={decisions,facilities,goods,place,level,open,broken,damage,repairCost,capacity,period,projectCost,rumorLimit,rate,tradeLimit,kit,equipment,maxUses,availableResidents,claim,init,refill,relocate,missions,campMissions,visible,resolve,deliver,bill,charge,bonus,release,finish,act};

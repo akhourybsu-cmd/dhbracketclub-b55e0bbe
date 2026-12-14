@@ -30,13 +30,26 @@
   }
   function bag(s,p,selected,ui,{trigger,esc}){
     const ids=Object.keys(L.items).filter(id=>p.pack[id]);
-    const pick=ids.includes(ui.find)?ui.find:ids[0];
-    let detail='<p class="no-finds">Search beyond the motel for provisions and equipment. Upgrade the trading post to spend your scrap.</p>';
+    // Pin the initial choice. A spent stack or a remote update must never
+    // put a different item under the same Use button on the next tap.
+    if(!ui.find&&ids.length)ui.find=ids[0];
+    const pick=ids.includes(ui.find)?ui.find:null;
+    let detail=ids.length?'<p class="find-label" role="status">Choose another item from your pack.</p>':
+      '<p class="no-finds">Search beyond the motel for provisions and equipment. Upgrade the trading post to spend your scrap.</p>';
     if(pick){
       const item=L.items[pick],why=L.useReason(s,p,pick);
-      const act=item.kind==='gear'?trigger('raids','Pledge gear',{cls:'btn secondary'}):
-        trigger('item',item.kind==='buff'?'Prepare':item.kind==='fixture'?'Install':'Use',{id:pick,disabled:!!why,label:(item.kind==='fixture'?'Install ':'Use ')+item.name});
-      detail='<div class="find-label" aria-live="polite">'+art(pick)+'<span><strong>'+esc(item.name)+'</strong><small>'+esc(item.desc)+'</small>'+
+      const verb=item.kind==='buff'?'Prepare':item.kind==='fixture'?'Install':'Use';
+      let act;
+      if(item.kind==='gear'){
+        const event=window.VacancyRaids.busy(s,p.id)||window.VacancyRaids.events(s)[0];
+        const label=event?.mode==='defense'?'View watch':event?'View raid':'County raids';
+        act=trigger('raids',label,{id:event?.id,cls:'btn secondary'});
+      }else act=trigger('item',verb,{id:pick,disabled:!!why,label:verb+' '+item.name});
+      const missing=p.maxEnergy-p.energy;
+      let desc=item.desc;
+      if(item.energy&&missing>0&&missing<item.energy)desc='Restores '+amount(missing)+' energy now (up to '+item.energy+').';
+      if(item.kind==='heal'&&p.health===L.healthCap-1)desc='Restores 1 health now, bringing you to full health.';
+      detail='<div class="find-label" aria-live="polite">'+art(pick)+'<span><strong>'+esc(item.name)+'</strong><small>'+esc(desc)+'</small>'+
         (selected&&why&&item.kind!=='gear'?'<small class="find-block">'+esc(why)+'</small>':'')+'</span>'+(selected?act:'')+'</div>';
     }
     const cells=ids.map(id=>'<button type="button" data-action="inspect-find" data-id="'+id+'" aria-label="'+esc(L.items[id].name)+' × '+p.pack[id]+'" aria-pressed="'+(pick===id)+'">'+

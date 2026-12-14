@@ -589,7 +589,7 @@
       const promotion = / reached level [0-9]+$/.test(item);
       const kind = promotion ? 'practice' : match?.[1];
       const artKey = kind?.endsWith(' practice') ? 'practice' : kind === 'supply' ? 'supplies' : kind === 'parts' ? 'salvage' : kind;
-      const warning = /(?: stranded$| lost$|^Rescue by |^Return · Failure|^Needed · |−\d|^Notoriety|^Depot broken|^\w+ awareness \+|field kit worn$)/.test(item);
+      const warning = !/(?:^| · )Notoriety −\d+$/.test(item) && /(?: stranded$| lost$|^Rescue by |^Return · Failure|^Needed · |−\d|^Notoriety|^Depot broken|^\w+ awareness \+|field kit worn$)/.test(item);
       const itemFind=r.finds?.find(f=>Object.hasOwn(L.items,f.id)&&item.endsWith(' · Found '+L.items[f.id].name));
       const visual = itemFind?Pack.art(itemFind.id):artKey==='scrap'?Pack.art('scrap'):artKey ? '<svg class="report-emblem" viewBox="0 0 40 40" aria-hidden="true">' + emblems[artKey] + '</svg>'
         : icon(warning ? 'shield' : missionIcons[r.missionId] || 'journal');
@@ -673,7 +673,7 @@
       ['bag','Field finds','Each person on a trip can find provisions or equipment, even on a failed outing. Open Pack under your name. Prepare notes and lining before signing up. They last one risky trip. A failed mission check or return costs 1 health. At 1 or less, you lose 1 on mission checks until you heal.'],
       ['crate','Scrap & the trader','The county trades in scrap. Your old salvage is worth one scrap apiece. Upgrade the Trading Post at Bob’s depot. A new cart arrives hourly. The Keeper’s lantern appears on 1 in 2,000 carts, with a single copy for the colony.'],
       ['radio','Night Line','Open the Board or the motel office. Each line has a different caller. Anyone can take the next job. Choose a route together or go alone. Failure leaves a trail bonus, up to +3. Complete a call to earn a postcard and hear the next caller.'],
-      ['bolt','Switchboard','Play at the colony clock or on Night Line, even while your crew is away. Turn the wires to light every socket, then press Connect. The power supply turns too. Four-way junctions are fixed. Earn 1 scrap on the first board after each refill. Use Trace one to align a wire if you get stuck.'],
+      ['bolt','Switchboard','Follow the gold wires from the lightning bolt. Tap a tile to turn it a quarter turn. Even the power tile turns unless it has four bolts. Tap “Fix one tile” to turn a wire automatically. A check shows which one moved. A lit wire can point the wrong way, so a branch may go dark. Fixes are free. Light every socket and press Connect. The first board each refill earns 1 scrap.'],
       ['book','Postcards & requests','Find postcards in the Journal. Each story has two endings and eight possible postmarks. Stories return after a circuit of eight. Motel requests on the Board reward successful shifts automatically, even while you’re away.'],
       ['clock','Shorter shifts','The right building, a working van and a yard winch save time. After eight building upgrades, repeat leads and the spillway can pay two extra scrap for a tougher check. Your return time is set at sign-up.'],
       ['users','Crews & risk','Each role uses one skill. Gear and support improve your odds. Even a successful trip can have a dangerous return. Check the Journal for the roll.'],
@@ -850,7 +850,7 @@
         await mutate({type:'createSurvivor',playerId:currentId,residentId:id},()=>navigate('map'));
         break;
       case 'patch':show('patch',ui.drawer?.kind==='line'?ui.drawer.id:undefined);break;
-      case 'patch-turn':case 'patch-reset':case 'patch-hint':patch.edit(state,actor(),button);return;
+      case 'patch-turn':case 'patch-reset':case 'patch-hint':ui.notice='';patch.edit(state,actor(),button);return;
       case 'patch-submit':{
         if(!actor()||String(actor().patch?.solved||0)!==id)return;
         const target=patch.submission(state,actor());

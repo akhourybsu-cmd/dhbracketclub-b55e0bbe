@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { launch } from './vacancy-host.mjs';
 import '../public/vacancy/calendar.js';
 import '../public/vacancy/county.js';
 import '../public/vacancy/world.js';
@@ -97,6 +98,57 @@ test('each recovery provision consumes one copy, clamps to capacity, rejects ful
   assert.equal(kit(use(s,'bandage')).health,3);
   assert.equal(kit(use(use(s,'bandage'),'bandage')).health,4);
   assert.equal(kit(tick(s,180)).health,2);
+});
+
+test('a spent or remotely changed stack cannot silently switch the Use button to a different provision',async t=>{
+  const s=colony();
+  Object.assign(kit(s),{energy:.25,pack:{mint:1,tonic:1}});
+  const {click,find,state,refresh,window}=await launch(t,{save:JSON.stringify(s)});
+  const useButton='.find-label [data-action=item]';
+  await click('[data-arrival=enter]');
+  await click('.hud-item.energy');
+  await click('[data-action=crew-tab][data-id=pack]');
+  assert.equal(find(useButton).dataset.id,'mint');
+  await click(useButton);
+  assert.equal(kit(state()).energy,1.25);
+  assert.equal(window.document.querySelector(useButton),null);
+  assert.equal(kit(state()).pack.tonic,1);
+  await click('[data-action=inspect-find][data-id=tonic]');
+  assert.match(find('.find-label').textContent,/2¾ energy/);
+  const changed=state();
+  kit(changed).pack={coffee:1,tonic:1};
+  await refresh(JSON.stringify(changed));
+  assert.equal(find(useButton).dataset.id,'tonic');
+  delete kit(changed).pack.tonic;
+  await refresh(JSON.stringify(changed));
+  assert.equal(window.document.querySelector(useButton),null);
+  await click('[data-action=inspect-find][data-id=coffee]');
+  await click(useButton);
+  assert.equal(kit(state()).energy,3.25);
+  const wounded=state();
+  Object.assign(kit(wounded),{health:L.healthCap-1,pack:{bandage:1}});
+  await refresh(JSON.stringify(wounded));
+  await click('[data-action=inspect-find][data-id=bandage]');
+  assert.match(find('.find-label').textContent,/Restores 1 health/);
+  await click(useButton);
+  assert.equal(kit(state()).health,L.healthCap);
+});
+
+test('pack gear opens the survivor’s own raid when a motel watch is also active',async t=>{
+  let s=colony();
+  kit(s).pack={sling:1};
+  s=act(s,'raid',{verb:'launch',target:'bandit-0'});
+  s.colony.awareness=4;
+  s=E.sync(s,now);
+  assert.ok(s.colony.town.defense);
+  const {click,find,state}=await launch(t,{save:JSON.stringify(s)});
+  await click('[data-arrival=enter]');
+  await click('.hud-item.energy');
+  await click('[data-action=crew-tab][data-id=pack]');
+  await click('.find-label [data-action=raids]');
+  assert.equal(find('.drawer').dataset.item,s.colony.town.raid.id);
+  assert.equal(find('[data-action=raid-gear][data-id=sling]').getAttribute('aria-pressed'),'false');
+  assert.equal(state().colony.town.raid.crew[0].gear,undefined);
 });
 
 test('notes and lining survive cancellation, camp work and a failed departure, then apply once',()=>{

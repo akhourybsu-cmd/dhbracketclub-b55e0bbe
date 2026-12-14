@@ -6,6 +6,7 @@
   // Older shells may still open a local frame. Never send its commands to a real colony.
   const room = new URLSearchParams(window.location.search).get('mode') === 'club'
     ? new URLSearchParams(window.location.hash.slice(1)).get('room') : null;
+  const memberId = room?.slice(room.indexOf('.') + 1);
   const receiptKey = 'vacancy:pending:'+room;
   let uncertain = null;
   try { uncertain=JSON.parse(sessionStorage.getItem(receiptKey)||'null'); } catch { /* Storage may be disabled. */ }
@@ -28,8 +29,16 @@
   let queue = Promise.resolve();
   let lastReported = "";
   let poll = null;
+  let writing = 0;
+  let deferred = false;
 
-  function publish(state) {
+  function publish() {
+    // The game ignores polls during a tap. Deliver a racing refresh after
+    // that tap settles, even on rejection, always using the newest revision.
+    if (writing) { deferred = true; return; }
+    deferred = false;
+    const state = latestClubState;
+    if (!state || accessLost) return;
     const stamp = JSON.stringify(state);
     if (stamp === lastReported) return;
     lastReported = stamp;
@@ -79,59 +88,77 @@
       latestClubState=null;accessLost=true;remember(null);
       window.dispatchEvent(new CustomEvent('vacancy-access-lost',{detail:packet.error}));
     }
-    if(request.op==='act'&&(!packet.error||['action_unavailable','invalid_request','request_reused'].includes(packet.code)))remember(null);
     if (packet.error) {
+      if (request.op === 'act' && ['action_unavailable','invalid_request','request_reused'].includes(packet.code)) {
+        remember(null);
+        link('');
+        // A job or listing may have changed in another tab since the last poll.
+        if (packet.code === 'action_unavailable' && writing) window.setTimeout(refresh, 0);
+      }
       request.reject(new Error(typeof packet.error === "string" ? packet.error : "The club could not save this action."));
       return;
     }
-    if (!packet.state || !Array.isArray(packet.state.survivors)) {
+    // An unreadable acknowledgement is not proof that the server did not
+    // commit. Keep the receipt so a retry cannot charge a second time.
+    if (!packet.state || !Array.isArray(packet.state.survivors) ||
+        !Number.isSafeInteger(packet.revision) || packet.revision < 0 ||
+        !packet.playerId || packet.playerId !== memberId) {
       request.reject(new Error("The club returned an unreadable save."));
       return;
     }
-    playerId = packet.playerId || playerId;
-    if (Number.isInteger(packet.revision)) {
-      if (packet.revision < clubRevision && latestClubState) {
-        request.resolve(latestClubState);
-        return;
-      }
+    if (request.op === 'act') remember(null);
+    playerId = packet.playerId;
+    if (packet.revision >= clubRevision) {
       clubRevision = packet.revision;
       latestClubState = packet.state;
     }
     link('');
-    request.resolve(packet.state);
+    request.resolve(latestClubState);
   });
 
-  async function reconcile(){
-    if (!uncertain) return;
-    const saved=uncertain;
-    try { return await askHost('act',saved.action,saved.id); }
-    catch (error) { if(uncertain)throw error; }
+  async function reconcile() {
+    const saved = uncertain;
+    if (!saved) return askHost('load');
+    try { return await askHost('act', saved.action, saved.id); }
+    catch (error) {
+      if (uncertain || accessLost) throw error;
+      // A disconnected action can expire before the retry. Load today's
+      // state and explain why it changed instead of implying a successful save.
+      const state = await askHost('load');
+      link('Previous action declined. ' + error.message);
+      return state;
+    }
   }
   function load() {
-    return inTurn(async () => (await reconcile()) ?? askHost('load'));
+    return inTurn(reconcile);
   }
   function act(action) {
     // A reconnect may settle the same action while this tap waits for the lock.
     // Keep its original receipt so a manual retry can never charge twice.
     const retryId = uncertain && JSON.stringify(uncertain.action) === JSON.stringify(action)
       ? uncertain.id : undefined;
+    writing++;
     return inTurn(async()=>{
       if (uncertain && uncertain.id !== retryId) await reconcile();
       return askHost('act', action, retryId);
     }).catch(error=>{
       if(uncertain)link('Save unconfirmed. Retry the same action or reopen Vacancy to check it.');
       throw error;
+    }).finally(() => {
+      writing--;
+      if (!writing && deferred) window.setTimeout(publish, 0);
     }).then(state => {
-      publish(state);
+      publish();
       return state;
     });
   }
   let checking = false;
   async function refresh() {
-    if (accessLost || checking || document.hidden || !listeners.size || pending.size) return;
+    if (accessLost || writing || checking || document.hidden || !listeners.size || pending.size) return;
     checking = true;
     try {
-      publish(await load());
+      await load();
+      publish();
     } catch {
       if (!accessLost) link(uncertain
         ? 'Save unconfirmed. Retrying when connected…'

@@ -191,3 +191,49 @@ test('a crew can forecast danger and keep a dungeon objective even on a failed r
   assert.ok(Math.abs(1-stranded/1200-forecast.checks[1].odds)<.03);
   assert.ok(both>0);
 });
+
+test('an escort refund never overfills a purse or disappears after the survivor earns more scrap',()=>{
+  let s=camp();
+  s.survivors[0].salvage=99;
+  s.colony.town.offer={id:'hire',name:'Eli',stat:'Strength',fee:4,until:W.period(s)+2};
+  s=town(s,'hire');
+  s=go(s,'cistern');
+  assert.equal(s.survivors[0].salvage,96);
+  s=town(s,'release');
+  assert.equal(s.survivors[0].salvage,99);
+  assert.equal(s.survivors[0].escortRefund,1);
+  s=E.sync(JSON.parse(JSON.stringify(s)),now);
+  s.colony.town.passbook='held';
+  assert.throws(()=>town(s,'passbook','keep'),/room for 2 scrap/);
+  assert.equal(s.colony.town.passbook,'held');
+  assert.equal(s.colony.trust,0);
+  s=town(s,'pledge','depot/personal');
+  assert.equal(s.survivors[0].salvage,99);
+  assert.equal(s.survivors[0].escortRefund,undefined);
+  s=town(s,'pledge','depot/personal');
+  assert.equal(s.survivors[0].salvage,98);
+  assert.throws(()=>town(s,'passbook','keep'),/room for 2 scrap/);
+  s=town(s,'pledge','depot/personal');
+  s=town(s,'passbook','keep');
+  assert.equal(s.survivors[0].salvage,99);
+  assert.equal(s.colony.trust,-1);
+});
+
+test('a refill releases expired companions on routine shifts but preserves risky signups through departure',()=>{
+  let s=camp();
+  s.colony.town.guests=[{id:'guest-0',name:'June Mercer',background:'cook',strength:'Composure'}];
+  s=town(s,'invite','guest-0');
+  s=tick(s,1440-s.minute-3);
+  assert.equal(W.availableResidents(s).length,0);
+  const hauling=tick(join(s,'cistern'),3);
+  assert.equal(hauling.runs.cistern.phase,'active');
+  assert.equal(hauling.survivors[0].support,undefined);
+  assert.equal(W.availableResidents(hauling).length,1);
+  const crossing=tick(join(s,'ferry'),3);
+  assert.equal(crossing.runs.ferry.phase,'recruiting');
+  assert.equal(W.availableResidents(crossing).length,0);
+  const leaving=tick(crossing,27);
+  assert.equal(leaving.survivors[0].support.departed,true);
+  assert.equal(W.availableResidents(leaving).length,0);
+  assert.equal(W.availableResidents(tick(leaving,135)).length,1);
+});
