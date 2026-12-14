@@ -135,8 +135,8 @@
 .csf-profile-metrics summary::after { content:"+"; justify-self:end; font-size:1.02rem; }
 .csf-profile-metrics details[open] summary::after { content:"−"; }
 .csf-profile-metrics details p { padding-bottom:10px; }
-.csf-field { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:8px; font-size:.82rem; font-weight:750; }
-.csf-field select { width:100%; font-weight:500; }
+.csf-profile-field { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:8px; font-size:.82rem; font-weight:750; }
+.csf-profile-field select { width:100%; font-weight:500; }
 .csf-yearbook { width:100%; table-layout:fixed; border-collapse:collapse; font-size:.9rem; }
 .csf-yearbook :is(th,td) { padding:9px 5px; text-align:right; }
 .csf-yearbook th:first-child { width:32%; text-align:left; }
@@ -168,4 +168,32 @@
 @keyframes csf-bar-in { from { transform:scaleX(0); } }
 @media(prefers-reduced-motion:reduce) {
   .csf-profile *,button.csf-stat-athlete { animation:none!important; transition:none!important; }
+}
+
+/* WebKit paints a native light face behind dark-mode select text unless
+   appearance is reset. Retain native menus and keyboard interaction. */
+.csf-player-records label select {
+  -webkit-appearance: none;
+  appearance: none;
+  background-color: var(--sf-paper);
+  color: var(--sf-ink);
+  padding-inline: 9px 26px;
+  text-overflow: ellipsis;
+  background-image: linear-gradient(45deg, transparent 49%, currentColor 51%),
+    linear-gradient(135deg, currentColor 49%, transparent 51%);
+  background-size: 5px 5px;
+  background-position: right 14px center, right 9px center;
+  background-repeat: no-repeat;
+}
+.dark .csf-player-records select { color-scheme: dark; }
+@media (forced-colors: active) {
+  .csf-player-records label select { appearance: auto; background-image: none; }
+}
+@media (min-width: 850px) {
+  .csf-stat-body .csf-stat-players {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    align-items: end;
+  }
+  .csf-stat-players > :not(.csf-ledger-controls) { grid-column:1 / -1; }
+  .csf-stat-players .csf-directory input { height:42px; }
 }

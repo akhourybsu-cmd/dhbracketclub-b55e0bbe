@@ -72,6 +72,9 @@ export async function checkSeasonStatistics(
   await capture("franchise-player");
   await card.getByRole("button",{name:"Game log", exact:true}).click();
   const match = card.locator(".csf-stat-game");
+  const tracker = card.getByRole("combobox", { name: "Track stat" });
+  await expect(tracker).toBeVisible();
+  assert.ok(await tracker.evaluate(el => el.closest("label")!.clientHeight < 100), "Stat selector stays compact above the log");
   await expect(match).toHaveCount(1);
   await match.locator("summary").first().click();
   await expect(match.getByText("Pass-blocking snaps", {exact:true}).locator("+ dd")).toHaveText(String(lineman.regular.stats.passBlockSnaps));

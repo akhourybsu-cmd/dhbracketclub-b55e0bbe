@@ -96,7 +96,7 @@ function Comparison({
         ))}
       </div>
       {breakdown && (
-        <label className="csf-field">
+        <label className="csf-profile-field">
           Compare
           <select value={stat} onChange={(e) => setField(e.target.value)}>
             {options.map((k) => (
@@ -176,7 +176,7 @@ function GameLog({
   const high = Math.max(0, ...games.map((g) => g.value ?? 0));
   return (
     <>
-      <label className="csf-field">
+      <label className="csf-profile-field">
         Track stat
         <select value={stat} onChange={(e) => setStat(e.target.value)}>
           {fields.map((key) => (
@@ -300,7 +300,7 @@ export function ProfileHistory({
     return (
       <>
         {years.length > 1 && (
-          <label className="csf-field">
+          <label className="csf-profile-field">
             Game log season
             <select value={year.id} onChange={(e) => openYear(e.target.value)}>
               {years.map((y) => (

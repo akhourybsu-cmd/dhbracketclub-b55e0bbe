@@ -71,6 +71,13 @@ const workspaces: Record<CoachSection, string> = {
   "Call sheet": "sheet",
   Training: "practice",
 };
+// DH scrolls the body on phones. In standalone views the viewport can
+// scroll instead. Reset both so a long roster never hides the next desk.
+function scrollDesk(top = 0) {
+  document.body.scrollTop = top;
+  window.scrollTo(0, top);
+}
+
 function pref(key: string) {
   try {
     return localStorage.getItem(key);
@@ -169,16 +176,17 @@ function ClubSession({
   useLayoutEffect(() => {
     if (room !== lastRoom.current) {
       lastRoom.current = room;
-      window.scrollTo(0, 0);
+      // The scouting desk restores its own position after watching film.
+      if (view !== "report") scrollDesk();
     }
-  }, [room]);
+  }, [room, view]);
   const returning = !!(query.data?.myTeamId || query.data?.returningTeam);
   useLayoutEffect(() => {
     if (entry === "check" && (directEntry || returning)) setEntry("office");
     if (entry === "office" && focusOffice.current) {
       focusOffice.current = false;
       shell.current?.focus({ preventScroll: true });
-      window.scrollTo(0, 0);
+      scrollDesk();
     }
   }, [entry, directEntry, returning]);
   const [spoilers, setSpoilers] = useState(() => pref(bookmarkKey + ":hide-scores") !== "false");
@@ -289,7 +297,7 @@ function ClubSession({
               aria-label={title}
               aria-current={view === id ? "page" : undefined}
               onClick={() => {
-                if (id === view && !params.has("fixture")) window.scrollTo(0, 0);
+                if (id === view && !params.has("fixture")) scrollDesk();
                 go(id, { fixture: null, snap: null });
               }}
             >
@@ -462,7 +470,7 @@ function SessionDesk({
   useLayoutEffect(() => {
     if (previousLocation.current === locationKey) return;
     previousLocation.current = locationKey;
-    window.scrollTo(0, view === "report" && keepScout ? scoutScroll.current : 0);
+    scrollDesk(view === "report" && keepScout ? scoutScroll.current : 0);
     if (view !== "report" && view !== "film") setScoutOrigin(null);
   }, [view, locationKey, keepScout]);
   const openFilm = (id: string, snap?: number, filmSeason = season?.id) => {
@@ -470,7 +478,7 @@ function SessionDesk({
     if (opened) setArchiveWeek(opened.week);
     if (view === "report") {
       setScoutOrigin(reportLink);
-      scoutScroll.current = window.scrollY;
+      scoutScroll.current = document.body.scrollTop || window.scrollY;
     }
     go("film", { fixture: id, season: filmSeason ?? null, snap: snap ? String(snap) : null });
   };

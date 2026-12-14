@@ -362,8 +362,17 @@ try {
     await press(station("Stats"));
     await expect(station("Stats")).toHaveAttribute("aria-current", "page");
     const statistics = p.getByRole("region", { name: "Player statistics" });
+    await expect(p.getByRole("heading", {name:"Franchise statistics",exact:true})).toBeInViewport();
     await expect(statistics.getByRole("list").getByRole("button")).toHaveCount(53);
-    await statistics.getByRole("combobox", {name:"Sort by",exact:true}).selectOption("passYards");
+    const sortBy = statistics.getByRole("combobox", {name:"Sort by",exact:true});
+    const selectStyle = await sortBy.evaluate(el => {
+      const style = getComputedStyle(el);
+      return {ink:style.color, paper:style.backgroundColor, appearance:style.appearance, arrow:style.backgroundImage};
+    });
+    assert.equal(selectStyle.appearance,"none");
+    assert.notEqual(selectStyle.arrow,"none");
+    assert.ok(contrastRatio(selectStyle.ink,selectStyle.paper) >= 4.5);
+    await sortBy.selectOption("passYards");
     await capture("stats");
     await statistics.getByRole("combobox", { name:"Position", exact:true }).selectOption("QB");
     await press(statistics.getByRole("list").getByRole("button").first());
