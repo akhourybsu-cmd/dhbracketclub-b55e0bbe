@@ -12,6 +12,7 @@ import {
   Clock3,
   LayoutGrid,
   MessageSquare,
+  MessageSquarePlus,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -444,6 +445,15 @@ export function MobileHome({
           updates={updates}
         />
       </div>
+
+      <Link to="/app-requests" className="home-request-link">
+        <span className="home-request-icon"><MessageSquarePlus size={21} aria-hidden /></span>
+        <span className="min-w-0 flex-1">
+          <strong className="block text-sm font-bold">Request a change</strong>
+          <span className="block text-xs text-muted-foreground">Suggest an idea or report a bug</span>
+        </span>
+        <ArrowRight size={18} aria-hidden />
+      </Link>
 
       <Sheet open={tools} onOpenChange={setTools}>
         <SheetContent side="bottom" className="home-tools-sheet home-sheet">

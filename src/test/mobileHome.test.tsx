@@ -23,6 +23,17 @@ const input={installed:new Set(['feed','draft-arena','chat','events','birthdays-
  campaigns:[],drafts:[{id:'one',topic:'Best movie villains',status:'in_progress'}],today:[],upcoming:[],showCelebrations:true};
 beforeEach(()=>{cleanup();vi.clearAllMocks();});
 describe('Mobile home organization',()=>{
+ it('links directly to change requests below the main content even when More is closed',()=>{
+  render(<MemoryRouter><MobileHome displayName="Alex" clubName="DH Club" installedSlugs={input.installed}
+    actions={[]} updates={[]} shortcuts={shortcuts} onRefresh={vi.fn()}>
+    <p>Hidden inside More</p>
+  </MobileHome></MemoryRouter>);
+  const link=screen.getByRole('link',{name:/Request a change/});
+  expect(link).toHaveAttribute('href','/app-requests');
+  expect(link).toBeVisible();
+  expect(screen.queryByText('Hidden inside More')).toBeNull();
+  expect(screen.getAllByRole('link').at(-1)).toBe(link);
+ });
  it('keeps history, upcoming dates and active games distinct and sorts each correctly',()=>{
   const rows=buildHomeUpdates(input);
   expect(rows.filter(r=>r.section==='latest').map(r=>r.id)).toEqual(['activity-new','activity-old']);

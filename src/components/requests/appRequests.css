@@ -1,0 +1,152 @@
+.app-requests {
+  --request-ink: 154 73% 70%;
+  --request-warm: 39 85% 70%;
+  --request-blue: 213 95% 78%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: "DM Sans", sans-serif;
+}
+.light .app-requests {
+  --request-ink: 154 79% 23%;
+  --request-warm: 32 94% 29%;
+  --request-blue: 215 79% 39%;
+}
+.app-requests :is(input, textarea, select, button):focus-visible {
+  outline: 2px solid hsl(var(--request-ink));
+  outline-offset: 2px;
+}
+.request-tabs {
+  display: flex;
+  gap: .25rem;
+  border-radius: 1rem;
+  padding: .25rem;
+  background: hsl(var(--muted) / .65);
+  margin-bottom: 1rem;
+}
+.request-tabs button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 2.75rem;
+  border-radius: .8rem;
+  font-size: .8125rem;
+  font-weight: 650;
+  line-height: 1.25;
+  padding: .25rem;
+}
+.request-tabs [aria-pressed=true] {
+  color: hsl(var(--request-ink));
+  background: hsl(var(--card));
+  box-shadow: 0 1px 4px hsl(155 25% 5% / .12);
+}
+.request-composer, .request-item {
+  background: hsl(var(--card));
+  border-radius: 1.25rem;
+  border: 1px solid hsl(var(--border));
+  box-shadow: 0 4px 22px hsl(160 24% 8% / .045);
+  padding: clamp(.875rem, 4vw, 1.5rem);
+}
+.request-composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.125rem;
+}
+.request-label { font-size: .9rem; font-weight: 700; }
+.request-picker, .request-type, .request-text, .request-list select {
+  background: hsl(var(--background) / .7);
+  border: 1px solid hsl(var(--input));
+  border-radius: .875rem;
+  padding: .75rem;
+  font-size: 1rem;
+  min-width: 0;
+  color: hsl(var(--foreground));
+}
+.request-picker {
+  display: flex;
+  gap: .75rem;
+  align-items: center;
+  font-weight: 600;
+  min-height: 3.25rem;
+}
+.request-type {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  font-size: .8rem;
+  font-weight: 650;
+  line-height: 1.2;
+  padding-inline: .2rem;
+  min-height: 4.5rem;
+}
+.request-type[aria-pressed=true] {
+  color: hsl(var(--request-ink));
+  background: hsl(var(--request-ink) / .1);
+  border-color: hsl(var(--request-ink) / .76);
+  box-shadow: inset 0 0 0 1px hsl(var(--request-ink) / .4);
+}
+.request-picker:hover, .request-type:hover { border-color: hsl(var(--request-ink) / .65); }
+.request-text {
+  width: 100%;
+  line-height: 1.5;
+  resize: vertical;
+  min-height: 7rem;
+  scroll-margin-block: 6rem;
+}
+.request-text::placeholder { color: hsl(var(--muted-foreground)); }
+.request-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+.request-confirm {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  background: hsl(var(--request-ink) / .09);
+  border-radius: .8rem;
+  color: hsl(var(--request-ink));
+  padding: .75rem;
+  font-size: .875rem;
+  font-weight: 600;
+}
+.request-confirm svg { flex: none; }
+.request-filters {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+}
+.request-filters select:first-child { grid-column: 1 / -1; }
+.request-list select {
+  min-height: 2.75rem;
+  max-width: 100%;
+  padding: .5rem;
+  background-color: hsl(var(--card));
+  border-radius: .75rem;
+  text-overflow: ellipsis;
+}
+.request-item { padding: 1rem; }
+.request-status {
+  --tone: var(--request-blue);
+  padding: .2rem .65rem;
+  border-radius: 2rem;
+  font-size: .75rem;
+  font-weight: 700;
+  background: hsl(var(--tone) / .11);
+  color: hsl(var(--tone));
+}
+.request-status[data-status="new"] { --tone: var(--request-warm); }
+.request-status[data-status="done"] { --tone: var(--request-ink); }
+.request-status[data-status="closed"] { --tone: var(--muted-foreground); }
+@media (min-width: 640px) {
+  .member-page .request-filters { grid-template-columns: 1.6fr 1fr 1fr; }
+  .member-page .request-filters select:first-child { grid-column: auto; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .request-tabs button, .request-type, .request-picker { transition: transform .12s, background-color .15s, border-color .15s; }
+  .request-tabs button:active, .request-type:active, .request-picker:active { transform: scale(.975); }
+}
+@media (max-height: 700px) {
+  .request-tabs { margin-bottom: .6rem; }
+  .request-composer { gap: .7rem; padding: .8rem; }
+  .request-picker { min-height: 2.875rem; padding-block: .5rem; }
+  .request-type { min-height: 3.75rem; gap: .25rem; padding-block: .35rem; }
+  .request-text { min-height: 5.75rem; height: 6.5rem; }
+}

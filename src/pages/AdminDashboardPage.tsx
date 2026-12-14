@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { AdminLayout } from '@/components/admin/AdminLayout';
 import { AdminStatTile, AdminSectionCard } from '@/components/admin/AdminPrimitives';
 import {
-  Building2, Users, Activity, Trophy, Megaphone, Flag, ScrollText, Wrench, Sparkles, BarChart3, Package,
+  Building2, Users, Activity, Trophy, Inbox, Megaphone, Flag, ScrollText, Wrench, Sparkles, BarChart3, Package,
 } from 'lucide-react';
 
 type Stats = {
@@ -21,10 +21,10 @@ export default function AdminDashboardPage() {
     (async () => {
       const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
       const [clubs, users, drafts, activity] = await Promise.all([
-        (supabase as any).from('clubs').select('id', { count: 'exact', head: true }),
-        (supabase as any).from('profiles').select('id', { count: 'exact', head: true }),
-        (supabase as any).from('drafts').select('id', { count: 'exact', head: true }),
-        (supabase as any).from('activity_feed').select('id', { count: 'exact', head: true }).gte('created_at', since),
+        supabase.from('clubs').select('id', { count: 'exact', head: true }),
+        supabase.from('profiles').select('id', { count: 'exact', head: true }),
+        supabase.from('drafts').select('id', { count: 'exact', head: true }),
+        supabase.from('activity_feed').select('id', { count: 'exact', head: true }).gte('created_at', since),
       ]);
       if (cancelled) return;
       setStats({
@@ -63,6 +63,7 @@ export default function AdminDashboardPage() {
         Platform
       </p>
       <div className="space-y-2 mb-5">
+        <AdminSectionCard to="/admin/requests" icon={Inbox} label="App requests" description="Review ideas and bugs from all clubs" color="primary" />
         <AdminSectionCard to="/admin/assets" icon={Package} label="Asset Catalog" description="Manage features available to clubs" color="primary" />
         <AdminSectionCard to="/admin/announcements" icon={Megaphone} label="Announcements" description="Push platform-wide messages" color="warning" badge="Soon" />
         <AdminSectionCard to="/admin/feature-flags" icon={Flag} label="Feature Flags" description="Toggle modules and beta tools" color="primary" badge="Soon" />

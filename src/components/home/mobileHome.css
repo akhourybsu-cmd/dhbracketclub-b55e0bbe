@@ -432,3 +432,27 @@
 .home-widget-icon {
   box-shadow: inset 0 1px 0 hsl(var(--foreground) / 0.04);
 }
+
+.home-experience .home-request-link {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  padding: .9rem 1rem;
+  border: 1px solid hsl(var(--hc-line));
+  background: hsl(var(--card));
+  border-radius: 1rem;
+  box-shadow: var(--hc-shadow);
+  transition: border-color .15s, background-color .15s;
+}
+.home-request-link:is(:hover, :focus-visible) { border-color: hsl(var(--hc-accent)); }
+.home-request-link:active { background: hsl(var(--hc-soft)); }
+.home-request-link .home-request-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.7rem;
+  height: 2.7rem;
+  border-radius: .85rem;
+  background-color: hsl(var(--hc-accent) / .12);
+  color: hsl(var(--hc-accent));
+}

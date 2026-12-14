@@ -35,6 +35,9 @@ jobs:
           node scripts/test-chat-attachment-db.mjs
           node scripts/test-chat-reaction-db.mjs
 
+      - name: App requests and admin permissions
+        run: node scripts/test-app-requests-db.mjs
+
       - name: Production build
         run: npm run build
 

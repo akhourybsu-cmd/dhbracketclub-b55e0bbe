@@ -102,6 +102,7 @@ export const MOBILE_PRIMARY_NAV: AppNavItem[] = [
 const ROUTE_TITLES: Array<[RegExp, string]> = [
   [/^\/feats/, 'DH Score'],
   [/^\/dashboard/, 'Home'],
+  [/^\/app-requests/, 'App requests'],
   [/^\/chat/, 'Chat'],
   [/^\/compete/, 'Compete'],
   [/^\/club\/settings/, 'Club Settings'],

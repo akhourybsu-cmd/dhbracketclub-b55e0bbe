@@ -24,6 +24,7 @@ import { MemberRouteErrorBoundary } from "@/components/member/MemberRouteErrorBo
 // Lazy-loaded pages for code splitting
 const LandingPage = lazyWithRetry(() => import("./pages/LandingPage"));
 const AuthPage = lazyWithRetry(() => import("./pages/AuthPage"));
+const AppRequestsPage = lazyWithRetry(() => import("./pages/AppRequestsPage"));
 const DashboardPage = lazyWithRetry(() => import("./pages/DashboardPage"));
 const ClubPage = lazyWithRetry(() => import("./pages/ClubPage"));
 const CreatePoolPage = lazyWithRetry(() => import("./pages/CreatePoolPage"));
@@ -261,6 +262,7 @@ function AnimatedRoutes() {
         <Route path="/reset-password" element={<Suspense fallback={<PageFallback />}><ResetPasswordPage /></Suspense>} />
 
         {/* Dashboard / Home */}
+        <Route path="/app-requests" element={<ProtectedPage><AppRequestsPage /></ProtectedPage>} />
         <Route path="/dashboard" element={<ProtectedPage><DashboardPage /></ProtectedPage>} />
         <Route path="/club" element={<ProtectedPage><ClubPage /></ProtectedPage>} />
 
@@ -467,6 +469,7 @@ function AnimatedRoutes() {
         <Route path="/admin/notes" element={<ProtectedPage><AdminRoute><AdminNotesPage /></AdminRoute></ProtectedPage>} />
         <Route path="/admin/audit" element={<ProtectedPage><AdminRoute><AdminAuditPage /></AdminRoute></ProtectedPage>} />
         <Route path="/admin/diagnostics" element={<ProtectedPage><AdminRoute><AdminDiagnosticsPage /></AdminRoute></ProtectedPage>} />
+        <Route path="/admin/requests" element={<ProtectedPage><AdminRoute><AppRequestsPage platform /></AdminRoute></ProtectedPage>} />
         <Route path="/admin/assets" element={<ProtectedPage><AdminRoute><AdminAssetCatalogPage /></AdminRoute></ProtectedPage>} />
         {/* Legacy alias */}
         <Route path="/club-settings" element={<Navigate to="/club/settings" replace />} />
