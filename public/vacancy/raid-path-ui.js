@@ -1,0 +1,138 @@
+// Story text and local puzzle drafts stay in the frame. Only an accepted
+// encounter and its outcome are part of a survivor's saved watch.
+(() => {
+  'use strict';
+  const R=window.VacancyRaids, stories=window.VacancyRaidStories;
+  const puzzles=window.VacancyRaidPuzzleUI;
+  const labels=['Crew','Haul','Goodwill'], marks=['compass','crate','radio'];
+  const poses={relay:'lightning',cargo:'crate',signal:'radio'};
+  const benefits=[
+    ['+2 crew points','Even chance of +1 or +3 points'],
+    ['+1 point · +1 shared supply on a win','+1 point · +1 scrap for you, win or lose'],
+    ['+1 point · Clear 1 remaining notoriety','+1 point · Earn 1 shared favor on a win']
+  ];
+  const reward=(trip)=>{
+    const effect=['','', 'Shared supply on a win','Personal scrap','Clear 1 remaining notoriety','Favor on a win'][trip.route*2+trip.choice];
+    return '+'+trip.points+' crew '+(trip.points===1?'point':'points')+(effect?' · '+effect:'');
+  };
+  const site=event=>event.baseId||'defense';
+  function picture(id){
+    if(!Object.hasOwn(stories,id))return '';
+    return '<span class="raid-landscape" aria-hidden="true"><svg viewBox="0 0 400 144"><use href="assets/raid-scenes.svg#'+id+'"/></svg><i></i></span>';
+  }
+  const key=(s,event,p,trip)=>['vacancy:route',window.ColonyStore.roomId,s.colony.established,event.id,p.id,trip.seed].join(':');
+  function task(s,event,p,ui){
+    const trip=R.trail(event,p.id),choice=ui.raidChoice;
+    if(!trip||trip.points||!R.member(event,p.id)||![0,1].includes(choice))return null;
+    const {kind,seed}=R.challenge(trip,choice);
+    const id=key(s,event,p,trip)+':'+choice;
+    if(!ui.tasks?.[id]){
+      let draft;
+      try{draft=JSON.parse(sessionStorage.getItem(id));}catch{/* Storage is optional. */}
+      ui.tasks??={};
+      ui.tasks[id]=draft&&typeof draft==='object'&&!Array.isArray(draft)?draft:{};
+    }
+    const draft=ui.tasks[id];
+    return {
+      kind,seed,trip,choice,draft,
+      answer:()=>puzzles.answer(kind,seed,draft),
+      edit(button){
+        puzzles.edit(kind,seed,draft,button);
+        // Replace only the puzzle, keeping the drawer, map and sound controls mounted.
+        const panel=button.closest('.drawer'),keyId=button.dataset.id;
+        panel.querySelector('.rp-device').outerHTML=puzzles.render(kind,seed,draft);
+        panel.querySelector('[data-action=raid-submit]').disabled=!puzzles.answer(kind,seed,draft);
+        panel.querySelector('.drawer-foot .notice')?.remove();
+        panel.querySelector('[data-action=raid-puzzle][data-id="'+keyId+'"]')?.focus({preventScroll:true});
+        try{sessionStorage.setItem(id,JSON.stringify(draft));}catch{/* Keep this attempt in memory. */}
+      },
+      clear(){
+        for(const i of [0,1]){
+          const k=key(s,event,p,trip)+':'+i;
+          delete ui.tasks[k];
+          try{sessionStorage.removeItem(k);}catch{/* No disk draft. */}
+        }
+      }
+    };
+  }
+  window.VacancyRaidPaths=(s,p,ui,{icon,trigger,esc,duration})=>{
+    const bonus=event=>{
+      const routes=new Set(R.activeTrails(event).map(v=>v.route));
+      const missing=labels.filter((_,i)=>!routes.has(i));
+      const note=missing.length===3?'One route per survivor.':missing.length?'Still needed · '+missing.join(', '):'All routes covered.';
+      return '<div class="trail-bonus"><span>'+labels.map((name,i)=>'<i title="'+name+'" class="'+(routes.has(i)?'stamped-in':'')+'">'+icon(marks[i])+'</i>').join('')+
+        '</span><small>'+routes.size+'/3 routes · <b>+2 supplies</b> on a win with all three.<br>'+note+'</small></div>';
+    };
+    function ticket(event){
+      if(!event.trails||!R.member(event,p?.id))return '';
+      const trip=R.trail(event,p.id);
+      const name=trip&&stories[site(event)].routes[trip.route].name;
+      return '<button type="button" class="trail-ticket" data-action="raid-open" data-id="'+esc(event.id)+'">'+
+        icon(trip?.points?'check':trip?marks[trip.route]:'map')+'<span><strong>'+
+        (!trip?'Choose a side route':trip.points?name+' complete':'Continue · '+name)+'</strong><small>'+
+        (!trip?'Optional puzzle · Boost your crew for free':trip.points?reward(trip):'Your encounter is waiting')+'</small></span>'+icon('chevron')+'</button>';
+    }
+    const card=(action,i,mark,title,sub,tag)=>'<button type="button" class="trail-card" data-action="'+action+'" data-id="'+i+'"><i>'+icon(mark)+'</i><span><small>'+esc(tag)+'</small><strong>'+esc(title)+'</strong>'+esc(sub)+'</span>'+icon('chevron')+'</button>';
+    function detail(event,playing){
+      const id=event.id,trip=p&&R.trail(event,p.id);
+      const place=stories[site(event)],route=trip&&place.routes[trip.route],scene=trip&&route.encounters[trip.variant];
+      const kicker=duration(event.endsAt-s.minute)+' left · '+(event.mode==='defense'?'Motel watch':event.name);
+      const back=trigger('raid-back','Crew',{id,icon:'users',cls:'btn secondary'});
+      const step=trip?.points?3:playing?2:trip?1:0;
+      const track='<ol class="trail-stages" aria-label="Side route">'+['Route','Choice','Puzzle','Bonus'].map((label,i)=>
+        '<li '+(i===step?'aria-current="step"':i<step?'class="visited"':'')+'>'+label+'</li>').join('')+'</ol>';
+      const lead=picture(site(event))+track;
+      if(!trip){
+        return {title:'Pick one route',kicker,body:lead+
+          '<p class="trail-copy">Your route locks when you pick it. See who you meet, then solve one of two puzzles before the roll.</p>'+
+          '<div class="trail-stack">'+place.routes.map((r,i)=>card('raid-explore',i,marks[i],r.name,
+            ['Take +2 points or risk a coin toss.','Earn supplies or personal scrap.','Lower notoriety or earn a favor.'][i],labels[i])).join('')+'</div>'+bonus(event),foot:back};
+      }
+      if(trip.points){
+        const decision=scene.choices[trip.choice];
+        const gamble=trip.route===0&&trip.choice===1;
+        const mark=gamble?'<span class="trail-coin">'+(trip.points===3?'H':'T')+'</span>':icon('check');
+        const flip=gamble?(trip.points===3?'Heads · ':'Tails · '):'';
+        return {title:route.name,kicker,body:lead+'<div class="trail-finish">'+mark+'<strong>'+flip+reward(trip)+'</strong></div>'+
+          '<h3>'+esc(decision.label)+'</h3><p class="report-story">'+esc(decision.end)+'</p>'+bonus(event)+
+          '<p class="trail-copy">Your points are in the forecast. Stay pledged to collect at the roll.</p>',
+          foot:trigger('raid-back','Back to crew',{id,icon:'users'})};
+      }
+      if(playing){
+        const game=task(s,event,p,ui);
+        if(game){
+          const {kind,seed,choice,draft}=game;
+          return {title:window.VacancyRaidPuzzles.titles[kind],kicker,
+            body:track+'<div class="trail-aim"><b>'+esc(scene.choices[choice].label)+'</b><small>'+benefits[trip.route][choice]+'</small></div>'+
+              puzzles.render(kind,seed,draft),
+            foot:trigger('raid-submit','Finish route',{id,icon:'check',disabled:!game.answer()})+
+              trigger('raid-open','Choices',{id,cls:'btn secondary'})};
+        }
+      }
+      const choiceCard=(action,i)=>{
+        const {kind}=R.challenge(trip,i);
+        return card('raid-choice',i,poses[kind],action.label,benefits[trip.route][i],window.VacancyRaidPuzzles.titles[kind]);
+      };
+      const cap=trip.route===1&&p.salvage>=99?' Your scrap is full.':'';
+      const quiet=trip.route===2&&s.colony.awareness<=(event.mode==='defense'?R.threshold:0)?' No extra marks to clear right now.':'';
+      return {title:scene.title,kicker,body:lead+'<p class="report-story">'+esc(scene.scene)+'</p>'+
+        '<div class="trail-stack">'+scene.choices.map(choiceCard).join('')+'</div>'+
+        '<p class="trail-copy">Try either puzzle. Only the first one you finish counts.'+cap+quiet+'</p>',foot:back};
+    }
+    function report(r){
+      const result=r.raidResult,place=stories[r.site];
+      if(!place||!result)return '';
+      const {points,credit,roll,total,target,trails}=result;
+      const faces=['','5','19','159','1379','13579','134679'];
+      const dice='<span class="trail-dice" aria-hidden="true">'+Array.from({length:9},(_,i)=>'<i'+(faces[roll].includes(String(i+1))?' class="pip"':'')+'></i>').join('')+'</span>';
+      const breakdown='<div class="trail-tally '+(total>=target?'won':'')+'"><span><b>'+credit+'</b>Crew</span>+<span>'+dice+'Roll '+roll+'</span>=<span><b>'+total+'</b>Total</span><span><b>'+target+'</b>Target</span></div>';
+      const rounded=points===credit?'':'<p class="trail-copy">The crew’s '+points+' rounded to '+credit+' on this roll.</p>';
+      const beats=trails.map(t=>{
+        const path=place.routes[t.route],choice=path.encounters[t.variant].choices[t.choice];
+        return '<li>'+icon(marks[t.route])+'<span><b>'+esc(t.name)+' · '+esc(path.name)+' +'+t.points+'</b>'+esc(choice.end)+'</span></li>';
+      });
+      return breakdown+rounded+(beats.length?'<ul class="trail-receipt">'+beats.join('')+'</ul>':'');
+    }
+    return {picture,detail,report,ticket,bonus,task:event=>task(s,event,p,ui)};
+  };
+})();

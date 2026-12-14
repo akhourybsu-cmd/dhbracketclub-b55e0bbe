@@ -15,6 +15,7 @@ for (const part of [
   'pace',
   'loot',
   'shop',
+  'raid-puzzles',
   'raids',
   'calls',
   'line',

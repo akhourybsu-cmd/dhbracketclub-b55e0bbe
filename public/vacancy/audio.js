@@ -55,6 +55,12 @@
     trade:   [[0, 690, .175, .077], [.003, 1459, .128, .027], [.075, 932, .26, .076], [.078, 1880, .22, .025]],
     repair:  [[0, 258, .12, .101, 146], [0, -860, .1, .19], [.104, -2110, .08, .14], [.107, 731, .294, .082]],
     radio:   [[0, -2300, .146, .135], [.039, 614, .12, .067], [.129, 800, .142, .049], [.211, -1580, .13, .124]],
+    // Rattle on the counter, a relay snapping home, and a coin settling on edge.
+    tumble:  [[0,-1200,.048,.12],[.018,316,.055,.081,205],[.09,-1910,.042,.129],[.1,397,.06,.074,240],
+              [.17,-1470,.05,.121],[.22,330,.055,.079,247],[.265,-1300,.044,.11],[.31,261,.085,.082]],
+    relay:   [[0,-2110,.033,.114],[.014,230,.071,.07,98],[.058,-1350,.036,.082]],
+    crate:   [[0,-480,.085,.17],[0,182,.139,.107,95],[.039,313,.105,.043,214]],
+    coin:    [[0,987,.32,.081],[.02,1480,.25,.045],[.195,-1460,.05,.093],[.202,1318,.226,.078],[.299,1975,.24,.046]],
     error:   [[0, 247, .133, .069], [.092, 196, .162, .084]],
     // The two notes from the front desk bell return at the end of the opening phrase.
     arrival: [[0, 146.83, 2.2, .054], [.08, 220, 1.7, .038], [.18, 440, 1.2, .046], [.55, 392, 1.15, .043],
@@ -200,7 +206,7 @@
   }
   function play(name) {
     if (!ctx || !Object.hasOwn(sounds, name) || name === 'arrival') return;
-    const group = ['reward','level','trouble','water','trade','repair'].includes(name) ? 'rewards' : 'ui';
+    const group = ['reward','level','trouble','water','trade','repair','tumble','coin'].includes(name) ? 'rewards' : 'ui';
     if (!allowed(group)) return;
     if (ctx.state !== 'running') {
       if (resuming) pending = { name, time: performance.now() };

@@ -74,7 +74,7 @@ test('all interaction samples have finite, tapered waveforms and overlapping voi
   const { sound, active, nodes } = setup(t);
   sound.setMode('effects');
   sound.unlock();
-  const cues = 'tap open close page map select checkin join leave depart tick reward level trouble water trade repair radio error'.split(' ');
+  const cues = 'tap open close page map select checkin join leave depart tick reward level trouble water trade repair radio tumble relay crate coin error'.split(' ');
   for (const cue of cues) {
     sound.play(cue);
     sound.play(cue);

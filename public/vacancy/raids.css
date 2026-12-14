@@ -13,7 +13,7 @@
 .watch-ticket.alarm,.depot-warning.btn { background:linear-gradient(155deg,#813e30,#56281f); border-color:#e5946d; }
 .watch-ticket.alarm .field-art { animation:watch-beacon 2s ease-in-out infinite; }
 .watch-ticket.high { border-color:#dd8559; }
-.watch-ticket>span:first-of-type,.raid-site>span:nth-child(2),.raid-roster li span { display:grid; gap:2px; flex:1; min-width:0; overflow-wrap:anywhere; }
+.watch-ticket>span:first-of-type,.raid-roster li span { display:grid; gap:2px; flex:1; min-width:0; overflow-wrap:anywhere; }
 .watch-ticket strong,.raid-site strong { font:1.3rem/1.1 var(--sign); letter-spacing:.01em; }
 .watch-ticket small,.raid-site small,.raid-roster small,.raid-forecast small,.raid-select button small { font-size:.82rem; color:#d1d9c9; line-height:1.3; }
 .watch-ticket.alarm small { color:#ffe0b4; }
@@ -22,16 +22,10 @@
 .watch-meter { display:flex; gap:3px; transform:skew(-13deg); }
 .watch-meter i { width:7px; height:18px; background:#10211d; border:1px solid #758473; border-radius:2px; }
 .watch-meter i.lit { background:#eea259; border-color:#ffd486; box-shadow:0 0 6px #ff982964; }
-.watch-ledger,.watch-ledger>div,.raid-time,.raid-select h3,.raid-roster li { display:flex; gap:9px; align-items:center; justify-content:space-between; }
+.watch-ledger,.watch-ledger>div,.raid-select h3,.raid-roster li { display:flex; gap:9px; align-items:center; justify-content:space-between; }
 .watch-ledger { padding:12px; border:1px solid #50664e; border-radius:7px; background:#13251f; flex-wrap:wrap; }
 .raid-pin .pin-dot { color:#fff1cf; background:#883f30; border-color:#ffd48a; }
 .raid-pin .pin-label { background:#702f25; color:#ffebbe; border-color:#dda475; }
-.raid-site b,.raid-cover strong { display:flex; align-items:center; gap:4px; }
-.raid-site b .icon,.raid-cover .icon { width:17px; height:17px; }
-.raid-art,.raid-cover { background:linear-gradient(#13241d24,#0b1712ad),url(assets/county.webp) var(--site)/470px auto; border:1px solid #a38955; }
-.raid-art { display:grid; width:59px; height:69px; flex:none; align-items:end; justify-items:center; border-radius:5px; }
-.raid-art b,.raid-cover strong { padding:4px 7px; background:#10211ee8; border-radius:4px; color:#ffe2a6; }
-.raid-cover { display:flex; align-items:end; padding:12px; min-height:108px; background-size:cover,155% auto; border-radius:8px; }
 .raid-forecast {
   display:flex; align-items:center; justify-content:space-around; text-align:center; padding:12px 6px;
   background:repeating-linear-gradient(0deg,#0c18131f 0 1px,transparent 1px 4px),#10261f;
@@ -42,8 +36,6 @@
 .raid-die { display:flex; justify-content:center; gap:4px; margin:5px 0 2px; }
 .raid-die i { display:grid; place-items:center; width:21px; height:22px; font-style:normal; background:#304039; color:#b2bfae; border-radius:4px; }
 .raid-die i.win { color:#182923; background:#f2cc86; box-shadow:inset 0 -2px #bd8143; font-weight:700; }
-.raid-time { justify-content:start; flex-wrap:wrap; color:#dbd6b8; font-size:.86rem; }
-.raid-time button { margin-left:auto; min-height:36px; }
 .raid-select h3 { flex-wrap:wrap; margin-bottom:8px; }
 .raid-select h3 small { color:#f2ca82; font:600 .82rem var(--sans); }
 .raid-select>div { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(144px,100%),1fr)); gap:6px; }
@@ -60,7 +52,6 @@
 .raid-roster ul { margin:6px 0 0; padding:0; list-style:none; }
 .raid-roster li { border-top:1px solid #536550; padding:8px 0; }
 .raid-roster li .icon { color:var(--gold); }
-.drawer[data-panel=raids] .drawer-body { gap:13px; }
 .drawer[data-panel=raids] .drawer-foot button { min-height:44px; }
 @keyframes watch-beacon { 50% { filter:drop-shadow(0 0 6px #ffbc57); } }
 @media(prefers-reduced-motion:reduce) {
@@ -69,7 +60,6 @@
 }
 @media(max-width:365px) {
   .watch-ticket,.raid-site { gap:6px; padding:8px; }
-  .raid-art { width:43px; }
   .raid-select>div { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .raid-select button { font-size:.81rem; gap:4px; padding:6px; }
   .raid-select button .icon { display:none; }
@@ -77,8 +67,159 @@
 }
 .operations .shift-cue+.watch-board { margin-top:10px; }
 .raid-crest { width:40px; height:40px; filter:drop-shadow(0 2px 1px #17201bc4); }
-.raid-art b { padding:2px 6px; font-size:.86rem; }
-.raid-cover { justify-content:space-between; align-items:center; }
-.raid-cover .raid-crest { width:72px; height:72px; }
 .drawer-body .raid-risk { border-left:2px solid var(--gold); padding-left:9px; line-height:1.35; font-size:.86rem; color:#ecddbf; }
-.raid-time .text-link:disabled { opacity:.55; }
+
+/* Route book. The story and objectives share a folio with the crew forecast. */
+.drawer:is([data-panel=raids],[data-panel=raid-path],[data-panel=raid-task]) {
+  width:min(100%,526px); background:radial-gradient(ellipse at 10% 0,#46524066,transparent 55%),#1c302a;
+}
+:is([data-panel=raids],[data-panel=raid-path],[data-panel=raid-task]) .drawer-body { gap:12px }
+:is([data-panel=raids],[data-panel=raid-path],[data-panel=raid-task]) .drawer-head { align-items:center; padding-block:16px }
+:is([data-panel=raids],[data-panel=raid-path],[data-panel=raid-task]) .drawer-head h2 { font-size:clamp(1.55rem,6vw,2rem); letter-spacing:-.026em }
+:is([data-panel=raids],[data-panel=raid-path],[data-panel=raid-task]) .drawer-foot .btn { min-height:45px; padding-inline:10px }
+.drawer-body .trail-copy,.drawer-body .raid-risk { font-size:.9rem; line-height:1.35; color:#dae1d3 }
+.drawer-body .trail-copy b,.trail-bonus b,.trail-aim small { color:#ffda93 }
+.raid-landscape {
+  display:block; aspect-ratio:400/144; width:100%; overflow:hidden; position:relative; border-radius:7px;
+  background:#18302a; box-shadow:0 0 0 1px #a68653,0 4px 10px #08131161; isolation:isolate;
+}
+.raid-landscape svg { width:100%; height:100%; display:block }
+.raid-landscape::after {
+  content:""; position:absolute; inset:0; pointer-events:none; border:1px solid #ffdf9a40;
+  box-shadow:inset 0 -4px 15px #07171370; border-radius:inherit;
+}
+.raid-landscape i {
+  display:block; position:absolute; inset:0; pointer-events:none; background:url('assets/rain.svg') 0 0/340px;
+  opacity:.28;
+}
+.raid-cover { position:relative; border-radius:7px; overflow:hidden; border:1px solid #b98f57 }
+.raid-cover strong {
+  display:flex; align-items:center; gap:6px; position:absolute; bottom:8px; left:8px; right:auto; max-width:calc(100% - 16px);
+  color:#ffe6ad; padding:5px 9px; font-size:.85rem; border:1px solid #c19b64; background:#10211eed; border-radius:4px;
+}
+.raid-site {
+  isolation:isolate; overflow:hidden; position:relative; gap:0; display:grid; text-align:left;
+  grid-template-rows:clamp(84px,12.5dvh,117px) auto; grid-template-columns:minmax(0,1fr);
+  box-shadow:0 3px #0f211b,inset 0 1px #fce7b533; padding:0;
+}
+.raid-site .raid-landscape { position:absolute; z-index:-1; inset:0 0 auto; border-radius:0; box-shadow:none; min-height:100% }
+.raid-site .raid-landscape svg { position:absolute; inset:0; height:auto; min-height:84px }
+.raid-site .raid-landscape i { display:none }
+.site-plate {
+  align-self:stretch; display:flex; gap:10px; align-items:end; padding:10px 12px;
+  background:linear-gradient(to top,#0a1a17fc 1%,#12232090 48%,transparent 90%),linear-gradient(95deg,#0b18158c,transparent 67%);
+}
+.site-plate>span { flex:1; display:grid; min-width:0; text-shadow:0 1px 4px #000,0 1px 2px #000 }
+.site-plate .raid-crest { height:45px; width:45px; flex:none }
+.raid-site .site-plate small { color:#fff0cf; line-height:1.25 }
+.site-plate .icon { margin-bottom:8px; color:var(--gold) }
+.site-labels {
+  display:flex; flex-wrap:wrap; align-self:stretch; justify-content:space-between; gap:4px; padding:7px 12px;
+  background:#223933; border-top:1px solid #77623f; font-size:.82rem;
+}
+.site-labels b:last-child { color:#a8e4ca }
+.raid-cost { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); background:#162a24; padding:9px 0; border:1px solid #50674e; border-radius:7px }
+.raid-cost span { display:grid; gap:2px; justify-items:center; font-size:.79rem; color:var(--muted) }
+.raid-cost b { font:1.14rem/1 var(--sign); color:var(--cream) }
+.raid-cost .icon { color:#efc47c; margin-bottom:3px }
+.raid-cost span+span { border-left:1px dashed #667762 }
+.raid-die i.partial { background:repeating-linear-gradient(135deg,#5d5034 0 3px,#3a372c 3px 6px); border:1px solid #ebc079; color:#fff0bf }
+.raid-forecast { gap:8px; padding:12px; font-variant-numeric:tabular-nums }
+.raid-forecast>div:first-child { min-width:25% }
+.raid-forecast>div:last-child { flex:1 }
+.raid-forecast strong { color:#ffcf7d; text-shadow:0 1px #735235 }
+.raid-forecast small { display:block }
+.raid-select h3,.raid-roster h3 { font-size:1.14rem }
+.raid-select button { min-height:46px }
+.raid-select button:has(.icon) b { flex:none }
+.raid-roster { display:grid; gap:4px }
+.raid-roster li { padding:6px 2px }
+.trail-ticket,.trail-card {
+  text-align:left; display:flex; align-items:center; min-width:0; gap:12px; padding:12px;
+  border-radius:8px; border:1px solid #b2935b; background:linear-gradient(105deg,#38594a,#1f3932);
+  box-shadow:inset 0 1px #fff6ca24,0 3px #101c1a; line-height:1.25; font-size:.88rem; color:#dfebde;
+}
+.trail-ticket { background:linear-gradient(113deg,#ffe4a7,#dcb070); border-color:#ffdc95; color:#43301d; box-shadow:inset 0 1px #fff3cf,0 3px #936337,0 5px 9px #101c1a66; margin-bottom:4px }
+.trail-ticket>span,.trail-card>span { display:grid; flex:1; gap:3px; overflow-wrap:anywhere }
+.trail-ticket>span strong,.trail-card strong { font:1.25rem/1.1 var(--sign); letter-spacing:.015em }
+.trail-ticket small { font-size:.84rem }
+.trail-card small { font:1rem/1 var(--sign); letter-spacing:.06em; color:#ffcf89; text-transform:uppercase }
+.trail-card strong { color:#fff4dc; font:600 1.07rem/1.18 var(--serif) }
+.trail-ticket>.icon:first-child { width:31px; height:31px }
+.trail-stack { position:relative; display:grid; gap:10px }
+.trail-card { min-height:80px; position:relative; background:linear-gradient(114deg,#334f46,#203932); border-color:#798462 }
+.trail-card i,.trail-bonus i {
+  display:grid; place-items:center; background:#14281f; width:44px; height:44px; border:1px solid #b7945a;
+  color:#ffdc93; border-radius:50%; box-shadow:0 1px #b7945a, inset 0 0 0 3px #20332a,inset 0 0 0 4px #867043;
+}
+.trail-card i .icon { width:23px; height:23px }
+.trail-card:not(:last-child)::after { content:""; position:absolute; left:33px; bottom:-12px; height:11px; border-left:2px dashed #d2ae6a }
+.trail-card>.icon { color:var(--gold) }
+.trail-card:hover,.trail-ticket:hover { border-color:#ffdd98; filter:brightness(1.08) }
+.trail-card:active,.trail-ticket:active { transform:translateY(2px); box-shadow:0 1px #101c1a }
+.trail-stages { display:flex; align-items:center; gap:6px; margin:0; padding:0; list-style:none }
+.trail-stages li { display:flex; align-items:center; gap:5px; font:1rem/1 var(--sign); letter-spacing:.05em; text-transform:uppercase; color:#a4b6ab }
+.trail-stages li:not(:last-child) { flex:auto }
+.trail-stages li:not(:last-child)::after { content:""; height:1px; background:#637d6d; flex:1 }
+.trail-stages li[aria-current] { color:#ffd687; text-decoration:underline; text-underline-offset:4px }
+.trail-stages li.visited { color:#a2dabd }
+.trail-bonus { display:flex; align-items:center; gap:12px; padding:8px 0; color:#e7e2ce }
+.trail-bonus>span { display:flex; gap:3px }
+.trail-bonus i { width:28px; height:28px; box-shadow:none; color:#9aaf9e; border-color:#667562 }
+.trail-bonus i.stamped-in { background:#f9ca74; color:#132821; border-color:#ffe4ae }
+.trail-finish,.trail-aim { display:flex; align-items:center; gap:10px; background:#18332b; color:#ffe1a3; border:1px solid #a88a5a; border-radius:7px; padding:12px }
+.trail-finish .icon { width:30px; height:30px }
+.trail-aim { display:grid; gap:2px; padding:10px 12px; color:#f7efd7; font-size:.94rem; line-height:1.25 }
+.trail-aim small { font-size:.84rem }
+.trail-tally {
+  display:flex; align-items:center; justify-content:space-around; text-align:center; font-family:var(--sign);
+  color:#dacba2; background:#152822; border-block:1px dashed #968361; padding:9px 2px;
+}
+.trail-tally>span { display:grid; justify-items:center; gap:5px }
+.trail-tally>span:last-child { border-left:1px solid #7d704d; padding-left:5% }
+.trail-tally b { font:1.87rem/1 var(--sign); color:#fff0d6 }
+.trail-tally>span:nth-child(3) b { color:#ffa98d }
+.trail-tally.won>span:nth-child(3) b { color:#a1edbe }
+.trail-dice {
+  display:grid; grid-template:repeat(3,1fr)/repeat(3,1fr); gap:2px; width:31px; height:31px; padding:5px;
+  border-radius:5px; background:#f9dc9f; box-shadow:inset 0 -2px #b88d53,0 2px #0a1713; transform:rotate(7deg);
+}
+.trail-dice .pip { background:#2b3528; border-radius:50% }
+.trail-receipt { display:grid; gap:10px; list-style:none; padding:0; margin:0 }
+.trail-receipt li { display:flex; align-items:center; color:#e8e4d1; gap:10px; line-height:1.35; font-size:.9rem; overflow-wrap:anywhere }
+.trail-receipt b { color:#ffd786; display:block; margin-bottom:2px }
+.trail-receipt .icon { color:var(--gold) }
+@media(max-height:720px),(max-width:370px) {
+  :is([data-panel=raids],[data-panel=raid-path],[data-panel=raid-task]) .drawer-head { gap:6px; padding:8px 12px }
+  :is([data-panel=raids],[data-panel=raid-path],[data-panel=raid-task]) .drawer-head .eyebrow { margin-bottom:2px; font-size:.8rem }
+  :is([data-panel=raids],[data-panel=raid-path],[data-panel=raid-task]) .drawer-body { padding:11px 13px 16px; gap:9px }
+  :is([data-panel=raids],[data-panel=raid-path],[data-panel=raid-task]) .drawer-foot { padding:8px 12px max(8px,env(safe-area-inset-bottom)) }
+  .raid-forecast { padding:10px 7px }
+  .site-labels { padding:6px 9px; font-size:.77rem }
+  .trail-card { padding:9px; gap:9px; min-height:69px; font-size:.84rem }
+  .trail-card:not(:last-child)::after { left:30px }
+  .trail-stages li { font-size:.88rem }
+  .trail-aim { padding:6px 9px }
+  [data-panel=raid-task] .trail-stages { display:none }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .raid-site,.trail-card,.trail-ticket { transition:transform .13s ease,border-color .18s,filter .18s }
+  .raid-site:hover .raid-landscape svg { transform:scale(1.04) }
+  .raid-landscape svg { transition:transform .4s ease-out }
+  .raid-landscape i { animation:raid-rain 8s linear infinite }
+  .scrim:not(.updating) :is(.trail-card,.raid-site,.trail-ticket),.trail-finish { animation:raid-deliver .25s ease-out backwards }
+  .scrim:not(.updating) :is(.trail-card,.raid-site):nth-child(2) { animation-delay:.045s }
+  .scrim:not(.updating) :is(.trail-card,.raid-site):nth-child(3) { animation-delay:.09s }
+  .scrim:not(.updating) .trail-dice { animation:raid-roll .54s cubic-bezier(.21,.76,.3,1.15) both }
+  @keyframes raid-roll { from { transform:translate(-26px,-10px) rotate(-315deg); opacity:0 } 65% { transform:translate(2px,1px) rotate(17deg) } }
+  @keyframes raid-deliver { from { opacity:0; transform:translateY(7px) } }
+  @keyframes raid-rain { to { background-position:-340px 680px } }
+}
+.trail-coin {
+  display:grid; place-items:center; width:40px; height:40px; flex:none; border-radius:50%; border:3px double #61411e;
+  font:1.45rem/1 var(--sign); background:linear-gradient(140deg,#fff6c4,#c79744); color:#4b3016; box-shadow:0 2px #986622;
+}
+@media(prefers-reduced-motion:no-preference) {
+  .trail-coin { animation:raid-flip .59s ease-out }
+  @keyframes raid-flip { from { transform:translateY(-15px) rotateX(680deg) } 65% { transform:translateY(-3px) rotateX(130deg) } }
+}

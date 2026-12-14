@@ -4,6 +4,7 @@ import '../_shared/vacancy-world.js';
 import '../_shared/vacancy-pace.js';
 import '../_shared/vacancy-loot.js';
 import '../_shared/vacancy-shop.js';
+import '../_shared/vacancy-raid-puzzles.js';
 import '../_shared/vacancy-raids.js';
 import '../_shared/vacancy-calls.js';
 import '../_shared/vacancy-line.js';

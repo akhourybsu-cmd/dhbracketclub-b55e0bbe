@@ -4,6 +4,7 @@ import '../_shared/vacancy-world.js';
 import '../_shared/vacancy-pace.js';
 import '../_shared/vacancy-loot.js';
 import '../_shared/vacancy-shop.js';
+import '../_shared/vacancy-raid-puzzles.js';
 import '../_shared/vacancy-raids.js';
 import '../_shared/vacancy-calls.js';
 import '../_shared/vacancy-line.js';
@@ -89,6 +90,38 @@ Deno.test('raid actions reject forged survivors, unrecognized fields and invalid
   check(f.current().revision, 0);
 });
 
+Deno.test('raid paths accept only the owner’s route, branch and bounded digit answer', async () => {
+  const f = fixture();
+  const explore = { type: 'raid', verb: 'explore', target: 'watch-9', route: '0' };
+  const solve = { ...explore, verb: 'solve', choice: '1', answer: '001' };
+  for (const action of [explore, solve]) {
+    check((await f.send({ ...action, playerId: clubId })).status, 403);
+    for (const extra of [
+      { type: 'raid ' }, { verb: action.verb + ' ' }, { target: undefined }, { target: ' watch-9' },
+      { seed: 0 }, { variant: 1 }, { points: 3 }, { reward: 'favor' }, { gear: 'kit' }, { stat: 'Strength' },
+      ...[undefined, 0, null, ['0'], '', '0 ', '-1', '3', '01'].map(route => ({ route })),
+    ]) check((await f.send({ ...action, ...extra })).status, 400);
+  }
+  for (const invalid of [
+    { ...explore, choice: '1' }, { ...explore, answer: '001' },
+    { ...explore, verb: 'withdraw' }, { ...explore, verb: 'pledge', stat: 'Strength' },
+    ...[undefined, 1, ['0'], '', '01', '2', '-1', '1 '].map(choice => ({ ...solve, choice })),
+    ...[undefined, 1, ['1'], '', ' 1', '1\n', '2.0', '1e3', '0/1', '９', '9'.repeat(49)].map(answer => ({ ...solve, answer })),
+  ]) check((await f.send(invalid)).status, 400);
+  check(f.current().revision, 0);
+  for (const route of ['0', '1', '2']) {
+    for (const action of [
+      { ...explore, route }, { ...solve, route }, { ...solve, route, choice: '0', answer: '1' },
+      { ...solve, route, answer: '0'.repeat(48) },
+    ]) {
+      const valid = fixture();
+      check((await valid.send(action)).status, 200);
+      check(valid.current().priorAction?.playerId, playerId);
+      for (const [key, value] of Object.entries(action)) check(valid.current().priorAction?.[key], value);
+    }
+  }
+});
+
 Deno.test('raid requests preserve the authenticated pledge and repair uses the shared town service', async () => {
   const f = fixture();
   const preflight = await handleVacancy(new Request('https://test/vacancy-state', { method: 'OPTIONS' }), f.services);
@@ -96,6 +129,8 @@ Deno.test('raid requests preserve the authenticated pledge and repair uses the s
   check(preflight.headers.get('X-Vacancy-Raids'), '1');
   check(preflight.headers.get('X-Vacancy-Progression'), '1');
   check(preflight.headers.get('X-Vacancy-Night-Line'), '1');
+  check(preflight.headers.get('X-Vacancy-Paths'), '1');
+  check(preflight.headers.get('Access-Control-Expose-Headers')?.split(', ').includes('X-Vacancy-Paths'), true);
   const repair = { type: 'hub', verb: 'repair' };
   check((await f.send({ ...repair, target: 'depot/shared', playerId: clubId })).status, 403);
   check((await f.send({ ...repair, target: 'depot/shared', amount: -1 })).status, 400);
@@ -222,6 +257,112 @@ Deno.test('a retried launch spends one supply and concurrent pledges keep each m
   const after = await send(second, { type: 'raid', verb: 'withdraw', target });
   check(after.colony.town.raid.crew.length, 1);
   check(after.colony.town.raid.crew[0].playerId, playerId);
+});
+
+Deno.test('concurrent route choices freeze one encounter per pledged survivor across devices', async () => {
+  const { send, request, second, revision, current } = await sharedFixture();
+  const saved = current();
+  if (!saved) throw Error('Missing persisted state');
+  saved.syncedAt = Date.now();
+  const launch = await send(playerId, { type: 'raid', verb: 'launch', target: 'bandit-0' });
+  const target = launch.colony.town.raid.id;
+  const explore = { type: 'raid', verb: 'explore', target, route: '0' };
+  check((await request(second, explore)).status, 409);
+  check((await request(second, { ...explore, playerId })).status, 403);
+  const version = revision();
+  const attempts = [explore, { ...explore, route: '1' }];
+  const ids = [requestId, crypto.randomUUID()];
+  const responses = await Promise.all(attempts.map((action, i) => request(playerId, action, ids[i])));
+  check(responses.map(r => r.status).sort().join(), '200,409');
+  const accepted = responses.findIndex(r => r.ok);
+  const { state } = await responses[accepted].json();
+  const [trip] = state.colony.town.raid.trails;
+  check(trip.playerId, playerId);
+  check(trip.route, accepted);
+  check((await request(playerId, attempts[accepted], ids[accepted])).status, 200);
+  check((await request(playerId, attempts[1 - accepted], ids[accepted])).status, 409);
+  check((await request(playerId, attempts[accepted])).status, 409);
+  check(revision(), version + 1);
+
+  // Members can use the same request ID without sharing a path or rerolling a teammate’s encounter.
+  await send(second, { type: 'raid', verb: 'pledge', target, stat: 'Charisma' });
+  check((await request(second, { ...explore, route: '2' }, ids[accepted])).status, 200);
+  const { trails } = (await send(playerId)).colony.town.raid;
+  check(trails.length, 2);
+  check(JSON.stringify(trails.find((t: RaidTrip) => t.playerId === playerId)), JSON.stringify(trip));
+  check(trails.find((t: RaidTrip) => t.playerId === second).route, 2);
+  check(revision(), version + 3);
+});
+
+type RaidTrip = { playerId: string; route: number; variant: number; seed: number };
+function pathAnswer(trip: RaidTrip, choice: number) {
+  const { VacancyRaids, VacancyRaidPuzzles: puzzles } = globalThis as unknown as {
+    VacancyRaids: { challenge(trip: RaidTrip, choice: number): { kind: string; seed: number } };
+    VacancyRaidPuzzles: {
+      valid(kind: string, seed: number, answer: string): boolean;
+      hint(kind: string, seed: number, picks: string): number;
+    };
+  };
+  const { kind, seed } = VacancyRaids.challenge(trip, choice);
+  let picks = kind === 'signal' ? '' : '0'.repeat(kind === 'cargo' ? 8 : 9);
+  for (let i = 0; i < 10; i++) {
+    if (puzzles.valid(kind, seed, picks)) return picks;
+    const turn = puzzles.hint(kind, seed, picks);
+    picks = kind === 'signal' ? picks + turn : picks.slice(0, turn) + '1' + picks.slice(turn + 1);
+  }
+  throw Error('Could not solve the raid puzzle using its hints');
+}
+
+Deno.test('only one valid path solution survives races, withdrawal and offline settlement', async () => {
+  const { send, request, second, revision, current } = await sharedFixture();
+  const saved = current();
+  if (!saved) throw Error('Missing persisted state');
+  saved.syncedAt = Date.now();
+  const { colony } = await send(playerId, { type: 'raid', verb: 'launch', target: 'bandit-2' });
+  const target = colony.town.raid.id;
+  const explore = { type: 'raid', verb: 'explore', target, route: '0' };
+  const { trails: [trip] } = (await send(playerId, explore)).colony.town.raid;
+  const solves = [0, 1].map(i => ({ ...explore, verb: 'solve', choice: String(i), answer: pathAnswer(trip, i) }));
+  const version = revision();
+  check((await request(second, { ...solves[0], playerId })).status, 403);
+  check((await request(second, solves[0])).status, 409);
+  check((await request(playerId, { ...solves[0], route: '2' })).status, 409);
+  check((await request(playerId, { ...solves[0], answer: '99' })).status, 409);
+  check((await request(playerId, { ...solves[0], answer: solves[1].answer })).status, 409);
+  check(revision(), version);
+  const ids = [requestId, crypto.randomUUID()];
+  const attempts = await Promise.all(solves.map((action, i) => request(playerId, action, ids[i])));
+  check(attempts.map(r => r.status).sort().join(), '200,409');
+  const winner = attempts.findIndex(r => r.ok);
+  check((await request(playerId, solves[winner], ids[winner])).status, 200);
+  check((await request(playerId, solves[winner])).status, 409);
+  check((await request(playerId, solves[1 - winner], ids[winner])).status, 409);
+  check(revision(), version + 1);
+  await send(playerId, { type: 'raid', verb: 'withdraw', target });
+  await send(playerId, { type: 'raid', verb: 'pledge', target, stat: 'Strength' });
+  check((await request(playerId, explore)).status, 409);
+  check((await request(playerId, solves[1 - winner])).status, 409);
+  const raid = (await send(second)).colony.town.raid;
+  check(raid.trails.length, 1);
+  check(raid.trails[0].choice, winner);
+  check(winner === 0 ? raid.trails[0].points === 2 : [1, 3].includes(raid.trails[0].points), true);
+  const active = current();
+  if (!active) throw Error('Missing active raid');
+  active.syncedAt -= (raid.endsAt - active.minute) * 60000;
+  const finished = await Promise.all([send(second), send(playerId)]);
+  for (const result of finished) {
+    check(result.colony.town.raid, undefined);
+    check(result.reports.filter((r: { eventId: string }) => r.eventId === target).length, 2);
+    const { raidResult } = result.reports.find((r: { eventId: string }) => r.eventId === target);
+    check(raidResult.points, raid.crew[0].points + raid.trails[0].points);
+    check(raidResult.trails.length, 1);
+    check(raidResult.trails[0].choice, winner);
+    check(raidResult.trails[0].seed, undefined);
+    check(raidResult.trails[0].answer, undefined);
+  }
+  check((await request(playerId, solves[1 - winner])).status, 409);
+  check((await request(playerId, solves[winner], ids[winner])).status, 200);
+  check(revision(), version + 4);
 });
 
 Deno.test('a same-minute legacy load persists one defense, one favor and one offline result', async () => {

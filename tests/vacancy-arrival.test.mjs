@@ -416,3 +416,71 @@ test('the office puzzle uses local turns, keyboard focus and only commits an act
   assert.equal(find('[data-action=patch-submit]').disabled,true);
   assert.match(find('.patch-heading').textContent,/Board 2/);
 });
+
+test('a route can switch puzzles without losing moves and locks just one bonus into the saved roll',async t=>{
+  const game=await launch(t);
+  const {click,find,state,window}=game;
+  const action=(name,id)=>click('[data-action=raid-'+name+']'+(id===undefined?'':'[data-id="'+id+'"]'));
+  await click('[data-arrival=enter]');
+  await register(game);
+  await click('.watch-ticket');
+  await click('.raid-site[data-id=bandit-0]');
+  await action('start');
+  const base=state().colony.town.raid;
+  await action('open');
+  await action('explore',0);
+  const trip=state().colony.town.raid.trails[0];
+  assert.equal(trip.route,0);
+  assert.equal(trip.points,undefined);
+  await action('choice',0);
+  const title=find('#drawer-title').textContent;
+  await action('puzzle','hint');
+  await click('.rp-suggest');
+  const first=find('.rp-grid').innerHTML;
+  await action('open');
+  await action('choice',1);
+  assert.notEqual(find('#drawer-title').textContent,title);
+  await action('open');
+  await action('choice',0);
+  assert.equal(find('.rp-grid').innerHTML,first);
+  for(let n=0;find('[data-action=raid-submit]').disabled;n++){
+    assert.ok(n<10);
+    await action('puzzle','hint');
+    await click('.rp-suggest');
+  }
+  assert.equal(state().colony.town.raid.trails[0].choice,undefined);
+  await action('submit');
+  assert.match(find('.trail-finish').textContent,/\+2 crew points/);
+  assert.match(find('.trail-bonus').textContent,/Still needed · Haul, Goodwill/);
+  await action('back');
+  assert.match(find('.raid-roster').textContent,/Side route \+2/);
+  await action('open');
+  assert.equal(window.document.querySelector('[data-action=raid-choice]'),null);
+  await game.advance(base.endsAt);
+  const r=state().reports[0];
+  assert.equal(r.raidResult.points,base.crew[0].points+2);
+  assert.equal(window.document.querySelectorAll('.trail-dice .pip').length,r.raidResult.roll);
+  assert.match(find('.trail-receipt').textContent,/Kit/);
+});
+
+test('a defense deadline can arrive in the middle of a puzzle without granting a bonus or blocking the report',async t=>{
+  const first=await launch(t);
+  await first.click('[data-arrival=enter]');
+  await register(first);
+  const save=first.state();
+  save.colony.awareness=4;
+  const game=await launch(t,{save:JSON.stringify(first.window.ColonyEngine.sync(save,now))});
+  const {click,find,state}=game;
+  await click('[data-arrival=enter]');
+  await click('.alarm');
+  await click('[data-action=raid-pledge]');
+  await click('[data-action=raid-open]');
+  await click('[data-action=raid-explore][data-id="2"]');
+  await click('[data-action=raid-choice][data-id="0"]');
+  await click('[data-action=raid-puzzle][data-id="hint"]');
+  const watch=state().colony.town.defense;
+  await game.advance(watch.endsAt);
+  assert.equal(find('.drawer').dataset.panel,'report');
+  assert.equal(state().reports[0].eventId,watch.id);
+  assert.deepEqual(state().reports[0].raidResult.trails,[]);
+});

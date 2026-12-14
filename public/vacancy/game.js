@@ -8,6 +8,7 @@
   const W=window.VacancyWorld, R=window.VacancyRaids;
   const patch=window.VacancyPatchUI;
   const nightLine=()=>window.VacancyLineUI(state,actor(),{esc,trigger,icon,fieldArt,duration,shiftTime,clock});
+  const paths=()=>window.VacancyRaidPaths(state,actor(),ui,{esc,icon,trigger,duration});
   const raids=()=>window.VacancyRaidUI(state,actor(),ui,{esc,icon,trigger,fieldArt,clock,duration});
   const store = window.ColonyStore;
   const arrival = window.VacancyArrival;
@@ -567,7 +568,10 @@
     const setback = fx.setback(r);
     const tone = setback ? 'warning' : r.outcome === 'Exceptional success' ? 'exceptional' : '';
     const seal = '<div class="report-seal ' + tone + '">' + icon(missionIcons[r.missionId] || 'journal') + esc(r.outcome) + '</div>';
-    const scene = m?.line?'<div class="report-scene line-job-img">'+nightLine().art(m.line)+seal+'</div>':playback ? '<div class="report-scene with-return">' + playback + seal + '</div>'
+    const raidScene=r.site&&paths().picture(r.site);
+    const account=r.raidResult&&window.VacancyRaidStories[r.site];
+    const story=account?(r.outcome==='Failure'?account.lost:account.won):r.story;
+    const scene = raidScene?'<div class="report-scene">'+raidScene+seal+'</div>':m?.line?'<div class="report-scene line-job-img">'+nightLine().art(m.line)+seal+'</div>':playback ? '<div class="report-scene with-return">' + playback + seal + '</div>'
       : '<div class="report-scene">' + photo(art,'report-painting','') + seal + '</div>';
 
     // These emblems decorate the saved receipt. Never infer amounts, totals or ownership.
@@ -620,9 +624,10 @@
     }else if(!next&&r.finds?.some(f=>f.playerId===currentId)){
       next=trigger('my-character','Open pack',{id:'pack',icon:'bag'});
     }
+    if(!next&&r.site&&!state.colony.displaced)next=trigger('raids','County raids',{icon:'map'});
     return {
       kicker:clock(r.minute), title:r.title,
-      body:scene + '<p class="report-story">' + esc(r.story) + '</p>' +
+      body:scene + '<p class="report-story">' + esc(story) + '</p>' + (r.raidResult?paths().report(r):'') +
         (r.crew?.length ? '<p class="report-crew">' + icon('users') + '<strong>Crew</strong> ' + esc(r.crew.join(', ')) + '</p>' : '') +
         (r.tokens?.length ? '<ul class="token-list report-receipt" aria-label="Shift results">' + r.tokens.map(receipt).join('') + '</ul>' : '') +
         (r.why ? '<details class="report-why"><summary>Why this result?</summary><p>' + esc(r.why) + '</p></details>' : ''),
@@ -674,7 +679,9 @@
       ['users','Crews & risk','Each role uses one skill. Gear and support improve your odds. Even a successful trip can have a dangerous return. Check the Journal for the roll.'],
       ['crate','Supplies & shelter','The motel uses supplies at midnight. Stored crates help pay the bill. Donate missing goods or take a delivery shift to reopen services. If the shelter floods, choose Find a new foothold.'],
       ['tool','Upgrades & leads','Ask around at The Ice Machine in Town for new work. Bring scrap or shared supplies to Bob’s depot. Projects open at the next refill. Final upgrades need a special part.'],
-      ['shield','Raids & defense','Failures and some costly missions raise notoriety. One mark fades at midnight unless the watch is active. At four marks, pledge a skill at the motel within six hours. For supplies, raid a base on the Region map. Your crew plus a six-sided die must reach the target. Favors and field kit charges are spent when the result is rolled.'],
+      ['compass','County raids','Choose a base on the Board. Starting costs 1 shared supply and puts you on the crew. You have an hour to change your skill, gear or help. Each raider spends 1 energy at the roll. Add a six-sided die to the crew points. Meet the target to win supplies. A loss adds 1 notoriety.'],
+      ['map','Side routes','Once pledged, pick one route. A chance encounter offers two puzzles with different rewards. Finish one to boost the crew. Complete all three routes with teammates for 2 extra shared supplies on a win. Leaving takes your bonus off the board until you rejoin.'],
+      ['shield','Motel defense','Failures and costly jobs attract attention. One mark fades at midnight below four. At four, the motel has six hours to rally. Join free. A loss costs a third of each unreserved store, rounded up, and can break the depot. Repair it for twice the build cost.'],
       ['plus','Rescue & loss','Another survivor must bring a stranded crewmate home within 24 hours. After a loss, take a new key at dawn or choose a resident in Housing.']
     ];
     return {kicker:'Motel office',title:'Field guide',body:
@@ -692,6 +699,11 @@
       case 'album': d=nightLine().album(Number(id));break;
       case 'postcard': d=nightLine().postcard(id);break;
       case 'requests': d=nightLine().requests();break;
+      case 'raid-path':case 'raid-task':{
+        const event=raids().eventById(id);
+        d=event?.trails&&R.member(event,currentId)?paths().detail(event,kind==='raid-task'):raids().detail(id);
+        break;
+      }
       case 'raids': d=raids().detail(id);break;
       case 'place': d=placeDetail(id); break;
       case 'mission': d=missionDetail(mission(id)); break;
@@ -853,6 +865,36 @@
       case 'line':case 'album':case 'requests':case 'postcard':show(a,id);break;
       case 'request-board':ui.boardTier=id==='camp'?1:id==='field'?2:0;navigate('board');break;
       case 'raids':ui.raidPick=null;show('raids',id);break;
+      case 'raid-back':show('raids',id);break;
+      case 'raid-open':show('raid-path',id);break;
+      case 'raid-explore':{
+        const target=ui.drawer.id;
+        await mutate({type:'raid',verb:'explore',target,route:id,playerId:currentId},()=>show('raid-path',target));
+        break;
+      }
+      case 'raid-choice':
+        ui.raidChoice=Number(id);
+        show('raid-task',ui.drawer.id);
+        break;
+      case 'raid-puzzle':case 'raid-submit':{
+        const target=ui.drawer.id,event=raids().eventById(target);
+        const game=event&&actor()&&paths().task(event);
+        if(!game)break;
+        if(a==='raid-puzzle'){
+          game.edit(button);
+          ui.notice='';
+          const cue={cargo:'crate',relay:'relay',signal:'tick'}[game.kind];
+          sound?.play(game.answer()?'checkin':id==='hint'?'radio':cue);
+          return;
+        }
+        const answer=game.answer();
+        if(answer)await mutate({type:'raid',verb:'solve',target,playerId:currentId,
+          route:String(game.trip.route),choice:String(game.choice),answer},()=>{
+            game.clear();
+            show('raid-path',target);
+          });
+        break;
+      }
       case 'raid-start':
         await mutate({type:'raid',verb:'launch',target:id,playerId:currentId},()=>{
           const event=state.colony.town.raid;
@@ -872,7 +914,11 @@
       case 'map-layer': ui.region=id==='1';render();break;
       case 'tier': ui.tier=Number(id);render();break;
       case 'board-tier': ui.boardTier=Number(id);render();break;
-      case 'place':case 'mission':case 'report':show(a,id);break;
+      case 'report':
+        show(a,id);
+        if(state.reports.some(r=>r.id===id&&r.raidResult)){sound?.play('tumble');return;}
+        break;
+      case 'place':case 'mission':show(a,id);break;
       case 'character':ui.packOpen=false;ui.find='';show(a,id);break;
       case 'crew-tab':ui.packOpen=id==='pack';ui.notice='';render();break;
       case 'inspect-find':ui.find=id;ui.notice='';render();break;
@@ -993,7 +1039,7 @@
         if(!changed)return;
         const before=state;
         state=next;ui.delivery=null;
-        if(ui.drawer?.kind==='raids'&&R.events(before).some(e=>e.id===ui.drawer.id)&&!raids().eventById(ui.drawer.id)){
+        if(['raids','raid-path','raid-task'].includes(ui.drawer?.kind)&&R.events(before).some(e=>e.id===ui.drawer.id)&&!raids().eventById(ui.drawer.id)){
           const report=state.reports.find(r=>r.eventId===ui.drawer.id);
           if(report)ui.drawer={kind:'report',id:report.id};
         }

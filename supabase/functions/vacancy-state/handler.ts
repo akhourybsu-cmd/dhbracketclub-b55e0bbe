@@ -28,7 +28,8 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression, X-Vacancy-Night-Line',
+  'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression, X-Vacancy-Night-Line, X-Vacancy-Paths',
+  'X-Vacancy-Paths': '1',
   'X-Vacancy-Night-Line': '1',
   'X-Vacancy-Progression': '1',
   'X-Vacancy-Raids': '1',
@@ -65,13 +66,23 @@ function exactField(value: Record<string, unknown>, key: string, length: number,
 }
 function raidAction(value: Record<string, unknown>, playerId: string): Action {
   const { verb } = value;
-  if (value.type !== 'raid' || (verb !== 'launch' && verb !== 'pledge' && verb !== 'withdraw')) {
+  if (value.type !== 'raid' || typeof verb !== 'string' || !['launch', 'pledge', 'withdraw', 'explore', 'solve'].includes(verb)) {
     return inputError('Unknown raid action.');
   }
   const keys = ['type', 'playerId', 'verb', 'target'];
   if (verb === 'pledge') keys.push('stat', 'gear', 'support', 'favor');
+  if (verb === 'explore' || verb === 'solve') keys.push('route');
+  if (verb === 'solve') keys.push('choice', 'answer');
   if (Object.keys(value).some(key => !keys.includes(key))) return inputError('Unexpected raid field.');
   const action: Action = { type: 'raid', playerId, verb, target: exactField(value, 'target', 80) };
+  if (verb === 'explore' || verb === 'solve') {
+    action.route = exactField(value, 'route', 1, ['0', '1', '2']);
+  }
+  if (verb === 'solve') {
+    action.choice = exactField(value, 'choice', 1, ['0', '1']);
+    action.answer = exactField(value, 'answer', 48);
+    if (!/^[0-9]+$/.test(action.answer)) return inputError('Invalid puzzle answer.');
+  }
   if (verb === 'pledge') {
     action.stat = exactField(value, 'stat', 20, skills);
     if ('gear' in value) action.gear = exactField(value, 'gear', 20, ['kit', 'Pocket lamp', 'Storm lantern', 'sling', 'lantern']);

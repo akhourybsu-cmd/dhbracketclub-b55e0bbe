@@ -30,7 +30,7 @@ const go=(s,id,n=1)=>{
   return tick(s,s.runs[id].endsAt-s.minute);
 };
 test('the browser and host ship identical calendar, county, world and expedition rules',()=>{
-  for(const f of ['calendar','county','world','pace','loot','shop','raids','calls','line','requests','patch','engine']){
+  for(const f of ['calendar','county','world','pace','loot','shop','raid-puzzles','raids','calls','line','requests','patch','engine']){
     assert.deepEqual(fs.readFileSync('public/vacancy/'+f+'.js'),fs.readFileSync('supabase/functions/_shared/vacancy-'+f+'.js'));
   }
 });

@@ -1,4 +1,4 @@
-// Shared by the colony host and the local practice table. Only the host rolls for a club.
+// The host resolves the roll. The club frame uses these same rules for previews.
 (() => {
   'use strict';
   const W=globalThis.VacancyWorld,L=globalThis.VacancyLoot;
@@ -18,12 +18,15 @@
   const reserved=(s,id)=>events(s).some(event=>event.crew.some(row=>row.support===id));
   function watch(s,record){
     const c=s.colony,t=c.town;
+    // An existing watch or crew can take a route without resetting its clock.
+    for(const event of events(s))event.trails??=[];
     if(c.displaced||t.defense||c.awareness<threshold)return;
-    t.defense={...home,bell:!!t.fixtures.bell,id:'watch-'+(++s.seq),mode:'defense',endsAt:s.minute+watchMinutes,crew:[]};
+    t.defense={...home,bell:!!t.fixtures.bell,id:'watch-'+(++s.seq),mode:'defense',endsAt:s.minute+watchMinutes,crew:[],trails:[]};
     record(s,'defense','Tracks at the motel','Incoming raid',
       'Someone followed the last crew home. The night clerk needs volunteers at the gate.',
       ['6 hours to defend','No energy needed'],'Four marks of notoriety drew the patrol.');
     s.reports[0].eventId=t.defense.id;
+    s.reports[0].site='defense';
   }
   function reason(s,p,event){
     if(s.colony.displaced)return 'Rebuild the camp first.';
@@ -68,8 +71,51 @@
     return {playerId:p.id,name:p.name,stat:a.stat,points,
       ...(gear?{gear:gear.id}:{}),...(ally?{support:ally.id,ally:ally.name}:{}),...(a.favor?{favor:'yes'}:{})};
   }
+  // One side trip per survivor per event, independent of the editable pledge.
+  // Leaving benches a trip, so withdrawing cannot redraw an encounter or a coin.
+  const trail=(event,id)=>event.trails?.find(v=>v.playerId===id);
+  function mixer(key){
+    let code=2166136261;
+    for(let i=0;i<key.length;i++)code=Math.imul(code^key.charCodeAt(i),16777619);
+    code=Math.imul(code^(code>>>16),0x7feb352d);
+    code=Math.imul(code^(code>>>15),0x846ca68b);
+    return (code^(code>>>16))>>>0;
+  }
+  function challenge(trip,choice){
+    const kinds=['relay','cargo','signal'];
+    const slot=(trip.seed%3+choice*(1+((trip.seed>>>8)%2)))%3;
+    return {kind:kinds[slot],seed:mixer(trip.seed+'/'+choice)};
+  }
+  function explore(s,event,p,a){
+    if(!member(event,p.id))throw Error('Join the crew before taking a route.');
+    if(!['0','1','2'].includes(a.route))throw Error('Unknown route.');
+    const route=Number(a.route),trip=trail(event,p.id);
+    if(a.verb==='explore'){
+      if(trip)throw Error('You already chose a route for this crew.');
+      const seed=mixer([s.colony.established,event.id,event.endsAt,p.id,route].join('/'));
+      event.trails.push({playerId:p.id,route,seed,variant:mixer('scene/'+seed)%3});
+      return;
+    }
+    if(!trip||trip.route!==route||!['0','1'].includes(a.choice))throw Error('Choose a path on your route.');
+    if(trip.points)throw Error('You already finished this route.');
+    const choice=Number(a.choice),task=challenge(trip,choice);
+    if(typeof a.answer!=='string'||!/^[0-9]{1,48}$/.test(a.answer)||
+      !globalThis.VacancyRaidPuzzles.valid(task.kind,task.seed,a.answer))throw Error('Check your puzzle before sending it.');
+    // The private roll state is never sent to the browser. Domain separation
+    // keeps the gamble from drawing or revealing the next mission die.
+    const heads=mixer('crossing/'+s.rng+'/'+trip.seed)>=0x80000000;
+    trip.choice=choice;
+    trip.points=route!==0?1:choice===0?2:heads?3:1;
+  }
+  function activeTrails(event){
+    const joined=new Set(event.crew.map(v=>v.playerId));
+    return (event.trails||[]).filter(v=>v.points&&joined.has(v.playerId));
+  }
+  const sweep=trips=>new Set(trips.map(v=>v.route)).size===3;
   function forecast(event,preview){
-    const points=event.crew.reduce((n,row)=>n+(preview?.playerId===row.playerId?0:row.points),preview?.points||0)+Number(!!event.bell&&!!(event.crew.length||preview));
+    const crew=preview?[...event.crew.filter(row=>preview.playerId!==row.playerId),preview]:event.crew;
+    const paths=new Map((event.trails||[]).map(t=>[t.playerId,t.points||0]));
+    const points=crew.reduce((n,row)=>n+row.points+(paths.get(row.playerId)||0),Number(!!event.bell&&!!crew.length));
     const need=event.target-points;
     return {points,need,odds:Math.max(0,Math.min(6,7-need))/6};
   }
@@ -80,12 +126,13 @@
       const error=launchReason(s,p,base,free);
       if(error)throw Error(error);
       c.supplies--;
-      const event=t.raid={...base,id:'raid-'+(++s.seq),baseId:base.id,mode:'raid',endsAt:s.minute+raidMinutes,crew:[]};
+      const event=t.raid={...base,id:'raid-'+(++s.seq),baseId:base.id,mode:'raid',endsAt:s.minute+raidMinutes,crew:[],trails:[]};
       event.crew.push(contribution(s,event,p,{stat:best(p,event)}));
       (t.raidedUntil??={})[base.id]=s.minute+cooldown;
       record(s,'raid','Raid · '+base.name,'Crew forming',p.name+' marked '+base.place+' on the county map.',
         ['−1 shared supply','1 hour to join'],'The base will stay on alert for 24 hours.',[p.name]);
       s.reports[0].eventId=event.id;
+      s.reports[0].site=event.baseId||'defense';
       return;
     }
     const event=events(s).find(v=>v.id===a.target);
@@ -93,6 +140,7 @@
     const error=reason(s,p,event);
     if(error)throw Error(error);
     const old=member(event,p.id);
+    if(a.verb==='explore'||a.verb==='solve')return explore(s,event,p,a);
     if(a.verb==='withdraw'){
       if(!old)throw Error('You haven’t joined this crew.');
       event.crew.splice(event.crew.indexOf(old),1);
@@ -132,15 +180,45 @@
     }
     return losses;
   }
+  function payTrails(s,trips,won,tokens){
+    const c=s.colony;
+    for(const trip of trips){
+      const p=s.survivors.find(v=>v.id===trip.playerId);
+      const reward=trip.route*2+trip.choice;
+      if(reward===2&&won){
+        c.supplies++;
+        tokens.push(p.name+' · +1 shared supply');
+      }
+      if(reward===3){
+        if(p.salvage>=99)tokens.push(p.name+' · Scrap full');
+        else L.scrap(p,1,tokens);
+      }
+      if(reward===4){
+        if(c.awareness>0){
+          c.awareness--;
+          tokens.push(p.name+' · Notoriety −1');
+        }else tokens.push(p.name+' · No tracks left to clear');
+      }
+      if(reward===5&&won){
+        c.town.favors++;
+        tokens.push(p.name+' · +1 favor');
+      }
+    }
+    if(won&&sweep(trips)){
+      c.supplies+=2;
+      tokens.push('All three routes · +2 shared supplies');
+    }
+  }
   function resolve(s,event,free,die,record){
     const c=s.colony,t=c.town,defending=event.mode==='defense';
     if(!defending&&!event.crew.length){
       delete t.raid;
       record(s,'raid',event.name,'Called off','Everyone withdrew. No one left the motel.',['No loot','No added notoriety'],'The opening supply was already spent.');
       s.reports[0].eventId=event.id;
+      s.reports[0].site=event.baseId||'defense';
       return;
     }
-    const {points}=forecast(event),{roll,rounding,total}=L.checkedRoll(s,points,die),won=total>=event.target;
+    const {points}=forecast(event),{roll,rounding,credit,total}=L.checkedRoll(s,points,die),won=total>=event.target;
     const tokens=event.bell&&event.crew.length?['Night bell +1']:[];
     const finds=[];
     consume(s,event,tokens);
@@ -168,10 +246,17 @@
         if(id)finds.push({playerId:p.id,id});
       }
     }
+    const trips=activeTrails(event);
+    payTrails(s,trips,won,tokens);
     delete t[event.mode];
     record(s,event.mode,defending?'Defense · Motel':'Raid · '+event.name,won?(defending?'Held the gate':'Raid won'):'Failure',
       story,tokens,points+' crew'+rounding+' + roll '+roll+' = '+total+' vs '+event.target+'.',event.crew.map(v=>v.name));
     s.reports[0].eventId=event.id;
+    s.reports[0].site=event.baseId||'defense';
+    s.reports[0].raidResult={roll,points,credit,total,target:event.target,
+      trails:trips.map(({playerId,route,variant,choice,points})=>({
+        name:member(event,playerId).name,route,variant,choice,points
+      }))};
     if(finds.length)s.reports[0].finds=finds;
   }
   function cancel(s,record){
@@ -180,7 +265,8 @@
       delete s.colony.town[event.mode];
       record(s,event.mode,event.name,'Called off','The camp was evacuated. The crew stood down.',['Pledges released'],'The colony was displaced.');
       s.reports[0].eventId=event.id;
+      s.reports[0].site=event.baseId||'defense';
     }
   }
-  globalThis.VacancyRaids={threshold,watchMinutes,raidMinutes,bases,home,events,member,busy,reserved,watch,reason,launchReason,helpers,gearOptions,effect,best,contribution,forecast,act,resolve,cancel};
+  globalThis.VacancyRaids={threshold,watchMinutes,raidMinutes,bases,home,events,member,busy,reserved,watch,reason,launchReason,helpers,gearOptions,effect,best,contribution,forecast,trail,activeTrails,sweep,challenge,act,resolve,cancel};
 })();

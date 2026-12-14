@@ -1,0 +1,156 @@
+/* Brass edges, glass lamp lenses, plank crates and a paper call log. */
+.rp-device {
+  display:grid; gap:10px; width:100%; max-width:410px; margin-inline:auto;
+  padding:11px; color:#f8eace; border:1px solid #b1925c; border-radius:12px;
+  box-shadow:0 4px #131d19, inset 0 0 0 3px #172721, inset 0 0 0 4px #5b6552;
+  background:repeating-linear-gradient(0deg,#020e0c12 0 1px,transparent 1px 4px),linear-gradient(152deg,#334a3d,#20332c);
+  font-variant-numeric:tabular-nums;
+}
+.rp-device svg {
+  display:block; flex:none; width:19px; height:19px; stroke:currentColor;
+  stroke-width:1.85; stroke-linecap:round; stroke-linejoin:round; fill:none;
+}
+.rp-readout,.rp-readout b,.rp-tools,.rp-tools button,.rp-log span,.rp-load,.rp-device .rp-slots {
+  display:flex; align-items:center; justify-content:center; gap:6px;
+}
+.rp-readout {
+  justify-content:space-between; flex-wrap:wrap; padding:8px 10px; border-radius:5px;
+  color:#ffe0a3; background:#10241f; font:1.15rem/1.15 var(--sign);
+  box-shadow:inset 0 2px 4px #0b1515,0 1px #61644e;
+}
+.rp-readout b { font:inherit }
+.rp-readout span { color:#f3e7cb }
+.rp-guide { margin:8px 4px 0; line-height:1.35; font-size:.89rem; min-height:2.7em; color:#e2e3d0 }
+.rp-tools button {
+  flex:1; min-height:44px; color:#f7e6c0; font-weight:600; font-size:.88rem; background:#24372e;
+  border:1px solid #887c58; border-radius:6px; box-shadow:inset 0 2px #faf0bf0d,0 2px #131f19;
+}
+.rp-tools svg { color:#f3c681; width:17px; height:17px }
+.rp-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px }
+.rp-device .rp-key {
+  position:relative; isolation:isolate; min-height:50px; padding:4px;
+  display:flex; align-items:center; justify-content:center; border-radius:6px;
+  font:1.28rem/1 var(--sign); text-align:center;
+}
+.rp-device button.rp-suggest { outline:3px solid #87fff6; outline-offset:1px; z-index:1 }
+.rp-device button:focus-visible { outline:3px solid #fff0ba; outline-offset:1px; z-index:2 }
+.rp-device button:enabled:active { transform:translateY(2px); filter:brightness(1.18) }
+.rp-device.rp-done { border-color:#aedbb5 }
+.rp-done .rp-readout { color:#c3fbd5; background:#124239; box-shadow:inset 0 1px 3px #0c3029,0 0 18px #a2ffbc38 }
+
+/* The switches share a recessed bus. Lit lenses have a bright center and
+   a raised brass rim. Open circuits have a slit across the lens. */
+.rp-relay .rp-grid {
+  width:min(100%, 300px); margin-inline:auto; grid-template-columns:repeat(3,minmax(0,1fr)); padding:9px;
+  background:#182621; border:1px solid #5a634e; box-shadow:inset 0 2px 6px #09130f; border-radius:8px;
+}
+.rp-relay .rp-key {
+  gap:8px; min-height:clamp(48px,7.25dvh,66px); border:1px solid #706848; color:#d6dace;
+  box-shadow:inset 0 2px #f1f0bd1f,0 3px #0a1713;
+  background:linear-gradient(165deg,#445347,#243b32);
+}
+.rp-relay .rp-key b { font-size:1.06rem; font-weight:400 }
+.rp-lamp {
+  display:grid; place-items:center; width:23px; height:23px; border-radius:50%;
+  background:linear-gradient(150deg,#324534,#081913);
+  box-shadow:inset 0 3px 5px #081612,0 0 0 2px #10201a,0 0 0 3px #937e4e;
+}
+.rp-lamp:before { content:''; width:11px; height:2px; background:#9b9f85 }
+.rp-relay .rp-key[aria-pressed=true] { background:linear-gradient(155deg,#64583b,#403f2e); color:#ffe09f; border-color:#b98e50 }
+.rp-key[aria-pressed=true] .rp-lamp {
+  background:radial-gradient(circle at 40% 36%,#fffbd2 5%,#ffcc62 48%,#d26527 83%);
+  box-shadow:inset 1px 1px #fff6ac,0 0 0 2px #8f4e25,0 0 0 3px #d9a353,0 0 15px #ffb333bc;
+}
+.rp-key[aria-pressed=true] .rp-lamp:before { background:#fffad4; width:9px; height:9px; border-radius:50%; box-shadow:0 0 5px #fffad4 }
+
+/* Three loops of canvas on the scale, one per loaded crate. */
+.rp-load { padding-inline:12px }
+.rp-load i { height:7px; flex:1; border-radius:2px; background:#11261d; box-shadow:inset 0 1px 2px #10201c,0 1px #5c6a50 }
+.rp-load i.rp-loaded { background:#fbd486; box-shadow:0 0 8px #fab43c4d }
+.rp-cargo .rp-key {
+  --end:linear-gradient(90deg,#483526,#b09063 32%,#886140 80%,#533625);
+  min-height:61px; color:#39291c; border:1px solid #d6a467; border-radius:4px;
+  background:var(--end) left / 10% 100% no-repeat, var(--end) right / 10% 100% no-repeat,
+    repeating-linear-gradient(0deg,#79482e 0 1px,#ac7346 1px,#cd965e 10px,#b17c49 13px);
+  box-shadow:inset 0 2px #ffd49657,0 3px #111e19;
+}
+.rp-cargo .rp-key:nth-child(3n+1) { --tilt:-5deg }
+.rp-cargo .rp-key:nth-child(2n) { --tilt:4deg }
+.rp-cargo .rp-key b {
+  display:grid; place-items:center; min-width:33px; background:#f4d69c;
+  padding:5px 2px; transform:rotate(var(--tilt,0)); border:1px dashed #856238; box-shadow:0 1px 3px #3a220d85;
+}
+.rp-cargo .rp-key i {
+  position:absolute; right:2px; bottom:2px; background:#422e1e; color:#ffdeb0;
+  height:18px; min-width:18px; padding:1px; border-radius:50%; font:600 .7rem/16px var(--sans);
+}
+.rp-cargo .rp-key i svg { width:16px; height:16px }
+.rp-cargo .rp-key[aria-pressed=true] { border-color:#b9edce; box-shadow:inset 0 0 0 3px #35746c,0 2px #173633 }
+.rp-cargo .rp-key[aria-pressed=true] i { background:#0f4c45; color:#b9edce }
+.rp-cargo .rp-key[aria-pressed=true] b { background:#ceefd2; border-color:#40715f; color:#16372a; transform:none }
+.rp-cargo .rp-key:disabled { opacity:.7 }
+
+/* Station log. Icon names are printed beside the clues and on each key. */
+.rp-log {
+  padding:5px 8px; transform:rotate(-.45deg); color:#2b382d;
+  background:linear-gradient(91deg,#d8c392,#ede2bd 54%,#dfcda5); box-shadow:0 2px 3px #10241e;
+}
+.rp-log>div {
+  display:grid; align-items:center; grid-template-columns:1fr 1.5fr 1fr; gap:3px;
+  padding-block:5px; font-size:.82rem; line-height:1.15; text-align:center;
+}
+.rp-log>div+div { border-top:1px solid #8369425c }
+.rp-log span { justify-content:start; gap:4px; font-weight:700 }
+.rp-log span:nth-child(2) { justify-content:center; font-weight:400 }
+.rp-log span:last-child { justify-content:end }
+.rp-log svg { width:17px; height:17px; color:#7a3f2f }
+.rp-slots {
+  gap:0; background:repeating-linear-gradient(0deg,#070e0e1f 0 2px,transparent 2px 4px),#0d2320;
+  color:#9fa998; font:1rem/1 var(--sign); box-shadow:inset 0 2px 4px #0a1212,0 1px #6b744f; border-radius:5px;
+}
+.rp-slots span { flex:1; display:grid; place-items:center; height:41px }
+.rp-slots span+span { border-left:1px solid #374535 }
+.rp-slots svg { width:25px; height:25px; color:#ffda91; filter:drop-shadow(0 0 5px #ffb3307a) }
+.rp-signal .rp-key {
+  flex-direction:column; gap:5px; min-height:61px; background:linear-gradient(#f2d8a3,#d8b77e);
+  color:#2d392f; font:600 .79rem/1 var(--sans); box-shadow:inset 0 2px #faf4d5,0 3px #926f45,0 5px 3px #16231c;
+}
+.rp-signal .rp-key svg { width:22px; height:22px }
+.rp-signal .rp-key[aria-pressed=true] { color:#ecdfbe; background:#2c4b3e; box-shadow:inset 0 2px 4px #12231b,0 1px #707356 }
+.rp-signal .rp-key i {
+  position:absolute; right:-2px; top:-3px; background:#ffdd94; color:#29392f;
+  width:17px; height:17px; border-radius:50%; font:600 .74rem/17px var(--sans);
+}
+@media(max-width:360px),(max-height:680px) {
+  .rp-device { padding:9px; gap:8px }
+  .rp-guide { font-size:.84rem; margin-top:6px }
+  .rp-log>div { font-size:.78rem }
+  .rp-grid { gap:6px }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .rp-device button { transition:transform .13s ease,filter .13s ease }
+  .rp-device button.rp-moved { animation:rp-settle .18s ease-out }
+  .rp-device.rp-done .rp-readout { animation:rp-glow .4s ease-out }
+  @keyframes rp-settle { from { transform:translateY(2px); filter:brightness(1.22) } }
+  @keyframes rp-glow { from { box-shadow:0 0 16px #fce298b0; color:#fffde2 } }
+}
+
+/* In landscape, keep the controls in reach while the clues stay visible. */
+@media (min-width:550px) and (max-height:520px) {
+  .drawer[data-panel=raid-task]:has(.rp-device) {
+    width:min(100%,780px); display:grid; overflow-y:auto; align-items:center; align-content:safe center;
+    grid-template-columns:minmax(0,1fr) minmax(310px,59%); gap:8px 12px;
+    padding:6px max(10px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+  }
+  [data-panel=raid-task]:has(.rp-device) .drawer-body { display:contents }
+  [data-panel=raid-task] .rp-device { grid-column:2; grid-row:1/4; gap:6px; padding:9px }
+  [data-panel=raid-task]:has(.rp-device) :is(.drawer-head,.trail-aim,.drawer-foot) { grid-column:1; min-width:0 }
+  [data-panel=raid-task]:has(.rp-device) :is(.drawer-head,.drawer-foot) { padding:6px 0; box-shadow:none; background:none }
+  [data-panel=raid-task] .drawer-head h2 { font-size:1.32rem; overflow-wrap:anywhere }
+  [data-panel=raid-task] .drawer-foot .btn { flex:1 1 100% }
+  [data-panel=raid-task] .rp-readout { padding:5px 8px }
+  [data-panel=raid-task] .rp-guide { min-height:0; margin-top:4px; line-height:1.25 }
+  [data-panel=raid-task] .rp-log>div { padding-block:3px }
+  [data-panel=raid-task] .rp-slots span { height:30px }
+  [data-panel=raid-task] .rp-signal .rp-key { min-height:49px; gap:3px }
+}

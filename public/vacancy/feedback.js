@@ -70,6 +70,7 @@
   }
   function choice(action, id) {
     const sounds = {
+      'raid-open':'map','raid-back':'close','raid-choice':'select','raid-stat':'select','raid-support':'select','raid-favor':'radio','raid-gear':'select',
       nav:id==='journal'?'page':'tap', home:'map', 'map-layer':'map', place:'map',
       'patch':'radio','line':'radio','album':'page','requests':'open','request-board':'tap','postcard':'page','raids':'open','hub-place':'open', mission:'open', ledger:'open', guide:'page', report:'page',
       character:'open', 'my-character':'open', clock:'tick', role:'select',
@@ -97,7 +98,7 @@
       const raid = after.reports.find(r=>r.eventId && !before.reports.some(v=>v.id===r.id));
       const report = raid || (previous && !current && after.reports.find(r=>r.missionId===previous.missionId));
       if (report && !before.reports.some(r=>r.id===report.id)) {
-        cue = setback(report) ? 'trouble' : 'reward';
+        cue = report.raidResult ? 'tumble' : setback(report) ? 'trouble' : 'reward';
         pulse(root.querySelector('.nav-item[data-id=journal]'),'picked');
       } else if (current?.phase === 'active' && previous?.phase === 'recruiting') {
         cue = 'depart';
@@ -105,7 +106,8 @@
       }
       if (from && to && to.level > from.level) cue = 'level';
     } else if (action.type === 'raid') {
-      cue = action.verb === 'launch' ? 'depart' : action.verb === 'withdraw' ? 'close' : 'repair';
+      const gamble=action.verb==='solve'&&action.route==='0'&&action.choice==='1';
+      cue = gamble?'coin':({explore:'radio',solve:'reward',launch:'depart',withdraw:'close',pledge:'repair'})[action.verb];
       pulse(root.querySelector('.raid-forecast'),'stamped');
     } else if (action.type === 'hub') {
       const verb = action.verb;
