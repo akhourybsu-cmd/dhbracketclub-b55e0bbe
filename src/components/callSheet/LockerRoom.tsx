@@ -68,6 +68,7 @@ export function LockerRoom({
     .filter(({ players }) => players.length > 0);
   const count = groups.reduce((total, group) => total + group.players.length, 0);
   const full = roster.length === 53;
+  const activeCount = roster.filter((p) => p.active).length;
   const kitStyle = franchise
     ? ({
         "--cs-roster-kit": franchise.color,
@@ -81,9 +82,16 @@ export function LockerRoom({
           {franchise ? <FranchiseMark team={franchise} size={36} /> : <Users size={20} aria-hidden="true" />}
           <h3>Team roster</h3>
         </div>
-        <span>
-          {roster.length} signed <i>·</i> {roster.filter((p) => p.active).length} dressed
-        </span>
+        <dl className="cs-directory-counts">
+          <div>
+            <dt>Signed</dt>
+            <dd>{roster.length}<small>/53</small></dd>
+          </div>
+          <div>
+            <dt>Dressed</dt>
+            <dd>{activeCount}<small>/48</small></dd>
+          </div>
+        </dl>
       </div>
       <div className="cs-directory-tools">
         <div className="cs-directory-units" role="group" aria-label="Roster units">
@@ -103,6 +111,7 @@ export function LockerRoom({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
+          {(query.trim() || unit !== "All") && <b aria-hidden="true">{count}</b>}
         </label>
       </div>
       <p className="sr-only" role="status" aria-live="polite">
@@ -121,33 +130,39 @@ export function LockerRoom({
             </small>
           </div>
           <ul aria-label={`${positionNames[position]} players`}>
-            {players.map((p) => (
-              <li key={p.id}>
-                <button
-                  className="cs-directory-row"
-                  type="button"
-                  aria-label={`Open ${p.name}, ${p.position}, number ${p.number}`}
-                  onClick={(event) => {
-                    trigger.current = event.currentTarget;
-                    setSelectedId(p.id);
-                  }}
-                >
-                  <b className="cs-uniform-number" aria-hidden="true">
-                    {p.number}
-                  </b>
-                  <span className="cs-directory-name">
-                    <strong>{p.name}</strong>
-                    <small>
-                      {p.role} · Depth {p.depth}
-                    </small>
-                  </span>
-                  <span className="cs-dress-tag" data-dressed={p.active}>
-                    {condition?.[p.id]?.unavailable ? "Unavailable" : p.active ? "Dressed" : "Reserve"}
-                  </span>
-                  <ChevronRight size={14} aria-hidden="true" />
-                </button>
-              </li>
-            ))}
+            {players.map((p) => {
+              const health = condition?.[p.id];
+              const status = health?.unavailable ? "Unavailable" : p.active ? "Dressed" : "Reserve";
+              return (
+                <li key={p.id}>
+                  <button
+                    className="cs-directory-row"
+                    type="button"
+                    aria-label={`Open ${p.name}, ${p.position}, number ${p.number}`}
+                    aria-description={`${p.role}, depth ${p.depth}, ${status}${health ? `, ${health.stamina}% stamina` : ""}`}
+                    onClick={(event) => {
+                      trigger.current = event.currentTarget;
+                      setSelectedId(p.id);
+                    }}
+                  >
+                    <b className="cs-uniform-number" aria-hidden="true">
+                      {p.number}
+                    </b>
+                    <span className="cs-directory-name">
+                      <strong>{p.name}</strong>
+                      <small>
+                        {p.role} · Depth {p.depth}
+                      </small>
+                    </span>
+                    <span className="cs-directory-condition">
+                      <span className="cs-dress-tag" data-status={status}>{status}</span>
+                      {health && <small>Stamina <b>{health.stamina}%</b></small>}
+                    </span>
+                    <ChevronRight size={14} aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </div>
       ))}

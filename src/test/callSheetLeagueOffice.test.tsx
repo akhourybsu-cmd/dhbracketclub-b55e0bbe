@@ -357,6 +357,31 @@ describe("Call Sheet league office", () => {
     expect(screen.queryByText("Scores hidden")).not.toBeInTheDocument();
   });
 
+  it("presents large rivalry lists from the selected franchise’s perspective", () => {
+    const client = new QueryClient();
+    const franchises = [...teams, { ...teams[0], id: "team3", name: "Foxes", abbr: "T3" }];
+    const rivalries = franchises.flatMap((home, index) =>
+      franchises.slice(index + 1).map((away) => ({
+        home: home.id, away: away.id, homeWins: 1, awayWins: 3, ties: 0,
+      })),
+    );
+    client.setQueryData(["call-sheet", "club", "coach", "records", season.id, season.week, season.status], {
+      awards: [], rivalries,
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <SeasonRecords club="club" member="coach" expanded state={{ ...base, teams: franchises, myTeamId: "team3" }} />
+      </QueryClientProvider>,
+    );
+    const focus = screen.getByLabelText("Head to head franchise");
+    expect(focus).toHaveValue("team3");
+    expect(screen.getAllByText("3–1")).toHaveLength(3);
+    expect(screen.queryByText("1–3")).toBeNull();
+    fireEvent.change(focus, { target: { value: "team0" } });
+    expect(screen.getAllByText("1–3")).toHaveLength(3);
+    expect(screen.queryByText("3–1")).toBeNull();
+  });
+
   it("keeps both absence rulings in the weekly digest and opens film only for played games", async () => {
     const client = new QueryClient();
     const onOpen = vi.fn();

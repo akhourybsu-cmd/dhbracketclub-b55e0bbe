@@ -8,7 +8,6 @@ import {
   ChevronRight,
   ClipboardList,
   Copy,
-  Eye,
   Flag,
   History,
   Landmark,
@@ -16,6 +15,7 @@ import {
   LockKeyhole,
   Trophy,
   Users,
+  Wind,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { Fixture, LeagueState, Team } from "@/lib/callSheet/api";
@@ -25,6 +25,7 @@ import { FirstSeasonRoute, type SeasonStop } from "./FirstSeasonRoute";
 import { FranchiseEditor } from "./FranchiseEditor";
 import { CrestUpload } from "./CrestArtwork";
 import "./league-office.css";
+import { LeagueStandings } from "./LeagueStandings";
 
 interface Props {
   state: LeagueState;
@@ -449,7 +450,11 @@ function Schedule({
   const week = scheduledWeeks.includes(selection ?? current)
     ? (selection ?? current)
     : (scheduledWeeks[0] ?? 1);
-  const rows = state.fixtures.filter((f) => f.week === week);
+  const mine = (f: Fixture) =>
+    !!state.myTeamId && (f.homeId === state.myTeamId || f.awayId === state.myTeamId);
+  const rows = state.fixtures
+    .filter((f) => f.week === week)
+    .sort((a, b) => Number(mine(b)) - Number(mine(a)));
   const teams = new Map(state.teams.map((t) => [t.id, t]));
   const byes = state.teams.filter(
     (t) =>
@@ -459,7 +464,7 @@ function Schedule({
   if (!scheduledWeeks.length)
     return <p className="csf-empty">The schedule preview opens when two teams enter.</p>;
   return (
-    <section className="csf-paper" aria-label="Fixture schedule">
+    <section className="csf-paper csf-week-board" aria-label="Fixture schedule">
       <div className="csf-section-title">
         <div>
           <small>{state.season?.status === "enrollment" ? "Schedule preview" : "Fixture book"}</small>
@@ -485,8 +490,7 @@ function Schedule({
       <SeasonRail state={state} weeks={scheduledWeeks} week={week} onWeek={setSelection} />
       <div className="csf-fixture-grid" key={week}>
         {rows.map((f) => {
-          const participant =
-            !!state.myTeamId && (f.homeId === state.myTeamId || f.awayId === state.myTeamId);
+          const participant = mine(f);
           if (hideScores && f.stage !== "regular" && !participant && !revealedPlayoffs.has(f.id))
             return (
               <article className="csf-fixture csf-playoff-cover" key={f.id}>
@@ -506,13 +510,10 @@ function Schedule({
           const home = teams.get(f.homeId),
             away = teams.get(f.awayId);
           if (!home || !away) return null;
-          const showScore = f.status === "final" && !hideScores && !f.forfeit;
-          const live =
-            f.status === "queued" &&
-            !!f.progress &&
-            (f.homeId === state.myTeamId || f.awayId === state.myTeamId);
-          const film =
-            live || (f.status === "final" && !f.forfeit && f.homeScore != null && f.awayScore != null);
+          const published = f.status === "final" && !f.forfeit && f.homeScore != null && f.awayScore != null;
+          const showScore = published && !hideScores;
+          const live = f.status === "queued" && !!f.progress && participant;
+          const film = live || published;
           const bookmark = state.bookmarks?.find((b) => b.fixtureId === f.id);
           const stage =
             f.status === "preview"
@@ -524,7 +525,9 @@ function Schedule({
                       ? `${teams.get(f.winnerId)?.abbr ?? "Higher seed"} advances by seed`
                       : "Administrative tie"
                     : "Forfeit"
-                  : "Final"
+                  : published
+                    ? "Final"
+                    : "Awaiting release"
                 : f.status === "queued"
                   ? live
                     ? "Live · Q" + f.progress?.quarter
@@ -534,49 +537,57 @@ function Schedule({
                     : "Scheduled";
           return (
             <article
-              data-mine={!!state.myTeamId && (f.homeId === state.myTeamId || f.awayId === state.myTeamId)}
+              data-mine={participant}
               className="csf-fixture"
               key={f.id || [week, home.id, away.id].join("-")}
             >
               <div className="csf-fixture-title">
-                <span>
-                  {home.stadium}
-                  {typeof f.wind === "number"
-                    ? " · " +
-                      (f.wind === 0
-                        ? "Calm"
-                        : Math.abs(f.wind) + " mph toward " + (f.wind > 0 ? "home" : "away") + " end")
-                    : ""}
-                </span>
+                <span>{home.stadium}</span>
                 <b data-live={live}>{stage}</b>
               </div>
-              {([away, home] as const).map((t, i) => (
-                <div className="csf-side" key={t.id}>
-                  <FranchiseMark team={t} size={33} />
-                  <div>
-                    <small>
-                      {i ? "Home" : "Away"}
-                      {t.cpu ? " · CPU" : ""}
-                    </small>
-                    <strong>{name(t)}</strong>
+              {([away, home] as const).map((t, i) => {
+                const points = i ? f.homeScore : f.awayScore;
+                const other = i ? f.awayScore : f.homeScore;
+                const won = showScore && points !== null && other !== null && points > other;
+                return (
+                  <div className="csf-side" key={t.id} data-winner={won}>
+                    <FranchiseMark team={t} size={37} />
+                    <div>
+                      <small>
+                        {i ? "Home" : "Away"}
+                        {t.id === state.myTeamId ? " · You" : t.cpu ? " · CPU" : ""}
+                      </small>
+                      <strong>{name(t)}</strong>
+                    </div>
+                    {showScore ? (
+                      <span className="csf-match-points">
+                        {won && <Check size={15} aria-label="Winner" />}
+                        {points}
+                      </span>
+                    ) : week === current && f.status === "scheduled" ? (
+                      <span className="csf-plan-status" data-ready={i ? f.homeReady : f.awayReady}>
+                        {readiness(f, t, !!i)}
+                      </span>
+                    ) : null}
                   </div>
+                );
+              })}
+              <div className="csf-game-conditions">
+                {typeof f.wind === "number" && (
                   <span>
-                    {showScore
-                      ? i
-                        ? f.homeScore
-                        : f.awayScore
-                      : week === current
-                        ? readiness(f, t, !!i)
-                        : ""}
+                    <Wind size={14} aria-hidden />
+                    {f.wind === 0
+                      ? "Calm"
+                      : Math.abs(f.wind) + " mph toward " + (f.wind > 0 ? "home" : "away") + " end"}
                   </span>
-                </div>
-              ))}
-              {f.status === "final" && !f.forfeit && hideScores && (
-                <span className="csf-score-cover">
-                  <LockKeyhole size={12} />
-                  Scores hidden
-                </span>
-              )}
+                )}
+                {published && hideScores && (
+                  <span className="csf-score-cover">
+                    <LockKeyhole size={12} />
+                    Scores hidden
+                  </span>
+                )}
+              </div>
               {film && (
                 <button className="csf-text-button" onClick={() => onGame(f.id)}>
                   <Radio size={15} />
@@ -596,85 +607,6 @@ function Schedule({
           </span>
         </div>
       ))}
-    </section>
-  );
-}
-
-function TableView({ state, hideScores }: { state: LeagueState; hideScores: boolean }) {
-  const [revealed, setRevealed] = useState(false);
-  if (hideScores && !revealed)
-    return (
-      <div className="csf-paper csf-masked">
-        <Eye size={22} />
-        <h3>Standings are covered</h3>
-        <p>The table includes results from every finished game.</p>
-        <button className="csf-secondary" onClick={() => setRevealed(true)}>
-          Reveal standings
-        </button>
-      </div>
-    );
-  const teams = new Map(state.teams.map((t) => [t.id, t]));
-  return (
-    <section className="csf-paper">
-      <div className="csf-section-title">
-        <h3>League table</h3>
-        <Trophy size={18} />
-      </div>
-      <table className="csf-table">
-        <thead>
-          <tr>
-            <th scope="col">Rank</th>
-            <th scope="col">Franchise</th>
-            <th scope="col">W</th>
-            <th scope="col">L</th>
-            <th scope="col">T</th>
-            <th scope="col">Pct.</th>
-          </tr>
-        </thead>
-        <tbody>
-          {state.standings.map((row) => {
-            const t = teams.get(row.teamId);
-            if (!t) return null;
-            const total = row.wins + row.losses + row.ties;
-            return (
-              <tr key={t.id}>
-                <td>{row.rank}</td>
-                <th scope="row">
-                  <div>
-                    <FranchiseMark team={t} size={25} />
-                    <span>{t.name}</span>
-                  </div>
-                </th>
-                <td>{row.wins}</td>
-                <td>{row.losses}</td>
-                <td>{row.ties}</td>
-                <td>{total ? ((row.wins + row.ties / 2) / total).toFixed(3) : "—"}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      <details className="csf-explainer">
-        <summary>How teams are ranked</summary>
-        <p>
-          Ties count as half a win. Matching percentages go to comparable head-to-head records, point
-          difference capped at 14 per game, opponents’ win percentage, then the preseason draw.
-        </p>
-        {state.standings.some((row) => row.seedReason) && (
-          <ul className="csf-seed-reasons">
-            {state.standings
-              .filter((row) => row.seedReason)
-              .map((row) => (
-                <li key={row.teamId}>
-                  <b>
-                    #{row.rank} {teams.get(row.teamId)?.abbr}
-                  </b>{" "}
-                  · {row.seedReason}
-                </li>
-              ))}
-          </ul>
-        )}
-      </details>
     </section>
   );
 }
@@ -982,7 +914,7 @@ export function LeagueOffice({
         <div className="csf-ticket-text">
           <small>
             <i /> {season ? season.name : "League office"} ·{" "}
-            {enrollment ? "Enrollment" : archived ? "Archive" : season ? "Week " + season.week : "Preseason"}
+            {enrollment ? "Enrollment" : archived ? "Archive" : season ? "Week\u00a0" + season.week : "Preseason"}
           </small>
           <h2>{title}</h2>
           <p>{description}</p>
@@ -1072,7 +1004,7 @@ export function LeagueOffice({
             </>
           )}
           {tab === "standings" && (
-            <TableView key={season.id + hideScores} state={state} hideScores={hideScores} />
+            <LeagueStandings key={season.id + hideScores} state={state} hideScores={hideScores} />
           )}
           {tab === "office" && (
             <div className="csf-office-grid">

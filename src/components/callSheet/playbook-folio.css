@@ -233,3 +233,145 @@
   .cs-desk .cs-library-results { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .cs-wristband .cs-script-preview .cs-call-mark { display: none; }
 }
+
+/* The same call card appears on the weekly sheet and the play design board. */
+.cs-desk .cs-call-picker .cs-play-index[data-single="true"] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "card";
+}
+.cs-call-picker .cs-play-index[data-single="true"] .cs-step { display: none; }
+.cs-call-picker .cs-play-index[data-single="true"] .cs-index-trigger { border-radius: 8px; }
+.cs-desk .cs-call-picker .cs-index-trigger .cs-index-current small {
+  font-variant-caps: normal;
+  font-size: .74rem;
+  letter-spacing: .015em;
+  color: #e2eadf;
+  line-height: 1.2;
+}
+.cs-desk .cs-call-picker .cs-call-duty {
+  color: #ffda90;
+  font-size: .74rem;
+  overflow-wrap: anywhere;
+}
+.cs-desk .cs-call-picker .cs-index-current > strong {
+  font: 750 clamp(1.18rem, 6cqi, 1.48rem)/1.06 "Barlow Condensed", system-ui, sans-serif;
+  letter-spacing: 0;
+  color: #fffced;
+  overflow-wrap: anywhere;
+}
+.cs-desk .cs-call-picker .cs-index-trigger .cs-page-count {
+  justify-self: center;
+  font-size: .72rem;
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+.cs-desk .cs-call-categories button span,
+.cs-desk .cs-call-install .cs-call-tally {
+  font-size: .74rem;
+  text-align: center;
+  min-width: 1.3rem;
+}
+@container (max-width: 344px) {
+  .cs-call-picker .cs-call-categories > button svg { display: none; }
+}
+@container (max-width: 264px) {
+  .cs-desk .cs-call-categories button { flex-direction: column; white-space: normal; }
+}
+.cs-index-dialog h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cs-index-dialog h2 span {
+  border-left: 1px solid var(--cs-line);
+  padding-left: 10px;
+  font: 700 .84rem/1.4 ui-monospace, monospace;
+  color: var(--cs-muted);
+}
+.cs-desk.cs-index-dialog .cs-index-search input[type="search"] {
+  background: transparent;
+  flex: 1;
+  min-width: 0;
+  box-shadow: none;
+  border: 0;
+}
+.cs-index-dialog .cs-index-search:focus-within {
+  outline: 2px solid var(--cs-ink);
+  outline-offset: 1px;
+}
+.cs-index-dialog .cs-index-search input:focus-visible { outline: 0; }
+.cs-desk.cs-index-dialog .cs-index-filters > button {
+  flex: 1 1 auto;
+  padding-inline: 3px;
+  min-height: 44px;
+  font-size: clamp(.7rem, 3.3vw, .83rem);
+}
+.cs-index-dialog .cs-library-results .cs-library-card {
+  border-top: 3px solid #498765;
+  padding: 8px;
+}
+.cs-index-dialog .cs-library-card[data-kind="pass"] { border-top-color: #5586aa; }
+.cs-index-dialog .cs-library-card[data-kind="coverage"] { border-top-color: #ae6141; }
+.cs-index-dialog .cs-library-card > span { gap: 4px; }
+.cs-index-dialog .cs-library-card strong {
+  font: 750 1.08rem/1.05 "Barlow Condensed", system-ui, sans-serif;
+  letter-spacing: 0;
+}
+.cs-desk.cs-index-dialog .cs-library-card small { font-size: .74rem; }
+.cs-index-dialog .cs-library-card .cs-library-detail {
+  border-top: 1px solid var(--cs-line);
+  padding-top: 4px;
+  color: var(--cs-ink);
+}
+.cs-weekly-sheet .cs-call-install > button {
+  width: 100%;
+  justify-content: center;
+}
+.cs-weekly-sheet .cs-call-install summary {
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  border: 1px solid var(--cs-line);
+  background: var(--cs-tint);
+  font-weight: 700;
+  padding-inline: 12px 16px;
+}
+.cs-call-install summary::-webkit-details-marker { display: none; }
+.cs-weekly-sheet .cs-call-install summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.cs-weekly-sheet .cs-call-install details[open] summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+.cs-weekly-sheet .cs-call-number {
+  color: var(--cs-paper);
+  background: var(--cs-ink);
+  padding: 5px;
+  border-radius: 4px;
+  font-size: .78rem;
+}
+.cs-weekly-sheet .cs-wristband li > div > button {
+  width: clamp(36px, 10vw, 44px);
+  min-height: 44px;
+}
+.cs-weekly-sheet .cs-wristband li > div > button svg { width: 17px; height: 17px; }
+.cs-weekly-sheet .cs-script-identity small { font-size: .74rem; overflow-wrap: anywhere; }
+.cs-desk .cs-weekly-sheet .cs-rule button { min-width: 44px; min-height: 44px; }
+@media (forced-colors: none) {
+  .cs-desk .cs-weekly-sheet select, .cs-desk .cs-book-editor select {
+    appearance: none;
+    padding-inline: 9px 29px;
+    text-overflow: ellipsis;
+    background-image: linear-gradient(45deg, transparent 48%, currentColor 51%),
+                      linear-gradient(135deg, currentColor 48%, transparent 51%);
+    background-size: 5px 5px;
+    background-position: right 15px center, right 10px center;
+    background-repeat: no-repeat;
+  }
+}

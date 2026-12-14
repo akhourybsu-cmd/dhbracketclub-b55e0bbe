@@ -15,28 +15,47 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.35rem 0.8rem;
-  padding: 0.92rem 1rem;
+  padding: 0.68rem 0.8rem;
   color: #fffbed;
   background: repeating-linear-gradient(112deg, transparent 0 24px, #e4f7ce0a 24px 25px), #24473b;
   border-bottom: 3px solid #d4af62;
 }
 .cs-directory-heading > div {
   display: flex;
+  flex: 1 1 6rem;
   align-items: center;
   gap: 0.5rem;
 }
-.cs-directory-heading h3 {
+.cs-directory-heading > div > svg { flex: none; }
+.cs-directory .cs-directory-heading h3 {
   margin: 0;
-  font-size: 1.15rem;
+  font: 800 clamp(1.15rem, 6cqi, 1.45rem)/1.05 "Barlow Condensed", system-ui, sans-serif;
 }
-.cs-directory-heading > span {
-  color: #e2e8d6;
-  font-size: 0.76rem;
+.cs-directory-counts {
+  margin: 0;
+  display: flex;
+  gap: 0.65rem;
   font-variant-numeric: tabular-nums;
+  text-align: right;
 }
-.cs-directory-heading i {
-  font-style: normal;
-  padding-inline: 0.25em;
+.cs-directory-counts > div + div {
+  padding-left: 0.65rem;
+  border-left: 1px solid #fcf1ce40;
+}
+.cs-directory-counts dt {
+  color: #e2e8d6;
+  font: 700 0.68rem/1.15 "Barlow", system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+}
+.cs-directory-counts dd {
+  color: #ffda89;
+  font: 800 1.38rem/1.1 "Barlow Condensed", system-ui, sans-serif;
+}
+.cs-directory-counts dd small {
+  font: 600 0.84rem/1 "Barlow", system-ui, sans-serif;
+  color: #e2e8d6;
+  margin-left: 2px;
 }
 .cs-directory-tools {
   display: flex;
@@ -76,9 +95,18 @@
   border-radius: 7px;
   padding-left: 0.65rem;
 }
-.cs-desk .cs-directory-search input[type="search"] {
+.cs-directory-search b {
+  font-variant-numeric: tabular-nums;
+  font-size: .78rem;
+  padding-inline: 0.6rem;
+  border-left: 1px solid var(--cs-line);
+}
+.cs-directory-search svg { flex: none; }
+.cs-desk .cs-directory-search input[type="search"]:not([type="range"]) {
   border: 0;
   min-width: 0;
+  flex: 1;
+  box-shadow: none;
   background: transparent;
 }
 .cs-directory-search:focus-within {
@@ -108,7 +136,10 @@
 }
 .cs-directory-group-head h4 b {
   min-width: 2.1rem;
-  color: var(--cs-muted);
+  text-align: center;
+  border-radius: 4px;
+  background: var(--cs-ink);
+  color: var(--cs-paper);
   font:
     700 0.72rem/1.65 ui-monospace,
     monospace;
@@ -135,7 +166,7 @@
 .cs-desk button.cs-directory-row {
   display: flex;
   width: 100%;
-  min-height: 54px;
+  min-height: 62px;
   align-items: center;
   gap: 0.55rem;
   padding: 0.4rem 0.65rem;
@@ -194,17 +225,36 @@
   font-size: 0.91rem;
 }
 .cs-directory-name small {
-  font-size: 0.71rem;
+  font-size: 0.76rem;
   font-weight: 500;
   margin-top: 3px;
 }
-.cs-dress-tag {
-  font-size: 0.69rem;
-  color: var(--cs-muted);
-  font-weight: 500;
+.cs-directory-condition {
+  display: grid;
+  justify-items: end;
+  gap: 0.18rem;
+  font-variant-numeric: tabular-nums;
 }
-.cs-dress-tag[data-dressed="true"] {
-  color: var(--cs-ink);
+.cs-directory-row .cs-directory-condition small {
+  font-size: .7rem;
+  font-weight: 500;
+  color: var(--cs-muted);
+}
+.cs-directory-condition small b { color: var(--cs-ink); }
+.cs-dress-tag {
+  padding: 0.18rem 0.4rem;
+  border-radius: 4px;
+  background: var(--cs-tint);
+  color: var(--cs-muted);
+  font: 700 .72rem/1.15 "Barlow", system-ui, sans-serif;
+}
+.cs-dress-tag[data-status="Dressed"] {
+  background: #215741;
+  color: #efffe9;
+}
+.cs-dress-tag[data-status="Unavailable"] {
+  background: #7b3727;
+  color: #fff0cc;
 }
 .cs-directory-row > svg {
   flex-shrink: 0;
@@ -212,6 +262,11 @@
 }
 .cs-directory .cs-roster-empty {
   padding: 0.6rem 0.8rem 1rem;
+}
+@container (max-width: 260px) {
+  .cs-directory-units { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cs-directory-row .cs-directory-condition small { display: grid; text-align: right; }
+  .cs-desk button.cs-directory-row { gap: .35rem; padding-inline: .45rem; }
 }
 @container (min-width: 640px) {
   .cs-directory-group ul {

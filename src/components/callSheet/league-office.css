@@ -344,30 +344,6 @@
   border-radius: 0;
   padding: 0.8rem 0;
 }
-.csf-table {
-  width: 100%;
-  font-size: 0.81rem;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
-.csf-table thead th {
-  color: var(--csf-muted);
-  font-size: 0.67rem;
-}
-.csf-table th,
-.csf-table td {
-  text-align: right;
-  padding: 0.55rem 0.2rem;
-  border-bottom: 1px solid var(--csf-line);
-}
-.csf-table :is(th, td):nth-child(-n + 2) {
-  text-align: left;
-}
-.csf-table th div {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
 .csf-explainer {
   padding: 0.55rem 0;
 }
@@ -616,9 +592,6 @@
   }
   .csf-match-ticket {
     gap: 0.5rem;
-  }
-  .csf-table {
-    font-size: 0.75rem;
   }
   .csf-office-dialog {
     padding: 1rem;
@@ -918,9 +891,6 @@
 .csf-studio-panel .csf-symbol-choices button,
 .csf-office-dialog .csf-chip {
   min-height: 42px;
-}
-.csf-table tbody tr:nth-child(2n) {
-  background: var(--csf-soft);
 }
 @keyframes csf-road-arrive {
   from {

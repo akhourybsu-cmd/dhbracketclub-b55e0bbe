@@ -608,7 +608,7 @@ function SessionDesk({
             state={state}
             hidden={spoilers}
             reveal={onReveal}
-            onOpen={(fixture, season) => openFilm(fixture, 1, season)}
+            onOpen={(fixture, season, snap) => openFilm(fixture, snap ?? 1, season)}
           />
           {view === "office" && !spoilers && <SeasonRecords {...{ club, member, state }} onOpen={openFilm} />}
         </>

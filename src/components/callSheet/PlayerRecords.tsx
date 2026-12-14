@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useLayoutEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, Search } from "lucide-react";
 import { PlayerProfile } from "./PlayerProfile";
@@ -16,24 +16,26 @@ const units: Record<string, PlayerRecord["position"][]> = {
   "Special teams": ["K", "P", "LS"],
 };
 
-const leaderFields = [
-  "passYards",
-  "passingTD",
-  "rushYards",
-  "rushingTD",
-  "receivingYards",
-  "receptions",
-  "receivingTD",
-  "tackles",
-  "sacks",
-  "pressures",
-  "interceptions",
-  "forcedFumbles",
-  "returnYards",
-  "fieldGoalsMade",
-  "pointsScored",
-  "snaps",
-];
+// Short display names fit beside search on a phone. Keep the full credit
+// name on each option so gross yardage and the three TD categories stay clear.
+const leaderFields = {
+  passYards: "Pass yards",
+  passingTD: "Pass TDs",
+  rushYards: "Rush yards",
+  rushingTD: "Rush TDs",
+  receivingYards: "Rec yards",
+  receptions: "Receptions",
+  receivingTD: "Rec TDs",
+  tackles: "Tackles",
+  sacks: "Sacks",
+  pressures: "Pressures",
+  interceptions: "INTs",
+  forcedFumbles: "Forced fum.",
+  returnYards: "Return yds",
+  fieldGoalsMade: "FG made",
+  pointsScored: "Points",
+  snaps: "Snaps",
+};
 
 export function PlayerRecords({ postseason, ...scope }: ProfileScope & { postseason: boolean }) {
   const { club, member, season, team, rosterRevision } = scope;
@@ -43,6 +45,15 @@ export function PlayerRecords({ postseason, ...scope }: ProfileScope & { postsea
   const [career, setCareer] = useState(false);
   const [position, setPosition] = useState("");
   const [athleteId, setAthleteId] = useState("");
+  const focusRow = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    const row = focusRow.current;
+    focusRow.current = null;
+    if (!row?.isConnected || !athleteId) return;
+    // Collapsing the previous profile can move the new one above the viewport.
+    const bounds = row.getBoundingClientRect();
+    if (bounds.top < 0 || bounds.bottom > window.innerHeight - 220) row.scrollIntoView?.({ block: "start" });
+  }, [athleteId]);
   const query = useQuery({
     queryKey: [
       "call-sheet",
@@ -73,6 +84,17 @@ export function PlayerRecords({ postseason, ...scope }: ProfileScope & { postsea
   );
   const metric = (p: PlayerRecord) =>
     statValue(postseason ? p.postseason : p.regular, rankBy || highlights[p.position][0]);
+  const rankValues = new Map<number, number>();
+  if (rankBy) {
+    const values = roster
+      .filter((player) => !selectedPosition || player.position === selectedPosition)
+      .map(metric)
+      .filter((value): value is number => value !== null)
+      .sort((a, b) => b - a);
+    values.forEach((value, index) => {
+      if (!rankValues.has(value)) rankValues.set(value, index + 1);
+    });
+  }
   const groups = rankBy ? { Leaders: Object.values(units).flat() } : units;
   return (
     <section className="csf-stat-players" aria-label="Player statistics">
@@ -83,8 +105,12 @@ export function PlayerRecords({ postseason, ...scope }: ProfileScope & { postsea
             value={career ? "career" : "season"}
             onChange={(e) => setCareer(e.target.value === "career")}
           >
-            <option value="season">{season.name}</option>
-            <option value="career">Career through season {season.number}</option>
+            <option value="season" title={season.name}>
+              Season
+            </option>
+            <option value="career" title={"Through season " + season.number}>
+              Career
+            </option>
           </select>
         </label>
         <label>
@@ -117,9 +143,9 @@ export function PlayerRecords({ postseason, ...scope }: ProfileScope & { postsea
           Sort by
           <select value={rankBy} onChange={(e) => setRankBy(e.target.value)}>
             <option value="">Roster order</option>
-            {leaderFields.map((key) => (
-              <option key={key} value={key}>
-                {playerStatLabel(key)}
+            {Object.entries(leaderFields).map(([key, label]) => (
+              <option key={key} value={key} title={playerStatLabel(key)} aria-label={playerStatLabel(key)}>
+                {label}
               </option>
             ))}
           </select>
@@ -160,6 +186,10 @@ export function PlayerRecords({ postseason, ...scope }: ProfileScope & { postsea
                   const open = athleteId === key;
                   const headline = rankBy || highlights[record.position][0];
                   const value = metric(record);
+                  const rank = rankBy && value !== null && value > 0 ? rankValues.get(value) : undefined;
+                  const secondary = highlights[record.position]
+                    .filter((field) => field !== headline)
+                    .slice(0, 2);
                   const credited = line.creditedGames ?? line.gamesOnRoster;
                   const snaps = credited
                     ? `${(line.stats.snaps ?? 0).toLocaleString()} ${credited < line.gamesOnRoster ? "known snaps" : "snaps"}`
@@ -167,20 +197,41 @@ export function PlayerRecords({ postseason, ...scope }: ProfileScope & { postsea
                       ? "No scorebook"
                       : "No games";
                   return (
-                    <li key={record.id}>
+                    <li key={key}>
                       <button
                         className="csf-stat-athlete"
                         aria-expanded={open}
-                        onClick={() => setAthleteId(open ? "" : key)}
+                        onClick={(event) => {
+                          focusRow.current = event.currentTarget;
+                          setAthleteId(open ? "" : key);
+                        }}
                       >
-                        <span className="csf-stat-position">{record.position}</span>
+                        <span className="csf-stat-position" data-top={rank === 1 || undefined}>
+                          {rank ? (
+                            <>
+                              <b>#{rank}</b>
+                              <span>{record.position}</span>
+                            </>
+                          ) : (
+                            record.position
+                          )}
+                        </span>
                         <strong>
                           {record.name}
                           <small>
                             #{record.number} · {snaps}
                           </small>
                         </strong>
-                        <small>
+                        <span className="csf-secondary-numbers">
+                          {!!credited &&
+                            secondary.map((field) => (
+                              <span key={field} title={playerStatLabel(field)}>
+                                <b>{statValue(line, field)?.toLocaleString() ?? "—"}</b>
+                                {shortStat(field)}
+                              </span>
+                            ))}
+                        </span>
+                        <small className="csf-row-lead" title={playerStatLabel(headline)}>
                           {credited ? (
                             <>
                               <b>{value?.toLocaleString() ?? "—"}</b> {shortStat(headline)}

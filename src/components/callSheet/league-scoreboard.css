@@ -1,0 +1,251 @@
+/* The office, schedule and standings share a broadcast strip and the club's own crests. */
+.csf-league-office {
+  --csf-tape: #102632;
+  --csf-brass: #eed195;
+  --csf-positive: #11694c;
+  --csf-negative: #a14132;
+}
+.dark .csf-league-office {
+  --csf-positive: #87dfb5;
+  --csf-negative: #ffad9f;
+}
+.csf-office-tabs button { min-height:44px; }
+.csf-league-office .csf-office-tabs button[aria-pressed=true],
+.csf-week-board .csf-week-keys button[aria-pressed=true] {
+  background: var(--csf-tape);
+  box-shadow:inset 0 -3px #dcb061;
+  border-color: var(--csf-tape);
+  color:#fffdf2;
+}
+.csf-office-tabs button[aria-pressed=true] svg,
+.csf-week-board .csf-week-keys button[aria-pressed=true] span { color:var(--csf-brass); }
+.csf-week-board .csf-section-title h3 { font-size: 1.4rem; }
+.csf-week-board .csf-stepper button {
+  height:44px;
+  width:44px;
+  background:var(--csf-soft);
+}
+.csf-week-board .csf-week-keys span { font-size: .69rem; }
+.csf-week-board .csf-week-keys button { transition: transform .14s ease; min-height:50px; }
+.csf-week-board .csf-week-keys button[aria-pressed=true] b { color:inherit; }
+.csf-week-board .csf-week-keys b { font-size: clamp(.66rem,2.7vw,.88rem); }
+.csf-week-board .csf-yard-meter i[data-settled=true] { background:#318472; }
+.csf-week-board .csf-yard-meter i[data-live=true] { background:#ce9137; }
+.csf-week-board .csf-fixture-grid { align-items:stretch; }
+.csf-week-board .csf-fixture {
+  display:flex;
+  flex-direction:column;
+  padding:0;
+  gap:0;
+  border: 1px solid var(--csf-line);
+  background:var(--csf-sheet);
+  overflow:hidden;
+}
+.csf-week-board .csf-fixture-grid .csf-fixture[data-mine=true] { border-inline-start:3px solid #cd9b4a; }
+.csf-week-board .csf-playoff-cover { padding:12px; gap:8px; align-items:flex-start; }
+.csf-week-board .csf-fixture-title {
+  color:#fffcf3;
+  background:var(--csf-tape);
+  margin:0;
+  padding:7px 11px;
+  gap:6px;
+  font-size:.8rem;
+  font-weight:700;
+}
+.csf-week-board .csf-fixture-title b {
+  text-align:center;
+  color:var(--csf-brass);
+  border:1px solid #edd49b55;
+  max-width:52%;
+  font-size:.7rem;
+}
+.csf-week-board .csf-fixture-title b[data-live=true] { color:#efffeb; background:#0a6749; }
+.csf-week-board .csf-side {
+  min-height:55px;
+  margin:0;
+  padding:7px 11px;
+  gap:9px;
+  flex-grow:1;
+}
+.csf-week-board .csf-side + .csf-side { border-top:1px solid var(--csf-line); }
+.csf-week-board .csf-side strong { font-size:.96rem; }
+.csf-week-board .csf-side small { font:700 .68rem/1.4 ui-monospace,monospace; text-transform:uppercase; letter-spacing:.04em; }
+.csf-week-board .csf-plan-status {
+  color:var(--csf-muted);
+  font-size:.77rem;
+  font-family:inherit;
+  text-align:right;
+  max-width:32%;
+}
+.csf-week-board .csf-plan-status[data-ready=true],
+.csf-week-board .csf-side[data-winner=true] .csf-match-points { color:var(--csf-positive); }
+.csf-week-board .csf-side[data-winner=true] { background:color-mix(in srgb, var(--csf-positive) 7%, var(--csf-sheet)); }
+.csf-week-board .csf-match-points {
+  display:flex;
+  align-items:center;
+  gap:5px;
+  font-family:inherit;
+  font-size:1.44rem;
+  font-weight:850;
+  font-variant-numeric:tabular-nums;
+}
+.csf-game-conditions:not(:empty) {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:4px;
+  font-size:.74rem;
+  padding:7px 11px;
+  color:var(--csf-muted);
+  background:color-mix(in srgb, var(--csf-line) 18%, var(--csf-sheet));
+  border-top:1px solid var(--csf-line);
+}
+.csf-game-conditions span { display:inline-flex; align-items:center; gap:4px; font-size:inherit; margin:0; }
+.csf-week-board .csf-fixture .csf-text-button {
+  width:auto;
+  border-top:1px solid var(--csf-line);
+  border-radius:0;
+  padding:9px 11px;
+  min-height:44px;
+  justify-content:flex-start;
+}
+.csf-week-board .csf-fixture .csf-text-button svg:last-child { margin-left:auto; }
+.csf-week-board .csf-fixture .csf-text-button:focus-visible { outline-offset:-4px; }
+.csf-league-board {
+  container-type:inline-size;
+  padding:0;
+  border-radius:12px;
+  overflow:hidden;
+}
+.csf-board-mast {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:14px;
+  background:
+    repeating-linear-gradient(112deg, #b1f4d90c 0 1px, transparent 1px 23px),
+    linear-gradient(112deg, #18433f, var(--csf-tape) 70%);
+  border-bottom:3px solid #ce9c4c;
+  color:#fffdf2;
+}
+.csf-board-mast svg { flex:none; color:var(--csf-brass); }
+.csf-board-mast h3 { margin:2px 0 0; font-size:1.35rem; }
+.csf-board-mast small { display:block; font:700 .72rem/1.3 ui-monospace,monospace; text-transform:uppercase; color:var(--csf-brass); }
+.csf-board-mast > span { margin-left:auto; font-weight:700; font-size:.76rem; text-align:right; }
+.csf-covered-board { border-left:4px solid #ce9c4c; }
+.csf-ranks {
+  width:100%;
+  border-collapse:collapse;
+  table-layout:fixed;
+  font-size:.91rem;
+  font-variant-numeric:tabular-nums;
+}
+.csf-ranks :is(th,td) { padding:6px; border-bottom:1px solid var(--csf-line); text-align:right; }
+.csf-ranks thead th {
+  color:var(--csf-muted);
+  padding-block:10px;
+  background:var(--csf-soft);
+  font-size:.73rem;
+  text-transform:uppercase;
+}
+.csf-ranks thead th:first-child { width:7%; text-align:center; }
+.csf-ranks thead th:nth-child(2) { width:31%; text-align:left; }
+.csf-ranks thead th:nth-child(3) { width:13%; }
+.csf-ranks thead th:last-child,
+.csf-rank-row td:last-child { padding-right:14px; }
+.csf-rank-row td:first-child { text-align:center; }
+.csf-rank-row td:first-child b { display:inline-grid; place-items:center; width:1.8em; height:1.8em; font-size:.86rem; border-radius:5px; }
+.csf-rank-row[data-leader=true] td:first-child b { background:var(--csf-brass); color:var(--csf-tape); }
+.csf-rank-row[data-own=true] { box-shadow:inset 3px 0 0 #cd9844; background:color-mix(in srgb, #ce9c4c 12%, var(--csf-sheet)); }
+.csf-rank-row td:nth-child(3) { font-weight:800; }
+.csf-rank-row th { padding:0; }
+.csf-rank-row button {
+  display:flex;
+  gap:8px;
+  align-items:center;
+  text-align:left;
+  width:100%;
+  min-height:58px;
+  padding:7px;
+  line-height:1.2;
+  border-radius:4px;
+}
+.csf-rank-row button > span { min-width:0; }
+.csf-rank-row small { display:block; font-size:.76rem; color:var(--csf-muted); font-weight:550; }
+.csf-rank-row small b { color:var(--csf-ink); font-weight:850; }
+.csf-rank-row button > svg:last-child { flex:none; margin-left:auto; transition:transform .14s ease; }
+.csf-rank-row button[aria-expanded=true] > svg:last-child { transform:rotate(180deg); }
+.csf-rank-row [data-margin='1'] { color:var(--csf-positive); font-weight:800; }
+.csf-rank-row [data-margin='-1'] { color:var(--csf-negative); font-weight:800; }
+.csf-pct-track {
+  display:block;
+  margin:3px 0 0 auto;
+  width:min(100%,4ch);
+  height:3px;
+  background:var(--csf-line);
+  border-radius:3px;
+}
+.csf-pct-track i { display:block; height:100%; background:#338c79; border-radius:inherit; transform-origin:left; animation:csf-meter-fill .3s ease-out; }
+.csf-ranks .csf-playoff-line td {
+  text-align:left;
+  font:700 .7rem/1.4 ui-monospace,monospace;
+  text-transform:uppercase;
+  letter-spacing:.045em;
+  padding:4px 10px;
+  background:var(--csf-tape);
+  color:var(--csf-brass);
+}
+.csf-ranks .csf-rank-detail td { padding:0; text-align:left; }
+.csf-rank-detail section { display:grid; gap:9px; background:var(--csf-soft); padding:12px; animation:csf-page-arrive 160ms ease-out; }
+.csf-rank-detail h4 { margin:0; display:flex; align-items:center; gap:8px; font-weight:800; }
+.csf-rank-detail h4 span { display:inline-flex; gap:4px; align-items:center; color:var(--csf-positive); font-size:.8rem; }
+.csf-rank-detail dl { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); margin:0; gap:7px; }
+.csf-rank-detail dl div { padding:7px 8px; border-radius:6px; background:var(--csf-sheet); }
+.csf-rank-detail dt { font-size:.73rem; color:var(--csf-muted); }
+.csf-rank-detail dd { font-size:1.07rem; font-weight:850; margin:0; }
+.csf-rank-detail ol { list-style:none; display:flex; padding:0; margin:0; gap:5px; }
+.csf-rank-detail li { flex:1; text-align:center; font-size:.81rem; display:flex; gap:4px; justify-content:center; align-items:center; }
+.csf-rank-detail li b { color:#fff; background:#485967; padding:4px; width:2em; text-align:center; border-radius:4px; }
+.csf-rank-detail li b[data-result=W] { background:#11694c; }
+.csf-rank-detail li b[data-result=L] { background:#a14132; }
+.csf-rank-detail li small { color:var(--csf-muted); font-size:.74rem; }
+.csf-league-board .csf-explainer,.csf-league-board .csf-empty { padding:0 12px; }
+.csf-league-board .csf-explainer summary { min-height:44px; padding-block:12px; }
+@keyframes csf-meter-fill { from { transform:scaleX(0); } }
+@container (max-width: 620px) {
+  .csf-ranks { font-size:.82rem; }
+  .csf-board-mast { padding:12px 10px; gap:8px; }
+  .csf-board-mast h3 { font-size:1.08rem; }
+  .csf-board-mast small { font-size:.65rem; }
+  .csf-board-mast > span { max-width:10ch; }
+  .csf-ranks .csf-rank-wide { display:none; }
+  .csf-ranks :is(th,td) { padding-inline: 3px; }
+  .csf-ranks thead th { font-size:.68rem; }
+  .csf-ranks thead th:first-child { width:9%; }
+  .csf-ranks thead th:nth-child(2) { width:42%; }
+  .csf-ranks thead th:nth-child(3) { width:18%; }
+  .csf-ranks thead th:nth-child(4) { width:15%; }
+  .csf-ranks thead th:nth-child(7) { width:16%; }
+  .csf-rank-row td:first-child b { font-size:.74rem; }
+  .csf-rank-row th { padding-inline:0; }
+  .csf-rank-row button { gap:4px; padding-inline:2px; }
+  .csf-rank-row button strong { font-size:.85rem; }
+  .csf-rank-row small { font-size:.68rem; }
+  .csf-rank-row button .csf-franchise-mark { width:26px; }
+  .csf-ranks thead th:nth-child(7), .csf-rank-row td:nth-child(7) { padding-right:8px; }
+  .csf-rank-detail dl { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .csf-rank-detail li { flex-direction:column; font-size:.73rem; }
+}
+@container (max-width: 315px) {
+  .csf-rank-row button .csf-franchise-mark { width:22px; }
+  .csf-rank-row button > svg:last-child { width:11px; }
+  .csf-ranks { font-size:.75rem; }
+}
+@media (max-width:420px) {
+  .csf-office-tabs button { flex-direction:column; gap:3px; }
+}
+@media (hover:hover) {
+  .csf-rank-row button:hover,.csf-week-board .csf-fixture .csf-text-button:hover,
+  .csf-stepper button:enabled:hover { background:var(--csf-soft); }
+}

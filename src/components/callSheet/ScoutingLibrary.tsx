@@ -101,8 +101,8 @@ export function ScoutingLibrary({
         <p className="csf-shell-status">Scout packets open when franchises enter the league.</p>
       ) : (
         <>
-          <div className="csf-scout-toolbar">
-            <div className="csf-selector">
+          <div className="csf-scout-toolbar csf-scout-controls">
+            <div className="csf-selector" role="group" aria-label="Report type">
               {(["scout", "review"] as const).map((v) => (
                 <button
                   key={v}
@@ -135,8 +135,9 @@ export function ScoutingLibrary({
             </label>
             {last > 0 && (
               <label>
-                {mode === "scout" ? "Three-week window ending" : "Review window ending"}
+                {mode === "scout" ? "Through week" : "Review week"}
                 <select
+                  aria-label={mode === "scout" ? "Three-week window ending" : "Review window ending"}
                   value={through}
                   onChange={(e) => {
                     setFollowingLink(false);
@@ -157,14 +158,16 @@ export function ScoutingLibrary({
             (s?.status === "active" || !!franchise.publicDepth?.length) &&
             through === last && (
               <TeamGuide
-                key={franchise.id}
+                key={franchise.id + ":" + (through === 0)}
+                team={franchise}
+                defaultExpanded={through === 0}
                 name={franchise.city + " " + franchise.name}
                 week={s?.week ?? 1}
                 rows={franchise.publicDepth ?? []}
               />
             )}
           {spoilers && through > 0 ? (
-            <div className="csf-shell-status">
+            <div className="csf-shell-status csf-scout-covered">
               <p>Scouting includes results from settled weeks.</p>
               <button onClick={onReveal}>
                 <Eye size={16} /> Reveal results

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Footprints, Route, Search, Shield, Star } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import {
@@ -40,6 +40,7 @@ function callDetail(p: Play) {
 
 /** Draw the authored routes and formation on the same miniature field. */
 export function CallMark({ play }: { play: Play }) {
+  const arrow = useId();
   const routes = featured(play).map((a) => ({ a, path: assignmentPath(a) }));
   const depths = routes.flatMap(({ path }) => path.map(([, , y]) => y));
   const near = Math.min(-7, ...play.assignments.map((a) => a.y), ...depths);
@@ -49,6 +50,11 @@ export function CallMark({ play }: { play: Play }) {
   const defense = play.unit === "defense";
   return (
     <svg aria-hidden="true" viewBox="0 0 54 36" className="cs-call-mark" focusable="false">
+      <defs>
+        <marker id={arrow} viewBox="0 0 4 4" refX="3" refY="2" markerWidth="4" markerHeight="4" markerUnits="userSpaceOnUse" orient="auto">
+          <path d="M0 0 4 2 0 4 1 2Z" fill="#ffce79" />
+        </marker>
+      </defs>
       <path d="M1 8h52M1 18h52M1 28h52" fill="none" stroke="#b0c7b3" opacity=".14" strokeWidth=".5" />
       <path d="M4 8h3m40 0h3M4 18h3m40 0h3M4 28h3m40 0h3" stroke="#b4c7b4" opacity=".55" />
       <path d={"M2 " + sy(0) + "H52"} stroke="#dbcd9c" opacity=".55" strokeDasharray="1.5 2" strokeWidth=".65" />
@@ -60,6 +66,7 @@ export function CallMark({ play }: { play: Play }) {
           d={path.map(([, x, y], i) => (i ? "L" : "M") + sx(x) + " " + sy(y)).join(" ")}
           fill="none"
           stroke={a.read === 1 || a.task === "carry" || a.task === "rush" ? "#ffce79" : "#b8d8c7"}
+          markerEnd={a.read === 1 || a.task === "carry" ? `url(#${arrow})` : undefined}
           strokeWidth={a.read === 1 || a.task === "carry" ? 1.55 : 1.05}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -67,8 +74,8 @@ export function CallMark({ play }: { play: Play }) {
       ))}
       {play.assignments.map((a) => (
         defense
-          ? <path key={a.slot} transform={`translate(${sx(a.x)} ${sy(a.y)})`} d="m-1.3 -1.3 2.6 2.6m0 -2.6-2.6 2.6" stroke="#f4f0d7" strokeWidth=".9" />
-          : <circle key={a.slot} cx={sx(a.x)} cy={sy(a.y)} r="1.25" fill="#f4f0d7" stroke="#1c382e" strokeWidth=".5" />
+          ? <path key={a.slot} transform={`translate(${sx(a.x)} ${sy(a.y)})`} d="m-1.3 -1.3 2.6 2.6m0 -2.6-2.6 2.6" stroke={a.task === "rush" ? "#ffce79" : "#f4f0d7"} strokeWidth="1.12" />
+          : <circle key={a.slot} cx={sx(a.x)} cy={sy(a.y)} r="1.4" fill={a.read === 1 || a.task === "carry" ? "#ffce79" : "#f4f0d7"} stroke="#1c382e" strokeWidth=".5" />
       ))}
     </svg>
   );
@@ -132,7 +139,7 @@ export function PlayIndex({
           );
         })}
       </div>
-      <div className="cs-play-index">
+      <div className="cs-play-index" data-single={categoryCalls.length === 1}>
         <button
           type="button"
           aria-label="Previous play"
@@ -170,7 +177,7 @@ export function PlayIndex({
                 <CallMark key={play.id} play={play} />
                 <span className="cs-page-count">
                   <Search size={11} />
-                  {current + 1}/{categoryCalls.length}
+                  {categoryCalls.length > 1 ? `${current + 1}/${categoryCalls.length}` : "Browse"}
                 </span>
               </span>
               <span key={play.id} className="cs-index-current">
@@ -184,7 +191,7 @@ export function PlayIndex({
             </button>
           </DialogTrigger>
           <DialogContent
-            className="cs-desk cs-library-dialog"
+            className="cs-desk cs-library-dialog cs-index-dialog"
             aria-describedby={undefined}
             onOpenAutoFocus={(e) => {
               e.preventDefault();
@@ -194,7 +201,10 @@ export function PlayIndex({
                   ?.focus();
             }}
           >
-            <DialogTitle>Play index</DialogTitle>
+            <DialogTitle>
+              Play index
+              <span aria-hidden="true">{choices.length} / {book.plays.length}</span>
+            </DialogTitle>
             <label className="cs-index-search">
               <Search size={16} aria-hidden="true" />
               <input
@@ -226,6 +236,8 @@ export function PlayIndex({
                   key={p.id}
                   aria-label={"Select " + p.name}
                   aria-pressed={p.id === play.id}
+                  aria-description={`${label(p)}, ${p.formation}, ${callDetail(p)}`}
+                  data-kind={p.kind}
                   className="cs-library-card"
                   onClick={() => {
                     choose(p);
@@ -238,6 +250,7 @@ export function PlayIndex({
                     <small>
                       {label(p)} · {p.formation}
                     </small>
+                    <small className="cs-library-detail">{callDetail(p)}</small>
                   </span>
                   {p.favorite && <Star className="cs-index-star" size={13} aria-label="Starred" />}
                   {p.id === play.id && <Check size={14} className="cs-index-check" aria-hidden="true" />}

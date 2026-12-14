@@ -22,6 +22,7 @@ import { situationNames, type Situation } from "../../../supabase/functions/_sha
 import { scorebook } from "../../../supabase/functions/_shared/call-sheet/scorebook";
 import { ArchiveBoard } from "./ArchiveBoard";
 import "./film.css";
+import "./scouting.css";
 
 const ProbabilityPanel = lazy(() => import("./ProbabilityPanel"));
 
@@ -76,7 +77,7 @@ export function LineScore({ game }: { game: FilmGame }) {
   const final = game.events[game.events.length - 1]?.after;
   return (
     <div className="csf-table-wrap">
-      <table className="csf-film-table" aria-label="Score by quarter">
+      <table className="csf-film-table csf-quarter-table" aria-label="Score by quarter">
         <thead>
           <tr>
             <th>Club</th>
@@ -88,8 +89,15 @@ export function LineScore({ game }: { game: FilmGame }) {
         </thead>
         <tbody>
           {(["away", "home"] as const).map((side) => (
-            <tr key={side}>
-              <th scope="row">{game[side].abbreviation}</th>
+            <tr key={side} data-leads={!!final && final.score[side] > final.score[otherSide(side)]}>
+              <th scope="row">
+                <span
+                  className="csf-club-stripe"
+                  style={{ backgroundColor: game[side].color }}
+                  aria-hidden="true"
+                />
+                {game[side].abbreviation}
+              </th>
               {totals.map((v, i) => (
                 <td key={i}>{final && i < final.period ? v[side] : "—"}</td>
               ))}
@@ -103,7 +111,15 @@ export function LineScore({ game }: { game: FilmGame }) {
     </div>
   );
 }
-export function Scorebook({ game, onClip }: { game: FilmGame; onClip: (s: PublicSnap) => void }) {
+export function Scorebook({
+  game,
+  onClip,
+  includeQuarters = true,
+}: {
+  game: FilmGame;
+  onClip: (s: PublicSnap) => void;
+  includeQuarters?: boolean;
+}) {
   const [forecast, setForecast] = useState(false);
   const [group, setGroup] = useState("passing"),
     [who, setWho] = useState("team"),
@@ -168,7 +184,7 @@ export function Scorebook({ game, onClip }: { game: FilmGame; onClip: (s: Public
   const list = drives(game.events);
   return (
     <div className="csf-scorebook">
-      <LineScore game={game} />
+      {includeQuarters && <LineScore game={game} />}
       <details className="csf-film-details" onToggle={(e) => setForecast(e.currentTarget.open)}>
         <summary>Win probability & expected points</summary>
         {forecast && (
@@ -300,7 +316,7 @@ export function Scorebook({ game, onClip }: { game: FilmGame; onClip: (s: Public
           {player.label} · {final ? "Did not play" : "No counted snaps in this film yet"}
         </p>
       )}
-      <table className="csf-film-table">
+      <table className="csf-film-table csf-credit-table">
         <caption>Official credit totals · select a number for film</caption>
         <thead>
           <tr>
@@ -436,6 +452,9 @@ export function Reports({
   const team = reference && (reference.home.id === teamId ? reference.home : reference.away);
   const game = fixtureId ? owned.find((g) => g.id === fixtureId) : owned[0];
   const open = (c: Clip) => onOpenClip(c.game.id, c.snap.seq);
+  const sample = owned.filter((g) => split === "all" || g[split].id === teamId).slice(0, 3);
+  const weeks = sample.map((g) => g.week);
+  const range = weeks.length > 1 ? `W${Math.min(...weeks)}–W${Math.max(...weeks)}` : `W${weeks[0]}`;
   return (
     <section
       className="csf-film csf-report"
@@ -451,7 +470,13 @@ export function Reports({
         </div>
         <div className="csf-film-venue">
           <b>{team?.abbreviation}</b>
-          <span>Through W{throughWeek}</span>
+          <span>
+            {mode === "scout" && sample.length
+              ? `${sample.length} ${sample.length === 1 ? "game" : "games"} · ${range}`
+              : throughWeek
+                ? `Through W${throughWeek}`
+                : "Awaiting film"}
+          </span>
         </div>
       </header>
       <div className="csf-feed-filters">
@@ -464,7 +489,7 @@ export function Reports({
               setPost(e.target.value === "post");
             }}
           >
-            <option value="regular">Regular season</option>
+            <option value="regular" aria-label="Regular season">Regular</option>
             <option value="post">Postseason</option>
           </select>
         </label>
@@ -494,83 +519,105 @@ export function Reports({
       </div>
       {mode === "scout" ? (
         <>
-          {!owned.length && (
-            <p className="csf-film-note">
-              No prior film. The first published game will open this team’s scout packet.
-            </p>
-          )}
-          {scoutCuts.map((cut) => {
-            const report = scoutTeam(settled, teamId, throughWeek, cut, split);
-            const { hits, observed, misses, delta, baseHits, baseN, sample } = report;
-            return (
-              <article key={cut.title} className="csf-scout-card">
-                <span className="csf-film-tag">
-                  {cut.unit} · {cut.label}
-                </span>
-                <h3>{cut.title}</h3>
-                <div className="csf-fraction">
-                  <strong>
-                    {hits.length}
-                    <small> / {observed.length}</small>
-                  </strong>
-                  <span>
-                    {sample.length
-                      ? `W${Math.min(...sample.map((g) => g.week))}–W${Math.max(...sample.map((g) => g.week))}`
-                      : "No film"}
-                  </span>
-                </div>
-                <div className="csf-tendency-bar">
-                  <i
-                    style={{
-                      width: observed.length ? percent(hits.length, observed.length) : "0%",
-                    }}
-                  />
-                </div>
-                <p>
-                  {observed.length < 8
-                    ? "Too few opportunities to call a tendency."
-                    : `${observed.length < 20 ? "Early evidence. " : ""}${percent(hits.length, observed.length)} of matching snaps.`}{" "}
-                  {delta !== null &&
-                    `League ${baseHits}/${baseN} (${percent(baseHits, baseN)}). Difference ${delta > 0 ? "+" : ""}${delta} percentage points.`}
-                </p>
-                <div className="csf-control-row">
-                  {hits[0] && (
-                    <TimeButton snap={hits[0].snap} label="Example" onClick={() => open(hits[0])} />
-                  )}{" "}
-                  {misses[0] && (
-                    <TimeButton
-                      snap={misses[0].snap}
-                      label="Counterexample"
-                      onClick={() => open(misses[0])}
-                    />
-                  )}
-                </div>
-                {onApply && observed.length > 0 && (
-                  <details className="csf-film-details">
-                    <summary>Coaching response</summary>
-                    {cut.adjustment.kind !== "fourthDown" && (
+          {sample.length ? (
+            <div className="csf-tendencies">
+              {scoutCuts.map((cut) => {
+                const { hits, observed, misses, delta, baseHits, baseN } = scoutTeam(
+                  settled,
+                  teamId,
+                  throughWeek,
+                  cut,
+                  split,
+                );
+                const count = observed.length;
+                const rate = percent(hits.length, count);
+                return (
+                  <article key={cut.title} className="csf-scout-card">
+                    <span className="csf-film-tag">
+                      {cut.unit} · {cut.label}
+                    </span>
+                    <h3>{cut.title}</h3>
+                    <div className="csf-fraction">
+                      <strong>{rate}</strong>
+                      <span>
+                        {count
+                          ? `${hits.length} of ${count} ${count === 1 ? "snap" : "snaps"}`
+                          : "No matching snaps"}
+                      </span>
+                    </div>
+                    {count > 0 && (
+                      <div className="csf-tendency-bar" aria-hidden="true">
+                        <i style={{ width: rate }} />
+                        {delta !== null && <span style={{ left: percent(baseHits, baseN) }} />}
+                      </div>
+                    )}
+                    {delta !== null && (
+                      <div className="csf-league-mark">
+                        <span>
+                          League {percent(baseHits, baseN)} · {baseHits}/{baseN}
+                        </span>
+                        <b
+                          title="Difference in percentage points"
+                          aria-label={`${delta} percentage points versus league`}
+                        >
+                          {delta > 0 ? "+" : ""}
+                          {delta} pp
+                        </b>
+                      </div>
+                    )}
+                    {count > 0 && count < 20 && (
                       <p>
-                        <strong>
-                          {cut.adjustment.kind === "protection" ? "Six-man protection" : "Run front"}
-                        </strong>{" "}
-                        · {cut.label}
+                        {count < 8
+                          ? "Too few opportunities to call a tendency."
+                          : "Early evidence · fewer than 20 snaps."}
                       </p>
                     )}
-                    <p>{cut.tradeoff}</p>
-                    <button className="csf-action" onClick={() => onApply(cut.adjustment)}>
-                      <SlidersHorizontal />
-                      {cut.adjustment.label}
-                    </button>
-                  </details>
-                )}
-              </article>
-            );
-          })}
-          <PersonnelScout
-            games={owned.filter((g) => split === "all" || g[split].id === teamId).slice(0, 3)}
-            owner={teamId}
-            onOpen={onOpenClip}
-          />
+                    {count > 0 && (
+                      <div className="csf-control-row">
+                        {hits[0] && (
+                          <TimeButton snap={hits[0].snap} label="Example" onClick={() => open(hits[0])} />
+                        )}
+                        {misses[0] && (
+                          <TimeButton
+                            snap={misses[0].snap}
+                            label="Counterexample"
+                            onClick={() => open(misses[0])}
+                          />
+                        )}
+                      </div>
+                    )}
+                    {onApply && count > 0 && (
+                      <details className="csf-film-details">
+                        <summary>Coaching response</summary>
+                        {cut.adjustment.kind !== "fourthDown" && (
+                          <p>
+                            <strong>
+                              {cut.adjustment.kind === "protection" ? "Six-man protection" : "Run front"}
+                            </strong>{" "}
+                            · {cut.label}
+                          </p>
+                        )}
+                        <p>{cut.tradeoff}</p>
+                        <button className="csf-action" onClick={() => onApply(cut.adjustment)}>
+                          <SlidersHorizontal />
+                          {cut.adjustment.label}
+                        </button>
+                      </details>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="csf-film-note">
+              {!throughWeek
+                ? "Scout film opens after the first week is published."
+                : split !== "all" && owned.length
+                  ? "No film for this venue. Try All venues."
+                  : "No published games in this window and season split."}
+            </p>
+          )}
+          <PersonnelScout games={sample} owner={teamId} onOpen={onOpenClip} />
         </>
       ) : game ? (
         <Review
@@ -607,7 +654,9 @@ function Review({
   const unit = (unitSide: Side) => game.events.filter((s) => isScrimmage(s) && s.before.offense === unitSide);
   const attack = unit(side),
     defend = unit(otherSide(side));
-  const success = (list: PublicSnap[]) => percent(list.filter((s) => successful(s)).length, list.length);
+  const successes = (list: PublicSnap[]) => list.filter((s) => successful(s)).length;
+  const offensiveSuccesses = successes(attack);
+  const allowedSuccesses = successes(defend);
   const drive = driveMetrics(game.events, side);
   const prev = past.flatMap((g) =>
     g.events.filter((s) => isScrimmage(s) && g[s.before.offense].id === owner),
@@ -618,7 +667,53 @@ function Review({
         Week {game.week} · {opponentName(game, owner)}
       </h3>
       <LineScore game={game} />
-      <section>
+      <section className="csf-unit-review">
+        <h3>Unit review</h3>
+        <dl>
+          <div>
+            <dt>Offensive success</dt>
+            <dd>{percent(offensiveSuccesses, attack.length)}</dd>
+            <dd>
+              {offensiveSuccesses} of {attack.length} plays
+            </dd>
+            {!!prev.length && (
+              <dd>
+                Prior {prev.length} plays · {percent(successes(prev), prev.length)}
+              </dd>
+            )}
+          </div>
+          <div>
+            <dt>Success allowed</dt>
+            <dd>{percent(allowedSuccesses, defend.length)}</dd>
+            <dd>
+              {allowedSuccesses} of {defend.length} defensive plays
+            </dd>
+          </div>
+          <div>
+            <dt>Red-zone touchdowns</dt>
+            <dd>
+              {drive.redTDs} / {drive.redTrips}
+            </dd>
+            <dd>One trip per possession</dd>
+          </div>
+          <div>
+            <dt>Three-and-outs</dt>
+            <dd>
+              {drive.threeAndOut} / {drive.total}
+            </dd>
+            <dd>Offensive series ending in a punt</dd>
+          </div>
+        </dl>
+        <details className="csf-film-details">
+          <summary>Success definition</summary>
+          <p>
+            A gain of 40% of the distance on first down, 60% on second or a conversion on third and fourth.
+            Offensive touchdowns succeed and turnovers fail. Kneels, spikes, tries and nullified snaps are
+            excluded.
+          </p>
+        </details>
+      </section>
+      <section className="csf-turning-points">
         <h3>Turning points</h3>
         {turn.map((s) => (
           <div className="csf-report-play" key={s.id}>
@@ -657,7 +752,9 @@ function Review({
           {packet.calls.map((c) => (
             <div className="csf-report-line" key={c.callId}>
               <b>{c.label}</b>
-              <span>{c.count} executed</span>
+              <span>
+                {c.count} {c.count === 1 ? "call" : "calls"}
+              </span>
               {c.clips?.map((seq) => {
                 const snap = game.events.find((event) => event.seq === seq);
                 return snap ? (
@@ -676,46 +773,9 @@ function Review({
           ))}
         </section>
       )}
-      <section>
-        <h3>Unit review</h3>
-        <div className="csf-report-line">
-          <b>Offensive success</b>
-          <strong>{success(attack)}</strong>
-          <span>
-            {attack.length} plays · prior season {success(prev)}
-          </span>
-        </div>
-        <div className="csf-report-line">
-          <b>Success allowed</b>
-          <strong>{success(defend)}</strong>
-          <span>{defend.length} defensive plays</span>
-        </div>
-        <div className="csf-report-line">
-          <b>Red-zone touchdowns</b>
-          <strong>
-            {drive.redTDs} / {drive.redTrips}
-          </strong>
-          <span>One trip per possession</span>
-        </div>
-        <div className="csf-report-line">
-          <b>Three-and-outs</b>
-          <strong>
-            {drive.threeAndOut} / {drive.total}
-          </strong>
-          <span>Offensive series ending in a punt</span>
-        </div>
-        <details className="csf-film-details">
-          <summary>Success definition</summary>
-          <p>
-            A gain of 40% of the distance on first down, 60% on second or a conversion on third and fourth.
-            Offensive touchdowns succeed and turnovers fail. Kneels, spikes, tries and nullified snaps are
-            excluded.
-          </p>
-        </details>
-      </section>
       <details className="csf-film-details">
         <summary>Full scorebook & drive film</summary>
-        <Scorebook game={game} onClip={(s) => onOpen(game.id, s.seq)} />
+        <Scorebook game={game} includeQuarters={false} onClip={(s) => onOpen(game.id, s.seq)} />
       </details>
     </>
   );
@@ -787,7 +847,7 @@ function PersonnelScout({
         <b>Field-goal range</b>
         <p>
           {makes.length} makes in {kicks.length} attempts.
-          {makes[0] && ` Longest make: ${117 - makes[0].snap.before.yard} yards.`}
+          {makes[0] && ` Longest make · ${117 - makes[0].snap.before.yard} yards.`}
         </p>
         {makes[0] && (
           <TimeButton snap={makes[0].snap} onClick={() => onOpen(makes[0].game.id, makes[0].snap.seq)} />

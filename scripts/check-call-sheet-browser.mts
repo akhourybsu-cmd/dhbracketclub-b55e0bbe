@@ -354,6 +354,7 @@ try {
     await press(p.getByRole("button", { name: "Scouting", exact: true }));
     await press(p.getByRole("button", { name: "Reveal results", exact: true }));
     await expect(p.getByRole("heading", { name: "Scout packet" })).toBeVisible({ timeout: 20000 });
+    await capture("scout");
     await within();
     await press(station("League office"));
     await checkSeasonStatistics(p, club, seasonId, first.myTeamId,
@@ -378,6 +379,26 @@ try {
     await press(statistics.getByRole("list").getByRole("button").first());
     await press(statistics.getByRole("button", {name:"Advanced", exact:true}));
     await expect(statistics.getByText("Passer rating", {exact:true})).toBeVisible();
+    await within();
+    const desk = p.getByRole("region", { name: "Franchise statistics", exact: true });
+    await press(desk.getByRole("button", { name: "League", exact: true }));
+    const board = desk.getByRole("table", { name: "Regular season standings" });
+    await expect(board).toBeVisible();
+    await press(board.getByRole("button", { name: /team details$/ }).first());
+    const rank = desk.getByRole("region", { name: /team details$/ });
+    await expect(rank).toBeVisible();
+    await expect(desk.getByRole("region", { name: "Regular season leaders" })).toBeVisible();
+    await board.evaluate(el => el.closest("section")!.scrollIntoView({ block: "start", behavior: "instant" }));
+    await capture("standings");
+    await within();
+    await desk.locator(".csf-honors").evaluate(el => el.scrollIntoView({ block: "start", behavior: "instant" }));
+    await capture("honors");
+    await press(rank.getByRole("button", { name: /View .+ stats/ }));
+    const box = desk.getByRole("table", { name: "Team comparison", exact: true });
+    await expect(box).toBeVisible();
+    await desk.getByRole("region", { name: "Team statistics" }).evaluate(el =>
+      el.scrollIntoView({ block: "start", behavior: "instant" }));
+    await capture("team-comparison");
     await within();
     await press(p.getByRole("button", { name: "Film room", exact: true }));
     await press(

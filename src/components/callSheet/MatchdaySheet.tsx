@@ -37,7 +37,8 @@ export function MatchdaySheet({
   const ticket = fixture ? fixture.id + ":" + revision : null;
   const canLock = fixture?.status === "scheduled" && !locked && !dirty && !issue;
   const reviewing = review !== null && (sending || (review === ticket && canLock));
-  const live = fixture?.status === "queued" && (fixture.progress?.drives ?? 0) > 0;
+  const progress = fixture?.status === "queued" ? fixture.progress : null;
+  const live = progress && progress.drives > 0;
   const filed = !!fixture && locked && (fixture.status === "scheduled" || fixture.status === "queued");
   const showReadiness = fixture?.status === "scheduled" || fixture?.status === "queued";
   const readyCount = Number(fixture?.homeReady === true) + Number(fixture?.awayReady === true);
@@ -47,7 +48,9 @@ export function MatchdaySheet({
     preview: ["Fixture preview", "Your sheet opens when the schedule is published."],
     scheduled: ["Matchday sheet", dirty ? "Save your changes before locking." : issue || "Ready for kickoff."],
     filed: ["Sheet locked", "Your roster and calls are on file."],
-    queued: live ? ["On air", "Watch the recorded drives."] : ["Kickoff queued", "Both game plans are in."],
+    queued: live
+      ? ["On air", `${progress.quarter > 4 ? "OT" : `Q${progress.quarter}`} · ${progress.drives} ${progress.drives === 1 ? "drive" : "drives"} recorded`]
+      : ["Kickoff queued", "Both game plans are in."],
     final: ["Game complete", fixture?.forfeit ? "Result recorded by the league." : "Final whistle."],
   }[state];
 

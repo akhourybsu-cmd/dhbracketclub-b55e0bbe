@@ -3,9 +3,15 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, expect, it, vi } from "vitest";
 import { SeasonStatistics } from "@/components/callSheet/SeasonStatistics";
 import { teamStatistics, type TeamSeasonSplit, type TeamGameLine } from "@/lib/callSheet/teamStatistics";
-import { playerRecords, leagueState, type LeagueState, type PlayerRecord } from "@/lib/callSheet/api";
+import {
+  playerRecords,
+  leagueState,
+  recordBook,
+  type LeagueState,
+  type PlayerRecord,
+} from "@/lib/callSheet/api";
 
-vi.mock("@/lib/callSheet/api", () => ({ playerRecords: vi.fn(), leagueState: vi.fn() }));
+vi.mock("@/lib/callSheet/api", () => ({ playerRecords: vi.fn(), leagueState: vi.fn(), recordBook: vi.fn() }));
 vi.mock("@/lib/callSheet/teamStatistics", () => ({ teamStatistics: vi.fn() }));
 afterEach(() => {
   cleanup();
@@ -116,6 +122,7 @@ it("keeps settled statistics behind spoiler controls without fetching a roster",
   fireEvent.click(await screen.findByRole("button", { name: "Show season results" }));
   expect(reveal).toHaveBeenCalledOnce();
   expect(playerRecords).not.toHaveBeenCalled();
+  expect(recordBook).not.toHaveBeenCalled();
   expect(teamStatistics).not.toHaveBeenCalled();
 });
 
@@ -219,4 +226,73 @@ it("distinguishes reserves before kickoff and missing historical film from a rec
   const card = screen.getByRole("article", { name: "Jo Green statistics" });
   expect(within(card).getByText(/0 of 3 rostered games with an official scorebook/)).toBeVisible();
   expect(within(card).getByText("Gross passing yards").nextElementSibling).toHaveTextContent("—");
+});
+
+it("links league honors and the selected team to that archive, including the recorded snap", async () => {
+  vi.mocked(leagueState).mockResolvedValue({
+    ...state,
+    season: { ...season, id: "s0", name: "Inaugural", status: "archived" },
+    standings: [{ teamId: "away", rank: 1, wins: 1, losses: 0, ties: 1, pf: 27, pa: 13 }],
+  });
+  vi.mocked(recordBook).mockResolvedValue({
+    awards: [
+      {
+        stat: "sacks",
+        name: "Kai Lane",
+        teamId: "away",
+        total: 6,
+        best: 3,
+        fixtureId: "prior",
+        sequence: 23,
+      },
+      {
+        stat: "sacks",
+        name: "August Day",
+        teamId: "home",
+        total: 6,
+        best: 2,
+        fixtureId: "second",
+        sequence: null,
+      },
+    ],
+    rivalries: [],
+  });
+  const { onOpen } = setup();
+  fireEvent.change(await screen.findByLabelText("Statistics season"), { target: { value: "s0" } });
+  fireEvent.click(await screen.findByRole("button", { name: "League" }));
+  fireEvent.click(await screen.findByRole("button", { name: /Best game for Kai Lane/ }));
+  expect(recordBook).toHaveBeenCalledWith("harbor", "s0", expect.any(AbortSignal));
+  expect(onOpen).toHaveBeenCalledWith("prior", "s0", 23);
+  expect(screen.getByText("August Day")).toBeVisible();
+  expect(screen.queryByRole("button", { name: /Best game for August/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Port away team details" }));
+  fireEvent.click(screen.getByRole("button", { name: "View away stats" }));
+  expect(screen.getByRole("button", { name: "Team" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByLabelText("Statistics franchise")).toHaveValue("away");
+  await waitFor(() =>
+    expect(teamStatistics).toHaveBeenCalledWith("harbor", "s0", "away", expect.any(AbortSignal)),
+  );
+});
+
+it("preserves shared ranks and a player's place in the full position group when searching", async () => {
+  const [qb] = records;
+  vi.mocked(playerRecords).mockResolvedValue([
+    qb,
+    { ...qb, id: "other", name: "Jay North", number: 9 },
+    {
+      ...qb,
+      id: "third",
+      name: "Otis West",
+      number: 11,
+      regular: { ...qb.regular, stats: { passYards: 91 } },
+    },
+  ]);
+  setup();
+  fireEvent.click(await screen.findByRole("button", { name: "Players" }));
+  await screen.findByRole("button", { name: /Jo Green/ });
+  fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "passYards" } });
+  expect(screen.getAllByText("#1")).toHaveLength(2);
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Otis" } });
+  expect(screen.getByText("#3")).toBeVisible();
+  expect(screen.queryByText("#1")).toBeNull();
 });
