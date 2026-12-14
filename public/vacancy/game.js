@@ -668,7 +668,7 @@
       ['bag','Field finds','Each person on a trip can find provisions or equipment, even on a failed outing. Open Pack under your name. Prepare notes and lining before signing up. They last one risky trip. A failed mission check or return costs 1 health. At 1 or less, you lose 1 on mission checks until you heal.'],
       ['crate','Scrap & the trader','The county trades in scrap. Your old salvage is worth one scrap apiece. Upgrade the Trading Post at Bob’s depot. A new cart arrives hourly. The Keeper’s lantern appears on 1 in 2,000 carts, with a single copy for the colony.'],
       ['radio','Night Line','Open the Board or the motel office. Each line has a different caller. Anyone can take the next job. Choose a route together or go alone. Failure leaves a trail bonus, up to +3. Complete a call to earn a postcard and hear the next caller.'],
-      ['bolt','Switchboard','Play at the colony clock or on Night Line, even while your crew is away. Tap a tile to turn the wires. Light every socket and press Connect. Earn 1 scrap on the first board after each refill. Use Trace one to align a wire if you get stuck.'],
+      ['bolt','Switchboard','Play at the colony clock or on Night Line, even while your crew is away. Turn the wires to light every socket, then press Connect. The power supply turns too. Four-way junctions are fixed. Earn 1 scrap on the first board after each refill. Use Trace one to align a wire if you get stuck.'],
       ['book','Postcards & requests','Find postcards in the Journal. Each story has two endings and eight possible postmarks. Stories return after a circuit of eight. Motel requests on the Board reward successful shifts automatically, even while you’re away.'],
       ['clock','Shorter shifts','The right building, a working van and a yard winch save time. After eight building upgrades, repeat leads and the spillway can pay two extra scrap for a tougher check. Your return time is set at sign-up.'],
       ['users','Crews & risk','Each role uses one skill. Gear and support improve your odds. Even a successful trip can have a dangerous return. Check the Journal for the roll.'],
@@ -687,7 +687,7 @@
     const {kind,id}=ui.drawer;
     let d;
     switch(kind) {
-      case 'patch': d=patch.detail(state,actor(),{trigger,icon});break;
+      case 'patch': d=patch.detail(state,actor(),{trigger,icon,channel:id});break;
       case 'line': d=nightLine().panel(Number(id));break;
       case 'album': d=nightLine().album(Number(id));break;
       case 'postcard': d=nightLine().postcard(id);break;
@@ -837,7 +837,7 @@
       case 'takeover':
         await mutate({type:'createSurvivor',playerId:currentId,residentId:id},()=>navigate('map'));
         break;
-      case 'patch':show('patch');break;
+      case 'patch':show('patch',ui.drawer?.kind==='line'?ui.drawer.id:undefined);break;
       case 'patch-turn':case 'patch-reset':case 'patch-hint':patch.edit(state,actor(),button);return;
       case 'patch-submit':{
         if(!actor()||String(actor().patch?.solved||0)!==id)return;

@@ -400,10 +400,14 @@ test('the office puzzle uses local turns, keyboard focus and only commits an act
   const initial=find(tile).getAttribute('aria-label');
   await click(tile);
   assert.equal(window.document.activeElement,find(tile));
-  assert.notEqual(find(tile).getAttribute('aria-label'),initial);
+  const once=find(tile).getAttribute('aria-label');
+  assert.notEqual(once,initial);
+  for(let i=0;i<4;i++)await click(tile);
+  assert.equal(find(tile).getAttribute('aria-label'),once);
   assert.equal(state().survivors[0].patch,undefined);
   await click('[data-action=patch-reset]');
   assert.equal(find(tile).getAttribute('aria-label'),initial);
+  for(let i=0;i<8;i++)await click(tile);
   for(let i=0;i<9&&find('[data-action=patch-submit]').disabled;i++)await click('[data-action=patch-hint]');
   assert.equal(find('.patch-counter').textContent,'All lines lit');
   await click('[data-action=patch-submit]');

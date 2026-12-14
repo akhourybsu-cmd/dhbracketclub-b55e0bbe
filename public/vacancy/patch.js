@@ -3,7 +3,12 @@
 (() => {
   'use strict';
   const W=globalThis.VacancyWorld;
-  const rotate=(mask,n)=>((mask<<n)|(mask>>(4-n)))&15;
+  // Animation keeps counting clockwise past a full turn. Only the remainder
+  // describes the four contacts, just like the saved and submitted digits.
+  function rotate(mask,turns){
+    const n=turns%4;
+    return ((mask<<n)|(mask>>(4-n)))&15;
+  }
   function adjacent(i,size){
     const x=i%size;
     return [i>=size?i-size:-1,x<size-1?i+1:-1,i<size*(size-1)?i+size:-1,x>0?i-1:-1];
@@ -53,6 +58,24 @@
     });
     return {tiles,lit,complete:lit.size===tiles.length};
   }
+  // Follow the intended circuit out from power. An arbitrary dark tile may
+  // be far from the break, and a lit tile can still point the wrong way.
+  function hint(b,turns){
+    const {tiles,complete}=trace(b,turns);
+    if(complete)return null;
+    const path=new Set([b.source]);
+    for(const i of path){
+      if(tiles[i]!==b.solution[i]){
+        for(let steps=1;steps<=3;steps++){
+          if(rotate(tiles[i],steps)===b.solution[i])return {i,steps};
+        }
+      }
+      adjacent(i,b.size).forEach((j,d)=>{
+        if(j>=0&&(b.solution[i]&(1<<d)))path.add(j);
+      });
+    }
+    return null;
+  }
   const payable=(s,p)=>p.patch?.paid!==W.period(s)&&p.salvage<99;
   function submit(s,p,target){
     if(!p||p.condition!=='Ready'||s.colony.displaced)throw Error('The switchboard needs a survivor and a working motel.');
@@ -64,5 +87,5 @@
     if(paid)p.salvage++;
     p.patch={solved:b.serial+1,paid:paid?W.period(s):p.patch?.paid??null};
   }
-  globalThis.VacancyPatch={board,trace,submit,payable};
+  globalThis.VacancyPatch={board,trace,hint,submit,payable};
 })();

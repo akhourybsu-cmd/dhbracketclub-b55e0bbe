@@ -91,6 +91,17 @@
   box-shadow:0 5px #101d18, inset 0 0 0 3px #4e3c2b;
 }
 .patch-tile { display:grid; position:relative; aspect-ratio:1; padding:0; place-items:center; background:#233530; color:#a87d5d; border-radius:9%; box-shadow:inset 0 0 0 1px #14201f }
+/* A four-way junction looks the same at any angle. Bolt it in place
+   without dimming its pilot light like a disabled menu button. */
+.patch-tile:disabled {
+  opacity:1; cursor:default;
+  background-color:#192c29;
+  --rivet:radial-gradient(circle,#b4a382 0 2px,#081816 2px 3px,transparent 3px);
+  background-image:var(--rivet),var(--rivet),var(--rivet),var(--rivet);
+  background-size:22% 22%;
+  background-position:top left,top right,bottom left,bottom right;
+  background-repeat:no-repeat;
+}
 .patch-tile:focus-visible,.patch-tile.traced { outline:3px solid #88e2d4; outline-offset:-4px }
 .patch-tile.traced { background:#326159 }
 .patch-tile span { position:absolute; inset:0; pointer-events:none }
@@ -104,16 +115,37 @@
 .patch-tile.lit b { background:#fff2ae; border-color:#ae6b22; box-shadow:0 0 14px #ffb427a1 }
 .patch-tile.power b { width:54%; background:#f7c877; border-radius:18%; color:#2d342d }
 .patch-tile .icon { width:80%; height:auto; fill:#513c2b }
-.patch-tile:active { background:#4c6045 }
+.patch-tile:enabled:active { background:#4c6045 }
 @media (prefers-reduced-motion:no-preference) {
   .patch-tile span { transition:transform .11s ease-out }
   .patch-tile,.patch-tile b { transition:color .1s,box-shadow .16s }
 }
-@media (max-height:520px) and (min-width:580px) {
-  .drawer[data-panel=patch] { width:min(100%,690px) }
-  [data-panel=patch] .drawer-body { display:grid; grid-template-columns:minmax(230px,1fr) 1fr; gap:9px; align-content:center }
-  .patch-grid { grid-column:1; grid-row:1/5; justify-self:center; width:min(100%,max(235px,100dvh - 155px)) }
-  [data-panel=patch] .drawer-body>*:not(.patch-grid) { grid-column:2 }
+[data-panel=patch] .line-hint .icon { margin:0; color:var(--gold) }
+[data-panel=patch] .drawer-body { justify-content:safe center }
+[data-panel=patch] .drawer-foot .btn,.patch-tools .btn { min-height:44px }
+@media (max-height:750px) {
+  [data-panel=patch] .drawer-body { gap:8px; padding-block:10px }
+  [data-panel=patch] .drawer-head { padding-block:9px }
+  [data-panel=patch] .drawer-foot { padding-block:8px max(8px,env(safe-area-inset-bottom)) }
+  .patch-grid { width:min(100%,clamp(240px,45dvh,338px)) }
+  .patch-heading { line-height:1.15 }
+}
+@media (max-height:520px) and (min-width:550px) {
+  /* Keep all five rows in reach, including in short phone landscape. */
+  .drawer[data-panel=patch] {
+    display:grid; width:min(100%,820px); overflow-y:auto;
+    grid-template-columns:clamp(240px,min(48%,100dvh - 24px),390px) minmax(0,1fr);
+    align-content:safe center; align-items:center; gap:6px 15px;
+    padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));
+  }
+  [data-panel=patch] .drawer-body { display:contents }
+  [data-panel=patch] .drawer-body>*:not(.patch-grid),[data-panel=patch] :is(.drawer-head,.drawer-foot) { grid-column:2 }
+  [data-panel=patch] .patch-grid { grid-column:1; grid-row:1/7; width:100% }
+  [data-panel=patch] :is(.drawer-head,.drawer-foot) { padding:4px 0; box-shadow:none; background:none }
+  [data-panel=patch] .drawer-head { align-items:center }
+  [data-panel=patch] .drawer-head .eyebrow { display:none }
+  [data-panel=patch] .drawer-head h2 { font-size:1.38rem }
+  [data-panel=patch] .btn { padding-inline:5px; font-size:.87rem; gap:4px }
 }
 .line-options:has(> .line-job + .line-job) { grid-template-columns:repeat(2,minmax(0,1fr)) }
 .line-options:has(> .line-job + .line-job) .line-job { display:flex; align-items:stretch; flex-direction:column; padding:10px; gap:6px }
