@@ -88,6 +88,7 @@ import { useDraftLastVisit } from '@/hooks/useDraftLastVisit';
 import { PersonalDraftDesk } from '@/components/draft/PersonalDraftDesk';
 import { PreDraftCeremony } from '@/components/draft/PreDraftCeremony';
 import { DraftBroadcastFeed } from '@/components/draft/DraftBroadcastFeed';
+import '@/components/draft/draftRoom.css';
 
 type RoomView = 'board' | 'log' | 'desk' | 'host' | 'results' | 'teams' | 'briefing';
 
@@ -536,6 +537,12 @@ function DraftDetailSession() {
   const currentPicker = derivedTurn.current_pick_user_id
     ? participants.find(p => p.user_id === derivedTurn.current_pick_user_id) || null
     : null;
+  // Read-only forecast. Derive the next seat from the same consumed slots as
+  // the current turn, including passes and the snake's back-to-back picks.
+  const nextPickerId = draft && currentPicker
+    ? getDerivedDraftTurn(draft, participants, consumedSlots + 1).current_pick_user_id
+    : null;
+  const nextPicker = nextPickerId ? participants.find(p => p.user_id === nextPickerId) : null;
   const isMyTurn = derivedTurn.current_pick_user_id === user?.id;
   const currentRound = derivedTurn.current_round ?? 1;
   const currentPickNumber = derivedTurn.current_pick_number ?? (consumedSlots + 1);
@@ -1552,7 +1559,7 @@ function DraftDetailSession() {
 
       {/* ═══ Setup Phase ═══ */}
       {isSetup && (
-        <motion.div className="da-room-stage" hidden={roomView !== 'board'} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
+        <motion.div className="da-room-stage" hidden={roomView !== 'board'} initial={reducedMotion ? false : { opacity: 0.6, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : .19 }}>
           {(draft as any).ceremony_status === 'revealing' && (draft as any).ceremony_enabled ? (
             <PreDraftCeremony topic={draft.topic} participants={participants} revealIndex={Number((draft as any).ceremony_reveal_index || 0)} canManage={canManage} busy={ceremonyBusy} onRevealNext={() => void handleCeremonyReveal()} onBegin={() => void handleCeremonyBegin()} />
           ) : isLiveDraft ? (
@@ -1565,28 +1572,24 @@ function DraftDetailSession() {
               {setupJoinControls}
             </LiveGreenRoom>
           ) : <>
-          <div className="glass-card p-5 mb-5">
-            <p className="text-[11px] font-bold text-muted-foreground/60 uppercase tracking-wider mb-3">Participants</p>
-            <div className="space-y-2">
-              {participants.map((p, idx) => (
-                <div key={p.id} className="flex items-center gap-3 py-2">
-                  <span className="text-[11px] font-extrabold text-muted-foreground/60 w-5 text-right font-mono">{idx + 1}</span>
-                  <span className="text-[13px] font-semibold">{p.profiles?.display_name || 'Unknown'}</span>
-                  {p.user_id === draft.created_by && (
-                    <span
-                      className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md"
-                      style={{
-                        background: 'hsl(45 95% 55% / 0.14)',
-                        border: '1px solid hsl(45 95% 55% / 0.34)',
-                        color: 'hsl(45 95% 68%)',
-                      }}
-                    >Host</span>
-                  )}
-                </div>
+          <section className="da-room-checkin" aria-label="Participants">
+            <header>
+              <Users size={18} aria-hidden="true" />
+              <h2>Participants</h2>
+              <span>{draft.num_rounds} {draft.num_rounds === 1 ? 'round' : 'rounds'}</span>
+            </header>
+            <ul>
+              {participants.map((p) => (
+                <li key={p.id} data-self={p.user_id === user?.id}>
+                  <span className="da-starter-crest dl-display" aria-hidden="true">{draftInitials(p.profiles?.display_name)}</span>
+                  <strong>{p.profiles?.display_name || 'Unknown'}</strong>
+                  {p.user_id === user?.id && <small>You</small>}
+                  {p.user_id === draft.created_by && <small><Crown size={12} aria-hidden="true" />Host</small>}
+                </li>
               ))}
-            </div>
-            <p className="text-[10px] text-muted-foreground/60 mt-3">Share this draft link to invite others. Order will be randomized when the draft starts.</p>
-          </div>
+            </ul>
+            <p>{participants.length < 2 ? 'Invite another player to start.' : 'Share the draft link to invite more players.'} Pick order is shuffled at kickoff.</p>
+          </section>
 
           {setupJoinControls}
 
@@ -1595,23 +1598,9 @@ function DraftDetailSession() {
               type="button"
               onClick={handleStartDraft}
               disabled={starting || participants.length < 2}
-              className={cn(
-                "w-full h-12 rounded-xl font-black uppercase tracking-[0.14em] btn-press inline-flex items-center justify-center gap-2 text-[13px] transition-all disabled:cursor-not-allowed",
-                participants.length >= 2 && !starting && "draft-start-pulse",
-              )}
-              style={{
-                color: starting || participants.length < 2 ? 'hsl(45 60% 78%)' : 'hsl(160 40% 6%)',
-                background: starting || participants.length < 2
-                  ? 'linear-gradient(135deg, hsl(45 35% 22%), hsl(40 30% 16%))'
-                  : 'linear-gradient(135deg, hsl(45 100% 65%), hsl(40 95% 50%))',
-                border: '1px solid hsl(45 95% 55% / 0.55)',
-                boxShadow: starting || participants.length < 2
-                  ? 'inset 0 1px 0 hsl(45 60% 60% / 0.18)'
-                  : '0 6px 20px hsl(45 95% 40% / 0.5), inset 0 1px 0 hsl(45 100% 90% / 0.65)',
-                opacity: starting || participants.length < 2 ? 0.85 : 1,
-              }}
+              className="da-start-draft da-cta"
             >
-              <Play className="w-4 h-4" />
+              {starting ? <Loader2 size={16} className="motion-safe:animate-spin" aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
               {starting ? 'Starting…' : 'Start Draft'}
             </button>
           )}
@@ -1621,7 +1610,7 @@ function DraftDetailSession() {
 
       {/* ═══ Live Draft ═══ */}
       {isInProgress && !isDraftComplete && (
-        <motion.div className="da-room-stage" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
+        <motion.div className="da-room-stage" initial={reducedMotion ? false : { opacity: 0.6, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : .19 }}>
           {isLiveDraft && isParticipant && !isPlayoffDraft && (
             <PersonalLiveKiosk
               key={`${user?.id}:${draftId}`} draftId={draftId}
@@ -1664,19 +1653,7 @@ function DraftDetailSession() {
                   settings={liveHost.settings}
                   busy={liveHost.busy}
                   pickerName={currentPicker?.profiles?.display_name || 'Waiting…'}
-                  onDeckName={
-                    participants.length > 0
-                      ? [...participants].sort((a, b) => a.pick_order - b.pick_order)[
-                          (() => {
-                            const participantCount = participants.length;
-                            const slot = consumedSlots + 1;
-                            const round = Math.floor(slot / participantCount);
-                            const position = slot % participantCount;
-                            return round % 2 === 0 ? position : participantCount - 1 - position;
-                          })()
-                        ]?.profiles?.display_name || undefined
-                      : undefined
-                  }
+                  onDeckName={nextPicker?.profiles?.display_name || undefined}
                   kioskCode={(draft as any)?.kiosk_code ?? null}
                   slotsLeft={Math.max(0, participants.length * draft.num_rounds - consumedSlots)}
                   onStartClock={liveHost.startClock}
@@ -1731,19 +1708,7 @@ function DraftDetailSession() {
                         settings={liveHost.settings}
                         busy={liveHost.busy}
                         pickerName={currentPicker?.profiles?.display_name || 'Waiting…'}
-                        onDeckName={
-                          participants.length > 0
-                            ? [...participants].sort((a, b) => a.pick_order - b.pick_order)[
-                                (() => {
-                                  const n = participants.length;
-                                  const slot = consumedSlots + 1;
-                                  const round = Math.floor(slot / n);
-                                  const pos = slot % n;
-                                  return round % 2 === 0 ? pos : n - 1 - pos;
-                                })()
-                              ]?.profiles?.display_name || undefined
-                            : undefined
-                        }
+                        onDeckName={nextPicker?.profiles?.display_name || undefined}
                         kioskCode={(draft as any)?.kiosk_code ?? null}
                         slotsLeft={Math.max(0, participants.length * draft.num_rounds - consumedSlots)}
                         onStartClock={liveHost.startClock}
@@ -1774,6 +1739,7 @@ function DraftDetailSession() {
                     totalPicks={participants.length * draft.num_rounds}
                     pickerName={currentPicker?.profiles?.display_name || 'Unknown'}
                     pickerInitials={draftInitials(currentPicker?.profiles?.display_name)}
+                    onDeck={nextPicker ? (nextPicker.user_id === user?.id ? 'You' : nextPicker.profiles?.display_name || 'Unknown') : null}
                     isMyTurn={isMyTurn}
                     picksUntilYou={picksUntilYou}
                     clockStartedAt={picks.length > 0 ? ((picks[picks.length - 1] as any)?.picked_at ?? null) : (draft?.updated_at ?? null)}
@@ -2145,7 +2111,7 @@ function DraftDetailSession() {
           ) : hasResults ? (
             <div className="mb-5">
               {/* Trophy Podium */}
-              <div className="glass-card p-4 pt-5 mb-4 relative overflow-hidden">
+              <div className="da-room-rankings glass-card p-4 pt-5 mb-4 relative overflow-hidden">
                 {/* Warm gold wash behind the winner's plinth */}
                 <div
                   aria-hidden
@@ -2175,10 +2141,10 @@ function DraftDetailSession() {
                       return (
                         <motion.div
                           key={r.user_id}
-                          initial={{ opacity: 0, y: 20 }}
+                          initial={reducedMotion ? false : { opacity: 0.45, y: 9 }}
                           animate={{ opacity: 1, y: 0 }}
-                          transition={{ delay: rIdx * 0.15 }}
-                          className="flex flex-col items-center flex-1 max-w-[112px]"
+                          transition={{ duration: reducedMotion ? 0 : 0.22, delay: reducedMotion ? 0 : isWinner ? 0.09 : 0 }}
+                          className="flex flex-col items-center flex-1 min-w-0 max-w-[112px]"
                         >
                           {/* Crown reserves its height on every column so the plinths stay bottom-aligned */}
                           {isWinner ? (

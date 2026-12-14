@@ -19,6 +19,7 @@ import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { getPlayoffField, playoffFormat } from '@/lib/draft/playoffField';
 import { getDerivedDraftTurn } from '@/lib/draftTurn';
+import { DraftBadge } from '@/components/drafts/DraftBadge';
 import draftEmblem from '@/assets/draft-emblem.webp';
 import { format, formatDistanceToNow } from 'date-fns';
 import { useDraftListUpdates } from '@/hooks/useRealtimeSubscription';
@@ -35,6 +36,8 @@ import {
   startPlayoffMatch,
   getSeasonDraftTarget,
   formatSeasonTitle,
+  type DraftSeason,
+  type SeasonEntry,
   type SeasonStanding,
   type PlayoffMatch,
 } from '@/hooks/useDraftSeasons';
@@ -74,14 +77,13 @@ async function fetchAllDraftListRows<T>(
 /* ══════════════════════════════════════════════════════════
    SEASON HEADER CARD
    ══════════════════════════════════════════════════════════ */
-function SeasonHeaderCard({ season, entries }: { season: any; entries: any[] }) {
-  const statusLabels: Record<string, { label: string; cls: string; dotCls: string }> = {
-    upcoming: { label: 'Upcoming', cls: 'bg-muted text-muted-foreground', dotCls: 'bg-muted-foreground' },
-    regular_season: { label: 'Regular Season', cls: 'bg-success/15 text-success border border-success/20', dotCls: 'bg-success' },
-    playoffs: { label: 'Playoffs', cls: 'bg-gold/15 text-gold border border-gold/20', dotCls: 'bg-gold' },
-    complete: { label: 'Complete', cls: 'bg-primary/10 text-primary', dotCls: 'bg-primary' },
+function SeasonHeaderCard({ season, entries, fieldSize }: { season: DraftSeason; entries: SeasonEntry[]; fieldSize: number }) {
+  const statusLabels: Record<string, string> = {
+    upcoming: 'Upcoming',
+    regular_season: 'Regular Season',
+    playoffs: 'Playoffs',
+    complete: 'Complete',
   };
-  const st = statusLabels[season.status] || statusLabels.upcoming;
   const isActive = season.status === 'regular_season' || season.status === 'playoffs';
   const totalDrafts = getSeasonDraftTarget(season);
   const completedDrafts = entries.filter(e => !e.is_playoff && e.drafts?.status === 'complete').length;
@@ -89,82 +91,26 @@ function SeasonHeaderCard({ season, entries }: { season: any; entries: any[] }) 
   const progressText = getSeasonProgressText(completedDrafts, totalDrafts, season.status);
 
   return (
-    <motion.div initial={{ opacity: 0, y: 10, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}>
-      <div className="relative rounded-2xl overflow-hidden">
-        <div className="absolute inset-0" style={{ background: 'var(--gradient-hero-gold)' }} />
-        <div className="absolute inset-0" style={{ background: 'var(--gradient-hero-gold-accent)' }} />
-        <div className="glass-card p-0 relative overflow-hidden rounded-2xl" style={{
-          backgroundImage: 'var(--gradient-arena-edge-gold)',
-          boxShadow: 'var(--shadow-gold)',
-          border: '1px solid hsl(var(--gold) / 0.18)',
-        }}>
-          {/* Top edge rule + faint trophy watermark for a premium hero feel */}
-          <div aria-hidden className="absolute inset-x-0 top-0 h-px" style={{ background: 'linear-gradient(90deg, transparent, hsl(var(--gold) / 0.7), transparent)' }} />
-          <Trophy aria-hidden className="absolute -right-3 -top-3 w-24 h-24 pointer-events-none" style={{ color: 'hsl(var(--gold))', opacity: 0.06 }} strokeWidth={1.5} />
-          <div className="relative z-10 p-5 pb-4">
-            <div className="flex items-start justify-between mb-4 gap-3">
-              <div className="flex items-start gap-3 min-w-0">
-                <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5"
-                  style={{ background: 'linear-gradient(135deg, hsl(var(--gold) / 0.28), hsl(var(--gold) / 0.06))', border: '1px solid hsl(var(--gold) / 0.35)', boxShadow: '0 0 14px hsl(var(--gold) / 0.25)' }}>
-                  <Trophy className="w-5 h-5" style={{ color: 'hsl(var(--gold))' }} />
-                </div>
-                <div className="min-w-0">
-                  <h2 className="dl-display font-extrabold text-xl tracking-tight leading-tight">{formatSeasonTitle(season)}</h2>
-                  {season.subtitle && (
-                    <p className="text-[12px] font-semibold text-muted-foreground/85 mt-0.5 leading-snug">{season.subtitle}</p>
-                  )}
-                  <p className="text-[11px] text-muted-foreground/70 mt-0.5">
-                    {format(new Date(season.starts_at), 'MMM d')} — {format(new Date(season.ends_at), 'MMM d, yyyy')}
-                  </p>
-                </div>
-              </div>
-              <span className={cn('status-pill flex items-center gap-1.5 text-[10px] px-2.5 py-1 flex-shrink-0', st.cls)}>
-                {isActive && (
-                  <span className={cn('w-1.5 h-1.5 rounded-full animate-pulse', st.dotCls)} />
-                )}
-                {st.label}
-              </span>
-            </div>
-            <div className="grid grid-cols-3 gap-2 mt-4">
-              {[
-                { icon: <Bookmark className="w-3.5 h-3.5" />, v: String(totalDrafts), l: 'Drafts' },
-                { icon: <Target className="w-3.5 h-3.5" />, v: `Best ${season.best_of}`, l: 'Scoring' },
-                { icon: <Trophy className="w-3.5 h-3.5" />, v: 'All 5', l: 'Playoffs' },
-              ].map((stat) => (
-                <div key={stat.l} className="rounded-xl px-2 py-2.5 text-center"
-                  style={{ background: 'linear-gradient(180deg, hsl(var(--gold) / 0.10), hsl(var(--gold) / 0.02))', border: '1px solid hsl(var(--gold) / 0.16)' }}>
-                  <span className="inline-flex mb-1" style={{ color: 'hsl(var(--gold) / 0.8)' }}>{stat.icon}</span>
-                  <p className="text-[15px] font-extrabold tabular-nums leading-none">{stat.v}</p>
-                  <p className="text-[9.5px] text-muted-foreground/70 font-bold uppercase tracking-wider mt-1">{stat.l}</p>
-                </div>
-              ))}
-            </div>
-            {season.status !== 'complete' && (
-              <div className="mt-4">
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[10px] font-bold text-muted-foreground/75">{progressText}</span>
-                  <span className="text-[10px] font-extrabold tabular-nums" style={{ color: 'hsl(var(--gold))' }}>
-                    {season.status === 'playoffs' ? 'Playoffs' : `${progressPct}% · ${completedDrafts}/${totalDrafts}`}
-                  </span>
-                </div>
-                <div className="relative h-2.5 w-full overflow-hidden rounded-full" style={{ background: 'hsl(var(--gold) / 0.12)' }}>
-                  <div
-                    className="h-full rounded-full relative overflow-hidden transition-all duration-500"
-                    style={{
-                      width: `${season.status === 'playoffs' ? 100 : progressPct}%`,
-                      background: 'linear-gradient(90deg, hsl(var(--gold) / 0.65), hsl(var(--gold)))',
-                      boxShadow: '0 0 10px hsl(var(--gold) / 0.45)',
-                    }}
-                  >
-                    <div aria-hidden className="absolute inset-0" style={{ background: 'linear-gradient(180deg, hsl(0 0% 100% / 0.25), transparent 60%)' }} />
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
+    <section className="da-season-pass" aria-label="Season overview">
+      <div className="da-season-banner">
+        <DraftBadge badge="cup" />
+        <div>
+          <span className="da-season-state">{isActive && <i aria-hidden="true" />}{statusLabels[season.status] || statusLabels.upcoming}</span>
+          <h2>{formatSeasonTitle(season)}</h2>
+          {season.subtitle && <p>{season.subtitle}</p>}
+          <small>{format(new Date(season.starts_at), 'MMM d')} — {format(new Date(season.ends_at), 'MMM d, yyyy')}</small>
         </div>
       </div>
-    </motion.div>
+      <dl className="da-season-score">
+        <div><dt><Bookmark />Drafts</dt><dd>{totalDrafts}</dd></div>
+        <div><dt><Target />Scoring</dt><dd>Best {season.best_of}</dd></div>
+        <div><dt><Trophy />Playoffs</dt><dd>{season.status === 'regular_season' || season.status === 'upcoming' || fieldSize < 2 ? 'Up to 5' : fieldSize}</dd></div>
+      </dl>
+      {season.status !== 'complete' && <div className="da-season-meter">
+        <p><span>{progressText}</span><strong>{season.status === 'playoffs' ? 'Playoffs' : `${progressPct}% · ${completedDrafts}/${totalDrafts}`}</strong></p>
+        <progress aria-label="Regular season drafts finished" value={season.status === 'playoffs' ? totalDrafts : completedDrafts} max={totalDrafts || 1} />
+      </div>}
+    </section>
   );
 }
 
@@ -1224,6 +1170,7 @@ export default function DraftsListPage() {
   // Applies to both the season accordions and the Misc tab so the two
   // lists never disagree about what's visible.
   const [draftQuery, setDraftQuery] = useState('');
+  const roomSearch = useRef<HTMLInputElement>(null);
   const [draftFilter, setDraftFilter] = useState<'all' | 'mine' | 'live' | 'complete'>('all');
   const [roomGroup, setRoomGroup] = useState('all');
   const requestedView = searchParams.get('view');
@@ -1257,13 +1204,6 @@ export default function DraftsListPage() {
   const canSeeCommissioner = canManageSeason || canCreateFirstSeason;
   const canStartSeason = canCreateFirstSeason || (isCurrentSeason && season?.status === 'complete' && (canManageSeason || isClubAdmin));
 
-  // ── renderDraftRow ────────────────────────────────────────────────
-  // Shared row renderer used by BOTH the Drafts tab (inside season
-  // accordions) and the Misc tab (flat list). Lifted to component
-  // scope so the visual treatment stays in lockstep across both.
-  // Closes over component-level state (participantCounts,
-  // statusConfig, draftWinners, playoffMatchByDraft, user) — no need
-  // to pass deps explicitly.
   const renderDraftRow = (d: any) => {
     const count = participantCounts.get(d.id) || 0;
     const sc = statusConfig[d.status] || statusConfig.setup;
@@ -1301,11 +1241,6 @@ export default function DraftsListPage() {
         newSinceVisit = Math.max(0, made - previous);
       } catch { newSinceVisit = 0; }
     }
-    // Left-edge accent — drives the visual identity at a glance:
-    //   playoff   → bright gold (championship vibe)
-    //   my turn   → gold (you should act)
-    //   live(other) → success-green
-    //   default   → none
     const edgeAccent =
       isPlayoff ? 'hsl(var(--da-gold))'
       : isMyTurn ? 'hsl(var(--gold))'
@@ -1321,11 +1256,11 @@ export default function DraftsListPage() {
           data-your-turn={isMyTurn}
         >
           <div className="da-room-card-top">
-            <span className="da-room-card-mark" aria-hidden="true">{isPlayoff ? <Trophy /> : isLive ? <Swords /> : d.status === 'complete' ? <Award /> : <Bookmark />}</span>
+            <span className="da-room-card-mark" aria-hidden="true"><DraftBadge badge={isMyTurn ? 'turn' : isPlayoff || d.status === 'complete' ? 'cup' : isLive ? 'live' : 'classic'} /></span>
             {isPlayoff && <PlayoffBadge round={playoffMatch!.round} matchNumber={playoffMatch!.match_number} size="xs" />}
             <span className={cn('da-room-status', isPlayoff ? 'da-status-complete' : sc.cls)}>{isMyTurn ? 'YOUR TURN' : sc.label}</span>
           </div>
-          <h3>{d.topic}</h3>
+          <h3>{d.topic || d.title || 'Untitled draft'}</h3>
           <div className="da-room-card-meta">
             <span>{isPlayoff ? getPlayoffGameLabel(playoffMatch!.round, playoffMatch!.match_number) : progressLabel}</span>
             <span><Users size={12} aria-hidden="true" />{count}<span className="sr-only"> participants</span></span>
@@ -1343,7 +1278,7 @@ export default function DraftsListPage() {
             <div className="da-room-card-players" aria-label={`${count} participants`}>
               {roomParticipants.slice(0, 4).map((participant) => {
                 const name = participant.profiles?.display_name || 'Player';
-                return <span key={participant.user_id} title={name} aria-hidden="true">{draftInitials(name)}</span>;
+                return <span key={participant.user_id} title={name} data-self={participant.user_id === user?.id || undefined} aria-hidden="true">{draftInitials(name)}</span>;
               })}
               {count > 4 && <small>+{count - 4}</small>}
             </div>
@@ -1360,17 +1295,23 @@ export default function DraftsListPage() {
   return (
     <div className="da-lobby da-ledger-page" data-testid="draft-arena-lobby">
       {activeTab === 'drafts' && <header className="da-lobby-hero">
+        <div className="da-score-lights" aria-hidden="true" />
         <div className="da-lobby-deck" aria-hidden="true">
           <span><img src={draftEmblem} alt="" width="72" height="72" /></span>
         </div>
         <div className="da-lobby-hero-copy">
-          <p className="da-lobby-eyebrow">{nextTurn ? 'Draft Arena · Your turn' : season ? formatSeasonTitle(season) : 'Classic drafts'}</p>
-          <h1>{nextTurn ? nextTurn.topic : 'Draft Arena'}</h1>
+          <p className="da-lobby-eyebrow">{nextTurn ? 'Your turn' : season ? formatSeasonTitle(season) : 'Classic drafts'}
+            {nextTurn?.current_round > 0 && nextTurn.current_pick_number > 0 && <span>Round {nextTurn.current_round} · Pick {nextTurn.current_pick_number}</span>}
+          </p>
+          <h1>{nextTurn ? nextTurn.topic || nextTurn.title || 'Untitled draft' : 'Draft Arena'}</h1>
         </div>
-        <Link to={nextTurn ? `/drafts/${nextTurn.id}` : '/drafts/create'} className="da-lobby-enter da-cta btn-press">
-          {nextTurn ? <><Play size={17} aria-hidden="true" /> Make your pick</> : <><Plus size={17} aria-hidden="true" /> Create draft</>}
-          <ArrowRight size={17} aria-hidden="true" />
-        </Link>
+        <div className="da-lobby-actions">
+          <Link to={nextTurn ? `/drafts/${nextTurn.id}` : '/drafts/create'} className="da-lobby-enter da-cta btn-press">
+            {nextTurn ? <><Play size={16} fill="currentColor" aria-hidden="true" /> Make your pick</> : <><Plus size={17} aria-hidden="true" /> Create draft</>}
+            <ArrowRight size={17} aria-hidden="true" />
+          </Link>
+          {nextTurn && <Link to="/drafts/create" className="da-side-create" aria-label="Create draft" title="Create draft"><Plus size={18} aria-hidden="true" /><span>Create draft</span></Link>}
+        </div>
       </header>}
       <Tabs
         value={activeTab}
@@ -1399,18 +1340,21 @@ export default function DraftsListPage() {
               <div className="da-lobby-search relative flex-1 min-w-0">
                 <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/60" />
                 <input
+                  ref={roomSearch}
                   value={draftQuery}
                   onChange={e => setDraftQuery(e.target.value)}
                   placeholder="Search drafts"
                   aria-label="Search drafts"
-                         className="w-full h-9 pl-9 pr-3 rounded-lg bg-card border border-border text-[12.5px] font-semibold placeholder:text-muted-foreground/50 focus:outline-none focus:border-primary/60"
+                  className="w-full h-9 pl-9 pr-11 rounded-lg bg-card border border-border text-[12.5px] font-semibold placeholder:text-muted-foreground/50 focus:outline-none focus:border-primary/60"
                 />
+                {draftQuery && <button className="da-clear-search" type="button" aria-label="Clear search"
+                  onClick={() => { setDraftQuery(''); roomSearch.current?.focus(); }}><X size={16} /></button>}
               </div>
-              <div className="da-lobby-status-filters" aria-label="Filter draft rooms">
+              <div className="da-lobby-status-filters" role="group" aria-label="Filter draft rooms">
                 {([
                   { key: 'all', label: 'All' },
                   { key: 'mine', label: 'Your turn' },
-                  { key: 'live', label: 'Live' },
+                  { key: 'live', label: 'Active' },
                   { key: 'complete', label: 'Complete' },
                 ] as const).map(f => {
                   const active = draftFilter === f.key;
@@ -1464,39 +1408,35 @@ export default function DraftsListPage() {
             // ── Group drafts by season ──
             // Season drafts and one-off drafts now live together so the
             // room list is the single place to browse draft boards.
-            type Group = { id: string; name: string; status: string | null; startsAt: string | null; drafts: any[] };
-            const groupsMap = new Map<string, Group>();
-            for (const s of allSeasons) {
-              groupsMap.set(s.id, { id: s.id, name: s.name, status: s.status, startsAt: s.startsAt, drafts: [] });
-            }
-            const miscDrafts: any[] = [];
-            // Iterate the status-sorted list so each season group ends up
-            // with active → setup → complete order naturally (push order
-            // is preserved).
+            // Keep the selected season even when a status filter or search
+            // returns no matches. All rooms always clears just this filter.
+            const knownSeasons = new Set(allSeasons.map(s => s.id));
+            const groupFor = (draftId: string) => {
+              const seasonId = seasonByDraft.get(draftId)?.seasonId;
+              return seasonId && knownSeasons.has(seasonId) ? seasonId : '__misc__';
+            };
+            const counts = new Map<string, number>();
+            for (const d of sortedDrafts) counts.set(groupFor(d.id), 0);
             for (const d of visibleDrafts) {
-              const meta = seasonByDraft.get(d.id);
-              if (meta && groupsMap.has(meta.seasonId)) groupsMap.get(meta.seasonId)!.drafts.push(d);
-              else miscDrafts.push(d);
+              const key = groupFor(d.id);
+              counts.set(key, (counts.get(key) ?? 0) + 1);
             }
-            // Only show seasons that have drafts. Sort newest → oldest.
-            const seasonGroups = Array.from(groupsMap.values())
-              .filter(g => g.drafts.length > 0)
-              .sort((a, b) => (b.startsAt || '').localeCompare(a.startsAt || ''));
-            const orderedGroups: Group[] = [
-              ...seasonGroups,
-              ...(miscDrafts.length > 0 ? [{ id: '__misc__', name: 'One-off Drafts', status: null, startsAt: null, drafts: miscDrafts }] : []),
-            ];
-
+            const orderedGroups = allSeasons
+              .filter(s => counts.has(s.id))
+              .sort((a, b) => (b.startsAt || '').localeCompare(a.startsAt || ''))
+              .map(({ id, name }) => ({ id, name }));
+            if (counts.has('__misc__')) orderedGroups.push({ id: '__misc__', name: 'One-off Drafts' });
             const selected = roomGroup === 'all' ? undefined : orderedGroups.find(group => group.id === roomGroup);
-            const shown = selected ? selected.drafts : visibleDrafts;
+            const shown = selected ? visibleDrafts.filter(d => groupFor(d.id) === selected.id) : visibleDrafts;
             return (
               <>
-                <nav className="da-room-groups" aria-label="Room seasons">
+                {orderedGroups.length > 1 && <nav className="da-room-groups" aria-label="Room seasons">
                   <button type="button" aria-pressed={!selected} onClick={() => setRoomGroup('all')}><span className="da-room-group-label">All rooms</span><span>{visibleDrafts.length}</span></button>
-                  {orderedGroups.map(group => <button type="button" key={group.id} title={group.name} aria-pressed={selected?.id === group.id} onClick={() => setRoomGroup(group.id)}><span className="da-room-group-label">{group.name}</span><span>{group.drafts.length}</span></button>)}
-                </nav>
+                  {orderedGroups.map(group => <button type="button" key={group.id} title={group.name} aria-pressed={selected?.id === group.id} onClick={() => setRoomGroup(group.id)}><span className="da-room-group-label">{group.name}</span><span>{counts.get(group.id)}</span></button>)}
+                </nav>}
+                <span className="sr-only" role="status">{shown.length} {shown.length === 1 ? 'room' : 'rooms'}</span>
                 {shown.length ? (
-                  <div className="da-room-card-grid">{shown.map(renderDraftRow)}</div>
+                  <div className="da-room-card-grid" key={draftFilter + ':' + roomGroup}>{shown.map(renderDraftRow)}</div>
                 ) : (
                   <div className="da-lobby-empty" role="status">
                     <Search size={28} aria-hidden="true" /><h2>No rooms match.</h2><p>Try another topic or status.</p>
@@ -1528,7 +1468,7 @@ export default function DraftsListPage() {
             ) : season ? (
               <div className="da-season-content space-y-3" data-season-view={seasonView}>
                 {seasonView === 'overview' && <>
-                  <SeasonHeaderCard season={season} entries={entries} />
+                  <SeasonHeaderCard season={season} entries={entries} fieldSize={getPlayoffField(standings, matches).size} />
                   {season.status !== 'complete' ? <NextDraftCard entries={entries} totalDrafts={totalDrafts} /> : (
                     <Link to={`/drafts/seasons/${season.id}`} className="da-season-finish da-glass"><Trophy aria-hidden="true" /><span><b>Season complete</b><small>Open the final podium and season recap.</small></span><ArrowRight aria-hidden="true" /></Link>
                   )}

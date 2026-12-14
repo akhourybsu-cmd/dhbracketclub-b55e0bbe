@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { MoveLeft, MoveRight } from 'lucide-react';
+import { Clock3, MoveLeft, MoveRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useReducedMotion } from 'framer-motion';
 import { DraftPickArtwork } from './DraftPickArtwork';
@@ -170,6 +170,7 @@ export function DraftBoard({
           className={cn('dl-cell', isNew && 'dl-cell-new', arrivedPickIds?.has(pick.id) && 'dl-cell-arrived', isYou && 'dl-cell-you')}
           title={`${pick.pick_text} — ${p.profiles?.display_name || 'Unknown'}`}
         >
+          {dense && <span className="da-slot-number dl-display">#{pickNum}</span>}
           {isNew && <span className="dl-new-dot" aria-label="New since your last visit" />}
           <DraftPickArtwork artwork={enrichment} label={pick.pick_text} className="dl-cell-img" />
           <span className="dl-cell-text">{pick.pick_text}</span>
@@ -179,7 +180,7 @@ export function DraftBoard({
     if (isCurrent) {
       return (
         <div className="dl-cell dl-cell-current">
-          <span className="dl-cell-clock">On Clock</span>
+          <span className="dl-cell-clock"><Clock3 size={14} aria-hidden="true" /> On clock</span>
           <span className="dl-cell-num dl-display">{pickNum}</span>
         </div>
       );
@@ -187,7 +188,7 @@ export function DraftBoard({
     return (
       <div className={cn('dl-cell dl-cell-future', isYou && 'dl-cell-you')}>
         <span className="dl-cell-num dl-display">{pickNum}</span>
-        {!dense && <span className="dl-cell-empty">—</span>}
+        {pickNum === currentPickNumber + 1 && <span className="dl-cell-next">On deck</span>}
       </div>
     );
   };
@@ -214,6 +215,7 @@ export function DraftBoard({
               role="tab"
               data-round-tab={r}
               tabIndex={r === viewedRound ? 0 : -1}
+              aria-current={r === currentRound ? 'step' : undefined}
               aria-selected={r === viewedRound}
               onClick={() => chooseRound(r)}
               onKeyDown={(event) => {
@@ -252,7 +254,10 @@ export function DraftBoard({
                     Round {round}
                     <DirIcon className="w-3 h-3 text-primary" aria-hidden />
                   </p>
-                  <p className="dl-display text-[10px] font-bold tabular-nums text-muted-foreground">{made}/{n}</p>
+                  <div className="da-round-tally dl-display text-[10px] font-bold tabular-nums text-muted-foreground">
+                    <span aria-hidden="true"><i style={{ width: `${made * 100 / Math.max(1, n)}%` }} /></span>
+                    {made}/{n} picked
+                  </div>
                 </div>
                 <div className="space-y-1.5">
                   {order.map((p, idx) => {
@@ -271,6 +276,7 @@ export function DraftBoard({
                         <div className="flex-1 min-w-0">
                           <div className="dl-mobile-owner">
                             <span className="dl-mobile-owner-name">{p.profiles?.display_name || 'Unknown'}</span>
+                            {p.user_id === currentUserId && <small className="da-owner-flag">You</small>}
                             <span className="dl-mobile-pick-number" aria-label={`Pick ${pickNum}`}>#{pickNum}</span>
                           </div>
                           {renderCellContent(round, p, idx, false)}
@@ -304,7 +310,7 @@ export function DraftBoard({
               >
                 {initials(p.profiles?.display_name)}
               </div>
-              <span className="dl-display text-[11px] font-bold truncate max-w-full">
+              <span className="dl-display text-[11px] font-bold truncate max-w-full" title={p.profiles?.display_name}>
                 {p.profiles?.display_name || 'Unknown'}
               </span>
             </div>

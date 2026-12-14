@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 const cwd = process.cwd();
-const beforeMotionPass = 'e37ea2ba34f078c5c7b0d0e297210892dc717e61';
+const beforeMotionPass = 'be4283b5ee46aa0189e86a7b1fefcda7275b0ef1';
 const base = process.argv[2]?.startsWith('--') ? beforeMotionPass : process.argv[2] ?? beforeMotionPass;
 // A read-only execution environment can supply an export of the same git
 // objects when spawning Git from Node is unavailable.
@@ -15,6 +15,9 @@ const baselineFiles = baselineIndex < 0 ? null : JSON.parse(readFileSync(process
 const readBase = (path) => baselineFiles ? baselineFiles[path] : execFileSync('git', ['show', `${base}:${path}`], { cwd, encoding: 'utf8' });
 const printer = ts.createPrinter({ removeComments: true });
 const hash = (s) => createHash('sha256').update(s).digest('hex');
+// The commissioner now owns season additions. Older exported baselines
+// still keep that handler on the lobby page.
+const legacyLobby = readBase('src/pages/DraftsListPage.tsx').includes('handleAdd');
 const targets = {
   'src/pages/DraftDetailPage.tsx': [
     'fetchData', 'isCreator', 'isParticipant', 'canManage', 'isLiveDraft',
@@ -28,9 +31,17 @@ const targets = {
   ],
   'src/pages/DraftsListPage.tsx': [
     'fetchAllDraftListRows', 'fetchTopics', 'handlePick', 'handleAdvance',
-    'handleAdd', 'handleSeasonUpdate', 'canSeeCommissioner',
-    'filterCounts',
+    'handleSeasonUpdate', 'canSeeCommissioner', 'filterCounts',
+    ...(legacyLobby ? ['handleAdd'] : ['sortedDrafts', 'visibleDrafts']),
   ],
+  ...(!legacyLobby && {
+    'src/components/draft/commissioner/CommissionerSeasonDrafts.tsx': ['add'],
+    'src/components/draft/commissioner/CommissionerWorkspace.tsx': ['mutate'],
+    'src/pages/CreateDraftPage.tsx': ['handleCreate'],
+    'src/pages/CreateLineupDraftPage.tsx': ['submit'],
+    'src/pages/LineupDraftDetailPage.tsx': ['submitPick', 'editPick'],
+    'src/pages/LiveDraftsPage.tsx': ['load', 'findRoom'],
+  }),
   // Season removal now goes through the commissioner's reasoned mutation.
   'src/hooks/useDraftSeasons.ts': ['removeDraftFromSeason'],
 };

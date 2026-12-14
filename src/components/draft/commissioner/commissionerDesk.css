@@ -1,0 +1,77 @@
+/* The commissioner’s active tool, desk shortcuts and saved progress. */
+.da-commissioner-workspace .da-commissioner-header {
+  background:
+    linear-gradient(115deg, hsl(var(--primary)/.10), transparent 42% 67%, hsl(var(--primary)/.045) 67% 72%, transparent 72% 73%, hsl(var(--primary)/.10) 73% 75%, transparent 75%);
+  border-bottom: 1px solid hsl(var(--border)/.55);
+}
+.da-commissioner-workspace .da-commissioner-crest {
+  background: linear-gradient(145deg,hsl(var(--foreground)/.16),transparent 60%),hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  clip-path: polygon(50% 0,100% 13%,95% 70%,50% 100%,5% 70%,0 13%);
+  border-radius: 0;
+}
+.da-commissioner-workspace .da-commissioner-header > button { border: 1px solid hsl(var(--border)); background-color: hsl(var(--card)); border-radius: 50%; }
+.da-commissioner-workspace .da-commissioner-heading small { font-size: 10px; }
+.da-commissioner-workspace .da-commissioner-nav { padding-block: 6px; gap: 4px; background: hsl(var(--background)/.5); }
+.da-commissioner-workspace .da-commissioner-nav > button {
+  line-height: 1.15;
+  white-space: normal;
+  border-color: hsl(var(--border)/.65);
+  background: hsl(var(--card)/.62);
+  color: hsl(var(--foreground)/.78);
+}
+.da-commissioner-workspace .da-commissioner-nav > button[aria-selected=true] {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  border-color: hsl(var(--primary));
+  box-shadow: inset 0 -3px 0 hsl(0 0% 0%/.16),inset 0 1px 0 hsl(0 0% 100%/.34);
+}
+.da-commissioner-workspace .da-commissioner-nav > button b { right: 1px; top: 1px; }
+.da-commissioner-workspace .da-commissioner-turns {
+  background: repeating-linear-gradient(120deg,transparent 0 6px,hsl(var(--primary)/.035) 6px 8px), linear-gradient(95deg,hsl(var(--primary)/.12),transparent), hsl(var(--card));
+}
+.da-commissioner-workspace .da-commissioner-shortcuts > button {
+  position: relative;
+  gap: 8px;
+  border-bottom-width: 3px;
+  background: linear-gradient(115deg,hsl(var(--primary)/.065),transparent),hsl(var(--card));
+  font-variant-numeric: tabular-nums;
+}
+.da-commissioner-workspace .da-commissioner-shortcuts > button > span:first-child { color: hsl(var(--foreground)/.8); }
+.da-commissioner-workspace .da-commissioner-shortcuts > button[data-attention=true] {
+  border-color: hsl(var(--primary)/.55);
+  background: hsl(var(--primary)/.1);
+}
+.da-commissioner-workspace .da-commissioner-shortcuts > button > span.da-hq-track {
+  position: absolute;
+  inset: auto 9px 4px;
+  width: auto;
+  background: hsl(var(--muted));
+  height: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+}
+.da-hq-track > i { display: block; height: 100%; background: hsl(var(--primary)); }
+.da-commissioner-workspace .da-commissioner-section-heading h3 { display: flex; align-items: center; gap: 8px; }
+.da-commissioner-workspace .da-commissioner-section-heading h3::before { content: ""; width: 4px; height: 1em; background: hsl(var(--primary)); flex: none; transform: skew(-10deg); }
+@media (max-width: 730px) {
+  .da-commissioner-workspace .da-commissioner-nav { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .da-commissioner-workspace .da-commissioner-nav button { flex-direction: column; padding-inline: 1px; line-height: 1.15; }
+  .da-commissioner-workspace .da-commissioner-nav button span { overflow-wrap: normal; hyphens: auto; }
+}
+@media (max-width: 380px) {
+  .da-commissioner-workspace .da-commissioner-nav button { font-size: 9px; }
+  .da-commissioner-workspace .da-commissioner-nav { gap: 2px; }
+}
+@media (hover:hover) {
+  .da-commissioner-workspace :is(.da-commissioner-shortcuts,.da-commissioner-nav) > button:not([aria-selected=true]):hover { border-color: hsl(var(--primary)/.7); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .da-commissioner-nav button[aria-selected=true] svg { animation: da-hq-select .22s ease-out; }
+  .da-commissioner-workspace .da-commissioner-shortcuts > button:active { transform: translateY(1px); }
+  .da-commissioner-shortcuts button svg { transition: transform .17s ease-out; }
+  .da-commissioner-shortcuts button:is(:hover,:focus-visible) svg { transform: translate(2px,-2px); }
+  .da-hq-track > i, .da-commissioner-progress i { transform-origin: left; animation: da-hq-progress .29s ease-out; transition: width .24s ease-out; }
+}
+@keyframes da-hq-select { 0% { transform: scale(.84); } 65% { transform: scale(1.12); } }
+@keyframes da-hq-progress { from { transform: scaleX(0); } }

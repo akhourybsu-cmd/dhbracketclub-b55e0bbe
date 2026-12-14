@@ -8,6 +8,7 @@ import { useLineupDrafts, type LineupDraftSummary } from '@/hooks/useLineupDraft
 import { LINEUP_TEMPLATES } from '@/lib/draft/lineup';
 import { LineupArtwork } from '@/components/draft/lineup/LineupArtwork';
 import '@/components/draft/lineup/lineup.css';
+import '@/components/drafts/draftVenue.css';
 
 type LineupFilter = 'all' | 'turn' | 'setup' | 'playing' | 'complete';
 const FILTERS: Array<{ id: LineupFilter; label: string }> = [
@@ -54,7 +55,7 @@ function LineupHub({ userId, clubName }: { userId: string; clubName: string }) {
         </div>
         {error && <div className="da-lineup-error" role="alert"><p>{error}</p>{drafts.length > 0 && <small>Showing the last loaded lineups.</small>}<Button variant="outline" type="button" className="min-h-11" onClick={() => void refresh()} disabled={loading || refreshing}>Try again</Button></div>}
         {loading && drafts.length === 0 ? <div className="da-lineup-state" role="status"><Loader2 className="animate-spin" aria-hidden="true" /><p>Finding your club’s lineups…</p></div>
-          : visible.length > 0 ? <div className="da-lineup-room-grid">{visible.map(row => <LineupRoomCard key={row.id} room={row} userId={userId} />)}</div>
+          : visible.length > 0 ? <div className="da-lineup-room-grid" key={filter}>{visible.map(row => <LineupRoomCard key={row.id} room={row} userId={userId} />)}</div>
             : !error && <div className="da-lineup-state"><Layers3 aria-hidden="true" /><h3>{filter === 'turn' ? 'You’re all caught up.' : drafts.length === 0 ? 'Build the first lineup.' : 'No lineups in this view.'}</h3>{drafts.length === 0 ? <Link to="/drafts/lineup/create" className="da-cta"><Plus aria-hidden="true" />Create lineup</Link> : <Button type="button" variant="outline" className="min-h-11" onClick={() => setFilter('all')}>Show all lineups</Button>}</div>}
       </section>
       <aside className="da-lineup-template-shelf" aria-labelledby="lineup-ideas-title"><div className="da-lineup-section-heading"><h2 id="lineup-ideas-title">Pick a starting lineup</h2></div><div className="da-lineup-template-shelf-grid">{LINEUP_TEMPLATES.filter(item => item.id !== 'custom').map(item => <Link key={item.id} to={`/drafts/lineup/create?template=${encodeURIComponent(item.id)}`} className="da-lineup-template-mini"><LineupArtwork template={item.id} /><span><b>{item.name}</b><small>{item.slots.length} slots</small></span><ArrowRight aria-hidden="true" /></Link>)}</div></aside>
@@ -71,6 +72,22 @@ function LineupRoomCard({ room, userId }: { room: LineupDraftSummary; userId: st
   const StatusIcon = cancelled ? X : finished ? Trophy : isTurn ? Swords : room.status === 'setup' ? Users : Clock3;
   return <Link to={`/drafts/lineup/${encodeURIComponent(room.id)}${finished ? '?view=results' : ''}`} className="da-lineup-room-card" data-lineup-status={room.status} data-your-turn={isTurn || undefined} aria-label={`${action}: ${room.topic}`}>
     <div className="da-lineup-room-art"><LineupArtwork template={room.lineup_config.template_id} /><span className="da-lineup-room-state"><StatusIcon aria-hidden="true" />{state}</span></div>
-    <div className="da-lineup-room-copy"><small className="da-arena-eyebrow">{template?.name ?? 'Custom lineup'}</small><h3>{room.topic}</h3><div className="da-lineup-room-meta"><span><Layers3 aria-hidden="true" />{room.lineup_config.slots.length} slots</span><span><Users aria-hidden="true" />{room.participant_count} {room.participant_count === 1 ? 'player' : 'players'}</span>{room.created_by === userId && <span>Your draft</span>}</div><div className="da-lineup-room-slot-preview" aria-hidden="true">{room.lineup_config.slots.slice(0, 4).map(slot => <span key={slot.id}>{slot.label}</span>)}{room.lineup_config.slots.length > 4 && <span>+{room.lineup_config.slots.length - 4}</span>}</div><span className="da-lineup-room-action">{action}<ArrowRight aria-hidden="true" /></span></div>
+    <div className="da-lineup-room-copy">
+      <small className="da-arena-eyebrow">{template?.name ?? 'Custom lineup'}</small>
+      <h3>{room.topic}</h3>
+      <div className="da-lineup-room-meta">
+        <span><Layers3 aria-hidden="true" />{room.lineup_config.slots.length} slots</span>
+        <span><Users aria-hidden="true" />{room.participant_count} {room.participant_count === 1 ? 'player' : 'players'}</span>
+        {room.created_by === userId && <span>Your draft</span>}
+      </div>
+      {room.status === 'in_progress' ? <div className="da-lineup-round">
+        <span>Round {room.current_round} of {room.num_rounds}</span>
+        <span>Pick #{room.current_pick_number}</span>
+      </div> : <div className="da-lineup-room-slot-preview" aria-hidden="true">
+        {room.lineup_config.slots.slice(0, 4).map(slot => <span key={slot.id}>{slot.label}</span>)}
+        {room.lineup_config.slots.length > 4 && <span>+{room.lineup_config.slots.length - 4}</span>}
+      </div>}
+      <span className="da-lineup-room-action">{action}<ArrowRight aria-hidden="true" /></span>
+    </div>
   </Link>;
 }

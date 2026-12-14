@@ -16,6 +16,7 @@ import { CommissionerReminderButton } from './reminder/CommissionerReminderButto
 import { commissionerSavedChanges } from './commissionerPresentation';
 import { CommissionerReview, type CommissionerReviewIntent } from './CommissionerReview';
 import './commissionerWorkspace.css';
+import './commissionerDesk.css';
 
 const SECTIONS = [
   { id: 'overview', label: 'Overview', icon: ClipboardList },
@@ -96,6 +97,8 @@ export function CommissionerWorkspace({ seasonId, seasonTitle = 'Season', isCurr
   const playoffsHref = `/drafts?tab=season&view=playoffs&season=${encodeURIComponent(seasonId ?? '')}`;
   const assignedToMe = Boolean(user?.id && data?.season.commissioner_user_id === user.id);
   const commissionerName = data?.profiles.find(profile => profile.id === data.season.commissioner_user_id)?.display_name;
+  const completed = readiness?.completedDrafts ?? 0;
+  const target = readiness?.targetDrafts ?? 0;
   const pendingDisputes = data?.disputes.filter(dispute => dispute.status === 'pending').length ?? 0;
   const inbox = (rows: CommissionerInboxItem[], emptyText = 'No items need attention.') => rows.length ? (
     <div className="da-commissioner-inbox">{rows.map(item => (
@@ -149,9 +152,11 @@ export function CommissionerWorkspace({ seasonId, seasonTitle = 'Season', isCurr
           )}
           <div className="da-commissioner-section-heading"><div><h3>Season at a glance</h3></div><span className="da-commissioner-badge">{archived ? 'Archived' : data.season.status.replace(/_/g, ' ')}</span></div>
           <div className="da-commissioner-metrics da-commissioner-shortcuts">
-            <button type="button" onClick={() => openTool('playoffs')} aria-label="Review playoff readiness"><span>Drafts complete <ArrowUpRight aria-hidden="true" /></span><strong>{readiness?.completedDrafts ?? 0}<small>/{readiness?.targetDrafts ?? 0}</small></strong></button>
+            <button type="button" onClick={() => openTool('playoffs')} aria-label="Review playoff readiness"><span>Drafts complete <ArrowUpRight aria-hidden="true" /></span><strong>{completed}<small>/{target}</small></strong>
+              {target > 0 && <span aria-hidden="true" className="da-hq-track"><i style={{ width: `${Math.min(100, completed / target * 100)}%` }} /></span>}
+            </button>
             <button type="button" onClick={() => openTool('participation')} aria-label="View season roster"><span>Season roster <ArrowUpRight aria-hidden="true" /></span><strong>{readiness?.rosterSize ?? 0}</strong></button>
-            <button type="button" onClick={() => openTool('disputes')} aria-label="Review open disputes"><span>Open disputes <ArrowUpRight aria-hidden="true" /></span><strong>{pendingDisputes}</strong></button>
+            <button type="button" onClick={() => openTool('disputes')} aria-label="Review open disputes" data-attention={pendingDisputes > 0}><span>Open disputes <ArrowUpRight aria-hidden="true" /></span><strong>{pendingDisputes}</strong></button>
             <button type="button" onClick={() => openTool('planner')} aria-label="Open draft planner"><span>Planned drafts <ArrowUpRight aria-hidden="true" /></span><strong>{data.plans.filter(plan => plan.status === 'planned' || plan.status === 'ready').length}</strong></button>
           </div>
           <div className="da-commissioner-section-heading"><div><h3>Action inbox</h3></div>{actions.length > 0 && <span className="da-commissioner-badge">{actions.length} open</span>}</div>

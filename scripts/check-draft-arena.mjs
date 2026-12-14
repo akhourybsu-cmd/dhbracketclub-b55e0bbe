@@ -919,14 +919,21 @@ async function recoveryStates() {
   try {
     await go(page, '/drafts', { stress: 'empty' });
     await expect(page.locator('main')).toContainText('No drafts yet');
+    const hero = page.locator('.da-lobby-hero');
+    await expect(hero.getByRole('link', { name: 'Create draft' })).toHaveAttribute('href', '/drafts/create');
     await fit(page, 'empty-lobby'); await interactiveAudit(page, 'empty-lobby-actions');
     await shot(page, 'empty-lobby');
     await go(page, '/drafts');
+    await expect(hero.getByRole('link', { name: 'Make your pick' })).toHaveAttribute('href', '/drafts/active');
+    await expect(hero.getByRole('link', { name: 'Create draft' })).toHaveAttribute('href', '/drafts/create');
+    await expect(hero).toContainText('Round 3 · Pick 7');
     const search = page.getByRole('textbox', { name: 'Search drafts', exact: true });
     await search.fill('No matching rooms 🚀');
     await expect(page.locator('main')).toContainText('No rooms match.');
     await fit(page, 'empty-search-results'); await shot(page, 'empty-search-results');
-    await search.fill('');
+    await page.getByRole('button', { name: 'Clear search', exact: true }).click();
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('');
     await expect(page.locator('.da-room-card[href="/drafts/active"]')).toBeVisible();
     await go(page, '/drafts/active', { stress: 'delayed-room' });
     await expect(page.locator('.da-arena-loading')).toBeVisible();

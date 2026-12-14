@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
+import draftEmblem from '@/assets/draft-emblem.webp';
 import { openSeasonWelcome } from './seasonWelcomeBus';
 import { useCurrentSeason, useIsCommissioner, formatSeasonChip } from '@/hooks/useDraftSeasons';
 import { useClub } from '@/contexts/ClubContext';
@@ -58,7 +59,7 @@ export function DraftArenaMenu() {
       </SheetTrigger>
       <SheetContent side="right" className="da-mode da-lounge da-appearance-panel da-arena-drawer">
         <SheetHeader className="da-arena-drawer-header">
-          <span className="da-arena-drawer-mark" aria-hidden="true"><Swords /></span>
+          <span className="da-arena-drawer-mark" aria-hidden="true"><img src={draftEmblem} width={44} height={44} alt="" /></span>
           <div>
             <SheetTitle>Draft Arena menu</SheetTitle>
             <SheetDescription className="sr-only">Draft rooms, season records and display settings.</SheetDescription>

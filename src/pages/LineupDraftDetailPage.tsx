@@ -17,6 +17,7 @@ import { useDraftArenaPalette } from '@/hooks/useDraftArenaPalette';
 import { draftInitials } from '@/lib/draft/presentation';
 import '@/components/draft/lineup/lineup.css';
 import '@/components/draft/lineup/lineupDetail.css';
+import '@/components/drafts/draftVenue.css';
 
 const VIEWS = ['My lineup', 'All lineups', 'Pick log', 'Results'] as const;
 type RoomView = (typeof VIEWS)[number];
@@ -135,6 +136,7 @@ function LineupRoom({ draftId }: { draftId: string | undefined }) {
   if (!user || !club) return <section className="da-lineup da-lineup-page"><div className="da-lineup-state"><Layers3 aria-hidden="true" /><h1>Choose your club</h1><Link to="/drafts" className="da-lineup-text-link">Back to Draft Arena</Link></div></section>;
   if (!draft) return <section className="da-lineup da-lineup-page"><div className="da-lineup-state" role="alert"><Layers3 aria-hidden="true" /><h1>Lineup unavailable</h1><p>{room.error || 'This lineup is not available in your active club.'}</p><Button className="min-h-11" onClick={() => void room.refresh()}>Retry lineup</Button><Link to="/drafts/lineup" className="da-lineup-text-link">Back to Lineup Drafts</Link></div></section>;
 
+  const maxScore = draft.lineup_config.slots.length * 10;
   return <section className="da-lineup da-lineup-page da-lineup-room" data-lineup-status={draft.status}>
     <header className="da-lineup-room-header">
       <Link to="/drafts/lineup" className="da-lineup-icon-button" aria-label="Back to Lineup Drafts"><ArrowLeft aria-hidden="true" /></Link>
@@ -153,7 +155,14 @@ function LineupRoom({ draftId }: { draftId: string | undefined }) {
     {notice && <p className="da-lineup-notice" role="status"><Check aria-hidden="true" />{notice}</p>}
 
     <div className="da-lineup-command" data-your-turn={myTurn}>
-      <div className="da-lineup-command-mark" aria-hidden="true">{complete ? <Trophy /> : setup ? <Users /> : <Layers3 />}</div>
+      <div className="da-lineup-command-mark" aria-hidden="true">
+        {active && totalExpected > 0 ? <svg viewBox="0 0 52 52" className="da-lineup-pick-dial">
+          <circle cx="26" cy="26" r="22" fill="none" stroke="currentColor" strokeWidth="4" opacity=".16" />
+          <circle cx="26" cy="26" r="22" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round"
+            pathLength="100" strokeDasharray="100" strokeDashoffset={100 - 100 * picks.length / totalExpected} transform="rotate(-90 26 26)" />
+          <text x="26" y="31" textAnchor="middle" fill="currentColor">{Math.floor(picks.length * 100 / totalExpected)}%</text>
+        </svg> : complete ? <Trophy /> : setup ? <Users /> : <Layers3 />}
+      </div>
       <div className="da-lineup-command-copy">
         {active && <p className="dl-eyebrow">Round {draft.current_round} · Pick #{draft.current_pick_number}</p>}
         <h2>{setup ? 'Lineup lobby' : complete ? room.hasResults ? 'Final standings' : 'Lineups complete' : draft.status === 'cancelled' ? 'Draft cancelled' : myTurn ? 'Your pick' : `${playerName(currentPlayer)} is picking`}</h2>
@@ -193,7 +202,23 @@ function LineupRoom({ draftId }: { draftId: string | undefined }) {
         {view === 'Pick log' ? <ol className="da-lineup-pick-log" aria-label="Lineup pick history">{picks.map(pick => <li key={pick.id} data-new-pick={pick.id === announcement?.id || undefined}><span>#{pick.pick_number}</span><div><strong>{pick.pick_text}</strong><p>{draft.lineup_config.slots.find(slot => slot.id === pick.lineup_slot_id)?.label} · {playerName(participants.find(player => player.user_id === pick.user_id))}</p></div></li>)}</ol>
           : view === 'Results' ? <>
             {!room.hasResults ? <div className="da-lineup-state" role="status">{room.judging ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Trophy aria-hidden="true" />}<h3>{room.judging ? 'Judging each role…' : 'The report is not ready yet.'}</h3><p>Your completed lineups are saved.</p>{(me || host) && <Button disabled={room.judging} className="min-h-11" onClick={() => void room.generateResults()}>Retry report</Button>}</div> : <>
-              <p className="da-lineup-rating-rule"><ShieldCheck aria-hidden="true" />60% pick quality · 40% role fit</p><div className="da-lineup-results" aria-label="Final standings">{results.map(result => <button type="button" key={result.user_id} className="da-lineup-result" data-selected={shownUser === result.user_id} onClick={() => setSelectedPlayer(result.user_id)} aria-pressed={shownUser === result.user_id}><span className="da-lineup-result-rank">{result.rank === 1 ? <Trophy aria-label="Winner" /> : `#${result.rank}`}</span><strong>{playerName(participants.find(player => player.user_id === result.user_id))}</strong><span className="da-lineup-result-score">{Number(result.total_score).toFixed(1)}<small>/{draft.lineup_config.slots.length * 10}</small></span></button>)}</div>
+              <p className="da-lineup-rating-rule"><ShieldCheck aria-hidden="true" />60% pick quality · 40% role fit</p>
+              <div className="da-lineup-results" aria-label="Final standings">
+                {results.map(result => (
+                  <button type="button" key={result.user_id} className="da-lineup-result"
+                    data-winner={result.rank === 1 || undefined} data-selected={shownUser === result.user_id}
+                    onClick={() => setSelectedPlayer(result.user_id)} aria-pressed={shownUser === result.user_id}>
+                    <span className="da-lineup-result-rank">{result.rank === 1 ? <Trophy aria-label="Winner" /> : `#${result.rank}`}</span>
+                    <strong>
+                      {playerName(participants.find(player => player.user_id === result.user_id))}
+                      <span className="da-lineup-score-track" aria-hidden="true">
+                        <span style={{ width: `${100 * Number(result.total_score) / maxScore}%` }} />
+                      </span>
+                    </strong>
+                    <span className="da-lineup-result-score">{Number(result.total_score).toFixed(1)}<small>/{maxScore}</small></span>
+                  </button>
+                ))}
+              </div>
               {shownResult?.summary && <p className="da-lineup-result-summary">{shownResult.summary}</p>}
               <LineupRoster config={draft.lineup_config} picks={picks.filter(pick => pick.user_id === shownUser)} name={playerName(shownPlayer)} artwork={room.artwork ?? new Map()} ratings={ratings} />
               <Link to={`/drafts/lineup/create?template=${encodeURIComponent(draft.lineup_config.template_id)}`} state={{ lineupConfig: draft.lineup_config, topic: draft.topic }} className="da-cta da-lineup-next-draft"><Plus aria-hidden="true" />Build another lineup<ArrowRight aria-hidden="true" /></Link>

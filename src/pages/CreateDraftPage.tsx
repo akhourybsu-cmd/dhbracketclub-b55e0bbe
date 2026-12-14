@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
@@ -7,13 +7,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { DaInfoRow } from '@/components/draft/ui/DraftKit';
 
-const STEPS = ['Basics', 'Judging', 'Format', 'Review'] as const;
-const LIVE_STEPS = ['Topic', 'Rules', 'Stage', 'Review'] as const;
-import { Bookmark, ArrowLeft, Sparkles, Radio, MonitorPlay } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, Check, Clock3, Layers3, Loader2, Sparkles, Radio, MonitorPlay, ClipboardList } from 'lucide-react';
 import { useFeatureFlag } from '@/hooks/useFeatureFlags';
 import { fetchCommissionerPlan, fetchCommissionerPresets, type CommissionerPlan, type CommissionerPreset, type CommissionerPresetConfig } from '@/lib/draft/commissioner';
 import {
@@ -26,6 +23,29 @@ import {
   type LiveDraftSettings,
   type PickTimeoutBehavior,
 } from '@/lib/draft/liveDraft';
+import '@/components/drafts/draftSetup.css';
+
+const STEPS = ['Basics', 'Judging', 'Format', 'Review'] as const;
+const LIVE_STEPS = ['Topic', 'Rules', 'Stage', 'Review'] as const;
+
+// A miniature pick board shows how the order reverses, without assigning seats.
+function SnakeOrder() {
+  return (
+    <div className="da-setup-order">
+      <svg viewBox="0 0 102 46" fill="none" aria-hidden="true">
+        <path d="M10 12H86Q97 12 97 23T86 34H10" stroke="currentColor" strokeLinecap="round" strokeWidth="2" opacity=".25" />
+        <path className="da-setup-route" pathLength="1" d="M10 12H86Q97 12 97 23T86 34H10" stroke="currentColor" strokeWidth="2" />
+        <path d="m21 8 4 4-4 4m49 0 4-4-4-4M51 30l-4 4 4 4m-30 0-4-4 4-4" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+        {[10, 35, 60, 85].map((x, i) => <g key={x}>
+          <rect x={x-6} y="6" width="12" height="12" rx="3" fill="currentColor" />
+          <rect x={x-5} y="29" width="10" height="10" rx="2" fill="hsl(var(--card))" stroke="currentColor" strokeWidth="2" />
+          {i === 0 && <path d="M7 12h6" stroke="hsl(var(--card))" strokeWidth="2" />}
+        </g>)}
+      </svg>
+      <div><b>Snake order</b><p>The pick order reverses each round.</p></div>
+    </div>
+  );
+}
 
 export default function CreateDraftPage() {
   const { user } = useAuth();
@@ -37,6 +57,15 @@ export default function CreateDraftPage() {
   const { enabled: liveEnabled, loading: liveFlagLoading } = useFeatureFlag('live-draft');
   const reduce = useReducedMotion();
   const [step, setStep] = useState(0);
+  const stage = useRef<HTMLDivElement>(null);
+  const previousStep = useRef(step);
+  useEffect(() => {
+    if (previousStep.current === step) return;
+    previousStep.current = step;
+    const main = stage.current?.closest('#draft-arena-main');
+    if (main) main.scrollTop = 0;
+    stage.current?.focus({ preventScroll: true });
+  }, [step]);
   const [topic, setTopic] = useState('');
   const [description, setDescription] = useState('');
   const [aiContext, setAiContext] = useState('');
@@ -132,13 +161,14 @@ export default function CreateDraftPage() {
     ['Pre-draft order ceremony', ceremony, setCeremony],
     ['Broadcast moments and milestones', broadcast, setBroadcast],
   ];
+  const roundSummary = `${numRounds} ${numRounds === 1 ? 'pick' : 'picks'} each`;
   const roundsControl = (
     <div className={dedicatedLive ? 'da-live-rules-rounds' : undefined}>
       <p className="form-label flex items-baseline justify-between">
         <span>Rounds</span>
-        <span className="text-[10px] font-semibold normal-case tracking-normal text-muted-foreground/70">{numRounds} picks each</span>
+        <span className="da-setup-pick-total" key={numRounds}>{roundSummary}</span>
       </p>
-      <div className="flex gap-2" role="group" aria-label="Rounds">
+      <div className="da-setup-rounds flex gap-2" role="group" aria-label="Rounds">
         {[...new Set([3, 5, 7, 10, numRounds])].sort((a, b) => a - b).map(n => (
           <button key={n} type="button" onClick={() => setNumRounds(n)} aria-pressed={numRounds === n}
             className={`flex-1 min-h-11 py-2.5 rounded-lg text-xs font-bold transition-all btn-press ${numRounds === n ? 'shadow-md' : 'text-muted-foreground'}`}
@@ -146,6 +176,7 @@ export default function CreateDraftPage() {
               ? { background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))', boxShadow: 'inset 0 1px 0 hsl(var(--foreground) / 0.12)' }
               : { background: 'hsl(var(--muted) / 0.6)', border: '1px solid hsl(var(--gold) / 0.18)' }}>
             {n}
+            {numRounds === n && <Check aria-hidden="true" />}
           </button>
         ))}
       </div>
@@ -238,7 +269,7 @@ export default function CreateDraftPage() {
   };
 
   return (
-    <div className={`max-w-xl mx-auto pb-6 da-ledger-page da-create-page${dedicatedLive ? ' da-live-create' : ''}`} data-create-step={step + 1} data-create-mode={dedicatedLive ? 'live' : 'standard'}>
+    <div className={`max-w-xl mx-auto pb-6 da-ledger-page da-create-page da-setup${dedicatedLive ? ' da-live-create' : ''}`} data-create-step={step + 1} data-create-mode={dedicatedLive ? 'live' : 'standard'}>
       <div className="flex items-center gap-2 mb-4 da-create-header">
         <Link to={dedicatedLive ? '/drafts/live' : '/drafts'} className="da-back" aria-label={dedicatedLive ? 'Back to LIVE Arena' : 'Back to Drafts'}>
           <ArrowLeft className="w-4 h-4" />
@@ -249,62 +280,33 @@ export default function CreateDraftPage() {
           className={`page-header mb-0 flex-1${dedicatedLive ? ' da-live-create-brand' : ''}`}
         >
           <div className="da-page-icon">
-            {dedicatedLive ? <Radio className="w-5 h-5" /> : <Bookmark className="w-5 h-5" />}
+            {dedicatedLive ? <Radio className="w-5 h-5" /> : <ClipboardList className="w-5 h-5" />}
           </div>
           <div>
             <h1 className="page-header-title dl-display">{dedicatedLive ? 'Draft Arena LIVE' : 'Create Draft'}</h1>
-            <p className="page-header-subtitle">{dedicatedLive ? 'Host a live event' : 'Set up a snake draft for the crew'}</p>
+            <p className="page-header-subtitle">{wantsLive ? 'Live event setup' : 'Classic · Snake draft'}</p>
           </div>
           {dedicatedLive && <span className="da-live-badge" aria-label="LIVE event"><Radio className="h-3 w-3" aria-hidden="true" />LIVE</span>}
         </motion.div>
       </div>
 
-      <motion.form aria-label={dedicatedLive ? 'Create live event' : 'Create draft'} onSubmit={(e) => { if (step < steps.length - 1) { e.preventDefault(); if (topic.trim()) setStep(step + 1); return; } void handleCreate(e); }} initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduce ? 0 : 0.05 }} className="space-y-5 da-create-form">
+      <motion.form aria-label={dedicatedLive ? 'Create live event' : 'Create draft'} onSubmit={(e) => { if (step < steps.length - 1) { e.preventDefault(); if (topic.trim()) setStep(step + 1); return; } void handleCreate(e); }} initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduce ? 0 : 0.18 }} className="space-y-5 da-create-form">
         <ol className="flex items-center gap-1.5 da-create-steps" aria-label="Steps">
           {steps.map((label, i) => (
             <li key={label} className="flex-1">
               <button type="button" disabled={i > 0 && !topic.trim()} onClick={() => setStep(i)}
                 className="w-full text-left min-h-[44px] disabled:opacity-50" aria-current={i === step ? 'step' : undefined}>
-                <span className="block h-1 rounded-full overflow-hidden bg-muted">
-                  <motion.span className="block h-full bg-[hsl(var(--da-gold))]" initial={false} animate={{ width: i <= step ? '100%' : '0%' }} transition={{ duration: 0.3 }} />
-                </span>
-                <span className={`mt-1.5 block text-[10px] font-extrabold uppercase tracking-wider ${i === step ? 'text-[hsl(var(--da-gold))]' : 'text-muted-foreground'}`}>{label}</span>
+                <span className="da-setup-step" data-past={i < step} aria-hidden="true">{i < step ? <Check /> : i + 1}</span>
+                <span>{label}</span>
               </button>
             </li>
           ))}
         </ol>
-        <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={step} initial={reduce ? false : { opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={reduce ? undefined : { opacity: 0, x: -12 }} transition={{ duration: reduce ? 0 : 0.2 }}
+        <motion.div key={step} ref={stage} tabIndex={-1} role="region"
+          initial={reduce ? false : { opacity: 0.65, y: 6 }} animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: reduce ? 0 : 0.16, ease: 'easeOut' }}
           className="da-glass da-ledger-section p-5 space-y-5 da-create-stage" aria-label={`${steps[step]} setup`}>
           {step === 0 && (<>
-          {club?.id && requestedPlan && <section className="da-creator-plan space-y-2 rounded-xl border border-border p-3" aria-label="Planned draft setup">
-            <p className="text-[11px] font-bold">Planned draft</p>
-            {planLoading ? <p className="text-xs text-muted-foreground" role="status">Loading planned draft…</p> : chosenPlan ? <>
-              <p className="break-words text-xs font-bold">{chosenPlan.topic}</p>
-              <p className="text-[10px] text-muted-foreground">{chosenPlan.num_rounds} rounds · {chosenPlan.is_live ? 'LIVE event' : 'Standard draft'}</p>
-              <Button type="button" className="min-h-11" disabled={loading || (chosenPlan.is_live && liveUnavailable)} onClick={() => applySetup({ topic: chosenPlan.topic, num_rounds: chosenPlan.num_rounds, ai_context: chosenPlan.ai_context, is_live: chosenPlan.is_live, live_settings: chosenPlan.live_settings }, chosenPlan.topic, true)}>Apply planned draft</Button>
-              <p className="text-[10px] leading-snug text-muted-foreground">Your entered topic and description are kept. Create first, add it to the intended season, then link it in Planner.</p>
-            </> : null}
-            {planSnapshot.error && <p className="text-[11px] text-destructive" role="alert">{planSnapshot.error}</p>}
-            {planSnapshot.error && <Button type="button" variant="outline" className="min-h-11" onClick={() => setPlanReload((value) => value + 1)}>Retry planned draft</Button>}
-          </section>}
-          {club?.id && (presetsLoading || savedPresets.length > 0 || presetSnapshot.error || selectedPreset) && <section className="da-creator-presets space-y-2 rounded-xl border border-border p-3" aria-label="Saved draft setups">
-            <label className="block text-[11px] font-bold" htmlFor="draft-saved-preset">Saved setup</label>
-            {presetsLoading ? <p className="text-xs text-muted-foreground" role="status">Loading saved setups…</p> : <div className="flex gap-2">
-              <select id="draft-saved-preset" className="form-input min-h-11 min-w-0 flex-1" value={selectedPreset} onChange={(event) => { setSelectedPreset(event.target.value); setPresetError(''); }}>
-                <option value="">Choose a saved setup</option>
-                {selectedPreset && !chosenPreset && <option value={selectedPreset} disabled>Unavailable in this setup</option>}
-                {availablePresets.map((preset) => <option key={preset.id} value={preset.id}>{preset.name} · {preset.config.num_rounds ?? 5} rounds{preset.config.is_live ? ' · LIVE' : ''}</option>)}
-              </select>
-              <Button type="button" className="min-h-11 shrink-0" disabled={!chosenPreset || loading || (!!chosenPreset?.config.is_live && liveUnavailable)} onClick={applyPreset}>Apply saved preset</Button>
-            </div>}
-            <p className="text-[10px] leading-snug text-muted-foreground">Apply replaces rounds, judging instructions and stage settings. Your entered topic and description are kept.</p>
-            {appliedPreset && <p className="text-[11px] font-bold text-primary" role="status">Started from {appliedPreset} · settings stay editable</p>}
-            {!presetsLoading && selectedPreset && !chosenPreset && !presetSnapshot.error && <p className="text-[11px] text-muted-foreground">This saved setup is unavailable for this draft mode. Choose another or continue manually.</p>}
-            {presetSnapshot.error && <p className="text-[11px] text-destructive" role="alert">{presetSnapshot.error}</p>}
-            {presetSnapshot.error && <Button type="button" variant="outline" className="min-h-11" onClick={() => setPresetReload((value) => value + 1)}>Retry saved setups</Button>}
-          </section>}
-          {presetError && <p className="text-[11px] text-destructive" role="alert">{presetError}</p>}
           <div>
             <label className="form-label" htmlFor="draft-topic">Topic</label>
             <Input
@@ -328,6 +330,35 @@ export default function CreateDraftPage() {
               className="form-input"
             />
           </div>
+          {club?.id && requestedPlan && <section className="da-creator-plan space-y-2 rounded-xl border border-border p-3" aria-label="Planned draft setup">
+            <p className="text-[11px] font-bold">Planned draft</p>
+            {planLoading ? <p className="text-xs text-muted-foreground" role="status">Loading planned draft…</p> : chosenPlan ? <>
+              <p className="break-words text-xs font-bold">{chosenPlan.topic}</p>
+              <p className="text-[10px] text-muted-foreground">{chosenPlan.num_rounds} rounds · {chosenPlan.is_live ? 'LIVE event' : 'Standard draft'}</p>
+              <Button type="button" className="min-h-11" disabled={loading || (chosenPlan.is_live && liveUnavailable)} onClick={() => applySetup({ topic: chosenPlan.topic, num_rounds: chosenPlan.num_rounds, ai_context: chosenPlan.ai_context, is_live: chosenPlan.is_live, live_settings: chosenPlan.live_settings }, chosenPlan.topic, true)}>Apply planned draft</Button>
+              <p className="text-[10px] leading-snug text-muted-foreground">Keep your topic and description. Add the draft to the season before linking it in Planner.</p>
+            </> : null}
+            {planSnapshot.error && <p className="text-[11px] text-destructive" role="alert">{planSnapshot.error}</p>}
+            {planSnapshot.error && <Button type="button" variant="outline" className="min-h-11" onClick={() => setPlanReload((value) => value + 1)}>Retry planned draft</Button>}
+          </section>}
+          {club?.id && (presetsLoading || savedPresets.length > 0 || presetSnapshot.error || selectedPreset) && <section className="da-creator-presets space-y-2 rounded-xl border border-border p-3" aria-label="Saved draft setups">
+            <label className="block text-[11px] font-bold" htmlFor="draft-saved-preset">Saved setup</label>
+            {presetsLoading ? <p className="text-xs text-muted-foreground" role="status">Loading saved setups…</p> : <div className="flex flex-wrap gap-2">
+              <select id="draft-saved-preset" className="form-input min-h-11 min-w-0 flex-1 basis-36" value={selectedPreset} onChange={(event) => { setSelectedPreset(event.target.value); setPresetError(''); }}>
+                <option value="">Choose a saved setup</option>
+                {selectedPreset && !chosenPreset && <option value={selectedPreset} disabled>Unavailable in this setup</option>}
+                {availablePresets.map((preset) => <option key={preset.id} value={preset.id}>{preset.name} · {preset.config.num_rounds ?? 5} rounds{preset.config.is_live ? ' · LIVE' : ''}</option>)}
+              </select>
+              <Button type="button" className="min-h-11 shrink-0" disabled={!chosenPreset || loading || (!!chosenPreset?.config.is_live && liveUnavailable)} onClick={applyPreset}>Apply saved preset</Button>
+            </div>}
+            <p className="text-[10px] leading-snug text-muted-foreground">Use saved rules and settings. Keep your topic and description.</p>
+            {appliedPreset && <p className="text-[11px] font-bold text-primary" role="status">Started from {appliedPreset} · settings stay editable</p>}
+            {!presetsLoading && selectedPreset && !chosenPreset && !presetSnapshot.error && <p className="text-[11px] text-muted-foreground">This saved setup is unavailable for this draft mode. Choose another or continue manually.</p>}
+            {presetSnapshot.error && <p className="text-[11px] text-destructive" role="alert">{presetSnapshot.error}</p>}
+            {presetSnapshot.error && <Button type="button" variant="outline" className="min-h-11" onClick={() => setPresetReload((value) => value + 1)}>Retry saved setups</Button>}
+          </section>}
+          {presetError && <p className="text-[11px] text-destructive" role="alert">{presetError}</p>}
+          <SnakeOrder />
           </>)}
           {step === 1 && (<>
           {dedicatedLive && roundsControl}
@@ -338,7 +369,7 @@ export default function CreateDraftPage() {
             className="rounded-xl p-3.5 relative overflow-hidden"
             style={{ background: 'linear-gradient(135deg, hsl(var(--gold) / 0.07), transparent 72%)', border: '1px solid hsl(var(--gold) / 0.2)' }}
           >
-            <div className="flex items-center gap-1.5 mb-2">
+            <div className="flex flex-wrap items-center gap-1.5 mb-2">
               <span className="inline-flex items-center justify-center w-5 h-5 rounded-md" style={{ background: 'hsl(var(--gold) / 0.16)' }}>
                 <Sparkles className="w-3 h-3" style={{ color: 'hsl(var(--gold))' }} />
               </span>
@@ -349,14 +380,13 @@ export default function CreateDraftPage() {
               id="draft-judging-context"
               value={aiContext}
               onChange={e => setAiContext(e.target.value)}
-              placeholder={'e.g. "Best Villains of All Time — include movies, TV, video games, comics, anime, books, and mythology. Don\u2019t limit to movie villains."'}
+              placeholder="For example, villains from books, films and games all count."
+              aria-describedby="draft-judging-hint"
               maxLength={1000}
               rows={4}
               className="form-input min-h-[96px] resize-none text-[13px] leading-snug"
             />
-            <p className="text-[10px] text-muted-foreground/70 mt-1.5 leading-snug">
-              Tell the AI what this category includes or excludes so the report judges picks the way you intended. {aiContext.length}/1000
-            </p>
+            <div className="da-setup-hint"><p id="draft-judging-hint">What counts as a valid pick? Leave blank to judge by topic.</p><span>{aiContext.length}/1000</span></div>
           </div>
 
           </>)}
@@ -374,7 +404,7 @@ export default function CreateDraftPage() {
                   setStagePanel(next);
                   document.getElementById(`live-stage-${next}`)?.focus();
                 }}
-              >{panel === 'clock' ? 'Clock' : 'Presentation'}</button>)}
+              >{panel === 'clock' ? <><Clock3 aria-hidden="true" />Clock</> : <><MonitorPlay aria-hidden="true" />Presentation</>}</button>)}
             </div>
             <div id="live-stage-panel" role="tabpanel" aria-labelledby={`live-stage-${stagePanel}`} className="da-live-stage-panel">
               {stagePanel === 'clock' ? <div className="da-live-clock-settings space-y-3">
@@ -419,7 +449,8 @@ export default function CreateDraftPage() {
               <button
                 type="button"
                 onClick={() => setIsLive(v => !v)}
-                className="w-full flex items-center gap-2.5 text-left btn-press"
+                aria-pressed={isLive}
+                className="w-full flex items-center gap-2.5 text-left btn-press min-h-11"
               >
                 <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg" style={{ background: 'hsl(var(--primary) / 0.16)' }}>
                   <Radio className="w-3.5 h-3.5 text-primary" />
@@ -439,17 +470,18 @@ export default function CreateDraftPage() {
                 <div className="mt-3.5 space-y-3.5">
                   <div>
                     <p className="form-label">Time per pick</p>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-2" role="group" aria-label="Time per pick">
                       {[...new Set([...PICK_SECONDS_OPTIONS, pickSeconds])].sort((a, b) => a - b).map(sec => (
                         <button
                           key={sec}
                           type="button"
+                          aria-pressed={pickSeconds === sec}
                           onClick={() => setPickSeconds(sec)}
                           className={`px-3 h-9 rounded-lg text-[12px] font-bold tabular-nums btn-press border ${
                             pickSeconds === sec ? 'bg-primary text-primary-foreground border-primary' : 'text-muted-foreground border-border/70'
                           }`}
                         >
-                          {sec >= 60 ? `${sec / 60}m` : `${sec}s`}
+                          {sec >= 60 && sec % 60 === 0 ? `${sec / 60}m` : `${sec}s`}
                         </button>
                       ))}
                     </div>
@@ -462,6 +494,7 @@ export default function CreateDraftPage() {
                         <button
                           key={b}
                           type="button"
+                          aria-pressed={timeoutBehavior === b}
                           onClick={() => setTimeoutBehavior(b)}
                           className={`w-full text-left rounded-lg p-2.5 border btn-press ${
                             timeoutBehavior === b ? 'border-primary bg-primary/10' : 'border-border/70'
@@ -475,16 +508,11 @@ export default function CreateDraftPage() {
                   </div>
 
                   <div className="space-y-2">
-                    {([
-                      ['Announce each pick on the big screen', announce, setAnnounce],
-                      ['Ticker tape of recent picks', ticker, setTicker],
-                      ['Projector sound effects', kioskSoundOn, setKioskSoundOn],
-                       ['Pre-draft order ceremony', ceremony, setCeremony],
-                       ['Broadcast moments and milestones', broadcast, setBroadcast],
-                    ] as [string, boolean, (v: boolean) => void][]).map(([label, value, set]) => (
+                    {presentationChoices.map(([label, value, set]) => (
                       <button
                         key={label}
                         type="button"
+                        aria-pressed={value}
                         onClick={() => set(!value)}
                         className="w-full flex items-center justify-between rounded-lg p-2.5 border border-border/70 btn-press"
                       >
@@ -508,18 +536,20 @@ export default function CreateDraftPage() {
           {roundsControl}
           </>)}
           {step === 3 && (
-            <div className={dedicatedLive ? 'da-live-review' : undefined}>
-              <p className="form-label">Review</p>
-              <DaInfoRow icon={Bookmark} label="Topic" value={topic.trim() || '—'} />
-              {description.trim() && <DaInfoRow icon={Bookmark} label="Description" value={description.trim()} />}
+            <div className={dedicatedLive ? 'da-setup-review da-live-review' : 'da-setup-review'}>
+              <div className="da-setup-ticket">
+                <p>{wantsLive ? <Radio aria-hidden="true" /> : <ClipboardList aria-hidden="true" />}{wantsLive ? 'Live event' : 'Classic draft'} · Review</p>
+                <h2>{topic.trim() || '—'}</h2>
+                {description.trim() && <span>{description.trim()}</span>}
+              </div>
               <DaInfoRow icon={Sparkles} label="AI judging context" value={aiContext.trim() ? 'Added' : 'None'} />
-              <DaInfoRow icon={Bookmark} label="Rounds" value={`${numRounds} picks each`} />
+              <DaInfoRow icon={Layers3} label="Rounds" value={roundSummary} />
               {appliedPlan && <p className="text-[11px] leading-snug text-muted-foreground">Started from plan: {appliedPlan}. After creation, add the draft to the intended season and attach it in Planner.</p>}
               {(liveEnabled || wantsLive) && <DaInfoRow icon={Radio} label={dedicatedLive ? 'Pick clock' : 'Live draft'} value={wantsLive ? `${dedicatedLive ? '' : 'On · '}${pickSeconds}s per pick` : 'Off'} />}
-              {dedicatedLive && <>
-                <DaInfoRow icon={Radio} label="Clock expiry" value={TIMEOUT_BEHAVIOR_LABELS[timeoutBehavior]} />
+              {wantsLive && <>
+                <DaInfoRow icon={Clock3} label="Clock expiry" value={TIMEOUT_BEHAVIOR_LABELS[timeoutBehavior]} />
                 <div className="da-live-review-show flex flex-wrap gap-1.5" aria-label="Presentation settings">
-                  {presentationChoices.map(([label, value]) => <span key={label} className="rounded-md border border-border px-2 py-1 text-[9px] text-muted-foreground" title={label}>{label.startsWith('Announce') ? 'Reveals' : label.startsWith('Ticker') ? 'Ticker' : label.startsWith('Projector') ? 'Sound' : label.startsWith('Pre-draft') ? 'Ceremony' : 'Broadcast'} · {value ? 'On' : 'Off'}</span>)}
+                  {presentationChoices.map(([label, value]) => <span key={label} className="rounded-md border border-border px-2 py-1 text-[9px] text-muted-foreground" title={label} data-enabled={value}>{label.startsWith('Announce') ? 'Reveals' : label.startsWith('Ticker') ? 'Ticker' : label.startsWith('Projector') ? 'Sound' : label.startsWith('Pre-draft') ? 'Ceremony' : 'Broadcast'} · {value ? 'On' : 'Off'}</span>)}
                 </div>
                 <p className="da-live-create-note text-[11px] leading-snug text-muted-foreground">Create the room, invite your crew, then start when everyone is ready.</p>
               </>}
@@ -528,11 +558,10 @@ export default function CreateDraftPage() {
             </div>
           )}
         </motion.div>
-        </AnimatePresence>
 
         <div className="flex gap-2 da-create-actions">
         {step > 0 && (
-          <button type="button" onClick={() => setStep(step - 1)} className="h-12 px-5 rounded-lg border border-border font-bold text-[13px] btn-press">Back</button>
+          <button type="button" onClick={() => setStep(step - 1)} className="h-12 px-5 rounded-lg border border-border font-bold text-[13px] btn-press"><ArrowLeft aria-hidden="true" />Back</button>
         )}
         <button
           type="submit"
@@ -552,7 +581,7 @@ export default function CreateDraftPage() {
             opacity: submitDisabled ? 0.9 : 1,
           }}
         >
-          {loading ? 'Creating…' : step < steps.length - 1 ? 'Next' : dedicatedLive ? 'Create live event' : 'Create Draft'}
+          {loading ? <><Loader2 className="motion-safe:animate-spin" aria-hidden="true" />Creating…</> : step < steps.length - 1 ? <>Next<ArrowRight aria-hidden="true" /></> : <><Check aria-hidden="true" />{dedicatedLive ? 'Create live event' : 'Create Draft'}</>}
         </button>
         </div>
       </motion.form>

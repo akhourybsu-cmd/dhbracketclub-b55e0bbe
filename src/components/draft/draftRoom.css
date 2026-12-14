@@ -1,0 +1,183 @@
+/* Inside the draft room, the two halves of the score strip track the
+   current seat and the next seat. The primary control stays in the header. */
+.da-room .da-room-state { font-size: 10px; letter-spacing: .13em; }
+.da-room .da-room-state i { width: 7px; height: 7px; box-shadow: 0 0 0 3px hsl(var(--primary) / .1); }
+.da-room .da-room-pick-shortcut {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  font: 800 14px/1 'Space Grotesk', sans-serif;
+}
+.da-room .da-room-tabs > button { flex: 1 0 auto; font-size: 12px; }
+.da-room .da-room-tabs > button > small {
+  border-radius: 5px; padding: 1px 5px; font-size: 10px;
+  background: hsl(var(--foreground) / .08); font-variant-numeric: tabular-nums;
+}
+.da-room .da-room-tabs > button[aria-selected=true] > svg { color: hsl(var(--primary)); }
+@media (max-width: 600px) {
+  .da-room .da-room-tabs > button {
+    position: relative; min-width: 56px; flex-direction: column;
+    padding: 4px 7px; gap: 3px; font-size: 11px;
+  }
+  .da-room .da-room-tabs > button > small {
+    position: absolute; top: 2px; right: 1px; padding: 0 2px;
+    font-size: 9px; color: hsl(var(--primary)); background: hsl(var(--card));
+  }
+}
+
+.da-room .da-room-turn .da-turn-summary {
+  background:
+    linear-gradient(105deg, hsl(var(--primary) / .11), transparent 48%),
+    repeating-linear-gradient(117deg, hsl(var(--primary) / .05) 0 3px, transparent 3px 10px) 100% 0/80px 100% no-repeat;
+  padding: 12px 16px;
+}
+.da-room .da-turn-progress {
+  height: 5px; position: relative; background-color: hsl(var(--muted));
+}
+.da-room .da-turn-progress::after {
+  content: ''; position: absolute; inset: 0;
+  background-image: linear-gradient(to left, hsl(var(--card)) 2px, transparent 2px);
+  background-size: inherit;
+}
+.da-room .da-turn-count { display: flex; align-items: baseline; font-size: 22px; font-weight: 800; line-height: 1.15; }
+.da-room .da-turn-count small { margin-right: 4px; font-size: 12px; }
+.da-room .da-turn-count span { font-size: 13px; font-weight: 600; color: hsl(var(--muted-foreground)); }
+.da-room .da-turn-position .dl-eyebrow { font-size: 10px; letter-spacing: .08em; }
+.da-room .da-turn-context { font-size: 11px; line-height: 1.35; color: hsl(var(--muted-foreground)); }
+.da-room .da-turn-next { min-width: 0; max-width: 31%; padding-inline: 12px; border-left: 1px solid hsl(var(--border)); }
+.da-room .da-turn-next span { display: block; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: hsl(var(--muted-foreground)); font-weight: 700; }
+.da-room .da-turn-next strong { font-size: 13px; white-space: nowrap; display: block; overflow: hidden; text-overflow: ellipsis; }
+.da-room .da-turn-summary .da-review-arrivals { border: 1px solid hsl(var(--primary) / .28); background: hsl(var(--card)); border-radius: 10px; }
+.da-room [data-your-turn=true] .da-turn-avatar {
+  background: hsl(var(--primary)); color: hsl(var(--primary-foreground));
+  box-shadow: 0 0 0 3px hsl(var(--primary) / .14), inset 0 2px hsl(0 0% 100% / .22);
+}
+@media (max-width: 620px) {
+  .da-room .da-room-turn .da-turn-summary { display: grid; grid-template-columns: auto minmax(0, 1fr); padding: 10px 12px; gap: 8px 12px; }
+  .da-room .da-turn-divider { display: none; }
+  .da-room .da-turn-position { border-right: 1px solid hsl(var(--border)); padding-right: 10px; }
+  .da-room .da-turn-next {
+    display: flex; gap: 7px; align-items: center; grid-column: 1/-1; max-width: none;
+    padding: 6px 0 0; border: 0; border-top: 1px solid hsl(var(--border) / .7);
+  }
+  .da-room .da-turn-next span { flex: none; }
+  .da-room .da-turn-next strong { font-size: 12px; }
+  .da-room .da-turn-next:has(+ button) { grid-column: 2; padding: 0; border: 0; }
+  .da-room .da-turn-summary .da-review-arrivals { grid-row: 2; grid-column: 1; }
+}
+.da-room .da-turn-next:empty { display: none; }
+
+/* Each slot keeps its owner's column even on a reversed round. */
+.da-room .da-room-board .dl-round-chip { min-width: 44px; position: relative; font-size: 12px; }
+.da-room .dl-round-chip[aria-current=step]::after {
+  content: ''; width: 12px; height: 3px; border-radius: 2px; background: currentColor;
+  position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%);
+}
+.da-room .dl-round-chip[aria-current=step]:not(.dl-round-chip-active) { color: hsl(var(--primary)); border-color: currentColor; }
+.da-room .da-round-tally { display: flex; align-items: center; gap: 8px; color: hsl(var(--muted-foreground)); font-size: 11px; font-weight: 700; }
+.da-room .da-round-tally span { width: 52px; height: 4px; background: hsl(var(--foreground) / .12); overflow: hidden; border-radius: 4px; }
+.da-room .da-round-tally i { display: block; height: 100%; background: hsl(var(--primary)); }
+.da-room .da-room-board .dl-cell { border-radius: 10px; }
+.da-room .da-room-board .dl-cell-current {
+  background:
+    repeating-linear-gradient(115deg, transparent 0 10px, hsl(var(--primary) / .07) 10px 15px),
+    linear-gradient(125deg, hsl(var(--primary) / .18), hsl(var(--primary) / .035));
+  box-shadow: inset 3px 0 hsl(var(--primary)); animation: none;
+}
+.da-room .dl-cell-current .dl-cell-clock, .da-room .dl-cell-next {
+  display: inline-flex; gap: 6px; align-items: center; font-size: 10px;
+  letter-spacing: .08em; font-weight: 800; text-transform: uppercase; color: hsl(var(--primary));
+}
+.da-room .dl-cell-next { color: hsl(var(--muted-foreground)); }
+.da-room .dl-cell .dl-cell-text { font-size: 13px; overflow-wrap: anywhere; }
+.da-room .dl-cell .dl-cell-num { color: hsl(var(--muted-foreground)); font-size: 12px; }
+.da-room .dl-cell.dl-cell-new .dl-new-dot { box-shadow: 0 0 0 2px hsl(var(--card)); z-index: 1; }
+.da-room .dl-board-roundlabel span { font-size: 12px; }
+.da-room .dl-board-head > span { font-size: 12px; }
+.da-room .da-room-board .dl-board-cell .dl-cell { height: 100%; }
+.da-room .da-room-board .dl-board-cell .dl-cell-img { width: 100%; height: clamp(52px,5.2vw,74px); min-height: 0; border-radius: 6px; }
+.da-room .da-slot-number {
+  display: block; position: absolute; top: 9px; left: 9px; z-index: 1;
+  background: hsl(222 22% 9% / .84); color: white; font-size: 10px; font-weight: 800;
+  padding: 2px 5px; border-radius: 4px; font-variant-numeric: tabular-nums;
+}
+.da-room .dl-board-cell .dl-cell-text { display: block; width: 100%; -webkit-line-clamp: unset; overflow: visible; }
+.da-room .dl-board-cell .dl-cell-future { justify-content: center; align-items: center; }
+.da-room .dl-board-cell .dl-cell-future .dl-cell-num { font-size: 16px; }
+.da-room .dl-board-cell .dl-cell-current .dl-cell-num { color: hsl(var(--primary)); font-size: 22px; }
+@media (max-width: 1023px) {
+  .da-room .da-room-board .dl-round-panel { padding: 12px 10px; }
+  .da-room .da-room-board .dl-mobile-owner { font-size: 12px; align-items: center; min-height: 20px; }
+  .da-room .dl-mobile-owner-name { flex: 0 1 auto; }
+  .da-room .da-owner-flag {
+    font-weight: 800; font-size: 9px; padding: 1px 5px;
+    color: hsl(var(--primary)); background: hsl(var(--primary) / .13); border-radius: 4px;
+  }
+  .da-room .dl-mobile-pick-number { margin-left: auto; font-size: 11px; }
+  .da-room .dl-mobile-pick-row .dl-cell-num { display: none; }
+  .da-room .dl-mobile-pick-row .dl-cell-current { min-height: 39px; }
+  .da-room .dl-mobile-pick-row .dl-cell-future { min-height: 30px; }
+  .da-room .dl-mobile-pick-row .dl-cell-future:not(.dl-cell-passed):not(:has(.dl-cell-next)) {
+    min-height: 6px; padding: 0; border-width: 1px 0 0; border-radius: 0;
+  }
+  .da-room .da-room-board .dl-mobile-pick-row:has(.dl-cell-future) > [aria-hidden=true] { margin-top: 0; }
+  .da-room .dl-mobile-pick-row:has(.dl-cell-current) .dl-mobile-owner-name { color: hsl(var(--primary)); }
+  .da-room .dl-mobile-pick-row + .dl-mobile-pick-row { margin-top: 10px; }
+  .da-room .dl-mobile-pick-row .dl-cell-img { min-height: 0; }
+}
+
+/* The lobby lists members without implying a draft order before the draw. */
+.da-room .da-room-checkin {
+  padding: 14px; margin-bottom: 14px; border: 1px solid hsl(var(--border));
+  border-radius: 16px; background: linear-gradient(140deg,hsl(var(--primary) / .07),transparent 45%),hsl(var(--card));
+}
+.da-room .da-room-checkin :is(header, li, small) { display: flex; align-items: center; gap: 7px; }
+.da-room .da-room-checkin header { font-size: 16px; font-weight: 800; }
+.da-room .da-room-checkin header svg { color: hsl(var(--primary)); }
+.da-room .da-room-checkin header span { margin-left: auto; font-size: 12px; color: hsl(var(--muted-foreground)); }
+.da-room .da-room-checkin ul {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 7px; margin: 12px 0;
+}
+.da-room .da-room-checkin li { padding: 9px; border-radius: 10px; background: hsl(var(--foreground) / .05); }
+.da-room .da-room-checkin li[data-self=true] { background: hsl(var(--primary) / .11); }
+.da-room .da-room-checkin strong { flex: 1; font-size: 14px; overflow-wrap: anywhere; }
+.da-room .da-room-checkin small { gap: 4px; color: hsl(var(--primary)); font-size: 11px; font-weight: 700; }
+.da-room .da-room-checkin p { font-size: 12px; color: hsl(var(--muted-foreground)); }
+.da-room .da-starter-crest {
+  flex: none; display: grid; place-items: center; width: 32px; height: 34px; padding-bottom: 3px;
+  clip-path: polygon(0 0,100% 0,100% 77%,50% 100%,0 77%);
+  background: linear-gradient(120deg,transparent 46%,hsl(var(--foreground) / .08) 46%),hsl(var(--card));
+  color: hsl(var(--foreground)); font-weight: 800; font-size: 12px;
+}
+.da-room [data-self=true] .da-starter-crest { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+.da-room .da-start-draft {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px;
+  border-radius: 12px; font-size: 14px; font-weight: 800;
+}
+.da-room .da-start-draft:disabled { opacity: .6; cursor: not-allowed; box-shadow: none; }
+.da-room .da-room-rankings { border-color: hsl(var(--da-gold) / .38); }
+.da-pick-dialog .da-pick-dialog-heading .dl-eyebrow::before {
+  content: ''; display: inline-block; width: 15px; height: 9px; margin-right: 6px; transform: skew(-23deg);
+  background: repeating-linear-gradient(90deg,currentColor 0 3px,transparent 3px 6px);
+}
+.da-pick-dialog .da-pick-compose input[aria-invalid=true] { border-color: hsl(var(--warning,38 92% 50%)); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .da-room :is(.da-turn-count,.da-turn-picker,.da-turn-next,.da-room-checkin li),
+  .da-room .da-room-tabs button[aria-selected=true] svg,
+  .da-room .dl-cell-arrived .dl-cell-img,
+  .da-pick-dialog .da-pick-lock:enabled svg { animation: da-room-enter 220ms ease-out; }
+  .da-room :is(.da-room-briefing,.da-room-log,.da-room-desk,.da-room-rosters,.da-room-results):not([hidden]) {
+    animation: da-room-fade 170ms ease-out;
+  }
+  .da-room .da-room-board .dl-cell-arrived { animation-duration: 320ms; }
+  .da-room .da-round-tally i { transition: width 220ms ease-out; }
+  .da-room :is(.da-room-tabs button,.da-start-draft,.da-room-pick-shortcut,.dl-round-chip,.da-review-arrivals),
+  .da-pick-dialog .da-pick-lock { transition: scale 120ms ease-out, background-color 140ms, color 140ms, box-shadow 140ms; }
+  .da-room :is(.da-room-tabs button,.da-start-draft,.da-room-pick-shortcut,.dl-round-chip,.da-review-arrivals):enabled:active,
+  .da-pick-dialog .da-pick-lock:enabled:active { scale: .96; }
+}
+@keyframes da-room-enter {
+  from { opacity: .55; transform: translateY(4px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes da-room-fade { from { opacity: .65; } to { opacity: 1; } }

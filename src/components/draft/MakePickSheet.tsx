@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useRef, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { AlertTriangle, Check, Loader2, Sparkles, X } from 'lucide-react';
@@ -48,6 +48,7 @@ export function PickComposerFields({
   canSubmit = true,
   readOnly = false,
 }: PickComposerFieldsProps) {
+  const reducedMotion = useReducedMotion();
   return (
     <div className="da-pick-compose">
       {slotPicker}
@@ -59,6 +60,7 @@ export function PickComposerFields({
           onChange={(e) => onTextChange(e.target.value)}
           placeholder="Enter your pick…"
           aria-label="Your draft pick"
+          aria-invalid={localDuplicate}
           maxLength={100}
           autoFocus={autoFocus}
           className="form-input flex-1 h-12 text-base"
@@ -82,13 +84,14 @@ export function PickComposerFields({
         </button>
       </div>
       {localDuplicate && (
-        <p className="mt-1.5 text-[11px] font-medium text-[hsl(var(--warning,38_92%_50%))]">Already on the board — pick something else.</p>
+        <p role="status" className="mt-1.5 text-[12px] font-medium text-[hsl(var(--warning,38_92%_50%))]">Already on the board — pick something else.</p>
       )}
 
       <AnimatePresence>
         {suggestion && (
           <motion.div
-            initial={{ opacity: 0, y: -4, height: 0 }}
+            initial={reducedMotion ? false : { opacity: 0, y: -4, height: 0 }}
+            transition={{ duration: reducedMotion ? 0 : .16 }}
             animate={{ opacity: 1, y: 0, height: 'auto' }}
             exit={{ opacity: 0, y: -4, height: 0 }}
             className="overflow-hidden"

@@ -9,6 +9,7 @@ interface DraftStatusHeaderProps {
   totalPicks: number;
   pickerName: string;
   pickerInitials: string;
+  onDeck: string | null;
   isMyTurn: boolean;
   /** Picks remaining until the viewing user's next turn (null when not participating / already picked last). */
   picksUntilYou: number | null;
@@ -55,6 +56,7 @@ export function DraftStatusHeader({
   totalPicks,
   pickerName,
   pickerInitials,
+  onDeck,
   isMyTurn,
   picksUntilYou,
   clockStartedAt,
@@ -63,11 +65,12 @@ export function DraftStatusHeader({
   onMakePick,
 }: DraftStatusHeaderProps) {
   const elapsed = useElapsedLabel(clockStartedAt);
+  const turnHint = picksUntilYou && picksUntilYou > 1 ? `${picksUntilYou} picks until you` : '';
   const SnakeIcon = currentRound % 2 === 1 ? MoveRight : MoveLeft;
 
   return (
     <div className="dl-status dl-card da-room-turn mb-3 overflow-hidden" data-your-turn={isMyTurn}>
-      <div className="h-[3px] bg-muted/60" aria-hidden>
+      <div className="da-turn-progress" aria-hidden="true" style={{ backgroundSize: `${100 / Math.max(1, numRounds)}% 100%` }}>
         <div className="h-full bg-[hsl(var(--da-gold))] motion-safe:transition-[width] motion-safe:duration-200 ease-out"
           style={{ width: `${totalPicks > 0 ? Math.min(100, ((currentPickNumber - 1) / totalPicks) * 100) : 0}%` }} />
       </div>
@@ -77,15 +80,15 @@ export function DraftStatusHeader({
           <p className="dl-eyebrow">
             Round {currentRound}/{numRounds} <SnakeIcon className="inline w-3 h-3 -mt-0.5" aria-hidden />
           </p>
-          <p className="dl-display text-xl font-bold leading-tight text-foreground">
-            <span className="sr-only">Pick </span>{currentPickNumber}<span className="text-muted-foreground/55 font-medium">/{totalPicks}</span>
+          <p key={currentPickNumber} className="da-turn-count dl-display">
+            <small>Pick</small> {currentPickNumber}<span>/{totalPicks}</span>
           </p>
         </div>
 
         <div className="da-turn-divider w-px self-stretch bg-border/60" aria-hidden />
 
         {/* Who's choosing */}
-        <div className="da-turn-picker flex items-center gap-2.5 min-w-0 flex-1">
+        <div key={currentPickNumber} className="da-turn-picker flex items-center gap-2.5 min-w-0 flex-1">
           <div
             className={cn(
               'da-turn-avatar dl-display w-9 h-9 rounded-full flex items-center justify-center text-[12px] font-bold shrink-0',
@@ -98,17 +101,13 @@ export function DraftStatusHeader({
             <p className={cn('dl-display text-[15px] font-bold truncate', isMyTurn ? 'text-primary' : 'text-foreground')}>
               {isMyTurn ? 'Your turn' : pickerName}
             </p>
-            <p className="text-[10px] text-muted-foreground font-medium truncate">
-              {!isMyTurn && <span>Choosing now{elapsed ? ' · ' : ''}</span>}
-              {elapsed && <span>{elapsed}</span>}
-              {!isMyTurn && picksUntilYou !== null && picksUntilYou > 0 && (
-                <span className="text-muted-foreground/85">
-                  {elapsed ? ' · ' : ''}{picksUntilYou} {picksUntilYou === 1 ? 'pick' : 'picks'} until you
-                </span>
-              )}
-              {!isMyTurn && picksUntilYou === 0 && <span>{elapsed ? ' · ' : ''}you're up next</span>}
+            <p className="da-turn-context">
+              {[!isMyTurn && 'Choosing now', turnHint, elapsed].filter(Boolean).join(' · ')}
             </p>
           </div>
+        </div>
+        <div className="da-turn-next" key={`next-${currentPickNumber}`}>
+          {onDeck ? <><span>On deck</span><strong title={onDeck}>{onDeck}</strong></> : currentPickNumber === totalPicks && <span>Final pick</span>}
         </div>
 
         {/* New-since-visit marker */}

@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { formatAchievementValue } from '@/lib/draft/statsAggregators';
 import type { Achievement, AchievementTier } from '@/lib/draft/statsAggregators';
 
+const tierInk = (color: string) => `color-mix(in srgb,${color} 55%,hsl(var(--foreground)))`;
 const TIER_STYLE: Record<AchievementTier, { color: string; soft: string; label: string }> = {
   mythic: { color: 'hsl(280 70% 65%)', soft: 'hsl(280 70% 65% / 0.16)', label: 'Mythic' },
   platinum: { color: 'hsl(190 60% 68%)', soft: 'hsl(190 60% 68% / 0.16)', label: 'Platinum' },
@@ -35,25 +36,25 @@ function Row({ a }: { a: Achievement }) {
           <div className="flex items-center gap-1.5 flex-wrap">
             <p
               className="min-w-0 text-[11.5px] font-extrabold leading-tight [overflow-wrap:anywhere]"
-              style={{ color: a.unlocked ? style.color : 'hsl(var(--foreground) / 0.75)' }}
+              style={{ color: a.unlocked ? tierInk(style.color) : 'hsl(var(--foreground) / 0.85)' }}
             >
               {current ? current.label : a.title}
             </p>
             {a.unlocked && (
               <span
                 className="text-[9.5px] font-bold uppercase tracking-wider px-1 py-px rounded"
-                style={{ background: style.soft, color: style.color }}
+                style={{ background: style.soft, color: tierInk(style.color) }}
               >
                 {style.label}
               </span>
             )}
             {a.maxed && <span className="text-[9.5px] font-bold uppercase tracking-wider text-emerald-400">Maxed</span>}
           </div>
-          <p className="text-[10px] text-muted-foreground/70 leading-snug mt-0.5 break-words">
+          <p className="text-[11px] text-muted-foreground leading-snug mt-0.5 break-words">
             {a.description}
             {a.unlocked && !a.maxed && <> · <span className="text-foreground/60">{a.title}</span></>}
           </p>
-          {a.detail && <p className="text-[9.5px] text-muted-foreground/55 mt-0.5 break-words">{a.detail}</p>}
+          {a.detail && <p className="text-[11px] text-muted-foreground mt-0.5 break-words">{a.detail}</p>}
 
           {/* Tier ladder pips */}
           <div className="mt-1.5 flex items-center gap-1">
@@ -73,16 +74,16 @@ function Row({ a }: { a: Achievement }) {
           {!a.maxed && next && (
             <div className="mt-1.5 flex items-center gap-2">
               <div className="h-1 flex-1 rounded-full bg-muted/40 overflow-hidden">
-                <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: nextStyle.color }} />
+                <div className="da-stat-award-fill h-full rounded-full" style={{ width: `${pct}%`, background: nextStyle.color }} />
               </div>
-              <span className="text-[9px] font-bold tabular-nums text-muted-foreground/70 shrink-0">
+              <span className="text-[11px] font-bold tabular-nums text-muted-foreground shrink-0">
                 {formatAchievementValue(a.value, a.unit)}/{formatAchievementValue(next.target, a.unit)}
               </span>
             </div>
           )}
           {!a.maxed && next && (
-            <p className="text-[9px] mt-0.5 font-semibold [overflow-wrap:anywhere]" style={{ color: nextStyle.color }}>
-              Next: {next.label} · {nextStyle.label}
+            <p className="text-[11px] mt-0.5 font-semibold [overflow-wrap:anywhere]" style={{ color: tierInk(nextStyle.color) }}>
+              Next · {next.label} · {nextStyle.label}
             </p>
           )}
         </div>
@@ -103,7 +104,7 @@ export default function AchievementsPanel({ achievements }: { achievements: Achi
 
   return (
     <div>
-      <div className="flex items-center gap-1.5 mb-2 mt-1 px-0.5">
+      <div className="da-stat-heading">
         <Medal className="w-3.5 h-3.5" style={{ color: 'hsl(var(--gold))' }} />
         <span className="text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground/80">Achievements</span>
         <span className="ml-auto text-[10px] font-bold tabular-nums text-muted-foreground/70">
@@ -111,6 +112,9 @@ export default function AchievementsPanel({ achievements }: { achievements: Achi
         </span>
       </div>
       <div className="da-glass p-3 space-y-1.5">
+        {totalRungs > 0 && <div className="mb-3 h-1.5 bg-muted rounded-full" role="progressbar" aria-label="Achievement tiers" aria-valuemin={0} aria-valuemax={totalRungs} aria-valuenow={earnedRungs}>
+          <div className="da-stat-award-fill h-full bg-primary rounded-full" style={{ width: `${earnedRungs / totalRungs * 100}%` }} />
+        </div>}
         {visible.map(a => <Row key={a.key} a={a} />)}
         {achievements.length > 6 && (
           <button

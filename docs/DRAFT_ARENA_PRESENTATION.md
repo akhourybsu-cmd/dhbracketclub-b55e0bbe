@@ -2,6 +2,14 @@
 
 The arena uses a fixed visible-viewport shell, an accessible side drawer, focused workspaces and a shared material system. Existing Heritage Bronze, Broadcast Blue, Club Emerald and Signal Red palettes work in light and dark mode. The shell exposes the visible viewport height to portaled dialogs so the pick composer can adapt when a mobile keyboard reduces the available space.
 
+## Arena navigation and feedback
+
+- The stadium banner opens the first room where the member is up. Create stays available beside that action and becomes primary when no room needs a pick.
+- The season selector stays in place while searching and filtering. It appears only when the member has rooms in multiple groups. Clearing search returns the cursor to the input.
+- Classic, Lineup and LIVE share one set of original badges. The shell mounts the SVG symbols once so mobile WebKit can resolve their gradients. The stadium and card animations never cover controls or delay navigation.
+- The board previews the next participant using the same snake order and consumed slots as the current turn. Skipped slots count. At a turn around the end of a round the same participant can legitimately appear twice.
+- Career stats include a keyboard and touch score history. Inspecting a result never edits its score or ranking.
+
 ## Organization
 
 - **Lobby:** a compact season/turn hero, real career statistics, search and status filters, season-group selectors, and collectible-style room cards. A room appears once in the list; the hero links directly to the next relevant draft. Season overview, standings, playoffs, history and commissioner management remain available in their own views.
@@ -19,7 +27,7 @@ The entrance is finite and skippable. Section changes and pick announcements use
 
 ## Gameplay preservation
 
-This pass changes presentation and local view state. Forty critical handler/turn declarations match commit `48b28035795ca3dcf0deac30c13c18c788b515bc` after TypeScript formatting is normalized. Twelve protected rules, judging, season and live-state files remain byte-identical. The projector has one narrowly audited presentation exception: its initials helper delegates to the shared Unicode-aware formatter. After that helper and its exact import are normalized, the rest of the projector AST must match, including JSX, queries and persisted settings/results behavior. A separate JSX review of the original redesign confirmed all 71 existing core action bindings retained their expressions and permission branches. Live Draft settings continue to come from `drafts.live_settings`; completed projector reports continue to display persisted `draft_results`.
+Run `node scripts/audit-draft-arena-preservation.mjs` against the pre-update commit `be4283b5ee46aa0189e86a7b1fefcda7275b0ef1`. The audit compares 49 declarations across the room, lobby, setup, Lineup, LIVE, seasons and commissioner workspace. All 13 protected files match that revision byte for byte, including the judging functions, turn logic and projector. Live Draft settings continue to come from `drafts.live_settings`; completed projector reports continue to display persisted `draft_results`.
 
 `scripts/audit-draft-arena-preservation.mjs` compares the protected source with the baseline Git commit. It also accepts a previously exported baseline through `--baseline-file` in read-only execution environments. No schema migration, live account write or backend-provider change is part of this pass.
 

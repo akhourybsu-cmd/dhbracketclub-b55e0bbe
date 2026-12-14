@@ -1,0 +1,267 @@
+/* Venue artwork stays floodlit in both themes. Navigation and work surfaces
+   follow the user's Arena palette. No scrim or opening animation captures taps. */
+.da-arena-shell.da-shell {
+  --da-key: color-mix(in srgb, hsl(var(--primary)), white 14%);
+  --da-metal: inset 0 1px 0 #ffffff45, inset 0 -2px 0 #0002, 0 2px 4px #0002;
+}
+.da-arena-console {
+  background:linear-gradient(154deg,hsl(var(--primary)/.09),transparent 48%),hsl(var(--card));
+}
+.da-format-glyph .da-badge-art { width:30px; height:30px; flex:none; filter:drop-shadow(0 2px 2px #080d1b64); }
+.da-format-selector a.is-selected, .da-console-records a[aria-current] {
+  background:linear-gradient(125deg,hsl(var(--primary)/.24),hsl(var(--primary)/.06));
+  border-color:hsl(var(--primary)/.5);
+  box-shadow:inset 0 1px 0 #ffffff18, 0 2px 5px #0001;
+  color:hsl(var(--foreground));
+}
+.da-arena-shell .da-arena-console .da-console-more { color:hsl(var(--foreground)); background:hsl(var(--foreground)/.055); }
+.da-arena-shell .da-console-brand img { filter:drop-shadow(0 3px 5px #0004); }
+.da-arena-drawer .da-arena-drawer-mark {
+  padding:0; background:transparent; border:none; clip-path:none;
+}
+.da-arena-drawer .da-arena-drawer-link {
+  background:linear-gradient(120deg,hsl(var(--primary)/.08),transparent 82%),hsl(var(--card));
+  min-height:53px; gap:12px;
+}
+.da-arena-drawer .da-arena-drawer-link > svg:first-child {
+  width:32px; height:32px; padding:6px; border-radius:9px; background:hsl(var(--primary)/.12); color:hsl(var(--primary));
+}
+.da-arena-drawer .da-arena-drawer-link b { font-size:14px; }
+.da-arena-drawer .da-arena-drawer-link.is-active {
+  border-color:hsl(var(--primary)/.5); box-shadow:inset 3px 0 hsl(var(--primary));
+}
+
+/* Deal the cards into the banner itself. Keep a fixed slot for the action,
+   even when the live topic or the turn owner changes. */
+.da-lobby .da-lobby-hero,.da-season-banner {
+  background:
+    linear-gradient(92deg,#061121 0%,#0a1c30ed 24%,#0612219c 48%,#0711200a 79%),
+    url('../../assets/draft-stadium.svg') right 59% / max(77%,650px) auto no-repeat,#0c243e;
+  color:#fff7e5;
+}
+.da-lobby .da-lobby-hero {
+  grid-template-columns:minmax(0,1fr) 31%;
+  align-content:center;
+  padding:clamp(17px,1.8vw,26px) clamp(16px,2.4vw,36px);
+  border:1px solid #f3d19162; border-radius:17px;
+  box-shadow:inset 0 1px #ffffff26,0 5px 16px #070d1d20;
+  gap:14px 4px;
+}
+.da-score-lights {
+  position:absolute; inset:0; pointer-events:none; z-index:-1;
+  background:repeating-linear-gradient(112deg,#fde3a228 0 2px,transparent 2px 10px);
+  mask-image:linear-gradient(90deg,#0007,transparent 20%);
+}
+.da-lobby-hero .da-lobby-eyebrow,.da-season-state {
+  display:flex; flex-wrap:wrap; align-items:center; gap:3px 9px;
+  font-size:11px; text-transform:uppercase; letter-spacing:.12em; color:#ffda88; font-weight:800;
+}
+.da-lobby-hero .da-lobby-hero-copy > .da-lobby-eyebrow { white-space:normal; overflow-wrap:anywhere; }
+.da-lobby-hero .da-lobby-eyebrow > span {
+  color:#eaf9ff; letter-spacing:.04em; border-left:1px solid #abbed18a; padding-left:9px;
+}
+.da-lobby-hero .da-lobby-hero-copy h1, .da-season-banner h2 {
+  color:#fffaf1; margin-top:5px; text-shadow:0 2px 4px #0004; font-family:'Space Grotesk',sans-serif;
+  font-size:clamp(25px,3vw,44px); font-weight:800; line-height:1.04; letter-spacing:-.045em;
+}
+.da-lobby-actions {
+  grid-column:1; display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+}
+.da-arena-shell .da-lobby-actions .da-lobby-enter {
+  min-height:46px; padding:9px 16px; font-size:13px; gap:10px; letter-spacing:.035em;
+  background:linear-gradient(165deg,#fff2bb,#ffd273 46%,#eda044) !important;
+  color:#281a09 !important; border:1px solid #ffe1a4 !important;
+  box-shadow:var(--da-metal),0 3px #935521 !important;
+}
+.da-side-create {
+  display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  min-height:46px; min-width:46px; padding:6px 14px; border:1px solid #dff5ff50; border-radius:9px;
+  background:linear-gradient(154deg,#32577a,#152a45); color:#fdf5e6; box-shadow:var(--da-metal);
+  font-weight:750; font-size:13px;
+}
+.da-lobby .da-lobby-deck { width:32%; background:none; mask-image:none; }
+.da-lobby-deck span, .da-lobby-deck::after, .da-lobby-deck::before {
+  width:clamp(59px,7.2vw,98px); border:2px solid #ffcf73; border-radius:8px;
+  box-shadow:inset 0 0 0 2px #0d1f29,0 5px 6px #030c1980,0 14px 26px #030c193b;
+  outline:1px solid #f9d079a6; outline-offset:-6px;
+}
+.da-lobby-deck::before { transform:translate(-54%,6%) rotate(-19deg); background:linear-gradient(130deg,#79e3dc,#166281 55%,#0a213a); }
+.da-lobby-deck::after { transform:translate(-22%,0) rotate(-5deg); background:linear-gradient(160deg,#df923e,#ae402b 56%,#551f16); }
+.da-lobby-deck span {
+  overflow:hidden; transform:translate(21%,-2%) rotate(11deg);
+  background:radial-gradient(circle at 50% 45%,#095649,#072c2c 56%,#071825);
+}
+.da-lobby-deck span::before,.da-lobby-deck span::after {
+  content:''; position:absolute; inset:0; pointer-events:none;
+  background:repeating-linear-gradient(125deg,#86c49522 0 1px,transparent 1px 4px);
+}
+.da-lobby-deck span::after { background:linear-gradient(135deg,#fff9cc45,transparent 33%,transparent 72%,#ffc25940); }
+.da-lobby-deck img { z-index:1; width:96%; filter:drop-shadow(0 5px 3px #040d17ab); }
+
+/* A single set of filter controls appears when the season picker would be redundant. */
+.da-lobby .da-ledger-tabs > .da-ledger-tab { font-size:13px; }
+.da-lobby .da-ledger-tabs > .da-ledger-tab[data-state=active] {
+  background:linear-gradient(170deg,var(--da-key),hsl(var(--primary)) 70%) !important; box-shadow:var(--da-metal) !important;
+}
+.da-lobby .da-lobby-search input { padding-right:44px; font-size:16px; }
+.da-lobby .da-clear-search { position:absolute; inset:0 0 0 auto; width:44px; display:grid; place-items:center; color:hsl(var(--foreground)); }
+.da-lobby .da-lobby-status-filters button {
+  font-size:12px; display:flex; gap:6px; align-items:center; justify-content:center;
+  color:hsl(var(--foreground)); background:hsl(var(--card)); border-color:hsl(var(--border));
+}
+.da-lobby .da-lobby-status-filters .is-active {
+  border-color:hsl(var(--primary)/.64); background:hsl(var(--primary)/.14);
+  box-shadow:inset 0 -2px 0 hsl(var(--primary));
+}
+.da-lobby .da-lobby-status-filters button span {
+  margin-left:0; background:hsl(var(--foreground)/.09); padding:2px 5px;
+  border-radius:5px; font-size:11px; line-height:1.25; opacity:1;
+}
+.da-lobby .da-filter-chip.is-active > span { background:hsl(var(--primary)); color:hsl(var(--primary-foreground)); }
+.da-lobby .da-room-card-grid:not(.da-lobby-loading) { padding-top:5px; }
+.da-arena-shell .da-room-card.da-glass {
+  --tint:30 94% 60%;
+  line-height:1.25; isolation:isolate; border-radius:14px !important;
+  background:linear-gradient(124deg,hsl(var(--tint)/.11),transparent 66%),hsl(var(--card)) !important;
+}
+.da-room-card.da-glass[data-room-status=setup] { --tint:193 72% 56%; }
+.da-room-card.da-glass.is-live { --tint:156 62% 52%; }
+.da-room-card.da-glass.is-your-turn { --tint:40 98% 57%; }
+.da-room-card.da-glass::after {
+  content:''; position:absolute; z-index:-1; inset:0; pointer-events:none;
+  background:repeating-linear-gradient(-52deg,hsl(var(--tint)/.09) 0 4px, transparent 4px 13px);
+  mask-image:linear-gradient(-133deg,#000,transparent 35%);
+}
+.da-lobby .da-room-card-mark { width:44px; height:44px; border:0; background:none; }
+.da-room-card-mark .da-badge-art { width:100%; height:100%; filter:drop-shadow(0 3px 3px #03102333); }
+.da-lobby .da-room-card .da-room-status {
+  font-size:10px; padding:6px 8px; color:hsl(var(--foreground));
+  border:1px solid hsl(var(--tint)/.42); background:hsl(var(--tint)/.09);
+}
+.da-lobby .da-room-card.is-your-turn .da-room-status { color:#2c1b03; background:#ffd376; border-color:#ffe59d; }
+.da-lobby .da-room-card-meta, .da-lobby .da-room-card-detail { font-size:12px; line-height:1.4; }
+.da-lobby .da-room-card-meter { height:5px; }
+.da-lobby .da-room-card-meter span { background:linear-gradient(90deg,hsl(var(--primary)),hsl(var(--tint))); }
+.da-lobby .da-room-card-players > span {
+  background:linear-gradient(145deg,hsl(var(--tint)/.18),hsl(var(--secondary)));
+  font-size:10px; border:1px solid hsl(var(--border)); margin-left:-2px;
+}
+.da-lobby .da-room-card-players > span[data-self] { background:hsl(var(--primary)); color:hsl(var(--primary-foreground)); }
+.da-lobby .da-room-card-action { font-size:12px; font-weight:750; color:hsl(var(--foreground)); }
+.da-lobby .da-room-card-action svg { color:hsl(var(--primary)); }
+.da-lobby .is-your-turn .da-room-card-action {
+  min-height:32px; padding:4px 9px; border-radius:7px;
+  color:hsl(var(--primary-foreground)); background:hsl(var(--primary));
+}
+.da-lobby .is-your-turn .da-room-card-action svg { color:inherit; }
+
+.da-lobby .da-season-nav { gap:6px; padding:0 0 7px; }
+.da-lobby .da-season-nav button { flex:1 1 auto; font-size:12px; }
+.da-season-pass {
+  border-radius:16px; border:1px solid hsl(var(--border)); background:hsl(var(--card)); overflow:hidden;
+}
+.da-season-banner { display:flex; gap:16px; align-items:center; padding:22px; overflow-wrap:anywhere; }
+.da-season-banner h2 { font-size:clamp(24px,2.4vw,36px); }
+.da-season-banner .da-badge-art { width:64px; height:64px; flex:none; filter:drop-shadow(0 4px 4px #02061278); }
+.da-season-banner p { font-size:14px; font-weight:600; }
+.da-season-banner small { font-size:12px; color:#c1d8e6; }
+.da-season-state i { width:7px; height:7px; border-radius:50%; background:#8afac4; box-shadow:0 0 8px #70e9b0; }
+.da-season-score { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:16px 6px; }
+.da-season-score div { display:flex; flex-direction:column-reverse; text-align:center; }
+.da-season-score div + div { border-left:1px solid hsl(var(--border)); }
+.da-season-score dt { display:flex; align-items:center; justify-content:center; gap:5px; font-size:12px; color:hsl(var(--muted-foreground)); }
+.da-season-score dt svg { width:14px; height:14px; color:hsl(var(--primary)); }
+.da-season-score dd { font:800 clamp(17px,2vw,26px)/1.2 'Space Grotesk',sans-serif; }
+.da-season-meter { padding:0 16px 16px; }
+.da-season-meter p { font-size:12px; display:flex; gap:8px; justify-content:space-between; margin-bottom:7px; }
+.da-season-meter progress { display:block; accent-color:hsl(var(--primary)); width:100%; height:8px; border:none; overflow:hidden; border-radius:9px; background:hsl(var(--muted)); }
+.da-season-meter progress::-webkit-progress-bar { background:hsl(var(--muted)); }
+.da-season-meter progress::-webkit-progress-value { background:linear-gradient(90deg,hsl(var(--primary)),var(--da-key)); }
+.da-season-content .da-season-destinations > button { background:linear-gradient(135deg,hsl(var(--primary)/.11),transparent 80%),hsl(var(--card)); }
+.da-season-destinations button b { font-size:14px; }
+.da-season-destinations button small { font-size:12px; }
+
+@media (max-width:1023px) {
+  .da-arena-shell .da-format-selector a { gap:1px; padding-block:1px; }
+  .da-format-glyph { width:26px; height:26px; }
+  .da-format-glyph .da-badge-art { width:26px; height:26px; }
+  .da-lobby .da-lobby-status-filters button { flex:1 0 auto; padding:0 6px; }
+}
+@media (max-width:640px) {
+  .da-lobby .da-lobby-hero,.da-season-banner {
+    background-size:auto,auto 115%; background-position:center,72% center;
+  }
+  .da-lobby .da-lobby-hero { padding:15px 13px 17px; gap:10px 0; grid-template-columns:minmax(0,1fr) 30%; }
+  .da-lobby-hero .da-lobby-eyebrow { font-size:10px; gap:6px; letter-spacing:.085em; }
+  .da-lobby-hero .da-lobby-eyebrow span { padding-left:6px; }
+  .da-lobby-hero .da-lobby-hero-copy h1 { font-size:clamp(21px,5.8vw,28px); }
+  .da-arena-shell .da-lobby-actions .da-lobby-enter { font-size:12px; padding-inline:11px; gap:6px; letter-spacing:.02em; }
+  .da-side-create { padding:4px; }
+  .da-side-create span { display:none; }
+  .da-lobby .da-lobby-deck { width:29%; }
+  .da-lobby-deck span,.da-lobby-deck::before,.da-lobby-deck::after { width:clamp(46px,14vw,66px); }
+  .da-lobby .da-ledger-tabs > .da-ledger-tab { padding-inline:4px; gap:5px; font-size:12px; }
+  .da-lobby .da-ledger-tabs:has(:nth-child(4)) .da-ledger-tab { flex-direction:column; gap:2px; font-size:11px; }
+  .da-lobby .da-room-card-mark { width:33px; height:33px; }
+  .da-lobby .da-season-nav button { flex-direction:column; gap:3px; padding:3px; font-size:11px; }
+  .da-season-banner { padding:15px; gap:10px; }
+  .da-season-banner .da-badge-art { width:46px; height:46px; }
+  .da-season-banner > div { text-shadow:0 1px 4px #00132a; }
+  .da-lobby .da-lobby-status-filters { gap:4px; }
+  .da-lobby .da-lobby-status-filters button { font-size:11px; gap:4px; padding:3px; }
+  .da-lobby .da-lobby-status-filters button span { font-size:10px; padding:2px 3px; }
+}
+@media (max-width:360px) {
+  .da-lobby .da-lobby-hero { padding-inline:10px; }
+  .da-arena-shell .da-lobby-actions .da-lobby-enter { font-size:11px; gap:4px; padding-inline:8px; }
+  .da-lobby-actions { gap:6px; }
+  .da-lobby-hero .da-lobby-eyebrow { font-size:9px; }
+  .da-lobby .da-lobby-status-filters button { padding-inline:2px; }
+  .da-lobby .da-room-card-action { font-size:11px; }
+}
+@media (max-height:500px) and (orientation:landscape) {
+  .da-lobby .da-lobby-hero { padding-block:8px 11px; gap:6px; }
+  .da-lobby .da-lobby-status-filters { flex:0 1 auto; }
+}
+@media (min-width:1024px) and (max-height:655px) {
+  .da-lobby .da-lobby-hero { padding-block:11px 14px; gap:8px; }
+  .da-lobby .da-lobby-hero-copy h1 { font-size:26px; }
+}
+@media (min-width:1024px) and (max-height:530px) {
+  .da-arena-shell .da-arena-main:has(> .da-lobby) { overflow-y:auto; }
+  .da-arena-main > .da-lobby { height:auto; }
+  .da-lobby :is(.da-lobby-rooms,.da-lobby-tabs,.da-lobby-panel,.da-lobby-scroll) { flex:auto; overflow:visible; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .da-arena-shell[data-da-opening] .da-lobby-deck { animation:daFanIn 420ms cubic-bezier(.18,.94,.28,1.16) both; }
+  .da-arena-shell[data-da-opening] .da-score-lights::after {
+    content:''; position:absolute; inset:0; background:linear-gradient(112deg,transparent 40%,#fffbe577 51%,transparent 65%);
+    animation:daStreak 450ms ease-out both;
+  }
+  .da-arena-shell .da-format-glyph, .da-room-card-action svg, .da-arena-drawer-link .da-arena-link-arrow {
+    transition:transform 180ms cubic-bezier(.17,.8,.25,1.4);
+  }
+  .da-arena-shell :is(.da-cta,.da-side-create,.da-ledger-tab,.da-filter-chip,.da-season-destinations button,.da-room-tabs button,.da-season-nav button),
+  .da-arena-drawer-link { transition:transform 120ms ease,background-color 140ms ease,filter 140ms ease; }
+  .da-arena-shell :is(.da-cta,.da-side-create,.da-ledger-tab,.da-filter-chip,.da-season-destinations button,.da-room-tabs button,.da-season-nav button):active,
+  .da-arena-drawer-link:active { transform:translateY(2px) scale(.982); }
+  .da-lobby .da-room-card-wrapper:nth-child(-n+9),.da-lobby-panel[data-state=active] > .da-lobby-scroll,
+  .da-arena-drawer-body[data-state=active] .da-arena-drawer-link { animation:daRoomIn .205s ease-out both; }
+  :is(.da-room-card-wrapper,.da-arena-drawer-link):nth-child(2) { animation-delay:32ms; }
+  :is(.da-room-card-wrapper,.da-arena-drawer-link):nth-child(n+3) { animation-delay:62ms; }
+  .da-lobby .da-room-card-meter span { transform-origin:left; animation:daMeterIn 320ms ease-out both; transition:width 240ms ease; }
+  .da-arena-shell .da-season-meter progress::-webkit-progress-value { transition:width 240ms ease; }
+  .da-lobby .da-ledger-tab[data-state=active] svg,.da-format-selector .is-selected .da-badge-art { animation:daSnap .24s ease-out; }
+  .da-room-card.is-your-turn .da-room-card-mark .da-badge-art { animation:daSnap .33s ease-out; }
+  @keyframes daMeterIn { from { transform:scaleX(.12); } to { transform:scaleX(1); } }
+  @keyframes daStreak { from {transform:translateX(-70%)} to {transform:translateX(70%)} }
+  @keyframes daRoomIn { from { opacity:.55; transform:translateY(7px); } to {opacity:1;transform:none;} }
+  @keyframes daSnap { 0% {transform:scale(.83) rotate(-7deg)} 58% {transform:scale(1.13) rotate(4deg)} 100% {transform:none} }
+  @keyframes daFanIn { from { transform:translate(24%,15%) rotate(14deg) scale(.7); opacity:.25; } to {transform:none;opacity:1;} }
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .da-format-selector a:hover .da-format-glyph { transform:translateY(-2px) rotate(-6deg); }
+  .da-room-card:hover .da-room-card-action svg { transform:translateX(3px); }
+  .da-arena-drawer-link:hover .da-arena-link-arrow { transform:translate(2px,-2px); }
+  .da-lobby :is(.da-lobby-enter,.da-side-create,.da-season-destinations button):hover { filter:brightness(1.1); transform:translateY(-1px); }
+}

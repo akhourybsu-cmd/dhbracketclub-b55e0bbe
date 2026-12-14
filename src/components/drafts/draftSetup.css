@@ -1,0 +1,170 @@
+/* Match setup uses one set of controls across the three Arena formats.
+   Keep scroll ownership with the shell and its mobile keyboard rules. */
+.da-setup {
+  --setup-edge: hsl(var(--primary) / .42);
+  --setup-light: hsl(var(--primary) / .1);
+  --setup-plate: hsl(var(--secondary) / .64);
+  --setup-face: var(--da-display-font, 'Space Grotesk', sans-serif);
+}
+.da-setup :is(.da-create-header, .da-lineup-page-header) {
+  padding: 10px 13px;
+  border-radius: 14px;
+  border: 1px solid hsl(var(--border));
+  background:
+    linear-gradient(102deg, hsl(var(--card)) 38%, transparent 100%),
+    repeating-linear-gradient(118deg, var(--setup-light) 0 3px, transparent 3px 9px),
+    hsl(var(--card));
+  box-shadow: inset 3px 0 hsl(var(--primary));
+}
+.da-setup .da-create-header > .page-header { min-width: 0; margin: 0; gap: 10px; }
+.da-setup .da-create-header .page-header-subtitle { color: hsl(var(--muted-foreground)); font-size: 12px; }
+.da-setup .da-create-header .da-page-icon { width: 42px; height: 42px; }
+.da-setup .da-create-header .da-back { flex-shrink: 0; min-width: 44px; min-height: 44px; }
+.da-setup .da-create-steps { background: var(--setup-plate); border-radius: 14px; }
+.da-setup .da-create-steps button,
+.da-setup .da-lineup-steps > li {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+  padding: 6px 2px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: hsl(var(--muted-foreground));
+}
+.da-setup .da-create-steps button:disabled { opacity: .78; }
+.da-setup .da-create-steps button[aria-current],
+.da-setup .da-lineup-steps li[aria-current] {
+  color: hsl(var(--foreground));
+  background: var(--setup-light);
+  box-shadow: inset 0 0 0 1px var(--setup-edge), inset 0 -2px hsl(var(--primary));
+}
+.da-setup .da-setup-step, .da-setup .da-lineup-steps > li > span {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  color: hsl(var(--foreground));
+  background: hsl(var(--background));
+  border: 1px solid hsl(var(--border));
+  font: 800 11px/1 var(--setup-face);
+}
+.da-setup .da-setup-step svg { width: 14px; height: 14px; stroke-width: 3; }
+.da-setup .da-create-steps [aria-current] .da-setup-step,
+.da-setup .da-lineup-steps > li[aria-current] > span {
+  background: hsl(var(--primary));
+  border-color: transparent;
+  color: hsl(var(--primary-foreground));
+}
+.da-setup .da-setup-step[data-past=true],
+.da-setup .da-lineup-steps > li[data-complete=true] > span {
+  color: hsl(var(--primary));
+  border-color: var(--setup-edge);
+}
+.da-setup .da-lineup-steps > li { min-height: 44px; border: 0; }
+.da-setup .da-lineup-steps { margin-bottom: 14px; border: 1px solid hsl(var(--border)); border-radius: 14px; padding: 3px; background: var(--setup-plate); }
+.da-setup .da-create-stage { position: relative; padding: clamp(14px, 3vw, 22px); overflow-wrap: anywhere; }
+.da-setup .da-create-stage:focus { outline: none; }
+.da-setup .da-create-stage .form-label { font-size: 12px; color: hsl(var(--foreground)); }
+.da-setup .da-create-stage :is(input,select,textarea) { border-radius: 10px; min-height: 46px; }
+.da-setup :is(input,select,textarea):focus-visible {
+  border-color: hsl(var(--primary));
+  box-shadow: 0 0 0 3px var(--setup-light);
+}
+.da-setup :is(.da-creator-presets, .da-creator-plan) { background: var(--setup-plate); }
+.da-setup :is(.da-creator-presets, .da-creator-plan) p { font-size: 12px; }
+.da-setup .da-creator-presets button { max-width: 100%; }
+.da-setup-order {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  background: linear-gradient(115deg,var(--setup-light),transparent);
+  padding: 10px 12px;
+  border: 1px solid hsl(var(--primary) / .2);
+  border-radius: 11px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.da-setup-order > svg { width: clamp(68px, 20vw, 105px); flex: none; color: hsl(var(--primary)); }
+.da-setup-order p { color: hsl(var(--muted-foreground)); font-size: 12px; }
+.da-setup-hint { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; margin-top: 8px; color: hsl(var(--muted-foreground)); font-size: 12px; line-height: 1.4; }
+.da-setup-hint span { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.da-setup-pick-total { color: hsl(var(--primary)); text-transform: none; font-size: 13px; letter-spacing: normal; }
+.da-setup .da-setup-rounds button { position: relative; font: 800 18px/1 var(--setup-face); }
+.da-setup-rounds svg { position: absolute; top: 3px; right: 3px; width: 12px; height: 12px; stroke-width: 3; }
+.da-setup .da-live-stage-tabs > button { display: flex; justify-content: center; align-items: center; gap: 7px; min-width: 0; }
+.da-setup .da-live-stage-tabs svg { width: 15px; height: 15px; flex: none; }
+.da-setup .da-create-stage button[aria-pressed] { min-height: 44px; }
+.da-setup .da-live-timeout-hint, .da-setup .da-live-presentation-options button > span:first-child { font-size: 12px; }
+.da-setup .da-live-presentation-options [aria-pressed=true] { border-color: var(--setup-edge); background: var(--setup-light); }
+.da-setup .da-setup-ticket {
+  position: relative;
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 10px;
+  border: 1px solid var(--setup-edge);
+  border-bottom-style: dashed;
+  overflow-wrap: anywhere;
+  background: linear-gradient(110deg, var(--setup-light), transparent 76%), var(--setup-plate);
+}
+.da-setup-ticket::after {
+  content: '';
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: clamp(28px,10vw,80px);
+  height: 18px;
+  transform: skewX(-14deg);
+  background: repeating-linear-gradient(90deg, hsl(var(--primary) / .6) 0 3px, transparent 3px 8px);
+  pointer-events: none;
+}
+.da-setup-ticket p { display: flex; align-items: center; gap: 6px; font: 800 10px/1.2 var(--setup-face); color: hsl(var(--primary)); letter-spacing: .07em; text-transform: uppercase; }
+.da-setup-ticket svg { width: 15px; height: 15px; }
+.da-setup-ticket h2 { margin-block: 12px 4px; font: 800 clamp(21px,4vw,30px)/1.14 var(--setup-face); letter-spacing: -.03em; }
+.da-setup-ticket > span { color: hsl(var(--muted-foreground)); font-size: 13px; line-height: 1.45; }
+.da-setup .da-live-review-show > span { font-size: 11px; }
+.da-setup .da-live-review-show > [data-enabled=true] { background: var(--setup-light); color: hsl(var(--foreground)); }
+.da-setup .da-create-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+.da-setup .da-create-actions button[type=submit] { flex-grow: 2; padding: 6px; height: auto; letter-spacing: .055em; }
+.da-setup .da-create-actions button svg { width: 17px; height: 17px; flex: none; }
+.da-setup .da-lineup-template[data-selected=true] { background: var(--setup-light); }
+.da-setup .da-lineup-template[data-selected=true] .da-lineup-template-size { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+.da-setup .da-lineup-template-size { font-size: 11px; }
+.da-setup .da-lineup-template-copy > small { font-size: 11px; }
+.da-setup .da-lineup-slot-editor-fields input[aria-invalid="true"] { box-shadow: inset 0 -2px hsl(var(--destructive)); }
+.da-setup-template-art { display: block; width: min(35%, 130px); flex: none; }
+.da-setup .da-setup-guidance { padding-top: 12px; font-size: 13px; font-weight: 700; color: hsl(var(--primary)); }
+@media (min-width: 1024px) {
+  .da-setup.da-create-page { max-width: 646px; padding-top: min(4vh, 42px); }
+  .da-setup.da-create-page .da-create-form { flex: 0 1 auto; }
+  .da-setup .da-create-stage { flex: 0 1 auto; }
+}
+@media (max-width: 480px) {
+  .da-setup .da-create-header, .da-setup .da-lineup-page-header { gap: 8px; padding: 7px 8px; }
+  .da-setup .da-create-header .da-page-icon { display: none; }
+  .da-setup .da-create-header h1, .da-setup .da-lineup-page-header h1 { font-size: clamp(17px, 5vw, 21px); }
+  .da-setup .da-create-steps button { flex-direction: column; gap: 3px; font-size: 11px; padding: 5px 1px; }
+  .da-setup .da-live-stage-tabs button { padding-inline: 4px; gap: 4px; font-size: 11px; }
+  .da-setup .da-create-stage { padding: 12px; }
+  .da-setup .da-create-stage.space-y-5 > :not([hidden]) ~ :not([hidden]) { margin-top: 15px; }
+  .da-setup .da-create-actions button { font-size: 12px; }
+  .da-setup .da-lineup-create-actions button { padding-inline: 8px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .da-setup :is(button,a) { transition: transform .12s, background-color .18s, border-color .18s, box-shadow .18s; }
+  .da-setup button:not(:disabled):active { transform: translateY(1px) scale(.975); }
+  .da-setup .da-live-presentation-options button > span:last-child > span { transition: left .17s ease-out; }
+  .da-setup .da-setup-route { stroke-dasharray: 1; animation: da-setup-trace .58s ease-out both; }
+  .da-setup :is(.da-setup-pick-total, .da-lineup-template[data-selected=true] .da-lineup-art, .da-lineup-slot-chips, .da-setup-step svg) { animation: da-setup-take .2s ease-out; }
+  .da-setup :is(.da-lineup-setup-stage > div, .da-live-stage-panel > div, .da-setup-ticket) { animation: da-setup-slide .19s ease-out; }
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .da-setup :is(.da-lineup-template, .da-setup-rounds button, .da-create-actions button, .da-lineup-create-actions button):not(:disabled):hover:not(:active) { transform: translateY(-2px); }
+}
+@keyframes da-setup-trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes da-setup-take { from { transform: scale(.91); } 65% { transform: scale(1.035); } to { transform: scale(1); } }
+@keyframes da-setup-slide { from { opacity: .6; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }

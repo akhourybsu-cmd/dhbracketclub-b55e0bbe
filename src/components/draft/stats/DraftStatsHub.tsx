@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Trophy, Crown, Award, Flame, Target, Zap, Timer, TrendingUp,
-  Sparkles, Medal, Loader2, RefreshCw, ChevronRight, ChevronDown,
-  Gem, BarChart3, Users,
+  Sparkles, Medal, ChevronLeft, RefreshCw, ChevronRight, ChevronDown,
+  Gem, BarChart3, Users, type LucideIcon,
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth } from '@/contexts/AuthContext';
@@ -26,15 +26,15 @@ import {
   computeIdentityProfile,
   computeAchievements,
   fmtDuration,
-  displayName,
-  type ScopeKey,
+  type ScopeKey, type StatsDataset,
   type LeaderMetric,
 } from '@/lib/draft/statsAggregators';
 import { Archive } from 'lucide-react';
 import AchievementsPanel from './AchievementsPanel';
+import './career.css';
 
 function Counter({ value, decimals = 0, suffix = '' }: { value: number; decimals?: number; suffix?: string }) {
-  const animated = useCountUp(value);
+  const animated = useCountUp(value, 285);
   return <span>{decimals > 0 ? animated.toFixed(decimals) : Math.round(animated).toLocaleString()}{suffix}</span>;
 }
 
@@ -47,9 +47,9 @@ function UserAvatar({ name, url, size = 28 }: { name: string; url: string | null
   );
 }
 
-function SectionLabel({ icon: Icon, children, accent }: { icon: any; children: React.ReactNode; accent?: string }) {
+function SectionLabel({ icon: Icon, children, accent }: { icon: LucideIcon; children: React.ReactNode; accent?: string }) {
   return (
-    <div className="flex items-center gap-1.5 mb-2 mt-1 px-0.5">
+    <div className="da-stat-heading">
       <Icon className="w-3.5 h-3.5" style={{ color: accent || 'hsl(var(--gold))' }} />
       <span className="text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground/80">{children}</span>
     </div>
@@ -72,9 +72,9 @@ function ScopeBar({ scope, onScope, seasons, composition }: {
   return (
     <div className="mb-3">
       <div className="-mx-1 px-1 overflow-x-auto no-scrollbar">
-        <div className="flex items-center gap-1.5 min-w-max pb-1">
+        <div className="da-stat-scope flex items-center gap-1.5 min-w-max pb-1" role="group" aria-label="Stats period">
           <button
-            onClick={() => onScope('all')}
+            aria-pressed={scope === 'all'} onClick={() => onScope('all')}
             className={cn('px-3 h-11 min-w-11 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors btn-press border',
               scope === 'all'
                 ? 'bg-gold/20 text-gold border-gold/40'
@@ -82,7 +82,7 @@ function ScopeBar({ scope, onScope, seasons, composition }: {
             All-Time
           </button>
           {seasons.map(s => (
-            <button key={s.id} onClick={() => onScope(s.id)} title={s.name}
+            <button key={s.id} aria-pressed={scope === s.id} onClick={() => onScope(s.id)} title={s.name}
               className={cn('px-3 h-11 min-w-11 max-w-52 truncate rounded-full text-[11px] font-bold whitespace-nowrap transition-colors btn-press border',
                 scope === s.id
                   ? 'bg-gold/20 text-gold border-gold/40'
@@ -96,7 +96,7 @@ function ScopeBar({ scope, onScope, seasons, composition }: {
               separates from the season chips. */}
           {hasMisc && (
             <button
-              onClick={() => onScope('misc')}
+              aria-pressed={scope === 'misc'} onClick={() => onScope('misc')}
               className={cn('px-3 h-11 min-w-11 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors btn-press border inline-flex items-center gap-1.5',
                 scope === 'misc'
                   ? 'bg-foreground/12 text-foreground border-foreground/30'
@@ -112,7 +112,7 @@ function ScopeBar({ scope, onScope, seasons, composition }: {
           knows exactly what's behind each scope. Hidden when the user
           has no drafts (initial state) since the number would be 0/0. */}
       {composition.total > 0 && (
-        <p className="text-[10px] text-muted-foreground/65 font-medium mt-1.5 px-1 tabular-nums">
+        <p className="text-[11px] text-muted-foreground font-medium mt-1 px-1 tabular-nums">
           <span className="font-bold text-foreground/70">{composition.total}</span> total ·{' '}
           <span className="font-bold" style={{ color: 'hsl(var(--gold) / 0.85)' }}>{composition.seasoned}</span> in seasons
           {hasMisc && (
@@ -131,38 +131,31 @@ function ScopeBar({ scope, onScope, seasons, composition }: {
 function HeroIdentity({ identity, agg, totalPoints }: { identity: { title: string; blurb: string }; agg: ReturnType<typeof computeUserAggregate>; totalPoints: number }) {
   if (!agg) return null;
   return (
-    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-      <div className="relative rounded-2xl overflow-hidden p-5"
-        style={{
-          background: 'linear-gradient(135deg, hsl(var(--gold) / 0.18), hsl(var(--gold) / 0.04) 50%, transparent), linear-gradient(180deg, hsl(160 35% 7% / 0.92), hsl(160 50% 4% / 0.95))',
-          border: '1px solid hsl(var(--gold) / 0.25)',
-          boxShadow: '0 10px 40px -10px hsl(var(--gold) / 0.35)',
-        }}>
-        <div className="absolute -top-4 -right-4 text-[120px] leading-none opacity-[0.06] select-none pointer-events-none" aria-hidden>★</div>
-        <div className="relative z-10">
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground/80">Your Draft Identity</p>
-          <h2 className="text-2xl font-extrabold mt-1 tracking-tight" style={{ color: 'hsl(var(--gold))' }}>{identity.title}</h2>
-          <p className="text-[11px] text-muted-foreground/80 leading-snug mt-0.5">{identity.blurb}</p>
-          <p className="text-[11px] text-muted-foreground/70 mt-1">
-            {agg.draftsPlayed} draft{agg.draftsPlayed === 1 ? '' : 's'} · {(agg.winRate * 100).toFixed(0)}% win rate · {(agg.podiumRate * 100).toFixed(0)}% podium rate
-          </p>
-          <div className="grid grid-cols-3 gap-2 mt-4">
-            {[
-              { v: totalPoints, l: 'Lifetime Pts' },
-              { v: agg.wins, l: 'Wins' },
-              { v: agg.podiums, l: 'Podiums' },
-            ].map(s => (
-              <div key={s.l} className="text-center bg-background/30 rounded-xl py-2.5 border border-border/15">
-                <p className="text-xl font-extrabold leading-none tabular-nums" style={{ color: 'hsl(var(--gold))' }}>
-                  <Counter value={s.v} />
-                </p>
-                <p className="text-[9px] text-muted-foreground/70 font-bold mt-1 uppercase tracking-wider">{s.l}</p>
-              </div>
-            ))}
-          </div>
+    <section className="da-stat-identity">
+      <header>
+        <span className="da-stat-emblem" aria-hidden="true"><Crown /></span>
+        <div>
+          <p>Your Draft Identity</p>
+          <h2>{identity.title}</h2>
+          <span>{identity.blurb}</span>
         </div>
+      </header>
+      <div className="da-stat-rates">
+        <div><strong><Counter value={totalPoints} /></strong> pts
+          <small>{agg.draftsPlayed} draft{agg.draftsPlayed === 1 ? '' : 's'}</small>
+        </div>
+        {[
+          { pct: agg.winRate, value: agg.wins, label: 'Wins' },
+          { pct: agg.podiumRate, value: agg.podiums, label: 'Podiums' },
+        ].map(rate => (
+          <div key={rate.label}>
+            <small>{rate.label} · {rate.value}</small>
+            <strong>{(rate.pct * 100).toFixed(0)}%</strong>
+            <span aria-hidden="true"><i style={{ width: `${rate.pct * 100}%` }} /></span>
+          </div>
+        ))}
       </div>
-    </motion.div>
+    </section>
   );
 }
 
@@ -185,17 +178,11 @@ function TrophyCase({ agg, longestStreak, mvpPicks }: {
   return (
     <div>
       <SectionLabel icon={Trophy}>Trophy Case</SectionLabel>
-      {/* 7 items: phones get a clean 4-row x 2-col layout instead of
-          the awkward 4+3 that grid-cols-4 forces; sm+ keeps the wider
-          row so the case fills the desktop column. */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+      <div className="da-stat-trophies">
         {items.map(it => (
-          <div key={it.label} className="da-glass p-2 text-center">
-            <it.icon className="w-3.5 h-3.5 mx-auto mb-1" style={{ color: it.color }} />
-            <p className="text-sm font-extrabold tabular-nums leading-none" style={{ color: it.value > 0 ? it.color : 'hsl(var(--muted-foreground) / 0.5)' }}>
-              {it.value}
-            </p>
-            <p className="text-[9.5px] text-muted-foreground/60 font-bold mt-0.5 uppercase tracking-wider truncate">{it.label}</p>
+          <div key={it.label} data-earned={it.value > 0}>
+            <span aria-hidden="true" style={{ color: it.color }}><it.icon /></span>
+            <b>{it.value}</b><small>{it.label}</small>
           </div>
         ))}
       </div>
@@ -204,7 +191,8 @@ function TrophyCase({ agg, longestStreak, mvpPicks }: {
 }
 
 /* ─── Career pulse sparkline ─── */
-function CareerPulse({ points }: { points: ReturnType<typeof computeCareerPulse> }) {
+export function CareerPulse({ points }: { points: ReturnType<typeof computeCareerPulse> }) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const gradientId = `draft-career-pulse-${useId().replace(/:/g, '')}`;
   // 1-draft users: show a teaser card instead of silently hiding the
   // whole Career Pulse section. The graph needs two points to draw a
@@ -223,8 +211,8 @@ function CareerPulse({ points }: { points: ReturnType<typeof computeCareerPulse>
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-[12px] font-extrabold">Your trend unlocks at draft #2</p>
-            <p className="text-[10.5px] text-muted-foreground/70 leading-snug mt-0.5">
-              Finish one more draft to see your score line — and whether you're trending up.
+            <p className="text-[11px] text-muted-foreground leading-snug mt-0.5">
+              Finish one more draft to see your score history.
             </p>
           </div>
         </div>
@@ -232,6 +220,11 @@ function CareerPulse({ points }: { points: ReturnType<typeof computeCareerPulse>
     );
   }
   if (points.length < 2) return null;
+  // A new score should not move the result someone is currently reading.
+  const selectedIndex = points.findIndex(point => point.draftId === selectedId);
+  const index = selectedIndex === -1 ? points.length - 1 : selectedIndex;
+  const current = points[index];
+  const description = `${current.topic} · ${current.score.toFixed(1)} pts · Rank ${current.rank}`;
   const scores = points.map(p => p.score);
   const min = Math.min(...scores);
   const max = Math.max(...scores);
@@ -241,7 +234,7 @@ function CareerPulse({ points }: { points: ReturnType<typeof computeCareerPulse>
   const innerH = H - pad * 2;
   const xy = points.map((p, i) => {
     const x = pad + (i / (points.length - 1)) * innerW;
-    const y = pad + innerH - ((p.score - min) / range) * innerH;
+    const y = min === max ? H / 2 : pad + innerH - ((p.score - min) / range) * innerH;
     return [x, y] as const;
   });
   const path = xy.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
@@ -254,31 +247,50 @@ function CareerPulse({ points }: { points: ReturnType<typeof computeCareerPulse>
       <div className="da-glass p-4">
         <div className="flex items-center justify-between mb-2">
           <div>
-            <p className="text-[10px] text-muted-foreground/70 font-bold uppercase tracking-wider">Score over time</p>
-            <p className="text-lg font-extrabold tabular-nums">{avg.toFixed(1)} <span className="text-[10px] text-muted-foreground/60">avg</span></p>
+            <p className="text-[11px] text-muted-foreground font-bold uppercase tracking-wider">Score over time</p>
+            <p className="text-lg font-extrabold tabular-nums">{avg.toFixed(1)} <span className="text-[11px] text-muted-foreground">avg</span></p>
           </div>
           <div className={cn('text-right')}>
-            <p className="text-[10px] text-muted-foreground/70 font-bold uppercase tracking-wider">Trend</p>
+            <p className="text-[11px] text-muted-foreground font-bold uppercase tracking-wider">Trend</p>
             <p className={cn('text-sm font-extrabold tabular-nums', trend > 0 ? 'text-success' : trend < 0 ? 'text-destructive' : 'text-muted-foreground')}>
               {trend > 0 ? '↗' : trend < 0 ? '↘' : '→'} {Math.abs(trend).toFixed(1)}
             </p>
           </div>
         </div>
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-20" preserveAspectRatio="none" role="img" aria-label="Draft scores over time" data-testid="draft-career-pulse">
-          <defs>
-            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="hsl(var(--gold))" stopOpacity="0.35" />
-              <stop offset="100%" stopColor="hsl(var(--gold))" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          <path d={area} fill={`url(#${gradientId})`} />
-          <path d={path} fill="none" stroke="hsl(var(--gold))" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-          {xy.map(([x, y], i) => (
-            <circle key={i} cx={x} cy={y} r={points[i].rank === 1 ? 3 : 1.8}
-              fill={points[i].rank === 1 ? 'hsl(var(--gold))' : 'hsl(var(--gold) / 0.6)'} />
-          ))}
-        </svg>
-        <p className="text-[9px] text-muted-foreground/50 mt-1.5 text-center">{points.length} draft{points.length === 1 ? '' : 's'} · gold dot = win</p>
+        <div className="da-stat-plot">
+          <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-20" preserveAspectRatio="none" role="img" aria-label="Draft scores over time" data-testid="draft-career-pulse">
+            <defs>
+              <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="hsl(var(--gold))" stopOpacity="0.35" />
+                <stop offset="100%" stopColor="hsl(var(--gold))" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <path d={area} fill={`url(#${gradientId})`} />
+            <path className="da-stat-trace" pathLength="1" d={path} fill="none" stroke="hsl(var(--gold))" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            {xy.map(([x, y], i) => (
+              <circle key={i} cx={x} cy={y} r={points[i].rank === 1 ? 3 : 1.8}
+                fill={points[i].rank === 1 ? 'hsl(var(--gold))' : 'hsl(var(--gold) / 0.6)'} />
+            ))}
+            <line x1={xy[index][0]} x2={xy[index][0]} y1={0} y2={H} stroke="currentColor" strokeOpacity="0.55" strokeDasharray="3 3" />
+            <circle cx={xy[index][0]} cy={xy[index][1]} r={4.5} fill="hsl(var(--card))" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+          </svg>
+          <input type="range" min={1} max={points.length} value={index + 1}
+            aria-label="Inspect draft scores" aria-valuetext={description}
+            onChange={e => setSelectedId(points[e.currentTarget.valueAsNumber - 1].draftId)} />
+        </div>
+        <div className="da-stat-result">
+          <button type="button" disabled={index === 0} aria-label="Previous draft score" onClick={() => setSelectedId(points[index - 1].draftId)}>
+            <ChevronLeft aria-hidden="true" />
+          </button>
+          <div aria-live="polite" aria-atomic="true">
+            <strong>{current.topic}</strong>
+            <span>{current.score.toFixed(1)} pts · Rank {current.rank}</span>
+          </div>
+          <button type="button" disabled={index === points.length - 1} aria-label="Next draft score" onClick={() => setSelectedId(points[index + 1].draftId)}>
+            <ChevronRight aria-hidden="true" />
+          </button>
+        </div>
+        <p className="text-[11px] text-muted-foreground mt-1.5 text-center">Draft {index + 1} of {points.length} · Large dots mark wins</p>
       </div>
     </div>
   );
@@ -295,19 +307,19 @@ function PickQualityCard({ pq }: { pq: ReturnType<typeof computePickQuality> }) 
         <div className="grid grid-cols-3 gap-2">
           <div className="text-center">
             <p className="text-base font-extrabold tabular-nums" style={{ color: 'hsl(var(--gold))' }}>{pq.avgPickScore.toFixed(2)}</p>
-            <p className="text-[9px] text-muted-foreground/70 font-bold mt-0.5">Avg Pick</p>
+            <p className="text-[11px] text-muted-foreground font-bold mt-0.5">Avg Pick</p>
           </div>
           <div className="text-center">
             <p className="text-base font-extrabold tabular-nums text-success">{(pq.stealRate * 100).toFixed(0)}%</p>
-            <p className="text-[9px] text-muted-foreground/70 font-bold mt-0.5">Steal Rate</p>
+            <p className="text-[11px] text-muted-foreground font-bold mt-0.5">Steal Rate</p>
           </div>
           <div className="text-center">
             <p className="text-base font-extrabold tabular-nums text-destructive">{(pq.bustRate * 100).toFixed(0)}%</p>
-            <p className="text-[9px] text-muted-foreground/70 font-bold mt-0.5">Bust Rate</p>
+            <p className="text-[11px] text-muted-foreground font-bold mt-0.5">Bust Rate</p>
           </div>
         </div>
         <div>
-          <div className="flex items-end gap-0.5 h-16 px-1">
+          <div className="da-stat-histogram flex items-end gap-0.5 h-16 px-1">
             {pq.histogram.map((c, i) => (
               /* The column must be full-height or the bar's percentage
                  height resolves against an auto-height parent and
@@ -324,24 +336,24 @@ function PickQualityCard({ pq }: { pq: ReturnType<typeof computePickQuality> }) 
           </div>
 
           <div className="flex justify-between mt-1 px-1">
-            <span className="text-[9.5px] text-muted-foreground/50">0</span>
-            <span className="text-[9.5px] text-muted-foreground/50">5</span>
-            <span className="text-[9.5px] text-muted-foreground/50">10</span>
+            <span className="text-[11px] text-muted-foreground">0</span>
+            <span className="text-[11px] text-muted-foreground">5</span>
+            <span className="text-[11px] text-muted-foreground">10</span>
           </div>
         </div>
         <div className="flex items-center gap-2 pt-1 border-t border-border/15">
           <div className="flex-1 text-center">
-            <p className="text-[10px] text-muted-foreground/60 font-bold uppercase tracking-wider">Early</p>
+            <p className="text-[11px] text-muted-foreground font-bold uppercase tracking-wider">Early</p>
             <p className="text-sm font-extrabold tabular-nums">{pq.earlyAvg.toFixed(2)}</p>
           </div>
           <div className="w-px h-8 bg-border/20" />
           <div className="flex-1 text-center">
-            <p className="text-[10px] text-muted-foreground/60 font-bold uppercase tracking-wider">Late</p>
+            <p className="text-[11px] text-muted-foreground font-bold uppercase tracking-wider">Late</p>
             <p className="text-sm font-extrabold tabular-nums">{pq.lateAvg.toFixed(2)}</p>
           </div>
           <div className="w-px h-8 bg-border/20" />
           <div className="flex-1 text-center">
-            <p className="text-[10px] text-muted-foreground/60 font-bold uppercase tracking-wider">MVPs</p>
+            <p className="text-[11px] text-muted-foreground font-bold uppercase tracking-wider">MVPs</p>
             <p className="text-sm font-extrabold tabular-nums" style={{ color: 'hsl(var(--gold))' }}>{pq.topMvpPicks}</p>
           </div>
         </div>
@@ -353,7 +365,7 @@ function PickQualityCard({ pq }: { pq: ReturnType<typeof computePickQuality> }) 
               <span className="text-[10px] font-extrabold ml-auto tabular-nums text-success">{pq.bestPick.score.toFixed(1)}</span>
             </div>
             <p className="text-[12px] font-bold truncate">{pq.bestPick.text}</p>
-            <p className="text-[9px] text-muted-foreground/60 truncate">{pq.bestPick.draftTopic}</p>
+            <p className="text-[11px] text-muted-foreground truncate">{pq.bestPick.draftTopic}</p>
           </div>
         )}
       </div>
@@ -377,7 +389,7 @@ function TimingCard({ t }: { t: ReturnType<typeof computeTiming> }) {
           ].map(s => (
             <div key={s.l} className="text-center">
               <p className="text-[12px] font-extrabold tabular-nums" style={{ color: s.c }}>{s.v}</p>
-              <p className="text-[9px] text-muted-foreground/60 font-bold mt-0.5 uppercase tracking-wider">{s.l}</p>
+              <p className="text-[11px] text-muted-foreground font-bold mt-0.5 uppercase tracking-wider">{s.l}</p>
             </div>
           ))}
         </div>
@@ -387,7 +399,7 @@ function TimingCard({ t }: { t: ReturnType<typeof computeTiming> }) {
 }
 
 /* ─── Leaderboard list ─── */
-const LEADERBOARDS: { key: LeaderMetric; label: string; icon: any }[] = [
+const LEADERBOARDS: { key: LeaderMetric; label: string; icon: LucideIcon }[] = [
   { key: 'wins', label: 'Most Wins', icon: Crown },
   { key: 'championships', label: 'Most Championships', icon: Trophy },
   { key: 'podiums', label: 'Most Podiums', icon: Medal },
@@ -400,7 +412,7 @@ const LEADERBOARDS: { key: LeaderMetric; label: string; icon: any }[] = [
   { key: 'fastestAvg', label: 'Fastest Average', icon: Zap },
 ];
 
-function Leaderboards({ dataset, userId }: { dataset: any; userId?: string }) {
+function Leaderboards({ dataset, userId }: { dataset: StatsDataset; userId?: string }) {
   // Default-open four boards instead of two: previously only Wins +
   // Championships were visible at mount, so six other meaningful
   // boards were hidden behind a tap. The four open-by-default now are
@@ -417,7 +429,7 @@ function Leaderboards({ dataset, userId }: { dataset: any; userId?: string }) {
           if (rows.length === 0) return null;
           const isOpen = expanded.has(lb.key);
           return (
-            <div key={lb.key} className="da-glass overflow-hidden">
+            <div key={lb.key} className="da-stat-rankings da-glass overflow-hidden">
               <button
                 onClick={() => setExpanded(prev => {
                   const n = new Set(prev);
@@ -429,18 +441,18 @@ function Leaderboards({ dataset, userId }: { dataset: any; userId?: string }) {
                 <lb.icon className="w-3.5 h-3.5" style={{ color: 'hsl(var(--gold))' }} />
                 <span className="min-w-0 text-[12px] font-bold flex-1 [overflow-wrap:anywhere]">{lb.label}</span>
                 {!isOpen && rows[0] && (
-                  <span className="text-[10px] text-muted-foreground/70 truncate max-w-[80px]">
+                  <span className="text-[11px] text-muted-foreground truncate max-w-[80px]">
                     {rows[0].name}
                   </span>
                 )}
                 <ChevronDown className={cn('w-3.5 h-3.5 text-muted-foreground/60 transition-transform', isOpen && 'rotate-180')} />
               </button>
               {isOpen && (
-                <div className="border-t border-border/15 divide-y divide-border/10">
+                <div className="da-stat-leaders border-t border-border/15 divide-y divide-border/10">
                   {rows.map((r, i) => {
                     const isMe = r.userId === userId;
                     return (
-                      <div key={r.userId} className={cn('flex items-center gap-2.5 px-3.5 py-2', isMe && 'bg-gold/8')}>
+                      <div key={r.userId} data-me={isMe} className="flex items-center gap-2.5 px-3.5 py-2">
                         <span className={cn('w-5 text-center text-[11px] font-extrabold tabular-nums',
                           i === 0 ? 'text-gold' : 'text-muted-foreground/70')}>{i + 1}</span>
                         <UserAvatar name={r.name} url={r.avatar} size={22} />
@@ -474,11 +486,11 @@ function TopicTendencies({ tt }: { tt: ReturnType<typeof computeTopicTendencies>
         <div className="grid grid-cols-2 gap-2">
           <div className="text-center bg-muted/20 rounded-lg p-2">
             <p className="text-sm font-extrabold tabular-nums">{tt.draftsCreated}</p>
-            <p className="text-[9px] text-muted-foreground/70 font-bold mt-0.5 uppercase tracking-wider">Drafts Created</p>
+            <p className="text-[11px] text-muted-foreground font-bold mt-0.5 uppercase tracking-wider">Drafts Created</p>
           </div>
           <div className="text-center bg-muted/20 rounded-lg p-2">
             <p className="text-sm font-extrabold tabular-nums">{tt.totalDraftsPlayed}</p>
-            <p className="text-[9px] text-muted-foreground/70 font-bold mt-0.5 uppercase tracking-wider">Drafts Joined</p>
+            <p className="text-[11px] text-muted-foreground font-bold mt-0.5 uppercase tracking-wider">Drafts Joined</p>
           </div>
         </div>
         {tt.byCategory.length > 0 && (
@@ -493,7 +505,7 @@ function TopicTendencies({ tt }: { tt: ReturnType<typeof computeTopicTendencies>
                   }} />
                 </div>
                 <span className="text-[11px] font-extrabold tabular-nums w-8 text-right">{c.count}</span>
-                <span className="text-[10px] text-muted-foreground/60 tabular-nums w-10 text-right">{c.avgScore.toFixed(1)}</span>
+                <span className="text-[11px] text-muted-foreground tabular-nums w-10 text-right">{c.avgScore.toFixed(1)}</span>
               </div>
             ))}
           </div>
@@ -502,16 +514,16 @@ function TopicTendencies({ tt }: { tt: ReturnType<typeof computeTopicTendencies>
           <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/15">
             {tt.bestCategory && (
               <div className="text-center">
-                <p className="text-[9px] text-muted-foreground/70 font-bold uppercase tracking-wider">Best At</p>
+                <p className="text-[11px] text-muted-foreground font-bold uppercase tracking-wider">Best At</p>
                 <p className="text-[12px] font-extrabold truncate text-success">{tt.bestCategory.category}</p>
-                <p className="text-[10px] text-muted-foreground/60 tabular-nums">{tt.bestCategory.avgScore.toFixed(1)} avg</p>
+                <p className="text-[11px] text-muted-foreground tabular-nums">{tt.bestCategory.avgScore.toFixed(1)} avg</p>
               </div>
             )}
             {tt.worstCategory && (
               <div className="text-center">
-                <p className="text-[9px] text-muted-foreground/70 font-bold uppercase tracking-wider">Toughest</p>
+                <p className="text-[11px] text-muted-foreground font-bold uppercase tracking-wider">Toughest</p>
                 <p className="text-[12px] font-extrabold truncate text-destructive">{tt.worstCategory.category}</p>
-                <p className="text-[10px] text-muted-foreground/60 tabular-nums">{tt.worstCategory.avgScore.toFixed(1)} avg</p>
+                <p className="text-[11px] text-muted-foreground tabular-nums">{tt.worstCategory.avgScore.toFixed(1)} avg</p>
               </div>
             )}
           </div>
@@ -538,8 +550,8 @@ function FunAwards({ awards, userId }: { awards: ReturnType<typeof computeFunAwa
                 <p className="text-[11px] font-extrabold flex-1 truncate" style={{ color: 'hsl(var(--gold))' }}>{a.title}</p>
               </div>
               <p className="text-[12px] font-bold truncate">{a.winnerName}{isMe && <span className="ml-1 text-[9.5px] text-gold/80">YOU</span>}</p>
-              <p className="text-[9px] text-muted-foreground/70 truncate mt-0.5">{a.value}</p>
-              <p className="text-[9.5px] text-muted-foreground/50 mt-0.5 truncate">{a.caption}</p>
+              <p className="text-[11px] text-muted-foreground truncate mt-0.5">{a.value}</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{a.caption}</p>
             </div>
           );
         })}
@@ -549,12 +561,12 @@ function FunAwards({ awards, userId }: { awards: ReturnType<typeof computeFunAwa
 }
 
 /* ─── Season-by-season collapsible ─── */
-function SeasonHistory({ dataset, userId }: { dataset: any; userId?: string }) {
+function SeasonHistory({ dataset, userId }: { dataset: StatsDataset; userId?: string }) {
   const rows = useMemo(() => {
     if (!userId) return [];
     return dataset.seasons
-      .map((s: any) => {
-        const st = dataset.standings.find((x: any) => x.season_id === s.id && x.user_id === userId);
+      .map(s => {
+        const st = dataset.standings.find(x => x.season_id === s.id && x.user_id === userId);
         if (!st) return null;
         const isChampion = s.champion_user_id === userId;
         const isRunnerUp = s.runner_up_user_id === userId;
@@ -563,7 +575,7 @@ function SeasonHistory({ dataset, userId }: { dataset: any; userId?: string }) {
         return { season: s, st, isChampion, isRunnerUp, isThird, isRegChamp };
       })
       .filter(Boolean)
-      .sort((a: any, b: any) => b.season.starts_at.localeCompare(a.season.starts_at));
+      .sort((a, b) => b.season.starts_at.localeCompare(a.season.starts_at));
   }, [dataset, userId]);
 
   if (rows.length === 0) return null;
@@ -575,7 +587,7 @@ function SeasonHistory({ dataset, userId }: { dataset: any; userId?: string }) {
           actually happened in that season." Chevron affordance + hover
           state make the tap target obvious. */}
       <div className="da-glass overflow-hidden divide-y divide-border/10">
-        {rows.map((r: any) => (
+        {rows.map(r => (
           <Link
             key={r.season.id}
             to={`/drafts/seasons/${r.season.id}`}
@@ -587,13 +599,13 @@ function SeasonHistory({ dataset, userId }: { dataset: any; userId?: string }) {
                 {r.isChampion && <Crown className="w-3 h-3 flex-shrink-0" style={{ color: 'hsl(var(--gold))' }} />}
                 {r.isRegChamp && !r.isChampion && <Trophy className="w-3 h-3 flex-shrink-0 text-muted-foreground/60" />}
               </div>
-              <p className="text-[9px] text-muted-foreground/60">
+              <p className="text-[11px] text-muted-foreground">
                 Rank {r.st.rank || '—'} · {r.st.wins}W · {r.st.podiums}P · σ {Number(r.st.consistency).toFixed(2)}
               </p>
             </div>
             <div className="text-right flex-shrink-0">
               <p className="text-[14px] font-extrabold tabular-nums" style={{ color: 'hsl(var(--gold))' }}>{r.st.season_points}</p>
-              <p className="text-[9.5px] text-muted-foreground/60 font-bold uppercase tracking-wider">pts</p>
+              <p className="text-[11px] text-muted-foreground font-bold uppercase tracking-wider">pts</p>
             </div>
             <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/40 flex-shrink-0" />
           </Link>
@@ -709,9 +721,8 @@ export default function DraftStatsHub() {
             <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground/85">
               Misc scope · {composition.misc} {composition.misc === 1 ? 'draft' : 'drafts'}
             </p>
-            <p className="text-[10.5px] text-muted-foreground/65 leading-snug mt-0.5">
-              These drafts aren't tied to any season. Championships, Regular Titles,
-              Finals Apps and Season Points all show 0 here — they're season-only.
+            <p className="text-[11px] text-muted-foreground leading-snug mt-0.5">
+              These drafts sit outside the season. Season awards stay in the season view.
             </p>
           </div>
         </motion.div>
@@ -726,7 +737,7 @@ export default function DraftStatsHub() {
         <div className="da-glass p-5 text-center">
           <BarChart3 className="w-6 h-6 mx-auto mb-2 text-muted-foreground/50" />
           <p className="text-[12.5px] font-extrabold">No scored drafts in this view</p>
-          <p className="text-[10.5px] text-muted-foreground/65 leading-snug mt-1">
+          <p className="text-[11px] text-muted-foreground leading-snug mt-1">
             {scope === 'misc'
               ? 'None of your off-season drafts have a generated report yet.'
               : 'This season has no completed Draft Reports yet — stats appear once a draft is scored.'}
@@ -739,7 +750,7 @@ export default function DraftStatsHub() {
           </button>
         </div>
       ) : (
-      <div className="lg:grid lg:grid-cols-2 lg:gap-4 lg:items-start space-y-3 lg:space-y-0">
+      <div className="da-stat-columns lg:grid lg:grid-cols-2 lg:gap-4 lg:items-start space-y-3 lg:space-y-0">
         {/* LEFT column */}
         <div className="space-y-3">
           {!noPersonal && agg && (
@@ -752,7 +763,7 @@ export default function DraftStatsHub() {
 
           {/* CareerPulse renders a teaser at length === 1 (see component),
               so the gate is >= 1. The component itself short-circuits on 0. */}
-          {pulse.length >= 1 && <CareerPulse points={pulse} />}
+          {pulse.length >= 1 && <CareerPulse key={scope} points={pulse} />}
 
           {pq && pq.totalRated > 0 && <PickQualityCard pq={pq} />}
 

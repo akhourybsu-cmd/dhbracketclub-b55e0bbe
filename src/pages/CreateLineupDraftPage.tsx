@@ -12,6 +12,7 @@ import { LINEUP_TEMPLATES, createLineupConfig, parseLineupConfig, type LineupCon
 import { LineupArtwork } from '@/components/draft/lineup/LineupArtwork';
 import { clearLineupCreateReceipt, clearRejectedLineupCreateReceipt, lineupCreateKey, readLineupCreateReceipt, writeLineupCreateReceipt, type LineupCreateReceipt } from '@/components/draft/lineup/lineupCreateReceipt';
 import '@/components/draft/lineup/lineup.css';
+import '@/components/drafts/draftSetup.css';
 
 const STEPS = ['Lineup', 'Topic', 'Review'];
 
@@ -129,7 +130,7 @@ function LineupSetup({ userId, clubId, requestedTemplate, previousConfig, previo
     }
   };
 
-  return <section className="da-lineup da-lineup-create da-ledger-page" aria-labelledby="lineup-setup-title" data-lineup-step={step + 1}>
+  return <section className="da-lineup da-lineup-create da-ledger-page da-setup" aria-labelledby="lineup-setup-title" data-lineup-step={step + 1}>
     <header className="da-lineup-page-header">
       <Link to="/drafts/lineup" className="da-back" aria-label="Back to Lineup Drafts"><ArrowLeft aria-hidden="true" /></Link>
       <div><p className="da-arena-eyebrow">DRAFT ARENA · LINEUP</p><h1 id="lineup-setup-title">Create lineup</h1></div>
@@ -139,7 +140,7 @@ function LineupSetup({ userId, clubId, requestedTemplate, previousConfig, previo
       {STEPS.map((name, index) => <li key={name} data-current={index === step} data-complete={index < step} aria-current={index === step ? 'step' : undefined}><span>{index < step ? <Check aria-hidden="true" /> : index + 1}</span><b>{name}</b></li>)}
     </ol>
     <form onSubmit={event => void submit(event)} aria-label="Create lineup draft" aria-busy={sending}>
-      <div className="da-lineup-setup-stage" ref={stage} tabIndex={-1}>
+      <div className="da-lineup-setup-stage" role="region" aria-label={`${STEPS[step]} setup`} ref={stage} tabIndex={-1}>
         {step === 0 && <>
           <div className="da-lineup-section-heading"><h2>{editingSlots ? 'Your slots' : 'Choose your lineup'}</h2>{editingSlots && <Button variant="ghost" type="button" className="min-h-11" onClick={() => setEditingSlots(false)}>Templates</Button>}</div>
           {!editingSlots && <div className="da-lineup-template-grid" role="group" aria-label="Lineup templates">
@@ -152,14 +153,14 @@ function LineupSetup({ userId, clubId, requestedTemplate, previousConfig, previo
           {editingSlots ? <div className="da-lineup-slot-editor" role="region" aria-label="Lineup slots">
             {config.slots.map((slot, index) => <div className="da-lineup-slot-editor-row" key={slot.id}>
               <span className="da-lineup-slot-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-              <div className="da-lineup-slot-editor-fields"><Input aria-label={`Slot ${index + 1} name`} placeholder="Slot name" value={slot.label} maxLength={36} onChange={event => changeSlot(index, 'label', event.target.value)} /><Input aria-label={`Slot ${index + 1} guidance`} placeholder="Role guidance (optional)" value={slot.description ?? ''} maxLength={120} onChange={event => changeSlot(index, 'description', event.target.value)} /></div>
+              <div className="da-lineup-slot-editor-fields"><Input aria-label={`Slot ${index + 1} name`} placeholder="Slot name" aria-invalid={!slot.label.trim()} value={slot.label} maxLength={36} onChange={event => changeSlot(index, 'label', event.target.value)} /><Input aria-label={`Slot ${index + 1} guidance`} placeholder="Role guidance (optional)" value={slot.description ?? ''} maxLength={120} onChange={event => changeSlot(index, 'description', event.target.value)} /></div>
               <div className="da-lineup-slot-tools"><Button variant="ghost" type="button" size="icon" aria-label={`Move slot ${index + 1} up`} disabled={index === 0} onClick={() => moveSlot(index, -1)}><ArrowUp aria-hidden="true" /></Button><Button variant="ghost" type="button" size="icon" aria-label={`Move slot ${index + 1} down`} disabled={index === config.slots.length - 1} onClick={() => moveSlot(index, 1)}><ArrowDown aria-hidden="true" /></Button><Button variant="ghost" type="button" size="icon" aria-label={`Remove slot ${index + 1}`} disabled={config.slots.length <= 2} onClick={() => setConfig(previous => ({ ...previous, slots: previous.slots.filter((_, position) => position !== index) }))}><Trash2 aria-hidden="true" /></Button></div>
             </div>)}
             <Button type="button" variant="outline" className="da-lineup-add-slot" disabled={config.slots.length >= 20} onClick={() => setConfig(previous => ({ ...previous, slots: [...previous.slots, { id: `slot-${crypto.randomUUID().slice(0, 8)}`, label: '', description: '' }] }))}><Plus aria-hidden="true" />Add slot<span>{config.slots.length}/20</span></Button>
-          </div> : <div className="da-lineup-template-preview"><div><b>{template?.name ?? 'Your lineup'}</b><span>{config.slots.length} picks each · fill in any order</span></div><div className="da-lineup-slot-chips">{config.slots.map(slot => <span key={slot.id}>{slot.label}</span>)}</div><Button type="button" variant="outline" className="min-h-11" onClick={() => setEditingSlots(true)}><Pencil aria-hidden="true" />Edit slots</Button></div>}
+          </div> : <div className="da-lineup-template-preview"><div><b>{template?.name ?? 'Your lineup'}</b><span>{config.slots.length} picks each · fill in any order</span></div><div className="da-lineup-slot-chips" key={config.template_id}>{config.slots.map(slot => <span key={slot.id}>{slot.label}</span>)}</div><Button type="button" variant="outline" className="min-h-11" onClick={() => setEditingSlots(true)}><Pencil aria-hidden="true" />Edit slots</Button></div>}
         </>}
         {step === 1 && <div className="da-lineup-topic-form">
-          <div className="da-lineup-section-heading"><h2>What are we drafting?</h2></div>
+          <div className="da-lineup-section-heading"><h2>What are we drafting?</h2><span className="da-setup-template-art"><LineupArtwork template={config.template_id} /></span></div>
           <label htmlFor="lineup-topic">Draft topic<Input id="lineup-topic" value={topic} maxLength={100} placeholder="e.g. Fictional-character football team" onChange={event => { setTopic(event.target.value); setError(''); }} required /></label>
           <label htmlFor="lineup-description">Description <small>Optional</small><Textarea id="lineup-description" value={description} maxLength={200} rows={2} onChange={event => setDescription(event.target.value)} placeholder="A short invitation for the crew" /></label>
           <label htmlFor="lineup-judging">Judging notes <small>Optional</small><Textarea id="lineup-judging" value={aiContext} maxLength={1000} rows={3} onChange={event => setAiContext(event.target.value)} placeholder="Any limits on who or what can be picked?" /></label>
@@ -175,6 +176,7 @@ function LineupSetup({ userId, clubId, requestedTemplate, previousConfig, previo
           <p className="da-lineup-review-footnote">Everyone gets this lineup. Slots lock when the draft starts.</p>
         </div>}
       </div>
+      {step === 0 && !validConfig && <p role="status" className="da-setup-guidance">Name each slot to continue.</p>}
       {receipt && !sending && <p className="da-lineup-retry-note" role="status">Your request is saved. Retry to confirm it without creating another draft.</p>}
       {storageUnavailable && <p className="da-lineup-retry-note" role="status">This browser cannot save a recovery copy. Keep this screen open until your draft is confirmed.</p>}
       {error && <p role="alert" className="da-lineup-error">{error}</p>}

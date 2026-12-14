@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1000" height="280" viewBox="0 0 1000 280">
+  <title>Night game under the floodlights</title>
+  <defs>
+    <radialGradient id="sky" cx=".62" cy=".87" r=".79" gradientTransform="translate(0 -.72) scale(1 1.8)">
+      <stop stop-color="#83efdb"/><stop offset=".22" stop-color="#187886"/><stop offset=".56" stop-color="#0c2e48"/><stop offset="1" stop-color="#080f21"/>
+    </radialGradient>
+    <linearGradient id="night" x2="0" y2="1">
+      <stop stop-color="#09172e"/><stop offset="1" stop-color="#164356"/>
+    </linearGradient>
+    <linearGradient id="brass">
+      <stop stop-color="#65452a"/><stop offset=".24" stop-color="#eaa156"/><stop offset=".56" stop-color="#fff4be"/><stop offset=".75" stop-color="#ffda86"/><stop offset="1" stop-color="#d37639"/>
+    </linearGradient>
+    <linearGradient id="beam" x2="0" y2="1">
+      <stop stop-color="#dffff9" stop-opacity=".48"/><stop offset="1" stop-color="#76ffe8" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glare">
+      <stop stop-color="#fff"/><stop offset=".17" stop-color="#e4ffff" stop-opacity=".9"/>
+      <stop offset=".45" stop-color="#8ffff5" stop-opacity=".36"/><stop offset="1" stop-color="#3deeff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="haze">
+      <stop stop-color="#e0ffff" stop-opacity=".72"/><stop offset=".43" stop-color="#6affdf" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#4ce8e0" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="clouds" patternUnits="userSpaceOnUse" width="264" height="86">
+      <path fill="#85d9ea" opacity=".09" d="m0 73 35-9 71-5-21-3 65-9 30 2 75-7-108 17 22 2zm12-45 39-8 47-1 17-4 30 1z"/>
+      <path fill="#b4ebf0" opacity=".1" d="m99 70 72-6-19-1 80-7zm45-38 35-3 1-3 26-1z"/>
+    </pattern>
+    <pattern id="windows" patternUnits="userSpaceOnUse" width="14" height="13">
+      <path stroke="#a3ffe8" stroke-width="2" opacity=".36" d="M1 4h2m5 0h2m-4 6h2"/>
+      <path stroke="#ffce80" stroke-width="2" opacity=".78" d="M6 1h2m3 6h2M1 10h2"/>
+    </pattern>
+    <pattern id="seats" patternUnits="userSpaceOnUse" width="77" height="18">
+      <path stroke="#478196" opacity=".43" d="M0 6h77M0 13h77M0 17h77"/>
+      <path stroke="#326c87" stroke-width="2.5" stroke-dasharray="3 2 5 2 2 4 4 7" d="M0 4h77M0 11h77M0 16h77"/>
+      <path stroke="#a7dae4" stroke-width="2" d="M4 2h2m5 1h2m2 2h2m11-1h1m21-1h2m17 0h2M1 9h2m4-1h4m11 3h1m12-3h2m4 2h3m17-2h2m9 1h2M14 15h1m12 0h3m8 1h3m5-2h1m8 2h3m11-2h2"/>
+      <path stroke="#f0b864" stroke-width="2.5" d="M33 3h3m7 1h2m14-1h1M17 9h2m28 0h4m4 2h2M2 16h2m17-1h1m9 0h2m30 1h1m9-2h2"/>
+      <path stroke="#fff7d5" stroke-width="1.5" d="M8 4h2m8 5h1m15 5h2m24-9h2m-9 6h2m20-8h2"/>
+    </pattern>
+    <pattern id="lamps" width="9" height="8" patternUnits="userSpaceOnUse">
+      <rect x=".6" y=".5" width="7.6" height="7" fill="#faffff" rx="1.8"/>
+    </pattern>
+    <g id="mast">
+      <path d="M-12 155-4 10H4l12 145" fill="#0b2338"/>
+      <path fill="none" stroke="#68a4ad" stroke-width="2" d="M-9 144 10 120-7 99 7 77-5 59 5 39-4 25M-9 144-4 17M13 143 3 13"/>
+      <path fill="#102335" stroke="#76c3c5" stroke-width="2" d="M-25 3h50v19h-50zM-42-15h84v31h-84z"/>
+      <rect x="-36" y="-12" width="72" height="24" rx="1" fill="#58bcd6"/>
+      <rect x="-36" y="-8" width="72" height="24" transform="translate(0 -4)" fill="url(#lamps)"/>
+    </g>
+    <g id="bloom">
+      <ellipse rx="139" ry="68" fill="url(#glare)" opacity=".61"/>
+      <ellipse rx="135" ry="4" fill="url(#glare)" opacity=".74"/>
+    </g>
+    <g id="spark" fill="#fff"><ellipse rx="16" ry="13" fill="url(#glare)"/><path d="M0-8 1-1 10 0 1 1 0 8-1 1-10 0-1-1Z"/>
+    </g>
+    <path id="upper" d="M-4 14Q248 155 628 155Q878 155 1004 40"/>
+    <path id="middle" d="M-4 126Q243 200 628 200Q878 200 1004 137"/>
+    <path id="base" d="M-4 223Q286 244 628 244Q873 244 1004 225"/>
+    <path id="city" d="M317 180v-53h29v-8h18v12h15v-22h27v24h14V91h13v16h12v30h34v-19h12v11h36V97h7V86h9v11h6v28h20v-14h21v29h9v-13h24v-26h26v29h15V84h6V73h10v14h6v25h13v12h19v-22h27v35h23v-25h19V98h25v23h30V77h15v11h9v32h47v66Z"/>
+    <linearGradient id="turf" x2="0" y2="1">
+      <stop stop-color="#137577"/><stop offset="1" stop-color="#09283b"/>
+    </linearGradient>
+  </defs>
+
+  <path fill="url(#sky)" d="M0 0H1000V280H0Z"/>
+  <path fill="url(#clouds)" d="M0 0H1000V145H0Z"/>
+  <path fill="#5fc4d4" opacity=".19" d="M611 180 279 0h81Zm57 4L841 0h51Zm-5-6L614 0h40Zm-65 8L142 64l6 40Z"/>
+  <g opacity=".58">
+    <use xlink:href="#city" fill="url(#night)"/>
+    <use xlink:href="#city" fill="url(#windows)"/>
+    <path stroke="#143c54" d="M675 74V48M538 87V62M631 102V94M840 80V64"/>
+    <path stroke="#ffc974" stroke-width="2" d="M675 48v2M538 62v2M840 64v2"/>
+  </g>
+  <use xlink:href="#mast" transform="translate(256 39) rotate(11)"/>
+  <use xlink:href="#mast" transform="translate(480 89) rotate(6) scale(.63)"/>
+  <use xlink:href="#mast" transform="translate(750 83) rotate(-6) scale(.64)"/>
+  <use xlink:href="#mast" transform="translate(936 28) rotate(-12) scale(.92)"/>
+
+  <!-- Upper bowl, illuminated roof and press boxes -->
+  <path fill="url(#night)" d="M-4 14Q248 155 628 155Q878 155 1004 40V280H-4Z"/>
+  <path fill="url(#seats)" opacity=".82" d="M-4 29Q248 162 628 162Q878 162 1004 53V280H-4Z"/>
+  <path fill="#0b1f32" opacity=".75" d="m59 51 17 4 71 120h-17zm127 42 15 5 52 102h-14zm115 32 10 2 42 82h-14zm112 16 11 1 19 77h-10zm95 14 7 1 13 62h-10zm91 6h6v60h-8zm79-1h8l-9 71h-9zm68-7 9-2-14 72h-12zm86-20 10-3-28 98h-14zm84-32 14-7-44 123h-19zm76-45 17-14-67 175h-19z"/>
+  <g fill="none">
+    <use xlink:href="#upper" stroke="#061829" stroke-width="14"/>
+    <use xlink:href="#upper" stroke="url(#brass)" stroke-width="3"/>
+    <use xlink:href="#upper" transform="translate(0 6)" stroke="#ffae54" stroke-dasharray="9 3" stroke-width="2"/>
+    <use xlink:href="#upper" transform="translate(0 11)" stroke="#0a2334" stroke-width="5"/>
+    <use xlink:href="#upper" transform="translate(0 11)" stroke="#92e6f0" stroke-width="2" stroke-dasharray="18 3 6 3"/>
+    <use xlink:href="#middle" stroke="#081b32" stroke-width="18"/>
+    <use xlink:href="#middle" stroke="#297484" stroke-width="12" stroke-dasharray="60 4"/>
+    <use xlink:href="#middle" stroke="#98e5dd" stroke-width="4" stroke-dasharray="16 6 3 7"/>
+    <use xlink:href="#middle" transform="translate(0 -9)" stroke="#ffc46d" stroke-width="2"/>
+    <use xlink:href="#middle" transform="translate(0 8)" stroke="#16405a" stroke-width="3"/>
+    <use xlink:href="#base" stroke="#0b2037" stroke-width="9"/>
+    <use xlink:href="#base" stroke="url(#brass)" stroke-width="3"/>
+  </g>
+
+  <!-- Sideline and perspective stripes -->
+  <path fill="url(#turf)" d="M-4 229Q286 250 628 250Q873 250 1004 231V280H-4Z"/>
+  <path fill="#65dcc4" opacity=".16" d="M43 280 489 250h26l-311 30Zm269 0 225-30h26l-113 30Zm219 0 60-30h22l-14 30Zm166 0-51-30h25l119 30Zm197 0-192-30h26l272 28v2Z"/>
+  <path fill="none" stroke="#9deae3" opacity=".52" d="M258 280 528 250M653 280l-24-30M854 280 687 250M50 277Q563 264 959 273"/>
+
+  <!-- Light banks cast across the crowd, behind the foreground cards -->
+  <path fill="url(#beam)" d="m253 39 153 217 231 6Zm0 0 49 209 71 12ZM480 89l23 173h152ZM751 83 544 266h198Zm182-55L768 260h77Zm0 0L533 269l192-8Z"/>
+  <use xlink:href="#bloom" transform="translate(256 39) rotate(11)"/>
+  <use xlink:href="#bloom" transform="translate(480 89) rotate(6) scale(.63)"/>
+  <use xlink:href="#bloom" transform="translate(750 83) rotate(-6) scale(.64)"/>
+  <use xlink:href="#bloom" transform="translate(936 28) rotate(-12) scale(.92)"/>
+  <ellipse cx="643" cy="237" rx="294" ry="76" fill="url(#haze)"/>
+  <use xlink:href="#spark" transform="translate(384 151) scale(.8)"/>
+  <use xlink:href="#spark" transform="translate(561 189) scale(.55)"/>
+  <use xlink:href="#spark" transform="translate(959 174)"/>
+  <use xlink:href="#spark" transform="translate(815 223) scale(.65)"/>
+  <use xlink:href="#spark" transform="translate(869 140) scale(.8)"/>
+  <use xlink:href="#spark" transform="translate(501 235)"/>
+  <use xlink:href="#spark" transform="translate(291 209)"/>
+  <path fill="#ffcd75" d="m355 34 17-9 1 5-15 6zm88 48 4-11 3 2-3 11zm67-59 8 3-2 6-6-4zm87 62 10-11 2 4-9 9zm116-56-7 14-4-1 5-14zm136 14 15 7-4 4-13-9zm58 49 10-13 5 4-13 11zm-128 30-8-3-1-5 11 5zM964 66l19-5 1 6-22 3z"/>
+</svg>

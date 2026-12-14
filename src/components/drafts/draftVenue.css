@@ -1,0 +1,255 @@
+/* A broadcast booth for LIVE and a tactics desk for Lineup. The Arena owns
+   navigation, palette, page scrolling and viewport/keyboard calculations. */
+.da-live-hub .da-live-hub-command {
+  background:
+    radial-gradient(ellipse at 47% 80%, #2761a84d, transparent 52%),
+    linear-gradient(114deg, hsl(var(--card)) 12%, hsl(var(--card) / .7) 57%, hsl(var(--card))),
+    #12304c;
+  box-shadow: inset 0 1px hsl(var(--foreground) / .08), 0 6px 20px #020a190c;
+}
+.da-live-hub .da-live-hub-hero { isolation: isolate; }
+.da-live-hub .da-broadcast-stage {
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(85%, 520px);
+  height: calc(100% + 50px);
+  mask-image: linear-gradient(90deg, transparent, black 33%, black 84%, transparent);
+  pointer-events: none;
+}
+.da-live-hub .da-live-hub-copy { max-width: 100%; }
+.da-live-hub .da-live-hub-copy h1 { margin-bottom: 0; }
+.da-live-hub .da-live-club { color: hsl(var(--foreground)); }
+.da-live-hub .da-live-join {
+  border: 1px solid hsl(var(--border) / .8);
+  background: hsl(var(--card) / .96);
+  box-shadow: inset 0 1px 1px hsl(var(--foreground) / .09), 0 6px 14px #020a1917;
+}
+.da-live-hub .da-live-join-heading label { font-size: 12px; }
+.da-live-hub .da-live-code-input input { font-size: 16px; font-variant-numeric: tabular-nums; }
+.da-live-hub .da-live-join-help { font-size: 11px !important; }
+.da-code-lamps { margin-left: auto; display: flex; gap: 3px; }
+.da-code-lamps > i {
+  width: 9px;
+  height: 7px;
+  transform: skew(-16deg);
+  background-color: hsl(var(--muted-foreground) / .27);
+}
+.da-code-lamps > i[data-lit="true"] { background-color: hsl(var(--primary)); box-shadow: 0 0 6px hsl(var(--primary) / .28); }
+.da-live-hub .da-live-rooms-title > h2 { font-size: 15px; }
+.da-live-hub .da-live-room-sync:empty { display: none; }
+.da-live-hub .da-live-room-sync { font-size: 11px; }
+.da-live-hub .da-live-status-tabs > button { flex-basis: 0; min-width: 0; padding-inline: 2px; }
+.da-live-hub .da-live-status-tabs > button > span { color: inherit; font-size: 11px; font-variant-numeric: tabular-nums; }
+.da-live-hub .da-live-room-card {
+  --room-ink: var(--primary);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-color: hsl(var(--room-ink) / .32);
+  background: linear-gradient(116deg, hsl(var(--room-ink) / .08), transparent 60%), hsl(var(--card));
+  box-shadow: inset 0 2px hsl(var(--room-ink) / .65), 0 3px 8px #020a190a;
+}
+.da-live-hub .da-live-room-card[data-room-status="in_progress"] { --room-ink: 352 91% 74%; }
+.da-live-hub .da-live-room-card[data-room-status="complete"] { --room-ink: 40 94% 71%; }
+.light .da-live-hub .da-live-room-card[data-room-status="in_progress"] { --room-ink: 350 73% 42%; }
+.light .da-live-hub .da-live-room-card[data-room-status="complete"] { --room-ink: 32 85% 32%; }
+.da-live-room-card > .da-room-watermark {
+  position: absolute;
+  z-index: -1;
+  top: -24px;
+  right: -8px;
+  width: 112px;
+  height: 112px;
+  transform: rotate(12deg);
+  color: hsl(var(--room-ink) / .09);
+  stroke-width: 1.25;
+}
+.da-live-hub .da-live-room-status {
+  color: hsl(var(--room-ink));
+  background: hsl(var(--room-ink) / .09);
+  border: 1px solid hsl(var(--room-ink) / .2);
+  border-radius: 6px;
+  padding: 4px 7px;
+  font-size: 10px;
+}
+.da-live-hub .da-live-room-card :is(.da-live-room-meta, .da-live-owned) { font-size: 12px; }
+.da-live-hub .da-live-room-meta code {
+  display: inline-block;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+  font-size: 12px;
+}
+.da-live-hub .da-live-room-card > footer {
+  color: hsl(var(--room-ink));
+  border-top: 1px dashed hsl(var(--room-ink) / .34);
+  font-size: 13px;
+}
+.da-live-hub .da-live-room-card > footer svg, .da-lineup-hub .da-lineup-room-action > svg {
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  background-color: hsl(var(--room-ink, var(--primary)) / .14);
+}
+.da-live-hub .da-live-status-tabs > button:focus-visible { outline-offset: -2px; }
+.da-live-hub .da-live-room-state p { font-size: 13px; }
+.da-live-hub .da-live-room-state > svg:not(.animate-spin) {
+  width: 60px;
+  height: 60px;
+  padding: 13px;
+  border-radius: 50%;
+  background-color: hsl(var(--primary) / .09);
+  border: 1px solid hsl(var(--primary) / .2);
+}
+
+/* Tactical grid, layered play card and signed roster slots. */
+.da-lineup-hub .da-lineup-hero, .da-lineup-room .da-lineup-command {
+  background:
+    radial-gradient(ellipse at 90% 100%, hsl(var(--primary) / .14), transparent 64%),
+    linear-gradient(120deg, hsl(var(--card)) 32%, transparent),
+    linear-gradient(hsl(var(--primary) / .075) 1px, transparent 1px) center / 18px 18px,
+    linear-gradient(90deg, hsl(var(--primary) / .075) 1px, transparent 1px) center / 18px 18px,
+    hsl(var(--card));
+}
+.da-lineup-hub .da-lineup-hero-art { position: relative; isolation: isolate; }
+.da-lineup-hub .da-lineup-hero-art::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 6% 5%;
+  border-radius: 10% / 20%;
+  transform: rotate(12deg);
+  background-color: hsl(var(--primary) / .13);
+  border: 1px solid hsl(var(--primary) / .28);
+}
+.da-lineup-hub .da-lineup-hero-art .da-lineup-art {
+  background: hsl(var(--card));
+  border-radius: 9% / 18%;
+  box-shadow: 0 7px 17px #05151e36, 0 2px 0 hsl(var(--primary) / .48);
+}
+.da-lineup-hub .da-lineup-turn-callout {
+  background: linear-gradient(110deg, hsl(var(--primary) / .16), transparent 70%), hsl(var(--card));
+  box-shadow: inset 4px 0 hsl(var(--primary));
+}
+.da-lineup-hub .da-lineup-turn-mark { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+.da-lineup-hub .da-lineup-turn-callout small { font-size: 11px; }
+.da-lineup-hub .da-lineup-turn-callout b { font-size: 15px; }
+.da-lineup-hub .da-lineup-room-art {
+  background: radial-gradient(ellipse at 48% 25%, hsl(var(--primary) / .13), transparent 75%), hsl(var(--background));
+}
+.da-lineup-hub .da-lineup-room-state {
+  font-size: 10px;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+}
+.da-lineup-hub .da-lineup-room-card[data-your-turn] .da-lineup-room-state,
+.da-lineup-hub .da-lineup-room-card[data-your-turn] .da-lineup-room-action {
+  color: hsl(var(--primary-foreground));
+  background-color: hsl(var(--primary));
+}
+.da-lineup-hub .da-lineup-room-card[data-lineup-status="complete"] .da-lineup-room-state {
+  background-color: #ffe1a0;
+  color: #583505;
+  border-color: #e5b765;
+}
+.da-lineup-hub .da-lineup-room-copy .da-arena-eyebrow,
+.da-lineup-hub .da-lineup-room-slot-preview > span { font-size: 10px; }
+.da-lineup-hub .da-lineup-room-meta { font-size: 11px; }
+.da-lineup-hub .da-lineup-room-action {
+  font-size: 12px;
+  min-height: 38px;
+  padding-block: 5px;
+}
+.da-lineup-hub [data-your-turn] .da-lineup-room-action { padding-inline: 10px; border-radius: 9px; }
+.da-lineup-round {
+  display: flex;
+  justify-content: space-between;
+  gap: 3px 8px;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--foreground));
+  font-weight: 700;
+  font-size: 11px;
+}
+.da-lineup-room .da-lineup-command-mark:has(.da-lineup-pick-dial) {
+  background: none;
+  border: 0;
+}
+.da-lineup-room .da-lineup-pick-dial { width: 100%; height: auto; font-size: 13px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.da-lineup-room .da-lineup-command-actions:empty { display: none; }
+.da-lineup-room .da-lineup-tile[data-filled="true"] .da-lineup-tile-role { background: hsl(var(--primary) / .08); }
+.da-lineup-room .da-lineup-empty-slot:focus-visible { outline-offset: -4px; }
+.da-lineup-room .da-lineup-empty-slot:enabled .da-lineup-empty-mark {
+  border-style: solid;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  box-shadow: 0 3px 0 hsl(var(--primary) / .4);
+}
+.da-lineup-room .da-lineup-result[data-winner] .da-lineup-result-rank {
+  background: #ffe1a0;
+  color: #583505;
+  padding: 7px;
+  border-radius: 12px;
+}
+.da-lineup-score-track { display: block; margin-top: 6px; border-radius: 8px; height: 5px; background: hsl(var(--muted)); overflow: hidden; }
+.da-lineup-score-track > span { display: block; height: 100%; border-radius: inherit; background: hsl(var(--primary)); }
+
+@media (max-width: 890px) {
+  .da-live-hub .da-broadcast-stage { opacity: .36; }
+}
+@media (max-width: 640px) {
+  .da-live-hub .da-broadcast-stage { width: 72%; right: 0; height: auto; }
+  .da-live-hub .da-live-status-tabs > button { flex-direction: column; gap: 1px; white-space: normal; line-height: 1.2; }
+  .da-live-hub .da-live-room-card { gap: 8px; min-height: 0; }
+  .da-live-hub .da-live-room-card h3 { font-size: 19px; }
+  .da-lineup-hub .da-lineup-status-filters {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .da-lineup-hub .da-lineup-status-filters > button {
+    padding: 4px 0;
+    flex-direction: column;
+    font-size: 10px;
+    line-height: 1.2;
+    gap: 3px;
+  }
+  .da-lineup-hub .da-lineup-status-filters > button:first-child { grid-column: auto; }
+  .da-lineup-hub .da-lineup-template-mini b, .da-lineup-hub .da-lineup-status-filters > button > span { font-size: 11px; }
+}
+@media (max-width: 380px) {
+  .da-live-hub .da-live-find-action { padding-inline: 6px !important; gap: 3px; font-size: 10px; }
+  .da-live-hub .da-live-code-input input { padding-inline: 23px 3px; letter-spacing: .055em; }
+  .da-lineup-hub .da-lineup-room-action { font-size: 11px; }
+  .da-lineup-hub .da-lineup-room-state { font-size: 9px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .da-stage-lights { animation: da-light-check 340ms ease-out both; }
+  .da-code-lamps > i[data-lit="true"] { animation: da-code-lamp 160ms ease-out; }
+  .da-live-hub .da-live-room-card,
+  .da-lineup-hub .da-lineup-room-card { animation: da-venue-arrive 220ms ease-out backwards; transition: transform 160ms, border-color 160ms; }
+  :is(.da-live-room-grid, .da-lineup-room-grid) > a:nth-child(2) { animation-delay: 40ms; }
+  :is(.da-live-room-grid, .da-lineup-room-grid) > a:nth-child(n+3) { animation-delay: 70ms; }
+  .da-lineup-hub .da-lineup-hero-art path[stroke-dasharray] { animation: da-route-draw 440ms ease-out; }
+  .da-lineup-room .da-lineup-result, .da-lineup-room .da-lineup-command-mark,
+  .da-lineup-room .da-lineup-room-panel > .da-lineup-roster, .da-lineup-room .da-lineup-pick-log { animation: da-venue-arrive 200ms ease-out; }
+  .da-lineup-score-track > span { animation: da-tally-fill 340ms ease-out; transform-origin: left; }
+  .da-lineup-pick-dial circle { transition: stroke-dashoffset 230ms ease-out; }
+  .da-lineup-empty-slot .da-lineup-empty-mark, .da-lineup-template-mini .da-lineup-art { transition: transform 150ms ease-out; }
+  .da-lineup-empty-slot:enabled:active .da-lineup-empty-mark { transform: translateY(2px); }
+  .da-live-hub .da-live-room-card:active { transform: scale(.99); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .da-live-hub .da-live-room-card:hover, .da-lineup-hub .da-lineup-room-card:hover { transform: translateY(-2px); border-color: hsl(var(--room-ink, var(--primary)) / .64); }
+  .da-lineup-empty-slot:enabled:hover .da-lineup-empty-mark { transform: translateY(-2px); }
+  .da-lineup-template-mini:hover .da-lineup-art { transform: rotate(-5deg) scale(1.08); }
+}
+@keyframes da-venue-arrive { from { opacity: .58; transform: translateY(5px); } }
+@keyframes da-light-check { from { opacity: .15; transform: translateX(-19px); } }
+@keyframes da-code-lamp { from { opacity: .4; transform: scaleY(.5) skew(-16deg); } }
+@keyframes da-route-draw { from { stroke-dashoffset: 50; } }
+@keyframes da-tally-fill { from { transform: scaleX(0); } }
