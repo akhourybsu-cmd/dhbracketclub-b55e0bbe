@@ -230,6 +230,57 @@ export type Database = {
         }
         Relationships: []
       }
+      app_change_requests: {
+        Row: {
+          app_name: string
+          app_slug: string
+          author_id: string
+          category: string
+          club_id: string
+          created_at: string
+          details: string
+          id: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          app_name: string
+          app_slug: string
+          author_id: string
+          category: string
+          club_id: string
+          created_at?: string
+          details: string
+          id: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+        }
+        Update: {
+          app_name?: string
+          app_slug?: string
+          author_id?: string
+          category?: string
+          club_id?: string
+          created_at?: string
+          details?: string
+          id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "app_change_requests_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       app_feature_flags: {
         Row: {
           created_at: string
@@ -18351,6 +18402,17 @@ export type Database = {
         }
         Returns: Json
       }
+      list_app_requests_v1: {
+        Args: {
+          p_app_slug?: string
+          p_before?: string
+          p_category?: string
+          p_club_id: string
+          p_scope: string
+          p_status?: string
+        }
+        Returns: Json
+      }
       log_admin_action: {
         Args: {
           _action: string
@@ -18546,6 +18608,10 @@ export type Database = {
       }
       replace_draft_results_atomic: {
         Args: { _draft_id: string; _request_id: string; _results: Json }
+        Returns: undefined
+      }
+      review_app_request_v1: {
+        Args: { p_expected: string; p_request_id: string; p_status: string }
         Returns: undefined
       }
       rune_delve_assign_quests: {
@@ -18957,6 +19023,16 @@ export type Database = {
           p_skip: boolean
         }
         Returns: Json
+      }
+      submit_app_request_v1: {
+        Args: {
+          p_app_slug: string
+          p_category: string
+          p_club_id: string
+          p_details: string
+          p_request_id: string
+        }
+        Returns: string
       }
       submit_operation_contribution: {
         Args: {
