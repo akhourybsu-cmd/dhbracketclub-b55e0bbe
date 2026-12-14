@@ -17055,6 +17055,16 @@ export type Database = {
         }
         Returns: Json
       }
+      csf_player_history: {
+        Args: {
+          p_athlete?: string
+          p_club: string
+          p_roster_slot?: string
+          p_season: string
+          p_team: string
+        }
+        Returns: Json
+      }
       csf_player_records: {
         Args: {
           p_career?: boolean

@@ -71,6 +71,13 @@
       "when": 1797220723564,
       "tag": "0009_app_change_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797252444899,
+      "tag": "0010_csf_player_history",
+      "breakpoints": true
     }
   ]
 }
