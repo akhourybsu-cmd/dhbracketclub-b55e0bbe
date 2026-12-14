@@ -3,8 +3,11 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createLeagueTestDb } from "./lib/call-sheet-test-db.mjs";
-import { generateRoster, type Player } from "../supabase/functions/_shared/call-sheet/book.ts";
+import { defaultPlan, generateRoster, starterBook, type Player } from "../supabase/functions/_shared/call-sheet/book.ts";
+import { simulateGame } from "../supabase/functions/_shared/call-sheet/engine.ts";
+import { scorebook } from "../supabase/functions/_shared/call-sheet/scorebook.ts";
 import type { PlayerRecord } from "../src/lib/callSheet/api.ts";
+import { aggregateGames, type PlayerHistory } from "../src/lib/callSheet/playerHistory.ts";
 
 const { db, club, users, asUser, action } = await createLeagueTestDb();
 const migrate = async (file: string) => db.exec(
@@ -15,6 +18,12 @@ async function records(season: string, team: string, career = false) {
     "select public.csf_player_records($1,$2,$3,$4) as players", [club, season, team, career],
   )).rows[0].players;
 }
+async function history(season: string, team: string, athlete: string | null, slot: string | null = null) {
+  return (await db.query<{ history: PlayerHistory }>(
+    "select public.csf_player_history($1,$2,$3,$4,$5) as history", [club, season, team, athlete, slot],
+  )).rows[0].history;
+}
+const undisclosed = { athleteId: null, seasons: [] };
 async function join(seasonId: string, coach: number) {
   await asUser(users[coach]);
   return (await action("join", {
@@ -88,6 +97,10 @@ try {
   await asUser(users[0]);
   await writeRoster(current, 0, lineup.slice(0, 1));
   await migrate("115000_csf_player_season_register");
+  await db.exec(await readFile(new URL("../supabase/migrations/20261214050000_csf_player_history.sql", import.meta.url), "utf8"));
+  await db.exec("set role anon");
+  await assert.rejects(history(past, home, lineup[0].id), /permission denied/);
+  await db.exec("reset role");
   await db.exec("set role authenticated");
   const old = await records(past, home);
   assert.equal(old.length, 3);
@@ -100,6 +113,30 @@ try {
   const bench = old.find((p) => p.id === lineup[1].id)!;
   assert.equal(bench.postseason.creditedGames, 1);
   assert.equal(bench.postseason.gamesPlayed, 0);
+  const firstHistory = await history(past, home, scorer.id);
+  assert.deepEqual(await history(past, home, null, lineup[0].id), firstHistory);
+  assert.equal(firstHistory.athleteId, scorer.id);
+  assert.equal(firstHistory.seasons.length, 1);
+  const [year] = firstHistory.seasons;
+  assert.equal(year.id, past);
+  assert.equal(year.name, "Old season");
+  assert.equal(year.number, 1);
+  assert.deepEqual(year.games.map((g) => g.week), [1, 2, 3]);
+  assert.deepEqual(year.games[0], {
+    fixtureId: oldFixture, week: 1, stage: "regular", home: true, opponentId: away, opponent: "PIL",
+    pointsFor: null, pointsAgainst: null, dressed: true, credited: true, detailed: true, stats: scorer.regular.stats,
+  });
+  assert.deepEqual(year.games[1], {
+    fixtureId: completeTape, week: 2, stage: "final", home: false, opponentId: away, opponent: "PIL",
+    pointsFor: null, pointsAgainst: null, dressed: true, credited: true, detailed: true, stats: { snaps: 2, routesRun: 2 },
+  });
+  assert.equal(year.games[2].credited, false);
+  assert.equal(year.games[2].detailed, false);
+  assert.deepEqual(year.games[2].stats, {});
+  assert.deepEqual(aggregateGames(year.games.slice(1)), scorer.postseason);
+  const benchYear = (await history(past, home, bench.id)).seasons[0];
+  assert.deepEqual(aggregateGames(benchYear.games.slice(1)), bench.postseason, "Known zero differs from missing film");
+  assert.deepEqual((await history(past, home, lineup[2].id)).seasons, [{ ...year, games: [] }]);
   await db.exec("reset role");
   const original = (await db.query<{events: {seq: number; after: unknown; credits: unknown[]}[]}>(
     "select events from csf_film_chunks where fixture_id=$1 and chunk=0", [completeTape],
@@ -112,6 +149,7 @@ try {
     await db.query("update csf_film_chunks set events=$2 where fixture_id=$1 and chunk=0", [completeTape,[event]]);
     const repaired = (await records(past, home)).find((p) => p.id === lineup[0].id)!;
     assert.equal(repaired.postseason.creditedGames, expectedCoverage);
+    assert.equal((await history(past, home, scorer.id)).seasons[0].games[1].credited, expectedCoverage > 0);
   }
   await db.query("update csf_film_chunks set events=$2 where fixture_id=$1 and chunk=0", [completeTape,original]);
   await db.exec("set role authenticated");
@@ -121,6 +159,15 @@ try {
   assert.equal(initial.length, 1);
   assert.notEqual(initial[0].id, scorer.id, "A new franchise generation doesn't inherit the previous QB's career");
   assert.deepEqual(initial[0].regular, emptyLine);
+  const newGeneration = await history(current, home, null, lineup[0].id);
+  assert.deepEqual(newGeneration, {
+    athleteId: initial[0].id, seasons: [{ id: current, number: 2, name: "First recorded season", games: [] }],
+  });
+  assert.deepEqual(await history(current, home, scorer.id), firstHistory, "Reused roster slots are separate careers");
+  assert.deepEqual(await history(current, home, null, lineup[1].id), undisclosed);
+  await assert.rejects(history(current, home, scorer.id, lineup[0].id), /Choose one/);
+  await assert.rejects(history(current, home, null), /Choose one/);
+  await assert.rejects(history(current, users[0], scorer.id), /Franchise unavailable/);
 
   // An official save before the first kickoff must be immediately visible to the
   // coach. Re-saving the same desk and editing a name are not new signings.
@@ -139,11 +186,16 @@ try {
   await asUser(users[1]);
   assert.deepEqual(await records(current, home), [], "An unpublished opponent roster stays private");
   assert.equal((await records(past, home)).length, 2, "Only official published game rosters are visible to club peers");
+  assert.deepEqual(await history(current, home, initial[0].id), undisclosed);
+  assert.deepEqual(await history(past, home, lineup[2].id), undisclosed);
+  assert.deepEqual(await history(current, home, scorer.id), firstHistory);
+  await assert.rejects(history(past, home, null, lineup[0].id), /Only the coach/);
   await assert.rejects(db.query("select * from csf_season_players"), /permission denied/);
   await assert.rejects(db.query("select * from csf_complete_film_credits($1)", [oldFixture]), /permission denied/);
   await assert.rejects(db.query("select csf_register_season_roster($1,$2,'[]',null)", [current, home]), /permission denied/);
   await asUser(users[0], "99999999-0000-4000-8000-000000000002");
   await assert.rejects(records(current, home), /League unavailable/);
+  await assert.rejects(history(current, home, initial[0].id), /League unavailable/);
   await asUser(users[0]);
   await db.exec("reset role");
   // An official waiver award reuses the slot, not the released athlete's ID.
@@ -158,12 +210,102 @@ try {
   assert.equal(afterWaiver.length, 4);
   assert.deepEqual(afterWaiver.find((p) => p.id === initial[0].id)?.regular, emptyLine);
   assert.deepEqual(afterWaiver.find((p) => p.id === replacement.id)?.regular, emptyLine);
+  assert.equal((await history(current, home, null, signed[0].id)).athleteId, replacement.id);
+  assert.deepEqual(await history(current, home, initial[0].id), newGeneration);
   await archive(current);
   const next = await newSeason("Returning athletes");
   assert.equal(await join(next, 0), home);
   assert.equal((await records(next, home)).length, 3, "A returning desk includes only the carried athletes");
   assert.equal((await records(next, home, true)).length, 7, "A returning athlete keeps a single career identity");
   assert.deepEqual(await records(current, home), afterWaiver);
+  assert.deepEqual(await history(current, home, null, signed[0].id), undisclosed,
+    "Missing archive cannot look up a slot in a later desk");
+  assert.equal(await join(next, 1), away);
+  await asUser(users[0]);
+  await db.query("update csf_seasons set status='active',week=4 where id=$1", [next]);
+  await db.query("update csf_entries set identity=identity||'{\"abbr\":\"JET\"}' where team_id=$1 and season_id=$2", [away,next]);
+  const played: string[] = [];
+  const backup = currentBook.find((p) => p.name === signed[1].name)!;
+  for (const [season, week, status, forfeit] of [
+    [current, 1, "final", false], [next, 1, "final", false], [next, 2, "final", true],
+    [next, 3, "queued", false], [next, 4, "final", false],
+  ] as const) {
+    const fixture = (await db.query<{ id: string }>(
+      `insert into csf_fixtures(season_id,week,stage,home_id,away_id,status,forfeit,home_score,away_score,summary)
+        values($1,$2,'regular',$3,$4,$5,$6,3,14,$7) returning id`,
+      [season, week, away, home, status, forfeit, { players: {
+        [replacement.id]: { snaps: 6, passYards: 25, note: "private" }, [signed[0].id]: { snaps: 420 },
+      } }],
+    )).rows[0].id;
+    played.push(fixture);
+    await db.query("insert into csf_jobs(fixture_id,seed,snapshot) values($1,'recent',$2)", [fixture, {
+      rulesVersion: season === current ? 1 : 4,
+      away: {
+        roster: [{ ...signed[0], athleteId: replacement.id }, { ...signed[1], athleteId: backup.id }],
+        condition: { [signed[1].id]: { unavailable: true } },
+      },
+    }]);
+  }
+  await db.exec("set role authenticated");
+  const carried = await history(next, home, null, signed[0].id);
+  assert.equal(carried.athleteId, replacement.id);
+  assert.deepEqual(carried.seasons.map((s) => s.id), [next, current]);
+  assert.deepEqual(carried.seasons.flatMap((s) => s.games.map((g) => g.fixtureId)), [played[1],played[0]],
+    "Exclude forfeits, queued games and finals before the week closes");
+  assert.deepEqual(carried.seasons[0].games[0], {
+    fixtureId: played[1], week: 1, stage: "regular", home: false, opponentId: away, opponent: "JET",
+    pointsFor: 14, pointsAgainst: 3, dressed: true, credited: true, detailed: true, stats: { snaps: 6, passYards: 25 },
+  });
+  assert.equal(carried.seasons[1].games[0].opponent, "PIL");
+  assert.equal(carried.seasons[1].games[0].detailed, false);
+  assert.deepEqual((await history(current, home, replacement.id)).seasons, carried.seasons.slice(1));
+  assert.deepEqual(await history(next, home, initial[0].id), newGeneration, "A waived athlete never receives a replacement's snaps");
+  const career = (await records(next, home, true)).find((p) => p.id === replacement.id)!;
+  assert.deepEqual(aggregateGames(carried.seasons.flatMap((s) => s.games)), career.regular);
+  assert.equal((await history(next, home, null, signed[1].id)).seasons[0].games[0].dressed, false);
+  await asUser(users[1]);
+  assert.deepEqual(await history(next, home, replacement.id), carried);
+
+  // Before manual setup, an empty desk used the deterministic founding lineup.
+  // Only use that fallback for a matching historical franchise generation.
+  await db.exec("reset role");
+  await db.query("update csf_franchises set legacy_desk_before_reset=true where id=$1", [away]);
+  await db.query(`update csf_entries set archived_desk='{"roster":{"data":[]}}' where season_id=$1 and team_id=$2`, [past,away]);
+  await db.query(`update csf_jobs set snapshot=jsonb_set(snapshot,'{away,manualSetup}','false') where fixture_id=$1`, [oldFixture]);
+  const founder = generateRoster(away)[0];
+  await db.exec("set role authenticated");
+  const founding = await history(past, away, null, founder.id);
+  assert.equal(founding.athleteId, founder.id);
+  assert.deepEqual(founding.seasons[0].games.map((game) => game.fixtureId), [oldFixture]);
+  assert.deepEqual(await history(next, away, null, founder.id), undisclosed);
+
+  // Exercise the real scoring path for every position, including inactive reserves.
+  await db.exec("reset role");
+  const team = (id: string) => ({ id, name: id, roster: generateRoster(id), plan: defaultPlan(), book: starterBook() });
+  const snapshot = { home: team(home), away: team(away), rulesVersion: 4 as const };
+  const game = simulateGame({ gameId: "decider", seed: "history", ...snapshot }, false);
+  const summary = scorebook(game.events, [...snapshot.home.roster, ...snapshot.away.roster].map((p) => p.id));
+  const decider = (await db.query<{ id: string }>(
+    `insert into csf_fixtures(season_id,week,stage,home_id,away_id,status,home_score,away_score,summary)
+      values($1,4,'decider',$2,$3,'final',$4,$5,$6) returning id`,
+    [past, home, away, summary.score.home, summary.score.away, summary],
+  )).rows[0].id;
+  await db.query("insert into csf_jobs(fixture_id,seed,snapshot) values($1,'history',$2)", [decider, snapshot]);
+  await db.exec("set role authenticated");
+  for (const side of [snapshot.home, snapshot.away]) {
+    const book = await records(past, side.id);
+    for (const player of side.roster) {
+      const games = (await history(past, side.id, player.id)).seasons[0].games;
+      assert.equal(games.at(-1)?.fixtureId, decider);
+      assert.deepEqual(games.at(-1)?.stats, summary.players[player.id]);
+      assert.deepEqual(aggregateGames(games.filter((g) => g.stage !== "regular")), book.find((p) => p.id === player.id)!.postseason);
+    }
+  }
+  await db.exec("reset role");
+  await db.query("update club_installed_assets set enabled=false where club_id=$1", [club]);
+  await db.exec("set role authenticated");
+  await assert.rejects(history(past, away, founder.id), /League unavailable/);
+  console.log("Player history passed: score and film recovery, participation, era, weekly embargo, waiver identity, slot lookup and authorization.");
   console.log("Player season register passed: archive migration, generation identity, signing, editing, waivers, eligibility, privacy and career carryover.");
 } finally {
   await db.close();

@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   BookMarked,
+  ChartNoAxesColumn,
   ChevronRight,
   Clapperboard,
   ClipboardList,
@@ -40,6 +41,7 @@ import {
   validatePlan,
 } from "../../supabase/functions/_shared/call-sheet/book";
 import { SeasonStatistics } from "@/components/callSheet/SeasonStatistics";
+import { PlayerProfileContext } from "@/components/callSheet/playerProfileContext";
 import { SeasonRecords } from "@/components/callSheet/SeasonRecords";
 import { CutShelf } from "@/components/callSheet/CutShelf";
 import { PersonnelDesk } from "@/components/callSheet/PersonnelDesk";
@@ -49,12 +51,20 @@ import { useSheetSound } from "@/components/callSheet/useFilmSound";
 import "./callSheetPage.css";
 
 const desks = [
-  { id: "office", title: "League office", icon: Flag },
-  { id: "plan", title: "Coach desk", icon: ClipboardList },
-  { id: "report", title: "Scouting", icon: BookMarked },
-  { id: "film", title: "Film room", icon: Clapperboard },
+  { id: "office", title: "League office", compact: "Office", icon: Flag },
+  { id: "plan", title: "Coach desk", compact: "Coach", icon: ClipboardList },
+  { id: "report", title: "Scouting", compact: "Scout", icon: BookMarked },
+  { id: "film", title: "Film room", compact: "Film", icon: Clapperboard },
+  { id: "stats", title: "Stats", compact: "Stats", icon: ChartNoAxesColumn },
 ] as const;
 type Desk = (typeof desks)[number]["id"];
+const loadingMessages: Record<Desk, string> = {
+  office: "Opening league office…",
+  plan: "Opening coach desk…",
+  report: "Opening scouting…",
+  film: "Loading game film…",
+  stats: "Opening franchise statistics…",
+};
 const workspaces: Record<CoachSection, string> = {
   "Locker room": "roster",
   Playbook: "playbook",
@@ -268,11 +278,15 @@ function ClubSession({
         <nav
           className="csf-stations"
           aria-label="Football destinations"
-          style={{ "--csf-station": desks.findIndex((desk) => desk.id === view) } as CSSProperties}
+          style={{
+            "--csf-station": desks.findIndex((desk) => desk.id === view),
+            "--csf-station-count": desks.length,
+          } as CSSProperties}
         >
-          {desks.map(({ id, title, icon: Icon }) => (
+          {desks.map(({ id, title, compact, icon: Icon }) => (
             <button
               key={id}
+              aria-label={title}
               aria-current={view === id ? "page" : undefined}
               onClick={() => {
                 if (id === view && !params.has("fixture")) window.scrollTo(0, 0);
@@ -282,7 +296,9 @@ function ClubSession({
               <span className="csf-station-equipment" data-equipment={id} aria-hidden="true">
                 <Icon size={20} />
               </span>
-              <span className="csf-station-label">{title}</span>
+              <span className="csf-station-label" data-compact={compact}>
+                <span>{title}</span>
+              </span>
             </button>
           ))}
         </nav>
@@ -304,13 +320,7 @@ function ClubSession({
           <Retry error={query.error} again={() => void query.refetch()} />
         ) : !state ? (
           <p role="status" className="csf-shell-status">
-            {view === "office"
-              ? "Opening league office…"
-              : view === "film"
-                ? "Loading game film…"
-                : view === "report"
-                  ? "Opening scouting…"
-                  : "Opening coach desk…"}
+            {loadingMessages[view]}
           </p>
         ) : (
           <SessionDesk
@@ -541,7 +551,6 @@ function SessionDesk({
     },
     [club, fixtureId, progressKey, spoilers, onNotice, flushBookmark],
   );
-  const currentTeam = state.teams.find((t) => t.id === myTeamId);
   const apply = async (adjustment: ScoutAdjustment) => {
     if (!mine || frozen || !season || dirty) return;
     try {
@@ -558,23 +567,34 @@ function SessionDesk({
   };
   const renderDesk = () => {
     if (view === "report") return null;
-    if (view === "office")
+    if (view === "office" || view === "stats")
       return (
         <>
-          <LeagueOffice
-            clubId={club}
-            guideOpen={guideOpen}
-            onGuideClose={onGuideClose}
-            state={state}
-            busy={busy}
-            action={action}
-            onCoach={openCoach}
-            onGame={openFilm}
-            onSeason={(id) => go("office", { season: id, fixture: null, snap: null })}
-            onRefresh={onRefresh}
-            hideScores={spoilers}
-          />
+          {view === "office" && (
+            <LeagueOffice
+              clubId={club}
+              guideOpen={guideOpen}
+              onGuideClose={onGuideClose}
+              state={state}
+              busy={busy}
+              action={action}
+              onCoach={openCoach}
+              onGame={openFilm}
+              onSeason={(id) => go("office", { season: id, fixture: null, snap: null })}
+              onRefresh={onRefresh}
+              hideScores={spoilers}
+            />
+          )}
+          {view === "stats" && !season && (
+            <div className="csf-shell-status">
+              <p>Franchise statistics open when the league starts its first season.</p>
+              <button onClick={() => go("office")}>
+                League office <ChevronRight size={16} />
+              </button>
+            </div>
+          )}
           <SeasonStatistics
+            fullPage={view === "stats"}
             clubId={club}
             memberId={member}
             state={state}
@@ -582,14 +602,14 @@ function SessionDesk({
             reveal={onReveal}
             onOpen={(fixture, season) => openFilm(fixture, 1, season)}
           />
-          {!spoilers && <SeasonRecords {...{ club, member, state }} onOpen={openFilm} />}
+          {view === "office" && !spoilers && <SeasonRecords {...{ club, member, state }} onOpen={openFilm} />}
         </>
       );
     if (view === "plan")
-      return currentTeam && season ? (
+      return homeTeam && season ? (
         <>
           <FranchiseBanner
-            team={currentTeam}
+            team={homeTeam}
             season={season}
             fixture={mine}
             opponent={spoilers && locked && mine?.stage !== "regular" ? undefined : opponent}
@@ -613,24 +633,36 @@ function SessionDesk({
               }
             />
           )}
-          <CoachDesk
-            key={draftKey}
-            draftKey={draftKey}
-            franchiseDraftKey={franchiseDraftKey}
-            canPlan={!!mine && !locked}
-            condition={state.condition}
-            profileLocks={state.roster?.profileLocks}
-            franchise={homeTeam}
-            teamId={myTeamId!}
-            {...{ book, plan, roster }}
-            section={section}
-            onSectionChange={openCoach}
-            onSave={save}
-            locked={season.status === "archived"}
-            revision={rev}
-            onDirtyChange={setDirty}
-            seasonStarted={season.status !== "enrollment"}
-          />
+          <PlayerProfileContext.Provider
+            value={{
+              club,
+              member,
+              season,
+              team: homeTeam,
+              rosterRevision: state.roster?.revision,
+              hidden: spoilers,
+              reveal: onReveal,
+            }}
+          >
+            <CoachDesk
+              key={draftKey}
+              draftKey={draftKey}
+              franchiseDraftKey={franchiseDraftKey}
+              canPlan={!!mine && !locked}
+              condition={state.condition}
+              profileLocks={state.roster?.profileLocks}
+              franchise={homeTeam}
+              teamId={homeTeam.id}
+              {...{ book, plan, roster }}
+              section={section}
+              onSectionChange={openCoach}
+              onSave={save}
+              locked={season.status === "archived"}
+              revision={rev}
+              onDirtyChange={setDirty}
+              seasonStarted={season.status !== "enrollment"}
+            />
+          </PlayerProfileContext.Provider>
           <PersonnelDesk
             {...{ club, member, state, book, roster }}
             locked={season.status === "archived" || dirty || busy}

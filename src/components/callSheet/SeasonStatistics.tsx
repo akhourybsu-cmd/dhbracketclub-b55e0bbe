@@ -11,6 +11,7 @@ interface PanelProps {
   clubId: string;
   memberId: string;
   state: LeagueState;
+  fullPage?: boolean;
   hidden?: boolean;
   reveal?: () => void;
   onOpen?: (fixtureId: string, seasonId: string) => void;
@@ -243,10 +244,10 @@ function TeamSummary({
   );
 }
 
-function SeasonPanel({ state, clubId, memberId, onOpen }: PanelProps) {
+function SeasonPanel({ state, clubId, memberId, onOpen, fullPage }: PanelProps) {
   const [seasonId, setSeasonId] = useState(state.season!.id);
   const [teamId, setTeamId] = useState(state.myTeamId ?? state.returningTeam?.id ?? "");
-  const [view, setView] = useState<"Team" | "Players">("Team");
+  const [view, setView] = useState<"Team" | "Players">(fullPage ? "Players" : "Team");
   const [postseason, setPostseason] = useState(false);
   const archive = useQuery({
     queryKey: ["call-sheet", clubId, memberId, "statistics-season", seasonId],
@@ -339,7 +340,8 @@ function SeasonPanel({ state, clubId, memberId, onOpen }: PanelProps) {
               club={clubId}
               member={memberId}
               season={selected.season}
-              teamId={team.id}
+              team={team}
+              onOpen={onOpen}
               postseason={postseason}
               rosterRevision={team.id === selected.myTeamId ? selected.roster?.revision : undefined}
             />
@@ -353,6 +355,24 @@ function SeasonPanel({ state, clubId, memberId, onOpen }: PanelProps) {
 export function SeasonStatistics(props: PanelProps) {
   const [open, setOpen] = useState(false);
   if (!props.state.season) return null;
+  const body = props.hidden ? (
+    <div className="csf-stat-body">
+      <p>Season statistics can reveal game results.</p>
+      {props.reveal && <button onClick={props.reveal}>Show season results</button>}
+    </div>
+  ) : (
+    <SeasonPanel key={props.state.season.id} {...props} />
+  );
+  if (props.fullPage)
+    return (
+      <section className="csf-player-records csf-season-statistics" aria-labelledby="csf-statistics-title">
+        <h1 id="csf-statistics-title">
+          <ChartNoAxesColumn size={22} aria-hidden="true" />
+          Franchise statistics
+        </h1>
+        {body}
+      </section>
+    );
   return (
     <details
       className="csf-player-records csf-season-statistics"
@@ -363,15 +383,7 @@ export function SeasonStatistics(props: PanelProps) {
         <span>Franchise statistics</span>
         <ChartNoAxesColumn size={18} aria-hidden="true" />
       </summary>
-      {open &&
-        (props.hidden ? (
-          <div className="csf-stat-body">
-            <p>Season statistics can reveal game results.</p>
-            {props.reveal && <button onClick={props.reveal}>Show season results</button>}
-          </div>
-        ) : (
-          <SeasonPanel key={props.state.season.id} {...props} />
-        ))}
+      {open && body}
     </details>
   );
 }

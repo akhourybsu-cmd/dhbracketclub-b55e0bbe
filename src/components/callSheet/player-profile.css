@@ -1,0 +1,171 @@
+/* Keep the locker room's portal on the same palette as the stats desk. */
+.cs-player-dialog .csf-locker-stats {
+  --sf-ink: var(--csf-ink);
+  --sf-paper: var(--csf-soft);
+  --sf-line: var(--csf-line);
+  --sf-card: var(--csf-sheet);
+  --sf-green: var(--csf-pitch);
+  margin: 0;
+  padding: 0 8px;
+  min-width: 0;
+}
+.csf-locker-stats[open] { padding-bottom: 8px; }
+.csf-locker-stats > summary { gap: 8px; }
+.csf-locker-stats > summary svg:last-child { margin-left:auto; }
+.csf-locker-stats .csf-ledger-controls { margin-bottom: 8px; }
+.csf-stat-players, .csf-stat-unit, .csf-profile, .csf-profile-body { min-width:0; grid-template-columns:minmax(0,1fr); }
+.csf-directory > label > span {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding-inline:9px;
+  background:var(--sf-paper);
+  border:1px solid var(--sf-line);
+  border-radius:5px;
+}
+.csf-directory input { min-width:0; width:100%; height:42px; line-height:1.2; font-size:1rem; font-weight:400; background:none; color:inherit; }
+.csf-directory input::placeholder { color:inherit; opacity:.72; }
+.csf-stat-unit > h3 {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  text-transform:uppercase;
+  font-weight:900;
+  letter-spacing:.08em;
+}
+.csf-stat-unit > h3::before { content:""; background:#c39039; width:5px; height:18px; transform:skewX(-12deg); }
+.csf-stat-unit button.csf-stat-athlete { padding:9px 6px; gap:9px; border-radius:6px; transition:background-color .14s ease; }
+.csf-stat-athlete strong { font-size:.94rem; }
+.csf-stat-athlete strong small { display:block; text-align:left; font-weight:500; }
+.csf-stat-athlete > small { font:700 .69rem/1.25 ui-monospace,monospace; text-transform:uppercase; }
+.csf-stat-athlete > small b { display:block; font-size:1rem; }
+.csf-stat-athlete .csf-stat-position {
+  padding:6px 0;
+  color:#fee2a4;
+  background:#15363b;
+  border-radius:5px;
+  text-align:center;
+  box-shadow:inset 0 -2px 0 #bc8d48;
+}
+.csf-stat-unit button.csf-stat-athlete:is(:hover,[aria-expanded=true]) { background:var(--sf-paper); }
+.csf-athlete-card.csf-profile {
+  container-type:inline-size;
+  gap:0;
+  border-radius:12px;
+  background:var(--sf-card);
+  padding:0;
+  overflow-wrap:anywhere;
+  font-variant-numeric:tabular-nums;
+  box-shadow:0 8px 24px -16px #07141ab8;
+}
+.csf-profile > header {
+  position:relative;
+  isolation:isolate;
+  padding:10px 16px 10px 10px;
+  min-height:112px;
+  overflow:hidden;
+  color:#fffbee;
+  border-radius:11px 11px 0 0;
+  border-bottom:3px solid #d4a660;
+  background:
+    linear-gradient(108deg,#07242d22 22%,#102b32 56%,#0d222b87),
+    repeating-linear-gradient(112deg,#c4eadb24 0 1px,transparent 1px 40px),
+    radial-gradient(ellipse at 3% 0%,#457b72,#0c252c 68%);
+}
+.csf-profile > header::before,.csf-profile > header::after {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  height:9px;
+  width:100%;
+  bottom:9px;
+  transform:skewX(-20deg);
+  opacity:.18;
+  background:repeating-linear-gradient(90deg,#edfffa 0 1px,transparent 1px 8px);
+}
+.csf-profile > header::after { top:9px; }
+.csf-player-kit { flex:none; width:clamp(72px,26%,116px); filter:drop-shadow(0 6px 3px #010c137d); }
+.csf-profile > header span,.csf-profile-body h4 {
+  font-size:.72rem;
+  text-transform:uppercase;
+  font-weight:850;
+  letter-spacing:.08em;
+}
+.csf-profile > header span { color:#ffda88; }
+.csf-profile > header h3 { font-size:clamp(1.2rem,5.8cqi,2.25rem); letter-spacing:-.035em; font-weight:900; margin:2px 0; text-wrap:balance; }
+.csf-profile > header small { font-size:.77rem; }
+.csf-profile .csf-profile-toggle { display:flex; flex-wrap:wrap; padding:3px; gap:2px; background:var(--sf-paper); border-radius:7px; }
+.csf-profile .csf-profile-tabs { border-radius:0; border-bottom:1px solid var(--sf-line); }
+.csf-profile .csf-profile-toggle button {
+  flex:1 1 auto;
+  font-size:.8rem;
+  padding:5px;
+  background:none;
+  border:none;
+  font-weight:750;
+  line-height:1.15;
+  transition:transform .15s ease;
+}
+.csf-profile .csf-profile-toggle button[aria-pressed=true] { background:var(--sf-green); color:#fff4db; box-shadow:inset 0 -2px 0 #cc9c4e; }
+.csf-profile button:active { transform:translateY(1px); }
+.csf-profile-body {
+  display:grid;
+  gap:10px;
+  align-items:start;
+  padding:12px;
+  animation:csf-profile-in .2s ease-out;
+}
+.csf-profile-body .csf-coverage { padding:8px; border-left:3px solid #c38a31; background:var(--sf-paper); }
+.csf-profile-body h4 { margin:6px 0; }
+.csf-profile-body summary { font-weight:700; font-size:.875rem; }
+.csf-profile-body dl, .csf-profile-metrics { display:grid; gap:6px; grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)); }
+.csf-profile-body dl > div { display:flex; flex-direction:column; }
+.csf-profile-body dd { font-size:1.18rem; margin-top:auto; }
+.csf-signature { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); color:#fffdf3; background:linear-gradient(112deg,#153e38,#122f36); border-radius:7px; padding:9px 0; }
+.csf-signature > div { display:grid; padding-inline:8px; text-align:center; gap:3px; }
+.csf-signature > div + div { border-inline-start:1px solid #fbf8ea40; }
+.csf-signature small { font:750 .76rem/1.15 ui-monospace,monospace; color:#f7d392; }
+.csf-signature b { font-size:clamp(1.1rem,5cqi,1.75rem); line-height:1.2; }
+.csf-profile-metrics { grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr)); }
+.csf-profile-metrics details { background:var(--sf-paper); border-radius:8px; padding-inline:10px; }
+.csf-profile-metrics summary { display:grid; gap:4px; grid-template-columns:1fr auto; align-items:center; list-style:none; }
+.csf-profile-metrics summary::-webkit-details-marker { display:none; }
+.csf-profile-metrics summary b { font-size:1.14rem; }
+.csf-profile-metrics summary small { font-weight:500; opacity:.87; }
+.csf-profile-metrics summary::after { content:"+"; justify-self:end; font-size:1.02rem; }
+.csf-profile-metrics details[open] summary::after { content:"−"; }
+.csf-profile-metrics details p { padding-bottom:10px; }
+.csf-field { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:8px; font-size:.82rem; font-weight:750; }
+.csf-field select { width:100%; font-weight:500; }
+.csf-yearbook { width:100%; table-layout:fixed; border-collapse:collapse; font-size:.9rem; }
+.csf-yearbook :is(th,td) { padding:9px 5px; text-align:right; }
+.csf-yearbook th:first-child { width:32%; text-align:left; }
+.csf-yearbook :is(th,td):nth-child(2) { width:10%; }
+.csf-yearbook thead { font-size:.76rem; background:var(--sf-paper); }
+.csf-yearbook tbody tr { border-top:1px solid var(--sf-line); }
+.csf-yearbook tbody th { font-weight:600; }
+.csf-yearbook tbody th:has(button) { padding:0; }
+.csf-profile .csf-yearbook button { padding:6px 5px; text-align:left; background:none; border:none; text-decoration:underline; text-underline-offset:3px; }
+.csf-yearbook button small { font-weight:900; }
+.csf-yearbook tfoot { background:var(--sf-green); color:#fff4db; font-weight:800; }
+.csf-game-value { display:flex; align-items:center; gap:6px; max-width:12ch; font-size:.94rem; font-weight:800; }
+.csf-game-value svg { color:#c88c21; }
+.csf-gamebook summary { min-height:64px; }
+.csf-gamebook summary b[data-result] { margin-left:6px; font:800 .77rem/1 ui-monospace,monospace; }
+.csf-gamebook summary b[data-result=W] { color:#10744b; }
+.dark .csf-gamebook summary b[data-result=W] { color:#91deb1; }
+.csf-stat-track { display:block; margin-top:4px; height:4px; background:var(--sf-line); border-radius:4px; }
+.csf-stat-track span { display:block; height:100%; background:#399480; animation:csf-bar-in .28s ease-out; transform-origin:left; border-radius:4px; }
+.csf-stat-track span[data-negative=true] { background:#ce7648; }
+@container (max-width: 390px) {
+  .csf-profile .csf-profile-tabs button { flex-basis:28%; }
+  .csf-profile .csf-profile-body { padding:9px; }
+  .csf-profile-body dl { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .csf-yearbook :is(th,td) { padding:8px 2px; font-size:.8rem; }
+  .csf-yearbook thead th { font-size:.71rem; }
+}
+@keyframes csf-profile-in { from{ transform:translateY(3px); } }
+@keyframes csf-bar-in { from { transform:scaleX(0); } }
+@media(prefers-reduced-motion:reduce) {
+  .csf-profile *,button.csf-stat-athlete { animation:none!important; transition:none!important; }
+}

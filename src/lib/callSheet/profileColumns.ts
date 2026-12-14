@@ -1,0 +1,61 @@
+import type { PlayerRecord } from "./api";
+
+export const positionStats: Record<PlayerRecord["position"], string[]> = {
+  QB: ["passAttempts", "completions", "passYards", "passingTD", "interceptionsThrown", "sacksTaken"],
+  RB: ["rushAttempts", "rushYards", "rushingTD", "receptions", "receivingYards", "fumblesLost"],
+  WR: ["targets", "receptions", "receivingYards", "receivingTD", "routesRun"],
+  TE: ["targets", "receptions", "receivingYards", "receivingTD", "runBlockSnaps", "passBlockSnaps"],
+  OL: ["offensiveSnaps", "runBlockSnaps", "passBlockSnaps"],
+  DL: ["defensiveSnaps", "tackles", "tacklesForLoss", "sacks", "pressures", "passRushSnaps"],
+  LB: ["defensiveSnaps", "tackles", "sacks", "interceptions", "forcedFumbles", "coverageSnaps"],
+  DB: ["defensiveSnaps", "tackles", "interceptions", "passBreakups", "coverageSnaps"],
+  K: ["fieldGoalsMade", "fieldGoalsAttempted", "extraPointsMade", "kickoffs", "kickoffTouchbacks"],
+  P: ["punts", "puntYards", "puntsInside20", "puntTouchbacks"],
+  LS: ["specialTeamsSnaps", "longSnaps", "tackles"],
+};
+
+export const highlights: Record<PlayerRecord["position"], [string, string, string]> = {
+  QB: ["passYards", "passingTD", "interceptionsThrown"],
+  RB: ["rushYards", "rushingTD", "receptions"],
+  WR: ["receivingYards", "receptions", "receivingTD"],
+  TE: ["receivingYards", "receptions", "receivingTD"],
+  OL: ["snaps", "runBlockSnaps", "passBlockSnaps"],
+  DL: ["sacks", "pressures", "tacklesForLoss"],
+  LB: ["tackles", "sacks", "forcedFumbles"],
+  DB: ["interceptions", "passBreakups", "tackles"],
+  K: ["fieldGoalsMade", "fieldGoalsAttempted", "extraPointsMade"],
+  P: ["puntYards", "punts", "puntsInside20"],
+  LS: ["longSnaps", "specialTeamsSnaps", "tackles"],
+};
+
+const labels: Record<string, string> = {
+  passYards: "Pass yds",
+  passingTD: "TD",
+  interceptionsThrown: "INT",
+  rushYards: "Rush yds",
+  rushingTD: "TD",
+  receptions: "Rec",
+  receivingYards: "Rec yds",
+  receivingTD: "TD",
+  snaps: "Snaps",
+  runBlockSnaps: "Run blk",
+  passBlockSnaps: "Pass blk",
+  sacks: "Sacks",
+  pressures: "Press",
+  tacklesForLoss: "TFL",
+  tackles: "Tkl",
+  forcedFumbles: "FF",
+  interceptions: "INT",
+  passBreakups: "PBU",
+  fieldGoalsMade: "FGM",
+  fieldGoalsAttempted: "FGA",
+  extraPointsMade: "XPM",
+  punts: "Punts",
+  puntYards: "Punt yds",
+  puntsInside20: "In 20",
+  longSnaps: "LS",
+  specialTeamsSnaps: "ST",
+  pointsScored: "Pts",
+  returnYards: "Ret yds",
+};
+export const shortStat = (stat: string) => labels[stat] ?? stat;

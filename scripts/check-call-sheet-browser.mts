@@ -94,6 +94,7 @@ async function prepare(p: Page, user: string) {
     "csf_recover",
     "csf_record_book",
     "csf_player_records",
+    "csf_player_history",
     "csf_team_statistics",
   ]);
   await p.exposeFunction("footballTransport", async (name, args) => {
@@ -138,6 +139,7 @@ try {
   await migration("20261203112000_csf_fixture_rules_v4.sql");
   await migration("20261203114000_csf_team_statistics.sql");
   await migration("20261203115000_csf_player_season_register.sql");
+  await migration("20261214050000_csf_player_history.sql");
   await coachFirstSeason(browser, {
     fixtureUrl,
     prepare,
@@ -356,6 +358,17 @@ try {
     await press(station("League office"));
     await checkSeasonStatistics(p, club, seasonId, first.myTeamId,
       (name, args) => memberRequest(users[0], name, args), capture);
+    await within();
+    await press(station("Stats"));
+    await expect(station("Stats")).toHaveAttribute("aria-current", "page");
+    const statistics = p.getByRole("region", { name: "Player statistics" });
+    await expect(statistics.getByRole("list").getByRole("button")).toHaveCount(53);
+    await statistics.getByRole("combobox", {name:"Sort by",exact:true}).selectOption("passYards");
+    await capture("stats");
+    await statistics.getByRole("combobox", { name:"Position", exact:true }).selectOption("QB");
+    await press(statistics.getByRole("list").getByRole("button").first());
+    await press(statistics.getByRole("button", {name:"Advanced", exact:true}));
+    await expect(statistics.getByText("Passer rating", {exact:true})).toBeVisible();
     await within();
     await press(p.getByRole("button", { name: "Film room", exact: true }));
     await press(

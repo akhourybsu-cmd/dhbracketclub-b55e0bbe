@@ -1,5 +1,6 @@
 import { useState, type CSSProperties, type FormEvent } from "react";
 import { ClipboardList, LockKeyhole, Pencil } from "lucide-react";
+import { RosterStats } from "./PlayerProfile";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { LeagueState, RosterProfileLocks } from "@/lib/callSheet/api";
 import { cleanPlayerName, hasPlayerName, playerNameKey, positionNames } from "@/lib/callSheet/recruitment";
@@ -442,6 +443,7 @@ export function RosterPlayerCard({
                 {health.development}/3
               </p>
             )}
+            <RosterStats player={player}/>
             {!locked && (
               <div className="cs-profile-actions">
                 {!profileLock && (

@@ -74,8 +74,19 @@ export async function checkRosterDirectory(
   assert.match(surface.paper, /^rgb\(/, "The player card needs an opaque background");
   assert.ok(contrast(surface.ink, surface.paper) >= 4.5, "Player card text must be readable against its surface");
   await capture("played-athlete");
+  await activate(veteran.locator("summary").filter({hasText:"Player stats"}), width);
+  const reveal = veteran.getByRole("button", { name:"Show season results" });
+  await expect(reveal).toBeVisible();
+  await activate(reveal, width);
+  const stats = veteran.getByRole("article", {name:played.name + " statistics"});
+  await expect(stats).toContainText("1 played").catch(async (error) => { await capture("locker-history-failure"); throw error; });
+  await activate(stats.getByRole("button", { name: "Advanced", exact: true }),width);
+  await stats.evaluate(element => element.scrollIntoView({block:"start",behavior:"instant"}));
+  await capture("locker-advanced");
+  assert.ok(await veteran.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
   await page.keyboard.press("Escape");
   await expect(open(played)).toBeFocused();
+  await activate(page.getByRole("button", { name:"Hide results", exact:true }),width);
 
   await search.fill(unused.name);
   await activate(open(unused), width);

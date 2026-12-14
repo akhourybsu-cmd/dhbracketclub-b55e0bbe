@@ -357,3 +357,24 @@ export const playerRecords = (
     },
     signal,
   );
+
+export type PlayerHistoryTarget = { athlete: string } | { slot: string };
+
+export const playerHistory = (
+  club: string,
+  season: string,
+  team: string,
+  target: PlayerHistoryTarget,
+  signal?: AbortSignal,
+) =>
+  request<import("./playerHistory").PlayerHistory>(
+    "csf_player_history",
+    {
+      p_club: club,
+      p_season: season,
+      p_team: team,
+      p_athlete: "athlete" in target ? target.athlete : null,
+      p_roster_slot: "slot" in target ? target.slot : null,
+    },
+    signal,
+  );
