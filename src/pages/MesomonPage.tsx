@@ -633,8 +633,15 @@ function Chapter({
     const timer = window.setInterval(() => pressRef.current(held), WALK_STEP_MS);
     return () => clearInterval(timer);
   }, [held, scenePaused, phase]);
+  const retryArtwork = () => {
+    setArtReady(false);
+    setViewError(null);
+    setViewRetry(value => value + 1);
+  };
   const begin = (event: React.MouseEvent<HTMLButtonElement>) => {
     if (sync.blocked || sync.loading || fileToDelete || sync.deleting) return;
+    // A failed background preload must never cover the file selector or Exit.
+    if (viewError) retryArtwork();
     setFileDeleted(false);
     fullscreen.enterOnPlay(event.nativeEvent);
     // A cloud restore or completed deletion may precede the title's adoption effect.
@@ -820,16 +827,10 @@ function Chapter({
                     </span>
                   </div>
                 )}
-                {viewError && (
+                {playing && viewError && (
                   <div className="mm-view-error" role="alert">
                     <p>{viewError}</p>
-                    <button onClick={() => {
-                      setArtReady(false);
-                      setViewError(null);
-                      setViewRetry(value => value + 1);
-                    }}>
-                      Reload artwork
-                    </button>
+                    <button onClick={retryArtwork}>Reload artwork</button>
                   </div>
                 )}
                 {!playing && (

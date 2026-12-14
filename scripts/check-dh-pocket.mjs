@@ -19,7 +19,7 @@ async function prepare(context, theme, mesomon = true, pocket) {
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', error => errors.push({ url: page.url(), message: error.message, stack: error.stack }));
   await installHomeFixture(page, { mesomon, pocket });
   await page.addInitScript(theme => { localStorage.setItem('theme', theme); }, theme);
   await page.route('**/src/hooks/useOnboardingStatus.ts*', route =>
@@ -129,6 +129,58 @@ async function checkViewport(base, { width, height, theme, touch }) {
   }
 }
 
+async function checkInterruptedBoot(base) {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block',
+  });
+  const { page, errors } = await prepare(context, 'dark');
+  try {
+    await page.addInitScript(() => {
+      // Reproduce WebKit cancelling Phaser's two 32×32 inline PNGs during
+      // navigation. Let the browser deliver real image errors in either order.
+      const png32 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAg';
+      const NativeImage = window.Image;
+      window.interruptedTextures = 0;
+      window.Image = class extends NativeImage {
+        get src() { return super.src; }
+        set src(value) {
+          if (this.onload && this.onerror && value.startsWith(png32)) {
+            if (++window.interruptedTextures === 2) window.Image = NativeImage;
+            super.src = 'data:image/png;base64,';
+          } else super.src = value;
+        }
+      };
+    });
+    // An actual missing sprite sheet must still require an explicit retry.
+    const people = '**/games/mesomon/people.png*';
+    await page.route(people, route => route.abort());
+    await page.goto(base + '/dh-pocket?game=mesomon');
+    await page.getByRole('button', { name: 'Begin journey', exact: true }).tap();
+    await page.getByRole('button', { name: 'Skip opening' }).tap();
+    const retry = page.getByRole('button', { name: 'Reload artwork' });
+    await expect(retry).toBeVisible();
+    await expect(page.locator('.mm-pixels canvas')).toHaveCount(0);
+    await page.unroute(people);
+    await retry.tap();
+    await expect(page.locator('.mm-screen')).toHaveAttribute('data-art-ready', 'true');
+    assert.equal(await page.evaluate(() => window.interruptedTextures), 2);
+    await expect(page.locator('.mm-pixels canvas[data-scene="field"]')).toHaveCount(1);
+    await expect(retry).toHaveCount(0);
+    await page.getByRole('button', { name: 'Start', exact: true }).tap();
+    await page.getByRole('dialog', { name: 'Start menu' }).getByRole('button', { name: 'Exit game', exact: true }).tap();
+    await expect(page.getByRole('button', { name: 'Play Mesomon' })).toBeFocused();
+    await expect(page.locator('canvas[data-scene]')).toHaveCount(0);
+    await expect(page.locator('.mm-device')).toHaveCount(1);
+    assert.deepEqual(errors, []);
+  } catch (error) {
+    console.error('Interrupted boot failed', page.url(), errors);
+    await page.screenshot({ path: join(output, engine + '-interruption-failure.png') }).catch(() => {});
+    throw error;
+  } finally {
+    await context.close();
+  }
+}
+
 async function checkClubLibraries(base, width) {
   const touch = width < 1024;
   const context = await browser.newContext({
@@ -181,6 +233,7 @@ try {
     executablePath: process.env.MESOMON_CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
     args: ['--no-sandbox'],
   });
+  await checkInterruptedBoot(base);
   for (const size of [
     { width: 390, height: 844, theme: 'dark', touch: true },
     { width: 320, height: 568, theme: 'light', touch: true },
@@ -207,7 +260,7 @@ try {
   await expect(noCarts).toHaveURL(base + '/dh-pocket');
   await expect(noCarts.getByRole('button', { name: 'Begin journey' })).toHaveCount(0);
   await limited.close();
-  console.log('PASS Pocket home, boot, selector, loading, title, saved game exit, close, direct entry and club access in ' + engine);
+  console.log('PASS Pocket home, boot, selector, loading, title, artwork retry, interrupted textures, saved game exit, close, direct entry and club access in ' + engine);
 } finally {
   await browser?.close();
   await server.close();

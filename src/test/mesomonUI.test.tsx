@@ -80,6 +80,28 @@ function openStart() {
 }
 
 describe('Mesomon game shell', () => {
+  it('keeps files accessible after a failed preload and retries once on Continue', async () => {
+    fixture.save = createNewSave();
+    fixture.delayFirstFrame = true;
+    const { baseElement } = mount();
+    await waitFor(() => expect(fixture.artFailure).toBeDefined());
+    const failPreload = fixture.artFailure!;
+    act(() => failPreload());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'File 2' })).toBeEnabled();
+    expect(screen.getByRole('link', { name: 'Exit game' })).toBeVisible();
+    expect(fixture.saveLocal).not.toHaveBeenCalled();
+
+    fixture.delayFirstFrame = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Continue journey' }));
+    await waitFor(() => expect(baseElement.querySelector('.mm-screen')).toHaveAttribute('data-art-ready', 'true'));
+    expect(fixture.viewCreate).toHaveBeenCalledTimes(2);
+    expect(fixture.viewDestroy).toHaveBeenCalledTimes(1);
+    expect(baseElement.querySelectorAll('.mm-pixels canvas')).toHaveLength(1);
+    act(() => failPreload());
+    expect(screen.queryByRole('button', { name: 'Reload artwork' })).toBeNull();
+  });
+
   it('sounds the cuff and bond once per encounter while successive saved lines hold the same shot', async () => {
     const file = createNewSave();
     const lines = DIALOGUES['first-bond'];

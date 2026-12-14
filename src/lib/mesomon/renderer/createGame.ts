@@ -629,6 +629,16 @@ export async function createMesomonView(parent: HTMLElement, options: MesomonVie
     type: Phaser.CANVAS, parent, width: FIELD_SCREEN.width, height: FIELD_SCREEN.height, backgroundColor: '#102224',
     pixelArt: true, roundPixels: true, antialias: false, banner: false, autoFocus: false,
     audio: { noAudio: true }, input: { keyboard: false }, scene: PortMarcheScene,
+    callbacks: {
+      preBoot(game) {
+        // Phaser counts cancelled image decodes as ready. WebKit can cancel both
+        // built-ins on reload, leaving the engine's internal stamp without a frame.
+        // Register before Phaser's own READY listener, even for a closing view.
+        game.textures.once(Phaser.Textures.Events.READY, () => {
+          if (!game.textures.exists('__DEFAULT')) game.textures.createCanvas('__DEFAULT', 32, 32);
+        });
+      },
+    },
     fps: { target: 60 }, render: { antialias: false, pixelArt: true, roundPixels: true },
   });
   const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (!disposed && game.isBooted) game.scale.updateBounds(); }) : null;
