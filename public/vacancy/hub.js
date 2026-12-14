@@ -123,7 +123,11 @@
       if(t.short.includes(b.supply))body+=`<p class="notice">${depotDown&&b.id==='depot'?'Separate shortage':'Limited hours'} · restore the ${esc(b.supply)} delivery.</p>`+missionRow(E.MISSIONS.find(m=>m.id==='service-'+b.supply));
       if(raiding&&p.support&&globalThis.VacancyRaids?.reserved(s,p.support.id))body+=extra(p.support.name+' · assigned to '+raiding.name);
       else if(p.support)body+=extra(p.support.name+' · +1 on '+p.support.stat+' checks during your next expedition')+cmd('release','','Release companion',false,true);
-      if(assignment||raiding)body+='<p class="notice">Town services unlock when you finish your assignment or withdraw.</p>';
+      if(assignment||raiding){
+        const job=assignment||raiding;
+        body+='<p class="notice">Town services reopen when your duty ends · '+esc(clock(job.endsAt))+'</p>'+
+          trigger(assignment?'mission':'raids','Your assignment',{id:assignment?.missionId||raiding.id,icon:'clock',cls:'btn secondary'});
+      }
       else if(p.condition!=='Ready'&&!E.canReplace(s,who))body+=extra('You’ll need a ready survivor to use town services.');
       switch(b.id){
         case 'depot':

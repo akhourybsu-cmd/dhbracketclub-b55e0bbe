@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 200" width="640" height="200">
+  <title>Rain at the night desk</title>
+  <defs>
+    <linearGradient id="rain" x2="0" y2="1">
+      <stop stop-color="#263843"/><stop offset=".51" stop-color="#718d86"/><stop offset="1" stop-color="#22353a"/>
+    </linearGradient>
+    <linearGradient id="plaster">
+      <stop stop-color="#c08b58"/><stop offset=".54" stop-color="#7c573b"/><stop offset="1" stop-color="#342f29"/>
+    </linearGradient>
+    <linearGradient id="oak" x2=".1" y2="1">
+      <stop stop-color="#805139"/><stop offset="1" stop-color="#312924"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#ffdb84" stop-opacity=".78"/><stop offset="1" stop-color="#ffae45" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="streak" width="63" height="76" patternUnits="userSpaceOnUse">
+      <path d="M9 8 5 29m40 6-4 20m-13 6-2 10M17 31l-2 8M55 5l-1 4m-18 4-1 7" stroke="#b9cdc0" opacity=".38"/>
+      <path d="m41 57-2 4h2m-18-14-1 5-1-2m30-39-3 10 2-1" fill="#d1dbca" opacity=".54"/>
+    </pattern>
+    <g id="room">
+      <path fill="#976d48" d="M0 0h109v82H0z"/>
+      <path fill="#574232" d="M0 0h109v13L0 31z"/>
+      <path fill="#293734" d="M12 19h30v63H12zM53 20h46v42H53z"/>
+      <path fill="#45605a" d="M15 22h23v57H15z"/>
+      <path fill="#fbc16c" d="M16 35h6v3h-6zM33 50h3v4h-3zm24-26h38v33H57z"/>
+      <path fill="#bd6d42" d="M57 24h11l-5 33h-6zm26 0h12v33h-6z"/>
+      <path stroke="#4b3b2a" stroke-width="3" d="M76 23v36M54 34h42"/>
+      <circle cx="47" cy="16" r="34" fill="url(#light)"/>
+      <path fill="#ffe9a7" d="M44 12h7l-1 9h-5z"/>
+      <path stroke="#d7a160" stroke-width="2" d="M0 82h109M54 62h47"/>
+    </g>
+    <g id="post">
+      <path fill="#202021" d="M-3 0h7v7l-3 2-5-2z"/>
+      <path d="M-3 1Q1-5 3 0M-1 1v4q0 3 4 1" stroke="#cd8d4d" stroke-width="2" fill="none"/>
+    </g>
+    <g id="key">
+      <path d="M-4 2q8-3 10 5l12 25-8 12L-8 40-13 24z" fill="#221d1b" opacity=".7"/>
+      <circle r="6" cy="8" stroke="#ffc167" fill="none" stroke-width="2"/>
+      <path fill="#f4bb65" d="M2 12q12-6 11 4l-3 5 4 11-2 4-6-1-1-4 4-1-4-9z"/>
+      <circle cx="8" cy="15" r="2.4" fill="#61422d"/>
+      <path d="m0 8 7 11-5 18-9 6-8-10 5-18z" fill="#132824" stroke="#2b231a" stroke-width="2"/>
+      <path d="m0 8 6 10-5 16-8 6-7-9 5-16z" fill="currentColor" stroke="#f7c16c" stroke-width="1.7"/>
+      <circle cx="-1" cy="14" r="2" fill="#342c22"/>
+    </g>
+    <g id="dial">
+      <circle cx="0" cy="-17" r="3.8"/><circle cx="8.5" cy="-14.7" r="3.8"/><circle cx="14.7" cy="-8.5" r="3.8"/>
+    </g>
+  </defs>
+  <!-- The motor court across the lot -->
+  <path fill="url(#rain)" d="M0 0h640v200H0z"/>
+  <path fill="#344849" d="M0 39 68 6l50 18 46-1 26 16 48-23 26 3 18-10 76 32 17-6 46 26v60H0z"/>
+  <path fill="#213537" d="m336 58 18-16-8 3 14-18-5 2 11-19 7 18-4-3 12 20 13-24 16 29 17 2v50h-91z"/>
+  <g transform="translate(-12 35) skewY(2)">
+    <use href="#room"/><use href="#room" x="109"/><use href="#room" x="218"/>
+    <path fill="#1d3030" d="M0 5v-29h305l41 24v9h-27z"/>
+    <path fill="#42625c" d="M0 0v-22h302l33 24z"/>
+    <path fill="#688077" d="M13-21h263l24 4-207-1L0-8zm173 16 112-1 27 5z"/>
+    <path stroke="#c7884e" stroke-width="3" d="M0 5h345"/>
+    <path fill="#283d3b" d="M-1 9h8v79h-8zM105 8h8v80h-8zm110 0h7v80h-7zm107 0h9v80h-9z"/>
+    <path fill="#1e3336" d="M0 86h334v4H0z"/>
+  </g>
+  <path fill="#ffc064" opacity=".55" d="m46 126 35 1 4 4-19 2 30 3-42 2-9 4 19-8-28-1zm113 4h50l-11 4-29 2 31 2-28 3-24-1 9-6zm101 3 44 2-23 4 13 2-35 3 12-6z"/>
+  <path fill="url(#streak)" d="M0 0h397v148H0z"/>
+  <path fill="#152325" d="M0 0h410v5H0zm234 0h15v151h-15zM0 143l400-7 9 35H0z"/>
+  <path fill="#b88250" d="M247 0h3v138h-3zM0 144l376-7-19 3z"/>
+  <!-- Worn key board -->
+  <path fill="url(#plaster)" d="M390 0h250v161H390z"/>
+  <path fill="#302720" d="M378 0h20v145h-20zM425 15h203v121l-14 9H425z"/>
+  <path fill="#65402b" stroke="#271e19" stroke-width="4" d="M414 9h198v124H414z"/>
+  <path fill="url(#oak)" stroke="#b77a45" stroke-width="2" d="M422 17h182v107H422z"/>
+  <path fill="#341f18" d="M422 18h181v4H425v101h-3zM422 70h182v3H422z"/>
+  <path fill="#daa462" d="M412 6h204v4H412zm0 122h203v3H412zM423 68h181v2H423z"/>
+  <path stroke="#af7543" opacity=".48" fill="none" d="m468 23 1 44m44-45v46m44-46-1 46m-88 6v49m45-49v49m44-49v49M429 29l26-2m85 32 11-4m30 62h16m-111-5 22 2"/>
+  <g color="#32615a">
+    <use href="#post" x="447" y="24"/><use href="#post" x="492" y="24"/><use href="#post" x="537" y="24"/><use href="#post" x="582" y="24"/>
+    <use href="#post" x="447" y="77"/><use href="#post" x="492" y="77"/><use href="#post" x="537" y="77"/><use href="#post" x="582" y="77"/>
+    <use href="#key" x="447" y="24"/><use href="#key" x="492" y="24" color="#a04c32"/><use href="#key" x="582" y="24"/>
+    <use href="#key" x="447" y="77" color="#9f4a31"/><use href="#key" x="537" y="77"/><use href="#key" x="582" y="77" color="#944229"/>
+  </g>
+  <path d="m441 46 4-2-4 12m-3-1 6 2m40-10q4-6 8-1t-9 9l7 2m91-12-8 6 10 3m-2-7-4 11M446 99l-7-2-2 6q10-2 5 6-3 3-7-1m94-10 8 2-10 10" fill="none" stroke="#ffeaba" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(577 104) rotate(18)" d="M0 0C-9-8 9-8 0 0C-11 8 11 8 0 0Z" fill="none" stroke="#ffeaba" stroke-width="2.4"/>
+  <!-- Light over the desk -->
+  <circle cx="334" cy="43" r="93" fill="url(#light)"/>
+  <path fill="#ffe195" d="M293 36q39 23 86 0z"/>
+  <path fill="#222b27" d="M322 0h24l3 10q25 7 34 29h-96q6-21 32-29z"/>
+  <path fill="#527063" d="M319 12h22q-19 7-22 20h-25q6-13 25-20z"/>
+  <path fill="#e3a34e" d="M287 36h96v4h-96zm32-27h30v3h-30z"/>
+  <path fill="#ffe094" opacity=".12" d="M294 41h80l66 113-209 13z"/>
+  <!-- Walnut desktop and the clerk's notes -->
+  <path fill="#583c2c" d="M0 155l640-13v58H0z"/>
+  <path fill="#885337" d="M178 174l62-21 400-9v21l-156-4 69-6-216 19z"/>
+  <path fill="#271f1e" d="M0 174l579-8-156 9-223 6 23 6-223 4zm357 26 149-12-63-13 197-9v34z"/>
+  <path fill="#94744b" d="m420 166 84-16 60 21-69 28z"/>
+  <path fill="#efd093" d="m411 171 81-21 71 28-95 19z"/>
+  <path fill="#b39165" d="m437 169 49-13 9 3-48 14zm16 7 39-10 4 2-39 10zm13 5 35-10 5 2-36 10z"/>
+  <path fill="#182825" d="m490 190 45-29 6 4-41 24-13 4z"/>
+  <path stroke="#cd5336" stroke-width="4" d="m494 187 42-26"/>
+  <!-- Enamel flask -->
+  <path fill="#142525" d="M568 139h46l5 38q-18 12-52 3z"/>
+  <path fill="#477267" d="M567 140h40l3 35q-22 8-43 1z"/>
+  <path fill="#ffcd7b" d="M573 143h6l1 30h-7zm-6 32q23 4 47-1v3q-25 6-47 1z"/>
+  <path fill="#1d2826" d="M572 111q21-6 38 0v21l5 6v6q-29 4-48 0v-6l5-6z"/>
+  <path fill="#af8960" d="M573 113q17-5 31-2l-1 19h-30z"/>
+  <path fill="#ffdd94" d="M575 114h7l-1 14h-6zm-7 24h36v3h-36z"/>
+  <!-- Bakelite rotary phone -->
+  <path fill="#141d1d" d="m264 170 96-13 94 16-8 11-138 8z"/>
+  <path stroke="#182122" stroke-width="6" fill="none" d="M300 110q-58 3-45 46c6 12 14-7 18 5s15-8 19 2l22 3"/>
+  <path fill="#542923" stroke="#231f1d" stroke-width="4" d="m307 102 86 2 23 53 2 16q-51 11-118 7l-9-10z"/>
+  <path fill="#b74f32" d="m308 110 74-2 20 49-100 6z"/>
+  <path fill="#ed8750" d="m307 111 11 4-14 39 82-1 15 5-103 8z"/>
+  <path fill="#812f21" d="m298 165 102-5 1 12-101 4z"/>
+  <g transform="translate(350 139) scale(1.38 .83)">
+    <circle r="26" fill="#352220"/><circle r="23" fill="#dfa662"/>
+    <g fill="#352723"><use href="#dial"/><use href="#dial" transform="rotate(90)"/><use href="#dial" transform="rotate(200)"/><use href="#dial" transform="rotate(285)"/></g>
+    <circle r="11" fill="#7e422c"/><circle r="8" fill="#f5d894"/>
+  </g>
+  <path fill="#61241e" stroke="#261f1c" stroke-width="4" d="M283 105q3-18 17-19 46-7 94-2 14 1 21 22l-2 10-26 3-11-16-52 2-8 14-29 2z"/>
+  <path fill="#c75a39" d="M286 106q5-16 15-17 42-6 93-3l12 8-30 4h-55l-10 12-24 3z"/>
+  <path fill="#ffb26d" d="m293 99 10-9 63-3-36 5-25 3-9 9zm90-12 11 1 10 5-9 1zM291 115l19-2-11 3z"/>
+</svg>

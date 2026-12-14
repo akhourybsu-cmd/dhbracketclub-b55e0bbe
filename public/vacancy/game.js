@@ -7,7 +7,7 @@
   const chargeText=p=>Pack.amount(available(p))+'/'+Pack.amount(p.maxEnergy);
   const W=window.VacancyWorld, R=window.VacancyRaids;
   const patch=window.VacancyPatchUI;
-  const nightLine=()=>window.VacancyLineUI(state,actor(),{esc,trigger,icon,fieldArt,duration,shiftTime,clock});
+  const nightLine=()=>window.VacancyLineUI(state,actor(),{esc,trigger,icon,fieldArt,duration,shiftTime,time});
   const paths=()=>window.VacancyRaidPaths(state,actor(),ui,{esc,icon,trigger,duration});
   const raids=()=>window.VacancyRaidUI(state,actor(),ui,{esc,icon,trigger,fieldArt,clock,duration});
   const store = window.ColonyStore;
@@ -35,7 +35,7 @@
   };
   const missionIcons = { defense:'shield',raid:'compass', cistern:'wave',resettle:'home',waterway:'wave',spillway:'shield',pantry: 'bag', garden: 'leaf', meal: 'meal', clinic: 'plus', depot: 'crate', ferry: 'wave', pump: 'shield', install: 'tool', rescue: 'compass' };
   const actorColors = ['ochre', 'teal', 'brick', 'slate', 'timber'];
-  const ui = { view: 'map', region: false, tier: 1, boardTier: 0, drawer: null, busy: false, role: '', delivery: null, toast: '', notice: '', pendingMission: '', replacing: '', draft: null };
+  const ui = { view: 'map', region: false, tier: 1, boardTier: 0, crewFilter: 'all', drawer: null, busy: false, role: '', delivery: null, toast: '', notice: '', pendingMission: '', replacing: '', draft: null };
   let accessLost=false;
   let state, currentId = '', latestTrigger, messageTimer, busySequence = 0;
   function esc(value) {
@@ -51,6 +51,8 @@
       (options.icon ? icon(options.icon) : '') + esc(label) + '</button>';
   }
   const lastKey='vacancy:last-report:club:'+store?.roomId;
+  const layoutKey='vacancy:crew-layout:'+store?.roomId;
+  try {ui.compact=localStorage.getItem(layoutKey)==='list';} catch { /* Local preferences are optional. */ }
   function readLast(){try{return localStorage.getItem(lastKey);}catch{return null;}}
   function actor() { return state.survivors.find(s => s.id === currentId); }
   function person(id) { return state.survivors.find(s => s.id === id); }
@@ -105,7 +107,13 @@
     ui.toast = message; clearTimeout(messageTimer);
     messageTimer = setTimeout(() => { ui.toast = ''; root.querySelector('.toast')?.remove(); }, 3600);
   }
-  function locationOf(m) { return m.location; }
+  function locationOf(m) {
+    return (m.faction && window.VacancyCounty.find(f=>f.id===m.faction)?.place) || m.location;
+  }
+  function time(t) { return day(t)===day(state.minute)?timeOfDay(t):clock(t); }
+  function desk() {
+    return window.VacancyDuty(state,currentId,{esc,icon,trigger,attr,occupation,back,chargeText,shiftMeter,locationOf,time,duration});
+  }
   function tierTabs(selected, board = false) {
     const list = board ? [{ id: 0, short: 'All' }, ...tiers] : tiers;
     return '<div class="tier-tabs" role="group" aria-label="Filter assignments">' + list.map(x => '<button type="button" class="' + (selected === x.id ? 'selected' : '') + '" data-action="' + (board ? 'board-tier' : 'tier') + '"' + attr(x.id) + selection(selected === x.id) + '>' + esc(x.short) + '</button>').join('') + '</div>';
@@ -167,7 +175,7 @@
     const locations = ui.region ? region : places;
     const active = ongoing();
     const suggested = mission(firstJob(actor()));
-    const duty = active.find(m => onShift(state.runs[m.id],currentId)) || suggested;
+    const duty = active.find(m => crew(state.runs[m.id]).some(c=>c.playerId===currentId)) || suggested;
     const destination = duty && (region[duty.location] ? 1 : places[duty.location] ? 0 : -1);
     const pins = Object.entries(locations).map(([name, l]) => {
       const label = name === 'Garage' && state.colony.van ? 'Garage · Van ready' : name === 'Courtyard' && state.colony.garden >= 2 ? 'Kitchen garden' : name;
@@ -175,14 +183,17 @@
         : '<span class="full-place">' + esc(label) + '</span><span class="short-place">' +
           (name === 'Garage' ? 'Garage' : 'Garden') + ' ' + icon('check') + '</span>';
       const here = active.filter(m => locationOf(m) === name);
-      const mine = here.find(m => onShift(state.runs[m.id],currentId));
+      const mine = here.find(m => crew(state.runs[m.id]).some(c=>c.playerId===currentId));
+      const count = here.reduce((n,m)=>n+crew(state.runs[m.id]).length,0);
+      const working = here.reduce((n,m)=>n+(state.runs[m.id].phase==='active'?crew(state.runs[m.id]).length:0),0);
       const target = suggested?.location === name;
-      const badge = mine ? 'Your crew' : target ? 'First shift' : here.length ? 'Crew here' : '';
+      const badge = [mine?'Your crew':target?'First shift':'',working?working+' working':'',
+        count>working?(count-working)+' signed up':''].filter(Boolean).join(' · ');
       const symbol = name === 'Ferry landing' ? 'ferry' : l.icon;
       return '<button type="button" class="map-pin' + (here.length?' occupied':'') + (mine?' my-crew':'') + (target?' objective':'') +
         '" data-action="place"' + attr(name) + ' style="--px:' + l.x/100 + ';--py:' + l.y/100 + '" aria-label="' +
         esc('Inspect ' + label + (badge ? ' · ' + badge : '')) + '"><span class="pin-dot">' + fieldArt(symbol) +
-        (target || mine ? '<b aria-hidden="true">' + (mine?icon('users'):'!') + '</b>' : '') +
+        (target || count ? '<b aria-hidden="true">' + (count||'!') + '</b>' : '') +
         '</span><span class="pin-label">' + caption + '</span></button>';
     }).join('');
     const stage = 'map-stage ' + daylight() + (ui.region?' regional':'') + (state.colony.van?' van-ready':'') + (state.colony.garden>=2?' garden-ready':'');
@@ -205,7 +216,7 @@
     const elapsed = Math.min(span,Math.max(0,span-(run.endsAt-state.minute)));
     return '<progress class="shift-meter" aria-label="Shift progress including sign-up" max="' + span + '" value="' + elapsed + '"></progress>';
   }
-  function missionRow(m) {
+  function missionRow(m,board=false) {
     const s=status(m), assigned=onShift(s,currentId);
     const locked=s.phase==='locked', active=s.phase==='active', recruiting=s.phase==='recruiting';
     const symbol=m.id==='ferry'?'ferry':missionIcons[m.id]||'board';
@@ -214,23 +225,39 @@
       cistern:'Water + supplies', pantry:'Lower upkeep', garden:'Nightly supplies', meal:'Fatigue protection',
       clinic:'Repair shelter', install:'Extra ferry cargo', depot:'Van battery', ferry:'Shared supplies',
       pump:'Filter + supplies', spillway:'Shared supplies', rescue:'Recover survivor', waterway:'Water delivery'
-    }[m.id] || m.location;
-    const time=t=>day(t)===day(state.minute)?timeOfDay(t):clock(t);
-    const label=active?'Back '+time(s.endsAt)
-      :recruiting?crew(s).length+'/'+m.maxCrew+' · Leaves '+time(s.departsAt)
-      :locked?'Locked':duration(shiftTime(m));
-    const taken=m.id==='cistern' && actor()?.waterDay===day(state.minute) && !active && !assigned;
-    const short=actor() && !assigned && !taken && !locked && !active && available(actor())<m.energy;
-    const detail=assigned?'Your crew':taken?'Hauled today':short?'Low energy':(locked||active||recruiting)?m.location:benefit;
-    const badge=assigned||taken?icon('check'):locked?icon('lock'):active?icon('clock'):icon('lightning')+m.energy;
-    const badgeLabel=assigned?'Signed up':taken?'Hauled today':locked?'Locked':active?'Underway':m.energy+' energy';
-    return '<button class="mission-row '+esc(s.phase)+(assigned?' assigned':short?' tired':'')+'" type="button" data-action="mission"'+attr(m.id)+'>'+
+    }[m.id] || (m.delivery?'Restore services':m.signature?'Final upgrade part':m.faction?'Supplies + scrap':m.id==='resettle'?'New shelter':m.location);
+    const who=actor(), assist=who&&!E.canAssist(state,currentId,m.id);
+    const join=who&&!E.canJoin(state,currentId,m.id);
+    const helpOnly=assist&&!join;
+    const taken=m.id==='cistern' && who?.waterDay===day(state.minute) && !active && !assigned && !locked;
+    const short=who && !assigned && !taken && !locked && !active && !assist && available(who)<m.energy;
+    const full=crew(s).length>=m.maxCrew;
+    const atCamp=m.tier===1||assistants(s).includes(currentId)||helpOnly;
+    const here=locationOf(m);
+    let detail=benefit+' · '+duration(shiftTime(m));
+    if(locked) detail=board?s.reason:'Locked';
+    else if(active) detail=(assigned?(assistants(s).includes(currentId)?'Camp assist':'Your crew'):crew(s).length+' working')+' · '+(atCamp?'Ends ':'Back ')+time(s.endsAt);
+    else if(recruiting){
+      const seats=m.maxCrew-crew(s).length;
+      let title=seats+' seat'+(seats===1?'':'s')+' open';
+      if(assigned)title=assistants(s).includes(currentId)?'Camp assist':'Your crew';
+      else if(helpOnly)title='Assist at camp';
+      else if(full)title='Crew full';
+      else if(!join)title=crew(s).length+'/'+m.maxCrew+' signed up';
+      detail=title+' · '+(atCamp?'Starts ':'Leaves ')+time(s.departsAt)+(board?' · Ends '+time(s.endsAt):'');
+    }
+    if(taken) detail='Hauled today'+(recruiting?' · Ends '+time(s.endsAt):'');
+    else if(short&&!full) detail='Low energy · '+detail;
+    const cost=helpOnly?1:m.energy;
+    const badge=assigned||taken?icon('check'):locked?icon('lock'):active||full&&!assist?icon('clock'):icon('lightning')+cost;
+    const badgeLabel=assigned?active?'On duty':'Signed up':taken?'Hauled today':locked?'Locked':active?'Underway':full&&!assist?'Crew full':cost+' energy';
+    return '<button class="mission-row '+esc(s.phase)+(assigned?' assigned':recruiting&&(join||assist)?' enlisting':short?' tired':'')+'" type="button" data-action="mission"'+attr(m.id)+'>'+
       '<span class="mission-icon tier-'+m.tier+'">'+(m.delivery?goodsArt(m.delivery):fieldArt(symbol))+'</span>'+
-      '<span class="mission-copy"><strong>'+esc(m.name)+'</strong>'+
-      '<small>'+esc(detail)+' · '+esc(label)+'</small>'+(assigned?shiftMeter(m):'')+'</span>'+
+      '<span class="mission-copy">'+(board?'<small class="job-place">'+esc(here)+'</small>':'')+'<strong>'+esc(m.name)+'</strong>'+
+      '<small>'+esc(detail)+'</small>'+(assigned?shiftMeter(m):'')+'</span>'+
       '<span class="mission-price" aria-label="'+esc(badgeLabel)+'">'+badge+'</span></button>';
   }
-  function listMissions(items) { return '<div class="mission-list">' + items.map(missionRow).join('') + '</div>'; }
+  function listMissions(items,board=false) { return '<div class="mission-list">' + items.map(m=>missionRow(m,board)).join('') + '</div>'; }
   function checkIn() {
     return '<section class="your-survivor create-callout"><span class="eyebrow">Your survivor</span><h3>Take a place at the motel.</h3>' + trigger('create','Create survivor',{icon:'plus'}) + '</section>';
   }
@@ -261,9 +288,10 @@
     if (shift) {
       const run = state.runs[shift.id];
       const working = run.phase === 'active';
-      const at = working ? run.endsAt : run.departsAt;
-      const when = (working ? 'Returns ' : 'Departs ') + (day(at)===day(state.minute) ? timeOfDay(at) : clock(at));
-      return cue('clock', working ? 'On shift' : 'Signed up', shift.name, when + ' · View crew',
+      const helping=assistants(run).includes(who.id);
+      const onsite=helping||shift.tier===1;
+      const when=(working?'':(onsite?'Starts ':'Leaves ')+time(run.departsAt)+' · ')+(onsite?'Ends ':'Back ')+time(run.endsAt);
+      return cue('clock', helping?'Camp assist':(working?'On shift':'Signed up')+' · '+locationOf(shift), shift.name, when,
         'mission', shift.id, shiftMeter(shift));
     }
     const stranded = state.survivors.filter(p => p.condition === 'Stranded').sort((a,b) => a.rescueBy - b.rescueBy)[0];
@@ -321,40 +349,16 @@
     };
     const groups=tiers.filter(t=>!ui.boardTier||t.id===ui.boardTier).map(t=>{
       const items=visible.filter(m=>m.tier===t.id).sort((a,b)=>priority(a)-priority(b));
+      if(!items.length)return '';
       const mine=items.some(m=>onShift(state.runs[m.id],currentId));
-      const ready=!mine && actor() && items.filter(m=>!E.canJoin(state,currentId,m.id)).length;
+      const ready=!mine && actor() && items.filter(m=>!E.canJoin(state,currentId,m.id)||!E.canAssist(state,currentId,m.id)).length;
       const badge=mine?'Your crew':ready?ready+' open':'';
       return '<section class="panel board-panel"><header class="shift-scene shift-tier-'+t.id+'">'+
         (badge?'<span class="shift-tally">'+icon(mine?'check':'users')+esc(badge)+'</span>':'')+
-        '<span class="eyebrow">'+icon(t.icon)+esc(banners[t.id])+'</span><h2>'+esc(t.name)+'</h2></header>'+listMissions(items)+'</section>';
+        '<span class="eyebrow">'+icon(t.icon)+esc(banners[t.id])+'</span><h2>'+esc(t.name)+'</h2></header>'+listMissions(items,true)+'</section>';
     });
-    return '<section class="page-view board-view">'+pageHeading('Motel office','Assignment board')+raids().banner()+(!ui.boardTier||ui.boardTier===2?nightLine().desk():'')+tierTabs(ui.boardTier,true)+
+    return '<section class="page-view board-view">'+pageHeading('Motel office','Assignment board',trigger('clock','Schedule',{cls:'duty-agenda',icon:'clock'}))+raids().banner()+(!ui.boardTier||ui.boardTier===2?nightLine().desk():'')+tierTabs(ui.boardTier,true)+
       '<div class="card-grid board-grid">'+groups.join('')+'</div></section>';
-  }
-  function survivorsView() {
-    const roster=[...state.survivors].sort((a,b)=>Number(b.id===currentId)-Number(a.id===currentId));
-    const runs=Object.values(state.runs);
-    const cards=roster.map(s=>{
-      const selected=s.id===currentId;
-      const shift=runs.find(run=>onShift(run,s.id));
-      const post=R.busy(state,s.id);
-      const duty=post?(post.mode==='defense'?'On watch':'Raiding'):shift?(shift.phase==='recruiting'?'Signed up':'On shift'):s.condition;
-      const mark=post?'shield':shift?'clock':s.condition==='Ready'?'check':'plus';
-      const points=s.points>0&&s.condition==='Ready'&&selected;
-      return '<button type="button" class="survivor-card crew-pass panel'+(selected?' crew-current':'')+'" data-action="character"'+attr(s.id)+'>'+
-        '<span class="crew-strip"><span class="eyebrow">'+(selected?'Your survivor':'Level '+esc(s.level))+'</span>'+
-        '<span class="crew-duty'+(s.condition!=='Ready'?' crew-alert':'')+'">'+icon(mark)+esc(duty)+'</span></span>'+
-        '<span class="crew-face"><span class="crew-badge">'+occupation(s.background)+'</span>'+
-        '<span><strong>'+esc(s.name)+'</strong><small>'+esc(back(s.background)?.name||s.background)+(selected?' · Level '+esc(s.level):'')+'</small></span>'+icon('chevron')+'</span>'+
-        '<span class="crew-readings"><span>'+icon('lightning')+'Energy '+chargeText(s)+'</span>'+energyMarks(s)+'</span>'+
-        '<span class="crew-readings"><span>'+icon('plus')+'Health '+s.health+'/4</span><span>'+s.salvage+' scrap</span></span>'+
-        '<span class="crew-readings"><span>'+icon('book')+'XP '+esc(s.xp)+'/6</span><span class="crew-progress" aria-hidden="true"><i style="width:'+Math.min(100,Math.max(0,s.xp/6*100))+'%"></i></span></span>'+
-        (points?'<span class="crew-points">'+icon('plus')+esc(s.points)+' level point'+(s.points===1?'':'s')+'</span>':'')+
-        '</button>';
-    });
-    return '<section class="page-view survivors-view">' + pageHeading('Club colony','Survivors',actor() ? '' : trigger('create','Create survivor',{icon:'plus'})) +
-      (cards.length ? '<div class="card-grid survivor-grid">'+cards.join('')+'</div>' :
-      '<div class="empty-card panel"><h2>The register is open.</h2><p>Name a survivor and choose what they did before the blackout.</p></div>') + '</section>';
   }
   function journalView() {
     const reports = state.reports || [];
@@ -396,6 +400,7 @@
     const roles=(m.roles||[]).filter(r=>!cr.some(c=>c.role===r.id && c.playerId!==who?.id));
     ui.role=mine?.role || roles.find(r=>r.id===ui.role)?.id || roles[0]?.id;
     const joinReason=who&&!mine?E.canJoin(state,who.id,m.id,ui.role):'';
+    const otherDuty=signing&&who&&!mine&&!helping?desk().entry(who).job:null;
     const assistReason=who&&!mine&&!helping?E.canAssist(state,who.id,m.id):'';
     const fc=E.forecast(state,m.id,who && signing && !mine && !helping && !joinReason ? who.id : undefined,ui.role);
     const pace=P.plan(state,m);
@@ -406,8 +411,8 @@
     const cost=m.supplyCost+(m.supplyCost===1?' supply':' supplies');
     const participants=cr.map(c=>[c.playerId,m.roles.find(r=>r.id===c.role)?.name||'Crew'])
       .concat(helpers.map(id=>[id,'Camp assist']));
-    const crewMarkup=participants.map(([id,role])=>'<li>'+avatar(person(id))+'<span><strong>'+esc(person(id)?.name||'Survivor')+
-      '</strong><small>'+esc(role)+'</small></span></li>').join('');
+    const crewMarkup=participants.map(([id,role])=>'<li><button type="button" data-action="character"'+attr(id)+'>'+avatar(person(id))+'<span><strong>'+esc(person(id)?.name||'Survivor')+
+      '</strong><small>'+esc(role)+'</small></span>'+icon('chevron')+'</button></li>').join('');
     const rewardIcon=m.delivery?goodsArt(m.delivery):fieldArt(missionIcons[m.id]||'crate');
     const reward=m.id==='cistern'
       ? '<div class="shift-haul"><span>'+goodsArt('water')+(who?.goods.water>=20?'Pack full':'+1 water')+'</span>'+
@@ -426,9 +431,9 @@
     else{
       const active=st.phase==='active';
       const line=(title,value)=>'<div><dt>'+esc(title)+'</dt><dd>'+esc(value)+'</dd></div>';
-      body+='<dl class="shift-time">'+line(active?'Left at':'Sign-up',active?timeOfDay(depart):duration(signTime))+
+      body+='<dl class="shift-time">'+line(active?'Started':st.phase==='recruiting'?'Starts':'Sign-up',st.phase==='open'?duration(signTime):time(depart))+
         line(active?'Time left':'Shift',duration(active?backAt-state.minute:pace.duration))+
-        line('Back at',day(backAt)===day(state.minute)?timeOfDay(backAt):clock(backAt))+'</dl>';
+        line(m.tier===1||helping?'Ends':'Back at',time(backAt))+'</dl>';
       if(mine||helping) {
         const duty=participants.find(([id])=>id===currentId)?.[1] || 'Crew';
         body+='<div class="shift-ticket"><div>'+occupation(who.background)+'<span><small>'+
@@ -436,6 +441,7 @@
           shiftMeter(m)+'<p class="shift-tip">'+esc(tip)+'</p></div>';
       }
     }
+    if(crewMarkup)body+='<section class="crew-section shift-crew"><h3>'+(st.phase==='active'?'On duty':'Signed up')+' <small>'+cr.length+'/'+m.maxCrew+'</small></h3><ul class="crew-list">'+crewMarkup+'</ul></section>';
     if(call&&st.phase!=='locked'){
       body+='<p class="line-message"><b>'+esc(call.caller)+'</b> · '+esc(m.description)+'</p>'+nightLine().brief(m);
       if(m.stage&&signing&&!cr.length)body+='<p class="line-hint">Signing up reserves this ending for the motel.</p>';
@@ -470,7 +476,6 @@
           '<strong>'+Math.round(c.odds*100)+'%</strong></div>').join('')+
         '<p>'+(needed>0 && !mine && !helping?'Needs '+needed+' more to leave. ':'')+'Includes costly successes.</p></section>';
     }
-    if(crewMarkup)body+='<section class="crew-section shift-crew"><h3>Signed up <small>'+cr.length+'/'+m.maxCrew+'</small></h3><ul class="crew-list">'+crewMarkup+'</ul></section>';
     const note=m.faction||call?'':'<p>'+esc(m.description)+'</p>';
     body+='<details class="project shift-breakdown" data-project="forecast-'+esc(m.id)+'"><summary>'+(m.difficulty?'Briefing &amp; odds':'Shift notes')+'</summary>'+note+
       (m.tier===1?'<p>Safe work. Your first camp shift after each refill earns practice in the skill you use.</p>':'')+
@@ -484,18 +489,21 @@
       foot='<p class="sr-feedback" role="status">'+esc(who.name)+(helping?' is supporting from camp.':' is on this crew.')+'</p>';
       foot+=trigger('close','Back to game',{icon:'check'});
       if(signing) foot+=trigger('leave','Withdraw',{id:m.id,cls:'btn secondary',label:'Withdraw before departure'});
+    } else if(signing && otherDuty) {
+      foot='<p class="foot-note">On duty until '+esc(time(otherDuty.ends))+'.</p>'+trigger(otherDuty.action,'Your assignment',{id:otherDuty.id,icon:'clock',cls:'btn secondary'});
     } else if(signing) {
-      foot=(joinReason?'<p class="foot-note">'+esc(joinReason)+'</p>':'')+trigger('join','Join crew · '+m.energy+' energy',{id:m.id,disabled:!!joinReason,icon:'users'})+
-        (!assistReason?trigger('assist','Assist from camp · 1 energy',{id:m.id,cls:'btn secondary',icon:'bag'}):'');
+      if(joinReason)foot='<p class="foot-note">'+esc(joinReason)+'</p>';
+      else foot=trigger('join','Join crew · '+m.energy+' energy',{id:m.id,icon:'users'});
+      if(!assistReason)foot+=trigger('assist','Assist from camp · 1 energy',{id:m.id,cls:joinReason?'btn':'btn secondary',icon:'bag'});
     } else {
       foot='<p class="foot-note">Crew away until '+esc(clock(st.endsAt))+'.</p>';
     }
     if(call){
       const link=trigger('line',st.phase==='locked'?'Back to calls':'Night Line',{id:m.channel,icon:'radio',cls:'btn secondary'});
-      if(signing&&!mine||st.phase==='locked')foot+=link;
-      return {kicker:'Night Line · '+call.title,title:m.name,body,foot};
+      if((signing&&!mine&&!otherDuty)||st.phase==='locked')foot+=link;
+      return {kicker:'Night Line · '+locationOf(m),title:m.name,body,foot};
     }
-    return {kicker:tierName(m.tier)+' · '+m.location,title:m.name,body,foot};
+    return {kicker:tierName(m.tier)+' · '+locationOf(m),title:m.name,body,foot};
   }
   function createDetail() {
     const draft=ui.draft||{name:'',background:E.BACKGROUNDS[0].id,strength:''};
@@ -522,7 +530,7 @@
   function characterDetail(s) {
     if(!s)return null;
     const b=back(s.background),selected=currentId===s.id,control=store.playerId===s.id;
-    const assignment=R.busy(state,s.id)||ongoing().find(m=>onShift(state.runs[m.id],s.id));
+    const register=desk(), duty=register.entry(s), job=duty.job;
     const bag=s.items||[];
     const points=s.points||0;
     const ready=control&&s.condition==='Ready'&&points>0;
@@ -533,10 +541,10 @@
       const equipment=name===W.kit?' · '+s.kitUses+' uses':'';
       return '<li class="token">'+(name===b?.item?occupation(s.background):icon(name===W.kit?'bag':'sun'))+esc(name+equipment)+'</li>';
     }).join('');
-    const body='<div class="character-head crew-id"><span class="crew-badge">'+occupation(s.background)+'</span><span><strong>'+esc(b?.name||s.background)+'</strong><small>Level '+esc(s.level)+' · '+esc(s.condition)+'</small></span>'+
+    const body='<div class="character-head crew-id"><span class="crew-badge">'+occupation(s.background)+'</span><span><strong>'+esc(b?.name||s.background)+'</strong><small>Level '+esc(s.level)+' · '+esc(duty.status)+'</small></span>'+
       '<span class="crew-vitals">'+icon('lightning')+'Energy '+chargeText(s)+energyMarks(s)+'</span>'+
       '<span class="crew-xp"><span>XP</span><progress value="'+esc(s.xp)+'" max="6" aria-label="Experience toward next level"></progress>'+esc(s.xp)+'/6</span>'+
-      '<span class="crew-post">'+icon(assignment?'clock':'home')+esc(assignment?assignment.name:s.condition==='Ready'?'At the motel':s.condition)+'</span></div>'+
+      '<span class="crew-post">'+register.details(duty,true)+'</span></div>'+
       Pack.status(s)+Pack.prepared(s)+Pack.tabs(s,opened)+
       (opened?Pack.bag(state,s,selected,ui,{trigger,esc})+
         '<section class="crew-section-pack"><h3>Deliveries</h3><ul class="crew-goods">'+pack+'</ul></section>'+
@@ -546,13 +554,15 @@
         Pack.training(s,ready,{trigger,icon}));
     let foot=selected?trigger('nav','Find an assignment',{id:'board',icon:'board'}):'';
     if(opened&&selected&&s.condition==='Ready')foot=trigger('hub-place','Trading post',{id:'trade',icon:'crate'})+trigger('nav','Board',{id:'board',cls:'btn secondary'});
+    if(job)foot=trigger(job.action,job.action==='mission'?'View assignment':job.id===state.colony.town.defense?.id?'View watch':'View raid',{id:job.id,icon:duty.symbol});
+    else if(selected&&state.colony.displaced)foot=trigger('mission','View relocation',{id:'resettle',icon:'home'});
+    else if(selected&&!opened&&duty.kind==='off'&&s.condition==='Ready')foot=trigger('crew-tab','Check pack',{id:'pack',icon:'bag'})+trigger('patch','Switchboard',{icon:'radio',cls:'btn secondary'});
     let condition='';
     if(s.condition==='Stranded') {
-      condition='<p class="notice">The rescue crew must return by '+esc(clock(s.rescueBy))+'.</p>';
       foot=trigger('mission','View rescue assignment',{id:'rescue',icon:'compass'});
     }
     if(s.condition==='Lost') {
-      condition='<p class="notice">The motel register remembers '+esc(s.name)+'. A successor may arrive at '+esc(clock(s.successorAt))+'.</p>';
+      condition='<p class="notice">The motel register remembers '+esc(s.name)+'.</p>';
       foot=control && E.canReplace(state,s.id) ? trigger('successor','Introduce a successor',{id:s.id,icon:'plus'}) : '';
     }
     if(control&&E.canReplace(state,s.id)&&selected)foot+=trigger('hub-place','Choose a resident',{id:'housing',cls:'btn secondary'});
@@ -653,21 +663,15 @@
   }
   function clockDetail() {
     const now=state.minute,next=E.nextEvent(state);
-    const eventTime=run=>run.phase==='active'?run.endsAt:run.departsAt;
-    const shifts=ongoing().sort((a,b)=>eventTime(state.runs[a.id])-eventTime(state.runs[b.id]));
-    const watches=R.events(state);
-    const live=watches.map(e=>'<li class="clock-shift">'+trigger('raids',e.name,{id:e.id,cls:'text-link',icon:'shield'})+'<span>'+esc(clock(e.endsAt))+'</span></li>').join('')+shifts.map(m=>{
-      const s=status(m), at=s.phase==='active'?s.endsAt:s.departsAt;
-      return '<li class="clock-shift"><strong>'+esc(m.name)+'</strong><span>'+(s.phase==='active'?'Returns ':'Departs ')+esc(clock(at))+'</span>'+shiftMeter(m)+'</li>';
-    }).join('');
-
     return {kicker:'Club colony',title:'Colony clock',body:'<div class="clock-readout '+daylight()+'" role="status">'+fieldArt(daylight()==='night'?'moon':'sun')+'<span class="eyebrow">Day '+day(now)+'</span><h3>'+esc(timeOfDay(now))+'</h3></div>'+
-      rows([['Next refill',clock(E.nextRefill(now,state))],['Next event',clock(next)]])+(live?'<h3>Upcoming assignments</h3><ul class="schedule-list">'+live+'</ul>':'<p>Sign up for an assignment to schedule a departure.</p>')+'<p>Your crew keeps working while you’re away.</p>' + (actor()?.condition==='Ready'&&!state.colony.displaced?trigger('patch','Play switchboard · No energy',{icon:'radio',cls:'btn secondary'}):'') + fx.controls()};
+      rows([['Next refill',clock(E.nextRefill(now,state))],['Next event',clock(next)]])+desk().agenda()+
+      trigger('nav','See all crew',{id:'survivors',icon:'users',cls:'btn secondary'}) + (actor()?.condition==='Ready'&&!state.colony.displaced?trigger('patch','Play switchboard · No energy',{icon:'radio',cls:'btn secondary'}):'') + fx.controls()};
   }
   function fieldGuide() {
     const timing = 'Shifts run while you’re away. The clock follows ' + (state.calendar?.zone || 'club time') + '.';
     const chapters = [
       ['wave','First shift','On the Board, choose Work the cistern. Pick a role and sign up. When you’re back, open the Journal and take your water to the tanks in Town.'],
+      ['users','Who’s free?', 'Open Crew for every survivor’s location and expected finish. Tap a name for their role, or Schedule for the full timetable. Free means at least 1 energy and no assignment. A camp assist stays at the motel until the crew returns.'],
       ['lightning','Energy & timing','Start with 4 energy. Refill to your maximum and recover 1 health at noon and midnight. Withdraw before departure to get your pledge back. If the crew is too small, everyone gets a refund. ' + timing],
       ['book','Training','Your first camp shift after each refill earns practice. Field crews earn it on every trip. Six marks give you a level, a full energy refill and a choice of ¼ more energy capacity or ¼ in a skill. Tap your name to choose.'],
       ['bag','Field finds','Each person on a trip can find provisions or equipment, even on a failed outing. Open Pack under your name. Prepare notes and lining before signing up. They last one risky trip. A failed mission check or return costs 1 health. At 1 or less, you lose 1 on mission checks until you heal.'],
@@ -732,7 +736,7 @@
     const scroll=root.querySelector('.operations')?.scrollTop||0;
     const lastView=root.querySelector('.game-shell')?.dataset.view;
     const lastLayer=root.querySelector('.map-stage')?.classList.contains('regional');
-    const view=ui.view==='map'?mapView():ui.view==='town'?window.VacancyHub.view(state,currentId,ui.building,{esc,trigger,icon,fieldArt,goodsArt,missionRow,clock,rows,delivery:ui.delivery}):ui.view==='board'?boardView():ui.view==='survivors'?survivorsView():journalView();
+    const view=ui.view==='map'?mapView():ui.view==='town'?window.VacancyHub.view(state,currentId,ui.building,{esc,trigger,icon,fieldArt,goodsArt,missionRow,clock,rows,delivery:ui.delivery}):ui.view==='board'?boardView():ui.view==='survivors'?desk().roster(ui.crewFilter,ui.compact):journalView();
     const overlay=drawer(samePanel);
     root.innerHTML='<div class="game-shell" data-view="'+ui.view+'"'+(ui.drawer?' inert':'')+'>'+header()+nav()+'<main class="main-view">'+view+'</main></div>'+overlay+(ui.toast?'<div role="status" class="toast">'+esc(ui.toast)+'</div>':'');
     const scene = ui.drawer?.kind === 'report' ? 'away'
@@ -789,7 +793,7 @@
     latestTrigger=null;
   }
   function navigate(id) {
-    ui.drawer=null;ui.pendingMission='';ui.notice='';ui.draft=null;ui.view=id;ui.toast='';ui.delivery=null;
+    ui.drawer=null;ui.pendingMission='';ui.notice='';ui.draft=null;ui.view=id;ui.toast='';ui.delivery=null;ui.crewFilter='all';
     render();window.scrollTo({top:0,behavior:'instant'});
   }
   function openCreation(pending='', replacement='') {
@@ -913,6 +917,11 @@
       }
       case 'map-layer': ui.region=id==='1';render();break;
       case 'tier': ui.tier=Number(id);render();break;
+      case 'crew-layout':
+        ui.compact=!ui.compact;
+        try { localStorage.setItem(layoutKey,ui.compact?'list':'cards'); } catch { /* Use this layout for the session. */ }
+        render();break;
+      case 'crew-filter': ui.crewFilter=id;render();break;
       case 'board-tier': ui.boardTier=Number(id);render();break;
       case 'report':
         show(a,id);
@@ -1030,7 +1039,7 @@
   }
   async function boot() {
     try {
-      if(!E||!store||!arrival||!fx||!window.VacancyHub||!window.MotelReturns)throw new Error('The game files could not be loaded. Refresh this page.');
+      if(!E||!store||!arrival||!fx||!window.VacancyDuty||!window.VacancyHub||!window.MotelReturns)throw new Error('The game files could not be loaded. Refresh this page.');
       state=await store.load();if(accessLost)return;currentId=store.playerId||'';
       updateArrival();
       store.subscribe?.(next=>{

@@ -75,13 +75,14 @@
       'patch':'radio','line':'radio','album':'page','requests':'open','request-board':'tap','postcard':'page','raids':'open','hub-place':'open', mission:'open', ledger:'open', guide:'page', report:'page',
       character:'open', 'my-character':'open', clock:'tick', role:'select',
       create:'open', 'create-for':'open', successor:'open',
-      'board-tier':'tap', tier:'tap', replay:'page'
+      'crew-filter':'tap','crew-layout':'page','board-tier':'tap', tier:'tap', replay:'page'
     };
     if (Object.hasOwn(sounds, action)) sound?.play(sounds[action]);
     if (action === 'role') {
       pulse(root.querySelector('.role-options .selected'),'picked');
       pulse(root.querySelector('.shift-forecast'),'recalculate');
     }
+    if (action === 'crew-filter' || action === 'crew-layout') pulse(root.querySelector('.survivor-grid'),'reshuffle');
     if (action === 'board-tier') pulse(root.querySelector('.board-grid'),'reshuffle');
     if (action === 'tier') pulse(root.querySelector('.lodge-assignments .mission-list'),'reshuffle');
     if (action === 'hub-place') pulse(root.querySelector('.counter'),'unfold');

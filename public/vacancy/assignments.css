@@ -1,0 +1,165 @@
+/* Motel office: enamel tabs, illustrated posters and tear-off shift tickets. */
+.board-view > :is(.page-heading,.watch-board,.line-desk,.tier-tabs) { margin-bottom:13px }
+.board-view > .tier-tabs {
+  align-items:stretch;
+  border-color:#827652;
+  border-radius:8px;
+  box-shadow:inset 0 2px #0d1d17,0 2px #111f1b;
+}
+.board-view .tier-tabs button {
+  min-height:44px;
+  min-width:44px;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  border-radius:4px;
+  line-height:1.15;
+}
+.board-view .board-grid { gap:14px }
+.board-view .board-panel {
+  --backing:#182920;
+  container-type:inline-size;
+  background:var(--backing);
+  border-color:#766f51;
+  border-radius:9px;
+  box-shadow:0 3px #111e19,0 9px 20px #0c1a162f;
+}
+.board-view .shift-scene {
+  padding:36px 13px 11px;
+  border-color:#c89c64;
+  box-shadow:inset 0 0 0 3px #121e1940;
+}
+.board-view .shift-scene::before {
+  background:linear-gradient(10deg,#0a1f1c 1%,#12251dbd 32%,transparent 75%);
+}
+.board-view .shift-scene h2 { font-size:1.9rem; color:#fff3d6 }
+.board-view .shift-scene .eyebrow { margin-bottom:3px; color:#c4e6d6 }
+.board-view .shift-tier-2 .eyebrow { color:#ffdb9b }
+.board-view .shift-tier-3 .eyebrow { color:#ffbd9d }
+.board-view .shift-tally { box-shadow:0 2px #06161073; border-radius:3px }
+.board-view .mission-list {
+  padding:7px;
+  gap:6px;
+  grid-template-columns:minmax(0,1fr);
+}
+.board-view .mission-row {
+  --ink:#b9d4b2;
+  --stub:#192c23ab;
+  min-height:68px;
+  gap:9px;
+  padding:0 0 0 9px;
+  border-radius:5px;
+  background:linear-gradient(115deg,#304738,#26382e);
+  box-shadow:inset 0 1px #e7f9ca26,0 2px #101c17;
+}
+.board-view .mission-row.assigned {
+  --ink:#ffde9c;
+  --stub:#edcd89;
+  background:linear-gradient(115deg,#594c30,#3e402c);
+}
+.board-view .mission-row.enlisting {
+  --ink:#aeecd6;
+  --stub:#14322c;
+  background:linear-gradient(115deg,#285347,#203f34);
+}
+.board-view .mission-row.locked { --ink:#b5bfb4; background:#22322a }
+.board-view .mission-row .mission-icon {
+  border-radius:50%;
+  box-shadow:inset 0 0 0 2px #0e1f1c57,0 2px #10231c;
+}
+.board-view .mission-copy {
+  grid-template-columns:minmax(0,1fr);
+  padding-block:8px;
+  gap:2px;
+  overflow-wrap:anywhere;
+}
+.board-view .mission-copy strong { font-size:.96rem; line-height:1.22 }
+.board-view .mission-copy .job-place {
+  color:var(--ink);
+  font:600 .8rem/1.18 var(--sign);
+  text-transform:uppercase;
+  letter-spacing:.05em;
+}
+.board-view .mission-copy small:not(.job-place) { font-variant-numeric:tabular-nums }
+.board-view .mission-row.tired .mission-copy small:not(.job-place) { color:#ffbba5 }
+.board-view .shift-meter { height:5px; margin-top:3px }
+
+/* The perforation belongs to the price, even when the description wraps. */
+.board-view .mission-row .mission-price {
+  position:relative;
+  flex:0 0 45px;
+  align-self:stretch;
+  background:var(--stub);
+  border:0;
+  border-left:1px dashed #e7d29a6b;
+  border-radius:0 5px 5px 0;
+  padding:4px;
+  transform:none;
+}
+.board-view .mission-row .mission-price::before,
+.board-view .mission-row .mission-price::after {
+  content:"";
+  position:absolute;
+  left:-5px;
+  width:9px;
+  height:5px;
+  background:var(--backing);
+}
+.board-view .mission-price::before { top:0; border-radius:0 0 8px 8px }
+.board-view .mission-price::after { bottom:0; border-radius:8px 8px 0 0 }
+.board-view .mission-row.assigned .mission-price .icon { width:21px; height:21px }
+.board-view .mission-row:focus-visible { outline:2px solid #ffe1a2; outline-offset:1px }
+
+/* The same spacing applies to narrow desktop columns and small phones. */
+@container (max-width:310px) {
+  .board-view .mission-list { padding:5px }
+  .board-view .mission-row { gap:6px; padding-left:6px }
+  .board-view .mission-row .mission-icon { width:33px; height:33px }
+  .board-view .mission-row .mission-price { flex-basis:38px }
+}
+@media (max-width:520px) {
+  .board-view.page-view { padding:15px 12px }
+  .board-view > :is(.page-heading,.watch-board,.line-desk,.tier-tabs) { margin-bottom:10px }
+  .board-view .tier-tabs button { letter-spacing:.025em }
+}
+
+/* Shift slip. Keep the departure, work time and return together. */
+.drawer[data-panel=mission] .drawer-head { align-items:center; padding-block:15px; gap:8px }
+.drawer[data-panel=mission] .drawer-head > div { min-width:0; overflow-wrap:anywhere }
+.drawer[data-panel=mission] .drawer-head h2 { font-size:clamp(1.55rem,6vw,2rem); letter-spacing:-.025em }
+.drawer[data-panel=mission] .drawer-body { gap:12px; padding-block:14px }
+.drawer[data-panel=mission] .shift-scene {
+  border:1px solid #a69162;
+  box-shadow:inset 0 0 0 3px #101b1559,0 2px #10221c;
+}
+.drawer[data-panel=mission] .shift-costs { color:#fff4d6 }
+.drawer[data-panel=mission] .shift-time {
+  border-block:1px dashed #bcaf805e;
+  padding-block:9px;
+  background:#162a2266;
+  overflow-wrap:anywhere;
+}
+.drawer[data-panel=mission] .shift-time div { padding-inline:3px }
+.drawer[data-panel=mission] .shift-time dt {
+  color:#cbd9c9;
+  font:600 .82rem/1.3 var(--sign);
+  text-transform:uppercase;
+  letter-spacing:.06em;
+}
+.drawer[data-panel=mission] .shift-time dd { margin:2px 0 0; line-height:1.2 }
+.drawer[data-panel=mission] .shift-roles .choice { overflow-wrap:anywhere }
+.drawer[data-panel=mission] .shift-roles .choice.selected {
+  background:linear-gradient(110deg,#594c30,#37402e);
+  box-shadow:inset 0 0 0 2px #352f21,inset 4px 0 #ecbd73,0 2px #10211b;
+}
+.drawer[data-panel=mission] .shift-breakdown summary,
+.drawer[data-panel=mission] .drawer-foot .btn { min-height:44px }
+@media (max-width:360px), (max-height:660px) {
+  .drawer[data-panel=mission] .drawer-body { gap:9px; padding:10px 12px }
+  .drawer[data-panel=mission] .drawer-head { padding:10px 12px }
+  .drawer[data-panel=mission] .shift-time dd { font-size:.9rem }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .board-view .tier-tabs button { transition:transform .12s,color .12s }
+  .board-view .mission-row:active .mission-icon { transform:scale(.92) rotate(-6deg) }
+  .drawer[data-panel=mission] .shift-roles .choice:active { transform:translateY(2px) scale(.985) }
+}

@@ -101,8 +101,8 @@
           '<span>'+esc(label)+(hint?'<small>'+esc(hint)+'</small>':'')+'</span><b>+'+value+'</b></button>';
       const crew=event.crew.map(v=>{
         const extra=R.trail(event,v.playerId)?.points||0;
-        return '<li>'+icon('check')+'<span><b>'+esc(v.playerId===p?.id?'You':v.name)+'</b><small>'+
-        esc([v.stat,v.gear==='kit'?'Field kit':window.VacancyLoot.items[v.gear]?.name||v.gear,v.ally,v.favor&&'Favor',extra?'Side route +'+extra:''].filter(Boolean).join(' · '))+'</small></span><strong>+'+(v.points+extra)+'</strong></li>';
+        return '<li><button class="raid-person" type="button" data-action="character" data-id="'+esc(v.playerId)+'">'+icon('check')+'<span><b>'+esc(v.playerId===p?.id?'You':v.name)+'</b><small>'+
+        esc([v.stat,v.gear==='kit'?'Field kit':window.VacancyLoot.items[v.gear]?.name||v.gear,v.ally,v.favor&&'Favor',extra?'Side route +'+extra:''].filter(Boolean).join(' · '))+'</small></span><strong>+'+(v.points+extra)+'</strong>'+icon('chevron')+'</button></li>';
       }).join('');
       let preview,options='',foot='';
       if(draft){

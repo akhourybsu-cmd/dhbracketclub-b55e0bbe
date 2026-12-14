@@ -4,7 +4,7 @@
   const art=(id,small=false)=>'<svg aria-hidden="true" class="'+(small?'phone-art':'line-art')+'" viewBox="0 0 '+(small?'64 64':'320 150')+'" preserveAspectRatio="xMidYMid slice"><use href="#nl-'+id+'"/></svg>';
   const unlocked=entry=>entry?.ends.filter(Boolean).length||0;
   const shortName=id=>({camp:'Camp',field:'Field',flex:'All'})[id];
-  window.VacancyLineUI=(s,person,{esc,trigger,icon,fieldArt,duration,shiftTime,clock})=>{
+  window.VacancyLineUI=(s,person,{esc,trigger,icon,fieldArt,duration,shiftTime,time:stamp})=>{
     const book=s.colony.line;
     const btn=(action,label,id,symbol='chevron',secondary=false)=>trigger(action,label,{id,icon:symbol,cls:secondary?'btn secondary':'btn'});
     const runFor=slot=>Line.jobs(slot.call).find(m=>s.runs[m.id]);
@@ -12,7 +12,12 @@
     const count=()=>Object.values(book.album).reduce((a,b)=>a+unlocked(b),0);
     function channelLabel(ch){
       const job=runFor(track(ch));
-      if(job)return s.runs[job.id].phase==='recruiting'?'Join crew':'Crew out';
+      if(job){
+        const run=s.runs[job.id];
+        if(run.crew.some(c=>c.playerId===person?.id))return 'Your crew';
+        if(run.phase==='active')return 'Crew out';
+        return run.crew.length>=job.maxCrew?'Full':person&&window.ColonyEngine.canJoin(s,person.id,job.id)?'View crew':'Join crew';
+      }
       return track(ch).branch?'Choose':'Call';
     }
     function desk(){
@@ -44,14 +49,14 @@
     function route(m){
       const run=s.runs[m.id],slot=track(m.channel),call=Line.story(m.line);
       const ended=book.album[m.line]?.ends[m.stage-1];
-      const time=run?(run.phase==='active'?'Back ':'Leaves ')+clock(run.phase==='active'?run.endsAt:run.departsAt):
+      const time=run?(run.phase==='active'?'':'Leaves '+stamp(run.departsAt)+' · ')+'Back '+stamp(run.endsAt):
         duration(shiftTime(m))+' · '+m.energy+' energy';
       const hint=run?run.crew.some(c=>person?.id===c.playerId)?'Your crew':'View crew':
         slot.branch?(ended?'Revisit':'New ending'):'Part 1 of 2';
       return '<button type="button" class="line-job" data-action="mission" data-id="'+m.id+'"><span class="line-time">'+
         '<b>'+hint+'</b><span>'+esc(time)+'</span></span><strong>'+esc(m.name)+icon('chevron')+'</strong>'+
         (m.stage?'<span class="line-approach">'+esc(call.routes[m.stage-1][3])+'</span>':'')+
-        '<small class="line-skills">'+m.roles.map(r=>r.stat).join(' / ')+'</small><small>'+esc(m.reward)+'</small></button>';
+        '<small class="line-skills">'+esc(m.location)+' · '+m.roles.map(r=>r.stat).join(' / ')+'</small><small>'+esc(m.reward)+'</small></button>';
     }
     function panel(ch){
       const slot=track(ch),call=Line.story(slot.call),busy=runFor(slot);
