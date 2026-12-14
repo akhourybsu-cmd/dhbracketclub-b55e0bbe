@@ -126,6 +126,7 @@ Auth + club guards live in [`src/App.tsx`](src/App.tsx):
 | `dh:lineup:pending:v1:` | Exact unconfirmed Lineup action/UUID per user, club and draft; safe explicit retry and sign-out cleanup |
 | `dh:deep-claim:visuals:v1:` | Reduced motion/graphics preference per user; no company state |
 | `landfall-opening-8-club` | Once-per-browser film playback flag. All holdings, orders and seasons live on the server. |
+| `landfall-blueprint-1:<club>:<member>:<season start>` | Optional Landfall map pin for this browser. Stores the design, origin and rotation. Completion comes from the current server deeds. |
 | `dh-pocket:selection:` | Last selected cartridge per club and account on this device. The selector falls back to an available cartridge if the saved title leaves the club's library. |
 | `dh:arcade:pending:` | Finished ranked input recording waiting for a receipt, scoped by cartridge, rules, account and club. Cleared on sign-out. |
 | `dh:arcade:practice:`, `dh:riftwatch:settings:v1` | Device-local Practice best per cartridge and rules version, and device-wide audio and display preferences. |

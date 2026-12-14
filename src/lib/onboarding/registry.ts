@@ -95,8 +95,8 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
     onboardingSummary: 'Your club shares one map for 90 days. The company with the highest net worth wins.',
     onboardingSteps: [
       { title: 'Start a company', body: 'You start with an orchard and $18,000. The first company starts the clock for everyone.', iconKey: 'Users' },
-      { title: 'Build next door', body: 'Tap an open lot to check the price. Leave enough cash to build on it.', iconKey: 'Compass' },
-      { title: 'Check the daily close', body: 'Income and upkeep settle every 24 hours. Check your forecast in Empire and vote in Region.', iconKey: 'BookOpen' },
+      { title: 'Plan your first block', body: 'Open Designs to preview a layout. Track it, buy a marked lot and pick a building. You can also build freely.', iconKey: 'Compass' },
+      { title: 'Check the daily close', body: 'Income and upkeep settle every 24 hours. Check Empire for your next move and Region for contracts and cups.', iconKey: 'BookOpen' },
     ],
     primaryCta: { label: 'Open Landfall', route: '/landfall' },
   },

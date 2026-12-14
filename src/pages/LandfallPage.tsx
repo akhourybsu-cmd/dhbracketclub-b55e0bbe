@@ -73,7 +73,7 @@ function LandfallFrame({
       if (!Number.isSafeInteger(id)) return;
       const send = (result: unknown) => {
         if (active && target === frame?.contentWindow)
-          target.postMessage({ type: 'landfall-result', id, result }, location.origin);
+          target.postMessage({ type: 'landfall-result', id, club, result }, location.origin);
       };
       try {
         const session = await withTimeout(supabase.auth.getSession(), 5000, 'Landfall session');

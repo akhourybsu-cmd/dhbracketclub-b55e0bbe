@@ -33,7 +33,7 @@ section{padding:17px 21px 36px}h1{font-size:32px;letter-spacing:-.9px;font-weigh
 label{color:#447566}.paper{background:#e8f0e6;border-left:3px solid #62a381}
 p{color:#425d62}button{transition:filter .15s;background:#e7ece7}button:active{filter:brightness(.85)}
 .gold{background:#ffca54;color:var(--navy)}.wide{min-height:43px}
-#toast{bottom:8px;max-width:92vw;width:max-content;background:#102e40;color:white}
+#toast{max-width:92vw;width:max-content;background:#102e40;color:white}
 #legend{position:absolute;left:12px;bottom:96px;background:#fffbeeeb;color:#183d41;font-size:11px;line-height:1.9;border-radius:7px;padding:6px 9px}#legend:empty{display:none}
 @media(max-width:760px){
 main{grid-template-columns:100%;grid-template-rows:50% 50%}header{padding:7px 11px}strong{font-size:23px}#news{padding:7px 11px;font-size:11px}#summary{gap:9px}#summary b{font-size:12px}
@@ -99,7 +99,7 @@ label{font-size:10px;letter-spacing:.8px}
 .property small{letter-spacing:.4px;font-size:10px;color:#577573;margin-top:4px}
 .property b{font-variant-numeric:tabular-nums}
 .property svg{color:#678485}
-#toast{bottom:calc(14px + env(safe-area-inset-bottom));border:1px solid #ffffff33;box-shadow:0 5px 20px #0002;font-size:13px}
+#toast{bottom:auto;top:0;border:1px solid #ffffff33;box-shadow:0 5px 20px #0002;font-size:13px;padding:6px 12px}
 #verify{width:min(390px,90vw);border-radius:21px;color:#122f3f;background:#fffaf0;padding:23px;border:none}
 #verify::backdrop,#picker::backdrop{background:#061d31a6;backdrop-filter:blur(4px)}
 #verify h1{margin-top:9px}
@@ -131,7 +131,7 @@ nav{padding:5px 7px}nav button{gap:3px;font-size:10px;min-height:44px}
 section{padding:14px 16px 36px}h1{font-size:26px}.lotArt{width:52px;height:52px}
 #key{padding:8px 10px}
 #owners{gap:6px;padding-left:9px}
-#toast{bottom:auto;top:calc(50dvh - 49px)}
+
 }
 @media(max-width:370px){#controls button{font-size:10px;padding:4px 5px}#summary b{font-size:10px}#summary small{font-size:8px}#summary>div{padding-left:4px}}
 @media(prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}button:active{transform:none}}
@@ -158,7 +158,7 @@ section{padding:14px 16px 36px}h1{font-size:26px}.lotArt{width:52px;height:52px}
 @media(max-width:360px){#lightbar{right:53px}#key{font-size:10px;max-width:120px}}
 @media(max-width:420px){#season{font-size:8px;letter-spacing:.5px}#lightbar{bottom:55px}#key{max-width:126px}}
 @media(max-width:360px){#season{font-size:7px}#lightbar button{font-size:10px;padding:8px 5px}}
-@media(max-width:760px){#toast{top:18px;bottom:auto;max-width:94vw;padding:9px 13px;background:#103948;font-size:12px}}
+@media(max-width:760px){#toast{width:100%;max-width:none;border-radius:0;text-align:center;padding:5px 11px;background:#104e54;font-size:12px;border:0;line-height:1.4}}
 header strong{display:flex;gap:7px;align-items:center}header strong svg{width:34px;height:34px}
 #closeTime{padding-left:13px;border-left:1px solid #ffffff55;margin-left:14px;font-variant-numeric:tabular-nums}
 .spectator #tabs,.spectator #owners,.spectator #controls button:nth-child(2){display:none}
@@ -255,8 +255,6 @@ header:after{content:"";position:absolute;bottom:0;left:0;width:var(--progress,0
 #summary .income{color:#9ff2c4}#summary .loss{color:#ffc4a8}
 nav button.on{box-shadow:inset 0 1px #77d4b24f,0 3px 8px #00382d30}
 #panel h1{line-height:1.14}
-#panel .nearby{color:#09584f;background:#dbede2;border:1px solid #acd3bc;display:flex;justify-content:center;align-items:center;gap:6px}
-#panel .nearby svg{width:16px;height:16px}
 #panel .outlook{background:linear-gradient(118deg,#0c3846,#155966);border:1px solid #225b66}
 #panel .outlook.warning{background:#7b3825;border-color:#7b3825}
 #panel .outlook h2{font-variant-numeric:tabular-nums;font-size:26px}
@@ -314,6 +312,127 @@ aside{scroll-padding-top:68px} @media(max-width:760px){aside{scroll-padding-top:
  header>div:first-child{display:block}
 }
 
+/* The district planner shares the map's miniature art and the deed palette. */
+.coach,.folio{clear:both;background:#0f424c;color:#fff8e4;padding:12px;margin:9px 0;border-radius:15px}
+.coach>div,.tracking,.bookBar,.priceTag,.option,.costHead{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.coach p,.folio p{color:#d9efe7;margin:4px 0 9px;font-size:13px;line-height:1.35}
+.coach button,.bookBar button,.option button,.catalog button{min-height:44px;font-size:13px;padding:8px 10px}
+.coach>.tracking{border-top:1px solid #ffffff29;margin-top:8px;padding-top:5px;font-size:13px}
+.coach .tracking button{background:transparent;color:#ffe095}
+.coach .primary{flex:1}
+.coach .choose,.folio .bookBar button{background:#fff2;color:#fff9dc}
+.folio .bookBar{text-align:center}
+.folio h2{margin:1px 0}
+.folio p{text-align:center}
+.folio .shortage{color:#ffe196;font-weight:bold}
+.priceTag{line-height:1.45;border-radius:9px;margin:6px 0}
+.catalog{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.catalog button{display:flex;align-items:center;gap:7px;text-align:left;padding:5px}
+.catalog small,.option small{display:block;font-size:11px;letter-spacing:0;font-weight:500;line-height:1.35;margin:3px 0 0;color:inherit}
+.option canvas{width:44px;height:44px;border-radius:9px}
+.choicesList{clear:both;margin:10px 0}
+.costHead{font-size:12px;color:#496268;padding:4px 0}
+.option{font-size:14px;min-height:57px;padding:5px 0;border-bottom:1px solid var(--line)}
+.option>span{flex:1}
+.option em{display:inline-block;color:#065749;background:#d9ecdf;font-size:10px;font-style:normal;padding:2px 4px;margin-left:5px;border-radius:4px}
+.option.planned{background:#ffefc7;border-radius:10px;padding:5px}
+.option .loss,.option small.loss{color:#ad4025}
+.option button{min-width:74px}
+#panel button:disabled{background:#e1e7e1;color:#566668;box-shadow:none;cursor:default}
+.option button:disabled{max-width:88px}
+#workOrders{clear:both}
+#workOrders .wide{margin:5px 0}
+.orderHint svg{width:16px;height:16px;vertical-align:middle;margin-right:3px}.orderHint{display:block;color:#006052;margin:8px 0;font-size:13px;font-weight:700}
+@media(max-height:730px),(max-width:365px){
+ .coach{padding:9px}
+ .coach p{font-size:12px}
+ .coach button,.catalog button,.option button{padding:6px 7px;font-size:12px}
+ .option>span{font-size:13px}
+ .option canvas{width:36px;height:36px}
+}
+
+
+/* On phones, the plan book occupies the play area until a site is picked. */
+@media(max-width:760px) and (orientation:portrait){
+ body.planning main{position:relative}
+ body.planning #atlas{visibility:hidden}
+ body.planning aside{position:absolute;inset:0}
+ body.planning .folio{margin-bottom:0}
+ body.planning .folio h2{font-size:20px}
+ body.planning #panel{padding-top:6px}
+}
+.weekly{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.weekly button{text-align:left;padding:10px;font-size:12px;min-height:55px;background:#e0ece1}
+.weekly svg{color:#12634d;margin-right:4px}
+.weekly span{display:block;margin-top:4px;font-weight:500}
+.option small,.catalog small{text-transform:none}
+#panel .contractFocus{background:#ffefc7;padding:8px;border-radius:10px}
+/* The diagram is a single illustrated block under an accessible hit grid. */
+#designBook .folio{background-color:#103e50;background-image:linear-gradient(#8cd6d31a 1px,transparent 1px),linear-gradient(90deg,#8cd6d31a 1px,transparent 1px),radial-gradient(ellipse at 50% 32%,#21656c,#103346 85%);border:1px solid #204557;box-shadow:inset 0 0 0 3px #164454,inset 0 0 0 4px #b2e5d130,0 4px 12px #16384920}
+.folio small{color:#a7ded4;font-size:10px;letter-spacing:1.35px}
+.folio h2{font-size:23px;color:#fff6da;line-height:1.15}
+.folio .bookBar:first-child button{width:44px;height:44px;flex-shrink:0;border-radius:50%;font-size:24px;line-height:1;padding:0;border:1px solid #c6f2e942}
+.diagram{--cell:clamp(63px,10dvh,88px);width:fit-content;position:relative;margin:14px auto 18px;display:grid;grid-template-columns:repeat(var(--cols),var(--cell));grid-template-rows:repeat(var(--rows),var(--cell))}
+#model{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 2px #bd985b) drop-shadow(0 3px #855b3f) drop-shadow(0 7px 5px #021d3080)}
+.diagram button{position:relative;width:100%;height:100%;border-radius:2px;background:transparent;padding:0;overflow:visible}
+.diagram button:hover,.diagram button:focus-visible{box-shadow:inset 0 0 0 2px #fffdd7}
+.diagram button span{font-size:11px;font-weight:700;letter-spacing:-.1px;position:absolute;bottom:2px;left:50%;transform:translateX(-50%);padding:2px 5px;white-space:nowrap;background:#0b3449ed;color:#fffcf2;border-radius:4px;box-shadow:0 1px 2px #06233761}
+.diagram button.nextSite span{background:#ffcf65;color:#112e3b}
+.diagram .owned:before{content:'✓';position:absolute;top:3px;right:3px;font-size:12px;color:white;background:#00644c;border-radius:50%;width:18px;line-height:18px;box-shadow:0 0 0 1px white}
+.folio .why{margin:6px auto 8px;padding:0 4px}
+.folio .siteBar{font-size:12px;text-align:left;line-height:1.5}
+.folio .siteBar button{font-variant-numeric:tabular-nums}
+.folio .priceTag{background:#062333ad;align-items:start;border:1px solid #98d7cf40;padding:9px 10px;gap:8px}
+.priceTag span{display:flex;flex-direction:column;gap:2px;font-size:12px;color:#c7e6df}
+.priceTag span:last-child{text-align:right}
+.priceTag strong{font:750 15px system-ui;color:#fff5d6;letter-spacing:0;font-variant-numeric:tabular-nums}
+.priceTag .rise{color:#99e7c2}.priceTag .fall{color:#ffbba6}
+.folio .shortage{font-size:12px;padding:0;margin:5px auto}
+#designBook .gold{padding:8px 10px;min-height:46px}
+#designBook .catalog button{border-radius:10px;padding:7px 6px;border:1px solid #15574c1f;background:#e8eee3;font-size:13px;line-height:1.15}
+#designBook .catalog button.on{background:#105560;color:#fff5d9;box-shadow:inset 0 0 0 2px #e2ae53}
+.catalog .footprint,.coach .footprint{width:46px;height:46px;flex-shrink:0;display:block;filter:drop-shadow(0 1px 2px #12394633)}
+.coach{background:linear-gradient(120deg,#103f50,#095754);border:1px solid #104851;box-shadow:inset 0 1px #ffffff30,0 3px 6px #0b364718}
+.coach .coachHeading{gap:10px;justify-content:start;margin-bottom:9px}
+.coachHeading b{font-size:15px;letter-spacing:-.2px;color:#fff6ce}
+.coachHeading p{margin:3px 0 0}
+.coachHeading .footprint{width:44px;height:44px}
+.coach .choose{border:1px solid #b2eeea42}
+.coach .ticks{display:flex;gap:3px;margin:0 0 10px}
+.ticks i{height:4px;background:#07283699;border-radius:9px;flex:1}
+.ticks i.done{background:#79dfbc}.ticks i.current{background:#ffd477}
+#workOrders .option{gap:9px;min-height:62px}
+.option .sample{box-shadow:0 1px 0 1px #183b3c2b,0 2px 4px #16494325}
+.option small{font-size:12px;color:#255e57}
+.option .go{font-variant-numeric:tabular-nums}
+.option.planned{box-shadow:inset 0 0 0 1px #e6b459}
+.option.planned em{background:#ffe2a1;color:#72430c}
+#contracts .dealInfo{color:#68461f;font-size:12px;line-height:1.3}
+#contracts .dealInfo b{font-weight:650}
+#contracts .contractFocus{flex-wrap:wrap;gap:6px}
+#contracts .contractFocus>span{flex:1;min-width:125px}
+#contracts .contractFocus .dealInfo{flex:0 0 100%;border-top:1px dashed #b38b50;padding-top:6px}
+@media(max-width:369px),(max-height:640px){
+ .diagram{--cell:62px}
+ .diagram button span{font-size:10px;padding:2px 3px}
+ .catalog .footprint,.coachHeading .footprint{width:36px;height:36px}
+ .coachHeading p,.priceTag span,.option small{font-size:11px}
+ #designBook .catalog button{font-size:12px}
+ .coach .coachHeading{gap:7px}
+ #workOrders .option{gap:6px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .diagram{animation:plan-in .23s var(--ease) both}
+ .coach.complete .footprint{animation:built .34s var(--ease)}
+ @keyframes built{0%{scale:.85}55%{scale:1.1}100%{scale:1}}
+ @keyframes plan-in{from{transform:translateY(4px) scale(.96);opacity:.45}}
+}
+#contracts,#officeDesk{padding:0}
+#contracts small{display:block;font-size:12px;color:#176550;text-transform:none;letter-spacing:0;margin-top:2px;font-weight:650}
+#contracts .row button{min-height:44px}
+#contracts .row{line-height:1.4}
+#contracts .contractFocus{border:1px solid #efbf62}
+#contracts button.go{white-space:nowrap}
 </style>
 <dialog id="opening" aria-label="Landfall opening">
 <div class="horizon"><!--landfall-skyline--></div>
@@ -841,14 +960,13 @@ function townhouse(t,x,y,w,stories,kind,roof){
 // stack of improvements, asking price and tap target stays independent.
 const north=1,east=2,south=4,west=8
 const sides=[[north,-W],[east,1],[south,W],[west,-1]]
-function parcelLinks(t,l){
+function parcelLinks(t,l,lots=s?.lots){
  let owned=0,built=0,same=0,water=0,neighbors=0,green=0
- const lots=s?.lots
  for(const [side,step] of sides){
   const next=terrain[t.i+step],other=lots?.[t.i+step]
   if(!next){water|=side;continue}
   if(other?.b)neighbors|=side
-  if(l?.o&&l.b&&!other&&isGreen(next))green|=side
+  if(l?.o&&l.b&&!other&&isGreen(next,lots))green|=side
   if(!l?.o||other?.o!==l.o)continue
   owned|=side
   if(!l.b||!other.b)continue
@@ -867,10 +985,10 @@ function parcelLinks(t,l){
 function highways(t){
  return (t.y%21===10?north:0)|(t.x%20===10?west:0)
 }
-function isGreen(t){
+function isGreen(t,lots=s.lots){
  if(t.road||t.shore)return false
  let found=false
- for(const id of t.near)if(s.lots[id]?.b){
+ for(const id of t.near)if(lots[id]?.b){
   if(found)return true
   found=true
  }
@@ -1075,11 +1193,11 @@ function orchard(t,l,links){
 }
 // A landmark spans the corner of a completed two-by-two square. Check all
 // four deeds so an inside corner, diagonal or empty building site stays clear.
-function courtAt(t,l){
+function courtAt(t,l,lots=s.lots){
  if(!l.o||!l.b||l.hp<65||highways(t))return 0
  let kind=l.b
  for(const step of [-1,-W,-1-W]){
-  const other=s.lots[t.i+step]
+  const other=lots[t.i+step]
   if(other?.o!==l.o||!other.b||other.hp<65)return 0
   if(other.b!==kind)kind=6
  }
@@ -1089,16 +1207,16 @@ function courtAt(t,l){
    const adjacent=terrain[t.i+step]
    if(!adjacent||highways(adjacent))continue
    if([0,-1,-W,-1-W].every(k=>{
-    const lot=s.lots[adjacent.i+k]
+    const lot=lots[adjacent.i+k]
     return lot?.o===l.o&&lot.b&&lot.hp>=65&&(kind===6||lot.b===kind)
    }))return 0
   }
  }
  return kind
 }
-function sharedCourt(kind,x,y){
+function sharedCourt(kind,x,y,scale=z){
  ctx.save()
- ctx.translate(x,y);ctx.scale(z/100,z/100)
+ ctx.translate(x,y);ctx.scale(scale/100,scale/100)
  oval(2,3,14,9,'#1e39343d')
  if(kind===1){
   // A wind pump among the rows.
@@ -1603,6 +1721,7 @@ function draw(){
  }
  if(sel!==undefined&&!overview&&!(scenic&&sceneActive())){
  let t=terrain[sel],x=X(t.x),y=Y(t.y)
+ siteMarkers(X,Y)
  selectedDeed(x,y)
  }
  cityLabel()
@@ -1880,10 +1999,16 @@ function recenter(){
  travel(t.x+.5,t.y+.5,z<30?57:z)
 }
 function popToast(){
- if(quiet.matches)return
  const el=$('toast')
+ // Keep confirmations over the news strip, away from touch controls.
+ const news=$('news').getBoundingClientRect()
+ if(news.height){
+  el.style.minHeight=news.height+'px'
+  el.style.top=Math.max(0,news.bottom-el.offsetHeight)+'px'
+ }
+ if(quiet.matches)return
  el.getAnimations().forEach(a=>a.cancel())
- el.animate([{opacity:0,translate:'0 6px'},{opacity:1,translate:'0 0',offset:.12},{opacity:1,offset:.85},{opacity:0}],{duration:2250,fill:'forwards'})
+ el.animate([{opacity:0,translate:'0 -3px'},{opacity:1,translate:'0 0',offset:.12},{opacity:1,offset:.85},{opacity:0}],{duration:2250,fill:'forwards'})
 }
 function holding(i,owned){
  let t=terrain[i],l=s.lots[i],p=s.p[l.o],daily=stats(s,i,l).net
@@ -1909,6 +2034,7 @@ function polish(){
   a.onfinish=()=>tag.remove()
  }
  previousMoney=p.cash
+ paintSamples()
  if(tab===0&&terrain[sel]){
   let title=$('panel').querySelector('h1')
   if(title){
@@ -2028,11 +2154,11 @@ function impact(rates){
 let ballotOpen=false
 function community(r){
  const a=census(s)[r],current=council(s,r),act=culture(s.d,r),live=a.venue&&s.d%7<3,tally=countVotes(s,a),vote=s.ballots?.[r]?.[u]
- let h='<article class=festival style="--accent:'+act.color+'"><label>'+habitat(r)[0]+' · '+(live?'Now playing':s.d%7<3?'Venue needed':'Tour ended')+'</label><h2>'+act.name+'</h2><b>'+act.kind+'</b><p>'+act.line+'</p>'
+ let h='<article id=showDesk class=festival style="--accent:'+act.color+'"><label>'+habitat(r)[0]+' · '+(live?'Now playing':s.d%7<3?'Venue needed':'Tour ended')+'</label><h2>'+act.name+'</h2><b>'+act.kind+'</b><p>'+act.line+'</p>'
  if(live)h+='<p>'+impact(act.rates)+'</p>'+btn('Visit the show · #'+a.venue,'visitShow('+a.venue+')','wide')
  else if(s.d%7<3)h+='<p>Open or restore a shop or resort to 80% condition to bring the show here.</p>'
  if(s.d<84)h+='<small>Next week · '+culture(s.d+7,r).name+'</small>'
- h+='</article><details class=council ontoggle="if(this.isConnected)ballotOpen=this.open" '+(ballotOpen?'open':'')+'><summary>City council · '+(current?current.name:'Open floor')+'</summary>'
+ h+='</article><details id=councilDesk class=council ontoggle="if(this.isConnected)ballotOpen=this.open" '+(ballotOpen?'open':'')+'><summary>City council · '+(current?current.name:'Open floor')+'</summary>'
  h+='<p>'+(current?current.title+' · '+impact(current.rates):'Standard rates. Ties and empty ballots leave the next term at standard rates.')+'</p>'
  if(s.d<84){
  h+='<p>One ballot per local operator at the close of day '+(7*(Math.floor(s.d/7)+1))+'. Change your pick until then. Results apply next week.</p>'
@@ -2244,7 +2370,7 @@ function entry(){
  const leaders=rank(s).slice(0,finished?count:3).map((a,j)=>row(badge(a)+(j+1)+'. '+esc(a.name),cash(a.worth))).join('')
  return '<div class="arrival">'+hero+(finished?'':starter+'<p class=terms>'+termsText+'</p>'+launch)+
    (count&&!finished?'<h2>Leading companies</h2>':'')+leaders+
-   (finished?'':'<div class=paper><b>Your first move</b><p>Start at your orchard. Pick a lot next door and leave enough cash to build on it. Income and upkeep settle every 24 hours, even while you’re away. Highest net worth after 90 daily closes wins.</p></div>')+'</div>'
+   (finished?'':'<div class=paper><b>Your first move</b><p>Start at your orchard. Try a blueprint or choose a vacant lot and compare buildings. Income and upkeep settle every 24 hours, even while you’re away. Highest net worth after 90 daily closes wins.</p></div>')+'</div>'
 }
 function releaseUI(){
  const active=!!s?.p[u]
@@ -2271,11 +2397,384 @@ function quoteLine(i,n){
  const q=quote(s,u,i,n)
  return '<small class="estimate '+(q.left<0||q.change<0?'loss':'')+'">'+(q.change>0?'+':'')+cash(q.change)+'/day across company · '+(q.left<0?cash(-q.left)+' short':cash(q.left)+' left')+'</small>'
 }
-function nextDoor(i){
- const opts=terrain[i].near.filter(j=>terrain[j]&&!s.lots[j])
- if(!opts.length)return ''
- const best=opts.sort((a,b)=>terrain[a].price-terrain[b].price)[0]
- return btn(svg('search')+'Inspect next door · '+cash(terrain[best].price)+svg('next'),'focusLot('+best+')','wide nearby')
+// Each design uses the same plot coordinates and industries as the map.
+// A pin is just a routing preference. Rebuild costs and progress from deeds.
+const blueprints=[
+ ['Freight link',['14'],'Connect the orchard to a depot. Depots ease local traffic.'],
+ ['Market lane',['23'],'Put shops beside homes. Each business earns more with the other next door.'],
+ ['Garden court',['11','11'],'Join four orchards around a shared courtyard. Watch for the farmers’ market.'],
+ ['High street',['232'],'Give one shop two residential neighbors for a 36% retail boost.'],
+ ['Highway hub',['41','42'],'Put a depot on a highway for a 30% land bonus. Link farms and homes to it.',{},'road'],
+ ['Show district',['35','32'],'Take the resort to tier 2. Check Region for a chance to host a show.',{5:2}],
+ ['Waterside',['55','03'],'Build a pair of resorts beside shops. One resort must be on the shore.',{},'shore'],
+ ['Town center',['020','232'],'Surround a shop with three homes for the full 54% neighbor bonus.'],
+ ['Farm belt',['141','010'],'Wrap three orchards around a tier 2 depot. Watch regional supply.',{4:2}],
+ ['Capital square',['23','14'],'Operate four different industries. Each healthy industry scores in the cup.'],
+ ['Skyline',['22','22'],'Grow a block of homes to tier 2. New residents can support more retail.',{2:2}],
+ ['Grand boulevard',['232','434'],'Raise both shops to tier 3. Depots keep traffic moving.',{3:3}],
+ ['Five corners',['020','135','040'],'Build every industry around one tier 3 shop. Keep each at 80% for the cup.',{3:3}]
+].map(([name,rows,why,tiers={},frontage],id)=>{
+ const cells=[]
+ rows.forEach((row,y)=>[...row].forEach((n,x)=>{
+  const b=Number(n)
+  if(!b)return
+  cells.push({x,y,b,tier:tiers[b]||1,land:cells.length===0?frontage:null})
+ }))
+ return {id,name,cells,why,frontage}
+})
+function designSlots(pin){
+ const {id,origin,turn}=pin,base=terrain[origin]
+ if(![id,origin,turn].every(Number.isSafeInteger)||!blueprints[id]||!base||turn<0||turn>3)return
+ const slots=[]
+ for(let spec of blueprints[id].cells){
+  let {x,y}=spec
+  for(let j=0;j<turn;j++)[x,y]=[-y,x]
+  const i=origin+x+y*W,t=terrain[i]
+  if(!t||t.r!==base.r||t.x!==base.x+x||spec.land&&(!t[spec.land]||t.z!==spec.b))return
+  slots.push({...spec,x,y,i})
+ }
+ return slots
+}
+function inspectDesign(pin){
+ const slots=designSlots(pin)
+ if(!slots)return
+ let spend=0,permits=0,crews=0,built=0,owned=0,blocked=false
+ for(const slot of slots){
+  const {i,b,tier}=slot,l=s.lots[i]
+  slot.blocked=!!(l&&(l.o!==u||l.b&&l.b!==b))
+  blocked ||= slot.blocked
+  if(l?.o===u)owned++
+  const remaining=Math.max(0,tier-(l?.lv||0))
+  slot.done=!slot.blocked&&!remaining
+  if(slot.done)built++
+  if(!l)permits++
+  crews+=remaining
+  spend+=cost[b]*remaining+(l?0:terrain[i].price)
+ }
+ const pending=slots.filter(v=>!v.done)
+ const next=pending.find(v=>s.lots[v.i])||pending[0]
+ return {pin,slots,next,blocked,built,owned,spend,permits,crews,r:terrain[pin.origin].r}
+}
+// Limit each search to a region, preferring existing investments, then nearby
+// sites and favorable zoning. A shore design can lead inland companies to sea.
+let searchCache
+function findDesigns(id,anchor){
+ if(searchCache?.state===s&&searchCache.id===id&&searchCache.anchor===anchor)return searchCache.pins
+ const at=terrain[anchor],spots=[],seen=new Set()
+ function search(r){
+  for(let t of groups[r].all)for(let turn=0;turn<4;turn++){
+   const pin={id,origin:t.i,turn},plan=inspectDesign(pin)
+   if(!plan||plan.blocked)continue
+   const unique=plan.slots.map(v=>v.i+':'+v.b).sort().join(',')
+   if(seen.has(unique))continue
+   seen.add(unique)
+   let dist=Infinity,fit=0
+   for(const v of plan.slots){
+    const site=terrain[v.i]
+    dist=Math.min(dist,Math.abs(at.x-site.x)+Math.abs(at.y-site.y))
+    if(site.z===v.b)fit++
+   }
+   spots.push({pin,score:plan.built*1e7+plan.owned*1e5-dist*800+fit*400-plan.spend/10})
+  }
+ }
+ search(at.r)
+ if(!spots.length){
+  const distance=t=>Math.hypot(t.mid.x-at.x,t.mid.y-at.y)
+  for(let g of [...groups].sort((a,b)=>distance(a)-distance(b))){
+   if(g.mid.r===at.r||blueprints[id].frontage==='shore'&&!g.all.some(t=>t.shore))continue
+   search(g.mid.r)
+   if(spots.length)break
+  }
+ }
+ const pins=spots.sort((a,b)=>b.score-a.score).slice(0,12).map(v=>v.pin)
+ searchCache={state:s,id,anchor,pins}
+ return pins
+}
+function projectIncome(plan){
+ // Forecast today's company-wide change, including administration, market
+ // saturation and adjacency. Never send the trial orders or replace the world.
+ const sim={...s,lots:{...s.lots},log:[],p:{...s.p,[u]:{...s.p[u],cash:plan.spend,permits:plan.permits,crews:plan.crews}}}
+ for(const {i,b,tier,done} of plan.slots){
+  if(done)continue
+  if(sim.lots[i])sim.lots[i]={...sim.lots[i],ask:0}
+  else act(sim,u,{k:'buy',i,price:terrain[i].price})
+  while(sim.lots[i].lv<tier)act(sim,u,{k:'build',i,n:b})
+ }
+ return book(sim,u).net
+}
+let pinned,planKey,preview,activeDesign
+function refreshDesign(club){
+ const key='landfall-blueprint-1:'+club+':'+u+':'+s.start
+ if(key!==planKey){
+  planKey=key;pinned=preview=searchCache=null
+  try{const pin=JSON.parse(localStorage.getItem(key));if(pin&&designSlots(pin))pinned=pin}catch{}
+ }
+ if(!s.p[u]||s.d>=terms)pinned=preview=null
+ activeDesign=pinned&&inspectDesign(pinned)
+}
+function pinDesign(pin){
+ pinned=pin;activeDesign=pinned&&inspectDesign(pin)
+ try{if(pin)localStorage.setItem(planKey,JSON.stringify(pin));else localStorage.removeItem(planKey)}catch{}
+}
+function featured(){return Math.min(blueprints.length-1,Math.floor(s.d/7))}
+function browseDesign(id=pinned?.id??featured(),site=0){
+ const pins=findDesigns(id,sel).slice()
+ if(id===pinned?.id&&!activeDesign.blocked){
+  const index=pins.findIndex(v=>v.origin===pinned.origin&&v.turn===pinned.turn)
+  if(index>=0)pins.splice(index,1)
+  pins.unshift(pinned)
+ }
+ site=pins.length?site%pins.length:0
+ preview={id,site,pin:pins[site],count:pins.length}
+ show(1,true)
+}
+function stopDesign(){pinDesign(null);show(1)}
+function followDesign(site){
+ const plan=preview?.pin&&inspectDesign(preview.pin)
+ if(!plan||plan.blocked)return msg('That site has changed. Choose another site.')
+ pinDesign(plan.pin)
+ visitSite(site??plan.next?.i??plan.pin.origin)
+}
+function visitSite(i){
+ trip=route=null;mode='Land';filter=-1;layer=false;scenic=false;paint()
+ focusLot(i,'site')
+}
+function reviewContract(i,n){
+ districtSection('contracts',i)
+ const button=$('contracts').querySelectorAll('button')[n]
+ if(button){
+  const card=button.closest('.row')
+  card?.classList.add('contractFocus')
+  card?.insertAdjacentHTML('beforeend','<div class=dealInfo><b>Due at close '+(s.d+5)+'</b> · 80% condition required. Miss it and pay $700.</div>')
+  card?.scrollIntoView({block:'center'})
+ }
+}
+function districtSection(id,i=sel){
+ if(i!==sel)focusLot(i)
+ show(4)
+ const el=$(id)
+ if(id==='councilDesk'&&el)el.open=true
+ if(el)panelHost.scrollTop+=el.getBoundingClientRect().top-$('tabs').getBoundingClientRect().bottom-8
+}
+function delta(n){return (n>0?'+':'')+cash(n)}
+function capacity(plan){
+ const p=s.p[u],needs=[]
+ if(plan.spend>p.cash)needs.push(cash(plan.spend-p.cash)+' short')
+ const closes=Math.max(0,Math.ceil((plan.permits-p.permits)/4),Math.ceil((plan.crews-(p.crews??4))/2))
+ if(closes)needs.push(closes>=terms-s.d?'Too few closes left':'Allow '+closes+' more close'+(closes===1?'':'s')+' for crews or permits')
+ return needs.join(' · ')
+}
+function quantity(n,label){return n+' '+label+(n===1?'':'s')}
+// Render a cutaway of the proposed district, using the map's actual neighboring
+// lots. Only the preview canvas sees the proposed buildings and connections.
+function boundsOf(slots){
+ const x=slots.map(v=>v.x),y=slots.map(v=>v.y)
+ const left=Math.min(...x),top=Math.min(...y)
+ return {left,top,cols:Math.max(...x)-left+1,rows:Math.max(...y)-top+1}
+}
+function modelView(plan){
+ const {slots,next}=plan,{cols,rows,left,top}=boundsOf(slots)
+ let html='<div class=diagram style="--cols:'+cols+';--rows:'+rows+'"><canvas id=model aria-hidden=true width='+cols*200+' height='+rows*200+'></canvas>'
+ for(const {i,b,tier,x,y,done} of slots){
+  const title=plans[b]+(tier>1?' T'+tier:''),ready=i===next?.i
+  html+='<button class="'+(done?'owned':ready?'nextSite':'')+'" style="grid-area:'+(y-top+1)+'/'+(x-left+1)+'" onclick="followDesign('+i+')" aria-label="Track and inspect '+title+' lot '+i+(done?', complete':ready?', next site':'')+'"><span>'+title+'</span></button>'
+ }
+ return html+'</div>'
+}
+function paintModel(canvas,plan){
+ const lots=Object.create(s.lots),old=ctx,{left,top}=boundsOf(plan.slots)
+ for(const {i,b,tier} of plan.slots){
+  const lot=s.lots[i]
+  lots[i]={b,lv:Math.max(tier,lot?.lv||0),o:u,hp:lot?.hp??100}
+ }
+ try{
+  ctx=canvas.getContext('2d')
+  ctx.setTransform(2,0,0,2,0,0)
+  for(const {x,y,i} of plan.slots){
+   ctx.save();ctx.translate((x-left)*100,(y-top)*100)
+   development(terrain[i],lots[i],parcelLinks(terrain[i],lots[i],lots))
+   ctx.restore()
+  }
+  for(const {x,y,i} of plan.slots){
+   const kind=courtAt(terrain[i],lots[i],lots)
+   if(kind&&x>left&&y>top)sharedCourt(kind,(x-left)*100,(y-top)*100,100)
+  }
+ }finally{ctx=old}
+}
+// Miniature planning key. Silhouettes and stepped roofs identify each type
+// even when several blueprints start with the same industry.
+function footprint(slots){
+ const {left,top,cols,rows}=boundsOf(slots),size=Math.max(cols,rows)*20
+ const glyphs=['','M9 14v-5M6 10a3 3 0 1 1 0-6 4 4 0 0 1 7 2 3 3 0 0 1-1 6H6Z','M2 9l7-6 7 6v6h-5v-4H7v4H3V9Z','M3 4h12l2 5H1Zm0 7h4v4H3Zm6 0h6v4H9Z','M2 15V8l5-3v4l5-3v5h1V3h3v12Z','M3 4h12v2H3Zm2 3h8v8h-3v-3H8v3H5Z']
+ let art='<svg class=footprint aria-hidden=true viewBox="0 0 '+size+' '+(size+2)+'">'
+ for(const {x,y,b,done,tier} of slots){
+  const fill=['','#9dcc63','#ffd77c','#ff9866','#96c3cd','#68cec5'][b]
+  art+='<g transform="translate('+((x-left)*20+(size-cols*20)/2+1)+' '+((y-top)*20+(size-rows*20)/2+1)+')"><rect width="18" height="18" y="2" rx="3" fill="#082f3c"/><rect width="18" height="18" rx="3" fill="'+fill+'"/><path d="'+(done?'M2 9l3-2 3 4 7-8 2 3-9 10Z':glyphs[b])+'" fill="#154451" stroke="#154451" stroke-width=".6"/>'
+  for(let n=0;tier>1&&n<tier;n++)art+='<rect x="'+(2+n*4)+'" y=".5" width="3" height="2" fill="#fff"/>'
+  art+='</g>'
+ }
+ return art+'</svg>'
+}
+function stepCost(plan){
+ const {i,b}=plan.next,l=s.lots[i]
+ if(l?.ask)return 'Withdraw the listing first'
+ const price=l?cost[b]:terrain[i].price
+ return (l?l.b?'Upgrade':'Build':'Land')+' next · '+cash(price)
+}
+function designBook(b){
+ const {id,site,pin,count}=preview,d=blueprints[id],plan=pin&&inspectDesign(pin)
+ let h='<div id=designBook><div class=bookBar>'+btn('‹ Your empire','show(1)')+'<b>Blueprints · '+(id+1)+' / '+blueprints.length+'</b></div>'
+ h+='<div class=folio><div class=bookBar><button aria-label="Previous design" onclick="browseDesign('+(id+blueprints.length-1)%blueprints.length+')">‹</button><div><small>'+(id===featured()?'This week':'Optional project')+'</small><h2>'+d.name+'</h2></div><button aria-label="Next design" onclick="browseDesign('+(id+1)%blueprints.length+')">›</button></div>'
+ if(!plan||plan.blocked){
+  h+='<p>'+(plan?'A deed changed hands or a different business was built here.':'No open sites fit this layout.')+'</p>'+(plan?btn('Find another site','browseDesign('+id+')','wide gold'):'')
+ }else{
+  h+=modelView(plan)+'<p class=why>'+d.why+'</p><div class="bookBar siteBar"><b>'+names[plan.r]+' #'+(plan.next?.i??plan.pin.origin)+'<br>'+plan.built+'/'+plan.slots.length+' built</b>'+(count>1?btn('Site '+(site+1)+'/'+count+' ›','browseDesign('+id+','+(site+1)+')'):'')+'</div>'
+  if(plan.next){
+   const net=projectIncome(plan),change=net-b.net
+   h+='<div class=priceTag><span><strong>'+cash(plan.spend)+' to finish</strong>'+quantity(plan.permits,'permit')+' · '+quantity(plan.crews,'crew')+'</span><span><strong class="'+(change<0?'fall':'rise')+'">'+delta(change)+'/day</strong>'+stepCost(plan)+'</span></div>'
+   const warning=capacity(plan)
+   if(warning)h+='<p class=shortage>'+warning+'</p>'
+   if(net<0)h+='<p class=shortage>Company would lose '+cash(-net)+'/day at today’s rates.</p>'
+  }
+  h+=btn(plan.next?'Track for free · View '+plans[plan.next.b]+' site':'Show finished block','followDesign()','wide gold')
+ }
+ h+='</div><p>Buy and build separately. Daily estimates include changes across your company.</p>'
+ h+='<h2>All designs</h2><div class=catalog>'+blueprints.map(v=>btn(footprint(v.cells)+'<span>'+v.name+'<small>'+v.cells.length+' plots'+(v.id===featured()?' · This week':'')+'</small></span>','browseDesign('+v.id+')',v.id===id?'on':'')).join('')+'</div>'
+ return h+'</div>'
+}
+function stamp(i,b,tier=1){
+ return '<canvas class=sample aria-hidden=true width=120 height=120 data-site="'+i+'" data-industry="'+b+'" data-tier="'+tier+'"></canvas>'
+}
+function paintSamples(){
+ if($('model'))paintModel($('model'),inspectDesign(preview.pin))
+ for(const c of document.querySelectorAll('.sample')){
+  const t=terrain[+c.dataset.site],l={b:+c.dataset.industry,lv:+c.dataset.tier,o:u,hp:100},old=ctx
+  try{ctx=c.getContext('2d');ctx.scale(1.2,1.2);development(t,l)}finally{ctx=old}
+ }
+}
+function siteMarkers(X,Y){
+ if(!activeDesign?.next||activeDesign.blocked||z<28||mode!=='Land'||scenic)return
+ ctx.save()
+ for(const slot of activeDesign.slots){
+  const {i,b,done}=slot
+  if(done)continue
+  const t=terrain[i],x=X(t.x),y=Y(t.y),next=slot===activeDesign.next
+  const color=next?'#ffd065':'#e1fff4',pos=x+z/2
+  // Survey marks leave the ground visible until a real order settles.
+  rect(x+3,y+3,z-6,z-6,'#103e5747')
+  ctx.lineWidth=1.5;ctx.strokeStyle=color;ctx.setLineDash([4,3])
+  ctx.strokeRect(x+4,y+4,z-8,z-8);ctx.setLineDash([])
+  if(z<47){
+   pill(pos-9,y+z/2-9,18,18,'#10394a',5)
+   titleText(plans[b][0],pos,y+z/2,11,color)
+   continue
+  }
+  const cy=y+z*.47
+  const text=plans[b],size=Math.min(12,z*.185),width=z-6
+  stripe(pos,cy+6,pos,cy+16,'#67452b',3)
+  stripe(pos-1,cy+5,pos-1,cy+15,'#ebbf7d',1.5)
+  pill(x+3,cy-9,width,21,'#123145',5)
+  pill(x+4,cy-8,width-2,17,next?color:'#174657',4)
+  titleText(text,pos,cy+1,size,next?'#0d3441':color)
+  if(next){
+   poly('#153d50',pos-7,cy-19,pos+7,cy-19,pos,cy-11)
+   poly(color,pos-6,cy-20,pos+6,cy-20,pos,cy-13)
+  }
+ }
+ ctx.restore()
+}
+function guidance(p,b,here){
+ const plan=activeDesign,c=p.contract,days=terms-s.d,desk=tab===1
+ const vacant=b.ids.find(i=>!s.lots[i].b&&!s.lots[i].ask)
+ const progressLine=plan&&blueprints[plan.pin.id].name+' · '+plan.built+'/'+plan.slots.length
+ let title,copy,action,fn
+ function cue(heading,text,label,go){title=heading;copy=text;action=label;fn=go}
+ const region=(id,i=sel)=>"districtSection('"+id+"',"+i+")"
+ const check=(i)=>'visitSite('+i+')'
+ if(!b.ids.length&&!p.recovered&&p.cash<4200&&!c){
+  cue('Start again','Your one-time restart restores $4,200 and closes any offices.','Find restart',desk?"$('restartOffer').scrollIntoView({block:'center'})":'show(1)')
+ }else if(p.cash+b.net<0||p.late){
+  cue('Protect your cash','Check the close before taking on more upkeep.',desk?'See forecast':'Check Empire',desk?"$('cashOutlook').scrollIntoView({block:'center'})":'show(1)')
+ }else if(c&&contractCheck(b.ids,c.r,c.n,c.end).need){
+  cue(mandates[c.n][0]+' · '+names[c.r],quantity(c.end-s.d,'close')+' left · '+cash(mandates[c.n][2])+' at stake','Check requirements',region('contracts',c.i))
+ }else if(plan?.blocked){
+  cue('Site changed','This layout no longer fits. Your other holdings are safe.','Find a new site','browseDesign('+plan.pin.id+')')
+ }else if(days<=5){
+  const board=rank(s),place=board.findIndex(v=>v.id===u),gap=place?board[0].worth-b.worth:b.worth-(board[1]?.worth??0)
+  cue(days+' close'+(days===1?'':'s')+' left · #'+(place+1),(!board[1]?'Highest net worth wins':!gap?'Tied on worth · More lots win':cash(gap)+(place?' to first':' lead'))+' · Only 80% of construction counts toward worth.','See standings','show(3)')
+ }else if(plan?.next){
+  const {i,b:n,tier}=plan.next,lot=s.lots[i]
+  const verb=lot?.ask?'Withdraw listing':!lot?'Inspect '+plans[n]+' site':lot.b?'Upgrade '+plans[n]+' to tier '+tier:'Build '+plans[n]
+  cue(progressLine,capacity(plan)||cash(plan.spend)+' to finish · '+quantity(plan.crews,'crew'),verb+(i===sel&&!desk?' ↓':' #'+i),i===sel&&!desk?"$('workOrders').scrollIntoView({block:'center'})":check(i))
+ }else if(vacant!==undefined){
+  cue('Put vacant land to work','An empty lot costs at least $85 a day.','Compare buildings · #'+vacant,check(vacant))
+ }else{
+  const r=plan?.r??here.r,anchor=plan?.pin.origin??sel
+  const ready=!c&&[2,1,0].find(n=>!contractCheck(b.ids,r,n,s.d+5).need)
+  const damaged=b.ids.find(i=>s.lots[i].b&&s.lots[i].hp<80)
+  const local=b.ids.filter(i=>terrain[i].r===r)
+  const rate=overhead(b.ids.length),savings=(rate-Math.ceil(rate*.45))*local.length-60
+  const upgrade=local.find(i=>s.lots[i].b===focusIndustry(s.d,r)&&s.lots[i].hp>=80&&s.lots[i].lv<3&&!s.lots[i].ask)
+  if(!p.offices?.includes(r)&&savings*days>18500&&p.cash>=18500){
+   cue('Cut local fees','An office in '+names[r]+' could save '+cash(savings)+'/day.','Review office',region('officeDesk',anchor))
+  }else if(Number.isInteger(ready)){
+   cue(plan?'Block complete · '+blueprints[plan.pin.id].name:mandates[ready][0]+' ready',mandates[ready][0]+' · Sign and hold for five closes to earn '+cash(mandates[ready][2])+'.','Review contract','reviewContract('+anchor+','+ready+')')
+  }else if(damaged!==undefined){
+   cue('Restore '+plans[s.lots[damaged].b],'Below 80% condition, a business stops scoring in cups.','Inspect #'+damaged,check(damaged))
+  }else if(plan){
+   cue('Block complete · '+blueprints[plan.pin.id].name,c?mandates[c.n][0]+' on track · Hold through close '+c.end:'Keep your strongest industries healthy for the weekly cup.','Choose another design','browseDesign('+(plan.pin.id+1)%blueprints.length+')')
+  }else if(b.ids.length<=1){
+   cue('Build your first block','Pair an orchard with a depot to qualify for a $2,100 freight contract.','Plan freight link','browseDesign(0)')
+  }else if(upgrade!==undefined&&(p.crews??4)>0&&cost[s.lots[upgrade].b]<=p.cash&&s.lots[upgrade].improved!==Math.floor(s.d/7)){
+   cue('Push for the cup','Upgrading '+plans[s.lots[upgrade].b]+' qualifies for this week’s best development bonus.','Check upgrade',check(upgrade))
+  }else if(!(p.crews??4)||!p.permits){
+   cue('Next close · +2 crews, +4 permits','While you wait, see how much your region scores each day.','Check the cup',region('cupRace'))
+  }else{
+   cue(c?'Hold through close '+c.end:'Aim for the regional cup',c?mandates[c.n][0]+' meets today’s requirements. Keep buildings at 80% or higher.':'Develop '+plans[focusIndustry(s.d,r)]+' this week. Lead with 36+ points to win.','See cup race',region('cupRace'))
+  }
+ }
+ const current=plan?.blocked?null:plan
+ const art=current?footprint(current.slots):b.ids.length===1&&!c&&days>5?footprint(blueprints[0].cells):''
+ const meter=current?'<div class=ticks aria-hidden=true>'+current.slots.map(v=>'<i class="'+(v.done?'done':v===current.next?'current':'')+'"></i>').join('')+'</div>':''
+ let html='<div class="coach'+(current&&!current.next?' complete':'')+'"><div class=coachHeading>'+art+'<div><b>'+title+'</b><p>'+copy+'</p></div></div>'+meter+'<div>'+btn(action,fn,'gold primary')+btn(svg('layers')+' Designs','browseDesign()','choose')+'</div>'
+ if(desk){
+  if(plan)html+='<div class=tracking><b>'+progressLine+'</b>'+btn('Unpin','stopDesign()')+'</div>'
+  html+='<div class=tracking><span>Net worth <b>'+cash(b.worth)+'</b></span>'+btn(quantity(days,'close')+' left ›','show(3)')+'</div>'
+ }
+ return html+'</div>'
+}
+function weekBoard(t,p){
+ const r=t.r,c=p.contract,mine=standings(s,r).find(v=>v.id===u)
+ const link=(icon,title,label,id,i=sel)=>btn(svg(icon)+title+'<span>'+label+' ›</span>',"districtSection('"+id+"',"+i+")")
+ const close=Math.min(terms,s.d-s.d%7+7)
+ let h='<h2>'+names[r]+' · Week '+(featured()+1)+'</h2><div class=weekly>'
+ h+=link('League','Cup · '+(mine?.points||0)+' pts',plans[focusIndustry(s.d,r)]+' +6 · Close '+close,'cupRace')
+ h+=link('Region',s.d%7<3?'On tour':'Local events',s.d%7<3?culture(s.d,r).name:outlook(s.d,r)[0],s.d%7<3?'showDesk':'localEffects')
+ if(s.d<84)h+=link('crew','Council',s.ballots?.[r]?.[u]!=null?'Vote recorded':census(s)[r].owners[u]?'Vote by close '+close:'See policies','councilDesk')
+ if(c||s.d<=85)h+=link('capital',c?mandates[c.n][0]:'Contracts',c?names[c.r]+' · Close '+c.end:'Earn up to $2,600','contracts',c?.i??sel)
+ return h+'</div>'
+}
+function permitOrder(k,title,n,cl,reason,label=''){
+ const aria=label?' aria-label="'+label+' · '+(reason||title)+'"':''
+ const handler=reason?'disabled':`onclick="send('${k}',${n})"`
+ return '<button class="'+cl+'" '+handler+aria+'>'+(reason||title)+'</button>'
+}
+function construction(p,i,lot){
+ const t=terrain[i],slot=activeDesign&&!activeDesign.blocked&&activeDesign.slots.find(v=>v.i===i)
+ const c=p.contract,needed=c?.r===t.r?contractCheck(book(s,u).ids,t.r,c.n,c.end).missing[0]:null
+ const n=slot?.b??needed
+ const rows=plans.slice(1).map((name,k)=>({name,b:k+1,q:quote(s,u,i,k+1)}))
+ rows.sort((a,b)=>Number(b.b===n)-Number(a.b===n)||b.q.change-a.q.change)
+ let h='<div class=choicesList><div class=costHead><b>'+(lot?'Build · 1 crew':'Land + construction')+'</b><span>Company change / day</span></div>'
+ if(!(p.crews??4))h+='<p class=loss>'+(s.d+1===terms?'No crews left this season.':'Two more crews at the next close.')+'</p>'
+ for(let {name,b,q} of rows){
+  const badge=b===slot?.b?'Plan':b===needed?'Contract':b===t.z?'Best terrain':b===1+(Math.floor(s.d/7)+t.r)%5?'In demand':''
+  const why=q.left<0?cash(-q.left)+' short':!(p.crews??4)?'No crews':''
+  h+='<div class="option'+(b===n?' planned':'')+'">'+stamp(i,b)+'<span><b>'+name+'</b>'+(badge?'<em>'+badge+'</em>':'')+'<small class="'+(q.change<0?'loss':'')+'">'+delta(q.change)+'/day · '+(q.left<0?cash(-q.left)+' short':cash(q.left)+' left')+'</small>'+(q.net<0?'<small class=loss>Company loss '+cash(-q.net)+'/day</small>':'')+'</span>'
+  h+=lot?permitOrder('build',cash(q.spend),b,'go',why,'Build '+name):'<b>'+cash(q.spend)+'</b>'
+  h+='</div>'
+ }
+ return h+'</div>'
 }
 
 let filmTimer
@@ -2323,6 +2822,8 @@ const btn=(label,fn,cl='')=>'<button class="'+cl+'" onclick="'+fn+'">'+label+'</
 function fieldGuide(){
  const topics=[
   ['Home','Start at your orchard','Pick a neighboring lot. Check its price and the cost to build before you buy. An empty lot costs $85 a day. The forecast in Empire includes upkeep.'],
+  ['layers','Follow a blueprint','Open Designs from your orchard or Empire. Pick any of 13 layouts. The weekly pick changes every seven closes. Track one to mark the sites. Buy, build and upgrade each marked lot. Tracking is private on this device. A design earns normal operating income and can qualify you for contracts.'],
+  ['Region','Earn contract payouts','Open Region to sign a five-close contract. Own the right businesses in that region at 80% condition or better by the deadline. They can be on separate lots. Miss the deadline and pay $700.'],
   ['Parcel','Crews and permits','Each purchase uses one permit. Building or upgrading uses one crew. You start with six permits and four crews. Each day you get four more permits and two more crews, up to twelve and six.'],
   ['layers','Reading the map','Country shows all 24 regions. Use + and − to zoom. Layers → Best use shows which development suits each lot. The sun changes the light without advancing time. Scenery hides ownership marks. Cranes show today’s builds.'],
   ['Empire','Grow your income','Develop for the land and the weekly demand. Every adjacent business you own at 60% condition or better adds 4% to gross income. Shops gain 18% per neighboring home, up to three. Homes gain 12% near shops, even a rival’s. Upgrades raise income and costs up to tier 3.'],
@@ -2336,7 +2837,8 @@ function fieldGuide(){
  const pages=topics.map(([icon,title,copy],index)=>'<details'+((previous[index]?.open??index===0)?' open':'')+'><summary>'+svg(icon)+title+'</summary><p>'+copy+'</p></details>').join('')
  return '<div class=manual><h1>Field guide</h1>'+pages+btn('Replay opening','openFilm(true)','wide')+'</div>'
 }
-function show(j){
+function show(j,keepDesign=false){
+ if(!keepDesign)preview=null
  if(document.body.classList.contains('expanded'))expandMap()
  const old=tab;tab=j
  panelHost.scrollTop=0;render()
@@ -2348,15 +2850,19 @@ function show(j){
 }
 function signed(n){return (n>0?'+':'')+n}
 function contest(r){
- const list=standings(s,r),c=s.crowns?.[r],due=Math.min(90,7*(Math.floor(s.d/7)+1))
- let h='<div class=competition><label>Regional cup · '+(s.d>=90?'Final':'Close '+due)+'</label><h2>'+names[r]+'</h2>'
- h+='<p>'+(c?'Defending champion · '+c.winners.map(id=>esc(s.p[id].name)).join(' & ')+' ('+c.top+' pts)':'Open title · 36 points to qualify')+'</p>'
- if(s.d<90){
- h+='<p>Build or upgrade '+plans[focusIndustry(s.d,r)]+' for +6 points per close this round. Other development gives +2. Only the best bonus counts.</p>'
- if(c)h+='<p>Challengers with two healthy industries get +2 per close against the defending champion.</p>'
- for(let v of list){let p=s.p[v.id];h+=row(badge(p)+esc(p.name),v.points+' pts · +'+v.today+' today')}
- h+='<details><summary>How to win $1,200</summary><p>Each close, your best building in each industry scores its tier plus two at 80% condition or better. Keep your new development at 80% or higher to retain the bonus. Buyers do not inherit it. Lead with at least 36 points by the weekly close. Ties split the prize. Total payout is capped at $2,400 per company per round. The last round ends on day 90.</p></details>'
- }
+ const c=s.crowns?.[r],due=Math.min(terms,7*(Math.floor(s.d/7)+1)),left=due-s.d
+ let h='<div class=competition id=cupRace><label>Regional cup · '+(left?'Close '+due:'Final round')+'</label><h2>'+names[r]+'</h2>'
+ if(c)h+='<p>'+(left?'Defending champion':'Champion')+' · '+c.winners.map(id=>esc(s.p[id].name)).join(' & ')+' ('+c.top+' pts)</p>'
+ if(!left)return h+(c?'':'<p>No one qualified.</p>')+'</div>'
+ const list=standings(s,r),mine=list.find(v=>v.id===u),rival=list.find(v=>v.id!==u)
+ const points=mine?.points||0,pace=mine?.today||0,gap=points-(rival?.points||0)
+ h+=row('Your points · +'+pace+' next close',points>=36?'Qualified':(36-points)+' to qualify')
+ h+='<progress class=progress aria-label="Cup qualification" max=36 value='+Math.min(36,points)+'></progress>'
+ if(rival)h+='<p>'+(gap===0?'Tied with ':Math.abs(gap)+(gap>0?' pts ahead of ':' pts behind '))+esc(s.p[rival.id].name)+'.</p>'
+ h+='<p>'+(points+pace*left<36?'Average '+Math.ceil((36-points)/left)+' pts per close to qualify. ':'')+'Build or upgrade '+plans[focusIndustry(s.d,r)]+' for +6 per close this round. Other builds give +2. Only the best bonus counts.</p>'
+ if(c&&!c.winners.includes(u))h+='<p>Run two healthy industries for a +2 challenger bonus each close.</p>'
+ for(const v of list){let p=s.p[v.id];h+=row(badge(p)+esc(p.name),v.points+' pts · +'+v.today+' today')}
+ h+='<details><summary>How to win $1,200</summary><p>Each close, your best building in each industry scores its tier plus two. Buildings need 80% condition to score or earn bonuses. Buyers do not inherit build bonuses. Lead with at least 36 points by close '+due+'. Ties split the prize. Each company can earn up to $2,400 per round across all regions.</p></details>'
  return h+'</div>'
 }
 function cupList(){
@@ -2369,21 +2875,98 @@ function cupList(){
  return h
 }
 
+function contractSite(c,industry){
+ const at=terrain[c.i]
+ let best=Infinity,site
+ for(let t of groups[c.r].all){
+  if(s.lots[t.i])continue
+  const score=t.price+(Math.abs(at.x-t.x)+Math.abs(at.y-t.y))*200+(t.z===industry?0:900)
+  if(score<best){best=score;site=t.i}
+ }
+ return site
+}
+function contractCheck(ids,region,n,end){
+ const lots=ids.filter(i=>terrain[i].r===region&&s.lots[i].b)
+ // Contracts are checked before the deadline close applies wear or care.
+ const ticks=end-s.d-1
+ const condition=i=>{
+  const l=s.lots[i]
+  return !ticks?l.hp:l.care?100:Math.max(20,l.hp-5*ticks)
+ }
+ const sound=lots.filter(i=>condition(i)>=80)
+ const types=[[2,3],[1,4],[]][n],total=types.length||4
+ const now=progress(s,u,{n,r:region}),missing=types.filter(b=>!sound.some(i=>s.lots[i].b===b))
+ const need=types.length?missing.length:Math.max(0,4-sound.length)
+ return {lots,condition,types,total,now,missing,need}
+}
+function regionalContracts(r,p,ids){
+ const active=p.contract,end=active?.end??s.d+5,region=active?.r??r
+ let h='<section id=contracts><h2>Company contracts</h2>'
+ if(p.lastContract&&!active)h+='<p>'+esc(p.lastContract)+'</p>'
+ if(s.d>=terms)return h+'<p>Contracts closed for the season.</p></section>'
+ if(end>terms)return h+'<p>Signing closed. Fewer than five days remain.</p></section>'
+ const ticks=end-s.d-1
+ h+='<p>'+(active?'':'Choose one · ')+names[region]+' · Close '+end+(ticks===0?' (next close)':'')+'<br>80% condition at the deadline. Miss it and pay $700.</p>'
+ mandates.forEach(([title,goal,amt],n)=>{
+  if(active&&active.n!==n)return
+  const {lots,condition,types,total,now,missing,need}=contractCheck(ids,region,n,end)
+  const target=types.length?missing.map(b=>plans[b]).join(' + '):need+' more developed lot'+(need===1?'':'s')
+  if(!active){
+   const forecast=need?(now===total?'Wear risk · ':'Need ')+target:'On track'
+   h+=row('<b>'+title+' · '+now+'/'+total+'</b><br>'+goal+'<br><small>'+forecast+'</small>',order('mandate','Sign · '+cash(amt),n,'go'))
+   return
+  }
+  h+='<div class=paper><label>'+title+' · +'+cash(amt)+'</label>'+row(goal,now+' / '+total)+'<progress class=progress aria-label="Contract progress" value='+now+' max='+total+'></progress>'
+  h+='<p>'+(need?(now===total?'Wear risk · ':'Still needed · ')+target:now<total?'Care will restore condition before the deadline.':'On track. Keep these properties through close '+end+'.')+'</p>'
+  if(need){
+   const repair=lots.find(i=>condition(i)<80&&(!types.length||missing.includes(s.lots[i].b)))
+   const vacant=ids.find(i=>terrain[i].r===region&&!s.lots[i].b&&!s.lots[i].ask)
+   if(repair!==undefined){
+    const l=s.lots[repair]
+    h+='<p>'+plans[l.b]+' #'+repair+' · '+l.hp+'% → '+condition(repair)+'% by close '+end+'. '+(ticks?'Enable care for $24/day.':'Restore now for '+cash((100-l.hp)*12)+'.')+'</p>'+btn('Inspect #'+repair,'focusLot('+repair+')','wide')
+   }else{
+    const site=vacant??contractSite(active,missing[0])
+    if(site!=null)h+=btn((missing[0]?'Inspect '+plans[missing[0]]+' site':'Inspect lot')+' #'+site,'visitSite('+site+')','wide')
+   }
+  }
+  h+='</div>'+btn('Visit contract region','focusLot('+active.i+')','wide')
+ })
+ return h+'</section>'
+}
+function regionalOffice(r,p,ids){
+ const count=ids.filter(i=>terrain[i].r===r).length,rate=overhead(ids.length),active=p.offices?.includes(r)
+ const savings=(rate-Math.ceil(rate*.45))*count-60,remaining=terms-s.d
+ let h='<section id=officeDesk><h2>Regional office</h2>'+row(count+' local holdings · '+cash(rate)+'/lot',active?'Open':count+' / 6 needed')
+ h+='<p>Save 55% on local administration. The office costs $60 per close.</p>'+row('Net savings per close',cash(savings))
+ if(!remaining)return h+'</section>'
+ if(active){
+  if(savings<=0)h+='<p>Office fees cover or exceed your savings. Closing stops the fees.</p>'
+  h+=order('closeOffice','Close office · no refund',0,'wide')
+ }else{
+  const payback=savings>0?Math.ceil(18500/savings):null
+  h+='<p>$18,500 upfront · no refund. '+(payback?'Break-even in '+payback+' closes at this size. '+remaining+' left.':'No payback at this size.')+'</p>'
+  if(count>=6){
+   if(!payback||payback>remaining)h+='<p class=down>At current holdings, opening costs you '+cash(18500-savings*remaining)+' by season end.</p>'
+   h+=p.cash<18500?'<p>Need '+cash(18500-p.cash)+' more cash to open.</p>':order('office','Open · $18,500',0,'wide')
+  }else h+='<p>Own six local lots to open an office.</p>'
+ }
+ return h+'</section>'
+}
 function brief(t,p){
- let a=census(s)[t.r],ev=outlook(s.d,t.r),next=outlook(s.d+3,t.r),c=p.contract,f=s.shields?.[t.r]||0
- let h='<label>'+seasonNames[seasonAt(s.d)]+' / '+a.stage+'</label><h1>'+a.name+'</h1><div class=paper><label>Today · '+(3-s.d%3)+' days left</label><h2>'+ev[0]+'</h2>'+ev[1]+'<p>Next · '+next[0]+'<br>'+next[1]+'</p></div>'
- h+=community(t.r)+contest(t.r)
+ const a=census(s)[t.r],ev=outlook(s.d,t.r),next=outlook(s.d+3,t.r),f=s.shields?.[t.r]||0,ids=book(s,u).ids
+ const effects=e=>impact(e.slice(2).map(n=>n<0&&f>=6000?Math.ceil(n/4):n))
+ let h='<label>'+seasonNames[seasonAt(s.d)]+' / '+a.stage+'</label><h1>'+a.name+'</h1>'
+ h+=regionalContracts(t.r,p,ids)+contest(t.r)
+ h+='<div id=localEffects>'
+ if(s.d<terms){
+  const until=s.d+3-s.d%3
+  h+='<div class=paper><label>Through close '+until+(f>=6000?' · Protected':'')+'</label><h2>'+ev[0]+'</h2>'+effects(ev)+(until<terms?'<p>Next · '+next[0]+'<br>'+effects(next)+'</p>':'')+'</div>'
+ }
+ h+=community(t.r)+'</div>'
  h+=row('Residents / capacity',a.pop+' / '+a.beds)+row('Migration tonight',signed(a.move))+row('Local jobs',a.jobs)+row('Traffic penalty',Math.min(25,a.traffic*3)+'%')+row('Largest operator',a.leader?badge(s.p[a.leader])+esc(s.p[a.leader].name):'Open')
  h+='<p>'+(a.traffic?'Build a depot or fund transit to reduce congestion. ':a.pop>=a.beds?'Housing is full. Build homes to welcome new residents. ':a.move>0?'New households are moving in. Shops benefit from a larger market. ':'Build businesses to attract more workers. ')+(a.units[3]>a.pop/70?'Retail is saturated. More homes can restore demand.':'')+'</p>'
- h+='<h2>Company contracts</h2>'
- if(c){let m=mandates[c.n];h+=row(m[0]+' · '+names[c.r],progress(s,u,c)+' / '+(c.n===2?4:2))+'<p>'+m[1]+'. Hold at 80% condition or higher through close '+c.end+'. Earn '+cash(m[2])+' or pay $700.</p>'+btn('Visit contract region','focusLot('+c.i+')','wide')}
- else if(s.d<=85){h+='<p>Choose one five-day commitment in '+a.name+'. Qualifying lots need 80% condition at the deadline. Miss it and pay $700.</p>'
- mandates.forEach(([title,goal,amt],n)=>{h+=row('<b>'+title+'</b><br>'+goal,order('mandate','Sign +'+cash(amt),n,'go'))})}
- let ids=book(s,u).ids,count=ids.filter(i=>plot(+i).r===t.r).length,rate=overhead(ids.length)
- h+='<h2>Regional office</h2><p>'+count+' local holdings · '+cash(rate)+' per lot in daily administration before savings. An office cuts local fees by 55% and costs $60/day. Permanent, no resale value.</p>'
- h+=p.offices?.includes(t.r)?row('Office active · net savings/day',cash((rate-Math.ceil(rate*.45))*count-60)):count>=6?order('office','Open · $18,500 · save '+cash((rate-Math.ceil(rate*.45))*count-60)+'/day'):'<p>Own six local lots to open an office.</p>'
- h+='<h2>Storm protection</h2><p>'+cash(f)+' / $6,000 · Completing this shared project reduces negative event effects by 75% for everyone here.</p>'+(f<6000?order('shield','Fund protection · $1,000',0,'wide'):'')
- if(p.offices?.includes(t.r))h+=order('closeOffice','Close office · no refund',0,'wide')
+ h+=regionalOffice(t.r,p,ids)
+ h+='<h2>Storm protection</h2><p>'+cash(f)+' / $6,000 · Completing this shared project reduces negative event effects by 75% for everyone here.</p>'+(f<6000&&s.d<terms?order('shield','Fund protection · $1,000',0,'wide'):'')
  h+='<h2>Local supply</h2><p>Occupied tiers count toward supply in proportion to their condition. Depots relieve traffic. An oversupply of stores or resorts reduces their earnings.</p>'
  for(let n=1;n<=5;n++)h+=row(plans[n],Number(a.units[n].toFixed(1)))
  h+='<h2>Across the country</h2>'
@@ -2398,6 +2981,7 @@ function journal(p){
 }
 function render(){
  if(!s)return
+ document.body.classList.toggle('planning',!!(preview&&tab===1))
  if(route)route=route.filter(i=>trip?.tab===1?s.lots[i]?.o===u:s.lots[i]?.ask)
  draw()
  let p=s.p[u],b=p&&book(s,u),t=terrain[sel],l=s.lots[sel],v=l&&value(sel,l),st=l&&stats(s,sel,l)
@@ -2416,44 +3000,55 @@ function render(){
  }
  if(!p)h=entry()
  else if(tab===0&&t){
- h='<label>'+names[t.r]+' / Lot '+sel+' / '+p.permits+' permits · '+(p.crews??4)+' crews'+'</label><h1>'+(l?plans[l.b]+(l.lv?' · Tier '+l.lv:''):'Open land')+'</h1>'
- if(!l)h+=order('buy','Buy land · '+cash(t.price),0,'wide gold')+quoteLine(sel,0)
- else if(l.o!==u&&l.ask){
-
- h+=order('buy','Buy listing · '+cash(l.ask),0,'wide gold')+quoteLine(sel,0)
+ h='<label>'+names[t.r]+' / Lot '+sel+' / '+quantity(p.permits,'permit')+' · '+quantity(p.crews??4,'crew')+'</label><h1>'+(l?plans[l.b]+(l.lv?' · Tier '+l.lv:''):'Open land')+'</h1>'
+ const work=s.d<terms,own=l?.o===u
+ const target=activeDesign&&!activeDesign.blocked&&activeDesign.slots.find(v=>v.i===sel&&!v.done)
+ const price=l?.ask||t.price
+ const purchaseBlock=!p.permits?(s.d+1===terms?'No permits left this season':'No permits · +4 next close'):price>p.cash?cash(price-p.cash)+' short':''
+ if(work&&own&&l.b)h+=guidance(p,b,t)
+ if(work&&target)h+='<div class=orderHint>'+svg('layers')+' '+blueprints[pinned.id].name+' · '+plans[target.b]+(target.tier>1?' tier '+target.tier:'')+' here'+(l?.ask?' · Withdraw listing first':'')+'</div>'
+ h+='<div id=workOrders>'
+ if(work&&own&&l.ask)h+=order('list','Withdraw listing · '+cash(l.ask))
+ if(!l&&work)h+=permitOrder('buy','Buy land · '+cash(t.price),0,'wide gold',purchaseBlock)+quoteLine(sel,0)
+ else if(l&&!own&&l.ask&&work)h+=permitOrder('buy','Buy listing · '+cash(l.ask),0,'wide gold',purchaseBlock)+quoteLine(sel,0)
+ if(work&&!l&&p.cash>=price&&p.cash<price+cost[1])h+='<p class=loss>Buying leaves too little cash to build. A vacant lot costs $85/day.</p>'
+ if(work&&(!l||own&&!l.b&&!l.ask))h+=construction(p,sel,l)
+ if(work&&own&&l.b&&l.lv<3&&!l.ask){
+  const block=!(p.crews??4)?(s.d+1===terms?'No crews left this season':'No crews · +2 next close'):p.cash<cost[l.b]?cash(cost[l.b]-p.cash)+' short':''
+  h+=permitOrder('build','Upgrade to tier '+(l.lv+1)+' · '+cash(cost[l.b]),l.b,'go wide',block)+quoteLine(sel,l.b)
+  if(!block&&terms-s.d<=5){
+   const gain=quote(s,u,sel,l.b).change*(terms-s.d)-Math.ceil(cost[l.b]*.2)
+   h+='<p>At today’s rates, upgrading changes final worth by '+delta(gain)+' before prizes.</p>'
+  }
  }
- if(l?.o===u&&s.d<terms&&b.ids.length===1)h+=nextDoor(sel)
- if(l?.b&&(st.festival||st.civic))h+=btn('Local effects · '+signed(st.civic+st.festival)+'% gross  ›','show(4)','cup')
+ h+='</div>'
+ if(work&&!own&&activeDesign)h+=btn(svg('layers')+(activeDesign.blocked?' Site changed · Replan':' Review blueprint'),'browseDesign()','wide')
+
+ if(l?.b&&(st.festival||st.civic))h+=btn('Local effects · '+signed(st.civic+st.festival)+'% gross  ›',"districtSection('localEffects')",'cup')
  if(p&&s.d<terms){let sc=standings(s,t.r).find(v=>v.id===u)
- h+=btn('Regional cup · '+(sc?.points||0)+' pts · +'+(sc?.today||0)+' today  ›','show(4)','cup')}
+ h+=btn('Regional cup · '+(sc?.points||0)+' pts · +'+(sc?.today||0)+' today  ›',"districtSection('cupRace')",'cup')}
  if(!l&&isGreen(t))h+='<p>Temporary neighborhood green. Buying the lot clears the landscaping.</p>'
  h+='<p>'+(t.shore?'Waterfront':t.road?'Highway frontage':'Inland')+' · Best for '+plans[t.z]+' (+30%) · '+plans[1+(Math.floor(s.d/7)+t.r)%5]+' in demand (+20%)</p>'
  if(!l&&b.ids.length>=6)h+='<p>Management rate rises to '+cash(overhead(b.ids.length+1))+'/lot after purchase, before office savings.</p>'
- if(!l)h+='<p>Vacant carrying cost $85/day. Leave enough cash to build.</p>'
+ if(!l)h+=work?'<p>Vacant carrying cost $85/day. Leave enough cash to build.</p>':''
  else{
  h+=row(l.o?badge(s.p[l.o])+esc(s.p[l.o].name):'Bank foreclosure',cash(v))+finances(st,l)
  if(l.b)h+='<details><summary style="padding:10px 0;cursor:pointer">Why this earns '+cash(st.net)+'/day</summary>'+row('Council policy',signed(st.civic)+'%')+row('Culture calendar',signed(st.festival)+'%')+row('Regional market',signed(st.market)+'%')+row(outlook(s.d,t.r)[0],signed(st.weather)+'%')+row('Congestion','−'+st.congestion+'%')+row('All bonuses combined',signed(st.bonus)+'%')+'<p>Includes terrain, adjacency, weekly demand and transit. Condition applies after bonuses.</p></details>'
  if(l.o!==u)h+=l.ask?'':'<p>Privately held</p>'
- else{
- if(l.ask)h+=order('list','Withdraw listing · '+cash(l.ask))
- if(l.b&&l.lv<3&&!l.ask){
-
- h+=order('build','Upgrade · '+cash(cost[l.b]),l.b)+quoteLine(sel,l.b)
- }
+ else if(work){
  h+=order('care',l.care?'Pause care · save $24/day':'Enable care · $24/day',0,'wide')
  if(l.hp<100)h+=order('repair','Restore · '+cash((100-l.hp)*12))
  h+=l.debt?order('repay','Repay mortgage · '+cash(l.debt)):order('loan','Mortgage · receive '+cash(Math.floor(v/2))+' at 2.5% daily',0,'wide')
  if(!l.ask)h+='<div class=row><input aria-label="Asking price" id=ask type=number value='+v+'>'+order('list','List for sale',"+$('ask').value",'go')+'</div>'
  h+=order('sell','Sell to bank · '+cash(Math.floor(v*.6)-l.debt),0,'wide')
  }}
- if(!l||(!l.b&&l.o===u&&!l.ask)){
- h+='<h2>Development</h2><p>Each option uses one crew. Daily changes include administration and effects on other holdings. Cash left includes land and construction.</p>'
- for(let n=1;n<=5;n++)h+=row('<b>'+plans[n]+'</b>'+quoteLine(sel,n),l?order('build',cash(cost[n]),n,'go'):cash(cost[n]))}
- let f=s.fund[t.r]||0;h+='<h2>Regional transit</h2><progress aria-label="Regional transit funding" class=progress max=12000 value="'+f+'"></progress><p>'+cash(f)+' of $12,000 funded. All developers here earn 15% extra gross income at completion.</p>'+(f<12000?order('fund','Contribute $1,000',0,'wide'):'')
- }else if(tab===1||tab===2){
+ let f=s.fund[t.r]||0;h+='<h2>Regional transit</h2><progress aria-label="Regional transit funding" class=progress max=12000 value="'+f+'"></progress><p>'+cash(f)+' of $12,000 funded. All developers here earn 15% extra gross income at completion.</p>'+(work&&f<12000?order('fund','Contribute $1,000',0,'wide'):'')
+ }else if(tab===1&&preview)h=designBook(b)
+ else if(tab===1||tab===2){
  let ids=tab===1?b.ids:Object.keys(s.lots).filter(i=>s.lots[i].ask).sort((a,b)=>Number(s.lots[a].o===u)-Number(s.lots[b].o===u)||s.lots[a].ask-s.lots[b].ask)
- h=tab===1?'<h1>Your empire</h1>'+forecastCard()+row('Net worth',cash(b.worth))+row('Mortgage debt',cash(b.debt))+row('Administration / day',cash(b.admin))+row('Last settlement',cash(p.last||0)):'<h1>Market</h1><p>Select a listing to visit the property. Your listings appear last.</p>'
+ h=tab===1?'<h1>Your empire</h1>'+(s.d<terms?guidance(p,b,t):row('Net worth',cash(b.worth)))+'<div id=cashOutlook>'+forecastCard()+'</div>'+row('Mortgage debt',cash(b.debt))+row('Administration / day',cash(b.admin))+row('Last settlement',cash(p.last||0)):'<h1>Market</h1><p>Select a listing to visit the property. Your listings appear last.</p>'
  if(tab===1){
+ if(s.d<terms)h+=weekBoard(t,p)
  h+='<p>Each property above six adds $12 to the daily rate on every lot, capped at $390 per lot. Regional offices reduce this cost.</p>'
  h+=row('Construction crews', (p.crews??4)+' of 6')+row('Regional titles',p.titles||0)+row('Last cup payment',cash(p.award||0))
  h+=journal(p)
@@ -2461,11 +3056,10 @@ function render(){
  if(alerts.length)h+=row('Needs attention · '+alerts.length+' lots',btn('Inspect weakest','focusLot('+alerts.sort((i,j)=>stats(s,i,s.lots[i]).net-stats(s,j,s.lots[j]).net)[0]+')'))
  if(p.lastContract)h+='<div class=paper>'+esc(p.lastContract)+'</div>'
 
- if(p.contract)h+=btn(mandates[p.contract.n][0]+' · '+(p.contract.end-s.d)+' days left','goRegion('+p.contract.r+')','wide')
  h+='<h2>Properties</h2>'
  ids.sort((a,b)=>stats(s,a,s.lots[a]).net-stats(s,b,s.lots[b]).net)
  }
- if(!ids.length&&tab===1&&!p.recovered&&p.cash<4200&&!p.contract)h+=order('recover','One-time restart · reset cash to $4,200 and close offices')
+ if(!ids.length&&tab===1&&!p.recovered&&p.cash<4200&&!p.contract&&s.d<terms)h+='<div id=restartOffer>'+order('recover','One-time restart · reset cash to $4,200 and close offices')+'</div>'
  if(!ids.length)h+='<p>No properties here yet.</p>'
  for(let i of ids)h+=holding(i,tab===1)
  }else if(tab===3){
@@ -2534,6 +3128,7 @@ if(parent!==window){
  let r=e.data.result
  if(r.blocked){
    endFilm(true)
+   searchCache=activeDesign=preview=pinned=planKey=null;document.body.classList.remove('planning')
    wanted=0;rev=0;catchUp=false;s=null;sel=undefined;stopCamera();$('summary').replaceChildren();$('tabs').replaceChildren()
    $('owners').replaceChildren();$('controls').replaceChildren();$('news').textContent='Club access required'
    $('verify').close();$('picker').close();draw()
@@ -2566,6 +3161,7 @@ if(parent!==window){
  const scroll=panelHost.scrollTop,prior=s?.log[0]
  if($('verify').open&&r.rev!==rev){$('verify').close();msg('Market changed. Review the order again.')}
  s=r.state;rev=r.rev;u=r.u
+ refreshDesign(e.data.club)
  if(first&&s.p[u])arrive(pendingOrder?.k==='join')
  else{if(!s.p[u]&&first&&sel===undefined){mode='Regions';atlasView=true;paint()}render()}
  if(passive){

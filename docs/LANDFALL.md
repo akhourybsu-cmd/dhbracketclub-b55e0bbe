@@ -19,6 +19,16 @@ The Land map joins lots that share an edge and an owner. A single perimeter and 
 
 Orchards share rows, homes share paths, shops share arcades, depots share rails and resorts share lagoons. Different businesses join with walks. Public roads interrupt private links. The same road layout drives traffic and night lights. Four healthy, connected buildings can share a courtyard. Open land, other companies and foreclosures break private connections. The renderer derives these details from the current world snapshot. They never change prices, ownership, bonuses or settlement.
 
+## Blueprints and progression
+
+Open Designs from a developed parcel or Empire. All 13 optional layouts are available immediately. The featured layout changes every seven closes. Freight link connects the starting orchard to a depot. Market lane uses the adjacency bonuses between homes and shops. Later designs combine tier targets, specific terrain and multiple industries.
+
+The planner compares rotated layouts within a region, prioritizing existing compatible holdings and nearby sites. If the region has no suitable land, it searches other regions in order of proximity. The plan book shows up to twelve candidate sites, their connected art, remaining cost, permits and crews. The daily estimate applies the proposed orders to an isolated copy at today's rates, including administration and changes to the rest of the company. It assumes any of the player's own unfinished listings will be withdrawn before construction.
+
+Tracking is free. It saves only a design number, origin and rotation in this browser, scoped to the member, club and season. All progress is recomputed from the authoritative deeds. Tracking reserves no land, places no orders and awards no money. A competing purchase prompts the player to find a new site. Each purchase, upgrade and contract still goes through the normal order flow.
+
+Empire highlights cash risks, contract requirements, the next build, regional opportunities and the final standings race. Region shows both current and projected contract eligibility. The deadline check precedes that close's maintenance and wear. For example, a property at 100% with care off will qualify at close five with 80% remaining, then drop to 75%. When the season ends, the planner closes and standings remain available.
+
 ## Setup for new environments
 
 The managed Lovable deployment records these migrations as `drizzle/migrations/0006_landfall.sql`, `0007_landfall_access.sql` and `0008_landfall_live.sql`. Apply one set only. The activation for Dry Horse changed catalog and installation settings and required no additional schema changes.
@@ -59,7 +69,7 @@ npm run test:unit -- --maxWorkers=1
 npm run typecheck
 npm run lint:member
 npm run build
-for suite in opening atlas browser environment motion club development
+for suite in opening atlas browser environment motion club development progression progress_region
 do
   python3 -B "tests/landfall/${suite}_test.py" || exit 1
 done
