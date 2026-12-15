@@ -1,0 +1,107 @@
+.sk-stay {
+  display: grid;
+  gap: .8rem;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.sk-stay .sk-stay-banner {
+  display: grid;
+  align-items: end;
+  min-height: 8.5rem;
+  position: relative;
+  isolation: isolate;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--sk-ink);
+}
+.sk-stay .sk-stay-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -1;
+}
+.sk-stay .sk-stay-banner > div {
+  padding: 3rem 1rem 1rem;
+  background: linear-gradient(transparent, #0d1d19ec 50%, #0e201de8);
+}
+.sk-stay .sk-stay-banner h3 {
+  font: 500 1.45rem/1.18 var(--serif);
+  margin: .3rem 0 0;
+  color: #fff7e0;
+}
+.sk-stay .sk-stay-cap {
+  display: block;
+  color: var(--sk-gold);
+  font: 650 .73rem/1.4 var(--sans);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.sk-stay blockquote {
+  margin: 0;
+  border-left: 3px solid #b18856;
+  padding: .85rem 1rem;
+  color: #263b34;
+  background: #efe4c7;
+  font: italic 1.075rem/1.45 var(--serif);
+  box-shadow: 1px 2px 0 #a99d7f;
+}
+.sk-stay .sk-stay-note {
+  color: #cfdbcf;
+  font: 400 .9rem/1.45 var(--sans);
+  margin: 0;
+}
+.sk-stay .sk-stay-slips {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.sk-stay-slips li, .sk-stay .sk-stay-gift {
+  display: flex;
+  gap: .6rem;
+  align-items: center;
+  color: var(--sk-gold);
+  padding: .65rem;
+  font-size: .9rem;
+  border-bottom: 1px dashed #cab6855e;
+}
+.sk-stay-slips li span, .sk-stay-gift > span {
+  flex: 1;
+}
+.sk-stay-slips .sk-stay-earned {
+  color: var(--sk-mint);
+}
+.sk-stay .sk-stay-work {
+  display: grid;
+  gap: .55rem;
+  border-top: 1px solid #a1c8b750;
+  padding-top: .8rem;
+}
+.sk-stay .sk-stay-gift {
+  padding: .85rem;
+  border-radius: 5px;
+  color: #fff3d8;
+  border: 1px solid #b5a579;
+  background: #25433a;
+  text-align: left;
+  font-size: 1rem;
+}
+.sk-stay-gift > svg:first-child {
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+}
+.sk-stay .sk-stay-back {
+  color: #f6dc9e;
+  background: transparent;
+}
+.sk-stay button {
+  white-space: normal;
+  min-height: 44px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sk-stay button.sk-stay-gift:hover { background: #325246; }
+  .sk-stay div.sk-stay-gift { animation: sk-stay-open .22s ease-out; }
+  @keyframes sk-stay-open { from { transform: translateY(5px); opacity: .4; } }
+}

@@ -61,10 +61,21 @@ function clock(t,s){
   const h=Math.floor(t/60)%24;
   return 'Day '+day(t)+' · '+(h%12||12)+':'+String(Math.floor(t)%60).padStart(2,'0')+(h<12?' AM':' PM');
 }
+// These modules extend the existing save. Older rules-only fixtures can still
+// replay pre-expansion saves without installing presentation dependencies.
+const staff=globalThis.VacancyStaff, north=globalThis.VacancyNorth;
+const market=globalThis.VacancyMarket, stays=globalThis.VacancyStays;
+const extensions={staff,north,market,stays};
+function initializeKeys(s){
+  if(!staff||!north||!market||!stays)return s;
+  s.spareKeys=1;
+  for(const module of [stays,market,north,staff])module.init(s);
+  return s;
+}
 function initialize(s){
   // Also signals support to newer clients during a rolling Edge release.
   s.colony.frontDesk??={supplied:null};
-  return Requests.init(Line.init(L.init(W.init(s))));
+  return initializeKeys(Requests.init(Line.init(L.init(W.init(s)))));
 }
 function create(opts={}){
   const now=Number.isFinite(opts.now)?opts.now:Date.now();
@@ -103,8 +114,10 @@ function addPerson(s,a){
   }else if(s.survivors.length>=24)throw Error('All 24 survivor places are occupied.');
   s.survivors.push({id,name,background:b.id,stats:Object.fromEntries(STATS.map(k=>[k,b.stats.includes(k)||a.strength===k?2:1])),energy:4,xp:0,level:1,points:0,condition:'Ready',rescueBy:0,items:[b.item],practiced:[],lastCampPractice:-1,lastAssistDay:0});
   // The register belongs to the member, even when a new survivor takes over.
-  if(former?.desk)person(s,id).desk=former.desk;
-  L.init(W.init(s));
+  for(const key of ['desk','staff','north']){
+    if(former?.[key])person(s,id)[key]=former[key];
+  }
+  initializeKeys(L.init(W.init(s)));
   if(former)record(s,'succession',name+' takes a room key','New survivor',former.name+' remains in the motel register.',[b.name],'The rescue window closed and dawn arrived.',[name]);
 }
 function availableEnergy(s,id){
@@ -403,6 +416,7 @@ function finishRun(s,r){
   if(r.deskMinutes)tokens.push('Front desk · '+r.deskMinutes+' min saved');
   W.finish(s,r,m,result,tokens);
   Requests.credit(s,r,m,result,tokens);
+  stays?.human(s,r,m,result,tokens);
   const finds=L.finish(s,r,m,result,returnFailed,tokens);
   record(s,m.id,m.name,result.outcome,result.story,tokens,result.why,team.concat(r.assistants.map(id=>person(s,id).name+' (camp assist)')));
   for(const [id,before] of levels){
@@ -419,20 +433,25 @@ function finishRun(s,r){
 function upkeep(s){return W.bill(s,day(s.minute,s));}
 function settle(s){
   const c=s.colony,summary=W.bill(s,day(s.minute-1,s));
+  // A warm supper covers a shortage only after the bill has used real
+  // supplies. Never put an unused plate into the shared pantry.
+  const ready=staff?.plate(s);
+  staff?.usePlate(s);
   if(!summary.base)return;
   const {due,production:produced,crates}=summary;
   c.supplies+=produced;
   const paid=Math.min(due,Math.max(0,availableSupplies(s)));
   c.supplies-=paid;
-  c.shortageStreak=paid===due?0:c.shortageStreak+1;
+  const plate=Number(Boolean(ready)&&paid<due), short=due-paid-plate;
+  c.shortageStreak=short?c.shortageStreak+1:0;
   if(c.shortageStreak>1)c.shelter=Math.max(0,c.shelter-1);
-  W.charge(s,summary,due-paid);
-  c.lastUpkeep={minute:s.minute,produced,due,paid,crates};
+  W.charge(s,summary,short);
+  c.lastUpkeep={minute:s.minute,produced,due,paid,crates,...(ready?{plate}:{})};
   if(c.awareness<R.threshold)c.awareness=Math.max(0,c.awareness-1);
   const missing=c.town.short;
-  record(s,'upkeep','Overnight upkeep',paid===due?'Paid':'Shortfall',
-    paid===due?'The night watch signs off on a quiet ledger.':'Missing deliveries put services on limited hours. Recovery shifts are posted on the board.',
-    ['Upkeep −'+paid,'Garden +'+produced,...crates.map(k=>'Used 1 '+k),...missing.map(k=>'Needed · '+k)],
+  record(s,'upkeep','Overnight upkeep',short?'Shortfall':'Paid',
+    !short?'The night watch signs off on a quiet ledger.':'Missing deliveries put services on limited hours. Recovery shifts are posted on the board.',
+    ['Upkeep −'+paid,'Garden +'+produced,...(ready?[plate?'Warm supper · 1 covered':'Warm supper · no shortage']:[]),...crates.map(k=>'Used 1 '+k),...missing.map(k=>'Needed · '+k)],
     'Base cost '+summary.base+' less pantry and storage savings. Mission pledges remain reserved.');
   if(c.shelter===0){
     c.displaced=true;R.cancel(s,record);
@@ -441,6 +460,7 @@ function settle(s){
 }
 function nextEvent(s){
   const times=[nextRefill(s.minute,s),...R.events(s).map(e=>e.endsAt)];
+  for(const module of Object.values(extensions))if(module?.next)times.push(module.next(s));
   for(const r of Object.values(s.runs))times.push(r.phase==='recruiting'?r.departsAt:r.endsAt);
   for(const p of s.survivors){
     if(p.condition==='Stranded')times.push(p.rescueBy);
@@ -457,6 +477,10 @@ function progress(s,target){
     const t=nextEvent(s);if(t>target){s.minute=target;break;}s.minute=t;
     for(const r of Object.values(s.runs))if(r.phase==='active'&&r.endsAt<=t)finishRun(s,r);
     resolveEvents(s);
+    // Process work first, including a plate which finishes exactly at midnight.
+    staff?.tick(s,record);
+    north?.tick(s,record);
+    stays?.tick?.(s,record);
     if(calendar.civil(t,s)%720===0){
       if(calendar.civil(t,s)%1440===0)settle(s);
       W.refill(s,record);
@@ -468,6 +492,7 @@ function progress(s,target){
     for(const p of s.survivors)if(p.condition==='Stranded'&&p.rescueBy<=t){
       p.condition='Lost';p.rescueBy=0;p.successorAt=calendar.next(t,s,1440,360);record(s,'rescue','A name in the register','Survivor lost','The rescue window for '+p.name+' has closed. The camp records their name in the register.',[p.name+' lost'],'The posted 24-hour rescue window elapsed.',[p.name]);
     }
+    market?.tick(s,record);
     for(const r of Object.values(s.runs))if(r.phase==='recruiting'&&r.departsAt<=t)departure(s,r);
   }
 }
@@ -487,6 +512,12 @@ function apply(input,a,now=Date.now()){
   if(!a||typeof a!=='object')throw Error('Unknown action.');
   switch(a.type){
     case 'createSurvivor':addPerson(s,a);break;
+    case 'staff':case 'north':case 'market':case 'stays':{
+      const p=person(s,a.playerId);
+      if(!p||s.spareKeys!==1||!extensions[a.type])throw Error('Open the register with your own survivor.');
+      extensions[a.type].act(s,p,a,record);
+      break;
+    }
     case 'desk':{
       const due=globalThis.VacancyDesk.submit(s,person(s,a.playerId),a);
       if(due)finishRun(s,due);

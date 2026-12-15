@@ -1,0 +1,160 @@
+// Run with Node 22.18+ and Playwright. Uses the real authenticated action parser,
+// server rules and game iframe, with disposable memory in place of club storage.
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { mkdtemp } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { chromium, webkit, expect } from '@playwright/test';
+import { handleVacancy } from '../supabase/functions/vacancy-state/handler.ts';
+
+const root = new URL('../public/vacancy/',import.meta.url);
+for(const [,part] of readFileSync(new URL('index.html',root),'utf8').matchAll(/<script defer src="([a-z-]+)\.js"><\/script>/g)){
+  await import('../supabase/functions/_shared/vacancy-'+part+'.js');
+  if(part==='engine')break;
+}
+const engine=globalThis.ColonyEngine;
+const clubId='00000000-0000-4000-8000-000000000001';
+const playerId='00000000-0000-4000-8000-000000000002';
+const ios=process.argv.includes('webkit');
+const dir=await mkdtemp(join(tmpdir(),'vacancy-spare-'));
+console.log(dir);
+const browser=await (ios?webkit:chromium).launch({
+  executablePath: !ios && existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined,
+});
+async function verify(width,height,touch){
+  const page=await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,
+    reducedMotion:width===320?'reduce':'no-preference'});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.setDefaultTimeout(15000);
+  let revision=0;
+  const now=Date.now();
+  const receipts=new Map();
+  let state=engine.apply(engine.create({now,seed:295}),{
+    type:'createSurvivor',playerId,name:'Jules',background:'dispatcher',strength:'Strength',
+  },now);
+  Object.assign(state.survivors[0],{level:2,salvage:12,lastActive:1});
+  state.survivors[0].goods.food=3;
+  state.colony.town.levels.trade=2;
+  state.colony.supplies=50;
+  const host={
+    rules:engine,authenticate:async()=>({playerId,timezone:'UTC'}),
+    snapshot:async(_,__,id)=>structuredClone({revision,state,priorAction:receipts.get(id)??null}),
+    commit:async(_,__,expected,next,id,action)=>{
+      if(id&&receipts.has(id))return 'replayed';
+      if(expected!==revision)return 'conflict';
+      revision++;
+      state=structuredClone(next);
+      if(id)receipts.set(id,action);
+      return 'saved';
+    },
+  };
+  await page.exposeFunction('vacancy',async({id,op,action})=>{
+    const response=await handleVacancy(new Request('https://vacancy.test/state',{
+      method:'POST',headers:{authorization:'Bearer fixture'},
+      body:JSON.stringify({id,op,action,clubId,memberId:playerId}),
+    }),host);
+    const payload=await response.json();
+    if(!response.ok)errors.push(payload.error);
+    return {source:'vacancy-host',id,...payload};
+  });
+  await page.route('**/*',route=>{
+    const url=new URL(route.request().url());
+    if(url.origin!=='https://vacancy.test')return route.abort();
+    if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:
+      '<meta name="viewport" content="width=device-width, initial-scale=1"><script>'+
+      'addEventListener("message",async e=>{if(e.data.source==="vacancy-client")e.source.postMessage(await vacancy(e.data),e.origin)})</script>'+
+      '<iframe style="position:fixed;inset:0;height:100%;width:100%;border:0" src="/vacancy/index.html?mode=club#room='+clubId+'.'+playerId+'"></iframe>'});
+    const path=new URL(url.pathname.slice('/vacancy/'.length),root);
+    if(!path.href.startsWith(root.href))return route.abort();
+    return route.fulfill({path:fileURLToPath(path)});
+  });
+  const g=page.frameLocator('iframe');
+  const press=async selector=>{
+    const b=typeof selector==='string'?g.locator(selector):selector;
+    if(touch)await b.tap();else await b.press('Enter');
+  };
+  const choose=text=>press(g.locator('.sk-view button').filter({hasText:text}));
+  const go=id=>press('[data-action=skGo][data-id="'+id+'"]');
+  const act=op=>press('[data-op="'+op+'"]');
+  const snap=async name=>{
+    const overflow=await g.locator('html,.drawer,.drawer-body,.sk-view,.main-view,.sk-link').evaluateAll(els=>
+      els.filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className));
+    assert.deepEqual(overflow,[],width+' '+name+' '+overflow.join(','));
+    const scroll=await g.locator('[data-panel=spare], [data-panel=spare] .drawer-body').evaluateAll(els=>els.map(e=>e.scrollTop));
+    assert.ok(scroll.every(n=>n<=1),name+' retained scroll '+scroll);
+    await g.locator('.sk-view img, .sk-link img').evaluateAll(els=>Promise.all(els.map(e=>e.decode())));
+    await page.screenshot({path:join(dir,width+'-'+name+'.png'),animations:'disabled'});
+  };
+  try {
+    await page.goto('https://vacancy.test/');
+    await press('[data-arrival=enter]');
+    await press('.nav-item[data-id=survivors]');
+    await snap('crew');
+    await press('.sk-link-staff');
+    await snap('register');
+    await choose(/first staff key/i);
+    await act('key');
+    await choose(/Meet the applicants/);
+    await snap('applicants');
+    await choose(/Cora Venn/);
+    await snap('cook');
+    await act('hire');
+    await choose(/Plan duties/);
+    await snap('jobs');
+    await choose(/Keep supper warm/);
+    await choose(/^1 food/);
+    await choose(/Review plan/);
+    await snap('review');
+    await act('dispatch');
+    await expect(g.locator('.sk-reg')).toContainText('Back ');
+    assert.equal(state.survivors[0].goods.food,2);
+    await press('.drawer-close');
+    await press('.lodge-clock');
+    await expect(g.locator('.clock-shift')).toContainText('Cora');
+    await snap('clock');
+    await press('.drawer-close');
+    await press('.nav-item[data-id=journal]');
+    await press('.sk-link-north');
+    await act('route');
+    await go('map');
+    await snap('map');
+    await press('.sk-road-pin[data-id=signal]');
+    await act('inspect');
+    await go('talk');
+    await snap('dialogue');
+    await go('answer:listen');
+    await act('answer');
+    await go('ballot');
+    await go('vote:shelter');
+    await act('vote');
+    await expect.poll(()=>state.survivors[0].north?.vote).toBe('shelter');
+    state.syncedAt-=(state.north.deadline-state.minute)*60000;
+    await page.reload();
+    await press('[data-arrival=enter]');
+    await press('.nav-item[data-id=journal]');
+    await press('.sk-link-north');
+    await go('bus');
+    await expect(g.locator('.sk-caption')).toContainText('Two bells');
+    await snap('return');
+    await go('reveal');
+    await go('end');
+    await go('clue');
+    await press('[data-op=match][data-id="1"]:not(.sk-road-back)');
+    await go('yard');
+    await snap('yard');
+    assert.equal(state.north.yard,true);
+    assert.equal(state.survivors[0].staff.duties,1);
+    assert.deepEqual(errors,[]);
+    console.log('PASS',width,height,touch?'touch':'keyboard');
+  }catch(e){
+    await page.screenshot({path:join(dir,width+'-error.png')});
+    console.error(errors,await g.locator('body').innerText().then(t=>t.slice(-640)).catch(()=>''));
+    throw e;
+  }finally{await page.close();}
+}
+try{
+  for(const size of [[320,568,true],[390,844,true],[844,390,true],[1280,820,false]])await verify(...size);
+}finally{await browser.close();}

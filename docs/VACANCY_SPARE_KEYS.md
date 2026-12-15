@@ -1,0 +1,52 @@
+# Vacancy · Spare Keys
+
+The edition 4 field guide and interactive preview supply the story, rules, artwork, map and sound patterns. The expansion runs in the existing Vacancy game frame. The preview's example survivors, accelerated scenes and sample balances stay out of club saves.
+
+## Where to play
+
+- **Crew → My people** opens the staff register. The first key is free at survivor level 2 with Housing I. Interviews rotate by club date. Pin one to keep it. Staff work separately from human crews and motel residents. The schedule shows your current duties. Read the slips under your key when they return.
+- **Journal → North Road** starts the story. The route book and hint cost nothing. Follow the stops with the illustrated pins or numbered buttons. You can finish the story without hiring, trading or raiding. Your reply to Della affects personal trust. The club votes separately on its response.
+- **Crew or Journal → Guestbook** holds three visiting parties. A qualifying mission return can count once per club date. Staff errands can also fill the two spaces. Anyone free at home can sign. The next letter opens on the next club Monday at noon.
+- **Town → Trading Post** opens the tool shelf and locker at level II. Six items have distinct uses. A seller can reserve one item for a named survivor for 24 hours. Both packs and the exact item are checked again on acceptance.
+- **Board → Raids** includes Yard 17 once someone matches the evidence after the vote. The witness account is free. The optional raid has three paths and nine records to recover. A launch costs one shared supply, signup lasts one hour and each remaining raider spends one energy. A defeat adds one notoriety. The first win pays four shared supplies. The yard has a 24-hour cooldown.
+
+## Rules and persistence
+
+| Personal key | Survivor | Housing | Successful duties | Scrap |
+| --- | --- | --- | --- | --- |
+| First | 2 | I | 0 | 0 |
+| Second | 3 | II | 2 | 3 |
+| Third | 5 | III | 6 | 6 |
+
+Each worker takes one food or water at sign-off. Each needs a new club date and 12 elapsed hours between starts. No automatic repeat or idle charge. A single shared kitchen reservation can cover one missing supply after normal midnight payments. A plate ready exactly at midnight counts. An unused plate expires.
+
+The marked road takes two visits on different dates. A red posting opens after two keys and three safe walks. The review shows risk and asks for named consent on solo trips. A five-minute withdrawal period protects the crew and provisions. A route note reduces injury risk. Only the solo posting risks permanent staff loss.
+
+The first personal reply opens the ballot for the existing electorate. The deadline is seven club dates after the next local noon. Recover missed mail from noons one, three and five in the book. Shelter or closure needs a majority of votes cast and two matching votes in a group. One vote suffices in a solo colony. All other results lead to trade. Unclaimed pledged goods return on close. Evidence, mail and the ending remain available to returning players.
+
+## Implementation and release
+
+The current club and member come from the DH session and the existing Vacancy access check. The authenticated function serializes actions against the saved colony revision and reuses existing request receipts on retry. Additive fields in the existing colony JSON store the staff books, story, guestbook, tool reservations and raid archive. No SQL migration, account reset, separate asset installation or new route is needed. A member's staff and North Road history follow their key through succession. Tool offers close on loss.
+
+The server owns elapsed time, daily cutovers, hidden field outcomes, costs and transfers. The client only submits a selection. Private books, pending rolls and third-party offers are removed from responses. Device preferences remember the first register prompt and deliberate audio reveals. The ordinary Vacancy mute settings also apply to these cues.
+
+Keep shared rules in public/vacancy and supabase/functions/_shared/vacancy-*.js identical. The release test compares the import order and bytes and verifies the 18 supplied WebP files. The original motel and ferry images are reused. The route map and button art use SVG.
+
+For a coordinated release, deploy vacancy-state to the existing project first, then publish the normal web build. The new entry points require the server's spareKeys marker. Preserve the deployed function when rolling back the browser bundle so scheduled jobs keep settling.
+
+## Reproduce the checks
+
+Use the repository's Node environment, Deno and Playwright browsers. The browser script needs Node 22.18 or newer for the TypeScript handler. It uses disposable snapshots, a test identity and a simulated clock. It never connects to production.
+
+```sh
+npm run typecheck
+npm run test:unit
+npm run build
+node --test tests/vacancy-*.test.mjs
+deno check supabase/functions/vacancy-state/index.ts
+deno test supabase/functions/vacancy-state/handler_test.ts
+node scripts/check-vacancy-spare.mjs
+node scripts/check-vacancy-spare.mjs webkit
+```
+
+After release, verify a pre-existing colony, a second signed-in member, the kitchen reservation and a single accepted trade through the deployed host. Confirm the original survivor and current trip remain intact.

@@ -29,15 +29,17 @@
     function pin(){
       return '<button type="button" class="map-pin raid-pin" data-action="raids" style="--px:.26;--py:.35"><span class="pin-dot">'+icon('shield')+'</span><span class="pin-label">County bases</span></button>';
     }
-    const crest=id=>'<svg class="raid-crest" viewBox="0 0 64 64" aria-hidden="true"><use href="assets/outposts.svg#'+esc(id)+'"/></svg>';
+    const crest=id=>id===R.yardId?'<b class="yard-stamp" aria-hidden="true">17</b>':
+      '<svg class="raid-crest" viewBox="0 0 64 64" aria-hidden="true"><use href="assets/outposts.svg#'+esc(id)+'"/></svg>';
     const cover=(site,label)=>'<div class="raid-cover">'+paths.picture(site)+'<strong>'+label+'</strong></div>';
     function directory(){
-      const rows=R.bases.map(b=>{
+      const rows=R.sites(s).map(b=>{
         const remaining=(t.raidedUntil?.[b.id]||0)-s.minute;
         const note=remaining>0?'Alert · '+duration(remaining):b.stat+' +1';
+        const reward=b.id===R.yardId?paths.archiveLabel():'+'+b.loot+' supplies';
         return '<button type="button" class="raid-site" data-action="raids" data-id="'+esc(b.id)+'">'+
           paths.picture(b.id)+'<span class="site-plate">'+crest(b.id)+'<span><strong>'+esc(b.name)+'</strong><small>'+esc(b.place)+'</small></span>'+icon('chevron')+'</span>'+
-          '<span class="site-labels"><span>'+esc(note)+'</span><b>Target '+b.target+'</b><b>+'+b.loot+' supplies</b></span></button>';
+          '<span class="site-labels"><span>'+esc(note)+'</span><b>Target '+b.target+'</b><b>'+reward+'</b></span></button>';
       }).join('');
       return {title:'County raids',kicker:'Bellwether · Choose a base',body:
         (events.length||broken?banner(true):'')+
@@ -60,16 +62,23 @@
     function launch(base){
       const error=R.launchReason(s,p,base,E.availableSupplies(s));
       const preview=p&&R.contribution(s,{...base,crew:[]},p,{stat:R.best(p,base)});
+      const yard=base.id===R.yardId,spare=window.VacancySpareData;
+      const prize=yard?(base.loot?'First win · +'+base.loot+' supplies':'Archive only · No loot'):'+'+base.loot+' shared supplies on a win';
+      const risk=yard?spare.copy[base.loot?'yard':'replay'].body+' The yard closes for 24 hours.':'A loss adds 1 notoriety. The base goes on alert for 24 hours, win or lose.';
+      const witness=yard?'<details class="guide-chapter yard-witness"><summary>'+icon('radio')+'Witness account · Free'+icon('chevron')+'</summary>'+
+        '<img src="assets/spare/sweeper.webp" alt="A yellow machine wheels away a rack of coats." loading="lazy">'+
+        '<p>'+esc(spare.chapter.story.yard)+'</p><p>“'+esc(spare.homecoming.closing.witness)+'”</p></details>':'';
       return {title:base.name,kicker:base.place,body:
-        cover(base.id,icon('crate')+' +'+base.loot+' shared supplies on a win')+
+        cover(base.id,icon(yard?'book':'crate')+' '+prize)+
         '<p class="report-story">'+esc(stories[base.id].intro)+'</p>'+
+        (yard?witness+paths.archive():'')+
         '<div class="raid-cost"><span>'+icon('crate')+'<b>1 supply</b>to open</span><span>'+icon('clock')+'<b>1 hour</b>to join</span><span>'+icon('lightning')+'<b>1 energy</b>per raider</span></div>'+
-        '<p class="raid-risk">A loss adds 1 notoriety. The base goes on alert for 24 hours, win or lose.</p>'+
+        '<p class="raid-risk">'+esc(risk)+'</p>'+
         odds({...base,crew:[]},preview)+
         (preview?'<p class="trail-copy">You start pledged with <b>'+esc(preview.stat)+' +'+preview.points+'</b>. Add gear, bring friends or solve a side route before the roll.</p>':'')+
         guide('How to win',rule+' '+clockwork+' Withdraw before the roll to save energy. The opening supply stays spent.')+
         (error?'<p class="notice">'+esc(error)+'</p>':''),
-        foot:(!p?trigger('create','Create survivor'):trigger('raid-start','Raid · 1 supply',{id:base.id,icon:'compass',disabled:!!error}))+trigger('raids','Bases',{cls:'btn secondary'})};
+        foot:(!p?trigger('create','Create survivor'):trigger('raid-start',yard&&!base.loot?'Archive trip · 1 supply':'Raid · 1 supply',{id:base.id,icon:'compass',disabled:!!error}))+trigger('raids','Bases',{cls:'btn secondary'})};
     }
     // Only the draft selection is local. Server state owns all reservations and scores.
     function selection(event){
@@ -90,7 +99,7 @@
       else draft[field]=id;
     }
     function detail(id){
-      const base=R.bases.find(b=>b.id===id);
+      const base=R.sites(s).find(b=>b.id===id);
       if(base)return launch(base);
       const event=eventById(id);
       if(!event)return directory();
@@ -102,11 +111,11 @@
       const crew=event.crew.map(v=>{
         const extra=R.trail(event,v.playerId)?.points||0;
         return '<li><button class="raid-person" type="button" data-action="character" data-id="'+esc(v.playerId)+'">'+icon('check')+'<span><b>'+esc(v.playerId===p?.id?'You':v.name)+'</b><small>'+
-        esc([v.stat,v.gear==='kit'?'Field kit':window.VacancyLoot.items[v.gear]?.name||v.gear,v.ally,v.favor&&'Favor',extra?'Side route +'+extra:''].filter(Boolean).join(' · '))+'</small></span><strong>+'+(v.points+extra)+'</strong>'+icon('chevron')+'</button></li>';
+        esc([v.stat,R.gearLabel(v.gear),v.ally,v.favor&&'Favor',extra?'Side route +'+extra:''].filter(Boolean).join(' · '))+'</small></span><strong>+'+(v.points+extra)+'</strong>'+icon('chevron')+'</button></li>';
       }).join('');
       let preview,options='',foot='';
       if(draft){
-        const allies=R.helpers(s,p,row),gear=R.gearOptions(p),favors=t.favors+Number(!!row?.favor);
+        const allies=R.helpers(s,p,row),gear=R.gearOptions(p,event),favors=t.favors+Number(!!row?.favor);
         if(!allies.some(g=>g.id===draft.support))delete draft.support;
         if(!gear.some(g=>g.id===draft.gear))delete draft.gear;
         if(!favors)delete draft.favor;
@@ -123,7 +132,8 @@
         foot=trigger('raid-pledge',row?(changed?'Update pledge':'Pledged'):defending?'Join the watch':'Join raid · 1 energy',{id,icon:'shield',disabled:!changed})+
           (row?trigger('raid-withdraw','Withdraw',{id,cls:'btn secondary'}):'');
       }else if(!p)foot=trigger('create','Create survivor');
-      const risk=defending?'Free to join. '+danger:'Win '+event.loot+' shared supplies. A loss adds 1 notoriety. Each raider pays 1 energy at the roll.';
+      const reward=R.atYard(event)?(event.loot?'First win earns '+event.loot+' supplies.':'Archive trip only. No loot.'):'Win '+event.loot+' shared supplies.';
+      const risk=defending?'Free to join. '+danger:reward+' A loss adds 1 notoriety. Each raider pays 1 energy at the roll.';
       const timeLeft=duration(event.endsAt-s.minute)+' left';
       const post=defending?'defense':event.baseId;
       return {kicker:(defending?'Motel defense':'County raid')+' · '+timeLeft,title:defending?'Hold the gate':event.name,body:

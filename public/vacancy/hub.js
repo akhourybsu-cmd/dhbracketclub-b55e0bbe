@@ -156,6 +156,7 @@
           break;
         }
         case 'housing':
+          body+=tools.registerLink?.('staff')||'';
           body+=title('Resident keys · '+t.guests.length+'/'+(level+1));
           if(!t.guests.length)body+=extra('Follow a rumor and complete a visit to welcome a resident.');
           for(const g of t.guests){
@@ -168,6 +169,7 @@
           body+=deposit(b.id)+missionRow(E.MISSIONS.find(m=>m.id===(b.id==='water'?'cistern':'pantry')));
           body+=extra('Food + water level 5 saves one supply nightly when both are open.');break;
         case 'trade':{
+          body+=tools.registerLink?.('market')||'';
           const remaining=W.tradeLimit(s)-(t.tradeAt===W.period(s)?t.tradeCount:0);
           body+=cart()+title('Supply exchange')+cmd('trade','','Trade '+W.rate(s)+' scrap for 1 shared supply',!open||p.salvage<W.rate(s)||remaining<=0);
           body+=extra(remaining>0?remaining+' trade'+(remaining===1?'':'s')+' left this shift.':'Trades reset at '+clock(E.nextRefill(s.minute,s))+'.')+missionRow(E.MISSIONS.find(m=>m.id==='ferry'));

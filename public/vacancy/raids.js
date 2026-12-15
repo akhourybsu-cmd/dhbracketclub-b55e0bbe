@@ -12,6 +12,27 @@
     return {id,name,place,stat,target,loot};
   });
   const home={name:'Motel watch',place:'Motel',stat:'Composure',target:8};
+  // Unlike a county supply run, the municipal archive stays with the motel
+  // after its journal pages rotate out. Existing clubs need no save migration.
+  const yardId='yard-17';
+  const archive=s=>s.colony.town.yard??{won:false,files:{}};
+  const atYard=event=>event?.baseId===yardId;
+  function sites(s){
+    const config=globalThis.VacancySpareData?.tune.yard;
+    if(s.north?.yard!==true||!config)return bases;
+    const {stat,target,rewardOnce}=config;
+    return [...bases,{id:yardId,name:'Yard 17',place:'Municipal Return Yard',stat,target,loot:archive(s).won?0:rewardOnce}];
+  }
+  function openFiles(s,route){
+    const {files}=archive(s);
+    return [0,1,2].filter(i=>!Object.hasOwn(files,route*3+i));
+  }
+  // Fill gaps first. Two members on the same route get different accounts
+  // while there are enough unopened files to go around.
+  function nextFile(s,event,route){
+    const remaining=openFiles(s,route);
+    return remaining.find(i=>!event.trails.some(t=>t.route===route&&t.variant===i&&member(event,t.playerId)))??remaining[0]??0;
+  }
   const events=s=>[s.colony.town.defense,s.colony.town.raid].filter(Boolean);
   const member=(event,id)=>event?.crew.find(row=>row.playerId===id);
   const busy=(s,id)=>events(s).find(event=>member(event,id));
@@ -40,6 +61,10 @@
   function launchReason(s,p,base,free){
     const t=s.colony.town;
     if(!base)return 'Choose a county base.';
+    if(base.id===yardId){
+      if(s.north?.yard!==true)return 'Follow North Road to the return yard first.';
+      if(archive(s).won&&Object.keys(archive(s).files).length===globalThis.VacancySpareData.tune.yard.files)return 'Every file is back at the motel.';
+    }
     if(t.defense)return 'Defend the motel first.';
     if(t.raid)return 'The county crew is already out.';
     if(t.raidedUntil?.[base.id]>s.minute)return 'This base is on alert.';
@@ -54,15 +79,18 @@
     if(own&&!choices.some(g=>g.id===own.id))choices.push(own);
     return choices;
   }
-  const gearOptions=p=>W.equipment.filter(item=>p.items.includes(item)&&(item!==W.kit||p.kitUses>0))
+  const yardGearNames=id=>globalThis.VacancySpareData?.tune.stock.find(item=>item.id===id)?.name;
+  const gearLabel=id=>id==='kit'?'Field kit':L.items[id]?.name||yardGearNames(id)||id;
+  const gearOptions=(p,event)=>W.equipment.filter(item=>p.items.includes(item)&&(item!==W.kit||p.kitUses>0))
     .map(item=>({id:item===W.kit?'kit':item,name:item,bonus:item===W.kit?2:1}))
-    .concat(['sling','lantern'].filter(id=>p.pack?.[id]).map(id=>({id,name:L.items[id].name,bonus:L.items[id].bonus})));
+    .concat(['sling','lantern'].filter(id=>p.pack?.[id]).map(id=>({id,name:L.items[id].name,bonus:L.items[id].bonus})))
+    .concat(atYard(event)?(globalThis.VacancyMarket?.yardGear(p)??[]).map(id=>({id,name:gearLabel(id),bonus:1})):[]);
   const effect=(p,event,stat)=>p.stats[stat]+Number(event.stat===stat);
   const best=(p,event)=>Object.keys(p.stats).reduce((a,b)=>effect(p,event,a)>=effect(p,event,b)?a:b,event.stat);
   function contribution(s,event,p,a){
     const row=member(event,p.id);
     if(!Object.hasOwn(p.stats,a.stat))throw Error('Choose a survivor stat.');
-    const gear=a.gear&&gearOptions(p).find(g=>g.id===a.gear);
+    const gear=a.gear&&gearOptions(p,event).find(g=>g.id===a.gear);
     if(a.gear&&!gear)throw Error('That equipment is unavailable.');
     const ally=a.support&&helpers(s,p,row).find(g=>g.id===a.support);
     if(a.support&&!ally)throw Error('That companion is already booked or unavailable.');
@@ -93,7 +121,8 @@
     if(a.verb==='explore'){
       if(trip)throw Error('You already chose a route for this crew.');
       const seed=mixer([s.colony.established,event.id,event.endsAt,p.id,route].join('/'));
-      event.trails.push({playerId:p.id,route,seed,variant:mixer('scene/'+seed)%3});
+      const variant=atYard(event)?nextFile(s,event,route):mixer('scene/'+seed)%3;
+      event.trails.push({playerId:p.id,route,seed,variant});
       return;
     }
     if(!trip||trip.route!==route||!['0','1'].includes(a.choice))throw Error('Choose a path on your route.');
@@ -105,7 +134,7 @@
     // keeps the gamble from drawing or revealing the next mission die.
     const heads=mixer('crossing/'+s.rng+'/'+trip.seed)>=0x80000000;
     trip.choice=choice;
-    trip.points=route!==0?1:choice===0?2:heads?3:1;
+    trip.points=atYard(event)?2:route!==0?1:choice===0?2:heads?3:1;
   }
   function activeTrails(event){
     const joined=new Set(event.crew.map(v=>v.playerId));
@@ -122,7 +151,7 @@
   function act(s,a,free,record){
     const c=s.colony,t=c.town,p=s.survivors.find(v=>v.id===a.playerId);
     if(a.verb==='launch'){
-      const base=bases.find(b=>b.id===a.target);
+      const base=sites(s).find(b=>b.id===a.target);
       const error=launchReason(s,p,base,free);
       if(error)throw Error(error);
       c.supplies--;
@@ -160,7 +189,7 @@
       if(event.mode==='raid')p.energy--;
       if(row.gear==='kit')p.kitUses--;
       if(row.support&&p.support?.id===row.support)delete p.support;
-      const details=[row.stat,row.gear==='kit'?'kit −1':L.items[row.gear]?.name||row.gear,row.ally,row.favor&&'favor −1'].filter(Boolean);
+      const details=[row.stat,row.gear==='kit'?'kit −1':gearLabel(row.gear),row.ally,row.favor&&'favor −1'].filter(Boolean);
       tokens.push(row.name+' · '+details.join(' + ')+' · '+row.points+' pts');
     }
   }
@@ -211,6 +240,27 @@
       tokens.push('All three routes · +2 shared supplies');
     }
   }
+  function fileAccounts(s,event,trips,won,tokens){
+    const t=s.colony.town,book=t.yard??={won:false,files:{}};
+    if(won&&!book.won){
+      book.won=true;
+      s.colony.supplies+=event.loot;
+      tokens.unshift('+'+event.loot+' shared supplies · First win');
+    }else if(!won){
+      s.colony.awareness++;
+      tokens.unshift('Notoriety +1');
+    }
+    // A checked route contributes its account even on a failed roll, but
+    // only for a raider who stayed on the crew. Keep the first decision.
+    for(const trip of trips){
+      const index=trip.route*3+trip.variant;
+      if(Object.hasOwn(book.files,index))continue;
+      book.files[index]=trip.choice;
+      tokens.push('Filed · '+globalThis.VacancySpareData.yard.routes[trip.route].encounters[trip.variant].title);
+    }
+    tokens.push('1 energy per raider','Archive · '+Object.keys(book.files).length+'/9');
+    return won?globalThis.VacancySpareData.yard.won:globalThis.VacancySpareData.yard.lost;
+  }
   function resolve(s,event,free,die,record){
     const c=s.colony,t=c.town,defending=event.mode==='defense';
     if(!defending&&!event.crew.length){
@@ -224,6 +274,7 @@
     const tokens=event.bell&&event.crew.length?['Night bell +1']:[];
     const finds=[];
     consume(s,event,tokens);
+    const trips=activeTrails(event);
     let story;
     if(defending){
       c.awareness=Math.max(0,c.awareness-threshold);
@@ -237,6 +288,8 @@
           story+=' Bob finds the loading doors torn off their hinges.';
         }
       }
+    }else if(atYard(event)){
+      story=fileAccounts(s,event,trips,won,tokens);
     }else{
       story=won?'The crew comes home from '+event.place+' with a truckload of provisions.':'The gate stays shut. Word of the raid reaches the patrol.';
       if(won){c.supplies+=event.loot;tokens.unshift('+'+event.loot+' shared supplies');}
@@ -248,9 +301,8 @@
         if(id)finds.push({playerId:p.id,id});
       }
     }
-    const trips=activeTrails(event);
     delete t[event.mode];
-    payTrails(s,trips,won,tokens);
+    if(!atYard(event))payTrails(s,trips,won,tokens);
     record(s,event.mode,defending?'Defense · Motel':'Raid · '+event.name,won?(defending?'Held the gate':'Raid won'):'Failure',
       story,tokens,points+' crew'+rounding+' + roll '+roll+' = '+total+' vs '+event.target+'.',event.crew.map(v=>v.name));
     s.reports[0].eventId=event.id;
@@ -270,5 +322,5 @@
       s.reports[0].site=event.baseId||'defense';
     }
   }
-  globalThis.VacancyRaids={threshold,watchMinutes,raidMinutes,bases,home,events,member,busy,reserved,watch,reason,launchReason,helpers,gearOptions,effect,best,contribution,forecast,trail,activeTrails,extraMarks,sweep,challenge,act,resolve,cancel};
+  globalThis.VacancyRaids={threshold,watchMinutes,raidMinutes,bases,sites,archive,openFiles,atYard,yardId,home,events,member,busy,reserved,watch,reason,launchReason,helpers,gearOptions,gearLabel,effect,best,contribution,forecast,trail,activeTrails,extraMarks,sweep,challenge,act,resolve,cancel};
 })();

@@ -1,4 +1,5 @@
 import '../_shared/vacancy-calendar.js';
+import '../_shared/vacancy-spare-data.js';
 import '../_shared/vacancy-county.js';
 import '../_shared/vacancy-world.js';
 import '../_shared/vacancy-pace.js';
@@ -12,6 +13,10 @@ import '../_shared/vacancy-requests.js';
 import '../_shared/vacancy-patch.js';
 import '../_shared/vacancy-desk-puzzles.js';
 import '../_shared/vacancy-desk.js';
+import '../_shared/vacancy-spare-stays.js';
+import '../_shared/vacancy-spare-market.js';
+import '../_shared/vacancy-north-road.js';
+import '../_shared/vacancy-spare-staff.js';
 import '../_shared/vacancy-engine.js';
 import { handleVacancy, type VacancyServices } from './handler.ts';
 
@@ -828,4 +833,119 @@ Deno.test('offline promotions are private and persist until their owner dismisse
   check(peer.promotion.reportId, reportId);
   check((await send(second, { type: 'upgrade', stat: 'Energy' })).survivors
     .find((p: Survivor) => p.id === second).promotion, undefined);
+});
+
+type KeyOwner = { id: string; level: number; goods: {food: number}; salvage: number };
+function registerFixture(state: SharedState) {
+  // 09:00 club time. Leave the real clock and receipt protocol running.
+  state.minute = 540;
+  state.syncedAt = Date.now();
+  delete state.calendar;
+  const { ColonyCalendar } = globalThis as unknown as {
+    ColonyCalendar: { attach(s: SharedState, zone: string, now: number, legacy: boolean): void }
+  };
+  ColonyCalendar.attach(state, 'UTC', state.syncedAt, true);
+  const town = (state.colony as { town: { levels: { trade: number } } }).town;
+  town.levels.trade = 2;
+  for (const person of state.survivors as KeyOwner[]) {
+    person.level = 2;
+    person.goods.food = 2;
+    person.salvage = 10;
+  }
+}
+
+Deno.test('Spare Keys authenticates the owner, serializes the last kitchen slot, and never repeats a paid duty', async () => {
+  const { request, send, current, second, revision } = await sharedFixture();
+  registerFixture(current()!);
+  const order = (op: string, target: string) => ({ type: 'staff', op, target });
+  const key = order('key', '1');
+  const original = revision();
+  check((await request(playerId, { ...key, playerId: second })).status, 403);
+  check((await request(playerId, { ...key, price: '0' })).status, 400);
+  check((await request(playerId, order('key', 'a'.repeat(513)))).status, 400);
+  check((await request(playerId, order('dispatch','[]'))).status, 409);
+  check(revision(), original);
+  for (const id of [playerId, second]) {
+    await send(id, key);
+    await send(id, order('hire', 'w3'));
+  }
+  const batch = order('dispatch', JSON.stringify([{id:'w3',post:'supper',pay:'food'}]));
+  const members = [playerId, second];
+  const results = await Promise.all(members.map(id => request(id,batch,requestId)));
+  check(results.map(r => r.status).sort().join(), '200,409');
+  const first = members[results.findIndex(r => r.ok)];
+  const other = members.find(id => id !== first)!;
+  const replay = await request(first,batch,requestId);
+  check(replay.status, 200);
+  const snap = (await replay.json()).state;
+  const owner = snap.survivors.find((p: KeyOwner) => p.id === first);
+  check(owner.goods.food, 1);
+  check(owner.staff.jobs.length, 1);
+  check(snap.survivors.find((p: KeyOwner) => p.id === other).staff, undefined);
+  check((await request(first,key,requestId)).status, 409);
+  const stored = current()!;
+  stored.staffDraws = { privateRoll: 3 };
+  stored.staffSeed = 123;
+  stored.syncedAt -= 61 * 60000;
+  const [a,b] = await Promise.all([send(first),send(other)]);
+  for (const state of [a,b]) {
+    check(state.staffDraws,undefined);
+    check(state.staffSeed,undefined);
+    check(state.staff.kitchen.ready,true);
+  }
+  check(a.survivors.find((p: KeyOwner) => p.id === first).staff.duties,1);
+  check(b.survivors.find((p: KeyOwner) => p.id === other).goods.food,2);
+  check(b.survivors.find((p: KeyOwner) => p.id === first).staff,undefined);
+  check(current()!.staffSeed,123);
+});
+
+Deno.test('North Road hides each ballot, closes once and refunds unclaimed aid during offline catch-up', async () => {
+  const { request, send, current, second } = await sharedFixture();
+  registerFixture(current()!);
+  const decision = (op: string, target: string) => ({type:'north',op,target});
+  check((await request(playerId,{ ...decision('vote','shelter'), winner:'allied' })).status,400);
+  check((await request(second,decision('vote','shelter'))).status,409);
+  for (const id of [playerId,second]) {
+    await send(id,decision('route','9'));
+    await send(id,decision('inspect','marigold'));
+    await send(id,decision('answer','listen'));
+    await send(id,decision('vote','shelter'));
+  }
+  const view = await send(playerId,decision('pledge','food'));
+  check(view.survivors.find((p: KeyOwner) => p.id === second).north,undefined);
+  check(view.north.counts,undefined);
+  check(view.survivors.find((p: KeyOwner) => p.id === playerId).goods.food,1);
+  const saved = current()!;
+  saved.syncedAt -= (view.north.deadline - view.minute) * 60000;
+  const [a,b] = await Promise.all([send(playerId),send(second)]);
+  for(const state of [a,b]) {
+    check(state.north.ending,'allied');
+    check(state.north.counts.shelter,2);
+    check(state.survivors.find((p: KeyOwner) => p.id === playerId).goods.food,2);
+    check(state.reports.filter((r: {outcome:string}) => r.outcome === 'Voting closed').length,1);
+  }
+  check((await request(playerId,decision('vote','close'))).status,409);
+});
+
+Deno.test('Trading post retries transfer one reserved tool and a single payment between the named members', async () => {
+  const { send, request, current, second } = await sharedFixture();
+  registerFixture(current()!);
+  const act = (op: string, target: string) => ({type:'market',op,target});
+  const purchase = await send(playerId,act('buy','pencil/0'));
+  const item = purchase.survivors.find((p: KeyOwner) => p.id === playerId).market.locker[0];
+  const offer = await send(playerId,act('offer',item.serial+'-2/2/'+second));
+  const accept = act('accept',offer.market.offers[0].id);
+  check((await request(playerId,accept)).status,409);
+  const attempts = await Promise.all([request(second,accept,requestId),request(second,accept,requestId)]);
+  check(attempts.every(r=>r.ok),true);
+  const snap = await send(second);
+  check(snap.market.offers.length,0);
+  const buyer = snap.survivors.find((p: KeyOwner) => p.id === second);
+  check(buyer.market.locker.length,1);
+  check(buyer.market.locker[0].id,'pencil');
+  check(buyer.salvage,8);
+  const seller = snap.survivors.find((p: KeyOwner) => p.id === playerId);
+  check(seller.salvage,9);
+  check(seller.market,undefined);
+  check((await request(second,accept)).status,409);
 });

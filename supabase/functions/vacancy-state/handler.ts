@@ -19,8 +19,12 @@ export interface VacancyServices {
 }
 
 export class VacancyError extends Error {
-  constructor(public status: number, public code: string, message: string) {
+  readonly status: number;
+  readonly code: string;
+  constructor(status: number, code: string, message: string) {
     super(message);
+    this.status = status;
+    this.code = code;
   }
 }
 
@@ -28,7 +32,8 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression, X-Vacancy-Night-Line, X-Vacancy-Paths, X-Vacancy-Desk, X-Vacancy-Moments',
+  'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression, X-Vacancy-Night-Line, X-Vacancy-Paths, X-Vacancy-Desk, X-Vacancy-Moments, X-Vacancy-Spare-Keys',
+  'X-Vacancy-Spare-Keys': '1',
   'X-Vacancy-Moments': '1',
   'X-Vacancy-Desk': '1',
   'X-Vacancy-Paths': '1',
@@ -87,7 +92,7 @@ function raidAction(value: Record<string, unknown>, playerId: string): Action {
   }
   if (verb === 'pledge') {
     action.stat = exactField(value, 'stat', 20, skills);
-    if ('gear' in value) action.gear = exactField(value, 'gear', 20, ['kit', 'Pocket lamp', 'Storm lantern', 'sling', 'lantern']);
+    if ('gear' in value) action.gear = exactField(value, 'gear', 20, ['kit', 'Pocket lamp', 'Storm lantern', 'sling', 'lantern', 'signalstaff', 'nightwatch']);
     if ('support' in value) action.support = exactField(value, 'support', 40);
     if ('favor' in value) action.favor = exactField(value, 'favor', 3, ['yes']);
   }
@@ -110,6 +115,19 @@ function ownedAction(value: unknown, playerId: string): Action {
       return { type, playerId, missionId: field(value, 'missionId', 80) };
     case 'raid':
       return raidAction(value, playerId);
+    case 'staff':
+    case 'north':
+    case 'market':
+    case 'stays': {
+      // Keep receipts flat and comparable. The rules resolve the target using
+      // live inventory, player identity and server time on every CAS retry.
+      if (value.type !== type || Object.keys(value).some(key =>
+        !['type', 'playerId', 'op', 'target'].includes(key))) return inputError('Unexpected register field.');
+      const op = exactField(value, 'op', 32);
+      if (!/^[a-z][a-zA-Z0-9_-]*$/.test(op)) return inputError('Invalid register action.');
+      const target = value.target === '' ? '' : exactField(value, 'target', 512);
+      return { type, playerId, op, target };
+    }
     case 'desk': {
       if (value.type !== type || Object.keys(value).some(key =>
         !['type', 'playerId', 'kind', 'ticket', 'moves', 'shift'].includes(key))) {
@@ -191,7 +209,13 @@ function sameAction(left: Action, right: Action) {
 }
 function publicState(state: ClubState, playerId: string) {
   // Expose the current stock and finds, never the next shop, loot or dice rolls.
-  const view = { ...state };
+  const view = structuredClone(state);
+  const keys = globalThis as unknown as Record<string, { view?: (s: ClubState, id: string) => void }>;
+  if (view.spareKeys === 1) {
+    for (const name of ['VacancyMarket', 'VacancyNorth']) keys[name].view?.(view, playerId);
+  }
+  delete view.staffSeed;
+  delete view.staffDraws;
   delete view.seed;
   delete view.rng;
   delete view.shopSeed;
@@ -199,9 +223,11 @@ function publicState(state: ClubState, playerId: string) {
   // Dismissal is a personal preference. Never remove other members' notices from the save.
   if (Array.isArray(view.survivors)) {
     view.survivors = view.survivors.map(person => {
-      if (!record(person) || person.id === playerId || !('promotion' in person)) return person;
+      if (!record(person) || person.id === playerId) return person;
       const visible = { ...person };
       delete visible.promotion;
+      delete visible.staff;
+      delete visible.north;
       return visible;
     });
   }

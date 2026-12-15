@@ -26,7 +26,13 @@
   <link rel="stylesheet" href="desk-boards.css">
   <link rel="stylesheet" href="desk.css">
   <link rel="stylesheet" href="moments.css">
+  <link rel="stylesheet" href="spare.css">
+  <link rel="stylesheet" href="spare-staff.css">
+  <link rel="stylesheet" href="north-road.css">
+  <link rel="stylesheet" href="spare-market.css">
+  <link rel="stylesheet" href="spare-stays.css">
   <script defer src="calendar.js"></script>
+  <script defer src="spare-data.js"></script>
   <script defer src="county.js"></script>
   <script defer src="world.js"></script>
   <script defer src="pace.js"></script>
@@ -40,7 +46,16 @@
   <script defer src="patch.js"></script>
   <script defer src="desk-puzzles.js"></script>
   <script defer src="desk.js"></script>
+  <script defer src="spare-stays.js"></script>
+  <script defer src="spare-market.js"></script>
+  <script defer src="north-road.js"></script>
+  <script defer src="spare-staff.js"></script>
   <script defer src="engine.js"></script>
+  <script defer src="spare-ui.js"></script>
+  <script defer src="spare-staff-ui.js"></script>
+  <script defer src="spare-market-ui.js"></script>
+  <script defer src="spare-stays-ui.js"></script>
+  <script defer src="north-road-ui.js"></script>
   <script defer src="gate.js"></script>
   <script defer src="return.js"></script>
   <script defer src="pack.js"></script>
@@ -93,6 +108,51 @@
   <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m8.5 4.8 7 7.2-7 7.2"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="7.5" y="7.5" width="13" height="13" rx="1.7"/><path d="M16.5 7.5v-4h-13v13h4"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2.1 2.1m9.8 9.8L19 19m0-14-2.1 2.1m-9.8 9.8L5 19"/></symbol>
+<symbol id="sk-pane" viewBox="0 0 48 48">
+<g stroke-linejoin="round" stroke="#443527" stroke-width="2.2"><path fill="#ba8052" d="M5 6h38v36H5z"/><path fill="#99c9b8" d="M9 10h30v28H9z"/><path fill="none" d="M24 10v28M9 24h30"/></g><path stroke="#fff3c4" stroke-width="2.3" d="m13 20 7-7m9 5 4-4m-5 20 7-7"/>
+</symbol>
+<symbol id="sk-docket" viewBox="0 0 48 48">
+<path d="M9 3 40 7 35 44 5 39Z" fill="#d39a55" stroke="#3b3027" stroke-width="2"/><path d="m9 9 29-5 6 32-29 6Z" fill="#a4c9d1" stroke="#3b3027" stroke-width="2.3"/><path d="m15 15 17-3m-16 9 20-4m-19 10 9-2" fill="none" stroke="#305668" stroke-width="2"/><circle cx="33" cy="28" r="6" stroke="#8b442d" stroke-width="2.5" fill="none"/>
+</symbol>
+<symbol id="sk-bloom" viewBox="0 0 48 48">
+<path d="M6 44 28 22M11 38Q0 24 7 19q12 5 4 19m4-2q15-9 20 1-10 8-20-1" fill="#84a076" stroke="#324332" stroke-width="2.2"/><path d="M22 28Q9 25 16 16 10 9 22 8q3-10 11-3 9-4 9 7 8 5-1 11 0 9-10 6-3 6-9-1" fill="#e48b2e" stroke="#6f3920" stroke-width="2"/><path d="M21 15q5-7 9-3 7-3 7 5-2 8-9 5-8 0-7-7" fill="#ffd26f"/><circle cx="29" cy="17" r="4" fill="#994628"/>
+</symbol>
+<symbol id="sk-meal" viewBox="0 0 48 48">
+<path d="M5 34Q24-2 43 34" fill="#d4b075" stroke="#443b2c" stroke-width="2.5"/><circle cx="24" cy="15" r="4" fill="#996341" stroke="#473827" stroke-width="2"/><path d="M11 30q2-5 7-7" stroke="#fff2c7" fill="none" stroke-width="3"/><path d="M3 34h42l-6 6H9z" fill="#dfe2c6" stroke="#433e2e" stroke-width="2"/>
+</symbol>
+<symbol id="sk-screen" viewBox="0 0 48 48">
+<path d="M4 7 17 3l14 5 13-5v37l-13 4-14-5-13 4Z" fill="#ad7655" stroke="#413322" stroke-width="2"/><path d="m7 10 8-3v28l-8 3zm13-2 9 3v28l-9-3zm13 3 8-3v28l-8 3Z" fill="#e6cb93"/><path stroke="#795632" stroke-width="2" d="M17 4v35M31 8v35"/>
+</symbol>
+<symbol id="sk-ticket" viewBox="0 0 48 48">
+<path d="m3 17 35-12 3 9q-5 2-3 6 1 4 6 2l2 9-35 12-3-9q5-2 3-6-1-4-5-2z" fill="#e5bb75" stroke="#4e352a" stroke-width="2.2"/><path d="m29 10 8 23" stroke="#98432d" stroke-dasharray="3 3" stroke-width="2"/><path d="m13 22 13-5m-11 11 13-5m-11 11 7-3" fill="none" stroke="#684e32" stroke-width="2.4"/>
+</symbol>
+<symbol id="sk-stitch" viewBox="0 0 48 48">
+<path d="M4 10h40v24L24 44 4 34Z" fill="#4a806f" stroke="#243931" stroke-width="2"/><path d="M8 14h32v17l-16 8-16-8Z" stroke="#f9de9f" fill="none" stroke-width="2" stroke-dasharray="3 2"/><path d="M13 26 24 18l11 8m-17-2v7h12v-7" stroke="#f9de9f" stroke-width="2.6" fill="none"/>
+</symbol>
+<symbol id="sk-button" viewBox="0 0 48 48">
+<circle cx="24" cy="24" r="18" fill="#ab6447" stroke="#4e3726" stroke-width="3"/><circle cx="24" cy="24" r="14" fill="#d89562" stroke="#f6d59b" stroke-width="2"/><path stroke="#523222" stroke-linecap="round" stroke-width="5" d="M20 20h.2m8 0h.2m-8 8h.2m8 0h.2"/>
+</symbol>
+<symbol id="sk-coat" viewBox="0 0 48 48">
+<path d="m15 6 9 4 9-4 7 6 5 21-7 2-5-14 2 22H13l2-22-5 14-7-2 5-21Z" fill="#c69344" stroke="#483926" stroke-width="2.2" stroke-linejoin="round"/><path d="M24 11v32M16 7l7 14 10-14M15 30h5m8 0h5" stroke="#70572f" fill="none" stroke-width="2.4"/>
+</symbol>
+<symbol id="sk-pencil" viewBox="0 0 48 48">
+<path d="M6 42 9 31 35 5q3-3 8 4 2 2-1 5L17 39Z" fill="#e7b459" stroke="#4b3621" stroke-width="2"/><path d="m8 32 9 7-12 4Z" fill="#fcdfa5"/><path d="m5 43 2-6 4 4Z" fill="#3d392d"/><path stroke="#795545" stroke-width="3" d="m31 9 8 8"/><path stroke="#fff0ae" stroke-width="2" d="m12 32 18-18"/>
+</symbol>
+<symbol id="sk-cart" viewBox="0 0 48 48">
+<path fill="#b77443" stroke="#4c3520" stroke-width="2" d="M7 16h24v19H7z"/><path d="M10 22h18m-18 6h18M19 16v18" stroke="#ecc48a" stroke-width="2"/><path d="M4 36h30L39 6h6" fill="none" stroke="#adbead" stroke-width="4"/><circle cx="32" cy="39" r="5" fill="#dfbf83" stroke="#383329" stroke-width="3"/>
+</symbol>
+<symbol id="sk-carrier" viewBox="0 0 48 48">
+<path d="M14 16V9h20v7" stroke="#b89464" stroke-width="4" fill="none"/><path d="M6 17h36l-2 23H8Z" fill="#73a99f" stroke="#303f34" stroke-width="2"/><path d="M4 14h40v8H4z" fill="#e9daae" stroke="#383524" stroke-width="2"/><path d="M20 20h8v10h-8z" fill="#cc9257" stroke="#63503d" stroke-width="2"/>
+</symbol>
+<symbol id="sk-punch" viewBox="0 0 48 48">
+<path d="M5 30h37v9H5zM9 27V12h14v8h-7v7z" stroke="#4a3324" fill="#b78848" stroke-width="2"/><path d="M8 16q-3-6 2-8h29q6 0 5 8Z" fill="#dbb46b" stroke="#493924" stroke-width="2"/><path d="M23 24h18" stroke="#e7ceac" stroke-width="4"/>
+</symbol>
+<symbol id="sk-nightwatch" viewBox="0 0 48 48">
+<path d="M5 5h38v23L24 44 5 28Z" stroke="#ccac75" fill="#314453" stroke-width="2.5"/><path d="M26 11q-7 13 9 16-7 11-17 2-9-13 8-18" fill="#efd49c"/><path d="M31 11v9m-4-4h8" stroke="#f3d8a1" stroke-width="2.2"/>
+</symbol>
+<symbol id="sk-signalstaff" viewBox="0 0 48 48">
+<path d="M5 5h38v23L24 44 5 28Z" stroke="#ccac75" fill="#77412e" stroke-width="2.5"/><path d="M24 31V19m-5 5q-6-5 0-10m10 0q6 5 0 10M15 28q-10-8 0-18m18 0q10 10 0 18" stroke="#fbe2a7" fill="none" stroke-width="2.5"/><circle cx="24" cy="18" r="3" fill="#fbe2a7"/>
+</symbol>
 </defs></svg>
 <div hidden id="connection" role="status"></div>
 <main id="arrival" aria-labelledby="arrival-title">

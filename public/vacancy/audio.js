@@ -68,6 +68,9 @@
               [2.22, 392, 1.36, .033], [2.52, 196, 2.35, .05], [2.61, 659, 1.6, .029], [2.64, 330, 1.7, .032]],
   };
 
+  const spareCues=window.VacancySpareData?.sound.cues;
+  for(const [key,cue] of Object.entries(spareCues||{}))sounds[key]=cue.notes;
+
   // Render once per sound and reuse the mono buffer. A whole chord takes one
   // voice, so stopping a sound also cancels every future note in it.
   function render(name) {
@@ -206,7 +209,7 @@
   }
   function play(name) {
     if (!ctx || !Object.hasOwn(sounds, name) || name === 'arrival') return;
-    const group = ['reward','level','trouble','water','trade','repair','tumble','coin'].includes(name) ? 'rewards' : 'ui';
+    const group = spareCues?.[name]?.group ?? (['reward','level','trouble','water','trade','repair','tumble','coin'].includes(name) ? 'rewards' : 'ui');
     if (!allowed(group)) return;
     if (ctx.state !== 'running') {
       if (resuming) pending = { name, time: performance.now() };

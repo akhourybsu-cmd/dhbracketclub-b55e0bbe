@@ -1,0 +1,84 @@
+(() => {
+  'use strict';
+  const pictures = { 'quiet-end': 'register', breakfast: 'diner', 'second-ticket': 'mile-nine' };
+  const souvenirs = { 'quiet-end': 'screen', breakfast: 'meal', 'second-ticket': 'ticket' };
+  const letters = globalThis.VacancySpareData.inn.stays;
+  globalThis.VacancyStaysUI = (s, p, ui, h) => {
+    const { esc, icon, art, act, go, trigger, motif } = h;
+    const E = globalThis.ColonyEngine, G = globalThis.VacancyStays;
+    const letter = G.current(s), book = s.stays, today = E.day(s.minute, s);
+    const { signed, credits } = book;
+    const cap = title => '<small class="sk-stay-cap">' + esc(title) + '</small>';
+    const note = text => '<p class="sk-stay-note">' + esc(text) + '</p>';
+    const quote = text => '<blockquote>“' + esc(text) + '”</blockquote>';
+    const banner = (story, status) => '<div class="sk-stay-banner">' + art(pictures[story.id], 'sk-stay-photo') +
+      '<div>' + cap(status) + '<h3>' + esc(story.title) + '</h3></div></div>';
+    const stamp = (label, status, received) => '<li class="' + (received ? 'sk-stay-earned' : '') + '">' +
+      icon(received ? 'check' : 'clock') + '<span>' + esc(label) + '</span><b>' + esc(status) + '</b></li>';
+    const page = body => '<div class="sk-stay">' + body + '</div>';
+
+    function keepsake(entry, full) {
+      const story = letters.find(l => l.id === entry.id);
+      const [answer, ending] = story.answers[entry.choice];
+      const heading = motif(souvenirs[story.id]) + '<span><strong>' + esc(story.keepsake) +
+        '</strong>' + cap('Day ' + entry.date + ' · ' + entry.by) + '</span>';
+      if (!full) return '<button type="button" class="sk-stay-gift" data-action="skGo" data-id="read.' +
+        esc(entry.id) + '">' + heading + icon('chevron') + '</button>';
+      return banner(story, 'From the guestbook') + quote(story.letter) + cap('The motel wrote back') +
+        '<p>“' + esc(answer) + '”</p><p>' + esc(ending) + '</p><div class="sk-stay-gift">' + heading + '</div>';
+    }
+
+    function humanWork() {
+      if (book.lastHuman === today) return note('Today’s return is in the book. Another one counts tomorrow.');
+      if (letter.id === 'second-ticket') {
+        const branch = s.colony.line.channels.findIndex(c => c.branch);
+        return note('Finish either ending of a Night Line call.') +
+          trigger('line', branch === -1 ? 'Pick up the line' : 'Choose an ending', { id: Math.max(0, branch), icon: 'radio' });
+      }
+      return note(letter.human) + letter.humanIds.map(id => {
+        const m = E.MISSIONS.find(m => m.id === id);
+        return E.status(s, id).phase === 'locked' ? '' : trigger('mission', m.name, { id, icon: id === 'clinic' ? 'plus' : 'wave' });
+      }).join('');
+    }
+    function work() {
+      if (s.colony.displaced) return trigger('mission', 'Find a new foothold', { id: 'resettle', icon: 'home' });
+      const offers = Object.values(G.offers(s));
+      return '<div class="sk-stay-work">' + cap('At the Board · one return per club day') +
+        humanWork() + '</div>' + (offers.length ?
+          '<div class="sk-stay-work">' + cap('Or send staff · one food or water each') +
+          note(offers.map(job => job.name).join('  /  ')) +
+          trigger('spare', 'My people', { id: 'staff', icon: 'users', cls: 'btn secondary' }) + '</div>' : '') +
+        note('The guest will wait. Your room keys and shared beds are free to use.');
+    }
+
+    const chosen = signed.find(entry => ui.page === 'read.' + entry.id);
+    if (chosen) return page(keepsake(chosen, true) + go('home', 'Back to the guestbook'));
+
+    let body = '';
+    if (letter) {
+      const stamps = credits.map(c => stamp(c.label, 'Day ' + c.date, true));
+      for (const [i, job] of letter.staff.entries()) {
+        if (s.staff?.stays?.['stay' + i] === letter.id) stamps.push(stamp(job[1], 'On duty', false));
+      }
+      body = banner(letter, 'One room held · ' + credits.length + ' of 2') + quote(letter.letter);
+      if (stamps.length) body += '<ul class="sk-stay-slips">' + stamps.join('') + '</ul>';
+      if (credits.length < 2) body += note(credits.length ? 'Help once more to answer.' : 'Help twice to answer. Anyone at the motel can pitch in.') + work();
+      else {
+        const block = G.reason(s, p);
+        const index = letter.answers.findIndex((_, i) => ui.page === 'sign.' + letter.id + '.' + i);
+        if (block) body += note(block);
+        else if (index !== -1) body += cap('One reply from the whole motel') + quote(letter.answers[index][0]) +
+          act('sign', letter.id + '.' + index, 'Sign the guestbook') + go('home', 'Change my answer', 'sk-stay-back');
+        else body += cap('What should we write?') + letter.answers.map(([line], i) => go('sign.' + letter.id + '.' + i, line)).join('');
+      }
+    } else {
+      const latest = signed.at(-1);
+      if (latest) body = keepsake(latest, true);
+      body += note(book.opens === null ? 'All three guests signed out. Their keepsakes are here whenever you come back.' :
+        'The next guest arrives Monday at noon, club time. Day ' + E.day(book.opens, s) + '.');
+    }
+    const prior = letter ? signed : signed.slice(0, -1);
+    if (prior.length) body += cap('On the shelf') + [...prior].reverse().map(entry => keepsake(entry, false)).join('');
+    return page(body);
+  };
+})();

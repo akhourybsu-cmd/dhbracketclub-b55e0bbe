@@ -311,7 +311,7 @@
         const grant=Math.min(99-p.salvage,m.line?m.energy:m.tier);
         if(grant>0){p.salvage+=grant;tokens.push(p.name+' · +'+grant+' scrap');}
         const key=m.id==='cistern'||m.id==='waterway'?'water':['meal','pantry','ferry','garden'].includes(m.id)?'food':['depot','pump','install'].includes(m.id)?'parts':'materials';
-        if(p.goods[key]<20){p.goods[key]++;tokens.push(p.name+' · +1 '+key);}
+        if(p.goods[key]<(globalThis.VacancyNorth?.packLimit(p,key)??20)){p.goods[key]++;tokens.push(p.name+' · +1 '+key);}
       }
       if(m.difficulty&&p.kitUses>0){p.kitUses--;if(!p.kitUses)tokens.push(p.name+' · field kit worn');}
       if(p.support?.departed){tokens.push(p.support.name+' returned to town');delete p.support;}

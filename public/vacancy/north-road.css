@@ -1,0 +1,154 @@
+/* The road unfolds within the existing game drawer. */
+.sk-road {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:12px;
+  padding:0 0 6px;
+  color:var(--sk-paper);
+  line-height:1.5;
+}
+.sk-road header {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  border:1px solid #887654;
+  border-radius:9px 9px 2px 2px;
+  display:flex;
+  align-items:end;
+  height:auto;
+  min-height:clamp(138px,25dvh,240px);
+  padding:16px;
+  background:#25372e;
+}
+.sk-road header::after {
+  content:'';
+  position:absolute;
+  z-index:-1;
+  inset:0;
+  background:linear-gradient(180deg,#10201a05 14%,#10201a2b 35%,#0c1917ed 100%);
+}
+.sk-road .sk-road-photo {
+  position:absolute;
+  z-index:-2;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
+.sk-road .sk-road-strip {
+  width:100%;
+  height:clamp(88px,19dvh,172px);
+  object-fit:cover;
+  border-radius:4px;
+}
+.sk-road header span {
+  display:block;
+  font-weight:700;
+  font-size:.78rem;
+  letter-spacing:.09em;
+  color:var(--sk-gold);
+  text-transform:uppercase;
+  margin-bottom:4px;
+  text-shadow:0 1px 3px #14180e;
+}
+.sk-road h3 {
+  font:500 clamp(1.68rem,7vw,2rem)/1.06 var(--serif);
+  color:var(--sk-paper);
+  margin:0;
+  text-shadow:0 1px 4px #131917;
+}
+.sk-road p {color:inherit;font-size:.98rem;margin:0}
+.sk-road small {color:#c2d6c8;font-size:.87rem;line-height:1.35}
+.sk-road blockquote {
+  color:#f4d7a0;
+  font:500 1.24rem/1.34 var(--serif);
+  border-left:3px solid #ba9454;
+  padding:4px 12px;
+  margin:0;
+}
+.sk-road .sk-btn:not(.sk-road-primary) {
+  background:#293f35;
+  color:var(--sk-paper);
+  border-color:#586c59;
+  box-shadow:0 2px #0f1c16;
+}
+.sk-road .sk-btn.sk-road-back {
+  background:transparent;
+  color:var(--sk-mint);
+  border-color:transparent;
+  box-shadow:none;
+}
+.sk-road .sk-btn + small {margin-top:-6px;text-align:center}
+.sk-road details {
+  background:#1d3029;
+  padding:0 12px;
+  border:1px solid #41584a;
+  border-radius:5px;
+}
+.sk-road summary {cursor:pointer;padding:12px 0;font-weight:600;color:var(--sk-mint)}
+.sk-road details small {display:block;margin:4px 0 12px}
+.sk-road details p, .sk-road details blockquote {margin-bottom:8px}
+.sk-road-row {
+  display:grid;
+  gap:10px;
+  grid-template-columns:repeat(auto-fit, minmax(min(132px, 100%),1fr));
+}
+.sk-road .sk-road-note {
+  color:var(--sk-ink);
+  display:grid;
+  gap:7px;
+  background:#f0e4c9;
+  padding:12px 14px;
+  border:1px solid #ffeec6;
+  border-radius:2px;
+  box-shadow:inset 0 4px #c39e64,0 2px #0003;
+}
+.sk-road-note small {color:#374637}
+.sk-road-note .sk-btn {background:#253d32;color:var(--sk-paper);border-color:#34503b}
+.sk-road-note .sk-btn:focus-visible {outline-color:#283f30}
+.sk-road-badge {display:flex;align-items:center;gap:10px}
+.sk-road .sk-road-line {display:flex;align-items:baseline;justify-content:space-between;gap:9px;font-size:.92rem}
+.sk-road-line b {text-align:right}
+.sk-road-line + .sk-road-line {padding-top:6px;border-top:1px dashed #56472854}
+.sk-road-chart {
+  width:100%;
+  aspect-ratio:640/365;
+  position:relative;
+  background:#e7d9b5 url('assets/spare/north-road.svg') center/cover;
+  box-shadow:0 3px 10px #0c100f42;
+  border-radius:3px;
+}
+.sk-road-pin {
+  position:absolute;
+  display:grid;
+  place-items:center;
+  width:44px;
+  height:44px;
+  transform:translate(-50%,-50%);
+  padding:0;
+  border-radius:50%;
+}
+.sk-road-pin b {
+  display:grid;
+  place-items:center;
+  min-width:31px;
+  min-height:31px;
+  border-radius:50%;
+  border:2px solid #f8e7c0;
+  background:#1c4034;
+  box-shadow:0 2px 4px #0006;
+  color:#fff3cf;
+}
+.sk-road-pin:last-child b {background:#983f2b}
+.sk-road-pin:focus-visible {outline-color:#302610}
+.sk-road-pin:hover b {transform:translateY(-2px)}
+@media (prefers-reduced-motion:no-preference) {
+  .sk-road header, .sk-road-chart {animation:sk-road-open 220ms ease-out}
+  .sk-road-pin b {transition:transform .15s}
+}
+@keyframes sk-road-open {from {opacity:.68;transform:translateY(3px)}}
+@media(max-height:440px) {
+  .sk-road header {min-height:90px;padding:10px 14px}
+  .sk-road h3 {font-size:1.37rem}
+  .sk-road {gap:9px}
+}

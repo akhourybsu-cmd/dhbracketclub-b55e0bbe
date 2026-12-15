@@ -1,0 +1,43 @@
+/* Brass tags, green lacquer, laid paper. The regular game drawer owns scroll. */
+.sk-view,.sk-links,.sk-link {
+  --sk-gold:#f0ca83;--sk-paper:#f6eed9;--sk-ink:#162b24;--sk-mint:#add4bf;
+}
+.sk-links{display:grid;gap:9px;grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 14px}
+.sk-link{position:relative;isolation:isolate;min-height:86px;border:1px solid #857549;border-radius:9px;overflow:hidden;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:13px 14px;color:var(--sk-paper);background:#172822;box-shadow:inset 0 1px #fff2,0 3px 5px #0002;transition:transform .13s,border-color .13s;width:100%}
+.sk-link-art,.sk-link::before{position:absolute;inset:0;height:100%;width:100%;object-fit:cover;z-index:-2}
+.sk-link::before{content:"";z-index:-1;background:linear-gradient(90deg,#0b211cee,#10211bba 48%,#0b141421 85%,#111f1d85)}
+.sk-link strong,.sk-link small{display:block;text-shadow:0 1px 4px #09110c}
+.sk-link strong{font:500 1.45rem/1.1 var(--serif)}
+.sk-link small{font-size:.82rem;line-height:1.25;color:var(--sk-gold);margin-top:4px;font-weight:600}
+.sk-link .icon{color:var(--sk-gold);filter:drop-shadow(0 1px 3px black)}
+.sk-link:hover{border-color:var(--sk-gold)}
+.sk-link:active,.sk-btn:enabled:active{transform:translateY(2px)}
+.sk-btn{min-height:46px;display:flex;justify-content:center;align-items:center;gap:7px;width:100%;border-radius:7px;background:var(--sk-gold);border:1px solid #ffe0a4;box-shadow:0 2px 0 #836237;padding:10px 12px;font-weight:700;line-height:1.3;color:var(--sk-ink);transition:transform .11s,filter .11s;overflow-wrap:anywhere}
+.sk-btn:enabled:hover{filter:brightness(1.07)}
+.sk-btn:disabled{box-shadow:none}
+.sk-view{width:100%;min-width:0;overflow-wrap:anywhere}
+.sk-caption{font:italic .96rem var(--serif);color:var(--sk-mint);margin-bottom:12px}
+.sk-motif{width:32px;height:32px;vertical-align:middle;flex:none}
+.sk-handbook .btn{margin:7px 0 14px}
+.drawer[data-panel=spare]{width:min(530px,100%);background:#15261f}
+.drawer[data-panel=spare] .drawer-body{padding:16px 16px max(24px,env(safe-area-inset-bottom));scroll-padding:15px}
+.drawer[data-panel=spare] .drawer-head{align-items:center}
+.drawer[data-panel=spare] .drawer-head button{min-width:44px;min-height:44px}
+.drawer[data-panel=spare] .drawer-foot:empty{display:none}
+.drawer[data-panel=spare] .drawer-head h2{font-size:clamp(1.42rem,5.8vw,2rem)}
+.drawer[data-panel=spare] .drawer-head .eyebrow{color:var(--gold)}
+.operations>.sk-link{flex:none;min-height:70px}
+.counter .sk-link{min-height:68px}
+@media(max-width:540px){
+  .sk-links{gap:7px}
+  .sk-links .sk-link{min-height:92px;padding:10px;align-items:end}
+  .sk-links .sk-link strong{font-size:1.16rem}
+  .sk-links .sk-link small{font-size:.76rem}
+  .sk-links .sk-link .icon{display:none}
+  .sk-links .sk-link::before{background:linear-gradient(0deg,#091510f5,#0e201cce 45%,#132b210f)}
+}
+@media(prefers-reduced-motion:no-preference){
+  .sk-caption{animation:sk-slip .22s ease-out both}
+  @keyframes sk-slip{from{transform:translateY(-4px);opacity:.25}}
+}
+@media(prefers-reduced-motion:reduce){.sk-link,.sk-btn{transition:none}}

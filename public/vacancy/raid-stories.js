@@ -8,6 +8,7 @@
   });
 
   globalThis.VacancyRaidStories = {
+    ...(globalThis.VacancySpareData?.yard ? { 'yard-17': globalThis.VacancySpareData.yard } : {}),
     'bandit-0': {
       intro: 'Carbon Copy sold the motel’s delivery twice. Both receipts are still warm.',
       won: 'The clerk stamps both slips PAID and waves the crates through. Bob keeps the stamp marks for the scrapbook.',

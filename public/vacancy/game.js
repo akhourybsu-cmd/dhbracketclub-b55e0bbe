@@ -11,6 +11,8 @@
   const nightLine=()=>window.VacancyLineUI(state,actor(),{esc,trigger,icon,fieldArt,duration,shiftTime,time});
   const paths=()=>window.VacancyRaidPaths(state,actor(),ui,{esc,icon,trigger,duration});
   const raids=()=>window.VacancyRaidUI(state,actor(),ui,{esc,icon,trigger,fieldArt,clock,duration});
+  const spare=window.VacancySpareUI;
+  const registerLink=id=>spare.link(state,actor(),id,{esc,icon,time});
   const store = window.ColonyStore;
   const arrival = window.VacancyArrival;
   const fx = window.VacancyFeedback;
@@ -328,6 +330,10 @@
     if (available(who)<1) return cue('lightning','Off duty','Energy refills ' + clock(E.nextRefill(state.minute,state)),
       'View colony clock','clock','');
     if (who.points > 0 && who.condition === 'Ready') return cue('survivors','Level ' + who.level,'Choose your upgrade','Max energy or a skill','my-character',who.id);
+    if(!R.events(state).length&&!W.broken(state,'depot')){
+      const intro=spare.welcome(state,who,store.roomId);
+      if(intro)return cue('users','My people',intro.title,intro.button,'spare','staff');
+    }
     const pending=state.colony.line?.channels.findIndex(slot=>slot.branch&&!window.VacancyLine.jobs(slot.call).some(m=>state.runs[m.id]));
     if(pending>=0)return cue('radio','Night Line',window.VacancyLine.story(state.colony.line.channels[pending].call).title,'Choose how the story ends','line',pending);
     const due=upkeepDue();
@@ -343,7 +349,8 @@
     items = items.slice(0, 4);
     const m = active.find(item => !onShift(state.runs[item.id], currentId));
     const st = m && status(m);
-    return '<aside class="operations">'+intro+'<div class="lodge-assignments"><div class="section-heading"><h2>Assignments</h2></div>' + tierTabs(ui.tier) + (ui.tier===2?nightLine().desk():'') + listMissions(items) +
+    const road=ui.region?registerLink('north'):'';
+    return '<aside class="operations">'+intro+road+'<div class="lodge-assignments"><div class="section-heading"><h2>Assignments</h2></div>' + tierTabs(ui.tier) + (ui.tier===2?nightLine().desk():'') + listMissions(items) +
       '<button type="button" class="all-link" data-action="nav" data-id="board">All assignments ' + icon('chevron') + '</button>' +
       (m ? '<section class="spotlight active-spotlight"><span class="eyebrow">' + esc(phaseText(st)) + '</span><h3>' + esc(m.name) + '</h3><p>' + esc(st.phase === 'active' ? 'Returns ' + clock(st.endsAt) : 'Departs ' + clock(st.departsAt)) + '</p>' + trigger('mission','View crew',{id:m.id,cls:'btn secondary'}) + '</section>' :
       '<section class="spotlight"><span class="eyebrow">' + icon('crate') + ' Tonight’s upkeep</span><div class="upkeep-line"><strong>' + esc(upkeepDue()) + (upkeepDue()===1?' supply':' supplies') + '</strong><button type="button" class="text-link" data-action="ledger">Ledger ' + icon('chevron') + '</button></div></section>') +
@@ -387,7 +394,8 @@
         '<strong>' + esc(r.title) + '</strong><span class="log-outcome">' + esc(r.outcome) + '</span></span>' +
         icon('chevron') + '</button>';
     }).join('');
-    return '<section class="page-view journal-view">' + heading + (state.colony.line?trigger('album','Postcard album',{id:'0',icon:'book',cls:'btn secondary album-link'}):'') + (reports.length
+    const stories=spare.enabled(state,actor())?'<div class="sk-links">'+registerLink('north')+registerLink('stays')+'</div>':'';
+    return '<section class="page-view journal-view">' + heading + stories + (state.colony.line?trigger('album','Postcard album',{id:'0',icon:'book',cls:'btn secondary album-link'}):'') + (reports.length
       ? '<div class="panel journal-list">' + entries + '</div>'
       : '<div class="empty-card panel">' + icon('journal') + '<h2>No reports yet</h2><p>Crews file a report when they return.</p>' +
         trigger('nav','Find an assignment',{id:'board',icon:'board'}) + '</div>') + '</section>';
@@ -627,7 +635,9 @@
     }
 
     let next = '';
-    if(m?.line){
+    if(['north','stays'].includes(r.missionId)&&spare.enabled(state,actor())){
+      next=trigger('spare',r.missionId==='north'?'North Road':'Guestbook',{id:r.missionId,icon:'book'});
+    }else if(m?.line){
       const slot=state.colony.line.channels[m.channel];
       const complete=m.stage&&r.outcome.endsWith('success');
       next=complete?trigger('postcard','View postcard',{id:m.line,icon:'book'}):
@@ -662,7 +672,9 @@
   }
   function ledgerDetail() {
     const c=state.colony, free=E.availableSupplies(state), bill=E.upkeep(state);
-    const short=Math.max(0,bill.due-free-bill.production);
+    const ready=state.staff?.kitchen?.ready;
+    const missing=Math.max(0,bill.due-free-bill.production);
+    const short=missing-Number(Boolean(ready)&&missing>0);
     const stores='<div class="supply-banner">'+fieldArt('crate')+'<div><span class="eyebrow">Supplies on hand</span>'+
       '<strong>'+esc(c.supplies)+'</strong></div></div>';
     const repairs='<div class="shelter-status">'+fieldArt('home')+
@@ -670,6 +682,7 @@
       '<strong>'+esc(c.shelter)+' / 5</strong></div>';
     const tonight='<section class="upkeep-panel"><h3>Midnight upkeep</h3>'+
       rows([['Available to pledge',free],['Held for missions',c.supplies-free],['Garden production','+'+bill.production],
+        ...(state.staff?.kitchen?[['Emergency plate', ready ? (missing?'Covers 1 tonight':'Ready · expires at midnight') : 'Cooking']]:[]),
         ['Due at midnight',bill.due+(bill.due===1?' supply':' supplies')]])+
       (bill.base ? '<div class="upkeep-result'+(short?' short':'')+'">'+icon(short?'shield':'check')+
         (short ? 'Short by '+short : 'Covered at current stock')+'</div>' : '')+'</section>';
@@ -701,12 +714,12 @@
       ['crate','Supplies & shelter','The motel uses supplies at midnight. Stored crates help pay the bill. Donate missing goods or take a delivery shift to reopen services. If the shelter floods, choose Find a new foothold.'],
       ['tool','Upgrades & leads','Ask around at The Ice Machine in Town for new work. Bring scrap or shared supplies to Bob’s depot. Projects open at the next refill. Final upgrades need a special part.'],
       ['compass','County raids','Choose a base on the Board. Starting costs 1 shared supply and puts you on the crew. You have an hour to change your skill, gear or help. Each raider spends 1 energy at the roll. Add a six-sided die to the crew points. Meet the target to win supplies. A loss adds 1 notoriety.'],
-      ['map','Side routes','Once pledged, pick one route. A chance encounter offers two puzzles with different rewards. Finish one to boost the crew. Complete all three routes with teammates for 2 extra shared supplies on a win. Leaving takes your bonus off the board until you rejoin.'],
+      ['map','Side routes','Once pledged, pick one route. A chance encounter offers two puzzles with different rewards. Finish one to boost the crew. Complete all three routes with teammates for 2 extra shared supplies on a win. Yard 17 awards records instead of a route bonus. Leaving takes your bonus off the board until you rejoin.'],
       ['shield','Motel defense','Failures and costly jobs attract attention. One mark fades at midnight below four. At four, the motel has six hours to rally. Join free. A loss costs a third of each unreserved store, rounded up, and can break the depot. Repair it for twice the build cost.'],
       ['plus','Rescue & loss','Another survivor must bring a stranded crewmate home within 24 hours. After a loss, take a new key at dawn or choose a resident in Housing.']
     ];
     return {kicker:'Motel office',title:'Field guide',body:
-      fx.controls()+chapters.map(([symbol,title,copy],i) => '<details class="guide-chapter" data-section="' + i + '"' + (!i ? ' open' : '') + '><summary>' +
+      spare.guide(state,actor(),{trigger,icon})+fx.controls()+chapters.map(([symbol,title,copy],i) => '<details class="guide-chapter" data-section="' + i + '"' + (!i ? ' open' : '') + '><summary>' +
         icon(symbol) + esc(title) + icon('chevron') + '</summary><p>' + esc(copy) + '</p></details>').join(''),
       foot:trigger('nav','Board',{id:'board',icon:'board'}) + trigger('replay','Replay intro',{cls:'btn secondary'})};
   }
@@ -717,6 +730,7 @@
     switch(kind) {
       case 'desk':case 'desk-task':case 'desk-receipt':case 'desk-book':
         d=frontDesk().detail(kind,id);break;
+      case 'spare': d=spare.panel(state,actor(),id,ui.spare,{esc,icon,trigger,time,duration});break;
       case 'patch': d=patch.detail(state,actor(),{trigger,icon,channel:id});break;
       case 'line': d=nightLine().panel(Number(id));break;
       case 'album': d=nightLine().album(Number(id));break;
@@ -757,7 +771,7 @@
     const scroll=root.querySelector('.operations')?.scrollTop||0;
     const lastView=root.querySelector('.game-shell')?.dataset.view;
     const lastLayer=root.querySelector('.map-stage')?.classList.contains('regional');
-    const view=ui.view==='map'?mapView():ui.view==='town'?window.VacancyHub.view(state,currentId,ui.building,{esc,trigger,icon,fieldArt,goodsArt,missionRow,clock,rows,delivery:ui.delivery}):ui.view==='board'?boardView():ui.view==='survivors'?desk().roster(ui.crewFilter,ui.compact):journalView();
+    const view=ui.view==='map'?mapView():ui.view==='town'?window.VacancyHub.view(state,currentId,ui.building,{esc,trigger,icon,fieldArt,goodsArt,missionRow,clock,rows,registerLink,delivery:ui.delivery}):ui.view==='board'?boardView():ui.view==='survivors'?desk().roster(ui.crewFilter,ui.compact,spare.enabled(state,actor())?'<div class="sk-links">'+registerLink('staff')+registerLink('stays')+'</div>':''):journalView();
     const overlay=drawer(samePanel);
     root.innerHTML='<div class="game-shell" data-view="'+ui.view+'"'+(ui.drawer?' inert':'')+'>'+header()+nav()+'<main class="main-view">'+view+'</main></div>'+overlay+(ui.toast?'<div role="status" class="toast">'+esc(ui.toast)+'</div>':'');
     const scene = ui.drawer?.kind === 'report' ? 'away'
@@ -804,7 +818,8 @@
     }
     ui.drawer={kind,id};ui.notice='';ui.role='';ui.toast='';
     render();
-    const body=root.querySelector('.drawer-body');if(body)body.scrollTop=0;
+    const body=root.querySelector('.drawer-body');
+    if(body){body.scrollTop=0;if(kind==='spare')body.parentElement.scrollTop=0;}
     document.getElementById('drawer-title')?.focus({preventScroll:true});
   }
   function closeDrawer() {
@@ -850,6 +865,32 @@
     if(ui.busy||moments.active())return;
     const a=button.dataset.action,id=button.dataset.id;
     switch(a) {
+      case 'spare':
+        if(!spare.valid(id)||!spare.enabled(state,actor()))return;
+        ui.spare=spare.open(id,store.roomId);
+        show('spare',id);
+        break;
+      case 'skGo':{
+        if(ui.drawer?.kind!=='spare')return;
+        ui.spare=spare.turn(ui.drawer.id,id,store.roomId,state,actor());
+        show('spare',ui.drawer.id);
+        break;
+      }
+      case 'skAct':{
+        if(ui.drawer?.kind!=='spare'||!spare.valid(ui.drawer.id)||!actor())return;
+        const type=ui.drawer.id, op=button.dataset.op, target=id||'';
+        let saved=false;
+        await mutate({type,playerId:currentId,op,target},()=>{
+          ui.spare=spare.after(type,op,target);
+          saved=true;
+        });
+        if(saved&&ui.drawer?.kind==='spare'){
+          const body=root.querySelector('.drawer-body');
+          if(body){body.scrollTop=0;body.parentElement.scrollTop=0;}
+          document.getElementById('drawer-title')?.focus({preventScroll:true});
+        }
+        return;
+      }
       case 'replay': closeDrawer();updateArrival();arrival.replay();fx.frame('arrival');return;
       case 'home': ui.region=false;navigate('map');break;
       case 'nav': if(['map','town','board','survivors','journal'].includes(id))navigate(id);break;

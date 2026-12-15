@@ -104,7 +104,7 @@
         '<span class="row-job">'+(d.job?'<strong>'+esc(d.job.title)+'</strong>':'')+esc(d.timing||d.note)+
         (d.note&&(d.job||p.condition==='Stranded')?'<span class="duty-note">'+esc(d.note)+'</span>':'')+'</span>'+icon('chevron')+'</button>';
     }
-    function roster(selected,compact) {
+    function roster(selected,compact,staffLinks='') {
       const all = s.survivors.map(p=>({p,d:entry(p)}));
       const counts = {all:all.length,free:0,busy:0,off:0};
       all.forEach(({d})=>counts[d.kind]++);
@@ -120,13 +120,20 @@
         '<header class="crew-desk"><p class="eyebrow">Motel office</p><h1>Crew</h1>'+
         '<div class="desk-controls">'+trigger('clock','Schedule',{icon:'clock',cls:'duty-agenda'})+
         (all.length?trigger('crew-layout',compact?'Cards':'List',{icon:compact?'board':'menu',cls:'duty-agenda',label:compact?'Show crew cards':'Show compact crew list'}):'')+'</div></header>'+
-        newMember+'<div class="crew-filters" role="group" aria-label="Filter crew">'+tabs+'</div>'+
+        newMember+staffLinks+'<div class="crew-filters" role="group" aria-label="Filter crew">'+tabs+'</div>'+
         (visible.length?'<div class="card-grid survivor-grid'+(compact?' duty-list':'')+'">'+visible.map(compact?row:card).join('')+'</div>':
           '<div class="empty-card panel" role="status">'+esc(empty)+(all.length?trigger('crew-filter','Show all',{id:'all',cls:'text-link'}):'')+'</div>')+'</section>';
     }
     function agenda() {
-      if (!jobs.length) return '<p>No crews on assignment.</p>';
-      const tickets = jobs.sort((a,b)=>a.next-b.next).map(j=>
+      const staff=people.get(currentId)?.staff;
+      const schedule=[...jobs];
+      for(const duty of staff?.jobs||[]){
+        const names=staff.people.filter(w=>w.id===duty.id||w.id===duty.partner).map(w=>w.name);
+        schedule.push({action:'spare',id:'staff',title:duty.name,place:'Staff duty',members:names,
+          schedule:'Back '+until(duty.ends),next:duty.ends,meter:''});
+      }
+      if (!schedule.length) return '<p>No crews on assignment.</p>';
+      const tickets = schedule.sort((a,b)=>a.next-b.next).map(j=>
         '<li class="clock-shift"><button type="button" data-action="'+j.action+'"'+attr(j.id)+'>'+
         '<strong>'+esc(j.title)+icon('chevron')+'</strong><span>'+esc(j.place)+'</span>'+
         '<span class="clock-crew">'+icon('users')+esc(j.members.join(', ')||'No volunteers yet')+'</span>'+
