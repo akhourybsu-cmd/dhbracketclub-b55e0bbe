@@ -108,6 +108,27 @@ describe('Deep Claim goal routes', () => {
       .toMatchObject({ kind: 'dispatch', mode: 'explore', target: { y: 160 } });
   });
 
+  it('routes a fuel shortage through affordable shaft access, then a possible seam, then verified coal', () => {
+    const data = phaseFourSnapshot();
+    data.company!.tutorial_used = true;
+    const mine = data.buildings.find(building => building.key === 'mine_shaft')!;
+    const plan = () => routes(data, contract('boiler_fuel')).get('resource:coal')!;
+    data.company!.cash = mine.upgrade_cost! + 2;
+    expect(plan().action).toMatchObject({ kind: 'dispatch', mode: 'explore' });
+    data.company!.cash += 2;
+    expect(plan().action).toEqual(shaft);
+    mine.level = 2;
+    data.world!.tiles.push(...Array.from({ length: 8 }, (_, n) => deposit(48, n + 2, null, 0)));
+    expect(plan()).toMatchObject({ label: expect.stringContaining('Look for coal'),
+      action: { kind: 'dispatch', mode: 'explore', target: { x: 47, y: 8 } } });
+    data.expeditions = [{ ...haul, target: { x: 47, y: 8 }, stage: 'work', status: 'active', cargo: null }];
+    expect(plan().action).toMatchObject({ target: { x: 49, y: 8 } });
+    data.world!.tiles.push(deposit(49, 1, 'coal', 20));
+    expect(plan().action).toEqual(dispatch(49, 1));
+    data.expeditions = [{ ...haul, cargo: { coal: 10 } }];
+    expect(plan().action).toEqual({ kind: 'haul', id: haul.id });
+  });
+
   it('prefers earned milestone credit to selling stock and removes that route after collection', () => {
     const data = phaseFourSnapshot();
     data.company!.cash = 2;

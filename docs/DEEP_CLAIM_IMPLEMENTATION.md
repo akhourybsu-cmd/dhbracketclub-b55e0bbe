@@ -2,6 +2,8 @@
 
 ## Company rank, shift planning and the Assay Bench
 
+The fuel planner now checks for known deposits and nearby obstructions before suggesting an unexplored coal layer. A level-two shaft can be offered when the starting shaft falls short, the published upgrade is affordable and the company can reserve a worker’s wage plus two credits. The club project browser scenario pays for shaft access with each company's own credits and checks the search result before gathering stock. Generation, pricing and payouts are unchanged.
+
 The rank book recognizes existing business history, directs unearned awards into goal planning and routes earned credit claims to the Office. Loadout comparisons estimate the value of shorter and smaller shifts. Reports include settled surveys, completed infrastructure, staged cargo, worker progress and research effects. The map has a new skyline, tunnel lighting, clearer crew positions and activity markers. The Assay Bench offers a separate cosmetic progression path during shifts.
 
 The save contract and economic rules are unchanged. Lamps and puzzle progress stay on the device. The `prospecting` section of `scripts/check-deep-claim.mjs` covers touch, keyboard, reload, the first lamp, a real milestone payment and balance preservation in isolated PostgreSQL.

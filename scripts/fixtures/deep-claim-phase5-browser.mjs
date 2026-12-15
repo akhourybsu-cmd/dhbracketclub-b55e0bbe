@@ -129,6 +129,28 @@ export async function runPhase5Browser(h) {
           await player.page.getByRole('button', { name: 'Confirm keep', exact: true }).click(); await h.closeReward(player.page);
           keptFind = recovered;
         }
+        // The starting shaft ends at 6 m. Pay for the normal extension to
+        // reach the recurring coal layers instead of relying on starter rolls.
+        const before = await h.rpc(player.page, 'dc_get');
+        const price = before.buildings.find(building => building.key === 'mine_shaft').upgrade_cost;
+        await h.clearDialogs(player.page); await h.tab(player.page, 'Surface');
+        await player.page.getByRole('button', { name: 'Open camp buildings', exact: true }).click();
+        await player.page.getByRole('dialog', { name: 'Buildings', exact: true }).getByRole('button', { name: /Mine Shaft/ }).click();
+        await player.page.getByRole('button', { name: 'Confirm upgrade', exact: true }).click();
+        await h.closeReward(player.page);
+        const after = await h.rpc(player.page, 'dc_get');
+        checked(`social-paid-shaft-extension-${index}`, price > 0 && after.company.cash === before.company.cash - price
+          && after.world.max_depth > before.world.max_depth);
+        assert.deepEqual(after.resources, before.resources, 'Upgrading the shaft must not grant project stock');
+        if (index === 0) {
+          const plan = await h.operationPlan(player.page, 'Exploration', { review: false });
+          await plan.getByRole('searchbox', { name: 'Depth or material' }).fill('coal');
+          const prospect = plan.getByRole('button', { name: /^Possible coal, 8m deep/ }).first();
+          await prospect.click();
+          await expect(prospect).toHaveAttribute('aria-pressed', 'true');
+          await fit(player.page, 'social-coal-prospect'); await shot(player.page, 'social-coal-prospect');
+          await h.clearDialogs(player.page);
+        }
         await earnResource(player.page, 'stone', player.target.stone, index < 2 ? 2 : 1);
         if (index < 2) await earnResource(player.page, 'coal', player.target.coal, 1);
         const snapshot = await h.rpc(player.page, 'dc_get');

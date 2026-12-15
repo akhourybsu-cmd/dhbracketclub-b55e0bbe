@@ -19,6 +19,16 @@ function pickerData() {
 
 const shownSites = () => Array.from(screen.getByRole('group', { name: 'Expedition worksite' }).querySelectorAll('[data-dc-worksite]'), button => button.getAttribute('data-dc-worksite'));
 
+it('identifies likely shallow coal bands without revealing unverified material or amounts', () => {
+  const onSelect = vi.fn();
+  const ground = [6, 8, 9, 10, 28, 168].map(y => ({ x: 49, y }));
+  render(<DeepClaimWorksitePicker world={pickerData()} sites={ground} selected={null} mode="explore" disabled={false} onSelect={onSelect} />);
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'coal' } });
+  expect(shownSites()).toEqual(['49:8', '49:9', '49:28']);
+  fireEvent.click(screen.getByRole('button', { name: 'Possible coal, 8m deep, East 1m, Opens new ground' }));
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith({ x: 49, y: 8 });
+});
+
 it('finds disclosed depths without matching hidden shaft coordinates and retains explicit coordinate searches', () => {
   const onSelect = vi.fn();
   render(<DeepClaimWorksitePicker world={pickerData()} sites={sites} selected={null} mode="extract" disabled={false} onSelect={onSelect} />);

@@ -1,5 +1,5 @@
 import { claimIntroAvailable, claimTargets, siteCrew } from '@/components/deepClaim/display';
-import { worksiteBranch } from '@/components/deepClaim/worksiteLabels';
+import { coalLayer, worksiteBranch } from '@/components/deepClaim/worksiteLabels';
 import { BUILDING_INFO, RESOURCE_BY_ID } from './catalog';
 import { companyGoals, evaluateCompanyGoal, type CompanyGoal, type CompanyGoalRef } from './companyGoals';
 import {
@@ -137,6 +137,21 @@ export function goalSupplyRoutes(data: DeepClaimSnapshot, goal: CompanyGoal): Ma
         const neighbor = known.get(pointKey({ x: tile.x + dx, y: tile.y + dy }));
         return neighbor?.material === id && neighbor.remaining > 0 && !siteCrew(data, neighbor);
       })) return dispatch('extract', tile, 'Clear ' + RESOURCE_BY_ID[tile.material].name.toLowerCase() + ' · ' + depth(tile));
+    }
+    if (id === 'coal') {
+      frontier ??= claimTargets(data, 'explore');
+      const prospect = frontier.find(coalLayer);
+      if (prospect) return dispatch('explore', prospect, 'Look for coal · ' + depth(prospect));
+      // The original shaft stops at 6m. Offer the extension only when it
+      // is affordable and the company can still pay for another shift.
+      const shaft = data.buildings.find(item => item.key === 'mine_shaft');
+      const wage = Math.min(...data.workers.map(worker => worker.wage ?? Infinity));
+      if (shaft?.level === 1 && shaft.upgrade_cost != null && !hauls.length && !finished && !full &&
+          company.cash - shaft.upgrade_cost >= wage + 2 &&
+          !world.tiles.some(tile => tile.x === 48 && tile.y >= 8 && tile.remaining === 0)) {
+        const next = upgrade('mine_shaft');
+        if (next) return { ...next, label: 'Upgrade shaft · Look for coal at 8–9m' };
+      }
     }
     return explore(firstSeam[id]);
   }

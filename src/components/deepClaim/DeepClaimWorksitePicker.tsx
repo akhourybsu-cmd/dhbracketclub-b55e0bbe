@@ -5,7 +5,7 @@ import { operationAdvice } from '@/lib/deepClaim/operationAdvice';
 import { RESOURCE_ART, FRONTIER_PALETTE } from './renderer/artManifest';
 import { DeepClaimResourceIcon } from './renderer/DeepClaimIcons';
 import { ClaimButton } from './DeepClaimPrimitives';
-import { worksiteBranch, worksiteName } from './worksiteLabels';
+import { coalLayer, worksiteBranch, worksiteName } from './worksiteLabels';
 
 const PAGE_SIZE = 4;
 const NO_WORKERS: DeepClaimWorker[] = [];
@@ -38,6 +38,7 @@ export function DeepClaimWorksitePicker({ world, sites, selected, mode, disabled
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const tiles = useMemo(() => new Map(world?.tiles.map(tile => [keyOf(tile), tile]) ?? []), [world]);
+  const coalSearch = useMemo(() => mode === 'explore' && sites.some(coalLayer), [mode, sites]);
   const filtered = useMemo(() => {
     const words = search.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
     const depthOnly = words.length === 1 && /^\d+m?$/.test(words[0]);
@@ -73,10 +74,14 @@ export function DeepClaimWorksitePicker({ world, sites, selected, mode, disabled
   }
   return <section className="dcl-worksites" role="group" aria-label="Expedition worksite" data-dc-tutorial="dispatch-target">
     <header><h3>{mode === 'extract' ? 'Choose a deposit' : mode === 'explore' ? 'Choose a tunnel frontier' : mode === 'survey' ? 'Scout from' : 'Build at'}</h3><span>{sites.length} {sites.length === 1 ? 'site' : 'sites'}</span></header>
-    {(sites.length > PAGE_SIZE || search.length > 0) && <label className="dcl-site-search" htmlFor={id}><Search size={16} aria-hidden="true" /><span className="sr-only">Depth or material</span><input id={id} type="search" aria-label="Depth or material" placeholder="Material or depth" value={search} disabled={disabled} onChange={event => { setSearch(event.target.value); setPage(0); }} /></label>}
+    {(sites.length > PAGE_SIZE || search.length > 0) && <label className="dcl-site-search" htmlFor={id}><Search size={16} aria-hidden="true" /><span className="sr-only">Depth or material</span><input id={id} type="search" aria-label="Depth or material" placeholder={coalSearch ? 'Try coal or a depth' : 'Material or depth'} value={search} disabled={disabled} onChange={event => { setSearch(event.target.value); setPage(0); }} /></label>}
     {pinned && <div className="dcl-site-pinned"><span>Selected</span>{card(pinned)}</div>}
     <div className="dcl-worksite-grid">{visible.map(card)}</div>
-    {!sites.length ? <p className="dcl-note">{mode === 'extract' ? 'Expand tunnels to reach a deposit.' : 'No connected worksite.'}</p> : !filtered.length && <p className="dcl-note" role="status">No matching sites</p>}
+    {!sites.length ? <p className="dcl-note">{mode === 'extract' ? 'Expand tunnels to reach a deposit.' : 'No connected worksite.'}</p> : !filtered.length && <p className="dcl-note" role="status">
+      {(mode === 'extract' || mode === 'explore') && search.trim().toLowerCase() === 'coal'
+        ? 'No matching sites. Try Expand tunnels near 8–9m or 28–29m. Shaft Lv 2 opens both depths.'
+        : 'No matching sites'}
+    </p>}
     {sites.length > PAGE_SIZE && <div className="dcl-site-pagination" role="group" aria-label="Worksite pages">
       <ClaimButton className="is-small" aria-label="Previous worksite page" disabled={disabled || currentPage === 0} onClick={() => setPage(currentPage - 1)}><ArrowLeft size={16} aria-hidden="true" /></ClaimButton>
       <span aria-live="polite">{filtered.length ? `${currentPage * PAGE_SIZE + 1}–${Math.min(filtered.length, (currentPage + 1) * PAGE_SIZE)} / ${filtered.length}` : '0 sites'}</span>
