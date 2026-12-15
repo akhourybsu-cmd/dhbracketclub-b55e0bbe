@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, CheckCheck, Clock3, Coins, FileText, Flag, LockKeyhole, Pin } from 'lucide-react';
 import { companyGoals, evaluateCompanyGoal, goalRefId, type CompanyGoal, type CompanyGoalRef, type CompanyGoalRequirement } from '@/lib/deepClaim/companyGoals';
+import { goalSupplyRoutes, type SupplyAction, type SupplyStep } from '@/lib/deepClaim/supplyRoute';
 import type { DeepClaimSnapshot } from '@/lib/deepClaim/types';
 import { DeepClaimBuildingPortrait } from './renderer/DeepClaimBuildingPortrait';
 import { DeepClaimBusinessIcon, DeepClaimResourceIcon } from './renderer/DeepClaimIcons';
@@ -42,24 +43,38 @@ export function DeepClaimGoalDock({ goal, onOpen, onReview, onReport }: { goal: 
   </section>;
 }
 
-function GoalRequirement({ requirement }: { requirement: CompanyGoalRequirement }) {
+function GoalRequirement({ requirement, step, follow }: {
+  requirement: CompanyGoalRequirement; step?: SupplyStep; follow: (step: SupplyStep) => void;
+}) {
   const complete = requirement.current >= requirement.target;
-  return <li className="dcl-goal-requirement" data-complete={complete}>
+  const { current, target } = requirement;
+  const contents = <>
     <span className="dcl-goal-requirement-icon" aria-hidden="true">{requirement.resourceId ? <DeepClaimResourceIcon resourceId={requirement.resourceId} decorative /> : requirement.kind === 'cash' ? <Coins size={17} /> : complete ? <Check size={17} /> : <LockKeyhole size={15} />}</span>
-    <span><strong>{requirement.label}</strong><small>{Math.min(requirement.current, requirement.target).toLocaleString()} / {requirement.target.toLocaleString()}</small></span>
-    {complete && <Check size={15} aria-label="Ready" />}
+    <span className="dcl-goal-gap">
+      <span><strong>{requirement.label}</strong><small>{Math.min(current, target).toLocaleString()} / {target.toLocaleString()}</small></span>
+      {!complete && target > 1 && <span className="dcl-goal-fill" aria-hidden="true"><span style={{ width: Math.min(100, 100 * current / target) + '%' }} /></span>}
+      {step && <span className="dcl-goal-next">{step.label}</span>}
+    </span>
+    {complete ? <Check size={16} aria-label="Ready" /> : step && <ArrowRight size={16} aria-hidden="true" />}
+  </>;
+  return <li>{step
+    ? <button type="button" className="dcl-goal-requirement" onClick={() => follow(step)}>{contents}</button>
+    : <div className="dcl-goal-requirement" data-complete={complete}>{contents}</div>}
   </li>;
 }
 
-export function DeepClaimGoalPlanner({ snapshot, selected, onPin, onReview, onClose }: {
-  snapshot: DeepClaimSnapshot; selected: CompanyGoalRef | null; onPin: (goal: CompanyGoalRef) => void;
-  onReview: (goal: CompanyGoalRef) => void; onClose: () => void;
+export function DeepClaimGoalPlanner({ snapshot, selected, initialGoal = selected, onPin, onReview, onRoute, onClose }: {
+  snapshot: DeepClaimSnapshot; selected: CompanyGoalRef | null; initialGoal?: CompanyGoalRef; onPin: (goal: CompanyGoalRef) => void;
+  onReview: (goal: CompanyGoalRef) => void; onRoute?: (action: SupplyAction) => void; onClose: () => void;
 }) {
   const goals = useMemo(() => companyGoals(snapshot), [snapshot]);
-  const [category, setCategory] = useState<CompanyGoalRef['kind']>(selected?.kind ?? 'building');
+  const [category, setCategory] = useState<CompanyGoalRef['kind']>(initialGoal?.kind ?? 'building');
   const [page, setPage] = useState(0);
-  const [inspectedRef, setInspectedRef] = useState<CompanyGoalRef | null>(selected);
-  const inspected = inspectedRef ? evaluateCompanyGoal(snapshot, inspectedRef) : null;
+  const [inspectedRef, setInspectedRef] = useState<CompanyGoalRef | null>(initialGoal);
+  const [trail, setTrail] = useState<CompanyGoalRef[]>([]);
+  const inspected = useMemo(() => inspectedRef ? evaluateCompanyGoal(snapshot, inspectedRef) : null, [snapshot, inspectedRef]);
+  const canRoute = !!onRoute;
+  const steps = useMemo(() => inspected && canRoute ? goalSupplyRoutes(snapshot, inspected) : null, [snapshot, inspected, canRoute]);
   const selectedId = selected ? goalRefId(selected) : null;
   const [lastCard, setLastCard] = useState<string | null>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -77,20 +92,36 @@ export function DeepClaimGoalPlanner({ snapshot, selected, onPin, onReview, onCl
   const pages = Math.max(1, Math.ceil(filtered.length / 4));
   const currentPage = Math.min(page, pages - 1);
   const current = filtered.slice(currentPage * 4, currentPage * 4 + 4);
-  function back() { if (inspected) setInspectedRef(null); else onClose(); }
-  return <ClaimDialog open title="Company goals" onClose={onClose} className="dcl-goal-planner" footer={<div className="dcl-dialog-actions"><ClaimButton onClick={back}>{inspected ? 'Back to goals' : 'Back to camp'}</ClaimButton>{inspected && <ClaimButton primary disabled={selectedId === inspected.id || inspected.state === 'complete'} onClick={() => onPin(inspected.ref)}><Pin size={15} aria-hidden="true" />{selectedId === inspected.id ? 'Pinned' : 'Pin goal'}</ClaimButton>}</div>}>
+  function follow({ action }: SupplyStep) {
+    if (action.kind !== 'goal') { onRoute?.(action); return; }
+    if (!inspected || !evaluateCompanyGoal(snapshot, action.ref)) return;
+    setTrail([...trail, inspected.ref]);
+    setInspectedRef(action.ref);
+  }
+  function back() {
+    if (!inspected) { onClose(); return; }
+    setInspectedRef(trail[trail.length - 1] ?? null);
+    setTrail(trail.slice(0, -1));
+  }
+  return <ClaimDialog open title="Company goals" onClose={onClose} className="dcl-goal-planner" footer={<div className="dcl-dialog-actions"><ClaimButton onClick={back}>{!inspected ? 'Back to camp' : trail.length ? 'Previous goal' : 'Back to goals'}</ClaimButton>{inspected && <ClaimButton primary disabled={selectedId === inspected.id || inspected.state === 'complete'} onClick={() => onPin(inspected.ref)}><Pin size={15} aria-hidden="true" />{selectedId === inspected.id ? 'Pinned' : 'Pin goal'}</ClaimButton>}</div>}>
     <div ref={content} className="dcl-goal-planner-body">
-      <div className="dcl-goal-categories" role="group" aria-label="Goal categories">{CATEGORIES.map(item => <button type="button" key={item.kind} aria-label={item.label} aria-pressed={category === item.kind} onClick={() => { setCategory(item.kind); setPage(0); setInspectedRef(null); }}><span aria-hidden="true">{item.kind === 'building' ? <Flag size={18} /> : <DeepClaimBusinessIcon kind={item.kind} decorative />}</span><strong>{item.label}</strong><small>{goals.filter(goal => goal.ref.kind === item.kind).length}</small></button>)}</div>
+      <div className="dcl-goal-categories" role="group" aria-label="Goal categories">{CATEGORIES.map(item => <button type="button" key={item.kind} aria-label={item.label} aria-pressed={(inspected?.ref.kind ?? category) === item.kind} onClick={() => { setCategory(item.kind); setTrail([]); setPage(0); setInspectedRef(null); }}><span aria-hidden="true">{item.kind === 'building' ? <Flag size={18} /> : <DeepClaimBusinessIcon kind={item.kind} decorative />}</span><strong>{item.label}</strong><small>{goals.filter(goal => goal.ref.kind === item.kind).length}</small></button>)}</div>
       {inspected ? <section className={`dcl-goal-inspector is-${inspected.state}`} data-dc-goal-detail={inspected.id}>
         <div className="dcl-goal-hero"><GoalArt goal={inspected} /><div><ClaimBadge tone={inspected.state === 'complete' || inspected.state === 'ready' ? 'green' : inspected.state === 'working' ? 'blue' : 'brass'}>{STATE_LABELS[inspected.state]}</ClaimBadge><h3 ref={detailHeading} tabIndex={-1}>{inspected.name}</h3>{inspected.detail && <p>{inspected.detail}</p>}</div></div>
         <GoalProgress goal={inspected} />
-        <ul className="dcl-goal-requirements" aria-label="Goal requirements">{inspected.requirements.map(requirement => <GoalRequirement key={requirement.key} requirement={requirement} />)}</ul>
+        {!!steps?.size && <h4 className="dcl-goal-supply-heading"><Flag size={13} aria-hidden="true" />Next steps</h4>}
+        <ul className="dcl-goal-requirements" aria-label="Goal requirements">{inspected.requirements.map(requirement => <GoalRequirement key={requirement.key} requirement={requirement} step={steps?.get(requirement.key)} follow={follow} />)}</ul>
         {inspected.completesAt && inspected.state === 'working' && <p className="dcl-goal-clock"><Clock3 size={14} aria-hidden="true" />Completes {new Date(inspected.completesAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</p>}
         {inspected.state === 'locked' && !!inspected.blockers.length && <p className="dcl-goal-blockers">{inspected.blockers[0]}</p>}
-        {inspected.reward != null && <div className="dcl-goal-award"><Coins size={16} aria-hidden="true" /><strong>{inspected.reward.toLocaleString()} cr</strong><span>{inspected.ref.kind === 'contract' ? 'Delivery payout' : 'Milestone award'}</span></div>}
+        {inspected.reward != null && <div className="dcl-goal-award"><Coins size={16} aria-hidden="true" /><strong>{inspected.reward.toLocaleString()} cr</strong><span>{inspected.state === 'complete' ? 'Awarded' : inspected.ref.kind === 'contract' ? 'Delivery payout' : 'Milestone award'}</span></div>}
         <ClaimButton onClick={() => onReview(inspected.ref)}>Review goal<ArrowRight size={15} aria-hidden="true" /></ClaimButton>
       </section> : <>
-        <div className="dcl-goal-grid" aria-label={`${CATEGORIES.find(item => item.kind === category)?.label} goals`}>{current.map(goal => <button type="button" className={`dcl-goal-card is-${goal.state}`} data-dc-goal-id={goal.id} key={goal.id} aria-label={`Plan ${goal.name}`} aria-pressed={selectedId === goal.id} onClick={() => { setLastCard(goal.id); setInspectedRef(goal.ref); }}><GoalArt goal={goal} /><span><strong>{goal.name}</strong><small>{STATE_LABELS[goal.state]}</small><GoalProgress goal={goal} compact /></span>{selectedId === goal.id && <Pin className="dcl-goal-card-pin" size={13} aria-hidden="true" />}</button>)}</div>
+        <div className="dcl-goal-grid" aria-label={`${CATEGORIES.find(item => item.kind === category)?.label} goals`}>{current.map(goal => <button type="button" className={`dcl-goal-card is-${goal.state}`} data-dc-goal-id={goal.id} key={goal.id} aria-label={`Plan ${goal.name}`} aria-pressed={selectedId === goal.id} onClick={() => { setLastCard(goal.id); setTrail([]); setInspectedRef(goal.ref); }}><GoalArt goal={goal} /><span>
+          <strong>{goal.name}</strong>
+          <small className="dcl-goal-label">{goal.state === 'complete' && <CheckCheck size={14} aria-hidden="true" />}{STATE_LABELS[goal.state]}</small>
+          {goal.reward != null && goal.state !== 'complete' && <span className="dcl-goal-credit"><Coins size={13} aria-hidden="true" />{goal.reward.toLocaleString()} cr</span>}
+          <GoalProgress goal={goal} compact />
+        </span>{selectedId === goal.id && <Pin className="dcl-goal-card-pin" size={13} aria-hidden="true" />}</button>)}</div>
         {!filtered.length && <p className="dcl-note">{category === 'building' ? 'All buildings are maxed.' : 'No goals available.'}</p>}
         {pages > 1 && <div className="dcl-goal-pages" role="group" aria-label="Goal pages"><ClaimButton className="is-small" aria-label="Previous goal page" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}><ArrowLeft size={16} aria-hidden="true" /></ClaimButton><span aria-live="polite">{currentPage + 1} / {pages}</span><ClaimButton className="is-small" aria-label="Next goal page" disabled={currentPage === pages - 1} onClick={() => setPage(currentPage + 1)}><ArrowRight size={16} aria-hidden="true" /></ClaimButton></div>}
       </>}

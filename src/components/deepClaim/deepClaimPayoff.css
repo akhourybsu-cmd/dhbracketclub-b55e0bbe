@@ -1,0 +1,148 @@
+/* A short rail arrival, then a stationary, readable transfer or staging summary. */
+.dcl-payoff {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 2vw, 16px);
+  min-width: 0;
+  border: 1px solid var(--dcl-line);
+  border-radius: 6px;
+  background: var(--dcl-panel-2);
+  box-shadow: inset 0 1px var(--dcl-edge-light);
+  overflow: hidden;
+}
+.dcl-payoff-tunnel {
+  position: relative;
+  flex: 0 0 min(46%, 160px);
+  aspect-ratio: 4/3;
+  background: #1b2423;
+  overflow: hidden;
+}
+.dcl-payoff-tunnel svg,
+.dcl-payoff-cart {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.dcl-payoff-cart { animation: dcl-payoff-rail .46s cubic-bezier(.16,.88,.4,1.1) both }
+.dcl-payoff-cart .dcl-receipt-featured-ore {
+  left: 30%;
+  top: 13.33%;
+  width: 40%;
+  height: 53.33%;
+  filter: drop-shadow(0 3px 0 #111b1b);
+  animation: dcl-payoff-lift .44s ease-out .22s both;
+}
+.dcl-payoff-glint {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dcl-payoff-sparks .48s steps(6) .35s both;
+}
+.dcl-payoff-tally {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  color: var(--dcl-text);
+  padding: 8px 7px 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+.dcl-payoff-tally > small {
+  font: 800 10px/1.1 'DM Sans', sans-serif;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--dcl-green);
+}
+.dcl-payoff-tally .dcl-return-quantity {
+  display: flex;
+  align-items: baseline;
+  gap: 1px 7px;
+  flex-wrap: wrap;
+  font: 800 clamp(22px, 7vw, 32px)/1.12 'Space Grotesk', sans-serif;
+}
+.dcl-payoff-tally .dcl-return-quantity small { font: 600 12px/1.25 'DM Sans', sans-serif }
+.dcl-payoff-tally > span { font-size: 11px; line-height: 1.4; color: var(--dcl-muted) }
+.dcl-payoff-tally b { display: inline-block; color: var(--dcl-brass) }
+@keyframes dcl-payoff-rail {
+  0% { transform: translateX(-80%) }
+  72% { transform: translateX(2%) }
+  100% { transform: translateX(0) }
+}
+@keyframes dcl-payoff-lift {
+  0% { transform: translateY(10%) }
+  45% { transform: translateY(-12%) }
+  100% { transform: translateY(0) }
+}
+@keyframes dcl-payoff-sparks {
+  0% { transform: scale(.74); opacity: 0 }
+  65% { transform: scale(1.1); opacity: 1 }
+  100% { transform: scale(1); opacity: .8 }
+}
+@media (max-height: 500px) { .dcl-payoff-tunnel { flex-basis: min(42%, 100px) } }
+@media (forced-colors: active) { .dcl-payoff { border-color: CanvasText } }
+
+.dcl-payoff-crew {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  grid-column: 1/-1;
+}
+.dcl-payoff-crew > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+.dcl-payoff-crew > header span { font-weight: 800; color: var(--dcl-green) }
+.dcl-payoff-worker {
+  display: grid;
+  grid-template-columns: 40px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 5px 8px 5px 5px;
+  background: var(--dcl-panel-2);
+  border: 1px solid var(--dcl-line);
+  border-radius: 5px;
+}
+.dcl-payoff-worker > svg {
+  grid-row: 1/3;
+  width: 40px;
+  height: 40px;
+  image-rendering: pixelated;
+}
+.dcl-payoff-worker strong { font-size: 12px; line-height: 1.2 }
+.dcl-payoff-worker > b {
+  display: inline-flex;
+  align-items: center;
+  justify-self: end;
+  font-size: 11px;
+  color: var(--dcl-green);
+}
+.dcl-payoff-worker .dcl-meter { height: 9px; width: 100% }
+.dcl-payoff-worker .dcl-meter > span { transform-origin: left; animation: dcl-payoff-xp .45s steps(10) .12s both }
+.dcl-payoff-worker small,
+.dcl-payoff-crew > p { font-size: 11px; color: var(--dcl-muted); line-height: 1.3 }
+.dcl-payoff-worker > small { text-align: end }
+.dcl-payoff-worker[data-dc-crew-promotion] {
+  border-color: var(--dcl-brass);
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--dcl-brass) 11%, transparent);
+}
+.dcl-payoff-worker[data-dc-crew-promotion] b {
+  color: var(--dcl-brass);
+  animation: dcl-payoff-rank .32s ease-out .18s both;
+}
+@keyframes dcl-payoff-xp { from { transform: scaleX(0) } }
+@keyframes dcl-payoff-rank {
+  0% { transform: translateY(5px); opacity: 0 }
+  68% { transform: translateY(-2px); opacity: 1 }
+  100% { transform: translateY(0) }
+}
+@media (max-width: 380px) {
+  .dcl-payoff-worker { grid-template-columns: 32px minmax(0,1fr) auto; column-gap: 5px }
+  .dcl-payoff-worker > svg { width: 32px; height: 32px }
+  .dcl-payoff-worker small, .dcl-payoff-worker b { font-size: 10px }
+}
+@media (forced-colors: active) {
+  .dcl-payoff-worker[data-dc-crew-promotion] { border-color: Highlight; box-shadow: none }
+}

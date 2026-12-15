@@ -12,7 +12,8 @@ import { poweredLiftEdges } from '@/lib/deepClaim/deepOperations';
 import type { DeepClaimAudio } from '@/lib/deepClaim/audio';
 import { BUILDING_ART, workerAppearanceVariant } from './artManifest';
 import { constrainCamera, fitSurfaceCamera, initialMineCamera, mineToScreen, panMine, pinchMine, screenToMine, visibleMineCells, zoomMineAt, type DeepClaimCamera, type MineBounds, type ViewportSize } from './camera';
-import { paintBuilding, paintFog, paintRail, paintSky, paintSurface, paintTerrain } from './pixelArt';
+import { paintBuilding, paintRail, paintSky, paintSurface, paintTerrain } from './pixelArt';
+import { paintCampDetails, paintEntrance, paintKnownDetails, paintTrolley, RockCurtain } from './frontierScene';
 import { buildingActivity, workerEquipmentPaint } from './productionVisuals';
 import { fieldMarkerAt, indexPublicField, infrastructureInstalled, visibleFieldEntries } from './fieldVisuals';
 import { FieldAtlas, paintInfrastructureCoverage } from './fieldAtlas';
@@ -56,6 +57,7 @@ export interface DeepClaimCanvasProps {
   active?: boolean;
   reducedMotion?: boolean;
   reducedGraphics?: boolean;
+  lampColor?: string;
   audio?: DeepClaimAudio;
   focusRequest?: { id: string; point: DeepClaimPoint; scale?: number; jobId?: string } | null;
   onCrewFocus?: (jobId: string) => void;
@@ -71,6 +73,7 @@ interface Texture { canvas: HTMLCanvasElement; key: string }
 /** Cosmetic tile texture cache. It never determines the contents of a world cell. */
 class TerrainTextures {
   private cache = new Map<string, Texture>();
+  readonly fog = new RockCurtain();
   draw(c: CanvasRenderingContext2D, tile: DeepClaimTile, detailed: boolean, neighbors = 0) {
     const resource = tile.remaining > 0 ? tile.material : null;
     const variant = (tile.x + tile.y) % 4, dug = tile.terrain === 'excavated';
@@ -89,11 +92,12 @@ class TerrainTextures {
     else paintTerrain(c, tile.x * 16, tile.y * 16, resource, dug, variant, detailed, tile.terrain === 'soil', tile.formation ?? null, neighbors, region);
   }
   get size() { return this.cache.size; }
-  clear() { this.cache.clear(); }
+  clear() { this.cache.clear(); this.fog.clear(); }
 }
 
 export function DeepClaimCanvas(props: DeepClaimCanvasProps) {
   const { controlsTarget, trackingTarget, snapshot, view, selectedTile, onSelectTile, onSelectBuilding, active = true, reducedMotion = false, reducedGraphics = false, audio, focusRequest, selectedInfrastructureId, onDiagnostics, onInteraction, onCrewFocus, onCrewFollowChange, onWorkerFrame } = props;
+  const lampColor = props.lampColor && /^#[0-9a-f]{6}$/i.test(props.lampColor) ? props.lampColor : '#ffca68';
   const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
   const context = useRef<CanvasRenderingContext2D | null>(null);
   const size = useRef<ViewportSize>({ width: 1, height: 1 });
@@ -130,8 +134,8 @@ export function DeepClaimCanvas(props: DeepClaimCanvasProps) {
   const overlays = useRef<{ source: typeof fieldIndex; key: string; infrastructure: DeepClaimInfrastructure[]; discoveries: DeepClaimDiscovery[] } | null>(null);
   const ownedBuildings = snapshot.buildings.filter(building => building.level > 0).map(building => building.key).sort().join(':');
   const lastOwnedBuildings = useRef(ownedBuildings);
-  const latest = useRef({ snapshot, view, selectedTile, active, reducedMotion, reducedGraphics, audio, chunks, worldIndex, workersById, jobsById, equipmentByWorker, fieldIndex, liftEdges, onSelectTile, onSelectBuilding, selectedInfrastructureId, onDiagnostics, onInteraction, onCrewFocus, onWorkerFrame, trackingTarget });
-  latest.current = { snapshot, view, selectedTile, active, reducedMotion, reducedGraphics, audio, chunks, worldIndex, workersById, jobsById, equipmentByWorker, fieldIndex, liftEdges, onSelectTile, onSelectBuilding, selectedInfrastructureId, onDiagnostics, onInteraction, onCrewFocus, onWorkerFrame, trackingTarget };
+  const latest = useRef({ snapshot, view, selectedTile, active, reducedMotion, reducedGraphics, lampColor, audio, chunks, worldIndex, workersById, jobsById, equipmentByWorker, fieldIndex, liftEdges, onSelectTile, onSelectBuilding, selectedInfrastructureId, onDiagnostics, onInteraction, onCrewFocus, onWorkerFrame, trackingTarget });
+  latest.current = { snapshot, view, selectedTile, active, reducedMotion, reducedGraphics, lampColor, audio, chunks, worldIndex, workersById, jobsById, equipmentByWorker, fieldIndex, liftEdges, onSelectTile, onSelectBuilding, selectedInfrastructureId, onDiagnostics, onInteraction, onCrewFocus, onWorkerFrame, trackingTarget };
   if (observation.current.time !== snapshot.server_now) {
     const now = performance.now(), previousEstimate = observation.current.server + Math.max(0, now - observation.current.at);
     observation.current = { time: snapshot.server_now, server: Math.max(Date.parse(snapshot.server_now), previousEstimate), at: now };
@@ -156,8 +160,9 @@ export function DeepClaimCanvas(props: DeepClaimCanvasProps) {
     const viewport = size.current, cam = camera.current, dpr = element.width / Math.max(1, viewport.width);
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.imageSmoothingEnabled = false;
     c.fillStyle = '#17191b'; c.fillRect(0, 0, viewport.width, viewport.height);
+    const motion = !data.reducedMotion && !data.reducedGraphics;
     const horizon = mineToScreen({ x: 0, y: 0 }, cam, viewport).y;
-    if (horizon > 0) paintSky(c, viewport.width, viewport.height, Math.min(viewport.height, horizon), cam.x * 16, timestamp, !data.reducedMotion && !data.reducedGraphics);
+    if (horizon > 0) paintSky(c, viewport.width, viewport.height, Math.min(viewport.height, horizon), cam.x * 16, timestamp, motion);
     c.save(); c.translate(viewport.width / 2, viewport.height / 2); c.scale(cam.scale / 16, cam.scale / 16); c.translate(-cam.x * 16, -cam.y * 16);
     const visible = visibleMineCells(cam, viewport, bounds.current), visibleKey = `${visible.minX}:${visible.maxX}:${visible.minY}:${visible.maxY}`;
     let visibleTiles = visibleCache.current?.source === data.chunks && visibleCache.current.key === visibleKey ? visibleCache.current.tiles : null;
@@ -171,10 +176,10 @@ export function DeepClaimCanvas(props: DeepClaimCanvasProps) {
       }
       visibleCache.current = { source: data.chunks, key: visibleKey, tiles: visibleTiles, chunkCount: visibleChunkCount };
     }
-    for (let y = visible.minY; y <= visible.maxY; y++) for (let x = visible.minX; x <= visible.maxX; x++) {
-      const tile = visibleTiles.get(y * 96 + x);
-      if (tile) texture.current.draw(c, tile, !data.reducedGraphics && cam.scale >= 8, data.worldIndex.roomNeighbors.get(tile) ?? 0);
-      else if (cam.scale >= 8 && !data.reducedGraphics) paintFog(c, x * 16, y * 16);
+    if (!data.reducedGraphics) texture.current.fog.draw(c, visible);
+    for (const tile of visibleTiles.values()) {
+      texture.current.draw(c, tile, !data.reducedGraphics && cam.scale >= 8, data.worldIndex.roomNeighbors.get(tile) ?? 0);
+      if (cam.scale >= 8) paintKnownDetails(c, tile, data.lampColor, timestamp, motion);
     }
     if (visible.minX <= 48 && visible.maxX >= 48) { c.save(); c.translate(8, 0); for (let y = Math.max(0, visible.minY - 1); y <= visible.maxY; y++) if (data.liftEdges.has(y)) paintKnownLiftEdge(c, y); c.restore(); }
     const overlayPadding = Math.ceil(22 / cam.scale) + 1;
@@ -190,14 +195,20 @@ export function DeepClaimCanvas(props: DeepClaimCanvasProps) {
       fieldAtlas.current.infrastructure(c, entry, installed, frame);
     }
     // Surface scenery and the rail are infrastructure art, never generated ore.
-    if (horizon >= -180 && horizon <= viewport.height + 190) {
+    if (horizon >= -cam.scale && horizon <= viewport.height + 11 * cam.scale) {
       paintSurface(c, visible.minX, visible.maxX);
+      const onDuty = presentation.crews.some(crew => !crew.awaiting_sync);
+      if (visible.minX <= 48 && visible.maxX >= 48 && data.worldIndex.known.get('48:1')?.terrain === 'excavated') paintEntrance(c, data.lampColor);
       paintRail(c, 20, -1, 67);
       for (const building of data.snapshot.buildings) {
         const a = BUILDING_ART[building.key];
         if (a.x + a.width < visible.minX - 2 || a.x > visible.maxX + 2) continue;
-        paintBuilding(c, building.key, building.level, timestamp, !data.reducedMotion && !data.reducedGraphics, false, buildingActivity(data.snapshot, building.key, estimatedAt));
+        const activity = building.key === 'mine_shaft' ? { working: onDuty, ready: data.snapshot.expeditions.some(job => job.status === 'ready') }
+          : buildingActivity(data.snapshot, building.key, estimatedAt);
+        paintBuilding(c, building.key, building.level, timestamp, motion, false, activity);
+        paintCampDetails(c, building.key, building.level, data.lampColor, activity, timestamp, motion);
       }
+      if (visible.minX <= 61 && visible.maxX >= 51) paintTrolley(c, data.lampColor, timestamp, motion && onDuty);
     }
     const projected = presentation.workers;
     const painted = data.onWorkerFrame ? new Set<string>() : null;
@@ -211,7 +222,7 @@ export function DeepClaimCanvas(props: DeepClaimCanvasProps) {
       bodies.push({ worker_id: point.worker_id, left: screen.x - .75 * bodyScale * cam.scale, right: screen.x + bodyScale * cam.scale, top: screen.y - 1.4 * bodyScale * cam.scale, bottom: screen.y + .12 * cam.scale });
       const job = point.job_id ? data.jobsById.get(point.job_id) : null;
       if (point.job_id && job?.config_version === 7 && (job.deep_modifiers?.lift_discount_percent ?? 0) > 0 && !paintedCabs.has(point.job_id) && Math.abs(point.x - 48) < .01 && data.liftEdges.has(Math.floor(point.y)) && (point.stage === 'travel' || point.stage === 'return')) { paintKnownLiftCab(c, crewFootPoint(point).x, crewFootPoint(point).y); paintedCabs.add(point.job_id); }
-      paintCrewWorker(c, point, workerAppearanceVariant(point.worker_id), data.equipmentByWorker.get(point.worker_id) ?? {}, { underground: point.y > 0, animate: !data.reducedMotion && point.progress < 1, focused: point.job_id !== null && point.job_id === followedCrew.current });
+      paintCrewWorker(c, point, workerAppearanceVariant(point.worker_id), data.equipmentByWorker.get(point.worker_id) ?? {}, { lampColor: data.lampColor, underground: point.y > 0, animate: !data.reducedMotion && point.progress < 1, focused: point.job_id !== null && point.job_id === followedCrew.current });
       painted?.add(point.worker_id);
     }
     if (data.selectedTile) {
@@ -223,9 +234,14 @@ export function DeepClaimCanvas(props: DeepClaimCanvasProps) {
     markerHits.current = [];
     for (const { crew, center } of layoutCrewMarkers(presentation.crews, cam, viewport, { topInset: tracking && !data.trackingTarget ? 58 : 0, reservedRects: [...controlRects.current, ...bodies] })) {
       const source = mineToScreen(crewFootPoint(crew), cam, viewport);
+      const anchorY = cam.scale >= CREW_DETAIL_MIN_SCALE && center.y < source.y
+        ? source.y - cam.scale * (crew.y > 0 ? 1 : 1.4) : source.y;
       c.strokeStyle = crew.job_id === followedCrew.current ? '#e6bd74' : '#a7b798'; c.lineWidth = 1;
-      c.beginPath(); c.moveTo(source.x, source.y - 3); c.lineTo(center.x, center.y + 11); c.stroke();
-      markerHits.current.push(paintCrewMarker(c, crew, center, cam.scale, crew.job_id === followedCrew.current));
+      c.beginPath(); c.moveTo(source.x, anchorY); c.lineTo(center.x, center.y); c.stroke();
+      const expedition = data.jobsById.get(crew.job_id);
+      const start = expedition ? Date.parse(expedition.started_at) : 0;
+      const elapsedFraction = expedition ? (estimatedAt - start) / (Date.parse(expedition.completes_at) - start) : undefined;
+      markerHits.current.push(paintCrewMarker(c, crew, center, cam.scale, crew.job_id === followedCrew.current, 'dark', elapsedFraction));
     }
     if (data.onWorkerFrame) {
       try { data.onWorkerFrame({ workers: projected.map(point => ({ ...point, painted: painted!.has(point.worker_id) })), crews: presentation.crews, markers: markerHits.current, bodies, followed_job_id: followedCrew.current, camera: { ...cam } }); } catch { /* Optional local observation cannot interrupt the game. */ }
@@ -353,7 +369,7 @@ export function DeepClaimCanvas(props: DeepClaimCanvasProps) {
     }
     if (!active) cancelPointers();
     invalidate();
-  }, [snapshot, view, selectedTile, selectedInfrastructureId, active, reducedMotion, reducedGraphics, ownedBuildings, focusMine, focusSurface, invalidate, cancelPointers, stopFollowing]);
+  }, [snapshot, view, selectedTile, selectedInfrastructureId, active, reducedMotion, reducedGraphics, lampColor, ownedBuildings, focusMine, focusSurface, invalidate, cancelPointers, stopFollowing]);
   useEffect(() => {
     const visibility = () => { if (document.visibilityState === 'hidden') cancelPointers(); invalidate(); };
     document.addEventListener('visibilitychange', visibility);

@@ -1,0 +1,174 @@
+/* Compact controls inside the planner. The mine's contextual picker keeps its larger cards. */
+/* Let the body scroll rather than collapsing the crew row when the picker fills the viewport. */
+/* Only the plan body scrolls. Focus must never pan the outer frame past its footer. */
+.dcl-dialog.dcl-dispatch-dialog.is-field-operation { overflow: clip; }
+.dcl-dispatch-dialog .dcl-dispatch-body { position: relative; gap: 10px; grid-auto-rows: max-content; align-content: start; }
+.dcl-dispatch-dialog .dcl-intent-picker { gap: 7px; }
+.dcl-dispatch-dialog .dcl-intent-group { gap: 4px; }
+.dcl-dispatch-dialog .dcl-intent-options { gap: 6px; }
+.dcl-dispatch-dialog .dcl-intent-picker .dcl-intent-choice {
+  min-height: 66px;
+  padding: 6px 7px 7px;
+  gap: 4px;
+}
+.dcl-dispatch-dialog .dcl-intent-outcome { padding-top: 4px; }
+.dcl-dispatch-dialog .dcl-intent-art { width: 37px; height: 25px; }
+.dcl-dispatch-dialog .dcl-intent-title-row { gap: 5px; }
+.dcl-dispatch-dialog .dcl-intent-title-row strong { font-size: 12px; }
+.dcl-dispatch-dialog .dcl-duration-picker { gap: 6px; grid-column: 1 / -1; }
+.dcl-dispatch-dialog .dcl-duration-picker button {
+  position: relative;
+  min-height: 62px;
+  padding: 6px 3px;
+  border-radius: 6px;
+  gap: 2px;
+  line-height: 1.3;
+  box-shadow: 0 2px var(--dcl-shadow);
+}
+.dcl-dispatch-dialog .dcl-duration-picker button[aria-pressed=true] {
+  color: var(--dcl-brass);
+  box-shadow: inset 0 -3px var(--dcl-brass), 0 2px var(--dcl-shadow);
+}
+.dcl-dispatch-dialog .dcl-duration-picker small { font-size: 10px; }
+.dcl-dispatch-dialog .dcl-intro-shift { grid-column: 1 / -1; }
+.dcl-dispatch-dialog .dcl-loadout {
+  grid-column: 1 / -1;
+  min-width: 0;
+  color: var(--dcl-text);
+  font-size: 11px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--dcl-line);
+  border-radius: 7px;
+  min-height: max-content;
+  background: var(--dcl-bg);
+}
+.dcl-loadout .dcl-selected-crew { border: 0; border-radius: 0; }
+.dcl-loadout .dcl-selected-crew b { font-size: 10px; }
+.dcl-loadout .dcl-selected-crew small { display: flex; align-items: center; gap: 2px; font-size: 10px; color: var(--dcl-green); }
+.dcl-loadout .dcl-selected-crew [data-tired=true] small { color: var(--dcl-brass); }
+.dcl-loadout .dcl-selected-crew > div > span { gap: 1px; }
+.dcl-loadout .dcl-button.is-small { min-height: 44px; padding: 6px 9px; }
+.dcl-loadout-current,
+.dcl-loadout-suggestion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 7px;
+  border-top: 1px solid var(--dcl-line);
+  padding: 7px 9px;
+}
+.dcl-loadout-current { flex-wrap: wrap; }
+.dcl-loadout-current > span,
+.dcl-loadout-suggestion strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.dcl-loadout-current > span { color: var(--dcl-muted); }
+.dcl-loadout-current svg,
+.dcl-loadout-suggestion strong,
+.dcl-shift-clock time { color: var(--dcl-brass); }
+.dcl-loadout-suggestion {
+  background: var(--dcl-card);
+  box-shadow: inset 3px 0 var(--dcl-brass);
+  padding-left: 11px;
+}
+.dcl-loadout-suggestion > div { display: grid; min-width: 0; gap: 2px; overflow-wrap: anywhere; }
+.dcl-loadout-suggestion > button { flex-shrink: 0; }
+.dcl-loadout-suggestion small { font-size: 10px; color: var(--dcl-muted); }
+.dcl-crew-tactics p { padding: 0 9px 9px; color: var(--dcl-brass); }
+.dcl-dispatch-dialog .dcl-worker-picker { grid-column: 1 / -1; }
+.dcl-dispatch-dialog .dcl-worker-picker.is-paged .dcl-worker-choice {
+  display: grid !important;
+  grid-template-columns: 18px 32px minmax(0,1fr);
+  border-radius: 6px;
+  gap: 6px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.dcl-dispatch-dialog .dcl-worker-picker .dcl-worker-choice strong { font-size: 11px; }
+.dcl-dispatch-dialog .dcl-worker-picker .dcl-worker-choice small { font-size: 10px; }
+.dcl-worker-picker .dcl-worker-choice .dcl-loadout-stats { color: var(--dcl-brass); }
+.dcl-worker-picker .dcl-worker-choice[data-unavailable=true] small:last-of-type { color: var(--dcl-brass); font-weight: 800; }
+.dcl-worker-picker .dcl-worker-choice:focus-within { outline: 2px solid var(--dcl-brass); outline-offset: 1px; }
+.dcl-shift-clock {
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--dcl-text);
+  font-variant-numeric: tabular-nums;
+}
+.dcl-shift-clock > div { display: flex; justify-content: space-between; gap: 2px; flex-wrap: wrap; }
+.dcl-shift-clock .dcl-shift-track {
+  flex-wrap: nowrap;
+  margin: 5px 0 3px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 2px;
+}
+.dcl-shift-track i { min-width: 3px; background: var(--dcl-muted); }
+.dcl-shift-track [data-stage=setup], .dcl-shift-track [data-stage=haul] { background: var(--dcl-brass); }
+.dcl-shift-track [data-stage=work] { background: var(--dcl-green); }
+.dcl-shift-clock ol { padding: 0; margin: 0; list-style: none; display: flex; justify-content: space-between; gap: 4px; flex-wrap: wrap; }
+.dcl-shift-clock li { display: grid; gap: 2px; font-size: 10px; text-align: center; }
+.dcl-shift-clock li span { color: var(--dcl-muted); }
+.dcl-shift-clock li[data-stage=work] b { color: var(--dcl-green); }
+@media (max-width: 499px) {
+  .dcl-dispatch-dialog .dcl-worker-picker.is-paged { grid-template-columns: minmax(0,1fr); }
+  .dcl-dispatch-dialog .dcl-worker-picker.is-paged .dcl-worker-choice > span {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    column-gap: 4px;
+  }
+  .dcl-dispatch-dialog .dcl-worker-picker.is-paged .dcl-worker-choice > span > :is(.dcl-loadout-stats,.dcl-meter) { grid-column: 1 / -1; }
+  .dcl-dispatch-dialog .dcl-worker-picker.is-paged .dcl-worker-choice small:last-of-type { grid-row: 2; grid-column: 2; }
+  .dcl-dispatch-dialog .dcl-worker-picker.is-paged .dcl-worker-choice small:first-of-type { grid-row: 2; grid-column: 1; }
+  .dcl-dispatch-dialog .dcl-worker-picker.is-paged .dcl-worker-choice strong { grid-column: 1 / -1; }
+}
+@media (max-width: 350px) {
+  .dcl-dispatch-dialog .dcl-intent-title-row { gap: 3px; padding-right: 12px; }
+  .dcl-dispatch-dialog .dcl-intent-art { width: 26px; height: 20px; }
+  .dcl-dispatch-dialog .dcl-intent-title-row strong { font-size: 11px; }
+  .dcl-loadout .dcl-button.is-small { font-size: 10px; padding-inline: 7px; }
+  .dcl-loadout .dcl-selected-crew > div { gap: 3px; }
+}
+@media (min-width: 600px) {
+  .dcl-dispatch-dialog .dcl-intent-picker { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .dcl-dispatch-dialog .dcl-intent-group:only-child { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dcl-dispatch-dialog:not([data-reduced-motion=true]) .dcl-selected-crew .dc-worker-portrait,
+  .dcl-dispatch-dialog:not([data-reduced-motion=true]) .dcl-intent-choice[aria-pressed=true] .dcl-intent-art {
+    animation: dcl-crew-join .2s ease-out;
+  }
+  .dcl-dispatch-dialog:not([data-reduced-motion=true]) .dcl-shift-track { animation: dcl-shift-unroll .35s ease-out; transform-origin: left; }
+}
+@keyframes dcl-crew-join { from { transform: translateY(4px) scale(.84); opacity: .4; } }
+@keyframes dcl-shift-unroll { from { transform: scaleX(0); } }
+
+/* Keep the total visible even when the route and conditions need to scroll. */
+.dcl-dialog.is-field-operation>.dcl-dispatch-footer {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 6px;
+  padding-top: 7px;
+}
+.dcl-dialog.is-field-operation>.dcl-dispatch-footer:has(.dcl-crew-jump) {
+  grid-template-columns: minmax(48px,.75fr) minmax(70px,1fr) minmax(92px,1.5fr);
+}
+.is-field-operation>.dcl-dispatch-footer>.dcl-button { padding: 6px 3px; gap: 4px; }
+.dcl-commit-cost {
+  display: flex;
+  grid-column: 1/-1;
+  justify-content: space-evenly;
+  align-items: center;
+  gap: 3px 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  line-height: 1.2;
+  font-weight: 800;
+  color: var(--dcl-brass);
+}
+.dcl-commit-cost span { display: inline-flex; align-items: center; gap: 4px; }
+.dcl-loadout:focus-visible { outline: 2px solid var(--dcl-brass); outline-offset: -2px; }

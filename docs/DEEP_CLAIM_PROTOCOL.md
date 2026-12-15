@@ -2,6 +2,12 @@
 
 Phase 0 architecture through Phase 7 deep operations and the cinematic menu/Training Journal protocol. The implementation ledger records actual verification and deployment; this protocol describes contracts rather than asserting that a migration is already live. The journal release retains snapshot schema five, field configuration seven, world generation four and production configuration four.
 
+## Rank, planning and assay persistence
+
+`companyRank` derives XP from authorized lifetime business stats. The rank book links to the same revision-checked milestone review as the Office. The first observed rank establishes a quiet baseline. A device receipt tracks subsequent announcements. Crew comparisons use public route, worker, infrastructure and material data. Quotes and dispatch stay server controlled. Active target reservations include both induction cells until settlement.
+
+`assayPuzzle.ts` generates deterministic connected trees from a board index. The validator checks each tile against its legal rotations. A clear requires every track to connect and every tile to receive light. The versioned device record stores solved count, selected lamp, in-progress masks and turns per member, club and company. The undo stack lasts for the current board view. Storage events update other tabs. A failed write keeps session play available. Assay data never enters an economic request. Older return receipts can omit the field event list. Survey and construction events must be applied before they appear in a report.
+
 ## Ownership and authority
 
 Game-moment presentation is a pure consumer of confirmed state. Departure resolves a new active expedition ID from the returned snapshot, matching the requested mode, target, duration, tutorial flag and assigned crew under the same company identity and a newer revision. It is transient and not replayed from stored history. A building comparison similarly requires an actual increase between owned before/after levels. Generic saved-action recovery stays generic when those facts are unavailable.

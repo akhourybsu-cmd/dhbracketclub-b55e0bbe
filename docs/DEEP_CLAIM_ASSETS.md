@@ -2,6 +2,10 @@
 
 Deep Claim uses an original industrial-frontier identity: a working company and an inhabited mine, with restrained pixel geometry, warm metal, worn earth and readable equipment. The game should feel physical and useful, with ore and the active crew carrying the brightest accents.
 
+## Prospector equipment and surface scenery
+
+`DeepClaimProspecting.tsx` paints a 32 × 36 pixel lantern and 64 × 64 track segments. The source has a lightning bolt, locked corners carry four rivets and hints have dashed outlines. The lamp palette in `prospecting.ts` drives the selected lens, energized tracks and the canvas lights. `renderer/frontierScene.ts` draws the shaft opening, building details, trolley and known underground features in the existing 16-pixel grid. `pixelArt.ts` layers the distant ridges and sky. `DeepClaimPayoff.tsx` loads the cart with the most valuable transferred material. The presentation uses existing audio settings and respects reduced motion.
+
 This is the art direction and Phase 1–7 asset contract, extended by the cinematic title and Training Journal. Phase 6 introduces **Frontier Pixel Pack v1**, compiled from original source-authored pixel primitives and detail definitions, plus five composed Web Audio miniatures. Phase 7 adds a separate Ancient Deep atlas and one regional miniature while preserving v1 bytes, its compiler inputs and the five earlier compositions. The title and narrative portraits reuse this identity without rebaking either atlas. The implementation ledger records actual verification and release status. These are original project assets, not commissioned commercial painting or recorded orchestration. Existing local painters remain a functional fallback when atlas loading or decoding fails.
 
 ## Palette and geometry

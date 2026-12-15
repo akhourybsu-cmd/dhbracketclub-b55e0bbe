@@ -9,9 +9,19 @@ export function claimIntroAvailable(snapshot: DeepClaimSnapshot): boolean {
     && !snapshot.expeditions.some(job => job.status === 'active' && job.target.y === 1 && [47, 49].includes(job.target.x));
 }
 
-export function claimTargets(snapshot: Pick<DeepClaimSnapshot, 'world' | 'infrastructure'>, mode: DeepClaimMode): DeepClaimPoint[] {
+// Only primary work sites are public. Other planned cells remain private until
+// excavated. The induction run always reserves both starting seams.
+export function siteCrew(snapshot: Pick<DeepClaimSnapshot, 'expeditions'>, point: DeepClaimPoint) {
+  return snapshot.expeditions.find(job => job.status === 'active' && (
+    job.target.x === point.x && job.target.y === point.y ||
+    job.tutorial && point.y === 1 && (point.x === 47 || point.x === 49)
+  ));
+}
+
+export function claimTargets(snapshot: Pick<DeepClaimSnapshot, 'world' | 'infrastructure'> & Partial<Pick<DeepClaimSnapshot, 'expeditions'>>, mode: DeepClaimMode): DeepClaimPoint[] {
   const world = snapshot.world;
   if (!world) return [];
+  const free = (point: DeepClaimPoint) => !snapshot.expeditions || !siteCrew({ expeditions: snapshot.expeditions }, point);
   const revealed = new Map(world.tiles.map(tile => [`${tile.x}:${tile.y}`, tile]));
   // Revealing a deposit does not create a passage through it. Match the public
   // part of the server route: enter only depleted cells connected to the shaft.
@@ -30,11 +40,11 @@ export function claimTargets(snapshot: Pick<DeepClaimSnapshot, 'world' | 'infras
     }
   }
   if (mode === 'survey' || mode === 'infrastructure') {
-    return queue.filter(point => point.y >= 1 && point.y <= world.max_depth && revealed.has(`${point.x}:${point.y}`))
+    return queue.filter(free).filter(point => point.y >= 1 && point.y <= world.max_depth && revealed.has(`${point.x}:${point.y}`))
       .filter(point => mode !== 'infrastructure' || !snapshot.infrastructure?.some(item => item.x === point.x && item.y === point.y))
       .sort((a, b) => a.y - b.y || Math.abs(a.x - 48) - Math.abs(b.x - 48) || a.x - b.x);
   }
-  return [...points.values()].sort((a, b) => a.y - b.y || Math.abs(a.x - 48) - Math.abs(b.x - 48) || a.x - b.x);
+  return [...points.values()].filter(free).sort((a, b) => a.y - b.y || Math.abs(a.x - 48) - Math.abs(b.x - 48) || a.x - b.x);
 }
 
 

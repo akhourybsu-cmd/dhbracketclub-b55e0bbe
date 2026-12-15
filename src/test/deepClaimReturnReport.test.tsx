@@ -21,6 +21,20 @@ function readySnapshot(): DeepClaimSnapshot {
   data.business!.research = [{ key: 'excavation_1', status: 'completed', started_at: start, completes_at: end, completed_at: end }];
   return data;
 }
+function fieldSnapshot(): DeepClaimSnapshot {
+  const data = phaseFourSnapshot();
+  data.server_now = end;
+  const event = {
+    id: 'survey-result', job_id: 'survey-job', title: 'Survey completed', description: '7 new cells',
+    point: { x: 48, y: 6 }, occurred_at: end, delay_seconds: 0, tiles_revealed: 7, infrastructure_id: null, discovery_id: null,
+  };
+  data.field_reports = [
+    { ...event, kind: 'survey' },
+    { ...event, id: 'installation-result', job_id: 'build-job', title: 'Infrastructure installed', description: 'Site protected', kind: 'infrastructure', tiles_revealed: 0, infrastructure_id: 'support-id' },
+  ];
+  data.infrastructure = [{ id: 'support-id', job_id: 'build-job', ...event.point, status: 'installed', installed_at: end, key: 'supports', strength: 7, radius: 6, grade: 1 }];
+  return data;
+}
 const baseline = () => acknowledgeReturnReport(null, phaseFourSnapshot(), scope)!;
 beforeEach(() => localStorage.clear());
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -28,7 +42,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 describe('source-backed return reports', () => {
   it('quietly baselines a first visit even when older work is ready', () => {
     const data = readySnapshot(), result = observeReturnReport(null, data, scope);
-    expect(result.report).toBeNull(); expect(result.receipt?.seen).toEqual({ hauls: ['haul-a'], production: ['production-a'], finds: ['find-a'], research: ['excavation_1'] });
+    expect(result.report).toBeNull(); expect(result.receipt?.seen).toEqual({ hauls: ['haul-a'], production: ['production-a'], finds: ['find-a'], research: ['excavation_1'], field: [] });
     expect(observeReturnReport(result.receipt, data, scope).report).toBeNull();
   });
   it('summarizes only newly confirmed ready states after the baseline', () => {
@@ -43,6 +57,34 @@ describe('source-backed return reports', () => {
     const data = readySnapshot(); data.server_now = '2027-01-01T12:00:00Z'; data.expeditions[0].status = 'active'; data.production_jobs![0].status = 'active';
     data.business!.research[0].status = 'active'; data.business!.research[0].completed_at = null; data.discoveries = [];
     expect(observeReturnReport(baseline(), data, scope).report).toBeNull();
+  });
+  it('reports auto-settled field work from applied events even when the job is outside the history window', () => {
+    const data = fieldSnapshot(), key = returnReportKey(scope), legacy = baseline();
+    delete legacy.seen.field;
+    saveReturnReport(key, legacy);
+    const first = observeReturnReport(readReturnReport(key), data, scope);
+    expect(first.report!.field).toEqual([
+      { id: 'survey-result', jobId: 'survey-job', kind: 'survey', name: 'Survey', depth: 6, tilesRevealed: 7 },
+      { id: 'installation-result', jobId: 'build-job', kind: 'infrastructure', name: 'Timber Supports', depth: 6, tilesRevealed: 0 },
+    ]);
+    expect(firstReturnReportAction(first.report!)).toEqual({ kind: 'field' });
+    expect(first.report!.hauls).toEqual([]);
+    const receipt = acknowledgeReturnReport(first.receipt, data, scope)!;
+    saveReturnReport(key, receipt);
+    expect(observeReturnReport(readReturnReport(key), data, scope).report).toBeNull();
+    expect(currentReturnReport(data, scope)).toBeNull();
+    expect(observeReturnReport(null, data, scope).report).toBeNull();
+  });
+  it('excludes old or future events, incidents and separate discovery events from field completions', () => {
+    const data = fieldSnapshot(), [survey, installation] = data.field_reports!;
+    data.field_reports = [
+      { ...survey, occurred_at: '2026-11-01T11:59:59Z' }, { ...installation, occurred_at: '2026-11-01T12:30:01Z' },
+      { ...survey, id: 'incident', kind: 'incident' }, { ...survey, id: 'find', kind: 'discovery' },
+    ];
+    expect(observeReturnReport(baseline(), data, scope).report).toBeNull();
+    const receipt = acknowledgeReturnReport(baseline(), data, scope)!;
+    data.server_now = '2026-11-01T12:30:01Z';
+    expect(observeReturnReport(receipt, data, scope).report!.field.map(item => item.id)).toEqual(['installation-result']);
   });
   it('keeps a report available until acknowledged and suppresses repeated reads after acknowledgement', () => {
     const first = baseline(), data = readySnapshot();
@@ -80,6 +122,21 @@ describe('source-backed return reports', () => {
     expect(value.hauls).toHaveLength(1); expect(value.production).toHaveLength(1); expect(value.finds).toHaveLength(1); expect(value.research).toEqual([]);
     data.expeditions = []; data.production_jobs = []; data.discoveries = []; expect(currentReturnReport(data, scope)).toBeNull();
   });
+  it('shows newly finished reports in the manual overview alongside previously seen cargo', () => {
+    const prior = phaseFourSnapshot();
+    prior.expeditions = [haul()];
+    const receipt = acknowledgeReturnReport(null, prior, scope)!;
+    const data = readySnapshot();
+    data.field_reports = fieldSnapshot().field_reports;
+    expect(observeReturnReport(receipt, data, scope).report!.hauls).toHaveLength(0);
+    const manual = currentReturnReport(data, scope, receipt)!;
+    expect(manual.hauls).toHaveLength(1);
+    expect(manual.field).toHaveLength(2);
+    expect(manual.research).toHaveLength(1);
+    const acknowledged = acknowledgeReturnReport(receipt, data, scope);
+    expect(currentReturnReport(data, scope, acknowledged)).toMatchObject({ field: [], research: [], hauls: manual.hauls });
+    expect(currentReturnReport(data, scope, { ...receipt, scope: { ...scope, clubId: 'other' } })).toMatchObject({ field: [], research: [] });
+  });
   it.each(['userId', 'clubId', 'companyId'] as const)('refuses a foreign %s snapshot and a foreign receipt', key => {
     const foreign = { ...scope, [key]: 'foreign' }, data = readySnapshot();
     expect(observeReturnReport(baseline(), data, foreign)).toEqual({ receipt: null, report: null }); expect(acknowledgeReturnReport(baseline(), data, foreign)).toBeNull(); expect(currentReturnReport(data, foreign)).toBeNull();
@@ -108,6 +165,18 @@ describe('source-backed return reports', () => {
 });
 
 describe('return ledger presentation', () => {
+  it('opens the field log for finished surveys and installations without offering cargo collection', () => {
+    const data = fieldSnapshot(), report = observeReturnReport(baseline(), data, scope).report!, onAction = vi.fn();
+    render(<DeepClaimReturnReport report={report} snapshot={data} onAction={onAction} onClose={vi.fn()} />);
+    const dialog = screen.getByRole('dialog', { name: 'Shift report' });
+    expect(dialog.querySelector('[data-dc-return-kind="field"]')).toHaveTextContent('7 new tiles mapped');
+    expect(within(dialog).queryByRole('button', { name: 'Review cargo' })).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next report' }));
+    expect(dialog).toHaveTextContent('Timber Supports');
+    expect(dialog).toHaveTextContent('6 m reach');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Review field reports' }));
+    expect(onAction).toHaveBeenLastCalledWith({ kind: 'field' });
+  });
   it('uses four bounded factual sections and only routes reviews without collecting anything', () => {
     const data = observeReturnReport(baseline(), readySnapshot(), scope).report!, onAction = vi.fn(), onClose = vi.fn();
     render(<DeepClaimReturnReport report={data} onAction={onAction} onClose={onClose} />);

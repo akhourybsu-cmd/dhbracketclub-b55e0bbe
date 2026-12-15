@@ -2,6 +2,12 @@
 
 Deep Claim is a persistent, personal mining company inside DH Club. The player makes business and crew decisions, then returns to see the consequences in a mine that changes permanently. The company belongs to one member within one club; it is not a shared club treasury or a live multiplayer mine.
 
+## Company rank and the Assay Bench
+
+Tap the brass lamp beside the company name for rank, unclaimed milestones, the Assay Bench and the lamp rack. Players can work toward any company goal in their preferred order. Open a requirement to follow its prerequisites, find an accessible worksite or visit a workshop. Every economic action still goes through the usual review.
+
+While the crews are out, the bench offers a series of short puzzles. Rotate the track sections to light every crystal from the bolt. Rivets mark fixed sections. There is no timer. Hints, undo and reset are free. The mine keeps working on its own schedule. Rank and puzzle progress unlock different colors for camp and underground lamps.
+
 This document records the design and integration contracts through Phase 7, the Ancient Deep, and the cinematic entry/Training Journal release. [DEEP_CLAIM_IMPLEMENTATION.md](DEEP_CLAIM_IMPLEMENTATION.md) is the delivery ledger for what has actually been verified. [DEEP_CLAIM_PROTOCOL.md](DEEP_CLAIM_PROTOCOL.md) owns the transport, authorization and transaction details; [DEEP_CLAIM_BALANCE.md](DEEP_CLAIM_BALANCE.md) owns exact calculations and costs. [The menu/tutorial guide](DEEP_CLAIM_MENU_TUTORIAL.md) describes the educational state and event contracts. Later systems below are plans, not unlocked features or completed work.
 
 ## Player promise and first session

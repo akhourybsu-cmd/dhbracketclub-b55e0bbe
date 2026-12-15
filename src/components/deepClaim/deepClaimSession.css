@@ -66,3 +66,31 @@
   .dcl-scene[data-dc-scene=mine]:has(>.dcl-map-actions>.dcl-operation-dock)>.dcl-map-actions>.dcl-operation-dock{width:100%;align-items:flex-start}
   .dcl-scene[data-dc-scene=mine]:has(>.dcl-map-actions>.dcl-operation-dock) .dcl-operation-dock>.dcl-button{min-height:122px}
 }
+
+/* Keep the settlement large enough to use when the phone is sideways. */
+@media (min-width: 760px) and (max-height: 500px) {
+  .dcl-scene[data-dc-scene=surface]:not([hidden]):has(.dcl-operation-dock) {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) 336px;
+    grid-template-rows: auto minmax(0,1fr);
+  }
+  .dcl-scene[data-dc-scene=surface]:has(.dcl-operation-dock)>.dcl-map-heading {
+    grid-column: 1/-1;
+    grid-row: 1;
+    grid-template-columns: minmax(0,1fr) auto auto auto;
+  }
+  .dcl-scene[data-dc-scene=surface]:has(.dcl-operation-dock)>.dcl-map-actions {
+    grid-column: 2;
+    grid-row: 2;
+    min-height: 0;
+    padding: 5px;
+    border: 0;
+    border-left: 1px solid var(--dcl-line);
+    overflow: hidden;
+  }
+  .dcl-scene[data-dc-scene=surface]:has(.dcl-operation-dock)>.dc-mine-renderer {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .dcl-scene[data-dc-scene=surface] .dcl-operation-dock>.dcl-expedition-card { min-width: 232px; flex-basis: 232px; }
+}

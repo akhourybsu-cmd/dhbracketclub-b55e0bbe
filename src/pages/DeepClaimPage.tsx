@@ -1,3 +1,4 @@
+import { useDeepClaimAssay } from '@/hooks/useDeepClaimAssay';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Building2, Coins, List, Package, Pickaxe, RefreshCw, ShieldCheck, WifiOff } from 'lucide-react';
@@ -23,7 +24,10 @@ import { DeepClaimFieldLog, DeepClaimOperations, type ClaimFieldView } from '@/c
 import { DeepClaimSettings, type ClaimVisualPreferences } from '@/components/deepClaim/DeepClaimSettings';
 import { ClaimBadge, ClaimButton, ClaimDialog, ClaimDialogScope, ClaimMeter, ClaimState } from '@/components/deepClaim/DeepClaimPrimitives';
 import { discoveryRevealKey, markDiscoveryRevealed, nextDiscoveryReveal, observeDiscoveryReveals, readDiscoveryReveals, saveDiscoveryReveals, type DiscoveryRevealReceipt } from '@/components/deepClaim/discoveryReveals';
-import { claimIntroAvailable, claimTargets } from '@/components/deepClaim/display';
+import { companyRank } from '@/lib/deepClaim/prospecting';
+import type { SupplyAction } from '@/lib/deepClaim/supplyRoute';
+import { ClaimLantern, DeepClaimProspecting, RankEmblem, RankPromotion, type ProspectView } from '@/components/deepClaim/DeepClaimProspecting';
+import { claimIntroAvailable, claimTargets, siteCrew } from '@/components/deepClaim/display';
 import { DeepClaimTitleScreen } from '@/components/deepClaim/menu/DeepClaimTitleScreen';
 import { DeepClaimPrologue } from '@/components/deepClaim/menu/DeepClaimPrologue';
 import { DeepClaimTutorialDirector, type DeepClaimTrainingRequest } from '@/components/deepClaim/tutorial/DeepClaimTutorialDirector';
@@ -81,15 +85,19 @@ function DeepClaimCompany({ userId, clubId, clubName, publisherAvailable, onPubl
   const companyPresent = !!company;
   const companyId = company?.id;
   const planScope = useMemo(() => companyId ? { userId, clubId, companyId } : null, [userId, clubId, companyId]);
+  const [prospect, setProspect] = useState<ProspectView | null>(null);
+  const rank = useMemo(() => data?.company ? companyRank(data) : null, [data]);
+  const assay = useDeepClaimAssay(planScope, rank?.level ?? 1);
   const planKey = planScope ? companyPlanKey(planScope) : '';
   const reportKey = planScope ? returnReportKey(planScope) : '';
   const [plannedGoal, setPlannedGoal] = useState<{ key: string; ref: CompanyGoalRef | null }>({ key: '', ref: null });
-  const [goalPlanner, setGoalPlanner] = useState(false);
+  const [goalPlanner, setGoalPlanner] = useState<false | true | CompanyGoalRef>(false);
   const [officeReview, setOfficeReview] = useState<{ kind: 'research' | 'contract' | 'milestone'; key: string } | undefined>();
   const [reportReceipt, setReportReceipt] = useState<{ key: string; value: ReturnReportReceipt | null }>({ key: '', value: null });
   const [returnReportOpen, setReturnReportOpen] = useState(false);
   const [manualReport, setManualReport] = useState(false);
   const reportVisit = useRef(false);
+  const openingReport = useRef(false);
   const [screen, setScreen] = useState<'title' | 'founding' | 'game'>('title');
   const [publisherOpening, setPublisherOpening] = useState(() => publisherAvailable && !requestedLink.office && !requestedLink.mismatch);
   const [publisherRevealing, setPublisherRevealing] = useState(false);
@@ -179,7 +187,8 @@ function DeepClaimCompany({ userId, clubId, clubName, publisherAvailable, onPubl
   const live = data?.expeditions.filter(job => job.status !== 'collected') ?? [];
   const world = data?.world ?? null;
   const infrastructure = data?.infrastructure;
-  const extractionTargets = useMemo(() => claimTargets({ world, infrastructure }, 'extract'), [world, infrastructure]);
+  const expeditions = data?.expeditions;
+  const extractionTargets = useMemo(() => claimTargets({ world, infrastructure, expeditions }, 'extract'), [world, infrastructure, expeditions]);
   const phase2 = !!data && data.schema_version >= 2;
   const phase3 = !!data && data.schema_version >= 3;
   const phase4 = !!data && data.schema_version >= 4;
@@ -202,7 +211,7 @@ function DeepClaimCompany({ userId, clubId, clubName, publisherAvailable, onPubl
   const revealScope = company ? discoveryRevealKey(userId, clubId, company.id) : '';
   const revealedFind = revealTarget?.scope === revealScope ? data?.discoveries?.find(find => find.id === revealTarget.id && find.status === 'pending') ?? null : null;
   useLayoutEffect(() => { setRevealTarget(null); revealReceipt.current = null; revealedThisVisit.current = false; }, [revealScope]);
-  const ownDialogOpen = !!(office || fieldOperations || dispatch || buildings || building || sale || haul || reward || revealedFind || goalPlanner || returnReportOpen);
+  const ownDialogOpen = !!(prospect || office || fieldOperations || dispatch || buildings || building || sale || haul || reward || revealedFind || goalPlanner || returnReportOpen);
   const occluded = ownDialogOpen || dialogOpen;
   useLayoutEffect(() => {
     const dock = operationDock.current;
@@ -219,9 +228,9 @@ function DeepClaimCompany({ userId, clubId, clubName, publisherAvailable, onPubl
     if (!departure) return;
     const current = data?.expeditions.find(job => job.id === departure.job.id);
     if (screen !== 'game' || company?.id !== departure.companyId || trainingModal || training.progress.campaign_status === 'active'
-      || office || fieldOperations || buildings || building || sale || haul || reward || revealedFind || goalPlanner || returnReportOpen
+      || prospect || office || fieldOperations || buildings || building || sale || haul || reward || revealedFind || goalPlanner || returnReportOpen
       || data && data.revision >= departure.revision && (!current || current.status !== 'active')) setDeparture(null);
-  }, [departure, data, screen, company?.id, trainingModal, training.progress.campaign_status, office, fieldOperations, buildings, building, sale, haul, reward, revealedFind, goalPlanner, returnReportOpen]);
+  }, [departure, data, screen, company?.id, trainingModal, training.progress.campaign_status, prospect, office, fieldOperations, buildings, building, sale, haul, reward, revealedFind, goalPlanner, returnReportOpen]);
   useEffect(() => { audio.setBackgroundPaused?.(publisherVisible || screen === 'game' && (occluded || !sceneVisible)); if (screen !== 'game') audio.setScene({ view: 'surface', depth: 0 }); }, [audio, occluded, sceneVisible, screen, publisherVisible]);
   useLayoutEffect(() => { setTutorialEvents([]); }, [scope.company_id]);
   const currentError = localError || operation.error;
@@ -241,10 +250,11 @@ function DeepClaimCompany({ userId, clubId, clubName, publisherAvailable, onPubl
   const saleDecisionReviewed = firstSaleConfirmed || training.progress.reviewed_lessons.includes('beginner.sale');
   const sellFirstHaul = firstHaulCollected && firstUpgradePending && !live.length && !saleDecisionReviewed && resourceTotal(data?.resources ?? {}) > 0;
   const reviewFirstUpgrade = firstHaulCollected && firstUpgradePending && !live.length && (saleDecisionReviewed || resourceTotal(data?.resources ?? {}) === 0);
+  const playDuringShift = !freeCrewSlot && !findsAtCapacity && !productionReady.length && !ready.length && canWrite;
   const selectedGoal = plannedGoal.key === planKey ? plannedGoal.ref : null;
   const goal = useMemo(() => data && selectedGoal ? evaluateCompanyGoal(data, selectedGoal) : null, [data, selectedGoal]);
   const pendingReport = useMemo(() => data && planScope && reportReceipt.key === reportKey ? observeReturnReport(reportReceipt.value, data, planScope).report : null, [data, planScope, reportReceipt, reportKey]);
-  const currentReport = useMemo(() => data && planScope ? currentReturnReport(data, planScope) : null, [data, planScope]);
+  const currentReport = useMemo(() => data && planScope ? currentReturnReport(data, planScope, reportReceipt.key === reportKey ? reportReceipt.value : null) : null, [data, planScope, reportKey, reportReceipt]);
   const visibleReport = manualReport ? currentReport : pendingReport;
   const nextShiftSource = reward?.nextShiftId ? data?.expeditions.find(job => job.id === reward.nextShiftId) : undefined;
   const nextShift = data && nextShiftSource ? deriveNextShiftPlan(data, nextShiftSource).plan : null;
@@ -263,11 +273,12 @@ function DeepClaimCompany({ userId, clubId, clubName, publisherAvailable, onPubl
     reportVisit.current = false; setReturnReportOpen(false); setManualReport(false);
   }, [reportKey]);
   useEffect(() => {
+    openingReport.current = false;
     if (screen !== 'game') { reportVisit.current = false; return; }
     if (reportVisit.current || !data || !planScope || reportReceipt.key !== reportKey || operation.readOnly || operation.pendingAction || operation.busy) return;
     if (!pendingReport) { reportVisit.current = true; return; }
     if (ownDialogOpen || dialogOpen || trainingModal || training.progress.campaign_status === 'active' || introAvailable || requestedLink.office) return;
-    reportVisit.current = true; setManualReport(false); setReturnReportOpen(true);
+    openingReport.current = true; reportVisit.current = true; setManualReport(false); setReturnReportOpen(true);
   }, [screen, data, planScope, reportReceipt.key, reportKey, operation.readOnly, operation.pendingAction, operation.busy, pendingReport, ownDialogOpen, dialogOpen, trainingModal, training.progress.campaign_status, introAvailable, requestedLink.office]);
   useEffect(() => { if (returnReportOpen && !visibleReport) setReturnReportOpen(false); }, [returnReportOpen, visibleReport]);
 
@@ -277,14 +288,14 @@ function DeepClaimCompany({ userId, clubId, clubName, publisherAvailable, onPubl
     const previous = revealReceipt.current?.key === key ? revealReceipt.current.value : readDiscoveryReveals(key);
     const value = observeDiscoveryReveals(previous, data.discoveries ?? [], data.server_now);
     revealReceipt.current = { key, value }; saveDiscoveryReveals(key, value);
-    if (!sceneVisible || occluded || revealedThisVisit.current) return;
+    if (!sceneVisible || occluded || openingReport.current || trainingModal || revealedThisVisit.current) return;
     const find = nextDiscoveryReveal(value, data.discoveries ?? []);
     if (!find) return;
     revealedThisVisit.current = true;
     const marked = markDiscoveryRevealed(value, find.id, data.discoveries ?? []);
     revealReceipt.current = { key, value: marked }; saveDiscoveryReveals(key, marked);
     setRevealTarget({ scope: key, id: find.id }); audio.play('complete');
-  }, [data, operation.readOnly, operation.pendingAction, userId, clubId, sceneVisible, occluded, audio]);
+  }, [data, operation.readOnly, operation.pendingAction, userId, clubId, sceneVisible, occluded, trainingModal, audio]);
 
   function changeVisuals(patch: Partial<ClaimVisualPreferences>) {
     setVisuals(before => { const next = { ...before, ...patch }; try { localStorage.setItem(`dh:deep-claim:visuals:v1:${userId}`, JSON.stringify(next)); } catch { /* Device preferences still work without storage. */ } return next; });
@@ -320,7 +331,7 @@ function DeepClaimCompany({ userId, clubId, clubName, publisherAvailable, onPubl
     setSocialPreferences: tracked(operation.setSocialPreferences, 'preferences_confirmed', input => ({ view: input.showcase_enabled && input.featured_discovery_ids.length > 0 ? 'showcase_published' : input.standings_enabled ? 'standings_enabled' : 'private' })),
   };
   function trainingCommand(kind: DeepClaimTrainingRequest['kind'], lessonId?: TutorialLessonId) { setTrainingRequest({ id: crypto.randomUUID(), kind, ...(lessonId ? { lessonId } : {}) }); }
-  function closeGameDialogs() { setDeparture(null); setOffice(false); setFieldOperations(null); setDispatch(null); setBuildings(false); setBuilding(null); setSale(null); setHaul(null); setReward(null); setRevealTarget(null); setOfficeResearch(undefined); setOfficeReview(undefined); setClubProject(null); setSelectedFindId(null); setGoalPlanner(false); setReturnReportOpen(false); }
+  function closeGameDialogs() { setProspect(null); setDeparture(null); setOffice(false); setFieldOperations(null); setDispatch(null); setBuildings(false); setBuilding(null); setSale(null); setHaul(null); setReward(null); setRevealTarget(null); setOfficeResearch(undefined); setOfficeReview(undefined); setClubProject(null); setSelectedFindId(null); setGoalPlanner(false); setReturnReportOpen(false); }
   function mainMenu() {
     if (operation.busy) { setLocalError('Wait for the current confirmation before returning to the main menu.'); return; }
     training.update({ campaign_status: training.progress.campaign_status === 'active' ? 'paused' : training.progress.campaign_status });
@@ -365,6 +376,8 @@ function DeepClaimCompany({ userId, clubId, clubName, publisherAvailable, onPubl
     setSelectedTile(point);
     observe('map_interacted', { interaction: 'select' });
     if (data?.world?.tiles.some(tile => tile.x === point.x && tile.y === point.y)) observe('worksite_inspected');
+    const reserved = data && siteCrew(data, point);
+    if (reserved) { followCrew(reserved); return; }
     const find = data?.discoveries?.find(item => item.x === point.x && item.y === point.y && item.status === 'pending');
     if (phase3 && find) { openFinds(find.id); return; }
     const tile = data?.world?.tiles.find(item => item.x === point.x && item.y === point.y);
@@ -391,11 +404,22 @@ function DeepClaimCompany({ userId, clubId, clubName, publisherAvailable, onPubl
     }
     setReturnReportOpen(false); setManualReport(false);
   }
+  function reviewSupply(action: SupplyAction) {
+    setGoalPlanner(false);
+    switch (action.kind) {
+      case 'dispatch': openDispatch(action.mode, action.target); break;
+      case 'workshop': openWorkshop(action.station); break;
+      case 'stores': setStoresView('stock'); setTab('stores'); break;
+      case 'haul': setHaul(action.id); break;
+      case 'finds': openFinds(); break;
+    }
+  }
   function reviewReturn(action: ReturnReportAction) {
     dismissReturnReport();
     if (action.kind === 'haul') { if (data?.expeditions.some(job => job.id === action.id && job.status === 'ready')) setHaul(action.id); }
     else if (action.kind === 'production') openWorkshop(action.station);
     else if (action.kind === 'finds') openFinds();
+    else if (action.kind === 'field') { setSelectedFindId(null); setFieldView('reports'); setTab('log'); }
     else openOffice('research', action.key);
   }
   function planNextShift() {
@@ -488,23 +512,39 @@ function DeepClaimCompany({ userId, clubId, clubName, publisherAvailable, onPubl
     ...(company ? { commentaryEnabled: training.progress.commentary_enabled, onCommentaryChange: (enabled: boolean) => training.update({ commentary_enabled: enabled }) } : {}),
     scopeKey: `${userId}:${clubId}:${company?.id ?? ''}:${training.progress.active_step_id ?? ''}` }}><ClaimDialogScope onOpenChange={setDialogOpen}><main ref={mainSurface} aria-hidden={publisherVisible || undefined} className="deep-claim" data-testid="deep-claim-shell" data-reduced-motion={visuals.reducedMotion}>
     {screen === 'game' ? <>
-    <header className="dcl-topbar"><Link to="/dh-games" className="dcl-icon-button" aria-label="Return to DH Games" data-dc-tutorial="game-exit"><ArrowLeft size={19} aria-hidden="true" /></Link><div className="dcl-brand"><small>DEEP CLAIM</small><h1>{company?.name ?? 'A Prospector’s Empire'}</h1></div>{company && <div className="dcl-top-money"><strong aria-label={`${company.cash.toLocaleString()} company credits`}><Coins size={14} aria-hidden="true" />{company.cash.toLocaleString()}</strong><small>{company.warehouse_used}/{company.warehouse_capacity} stored</small><span className="dcl-hud-stock" aria-hidden="true"><i style={{ width: `${Math.min(100, 100 * company.warehouse_used / Math.max(1, company.warehouse_capacity))}%` }} /></span></div>}<button type="button" className="dcl-icon-button" aria-label="Refresh company" disabled={operation.refreshing || operation.busy} onClick={() => void operation.refresh()}><RefreshCw size={17} className={operation.refreshing ? 'dcl-spin' : ''} aria-hidden="true" /></button></header>
+    <header className="dcl-topbar"><Link to="/dh-games" className="dcl-icon-button" aria-label="Return to DH Games" data-dc-tutorial="game-exit"><ArrowLeft size={19} aria-hidden="true" /></Link>
+      {rank && <RankEmblem rank={rank} lamp={assay.lamp} onOpen={() => { setProspect('rank'); audio.play('menu_select'); }} />}
+      <div className="dcl-brand"><small>{rank ? rank.name : 'DEEP CLAIM'}</small><h1>{company?.name ?? 'A Prospector’s Empire'}</h1></div>{company && <div className="dcl-top-money"><strong aria-label={`${company.cash.toLocaleString()} company credits`}><Coins size={14} aria-hidden="true" />{company.cash.toLocaleString()}</strong><small>{company.warehouse_used}/{company.warehouse_capacity} stored</small><span className="dcl-hud-stock" aria-hidden="true"><i style={{ width: `${Math.min(100, 100 * company.warehouse_used / Math.max(1, company.warehouse_capacity))}%` }} /></span></div>}<button type="button" className="dcl-icon-button" aria-label="Refresh company" disabled={operation.refreshing || operation.busy} onClick={() => void operation.refresh()}><RefreshCw size={17} className={operation.refreshing ? 'dcl-spin' : ''} aria-hidden="true" /></button></header>
     {linkMessage && <div className="dcl-action-error" role="status"><span>{linkMessage}</span><button type="button" onClick={clearNotificationLink}>Return to current company</button></div>}
     {operation.pendingAction ? <div className="dcl-offline" role="status"><span><ShieldCheck size={14} aria-hidden="true" />Saved action: {operation.pendingAction}</span><button type="button" disabled={operation.busy} onClick={() => void retrySaved()}>{operation.busy ? 'Confirming…' : 'Confirm sync'}</button></div> : operation.readOnly && data ? <div className="dcl-offline" role="status"><span><WifiOff size={14} aria-hidden="true" />Saved camp · read-only until reconnected</span><button type="button" disabled={operation.refreshing} onClick={() => void operation.refresh()}>Reconnect</button></div> : null}
     {!data ? <ClaimState error={operation.error} onRetry={() => void operation.refresh()} refreshing={operation.refreshing} /> : !company ? <ClaimState title="Opening the company" onRetry={() => void operation.refresh()}>Your confirmed company will appear after synchronization.</ClaimState> : <>
       {currentError && currentError !== dismissedError && <div className="dcl-action-error" role="alert"><span>{currentError}</span><button type="button" aria-label="Dismiss company message" onClick={() => { setDismissedError(currentError); setLocalError(''); }}>OK</button></div>}
       <div className="dcl-content">
         <div className="dcl-scene" data-dc-scene={tab === 'mine' ? 'mine' : 'surface'} data-dc-tutorial="map-viewport" hidden={!sceneVisible} role={sceneVisible ? 'tabpanel' : undefined} id={sceneVisible ? `${id}-panel` : undefined} aria-labelledby={`${id}-${tab}`}>
-          <DeepClaimCanvas controlsTarget={cameraToolbar} trackingTarget={crewStatusTarget} snapshot={data} onCrewFocus={() => { setTab('mine'); }} onCrewFollowChange={setFollowedCrewId} view={tab === 'mine' ? 'mine' : 'surface'} selectedTile={selectedTile} onSelectTile={selectMapTile} focusRequest={focusRequest} onSelectBuilding={openSurfaceBuilding} active={sceneVisible && !occluded} reducedMotion={visuals.reducedMotion} reducedGraphics={visuals.reducedGraphics} audio={audio} onInteraction={interaction => observe('map_interacted', { interaction })} />
+          <DeepClaimCanvas lampColor={assay.lamp.name === 'Brass' ? undefined : assay.lamp.color} controlsTarget={cameraToolbar} trackingTarget={crewStatusTarget} snapshot={data} onCrewFocus={() => { setTab('mine'); }} onCrewFollowChange={setFollowedCrewId} view={tab === 'mine' ? 'mine' : 'surface'} selectedTile={selectedTile} onSelectTile={selectMapTile} focusRequest={focusRequest} onSelectBuilding={openSurfaceBuilding} active={sceneVisible && !occluded} reducedMotion={visuals.reducedMotion} reducedGraphics={visuals.reducedGraphics} audio={audio} onInteraction={interaction => observe('map_interacted', { interaction })} />
           <div className="dcl-map-heading"><div><h2>{tab === 'mine' ? 'Mine' : 'Camp'}</h2><p>{introAvailable ? 'Your first shift · 30 seconds' : sellFirstHaul ? 'First haul ready to sell' : reviewFirstUpgrade ? (firstSaleConfirmed ? 'First sale complete · Build your camp' : 'Haul stored · Review camp upgrades') : tab === 'mine' ? `Revealed ground · supported depth ${data.world?.max_depth ?? 0}m` : `${live.filter(job => job.status === 'active').length}/${company.crew_slots} crews working · ${ready.length + productionReady.length} ready collections`}</p><div className="dcl-crew-status-target" ref={setCrewStatusTarget} /></div>{tab === 'surface' && !introAvailable && training.progress.campaign_status !== 'active' && <div className="dcl-session-goal"><DeepClaimGoalDock goal={goal} onOpen={() => setGoalPlanner(true)} onReview={() => { if (selectedGoal) reviewCompanyGoal(selectedGoal); }} onReport={currentReport ? () => { setManualReport(true); setReturnReportOpen(true); } : undefined} /></div>}<div className="dcl-map-tools">{phase4 && tab === 'surface' && <button type="button" className="dcl-icon-button" aria-label="Open company office" onClick={() => openOffice()}><DeepClaimBusinessIcon kind="office" decorative /></button>}<button type="button" className="dcl-icon-button" aria-label={tab === 'surface' ? 'Open camp buildings' : phase3 ? 'Open mine operations' : 'Choose a worksite from list'} onClick={() => { if (tab === 'surface') setBuildings(true); else if (phase3) setFieldOperations({ point: selectedTile }); else openDispatch('explore'); }}>{tab === 'surface' ? <Building2 size={18} aria-hidden="true" /> : <List size={18} aria-hidden="true" />}</button></div><div className="dcl-camera-tools" ref={setCameraToolbar} /></div>
-          <div className="dcl-map-actions">{live.length ? <div className="dcl-operation-dock" ref={operationDock}>{live.map(job => <DeepClaimExpeditionCard key={job.id} job={job} snapshot={data} now={now} followed={followedCrewId === job.id} onFollow={followCrew} onRefresh={() => void operation.refresh()} onCollect={() => { setHaul(job.id); setLocalError(''); }} />)}<ClaimButton className="is-small" disabled={!findsAtCapacity && (!canWrite || !freeCrewSlot || ready.length + productionReady.length > 0)} onClick={() => findsAtCapacity ? openFinds() : openDispatch('explore')} aria-label={findsAtCapacity ? 'Review pending finds' : 'Dispatch another crew'}><Pickaxe size={15} aria-hidden="true" />{findsAtCapacity ? 'Review finds' : ready.length + productionReady.length ? 'Collect output first' : freeCrewSlot ? 'New shift' : 'Crews busy'}</ClaimButton></div> : <><ClaimButton primary aria-label={!productionReady.length && !pendingFinds && !sellFirstHaul && reviewFirstUpgrade ? 'Review camp upgrades' : undefined} disabled={!productionReady.length && !pendingFinds && !sellFirstHaul && !reviewFirstUpgrade && !canWrite} onClick={() => { if (productionReady.length) openWorkshop(productionReady[0].station); else if (pendingFinds) openFinds(); else if (sellFirstHaul) setTab('stores'); else if (reviewFirstUpgrade) setBuildings(true); else if (introAvailable) openDispatch('extract', { x: 47, y: 1 }); else openDispatch('explore', null); }}><Pickaxe size={16} aria-hidden="true" />{productionReady.length ? 'Collect production' : pendingFinds ? `Review finds · ${pendingFinds}` : introAvailable ? 'Start first shift · 30s' : sellFirstHaul ? 'Sell first haul' : reviewFirstUpgrade ? 'Camp upgrades' : 'Expand tunnels'}</ClaimButton><ClaimButton disabled={!canWrite || productionReady.length > 0 || findsAtCapacity || !introAvailable && !extractionTargets.length} onClick={() => introAvailable ? openDispatch('explore', null) : openDispatch('extract', null)}><Package size={16} aria-hidden="true" />{introAvailable ? 'Expand tunnels' : 'Mine a deposit'}</ClaimButton></>}</div>
+          <div className="dcl-map-actions">{live.length ? <div className="dcl-operation-dock" ref={operationDock}>{live.map(job => <DeepClaimExpeditionCard key={job.id} job={job} snapshot={data} now={now} followed={followedCrewId === job.id} onFollow={followCrew} onRefresh={() => void operation.refresh()} onCollect={() => { setHaul(job.id); setLocalError(''); }} />)}
+            {playDuringShift ? <ClaimButton className="dcl-bench-button" aria-label="Play Assay Bench" onClick={() => { setProspect('bench'); audio.play('menu_select'); }}>
+              <ClaimLantern color={assay.lamp.color} />Assay<small>Play</small>
+            </ClaimButton> : ready.length && !findsAtCapacity ? null : <ClaimButton className="is-small" disabled={!findsAtCapacity && (!canWrite || !freeCrewSlot || ready.length + productionReady.length > 0)} onClick={() => findsAtCapacity ? openFinds() : openDispatch('explore')} aria-label={findsAtCapacity ? 'Review pending finds' : 'Dispatch another crew'}><Pickaxe size={15} aria-hidden="true" />{findsAtCapacity ? 'Review finds' : ready.length + productionReady.length ? 'Collect output first' : freeCrewSlot ? 'New shift' : 'Crews busy'}</ClaimButton>}</div> : <><ClaimButton primary aria-label={!productionReady.length && !pendingFinds && !sellFirstHaul && reviewFirstUpgrade ? 'Review camp upgrades' : undefined} disabled={!productionReady.length && !pendingFinds && !sellFirstHaul && !reviewFirstUpgrade && !canWrite} onClick={() => { if (productionReady.length) openWorkshop(productionReady[0].station); else if (pendingFinds) openFinds(); else if (sellFirstHaul) setTab('stores'); else if (reviewFirstUpgrade) setBuildings(true); else if (introAvailable) openDispatch('extract', { x: 47, y: 1 }); else openDispatch('explore', null); }}><Pickaxe size={16} aria-hidden="true" />{productionReady.length ? 'Collect production' : pendingFinds ? `Review finds · ${pendingFinds}` : introAvailable ? 'Start first shift · 30s' : sellFirstHaul ? 'Sell first haul' : reviewFirstUpgrade ? 'Camp upgrades' : 'Expand tunnels'}</ClaimButton><ClaimButton disabled={!canWrite || productionReady.length > 0 || findsAtCapacity || !introAvailable && !extractionTargets.length} onClick={() => introAvailable ? openDispatch('explore', null) : openDispatch('extract', null)}><Package size={16} aria-hidden="true" />{introAvailable ? 'Expand tunnels' : 'Mine a deposit'}</ClaimButton></>}</div>
         </div>
         {!sceneVisible && <section key={tab} className="dcl-pane dcl-view-enter" role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${tab}`} tabIndex={0}>{tab === 'crew' ? phase2 ? <DeepClaimWorkforce snapshot={data} initialView={crewView} inspectRequest={workerRequest} viewRequest={crewRequest} actions={teachingActions} busy={operation.busy} readOnly={operation.readOnly} onConfirmed={managementConfirmed} onQuarters={() => setBuilding('workers_quarters')} /> : <DeepClaimCrew snapshot={data} inspectRequest={workerRequest} /> : tab === 'stores' ? phase2 ? <DeepClaimIndustry snapshot={data} view={storesView} onView={setStoresView} station={station} onStation={setStation} busy={operation.busy} readOnly={operation.readOnly} now={now} onRefresh={() => void operation.refresh()} onBuild={setBuilding} onResearch={key => openOffice('research', key)} onSell={key => { setSale(key); setQuantity(resourceQuantity(data.resources, key)); setLocalError(''); }} onOpenHaul={id => { setHaul(id); setLocalError(''); }} startProduction={teachingActions.startProduction} collectProduction={collectProduction} onConfirmed={managementConfirmed} /> : <DeepClaimStores snapshot={data} readyHauls={ready} onOpenHaul={id => { setHaul(id); setLocalError(''); }} busy={operation.busy} readOnly={operation.readOnly} onSell={key => { setSale(key); setQuantity(resourceQuantity(data.resources, key)); setLocalError(''); }} /> : tab === 'log' ? phase3 ? <DeepClaimFieldLog snapshot={data} view={fieldView} onView={setFieldView} selectedFindId={selectedFindId} onSelectFind={setSelectedFindId} onLocate={locateSite} resolveDiscovery={teachingActions.resolveDiscovery} readOnly={operation.readOnly} busy={operation.busy} onConfirmed={managementConfirmed} /> : <DeepClaimLog snapshot={data} /> : <DeepClaimSettings viewRequest={settingsRequest} onOpenJournal={() => trainingCommand('journal')} onMainMenu={mainMenu} audio={audio} visuals={visuals} onVisualsChange={changeVisuals} onRefresh={() => void operation.refresh()} refreshing={operation.refreshing} serverTime={data.server_now} industry={phase2} field={phase3} business={phase4} deep={!!deep} />}</section>}
       </div>
       <nav className="dcl-tabs" role="tablist" aria-label="Company views" onKeyDown={event => { if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return; event.preventDefault(); const current = TABS.findIndex(item => item.key === tab); const next = event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1 : (current + (event.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length; setTab(TABS[next].key); setWorkerRequest(undefined); setCrewRequest(undefined); setSettingsRequest(undefined); observe('tab_opened', { tab: TABS[next].key }); document.getElementById(`${id}-${TABS[next].key}`)?.focus(); }}>{TABS.map(item => <button type="button" role="tab" id={`${id}-${item.key}`} aria-controls={`${id}-panel`} aria-selected={tab === item.key} tabIndex={tab === item.key ? 0 : -1} data-dc-tutorial={`nav-${item.key}`} onClick={() => { setTab(item.key); setWorkerRequest(undefined); setCrewRequest(undefined); setSettingsRequest(undefined); observe('tab_opened', { tab: item.key }); }} key={item.key}><DeepClaimNavEmblem kind={item.key} />{item.label}{item.key === 'stores' && ready.length + productionReady.length > 0 && <b aria-label={`${ready.length + productionReady.length} collections ready`}>{ready.length + productionReady.length}</b>}{item.key === 'log' && pendingFinds > 0 && <b aria-label={`${pendingFinds} finds pending`}>{pendingFinds}</b>}</button>)}</nav>
       {phase4 && office && <DeepClaimBusiness key={officeReview ? `${officeReview.kind}:${officeReview.key}` : 'office'} snapshot={data} initialReview={officeReview} initialResearchKey={officeResearch} view={officeView} onView={setOfficeView} onClose={() => setOffice(false)} onBuild={key => { setOffice(false); setBuilding(key); }} onHire={() => { setOffice(false); setCrewView('hire'); setTab('crew'); }} onStores={() => { setOffice(false); setStoresView('stock'); setTab('stores'); }} clubContent={<DeepClaimClubSession key={clubProject ?? 'club'} snapshot={data} view={clubView} onView={setClubView} onClose={() => setOffice(false)} projectKey={clubProject} onProjectHandled={() => setClubProject(null)} actions={teachingActions} busy={operation.busy} readOnly={operation.readOnly} onConfirmed={(title, description, updated, credits) => { if (active.current) { setOffice(false); setReward({ title, description, ...(credits ? { cash: updated.company?.cash } : {}) }); audio.play('complete'); } }} />} actions={teachingActions} now={now} onRefresh={() => void operation.refresh()} busy={operation.busy} readOnly={operation.readOnly} onConfirmed={(title, description, updated) => { if (active.current) { setOffice(false); setReward({ title, description, cash: updated.company?.cash }); audio.play('complete'); } }} />}
-      {goalPlanner && <DeepClaimGoalPlanner snapshot={data} selected={selectedGoal} onPin={pinCompanyGoal} onReview={reviewCompanyGoal} onClose={() => setGoalPlanner(false)} />}
-      {returnReportOpen && visibleReport && <DeepClaimReturnReport report={visibleReport} onClose={dismissReturnReport} onAction={reviewReturn} />}
+      {rank && planScope && phase4 && <RankPromotion rank={rank} scope={planScope} play={audio.play}
+        visible={sceneVisible && !occluded && !trainingModal && !operation.readOnly && !operation.busy && !departure && !pendingReport} />}
+      {prospect && rank && <DeepClaimProspecting view={prospect} rank={rank} assay={assay} onView={setProspect}
+        play={audio.play} reducedMotion={visuals.reducedMotion} onClose={() => setProspect(null)}
+        onGoals={() => { setProspect(null); setGoalPlanner(true); }}
+        onAward={key => {
+          const ref = { kind: 'milestone' as const, key };
+          if (rank.awards.some(item => item.key === key && item.ready)) reviewCompanyGoal(ref);
+          else { setProspect(null); setGoalPlanner(ref); }
+        }}
+        onReturn={ready.length ? () => { setProspect(null); setHaul(ready[0].id); } : undefined} />}
+      {goalPlanner && <DeepClaimGoalPlanner snapshot={data} onRoute={reviewSupply} initialGoal={goalPlanner === true ? undefined : goalPlanner} selected={selectedGoal} onPin={pinCompanyGoal} onReview={reviewCompanyGoal} onClose={() => setGoalPlanner(false)} />}
+      {returnReportOpen && visibleReport && <DeepClaimReturnReport report={visibleReport} snapshot={data} reducedMotion={visuals.reducedMotion} onClose={dismissReturnReport} onAction={reviewReturn} />}
       {phase3 && fieldOperations && <DeepClaimOperations snapshot={data} point={fieldOperations.point} onClose={() => setFieldOperations(null)} onDispatch={(mode, point) => { setFieldOperations(null); const valid = point && claimTargets(data, mode).some(site => site.x === point.x && site.y === point.y); openDispatch(mode, valid ? point : null); }} onLocate={locateSite} onFinds={() => openFinds()} onReports={() => { setFieldOperations(null); setFieldView('reports'); setTab('log'); }} />}
       {dispatch && <DeepClaimDispatch key={`${dispatch.mode}:${dispatch.target?.x}:${dispatch.target?.y}`} snapshot={data} initialPlan={dispatch.plan} initialMode={dispatch.mode} initialTarget={dispatch.target} onClose={() => setDispatch(null)} readOnly={operation.readOnly} busy={operation.busy} preview={operation.preview} dispatch={async (input, revision) => { const updated = await operation.dispatch(input, revision); if (active.current) { if (input.mode === 'explore' || input.mode === 'extract') confirmed('expedition_confirmed', updated, { mode: input.mode }); const moment = commissionedCrew(data, updated, input); if (moment && training.progress.campaign_status !== 'active') setDeparture({ ...moment, revision: updated.revision }); audio.play('dispatch'); } return updated; }} />}
       <ClaimDialog open={buildings} onClose={() => setBuildings(false)} title="Buildings" description=""><div className="dcl-building-list" data-dc-tutorial="buildings-list">{data.buildings.map(item => <button type="button" key={item.key} onClick={() => { setBuildings(false); setBuilding(item.key); setLocalError(''); observe('building_inspected', { building_key: item.key }); }}><DeepClaimBuildingPortrait buildingId={item.key} level={item.level} decorative /><span><strong>{BUILDING_INFO[item.key].name}</strong><small>{item.level === 0 ? 'Unbuilt plot' : `Level ${item.level}`} · {item.effect}</small></span><ArrowRight size={16} aria-hidden="true" /></button>)}</div></ClaimDialog>
@@ -515,7 +555,8 @@ function DeepClaimCompany({ userId, clubId, clubName, publisherAvailable, onPubl
     <ClaimDialog open={!!revealedFind} onClose={() => setRevealTarget(null)} title="A find from the deep" description="" className={`dcl-find-reveal is-${revealedFind?.quality ?? 'fine'}`}>
       {revealedFind && <><div className="dcl-find-reveal-art"><DeepClaimDiscoveryIcon kind={revealedFind.kind} quality={revealedFind.quality} decorative /></div><ClaimBadge>{revealedFind.quality} specimen</ClaimBadge><h3>{revealedFind.name}</h3><p>{revealedFind.detail}</p><p className="dcl-note">The specimen is pending in your field book. Nothing is sold or salvaged until you decide.</p><div className="dcl-dialog-actions"><ClaimButton onClick={() => setRevealTarget(null)}>Later</ClaimButton><ClaimButton primary onClick={() => { const find = revealedFind; setRevealTarget(null); openFinds(find.id); }}>Inspect find<ArrowRight size={15} aria-hidden="true" /></ClaimButton></div></>}
     </ClaimDialog>
-    {reward && <DeepClaimRewardReceipt reward={reward} onClose={() => setReward(null)} onNextShift={nextShift && training.progress.campaign_status !== 'active' ? planNextShift : undefined} nextShiftDisabled={!canWrite} reducedMotion={visuals.reducedMotion} />}
+    {reward && <DeepClaimRewardReceipt reward={reward} snapshot={data ?? undefined}
+      onStores={training.progress.campaign_status !== 'active' ? () => { setReward(null); setStoresView('stock'); setTab('stores'); } : undefined} onClose={() => setReward(null)} onNextShift={nextShift && training.progress.campaign_status !== 'active' ? planNextShift : undefined} nextShiftDisabled={!canWrite} reducedMotion={visuals.reducedMotion} />}
     {departure && !ownDialogOpen && !dialogOpen && !trainingModal && <DeepClaimCrewDeparture job={departure.job} workers={departure.workers} onDone={() => setDeparture(null)} onFollow={() => followCrew(departure.job)} reducedMotion={visuals.reducedMotion} />}
     </> : <>
       {operation.pendingAction && <div className="dcl-offline" role="status"><span>Saved action: {operation.pendingAction}</span><button type="button" disabled={operation.busy} onClick={() => void retrySaved()}>Confirm sync</button></div>}

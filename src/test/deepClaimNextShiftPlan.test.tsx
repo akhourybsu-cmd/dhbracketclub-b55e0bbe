@@ -84,9 +84,15 @@ describe('Deep Claim next-shift planning', () => {
   });
   it('respects storage, pending finds and real active-crew slots even after their displayed timer elapses', () => {
     const data = mine(); data.company!.warehouse_used = data.company!.warehouse_capacity; data.discovery_summary!.pending = 24;
-    data.expeditions.push(returned({ id: 'active-job', status: 'active', stage: 'return', completes_at: '2020-01-01T00:00:00Z' }));
+    data.expeditions.push(returned({ id: 'active-job', status: 'active', stage: 'return', target: { x: 49, y: 1 }, completes_at: '2020-01-01T00:00:00Z' }));
     expect(deriveNextShiftPlan(data, data.expeditions[0])).toEqual({ plan: null, reasons: ['Make room in the warehouse first.', 'Review pending finds before sending another crew.', 'Wait for an open crew slot.'] });
     data.company!.warehouse_used = 0; data.discovery_summary!.pending = 0; data.company!.crew_slots = 2;
+    expect(deriveNextShiftPlan(data, data.expeditions[0]).plan).not.toBeNull();
+    // Even after the displayed return time, a site stays reserved until the
+    // server releases it. An extra crew slot cannot bypass that reservation.
+    data.expeditions[1].target = { x: 47, y: 1 };
+    expect(deriveNextShiftPlan(data, data.expeditions[0]).plan).toBeNull();
+    data.expeditions[1].status = 'collected';
     expect(deriveNextShiftPlan(data, data.expeditions[0]).plan).not.toBeNull();
   });
   it.each(['survey', 'infrastructure'] as const)('does not reuse a %s job as a mining plan', mode => {

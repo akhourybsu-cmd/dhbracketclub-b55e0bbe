@@ -1,11 +1,13 @@
 import type { CSSProperties } from 'react';
-import { ArrowRight, Check, Coins, Package, Pickaxe } from 'lucide-react';
+import { ArrowRight, Check, Coins, Package, Pickaxe, Unlock, Warehouse } from 'lucide-react';
 import { RESOURCE_CATALOG, resourceQuantity } from '@/lib/deepClaim/catalog';
-import type { DeepClaimBuildingId, DeepClaimResources } from '@/lib/deepClaim/types';
+import type { DeepClaimBuildingId, DeepClaimResources, DeepClaimSnapshot } from '@/lib/deepClaim/types';
 import { ClaimBadge, ClaimButton, ClaimDialog } from './DeepClaimPrimitives';
 import { DeepClaimMark } from './DeepClaimMark';
 import { DeepClaimBuildingPortrait } from './renderer/DeepClaimBuildingPortrait';
 import { DeepClaimEquipmentIcon, DeepClaimResourceIcon } from './renderer/DeepClaimIcons';
+import { DeepClaimPayoff } from './DeepClaimPayoff';
+import { DeepClaimPayoffCrew } from './DeepClaimPayoffCrew';
 import './deepClaimRewardReceipt.css';
 
 export interface RewardReceiptData {
@@ -13,25 +15,10 @@ export interface RewardReceiptData {
   description: string;
   resources?: DeepClaimResources;
   remaining?: number;
+  nextShiftId?: string;
   cash?: number;
   equipment?: { id: string; key: string; name: string; tier: 1 | 2 | 3 }[];
   buildingChange?: { key: DeepClaimBuildingId; fromLevel: number; toLevel: number; effect: string };
-}
-
-/** Original pixel crate: a display frame for a confirmed transfer, never a loot roll. */
-function TransferCrate() {
-  return <svg className="dcl-receipt-crate" viewBox="0 0 80 64" aria-hidden="true" focusable="false" shapeRendering="crispEdges">
-    <path fill="#171e1c" d="M4 52H76V60H4Z" />
-    <path fill="#342d24" d="M8 20H72V54H8Z" />
-    <path fill="#795539" d="M10 22H70V51H10Z" />
-    <path fill="#b18a55" d="M10 22H70V27H10ZM10 45H70V51H10ZM13 27H18V45H13ZM62 27H67V45H62Z" />
-    <path fill="#3d2d27" d="M18 28H62V31H18ZM18 40H62V43H18Z" />
-    <path fill="#ac956b" d="M23 22H29V51H23ZM51 22H57V51H51Z" />
-    <path fill="#d8c397" d="M24 24H27V27H24ZM52 24H55V27H52ZM24 45H27V48H24ZM52 45H55V48H52Z" />
-    <path fill="#3a4b43" d="M15 17H27V21H15ZM30 13H48V21H30ZM51 16H64V21H51Z" />
-    <path fill="#a5b2a1" d="M16 17H23V19H16ZM33 13H42V16H33ZM54 16H61V18H54Z" />
-    <path fill="#d2b577" d="M5 10H11V12H5ZM8 7H10V15H8ZM66 7H72V9H66ZM68 4H70V12H68Z" />
-  </svg>;
 }
 
 function LedgerSeal() {
@@ -48,41 +35,71 @@ function LedgerSeal() {
   </svg>;
 }
 
-function BuildingChange({ change }: { change: NonNullable<RewardReceiptData['buildingChange']> }) {
+function BuildingChange({ change, snapshot }: { change: NonNullable<RewardReceiptData['buildingChange']>; snapshot?: DeepClaimSnapshot }) {
+  const station = snapshot?.buildings.find(building => building.key === change.key && building.level === change.toLevel);
+  const unlocks = station ? snapshot?.recipes?.filter(recipe => recipe.station === change.key
+    && recipe.required_station_level > change.fromLevel && recipe.required_station_level <= change.toLevel
+    && !recipe.locked && (recipe.required_research ?? []).every(key =>
+      snapshot.business?.research.some(order => order.key === key && order.status === 'completed'))) ?? [] : [];
   return <section className="dcl-receipt-building" aria-label="Confirmed building change" data-dc-building-change={change.key} data-from-level={change.fromLevel} data-to-level={change.toLevel}>
     <div className="dcl-receipt-building-track">
       <figure className="dcl-receipt-building-before"><DeepClaimBuildingPortrait buildingId={change.key} level={change.fromLevel} /><figcaption>Before <b>{change.fromLevel === 0 ? 'Unbuilt' : `Level ${change.fromLevel}`}</b></figcaption></figure>
       <span className="dcl-receipt-building-arrow" aria-hidden="true"><ArrowRight size={22} /></span>
       <figure className="dcl-receipt-building-after"><DeepClaimBuildingPortrait buildingId={change.key} level={change.toLevel} /><figcaption>Now <b>Level {change.toLevel}</b></figcaption><span className="dcl-receipt-building-seal" aria-hidden="true"><Check size={14} /></span></figure>
     </div>
-    <p className="dcl-receipt-building-effect">{change.effect}</p>
+    <p className="dcl-receipt-building-effect">
+      {station && <b>{station.max_level === change.toLevel ? 'Max level' : `Level ${change.toLevel} of ${station.max_level}`}</b>}
+      {change.effect}
+    </p>
+    {!!unlocks.length && <div className="dcl-receipt-unlocks" role="group" aria-label="New recipes">
+      <strong><Unlock size={14} aria-hidden="true" />Recipes unlocked</strong>
+      {unlocks.map(recipe => {
+        const output = RESOURCE_CATALOG.find(resource => recipe.outputs[resource.id]);
+        return <span key={recipe.key}>
+          {recipe.equipment_output ? <DeepClaimEquipmentIcon archetype={recipe.equipment_output} decorative />
+            : output ? <DeepClaimResourceIcon resourceId={output.id} decorative /> : null}
+          {recipe.name}
+        </span>;
+      })}
+    </div>}
   </section>;
 }
 
 /** A ceremony for returned facts. Rendering, closing and planning never award anything. */
-export function DeepClaimRewardReceipt({ reward, onClose, onNextShift, nextShiftDisabled = false, reducedMotion = false }: {
-  reward: RewardReceiptData; onClose: () => void; onNextShift?: () => void; nextShiftDisabled?: boolean; reducedMotion?: boolean;
+export function DeepClaimRewardReceipt({ reward, snapshot, onClose, onStores, onNextShift, nextShiftDisabled = false, reducedMotion = false }: {
+  reward: RewardReceiptData; snapshot?: DeepClaimSnapshot | null; onClose: () => void; onStores?: () => void; onNextShift?: () => void; nextShiftDisabled?: boolean; reducedMotion?: boolean;
 }) {
-  const stock = RESOURCE_CATALOG.filter(resource => resourceQuantity(reward.resources ?? {}, resource.id) > 0);
+  const resources = reward.resources ?? {};
+  const stock = RESOURCE_CATALOG.filter(resource => resourceQuantity(resources, resource.id) > 0)
+    .sort((a, b) => b.sell_price - a.sell_price);
+  const staged = reward.remaining != null && reward.remaining > 0;
+  const reviewStores = onStores && (staged || stock.length > 0) ? onStores : undefined;
+  const plan = staged ? undefined : onNextShift;
   const gear = reward.equipment ?? [];
   const building = reward.buildingChange && Number.isSafeInteger(reward.buildingChange.fromLevel) && Number.isSafeInteger(reward.buildingChange.toLevel)
     && reward.buildingChange.fromLevel >= 0 && reward.buildingChange.toLevel > reward.buildingChange.fromLevel ? reward.buildingChange : null;
   const kind = building ? 'building' : gear.length ? 'equipment' : stock.length ? 'cargo' : reward.cash != null ? 'credits' : 'confirmation';
   return <ClaimDialog open onClose={onClose} title={reward.title} description={reward.description}
     className={`dcl-reward-receipt${reducedMotion ? ' is-reduced' : ''}`} footer={<div className="dcl-dialog-actions">
-      <ClaimButton primary onClick={onClose}>Back to the claim</ClaimButton>
-      {onNextShift && <ClaimButton disabled={nextShiftDisabled} onClick={onNextShift}><Pickaxe size={15} aria-hidden="true" />Plan next shift</ClaimButton>}
+      <ClaimButton primary={!reviewStores && (!plan || nextShiftDisabled)} onClick={onClose}>Back to the claim</ClaimButton>
+      {plan ? <ClaimButton primary disabled={nextShiftDisabled} onClick={plan}><Pickaxe size={15} aria-hidden="true" />Plan next shift</ClaimButton>
+        : reviewStores && <ClaimButton primary onClick={reviewStores}><Warehouse size={15} aria-hidden="true" />Open Stores</ClaimButton>}
     </div>}>
     <div className="dcl-receipt-body" data-dc-reward-receipt data-dc-reward-kind={kind}>
-      {building ? <BuildingChange change={building} /> : !gear.length && <div className={`dcl-receipt-stage is-${kind}`} aria-hidden="true">
-        <span className="dcl-receipt-stage-line" />
-        {stock.length ? <><TransferCrate /><DeepClaimResourceIcon resourceId={stock[0].id} decorative className="dcl-receipt-featured-ore" /></>
-          : reward.cash != null ? <LedgerSeal /> : <DeepClaimMark decorative className="dcl-receipt-confirmed-mark" />}
-        <span className="dcl-receipt-stage-check"><Check size={15} /></span>
-      </div>}
+      {building ? <BuildingChange change={building} snapshot={snapshot ?? undefined} />
+        : stock.length ? <DeepClaimPayoff resources={resources} stored />
+          : !gear.length && !staged && <div className={`dcl-receipt-stage is-${kind}`} aria-hidden="true">
+            <span className="dcl-receipt-stage-line" />
+            {reward.cash != null ? <LedgerSeal /> : <DeepClaimMark decorative className="dcl-receipt-confirmed-mark" />}
+            <span className="dcl-receipt-stage-check"><Check size={15} /></span>
+          </div>}
+      {staged && <div className="dcl-receipt-staged" role="status"><Package size={18} aria-hidden="true" /><p>
+        <strong>{reward.remaining?.toLocaleString()} {reward.remaining === 1 ? 'unit remains' : 'units remain'} staged.</strong>
+        <span>Sell stock or add storage space before collecting the rest.</span>
+      </p></div>}
       {!!stock.length && <div className="dcl-resource-receipt dcl-receipt-materials" role="list" aria-label="Materials added to storage">
         {stock.map((resource, index) => <span role="listitem" key={resource.id} data-dc-receipt-resource={resource.id} data-dc-reward-resource={resource.id} style={{ '--dcl-receipt-order': Math.min(index, 6) } as CSSProperties}>
-          <DeepClaimResourceIcon resourceId={resource.id} decorative /><strong>{resourceQuantity(reward.resources ?? {}, resource.id).toLocaleString()}</strong><small>{resource.name}</small>
+          <DeepClaimResourceIcon resourceId={resource.id} decorative /><strong>{resourceQuantity(resources, resource.id).toLocaleString()}</strong><small>{resource.name}</small>
         </span>)}
       </div>}
       {!!gear.length && <section className="dcl-receipt-equipment-section" aria-label="Equipment added to company">
@@ -93,7 +110,10 @@ export function DeepClaimRewardReceipt({ reward, onClose, onNextShift, nextShift
         </span>)}</div>
       </section>}
       {reward.cash != null && <section className="dcl-receipt-balance" aria-label="Company balance"><span><Coins size={16} aria-hidden="true" />Company balance</span><strong className="dcl-reward-cash">{reward.cash.toLocaleString()} company credits</strong></section>}
-      {!!reward.remaining && <div className="dcl-receipt-staged" role="status"><Package size={18} aria-hidden="true" /><p><strong>{reward.remaining.toLocaleString()} units remain staged.</strong><span>Sell stock or add storage space before collecting the rest.</span></p></div>}
+      {!staged && !!stock.length && snapshot && reward.nextShiftId && <DeepClaimPayoffCrew snapshot={snapshot} jobId={reward.nextShiftId} />}
+      {plan && reviewStores && <ClaimButton className="dcl-receipt-stores is-small" onClick={reviewStores}>
+        <Warehouse size={15} aria-hidden="true" />Open Stores<ArrowRight size={14} aria-hidden="true" />
+      </ClaimButton>}
     </div>
   </ClaimDialog>;
 }

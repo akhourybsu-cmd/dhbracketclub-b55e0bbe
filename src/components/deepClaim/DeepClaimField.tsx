@@ -23,7 +23,7 @@ export function DeepClaimOperations({ snapshot, point, onClose, onDispatch, onLo
   useTutorialView('tab_opened', { tab: 'mine', view: 'operations' }, 'field-operations');
   useTutorialView('worksite_inspected', point ? { record_id: `${point.x}:${point.y}`, view: 'operations' } : null, `field-site:${point?.x}:${point?.y}`);
   const structures = snapshot.infrastructure ?? [];
-  const knownDepths = useMemo(() => { const depths = new Map<number, DeepClaimPoint>(); for (const site of claimTargets({ world: snapshot.world }, 'survey')) if (!depths.has(site.y)) depths.set(site.y, site); return [...depths.entries()]; }, [snapshot.world]);
+  const knownDepths = useMemo(() => { const depths = new Map<number, DeepClaimPoint>(); for (const site of claimTargets({ world: snapshot.world, expeditions: snapshot.expeditions }, 'survey')) if (!depths.has(site.y)) depths.set(site.y, site); return [...depths.entries()]; }, [snapshot.world, snapshot.expeditions]);
   const [chosenDepth, setChosenDepth] = useState(() => point?.y ?? knownDepths[knownDepths.length - 1]?.[0] ?? 0);
   const knownDepth = knownDepths.find(([depth]) => depth === chosenDepth) ?? knownDepths[knownDepths.length - 1];
   const [depthSearch, setDepthSearch] = useState('');

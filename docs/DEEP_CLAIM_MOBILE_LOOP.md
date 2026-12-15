@@ -30,9 +30,13 @@ A pinned building target remains complete when the building reaches or exceeds t
 
 ### A factual return report
 
-After Continue, a report can summarize newly ready mining cargo, ready production, pending finds and newly confirmed research. The first authorized visit establishes a quiet baseline. Reports wait while another dialog or the tutorial needs attention and appear once per visit. The manual report control can reopen currently ready work.
+After Continue, a report can summarize newly ready mining cargo, ready production, pending finds, newly confirmed research, completed surveys and installed infrastructure. The first authorized visit establishes a quiet baseline. Reports wait while another dialog or the tutorial needs attention and appear once per visit. The manual report control can reopen currently ready work.
 
 Active work remains active even if its displayed deadline elapsed. Returned goods are described as awaiting storage, not already owned. Balance changes are not reported as offline profit. Closing or reviewing the report acknowledges presentation only; collecting cargo, production or a specimen still requires the existing authorized action. Partial cargo stays staged and visible.
+
+### Act on a company goal
+
+The lamp beside the company name opens the rank book, puzzle bench and lighting choices. Goal requirements can point to a connected deposit, a workshop, an earlier project or an existing reward. The dispatch planner compares crews and offers a faster option when an inexpensive Quick shift can cover the same small seam. Players can still change the crew and duration before review.
 
 ### Less repeated planning
 

@@ -1,6 +1,12 @@
 # Deep Claim implementation ledger
 
-## Current release — discoveries and expedition planning recovery
+## Company rank, shift planning and the Assay Bench
+
+The rank book recognizes existing business history, directs unearned awards into goal planning and routes earned credit claims to the Office. Loadout comparisons estimate the value of shorter and smaller shifts. Reports include settled surveys, completed infrastructure, staged cargo, worker progress and research effects. The map has a new skyline, tunnel lighting, clearer crew positions and activity markers. The Assay Bench offers a separate cosmetic progression path during shifts.
+
+The save contract and economic rules are unchanged. Lamps and puzzle progress stay on the device. The `prospecting` section of `scripts/check-deep-claim.mjs` covers touch, keyboard, reload, the first lamp, a real milestone payment and balance preservation in isolated PostgreSQL.
+
+## Previous release — discoveries and expedition planning recovery
 
 Discovery reviews use the existing fixed-footer dialog shell. Back and explicit confirmation remain separate from the scroll body; compact original-art identity keeps more of each find visible. The footer names the selected outcome and displays stale-company, storage, connection or retry blockers beside the action. Initial confirmation is disabled, closed/reopened reviews reset, in-flight navigation remains locked and kept specimens offer no second decision. In landscape, the preview and three compact choices occupy separate columns so all options are readable before scrolling; detailed decisions use the full body width below. All final-choice, revision, server-action and all-or-nothing salvage guards remain intact.
 

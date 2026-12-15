@@ -13,6 +13,7 @@ export interface CrewWorkerPaintOptions {
   underground: boolean;
   animate: boolean;
   focused?: boolean;
+  lampColor?: string;
 }
 
 /**
@@ -25,7 +26,7 @@ export function paintCrewWorker(
   worker: CrewWorkerPresentation,
   appearanceVariant: number,
   gear: WorkerEquipmentPaint,
-  { underground, animate, focused = false }: CrewWorkerPaintOptions,
+  { underground, animate, focused = false, lampColor }: CrewWorkerPaintOptions,
 ): void {
   const animated = animate && !worker.awaiting_sync && (worker.pose !== 'haul' || worker.moving);
   const animationTime = animated ? Math.max(0, worker.elapsed_seconds * 1000) + worker.animation_phase_ms : 0;
@@ -40,6 +41,15 @@ export function paintCrewWorker(
     context.fillRect(-5, 1, 10, 1);
   }
   paintWorker(context, 0, 0, worker.specialty, worker.pose, animationTime, worker.facing, appearanceVariant, animated, gear);
+  if (lampColor) {
+    const walking = worker.pose === 'walk' || worker.pose === 'haul';
+    const lampY = walking && Math.floor(animationTime / 220) % 2 ? -19 : -18;
+    context.fillStyle = lampColor + '50';
+    context.fillRect(worker.facing === 1 ? 4 : -9, lampY - 1, 5, 4);
+    context.fillStyle = lampColor;
+    context.fillRect(worker.facing === 1 ? 5 : -7, lampY, 2, 2);
+    if (gear.utility === 'lantern' && !gear.utilityBroken) context.fillRect(worker.facing === 1 ? 8 : -11, -5, 3, 4);
+  }
   context.restore();
 }
 
@@ -101,6 +111,7 @@ export function paintCrewMarker(
   scale: number,
   focused: boolean,
   theme: CrewMarkerTheme = 'dark',
+  elapsedFraction?: number,
 ): CrewMarkerHitBounds {
   const palette = MARKER_PALETTES[theme];
   const left = Math.round(center.x - CREW_MARKER_WIDTH / 2);
@@ -137,6 +148,11 @@ export function paintCrewMarker(
   pixel(context, palette.accent, left + 32, top + 12, 9, 1);
   context.fillStyle = palette.text;
   context.fillText(String(crew.worker_ids.length), left + 43, top + 11);
+  if (elapsedFraction != null && Number.isFinite(elapsedFraction)) {
+    const length = CREW_MARKER_WIDTH - 10;
+    pixel(context, palette.edge, left + 5, bottom - 4, length, 1);
+    pixel(context, palette.focused, left + 5, bottom - 5, Math.floor(length * Math.max(0, Math.min(1, elapsedFraction))), 2);
+  }
   if (crew.awaiting_sync) pixel(context, palette.focused, right - 4, top + 3, 2, 2);
   context.restore();
 

@@ -2,6 +2,12 @@
 
 Version-one mining, version-two workforce/production, version-three underground operations and version-four business development. SQL is authoritative; public arithmetic exists for explanations and headless verification, never client rewards. Canonical public catalogs are `supabase/seed/deep-claim-phase2-catalog.json`, `supabase/seed/deep-claim-phase3-catalog.json` and `supabase/seed/deep-claim-phase4-catalog.json`; SQL embeds the same versioned values.
 
+## Company rank
+
+Each mining shift earns 10 company XP. Each meter of record mining depth adds 2 once. Each survey adds 8, each installation 15, each batch collected 4, each completed research project 25, each contract fulfilled 35 and each specimen kept 10. The rank thresholds are 0, 10, 35, 80, 160, 300, 500, 800, 1,200, 1,800 and 2,600 XP, then every 1,000 XP. These amounts are independent of employee XP, DH Score and spending power.
+
+Brass lighting is standard. Company ranks 2, 4 and 6 unlock Glacier, Ember and Moonstone. Completing 1, 4, 8, 12 and 20 assays unlocks Jade, Amethyst, Rose, Sunstone and Aurora. Boards 1–4 use 3×3 tiles, 5–12 use 4×4 and later boards use 5×5. Repeating assays costs no wages or energy and grants no economic resources. The only credit awards in the rank book come from existing one-time company milestones.
+
 Phase 5's separate social catalog is `supabase/seed/deep-claim-phase5-catalog.json`. It changes neither the private snapshot schema nor existing mining/research/production formulas. DH Feat definitions live in `src/lib/feats/deepClaimCatalog.json` and extend the existing permanent score ledger.
 
 Phase 7 adds `supabase/seed/deep-claim-phase7-catalog.json` as a separate versioned field extension. Earlier catalogs and paid definitions retain their bytes and values; no old reward target or point snapshot is rebalanced.

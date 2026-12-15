@@ -24,7 +24,7 @@ const cwd = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const output = process.env.DEEP_CLAIM_QA_OUTPUT || await mkdtemp(join(tmpdir(), 'deep-claim-'));
 await mkdir(output, { recursive: true });
 const base = 'http://127.0.0.1:8106', token = randomUUID();
-const sections = new Set((process.env.DEEP_CLAIM_QA_SECTION || 'publisher,presentation,quotes,menus,journey,reliability,industry,field,caverns,business,social,runtime,deep,menu,training,session,moments,navigation').split(','));
+const sections = new Set((process.env.DEEP_CLAIM_QA_SECTION || 'publisher,presentation,quotes,menus,journey,reliability,industry,field,caverns,business,social,runtime,deep,menu,training,session,moments,navigation,prospecting').split(','));
 const visualMatrix = process.env.DEEP_CLAIM_QA_VISUAL_MATRIX === '1';
 const visualCases = visualMatrix
   ? [[320,568,'dark','no-preference'],[320,568,'light','no-preference'],[844,390,'dark','no-preference'],[844,390,'light','no-preference'],[1440,900,'dark','no-preference'],[1440,900,'light','no-preference'],[390,844,'dark','reduce']]
@@ -49,7 +49,7 @@ process.once('SIGTERM', () => { void cleanup().then(() => process.exit(143)); })
 
 async function start() {
   viteLog = createWriteStream(join(output, 'vite.log'));
-  server = await createServer({ root: cwd, server: { host: '127.0.0.1', port: 8106, strictPort: true },
+  server = await createServer({ root: cwd, server: { host: '127.0.0.1', port: 8106, strictPort: true, hmr: false, watch: null },
     plugins: [{ name: 'isolated-deep-claim-rpc', configureServer(instance) { instance.middlewares.use(endpoint.middleware); } }],
     customLogger: {
       info: message => viteLog.write(message + '\n'), warn: message => viteLog.write('WARN ' + message + '\n'),
@@ -1322,8 +1322,78 @@ async function business() {
 }
 // Scenarios use production accessible interactions. Fixture commands only move
 // existing server timestamps or interrupt local transport, never award money.
+async function prospecting() {
+  const { context, page } = await setup(320, 568);
+  const start = await found(page, { run: 'prospect' });
+  const button = name => page.getByRole('button', { name, exact: true });
+  await button('Start first shift · 30s').click();
+  await button('Jump to crew plan').tap();
+  await expect(page.getByRole('region', { name: 'Crew plan' })).toBeFocused();
+  await shot(page, 'prospect-crew-plan'); await fit(page, 'assay-crew-plan');
+  const reachable = await button('Change crew').evaluate(node => {
+    const rect = node.getBoundingClientRect();
+    return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+      && node.closest('[role="dialog"]').scrollTop === 0;
+  });
+  checked('crew-shortcut-reveals-the-controls-without-scrolling-the-frame', reachable);
+  await button('Review dispatch').tap();
+  await expect(page.getByRole('group', { name: 'Confirmed shift cost' })).toContainText('7 cr now1 energy each');
+  await shot(page, 'prospect-dispatch'); await fit(page, 'assay-confirmation');
+  await button('Dispatch crew').tap();
+  await expect(page.getByRole('dialog', { name: 'Mine a deposit' })).toHaveCount(0);
+  const state = await rpc(page, 'dc_get');
+  await shot(page, 'prospect-crew');
+  await button('Play Assay Bench').tap();
+  const bench = page.getByRole('dialog', { name: 'Assay Bench', exact: true });
+  await expect(bench).toBeVisible();
+  await shot(page, 'prospect-bench'); await fit(page, 'assay-small-phone');
+  await bench.locator('[data-hint=true]').tap();
+  await expect(bench.getByText('Jade lamp unlocked')).toBeVisible();
+  await shot(page, 'prospect-solved'); await fit(page, 'assay-solved');
+  await button('Equip lamp').tap();
+  await button('Next seam').tap(); await button('Hint').tap();
+  await bench.locator('[data-hint=true]').tap();
+  await expect(bench.getByText('1 turn', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await reloadCompany(page);
+  await page.getByRole('button', { name: /Open rank and assay bench/ }).click();
+  await button('Lamps').click();
+  await expect(page.getByRole('button', { name: /Jade/ })).toHaveAttribute('aria-pressed', 'true');
+  await shot(page, 'prospect-rack'); await fit(page, 'assay-lenses');
+  await button('Assay').click();
+  await expect(bench.getByText('1 turn', { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await shot(page, 'prospect-landscape'); await fit(page, 'assay-landscape');
+  await page.setViewportSize({ width: 1366, height: 850 });
+  await button('Hint').click();
+  await bench.locator('[data-hint=true]').press('Enter');
+  await expect(button('Next seam')).toBeVisible();
+  await shot(page, 'prospect-desktop'); await fit(page, 'assay-desktop');
+  await page.keyboard.press('Escape');
+  const after = await rpc(page, 'dc_get');
+  checked('assays-leave-camp-economy-alone', state.company.cash === after.company.cash &&
+    after.workers.every(worker => state.workers.find(item => item.id === worker.id).energy === worker.energy)
+    && start.company.id === after.company.id && after.expeditions.length === 1);
+  await command(page, 'advance_job', { job_id: state.expeditions[0].id, seconds: 31 });
+  await button('Refresh company').click();
+  const rank = page.getByRole('button', { name: /Company rank 2,/ });
+  await rank.click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot(page, 'prospect-rank'); await fit(page, 'company-rank');
+  await page.getByRole('button', { name: /First Shift/ }).click();
+  await button('Claim company credits').click();
+  await expect(page.getByRole('dialog', { name: 'Company milestone secured.' })).toBeVisible();
+  await closeReward(page);
+  const paid = await rpc(page, 'dc_get');
+  checked('claim-from-rank-ledger-pays-existing-award', paid.company.cash === after.company.cash + 10
+    && !!paid.business.milestones.find(entry => entry.key === 'first_shift')?.claimed_at);
+  await context.close();
+}
+
+
 async function main() {
-  for (const section of sections) assert.ok(['publisher', 'presentation', 'quotes', 'menus', 'journey', 'reliability', 'industry', 'field', 'caverns', 'business', 'social', 'runtime', 'deep', 'menu', 'training', 'campaign', 'academy', 'session', 'moments', 'navigation'].includes(section), `Unknown Deep Claim QA section ${section}`);
+  for (const section of sections) assert.ok(['publisher', 'presentation', 'quotes', 'menus', 'journey', 'reliability', 'industry', 'field', 'caverns', 'business', 'social', 'runtime', 'deep', 'menu', 'training', 'campaign', 'academy', 'session', 'moments', 'navigation', 'prospecting'].includes(section), `Unknown Deep Claim QA section ${section}`);
+  if (sections.has('prospecting')) await prospecting();
   if (sections.has('publisher')) await publisherIntro();
   if (sections.has('menus')) await menus();
   if (sections.has('presentation')) await presentation();

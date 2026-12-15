@@ -12,7 +12,7 @@ const rect = (c: CanvasRenderingContext2D, color: string, x: number, y: number, 
 export function cosmeticGrain(x: number, y: number, variant = 0) { return ((Math.imul(x + 71, 1103515245) ^ Math.imul(y + 19, 12345) ^ variant * 7919) >>> 0) % 16; }
 
 export function paintFog(c: CanvasRenderingContext2D, x: number, y: number) {
-  const variant = cosmeticGrain(x, y) % 4;
+  const variant = cosmeticGrain(x >> 4, y >> 4) % 4;
   if (drawAuthoredSprite(c, `fog:${variant}`, x, y, 16, 16)) return;
   rect(c, '#17191b', x, y, 16, 16);
   rect(c, '#1c1d1e', x + 1, y + 1, 14, 1); rect(c, '#101315', x, y + 15, 16, 1);
@@ -54,28 +54,85 @@ export function paintTerrain(c: CanvasRenderingContext2D, x: number, y: number, 
 }
 
 export function paintSurface(c: CanvasRenderingContext2D, minX: number, maxX: number) {
+  const left = minX * 16, width = (maxX - minX + 1) * 16;
+  rect(c, '#352b28', left, 0, width, 16);
+  rect(c, '#785339', left, 0, width, 7);
+  rect(c, '#8d965b', left, -3, width, 4);
   for (let x = minX; x <= maxX; x++) {
-    rect(c, '#49382c', x * 16, 0, 16, 16); rect(c, '#78825a', x * 16, -2, 16, 3);
-    rect(c, '#a0a474', x * 16 + 1, -3, 5, 2); rect(c, '#644b34', x * 16 + 3, 5, 7, 3);
-    if (x % 7 === 0) { rect(c, '#4b5b43', x * 16 + 4, -6, 2, 5); rect(c, '#6c7c4e', x * 16 + 8, -5, 2, 4); }
+    const grain = cosmeticGrain(x, x >> 1), edge = x * 16;
+    rect(c, '#beb472', edge, -3, 3 + grain % 12, 1);
+    rect(c, '#5f442f', edge, 5, 16, 2 + grain % 6);
+    rect(c, '#41342b', edge + grain % 9, 6, 5, 3);
+    rect(c, '#392f29', edge + 6, 11, 9, 1);
+    if (grain < 6) {
+      rect(c, '#52704c', edge + 4, -6 - grain, 2, 5 + grain);
+      rect(c, '#6c7c4e', edge + 8, -5, 2, 4);
+    }
   }
 }
 
-export function paintSky(c: CanvasRenderingContext2D, width: number, height: number, horizon: number, cameraX: number, time: number, motion: boolean) {
-  rect(c, '#9d9f8b', 0, 0, width, Math.min(height, horizon));
-  const bands = ['#aeb099', '#b8b196', '#c7b593', '#cfb98f'];
-  bands.forEach((color, index) => rect(c, color, 0, Math.max(0, horizon - (4 - index) * 34), width, 36));
-  const sunX = width * .76 - cameraX * .09;
-  rect(c, '#d7c999', sunX - 17, Math.max(8, horizon - 117), 34, 24); rect(c, '#e3d2a0', sunX - 12, Math.max(3, horizon - 122), 24, 34);
-  for (let index = -1; index < 9; index++) {
-    const x = index * 115 - (cameraX * .65) % 115, h = 36 + (index * index % 5) * 8;
-    rect(c, '#899780', x, horizon - h, 115, h + 4); rect(c, '#899780', x + 20, horizon - h - 10, 58, 12);
-    rect(c, '#75856c', x + 47, horizon - 28, 93, 30);
+// Far peaks, foothills and spruce silhouettes share one repeating 512px strip.
+// Only the blit and the cloud/bird positions change between frames.
+let mountains: HTMLCanvasElement | null = null;
+function mountainStrip() {
+  if (mountains) return mountains;
+  const sheet = document.createElement('canvas'); sheet.width = 512; sheet.height = 108;
+  const c = sheet.getContext('2d');
+  if (!c) return null;
+  const ridges = [
+    { heights: [48, 61, 39, 53, 84, 57, 70, 49, 32, 45, 62, 83, 48, 56, 41, 29, 48], dark: '#927665', light: '#bd8b65' },
+    { heights: [22, 36, 31, 18, 28, 22, 14, 28, 41, 32, 22, 18, 31, 19, 32, 40, 22], dark: '#505f56', light: '#657768' },
+  ];
+  for (const { heights, dark, light } of ridges) {
+    for (let x = 0; x < sheet.width; x++) {
+      const i = x >> 5, slope = heights[i + 1] - heights[i];
+      const rough = cosmeticGrain(x >> 2, i) % 5;
+      const h = Math.round(heights[i] + slope * (x % 32) / 32 + rough);
+      rect(c, dark, x, 108 - h, 1, h);
+      rect(c, light, x, 108 - h, 1, Math.min(h, slope < 0 ? 21 + rough : 3 + rough));
+      if (h > 67) rect(c, slope < 0 ? '#ffe3a4' : '#deaf7d', x, 108 - h, 1, 2 + rough + Math.floor((h - 67) / 4));
+    }
   }
-  const drift = motion ? time * .0008 % 70 : 0;
-  for (let index = -1; index < 5; index++) {
-    const x = index * 200 + drift - cameraX * .12, y = Math.max(12, horizon - 143 + index % 2 * 17);
-    if (!drawAuthoredSprite(c, 'decor:cloud', x, y - 5, 72, 24)) { rect(c, '#d0c7a568', x, y, 70, 7); rect(c, '#d0c7a568', x + 15, y - 5, 36, 5); }
+  for (let x = 3; x < 509; x += 5) {
+    const h = 9 + cosmeticGrain(x, x >> 1) + Math.round(5 * Math.sin(x / 23));
+    const ink = x % 2 ? '#35483f' : '#43574a';
+    rect(c, ink, x, 108 - h, 1, h);
+    for (let i = 1; i <= 3; i++) rect(c, ink, x - i, 108 - h + Math.round(h * .14 * i), 2 * i + 1, Math.ceil(h * .45));
+  }
+  mountains = sheet;
+  return sheet;
+}
+
+export function paintSky(c: CanvasRenderingContext2D, width: number, height: number, horizon: number, cameraX: number, time: number, motion: boolean) {
+  const bands = ['#496577', '#577782', '#66878b', '#889a92', '#b1a38b', '#d1a478', '#e7a569', '#ffc774', '#ffda8a'];
+  const depth = Math.min(height, horizon);
+  const scale = Math.min(4, Math.max(.65, depth / 130));
+  const drift = motion ? time / 140 : 0;
+  bands.forEach((color, i) => rect(c, color, 0, depth * i / bands.length, width, Math.ceil(depth / bands.length) + 1));
+  const sunX = width * .72 - (cameraX - 768) * .04, sunY = depth * .34;
+  for (const r of [26, 20, 14]) {
+    const ink = r === 14 ? '#fff0b3' : '#ffdc812a';
+    for (let i = -r; i < r; i += 2) {
+      const w = Math.round(scale * Math.sqrt(r * r - (i + 1) ** 2));
+      rect(c, ink, sunX - w, sunY + i * scale, 2 * w, Math.ceil(2 * scale));
+    }
+  }
+  for (let index = -1; index * 162 < width + 162; index++) {
+    const x = index * 162 + ((drift - cameraX * .09) % 162), y = depth * (index % 2 ? .25 : .43);
+    if (!drawAuthoredSprite(c, 'decor:cloud', x, y - 5, 72, 24)) {
+      rect(c, '#ffda9f6b', x, y, 70, 6); rect(c, '#ffda9f6b', x + 15, y - 5, 36, 5);
+    }
+  }
+  const strip = mountainStrip(), length = Math.round(512 * scale);
+  if (strip) for (let x = -Math.round(cameraX * .23) % length; x < width; x += length) {
+    c.drawImage(strip, x, Math.round(depth - 108 * scale), length, Math.ceil(108 * scale) + 1);
+  }
+  for (let i = 0; i < 3; i++) {
+    const x = (width * .27 + drift * 2) % (width + 80) + 12 * i - 24, y = depth * .17 + Math.abs(i - 1) * 6;
+    const wing = motion ? Math.floor(time / 310 + i) % 2 : 0;
+    rect(c, '#3a4a47', x - 3, y - 1 + wing * 2, 3, 1);
+    rect(c, '#3a4a47', x + 2, y - 1 + wing * 2, 3, 1);
+    rect(c, '#3a4a47', x, y, 2, 1);
   }
 }
 
@@ -245,11 +302,27 @@ export function paintWorker(c: CanvasRenderingContext2D, x: number, y: number, s
     const lift = animate && frame % 2 ? 3 : 0;
     rect(c, '#a58754', 5, -9 - lift, 2, 9); rect(c, '#aebcac', 3, -11 - lift, 7, 3); rect(c, '#89724a', 7, -4, 5, 4);
   } else if (pose === 'mine') {
-    const swing = frame < 2 ? -1 : 1;
-    rect(c, '#9f7b4d', 5, -13 - swing * 3, 2, 12); rect(c, gear.toolBroken ? '#8c5a40' : gear.toolTier === 3 ? '#c1d8d7' : gear.toolTier === 2 ? '#bfccc0' : gear.toolTier === 1 ? '#c19361' : '#a4b0a2', 2, -15 - swing * 3, gear.toolBroken ? 6 : 11, 3); rect(c, '#d1cfaa', 9, -16 - swing * 3, gear.toolBroken ? 1 : 4, 2);
-    if (gear.toolTier === 2 && !gear.toolBroken) rect(c, '#607d77', 3, -13 - swing * 3, 5, 2);
-    if (gear.toolTier === 3 && !gear.toolBroken) { rect(c, '#3f5c69', 2, -13 - swing * 3, 7, 2); rect(c, '#c1d8d7', 12, -14 - swing * 3, 2, 3); rect(c, '#3f5c69', 4, -7 - swing * 3, 4, 2); }
-    if (animate && frame === 3) { rect(c, '#d2b374', 15, -5, 2, 1); rect(c, '#9c7953', 12, -8, 1, 2); }
+    // Seven distinct poses across the existing 880 ms cycle. The bright chips
+    // come from the downswing, then settle before the next backswing.
+    const phase = animate ? Math.floor(elapsedMs / 110) % 8 : 2;
+    const tipX = [5, 6, 8, 10, 12, 13, 12, 8][phase];
+    const tipY = [-17, -19, -18, -14, -9, -5, -6, -12][phase];
+    const metal = gear.toolBroken ? '#8c5a40' : gear.toolTier === 3 ? '#c1d8d7' : gear.toolTier === 2 ? '#bfccc0' : gear.toolTier === 1 ? '#c19361' : '#a4b0a2';
+    for (let i = 0; i <= 8; i++) rect(c, '#b48a54', 4 + (tipX - 4) * i / 8, -9 + (tipY + 9) * i / 8, 2, 2);
+    const vertical = phase >= 4 && phase <= 6;
+    const length = gear.toolBroken ? 3 : 5;
+    for (let i = -length; i <= length; i++) {
+      const curve = Math.floor(i * i / 10);
+      rect(c, metal, tipX + (vertical ? -curve : i), tipY + (vertical ? i : curve), 2, 2);
+    }
+    rect(c, '#e5deba', tipX, tipY - 1, 2, 2);
+    if (gear.toolTier && gear.toolTier >= 2 && !gear.toolBroken) rect(c, gear.toolTier === 3 ? '#3f5c69' : '#607d77', tipX - 1, tipY + 1, 3, 2);
+    if (!gear.toolBroken && (phase === 5 || phase === 6)) {
+      const drift = phase - 5;
+      rect(c, '#d2b374', 15 + drift, -7 - drift, 2, 1);
+      rect(c, '#9c7953', 12 - drift * 2, -9 + drift * 2, 1, 2);
+      rect(c, '#e6db9d', 16 + drift * 2, -4 + drift * 2, 1, 1);
+    }
   } else if (pose === 'haul') {
     rect(c, '#433c2e', -9, -12, 7, 11); rect(c, '#9a8054', -8, -11, 5, 9); rect(c, '#544a36', -7, -11, 1, 9);
   } else if (a.tool === 'map' || a.tool === 'scope') {
