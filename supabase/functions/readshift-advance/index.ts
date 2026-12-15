@@ -21,7 +21,7 @@
 // answers / guesses; notifications carry no user content.
 // ═══════════════════════════════════════════════════════════════════
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
-import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import {
   assignSignals, scoreRound, computeRoundAwards, resolveTransition,
   type SignalAssignment, type Ballot, type Signal,
@@ -95,7 +95,7 @@ serve(async (req) => {
 type Trigger = 'start' | 'advance' | 'force' | 'extend' | 'pause' | 'resume' | 'cancel';
 
 async function advanceGame(
-  admin: SupabaseClient,
+  admin: ReturnType<typeof createClient>,
   supabaseUrl: string,
   cronSecret: string,
   gameId: string,
@@ -308,7 +308,7 @@ async function scoreCurrentRound(admin: any, g: Record<string, any>) {
   if (existingResult) return;
 
   const { data: answerRows } = await admin.from('readshift_answers').select('id, user_id, body').eq('round_id', round.id).eq('locked', true);
-  const answers: string[] = (answerRows || []).map((a: any) => a.user_id);
+  const answers = (answerRows || []).map((a: any) => a.user_id);
   const answerIdByUser: Record<string, string> = {};
   for (const a of answerRows || []) answerIdByUser[a.user_id] = a.id;
   const userByAnswerId: Record<string, string> = {};
