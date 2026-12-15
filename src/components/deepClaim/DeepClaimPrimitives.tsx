@@ -23,7 +23,20 @@ export function ClaimDialog({ open, onClose, title, description, children, heade
   const opener = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => { if (!open) return; report?.(token.current, true); const id = token.current; return () => report?.(id, false); }, [open, report]);
   const titleContent = <><DialogTitle ref={heading} tabIndex={-1}>{title}</DialogTitle><DialogDescription className={description?.trim() ? undefined : 'sr-only'}>{description?.trim() || title}</DialogDescription></>;
-  return <Dialog open={open} onOpenChange={value => { if (!value && !busy) onClose(); }}><DialogContent className={`dcl-dialog ${footer ? 'has-fixed-footer' : ''} ${className}`} onOpenAutoFocus={event => { event.preventDefault(); opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; heading.current?.focus({ preventScroll: true }); }} onCloseAutoFocus={event => { event.preventDefault(); if (document.querySelector('[role="dialog"][data-state="open"]')) return; const target = opener.current; if (target?.isConnected && !target.closest('[hidden],[inert]') && !(target instanceof HTMLButtonElement && target.disabled)) target.focus({ preventScroll: true }); else document.querySelector<HTMLElement>('.deep-claim [role="tab"][aria-selected="true"]')?.focus({ preventScroll: true }); }} onEscapeKeyDown={event => { if (busy) event.preventDefault(); }} onPointerDownOutside={event => { if (busy) event.preventDefault(); }}><DialogHeader className={headerActions ? 'dcl-dialog-header has-actions' : undefined}>{headerActions ? <><div className="dcl-dialog-heading">{titleContent}</div><div className="dcl-dialog-header-actions">{headerActions}</div></> : titleContent}</DialogHeader>{footer ? <><div className="dcl-dialog-scroll-body" tabIndex={0} role="region" aria-label={`${title} details`}>{children}</div><div className="dcl-dialog-fixed-footer">{footerNote != null && <div className="dcl-dialog-footer-summary" role="group" aria-label="Transaction summary">{footerNote}</div>}{footer}</div></> : children}</DialogContent></Dialog>;
+  return <Dialog open={open} onOpenChange={value => { if (!value && !busy) onClose(); }}><DialogContent className={`dcl-dialog ${footer ? 'has-fixed-footer' : ''} ${className}`} onOpenAutoFocus={event => { event.preventDefault(); opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; heading.current?.focus({ preventScroll: true }); }} onCloseAutoFocus={event => {
+    event.preventDefault();
+    // The focus scope unmounts asynchronously. Do not send a keyboard user
+    // back to the opener after they have already moved to another control.
+    const current = document.activeElement;
+    if (current && current !== document.body && current !== document.documentElement) return;
+    if (document.querySelector('[role="dialog"][data-state="open"]')) return;
+    const target = opener.current;
+    if (target?.isConnected && !target.closest('[hidden],[inert]') && !(target instanceof HTMLButtonElement && target.disabled)) {
+      target.focus({ preventScroll: true });
+    } else {
+      document.querySelector<HTMLElement>('.deep-claim .dcl-tabs [role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
+    }
+  }} onEscapeKeyDown={event => { if (busy) event.preventDefault(); }} onPointerDownOutside={event => { if (busy) event.preventDefault(); }}><DialogHeader className={headerActions ? 'dcl-dialog-header has-actions' : undefined}>{headerActions ? <><div className="dcl-dialog-heading">{titleContent}</div><div className="dcl-dialog-header-actions">{headerActions}</div></> : titleContent}</DialogHeader>{footer ? <><div className="dcl-dialog-scroll-body" tabIndex={0} role="region" aria-label={`${title} details`}>{children}</div><div className="dcl-dialog-fixed-footer">{footerNote != null && <div className="dcl-dialog-footer-summary" role="group" aria-label="Transaction summary">{footerNote}</div>}{footer}</div></> : children}</DialogContent></Dialog>;
 }
 
 export function ClaimMeter({ value, max, label, valueText, tone = 'brass' }: { value: number; max: number; label: string; valueText?: string; tone?: 'brass' | 'green' | 'blue' | 'red' }) {

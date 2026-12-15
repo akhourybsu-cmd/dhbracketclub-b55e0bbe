@@ -790,6 +790,6 @@ PGlite serializes SQL transactions: retry/stale-device/concurrent-delivery behav
 
 ## Night Shift private review
 
-The private Night Shift build extends the released Training Journal and coal-route baseline `961f3593`. It includes the Shift board, crews, Ruth, loading dock, map and Yard changes, and three forward migrations. The opening and a 90-minute closed-browser return passed in local Chromium with a disposable database. Two-session PostgreSQL 17.9 checks passed. No production migrations, rollout or public push occurred. The physical-device and club-economy gates remain open.
+The private Night Shift build extends the released Training Journal and coal-route baseline `961f3593`. It includes the Shift board, crews, Ruth, loading dock, map and Yard changes, and three forward migrations. The opening and a 90-minute closed-browser return passed in local Chromium with a disposable database. Two-session PostgreSQL 17.9 checks passed. After private verification the owner approved release. The application landed on main at `a7627dd2`. Lovable recorded and applied managed migrations 0011–0013. See the Night Shift guide before provisioning another environment. Physical-device and club-economy measurements remain open.
 
 See the [Night Shift guide](DEEP_CLAIM_NIGHT_SHIFT.md) for the test matrix, feature defaults, migration order and fallback.

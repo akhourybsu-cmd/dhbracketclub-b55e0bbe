@@ -1,6 +1,6 @@
 # Deep Claim | The Night Shift
 
-Private working build for review against `961f3593c1a5ad275195e83a7d8c6e90618c116d`. No change to a remote club, production database or installation setting. This revision already contains the coal-route guidance from the review. It remains a hint for exploration. Only a visible, reachable deposit with a positive balance qualifies for automated extraction.
+Built against `961f3593c1a5ad275195e83a7d8c6e90618c116d` and merged as `a7627dd2`. This revision already contains the coal-route guidance from the review. It remains a hint for exploration. Only a visible, reachable deposit with a positive balance qualifies for automated extraction.
 
 ## What changes for the player
 
@@ -39,6 +39,12 @@ New tables have RLS enabled and direct member grants revoked. The browser sends 
 Storage grants identify specific jobs. Unapproved loads and completed equipment block new starts. A paid job can finish after the window closes. The stop action honors work already due and lets the owner withdraw remaining storage. A held lane needs a fresh signature. Removing membership, private-account restrictions, disabling the asset or switching automation off invalidates authority. Restoring access does not restart the order.
 
 A manual crew's exact paid roster is matched at launch, using the matching job preference then the oldest tag on a tie. The temporary assignment is consumed at return. Splits and orders use the selected team ID. Patch recipients come from frozen participants even if a team is edited. Dated patches recognize a cleared seam, a completed installation or a deep haul. Saved crews, purchases, orders, economic changes and the recap cursor are server records. Cosmetic names, map pins, local plan choices and journal read markers stay on this device, scoped by the current club, company and member.
+
+## Managed deployment
+
+Following release approval, the DH Lovable Cloud database recorded the three changes as Drizzle migrations 0011, 0012 and 0013 in commit `661ec650`. All three file hashes matched the production migration ledger. All 182 Deep Claim function bodies matched the local PostgreSQL 17 reference. The generated types required a shallow return type in the Crazy Chain RPC adapter (`438d43c5`), with no runtime behavior change.
+
+**Apply one migration set per database.** On this installation, never replay the Supabase copies against the already migrated database. They contain the same SQL with explicit transaction boundaries for standalone use. The table below describes initial switch defaults, not the current live values. Inspect the actual row when operating the release.
 
 ## Installation and fallback for an authorized test
 

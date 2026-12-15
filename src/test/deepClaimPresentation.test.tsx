@@ -107,6 +107,28 @@ describe('Dialog focus and scene suspension', () => {
     render(<DialogHarness />); const opener = screen.getByRole('button', { name: 'Open supplies' }); opener.focus(); fireEvent.click(opener);
     expect(screen.getByRole('heading', { name: 'Supplies' })).toHaveFocus(); fireEvent.click(screen.getByRole('button', { name: 'Done' })); await waitFor(() => expect(opener).toHaveFocus());
   });
+  it('respects a tab selected while deferred dialog focus restoration is pending', async () => {
+    function Camp() {
+      const [office,setOffice] = useState(false);
+      return <>
+        <button onClick={() => setOffice(true)}>Open office</button>
+        <button role="tab">Settings</button>
+        {office && <ClaimDialog open title="Office" onClose={() => setOffice(false)}>
+          <button onClick={() => setOffice(false)}>Done</button>
+        </ClaimDialog>}
+      </>;
+    }
+    render(<Camp/>);
+    const opener=screen.getByRole('button',{ name:'Open office' });
+    const settings=screen.getByRole('tab',{ name:'Settings' });
+    opener.focus();
+    fireEvent.click(opener);
+    fireEvent.click(screen.getByRole('button',{name:'Done'}));
+    settings.focus();
+    // Radix defers onCloseAutoFocus until after the scope unmounts.
+    await new Promise(resolve => setTimeout(resolve,0));
+    expect(settings).toHaveFocus();
+  });
   it('tracks nested dialogs and releases suspension only after the final one closes', () => {
     const onOpen = vi.fn(); const view = render(<ClaimDialogScope onOpenChange={onOpen}><ClaimDialog open onClose={() => {}} title="First"><p>First</p></ClaimDialog><ClaimDialog open onClose={() => {}} title="Second"><p>Second</p></ClaimDialog></ClaimDialogScope>);
     expect(onOpen).toHaveBeenLastCalledWith(true); view.rerender(<ClaimDialogScope onOpenChange={onOpen}><ClaimDialog open={false} onClose={() => {}} title="First"><p>First</p></ClaimDialog><ClaimDialog open onClose={() => {}} title="Second"><p>Second</p></ClaimDialog></ClaimDialogScope>); expect(onOpen).toHaveBeenLastCalledWith(true);
