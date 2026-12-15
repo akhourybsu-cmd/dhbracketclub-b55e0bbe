@@ -1,0 +1,258 @@
+/* Ruth's desk. Keep every action in the normal dialog scrollport and footer. */
+.dcl-dialog.dcs-manager { max-width: 630px; font-size: 13px; line-height: 1.4; font-variant-numeric: tabular-nums }
+.dcs-manager-form { flex: none; min-width: 0 }
+.dcs-manager-form fieldset, .dcs-slab, .dcs-ledger, .dcs-rows, .dcs-caution {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.dcs-manager-form fieldset { padding-bottom: 4px }
+.dcs-manager-form fieldset > * { min-width: 0 }
+.dcs-manager .dcl-button, .dcs-manager button:not(.dcl-button), .dcs-manager summary {
+  min-height: 44px;
+  padding: 7px;
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.dcs-manager button:not(.dcl-button) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 44px;
+  border-radius: 6px;
+  border: 1px solid var(--dcl-line);
+  color: var(--dcl-text);
+  background: var(--dcl-card);
+  box-shadow: 0 2px var(--dcl-edge-dark), inset 0 1px var(--dcl-edge-light);
+}
+.dcs-manager button:not(.dcl-button)[aria-pressed=true] {
+  background: color-mix(in srgb, var(--dcl-brass) 13%,var(--dcl-panel));
+  box-shadow: inset 0 3px var(--dcl-brass);
+  color: var(--dcl-brass);
+  border-color: var(--dcl-brass);
+}
+.dcs-manager button:not(.dcl-button):disabled:not([aria-pressed=true]) { opacity: .64 }
+.dcs-manager button:not(.dcl-button):active:not(:disabled) { transform: translateY(1px); box-shadow: none }
+.dcs-manager :is(input,summary,button):focus-visible { outline: 2px solid var(--dcl-brass); outline-offset: 1px }
+.dcs-manager small { display: block; font-size: 11px; line-height: 1.35; color: var(--dcl-muted); font-weight: 500 }
+.dcs-manager .dcs-manager-form p { color: var(--dcl-muted); font-size: 12px; line-height: 1.45 }
+.dcs-manager .dcs-manager-form p > svg { display: inline }
+.dcs-manager .dcs-manager-form .dcs-error, .dcs-footer .dcs-error { color: var(--dcl-red); font-size: 12px; line-height: 1.35 }
+.dcs-footer .dcs-error { padding-bottom: 6px }
+.dcs-manager-form p[role=status] { color: var(--dcl-green) }
+.dcs-slab, .dcs-ledger, .dcs-caution {
+  padding: 10px;
+  border: 1px solid var(--dcl-line);
+  border-radius: 7px;
+  background: var(--dcl-panel);
+  box-shadow: inset 3px 0 var(--dcl-brass), inset 0 1px var(--dcl-edge-light);
+}
+.dcs-ledger { background: var(--dcl-panel-2); box-shadow: inset 3px 0 var(--dcl-green) }
+.dcs-caution { color: var(--dcl-brass) }
+.dcs-bar, .dcs-approved, .dcs-worker, .dcs-pager, .dcs-material, .dcs-switch, .dcs-goods {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.dcs-bar { justify-content: space-between; flex-wrap: wrap }
+.dcs-bar > strong, .dcs-manager-form fieldset > strong { flex: 1 1 95px; font: bold 15px/1.2 'Space Grotesk', sans-serif }
+.dcs-bar b { color: var(--dcl-brass) }
+.dcs-manager .dcs-required { border-left: 3px solid var(--dcl-brass); padding-left: 8px }
+.dcs-pager { justify-content: space-between }
+.dcs-switch { flex-wrap: wrap }
+.dcs-switch > button { flex: 1 1 65px; flex-direction: column; gap: 2px }
+.dcs-manager .dcs-switch button[aria-pressed=true] small { color: inherit }
+.dcs-manager summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dcl-brass);
+  cursor: pointer;
+  border-block: 1px solid var(--dcl-line);
+}
+.dcs-manager summary::after { content: '+'; margin-left: auto; font-size: 17px }
+.dcs-manager details[open] summary::after { content: '−' }
+.dcs-manager details[open] > :not(summary) { margin-top: 8px }
+.dcs-manager details summary::-webkit-details-marker { display: none }
+.dcs-desk {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding-right: 8px;
+  overflow: hidden;
+  border: 1px solid var(--dcl-line);
+  border-radius: 6px;
+  background: var(--dcl-panel-2);
+}
+.dcs-desk > div:last-child { flex: 1; display: grid; gap: 4px; padding-block: 6px; min-width: 0 }
+.dcs-desk small { text-transform: uppercase; color: var(--dcl-brass); letter-spacing: .1em; font-size: 10px; font-weight: 800 }
+.dcs-desk strong { font: 800 18px/1.12 'Space Grotesk', sans-serif }
+.dcs-desk b { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--dcl-green) }
+.dcs-desk[data-pose=handover] b { color: var(--dcl-brass) }
+.dcs-diorama {
+  position: relative;
+  width: min(42%,136px);
+  min-height: 96px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(#2c3c40 64%,#44372c 64%);
+}
+.dcs-diorama .dc-worker-portrait { width: 72px; height: 72px; margin-bottom: 15px; image-rendering: pixelated }
+.dcs-diorama > svg:last-child { position: absolute; bottom: 0; width: 100%; height: auto; image-rendering: pixelated }
+.dcs-steps { display: flex; gap: 3px }
+.dcs-steps span {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  background: var(--dcl-panel);
+  color: var(--dcl-muted);
+  border-bottom: 3px solid var(--dcl-line);
+  padding: 5px 0;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: capitalize;
+}
+.dcs-steps span[aria-current] { color: var(--dcl-brass); border-color: currentColor }
+.dcs-steps svg { color: var(--dcl-green) }
+.dcs-team, .dcs-worker { align-items: center; gap: 8px; text-align: left }
+.dcs-team > span, .dcs-worker > span { min-width: 0; flex: 1 }
+.dcs-team > small, .dcs-worker > small { max-width: 38%; text-align: right }
+.dcs-team .dc-worker-portrait, .dcs-worker .dc-worker-portrait { flex: none; width: 38px; height: 38px; image-rendering: pixelated }
+.dcs-shaft {
+  display: grid;
+  gap: 6px;
+  padding-block: 4px;
+  background: repeating-linear-gradient(to bottom, transparent 0 7px,#947148 7px 9px) center/12px 100% no-repeat,
+    linear-gradient(90deg,#8b693d 2px,#2d3634 2px 10px,#8b693d 10px) center/12px 100% no-repeat;
+}
+.dcs-manager button:is(.west,.east) {
+  position: relative;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 40px minmax(0,1fr);
+  padding: 0;
+  border: 0;
+  background: none !important;
+  box-shadow: none !important;
+}
+.dcs-shaft button > b {
+  grid-area: 1/2;
+  color: #fde6ae;
+  background: #3c352b;
+  border: 1px solid #bd9357;
+  font-size: 10px;
+  padding: 4px 1px;
+  border-radius: 3px;
+  z-index: 1;
+}
+.dcs-shaft button > span {
+  grid-area: 1/1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 50px;
+  margin-right: 7px;
+  background: var(--dcl-card);
+  border-radius: 5px;
+  border: 1px solid var(--dcl-line);
+  padding: 5px;
+  text-align: left;
+}
+.dcs-shaft button > span::after { content:''; position: absolute; right: -9px; top: 49%; height: 3px; width: 9px; background: var(--dcl-brass) }
+.dcs-shaft .east > span { grid-area: 1/3; margin-left: 7px; margin-right: 0 }
+.dcs-shaft .east > span::after { left: -9px }
+.dcs-shaft button > span > span { flex: 1; min-width: 0 }
+.dcs-shaft .dc-resource-icon { width: 32px; height: 32px; image-rendering: pixelated; flex: none }
+.dcs-shaft button[aria-pressed=true] > span { border-color: var(--dcl-brass); box-shadow: inset 0 0 0 1px var(--dcl-brass) }
+.dcs-shaft i { font-size: 11px; font-style: normal; font-weight: 800 }
+.dcs-rows { gap: 4px }
+.dcs-approved { padding: 3px; border-bottom: 1px solid var(--dcl-line); gap: 3px }
+.dcs-approved > b { color: var(--dcl-brass); min-width: 16px }
+.dcs-approved > svg { width: 32px; height: 32px; image-rendering: pixelated; flex: none }
+.dcs-approved > span { flex: 1; min-width: 0 }
+.dcs-material .dcs-number { flex: 1; min-width: 0 }
+.dcs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(227px,100%),1fr)); gap: 7px }
+.dcs-manager label:is(.dcs-number,.dcs-check) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+  font-size: 12px;
+  padding-left: 8px;
+  background: var(--dcl-panel);
+  border: 1px solid var(--dcl-line);
+  border-radius: 6px;
+  min-height: 46px;
+}
+.dcs-manager label:is(.dcs-number,.dcs-check) > * { margin: 0 }
+.dcs-manager label.dcs-check { cursor: pointer; padding: 6px 8px; justify-content: start }
+.dcs-manager .dcs-number input {
+  flex: 0 1 78px;
+  min-width: 52px;
+  max-width: 42%;
+  min-height: 44px;
+  color: var(--dcl-brass);
+  background: var(--dcl-bg);
+  text-align: center;
+  border-radius: 5px;
+  font-size: 16px;
+  font-weight: 800;
+  border: 1px solid var(--dcl-line);
+}
+.dcs-manager .dcs-check input { width: 22px; height: 22px; flex: none; accent-color: var(--dcl-green) }
+.dcs-manager .dcs-number input:invalid { border-color: var(--dcl-red) }
+.dcs-stats, .dcs-goods { display: flex; flex-wrap: wrap; gap: 5px }
+.dcs-stats > span {
+  flex: 1 1 52px;
+  display: grid;
+  gap: 3px;
+  padding: 7px 4px;
+  text-align: center;
+  background: var(--dcl-bg);
+  border: 1px solid var(--dcl-line);
+  border-radius: 4px;
+  color: var(--dcl-muted);
+  font-size: 11px;
+}
+.dcs-stats b { color: var(--dcl-brass); font-size: 17px; font-weight: 800 }
+.dcs-goods:empty { display: none }
+.dcs-goods span { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700 }
+.dcs-goods svg { width: 30px; height: 30px; image-rendering: pixelated }
+.dcs-journal { margin: 0; padding: 0 0 0 12px; list-style: none; border-left: 2px solid var(--dcl-line) }
+.dcs-journal li { position: relative; display: grid; gap: 3px; margin-bottom: 10px }
+.dcs-journal li::before { content: ''; position: absolute; left: -17px; top: 3px; width: 8px; height: 8px; background: var(--dcl-brass) }
+.dcs-journal time { color: var(--dcl-muted); font-size: 11px }
+@media (max-width: 419px) {
+  .dcs-shaft button > span { gap: 3px; font-size: 11px; padding: 4px }
+  .dcs-shaft .dc-resource-icon { width: 24px; height: 24px }
+  .dcs-shaft button i { position: absolute; top: -5px; right: -4px; display: grid; place-items: center; min-width: 16px; height: 16px; background: var(--dcl-bg); border: 1px solid var(--dcl-line) }
+  .dcs-shaft small { font-size: 10px }
+  .dcs-approved > svg { width: 24px; height: 24px }
+  .dcs-material { gap: 3px }
+  .dcs-material .dcs-number input { flex-basis: 54px }
+  .dcs-steps span { font-size: 10px }
+}
+@media (max-height: 500px) {
+  .dcl-dialog.dcs-manager { padding-block: 12px; gap: 8px }
+  .dcs-manager .dcl-dialog-fixed-footer { padding-top: 3px }
+}
+@media (hover:hover) {
+  .dcs-manager button:not(:disabled):hover { border-color: var(--dcl-brass) }
+  .dcs-shaft button:hover > span { border-color: var(--dcl-brass) }
+}
+@media (forced-colors:active) {
+  .dcs-manager button[aria-pressed=true], .dcs-shaft button[aria-pressed=true] > span { outline: 2px solid Highlight }
+  .dcs-steps span[aria-current] { border-color: Highlight }
+}

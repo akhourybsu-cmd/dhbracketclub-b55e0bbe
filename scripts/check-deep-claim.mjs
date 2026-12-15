@@ -17,13 +17,16 @@ import { runPhase7Browser } from './fixtures/deep-claim-phase7-browser.mjs';
 import { runDeepClaimAcademyBrowser, runDeepClaimCampaignBrowser, runDeepClaimMenuBrowser } from './fixtures/deep-claim-training-browser.mjs';
 import { runDeepClaimSessionBrowser } from './fixtures/deep-claim-session-browser.mjs';
 import { runDeepClaimMomentsBrowser } from './fixtures/deep-claim-moments-browser.mjs';
+import { runNightBrowser } from './fixtures/deep-claim-night-browser.mjs';
 import { runDeepClaimNavigationBrowser } from './fixtures/deep-claim-navigation-browser.mjs';
 import { runDeepClaimFindFooterBrowser } from './fixtures/deep-claim-field-browser.mjs';
 
 const cwd = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const output = process.env.DEEP_CLAIM_QA_OUTPUT || await mkdtemp(join(tmpdir(), 'deep-claim-'));
 await mkdir(output, { recursive: true });
-const base = 'http://127.0.0.1:8106', token = randomUUID();
+const port = Number(process.env.DEEP_CLAIM_QA_PORT || '8106');
+assert.ok(Number.isInteger(port) && port >= 1024 && port <= 65535);
+const base = 'http://127.0.0.1:' + port, token = randomUUID();
 const sections = new Set((process.env.DEEP_CLAIM_QA_SECTION || 'publisher,presentation,quotes,menus,journey,reliability,industry,field,caverns,business,social,runtime,deep,menu,training,session,moments,navigation,prospecting').split(','));
 const visualMatrix = process.env.DEEP_CLAIM_QA_VISUAL_MATRIX === '1';
 const visualCases = visualMatrix
@@ -49,7 +52,7 @@ process.once('SIGTERM', () => { void cleanup().then(() => process.exit(143)); })
 
 async function start() {
   viteLog = createWriteStream(join(output, 'vite.log'));
-  server = await createServer({ root: cwd, server: { host: '127.0.0.1', port: 8106, strictPort: true, hmr: false, watch: null },
+  server = await createServer({ root: cwd, server: { host: '127.0.0.1', port, strictPort: true, hmr: false, watch: null },
     plugins: [{ name: 'isolated-deep-claim-rpc', configureServer(instance) { instance.middlewares.use(endpoint.middleware); } }],
     customLogger: {
       info: message => viteLog.write(message + '\n'), warn: message => viteLog.write('WARN ' + message + '\n'),
@@ -105,10 +108,9 @@ async function go(page, { run = 'main', theme = 'dark', user = DEEP_CLAIM_ACTORS
   await page.waitForFunction(() => window.deepClaimReady && window.deepClaimQa && window.deepClaimQueryClient);
   await settle(page);
   if (publisher === 'skip' && await page.getByTestId('dh-games-intro').isVisible()) {
-    // The finite publisher card may finish its fade during pointer stability
-    // checks. Its native Escape shortcut is safe throughout that transition.
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('dh-games-intro')).toHaveCount(0);
+    // Unrelated scenarios must not send Escape to the title if a fade just ended.
+    // The dedicated publisher group exercises the keyboard and tap shortcuts.
+    await expect(page.getByTestId('dh-games-intro')).toHaveCount(0, { timeout: 9000 });
   }
   await settle(page);
   if (enter && route.split('?')[0] === '/deep-claim') await continueCompany(page, { required: false });
@@ -123,10 +125,7 @@ async function continueCompany(page, { required = true } = {}) {
   const linkedOffice = page.getByRole('dialog', { name: 'Company Office', exact: true });
   const publisher = page.getByTestId('dh-games-intro');
   await expect(company.or(resume).or(start).or(linkedOffice).or(publisher).first()).toBeVisible();
-  if (await publisher.isVisible()) {
-    await page.keyboard.press('Escape');
-    await expect(publisher).toHaveCount(0);
-  }
+  await expect(publisher).toHaveCount(0, { timeout: 9000 });
   if (await linkedOffice.isVisible()) return;
   if (await company.isVisible()) return;
   await expect(page.getByTestId('deep-claim-title')).toHaveAttribute('data-dc-menu-loading', 'false');
@@ -1394,7 +1393,7 @@ async function prospecting() {
 
 
 async function main() {
-  for (const section of sections) assert.ok(['publisher', 'presentation', 'quotes', 'menus', 'journey', 'reliability', 'industry', 'field', 'caverns', 'business', 'social', 'runtime', 'deep', 'menu', 'training', 'campaign', 'academy', 'session', 'moments', 'navigation', 'prospecting'].includes(section), `Unknown Deep Claim QA section ${section}`);
+  for (const section of sections) assert.ok(['publisher', 'presentation', 'quotes', 'menus', 'journey', 'reliability', 'industry', 'field', 'caverns', 'business', 'social', 'runtime', 'deep', 'menu', 'training', 'campaign', 'academy', 'session', 'moments', 'navigation', 'prospecting','night'].includes(section), `Unknown Deep Claim QA section ${section}`);
   if (sections.has('prospecting')) await prospecting();
   if (sections.has('publisher')) await publisherIntro();
   if (sections.has('menus')) await menus();
@@ -1410,6 +1409,7 @@ async function main() {
   if (sections.has('runtime')) await runPhase6Browser({ setup, pageFor, go, continueCompany, reloadCompany, found, intro, harvest, operationPlan, officeView, rpc, command, checked, fit, shot, closeReward, clearDialogs, tab, sale, selectCrew, expect, assert, actors: DEEP_CLAIM_ACTORS });
   if (sections.has('deep')) await runPhase7Browser({ setup, pageFor, go, continueCompany, reloadCompany, found, intro, harvest, operationPlan, officeView, rpc, command, checked, fit, shot, closeReward, clearDialogs, tab, sale, selectCrew, processRecipe, workerFile, expect, assert, actors: DEEP_CLAIM_ACTORS });
   const training = { setup, pageFor, go, continueCompany, reloadCompany, dismissTutorial, found, intro, rpc, command, checked, fit, shot, closeReward, clearDialogs, tab, sale, selectCrew, workerFile, officeView, operationPlan, settle, visualCases, expect, assert, actors: DEEP_CLAIM_ACTORS };
+  if (sections.has('night')) await runNightBrowser(training);
   if (sections.has('session')) await runDeepClaimSessionBrowser(training);
   if (sections.has('moments')) await runDeepClaimMomentsBrowser(training);
   if (sections.has('navigation')) await runDeepClaimNavigationBrowser(training);

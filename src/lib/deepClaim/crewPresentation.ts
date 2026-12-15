@@ -70,6 +70,12 @@ function animationPhase(id: string): number {
   for (let index = 0; index < id.length; index++) value = Math.imul(value ^ id.charCodeAt(index), 16777619);
   return (value >>> 0) % 880;
 }
+const departureOrder = (a: DeepClaimExpedition, b: DeepClaimExpedition) => Date.parse(a.started_at) - Date.parse(b.started_at) || compareIds(a, b);
+/** Identical ordering for the shift board and the map. Same-instant departures use their immutable job IDs. */
+export function activeShifts(jobs: readonly DeepClaimExpedition[]) {
+  return jobs.filter(job => job.status === 'active').sort(departureOrder);
+}
+
 function crewPlans(snapshot: DeepClaimSnapshot): CrewPlan[] {
   let byWorkers = plansByJobs.get(snapshot.expeditions);
   if (!byWorkers) { byWorkers = new WeakMap(); plansByJobs.set(snapshot.expeditions, byWorkers); }
@@ -79,7 +85,7 @@ function crewPlans(snapshot: DeepClaimSnapshot): CrewPlan[] {
   // Cosmetic ordinals include retained history, so a companion finishing does not renumber this crew.
   // They are not persistent company-wide IDs once older history leaves the public snapshot.
   const ordered = [...snapshot.expeditions]
-    .sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at) || compareIds(a, b));
+    .sort(departureOrder);
   const plans: CrewPlan[] = [];
   for (let ordinal = 0; ordinal < ordered.length; ordinal++) {
     const job = ordered[ordinal];
@@ -197,6 +203,9 @@ export function projectCrewPresentation(snapshot: DeepClaimSnapshot, at = Date.p
   const assigned = new Set<string>(), movingOccupied: DeepClaimPoint[] = [];
   for (const plan of plans) {
     const { job } = plan, { route, spots } = layouts.get(job.id)!;
+    // Old saves retain historic ordinals. Shift board pegs only number working
+    // teams. Camera focus and any queued interaction always follow the job ID.
+    const number = snapshot.management ? crews.length + 1 : plan.number;
     const elapsed = Math.max(0, Math.min(plan.end - plan.start, time - plan.start));
     const progress = plan.end > plan.start ? elapsed / (plan.end - plan.start) : 1;
     const awaiting_sync = time >= plan.end;
@@ -222,11 +231,11 @@ export function projectCrewPresentation(snapshot: DeepClaimSnapshot, at = Date.p
         stage: job.stage, progress, elapsed_seconds: elapsed / 1000,
         pose: travel ? 'walk' : job.stage === 'work' ? depletedExtraction ? slot === 0 || worker.specialty === 'hauler' ? 'haul' : 'setup' : workPose(worker, job.mode, slot) : job.stage === 'haul' ? 'haul' : 'setup',
         facing, animation_phase_ms: animationPhase(worker.id), moving: travel && !awaiting_sync && route.total > 0,
-        awaiting_sync, crew_slot: slot, crew_number: plan.number,
+        awaiting_sync, crew_slot: slot, crew_number: number,
       });
     }
     const lead = workers.find(worker => worker.job_id === job.id)!;
-    crews.push({ job_id: job.id, number: plan.number, mode: job.mode, worker_ids: plan.members.map(worker => worker.id), x: lead.x, y: lead.y, target: { ...job.target }, stage: job.stage, awaiting_sync });
+    crews.push({ job_id: job.id, number, mode: job.mode, worker_ids: plan.members.map(worker => worker.id), x: lead.x, y: lead.y, target: { ...job.target }, stage: job.stage, awaiting_sync });
   }
   let idle = 0;
   for (const worker of [...snapshot.workers].sort(compareIds)) if (!assigned.has(worker.id)) {

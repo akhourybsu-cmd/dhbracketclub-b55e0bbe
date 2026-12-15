@@ -787,3 +787,9 @@ Phase 2 is next: hiring, equipment/durability, workforce development, smelting/g
 Recent collected jobs are currently shown for twelve expeditions and twenty log entries, with the full history retained in the database. Cursor-based history can extend that UI. This slice is not the complete commercial-length economy or all six geological regions.
 
 PGlite serializes SQL transactions: retry/stale-device/concurrent-delivery behavior and actual SQL were tested, while native multi-connection PostgreSQL deadlock stress was not. Row-lock ordering and temporary-table isolation received an independent source review. Production schema/permissions/bodies were verified without impersonating a live player. Authenticated production play and a public-domain deployment are not claimed from the isolated playthrough or Lovable preview synchronization alone.
+
+## Night Shift private review
+
+The private Night Shift build extends the released Training Journal and coal-route baseline `961f3593`. It includes the Shift board, crews, Ruth, loading dock, map and Yard changes, and three forward migrations. The opening and a 90-minute closed-browser return passed in local Chromium with a disposable database. Two-session PostgreSQL 17.9 checks passed. No production migrations, rollout or public push occurred. The physical-device and club-economy gates remain open.
+
+See the [Night Shift guide](DEEP_CLAIM_NIGHT_SHIFT.md) for the test matrix, feature defaults, migration order and fallback.

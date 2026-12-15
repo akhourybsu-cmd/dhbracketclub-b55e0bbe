@@ -1,0 +1,93 @@
+/* Night Shift crew tags, common to the staffing and split review sheets. */
+.dcl-dialog.dcn-crews { max-width: 630px; font-size: 13px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.dcn-crews .dcl-dialog-scroll-body { gap: 10px; }
+.dcn-crews .dcl-dialog-scroll-body > * { min-width: 0; flex-shrink: 0; }
+.dcn-crews :is(p, b, small, span, summary, h3, button) { overflow-wrap: anywhere; }
+.dcn-crews .dcl-dialog-scroll-body p { margin: 0; font-size: 12px; line-height: 1.45; }
+.dcn-crews small { display: block; font-size: 11px; color: var(--dcl-muted); }
+.dcn-crews :is(h3, b) { font-family: 'Space Grotesk', sans-serif; font-weight: 700; line-height: 1.25; color: var(--dcl-text); }
+.dcn-crews h3 { margin: 0; font-size: 14px; }
+.dcn-crews .dcl-button, .dcn-crews summary { min-height: 44px; font-size: 12px; line-height: 1.3; padding: 8px; }
+.dcn-crews .dcl-dialog-actions { flex-wrap: wrap; }
+.dcn-crews .dcl-dialog-actions > button { min-width: min(94px, 100%); }
+.dcn-crews summary { cursor: pointer; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding-inline: 0; color: var(--dcl-brass); }
+.dcn-crews summary::-webkit-details-marker { display: none; }
+.dcn-crews summary::after { content: '+'; margin-left: auto; font-size: 18px; font-weight: 800; }
+.dcn-crews details[open] > summary::after { content: '−'; }
+.dcn-crews details { border-block: 1px solid var(--dcl-line); }
+.dcn-crews details[open] { padding-bottom: 9px; }
+.dcn-crews :is(button,summary,input):focus-visible { outline: 2px solid var(--dcl-brass); outline-offset: 1px; }
+.dcn-crews .dc-worker-portrait { width: 38px; height: 38px; border-radius: 4px; flex: none; image-rendering: pixelated; }
+.dcn-crews .dcn-costs { display: flex; align-items: center; justify-content: space-around; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; font-weight: bold; }
+.dcn-costs > span { display: inline-flex; align-items: center; gap: 4px; }
+.dcn-costs svg, .dcn-tag header svg, .dcn-people [aria-pressed=true] > .lucide { color: var(--dcl-brass); flex-shrink: 0; }
+.dcn-crews .dcn-warning, .dcn-crews .dcn-success { border-left: 3px solid currentColor; color: var(--dcl-brass); background: var(--dcl-bg); padding: 8px; }
+.dcn-crews .dcn-success { color: var(--dcl-green); }
+.dcn-crews .dcn-follow { justify-content: space-between; text-align: left; }
+.dcn-crews .dcn-follow small { margin-top: 3px; font-weight: 500; }
+.dcn-group, .dcn-members { display: flex; gap: 5px; min-width: 0; flex-wrap: wrap; }
+.dcn-group > button, .dcn-members > button, .dcn-people > button {
+  min-height: 44px; min-width: 0; border-radius: 6px; padding: 7px; gap: 4px;
+  color: var(--dcl-text); background: var(--dcl-card); font-size: 12px;
+  border: 1px solid var(--dcl-line); box-shadow: inset 0 1px var(--dcl-edge-light), 0 2px var(--dcl-shadow);
+  display: flex; justify-content: center; align-items: center; cursor: pointer;
+}
+.dcn-group > button { flex: 1 0 min(74px,100%); flex-direction: column; }
+.dcn-group.dcn-badges > button { flex-basis: 44px; }
+.dcn-members > button { flex: 1 0 min(75px,100%); flex-direction: column; padding: 5px; font-size: 11px; }
+.dcn-crews button[aria-pressed=true]:not(.dcl-worksite) {
+  color: var(--dcl-brass); border-color: var(--dcl-brass);
+  background: color-mix(in srgb,var(--dcl-brass) 9%,var(--dcl-card));
+  box-shadow: inset 0 -3px 0 var(--dcl-brass), inset 0 1px var(--dcl-edge-light);
+}
+.dcn-crews button[aria-pressed=true] .dc-worker-portrait { outline: 1px solid var(--dcl-text); outline-offset: 1px; }
+.dcn-identity, .dcn-trial { display: grid; gap: 9px; }
+.dcn-crews .dcn-identity input { font-size: 16px; min-width: 0; }
+.dcn-lines, .dcn-people { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.dcn-people > button { text-align: left; justify-content: flex-start; gap: 8px; }
+.dcn-people > button > span { display: grid; gap: 3px; min-width: 0; flex: 1; }
+.dcn-tag { display: flex; flex-direction: column; gap: 8px; padding: 9px; background: var(--dcl-bg); border: 1px solid var(--dcl-line); border-radius: 7px; box-shadow: inset 0 2px var(--dcl-brass), 0 2px var(--dcl-shadow); }
+.dcn-tag > header { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dcn-tag > header > strong { background: var(--dcl-brass); color: var(--dcl-bg); font-size: 13px; padding: 2px 7px; border: 1px solid var(--dcl-shadow); border-radius: 3px; box-shadow: inset 0 -2px #15181738; }
+.dcn-tag > header > b { flex: 1; }
+.dcn-tag[data-blocked=true] { border-color: var(--dcl-brass); border-style: dashed; }
+.dcn-faces, .dcn-site { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.dcn-faces .dc-worker-portrait { height: auto; max-width: calc((100% - 8px)/3); }
+.dcn-site { border-top: 1px dashed var(--dcl-line); padding-top: 6px; font-size: 12px; }
+.dcn-site > span { flex: 1 1 58px; }
+.dcn-people > button > svg:not(.dc-worker-portrait):not(.lucide), .dcn-site > svg { width: 28px; height: 28px; image-rendering: pixelated; flex-shrink: 0; }
+.dcn-lines .dcn-tag > .dcl-button { margin-top: auto; }
+.dcn-lines .dcn-tag > .dcl-button + .dcl-button { margin-top: 0; }
+.dcn-lines .dcn-projection b { color: var(--dcl-green); }
+.dcn-total, .dcn-candidate dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: center; gap: 6px; margin: 0; padding: 10px; font-size: 12px; border: 1px solid var(--dcl-line); border-radius: 6px; background: var(--dcl-bg); }
+.dcn-total b { text-align: right; }
+.dcn-total > button { grid-column: 1/-1; }
+.dcn-candidate dl > div { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.dcn-candidate dd { margin: 0; font-weight: 700; color: var(--dcl-brass); }
+.dcn-candidate .dc-worker-portrait { width: 32px; height: 32px; }
+@media(max-width: 475px) {
+  .dcn-people { grid-template-columns: minmax(0,1fr); }
+  .dcn-people button { padding: 6px 9px; }
+  .dcn-people button > span { display: flex; align-items: center; flex-wrap: wrap; gap: 1px 6px; }
+  .dcn-people button b { flex-basis: 100%; }
+  .dcn-people button small:last-child { margin-left: auto; }
+  .dcn-group.dcn-badges { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media(max-width: 355px) {
+  .dcn-lines { gap: 5px; }
+  .dcn-tag { padding: 7px; }
+  .dcn-crews .dcn-costs { font-size: 11px; }
+  .dcn-people > button > svg:not(.dc-worker-portrait):not(.lucide), .dcn-site > svg { width: 24px; height: 24px; }
+}
+@media(max-height: 420px) {
+  .dcl-dialog.dcn-crews { gap: 6px; padding-block: 10px; }
+  .dcn-crews .dcl-dialog-fixed-footer { padding-top: 4px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dcn-crews:not([data-reduced-motion=true]) .dcn-tag { animation: dcn-tag-enter .18s ease-out; }
+  .dcn-crews:not([data-reduced-motion=true]) .dcn-group button:active, .dcn-crews:not([data-reduced-motion=true]) .dcn-people button:active { transform: translateY(2px); }
+}
+@keyframes dcn-tag-enter { from { opacity: .25; transform: translateY(-4px); } }
+@media (forced-colors: active) {
+  .dcn-crews button[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -4px; }
+}

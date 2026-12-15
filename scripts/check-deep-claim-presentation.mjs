@@ -9,11 +9,31 @@ import { inflateSync } from 'node:zlib';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
-assert.ok(args.length <= 1 && args.every(arg => ['--phase=6', '--phase=7', '--phase=8'].includes(arg)), 'Use --phase=6 (default), --phase=7 or --phase=8');
-const phase = args[0] === '--phase=8' ? 8 : args[0] === '--phase=7' ? 7 : 6;
-const baselinePath = phase === 8 ? 'scripts/fixtures/deep-claim-phase8-preservation-baseline.json' : 'scripts/fixtures/deep-claim-presentation-baseline.json';
+assert.ok(args.length <= 1 && args.every(arg => /^--phase=[6-9]$/.test(arg)), 'Use --phase=6 (default), --phase=7, --phase=8 or --phase=9');
+const phase = args.length ? Number(args[0].split('=')[1]) : 6;
+const phase7Path = 'scripts/fixtures/deep-claim-phase7-preservation-baseline.json';
+const phase8Path = 'scripts/fixtures/deep-claim-phase8-preservation-baseline.json';
+const baselinePath = phase >= 8 ? phase8Path : 'scripts/fixtures/deep-claim-presentation-baseline.json';
 const baseline = JSON.parse(await readFile(resolve(root, baselinePath), 'utf8'));
-const entries = Object.entries(baseline.sha256);
+const night = phase === 9 ? JSON.parse(await readFile(resolve(root, 'scripts/fixtures/deep-claim-night-preservation-baseline.json'), 'utf8')) : null;
+if (phase === 9) {
+  // Keep both released manifests intact. Night Shift may extend only the
+  // Office IV cap and the snapshot contract. Every extension has a new pin.
+  for (const path of [phase7Path, phase8Path]) {
+    assert.equal(createHash('sha256').update(await readFile(resolve(root, path))).digest('hex'), night.legacy[path], `Changed legacy baseline: ${path}`);
+  }
+  const extensions = ['src/lib/deepClaim/catalog.ts', 'src/lib/deepClaim/types.ts', 'src/lib/deepClaim/world.ts'];
+  const additions = [
+    'supabase/migrations/20261102080000_deep_claim_training_journal.sql',
+    'supabase/migrations/20261216010000_deep_claim_shift_engine.sql',
+    'supabase/migrations/20261216020000_deep_claim_shift_teams.sql',
+    'supabase/migrations/20261216030000_deep_claim_shift_orders.sql',
+    'public/deep-claim/atlas-v3.png',
+    'src/components/deepClaim/renderer/generated/atlas-v3.json',
+  ];
+  assert.deepEqual(Object.keys(night.sha256).sort(), [...extensions, ...additions].sort(), 'Unexpected Night Shift baseline override');
+}
+const entries = Object.entries({ ...baseline.sha256, ...night?.sha256 });
 // Phase 7 intentionally extends current rule code. The seven released SQL
 // sources and five old catalogs remain immutable; do not rewrite their hashes
 // or the Phase 6 baseline merely to accept an authorized new rules version.
@@ -21,9 +41,10 @@ const auditedEntries = phase === 7 ? entries.filter(([path]) => path.startsWith(
 const expectedMigrations = entries.filter(([path]) => path.startsWith('supabase/migrations/')).map(([path]) => path.split('/').at(-1)).sort();
 if (phase === 7) expectedMigrations.push('20261102070000_deep_claim_ancient_deep.sql');
 if (phase === 8) expectedMigrations.push('20261102080000_deep_claim_training_journal.sql');
-const actualMigrations = (await readdir(resolve(root, 'supabase/migrations'))).filter(path => /^20261102\d+_deep_claim.*\.sql$/.test(path)).sort();
+const migrationPattern = night ? /^\d+_deep_claim.*\.sql$/ : /^20261102\d+_deep_claim.*\.sql$/;
+const actualMigrations = (await readdir(resolve(root, 'supabase/migrations'))).filter(path => migrationPattern.test(path)).sort();
 // Phase7's historical artifact remains checkable after the additive journal.
-// The current Phase8 gate still audits the complete migration list exactly.
+// Phase 8 keeps its original release date scope. Phase 9 checks every date.
 const scopedMigrations = phase === 7 ? actualMigrations.filter(path => path < '20261102080000_') : actualMigrations;
 assert.deepEqual(scopedMigrations, expectedMigrations, `Unexpected migration in the Phase ${phase} release`);
 for (const [path, expected] of auditedEntries) {
@@ -32,7 +53,7 @@ for (const [path, expected] of auditedEntries) {
 }
 let frozenArtFiles = 0, extension;
 if (phase >= 7) {
-  const artBaseline = JSON.parse(await readFile(resolve(root, 'scripts/fixtures/deep-claim-phase7-preservation-baseline.json'), 'utf8'));
+  const artBaseline = JSON.parse(await readFile(resolve(root, phase7Path), 'utf8'));
   const frozen = [...Object.entries(artBaseline.frozen_art_v1), ...Object.entries({ ...artBaseline.archived_v1_sources, ...artBaseline.archived_v1_resolution }).map(([path, hash]) => [`${artBaseline.archive_root}/${path}`, hash])];
   for (const [path, expected] of frozen) {
     assert.equal(createHash('sha256').update(await readFile(resolve(root, path))).digest('hex'), expected, `Phase 7 changed frozen v1 artwork or compiler input: ${path}`);
@@ -86,10 +107,11 @@ return { version, width, height, registered_references: frames.length, unique_re
 }
 const atlases = [await auditAtlas(1, { width: 1024, height: 2048, compressed: 256 * 1024, decoded: 8 * 1024 * 1024, references: 4096 })];
 if (phase >= 7) atlases.push(await auditAtlas(2, { width: 512, height: 1024, compressed: 128 * 1024, decoded: 2 * 1024 * 1024, references: 2048 }));
-console.log(JSON.stringify({ phase, baseline: baseline.baseline, preserved_sources: auditedEntries.length,
-  published_migrations: phase === 8 ? 8 : phase === 7 ? 7 : expectedMigrations.length, total_migrations: expectedMigrations.length,
+if (night) atlases.push(await auditAtlas(3, { width: 512, height: 256, compressed: 64 * 1024, decoded: 512 * 1024, references: 256 }));
+console.log(JSON.stringify({ phase, baseline: night?.baseline ?? baseline.baseline, preserved_sources: auditedEntries.length,
+  published_migrations: night ? 9 : phase === 8 ? 8 : phase === 7 ? 7 : expectedMigrations.length, total_migrations: expectedMigrations.length,
   rule_modules: auditedEntries.filter(([path]) => path.endsWith('.ts')).length,
   canonical_catalogs: auditedEntries.filter(([path]) => path.startsWith('supabase/seed/') || path === 'src/lib/feats/deepClaimCatalog.json').length,
-  ...(phase === 8 ? { frozen_atlas_files: auditedEntries.filter(([path]) => /atlas-v[12]\.(png|json)$/.test(path)).length } : {}),
+  ...(phase >= 8 ? { frozen_atlas_files: auditedEntries.filter(([path]) => /atlas-v[123]\.(png|json)$/.test(path)).length } : {}),
   frozen_art_files: frozenArtFiles, extension, atlases,
   scope: 'Source and committed-asset budgets only; no live database, hardware or playtime verification.' }, null, 2));

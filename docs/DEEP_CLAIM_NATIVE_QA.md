@@ -45,3 +45,9 @@ The adapter reserves one control connection for original SQL files containing ex
 `scripts/lib/deep-claim-release.mjs` only constructs SQL; it never connects to a database. Its reviewed transaction requires the seven original history sources and 133-function baseline, fingerprints current private rows and earned awards dynamically, preserves old OIDs and permissions, applies the original 0700 source, validates 153 function bodies and records that exact source. It returns aggregate verification only. The tested SQL and body maps are written under `/tmp` for the authorized release runner; do not substitute a production URL into the native harness.
 
 Phase 7 evidence used PostgreSQL **17.11**, eight connections and **14 passing groups**. The production server was **17.6** when inspected. These checks establish the tested concurrency and rollback cases, not exhaustive deadlock freedom. Browser emulation, native database concurrency and physical Android/iOS installation/audio interruption remain separate kinds of evidence.
+
+## Night Shift private review
+
+With the marker-verified disposable server described above, run `node scripts/test-deep-claim-night-native.mjs --reset` as a separate group. The script installs the legacy game and all three Night Shift migrations, then changes time and entropy only inside the disposable database. Destroy that instance when done. Two distinct PostgreSQL 17.9 backends exercised duplicate split dispatch, transfer replay, competing hires, concurrent order signing and Stop exactly at the due boundary. The earlier two 14-group harnesses passed independently on the same server with their own resets. The fixture now binds serialized JSON as text before casting to jsonb so postgres.js cannot encode it twice.
+
+See the [Night Shift guide](DEEP_CLAIM_NIGHT_SHIFT.md) for the test matrix, feature defaults, migration order and fallback.

@@ -1,11 +1,31 @@
 // Loopback-only browser harness endpoint backed by real isolated PostgreSQL.
 import { createDeepClaimDatabase } from './deep-claim-db.mjs';
+import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 
 export function createDeepClaimMiddleware(token) {
   const runs = new Map();
+  const night = process.env.DEEP_CLAIM_QA_NIGHT === '1';
+  async function installNight(database) {
+    if (night) {
+      for (const name of ['16010000_deep_claim_shift_engine','16020000_deep_claim_shift_teams','16030000_deep_claim_shift_orders']) {
+        await database.db.exec(await readFile('supabase/migrations/202612' + name + '.sql', 'utf8'));
+      }
+      await database.db.exec('update public.dc_shift_flags set purchases=true,automation=true,office4=true');
+      // There is no game RPC for test time. This clock exists only in the
+      // short-lived PGlite process, and advances while every game page is closed.
+      const defs = await database.db.query(`select pg_get_functiondef(oid) def from pg_proc where
+        pronamespace='public'::regnamespace and proname like 'dc_%' and prokind='f' and prosrc like '%clock_timestamp()%'`);
+      await database.db.exec("set test.elapsed='0 minutes'");
+      for (const { def } of defs.rows) {
+        await database.db.exec(def.replaceAll('clock_timestamp()', "(clock_timestamp()+current_setting('test.elapsed')::interval)"));
+      }
+      await database.applyPendingMigrations();
+    }
+    return database;
+  }
   async function runState(key) {
-    if (!runs.has(key)) runs.set(key, createDeepClaimDatabase({ notificationPreferences: true, tutorial: true }).then(database => ({ database, calls: [], failures: new Map(), holds: new Map() })));
+    if (!runs.has(key)) runs.set(key, createDeepClaimDatabase({ notificationPreferences: true, tutorial: true }).then(installNight).then(database => ({ database, calls: [], failures: new Map(), holds: new Map() })));
     return runs.get(key);
   }
   function reply(response, body, status = 200) {
@@ -77,6 +97,10 @@ export function createDeepClaimMiddleware(token) {
       if (input.operation === 'command') {
         const options = input.input ?? {};
         if (input.command === 'calls') return reply(response, { data: state.calls });
+        if (night && input.command === 'night_morning') {
+          await state.database.db.exec("set test.elapsed='90 minutes'");
+          return reply(response,{data:true});
+        }
         if (input.command === 'prepare_ancient_deep') {
           // Explicit local late-game history preconditions, never a production
           // account or a claim that this test earned an entire campaign. New

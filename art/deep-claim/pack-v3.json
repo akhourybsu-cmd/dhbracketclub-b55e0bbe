@@ -1,0 +1,16 @@
+{
+  "version": 3,
+  "title": "The Night Shift",
+  "credit": "Original DH Club pixel geometry for Deep Claim. No external assets.",
+  "source": "src/components/deepClaim/renderer/shiftArt.ts",
+  "specifications": {
+    "logical_tile_pixels": 16,
+    "portrait_pixels": 48,
+    "worker_pixels": [24, 32],
+    "atlas_width": 512,
+    "maximum_atlas_height": 512,
+    "maximum_png_bytes": 131072,
+    "maximum_decoded_bytes": 1048576,
+    "padding_pixels": 1
+  }
+}

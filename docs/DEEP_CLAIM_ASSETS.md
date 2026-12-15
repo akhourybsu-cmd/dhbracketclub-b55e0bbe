@@ -224,3 +224,9 @@ The operation selector adds four original inline pixel vignettes in `DeepClaimOp
 The original inline SVGs, source-authored pixel primitives, pack details and written score are project artwork. Synthesized notes and deterministic noise use no third-party recording. Any later external font, image, texture, animation or recorded audio must be listed with its source and license before shipping. Do not describe generated source primitives as commissioned painting or an untracked download as original.
 
 A future pack must preserve stable asset IDs, logical dimensions, worker-state semantics and building-level references so art upgrades do not invalidate saved companies. Additional animation, recorded music and broader authored scenes can replace pieces incrementally after visual, accessibility and hardware review; game mechanics remain independent of the painter.
+
+## Night Shift private review
+
+Pack v3 adds 102 frame references in 99 unique rectangles. The 512 × 160 PNG uses 6,925 compressed bytes and 327,680 decoded bytes. Run `node scripts/build-deep-claim-night.mjs --check` and `node scripts/check-deep-claim-presentation.mjs --phase=9`. The scene reads disclosed cells, paid jobs and confirmed transfers. Missing atlas pixels use the same authored block geometry. Earlier atlas files stay pinned.
+
+See the [Night Shift guide](DEEP_CLAIM_NIGHT_SHIFT.md) for the test matrix, feature defaults, migration order and fallback.

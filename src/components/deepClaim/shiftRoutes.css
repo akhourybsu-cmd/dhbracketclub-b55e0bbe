@@ -1,0 +1,38 @@
+.dcl-dialog.dcl-route-dialog { width: min(96vw, 520px) }
+.dcl-route-body, .dcl-route-note { display:grid; gap:8px; min-width:0; grid-template-columns:minmax(0,1fr); text-align:start }
+.dcl-route-actions, .dcl-route-project, .dcl-route-step { display:flex; align-items:stretch; gap:6px; min-width:0 }
+.dcl-route-actions .is-primary, .dcl-route-step button:nth-child(2) { flex:1 }
+.dcl-route-actions { width:100% }
+.dcl-route-note { gap:2px; font-size:12px; overflow-wrap:anywhere }
+.dcl-route-body button {
+  display:flex; align-items:center; justify-content:center; min-height:44px; min-width:44px; gap:6px; padding:4px 8px;
+  font-size:13px; line-height:1.15; font-weight:700; border-radius:6px; background:var(--dcl-card); border:1px solid var(--dcl-line);
+  color:var(--dcl-text); box-shadow:inset 0 1px var(--dcl-edge-light),0 2px var(--dcl-shadow)
+}
+.dcl-route-body button[aria-pressed=true] { color:var(--dcl-brass); border-color:currentColor }
+.dcl-route-body button:disabled { opacity:.55 }
+.dcl-route-body button:focus-visible { outline:2px solid var(--dcl-brass); outline-offset:1px }
+.dcl-route-body button:active:not(:disabled) { transform:translateY(2px);box-shadow:none }
+.dcl-route-project button { flex:1 }
+.dcl-route-body button > svg:first-child:not(:last-child) { width:30px; height:30px; flex-shrink:0 }
+.dcl-route-target span { flex:1; text-align:left; overflow-wrap:anywhere }
+.dcl-route-body > strong { font-size:14px; color:var(--dcl-brass) }
+.dcl-route-body small { line-height:1.4; font-size:12px; color:var(--dcl-muted) }
+.dcl-route-body table { width:100%; text-align:right; font-size:13px; font-variant-numeric:tabular-nums }
+.dcl-route-body tbody { background: var(--dcl-card) }
+.dcl-route-body td, .dcl-route-body th { padding:4px 7px }
+.dcl-route-body th:first-child { text-align:left }
+.dcl-route-body td:last-child { font-weight:700; color:var(--dcl-brass) }
+.dcl-route-chart {
+  display:grid; grid-template-columns:minmax(0,1fr); border:1px solid #817250; border-radius:6px; overflow:hidden;
+  background-color:#172322; background-image:linear-gradient(#789c8621 1px,transparent 1px),linear-gradient(90deg,#789c8621 1px,transparent 1px); background-size:16px 16px
+}
+.dcl-route-chart svg { display:block; width:100%; height:clamp(112px,20dvh,170px); touch-action:none; cursor:crosshair }
+.dcl-route-chart small { color:#e7dfc5; text-align:center; font-size:12px; padding-bottom:6px }
+.dcl-route-chart > div { display:flex; justify-content:space-around; flex-wrap:wrap; padding:5px; background:#101a1a; color:#f2d396; font-size:12px }
+.dcl-route-chart span::before { content:''; display:inline-block; width:14px; vertical-align:middle; margin-right:4px; border-top:3px solid }
+.dcl-route-chart span:nth-child(2) { color:#8dc3da }
+.dcl-route-chart span:nth-child(3) { color:#8ee7a9 }
+.dcl-route-chart span:nth-child(3)::before { border-top-style:dashed }
+@media (forced-colors:active) { .dcl-route-body button[aria-pressed=true] { outline:2px solid Highlight } }
+@media (prefers-reduced-motion:reduce) { .dcl-route-body button:active:not(:disabled) { transform:none } }

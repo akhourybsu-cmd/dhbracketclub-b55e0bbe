@@ -63,7 +63,9 @@ export async function nativeRpc(db, userId, name, args = {}) {
   const definition = found.rows[0], names = definition.names ?? [];
   for (const key of Object.keys(args)) assert.ok(names.includes(key), `Unknown ${name} parameter ${key}`);
   const selected = names.map((key, index) => ({ key, index })).filter(({ key }) => Object.hasOwn(args, key));
+  // postgres.js encodes JSON parameters itself. Bind pre-serialized JSON as text
+  // before casting, so the RPC receives an object instead of a JSON string.
   const values = selected.map(({ key, index }) => definition.types[index] === 'jsonb' && args[key] !== null ? JSON.stringify(args[key]) : args[key]);
-  const result = await nativeActorQuery(db, userId, `select public.${name}(${selected.map(({ key, index }, offset) => `${key}=>$${offset + 1}::${definition.types[index]}`).join(',')}) data`, values);
+  const result = await nativeActorQuery(db, userId, `select public.${name}(${selected.map(({ key, index }, offset) => `${key}=>$${offset + 1}::${definition.types[index] === 'jsonb' ? 'text::jsonb' : definition.types[index]}`).join(',')}) data`, values);
   return result.rows[0].data;
 }

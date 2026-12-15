@@ -1,0 +1,628 @@
+{
+  "version": 3,
+  "width": 512,
+  "height": 160,
+  "uniqueSprites": 99,
+  "pngBytes": 6925,
+  "sourceHash": "063d7a8c90eed93db215b143cf40805b6373a4b4d471ad7b0525b62073f45143",
+  "sources": [
+    "art/deep-claim/pack-v3.json",
+    "src/components/deepClaim/renderer/shiftArt.ts",
+    "scripts/build-deep-claim-night.mjs",
+    "scripts/lib/deep-claim-pixels.mjs"
+  ],
+  "frames": {
+    "apron:crate": {
+      "x": 205,
+      "y": 115,
+      "width": 18,
+      "height": 16
+    },
+    "branch:chalk": {
+      "x": 225,
+      "y": 115,
+      "width": 16,
+      "height": 16
+    },
+    "branch:signed": {
+      "x": 243,
+      "y": 115,
+      "width": 16,
+      "height": 16
+    },
+    "brass:gauge": {
+      "x": 261,
+      "y": 115,
+      "width": 16,
+      "height": 16
+    },
+    "cart:empty:0": {
+      "x": 309,
+      "y": 51,
+      "width": 32,
+      "height": 28
+    },
+    "cart:empty:1": {
+      "x": 343,
+      "y": 51,
+      "width": 32,
+      "height": 28
+    },
+    "cart:empty:2": {
+      "x": 377,
+      "y": 51,
+      "width": 32,
+      "height": 28
+    },
+    "cart:empty:3": {
+      "x": 411,
+      "y": 51,
+      "width": 32,
+      "height": 28
+    },
+    "cart:empty:4": {
+      "x": 445,
+      "y": 51,
+      "width": 32,
+      "height": 28
+    },
+    "cart:empty:5": {
+      "x": 479,
+      "y": 51,
+      "width": 32,
+      "height": 28
+    },
+    "cart:full:0": {
+      "x": 1,
+      "y": 85,
+      "width": 32,
+      "height": 28
+    },
+    "cart:full:1": {
+      "x": 35,
+      "y": 85,
+      "width": 32,
+      "height": 28
+    },
+    "cart:full:2": {
+      "x": 69,
+      "y": 85,
+      "width": 32,
+      "height": 28
+    },
+    "cart:full:3": {
+      "x": 103,
+      "y": 85,
+      "width": 32,
+      "height": 28
+    },
+    "cart:full:4": {
+      "x": 137,
+      "y": 85,
+      "width": 32,
+      "height": 28
+    },
+    "cart:full:5": {
+      "x": 171,
+      "y": 85,
+      "width": 32,
+      "height": 28
+    },
+    "desk:held": {
+      "x": 205,
+      "y": 85,
+      "width": 28,
+      "height": 28
+    },
+    "desk:out": {
+      "x": 235,
+      "y": 85,
+      "width": 28,
+      "height": 28
+    },
+    "desk:returned": {
+      "x": 265,
+      "y": 85,
+      "width": 28,
+      "height": 28
+    },
+    "desk:ruth:handover": {
+      "x": 127,
+      "y": 51,
+      "width": 24,
+      "height": 32
+    },
+    "desk:ruth:listening": {
+      "x": 153,
+      "y": 51,
+      "width": 24,
+      "height": 32
+    },
+    "desk:ruth:writing": {
+      "x": 179,
+      "y": 51,
+      "width": 24,
+      "height": 32
+    },
+    "desk:vacant": {
+      "x": 295,
+      "y": 85,
+      "width": 28,
+      "height": 28
+    },
+    "digit:0": {
+      "x": 357,
+      "y": 139,
+      "width": 3,
+      "height": 5
+    },
+    "digit:1": {
+      "x": 362,
+      "y": 139,
+      "width": 3,
+      "height": 5
+    },
+    "digit:2": {
+      "x": 367,
+      "y": 139,
+      "width": 3,
+      "height": 5
+    },
+    "digit:3": {
+      "x": 372,
+      "y": 139,
+      "width": 3,
+      "height": 5
+    },
+    "digit:4": {
+      "x": 377,
+      "y": 139,
+      "width": 3,
+      "height": 5
+    },
+    "digit:5": {
+      "x": 382,
+      "y": 139,
+      "width": 3,
+      "height": 5
+    },
+    "digit:6": {
+      "x": 387,
+      "y": 139,
+      "width": 3,
+      "height": 5
+    },
+    "digit:7": {
+      "x": 392,
+      "y": 139,
+      "width": 3,
+      "height": 5
+    },
+    "digit:8": {
+      "x": 397,
+      "y": 139,
+      "width": 3,
+      "height": 5
+    },
+    "digit:9": {
+      "x": 402,
+      "y": 139,
+      "width": 3,
+      "height": 5
+    },
+    "door:0": {
+      "x": 465,
+      "y": 1,
+      "width": 40,
+      "height": 32
+    },
+    "door:1": {
+      "x": 1,
+      "y": 51,
+      "width": 40,
+      "height": 32
+    },
+    "door:2": {
+      "x": 43,
+      "y": 51,
+      "width": 40,
+      "height": 32
+    },
+    "door:3": {
+      "x": 43,
+      "y": 51,
+      "width": 40,
+      "height": 32
+    },
+    "door:4": {
+      "x": 85,
+      "y": 51,
+      "width": 40,
+      "height": 32
+    },
+    "door:5": {
+      "x": 465,
+      "y": 1,
+      "width": 40,
+      "height": 32
+    },
+    "face:dev": {
+      "x": 1,
+      "y": 1,
+      "width": 48,
+      "height": 48
+    },
+    "face:elin": {
+      "x": 51,
+      "y": 1,
+      "width": 48,
+      "height": 48
+    },
+    "face:jo": {
+      "x": 101,
+      "y": 1,
+      "width": 48,
+      "height": 48
+    },
+    "face:ruth:handover": {
+      "x": 151,
+      "y": 1,
+      "width": 48,
+      "height": 48
+    },
+    "face:ruth:listening": {
+      "x": 201,
+      "y": 1,
+      "width": 48,
+      "height": 48
+    },
+    "face:ruth:writing": {
+      "x": 251,
+      "y": 1,
+      "width": 48,
+      "height": 48
+    },
+    "face:wynn": {
+      "x": 301,
+      "y": 1,
+      "width": 48,
+      "height": 48
+    },
+    "fault": {
+      "x": 279,
+      "y": 115,
+      "width": 16,
+      "height": 16
+    },
+    "journal": {
+      "x": 343,
+      "y": 139,
+      "width": 12,
+      "height": 12
+    },
+    "kit:dev": {
+      "x": 205,
+      "y": 51,
+      "width": 24,
+      "height": 32
+    },
+    "kit:elin": {
+      "x": 231,
+      "y": 51,
+      "width": 24,
+      "height": 32
+    },
+    "kit:jo": {
+      "x": 257,
+      "y": 51,
+      "width": 24,
+      "height": 32
+    },
+    "kit:wynn": {
+      "x": 283,
+      "y": 51,
+      "width": 24,
+      "height": 32
+    },
+    "latch:0": {
+      "x": 163,
+      "y": 139,
+      "width": 28,
+      "height": 12
+    },
+    "latch:1": {
+      "x": 193,
+      "y": 139,
+      "width": 28,
+      "height": 12
+    },
+    "latch:2": {
+      "x": 223,
+      "y": 139,
+      "width": 28,
+      "height": 12
+    },
+    "latch:3": {
+      "x": 253,
+      "y": 139,
+      "width": 28,
+      "height": 12
+    },
+    "latch:4": {
+      "x": 283,
+      "y": 139,
+      "width": 28,
+      "height": 12
+    },
+    "latch:5": {
+      "x": 313,
+      "y": 139,
+      "width": 28,
+      "height": 12
+    },
+    "office:4": {
+      "x": 351,
+      "y": 1,
+      "width": 112,
+      "height": 38
+    },
+    "peg:held:1": {
+      "x": 435,
+      "y": 85,
+      "width": 15,
+      "height": 22
+    },
+    "peg:held:2": {
+      "x": 452,
+      "y": 85,
+      "width": 15,
+      "height": 22
+    },
+    "peg:held:3": {
+      "x": 469,
+      "y": 85,
+      "width": 15,
+      "height": 22
+    },
+    "peg:held:4": {
+      "x": 486,
+      "y": 85,
+      "width": 15,
+      "height": 22
+    },
+    "peg:out:1": {
+      "x": 1,
+      "y": 115,
+      "width": 15,
+      "height": 22
+    },
+    "peg:out:2": {
+      "x": 18,
+      "y": 115,
+      "width": 15,
+      "height": 22
+    },
+    "peg:out:3": {
+      "x": 35,
+      "y": 115,
+      "width": 15,
+      "height": 22
+    },
+    "peg:out:4": {
+      "x": 52,
+      "y": 115,
+      "width": 15,
+      "height": 22
+    },
+    "peg:returned:1": {
+      "x": 69,
+      "y": 115,
+      "width": 15,
+      "height": 22
+    },
+    "peg:returned:2": {
+      "x": 86,
+      "y": 115,
+      "width": 15,
+      "height": 22
+    },
+    "peg:returned:3": {
+      "x": 103,
+      "y": 115,
+      "width": 15,
+      "height": 22
+    },
+    "peg:returned:4": {
+      "x": 120,
+      "y": 115,
+      "width": 15,
+      "height": 22
+    },
+    "peg:vacant:1": {
+      "x": 137,
+      "y": 115,
+      "width": 15,
+      "height": 22
+    },
+    "peg:vacant:2": {
+      "x": 154,
+      "y": 115,
+      "width": 15,
+      "height": 22
+    },
+    "peg:vacant:3": {
+      "x": 171,
+      "y": 115,
+      "width": 15,
+      "height": 22
+    },
+    "peg:vacant:4": {
+      "x": 188,
+      "y": 115,
+      "width": 15,
+      "height": 22
+    },
+    "ruins": {
+      "x": 297,
+      "y": 115,
+      "width": 16,
+      "height": 16
+    },
+    "scale:0": {
+      "x": 325,
+      "y": 85,
+      "width": 20,
+      "height": 27
+    },
+    "scale:1": {
+      "x": 347,
+      "y": 85,
+      "width": 20,
+      "height": 27
+    },
+    "scale:2": {
+      "x": 369,
+      "y": 85,
+      "width": 20,
+      "height": 27
+    },
+    "scale:3": {
+      "x": 391,
+      "y": 85,
+      "width": 20,
+      "height": 27
+    },
+    "scale:4": {
+      "x": 413,
+      "y": 85,
+      "width": 20,
+      "height": 27
+    },
+    "scale:5": {
+      "x": 325,
+      "y": 85,
+      "width": 20,
+      "height": 27
+    },
+    "trim:ancient:0": {
+      "x": 315,
+      "y": 115,
+      "width": 16,
+      "height": 16
+    },
+    "trim:ancient:1": {
+      "x": 333,
+      "y": 115,
+      "width": 16,
+      "height": 16
+    },
+    "trim:ancient:2": {
+      "x": 351,
+      "y": 115,
+      "width": 16,
+      "height": 16
+    },
+    "trim:ancient:3": {
+      "x": 369,
+      "y": 115,
+      "width": 16,
+      "height": 16
+    },
+    "trim:glass:0": {
+      "x": 387,
+      "y": 115,
+      "width": 16,
+      "height": 16
+    },
+    "trim:glass:1": {
+      "x": 405,
+      "y": 115,
+      "width": 16,
+      "height": 16
+    },
+    "trim:glass:2": {
+      "x": 423,
+      "y": 115,
+      "width": 16,
+      "height": 16
+    },
+    "trim:glass:3": {
+      "x": 441,
+      "y": 115,
+      "width": 16,
+      "height": 16
+    },
+    "trim:iron:0": {
+      "x": 459,
+      "y": 115,
+      "width": 16,
+      "height": 16
+    },
+    "trim:iron:1": {
+      "x": 477,
+      "y": 115,
+      "width": 16,
+      "height": 16
+    },
+    "trim:iron:2": {
+      "x": 495,
+      "y": 115,
+      "width": 16,
+      "height": 16
+    },
+    "trim:iron:3": {
+      "x": 1,
+      "y": 139,
+      "width": 16,
+      "height": 16
+    },
+    "trim:old:0": {
+      "x": 19,
+      "y": 139,
+      "width": 16,
+      "height": 16
+    },
+    "trim:old:1": {
+      "x": 37,
+      "y": 139,
+      "width": 16,
+      "height": 16
+    },
+    "trim:old:2": {
+      "x": 55,
+      "y": 139,
+      "width": 16,
+      "height": 16
+    },
+    "trim:old:3": {
+      "x": 73,
+      "y": 139,
+      "width": 16,
+      "height": 16
+    },
+    "trim:timber:0": {
+      "x": 91,
+      "y": 139,
+      "width": 16,
+      "height": 16
+    },
+    "trim:timber:1": {
+      "x": 109,
+      "y": 139,
+      "width": 16,
+      "height": 16
+    },
+    "trim:timber:2": {
+      "x": 127,
+      "y": 139,
+      "width": 16,
+      "height": 16
+    },
+    "trim:timber:3": {
+      "x": 145,
+      "y": 139,
+      "width": 16,
+      "height": 16
+    }
+  }
+}

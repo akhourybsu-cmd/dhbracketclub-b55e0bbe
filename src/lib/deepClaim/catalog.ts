@@ -100,7 +100,7 @@ export const BUILDING_UPGRADE_COSTS: Record<DeepClaimBuildingId, readonly number
 };
 export function buildingBenefits(key: DeepClaimBuildingId, level: number): { crew_slots?: number; max_depth?: number; shaft_depth?: number; warehouse_capacity?: number; yield_bonus_percent?: number; worker_capacity?: number; processing_speed_percent?: number; research_tier?:number; contract_tier?:number } {
   const added = ['workers_quarters','smeltery','gem_workshop','research_office','trading_post'].includes(key);
-  if (!Number.isInteger(level) || level < (added ? 0 : 1) || level > (key === 'mine_shaft' ? 6 : key==='research_office'?2:3)) throw new Error('Invalid Deep Claim building level.');
+  if (!Number.isInteger(level) || level < (added ? 0 : 1) || level > (key === 'mine_shaft' ? 6 : key === 'mine_office' ? 4 : key==='research_office'?2:3)) throw new Error('Invalid Deep Claim building level.');
   if (key === 'mine_office') return { crew_slots: level };
   if (key === 'mine_shaft') return { max_depth: [49,99,149,299,599,999][level - 1], shaft_depth: [6,56,106,256,556,956][level - 1] };
   if (key === 'warehouse') return { warehouse_capacity: 120 * 2 ** (level - 1) };

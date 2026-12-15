@@ -104,6 +104,7 @@ export interface DeepClaimBuilding {
 }
 export interface DeepClaimLogEntry { id: string; kind: string; title: string; created_at: string }
 export interface DeepClaimSnapshot {
+  management?: import("./night").ShiftManagement;
   schema_version: 1 | 2 | 3 | 4 | 5;
   server_now: string;
   revision: number;

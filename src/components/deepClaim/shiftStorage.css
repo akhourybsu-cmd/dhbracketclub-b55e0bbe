@@ -1,0 +1,80 @@
+.dcl-dialog.dcl-shift-storage { width: min(96vw, 520px) }
+.dcl-dock, .dcl-dock section, .dcl-dock article, .dcl-dock-review {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.dcl-dock { text-align: start; padding: 3px }
+.dcl-dock > header {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  padding: 10px;
+  color: var(--dcl-brass);
+  background: var(--dcl-panel-2);
+  border: 1px solid var(--dcl-line);
+  border-radius: 8px;
+}
+.dcl-dock > header > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 7px }
+.dcl-dock > header strong { font-size: 16px }
+.dcl-dock > header .dcl-meter { height: 9px }
+.dcl-dock h3 { display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--dcl-brass) }
+.dcl-dock h3 > svg { flex: none }
+.dcl-dock strong { font-size: 14px; line-height: 1.3 }
+.dcl-dock :is(small, p) { font-size: 12px; line-height: 1.4; color: var(--dcl-muted) }
+.dcl-dock article {
+  padding: 10px;
+  gap: 7px;
+  background: var(--dcl-panel);
+  border-radius: 8px;
+  border: 1px solid var(--dcl-line);
+  box-shadow: inset 3px 0 var(--dcl-brass);
+}
+.dcl-dock article:has(.dcl-dock-choice[aria-pressed=true]) { box-shadow: inset 3px 0 var(--dcl-green) }
+.dcl-dock :is(.dcl-button, .dcl-dock-choice), .dcl-shift-storage .dcl-dialog-actions .dcl-button {
+  min-height: 44px;
+  font-size: 13px;
+  line-height: 1.25;
+  white-space: normal;
+}
+.dcl-dock .dcl-dock-choice {
+  display: grid;
+  align-items: center;
+  gap: 5px 10px;
+  grid-template-columns: 24px minmax(0, 1fr);
+  text-align: start;
+  color: var(--dcl-text);
+  border-radius: 4px;
+}
+.dcl-dock-check {
+  display: grid;
+  grid-row: 1 / 3;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  background: var(--dcl-bg);
+  box-shadow: inset 0 0 0 2px var(--dcl-line);
+}
+.dcl-dock-choice[aria-pressed=true] .dcl-dock-check { background: var(--dcl-green); color: var(--dcl-bg) }
+.dcl-shift-goods { display: flex; flex-wrap: wrap; gap: 5px }
+.dcl-shift-goods span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  font-size: 12px;
+  border-radius: 4px;
+  background: var(--dcl-card);
+}
+.dcl-shift-goods b { color: var(--dcl-brass); font-size: 14px; font-variant-numeric: tabular-nums }
+.dcl-shift-goods svg { width: 24px; height: 24px; flex: none; image-rendering: pixelated }
+.dcl-shift-storage [role=alert] { color: var(--dcl-red); font-size: 13px }
+.dcl-shift-storage [role=status] { color: var(--dcl-green); font-size: 13px }
+@media (prefers-reduced-motion: no-preference) {
+  .dcl-dock-review, .dcl-dock-check svg { animation: dcl-dock-load 160ms ease-out both }
+  .dcl-dock-choice { transition: transform 100ms ease-out }
+  .dcl-dock-choice:active { transform: translateY(2px) }
+}
+@keyframes dcl-dock-load { from { opacity: .5; transform: translateY(-3px) } }

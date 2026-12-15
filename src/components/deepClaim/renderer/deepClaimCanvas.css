@@ -22,3 +22,5 @@
 @media(prefers-reduced-motion:reduce){.dc-mine-controls button{transition:none}}
 
 @media(forced-colors:active){.dc-mine-controls,.dc-mine-controls button{background:Canvas;color:CanvasText;border-color:ButtonBorder;box-shadow:none}.dc-mine-controls button:focus-visible{outline-color:Highlight}}
+
+.dc-yard-control{font:700 10px/1.1 system-ui,sans-serif;letter-spacing:-.04em;max-width:44px}

@@ -2,6 +2,7 @@ import type { DeepClaimBuildingId, DeepClaimFormation, DeepClaimMineralId, DeepC
 import { BUILDING_ART, FORMATION_ART, FRONTIER_PALETTE as P, RESOURCE_ART, SPECIALTY_ART } from './artManifest';
 import type { BuildingActivity, WorkerEquipmentPaint } from './productionVisuals';
 import authoredPack from '../../../../art/deep-claim/pack-v1.json';
+import { nightSprite } from './nightAtlas';
 import { drawAuthoredSprite } from './authoredAtlas';
 import { drawDeepClaimAddon } from './ancientAtlas';
 import { paintAncientShaftOverlay, paintAncientTerrain, type DeepClaimTerrainRegion } from './ancientArt';
@@ -103,19 +104,33 @@ function mountainStrip() {
   return sheet;
 }
 
-export function paintSky(c: CanvasRenderingContext2D, width: number, height: number, horizon: number, cameraX: number, time: number, motion: boolean) {
-  const bands = ['#496577', '#577782', '#66878b', '#889a92', '#b1a38b', '#d1a478', '#e7a569', '#ffc774', '#ffda8a'];
+export function paintSky(c: CanvasRenderingContext2D, width: number, height: number, horizon: number, cameraX: number, time: number, motion: boolean, light: 'day' | 'dusk' | 'night' = 'day') {
+  const night = light === 'night';
+  const bands = night ? ['#0d1827','#101f33','#152737','#1b3247','#243e50','#324b5c','#425963','#576969','#647469']
+    : light === 'dusk' ? ['#303148','#423d57','#665068','#916267','#b87164','#d88567','#df9f68','#f0b36c','#f5be7b']
+    : ['#496577', '#577782', '#66878b', '#889a92', '#b1a38b', '#d1a478', '#e7a569', '#ffc774', '#ffda8a'];
   const depth = Math.min(height, horizon);
   const scale = Math.min(4, Math.max(.65, depth / 130));
   const drift = motion ? time / 140 : 0;
   bands.forEach((color, i) => rect(c, color, 0, depth * i / bands.length, width, Math.ceil(depth / bands.length) + 1));
   const sunX = width * .72 - (cameraX - 768) * .04, sunY = depth * .34;
+  if (night) {
+    for (let i = 0; i < 36; i++) {
+      const x = (i * 103 + 37 + cameraX * .02) % width, y = depth * cosmeticGrain(i, i >> 2) / 29;
+      rect(c, i % 7 === 0 ? '#e4ddba' : '#9aaeb2', x, y, 1 + Number(i % 7 === 0), 1);
+    }
+  }
   for (const r of [26, 20, 14]) {
-    const ink = r === 14 ? '#fff0b3' : '#ffdc812a';
+    const ink = night ? (r === 14 ? '#dce5c8' : '#c5d9d724') : r === 14 ? '#fff0b3' : '#ffdc812a';
     for (let i = -r; i < r; i += 2) {
       const w = Math.round(scale * Math.sqrt(r * r - (i + 1) ** 2));
       rect(c, ink, sunX - w, sunY + i * scale, 2 * w, Math.ceil(2 * scale));
     }
+  }
+  if (night) {
+    rect(c, '#b8ccbe', sunX - 8 * scale, sunY - 2 * scale, 4 * scale, 4 * scale);
+    rect(c, '#b8ccbe', sunX + 5 * scale, sunY + 5 * scale, 5 * scale, 3 * scale);
+    c.save(); c.globalAlpha = .18;
   }
   for (let index = -1; index * 162 < width + 162; index++) {
     const x = index * 162 + ((drift - cameraX * .09) % 162), y = depth * (index % 2 ? .25 : .43);
@@ -123,10 +138,12 @@ export function paintSky(c: CanvasRenderingContext2D, width: number, height: num
       rect(c, '#ffda9f6b', x, y, 70, 6); rect(c, '#ffda9f6b', x + 15, y - 5, 36, 5);
     }
   }
+  if (night) c.restore();
   const strip = mountainStrip(), length = Math.round(512 * scale);
   if (strip) for (let x = -Math.round(cameraX * .23) % length; x < width; x += length) {
     c.drawImage(strip, x, Math.round(depth - 108 * scale), length, Math.ceil(108 * scale) + 1);
   }
+  if (night) { rect(c, '#0c1a3175', 0, 0, width, depth); return; }
   for (let i = 0; i < 3; i++) {
     const x = (width * .27 + drift * 2) % (width + 80) + 12 * i - 24, y = depth * .17 + Math.abs(i - 1) * 6;
     const wing = motion ? Math.floor(time / 310 + i) % 2 : 0;
@@ -254,7 +271,12 @@ export function paintBuilding(c: CanvasRenderingContext2D, id: DeepClaimBuilding
   const a = BUILDING_ART[id], tier = Math.max(0, Math.min(id === 'mine_shaft' ? 6 : id === 'research_office' ? 2 : 3, Math.floor(level)));
   const x = a.x * 16, y = a.y * 16, w = a.width * 16, h = a.height * 16;
   const painted = id === 'mine_shaft' && tier === 6 ? drawDeepClaimAddon(c, 'deep:building:mine_shaft:6', x - 8, y - 16, w + 16, h + 24) : drawAuthoredSprite(c, `building:${id}:${tier}`, x - 8, y - 16, w + 16, h + 24);
-  if (!painted) { paintBuildingSource(c, id, id === 'mine_shaft' ? Math.min(5, level) : level, time, animate, selected, activity); if (id === 'mine_shaft' && tier === 6) paintAncientShaftOverlay(c, x - 8, y - 16); return; }
+  if (!painted) {
+    paintBuildingSource(c, id, id === 'mine_shaft' ? Math.min(5, level) : level, time, animate, selected, activity);
+    if (id === 'mine_shaft' && tier === 6) paintAncientShaftOverlay(c, x - 8, y - 16);
+  }
+  if (id === 'mine_office' && level >= 4) nightSprite(c, 'office:4', x, y - 15);
+  if (!painted) return;
   if (selected) { c.strokeStyle = '#ead09a'; c.lineWidth = 2; c.strokeRect(x - 4, tier > 0 ? y - 5 : -30, w + 8, tier > 0 ? h + 7 : 32); }
   if (!tier) return;
   if (id === 'mine_office' && animate) for (let puff = 0; puff < 3; puff++) { const rise = (time / 150 + puff * 8) % 27; rect(c, '#d0c9aa66', x + w - 21 + puff * 3, y - 15 - rise, 7 + puff * 2, 5); }

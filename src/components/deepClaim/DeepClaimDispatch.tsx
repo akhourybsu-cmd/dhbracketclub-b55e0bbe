@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ChevronDown, Coins, Clock3, Lightbulb, ShieldCheck, Sparkles, TriangleAlert, Users, Zap } from 'lucide-react';
-import { DURATION_OPTIONS, RESOURCE_BY_ID, SPECIALTY_INFO, STAT_INFO } from '@/lib/deepClaim/catalog';
+import { ArrowLeft, ArrowRight, ChevronDown, Coins, Clock3, GitFork, Lightbulb, ShieldCheck, Sparkles, TriangleAlert, Users, Zap } from 'lucide-react';
+import { DURATION_OPTIONS, RESOURCE_BY_ID, SPECIALTY_INFO, STARTER_WORKERS, STAT_INFO } from '@/lib/deepClaim/catalog';
 import type { DeepClaimDispatchInput, DeepClaimDuration, DeepClaimMode, DeepClaimPoint, DeepClaimPreview, DeepClaimSnapshot, DeepClaimWorker } from '@/lib/deepClaim/types';
 import { DeepClaimInfrastructureIcon, DeepClaimPortrait, DeepClaimResourceIcon } from './renderer/DeepClaimIcons';
 import { ClaimBadge, ClaimButton, ClaimDialog, ClaimMeter } from './DeepClaimPrimitives';
@@ -8,6 +8,7 @@ import { claimIntroAvailable, claimTargets, siteCrew } from './display';
 import { TutorialHelp, useDeepClaimTutorialEvents, useTutorialView } from './tutorial/events';
 import { DeepClaimWorksitePicker } from './DeepClaimWorksitePicker';
 import { worksiteBranch, worksiteName } from './worksiteLabels';
+import { availableLanes, type SplitSeed } from '@/lib/deepClaim/split';
 import type { DeepClaimDispatchDraft } from '@/lib/deepClaim/nextShiftPlan';
 import { operationAdvice, preferredSurveySite } from '@/lib/deepClaim/operationAdvice';
 import { DeepClaimOperationPicker } from './DeepClaimOperationPicker';
@@ -67,6 +68,32 @@ function CrewTactics({ snapshot, target, mode, minutes, project, tutorial, worke
   const reason = quick ? '20 min may clear the seam' : offer === compare?.solo && full !== offer ? 'Save crew energy' :
     tutorial ? 'Same starter haul' : { survey: 'Scout team', infrastructure: 'Build team', extract: 'Best haul', explore: 'Frontier team' }[mode];
   const id = useId();
+  // The induction has a fixed haul. Choosing who earns XP is the meaningful trade-off.
+  if (tutorial && compare) {
+    const firstCrew = STARTER_WORKERS.flatMap(({name,specialty}) => {
+      const worker = snapshot.workers.find(item => item.name === name && item.specialty === specialty && !item.assigned_job_id && item.energy >= 1);
+      return worker ? [worker.id] : [];
+    });
+    const ivo = snapshot.workers.find(worker => worker.name === 'Ivo Vale' && firstCrew.includes(worker.id));
+    const solo = ivo && compare.current?.([ivo.id]);
+    const all = firstCrew.length === 3 && compare.current?.(firstCrew);
+    if (solo && all) return <div className="dcl-crew-tactics" role="group" aria-label="First shift options">
+      <div className="dcl-loadout-current">
+        <strong>Same haul either way</strong>
+        <span><DeepClaimResourceIcon resourceId="coal" decorative className="h-5 w-5" />10 coal</span>
+        <span><DeepClaimResourceIcon resourceId="stone" decorative className="h-5 w-5" />12 stone</span>
+      </div>
+      <div className="dcl-loadout-current">
+        {[solo, all].map(choice => {
+          const active = workers.length === choice.ids.length && choice.ids.every(id => workers.includes(id));
+          return <ClaimButton key={choice.ids.length} className="is-small flex-1" primary={active} aria-pressed={active}
+            disabled={frozen || choice.wage > (snapshot.company?.cash ?? 0)}
+            onClick={() => onApply(choice.ids, 20)}>{choice.ids.length === 1 ? 'Ivo solo' : 'Full crew'} · {choice.wage} cr</ClaimButton>;
+        })}
+      </div>
+      <p>Each miner you send spends 1 energy and gains 12 XP. Those at camp keep their energy and miss this XP.</p>
+    </div>;
+  }
   if (!compare && !offer) return null;
   return <div className="dcl-crew-tactics">
     {current && <div className="dcl-loadout-current" aria-live="polite">
@@ -107,9 +134,12 @@ function ShiftClock({ quote, mode }: { quote: DeepClaimPreview; mode: DeepClaimM
   </div>;
 }
 
-export function DeepClaimDispatch({ snapshot, initialTarget, initialMode, initialPlan, readOnly, busy, onClose, preview, dispatch }: {
+export function DeepClaimDispatch({ snapshot, initialTarget, initialMode, initialPlan, initialWorkers,
+  initialProject, initialMinutes: requestedMinutes, onSplit, readOnly, busy, onClose, preview, dispatch }: {
   snapshot: DeepClaimSnapshot; initialTarget: DeepClaimPoint | null; initialMode: DeepClaimMode; readOnly: boolean; busy: boolean;
   initialPlan?: DeepClaimDispatchDraft;
+  initialWorkers?: string[]; initialProject?: string; initialMinutes?: DeepClaimDuration;
+  onSplit?: (plan: SplitSeed) => void;
   onClose: () => void; preview: (input: DeepClaimDispatchInput) => Promise<DeepClaimPreview>;
   dispatch: (input: DeepClaimDispatchInput, revision?: number) => Promise<DeepClaimSnapshot>;
 }) {
@@ -117,10 +147,19 @@ export function DeepClaimDispatch({ snapshot, initialTarget, initialMode, initia
   const field = snapshot.schema_version >= 3;
   const introAvailable = claimIntroAvailable(snapshot);
   const [mode, setMode] = useState(initialMode);
-  const initialMinutes = DURATION_OPTIONS.find(option => option.minutes === initialPlan?.durationMinutes)?.minutes ?? 20;
+  const induction = !initialPlan?.ordinary && introAvailable && initialMode === 'extract'
+    && initialTarget?.x === 47 && initialTarget?.y === 1 && (!requestedMinutes || requestedMinutes === 20);
+  const initialMinutes = induction ? 20 : DURATION_OPTIONS.find(option => option.minutes === (requestedMinutes ?? initialPlan?.durationMinutes))?.minutes ?? 20;
   const [workers, setWorkers] = useState(() => {
-    if (!initialPlan) return snapshot.workers.filter(worker => !worker.assigned_job_id && worker.energy > 0).slice(0, 3).map(worker => worker.id);
+    // A saved team is an explicit roster. Keep tired or busy members visible for
+    // editing, and never quietly replace or partially launch a missing team.
+    if (initialWorkers) {
+      const unique = new Set(initialWorkers);
+      return unique.size <= 3 && unique.size === initialWorkers.length &&
+        initialWorkers.every(id => snapshot.workers.some(worker => worker.id === id)) ? [...initialWorkers] : [];
+    }
     const energy = DURATION_OPTIONS.find(option => option.minutes === initialMinutes)!.energy;
+    if (!initialPlan) return snapshot.workers.filter(worker => !worker.assigned_job_id && worker.energy >= energy).slice(0, 3).map(worker => worker.id);
     const eligible = new Set(snapshot.workers.filter(worker => !worker.assigned_job_id && worker.energy >= energy).map(worker => worker.id));
     return [...new Set(initialPlan.workerIds)].filter(id => eligible.has(id)).slice(0, 3);
   });
@@ -134,8 +173,9 @@ export function DeepClaimDispatch({ snapshot, initialTarget, initialMode, initia
   const [crewOpen, setCrewOpen] = useState(!field || !workers.length);
   const [crewPage, setCrewPage] = useState(0);
   const [minutes, setMinutes] = useState<DeepClaimDuration>(initialMinutes);
-  const [project, setProject] = useState<InfrastructureKey>('supports');
-  const [tutorial, setTutorial] = useState(!initialPlan?.ordinary && introAvailable && initialMode === 'extract' && initialTarget?.x === 47 && initialTarget?.y === 1);
+  const [project, setProject] = useState<InfrastructureKey>(() =>
+    initialProject && Object.prototype.hasOwnProperty.call(CLAIM_PROJECT_NAMES, initialProject) ? initialProject as InfrastructureKey : 'supports');
+  const [tutorial, setTutorial] = useState(induction);
   const [estimate, setEstimate] = useState<{ result: DeepClaimPreview; request: string } | null>(null);
   const body = useRef<HTMLDivElement>(null);
   const loadout = useRef<HTMLElement>(null);
@@ -176,6 +216,14 @@ export function DeepClaimDispatch({ snapshot, initialTarget, initialMode, initia
   const selected = useMemo(() => snapshot.workers.filter(worker => workers.includes(worker.id)), [snapshot.workers, workers]);
   const advice = useMemo(() => operationAdvice({ mode, target, world: snapshot.world, infrastructure: snapshot.infrastructure, quote: stale ? null : quote, project, minutes, workers: selected }), [mode, target, snapshot.world, snapshot.infrastructure, quote, stale, project, minutes, selected]);
   const energyNeeded = tutorial ? 1 : DURATION_OPTIONS.find(option => option.minutes === minutes)!.energy;
+  const teams = snapshot.management?.unlocked && snapshot.management.revision === snapshot.revision
+    ? snapshot.management.teams : [];
+  const canSplit = !!onSplit && !tutorial && mode === 'extract' && !offList && targets.length >= 2
+    && snapshot.management?.unlocked && snapshot.management.revision === snapshot.revision
+    && availableLanes(snapshot) >= 2 && snapshot.workers.filter(worker => !worker.assigned_job_id && worker.energy > 0).length >= 2
+    && !snapshot.expeditions.some(job => job.status === 'ready') && !snapshot.production_jobs?.some(job => job.status === 'ready')
+    && (snapshot.discovery_summary?.pending ?? 0) < (snapshot.field_catalog?.caps.pending_dispatch ?? 24)
+    && !!snapshot.company && snapshot.company.warehouse_used < snapshot.company.warehouse_capacity;
   const missingCrew = selected.length !== workers.length;
   const assignedWorker = selected.find(worker => worker.assigned_job_id);
   const tiredWorker = selected.find(worker => worker.energy < energyNeeded);
@@ -204,7 +252,7 @@ export function DeepClaimDispatch({ snapshot, initialTarget, initialMode, initia
         if (result.allowed) setCrewOpen(false);
       }
     }
-    catch (failure) { if (mounted.current) setError(failure instanceof Error ? failure.message : 'The foreman could not verify this shift. Try again.'); }
+    catch (failure) { if (mounted.current) setError(failure instanceof Error ? failure.message : 'Could not verify this shift. Try again.'); }
     finally { actionInFlight.current = false; if (mounted.current) setChecking(false); }
   }
   async function confirm() {
@@ -237,6 +285,28 @@ export function DeepClaimDispatch({ snapshot, initialTarget, initialMode, initia
               <Users size={14} aria-hidden="true" />{crewOpen || !workers.length ? 'Done' : 'Change crew'}
             </ClaimButton>
           </div>
+          {canSplit && <div className="dcl-loadout-suggestion">
+            <div><strong><GitFork size={14} aria-hidden="true" />Two seams at once</strong>
+              <small>{availableLanes(snapshot)} open slots · Compare two crews</small>
+            </div>
+            <ClaimButton className="is-small" disabled={frozen} onClick={() => onSplit?.({
+              target:target && { x:target.x, y:target.y }, workerIds:[...workers], durationMinutes:minutes,
+            })}>Split crew</ClaimButton>
+          </div>}
+          {(crewOpen || !workers.length) && !!teams.length && <div className="dcl-loadout-current" role="group" aria-label="Saved crews">
+            {teams.map(team => {
+              const teamWorkers = team.worker_ids.map(id => snapshot.workers.find(item => item.id === id));
+              const issue = teamWorkers.some(person => !person) ? 'Roster changed'
+                : teamWorkers.some(person => person.assigned_job_id) ? 'On shift'
+                  : teamWorkers.some(person => person.energy < energyNeeded) ? 'Low energy' : '';
+              return <ClaimButton key={team.id} className="is-small" disabled={frozen || !!issue}
+                aria-pressed={team.worker_ids.length === workers.length && team.worker_ids.every(id => workers.includes(id))}
+                onClick={() => change(() => {
+                  setWorkers([...team.worker_ids]); setCrewPage(0); setCrewOpen(false);
+                  tutorialEvents.emit('crew_selected', { mode, quantity:team.worker_ids.length });
+                })}>{team.name}{issue && ` · ${issue}`}</ClaimButton>;
+            })}
+          </div>}
           <CrewTactics snapshot={snapshot} mode={mode} target={lostTarget ? null : target} minutes={minutes} project={project}
             tutorial={tutorial} workers={workers} frozen={frozen} onApply={(ids, duration) => change(() => {
               setMinutes(duration);
@@ -269,7 +339,7 @@ export function DeepClaimDispatch({ snapshot, initialTarget, initialMode, initia
       {lostTarget && <p className="dcl-note" role="alert">That site is no longer open. Choose another worksite.</p>}
       <section className="dcl-operation-advice" data-dc-operation-advice data-tone={advice.tone} role="status" aria-atomic="true">{advice.tone === 'caution' ? <TriangleAlert size={18} aria-hidden="true" /> : <Lightbulb size={18} aria-hidden="true" />}<div><strong>{advice.heading}</strong><p>{advice.detail}</p></div></section>
       {reviewed && <div className="dcl-reviewed-operation"><ClaimBadge>{target ? `${worksiteName(target, mode, revealed)} · ${target.y}m · ${worksiteBranch(target)}` : CLAIM_OPERATION_NAMES[mode]}</ClaimBadge><div>{selected.map(worker => <DeepClaimPortrait key={worker.id} worker={worker} />)}<span>{selected.length} crew · {tutorial ? 'Introduction' : `${minutes} min preset`}</span></div></div>}
-      {quote && <section className="dcl-dispatch-quote" data-dc-tutorial="dispatch-quote" aria-label="Verified dispatch estimate"><header><ShieldCheck size={16} aria-hidden="true" /><strong>Foreman’s estimate</strong><ClaimBadge tone={quote.risk_level === 'high' ? 'red' : quote.risk_level === 'moderate' ? 'brass' : 'green'}>{quote.risk_level} risk</ClaimBadge></header>
+      {quote && <section className="dcl-dispatch-quote" data-dc-tutorial="dispatch-quote" aria-label="Verified dispatch estimate"><header><ShieldCheck size={16} aria-hidden="true" /><strong>Shift estimate</strong><ClaimBadge tone={quote.risk_level === 'high' ? 'red' : quote.risk_level === 'moderate' ? 'brass' : 'green'}>{quote.risk_level} risk</ClaimBadge></header>
         <ShiftClock quote={quote} mode={mode} />
         <dl><div><dt><Coins size={12} aria-hidden="true" />Wages now</dt><dd>{quote.wages.toLocaleString()} cr</dd></div><div><dt><Zap size={12} aria-hidden="true" />Crew energy</dt><dd>{quote.energy_per_worker} each</dd></div><div><dt><Clock3 size={12} aria-hidden="true" />{field ? 'Base shift' : 'Shift length'}</dt><dd>{quote.duration_seconds < 60 ? `${quote.duration_seconds}s` : `${Math.round(quote.duration_seconds / 60)} min`}</dd></div>{!auxiliary && <><div><dt>Estimated haul</dt><dd>{quote.estimated_yield.min}–{quote.estimated_yield.max}</dd></div><div><dt>Cargo capacity</dt><dd>{quote.cargo_capacity} units</dd></div></>}<div><dt>Supported depth</dt><dd>{quote.accessible_depth}m</dd></div>{mode === 'infrastructure' && quote.operation_cost != null && <div><dt>Project fee now</dt><dd>{quote.operation_cost} cr</dd></div>}{quote.survey && <><div><dt>Survey radius</dt><dd>{quote.survey.radius} tiles</dd></div><div><dt>Reveal limit</dt><dd>Up to {quote.survey.tile_limit} tiles</dd></div></>}</dl>
         {quote.installation && <div className="dcl-installation-quote"><DeepClaimInfrastructureIcon infrastructureKey={quote.installation.key} grade={quote.installation.grade} decorative /><div><strong>{CLAIM_PROJECT_NAMES[quote.installation.key]} · grade {quote.installation.grade}</strong><p>{quote.installation.radius}-tile radius · {quote.installation.strength}{quote.installation.key === 'rail' ? '% on covered route' : ' percentage points protection'}</p></div></div>}

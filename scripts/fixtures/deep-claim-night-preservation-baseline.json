@@ -1,0 +1,18 @@
+{
+  "baseline": "961f3593c1a5ad275195e83a7d8c6e90618c116d",
+  "legacy": {
+    "scripts/fixtures/deep-claim-phase7-preservation-baseline.json": "03f6ad08c872adeb7a2108347e128e31a2deb57174567a14de12209d1a683338",
+    "scripts/fixtures/deep-claim-phase8-preservation-baseline.json": "3b79f358d55d996a034da4bcb90c294f552375a3f46595d42637cabd0d3e8143"
+  },
+  "sha256": {
+    "src/lib/deepClaim/catalog.ts": "228cd2f57d53a37e1de895b6bfe252218d8e93942b5e20298aaa03d4ebf119f0",
+    "src/lib/deepClaim/types.ts": "05ee38d55807c4d6ce27ed853dc50d2fca87b9474535c4ef162fff31580996a8",
+    "src/lib/deepClaim/world.ts": "1962e12040b26898a84058a92282c4e7301f756f08165d8cc285333588ab1486",
+    "supabase/migrations/20261102080000_deep_claim_training_journal.sql": "787670491647a61f49ad967a980acf6805255c7ecbbc29c5d0b253699c81a670",
+    "supabase/migrations/20261216010000_deep_claim_shift_engine.sql": "232d940a7c2357f3122c8bb27c3f8b1b3ed34e7025a5a0447197e3b345c01562",
+    "supabase/migrations/20261216020000_deep_claim_shift_teams.sql": "f1cf695551508517958c3756936329a77bd68687a610127ce997641710aad101",
+    "supabase/migrations/20261216030000_deep_claim_shift_orders.sql": "74e6cf2313f7f9ea2c1cec691e12796b3d12327b23c9589fc8e4e4efdd10e5d8",
+    "public/deep-claim/atlas-v3.png": "7663f7daefab58b40c28fc49e408b51d240fc502729950048077ae6c997e1b81",
+    "src/components/deepClaim/renderer/generated/atlas-v3.json": "eb64442b05051da59a08fcd53112b95a57a5730c01b86b447e5b62582ebac614"
+  }
+}

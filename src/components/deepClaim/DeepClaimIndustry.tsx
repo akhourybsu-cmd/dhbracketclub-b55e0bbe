@@ -9,7 +9,8 @@ import { claimTimeLeft } from './display';
 import { TutorialToolbar, useDeepClaimTutorialEvents, useTutorialView } from './tutorial/events';
 import './deepClaimIndustry.css';
 
-export function DeepClaimIndustry({ snapshot, view, onView, station, onStation, busy, readOnly, now, onRefresh, onBuild, onResearch, onSell, onOpenHaul, startProduction, collectProduction, onConfirmed }: {
+export function DeepClaimIndustry({ snapshot, initialRecipe, onRecipeOpened, view, onView, station, onStation, busy, readOnly, now, onRefresh, onBuild, onResearch, onSell, onOpenHaul, startProduction, collectProduction, onConfirmed }: {
+  initialRecipe?: { key: string; batches: number }; onRecipeOpened?: () => void;
   snapshot: DeepClaimSnapshot; view: 'stock' | 'workshop'; onView: (view: 'stock' | 'workshop') => void;
   station: DeepClaimProductionStation; onStation: (station: DeepClaimProductionStation) => void; busy: boolean; readOnly: boolean; now: number;
   onRefresh: () => void; onBuild: (key: DeepClaimBuildingId) => void; onResearch?: (key?: string) => void; onSell: (key: DeepClaimResourceId) => void; onOpenHaul: (id: string) => void;
@@ -31,6 +32,19 @@ export function DeepClaimIndustry({ snapshot, view, onView, station, onStation, 
     previousLocation.current = { view, station };
     setRecipeKey(null); setBatches(1); setReviewed(null); setError('');
   }, [view, station]);
+  const appliedRecipe = useRef<typeof initialRecipe>(undefined);
+  useLayoutEffect(() => {
+    if (!initialRecipe) { appliedRecipe.current = undefined; return; }
+    if (view !== 'workshop' || appliedRecipe.current === initialRecipe) return;
+    const item = snapshot.recipes?.find(candidate => candidate.key === initialRecipe.key && candidate.station === station);
+    if (!item) return;
+    appliedRecipe.current = initialRecipe;
+    setRecipeKey(item.key);
+    setBatches(Math.max(1, Math.min(item.max_batches, Number.isSafeInteger(initialRecipe.batches) ? initialRecipe.batches : 1)));
+    setReviewed(null);
+    setError('');
+    onRecipeOpened?.();
+  }, [initialRecipe, onRecipeOpened, snapshot.recipes, station, view]);
   const [stockFilter, setStockFilter] = useState<'all' | 'in_stock'>('in_stock');
   const batchInputId = useId();
   const jobs = useMemo(() => [...(snapshot.production_jobs ?? [])].filter(job => job.status !== 'collected')

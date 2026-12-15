@@ -1,5 +1,7 @@
 import { crewFootPoint, type CrewPresentation, type CrewWorkerPresentation } from '@/lib/deepClaim/crewPresentation';
 import type { DeepClaimPoint } from '@/lib/deepClaim/types';
+import { nightSprite } from './nightAtlas';
+import { shiftProfile, veteranStripes, type ShiftProfile } from './shiftArt';
 import { paintWorker } from './pixelArt';
 import type { WorkerEquipmentPaint } from './productionVisuals';
 
@@ -9,11 +11,20 @@ export const CREW_DETAIL_MIN_SCALE = 12;
 export const CREW_MARKER_WIDTH = 54;
 export const CREW_MARKER_HEIGHT = 22;
 
+const namedVariants: Record<ShiftProfile, number> = { jo: 1, dev: 3, elin: 0, wynn: 2 };
+function attachment(context: CanvasRenderingContext2D, kit: ShiftProfile, facing: number, offset: number) {
+  context.save();
+  if (facing < 0) context.scale(-1, 1);
+  nightSprite(context, 'kit:' + kit, -12 + offset, -28);
+  context.restore();
+}
+
 export interface CrewWorkerPaintOptions {
   underground: boolean;
   animate: boolean;
   focused?: boolean;
   lampColor?: string;
+  level?: number;
 }
 
 /**
@@ -26,7 +37,7 @@ export function paintCrewWorker(
   worker: CrewWorkerPresentation,
   appearanceVariant: number,
   gear: WorkerEquipmentPaint,
-  { underground, animate, focused = false, lampColor }: CrewWorkerPaintOptions,
+  { underground, animate, focused = false, lampColor, level }: CrewWorkerPaintOptions,
 ): void {
   const animated = animate && !worker.awaiting_sync && (worker.pose !== 'haul' || worker.moving);
   const animationTime = animated ? Math.max(0, worker.elapsed_seconds * 1000) + worker.animation_phase_ms : 0;
@@ -40,7 +51,25 @@ export function paintCrewWorker(
     context.fillStyle = '#e6bd74';
     context.fillRect(-5, 1, 10, 1);
   }
-  paintWorker(context, 0, 0, worker.specialty, worker.pose, animationTime, worker.facing, appearanceVariant, animated, gear);
+  const kit = level !== undefined ? shiftProfile(worker.name) : null;
+  const skin = kit ? namedVariants[kit] : appearanceVariant;
+  // A real cargo frame or survey instrument takes the foreground. Shift the
+  // kit onto the outer edge of that pack instead of painting over the gear.
+  const back = kit && kit !== 'jo' && (gear.utility === 'cargo' || gear.utility === 'survey');
+  if (kit && back) attachment(context, kit, worker.facing, -4);
+  paintWorker(context, 0, 0, worker.specialty, worker.pose, animationTime, worker.facing, skin, animated, gear);
+  if (level !== undefined) {
+    if (kit && !back) attachment(context, kit, worker.facing, 0);
+    for (let i = 0; i < veteranStripes(level); i++) {
+      context.fillStyle = i ? '#ebf0d8' : '#f1c260';
+      context.fillRect(worker.facing < 0 ? 1 : -4, -10 + i * 2, 3, 1);
+    }
+    if (focused) {
+      context.fillStyle = '#fff4ce';
+      context.fillRect(-6, 1, 12, 1);
+      context.fillRect(-6, 0, 1, 1); context.fillRect(5, 0, 1, 1);
+    }
+  }
   if (lampColor) {
     const walking = worker.pose === 'walk' || worker.pose === 'haul';
     const lampY = walking && Math.floor(animationTime / 220) % 2 ? -19 : -18;

@@ -1,5 +1,6 @@
 import type { DeepClaimDiscoveryKind, DeepClaimDiscoveryQuality, DeepClaimInfrastructureKey, DeepClaimResourceId, DeepClaimSpecialty } from '@/lib/deepClaim/types';
-import { RESOURCE_ART, SPECIALTY_ART, equipmentArtwork, workerAppearanceVariant } from './artManifest';
+import { RESOURCE_ART, equipmentArtwork } from './artManifest';
+import { ShiftPortrait } from './ShiftPortrait';
 import { DISCOVERY_ART, QUALITY_ART, infrastructureSprite } from './fieldSprites';
 
 /** Authored 32px stock silhouettes: soft clods, fractured coal and mineral-bearing host rock. */
@@ -53,15 +54,12 @@ export function DeepClaimResourceIcon({ resourceId, className = '', decorative =
 
 export interface DeepClaimPortraitProps {
   specialty?: DeepClaimSpecialty;
-  worker?: { id?: string; name?: string; specialty: DeepClaimSpecialty };
+  worker?: { id?: string; name?: string; level?: number; specialty: DeepClaimSpecialty };
   label?: string;
   className?: string;
 }
 export function DeepClaimPortrait({ worker, specialty = worker?.specialty ?? 'miner', label = worker?.name ?? specialty.replace(/_/g, ' '), className = '' }: DeepClaimPortraitProps) {
-  const art = SPECIALTY_ART[specialty];
-  const variant = workerAppearanceVariant(worker?.id ?? specialty);
-  const skin = ['#c79c75', '#a87c5c', '#e0b48b', '#80604d'][variant];
-  return <svg viewBox="0 0 48 48" className={`dc-worker-portrait ${className}`} shapeRendering="crispEdges" role="img" aria-label={label} focusable="false"><path d="M0 0H48V48H0Z" fill="#323b35" /><path d="M3 4H45V44H3Z" fill="#56624b" /><path d="M7 38H41V48H7Z" fill="#24302c" /><path d="M13 31H36V48H13Z" fill={art.coat} /><path d="M15 19H33V33H15Z" fill="#493b2e" /><path d="M17 17H34V29H30V34H20V29H17Z" fill={skin} /><path d="M12 13H37V20H12Z" fill="#665238" /><path d="M15 7H33V15H15Z" fill={art.helmet} /><path d="M17 7H28V9H17Z" fill="#ecdb9f" /><path d="M12 16H37V20H12Z" fill={art.helmet} /><path d="M31 17H38V23H31Z" fill="#343c33" /><path d="M34 18H38V21H34Z" fill="#eed48e" /><path d="M26 24H29V26H26Z" fill="#34302a" /><path d="M19 29H29V31H19Z" fill="#77543b" /><path d="M17 35H21V48H17ZM30 35H33V48H30Z" fill="#b79b62" /><path d="M20 42H30V45H20Z" fill="#594a35" /></svg>;
+  return <ShiftPortrait name={worker?.name ?? specialty.replace(/_/g, ' ')} id={worker?.id} label={label} specialty={specialty} level={worker?.level} className={className} />;
 }
 
 export interface DeepClaimEquipmentIconProps { archetype: string; tier?: 1 | 2 | 3; durability?: number; label?: string; className?: string; decorative?: boolean }

@@ -7,6 +7,7 @@ import {
 import { BUSINESS_CATALOG, DEEP_CATALOG, equipmentCatalogForSchema, recipeCatalogForSchema, EQUIPMENT_BY_KEY, FIELD_CATALOG, RECIPE_BY_KEY, resourceTotal } from './catalog';
 import { applyResearchBonuses, researchEffects } from './business';
 import { discoverySpecimen } from './field';
+import { validShiftManagement } from './nightValidation';
 import { equipmentRepairQuote, recipeDurationSeconds, recipeUnitDurationSeconds, workerStatsWithEquipment } from './production';
 
 export class DeepClaimValidationError extends Error {
@@ -72,11 +73,13 @@ function validateJob(value: unknown): asserts value is DeepClaimExpedition {
   }
 }
 export function validateDeepClaimSnapshot(value: unknown, identity?: { userId: string; clubId: string }): asserts value is DeepClaimSnapshot {
-  if (!object(value) || !keys(value, ['schema_version','server_now','revision','company','resources','workers','world','expeditions','buildings','log','candidates','equipment','production_jobs','recipes','equipment_catalog','infrastructure','discoveries','discovery_summary','field_reports','field_catalog','business','business_catalog','deep_catalog','deep_operations'])
+  if (!object(value) || !keys(value, ['schema_version','server_now','revision','company','resources','workers','world','expeditions','buildings','log','candidates','equipment','production_jobs','recipes','equipment_catalog','infrastructure','discoveries','discovery_summary','field_reports','field_catalog','business','business_catalog','deep_catalog','deep_operations','management'])
     || ![1,2,3,4,5].includes(value.schema_version as number) || !timestamp(value.server_now) || !integer(value.revision)
     || !Array.isArray(value.workers) || !Array.isArray(value.expeditions) || !Array.isArray(value.buildings) || !Array.isArray(value.log)) fail('Invalid Deep Claim save.');
   validateDeepClaimResources(value.resources);
   const v2 = Number(value.schema_version) >= 2, v3=Number(value.schema_version)>=3, v4=Number(value.schema_version)>=4,v5=value.schema_version===5;
+  const managed = 'management' in value;
+  if (managed && (!v5 || value.company === null)) fail('Shift management requires a schema-five company.');
   if(v5)validateDeepState(value);
   else if(value.deep_catalog!==undefined||value.deep_operations!==undefined)fail('Deep operations require schema five.');
   if(v4)validatePhaseFourBusiness(value);
@@ -97,7 +100,7 @@ export function validateDeepClaimSnapshot(value: unknown, identity?: { userId: s
     || !text(c.id) || !text(c.club_id) || !text(c.user_id) || !text(c.name, 64) || !integer(c.cash) || !text(c.timezone, 80)
     || typeof c.energy_day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(c.energy_day) || typeof c.tutorial_used !== 'boolean'
     || !integer(c.warehouse_capacity, 1) || !integer(c.warehouse_used) || c.warehouse_used > c.warehouse_capacity
-    || c.warehouse_used !== resourceTotal(value.resources) || !integer(c.crew_slots, 1, 3)
+    || c.warehouse_used !== resourceTotal(value.resources) || !integer(c.crew_slots, 1, managed ? 4 : 3)
     || v2 && (!integer(c.worker_capacity,3,12) || c.equipment_capacity !== 48)
     || identity && (c.user_id !== identity.userId || c.club_id !== identity.clubId)) fail('Invalid company identity or inventory.');
   validateDeepClaimWorld(value.world);
@@ -127,12 +130,17 @@ export function validateDeepClaimSnapshot(value: unknown, identity?: { userId: s
   const expeditions = value.expeditions as DeepClaimExpedition[];
   if (value.workers.some(worker => worker.assigned_job_id !== null && !expeditions.some(job => job.id === worker.assigned_job_id && job.status === 'active' && job.worker_ids.includes(worker.id)))) fail('Invalid active worker assignment.');
   if (new Set(value.buildings.map(building => object(building) ? building.key : null)).size !== (v4 ? 9 : v2 ? 7 : 4) || value.buildings.length !== (v4 ? 9 : v2 ? 7 : 4)) fail('Invalid company buildings.');
-  for (const building of value.buildings) if (!object(building) || !keys(building, ['key','level','max_level','upgrade_cost','effect'])
-    || !memberOf(building.key, v4 ? DEEP_CLAIM_BUILDING_IDS : DEEP_CLAIM_BUILDING_IDS.slice(0,v2?7:4))
-    || !integer(building.level, v2 && ['workers_quarters','smeltery','gem_workshop','research_office','trading_post'].includes(String(building.key)) ? 0 : 1, v2 && building.key === 'mine_shaft' ? (v5 ? 6 : v3 ? 5 : 4) : building.key==='research_office'?2:3)
-    || building.max_level !== (v2 && building.key === 'mine_shaft' ? (v5 ? 6 : v3 ? 5 : 4) : building.key==='research_office'?2:3)
-    || building.upgrade_cost !== null && !integer(building.upgrade_cost, 1) || !text(building.effect, 240)) fail('Invalid building upgrade.');
+  for (const building of value.buildings) {
+    if (!object(building) || !keys(building, ['key','level','max_level','upgrade_cost','effect'])
+      || !memberOf(building.key, v4 ? DEEP_CLAIM_BUILDING_IDS : DEEP_CLAIM_BUILDING_IDS.slice(0,v2?7:4))) fail('Invalid building upgrade.');
+    const officeFour = managed && building.key === 'mine_office' && building.level === 4;
+    const max = officeFour ? 4 : v2 && building.key === 'mine_shaft' ? (v5 ? 6 : v3 ? 5 : 4) : building.key === 'research_office' ? 2 : 3;
+    const min = v2 && ['workers_quarters','smeltery','gem_workshop','research_office','trading_post'].includes(building.key) ? 0 : 1;
+    if (!integer(building.level, min, max) || building.max_level !== max || !text(building.effect, 240)
+      || building.upgrade_cost !== null && (officeFour || !integer(building.upgrade_cost, 1))) fail('Invalid building upgrade.');
+  }
   if (v2) validatePhaseTwoAssignments(value as unknown as DeepClaimSnapshot);
+  if (managed && !validShiftManagement(value as unknown as DeepClaimSnapshot)) fail('Invalid shift management record.');
   for (const entry of value.log) if (!object(entry) || !keys(entry, ['id','kind','title','created_at']) || !text(entry.id) || !text(entry.kind, 60) || !text(entry.title, 240) || !timestamp(entry.created_at)) fail('Invalid company log.');
 }
 export function validateDeepClaimPreview(value: unknown): asserts value is DeepClaimPreview {

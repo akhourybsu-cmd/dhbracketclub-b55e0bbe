@@ -268,3 +268,9 @@ Before replacing the compatible pointer, the helper preserves a valid older poin
 Confirmed returned state still passes account/club checks and monotonic snapshot sharing. A foreign-scope returned snapshot leaves the intent uncertain instead of clearing it as a successful local purchase. An exact old receipt replay may acknowledge an older server projection; the hook returns the newer verified cached projection when available rather than regressing downstream UI. Definitive access/rule/conflict rejection follows the existing reviewed-new-intent recovery path; transport or unverifiable-result failures retain the identity.
 
 Storage exceptions are tolerated so an active hook can retain its in-memory request and display recovery. Browser storage is neither trusted nor guaranteed durable when blocked, cleared or unavailable. Bounds and event synchronization do not grant permissions, prevent every cross-device race, create offline rewards or replace PostgreSQL validation, company locks and idempotent receipts. No SQL migration accompanies this client journal change.
+
+## Night Shift private review
+
+Schema 5 has an optional management version 1 extension. The existing company lock advances authorized departures by trusted return time. Reviewed commands bind the company, current revision and stable request identity. The old-client check requests a reload when the existing envelope would hide active authority or purchased capacity.
+
+See the [Night Shift guide](DEEP_CLAIM_NIGHT_SHIFT.md) for the test matrix, feature defaults, migration order and fallback.

@@ -1,3 +1,5 @@
+import { parseShiftReview } from './nightValidation';
+import type { ShiftProps } from './night';
 import { replaceEqualDeep } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { QUERY_TIMEOUT_MS, withTimeout } from '@/lib/asyncGuards';
@@ -11,7 +13,7 @@ export class DeepClaimError extends Error {
   }
 }
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
-export const DEEP_CLAIM_MUTATIONS = ['dc_bootstrap','dc_dispatch','dc_collect','dc_sell','dc_upgrade','dc_hire','dc_train','dc_assign_equipment','dc_repair_equipment','dc_retire_equipment','dc_start_production','dc_collect_production','dc_dispatch_operation','dc_resolve_discovery','dc_start_research','dc_fulfill_contract','dc_claim_milestone','dc_set_social_preferences','dc_contribute_project','dc_claim_project'] as const;
+export const DEEP_CLAIM_MUTATIONS = ['dc_bootstrap','dc_dispatch','dc_collect','dc_sell','dc_upgrade','dc_hire','dc_train','dc_assign_equipment','dc_repair_equipment','dc_retire_equipment','dc_start_production','dc_collect_production','dc_dispatch_operation','dc_resolve_discovery','dc_start_research','dc_fulfill_contract','dc_claim_milestone','dc_set_social_preferences','dc_contribute_project','dc_claim_project','dc_shift_command'] as const;
 export type DeepClaimMutation = typeof DEEP_CLAIM_MUTATIONS[number];
 export function parseDeepClaimSnapshot(value: unknown): DeepClaimSnapshot {
   try { validateDeepClaimSnapshot(value); return value; }
@@ -39,9 +41,12 @@ export function deepClaimFailure(error: unknown): DeepClaimError {
   return new DeepClaimError('Deep Claim could not sync. Your action is kept for a safe retry. Check your connection.');
 }
 export async function deepClaimRpc(name: string, args: Record<string, unknown> = {}): Promise<unknown> {
-  if (!['dc_get','dc_reconcile','dc_preview','dc_preview_operation','dc_get_club',...DEEP_CLAIM_MUTATIONS].includes(name)) throw new DeepClaimError('Unknown company operation.', 'rule');
+  if (!['dc_get','dc_reconcile','dc_preview','dc_preview_operation','dc_get_club','dc_shift_preview',...DEEP_CLAIM_MUTATIONS].includes(name)) throw new DeepClaimError('Unknown company operation.', 'rule');
   try {
-    const { data, error } = await withTimeout(supabase.rpc(name as never, args as never), QUERY_TIMEOUT_MS, 'Deep Claim');
+    const request = supabase.rpc(name as never, args as never);
+    // Keep the v5 envelope intact for older clients with an exact key list.
+    request.setHeader?.('X-Client-Info', 'dh-deep-claim/night-v1');
+    const { data, error } = await withTimeout(request, QUERY_TIMEOUT_MS, 'Deep Claim');
     if (error) throw error;
     return data;
   } catch (error) {
@@ -69,8 +74,17 @@ export function deepClaimOperationArgs(input: DeepClaimDispatchInput): Record<st
 export async function previewDeepClaim(input: DeepClaimDispatchInput, schemaVersion = 2): Promise<DeepClaimPreview> {
   return parseDeepClaimPreview(await deepClaimRpc(schemaVersion >= 3 ? 'dc_preview_operation' : 'dc_preview', schemaVersion >= 3 ? deepClaimOperationArgs(input) : deepClaimDispatchArgs(input)));
 }
+export const previewShift = async (companyId: string, ...[op, payload]: Parameters<ShiftProps['preview']>) => {
+  const quote = await deepClaimRpc('dc_shift_preview', { p_company_id: companyId, p_action: op, p_payload: payload });
+  try { return parseShiftReview(quote); }
+  catch { throw new DeepClaimError('The shift estimate could not be verified. Refresh and review the plan.', 'data'); }
+};
 export async function mutateDeepClaim(operation: string, args: Record<string, unknown>): Promise<DeepClaimSnapshot> {
-  return parseDeepClaimSnapshot(await deepClaimRpc(operation, args));
+  const result = await deepClaimRpc(operation, args);
+  if (operation === 'dc_shift_command' && object(result) && result.refresh === true) {
+    throw new DeepClaimError(typeof result.reason === 'string' ? result.reason : 'The shift changed. Review the new plan.', 'conflict');
+  }
+  return parseDeepClaimSnapshot(result);
 }
 /** Background reads may finish after a mutation: never roll a company back. */
 export function shareDeepClaimSnapshot(previous: unknown, incoming: unknown): DeepClaimSnapshot {

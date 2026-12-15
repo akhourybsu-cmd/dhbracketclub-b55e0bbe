@@ -1,0 +1,19 @@
+.dcn-investments { display: grid; min-width: 0; gap: 7px; padding: 10px; color: var(--dcl-text); background: var(--dcl-bg); border: 1px solid var(--dcl-line); border-radius: 8px; overflow-wrap: anywhere; }
+.dcn-investments > header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; font-size: 13px; }
+.dcn-investments > header span, .dcn-investments .dcn-bids b { color: var(--dcl-brass); }
+.dcn-bids { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+.dcn-investments .dcn-bids button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 4px 7px; font-size: 12px; line-height: 1.2; background: var(--dcl-card); border-radius: 6px; border: 1px solid var(--dcl-line); min-width: 0; }
+.dcn-investments .dcn-bids button[aria-pressed=true] { border-color: var(--dcl-brass); box-shadow: inset 0 -3px var(--dcl-brass); background: color-mix(in srgb,var(--dcl-brass) 13%,var(--dcl-card)); }
+.dcn-investments .dcn-bids button:focus-visible { outline: 2px solid var(--dcl-brass); outline-offset: 1px; }
+.dcn-investments .dcn-bids .dcl-building-portrait { image-rendering: pixelated; width: min(100%,82px); height: auto; }
+.dcn-bids button span { flex-grow: 1; }
+.dcn-investments .dcn-bid-copy { display: grid; font-size: 12px; gap: 4px; line-height: 1.35; }
+.dcn-investments .dcl-dialog-actions { flex-wrap: wrap; }
+.dcn-investments .dcl-dialog-actions .dcl-button { min-height: 44px; padding: 6px; font-size: 12px; line-height: 1.2; white-space: normal; }
+@media (prefers-reduced-motion:no-preference) {
+  .dcn-investments .dcn-bids button[aria-pressed=true] canvas { animation: dcn-rise .22s ease-out; }
+}
+@keyframes dcn-rise { from { transform: translateY(4px); } }
+@media (forced-colors:active) {
+  .dcn-investments .dcn-bids button[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -4px; }
+}

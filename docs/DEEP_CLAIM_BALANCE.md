@@ -334,3 +334,9 @@ Craft a Nickel Heat Shield from two alloy, two polished quartz, two sulfur and e
 Inventory expands from nineteen to twenty-two identities; raw minerals from ten to twelve; recipes from twenty-one to twenty-three; owned gear definitions from twelve to thirteen. Production configuration four, its three-job queue and the combined forty-eight-item gear limit remain the same. Original recipe/equipment definitions and all old sale prices are preserved.
 
 Weekly haul valuation gives new configuration-seven nickel/sulfur their fixed 28/6 values while retaining the original ten mineral prices. Unknown material keys do not become client-priced rewards. Existing records and plans are not repriced through a future market helper. The 999m expansion does not change the earlier 599m Feat target or its points; existing source-backed volume records naturally include legitimate new work under their current budgets.
+
+## Night Shift private review
+
+A new two-crew path costs 90 cr for Office II. The all-worker starter plus the reference split leaves 78 cr and 52 stored units. Hiring Ruth costs 240 cr once. Each crew pays normal wages and 2 cr per follow-up. The signed ceiling is three starts per crew in six hours. At equal work the owner keeps the fee advantage. The 100-seed comparison models known, developed claims.
+
+See the [Night Shift guide](DEEP_CLAIM_NIGHT_SHIFT.md) for the test matrix, feature defaults, migration order and fallback.

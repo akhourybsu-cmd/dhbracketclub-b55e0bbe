@@ -298,3 +298,9 @@ Phase 7 verifies frozen old sources/art and old plans through cutover; absent-ch
 The menu/Training Journal release additionally verifies Continue never bootstraps, founding confirms exactly once, veteran saves stay intact, the real induction remains once-only, and replay grants nothing. Tests cover owned worker/view requests, actual quote and positive-transfer observations, reviewed versus practiced status, resume/skip/exit, monotonic progress, cross-company authorization, metadata-only rollback, UUID conflicts, old function/data preservation, title/portrait fallbacks, optional commentary, portaled target placement, focus, reduced motion and audio lifecycle. Native PostgreSQL and final browser/publication evidence must be reported separately from authored test harnesses or partial focused passes.
 
 Installation, migration, commit, push and deployment status must be recorded from actual evidence in the implementation ledger. This design document does not assert that a live deployment or live database migration has occurred.
+
+## Night Shift private review
+
+The Shift board connects crew selection, hiring, manual split shifts, reserve limits and the morning recap. Field journals respond to confirmed changes in the mine. Ruth can follow a list or choose among known seams within a signed budget. The Yard and route overlays are planning aids.
+
+See the [Night Shift guide](DEEP_CLAIM_NIGHT_SHIFT.md) for the test matrix, feature defaults, migration order and fallback.

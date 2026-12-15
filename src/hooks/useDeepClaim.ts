@@ -3,7 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
 import { useClubAssets } from '@/hooks/useClubAssets';
-import { DeepClaimError, deepClaimDispatchArgs, deepClaimOperationArgs, fetchDeepClaim, mutateDeepClaim, previewDeepClaim, shareDeepClaimSnapshot } from '@/lib/deepClaim/service';
+import type { ShiftProps, ShiftAction } from '@/lib/deepClaim/night';
+import { previewShift, DeepClaimError, deepClaimDispatchArgs, deepClaimOperationArgs, fetchDeepClaim, mutateDeepClaim, previewDeepClaim, shareDeepClaimSnapshot } from '@/lib/deepClaim/service';
 import type { DeepClaimBuildingId, DeepClaimDispatchInput, DeepClaimResources, DeepClaimSellInput, DeepClaimSnapshot, DeepClaimSocialPreferencesInput, DeepClaimStatId } from '@/lib/deepClaim/types';
 import { forgetPendingAction, pendingStorageKeyMatches, readPendingActions, rememberPendingAction, type DeepClaimPendingAction as Pending } from '@/lib/deepClaim/pendingActions';
 
@@ -165,6 +166,17 @@ export function useDeepClaim() {
     pendingAction: pendingState?.label ?? null,
     serverNow: () => clock.current.server + Math.max(0, performance.now() - clock.current.received),
     refresh: async () => { await refetch(); },
+    shiftCommand: (action: ShiftAction, payload: Record<string, unknown>) =>
+      perform('dc_shift_command', { p_company_id: data?.company?.id, p_action: action, p_payload: payload, p_expected_revision: revision }, 'Shift board'),
+    shiftPreview: async (...args: Parameters<ShiftProps['preview']>) => {
+      if (!data?.company || !ready || !online() || activeIdentity.current !== identity) throw new DeepClaimError('Reconnect to review the shift.');
+      const quote = await previewShift(data.company.id, ...args);
+      if (activeIdentity.current !== identity || quote.revision !== revision) {
+        void refetch();
+        throw new DeepClaimError('The company changed. Refresh the estimate.', 'conflict');
+      }
+      return quote;
+    },
     bootstrap: (name: string) => perform('dc_bootstrap', { p_name: name.trim() }, 'Create company'),
     preview: (input: DeepClaimDispatchInput) => previewDeepClaim(input, data?.schema_version ?? 1),
     dispatch: (input: DeepClaimDispatchInput, expectedRevision = revision) => perform((data?.schema_version ?? 1) >= 3 ? 'dc_dispatch_operation' : 'dc_dispatch', { ...((data?.schema_version ?? 1) >= 3 ? deepClaimOperationArgs(input) : deepClaimDispatchArgs(input)), p_expected_revision: expectedRevision }, 'Dispatch crew'),

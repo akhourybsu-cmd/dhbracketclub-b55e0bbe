@@ -31,7 +31,7 @@ const key = (point: DeepClaimPoint) => point.y * 96 + point.x;
 const distance = (left: DeepClaimPoint, right: DeepClaimPoint) => Math.abs(left.x - right.x) + Math.abs(left.y - right.y);
 
 /** Match the server's FIFO tunnel order. Only the destination may be unexcavated. */
-function crewRoute(world: DeepClaimWorld, target: DeepClaimPoint): DeepClaimPoint[] {
+export function crewRoute(world: DeepClaimWorld, target: DeepClaimPoint): DeepClaimPoint[] {
   const open = new Set(world.tiles.filter(tile => tile.remaining === 0).map(key));
   const queue = [{ x: 48, y: 0 }];
   const parent = new Map<number, DeepClaimPoint | null>([[48, null]]);
