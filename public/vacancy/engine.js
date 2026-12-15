@@ -329,6 +329,9 @@ function finishCamp(s,r,m,tokens){
 }
 function finishRun(s,r){
   const m=mission(r.missionId),c=s.colony,prior=c.awareness,team=names(s,r),tokens=[];
+  // Journal text uses display names, which aren't unique. Track actual participants instead.
+  const participants=[...r.crew.map(row=>row.playerId),...r.assistants];
+  const levels=new Map(participants.map(id=>[id,person(s,id).level]));
   if(m.supplyCost)tokens.push('Departure · −'+m.supplyCost+' '+(m.supplyCost===1?'supply':'supplies'));
   let result,returnFailed=false;
   if(m.tier===1)result=finishCamp(s,r,m,tokens);
@@ -402,6 +405,13 @@ function finishRun(s,r){
   Requests.credit(s,r,m,result,tokens);
   const finds=L.finish(s,r,m,result,returnFailed,tokens);
   record(s,m.id,m.name,result.outcome,result.story,tokens,result.why,team.concat(r.assistants.map(id=>person(s,id).name+' (camp assist)')));
+  for(const [id,before] of levels){
+    const p=person(s,id);
+    if(p.level>before){
+      // Keep one unread notice through offline catch-up and journal rotation.
+      p.promotion={reportId:s.reports[0].id,from:p.promotion?.from??before,level:p.level,missionId:m.id};
+    }
+  }
   if(finds.length)s.reports[0].finds=finds;
   if(result.returnScene)s.reports[0].returnScene=result.returnScene;
   delete s.runs[m.id];
@@ -493,6 +503,13 @@ function apply(input,a,now=Date.now()){
       if(!Number.isInteger(a.minutes)||a.minutes<1||a.minutes>1440)throw Error('Advance by 1–1,440 minutes.');
       progress(s,s.minute+a.minutes);break;
     }
+    case 'dismissPromotion':{
+      const p=person(s,a.playerId);
+      if(!p)throw Error('Choose your own survivor.');
+      // A late close from another device cannot dismiss a newer promotion.
+      if(p.promotion && p.promotion.reportId===a.reportId)delete p.promotion;
+      break;
+    }
     case 'upgrade':{
       const p=person(s,a.playerId);
       if(!p||p.condition!=='Ready'||p.points<1)throw Error('You need a level point and a ready survivor.');
@@ -502,7 +519,12 @@ function apply(input,a,now=Date.now()){
         if(!STATS.includes(a.stat)||p.stats[a.stat]>=L.skillCap)throw Error('Choose a skill below '+L.skillCap+'.');
         p.stats[a.stat]+=.25;
       }
-      p.points--;break;
+      p.points--;
+      // A previous point can be spent as this request settles a new level.
+      // Never consume the new notice on behalf of that earlier choice.
+      if(!p.points)delete p.promotion;
+      else if(p.promotion)p.promotion.from=Math.max(p.promotion.from,p.level-p.points);
+      break;
     }
     default:throw Error('Unknown action.');
   }

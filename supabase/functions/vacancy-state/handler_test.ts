@@ -770,3 +770,62 @@ Deno.test('a racing desk solution cuts a shared shift once and a receipt retry c
   check(reload.survivors.find((p: Survivor) => p.id === second).desk,undefined);
   check(reload.rng,undefined);
 });
+
+Deno.test('promotion dismissal only accepts a canonical report ID for the signed-in survivor', async () => {
+  const f = fixture();
+  const close = { type: 'dismissPromotion', reportId: 'r10' };
+  check((await f.send({ ...close, playerId: clubId })).status, 403);
+  for (const invalid of [
+    { ...close, type: 'dismissPromotion ' }, { ...close, level: 7 }, { ...close, points: 8 },
+    { ...close, promotion: null }, { ...close, missionId: 'ferry' },
+    ...[undefined, 1, ['r1'], '', 'r', 'r0', 'r02', '1', 'r-1', ' r1', 'r1\n', 'r9007199254740992']
+      .map(reportId => ({ ...close, reportId })),
+  ]) check((await f.send(invalid)).status, 400);
+  check(f.current().revision, 0);
+  const accepted = await f.send(close);
+  check(accepted.status, 200);
+  check(accepted.headers.get('X-Vacancy-Moments'), '1');
+  check(f.current().priorAction?.reportId, close.reportId);
+  check(f.current().priorAction?.playerId, playerId);
+});
+
+Deno.test('offline promotions are private and persist until their owner dismisses them once across devices', async () => {
+  const { request, send, current, second, revision } = await sharedFixture();
+  await send(playerId, { type: 'join', missionId: 'depot', role: 'repair' });
+  await send(second, { type: 'join', missionId: 'depot', role: 'route' });
+  const saved = current();
+  if (!saved) throw Error('Missing expedition');
+  for (const p of saved.survivors as { xp: number }[]) p.xp = 5;
+  saved.syncedAt = Date.now() - 150 * 60_000;
+  const members = [playerId, second];
+  const views = await Promise.all(members.map(who => send(who)));
+  const reportId = views[0].reports[0].id;
+  for (const [index, view] of views.entries()) {
+    const owner = view.survivors.find((p: Survivor) => p.id === members[index]);
+    const peer = view.survivors.find((p: Survivor) => p.id !== members[index]);
+    check(owner.promotion.reportId, reportId);
+    check(owner.promotion.level, 2);
+    check(owner.promotion.from, 1);
+    check(owner.points, 1);
+    check(peer.level, 2);
+    check('promotion' in peer, false);
+  }
+  const close = { type: 'dismissPromotion', playerId, reportId };
+  const before = revision();
+  check((await request(second, close)).status, 403);
+  const results = await Promise.all([request(playerId, close, requestId), request(playerId, close, requestId)]);
+  for (const result of results) check(result.status, 200);
+  check(revision(), before + 1);
+  check((await request(playerId, close, requestId)).status, 200);
+  check((await request(playerId, { ...close, reportId: 'r999' }, requestId)).status, 409);
+  check(revision(), before + 1);
+  const reload = await send(playerId);
+  for (const survivor of reload.survivors) {
+    check(survivor.promotion, undefined);
+    check(survivor.points, 1);
+  }
+  const peer = (await send(second)).survivors.find((p: Survivor) => p.id === second);
+  check(peer.promotion.reportId, reportId);
+  check((await send(second, { type: 'upgrade', stat: 'Energy' })).survivors
+    .find((p: Survivor) => p.id === second).promotion, undefined);
+});

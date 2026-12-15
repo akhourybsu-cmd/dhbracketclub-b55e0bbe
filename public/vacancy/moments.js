@@ -1,0 +1,221 @@
+// Reward art lives outside #app so minute ticks cannot restart a reveal.
+(() => {
+  'use strict';
+  const stage = document.getElementById('reward-stage');
+  const app = document.getElementById('app');
+  const { amount, art } = window.VacancyPack;
+  const { items } = window.VacancyLoot;
+  const picture = scene => '<svg class="moment-picture" viewBox="0 0 360 166" aria-hidden="true" focusable="false">' +
+    '<use href="assets/keepsakes.svg#' + scene + '"/></svg>';
+  const pips = n => '<span class="moment-marks" aria-hidden="true">' +
+    Array.from({length:6}, (_, i) => '<i' + (i<n ? ' class="lit"' : '') + '></i>').join('') + '</span>';
+
+  // Small celebrations only come from a newly confirmed change. Never replay the
+  // colony journal on load or use a (possibly shared) name to identify a player.
+  function change(action, before, after, playerId, mission) {
+    const me = s => s.survivors.find(p => p.id === playerId);
+    const from = me(before), to = me(after);
+    if (!from || !to || to.condition !== 'Ready' || action?.type === 'createSurvivor') return;
+    if (action?.type === 'upgrade') {
+      const stat = action.stat;
+      const val = p => stat === 'Energy' ? p.maxEnergy : p.stats[stat];
+      if (val(to) > val(from)) return {
+        kind:'upgrade', scene:'upgrade', label:'Training complete',
+        title:stat === 'Energy' ? 'Max energy' : stat,
+        line:amount(val(from)) + ' → ' + amount(val(to)) + '  ·  +¼ permanent'
+      };
+    }
+    if (action?.type === 'hub' && action.verb === 'buy') {
+      const item = items[action.target.split('/')[0]];
+      if (item) return {kind:'shop', scene:'haul', label:'Trading post', title:item.name, line:'In your pack · −' + item.price + ' scrap', item:item.art};
+    }
+    if (action?.type === 'patch' && to.patch?.solved > (from.patch?.solved || 0)) {
+      return {kind:'switchboard', scene:'postcard', label:'Switchboard', title:'Lines connected',
+        line:to.salvage > from.salvage ? '+1 scrap' : to.patch.solved + ' boards solved'};
+    }
+    if (to.level !== from.level) return;
+    if (after.reports[0]?.id === before.reports[0]?.id) return;
+    const known = new Set(before.reports.map(r => r.id));
+    const recent = after.reports.filter(r => !known.has(r.id));
+    const xp = to.xp - from.xp;
+    const track = xp > 0 ? '+' + xp + ' XP · ' + to.xp + '/6 to level ' + (to.level+1) : '';
+    const find = recent.flatMap(r => r.finds || []).find(f => f.playerId === playerId && items[f.id]);
+    const raid = recent.find(r => r.raidResult && r.raidResult.total >= r.raidResult.target &&
+      window.VacancyRaids.events(before).some(e => e.id === r.eventId && window.VacancyRaids.member(e,playerId)));
+    if (raid) {
+      const defended = raid.missionId === 'defense';
+      const event = before.colony.town[raid.missionId];
+      return {kind:'raid', scene:defended ? 'upgrade' : 'haul', label:defended ? 'Motel watch' : event.name,
+        title:raid.outcome, line:defended ? 'All stores safe' : '+' + event.loot + ' shared supplies'};
+    }
+    const own = recent.find(r => before.runs[r.missionId]?.crew.some(c => c.playerId === playerId));
+    const job = own && mission(own.missionId);
+    if (job?.line && job.stage && !before.colony.line?.album[job.line]?.ends[job.stage-1] &&
+      after.colony.line?.album[job.line]?.ends[job.stage-1]) {
+      return {kind:'postcard',scene:'postcard',label:'New postcard',title:job.name,line:'Journal · Postcard album'};
+    }
+    if (own && before.colony.requests) {
+      const card = window.VacancyRequests.cards(before).find(c =>
+        after.colony.requests[c.id].completed > c.completed && own.tokens.some(t => t.startsWith(c.title + ' · ')));
+      if (card) return {kind:'request',scene:'delivery',label:'Request filled',title:card.title,line:card.person + ' · See journal'};
+    }
+    if (find) return {kind:'find', scene:'haul', label:'Found on the road', title:items[find.id].name,
+      line:track || 'Added to your pack', item:find.id, xp:to.xp};
+    if (xp > 0) return {kind:'practice',scene:'upgrade',label:'Practice',title:job?.name || 'Shift complete',line:track,xp:to.xp};
+  }
+
+  function mount({ snapshot, train, icon, esc, mission, store }) {
+    let open, pending, timeout, returnFocus, dismissed;
+    const key = s => 'vacancy:level-seen:' + store.roomId + ':' + s.colony.established;
+    function alreadySeen(s, id) {
+      if (dismissed === id) return true;
+      try { return localStorage.getItem(key(s)) === id; } catch { return false; }
+    }
+
+    function hide() {
+      clearTimeout(timeout);
+      stage.replaceChildren();
+      if (!open) return;
+      open = null;
+      app.removeAttribute('inert');
+      document.body.classList.remove('moment-open');
+      const target = returnFocus?.isConnected && returnFocus !== document.body ? returnFocus :
+        app.querySelector('#drawer-title') || app.querySelector('.nav-item.active');
+      returnFocus = null;
+      target?.focus({preventScroll:true});
+    }
+
+    function close(upgrade) {
+      const { state, player } = snapshot();
+      if (!open || !player || player.promotion?.reportId !== open.id) return hide();
+      const reportId = open.id;
+      dismissed = reportId;
+      try { localStorage.setItem(key(state), reportId); } catch { /* Server receipt still works. */ }
+      hide();
+      // The club transport serializes this with training, retains an uncertain
+      // receipt for retry and publishes the newest state. Never spend a point here.
+      store.act({type:'dismissPromotion',playerId:player.id,reportId}).catch(() => {
+        if (!app.hidden && !open && snapshot().player?.id === player.id) {
+          flash({kind:'sync',scene:'postcard',label:'Connection',title:'Closed on this device',line:'Reconnect to sync with the club.'});
+        }
+      });
+      if (upgrade && player.condition === 'Ready' && player.points) train();
+      else window.VacancyAudio?.play('close');
+    }
+
+    const closeButton = label => '<button type="button" data-reward="dismiss" class="moment-close" aria-label="' + label + '">' + icon('close') + '</button>';
+    function promote(player) {
+      const { reportId, from, level, missionId } = player.promotion;
+      const ready = player.condition === 'Ready';
+      const gain = level - from;
+      const title = mission(missionId)?.name;
+      const points = '+' + gain + (gain === 1 ? ' point' : ' points');
+      const first = !open;
+      if (first) returnFocus = document.activeElement;
+      open = { id:reportId, ready };
+      pending = null;
+      clearTimeout(timeout);
+      app.setAttribute('inert','');
+      document.body.classList.add('moment-open');
+      stage.innerHTML = '<div class="moment-shade"><section class="level-ticket" role="dialog" aria-modal="true" ' +
+        'aria-labelledby="moment-title" aria-describedby="moment-gains moment-choice" data-moment="promotion">' +
+        '<div class="moment-scene">' + picture('promotion') + '<span class="moment-glint"></span>' +
+        '<div class="moment-ribbon">Level up</div></div>' +
+        '<div class="level-stub"><div class="moment-origin">' + esc(player.name) + (title ? ' · ' + esc(title) : '') + '</div>' +
+        '<h2 id="moment-title" tabindex="-1"><span>Level ' + from + '</span>' + icon('chevron') + 'Level ' + level + '</h2>' +
+        '<div id="moment-gains"><span>' + art('skill') + points + '</span><span>' + art('energy') + 'Energy refilled</span></div>' +
+        '<div class="moment-xp"><b>' + player.xp + '/6 XP</b>' + pips(player.xp) + '<span>Next · Lv. ' + (level+1) + '</span></div>' +
+        '<p id="moment-choice">' + (ready ? 'One point adds ¼ to max energy or a skill.' : 'Your point is safe. Train when you’re back at the motel.') + '</p>' +
+        '<div class="moment-actions">' +
+        (ready ? '<button type="button" data-reward="upgrade" class="btn">Choose upgrade' + icon('chevron') + '</button>' : '') +
+        '<button type="button" data-reward="dismiss" class="btn secondary">' + (ready ? 'Later' : 'Got it') + '</button></div></div>' +
+        closeButton('Close level up') + '</section></div>';
+      stage.querySelector('h2').focus({preventScroll:true});
+      if (first) window.VacancyAudio?.play('level');
+    }
+
+    function flash(note) {
+      if (open) return;
+      clearTimeout(timeout);
+      stage.innerHTML = '<div class="moment-slip" data-moment="' + note.kind + '">' +
+        '<div class="moment-thumb">' + picture(note.scene) + (note.item ? art(note.item) : '') + '</div>' +
+        '<div role="status" aria-atomic="true"><small>' + esc(note.label) + '</small><b>' + esc(note.title) + '</b>' +
+        '<span>' + esc(note.line) + '</span>' + (note.xp ? pips(note.xp) : '') + '</div>' +
+        closeButton('Dismiss reward') + '</div>';
+      timeout = setTimeout(hide, 4400);
+    }
+
+    function refresh() {
+      const { state, player, drawer, busy } = snapshot();
+      if (!state || !player || player.condition === 'Lost' || app.hidden) {
+        pending = null;
+        return hide();
+      }
+      const notice = player.promotion;
+      const earned = notice && notice.level === player.level && player.points > 0 && !alreadySeen(state,notice.reportId);
+      if (open && (!earned || notice.reportId !== open.id)) hide();
+      if (busy || document.hidden) return;
+      if (open) {
+        if (open.ready !== (player.condition === 'Ready')) promote(player);
+        return;
+      }
+      // No interruptions while drawing a route, signing a crew up, reading a
+      // story, or in another drawer. A finished assignment itself is safe.
+      const returning = drawer?.kind === 'mission' && !state.runs[drawer.id] && drawer.id === notice?.missionId;
+      if (earned && (!drawer || returning || drawer.kind === 'clock')) return promote(player);
+      if (pending && (!drawer || ['mission','clock','character','patch','line'].includes(drawer.kind))) {
+        const next = pending;
+        pending = null;
+        flash(next);
+      }
+    }
+
+    stage.addEventListener('click', event => {
+      if (!open && event.target.closest('.moment-slip')) return hide();
+      const btn = event.target.closest('[data-reward]');
+      if (!btn) return;
+      if (open) close(btn.dataset.reward === 'upgrade');
+      else hide();
+    });
+    stage.addEventListener('focusin', () => { if (!open) clearTimeout(timeout); });
+    stage.addEventListener('focusout', () => {
+      if (!open && stage.querySelector('.moment-slip')) timeout = setTimeout(hide, 1800);
+    });
+    document.addEventListener('keydown', event => {
+      if (!open) {
+        if (event.key === 'Escape' && stage.querySelector('.moment-slip')) {
+          event.preventDefault();
+          hide();
+        }
+        return;
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        close(false);
+      } else if (event.key === 'Tab') {
+        const buttons = [...stage.querySelectorAll('button')];
+        const i = buttons.indexOf(document.activeElement);
+        const next = i < 0 ? (event.shiftKey ? buttons.length-1 : 0) : (i + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
+        event.preventDefault();
+        buttons[next].focus();
+      }
+    });
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('storage', event => {
+      const { state } = snapshot();
+      if (state && event.key === key(state)) refresh();
+    });
+    // Once the player moves on, a short receipt should never cover the next screen.
+    app.addEventListener('click', () => { if (!open && stage.childElementCount) hide(); }, true);
+    return {
+      refresh,
+      active: () => !!open,
+      clear() { pending = null; hide(); },
+      settled(action, before, after, id) {
+        const note = change(action,before,after,id,mission);
+        if (note) pending = note;
+      }
+    };
+  }
+  window.VacancyMoments = { mount, picture };
+})();

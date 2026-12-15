@@ -117,7 +117,10 @@
         const adjusted = last.minutes && last.endsAt > s.minute;
         return {
           kicker:'Front desk · ' + total + ' filed', title:last.full ? 'Card complete' : 'Job filed',
-          body:'<div class="fd-receipt" role="status">' + art(last.kind) + '<strong>' + (last.minutes ? last.minutes + ' min saved' :
+          body:'<div class="fd-receipt' + (last.full ? ' fd-gold' : '') + '" role="status">' +
+            (last.full ? '<div class="moment-scene">' + window.VacancyMoments.picture('delivery') +
+              '<span class="moment-glint"></span><div class="moment-ribbon">Card ' + desk.cards + ' · 3/3</div></div>' : art(last.kind)) +
+            '<strong>' + (last.minutes ? last.minutes + ' min saved' :
             last.full ? 'All three stamps' : last.fresh ? stamps.length + '/3 stamps' : 'Already stamped') + '</strong>' +
             (last.minutes ? '<span>' + esc(mission(last.mission).name) + ' · ' + (adjusted ? 'Due ' + esc(time(last.endsAt)) : 'Shift ended') + '</span>' : '') +
             '<p>' + jobs[last.kind][3] + '</p>' + (payout.length ? '<b>' + payout.join(' · ') + '</b>' : '') + '</div>' +

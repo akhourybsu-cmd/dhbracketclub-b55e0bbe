@@ -105,7 +105,7 @@
         cue = 'depart';
         pulse(root.querySelector('.clock-readout, .shift-ticket'),'stamped');
       }
-      if (from && to && to.level > from.level) cue = 'level';
+      if (from && to && to.level > from.level) cue = to.promotion ? null : 'level';
     } else if (action.type === 'raid') {
       const gamble=action.verb==='solve'&&action.route==='0'&&action.choice==='1';
       cue = gamble?'coin':({explore:'radio',solve:'reward',launch:'depart',withdraw:'close',pledge:'repair'})[action.verb];

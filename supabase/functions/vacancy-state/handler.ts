@@ -28,7 +28,8 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression, X-Vacancy-Night-Line, X-Vacancy-Paths, X-Vacancy-Desk',
+  'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression, X-Vacancy-Night-Line, X-Vacancy-Paths, X-Vacancy-Desk, X-Vacancy-Moments',
+  'X-Vacancy-Moments': '1',
   'X-Vacancy-Desk': '1',
   'X-Vacancy-Paths': '1',
   'X-Vacancy-Night-Line': '1',
@@ -165,6 +166,16 @@ function ownedAction(value: unknown, playerId: string): Action {
         return inputError('Invalid pack item.');
       }
       return { type, playerId, target: exactField(value, 'target', 20, usable) };
+    case 'dismissPromotion': {
+      if (value.type !== type || Object.keys(value).some(key => !['type', 'playerId', 'reportId'].includes(key))) {
+        return inputError('Unexpected promotion field.');
+      }
+      const reportId = exactField(value, 'reportId', 17);
+      if (!/^r[1-9][0-9]*$/.test(reportId) || !Number.isSafeInteger(Number(reportId.slice(1)))) {
+        return inputError('Invalid promotion report.');
+      }
+      return { type, playerId, reportId };
+    }
     case 'upgrade':
       if (value.type !== type || Object.keys(value).some(key => !['type', 'playerId', 'stat'].includes(key))) {
         return inputError('Invalid level choice.');
@@ -178,13 +189,22 @@ function sameAction(left: Action, right: Action) {
   return Object.keys(left).length === Object.keys(right).length
     && Object.entries(left).every(([key, value]) => right[key] === value);
 }
-function publicState(state: ClubState) {
+function publicState(state: ClubState, playerId: string) {
   // Expose the current stock and finds, never the next shop, loot or dice rolls.
   const view = { ...state };
   delete view.seed;
   delete view.rng;
   delete view.shopSeed;
   delete view.lootSeed;
+  // Dismissal is a personal preference. Never remove other members' notices from the save.
+  if (Array.isArray(view.survivors)) {
+    view.survivors = view.survivors.map(person => {
+      if (!record(person) || person.id === playerId || !('promotion' in person)) return person;
+      const visible = { ...person };
+      delete visible.promotion;
+      return visible;
+    });
+  }
   return view;
 }
 
@@ -235,11 +255,11 @@ export async function handleVacancy(request: Request, services: VacancyServices)
         // without advancing time. Persist those changes through the same CAS.
         if (!migrated && previous.state && next.minute === previous.state.minute &&
           JSON.stringify(next) === JSON.stringify(previous.state)) {
-          return json({ playerId, revision: previous.revision, state: publicState(next) });
+          return json({ playerId, revision: previous.revision, state: publicState(next, playerId) });
         }
       }
       const outcome = await services.commit(clubId, playerId, previous.revision, next, pending ? requestId : null, pending);
-      if (outcome === 'saved') return json({ playerId, revision: previous.revision + 1, state: publicState(next) });
+      if (outcome === 'saved') return json({ playerId, revision: previous.revision + 1, state: publicState(next, playerId) });
       if (outcome !== 'conflict' && outcome !== 'replayed') throw new Error('Unknown commit response');
     }
     return json({ error: 'The crew made several changes at once. Please try again.', code: 'busy' }, 409);

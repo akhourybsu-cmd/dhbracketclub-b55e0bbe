@@ -22,7 +22,7 @@
         '<span class="crew-pips" aria-hidden="true">'+(energy?art('energy'):pips)+'</span><strong>'+amount(value)+'</strong>'+
         (ready&&!maxed?trigger('upgrade','+¼',{id:stat,cls:'btn crew-upgrade',label:'Increase '+stat+' to '+amount(value+.25)}):maxed?'<small>Max</small>':'')+'</div>';
     }).join('');
-    return '<section class="crew-section-skills"><h3>Training<span class="crew-count">'+p.points+' point'+(p.points===1?'':'s')+'</span></h3>'+
+    return '<section class="crew-section-skills"><h3 tabindex="-1">Training<span class="crew-count">'+p.points+' point'+(p.points===1?'':'s')+'</span></h3>'+
       (ready?'<div class="training-award">'+art('skill')+'<span><b>Choose your upgrade</b><small>One point adds ¼ to energy capacity or a skill.</small></span></div>':'')+
       '<div class="stat-grid crew-skills">'+rows+'</div>'+
       '<details class="guide-chapter"><summary>How training works'+icon('chevron')+'</summary><p>Six practice marks earn a level, a full energy refill and one point. Four quarters give a full energy unit or skill rank.</p>'+

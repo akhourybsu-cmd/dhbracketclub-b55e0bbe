@@ -203,6 +203,7 @@ test('a promotion in the journal opens the earned upgrade and clears the point b
   await click('[data-action=join]');
   await advance();
   await advance();
+  await click('[data-reward=dismiss]');
   await openReport();
   assert.match(find('.report-receipt .promotion').textContent, /Kit reached level 2/);
   find('.nav-item[data-id=survivors] .lodge-badge');
@@ -323,6 +324,8 @@ test('county pin opens a costed raid, persists one pledge across reload and retu
   assert.match(back.find('.report-seal').textContent, /Raid won/);
   assert.equal(back.state().colony.supplies, 10);
   assert.equal(back.state().survivors[0].kitUses, 1);
+  await back.click('.drawer-close');
+  assert.match(back.find('[data-moment=raid]').textContent,/Raid won.*\+4 shared supplies/);
 });
 
 test('incoming raid opens a defense, then a loss links directly to the broken depot', async t => {
@@ -375,6 +378,7 @@ test('Night Line plays through the Board, resumes a choice after reload, and kee
   await second.click('[data-action=join]');
   await second.advance();
   await second.advance();
+  assert.match(second.find('[data-moment=postcard]').textContent,/New postcard/);
   await second.openReport();
   await second.click('.drawer [data-action=postcard]');
   assert.match(second.find('.line-ending p').textContent,/eleven men/);
@@ -411,6 +415,7 @@ test('the office puzzle uses local turns, keyboard focus and only commits an act
   for(let i=0;i<9&&find('[data-action=patch-submit]').disabled;i++)await click('[data-action=patch-hint]');
   assert.equal(find('.patch-counter').textContent,'All lines lit');
   await click('[data-action=patch-submit]');
+  assert.match(find('[data-moment=switchboard]').textContent,/Lines connected.*\+1 scrap/);
   assert.equal(state().survivors[0].patch.solved,1);
   assert.equal(state().survivors[0].salvage,1);
   assert.equal(find('[data-action=patch-submit]').disabled,true);

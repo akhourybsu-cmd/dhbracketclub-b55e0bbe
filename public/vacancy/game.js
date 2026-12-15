@@ -51,6 +51,20 @@
       (options.disabled ? ' disabled' : '') + (options.label ? ' aria-label="' + esc(options.label) + '"' : '') + '>' +
       (options.icon ? icon(options.icon) : '') + esc(label) + '</button>';
   }
+  const moments = window.VacancyMoments.mount({
+    esc, icon, mission, store,
+    snapshot: () => ({state,player:state && actor(),drawer:ui.drawer,busy:ui.busy}),
+    train() {
+      ui.packOpen=false;
+      ui.find='';
+      show('character',currentId);
+      const panel=root.querySelector('.drawer-body'), training=panel?.querySelector('.crew-section-skills');
+      if (training) {
+        panel.scrollTop += training.getBoundingClientRect().top-panel.getBoundingClientRect().top-12;
+        training.querySelector('h3').focus({preventScroll:true});
+      }
+    }
+  });
   const lastKey='vacancy:last-report:club:'+store?.roomId;
   const layoutKey='vacancy:crew-layout:'+store?.roomId;
   try {ui.compact=localStorage.getItem(layoutKey)==='list';} catch { /* Local preferences are optional. */ }
@@ -545,7 +559,7 @@
     }).join('');
     const body='<div class="character-head crew-id"><span class="crew-badge">'+occupation(s.background)+'</span><span><strong>'+esc(b?.name||s.background)+'</strong><small>Level '+esc(s.level)+' · '+esc(duty.status)+'</small></span>'+
       '<span class="crew-vitals">'+icon('lightning')+'Energy '+chargeText(s)+energyMarks(s)+'</span>'+
-      '<span class="crew-xp"><span>XP</span><progress value="'+esc(s.xp)+'" max="6" aria-label="Experience toward next level"></progress>'+esc(s.xp)+'/6</span>'+
+      '<span class="crew-xp"><span>'+esc(s.xp)+'/6 XP</span><progress value="'+esc(s.xp)+'" max="6" aria-label="Experience toward next level"></progress>Lv. '+esc(s.level+1)+'</span>'+
       '<span class="crew-post">'+register.details(duty,true)+'</span></div>'+
       Pack.status(s)+Pack.prepared(s)+Pack.tabs(s,opened)+
       (opened?Pack.bag(state,s,selected,ui,{trigger,esc})+
@@ -729,6 +743,8 @@
   }
   function render() {
     if(!state||accessLost)return;
+    // show(), navigate() and arrival finish restoring focus in this same turn.
+    queueMicrotask(moments.refresh);
     const prev=root.ownerDocument.activeElement;
     const oldDrawer=root.querySelector('.drawer');
     const samePanel=oldDrawer?.dataset.panel===ui.drawer?.kind && oldDrawer?.dataset.item===(ui.drawer?.id||'');
@@ -825,12 +841,13 @@
       ui.busy=false;
       root.removeAttribute('aria-busy');
     }
+    moments.settled(action,before,state,currentId);
     if (after) after(before);
     render();
     fx.settled(action,before,state,currentId);
   }
   async function dispatch(button) {
-    if(ui.busy)return;
+    if(ui.busy||moments.active())return;
     const a=button.dataset.action,id=button.dataset.id;
     switch(a) {
       case 'replay': closeDrawer();updateArrival();arrival.replay();fx.frame('arrival');return;
@@ -844,7 +861,7 @@
         if(!actor()){openCreation();return;}
         await mutate({type:'hub',playerId:currentId,verb:id,target:button.dataset.target||''},before=>{
           ui.delivery=null;
-          if(id==='buy'){toast(state.colony.town.ledger[0].text);}else if(id==='give'){
+          if(id==='give'){
             const key=button.dataset.target;
             const restored=before.colony.town.short.includes(key) && !state.colony.town.short.includes(key);
             ui.delivery={key,restored,covered:E.upkeep(state).crates.includes(key)};
@@ -852,7 +869,7 @@
             const r=state.reports.find(v=>v.crew.includes(actor().name)&&v.outcome===(id==='listen'?'Overheard':'Decision'));
             if(r)ui.drawer={kind:'report',id:r.id};
           }
-          else toast(state.colony.town.ledger[0]?.text||'Town ledger updated.');
+          else if(id!=='buy')toast(state.colony.town.ledger[0]?.text||'Town ledger updated.');
         });
         break;
       case 'takeover':
@@ -879,7 +896,6 @@
         await mutate({type:'patch',playerId:currentId,target},before=>{
           const old=before.survivors.find(p=>p.id===currentId);
           patch.clear(before,old);
-          toast('Lines connected'+(actor().salvage>old.salvage?' · +1 scrap':''));
           sound?.play('reward');
         });
         break;
@@ -970,7 +986,7 @@
         await mutate({type:a,playerId:currentId,missionId:id,...(a==='join'&&ui.role?{role:ui.role}:{})});break;
       case 'upgrade':{
         const sid=ui.drawer?.id;if(!sid||sid!==store.playerId)return;
-        await mutate({type:'upgrade',playerId:sid,stat:id},()=>toast((id==='Energy'?'Max energy':id)+' +¼'));break;
+        await mutate({type:'upgrade',playerId:sid,stat:id});break;
       }
       case 'retry':window.location.reload();break;
     }
@@ -1021,7 +1037,7 @@
     });
   });
   document.addEventListener('keydown',e=>{
-    if(!ui.drawer)return;
+    if(!ui.drawer||moments.active()||e.defaultPrevented)return;
     if(e.key==='Enter' && !e.isComposing && e.target.closest?.('#survivor-form')) {
       // The browser's default Enter action on a radio can submit the entire register.
       e.preventDefault();
@@ -1047,6 +1063,7 @@
     });
   }
   function loadError(error) {
+    moments.clear();
     sound?.scene('quiet');
     if (arrival) arrival.hide();
     else {
@@ -1066,6 +1083,7 @@
         if(!changed)return;
         const before=state;
         state=next;ui.delivery=null;
+        moments.settled(null,before,state,currentId);
         if(['raids','raid-path','raid-task'].includes(ui.drawer?.kind)&&R.events(before).some(e=>e.id===ui.drawer.id)&&!raids().eventById(ui.drawer.id)){
           const report=state.reports.find(r=>r.eventId===ui.drawer.id);
           if(report)ui.drawer={kind:'report',id:report.id};

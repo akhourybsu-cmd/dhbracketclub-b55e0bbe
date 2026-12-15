@@ -150,6 +150,7 @@ test('Town exposes the cart project, the shared legendary and a purchase receipt
   assert.match(document.querySelector('.cart-stock').textContent,/0\.05%/);
   assert.equal(document.querySelectorAll('.cart-good').length,4);
   await click('.legend [data-id=buy]');
+  assert.match(document.querySelector('[data-moment=shop]').textContent,/Keeper’s lantern.*−35 scrap/);
   assert.equal(document.querySelector('.legend [data-id=buy]').disabled,true);
   assert.equal(document.querySelector('.rare-cart'),null);
   assert.match(document.querySelector('.legend').textContent,/Sold/);
