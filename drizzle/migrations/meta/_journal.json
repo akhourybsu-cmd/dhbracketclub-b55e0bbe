@@ -78,6 +78,27 @@
       "when": 1797252444899,
       "tag": "0010_csf_player_history",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797372406687,
+      "tag": "0011_deep_claim_shift_engine",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797372427374,
+      "tag": "0012_deep_claim_shift_teams",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797372487402,
+      "tag": "0013_deep_claim_shift_orders",
+      "breakpoints": true
     }
   ]
 }

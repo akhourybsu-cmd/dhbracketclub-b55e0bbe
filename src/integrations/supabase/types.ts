@@ -2806,6 +2806,7 @@ export type Database = {
           dc_buildings_v3: Json | null
           dc_buildings_v4: Json | null
           dc_buildings_v7: Json | null
+          dc_buildings_v7_before_office4: Json | null
           dc_recipes_view_v2: Json | null
           dc_recipes_view_v4: Json | null
         }
@@ -2815,6 +2816,7 @@ export type Database = {
           | "dc_buildings_v3"
           | "dc_buildings_v4"
           | "dc_buildings_v7"
+          | "dc_buildings_v7_before_office4"
           | "dc_recipes_view_v2"
           | "dc_recipes_view_v4"
         Insert: {
@@ -3401,6 +3403,33 @@ export type Database = {
           },
         ]
       }
+      dc_managers: {
+        Row: {
+          company_id: string
+          cursor: number
+          level: number
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          cursor?: number
+          level?: number
+        }
+        Update: {
+          company_id?: string
+          cursor?: number
+          level?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dc_managers_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "dc_companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dc_milestone_receipts: {
         Row: {
           claimed_at: string
@@ -3858,6 +3887,315 @@ export type Database = {
         }
         Relationships: []
       }
+      dc_shift_events: {
+        Row: {
+          applied_at: string
+          at: string
+          company_id: string
+          detail: NonNullable<Json>
+          job_id: string | null
+          kind: string
+          order_id: string | null
+          seq: number
+        }
+        ComputedFields: never
+        Insert: {
+          applied_at?: string
+          at: string
+          company_id: string
+          detail: NonNullable<Json>
+          job_id?: string | null
+          kind: string
+          order_id?: string | null
+          seq?: never
+        }
+        Update: {
+          applied_at?: string
+          at?: string
+          company_id?: string
+          detail?: NonNullable<Json>
+          job_id?: string | null
+          kind?: string
+          order_id?: string | null
+          seq?: never
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dc_shift_events_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "dc_companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dc_shift_events_company_id_order_id_fkey"
+            columns: ["company_id", "order_id"]
+            isOneToOne: false
+            referencedRelation: "dc_shift_orders"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      dc_shift_flags: {
+        Row: {
+          art: boolean
+          automation: boolean
+          office4: boolean
+          purchases: boolean
+          singleton: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          art?: boolean
+          automation?: boolean
+          office4?: boolean
+          purchases?: boolean
+          singleton?: boolean
+        }
+        Update: {
+          art?: boolean
+          automation?: boolean
+          office4?: boolean
+          purchases?: boolean
+          singleton?: boolean
+        }
+        Relationships: []
+      }
+      dc_shift_grants: {
+        Row: {
+          company_id: string
+          job_id: string
+          order_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          job_id: string
+          order_id?: string | null
+        }
+        Update: {
+          company_id?: string
+          job_id?: string
+          order_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dc_shift_grants_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "dc_companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dc_shift_grants_company_id_order_id_fkey"
+            columns: ["company_id", "order_id"]
+            isOneToOne: false
+            referencedRelation: "dc_shift_orders"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      dc_shift_legs: {
+        Row: {
+          company_id: string
+          crew: number
+          fee: number
+          job_id: string
+          order_id: string
+          ordinal: number
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          crew: number
+          fee: number
+          job_id: string
+          order_id: string
+          ordinal: number
+        }
+        Update: {
+          company_id?: string
+          crew?: number
+          fee?: number
+          job_id?: string
+          order_id?: string
+          ordinal?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dc_shift_legs_company_id_order_id_fkey"
+            columns: ["company_id", "order_id"]
+            isOneToOne: false
+            referencedRelation: "dc_shift_orders"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "dc_shift_legs_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: true
+            referencedRelation: "dc_expeditions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dc_shift_manual_tags: {
+        Row: {
+          job_id: string
+          team_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          job_id: string
+          team_id: string
+        }
+        Update: {
+          job_id?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dc_shift_manual_tags_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: true
+            referencedRelation: "dc_expeditions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dc_shift_offers: {
+        Row: {
+          company_id: string
+          hired_at: string | null
+          hired_worker_id: string | null
+          id: string
+          operating_day: string
+          profile: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          hired_at?: string | null
+          hired_worker_id?: string | null
+          id?: string
+          operating_day: string
+          profile: NonNullable<Json>
+        }
+        Update: {
+          company_id?: string
+          hired_at?: string | null
+          hired_worker_id?: string | null
+          id?: string
+          operating_day?: string
+          profile?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dc_shift_offers_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "dc_companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dc_shift_offers_company_id_hired_worker_id_fkey"
+            columns: ["company_id", "hired_worker_id"]
+            isOneToOne: false
+            referencedRelation: "dc_workers"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      dc_shift_orders: {
+        Row: {
+          company_id: string
+          ends_at: string
+          gear: NonNullable<Json>
+          held: number[]
+          id: string
+          policy: NonNullable<Json>
+          reason: string | null
+          spent: number
+          started_at: string
+          status: string
+          store_enabled: boolean
+          stored: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          ends_at: string
+          gear: NonNullable<Json>
+          held?: number[]
+          id?: string
+          policy: NonNullable<Json>
+          reason?: string | null
+          spent?: number
+          started_at: string
+          status: string
+          store_enabled: boolean
+          stored?: NonNullable<Json>
+        }
+        Update: {
+          company_id?: string
+          ends_at?: string
+          gear?: NonNullable<Json>
+          held?: number[]
+          id?: string
+          policy?: NonNullable<Json>
+          reason?: string | null
+          spent?: number
+          started_at?: string
+          status?: string
+          store_enabled?: boolean
+          stored?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dc_shift_orders_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "dc_companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dc_shift_patches: {
+        Row: {
+          company_id: string
+          job_id: string
+          kind: string
+          team_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          job_id: string
+          kind: string
+          team_id: string
+        }
+        Update: {
+          company_id?: string
+          job_id?: string
+          kind?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dc_shift_patches_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "dc_companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dc_shift_patches_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "dc_expeditions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dc_social_preferences: {
         Row: {
           company_id: string
@@ -3886,6 +4224,51 @@ export type Database = {
             foreignKeyName: "dc_social_preferences_company_id_fkey"
             columns: ["company_id"]
             isOneToOne: true
+            referencedRelation: "dc_companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dc_teams: {
+        Row: {
+          badge: string
+          company_id: string
+          created_at: string
+          id: string
+          mode: string | null
+          name: string
+          updated_at: string
+          version: number
+          worker_ids: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          badge: string
+          company_id: string
+          created_at?: string
+          id?: string
+          mode?: string | null
+          name: string
+          updated_at?: string
+          version?: number
+          worker_ids: string[]
+        }
+        Update: {
+          badge?: string
+          company_id?: string
+          created_at?: string
+          id?: string
+          mode?: string | null
+          name?: string
+          updated_at?: string
+          version?: number
+          worker_ids?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dc_teams_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
             referencedRelation: "dc_companies"
             referencedColumns: ["id"]
           },
@@ -17274,6 +17657,15 @@ export type Database = {
         }
         Returns: Json
       }
+      dc_buildings_v7_before_office4: {
+        Args: {
+          p_company: Omit<
+            Database["public"]["Tables"]["dc_companies"]["Row"],
+            Database["public"]["Tables"]["dc_companies"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
       dc_business_catalog_v4: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -17697,6 +18089,10 @@ export type Database = {
         Returns: Json
       }
       dc_reconcile: { Args: Record<PropertyKey, never>; Returns: Json }
+      dc_reconcile_before_shifts: {
+        Args: { p_company: string; p_now: string }
+        Returns: undefined
+      }
       dc_reconcile_v1: {
         Args: { p_company: string; p_now: string }
         Returns: undefined
@@ -17800,8 +18196,150 @@ export type Database = {
         Returns: undefined
       }
       dc_shared_club_v5: { Args: Record<PropertyKey, never>; Returns: string }
+      dc_shift_advance: {
+        Args: { c: string; cutoff: string }
+        Returns: undefined
+      }
+      dc_shift_choose: {
+        Args: {
+          c: string
+          consumed: number
+          deadline: string
+          extra: number
+          gear: Json
+          goods: Json
+          lane: number
+          p: Json
+          paid: number
+          reserved: Json
+          room: number
+          t: string
+          used: number
+        }
+        Returns: Json
+      }
+      dc_shift_command: {
+        Args: {
+          p_action: string
+          p_company_id: string
+          p_expected_revision: number
+          p_payload: Json
+          p_request_id: string
+        }
+        Returns: Json
+      }
+      dc_shift_dispatch: {
+        Args: {
+          at_time: string
+          c: string
+          child: string
+          minutes: number
+          workers: string[]
+          x: number
+          y: number
+        }
+        Returns: string
+      }
+      dc_shift_event: {
+        Args: {
+          action: string
+          c: string
+          info?: Json
+          j: string
+          o: string
+          t: string
+        }
+        Returns: undefined
+      }
+      dc_shift_free: { Args: { c: string }; Returns: number }
+      dc_shift_freeze_v7: {
+        Args: {
+          company: string
+          moment: string
+          p_duration_minutes: number
+          p_infrastructure_key: string
+          p_mode: string
+          p_target_x: number
+          p_target_y: number
+          p_tutorial: boolean
+          p_worker_ids: string[]
+        }
+        Returns: string
+      }
+      dc_shift_gear: { Args: { c: string; crew: Json }; Returns: Json }
+      dc_shift_incoming: { Args: { c: string }; Returns: number }
+      dc_shift_launch: {
+        Args: {
+          c: string
+          lane: number
+          num: number
+          o: string
+          r: Json
+          request_key: string
+          t: string
+        }
+        Returns: string
+      }
+      dc_shift_offer_profile: { Args: { c: string; d: string }; Returns: Json }
+      dc_shift_policy: { Args: { c: string; p: Json }; Returns: undefined }
+      dc_shift_preview: {
+        Args: { p_action: string; p_company_id: string; p_payload: Json }
+        Returns: Json
+      }
+      dc_shift_qualified: { Args: { c: string }; Returns: number }
+      dc_shift_ready: {
+        Args: { c: string }
+        Returns: {
+          due: string
+          goods: Json
+          job_id: string
+        }[]
+      }
+      dc_shift_requirements: { Args: { c: string }; Returns: Json }
+      dc_shift_review: {
+        Args: { action: string; body: Json; c: string; t: string }
+        Returns: Json
+      }
+      dc_shift_role: { Args: { d: string }; Returns: string }
+      dc_shift_row: {
+        Args: { c: string; fee?: number; item: Json; t: string }
+        Returns: Json
+      }
+      dc_shift_settle: {
+        Args: { at_time: string; c: string }
+        Returns: undefined
+      }
+      dc_shift_staff: { Args: { at_time: string; c: string }; Returns: Json }
+      dc_shift_staff_action: {
+        Args: { at_time: string; c: string; op: string; payload: Json }
+        Returns: Json
+      }
+      dc_shift_store: {
+        Args: { at_time: string; c: string; job: string }
+        Returns: Json
+      }
+      dc_shift_store_one: {
+        Args: {
+          at_time: string
+          c: string
+          job: string
+          manual_gear: boolean
+          production: boolean
+        }
+        Returns: Json
+      }
+      dc_shift_stories: { Args: { c: string }; Returns: Json }
+      dc_shift_transfer: {
+        Args: { c: string; j: string; o: string; t: string }
+        Returns: Json
+      }
+      dc_shift_units: { Args: { goods: Json }; Returns: number }
       dc_showcases_v5: {
         Args: { p_club: string; p_page: number }
+        Returns: Json
+      }
+      dc_snapshot_before_shifts: {
+        Args: { p_company: string; p_now: string }
         Returns: Json
       }
       dc_snapshot_v1: {
@@ -17886,6 +18424,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      dc_teams_unlocked: { Args: { c: string }; Returns: boolean }
       dc_timezone_v1: { Args: { p_club: string }; Returns: string }
       dc_train: {
         Args: {
