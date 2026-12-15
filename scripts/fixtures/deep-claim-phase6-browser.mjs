@@ -81,7 +81,7 @@ export async function runPhase6Browser(h) {
   async function snapshotState(page) {
     const snapshot = await h.rpc(page, 'dc_get');
     return { company: snapshot.company?.id, cash: snapshot.company?.cash, resources: snapshot.resources,
-      workers: snapshot.workers.map(worker => ({ id: worker.id, energy: worker.energy, xp: worker.xp, assigned_job_id: worker.assigned_job_id })),
+      workers: snapshot.workers.map(worker => ({ id: worker.id, name: worker.name, energy: worker.energy, xp: worker.xp, assigned_job_id: worker.assigned_job_id })),
       expeditions: snapshot.expeditions.map(job => job.id), productions: snapshot.production_jobs?.map(job => job.id) ?? [] };
   }
   async function waitPaint(page) {
@@ -185,7 +185,13 @@ export async function runPhase6Browser(h) {
     await page.keyboard.press('Equal'); await expect.poll(async () => (await last(page))?.camera?.scale).toBeGreaterThan(camera.scale);
     checked('runtime-keyboard-camera-controls-change-real-camera', true);
     await page.getByRole('button', { name: 'Focus crew', exact: true }).click();
-    await expect(page.getByText(/depth .* metres\./).last()).toBeAttached();
+    // Nobody is underground before the first dispatch. The map announces
+    // the focused worker at camp and reserves depth for an active crew.
+    const campAnnouncements = baseline.workers.filter(worker => !worker.assigned_job_id)
+      .map(worker => `${worker.name}, available at camp.`);
+    const liveRegion = page.getByTestId('deep-claim-map').locator('[aria-live="polite"]');
+    await expect.poll(async () => campAnnouncements.includes(await liveRegion.textContent())).toBe(true);
+    await expect(page.getByTestId('crew-tracking')).toHaveCount(0);
     await page.getByRole('button', { name: 'Focus surface buildings', exact: true }).click();
     const box = await canvas.boundingBox(); assert.ok(box);
     const cdp = await context.newCDPSession(page);

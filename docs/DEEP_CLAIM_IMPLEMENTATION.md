@@ -6,6 +6,10 @@ The rank book recognizes existing business history, directs unearned awards into
 
 The save contract and economic rules are unchanged. Lamps and puzzle progress stay on the device. The `prospecting` section of `scripts/check-deep-claim.mjs` covers touch, keyboard, reload, the first lamp, a real milestone payment and balance preservation in isolated PostgreSQL.
 
+Game release [`1da69abf`](https://github.com/akhourybsu-cmd/dhbracketclub-b55e0bbe/commit/1da69abf5dbb581c99d3b57d0b7a60cb99cf5761) passed [application CI](https://github.com/akhourybsu-cmd/dhbracketclub-b55e0bbe/actions/runs/49637082217) with 4,193 tests and a production build. The [seven-layout browser run](https://github.com/akhourybsu-cmd/dhbracketclub-b55e0bbe/actions/runs/49637082234) passed 730 checks. The public route at `https://dryhorse.app/deep-claim` served the exact release SHA and the new game bundle. Gameplay verification used isolated companies, including both tutorial paths, all 30 lessons and real milestone claims. No production member saves were used.
+
+The optional `caverns` check selects the 180-minute survey by duration and verifies its pressed state. The `runtime` check now verifies that focusing a worker before dispatch announces availability at camp. Both passed locally, along with the `deep` checks for paid exploration, heat protection and asset recovery.
+
 ## Previous release — discoveries and expedition planning recovery
 
 Discovery reviews use the existing fixed-footer dialog shell. Back and explicit confirmation remain separate from the scroll body; compact original-art identity keeps more of each find visible. The footer names the selected outcome and displays stale-company, storage, connection or retry blockers beside the action. Initial confirmation is disabled, closed/reopened reviews reset, in-flight navigation remains locked and kept specimens offer no second decision. In landscape, the preview and three compact choices occupy separate columns so all options are readable before scrolling; detailed decisions use the full body width below. All final-choice, revision, server-action and all-or-nothing salvage guards remain intact.

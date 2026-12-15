@@ -1181,7 +1181,9 @@ async function caverns() {
     const candidate = await command(page, 'cavern_survey_site');
     if (!candidate) { await context.close(); continue; }
     const before = snapshot, dialog = await operationPlan(page, 'Survey', { ...candidate.site, workers: ['Ivo Vale'], review: false });
-    await dialog.getByRole('group', { name: 'Shift duration', exact: true }).getByRole('button', { name: /^Deep/ }).click();
+    const thorough = dialog.getByRole('group', { name: 'Shift duration', exact: true }).locator('[data-dc-duration="180"]');
+    await thorough.click();
+    await expect(thorough).toHaveAttribute('aria-pressed', 'true');
     await dialog.getByRole('button', { name: 'Review dispatch', exact: true }).click();
     await dialog.getByRole('button', { name: 'Dispatch crew', exact: true }).click(); await expect(dialog).toHaveCount(0);
     snapshot = await rpc(page, 'dc_get'); const job = snapshot.expeditions.find(value => value.status === 'active'); assert.ok(job);
