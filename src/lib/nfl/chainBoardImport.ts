@@ -9,7 +9,8 @@ const queryDeadline = () => AbortSignal.timeout(15_000);
 
 // Narrow adapter until the migration is reflected in generated Supabase types.
 export function chainRpc(client: Client, name: string, args: Record<string, Json>) {
-  return (client.rpc as unknown as (name: string, args: Record<string, Json>) => ReturnType<Client['rpc']>)(name, args);
+  // The untyped client's builder keeps this shallow: resolving every generated RPC overload exceeds the compiler's depth limit.
+  return (client.rpc as unknown as (name: string, args: Record<string, Json>) => ReturnType<SupabaseClient['rpc']>)(name, args);
 }
 
 export async function prepareChainBoard(client: Client, weekId: string, progress?: (message: string) => void): Promise<ChainBoardPreview> {
