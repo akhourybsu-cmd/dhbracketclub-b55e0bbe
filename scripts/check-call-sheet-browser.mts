@@ -140,6 +140,7 @@ try {
   await migration("20261203114000_csf_team_statistics.sql");
   await migration("20261203115000_csf_player_season_register.sql");
   await migration("20261214050000_csf_player_history.sql");
+  await migration("20261216040000_csf_fixture_rules_v5.sql");
   await coachFirstSeason(browser, {
     fixtureUrl,
     prepare,
@@ -329,6 +330,21 @@ try {
     await expect(protection).toBeHidden();
     await capture("book");
     await press(p.getByRole("button", { name: "Duplicate", exact: true }));
+    const protectionKeys = p.getByRole("group", { name: "Pass protection" });
+    const routeList = p.getByRole("list", { name: "Quarterback progression" });
+    const receiverKeys = routeList.getByRole("button");
+    const fullOrder = await receiverKeys.allTextContents();
+    assert.equal(fullOrder.length, 5);
+    await press(protectionKeys.getByRole("button", { name: /^7 protectors/ }));
+    await expect(receiverKeys).toHaveCount(3);
+    await within();
+    await press(protectionKeys.getByRole("button", { name: /^5 protectors/ }));
+    await expect(receiverKeys).toHaveCount(5);
+    assert.deepEqual(await receiverKeys.allTextContents(), fullOrder);
+    await press(receiverKeys.first());
+    await expect(receiverKeys.first()).toHaveAttribute("aria-pressed", "true");
+    await within();
+    await capture("progression");
     const playName = "Boundary relay " + width;
     await p.getByLabel("Play name", { exact: true }).fill(playName);
     const flip = p.getByRole("button", { name: "Flip field", exact: true });

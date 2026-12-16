@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import type { LeagueState } from "../../src/lib/callSheet/api";
-import { defaultPlan } from "../../supabase/functions/_shared/call-sheet/book.ts";
+import { defaultPlan, generateRoster, starterBook } from "../../supabase/functions/_shared/call-sheet/book.ts";
 import { drainQueue, type Rpc } from "../../supabase/functions/call-sheet-worker/worker.ts";
 import type { createLeagueTestDb } from "./call-sheet-test-db.mjs";
 
-export async function verifyFourTeamSeason(env: Awaited<ReturnType<typeof createLeagueTestDb>>, rpc: Rpc) {
+export async function verifyFourTeamSeason(
+  env: Awaited<ReturnType<typeof createLeagueTestDb>>,
+  rpc: Rpc,
+  rulesVersion = 1,
+) {
   const { club, users, asUser, action, state } = env;
   await asUser(users[0]);
   const { seasonId } = await action("createSeason", { name: "Four Rivers League" });
@@ -23,6 +27,10 @@ export async function verifyFourTeamSeason(env: Awaited<ReturnType<typeof create
       stadium: name + " Field",
     });
     coaches.set(teamId, coach);
+    if (rulesVersion > 1) {
+      await action("saveRoster", { seasonId, revision: 0, data: generateRoster(teamId) });
+      await action("saveBook", { seasonId, revision: 0, data: starterBook() });
+    }
   }
   await asUser(users[0]);
   await action("start", { seasonId });
@@ -117,7 +125,8 @@ export async function verifyFourTeamSeason(env: Awaited<ReturnType<typeof create
   }
   await asUser(users[0]);
   const args = { p_club: club, p_fixture: final.id, p_chunk: 0 };
-  const broadcast = await rpc<{ published: boolean; chunks: number; events: unknown[] }>("csf_film", args);
+  const broadcast = await rpc<{ rulesVersion?: number; published: boolean; chunks: number; events: unknown[] }>("csf_film", args);
+  assert.equal(broadcast.rulesVersion ?? 1, rulesVersion);
   assert.ok(broadcast.published && broadcast.chunks > 1 && broadcast.events.length);
   const next = await action("createSeason", { name: "Four Rivers League II" });
   assert.notEqual(next.seasonId, seasonId);
@@ -132,6 +141,6 @@ export async function verifyFourTeamSeason(env: Awaited<ReturnType<typeof create
   assert.deepEqual(previous.fixtures, archive.fixtures);
   assert.deepEqual(await rpc("csf_film", args), broadcast);
   console.log(
-    `PASS four franchises: ${games} official games, six doubleheaders, two finalists, seven settled weeks, an archived champion and reenrollment with preserved scorebooks and championship film.`,
+    `PASS v${rulesVersion} four franchises: ${games} official games, six doubleheaders, two finalists, seven settled weeks, an archived champion and reenrollment with preserved scorebooks and championship film.`,
   );
 }

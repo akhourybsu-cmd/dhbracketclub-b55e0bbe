@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 import { createLeagueTestDb } from "./lib/call-sheet-test-db.mjs";
 import {
   generateRoster,
+  setProtection,
+  type Play,
   starterBook,
   defaultPlan,
   type Player,
@@ -110,6 +112,64 @@ async function verifyLedger(team: string, season: string, history: Game[], caree
 }
 
 type Scheduled = { id: string; homeId: string; awayId: string; stage: string; week: number };
+async function rollOutV5() {
+  const read = (path: string) => readFile(new URL("../" + path, import.meta.url), "utf8");
+  const sql = await read("supabase/migrations/20261216040000_csf_fixture_rules_v5.sql");
+  const managed = await read("drizzle/migrations/0014_csf_fixture_rules_v5.sql");
+  assert.equal(managed, sql.replace("\nbegin;\n","\n").replace("\ncommit;\n","\n"));
+  const versions = () => rows<{ id: string; week: number; version: number }>(
+    "select id, week, rules_version as version from csf_fixtures order by week,id",
+  );
+  const before = await versions();
+  assert.equal(before.filter((game) => game.week === 6 && game.version === 4).length, 2);
+  await db.exec(sql);
+  assert.deepEqual(await versions(), before.map((game) => game.week === 6 ? { ...game, version: 5 } : game));
+  await assert.rejects(db.query("update csf_fixtures set rules_version=6 where week=6"), /rules_version_check/);
+}
+
+async function verifyProtection(seasonId: string) {
+  const book = starterBook();
+  const index = book.plays.findIndex((p) => p.id === "screen");
+  const original = book.plays[index];
+  original.motion = "B";
+  const back = (p: Play) => p.assignments.find((a) => a.slot === "B")!;
+  back(original).depth = 3;
+  back(original).breakX = 10;
+  const blocking = setProtection(original, 7);
+  book.plays[index] = blocking;
+  const revision = (await state(seasonId)).book.revision;
+  const save = (play: Play) => action("saveBook", {
+    seasonId, revision, data: { version: 1, plays: [play] },
+  });
+  for (const changes of [
+    { read: 0 }, { read: 6 }, { motion: 1 }, { task: "carry" }, { depth: 33 },
+    { breakX: -27 }, { privateNote: "Must not be shared" },
+  ]) {
+    const invalid = structuredClone(blocking);
+    Object.assign(back(invalid).savedRoute!, changes);
+    await assert.rejects(save(invalid), /illegal/);
+  }
+  const copy = structuredClone(blocking);
+  const tightEnd = copy.assignments.find((a) => a.slot === "Y")!;
+  tightEnd.savedRoute!.read = back(copy).savedRoute!.read;
+  await assert.rejects(save(copy), /illegal/);
+  await assert.rejects(save({ ...blocking, motion: "Z" }), /illegal/);
+  const live = structuredClone(original);
+  back(live).savedRoute = back(copy).savedRoute;
+  await assert.rejects(save(live), /illegal/);
+  Object.assign(back(blocking), { privateNote: "Coach only" });
+  await action("saveBook", { seasonId, revision, data: book });
+  const { templateId } = await rpc<{ templateId: string }>("csf_personnel_action", {
+    p_club: club, p_season: seasonId, p_action: "publish", p_data: { playId: "screen", name: "Keep two in" },
+  });
+  const [{ play }] = await rows<{ play: Play }>("select play from csf_templates where id=$1", [templateId]);
+  assert.equal("privateNote" in back(play), false);
+  assert.deepEqual(back(play).savedRoute, back(blocking).savedRoute);
+  const restored = setProtection(play, 5);
+  assert.equal(restored.motion, "B");
+  assert.deepEqual(restored.assignments, JSON.parse(JSON.stringify(original.assignments)));
+}
+
 async function lock(season: string, match: Scheduled, team: string) {
   await asUser(coaches.get(team)!);
   const desk = await state(season);
@@ -316,7 +376,11 @@ try {
     const fixtures: Scheduled[] = (await state(first)).fixtures.filter((f: Scheduled) => f.week === week);
     assert.equal(fixtures.length, week === 7 ? 1 : 2);
     const prior = [...games];
-    if (week === 2 || week === 4) {
+    if (week === 6) {
+      await asUser(users[0]);
+      await verifyProtection(first);
+    }
+    if (week === 2 || week === 4 || week === 5) {
       // One coach is still reviewing the first game. The second game has already
       // published a drive. Both need their original rules after the release.
       const [partial, streaming] = fixtures;
@@ -334,7 +398,8 @@ try {
         [streaming.id],
       );
       const saved = await checkpoint();
-      await migrate(week === 2 ? "110000_csf_fixture_rules_v3" : "112000_csf_fixture_rules_v4");
+      if (week === 5) await rollOutV5();
+      else await migrate(week === 2 ? "110000_csf_fixture_rules_v3" : "112000_csf_fixture_rules_v4");
       assert.deepEqual(await checkpoint(), saved);
       if (week === 4) {
         await asUser(users[0]);
@@ -355,8 +420,8 @@ try {
       }
       await asUser(users[4]);
       for (const side of [f.homeId, f.awayId]) await verifyLedger(side, first, prior);
-      await play(first, f, week === 2 && i === 0);
-      const expectedVersion = f.id === legacy.id ? 1 : week <= 2 ? 2 : week <= 4 ? 3 : 4;
+      await play(first, f, (week === 2 || week === 6) && i === 0);
+      const expectedVersion = f.id === legacy.id ? 1 : week <= 2 ? 2 : week <= 4 ? 3 : week === 5 ? 4 : 5;
       assert.equal(games.at(-1)!.version, expectedVersion);
       if (i < fixtures.length - 1) await verifyLedger(f.homeId, first, prior); // Final result is still private this week.
     }
@@ -423,7 +488,7 @@ try {
   await lock(second, opener, team);
   await lock(second, opener, rival);
   await play(second, opener);
-  assert.equal(games.at(-1)!.version, 4);
+  assert.equal(games.at(-1)!.version, 5);
   await asUser(users[4]);
   await db.exec("set role authenticated");
   const injuredLine = (await ledger(team, second)).find((p) => p.id === injured.id)!.regular;
@@ -457,7 +522,7 @@ try {
   await db.query("update club_installed_assets set enabled=false where club_id=$1", [club]);
   await assert.rejects(() => ledger(team, first));
   console.log(
-    "PASS every player and team credit in 14 official games, 42-season archive navigation, renamed returning franchise, roster and playbook continuity, split workload, inactive athletes, a waiver replacement, mixed rules, regular/postseason/career records, private weeks, forfeit, final-write retries, report repair and cross-club isolation.",
+    "PASS every player and team credit in 14 official games, 42-season archive navigation, renamed returning franchise, roster and playbook continuity, split workload, inactive athletes, a waiver replacement, v1–v5 live rules upgrades, saved routes, regular/postseason/career records, private weeks, forfeit, final-write retries, report repair and cross-club isolation.",
   );
 } catch (error) {
   console.error(error instanceof Error ? error.stack : "Player ledger verification failed");

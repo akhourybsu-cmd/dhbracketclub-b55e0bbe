@@ -611,3 +611,9 @@ try {
 } finally {
   await db.close();
 }
+
+// The legacy run above exercises snapshots created before versioned fixtures.
+// Close that database before loading the current schema and roster workshop.
+if (!process.exitCode && process.argv.includes("--postseason")) {
+  await import("./test-call-sheet-v5.mts");
+}
