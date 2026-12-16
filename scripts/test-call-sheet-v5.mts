@@ -51,6 +51,10 @@ try {
      insert into csf_film_chunks
        select id,0,1,1,'[{"seq":1}]','[]','[]' from csf_fixtures where week=6;`);
   await db.exec(await readFile(new URL(activate, migrations), "utf8"));
+  // The managed journal checks the same defaults and snapshot versions as
+  // the canonical deployment. Exercise the actual verification block here.
+  const verify = await readFile(new URL("../drizzle/migrations/0015_csf_verify_rules_v5.sql", import.meta.url), "utf8");
+  await db.exec(verify);
   const rows = await db.query<{ rules_version: number }>("select rules_version from csf_fixtures order by week");
   assert.deepEqual(rows.rows.map((row) => row.rules_version), [4, 5, 4, 4, 4, 4, 4, 4, 5]);
   await db.query("update csf_seasons set status='archived',archived_at=now() where id=$1", [seasonId]);
@@ -59,6 +63,7 @@ try {
     `select f.rules_version version, (j.snapshot->>'rulesVersion')::int published from csf_fixtures f
      join csf_jobs j on j.fixture_id=f.id where f.season_id<>$1`, [seasonId],
   );
+  await db.exec(verify);
   assert.equal(versions.rows.length, 13);
   assert.ok(versions.rows.every(({ version, published }) => version === 5 && published === 5));
 } finally {

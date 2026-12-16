@@ -61,12 +61,23 @@ const query = async (name: string, args: Record<string, unknown>, connection = d
     assert.match(k, /^p_[a-z_]+$/);
     return k + "=> $" + (i + 1);
   });
-  return (
-    await connection.query(
-      "select public." + name + "(" + bindings.join(",") + ") as result",
-      entries.map(([, v]) => (v && typeof v === "object" ? JSON.stringify(v) : v)),
-    )
-  ).rows[0].result;
+  // The worker deliberately collapses exceptions into a retry. In this
+  // disposable league retain the failing stage and SQLSTATE, never a payload.
+  if (name === "csf_retry_job") console.error("Call Sheet worker retry stage", args.p_code);
+  try {
+    return (
+      await connection.query(
+        "select public." + name + "(" + bindings.join(",") + ") as result",
+        entries.map(([, v]) => (v && typeof v === "object" ? JSON.stringify(v) : v)),
+      )
+    ).rows[0].result;
+  } catch (error) {
+    if (name === "csf_store_chunk" || name === "csf_report_source") {
+      const code = error instanceof Error && "code" in error ? error.code : "unknown";
+      console.error("Call Sheet worker RPC failed", name, code, "packet", args.p_before);
+    }
+    throw error;
+  }
 };
 const base = process.env.CSF_QA_URL || "http://127.0.0.1:8187";
 const fixtureUrl = base + "/scripts/fixtures/call-sheet.html";

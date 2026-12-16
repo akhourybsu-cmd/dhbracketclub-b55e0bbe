@@ -41,7 +41,8 @@ where f.roster_reset_at is null
 1. Deploy the release’s film readers and `call-sheet-worker` with all checked-in shared modules. Keep v1–v4 supported. Versions belong to fixtures, so a single season can span several rules profiles.
 2. Verify the frontend can load the v5 probability table. Send a GET to the deployed worker. Expect HTTP 405 with `X-Call-Sheet-Engine: 5` and `X-Call-Sheet-Credits: roster-validated`. This read-only probe does not claim or wake a game.
 3. Apply `20261216040000_csf_fixture_rules_v5.sql` once. Managed deployments that use the Drizzle journal apply the equivalent `0014_csf_fixture_rules_v5.sql` instead. Both scripts include the same validator and public template projection. A stored receiving route can contain only task, depth, break, read and motion.
-4. Check the first newly locked game’s version in the authorized film response. The worker uses each fixture’s frozen version for every drive and report repair. The same profile selects the film and scout projections.
+4. The managed journal follows activation with `0015_csf_verify_rules_v5.sql`. It verifies both defaults, route validation and projection, and matching versions for jobs with a versioned snapshot. It changes no game records. The postseason database test also runs this check against the canonical migration before and after a complete v5 season.
+5. Check the first newly locked game’s version in the authorized film response. The worker uses each fixture’s frozen version for every drive and report repair. The same profile selects the film and scout projections.
 
 Activation updates the default for new schedules. In active seasons only current or future scheduled fixtures qualify. A lock on either side, a frozen plan, a job or a film packet protects the old version. Scores, seed, snapshots, checkpoints and archived games stay intact. If deployment must pause, keep a v5-capable worker available for fixtures that have already frozen.
 
