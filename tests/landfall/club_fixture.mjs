@@ -44,9 +44,6 @@ const result = await esbuild.build({
         build.onLoad({ filter: /.*/, namespace: 'test' }, () => ({
           contents: `
  const user={id:location.pathname==='/one'?'${a}':'${b}'}
- // Existing visual regressions exercise the original Classic race. Market
- // tests use the production default and verify switching in both directions.
- if (!${process.env.LANDFALL_MARKET_TEST === '1'}) localStorage.setItem('landfall-race:${club}:'+user.id,'1')
  export const useAuth=()=>({user}),useClub=()=>({club:{id:'${club}',name:'DH staging'},isAppAdmin:true})
  export const useClubAssets=()=>({isVisible:slug=>slug==='landfall',isInstalled:slug=>slug==='landfall'})
  export const supabase={
@@ -73,6 +70,11 @@ const result = await esbuild.build({
 });
 let queue = Promise.resolve(),
   published = 0;
+// Shifts advance the fixture's server clock. Never re-seed the market by
+// shifting the saved start timestamp when resuming the same company.
+const start = Date.UTC(2026, 0, 6);
+let offset = start - Date.now();
+const clock = () => Date.now() + offset;
 const clients = new Set();
 const server = createServer(async (request, response) => {
   try {
@@ -82,25 +84,28 @@ const server = createServer(async (request, response) => {
     if (request.method === 'POST' && path === '/scene') {
       let body = '';
       for await (const chunk of request) body += chunk;
-      const { days = 0, companies = 2, sold = false, resume = false } = JSON.parse(body);
+      const { days = 0, companies = 2, sold = false, resume = false, mandate = null } = JSON.parse(body);
       const state = resume
         ? (await db.query('select state from landfall_worlds')).rows[0].state
-        : fresh(Date.now());
+        : fresh(start, mandate === null ? 2 : 1);
       if (!resume) {
         act(state, a, { k: 'join' }, 'Amber');
         act(state, b, { k: 'join' }, 'Brook');
+        // Simulate an already signed obligation in a pre-merge save. It
+        // must survive the same conversion run by real server requests.
+        if (mandate !== null) act(state, a, { k: 'mandate', i: state.p[a].home, n: mandate });
         if (sold) {
           const i = state.p[a].home;
           act(state, a, { k: 'buy', i: i + 1, price: plot(i + 1).price });
           act(state, a, { k: 'sell', i });
         }
       }
-      for (let i = 2; i < companies; i++) act(state, crypto.randomUUID(), { k: 'join' }, 'Builder ' + i);
+      for (let i = Object.keys(state.p).length; i < companies; i++) act(state, crypto.randomUUID(), { k: 'join' }, 'Builder ' + i);
       while (state.d < Math.min(days, 90)) {
         for (const id of resume ? [b] : [a, b]) rival(state, id, state.p[a].home);
         settle(state, state.start + (state.d + 1) * day);
       }
-      state.start = Date.now() - state.d * day;
+      offset = state.start + state.d * day - Date.now();
       const row = await db.query(
         'insert into landfall_worlds(club_id,rev,state) values ($1,1,$2::jsonb) on conflict (club_id) do update set rev=landfall_worlds.rev+1,state=excluded.state returning rev::int',
         [club, JSON.stringify(state)],
@@ -136,6 +141,7 @@ const server = createServer(async (request, response) => {
             sync,
             displayName: async () => (member === a ? 'Amber' : 'Brook'),
           },
+          clock,
         );
         const signal = (await db.query('select * from landfall_signals')).rows[0];
         if (signal && signal.rev > published) {

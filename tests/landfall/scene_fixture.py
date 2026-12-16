@@ -26,7 +26,7 @@ def enter(page, url, user='one'):
     page.frame_locator('iframe').get_by_text('Empire', exact=True).wait_for(timeout=15000)
     frame = page.frames[1]
     frame.locator('#opening').wait_for(state='hidden', timeout=8000)
-    assert frame.evaluate('!!s.p[u]')
+    assert frame.evaluate('s.economy===2 && !s.marketRace && !!s.p[u]')
     return frame
 
 

@@ -114,15 +114,23 @@ export function progress(s,u,c){
  let types=Object.entries(s.lots).filter(([i,l])=>l.o===u&&l.b&&l.hp>=80&&plot(+i).r===c.r).map(([,l])=>l.b)
  return c.n===2?Math.min(4,types.length):(c.n===0?[2,3]:[1,4]).filter(k=>types.includes(k)).length
 }
-function closeDay(s,u,p,net,ids){
+// A signed regional contract survives the move to shared markets. Grade it
+// before wear on the promised close, even when the owner was away.
+export function settleContract(s,u,p){
  let c=p.contract
  if(c&&c.end===s.d+1){
  let ok=progress(s,u,c)===(c.n===2?4:2)
- p.cash+=ok?mandates[c.n][2]:-700
+ const payment=ok?mandates[c.n][2]:-700
+ p.cash+=payment
  p.lastContract='Day '+c.end+' · '+mandates[c.n][0]+(ok?' delivered +$'+mandates[c.n][2]:' missed −$700')
  note(s,p.name+' · '+p.lastContract)
  p.contract=null
+ return payment
  }
+ return 0
+}
+function closeDay(s,u,p,net,ids){
+ settleContract(s,u,p)
  p.history??=[]
  p.history.push({day:s.d+1,profit:net,lots:ids.length,cash:p.cash})
  if(p.history.length>14)p.history.shift()

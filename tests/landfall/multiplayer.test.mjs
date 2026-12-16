@@ -1,7 +1,7 @@
 // Run from the DH checkout with node tests/landfall/multiplayer.test.mjs.
 import assert from 'node:assert/strict';
 import { handle } from '../../supabase/functions/landfall/handler.mjs';
-import { day, plot } from '../../supabase/functions/landfall/engine.mjs';
+import { day, homeChoices, marketCredit, plot } from '../../supabase/functions/landfall/engine.mjs';
 import { db, club, a, b, c, other, q, allowed, sync, asMember } from './fixture_db.mjs';
 let time = 1234567;
 assert(await allowed(club, a));
@@ -22,11 +22,16 @@ assert((await call(a, null, 0, null, { allowed: async () => false })).blocked);
 const snapshot = await call(a);
 assert.equal(snapshot.rev, 0);
 assert.equal(snapshot.serverNow, time);
+assert.equal(snapshot.state.economy, 2);
+assert.deepEqual(snapshot.state.p, {});
 assert.equal((await q('select count(*)::int as n from landfall_worlds')).n, 0);
 const joined = await call(a, { k: 'join' });
 assert.equal(joined.rev, 1);
+assert.equal(joined.state.p[a].home, homeChoices(snapshot.state)[0]);
+assert.equal(joined.state.marketRace, undefined);
 const second = await call(b, { k: 'join' }, 1);
 assert.equal(second.rev, 2);
+assert.notEqual(second.state.p[b].home, second.state.p[a].home);
 const i = second.state.p[a].home + 1;
 const bid = { k: 'buy', i, price: plot(i).price };
 const ids = [crypto.randomUUID(), crypto.randomUUID()];
@@ -42,8 +47,10 @@ assert.equal(replay.state.p[winner].cash, 18000 - bid.price);
 assert.equal(replay.state.p[loser].cash, 18000);
 assert.equal(replay.state.lots[i].o, winner);
 assert.equal((await q('select count(*)::int as n from landfall_receipts')).n, 3);
+assert.deepEqual((await q('select action from landfall_receipts where request_id=$1', ids[idx])).action,
+  { ...bid, economy: 2 });
 await assert.rejects(
-  sync({ p_club: club, p_member: winner, p_order: { ...bid, price: 0 }, p_request: ids[idx] }),
+  sync({ p_club: club, p_member: winner, p_order: { ...bid, economy: 2, price: 0 }, p_request: ids[idx] }),
   /Receipt mismatch/,
 );
 assert.deepEqual(
@@ -65,6 +72,8 @@ assert.equal(shifted.rev, 4);
 const built = await call(winner, { k: 'build', i, n: 1 }, 4);
 assert.equal(built.rev, 5);
 assert.equal(built.state.lots[i].b, 1);
+assert.equal(built.state.p[winner].cash, shifted.state.p[winner].cash - 3900);
+assert.equal(built.state.p[winner].crews, shifted.state.p[winner].crews - 2);
 const listed = await call(winner, { k: 'list', i, n: 4300 }, 5);
 assert.equal(listed.rev, 6);
 const transfer = await call(loser, { k: 'buy', i, price: 4300 }, 6);
@@ -163,7 +172,9 @@ assert.deepEqual(await visibleSignals(a), { count: 0, revision: null });
 assert((await call(a)).blocked);
 await db.exec("update platform_assets set is_active=true where slug='landfall'");
 assert.equal((await call(a)).rev, 7);
-const revoked = await call(loser, { k: 'loan', i }, 7, crypto.randomUUID(), {
+const advance = marketCredit(transfer.state, loser, i).amount;
+assert.ok(advance > 0);
+const revoked = await call(loser, { k: 'loan', i, n: advance }, 7, crypto.randomUUID(), {
   sync: async (args) => {
     if (args.p_next) await db.exec('update club_installed_assets set enabled=false');
     return sync(args);

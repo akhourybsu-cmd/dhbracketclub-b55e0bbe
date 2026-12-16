@@ -22,6 +22,8 @@ test('preflight permits DH client headers and unverified sessions cannot read a 
   assert.equal(preflight.status, 204);
   assert.match(preflight.headers.get('access-control-allow-headers'), /x-supabase-client-platform/);
   assert.equal(preflight.headers.get('x-landfall-version'), '8');
+  assert.equal(preflight.headers.get('x-landfall-economy'), '2');
+  assert.equal(preflight.headers.get('x-landfall-world'), '1');
   assert.equal(preflight.headers.get('cache-control'), 'no-store');
   assert.equal((await serveLandfall(new Request(url))).status, 405);
   const rejected = await post(read, () => null);
@@ -48,12 +50,17 @@ test('scope mismatches, spoofed balances, bad payloads and practice actions neve
     [],
     { ...read, order: false },
     { ...read, state: { d: 90 } },
+    { ...read, marketRace: {} },
+    { ...read, beforeUnification: {} },
+    { ...read, economy: '1' },
+    { ...read, economy: 3 },
     { ...read, serverNow: Date.now() },
     { ...read, rev: '0' },
     { ...join, rev: undefined },
     { ...join, rev: -1 },
     { ...join, requestId: [join.requestId] },
     { ...join, order: { k: 'join', cash: 1e6 } },
+    { ...join, order: { k: 'join', economy: 1 } },
     { ...join, order: { k: 'tick', i: 0 } },
   ])
     assert.match((await post(value, auth)).error, /Invalid order/);
@@ -73,8 +80,11 @@ test('a verified join uses the profile name and caller ID, then returns the comm
       assert.equal(args.p_club, club);
       assert.equal(args.p_member, member);
       assert.equal(args.p_request, join.requestId);
+      assert.deepEqual(args.p_order, { ...join.order, economy: 2 });
       if (!args.p_next) return { rev: 0, state: null };
       assert.equal(args.p_expected, 0);
+      assert.equal(args.p_next.economy, 2);
+      assert.equal(args.p_next.marketRace, undefined);
       assert.equal(args.p_next.p[member].cash, 18000);
       orders++;
       return { rev: 1 };
@@ -126,6 +136,8 @@ test('the Supabase client sends compact orders and receives the server clock on 
   const started = Date.now();
   for (const body of [
     read,
+    { ...read, economy: 1 },
+    { ...read, economy: 2 },
     join,
     { ...join, rev: 11, order: { k: 'list', i: 40000, price: 12000, n: 24000 } },
   ]) {
@@ -135,10 +147,13 @@ test('the Supabase client sends compact orders and receives the server clock on 
     assert.equal(data.u, member);
     assert.ok(data.serverNow >= started && data.serverNow <= Date.now());
     assert.equal(data.state.serverNow, undefined);
+    assert.equal(data.state.economy, 2);
+    assert.equal(data.state.marketRace, undefined);
+    assert.equal(data.state.beforeUnification, undefined);
     if (body.rev === 11) assert.match(data.error, /market changed/);
     else assert.equal(data.rev, body.order ? 1 : 0);
   }
-  assert.equal(sizes.length, 3);
+  assert.equal(sizes.length, 5);
   assert(sizes.every((bytes) => bytes > 0 && bytes < 2048));
 });
 

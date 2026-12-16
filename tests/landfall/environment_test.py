@@ -24,16 +24,18 @@ with club_server() as url, sync_playwright() as pw:
         assert p.evaluate("document.body.scrollWidth===innerWidth&&$('key').getBoundingClientRect().right<$('lightbar').getBoundingClientRect().left")
         p.click('.council summary')
         p.locator('.ballot').nth(0).click()
-        p.wait_for_function("!busy && s.ballots?.[12]?.[u]===0")
+        p.wait_for_function("!busy && s.ballots?.[terrain[sel].r]?.[u]===0")
         p.locator('.ballot').nth(2).click()
-        p.wait_for_function("!busy && s.ballots?.[12]?.[u]===2")
+        p.wait_for_function("!busy && s.ballots?.[terrain[sel].r]?.[u]===2")
         p.click('.festival button')
         p.wait_for_function('!flight')
-        assert p.evaluate('sel===census(s)[12].venue')
+        assert p.evaluate('sel===census(s)[terrain[sel].r].venue')
         p.click('#light');p.click('#light')
         page.wait_for_timeout(640)
         page.screenshot(path=f'/tmp/music{w}.png')
-        for expected in ['After the Rain','Field Notes','Cloud Circuit']:
+        next_shows=p.evaluate('''[7,14,21].map(d=>culture(s.d+d,terrain[sel].r).name)''')
+        assert len(set(next_shows+[p.evaluate('culture(s.d,terrain[sel].r).name')]))==4
+        for expected in next_shows:
             refresh(p,scene(page,url,days=p.evaluate('s.d')+7,resume=True))
             p.evaluate('show(4)')
             assert expected in p.locator('.festival').inner_text()

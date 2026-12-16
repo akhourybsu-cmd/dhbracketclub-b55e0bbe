@@ -1,5 +1,5 @@
-// Market and classic races settle independently. No action upgrades an existing world.
-import { W, H, names, plans, plot, terms, book, act } from './engine.mjs';
+// Operations for the shared club economy.
+import { W, H, names, plans, plot, terms, book, act, settleContract } from './engine.mjs';
 import { marketCost, marketOffices, marketReset, marketValue, marketStats, marketMemory } from './market.mjs';
 import { scheduleOrder } from './queue.mjs';
 
@@ -206,9 +206,10 @@ export function marketClose(s,regions,note) {
   const ledgers=Object.entries(s.p).map(([id,p])=>{
     const totals=book(s,id);
     const sites=totals.ids.map(i=>({i,net:marketStats(s,i,s.lots[i]).net}));
-    return {p,totals,sites:sites.sort((a,b)=>a.net-b.net || +a.i- +b.i)};
+    return {id,p,totals,sites:sites.sort((a,b)=>a.net-b.net || +a.i- +b.i)};
   });
-  for(const {p,totals:b,sites} of ledgers) {
+  for(const {id,p,totals:b,sites} of ledgers) {
+    const contract=settleContract(s,id,p);
     p.invoices+=b.due;
     const release=dayNo%5===0?p.invoices:0;
     p.invoices-=release;
@@ -241,7 +242,7 @@ export function marketClose(s,regions,note) {
         note(s,'Foreclosure · #'+i+' from '+p.name);
       }
     }
-    (p.history??=[]).push({day:dayNo,profit:b.net,cash:p.cash,lots:b.ids.length,due:b.due,release,penalty:b.penalty,orders:b.reserved});
+    (p.history??=[]).push({day:dayNo,profit:b.net,cash:p.cash,lots:b.ids.length,due:b.due,release,...(contract?{contract}:{}),penalty:b.penalty,orders:b.reserved});
     p.history=p.history.slice(-14);
   }
   s.memory=memory;

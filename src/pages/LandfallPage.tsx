@@ -16,10 +16,8 @@ function LandfallFrame({
   club,
   member,
   source,
-  economy,
-  onRace,
   onDenied,
-}: Identity & { source: string; economy: 1 | 2; onRace: (race: 1 | 2) => void; onDenied: () => void }) {
+}: Identity & { source: string; onDenied: () => void }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const badge = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -67,14 +65,10 @@ function LandfallFrame({
       if (
         !target ||
         event.origin !== location.origin ||
-        event.source !== target
+        event.source !== target ||
+        event.data?.type !== 'landfall'
       )
         return;
-      if (event.data?.type === 'landfall-switch' && [1, 2].includes(event.data.economy)) {
-        onRace(event.data.economy);
-        return;
-      }
-      if (event.data?.type !== 'landfall') return;
       const { order, rev, id, requestId } = event.data;
       if (!Number.isSafeInteger(id)) return;
       const send = (result: unknown) => {
@@ -87,7 +81,7 @@ function LandfallFrame({
         if (session.data.session?.user.id !== member) return onDenied();
         const { data, error } = await withTimeout(
           supabase.functions.invoke('landfall', {
-            body: { club, member, order, rev, requestId, economy },
+            body: { club, member, order, rev, requestId },
             timeout: 14000,
           }),
           15000,
@@ -114,7 +108,7 @@ function LandfallFrame({
       window.removeEventListener('offline', status);
       window.removeEventListener('message', receive);
     };
-  }, [club, member, economy, onRace, onDenied]);
+  }, [club, member, onDenied]);
   return (
     <>
       <small
@@ -135,22 +129,6 @@ function LandfallFrame({
 }
 
 function LandfallSession({ club, member }: Identity) {
-  const raceKey = 'landfall-race:' + club + ':' + member;
-  const [economy, setEconomy] = useState<1 | 2>(() => {
-    try {
-      return localStorage.getItem(raceKey) === '1' ? 1 : 2;
-    } catch {
-      return 2;
-    }
-  });
-  const onRace = useCallback((race: 1 | 2) => {
-    setEconomy(race);
-    try {
-      localStorage.setItem(raceKey, String(race));
-    } catch {
-      // The preference is optional. Ownership lives in the club world.
-    }
-  }, [raceKey]);
   const [access, setAccess] = useState<Admission>('loading');
   const onDenied = useCallback(() => setAccess('denied'), []);
   const [source, setSource] = useState('');
@@ -207,7 +185,7 @@ function LandfallSession({ club, member }: Identity) {
           </button>
         </div>
       ) : (
-        <LandfallFrame key={economy} economy={economy} onRace={onRace} club={club} member={member} source={source} onDenied={onDenied} />
+        <LandfallFrame club={club} member={member} source={source} onDenied={onDenied} />
       )}
     </main>
   );

@@ -90,13 +90,13 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
 
   landfall: {
     featureKey: 'landfall', displayName: 'Landfall', shortDescription: 'Build a property empire on a shared map.',
-    featureType: 'game', importance: 'standard', version: 2, iconKey: 'Compass', tags: ['Strategy', 'Seasons'],
-    onboardingTitle: 'Your first neighborhood',
-    onboardingSummary: 'Market Season is a new 90-day race. Select Classic to return to your original company.',
+    featureType: 'game', importance: 'standard', version: 3, iconKey: 'Compass', tags: ['Strategy', 'Seasons'],
+    onboardingTitle: 'Build your neighborhood',
+    onboardingSummary: 'Your club shares one map. The company with the highest net worth after 90 days wins.',
     onboardingSteps: [
-      { title: 'Start a company', body: 'Choose an orchard and start with $18,000. The first company starts that race for the club.', iconKey: 'Users' },
-      { title: 'Plan your first block', body: 'Compare projects in Market. Look for unmet demand, then choose a site to build now or schedule a tier.', iconKey: 'Compass' },
-      { title: 'Check the daily close', body: 'Sales and upkeep settle every 24 hours. Check Empire for cash and Market for buyers. Highest net worth wins.', iconKey: 'BookOpen' },
+      { title: 'Your company', body: 'Return to your properties or start with an orchard and $18,000.', iconKey: 'Users' },
+      { title: 'Find customers', body: 'Compare sites in Market. Build where demand exceeds supply, or queue a project for later.', iconKey: 'Compass' },
+      { title: 'Check the books', body: 'Sales and upkeep settle every 24 hours. Open Empire to see your next cash balance.', iconKey: 'BookOpen' },
     ],
     primaryCta: { label: 'Open Landfall', route: '/landfall' },
   },

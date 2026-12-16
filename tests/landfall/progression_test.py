@@ -14,13 +14,16 @@ with club_server() as url, sync_playwright() as pw:
     scene(page, url)
     f = enter(page, url)
     initial = f.evaluate('JSON.stringify(s)')
-    # Classic companies see options ordered by cash and projected gain.
-    opening = f.locator('.firstBlocks button')
+    # Three highlighted projects and the complete menu use the same map.
+    f.tap('button:has-text("Compare your first")')
+    opening = f.locator('#panel > .marketStep')
     assert opening.count() == 3
-    for name in ['Freight link', 'Market lane', 'Garden court']:
+    for name in ['Cash cushion', 'Worth gain', 'Open demand']:
         card = opening.filter(has_text=name)
-        assert 'left' in card.inner_text() and 'Rival' in card.inner_text()
-    opening.filter(has_text='Freight link').tap()
+        label = card.inner_text().lower()
+        assert 'low' in label and '$' in label
+    assert f.locator('.marketSheet .marketStep').count() == 6
+    f.get_by_role('button', name='All designs').tap()
     assert f.locator('.catalog button').count() == 13
     assert f.evaluate("document.querySelector('#designBook .gold').getBoundingClientRect().bottom <= innerHeight")
     assert f.evaluate("""() => {
@@ -50,31 +53,28 @@ with club_server() as url, sync_playwright() as pw:
     assert f.evaluate('JSON.stringify(s)') == initial
     forecast = f.evaluate('projectIncome(activeDesign)')
     price = f.evaluate('activeDesign.spend')
-    f.tap('#workOrders .gold')
+    f.tap('#workOrders button:has-text("Land only")')
+    f.tap('#approve')
     f.wait_for_function('!busy && s.lots[sel]?.b===0')
     assert f.evaluate("$('toast').getBoundingClientRect().bottom <= $('controls').getBoundingClientRect().top + 1")
     # Return via Empire after closing midway through the first project.
     f = enter(page, url)
     assert f.evaluate('activeDesign.next.i') == site
     f.get_by_text('Empire', exact=True).tap()
-    f.tap('.coach .primary')
+    f.get_by_role('button', name='Designs', exact=True).tap()
+    f.tap('.folio .gold')
     assert f.evaluate('sel') == site
-    assert 'Depot' in f.locator('.planned').inner_text()
-    f.tap('.planned button')
+    assert 'Depot' in f.locator('#panel .paper').first.inner_text()
+    f.tap('.offerTiles button:has-text("Depot")')
+    f.tap('#approve')
     f.wait_for_function('!busy && s.lots[sel].b===4')
     assert f.evaluate('s.p[u].cash') == 18000 - price
     assert f.evaluate('book(s,u).net') == forecast
-    assert 'Block complete' in f.locator('.coach').inner_text()
-    f.tap('.coach .primary')
-    assert 'Freight network' in f.locator('.contractFocus').inner_text()
-    assert '$700' in f.locator('.contractFocus').inner_text()
-    f.tap('.contractFocus button')
-    f.tap('#approve')
-    f.wait_for_function('!busy && s.p[u].contract?.n===1')
-    f.get_by_text('Empire', exact=True).tap()
-    f.get_by_role('button', name='Unpin').tap()
+    assert 'Complete' in f.locator('#panel .paper').first.inner_text()
+    f.tap('button:has-text("Stop tracking")')
     assert f.evaluate('!pinned && !localStorage.getItem(planKey)')
-    f.tap('.choose')
+    f.get_by_text('Empire', exact=True).tap()
+    f.get_by_role('button', name='Designs', exact=True).tap()
     f.tap('[aria-label="Next design"]')
     f.tap('.folio .gold')
     site = f.evaluate('sel')
@@ -85,17 +85,18 @@ with club_server() as url, sync_playwright() as pw:
     assert g.evaluate('!activeDesign && !pinned')
     assert g.evaluate('planKey') != key
     g.evaluate('i=>focusLot(i)', site)
-    g.tap('#workOrders .gold')
+    g.tap('#workOrders button:has-text("Land only")')
+    g.tap('#approve')
     g.wait_for_function('!busy && s.lots[sel]?.o===u')
     f = enter(page, url)
     assert f.evaluate('activeDesign.blocked')
-    assert 'Site changed' in f.locator('.coach').inner_text()
-    f.tap('.coach .primary')
+    assert 'Site changed' in f.locator('#panel .paper').first.inner_text()
+    f.tap('button:has-text("Review")')
     f.tap('.folio .gold')
     assert f.evaluate('!activeDesign.blocked && activeDesign.next.i===sel && !s.lots[sel]')
     assert before == f.evaluate('book(s,u)')
     f.get_by_text('Empire', exact=True).tap()
-    f.tap('.choose')
+    f.get_by_role('button', name='Designs', exact=True).tap()
     for width,height in [(320,568),(568,320),(844,390),(1366,768)]:
         page.set_viewport_size(dict(width=width, height=height))
         f.wait_for_function('w=>innerWidth===w && !drawFrame', arg=width)
@@ -105,15 +106,16 @@ with club_server() as url, sync_playwright() as pw:
     assert f.evaluate('preview.id') == 2
     refresh(f, scene(page, url, days=86, resume=True))
     f.get_by_text('Empire', exact=True).click()
-    assert '4 closes left' in f.locator('.coach').inner_text()
-    f.click('.coach .primary')
+    f.get_by_role('button', name='Designs', exact=True).click()
+    assert '4-close gain' in f.locator('#designBook .projectOutlook').inner_text()
+    f.get_by_text('League', exact=True).click()
     assert f.evaluate('tab===3')
     f.get_by_text('Empire', exact=True).click()
-    f.click('.choose')
+    f.get_by_role('button', name='Designs', exact=True).click()
     refresh(f, scene(page, url, days=90, resume=True))
     assert f.evaluate('!activeDesign && !preview && !document.body.classList.contains("planning")')
-    assert not f.locator('.coach, #designBook, button[onclick^="send("]:enabled').count()
+    assert not f.locator('.offerTiles, #designBook, button[onclick^="send("]:enabled').count()
     assert 'season champion' in f.locator('#panel').inner_text().lower()
     assert not errors, errors
-    print('PASS all layouts, club orders, re-entry, site conflict, contract, keyboard, phone, final week and close')
+    print('PASS all layouts, club orders, re-entry, site conflict, forecasts, keyboard, phone, final week and close')
     browser.close()

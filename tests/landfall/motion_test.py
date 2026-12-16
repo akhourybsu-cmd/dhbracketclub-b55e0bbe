@@ -17,6 +17,7 @@ with club_server() as url, sync_playwright() as pw:
         def centered():return p.evaluate('Math.abs(cx-terrain[sel].x-.5)<.001&&Math.abs(cy-terrain[sel].y-.5)<.001')
         p.evaluate('show(4)')
         click('Market')
+        click('For sale')
         entries=p.locator('[data-lot]')
         assert entries.count()>1
         p.wait_for_function("!document.getElementById('panel').getAnimations().length")

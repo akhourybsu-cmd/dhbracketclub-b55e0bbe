@@ -3,7 +3,6 @@ import os
 from playwright.sync_api import sync_playwright
 from scene_fixture import club_server
 
-os.environ['LANDFALL_MARKET_TEST'] = '1'
 with club_server() as url, sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv('CHROME') or None, args=['--no-sandbox'])
     errors = []
@@ -16,6 +15,7 @@ with club_server() as url, sync_playwright() as pw:
         page.frame_locator('iframe').locator('.marketSite').first.wait_for()
         frame = page.frames[1]
         assert frame.locator('.marketSite').count() == 3
+        assert frame.evaluate('s.economy===2 && !s.marketRace && !s.p[u]')
         frame.locator('.marketSite').first.tap()
         frame.tap('#approve')
         frame.wait_for_function('s.p[u] && !busy')
@@ -50,24 +50,21 @@ with club_server() as url, sync_playwright() as pw:
     frame.locator('#tabs button:has-text("Market")').tap()
     frame.locator('.exchangeNav button:has-text("Queue")').tap()
     assert 'Builder yard' in frame.locator('#panel').inner_text()
-    frame.locator('#tabs button:has-text("Guide")').tap()
-    frame.get_by_role('button', name='Classic', exact=True).tap()
-    frame.locator('button[onclick*="join"]').tap()
-    frame.locator('#tabs button:has-text("Empire")').tap()
-    assert a.frames[1].evaluate('!s.economy && s.p[u].cash === 18000')
-    frame.get_by_role('button', name='Market Season', exact=True).tap()
-    frame.locator('#tabs button:has-text("Market")').tap()
     f = a.frames[1]
     assert f.evaluate('s.p[u].cash===10200 && s.lots[sel].reserved===1 && s.p[u].queue.length===1')
-    f.tap('.exchangeNav button:has-text("Queue")')
+    assert f.evaluate('s.start') == g.evaluate('s.start')
+    assert f.evaluate('Object.keys(s.p).sort()') == g.evaluate('Object.keys(s.p).sort()')
+    assert f.evaluate('Object.keys(s.lots).sort()') == g.evaluate('Object.keys(s.lots).sort()')
     f.tap('button:has-text("Remove order")')
     f.tap('#approve')
     f.wait_for_function('!s.p[u].queue.length && !busy')
     for page, current in [(a,f),(b,g)]:
         for tab in range(1,7):
             current.tap(f'#tabs button:nth-child({tab})')
+            assert not current.locator('.raceBar, .orchardChoices').count()
+            assert current.evaluate("!$('panel').innerText.match(/Classic|Market Season|switch race/i)")
             assert current.evaluate("document.body.scrollWidth<=innerWidth && $('panel').scrollWidth<=$('panel').clientWidth+1")
         assert page.get_by_text('← DH Games').is_visible()
     assert not errors, errors
     browser.close()
-    print('Market Season browser interaction and race isolation passed.')
+    print('Landfall browser interaction, shared standings and single company persistence passed.')

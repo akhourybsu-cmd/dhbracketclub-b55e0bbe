@@ -15,14 +15,18 @@ with club_server() as url, sync_playwright() as pw:
     # Synthetic arrangements are confined to this frame. No game orders are sent.
     home = frame.evaluate("""() => {
         const i = s.p[u].home, rival = Object.keys(s.p).find(id => id !== u)
-        const lot = (b, lv=1, o=u) => ({...s.lots[i], b, lv, o})
+        // Several arrangements omit the home parcel entirely. Keep the
+        // issued deed's defaults (condition, care, debt and economy) for
+        // every synthetic building even after the map has been replaced.
+        const deed = s.lots[i]
+        const lot = (b, lv=1, o=u) => ({...deed, starter:false, b, lv, o})
         const cardinal = [-W, 1, W, -1]
         function check(id, owned, built, same) {
             const links = parcelLinks(terrain[id], s.lots[id])
             if (links.owned !== owned || links.built !== built || links.same !== same)
                 throw Error(JSON.stringify({id, expected:{owned,built,same}, links, lots:s.lots}))
         }
-        for (let left=1; left<=5; left++) for (let right=1; right<=5; right++) {
+        for (let left=1; left<=6; left++) for (let right=1; right<=6; right++) {
             for (let mask=0; mask<16; mask++) {
                 s = {...s, lots:{[i]:lot(left)}}
                 for (const [bit, delta] of cardinal.entries()) {
@@ -43,7 +47,7 @@ with club_server() as url, sync_playwright() as pw:
         // A healthy 2x2 of every type joins across tier boundaries. A
         // neighboring mixed square must never hide its landmark.
         const se=115+68*W, square=[se,se-1,se-W,se-W-1]
-        for (let b=1;b<=5;b++) {
+        for (let b=1;b<=6;b++) {
             const block=Object.fromEntries(square.map((j,k)=>[j,lot(b,k%3+1)]))
             s={...s,lots:{...block,[se+1]:lot(2),[se+1-W]:lot(3)}}
             if(courtAt(terrain[se],s.lots[se])!==b)throw Error('Lost corner '+b)
@@ -81,7 +85,7 @@ with club_server() as url, sync_playwright() as pw:
             if (JSON.stringify(s)!==before) throw Error('Rendering changed the economic state')
             return ctx.getImageData(cv.width/2+20,cv.height/2-43,24,86).data
         }
-        for (let a=1; a<=5; a++) for (let b=1; b<=5; b++) {
+        for (let a=1; a<=6; a++) for (let b=1; b<=6; b++) {
             const joined = paintPair(a,b,u), sold = paintPair(a,b,rival)
             if (!joined.some((v,k) => v!==sold[k])) throw Error('Stale shared edge '+a+' / '+b)
         }
@@ -102,8 +106,8 @@ with club_server() as url, sync_playwright() as pw:
         canvas.tap(position=dict(x=x+offset*90, y=y))
         expected = home+1 if offset==1 else home
         assert frame.evaluate('sel') == expected
-        assert f'Lot {expected}' in frame.locator('#panel label').first.text_content()
+        assert f'#{expected}' in frame.locator('#panel label').first.text_content()
         assert f'Tier {tier}' in frame.locator('#panel h1').inner_text()
     assert not errors, errors
     browser.close()
-    print('PASS 25 building pairs, 16 neighbor masks, ownership changes, seasons and separate touch selection')
+    print('PASS 36 building pairs, 16 neighbor masks, ownership changes, seasons and separate touch selection')

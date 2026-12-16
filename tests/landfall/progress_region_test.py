@@ -1,4 +1,4 @@
-"""An early contract has a playable route to a payout, including wear warnings."""
+"""Existing obligations, rolling outside orders, maintenance and deadline checks."""
 import os
 from playwright.sync_api import sync_playwright
 
@@ -11,56 +11,72 @@ with club_server() as url, sync_playwright() as pw:
     page.set_default_timeout(8000)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
-    scene(page, url)
+    scene(page, url, mandate=1)
     f = enter(page, url)
 
     def tab(name):
-        f.get_by_text(name, exact=True).tap()
+        f.locator('#tabs').get_by_role('button',name=name,exact=True).tap()
 
-    def sign(index):
-        f.locator('#contracts button').nth(index).tap()
-        f.tap('#approve')
-        f.wait_for_function('!busy && !!s.p[u].contract')
+    def advance(day):
+        refresh(f, scene(page, url, days=day, resume=True))
 
-    tab('Region')
-    assert 'Need Depot' in f.locator('#contracts').inner_text()
-    sign(1)
+    tab('Empire')
+    f.get_by_text('Freight network · Due at close 5', exact=False).tap()
+    assert f.evaluate('tab===4')
+    assert 'Freight network' in f.locator('#contracts').text_content()
     assert f.evaluate('s.p[u].cash===18000 && s.p[u].contract.end===5')
+    assert not f.locator('[onclick*="mandate"]').count()
     f.get_by_text('Inspect Depot site', exact=False).tap()
-    f.tap('#workOrders .gold')
-    f.wait_for_function('!busy && s.lots[sel]?.o===u')
-    assert 'Depot' in f.locator('.planned').inner_text()
-    f.tap('.planned button')
+    f.tap('.offerTiles button:has-text("Depot")')
+    f.tap('#approve')
     f.wait_for_function('!busy && s.lots[sel].b===4')
     f.get_by_text('Pause care', exact=False).tap()
     f.wait_for_function('!busy && !s.lots[sel].care')
     tab('Region')
     assert f.locator('#contracts progress').get_attribute('value') == '2'
-    # Wear happens AFTER the check. 100 - 4 x 5 = 80 at close 5 qualifies.
-    assert 'On track' in f.locator('#contracts').inner_text()
-    refresh(f, scene(page, url, days=5, resume=True))
-    assert 'delivered +$2100' in f.locator('#contracts').inner_text()
+    assert 'On track' in f.locator('#contracts').text_content()
+    # Wear happens after the deadline check. Condition at close five is 80%.
+    advance(5)
+    assert 'delivered +$2100' in f.locator('#contracts').text_content()
     assert f.evaluate('s.lots[sel].hp===75 && !s.p[u].contract')
     assert int(f.locator('#cupRace progress').get_attribute('value')) > 0
-    sign(1)
-    f.get_by_text('Inspect #', exact=False).tap()
-    f.get_by_text('Enable care', exact=False).tap()
+
+    # One purchased upgrade brings the company to three tiers. An outside
+    # buyer cannot take a damaged tier before repairs, even on signing day.
+    tab('Parcel')
+    f.tap('.offerTiles button')
+    f.tap('#approve')
+    f.wait_for_function('!busy && s.lots[sel].lv===2')
+    assert not f.locator('[onclick*="orderPreview"]').count()
+    f.tap('button:has-text("Repair")')
+    f.wait_for_function('!busy && s.lots[sel].hp===100')
+    f.tap('button:has-text("Compare 1 tier")')
+    assert 'close 10' in f.locator('#verify').inner_text()
+    f.tap('#approve')
+    f.wait_for_function('!busy && s.lots[sel].reserved===1')
+    f.tap('button:has-text("Pause care")')
+    f.wait_for_function('!busy && !s.lots[sel].care')
+    advance(10)
+    assert f.evaluate('!s.lots[sel].reserved && s.lots[sel].hp===75')
+    assert f.evaluate('s.p[u].history.slice(-5).map(v=>v.penalty).join()==="0,5,10,15,20"')
+    f.tap('button:has-text("Resume care")')
     f.wait_for_function('!busy && s.lots[sel].care')
+    advance(11)
+    assert f.evaluate('s.lots[sel].hp===100')
     tab('Region')
-    assert 'Care will restore' in f.locator('#contracts').inner_text()
-    refresh(f, scene(page, url, days=10, resume=True))
-    assert 'Day 10 · Freight network delivered +$2100' in f.locator('#contracts').inner_text()
-    tab('Empire')
-    f.locator('.weekly button').filter(has_text='Council').tap()
+    f.locator('#councilDesk summary').tap()
     assert f.locator('#councilDesk').evaluate('e=>e.open')
-    tab('Empire')
-    f.locator('.weekly button').filter(has_text='Cup').tap()
-    assert f.evaluate("Math.abs($('cupRace').getBoundingClientRect().top-$('tabs').getBoundingClientRect().bottom)<16")
-    refresh(f, scene(page, url, days=85, resume=True))
-    assert f.locator('#contracts button').count() == 3
-    refresh(f, scene(page, url, days=86, resume=True))
-    assert f.locator('#contracts button').count() == 0
-    assert 'Signing closed' in f.locator('#contracts').inner_text()
+    assert f.locator('#cupRace').is_visible()
+    f.tap('#panel .marketStep:has-text("Homes")')
+    assert f.evaluate("mode==='Demand' && demandSector===2")
+    f.get_by_role('button', name='Home', exact=True).tap()
+    tab('Market')
+    f.tap('.exchangeNav button:has-text("Buyers")')
+    advance(85)
+    assert f.locator('[onclick*="orderPreview"]').count() == 2
+    advance(86)
+    assert f.locator('[onclick*="orderPreview"]').count() == 0
+    assert 'Closed' in f.locator('#panel').inner_text()
     assert not errors, errors
-    print('PASS two earned payouts, maintenance timing, crew guidance, regional navigation and last signing day')
+    print('PASS migrated freight, fulfilled and missed capacity, maintenance, regional navigation and last signing day')
     browser.close()

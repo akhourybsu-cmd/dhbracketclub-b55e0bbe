@@ -19,3 +19,12 @@ test('the standalone game cannot be opened directly from public assets', () => {
   assert.match(text('src/App.tsx'), /path="\/landfall"[^\n]*<ProtectedPage assetSlug="landfall">/);
   assert.doesNotMatch(text('src/games/landfall/index.html'), /SUPABASE_SERVICE_ROLE_KEY|supabase\.co\/|access_token/);
 });
+
+test('the club game has a single entry and no race selector or save archive', () => {
+  const frame = text('src/games/landfall/index.html');
+  const host = text('src/pages/LandfallPage.tsx');
+  assert.doesNotMatch(frame + host, /landfall-switch|landfall-race:|raceBar|raceSwitch|Classic|Market Season|marketRace|beforeUnification/);
+  assert.match(frame, /Choose your orchard/);
+  assert.match(frame, /Market Lab/);
+  assert.match(frame, /Club standings/);
+});

@@ -28,27 +28,34 @@ with club_server() as url:
                 assert not f.locator('#opening').is_visible()
                 p.clock.resume()
             f.locator('#opening').wait_for(state='hidden')
-            join=f.locator('button[onclick*="join"]')
-            join.wait_for()
-            assert f.locator('.starter b').all_inner_texts()==['1 orchard','$18,000','4 crews']
-            warning=f.locator('.arrival .terms')
-            assert ('whole club' if path=='one' else 'in progress') in warning.inner_text()
-            assert warning.bounding_box()['y'] < join.bounding_box()['y']
+            choices=f.locator('.orchardChoices .marketSite')
+            choices.first.wait_for()
+            assert choices.count()==3 and not f.locator('.raceBar').count()
+            assert '$18,000' in f.locator('.arrival').inner_text()
             if path=='one':
                 for width,height in [(320,568),(568,320),(390,844)]:
                     p.set_viewport_size(dict(width=width,height=height))
-                    # The warning and the full action must be visible without a scroll.
+                    # All three orchard options are visible without scrolling.
                     p.wait_for_function('''() => {
                         const frame=document.querySelector('iframe')
                         const doc=frame.contentDocument
-                        const start=doc.querySelector('.arrival .gold').getBoundingClientRect()
-                        const warning=doc.querySelector('.terms').getBoundingClientRect()
-                        return frame.clientWidth===innerWidth && start.bottom<=frame.clientHeight
-                            && warning.top>=0 && warning.bottom<=start.top && start.height>=44
-                            && doc.documentElement.scrollWidth<=frame.clientWidth
+                        const choices=doc.querySelectorAll('.orchardChoices button')
+                        return frame.clientWidth===innerWidth && choices.length===3 && [...choices].every(button=>{
+                            const box=button.getBoundingClientRect()
+                            return box.top>=0 && box.bottom<=frame.clientHeight && box.height>=44
+                                && box.left>=0 && box.right<=frame.clientWidth
+                        }) && doc.documentElement.scrollWidth<=frame.clientWidth
                     }''')
             assert f.evaluate('atlasView && !trip && !s.p[u]')
-            join.click()
+            choices.first.click()
+            prompt=f.locator('#verify')
+            assert '$18,000' in prompt.inner_text() and '4 / 6' in prompt.inner_text()
+            assert ('Start the 90-day' if path=='one' else 'Join the current') in prompt.inner_text()
+            assert prompt.locator('small').first.bounding_box()['y'] < f.locator('#approve').bounding_box()['y']
+            f.click('#cancel')
+            assert f.evaluate('!s.p[u]')
+            choices.last.click()
+            f.click('#approve')
             f.wait_for_function('s.p[u] && flight>0')
             if path=='two':p.emulate_media(reduced_motion='reduce')
             f.wait_for_function('!flight && sel===s.p[u].home && !atlasView && z>=59')
@@ -64,9 +71,10 @@ with club_server() as url:
             f=enter(page,url)
             assert f.evaluate('!film.open && !flight && s.lots[sel].o===u && sel!==s.p[u].home')
             f.get_by_text('Guide',exact=True).click()
-            f.locator('.manual summary').filter(has_text='Crews and permits').click()
+            first=f.locator('summary').filter(has_text='Your first move')
+            first.click()
             f.evaluate('render()')  # A club revision redraws the panel.
-            assert f.get_by_text('Each purchase uses one permit.',exact=False).is_visible()
+            assert f.get_by_text('two crew points',exact=False).is_visible()
             f.get_by_text('Replay opening',exact=True).click()
             f.locator('#opening').wait_for()
             page.keyboard.press('Escape')

@@ -66,6 +66,7 @@ function message(frame: HTMLIFrameElement, origin = location.origin) {
         rev: 0,
         member: 'other-member',
         club: 'other-club',
+        economy: 1,
         requestId: 'request',
         order: { k: 'join' },
       },
@@ -119,7 +120,7 @@ describe('Landfall access and frame', () => {
       expect(sandbox.invoke).toHaveBeenCalledWith(
         'landfall',
         expect.objectContaining({
-          body: { economy: 2, club: 'club-a', member: 'member-a', rev: 0, requestId: 'request', order: { k: 'join' } },
+          body: { club: 'club-a', member: 'member-a', rev: 0, requestId: 'request', order: { k: 'join' } },
         }),
       ),
     );
@@ -128,25 +129,35 @@ describe('Landfall access and frame', () => {
     expect(await screen.findByText('Games library')).toBeVisible();
     expect(sandbox.removeChannel).toHaveBeenCalledOnce();
   });
-  it('switches races from the current frame and scopes the preference to the club and member', async () => {
+  it('ignores old race preferences and switch messages without replacing the shared map', async () => {
+    const legacyKey = 'landfall-race:club-a:member-a';
+    localStorage.setItem(legacyKey, '1');
+    try {
+      render(screenForUser());
+      const frame = (await screen.findByTitle('Landfall')) as HTMLIFrameElement;
+      act(() => {
+        window.dispatchEvent(new MessageEvent('message', {
+          source: frame.contentWindow,
+          origin: location.origin,
+          data: { type: 'landfall-switch', economy: 2 },
+        }));
+      });
+      expect(screen.getByTitle('Landfall')).toBe(frame);
+      expect(sandbox.invoke).not.toHaveBeenCalled();
+      expect(sandbox.channel).toHaveBeenCalledOnce();
+      message(frame);
+      await waitFor(() => expect(sandbox.invoke).toHaveBeenCalledOnce());
+      expect(sandbox.invoke.mock.calls[0][1].body).not.toHaveProperty('economy');
+    } finally {
+      localStorage.removeItem(legacyKey);
+    }
+  });
+  it('rejects a successful snapshot bearing a different member identity', async () => {
+    sandbox.invoke.mockResolvedValueOnce({ data: { state: {}, u: 'member-b', rev: 1 } });
     render(screenForUser());
-    const frame = (await screen.findByTitle('Landfall')) as HTMLIFrameElement;
-    const change = (economy: number) => window.dispatchEvent(new MessageEvent('message', {
-      source: frame.contentWindow,
-      origin: location.origin,
-      data: { type: 'landfall-switch', economy },
-    }));
-    act(() => { change(3); });
-    expect(screen.getByTitle('Landfall')).toBe(frame);
-    act(() => { change(1); });
-    const next = screen.getByTitle('Landfall') as HTMLIFrameElement;
-    expect(next).not.toBe(frame);
-    expect(localStorage.getItem('landfall-race:club-a:member-a')).toBe('1');
-    localStorage.removeItem('landfall-race:club-a:member-a');
-    message(next);
-    await waitFor(() => expect(sandbox.invoke).toHaveBeenCalledWith('landfall', expect.objectContaining({
-      body: expect.objectContaining({ economy: 1 }),
-    })));
+    message((await screen.findByTitle('Landfall')) as HTMLIFrameElement);
+    expect(await screen.findByText('Games library')).toBeVisible();
+    expect(sandbox.removeChannel).toHaveBeenCalledOnce();
   });
   it('keeps the map mounted during a server interruption and restores the sync indicator', async () => {
     render(screenForUser());

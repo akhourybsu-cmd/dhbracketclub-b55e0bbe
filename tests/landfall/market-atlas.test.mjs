@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { openWorld } from '../../supabase/functions/landfall/unify.mjs'
 import { atlas } from './frame_fixture.mjs'
 
 test('atlas sectors, open demand and return trip use the current market snapshot', t => {
-  const { run, click, list, shades } = atlas(t)
-  run("u='one';s=fresh(0);act(s,u,{k:'join'},'Oak');sel=s.p[u].home;render();choose()")
-  assert.equal(list('#picker .modes button').length, 4)
-  assert.equal(list('#picker .marketSectors button').length, 0)
-  run("openDemand(6);$('picker').close()")
+  const { run, click, list, shades, window } = atlas(t)
+  const original = run("u='one';s=fresh(0);act(s,u,{k:'join'},'Oak');s")
+  window.upgraded = openWorld(original, 0).state
+  run("s=upgraded;sel=s.p[u].home;render();choose()")
+  assert.equal(list('#picker .modes button').length, 5)
+  assert.equal(list('#picker .marketSectors button').length, 6)
+  assert.equal(list('#panel .raceBar').length, 0)
+  run("$('picker').close()")
   assert.equal(run('mode'), 'Land')
   run("s=fresh(0,2);act(s,u,{k:'join'},'Oak');sel=s.p[u].home;render()")
   click('#controls button:nth-child(3)')
