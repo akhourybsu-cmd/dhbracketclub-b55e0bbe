@@ -8,8 +8,8 @@ globalThis.VacancySpareData = {
       "kitchen": "Someone has written a bus number on the back of the supper list. Inez left a recording for the desk.",
       "radio": "Your operator has marked the spot on Inez’s tape. Between two weather reports, a woman gives the number of the shelter at Mile 9.",
       "scout": "Your scout found a fare under the bench at Mile 9. The number along the fold belongs to the motel.",
-      "free": "Inez Vale sends a blue lunch pail over from the ferry. A cassette rattles inside. On the label she’s written, “Find out where this woman’s calling from.”",
-      "firstWords": "We’re at the shelter, nine miles north of the ferry. Are you still taking people in?",
+      "free": "Inez Vale sends her blue lunch pail over from Six Bells ferry. Inside is a cassette wrapped in a napkin. “This came through my switchboard last night. Can you find her?”",
+      "firstWords": "We’re at the shelter, nine miles north of the ferry. Is that the motel? Are you still taking people in?",
       "formerLunch": [
         "Inside the lid there’s a dumpling recipe in eleven different hands. Each man on the road crew wrote down one step.",
         "In Inez’s photograph the girl’s dad is the one with a pink mitten. She tells you she’s still knitting the other one."
@@ -22,7 +22,7 @@ globalThis.VacancySpareData = {
       "baseHill": "Lenny Price has opened the school gym at Mercy Hill. The last row of cots is still folded up.",
       "routeSlip": "The ink has run on the fare. One line is clear. “North shelter • Mile 9.”",
       "saveCall": "The clerk rests a thumb on the recorder. “Take your time. I can play it back.”",
-      "after": "The last bus pulled in at the lay-by. The clerk saved Della’s message and the roll call that followed it."
+      "after": "The last bus pulled off the old road and stopped in the lay-by. The clerk saved Della’s message."
     },
     "middle": [
       {
@@ -74,8 +74,8 @@ globalThis.VacancySpareData = {
             "Della sends a seedling in a paper cup. You set it in the one warm spot, on top of the radio."
           ],
           [
-            "The list of who’s on foot.",
-            "She sends a strip of adding-machine paper. Eight family names. A ninth line left blank."
+            "A count of the families on foot.",
+            "Eight pencil marks on a strip of till paper. Underneath, in Della’s hand, “I counted twice.”"
           ]
         ]
       }
@@ -123,16 +123,17 @@ globalThis.VacancySpareData = {
         "right": 0,
         "hint": "Read the line for your own motel.",
         "keepsake": "Pressed marigold",
-        "visit": "Lenny at Mercy Hill slips the flower into an envelope for the motel. A petal comes loose when you open it.",
+        "visit": "You lift the flower out of the passenger book. One petal stays behind, caught in the crease.",
         "morning": "The gym calls in the breakfast count. The night clerk writes it down, then adds one more. “In case anybody from here goes up to see them.”"
       }
     },
     "closing": {
-      "safe": "All eight families got out on foot. Eddie walked at the back. On the night crew’s roll, one name is still circled in pencil.",
-      "news": "The clerk turns up the volume. In the background, someone at the nursery says, “They’re taking coats.”",
+      "safe": "All eight families got out on foot. Eddie, the morning driver, walked behind the slowest child. He let her wear his cap.",
+      "news": "The clerk rewinds the tape. Behind Della’s voice you can just make out a man saying, “They’re taking the coats.”",
       "witness": "We thought ours was the last one. They’re sending an empty bus to every address in the book.",
       "coat": "Eddie turns the scrap over in his hands. “They took my coat off the peg. It didn’t matter to them that I wasn’t in it.”",
       "help": "Read the account at the desk any time. The raid is optional.",
+      "withdrawal": "You send a note. “I’m sorry I promised that crate and took it back.”",
       "apology": "You write beneath the seat numbers. “I’m sorry I asked you to hand over their names.”",
       "relief": "A reply from Mercy Hill comes on school stationery. “Send whatever you can. We’ll leave the side door open.” The motel’s vote still stands."
     },
@@ -634,58 +635,58 @@ globalThis.VacancySpareData = {
     },
     "tenDutyScenes": {
       "cora": [
-        "What’s that extra place for?",
-        "You. You can put the book down long enough to eat."
+        "Cora takes the register out of your hands.",
+        "“Dad saved that place for whoever was still working. Tonight that’s you. Sit down. I saved you the heel of the loaf.”"
       ],
       "rafi": [
-        "Is the old frequency clear?",
-        "Listen. That’s the night clerk at the other end saying my name."
+        "On the evening roll call, the mill answers with two taps.",
+        "“My brother taught the whole county how to do that. Two knocks and we know you’re home.”"
       ],
       "juneau": [
-        "Is that squeak coming from the bus?",
-        "No. I put the bell from the door over the office window. Now I know when you get back."
+        "Bob comes down to the garage to ask for one more drop of oil.",
+        "“And who’s going to wake you up when the late bus gets in?”"
       ],
       "alma": [
-        "Who’s the cot for tonight?",
-        "Nobody yet. That’s the best night I’ve had here."
+        "At dawn Alma waves you over. A little boy is up on his toes at the pie counter.",
+        "“That’s three mornings he’s stood there making up his mind. Watch. He’ll pick cherry.”"
       ],
       "kitani": [
-        "Did you ever find the corner of the atlas?",
-        "We’ve got a better map now. Everyone’s written on it."
+        "The clerk turns the page over. Not a single trout.",
+        "“I’ll show you where to cross. Where they bite is between Dad and me.”"
       ],
       "nico": [
-        "That same suitcase again?",
-        "For the last time. The owner came by to borrow the cart."
+        "The cart rolls straight down the corridor. Nico lets go altogether.",
+        "“Would you look at that. All these years I thought I had one arm longer than the other.”"
       ]
     },
     "stays": [
       {
         "id": "quiet-end",
         "title": "The room at the quiet end",
-        "letter": "I’m expecting a letter. I’d rather the sender didn’t find out where I put my head down.",
+        "letter": "At the last place, the clerk read my name off an envelope and a man in the lobby wrote it down. When my next letter comes, could we do it some other way?",
         "staff": [
           [
             "Nurse",
-            "Turn down the cot"
+            "Make up the cot at the quiet end"
           ],
           [
             "Porter",
-            "Move the case quietly"
+            "Set up her folding screen"
           ]
         ],
-        "human": "Complete a clinic or cistern shift.",
+        "human": "Keep her room dry or bring up clean water.",
         "humanIds": [
           "clinic",
           "cistern"
         ],
         "answers": [
           [
-            "Leave no address.",
-            "The page is blank. She turns it over and draws a little door on the other side."
+            "Pick a name just for the mail.",
+            "The clerk calls for Mrs. Honeysuckle. A laugh slips out from behind her folding screen. She leaves it for the next guest."
           ],
           [
-            "I’ll hold the letter at the desk.",
-            "When the envelope comes, she opens it in the sun."
+            "Come by before we open. You’ll have the lobby to yourself.",
+            "At six she collects her letter and opens it in the sun. Before she goes, she sets her folding screen beside the mail slots."
           ]
         ],
         "keepsake": "Folding screen"
@@ -693,29 +694,29 @@ globalThis.VacancySpareData = {
       {
         "id": "breakfast",
         "title": "The breakfast sitting",
-        "letter": "Save me a chair by the window. The driver of the first bus used to come in for tea.",
+        "letter": "Could I sit by the window? My brother drove the first bus. When I was little he drew the route on the back of a breakfast tray and let me call the stops.",
         "staff": [
           [
             "Cook",
-            "Pack a tray"
+            "Make tea for the window booth"
           ],
           [
             "Radio operator",
-            "Call the driver"
+            "Ask dispatch for the old timetable"
           ]
         ],
-        "human": "Return successfully from the ferry.",
+        "human": "Trade at the ferry for breakfast supplies. Any successful deal counts.",
         "humanIds": [
           "ferry"
         ],
         "answers": [
           [
-            "I’ll sit with you.",
-            "The traveler tells you how a blind passenger taught him the whole route by counting turns."
+            "Show me the route over tea?",
+            "He turns the tray over and stops. The old route is still there, scored into the tin. “You call the stops,” he says. “I’ll drive.”"
           ],
           [
-            "I’ll leave breakfast outside.",
-            "A note under the plate reads, “I had no idea how much I missed eating alone.”"
+            "I’ll leave you a pencil with your tea.",
+            "He leaves the tray on the counter. On the back he’s drawn the whole route, right down to the gate where his brother used to wave."
           ]
         ],
         "keepsake": "Breakfast tray"
@@ -723,29 +724,29 @@ globalThis.VacancySpareData = {
       {
         "id": "second-ticket",
         "title": "The man with two tickets",
-        "letter": "If the driver asks, there are two of us. He won’t let me keep both tickets otherwise.",
+        "letter": "My wife and I lost each other when the ferry landing flooded. I have to go on ahead. Where can I leave her ticket so she’ll know which way I went?",
         "staff": [
           [
             "Scout",
-            "Walk the verge"
+            "Mark the route on his map"
           ],
           [
             "Mechanic",
-            "Read the luggage label"
+            "Fix the noticeboard"
           ]
         ],
-        "human": "Complete a Night Line ending.",
+        "human": "Keep the phones open for word of his wife. Only a successful second trip on a Night Line call counts. Either route works.",
         "humanIds": [
           "night-line-ending"
         ],
         "answers": [
           [
-            "Who sat next to you?",
-            "He writes Marian on the ticket. On the next call he says, “Marian used to love that bend in the road.”"
+            "We’ll pin it by the phone. What’s her name?",
+            "He prints MARIAN on the ticket. In the space left for the fare, he squeezes in one more line. “I’m at your sister’s.”"
           ],
           [
-            "Leave the second ticket intact.",
-            "On the next call the clerk says, “I’ve saved the seat next to yours.”"
+            "Is there a sign the two of you would know?",
+            "He sketches the crooked pear tree outside her sister’s house. “Marian planted it.” The ticket goes up beside the drawing, just inside the door."
           ]
         ],
         "keepsake": "Ticket on the wall"
@@ -806,44 +807,56 @@ globalThis.VacancySpareData = {
     "parcel": {
       "id": "lost-luggage",
       "name": "A case in the rain",
-      "description": "A suitcase has caught under the shelter bench. You may come back empty-handed. Nobody can be hurt here.",
-      "empty": "The water came up to the seat. We turned back together.",
-      "success": "A paper greenhouse sits inside the lid. Somebody has drawn the motel behind it."
+      "description": "A brown case is wedged under the bench at Mile 9. You have one chance before the water rises. Nobody can be hurt.",
+      "empty": "The river reached the bench first. The brown case went under. Everyone came home safe.",
+      "success": "Inside the brown case is a paper greenhouse. Hold it up to the light and you can see the motel through the windows."
     },
     "red": {
       "id": "coat-check",
       "name": "The condemned bus lot",
       "description": "The driver’s coat is still hanging behind the wheel. You can recover it over two safe visits, send a pair now or sign a solo risk.",
-      "first": "There is a room tag stitched inside the sleeve.",
-      "second": "Your clerk matches the number to the book and returns the coat.",
-      "lost": "The desk clerk turns the tag over and writes down the last thing you remember.",
-      "hurt": "The clerk puts a blanket on the chair beside the cot. The coat can wait.",
-      "success": "They found an extra button in the pocket. It goes in the register with your name."
+      "first": "A room tag is sewn inside the sleeve. The clerk copies the number and marks a dry way back. Return on another day for the coat.",
+      "second": "The driver’s coat hangs in the office now. Bob pins the matching room key to the lapel.",
+      "lost": "The worker died at the bus lot. The clerk writes their name in the memorial and leaves the hook empty.",
+      "hurt": "The injured worker is back in the clinic. The clerk sets a chair beside the cot. The coat is still at the lot.",
+      "success": "The driver’s coat is back at the motel. Bob finds a spare button in the pocket and sews it on."
     },
     "roleNotes": {
       "Cook": {
-        "memory": "Someone has scratched an extra mark into the measuring cup. It’s exactly enough for one more bowl.",
-        "patch": "The kitchen sends the first plate out with your name stitched on the napkin."
+        "interview": "Any chance of a window over the sink? I do my best thinking at the dishes.",
+        "memory": "My aunt scratched a line in the measuring cup for every mouth she fed. By the time I came along she needed a bigger cup.",
+        "returnLine": "The new measuring cup has its first mark. The cook copied the top line from the old one.",
+        "patch": "The cook’s patch shows a soup pot with a ladle hooked over the side."
       },
       "Radio operator": {
-        "memory": "The operator taught the night clerk to leave a breath between names.",
-        "patch": "The desk has a new call sign. Everybody in the room chose it."
+        "interview": "Could we put the set by the stove? I can mind the kettle while I listen.",
+        "memory": "The first voice I picked up was a woman calling her dog. She kept the line open until we heard him bark.",
+        "returnLine": "There’s a bark on the county band tonight. The operator turns the dial back a fraction.",
+        "patch": "Two bars of copper thread shine on the operator’s sleeve."
       },
       "Mechanic": {
-        "memory": "There is a paper label tied to the good drawer. Nobody remembers who started it.",
-        "patch": "A row of tiny stitches follows the seam on the canvas tool roll."
+        "interview": "I brought my own tools. You got a bench that doesn’t rock?",
+        "memory": "My first boss used to pay me a penny for every screw I swept up. Made a fortune the day we fixed the bleachers.",
+        "returnLine": "The garage has a new floor crew. Two kids, a magnet and a jam jar.",
+        "patch": "Someone has sewn a tiny wrench onto the pocket of the garage overalls."
       },
       "Nurse": {
-        "memory": "One corner of the cot always catches the early sun.",
-        "patch": "The first person to sit up this morning asked for the needle and thread."
+        "interview": "One chair by each cot, if you can spare them. People come a long way to sit with somebody.",
+        "memory": "When Dad was sick I read the racing pages to him. Even on the days he couldn’t talk, he’d tap the horse he liked.",
+        "returnLine": "A visitor reads the sports page aloud. From the next cot a voice asks for the scores.",
+        "patch": "The first patient to sit up this morning stitched a little sun on the nurse’s patch."
       },
       "Scout": {
-        "memory": "The quickest way home goes past the blackberry patch.",
-        "patch": "Someone embroidered a tiny bend in the road on the patch."
+        "interview": "You’ll want somebody out before the school bell. That’s when you can still see the tracks.",
+        "memory": "My sister and I used to pick blackberries on the way home. Mum could tell which path we took by the state of our cuffs.",
+        "returnLine": "A tin of blackberries turns up on the counter. The route book is full of purple fingerprints.",
+        "patch": "A bend in the road runs across the scout’s patch in tiny white stitches."
       },
       "Porter": {
-        "memory": "A little brass bell under the cart tells you who has arrived.",
-        "patch": "The parcel came with its own patch. Someone across the river remembered the name."
+        "interview": "Let me take those bags. You can show me where to put them on the way.",
+        "memory": "I tied a brass bell under the cart so the dogs would get out of the way. Now they all come running.",
+        "returnLine": "A dog trots alongside the luggage cart all the way to the last room, carrying a glove.",
+        "patch": "The porter’s patch bears a pair of wheels and a small brass bell."
       }
     }
   },
@@ -935,13 +948,17 @@ globalThis.VacancySpareData = {
       "id": "north-road-01",
       "name": "The Last Bus from Marigold",
       "representative": "Della Shaw",
-      "intro": "A woman asks the night clerk which turn leads to the motel. “You can’t get across,” he tells her. “The river’s over the bridge.”",
+      "intro": "The night clerk answers. You know his voice even through the hiss. “It’s a long way round, ma’am. The river’s over the bridge.”",
       "call": "We know. We’re on your side of it.",
-      "ticket": "A corner of the fare has come unstuck. Underneath, a child has printed MARIGOLD in the little box for a destination.",
+      "ticket": "MARIGOLD in a child’s handwriting. Two departures punched on the same fare.",
+      "times": ["6 AM", "6 PM"],
+      "meetingPlace": "At the nursery, the woman from the tape wipes a bench dry for you.",
+      "families": "Della Shaw used to drive Route 17. Now she makes beds for eight families between the seed trays.",
+      "driver": "Eddie drives the morning bus. Nobody knows who takes the evening run.",
       "meeting": "How many empty rooms have you got? I know what the sign says. I’m asking how many doors you’d open.",
       "last": "Don’t tell me you can see the bus. Tell me you can see the driver.",
       "loss": "The bus pulls up to the curb. The doors fold open. Every seat is empty. So is the one behind the wheel.",
-      "reveal": "The families saw it from the footpath. The county’s recovery machines, the ones they call Sweepers, killed members of the nursery’s night crew. Then they hung the empty coats on a rack, in order by number.",
+      "reveal": "From the footpath, the families watched the Sweepers move through the greenhouse. Those machines used to collect lost property for the county. Tonight they killed workers on the night shift and hung their coats in number order.",
       "yard": "Behind the fence at Yard 17, every bus has a different town on the board. The night clerk plays the rest of the tape. It’s a roll call. From one of those towns, people are answering."
     },
     "people": [
@@ -949,79 +966,79 @@ globalThis.VacancySpareData = {
         "id": "cora",
         "name": "Cora Venn",
         "trade": "Cook",
-        "interview": "I need the kitchen key. If I’m starting breakfast at five, I’m not knocking on your door.",
-        "benefit": "Emergency meals in 60 minutes.",
-        "memory": "My father always set one more place than we had chairs.",
+        "interview": "I’ll need the kitchen key. If I’m starting breakfast at five, I’m not knocking on your door.",
+        "benefit": "Prepares supper in 60 minutes. It covers one missing supply at midnight.",
+        "memory": "Dad always set one more place than we had chairs. I used to think he was bad at counting.",
         "apprenticeships": [
           "Porter",
           "Nurse"
         ],
-        "returnLine": "Cora flattens an old cafeteria invoice. “See the number up there? Seventeen. The driver ate here on Thursdays.”"
+        "returnLine": "At supper Cora drags the office chair into the diner and wedges it between two stools."
       },
       {
         "id": "rafi",
         "name": "Rafi Cole",
         "trade": "Radio operator",
-        "interview": "An empty frequency has a sound of its own. This one’s got someone breathing.",
-        "benefit": "Trace calls in 60 minutes.",
-        "memory": "I used to record the roll call just to hear my brother say here.",
+        "interview": "Can you turn off that fan a minute? There’s a voice under the weather report.",
+        "benefit": "Traces the call on Inez’s tape in 60 minutes. You can skip the map search on North Road.",
+        "memory": "My little brother had a stammer. At roll call they’d say his name twice before he could get ‘Here’ out.",
         "apprenticeships": [
           "Scout",
           "Mechanic"
         ],
-        "returnLine": "Rafi taps out a short rhythm with the end of his pencil. “Hear that? It was on the first tape, too.”"
+        "returnLine": "Rafi plays a tape of the old county roll call. Two faint taps follow his brother’s name. He winds it back."
       },
       {
         "id": "juneau",
         "name": "Juneau Moss",
         "trade": "Mechanic",
-        "interview": "A dry drawer for the little parts. I can work with anything else.",
-        "benefit": "Sort the tool cart in 90 minutes when a scouting tool needs a charge.",
-        "memory": "I remember the squeak of that bus door better than my own school song.",
+        "interview": "Show me one drawer in that garage that stays dry. I can get by with that.",
+        "benefit": "Restores a charge to a worn tool in 90 minutes.",
+        "memory": "I oiled the school bus door once. Next morning four kids on my street overslept.",
         "apprenticeships": [
           "Radio operator",
           "Porter"
         ],
-        "returnLine": "Juneau peels the corner of a city sticker back. “That’s our old luggage label underneath. I drew that little bell.”"
+        "returnLine": "Juneau fixes the hinge on the office door. It gives one short, familiar squeak just before it shuts."
       },
       {
         "id": "alma",
         "name": "Alma Cruz",
         "trade": "Nurse",
         "interview": "Leave the cot by the window free. The last one home gets it.",
-        "benefit": "Reduce another colonist’s rest by up to 6 hours.",
-        "memory": "There’s a name he’ll answer to. His mother told me to save it for emergencies.",
+        "benefit": "Tends an injured staff member in 60 minutes. Cuts up to 6 hours off their rest.",
+        "memory": "When I broke my leg, my mother turned my bed to face the bakery. I got to watch a whole town pick out its breakfast.",
         "apprenticeships": [
           "Cook",
           "Radio operator"
         ],
-        "returnLine": "Alma cups a hand around the receiver and tries the name his mother gave her. At the other end, somebody laughs."
+        "returnLine": "Alma trims the hedge outside the clinic window. From the cot you can see right into the diner."
       },
       {
         "id": "kitani",
         "name": "Kitani Rowe",
         "trade": "Scout",
         "interview": "I could use that atlas with the corner missing. I know what was on it.",
-        "benefit": "Walk a route in 90 minutes.",
-        "memory": "We used to call this road the long way because we wanted the ride to last.",
+        "benefit": "Walks North Road in 90 minutes. As lead, saves 30 minutes on bus lot trips.",
+        "memory": "Dad drew a trout in the county atlas every time we caught one. That’s the corner that got torn off.",
         "apprenticeships": [
           "Mechanic",
           "Nurse"
         ],
-        "returnLine": "Kitani puts the torn corner back in the county atlas. A pencil line runs from the ferry to the north road."
+        "returnLine": "Kitani pastes a square of paper into the atlas and draws the creek from memory, right down to the last bend."
       },
       {
         "id": "nico",
         "name": "Nico Park",
         "trade": "Porter",
         "interview": "A cart with four good wheels would be nice. I’ll take three.",
-        "benefit": "Secure an open trade quote in 60 minutes.",
-        "memory": "That’s the third time I’ve carried that suitcase. I’ve never seen its owner.",
+        "benefit": "In 60 minutes, arranges up to one extra day on your next North Road trade offer.",
+        "memory": "My first cart pulled so hard to the left I knew every street in town that sloped to the right.",
         "apprenticeships": [
           "Scout",
           "Cook"
         ],
-        "returnLine": "Nico sets the case under the counter. “Three buses now. If the owner comes looking for it, you wake me up.”"
+        "returnLine": "Nico fits a fourth wheel on the luggage cart and gives it a cautious push with one finger."
       }
     ],
     "answers": [
@@ -1031,7 +1048,7 @@ globalThis.VacancySpareData = {
         "bond": 1,
         "reply": "Eddie. He drove the early bus. He’ll sleep outside, mind you. He just likes to know somebody made up a bed.",
         "fact": "driver_name",
-        "callback": "Under the awning, Eddie finds a cot made up with two flat sheets, the way he likes it."
+        "callback": "Della sends a photograph of a cot made up with two flat sheets. On the back she’s written, “Eddie checked.”"
       },
       {
         "id": "terms",
@@ -1063,7 +1080,7 @@ globalThis.VacancySpareData = {
         "id": "times",
         "line": "Why are there two departure times on one ticket?",
         "bond": 0,
-        "reply": "Eddie drove the early bus. When we heard the second one leave, he was sitting right here beside me.",
+        "reply": "That second hole wasn’t there this morning. Eddie punched the first one. He’s had the punch in his pocket all day.",
         "fact": "timetable",
         "skill": "Intelligence",
         "minimum": 2.25,
@@ -1110,8 +1127,8 @@ globalThis.VacancySpareData = {
       },
       {
         "id": "trade",
-        "label": "Keep it to trade",
-        "help": "Exchange goods and keep separate quarters."
+        "label": "Trade without offering beds",
+        "help": "Keep the road open. The families will need rooms elsewhere."
       },
       {
         "id": "close",
@@ -1123,10 +1140,10 @@ globalThis.VacancySpareData = {
       "allied": {
         "name": "Allied",
         "title": "Someone left a light on",
-        "first": "The clerk said there’d be a bed. I didn’t think he’d put my name on the door.",
+        "first": "I thought I’d have to tell him my name again. It was already on the door.",
         "body": "Della and the families walked the last mile to the motel. The clerk pulled the diner tables together for supper. By morning someone had washed every cup.",
-        "task": "Count the coats",
-        "evidence": "The tag inside Eddie’s pocket reads “Returned from Municipal Return Yard 17.” His coat went all that way without him.",
+        "task": "Match the repair",
+        "evidence": "There’s a laundry tag inside the blue stitching. “Municipal Return Yard 17.”",
         "permanent": "Della fitted a pane from the nursery into the diner window. There’s a pot of marigolds on the sill.",
         "speaker": "Della Shaw",
         "art": "allied"
@@ -1149,7 +1166,7 @@ globalThis.VacancySpareData = {
         "body": "The families walked on to the school gym at Mercy Hill. Eddie slipped Marigold’s passenger book under the locked motel gate. He’d underlined one entry.",
         "task": "A name in the margin",
         "evidence": "Beneath the motel’s entry, in tiny print, “Return blank forms to Yard 17.” Mercy Hill has the other copy.",
-        "permanent": "A pressed marigold marks the page. The night clerk keeps the book beside the keys.",
+        "permanent": "The clerk keeps the book beside the room keys. Every time he reaches for one, he can see the line Eddie marked.",
         "speaker": "Eddie, in the margin",
         "art": "hostile"
       }

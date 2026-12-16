@@ -152,3 +152,110 @@ test('the yard and county preserve earned accounts without revealing other route
   const report=g.window.VacancyStory.report({raidResult:{},site:'defense',outcome:'Failure',tokens:['Depot broken · repair for 5']});
   assert.match(report,/hinges/);
 });
+
+test('the desk sends the player directly to a ballot, a reserved crate and unopened mail without acting for them',async t=>{
+  let s=camp();
+  s.colony.supplies=90;
+  s.survivors[0].goods.water=1;
+  s=road(road(road(s,'route','9'),'inspect','marigold'),'answer','listen');
+  async function follow(snapshot,target){
+    const g=await journal(t,snapshot);
+    const before=g.saved();
+    const shortcut='.drawer-foot [data-action=road-page]';
+    assert.equal(g.find(shortcut).dataset.id,target);
+    await g.click(shortcut);
+    assert.equal(g.saved(),before);
+    return g.find('.sk-road').textContent;
+  }
+  assert.match(await follow(s,'ballot'),/where should the families stay/i);
+  s=road(road(s,'vote','shelter'),'pledge','water');
+  s=until(s,s.north.mail.table);
+  assert.match(await follow(s,'relief'),/your crate is on hold/i);
+  s=road(s,'deliver','water');
+  assert.ok((await follow(s,'mail:table')).includes(homecoming.middle[0].body));
+});
+
+test('only earned North Road evidence is kept, and all three decisions remain accessible after matching',async t=>{
+  for(const [vote,id] of [['shelter','allied'],['trade','wary'],['close','hostile']]){
+    let s=camp();
+    s.colony.supplies=90;
+    s.survivors[0].goods.food=1;
+    s=road(road(road(s,'route','9'),'inspect','marigold'),'answer','listen');
+    s=road(road(s,'vote',vote),'pledge','food');
+    s=until(s,s.north.deadline);
+    const evidence=homecoming.outcome[id];
+    const closed=await journal(t,s);
+    const text=snapshot=>JSON.stringify(closed.book(snapshot).byId.north.entries);
+    assert.ok(!text(s).includes(evidence.visit));
+    s=road(s,'match',String(evidence.right));
+    s.reports=[];
+    const log=text(s);
+    assert.ok(log.includes(evidence.visit)&&log.includes(evidence.morning));
+    assert.ok(log.includes(chapter.story.yard));
+    assert.ok(log.includes(chapter.answers.find(row=>row.id==='listen').callback));
+    assert.equal(log.includes(homecoming.closing.coat),id==='allied');
+    for(const [path,ending] of Object.entries(chapter.endings)){
+      assert.equal(log.includes(ending.body),id===path);
+    }
+    const g=await journal(t,s);
+    const before=g.saved();
+    await g.tab('stories');
+    await g.open('north');
+    const button='.story-page [data-id=decision]';
+    g.find(button).closest('details').open=true;
+    await g.click(button);
+    const result=g.find('.sk-road').textContent;
+    assert.ok(result.includes(chapter.votes.find(v=>v.id===vote).label));
+    assert.match(result,/Your vote.*food crate came back/);
+    assert.equal(g.saved(),before);
+  }
+});
+
+test('a refused request for passenger names stays refused, and an apology recalls the right choice',async t=>{
+  let s=road(road(road(camp(),'route','9'),'inspect','marigold'),'answer','demand');
+  s.colony.supplies=90;
+  s=road(s,'amend','sorry');
+  s=road(until(s,s.north.mail.still),'write','still:1');
+  const g=await journal(t,until(s,s.north.deadline));
+  const words=JSON.stringify(g.book().byId.north.entries);
+  assert.match(words,/Eight pencil marks/);
+  assert.ok(words.includes(homecoming.closing.apology));
+  assert.ok(!words.includes(homecoming.closing.withdrawal));
+  assert.doesNotMatch(words,/Eight family names/);
+});
+
+test('a guestbook errand in flight blocks signing, a signed record restores only its chosen ending',async t=>{
+  const s=camp();
+  const letter=inn.stays[0];
+  const g=await journal(t,s);
+  s.staff.stays.stay1=letter.id;
+  s.stays.credits=[{date:1,label:'First'},{date:2,label:'Second'}];
+  assert.equal(g.book().byId.stays.ready,false);
+  assert.match(g.book().byId.stays.lead,/last staff slip/);
+  delete s.staff.stays.stay1;
+  assert.equal(g.book().byId.stays.ready,true);
+  const report={missionId:'stays',outcome:'Answered',title:letter.title,tokens:[letter.keepsake],story:'Saved account'};
+  assert.equal(g.window.VacancyStory.report(report,s),report.story);
+  for(const choice of [0,1]){
+    s.stays.signed=[{date:2,by:'Kit',id:letter.id,choice}];
+    const restored=g.window.VacancyStory.report(report,s);
+    assert.ok(restored.includes(letter.answers[choice][1]));
+    assert.ok(!restored.includes(letter.answers[1-choice][1]));
+    assert.equal(g.window.VacancyStory.report({...report,tokens:[]},s),report.story);
+    assert.equal(report.story,'Saved account');
+  }
+});
+
+test('catch up suggests an available return trip while the motel awaits mail',async t=>{
+  let s=road(road(road(camp(),'route','9'),'inspect','marigold'),'answer','terms');
+  s=road(s,'vote','trade');
+  const [busy,free]=s.colony.line.channels;
+  busy.branch=true;
+  free.branch=true;
+  const g=await journal(t,s);
+  s.runs[globalThis.VacancyLine.jobs(busy.call)[1].id]={phase:'active'};
+  const page=g.book();
+  assert.equal(page.focus.id,'line');
+  assert.equal(page.next.id,'1');
+  assert.ok(page.lead.includes(globalThis.VacancyLine.story(free.call).title));
+});

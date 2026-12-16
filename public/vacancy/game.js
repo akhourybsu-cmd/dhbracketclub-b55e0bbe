@@ -637,7 +637,7 @@
     const tone = setback ? 'warning' : r.outcome === 'Exceptional success' ? 'exceptional' : '';
     const seal = '<div class="report-seal ' + tone + '">' + icon(missionIcons[r.missionId] || 'journal') + esc(reportHeadline(r)) + '</div>';
     const raidScene=r.site&&paths().picture(r.site);
-    const story=window.VacancyStory.report(r);
+    const story=window.VacancyStory.report(r,state);
     const leg=(label,outcome)=>'<div class="'+(outcome==='Failure'?'missed':'')+'"><b>'+esc(label)+'</b>'+esc(outcome)+'</div>';
     const legs=trip?'<div class="report-legs">'+leg(m.id==='pump'?'Get filter':'Get crates',r.outcome)+leg('Get home',trip)+'</div>':'';
     const explanation=m?.tier===1&&r.outcome==='Complete'?'Camp shifts finish automatically once work starts. No roll needed.':r.why;
@@ -756,7 +756,7 @@
         ['book','Can we try the other ending?','Yes. Each caller comes back after a circuit of eight stories on that line. Look in the Journal to see which endings and postmarks you’ve collected.','album','View postcards','0'],
         ['compass','Where do leads come from?','Ask around at The Ice Machine in Town. Follow a lead before it expires. A clean or exceptional visit earns the motel a favor. Some trips leave a decision for the club back at the bar.','hub-place','Visit The Ice Machine','bar'],
         ['map','What does a raid cost?','Starting a raid costs 1 shared supply and signs you up. Each raider spends 1 energy when the hour ends. Your crew’s points plus one die must meet the target. Lose and notoriety rises by 1.','raids','See county raids'],
-        ['compass','Are side routes worth it?','Once pledged, pick a route and solve one encounter puzzle. Cover all three routes with teammates for 2 extra shared supplies on a win. Yard 17 awards records instead. Leaving removes your bonus until you rejoin.'],
+        ['compass','Are side routes worth it?','Once pledged, pick a route and solve one encounter puzzle. Cover all three routes with teammates for 2 extra shared supplies on a win. '+(state.north?.yard?'Yard 17 awards records instead. ':'')+'Leaving removes your bonus until you rejoin.'],
         ['shield','Who might attack us?','Failed trips and some costly wins draw attention. Below 4 notoriety, one mark fades each midnight. At 4 you have six hours to defend the motel. Joining is free. A loss costs a third of each unreserved store, rounded up, and can break the depot.']
       ]
     };
@@ -933,6 +933,12 @@
     const a=button.dataset.action,id=button.dataset.id;
     switch(a) {
       case 'spare': openBook(id);break;
+      case 'road-page':{
+        if(ui.drawer?.kind!=='story'||!spare.enabled(state,actor()))return;
+        ui.spare=spare.turn('north',id,store.roomId,state,actor());
+        show('spare','north');
+        break;
+      }
       case 'skGo':{
         if(ui.drawer?.kind!=='spare')return;
         ui.spare=spare.turn(ui.drawer.id,id,store.roomId,state,actor());
@@ -1184,7 +1190,8 @@
   });
   function updateArrival() {
     const invites=spare.invitations(state,actor(),store.roomId,time);
-    arrival.update({survivor:actor()?.name, day:day(state.minute), invites}, destination => {
+    arrival.update({survivor:actor()?.name, day:day(state.minute), invites,
+      flooded:state.colony.displaced, established:state.survivors.length>0, called:!!state.north?.deadline}, destination => {
       if (!actor()) openCreation();
       else if (invites && (destination==='north'||destination==='staff')) {
         ui.view=destination==='north'?'journal':'survivors';

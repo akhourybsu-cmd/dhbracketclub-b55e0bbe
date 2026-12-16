@@ -77,7 +77,7 @@
     try{
       if(p.level<2){
         if(!p.lastActive||s.north.ending||p.north?.stop||localStorage.getItem('vacancy:road:'+room))return null;
-        return {id:'north',title:'Inez left you a tape',button:'Trace the call from Mile 9'};
+        return {id:'north',title:'Inez left you a tape',button:'Follow the call from Six Bells'};
       }
       if(localStorage.getItem('vacancy:register:'+room))return null;
       return {id:'staff',...data.copy.oldSave};
@@ -122,7 +122,7 @@
     const cards=[
       ['staff','Staff keys','Only you assign your staff. The first key is free at level 2 with Housing I. A duty costs one food or water per worker. Each needs a new club date and 12 hours between starts. Idle keys are free.'],
       ['north','North Road','Open the route book at the desk. You can follow the bus without hiring anyone. Your reply affects Della’s trust. A separate club vote decides where the families go. Read missed letters here.'],
-      ['stays','Guests','Answer two errands together. A qualifying crew return counts once a day. You can also put staff on the guest’s errands. Any leader at home can sign.'],
+      ['stays','Guests','Help a guest twice. One qualifying crew return counts per day. Staff can run errands too. Once everyone is back, any free survivor can sign the reply for the motel.'],
       ['market','Trading post','Upgrade the trading post to level 2. Reserve a tool for another member for up to 24 hours. Only an accepted offer changes hands.']
     ];
     return cards.filter(([id])=>section==='road'?id==='north':id!=='north').map(([id,name,body])=>

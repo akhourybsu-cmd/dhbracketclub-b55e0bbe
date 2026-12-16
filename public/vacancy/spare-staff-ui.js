@@ -9,10 +9,29 @@
   const symbols = { supper:'meal', radio:'radio', walk:'compass', repair:'tool', recover:'plus', hold:'crate',
     safe:'map', pair:'users', solo:'pin', parcel:'bag' };
 
+  // Later applicants can share a face and a trade with a former worker.
+  // Only the original member of staff tells that person's story.
+  function biography(w) {
+    const { chapter, inn } = root.VacancySpareData;
+    const original = chapter.people.find(b => b.id === w.portrait && b.name === w.name);
+    return original || inn.roleNotes[w.trade];
+  }
+  function memory(w) {
+    const { inn } = root.VacancySpareData;
+    const bio = biography(w);
+    const named = !!bio?.id;
+    return {
+      memory:w.history >= 3 && bio?.memory ? '“' + bio.memory + '”' : '',
+      scene:w.history >= 6 ? bio?.returnLine || '' : '',
+      patch:w.history >= 10 ? inn.roleNotes[w.trade]?.patch || '' : '',
+      exchange:w.history >= 10 && named ? inn.tenDutyScenes[bio.id] : []
+    };
+  }
+
   root.VacancyStaffUI = function(s, p, ui, h) {
     const { esc, icon, trigger, duration, time, art, go, act } = h;
     const A = root.VacancyStaff, E = root.ColonyEngine, W = root.VacancyWorld;
-    const { chapter, inn } = root.VacancySpareData;
+    const { inn } = root.VacancySpareData;
     const book = A.state(p), status = A.status(s,p), key = A.nextKey(s,p);
     const applicants = A.applicants(s,p), posts = A.postsFor(s,p);
     const { people, jobs, rooms, reports, memorial } = book;
@@ -22,7 +41,6 @@
     const person = wid => people.find(w => w.id === wid);
     const worker = person(id);
     const applicant = applicants.find(w => w.id === id);
-    const bio = w => chapter.people.find(b => b.id === w.portrait);
     const name = w => w.name.split(' ')[0];
     const shift = w => jobs.find(j => j.id === w.id || j.partner === w.id);
     const ready = w => !shift(w) && A.availableAt(s,w) <= s.minute;
@@ -30,28 +48,29 @@
     const unused = draft => people.filter(w => ready(w) && !busy(draft,w));
     const others = rows.filter(r => r.id !== id);
     const detail = w => [w.trade,w.second].filter(Boolean).join(' · ');
-    // Describe the duties the trade actually speeds up. Staff care and
-    // survivor recovery are separate systems, as are quotes and live offers.
-    const specialty = {
-      Cook:'Keeps supper warm in 60 minutes.',
-      'Radio operator':'Records the Mile 9 call in 60 minutes.',
-      Mechanic:'Restores a tool charge in 90 minutes.',
-      Nurse:'Tends an injured staff member in 60 minutes. Cuts up to 6 hours off their rest.',
-      Scout:'Walks the North Road in 90 minutes and takes 30 minutes off bus lot trips.',
-      Porter:'In 60 minutes, secures extra time on your next price from Della.'
+    const specialty = trade => {
+      if (trade === 'Radio operator' && (p.north?.stop || book.ticket || s.north?.ending))
+        return 'Can record the call in 60 minutes. You’ve already found the stop.';
+      if (trade === 'Porter' && s.north?.ending)
+        return 'Can hold trade offers for longer. The North Road counter has closed.';
+      return root.VacancySpareData.chapter.people.find(w => w.trade === trade)?.benefit;
     };
     const purpose = (key,def) => {
-      if (def.guestId) return 'Counts toward the two errands in the guestbook.';
+      if (def.guestId) {
+        const guest = inn.stays.find(g => g.id === def.guestId);
+        return 'One of the two errands for “' + guest.title + '” in the guestbook.';
+      }
       switch (key) {
         case 'supper': return 'Covers one missing supply at midnight. An unused plate expires.';
-        case 'radio': return p.north?.ticket || s.north?.ending ? 'Keep a recording of the Mile 9 call.' : 'Record the Mile 9 call. Open North Road to check the fare.';
-        case 'walk': return book.note ? 'Counts toward the bus lot. You can keep only one route note.' :
-          'Bring back a route note for the suitcase or bus lot.' + (book.ticket ? '' : ' Find a North Road ticket.');
+        case 'radio': return p.north?.stop || book.ticket || s.north?.ending ? 'Keep a copy of the Mile 9 call at the desk.' :
+          'Find the caller’s stop on North Road. Then check the fare at the desk.';
+        case 'walk': return book.note ? 'Adds a safe walk toward the bus lot. You already have the one route note you can carry.' :
+          'Get a route note for the brown case or bus lot.' + (book.ticket || p.north?.ticket || s.north?.ending ? '' : ' Find a ticket for North Road.');
         case 'repair': return 'Put one charge back in the first worn tool in your locker.';
-        case 'recover': return 'Cut up to 6 hours off an injured staff member’s rest. Once per injury.';
-        case 'hold': return 'Hold Della’s next price up to a day longer, until voting ends.';
+        case 'recover': return 'Cut up to 6 hours off staff recovery. A patient still needs 2 hours to rest. Once per injury.';
+        case 'hold': return 'Hold the next North Road price up to a day longer. All offers end when voting closes.';
         case 'parcel': return book.parcel ? (book.greenhouse ? inn.parcel.success : inn.parcel.empty) :
-          'One try for the suitcase under the shelter bench. No injury risk.';
+          inn.parcel.description;
         case 'safe': return book.lotDay == null ? 'Find the coat tag today. Return another day for the coat.' :
           'You found the tag. One more safe trip brings the coat home.';
         case 'pair': return 'Try for the coat in one trip. Only the lead can be hurt.';
@@ -76,7 +95,7 @@
       (selected === undefined ? '' : ' aria-pressed="' + selected + '"') + '>' + body + '</button>';
     const block = (label,sub,extra = '') => '<span class="sk-reg-lines"><b>' + esc(label) + '</b>' +
       (sub ? '<span>' + esc(sub) + '</span>' : '') + extra + '</span>';
-    const face = w => '<span class="sk-reg-face">' + art(w.portrait,'sk-reg-pic') + '</span>';
+    const face = w => '<span class="sk-reg-face" aria-hidden="true">' + art(w.portrait,'sk-reg-pic') + '</span>';
     const pair = (w,sub,extra='') => face(w) + block(w.name,sub,extra);
     const identity = (w,kicker) => '<div class="sk-reg-bio">' + face(w) + '<div>' + title(kicker,w.name) + note(detail(w)) + '</div></div>';
     const tag = n => '<span class="sk-reg-key"><span>0' + n + '</span></span>';
@@ -136,7 +155,7 @@
         links([!open && rooms ? menu('slate','Interviews') : '',menu('bill','Tonight’s bill'),...stops]) +
         '<details><summary>How staff keys work</summary>' +
         note('Your staff run errands. Other survivors join your crew. Guests leave requests in the guestbook.') +
-        note('Each duty uses one food or water from your pack. Start again on a new club day, at least 12 hours later. Your own energy stays put.') +
+        note('Each worker needs one food or water from your pack. They can start once a day, at least 12 hours apart. Your survivor spends no energy.') +
         '</details>';
     }
 
@@ -162,9 +181,9 @@
 
     function interview(w) {
       if (!w) return lost();
-      const b = bio(w);
+      const b = biography(w);
       const pinned = book.pin === w.id;
-      return identity(w,'Interview') + say(b.interview) + note(specialty[w.trade] || b.benefit) +
+      return identity(w,'Interview') + say(b.interview) + note(specialty(w.trade)) +
         ticket(line('Signing fee','Free') + line('Day off','Free') + line('Duty','1 food or water')) +
         (status.home ? warn(status.home) : status.free ? note('Hiring fills one room. You choose their first duty later.') + act('hire',w.id,'Give ' + name(w) + ' a key') :
           note('You need a spare room. Pin this interview for later.')) +
@@ -189,15 +208,16 @@
       } else {
         action = status.reason ? warn(status.reason) : go(choosePost(w),'Choose a duty');
       }
-      const b = bio(w);
-      const advancements = w.history < 3 ? note('A memory opens after three successful duties.') :
-        (w.name === b.name ? say(b.memory) : note(inn.roleNotes[w.trade].memory)) + (w.history < 6 ? note('A second trade opens at six duties.') :
-          !w.second ? title('Six duties','Learn a second trade') +
-            (status.home || !ready(w) ? note(status.home || 'Choose a trade when off duty.') :
-              links(w.apprenticeships.map(trade => menu(route('learn',{id,trade}),trade)))) : '');
-      const patch = w.history >= 10 ? title('Ten duties','Service patch') + note(inn.roleNotes[w.trade].patch) +
-        (w.name === b.name ? say(inn.tenDutyScenes[w.portrait][0]) + say(inn.tenDutyScenes[w.portrait][1]) : '') : '';
-      return identity(w,count(w.history) + ' complete') + action + advancements + patch +
+      const earned = memory(w);
+      const first = earned.memory ? title('Three duties','A memory') + '<blockquote>' + esc(earned.memory) + '</blockquote>' :
+        note('A memory opens after three successful duties.');
+      const second = w.history < 3 ? '' : w.history < 6 ? note('A second trade opens at six duties.') :
+        title('Six duties',w.second ? w.second + ' training' : 'Learn a second trade') + note(earned.scene) +
+        (w.second ? note(specialty(w.second)) : status.home || !ready(w) ? note(status.home || 'Choose a trade when ' + name(w) + ' is rested and free.') :
+          links(w.apprenticeships.map(trade => menu(route('learn',{id,trade}),trade))));
+      const patch = earned.patch ? title('Ten duties','Service patch') + note(earned.patch) +
+        earned.exchange.map(note).join('') : '';
+      return identity(w,count(w.history) + ' complete') + action + first + second + patch +
         (ready(w) && !status.home ? menu(route('transfer',{id}),'Arrange a transfer…') : '') + back();
     }
 
@@ -211,7 +231,7 @@
           warn('End this duty without a result. You lose today’s shift and 1 ' + job.pay +
             (job.note && !job.tool ? ' plus the route note' : job.tool ? ' plus the tool charge' : '') + '.') +
           act('withdraw',job.token,'Call back ' + name(w),'sk-reg-danger') :
-        page === 'learn' ? note(specialty[args.trade]) + note('The second trade is free and permanent. ' + name(w) + ' keeps both skills.') +
+        page === 'learn' ? note(specialty(args.trade)) + note('Training is free. You can’t change this choice. ' + name(w) + ' keeps both skills.') +
           act('train',w.id + ':' + args.trade,'Train as ' + args.trade) :
           warn(w.name + ' will leave for good. You keep the room and receive no scrap.') +
           act('transfer',w.id,'Confirm farewell','sk-reg-danger')) + menu(route('record',{id}),'Go back');
@@ -273,7 +293,7 @@
       };
       const marked = key => ['safe','pair','solo'].includes(key);
       const lot = road ? title('Driver’s coat   /   Bus lot',book.coat ? 'Coat recovered' : 'Which way in?') +
-        (book.coat ? note('The coat is back at the motel.') : note('The driver’s coat is still hanging behind the wheel. The marked road is safe.') +
+        (book.coat ? note('The coat is back at the motel.') : note(book.lotDay == null ? 'The driver’s coat hangs behind the wheel. Take two safe trips on separate days.' : 'You have the tag. The next marked road trip brings the coat home safely.') +
           allPosts.filter(([k]) => marked(k)).map(button).join('') +
           (rooms < 2 || book.safeWalks < 3 ? note('For a one-trip attempt, fit two rooms and finish three walks. Route walks and marked road trips count. ' + book.safeWalks + ' done.') : '')) : '';
       const cancel = rows.length ? menu(route('review',{rows}),'Back to review') : back();
@@ -411,4 +431,5 @@
     }
     return '<div class="sk-reg">' + show() + '</div>';
   };
+  root.VacancyStaffUI.memory = memory;
 })(globalThis);

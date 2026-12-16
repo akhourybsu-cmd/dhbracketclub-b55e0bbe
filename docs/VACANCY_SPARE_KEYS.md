@@ -16,11 +16,15 @@ The red motel tag marks the expansion in DH Games. On the first visit with a rea
 
 Open **Journal → The story so far** from the motel. Reading a page never signs a letter, spends supplies or casts a vote.
 
-- **Catch up** shows the latest entry and a way back into the story. A missing survivor or a flooded motel takes priority.
+- **Catch up** shows the latest entry and a way back into the story. A missing survivor or a flooded motel takes priority. When the motel is safe, a reserved crate, an uncast vote or a new letter can take you straight to the right page. You still choose whether to act.
 - **Stories** groups the motel, North Road, Night Line, county leads, the red suitcase, the guestbook, staff memories and raid accounts. Della’s conversation and your ballot stay under your key. The motel’s decision belongs to everyone. Each postcard includes only the endings the crew has found.
 - **Timeline** lists dated events from the 120 most recent shift reports, newest first. It shows the latest instance of each routine chore. Tap a report or postcard, then **Back to story log** to resume reading.
 
 The log reads the current club snapshot. Lasting records such as letters, yard files and postcards remain available after the original report leaves the timeline. An event with no surviving record cannot be reconstructed. The log never guesses a date from the order of the pages.
+
+After solving the North Road clue, open **Review the club vote** to see the final counts and any crate returned to you. You can replay the call without voting again. In the guestbook, the signed reply determines which ending you read. A staff member already on the way back must return before anyone can sign.
+
+Staff share a memory after three successful duties, a scene from their return after six and a service patch after ten. These follow the worker even after training in a second trade. A replacement can share a portrait without inheriting the previous worker’s memories. The brown case at the shelter and the red suitcase at the front desk have separate entries.
 
 ## Reading Motel status
 

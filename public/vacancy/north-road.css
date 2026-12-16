@@ -107,6 +107,30 @@
 .sk-road-note .sk-btn {background:#253d32;color:var(--sk-paper);border-color:#34503b}
 .sk-road-note .sk-btn:focus-visible {outline-color:#283f30}
 .sk-road-badge {display:flex;align-items:center;gap:10px}
+.sk-fare {
+  display:grid;
+  grid-template-columns:1fr auto;
+  align-items:center;
+  gap:10px;
+  padding:8px 12px;
+  color:var(--sk-ink);
+  background:#f0e4c9;
+  border-radius:4px;
+  box-shadow:inset 0 3px #c39e64;
+}
+.sk-road .sk-fare p {font:500 1rem/1.28 var(--serif)}
+.sk-fare span {display:grid;gap:3px;border-left:1px dashed #82694a;padding-left:10px}
+.sk-fare b {font:700 .88rem/1.4 var(--sans);color:#7c3925;letter-spacing:.03em}
+.sk-fare b::before {
+  content:'';
+  display:inline-block;
+  vertical-align:.07em;
+  width:7px;
+  height:7px;
+  background:#263429;
+  border-radius:50%;
+  margin-right:6px;
+}
 .sk-road .sk-road-line {display:flex;align-items:baseline;justify-content:space-between;gap:9px;font-size:.92rem}
 .sk-road-line b {text-align:right}
 .sk-road-line + .sk-road-line {padding-top:6px;border-top:1px dashed #56472854}

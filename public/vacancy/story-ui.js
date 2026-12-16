@@ -55,8 +55,8 @@
         opening?start.title:focus.status,opening?start.lines[0]:lead)+
         (opening?'<p class="story-bridge">'+esc(lead)+'</p>':'')+
         (latest?'<div class="story-recent"><h3>Last entry</h3>'+report(latest)+
-          '<p class="story-bridge">'+esc(story.report(latest))+'</p></div>':'')+
-        '<div class="story-folders">'+topic(focus)+(focus!==byId.motel?topic(byId.motel):north?topic(north):'')+'</div>';
+          '<p class="story-bridge">'+esc(story.report(latest,s))+'</p></div>':'')+
+        '<div class="story-folders">'+topic(focus)+(north&&focus!==north?topic(north):focus!==byId.motel?topic(byId.motel):'')+'</div>';
       foot=jump(next);
     }
     return {kicker:'Journal · Story log',title:'The story so far',tabs:chapterTabs,body,foot};
