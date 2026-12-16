@@ -106,6 +106,13 @@
       "when": 1797392769554,
       "tag": "0014_csf_fixture_rules_v5",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797394605855,
+      "tag": "0015_csf_verify_rules_v5",
+      "breakpoints": true
     }
   ]
 }
