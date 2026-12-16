@@ -1,5 +1,8 @@
 import type { GameState, SnapEvent, Outcome, Side } from "./engineTypes.ts";
 import type { GameInput, SnapDecision, Starter } from "./state.ts";
+import { endsHalf, finishClock, manageClock, restart } from "./clock.ts";
+import { onsideRuling } from "./kicking.ts";
+import { isRedZoneSnap } from "./scorebook.ts";
 import {
   other,
   pair,
@@ -34,8 +37,10 @@ export function flow(input: GameInput, s: GameState, e: SnapEvent, forced?: Snap
       s.phase = "final";
       e.outcome = "gameEnd";
       e.commentary = "Final whistle.";
+      if ((input.rulesVersion ?? 1) >= 5) restart(s, e, "end", "Final whistle");
       return true;
     }
+    if ((input.rulesVersion ?? 1) >= 5) restart(s, e, "snap", "New period");
     s.period++;
     s.clock = s.period >= 5 && !input.postseason ? 600 : 900;
     if (s.period === 3 || (s.period >= 5 && s.period % 2 === 1)) {
@@ -59,6 +64,7 @@ export function flow(input: GameInput, s: GameState, e: SnapEvent, forced?: Snap
           : "Teams change ends.";
     return true;
   }
+  if ((input.rulesVersion ?? 1) >= 5) return manageClock(input, s, e);
   if (half && !s.untimed && s.clock > 0 && s.clock <= 120 && !s.warnings.includes(s.period)) {
     s.warnings.push(s.period);
     s.clockRunning = false;
@@ -180,6 +186,92 @@ export function adjudicate(
   df: Starter[],
   input: GameInput,
 ) {
+  const wasRunning = s.clockRunning;
+  const setup = e.before.clock - s.clock;
+  rulePlay(s, e, call, of, df, input);
+  if ((input.rulesVersion ?? 1) >= 5) finishClock(input, s, e, call, wasRunning, setup);
+}
+
+// Whole-yard enforcement for DH Pro 5. The accepted alternative must make
+// exactly the same spot, down and score changes during the election as on film.
+function enforce(s: GameState, e: SnapEvent, call: SnapDecision, input: GameInput, pending: boolean, deadBall: boolean) {
+  const pen = e.penalty!;
+  const side = s.offense;
+  const opp = other(side);
+  const start = s.yard;
+  const againstOffense = pen.against === side;
+  const grounding = pen.name === "Intentional grounding";
+  e.outcome = "penalty";
+  s.untimed =
+    (pending && deadBall) ||
+    (!s.clock && !deadBall && endsHalf(s, input) && (pen.disposition === "offsetting" || !againstOffense));
+  if (pen.disposition === "offsetting") {
+    e.commentary = pen.name + ". Offsetting fouls. Replay the down.";
+    return;
+  }
+
+  const foul = Math.round(pen.spot ?? start);
+  const hold = pen.name === "Offensive holding";
+  add(e, pen.against, null, "penalties");
+  if (againstOffense && foul <= 0 && (hold || grounding)) {
+    pen.yards = 0;
+    completedDrive(s, side);
+    award(e, s, opp, 2);
+    add(e, opp, null, "safeties");
+    add(e, opp, null, "pointsScored", 2);
+    kickoff(s, side, true);
+    if (s.period >= 5) s.phase = "final";
+    e.commentary = pen.name + " in the end zone. Safety.";
+    return;
+  }
+  const runEnd = ["run", "scramble", "complete"].includes(call.outcome)
+    ? start + Math.round(call.yards ?? 0)
+    : start;
+  const from = hold ? Math.max(start, Math.min(runEnd, foul)) : start;
+  const limit = Math.floor((againstOffense ? from : 100 - from) / 2);
+  const distance = Math.min(Math.abs(pen.yards), limit);
+  const spot = grounding
+    ? Math.min(foul, start - Math.min(10, limit))
+    : pen.name === "Pass interference"
+      ? (pen.spot ?? start + Math.abs(pen.yards))
+      : from + (againstOffense ? -distance : distance);
+  s.yard = clamp(Math.round(spot), 1, 99);
+  pen.yards = Math.abs(from - s.yard);
+  add(e, pen.against, null, "penaltyYards", pen.yards);
+  e.commentary = pen.name + ". " + pen.yards + " yards against " + input[pen.against].name + ".";
+  if (
+    s.yard >= s.lineToGain ||
+    (!againstOffense && ["Defensive holding", "Pass interference"].includes(pen.name))
+  ) {
+    add(e, side, null, "firstDowns");
+    if (!againstOffense) add(e, side, null, "firstDownsByPenalty");
+    setSeries(s, s.yard);
+    e.commentary += " First down.";
+  } else {
+    s.toGo = s.lineToGain - s.yard;
+    if (grounding) {
+      if (s.down === 4) {
+        completedDrive(s, side);
+        possession(s, opp, 100 - s.yard);
+        e.turnover = true;
+        winCheck(s);
+        e.commentary += " Turnover on downs.";
+      } else {
+        s.down++;
+        e.commentary += " Loss of down.";
+      }
+    }
+  }
+}
+
+function rulePlay(
+  s: GameState,
+  e: SnapEvent,
+  call: SnapDecision,
+  of: Starter[],
+  df: Starter[],
+  input: GameInput,
+) {
   const b = e.before,
     side = b.offense,
     opp = other(side),
@@ -190,7 +282,16 @@ export function adjudicate(
   const start = s.yard,
     goal = s.lineToGain,
     previouslyRunning = s.clockRunning;
-  s.clock = Math.max(0, s.clock - (call.seconds ?? 6));
+  const onside =
+    (input.rulesVersion ?? 1) >= 5 && play === "onside"
+      ? onsideRuling(call, start, of[6].id, df[8].id)
+      : undefined;
+  const presnap =
+    (input.rulesVersion ?? 1) >= 5 &&
+    play === "penalty" &&
+    ["False start", "Neutral zone infraction", "Delay of game", "Offside"].includes(e.penalty?.name ?? "");
+  s.clock = Math.max(0, s.clock - (presnap ? 0 : (onside?.liveSeconds ?? call.seconds ?? 6)));
+  const pending = s.untimed;
   s.untimed = false;
   const stopOutside =
     call.outOfBounds && ((s.period === 2 && s.clock <= 120) || (s.period >= 4 && s.clock <= 300));
@@ -203,6 +304,7 @@ export function adjudicate(
   const ground = Math.round(call.yards ?? 0);
   const pen = e.penalty;
   if (pen && pen.disposition !== "declined") {
+    if ((input.rulesVersion ?? 1) >= 5) return enforce(s, e, call, input, pending, presnap);
     e.outcome = "penalty";
     if (pen.disposition === "accepted") {
       const attacking = pen.against === side;
@@ -288,6 +390,12 @@ export function adjudicate(
     winCheck(s);
   }
   e.counted = true;
+  // Count an actual opportunity even when the first snap here is a giveaway
+  // or a field goal. The old post-play check below remains for frozen games.
+  if ((input.rulesVersion ?? 1) >= 5 && isRedZoneSnap(e) && s.redZoneDrive !== s.drive) {
+    add(e, side, null, "redZoneTrips");
+    s.redZoneDrive = s.drive;
+  }
   for (const player of of) add(e, side, player.id, "snaps");
   for (const player of df) add(e, opp, player.id, "snaps");
   if (play === "kickoff" || play === "freeKick" || play === "onside") {
@@ -296,7 +404,24 @@ export function adjudicate(
     if (play === "kickoff" && (input.rulesVersion ?? 1) >= 4) e.offenseConcept = "Kickoff";
     e.defenseConcept = "Return team";
     e.yards = ground;
-    if (play === "onside" && call.made) {
+    if (onside) {
+      e.geometry = { onside };
+      e.participants.firstToucher = onside.firstToucher;
+      e.participants.recoverer = onside.recoverer;
+      if (call.made) delete e.participants.returner;
+      const retained = call.made && !onside.illegalTouch;
+      possession(s, retained ? side : opp, retained ? onside.recoveryYard : 100 - onside.recoveryYard);
+      e.commentary = onside.illegalTouch
+        ? "Touched by the kicking team short of ten yards. " + input[opp].name + " takes over at the spot."
+        : (onside.muffed ? idName(onside.firstToucher) + " muffs the kick. " : "") +
+          idName(onside.recoverer) +
+          " recovers the onside kick for " +
+          input[s.offense].name +
+          ".";
+      e.evidence.push(
+        "First touch at the kicking team's " + onside.firstTouchYard + " · " + onside.liveSeconds + "s live.",
+      );
+    } else if (play === "onside" && call.made) {
       possession(s, side, start + ground);
       e.commentary = "Declared onside kick recovered by " + input[side].name + ".";
     } else if (call.touchback) {
@@ -307,7 +432,7 @@ export function adjudicate(
       deadReturn(clamp(100 - start - ground, 0, 99), opp, returnYards, ret.id);
       e.commentary = idName(ret.id) + " returns the kick " + e.returnYards + " yards.";
     }
-    if (play === "onside" && call.made && s.period >= 5) {
+    if (play === "onside" && call.made && !onside?.illegalTouch && s.period >= 5) {
       completedDrive(s, opp);
       winCheck(s);
     }
@@ -315,6 +440,7 @@ export function adjudicate(
   }
   if (play === "extraPoint" || play === "twoPoint") {
     e.participants = play === "extraPoint" ? { kicker } : { qb: of[0].id, runner: of[10].id };
+    if (play === "extraPoint" && (input.rulesVersion ?? 1) >= 5) e.participants.holder = of[10].id;
     if (call.kneelTry) {
       e.participants = { qb: of[0].id, runner: of[0].id };
       e.offenseConcept = "Try kneel";
@@ -358,6 +484,12 @@ export function adjudicate(
     completedDrive(s, side);
     e.participants = { kicker, returner: ret.id };
     const punt = play === "punt" || ((input.rulesVersion ?? 1) >= 4 && call.kicked === "punt");
+    if ((input.rulesVersion ?? 1) >= 5) {
+      if (!punt) e.participants.holder = of[10].id;
+      if (play !== "blockedKick" && (!punt || call.touchback || call.fielding === "downed"))
+        delete e.participants.returner;
+      if (play === "punt" && call.fielding === "downed") e.participants.downer = of[6].id;
+    }
     e.offenseConcept = punt ? "Punt" : "Field goal";
     e.defenseConcept = "Kick pressure";
     if (play === "fieldGoal" || play === "missedFieldGoal") {
@@ -378,6 +510,40 @@ export function adjudicate(
       e.yards = Math.min(ground, 100 - start);
       add(e, side, kicker, "punts");
       add(e, side, kicker, "puntYards", e.yards);
+      if (
+        (input.rulesVersion ?? 1) >= 5 &&
+        call.muffed &&
+        !call.touchback &&
+        call.fielding !== "downed" &&
+        call.fielding !== "touchback" &&
+        ground > 0 &&
+        start + ground < 100
+      ) {
+        // The receiving player touched but never controlled the kick. Model
+        // a recovery on the spot with no return or offensive scrimmage play.
+        const recoveredBy = call.lost ? side : opp;
+        const player = call.lost ? of[6].id : ret.id;
+        e.participants.muffer = ret.id;
+        e.participants.recoverer = player;
+        e.turnover = !!call.lost;
+        add(e, opp, ret.id, "fumbles");
+        if (call.lost) {
+          add(e, opp, ret.id, "fumblesLost");
+          // A receiving-team touch on a punt beyond the line gives them
+          // their overtime opportunity even without securing the ball.
+          completedDrive(s, opp);
+        }
+        add(e, recoveredBy, player, "fumbleRecoveries");
+        possession(s, recoveredBy, call.lost ? start + ground : 100 - start - ground);
+        e.commentary =
+          idName(ret.id) +
+          " muffs the punt. " +
+          (call.lost
+            ? idName(player) + " recovers for " + input[side].name + "."
+            : "The returner falls on it.");
+        winCheck(s);
+        return;
+      }
       if (call.touchback || start + ground >= 100) possession(s, opp, 20);
       else deadReturn(100 - start - ground, opp, returnYards, ret.id);
       e.commentary =
@@ -410,7 +576,7 @@ export function adjudicate(
   s.snaps[side]++;
   add(e, side, null, "plays");
   const net = clamp(ground, -start, 100 - start);
-  const dead = start + net;
+  let dead = start + net;
   e.yards = net;
   e.airYards = call.airYards ?? 0;
   const basis = play === "fumble" ? (call.basis ?? "run") : play;
@@ -425,7 +591,9 @@ export function adjudicate(
   if (e.pressureTime !== null) add(e, opp, x.rusher, "pressures");
   if (basis === "sack" || x.hitter) add(e, opp, x.hitter ?? x.rusher, "qbHits");
   if (play === "incomplete" && x.deflector) add(e, opp, x.deflector, "passBreakups");
-  if (play === "fumble") add(e, opp, basis === "sack" ? x.rusher : x.tackler, "forcedFumbles");
+  const loosePitch = e.geometry?.pass?.direction === "backward" && x.runner === x.qb;
+  if (play === "fumble" && !loosePitch)
+    add(e, opp, basis === "sack" ? x.rusher : x.tackler, "forcedFumbles");
   if (passing.has(basis)) {
     add(e, side, x.qb, "passAttempts");
     if (completed || basis === "incomplete" || basis === "interception") {
@@ -483,6 +651,23 @@ export function adjudicate(
   if (play === "fumble") {
     add(e, side, x.runner, "fumbles");
     x.recoverer = x.runner;
+    if ((input.rulesVersion ?? 1) >= 5) {
+      if (call.recoveryId && of.some((p) => p.id === call.recoveryId)) x.recoverer = call.recoveryId;
+      // A teammate's recovery is dead at the fumble spot on fourth down
+      // or after the two-minute warning. A backward recovery still costs yards.
+      const restricted =
+        x.recoverer !== x.runner &&
+        (b.down === 4 || (endsHalf(s, input) && (s.warnings.includes(s.period) || b.clock <= 120)));
+      const gain = Math.round(call.advance ?? 0);
+      const extra = clamp(restricted || call.outOfBounds ? Math.min(0, gain) : gain, -dead, 100 - dead);
+      if (extra) {
+        add(e, side, x.recoverer, "fumbleRecoveryYards", extra);
+        e.yards += extra;
+        dead += extra;
+      }
+      if (restricted && gain > 0)
+        e.evidence.push("Only the fumbling player could advance. Back to the spot.");
+    }
     add(e, side, x.recoverer, "fumbleRecoveries");
   }
   if ((groundPlay || completed || basis === "sack") && dead > 0 && dead < 100 && !call.outOfBounds) {
@@ -495,14 +680,16 @@ export function adjudicate(
     add(e, side, null, "firstDowns");
     if (b.down >= 3) add(e, side, null, b.down === 3 ? "thirdDownConversions" : "fourthDownConversions");
   }
-  if (Math.max(start, dead) >= 80 && s.redZoneDrive !== s.drive) {
+  if ((input.rulesVersion ?? 1) < 5 && Math.max(start, dead) >= 80 && s.redZoneDrive !== s.drive) {
     add(e, side, null, "redZoneTrips");
     s.redZoneDrive = s.drive;
   }
   if (dead >= 100) {
     completedDrive(s, side);
     scoreTD(side);
-    if (completed) {
+    if (play === "fumble" && e.yards !== net) {
+      add(e, side, x.recoverer, "fumbleRecoveryTD");
+    } else if (completed) {
       add(e, side, x.qb, "passingTD");
       add(e, side, x.target, "receivingTD");
     } else add(e, side, x.runner, "rushingTD");
@@ -540,6 +727,13 @@ export function adjudicate(
       " for " +
       net +
       " yards.";
+  if (play === "fumble" && (input.rulesVersion ?? 1) >= 5) {
+    e.commentary +=
+      " " +
+      idName(x.recoverer) +
+      " recovers the fumble" +
+      (e.yards > net ? " and adds " + (e.yards - net) + " yards." : ".");
+  }
   if (e.points) e.commentary += e.points === 6 ? " Touchdown, " + input[side].name + "!" : " Safety.";
   else if (e.turnover) e.commentary += " Turnover on downs.";
   if (call.outOfBounds) e.commentary += " Out of bounds.";

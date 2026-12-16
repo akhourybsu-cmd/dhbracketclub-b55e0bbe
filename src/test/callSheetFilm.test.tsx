@@ -598,11 +598,11 @@ describe("published player guide and zero denominators", () => {
   });
 });
 
-it.each([undefined, 1, 2, 3, 4] as const)("opens the matching probability model for a rules-%s reel", async (rulesVersion) => {
+it.each([undefined, 1, 2, 3, 4, 5] as const)("opens the matching probability model for a rules-%s reel", async (rulesVersion) => {
   render(<FilmRoom game={{ ...fixture("model", 3), rulesVersion }} />);
   fireEvent.click(screen.getByRole("button", { name: "Scorebook" }));
   fireEvent.click(screen.getByText("Win probability & expected points"));
-  // The first opening imports four versioned calibration tables. Wait for the actual module
+  // The first opening imports the versioned calibration tables. Wait for the actual module
   // to load even on a busy runner, then verify the version chosen by the real scorebook.
   await act(async () => { await vi.dynamicImportSettled(); });
   expect(await screen.findByText(new RegExp(`DH Pro v${rulesVersion ?? 1} uses 320 reference games`), {}, { timeout: 5000 })).toBeInTheDocument();

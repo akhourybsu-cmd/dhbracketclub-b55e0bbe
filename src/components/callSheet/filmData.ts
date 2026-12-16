@@ -1,6 +1,7 @@
 import type { RulesVersion } from "../../../supabase/functions/_shared/call-sheet/state";
 import { matchesScoutSituation, scoutSituations, situationNames, type Play } from "../../../supabase/functions/_shared/call-sheet/book";
 import { netScrimmageYards, snapCredit } from "../../../supabase/functions/_shared/call-sheet/scorebook";
+import { broadcastResult } from "./broadcastResult";
 import type {
   BoardState,
   Point,
@@ -87,6 +88,24 @@ export const opponentName = (g: FilmGame, team: string) =>
 export const isScrimmage = (s: PublicSnap) =>
   s.before.phase === "snap" && s.counted && s.outcome !== "kneel" &&
   s.outcome !== "spike" && snapCredit(s, s.before.offense, "plays") > 0;
+
+/** Match players involved in the result, rather than the default back and
+ * rusher each play carries on the call sheet. A sack has no targeted pass. */
+export function keyMatchup(s: PublicSnap) {
+  if (s.before.phase !== "snap" || !s.counted) return null;
+  const { target, cover, rusher, qb, runner, tackler } = s.participants;
+  const side = s.before.offense;
+  const targeted = ["complete", "incomplete", "interception"].includes(s.outcome) ||
+    (s.outcome === "fumble" && snapCredit(s, side, "targets") > 0);
+  if (targeted && target && cover) return { attack: target, defense: cover, kind: "coverage" } as const;
+  if (s.outcome === "throwaway" || s.outcome === "sack" || snapCredit(s, side, "sacksTaken") > 0) {
+    return qb && rusher ? { attack: qb, defense: rusher, kind: "rush" } as const : null;
+  }
+  if (runner && tackler && ["run", "scramble", "fumble"].includes(s.outcome)) {
+    return { attack: runner, defense: tackler, kind: "pursuit" } as const;
+  }
+  return null;
+}
 
 function matchesScoutSample(s: PublicSnap, kind: keyof typeof scoutSituations) {
   return matchesScoutSituation(scoutSituations[kind], {
@@ -208,8 +227,8 @@ export function drives(events: PublicSnap[]) {
           ? "Safety"
           : score?.outcome === "fieldGoal"
             ? "Field goal"
-            : terminal.turnover
-              ? "Turnover"
+            : terminal.turnover || (terminal.outcome === "punt" && terminal.participants.muffer)
+              ? broadcastResult(terminal).label
               : readable(terminal.outcome);
     const seconds = list.reduce(
       (n, s) =>

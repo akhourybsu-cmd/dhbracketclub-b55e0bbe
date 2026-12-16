@@ -1,6 +1,6 @@
 import type { PublicSnap, Side } from "./filmData";
 import { isScrimmage, otherSide, successful } from "./filmData";
-import { netScrimmageYards, snapCredit as credit } from "../../../supabase/functions/_shared/call-sheet/scorebook";
+import { giveawaySide, netScrimmageYards, snapCredit as credit } from "../../../supabase/functions/_shared/call-sheet/scorebook";
 export interface Measure {
   key: string;
   title: string;
@@ -47,7 +47,7 @@ export const measures: Measure[] = [
     unit: "yards",
     precision: 1,
     definition:
-      "Official rushing yards plus passing yards, less sack losses, per credited offensive play. Includes kneels and spikes.",
+      "Rushing, passing and offensive fumble advances, less sack losses, per credited offensive play. Includes kneels and spikes.",
     eligible: (s, side) => s.counted && s.before.offense === side && credit(s, side, "plays") > 0,
     value: netScrimmageYards,
   },
@@ -161,9 +161,11 @@ export function driveMetrics(events: PublicSnap[], side: Side) {
       list.push(s);
       groups.set(s.driveId, list);
     }
-  const drives = [...groups.values()];
+  const drives = [...groups.values()].filter((list) => list.some((s) => s.counted || s.turnover));
+  // Use official trip credits even on archive film. Recalculating the trip
+  // from field position would silently rewrite pre-v5 totals.
   const red = drives.filter((list) =>
-    list.some((s) => s.before.yard >= 80 && s.before.phase === "snap"),
+    list.some((s) => credit(s, side, "redZoneTrips") > 0),
   );
   const touchdown = (list: PublicSnap[]) =>
     list.some((s) => s.scoringSide === side && s.points === 6);
@@ -181,6 +183,6 @@ export function driveMetrics(events: PublicSnap[], side: Side) {
           ),
         ),
     ).length,
-    turnovers: team.filter((s) => s.turnover && s.counted).length,
+    turnovers: events.filter((s) => giveawaySide(s) === side).length,
   };
 }

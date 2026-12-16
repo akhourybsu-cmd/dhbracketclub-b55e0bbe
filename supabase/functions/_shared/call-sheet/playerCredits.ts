@@ -11,6 +11,7 @@ const scoringStats = new Set([
   "receivingTD",
   "rushingTD",
   "returnTD",
+  "fumbleRecoveryTD",
   "extraPointsMade",
   "fieldGoalsMade",
   "twoPointMade",
@@ -77,7 +78,7 @@ export function creditPlayerWork(
     const returnType =
       (outcome === "kickoff" || outcome === "freeKick") && !call.touchback
         ? "kickoff"
-        : outcome === "punt" && !puntTouchback && (call.fielding === "returned" || e.returnYards > 0)
+        : outcome === "punt" && !puntTouchback && !who.muffer && (call.fielding === "returned" || e.returnYards > 0)
           ? "punt"
           : null;
     if (returnType) {
@@ -131,7 +132,10 @@ export function creditPlayerWork(
     if (basis === "complete") add(e, opp, who.cover, "completionsAllowed");
   }
   if (e.credits.some((credit) => credit.stat === "firstDowns")) {
-    if (basis === "complete") {
+    const extra = e.credits.find(c => c.stat === "fumbleRecoveryYards")?.value ?? 0;
+    if (extra > 0 && e.before.yard + e.yards - extra < e.before.lineToGain) {
+      add(e, side, who.recoverer, "fumbleRecoveryFirstDowns");
+    } else if (basis === "complete") {
       add(e, side, who.qb, "passingFirstDowns");
       add(e, side, who.target, "receivingFirstDowns");
     } else if (basis === "run" || basis === "scramble") {

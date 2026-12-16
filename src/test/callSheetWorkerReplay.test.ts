@@ -17,7 +17,7 @@ import {
   type Lease,
 } from "../../supabase/functions/call-sheet-worker/worker";
 
-it("resumes an actual overtime game after losing its in-memory worker", () => {
+it.each([1, 5] as const)("resumes a v%i overtime game after losing its in-memory worker", (rulesVersion) => {
   const team = (id: string) => ({
     id,
     name: id,
@@ -27,6 +27,7 @@ it("resumes an actual overtime game after losing its in-memory worker", () => {
   });
   const game = {
     gameId: "test-overtime-restart",
+    rulesVersion,
     seed: "0",
     home: team("H"),
     away: team("A"),
@@ -49,7 +50,7 @@ it("resumes an actual overtime game after losing its in-memory worker", () => {
     token: "local-check",
     chunk: 0,
     input: {
-      rulesVersion: 1,
+      rulesVersion,
       home: game.home,
       away: game.away,
       postseason: true,
@@ -67,7 +68,7 @@ it("resumes an actual overtime game after losing its in-memory worker", () => {
   expect(job.state).toEqual(official.state);
 });
 
-// Reference digests captured by running the published workers at ba6431ad, 104b2f7b and c8b3a5c0.
+// Reference digests captured by running the published workers at ba6431ad, 104b2f7b, c8b3a5c0 and 8cf0e189.
 it.each([
   {
     rulesVersion: 1, fixtureId: "league-before-v2", score: { home: 44, away: 27 },
@@ -86,6 +87,12 @@ it.each([
     eventsHash: "08d391388590edbb9ef219fabd1f4ae008029354117a2705ed8f259192e422ae",
     stateHash: "31b497b11a1c902e785daccc8cb23b5d0cfad01d6a91e0d86cff8b8d75ee365e",
     packetHash: "e37d4dbe4f9f0419796c7a688863415dd98fc783fdcd4c3016022341589370bc",
+  },
+  {
+    rulesVersion: 4, fixtureId: "league-before-v5", score: { home: 7, away: 16 },
+    eventsHash: "daed138457b60cbd0856a3c746a3946e1606fe70719c288aad08a6a235d749bd",
+    stateHash: "ad31e76164b2b55d891d96df4367e23af901aa1e497484523add42a01fbd6ad0",
+    packetHash: "3d840971a1ca7a97a1d903a5aa8cfe1dd0944ff08112e2c5cb42a271a18d0aeb",
   },
 ])("reproduces rules v$rulesVersion film, checkpoint and scoring packet", (reference) => {
   const job: Lease = {

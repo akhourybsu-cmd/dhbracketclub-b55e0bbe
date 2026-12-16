@@ -17,7 +17,7 @@ export interface BoardState {
   phase: Phase;
   drive: number;
   /** Lateral hash mark, projected into fixed world coordinates by film. */
-  ballHash?: -1 | 0 | 1;
+  ballHash?: number; // continuous in [-1, 1] for DH Pro 5, left to right in stadium coordinates
 }
 export interface GameState extends BoardState {
   seq: number;
@@ -26,6 +26,7 @@ export interface GameState extends BoardState {
   openingReceiver: Side;
   otPossessions: Pair;
   clockRunning: boolean;
+  playClock?: 25 | 30 | 40;
   warnings: number[];
   scriptCursor: Pair;
   dropbacks: Pair;
@@ -62,10 +63,39 @@ export type Outcome =
   | "periodEnd"
   | "gameEnd";
 export type Point = [time: number, x: number, y: number];
+export interface PassFlight {
+  /** Depth from scrimmage, lateral yards from hash, in the possessing team's frame. */
+  release: [number, number];
+  touch: [number, number];
+  direction: "forward" | "backward";
+  passerContact: boolean;
+  catchable: boolean;
+  eligible: boolean;
+  /** Seconds since snap. A defender must interfere after release and before first touch. */
+  releasedAt: number;
+  touchedAt: number;
+}
 export interface SnapGeometry {
+  pass?: PassFlight;
+  loose?: [number, number];
+  dead?: { x: number; y: number };
+  onside?: {
+    firstToucher: string;
+    firstTouchYard: number;
+    recoverer: string;
+    recoveryYard: number;
+    liveSeconds: number;
+    illegalTouch: boolean;
+    muffed: boolean;
+  };
+  contacts?: { player: string; kind: "tackle" | "deflection" | "assist"; at: Point }[];
   /** Only the observed target path up to the catch window, relative to the scrimmage line and hash. */
   route?: Point[];
-  run?: { lane: number; exchange: [depth: number, lateral: number]; contact: [depth: number, lateral: number] };
+  run?: {
+    lane: number;
+    exchange: [depth: number, lateral: number];
+    contact: [depth: number, lateral: number];
+  };
   /** Fixed stadium coordinates of the official out-of-bounds whistle. */
   exit?: { x: number; y: number; side: "near" | "far" };
 }
@@ -105,8 +135,19 @@ export interface SnapEvent {
   points: number;
   scoringSide: Side | null;
   turnover: boolean;
+  clock?: {
+    restart: "ready" | "snap" | "running" | "end";
+    reason: string;
+    playClock: 25 | 30 | 40;
+    setup: number;
+    runoff?: number;
+    timeout?: Side;
+  };
   penalty: {
     name: string;
+    /** Foul location measured from the offense's own goal. */
+    spot?: number;
+    contactAt?: number;
     against: Side;
     disposition: "accepted" | "declined" | "offsetting";
     yards: number;
@@ -126,15 +167,18 @@ export interface SnapEvent {
   actors: FilmActor[];
   ball: BallTrack;
   /** Resolve in the worker into two owner-only records before storing public film. */
-  privateTrace: Record<Side, {
-    callId: string;
-    label: string;
-    reason: string;
-    /** Period clock after huddle runoff, at the instant the call was chosen. */
-    decisionClock?: number;
-    /** Ordered indexes into this coach's frozen plan. The first eligible rule fires. */
-    eligibleRules?: number[];
-  } | null>;
+  privateTrace: Record<
+    Side,
+    {
+      callId: string;
+      label: string;
+      reason: string;
+      /** Period clock after huddle runoff, at the instant the call was chosen. */
+      decisionClock?: number;
+      /** Ordered indexes into this coach's frozen plan. The first eligible rule fires. */
+      eligibleRules?: number[];
+    } | null
+  >;
 }
 export type PublicSnap = Omit<SnapEvent, "privateTrace">;
 export interface StatBook {

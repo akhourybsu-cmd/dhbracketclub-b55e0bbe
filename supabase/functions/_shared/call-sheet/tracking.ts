@@ -3,6 +3,8 @@
 // No presentation frame, viewer or random stream can alter a play outcome.
 import { passSet, protectionContest, rushLandmarks } from "./rushLane.ts";
 import { assignmentPath, defSlots, offSlots } from "./book.ts";
+import { passTiming } from "./filmContacts.ts";
+import { specialTeamsFilm } from "./kickFilm.ts";
 import type { Assignment, Play, Player } from "./book.ts";
 import type { BallTrack, BoardState, FilmActor, Outcome, Point, Side, SnapGeometry } from "./engineTypes.ts";
 
@@ -33,6 +35,7 @@ export interface TrackingInput {
   timeToThrow?: number;
   contactYards?: number;
   touchback?: boolean;
+  fielding?: "fair catch" | "downed" | "returned" | "touchback";
 }
 const cap = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 const round = (v: number) => Math.round(v * 100) / 100;
@@ -66,6 +69,13 @@ export function buildTracking(input: TrackingInput): {
   const { before: b, outcome: o, participants: p } = input;
   if (breaks.has(o)) return { actors: [], ball: { path: [], carrier: null }, evidence: [] };
   const other: Side = b.offense === "home" ? "away" : "home";
+  const v5 = (input.rulesVersion ?? 1) >= 5;
+  if (v5 && (kicks.has(o) || (o === "twoPoint" && input.scoringSide === other)))
+    return specialTeamsFilm(input);
+  const pass = input.geometry?.pass;
+  const backward = pass?.direction === "backward";
+  const dropped = backward && o === "fumble" && p.runner === p.qb;
+  const spike = v5 && o === "spike";
   const origin = b.direction === 1 ? b.yard : 100 - b.yard;
   const hash =
     input.hash == null
@@ -73,23 +83,27 @@ export function buildTracking(input: TrackingInput): {
       : Math.abs(input.hash) <= 1
         ? 26.65 + input.hash * 3.08
         : cap(input.hash, 23.57, 29.73);
+  // A drop behind the goal line is visible in the stadium end zone. Preserve
+  // that distance so a forward pass to the goal line still travels forward.
+  const left = v5 && pass && b.direction === 1 ? -10 : 0;
+  const right = v5 && pass && b.direction === -1 ? 110 : 100;
   const point = (t: number, spot: Spot): Point => [
     round(t),
-    round(cap(origin + b.direction * spot[0], 0, 100)),
+    round(cap(origin + b.direction * spot[0], left, right)),
     round(input.geometry?.exit ? cap(hash + b.direction * spot[1], 0, 53.3) : cap(hash + b.direction * spot[1], 0.45, 52.85)),
   ];
   const normalize = (pairs: [number, Spot][]) => pairs.map(([t, q]) => point(t, q));
   const kick = kicks.has(o),
     kickoff = ["kickoff", "onside", "freeKick"].includes(o),
     shot = ["fieldGoal", "missedFieldGoal", "extraPoint"].includes(o);
-  const qbFumble = o === "fumble" && !!p.qb && p.runner === p.qb;
+  const qbFumble = o === "fumble" && !!p.qb && p.runner === p.qb && !pass;
   const rushRun =
-    o === "run" ||
+    !pass && (o === "run" ||
     o === "kneel" ||
     (o === "fumble" && input.offensePlay?.kind === "run") ||
-    (o === "twoPoint" && (input.offensePlay?.kind === "run" || !p.target));
+    (o === "twoPoint" && (input.offensePlay?.kind === "run" || !p.target)));
   const throws =
-    targets.has(o) ||
+    !!pass || targets.has(o) ||
     (o === "fumble" && !qbFumble && input.offensePlay?.kind === "pass") ||
     (o === "twoPoint" && !rushRun);
   const record = (players: FilmStarter[], offense: boolean) =>
@@ -119,8 +133,8 @@ export function buildTracking(input: TrackingInput): {
       ? (p.recoverer ?? p.returner ?? p.runner)
       : (p.returner ?? p.interceptor ?? p.recoverer ?? p.recovery);
   const kicker = p.kicker ?? offense.find((a) => a.player.position === (o === "punt" ? "P" : "K"))?.player.id;
-  const quarterback = offense.find((a) => a.player.id === qb)?.start ?? ([-4, 0] as Spot);
-  const drop: Spot = [Math.min(-3, quarterback[0] - 2.1), quarterback[1] + 0.65];
+  const quarterback: Spot = spike ? [-0.5, 0] : offense.find((a) => a.player.id === qb)?.start ?? [-4, 0];
+  const drop: Spot = spike ? quarterback : pass?.release ?? [Math.min(-3, quarterback[0] - 2.1), quarterback[1] + 0.65];
   const downfield = cap(
     o === "twoPoint" && input.points === 2
       ? 100 - b.yard
@@ -142,10 +156,12 @@ export function buildTracking(input: TrackingInput): {
   const route = input.geometry?.route;
   const run = input.geometry?.run;
   const window = route?.[route.length - 1];
-  const catchAt: Spot = [window?.[1] ?? cap(input.airYards, -b.yard, 100 - b.yard), window?.[2] ?? targetSide];
+  const catchAt: Spot = pass?.touch ?? [window?.[1] ?? cap(input.airYards, -b.yard, 100 - b.yard), window?.[2] ?? targetSide];
   const gap = cap(input.offensePlay?.assignments.find((a) => a.slot === "B")?.breakX ?? 1, -12, 12);
+  const dead = input.geometry?.dead;
+  const deadAt: Spot | undefined = dead && [(dead.x - origin) * b.direction, (dead.y - hash) * b.direction];
   const handoff: Spot = run?.exchange ?? [-2.4, gap * 0.2],
-    end: Spot = [
+    end: Spot = input.geometry?.loose ?? deadAt ?? [
       input.geometry?.exit ? (input.geometry.exit.x - origin) * b.direction : downfield,
       input.geometry?.exit ? (input.geometry.exit.y - hash) * b.direction :
         rushRun || o === "scramble"
@@ -172,13 +188,13 @@ export function buildTracking(input: TrackingInput): {
   );
   const landing: Spot = [shot ? 100 - b.yard : flight, targetSide],
     back: Spot = [landing[0] - input.returnYards, landing[1] + cap(input.returnYards / 5, -4, 4)];
-  const released = cap(0.3 + (input.timeToThrow ?? 2.45) * 0.055, 0.37, 0.57),
-    caught = cap(released + 0.13 + Math.max(0, input.airYards) * 0.005, released + 0.1, 0.81);
+  const { released, caught } = spike ? { released: 0.15, caught: 0.21 }
+    : passTiming(pass, input.timeToThrow, input.airYards);
   const rushAt = cap(0.22 + (input.pressureTime ?? 3.2) * 0.1, 0.34, 0.8);
-  const looseAt = throws && o === "fumble" ? Math.min(0.87, Math.max(0.74, caught + 0.09)) : 0.68;
+  const looseAt = dropped ? caught : throws && o === "fumble" ? Math.min(0.87, Math.max(0.74, caught + 0.09)) : 0.68;
   const recoverAt = looseAt + 0.035;
   const loose: Spot = o === "interception" ? catchAt : end;
-  const turnoverEnd: Spot = [loose[0] - input.returnYards, loose[1] + cap(input.returnYards / 6, 0, 3)];
+  const turnoverEnd: Spot = deadAt ?? [loose[0] - input.returnYards, loose[1] + cap(input.returnYards / 6, 0, 3)];
   const immobile = o === "penalty";
   const held = (at: Spot): Point[] =>
     normalize([
@@ -247,14 +263,17 @@ export function buildTracking(input: TrackingInput): {
         ];
       }
     } else if (id === qb) {
-      if (o === "sack" || o === "scramble" || o === "kneel" || qbFumble) {
+      if (spike) {
+        role = "spike";
+        path = [[0, quarterback], [released, quarterback], [1, [-0.9, 0]]];
+      } else if (o === "sack" || o === "scramble" || o === "kneel" || qbFumble) {
         role = o;
         path = [
           [0, quarterback],
           [0.12, quarterback],
           [0.34, drop],
           [0.55, o === "sack" ? mix(drop, end, 0.53) : [drop[0] + 0.8, drop[1] + (input.geometry?.exit ? Math.sign(end[1]) * 3 : 1.5)]],
-          [qbFumble ? looseAt - 0.02 : 0.94, end],
+          [qbFumble ? looseAt - 0.02 : v5 ? 0.96 : 0.94, end],
           [1, end],
         ];
       } else if (input.offensePlay?.family === "play action") {
@@ -303,14 +322,18 @@ export function buildTracking(input: TrackingInput): {
           : [a ? start[0] + a.depth * 0.5 : catchAt[0] * 0.48, start[1]];
       path = [
         ...motionStart(i),
-        ...(route ? route.slice(1, -1).map(([fraction, depth, lateral]): [number, Spot] =>
-          [0.09 + (caught - 0.09) * fraction, [depth, lateral]]) : [[0.32, stem] as [number, Spot]]),
+        ...(route ? route.slice(1, -1).map(([fraction, depth, lateral]): [number, Spot] => {
+          // A truncated curl can break at 99% of its route. On hundredth-
+          // second film ticks the control frame must belong to the catch.
+          const time = 0.09 + (caught - 0.09) * fraction;
+          return [v5 ? Math.min(time, round(caught) - 0.01) : time, [depth, lateral]];
+        }) : [[0.32, stem] as [number, Spot]]),
         [caught, catchAt],
         [
-          o === "fumble" ? looseAt - 0.02 : 0.96,
-          o === "complete" || o === "fumble" ? end : mix(catchAt, end, 0.1),
+          o === "fumble" && !dropped ? looseAt - 0.02 : 0.96,
+          o === "complete" || o === "fumble" || backward ? end : mix(catchAt, end, 0.1),
         ],
-        [1, o === "complete" || o === "fumble" ? end : mix(catchAt, end, 0.1)],
+        [1, o === "complete" || o === "fumble" || backward ? end : mix(catchAt, end, 0.1)],
       ];
     } else if (!off && id === ret && input.turnover) {
       role = "return";
@@ -388,6 +411,27 @@ export function buildTracking(input: TrackingInput): {
     }
     return { id, number: idPlayer.number, position: idPlayer.position, side, role, path: normalize(path) };
   });
+  // A defender can be the nearest rusher, the tackler and the recovering
+  // player. Insert contact before the subsequent return instead of letting
+  // the first animation branch that saw that player decide his final spot.
+  for (const { player, kind, at } of input.geometry?.contacts ?? []) {
+    const actor = actors.find((a) => a.id === player);
+    if (!actor) continue;
+    actor.role = kind;
+    actor.path = [...actor.path.filter(([t]) => t < at[0] - 0.16), at, [1, at[1], at[2]]];
+  }
+  if (v5 && o === "fumble" && p.recoverer) {
+    const actor = actors.find((a) => a.id === p.recoverer);
+    if (actor) {
+      const from = p.recoverer === p.runner && !dropped ? looseAt : recoverAt;
+      actor.path = [
+        ...actor.path.filter(([t]) => t < round(from)),
+        point(from, loose),
+        point(0.96, turnoverEnd),
+        point(1, turnoverEnd),
+      ];
+    }
+  }
   let path: Point[],
     carrier: string | null = null;
   if (immobile) {
@@ -431,7 +475,7 @@ export function buildTracking(input: TrackingInput): {
     carrier = runner ?? null;
   } else {
     const catchSpot =
-      o === "throwaway"
+      o === "throwaway" && !pass
         ? ([catchAt[0], targetSide >= 0 ? 27 : -27] as Spot)
         : o === "spike"
           ? ([0, 0] as Spot)
@@ -439,7 +483,7 @@ export function buildTracking(input: TrackingInput): {
     const terminal =
       o === "interception"
         ? turnoverEnd
-        : o === "complete" || o === "twoPoint" || o === "fumble"
+        : o === "complete" || o === "twoPoint" || o === "fumble" || backward
           ? end
           : catchSpot;
     path = normalize([
@@ -451,7 +495,7 @@ export function buildTracking(input: TrackingInput): {
       [0.96, terminal],
       [1, terminal],
     ]);
-    carrier = o === "interception" ? (ret ?? null) : o === "complete" ? (receiver ?? null) : null;
+    carrier = o === "interception" ? (ret ?? null) : o === "complete" || backward ? (receiver ?? null) : null;
   }
   if (o === "fumble") {
     path = [
@@ -462,12 +506,12 @@ export function buildTracking(input: TrackingInput): {
       point(0.96, turnoverEnd),
       point(1, turnoverEnd),
     ];
-    carrier = ret ?? null;
+    carrier = v5 ? p.recoverer ?? null : ret ?? null;
   }
   const evidence: string[] = [];
   if (input.pressureTime != null && p.rusher)
     evidence.push(`Pressure arrived in ${input.pressureTime.toFixed(1)} seconds.`);
-  if (throws && tactor && o !== "spike")
+  if (throws && tactor && o !== "spike" && !backward)
     evidence.push(`The throw to #${tactor.player.number} traveled ${input.airYards} air yards.`);
   if (rushRun && input.contactYards != null)
     evidence.push(
@@ -487,28 +531,21 @@ export function buildTracking(input: TrackingInput): {
     } else {
       control.push({ t: 0.12, holder: qb ?? null, kind: "held" });
       if (rushRun && o !== "kneel") control.push({ t: 0.25, holder: runner ?? null, kind: "held" });
-      if (throws)
-        control.push(
-          { t: released, holder: null, kind: "flight" },
-          {
+      if (throws) {
+        control.push({ t: released, holder: null, kind: "flight" });
+        if (!dropped) {
+          const secured = backward || o === "complete" || o === "fumble" || o === "twoPoint";
+          control.push({
             t: caught,
-            holder:
-              o === "interception"
-                ? (ret ?? null)
-                : o === "complete" || o === "fumble" || o === "twoPoint"
-                  ? (receiver ?? null)
-                  : null,
-            kind:
-              o === "complete" || o === "interception" || o === "fumble" || o === "twoPoint"
-                ? "held"
-                : "dead",
-          },
-        );
-      if (o === "fumble")
-        control.push(
-          { t: round(looseAt), holder: null, kind: "loose" },
-          { t: round(recoverAt), holder: ret ?? null, kind: "held" },
-        );
+            holder: o === "interception" ? ret ?? null : secured ? receiver ?? null : null,
+            kind: secured || o === "interception" ? "held" : "dead",
+          });
+        }
+      }
+      if (o === "fumble") {
+        control.push({ t: round(looseAt), holder: null, kind: "loose" });
+        if (!v5 || carrier) control.push({ t: round(recoverAt), holder: carrier, kind: "held" });
+      }
     }
   }
   control.push({ t: 1, holder: null, kind: "dead" });

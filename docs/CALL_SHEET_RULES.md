@@ -42,6 +42,17 @@ Switching the coverage shell updates the affected responsibilities. Coaches can 
 
 The private weekly report counts rule opportunities and calls from the engine's decision after huddle runoff. The coach can see the call, reason and decision-time clock in film. Spectators receive the public concepts.
 
+## Competitive fixtures under version 5
+
+- **Closing a game.** Before kneeling, the offense projects downs, field position, the play clock and defensive timeouts. If victory formation would reach its own goal line, it calls a secure inside carry. An immediate spike requires an under-center snap and time for another down. A hurried snap takes at least six seconds on a running clock. A kicking substitution takes twelve. A stopped clock permits a personnel change.
+- **Restarts.** Each ruling records the reason, setup time, applicable 40-, 25- or 30-second play clock and any timeout or runoff. An ordinary inbounds offensive recovery keeps the clock running. Boundary, possession, injury and foul rulings can stop it. A qualifying time-saving foul after the warning allows a timeout or a ten-second runoff with a restart on the ready. Offsetting live fouls at the first and third breaks carry the replay forward. A pre-snap foul does not consume a granted untimed down.
+- **Throws.** The passer’s drop and the receiver’s route determine release and first touch. A catchable forward pass to an eligible receiver must be in flight for interference more than a yard downfield. Earlier contact can draw holding. A backward toss is live when dropped inbounds. Contact interrupting forward arm motion can explain a forward pass redirected backward. Live offside allows the offense to keep a better result. Grounding and the spot of offensive holding can change the down, field position or score.
+- **Field position.** On a miss the previous lateral spot remains. On a retained inbounds play the ball stays between the hashes or moves in to the nearer hash. The next snap and film share the dead spot. The rules restrict advances by a teammate recovering a fumble on fourth down or late in a half.
+- **Kicks.** Onside plays identify the first touch, recovery, distance and live seconds. A kicking-team recovery without prior legal touch uses no time. An untouched short recovery awards the receiving team possession. Ordinary kickoffs use the dynamic setup. A muffed punt can return possession to the kicking team.
+- **Play design.** Keeping a back or tight end in removes a read. Releasing him restores his route, motion and read priority. Rush paths determine which extra blockers can help. Spare coverage can bracket a receiver or carry a deep route. Repeated calls help defenders anticipate the next route. The quarterback’s drop, back motion, carry depth and defender paths affect timing and leverage. Pursuit and distance govern breakaways.
+
+These changes apply by fixture version. The CPU still chooses when to declare an onside kick. Whole-yard enforcement, a limited set of fouls and automated decisions remain league conventions. See the [audit checks](CALL_SHEET_AUDIT.md) for the scenarios covered.
+
 ## Credits and scope
 
 A stat is tied to the snap that generated it. Team passing yards count the QB's yardage once. Receiver yards and YAC have separate entries. Sack yards lost are positive in the sack column and subtracted for net passing. An interception return counts separately from offensive yards. A completed pass followed by a receiver fumble retains its catch, passing yards and YAC. A player's snap count represents an appearance on a counted play, including special teams.
@@ -49,3 +60,11 @@ A stat is tied to the snap that generated it. Team passing yards count the QB's 
 Supported fouls include false start, delay, offside, neutral-zone infraction, offensive holding, defensive holding and defensive pass interference. The adjudicator applies half-distance enforcement where applicable, first downs, interference at the foul spot, offsetting/declined rulings, late runoff and untimed defensive-foul downs. Exact officiating marks use whole yards. The CPU handles the toss and kick administration. Player role and depth provide substitutions. Video challenges and additional foul families remain outside the first rules profile. Temporary in-game injury is tracked in counted scrimmage snaps. All game-time decisions are independent of whether a member is watching.
 
 The reference rules are published by NFL Football Operations. [2026 NFL Rulebook](https://operations.nfl.com/rules-officiating/2026-nfl-rulebook/)
+
+## Official drive credits
+
+From DH Pro 5, a red-zone trip starts with the first counted snap of a possession at the opponent’s 20 or closer. A field goal or interception there counts. A long touchdown from outside the 20, a try and a nullified snap do not start a trip. Leaving and returning during that drive still counts once. Weekly reports use the game’s official trip credits, including the original credits on older film. The red-zone film filter shows counted snaps that started in the zone.
+
+A defensive penalty that awards a new series adds one team first down and one entry in the “First downs by penalty” breakdown. It awards no individual first down or third- or fourth-down conversion on the nullified play. Takeaways are interceptions and lost fumbles. The film room lists changes on downs separately, even when the offense recovered a fumble short of the line to gain.
+
+When the receiving team muffs a punt and the kicking team recovers, the receiving team gets the giveaway. A legal advance after an offensive fumble counts toward team net yards. Its recovery yards belong to the player who advanced the ball.

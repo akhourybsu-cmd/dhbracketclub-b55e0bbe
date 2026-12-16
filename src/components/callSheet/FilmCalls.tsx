@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { clockLabel, downLabel, fieldPosition, otherSide, periodName, readable } from "./filmData";
+import { clockLabel, downLabel, fieldPosition, keyMatchup, otherSide, periodName, readable } from "./filmData";
 import type { FilmGame, FilmOverlay, PublicSnap, Side } from "./filmData";
 
 /** Older recordings can carry a stock scrimmage family on a clock play. */
@@ -24,7 +24,8 @@ function publicCalls(snap: PublicSnap) {
         ? { offense: "Punt", defense: "Kick pressure" }
         : { offense: "Field goal", defense: "Kick pressure" };
     case "penalty":
-      if (/^(false start|delay of game|offside|neutral zone infraction|encroachment)$/i.test(snap.penalty?.name ?? ""))
+      if (snap.penalty?.contactAt == null &&
+          /^(false start|delay of game|offside|neutral zone infraction|encroachment)$/i.test(snap.penalty?.name ?? ""))
         return { stoppage: "Before the snap" };
   }
   return { offense: readable(snap.offenseConcept || "Offense"), defense: readable(snap.defenseConcept || "Defense") };
@@ -55,6 +56,8 @@ export const FilmCalls = memo(function FilmCalls({ game, snap, owner, trace }: {
           <div className="csf-line-call" key={side}>
             <span>{own ? "Your" : game[side].abbreviation} {unit}</span>
             <strong>{own && trace ? trace.label : calls[unit]}</strong>
+            {own && trace && unit === "offense" && (game.rulesVersion ?? 1) >= 5 &&
+              <small>{calls.offense}{snap.protectors > 5 && " · " + snap.protectors + " protect"}</small>}
             {own && reason && <small>{reason}{trace?.decisionClock != null && " · " + clockLabel(trace.decisionClock)}</small>}
           </div>
         );
@@ -65,6 +68,19 @@ export const FilmCalls = memo(function FilmCalls({ game, snap, owner, trace }: {
 
 export const SnapBreakdown = memo(function SnapBreakdown({ game, snap }: { game: FilmGame; snap: PublicSnap }) {
   const board = snap.after;
+  const duel = keyMatchup(snap);
+  function player(side: Side, id: string) {
+    const actor = snap.actors.find((a) => a.id === id && a.side === side);
+    const name = game[side].players?.[id] ?? actor?.position;
+    if (!name) return null;
+    return actor ? `#${actor.number} ${name}` : name;
+  }
+  const receiver = duel?.kind === "coverage" && player(snap.before.offense, duel.attack);
+  const cover = duel?.kind === "coverage" && player(otherSide(snap.before.offense), duel.defense);
+  const clock = snap.clock;
+  const restart = clock && clock.restart !== "end" && (snap.penalty || snap.outcome === "fumble" || clock.reason.includes("Injury"))
+    ? { running: "Clock running", snap: "Clock starts on snap", ready: "Clock starts on ready" }[clock.restart]
+    : null;
   const next = snap.points || board.phase === "final"
     ? `${game.away.abbreviation} ${board.score.away} · ${game.home.abbreviation} ${board.score.home}`
     : `${game[board.offense].abbreviation} · ${downLabel(board)} · ${fieldPosition(board)}`;
@@ -72,7 +88,9 @@ export const SnapBreakdown = memo(function SnapBreakdown({ game, snap }: { game:
     <div className="csf-film-call" role="status" aria-label="Snap breakdown" aria-atomic="true">
       <span className="csf-film-tag">{next}</span>
       <strong>{snap.commentary}</strong>
+      {receiver && cover && <p>Target · {receiver} / Coverage · {cover}</p>}
       {snap.evidence[0] && <p>{snap.evidence[0]}</p>}
+      {restart && <p>{restart} · {clock.playClock}s play clock</p>}
     </div>
   );
 });

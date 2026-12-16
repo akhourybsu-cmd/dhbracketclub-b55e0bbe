@@ -81,6 +81,27 @@ describe("franchise playbook workshop", () => {
     expect(validateBook(book)).not.toEqual([]);
   });
 
+  it("previews protection on the chalkboard, flags a missing first read and restores it", async () => {
+    const play = starterBook().plays.find((p) => p.templateId === "screen")!;
+    const save = desk({ version: 1, plays: [play] });
+    const keys = within(screen.getByRole("group", { name: "Pass protection" }));
+    const list = within(screen.getByRole("list", { name: "Quarterback progression" }));
+    expect(list.getByRole("button", { name: "Read 1 · B screen" })).toBeVisible();
+    fireEvent.click(keys.getByRole("button", { name: /6 protectors.*removes first read/ }));
+    expect(screen.getByText(/First read removed.*Look to S first/)).toBeVisible();
+    expect(list.getAllByRole("button")).toHaveLength(4);
+    expect(list.getByRole("button", { name: "Read 1 · S cross" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(keys.getByRole("button", { name: /5 protectors/ }));
+    expect(list.getAllByRole("button")).toHaveLength(5);
+    expect(screen.queryByText(/First read removed/)).not.toBeInTheDocument();
+    fireEvent.click(list.getByRole("button", { name: "Read 1 · B screen" }));
+    expect(screen.getByLabelText("Route")).toHaveValue("screen");
+    fireEvent.click(keys.getByRole("button", { name: /7 protectors/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Save now" }));
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    expect(setProtection(save.mock.calls[0][0].book!.plays[0], 5).assignments).toEqual(play.assignments);
+  });
+
   it("creates a named coverage from a formation and lets a coach draw a different responsibility", async () => {
     const save = desk();
     fireEvent.click(screen.getByRole("button", { name: "Create play" }));

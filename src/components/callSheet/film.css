@@ -305,6 +305,7 @@
 .csf-film-call {
   margin: 12px 14px 5px;
   min-height: 45px;
+  overflow-wrap: anywhere;
   animation:csf-cue-in 160ms ease-out;
   display: grid;
   gap: 4px;

@@ -1,11 +1,23 @@
-import { effectiveCoverage, publicDefenseConcept, selectCall, offSlots, defSlots, isRoute, skill } from "./book.ts";
+import {
+  publicOffenseConcept,
+  effectiveCoverage,
+  publicDefenseConcept,
+  selectCall,
+  offSlots,
+  defSlots,
+  isRoute,
+  skill,
+} from "./book.ts";
 import type { Player, Position, Formation } from "./book.ts";
 import type { GameState, SnapEvent } from "./engineTypes.ts";
 import type { EngineTeam, GameInput, SnapDecision, Starter } from "./state.ts";
 import { initialGame, copy, board, other, stream, clamp, integer } from "./state.ts";
 import { flow, adjudicate, electPenalty, shouldKneelOnTry } from "./officiating.ts";
 import { creditPlayerWork } from "./playerCredits.ts";
-import { resolveBoundary, runLandmarks } from "./spatialGeometry.ts";
+import { nextHash, scrimmageSpot, resolveBoundary, runLandmarks } from "./spatialGeometry.ts";
+import { liveFoul, resolveFlight, recoverLooseBall } from "./flight.ts";
+import { prepareContacts } from "./filmContacts.ts";
+import { canSubstitute, situationalCall, closingPlay, stopForInjury } from "./clock.ts";
 import { buildTracking } from "./tracking.ts";
 import { chooseKick, headwind, resolveKick } from "./kicking.ts";
 import { resolveMatchup, fumbleRisk, tendencyFamily } from "./matchups.ts";
@@ -255,8 +267,9 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
     stream(s.hash, s.seq, 4),
     recordDecisions,
   );
-  const a = oc.play,
-    d = (input.rulesVersion ?? 1) >= 4 ? effectiveCoverage(dc.play) : dc.play;
+  const v5 = (input.rulesVersion ?? 1) >= 5;
+  let a = oc.play;
+  const d = (input.rulesVersion ?? 1) >= 4 ? effectiveCoverage(dc.play) : dc.play;
   const useRoles = (input.rulesVersion ?? 1) >= 3;
   const off = lineup(team, true, s, a.formation, useRoles),
     def = lineup(defTeam, false, s, d.formation, useRoles);
@@ -271,7 +284,7 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
   const tackler = def[integer(r, 4, 10)];
   const runner = forced?.outcome === "kneel" || forced?.outcome === "scramble" ? qb : back;
   e.participants = { qb: qb.id, runner: runner.id, rusher: rusher.id, tackler: tackler.id };
-  e.offenseConcept = a.family;
+  e.offenseConcept = v5 ? publicOffenseConcept(a) : a.family;
   e.defenseConcept = (input.rulesVersion ?? 1) >= 4 ? publicDefenseConcept(d) : d.family;
   e.protectors = a.protection;
   e.rushers = d.pressure;
@@ -287,7 +300,15 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
   const wind = headwind(input.wind ?? 0, s.direction);
   const kickDecision =
     modern && s.phase === "snap" && (s.down === 4 || s.clock <= 9)
-      ? chooseKick(s, p, lineup(team, true, s, "kick", useRoles)[0], wind, !!input.postseason, foot, input.rulesVersion)
+      ? chooseKick(
+          s,
+          p,
+          lineup(team, true, s, "kick", useRoles)[0],
+          wind,
+          !!input.postseason,
+          foot,
+          input.rulesVersion,
+        )
       : "play";
   const kickLength = 117 - s.yard,
     range = modern
@@ -306,6 +327,11 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
     : (s.down === 4 && !go && kickLength <= range + 2) ||
       (late && s.clock <= 10 && kickLength <= range + 3 && ((margin <= 0 && margin >= -3) || s.period === 2));
   const punt = modern ? kickDecision === "punt" : s.down === 4 && !go && !fieldGoal;
+  const closing = v5 && !forced && s.phase === "snap" ? situationalCall(input, s) : null;
+  // An unabated offside is a live down. A defender who causes a false
+  // start is whistled for a neutral zone infraction before the snap.
+  const preSnap = !forced && s.phase === "snap" && flags() < 0.037;
+  const liveOffside = v5 && preSnap && stream(s.hash, s.seq, 95)() < 0.18;
   const specialistCall = (kind: Parameters<typeof resolveKick>[0]) =>
     resolveKick(
       kind,
@@ -316,6 +342,7 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
       lineup(team, true, s, kickPackage(kind, useRoles), useRoles),
       kind === "fieldGoal" || kind === "extraPoint" ? def : lineup(defTeam, false, s, "return", useRoles),
       foot,
+      input.rulesVersion,
     );
   if (modern && (s.phase === "kickoff" || s.phase === "freeKick")) {
     call = specialistCall(s.phase);
@@ -356,7 +383,7 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
         seconds: 0,
       };
     }
-  } else if (!forced && flags() < 0.037) {
+  } else if (preSnap && !liveOffside) {
     const against = flags() < 0.61 ? side : opp;
     call = {
       outcome: "penalty",
@@ -366,7 +393,7 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
             ? flags() < 0.14
               ? "Delay of game"
               : "False start"
-            : flags() < 0.5
+            : !v5 && flags() < 0.5
               ? "Offside"
               : "Neutral zone infraction",
         against,
@@ -375,9 +402,13 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
       },
       seconds: 0,
     };
-  } else if (modern && (fieldGoal || punt)) {
+  } else if (closing === "kneel") {
+    call = { outcome: "kneel", yards: -1, seconds: 2 };
+  } else if (closing === "spike") {
+    call = { outcome: "spike", seconds: 1 };
+  } else if (modern && (fieldGoal || punt) && closing !== "secure" && (!v5 || canSubstitute(s, e))) {
     call = specialistCall(fieldGoal ? "fieldGoal" : "punt");
-  } else if (fieldGoal || punt) {
+  } else if (!modern && (fieldGoal || punt)) {
     const block = foot() < 0.012;
     if (block)
       call = {
@@ -428,10 +459,26 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
         seconds: integer(foot, 7, 12),
       };
     }
-  } else if (late && s.period === 4 && margin > 0 && s.clock <= 40 * (4 - s.down - s.timeouts[opp]) + 1) {
+  } else if (
+    !v5 &&
+    late &&
+    s.period === 4 &&
+    margin > 0 &&
+    s.clock <= 40 * (4 - s.down - s.timeouts[opp]) + 1
+  ) {
     call = { outcome: "kneel", yards: -1, seconds: 2 };
-  } else if (late && margin <= 0 && s.clockRunning && !s.timeouts[side] && s.clock <= 24 && s.down <= 2) {
+  } else if (
+    !v5 &&
+    late &&
+    margin <= 0 &&
+    s.clockRunning &&
+    !s.timeouts[side] &&
+    s.clock <= 24 &&
+    s.down <= 2
+  ) {
     call = { outcome: "spike", seconds: 1 };
+  } else if (closing === "secure" || closing === "endZone") {
+    ({ call, target, throwTime, contactYards, attack: a } = closingPlay(s, e, oc.play, off, def, closing));
   } else {
     const trace = (selection: typeof oc) => ({
       callId: selection.play.id,
@@ -585,8 +632,8 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
       );
     }
     s.lastFamilies[side] = [
-      ...s.lastFamilies[side].slice(-3),
-      (input.rulesVersion ?? 1) >= 2 ? tendencyFamily(a) : a.family,
+      ...s.lastFamilies[side].slice(v5 ? -7 : -3),
+      (input.rulesVersion ?? 1) >= 2 ? tendencyFamily(a, v5) : a.family,
     ];
     if (
       (call.outcome === "run" ||
@@ -604,7 +651,7 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
         returnYards: integer(r, 0, 10),
       };
     }
-    if (!forced && flags() < 0.041) {
+    if (!v5 && !forced && flags() < 0.041) {
       const defensive = flags() < 0.32;
       const against = defensive ? opp : side;
       const offsetting = flags() < 0.024;
@@ -644,12 +691,35 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
     if (forced) {
       delete e.geometry;
       const carry = a.assignments.find((v) => v.task === "carry");
-      if (call.outcome === "run" && carry) e.geometry = { run: runLandmarks(carry, Math.min(3, call.yards ?? 0), s) };
+      if (call.outcome === "run" && carry)
+        e.geometry = { run: runLandmarks(carry, Math.min(3, call.yards ?? 0), s) };
+    }
+    if (v5) {
+      if (forced) {
+        delete e.participants.deflector;
+        delete e.participants.hitter;
+        e.pressureTime = null;
+        throwTime = undefined;
+        e.evidence = [];
+      }
+      resolveFlight(e, call, a, off, throwTime, stream(s.hash, s.seq, 96));
+      if (liveOffside) {
+        const offside = { name: "Offside", against: opp, yards: 5, contactAt: 0 };
+        if (call.offeredFoul) {
+          delete call.offeredFoul;
+          call.penalty = { ...offside, disposition: "offsetting" };
+        } else call.offeredFoul = offside;
+      } else if (!forced && !call.offeredFoul && e.privateTrace[side] && flags() < 0.041) {
+        const foul = liveFoul(e, flags, a.kind === "pass");
+        if (foul && flags() < 0.024) call.penalty = { ...foul, disposition: "offsetting" };
+        else if (foul) call.offeredFoul = foul;
+      }
     }
     const rushSlot = def.find((p) => p.id === e.participants.rusher)?.slot;
     const rushLane = d.assignments.find((v) => v.slot === rushSlot);
     const escapeSide = -Math.sign((rushLane?.x ?? 0) + (rushLane?.breakX ?? 0)) || a.direction;
-    resolveBoundary(e, call, a, escapeSide, !!forced);
+    resolveBoundary(e, call, a, escapeSide, !!forced, v5);
+    if (v5 && !forced) recoverLooseBall(e, call, off, s.hash);
   }
   // Secondary contacts use a separate stream and cannot change the play result.
   const contact = stream(s.hash, s.seq, 19);
@@ -671,6 +741,7 @@ function liveCall(input: GameInput, s: GameState, e: SnapEvent, forced?: SnapDec
 }
 export function simulateSnap(input: GameInput, previous: GameState, forced?: SnapDecision, tracking = true) {
   if (previous.phase === "final") throw Error("Game is final");
+  const v5 = (input.rulesVersion ?? 1) >= 5;
   const s = copy(previous),
     e = eventFor(input, s);
   if (!flow(input, s, e, forced)) {
@@ -719,12 +790,24 @@ export function simulateSnap(input: GameInput, previous: GameState, forced?: Sna
         const p = hurt[Math.floor(medical() * hurt.length)];
         s.injuries[p.id] = integer(medical, 9, 40);
         e.evidence.push(p.name + " leaves for evaluation.");
+        if (v5) stopForInjury(s, e, hurt === offense ? e.before.offense : other(e.before.offense), input);
       }
     }
-    if (e.outcome === "penalty") delete e.geometry;
-    if (s.phase === "snap" && e.counted && e.geometry?.exit) {
+    const aimY =
+      call.outcome === "punt"
+        ? { left: 8, middle: 26.65, right: 45.3 }[input[e.before.offense].plan.puntDirection]
+        : undefined;
+    if (v5) {
+      const scrimmage = !special && e.before.phase === "snap";
+      // Retain the release for reviewing a flag even if the play is erased.
+      if (scrimmage) scrimmageSpot(e, call, attack);
+      prepareContacts(e, call, throwTime, aimY);
+      if (s.phase === "snap") s.ballHash = nextHash(e, call, special);
+      else if (s.phase === "try") s.ballHash = 0;
+    } else if (e.outcome === "penalty") delete e.geometry;
+    if (!v5 && s.phase === "snap" && e.counted && e.geometry?.exit) {
       s.ballHash = e.geometry.exit.side === "near" ? -1 : 1;
-    } else if (s.phase === "snap" && e.counted) {
+    } else if (!v5 && s.phase === "snap" && e.counted) {
       const lateral = call.outOfBounds ? attack.direction : stream(s.hash, s.seq, 17)();
       s.ballHash = call.outOfBounds ? attack.direction : lateral < 0.3 ? -1 : lateral > 0.7 ? 1 : 0;
     }
@@ -751,10 +834,8 @@ export function simulateSnap(input: GameInput, previous: GameState, forced?: Sna
         turnover: e.turnover,
         points: e.points,
         scoringSide: e.scoringSide,
-        aimY:
-          call.outcome === "punt"
-            ? { left: 8, middle: 26.65, right: 45.3 }[input[e.before.offense].plan.puntDirection]
-            : undefined,
+        aimY,
+        fielding: v5 ? call.fielding : undefined,
         hash: e.before.ballHash,
         kickYards: special ? call.yards : undefined,
         touchback: call.touchback,

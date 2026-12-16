@@ -36,9 +36,14 @@ where f.roster_reset_at is null
 
 ## Simulation and film
 
-For the rules v4 rollout, deploy the version-aware `call-sheet-worker` from the release commit before applying `20261203112000_csf_fixture_rules_v4.sql`. A GET to the deployed function returns HTTP 405 with `X-Call-Sheet-Engine: 4` once the worker can serve all four versions. This probe does not lease a game. The migration changes the default for new fixtures and upgrades scheduled fixtures with two editable sheets and no job. A locked sheet, queued job or completed game keeps its original version. The worker reads that version for each drive and report repair. Film and scouting packets carry the same fixture version.
+### DH Pro 5 rollout
 
-After the season statistics release, the same read-only probe also returns `X-Call-Sheet-Credits: roster-validated`. The worker checks every named credit against the frozen roster of the credited side before publishing a scorebook or repairing a report.
+1. Deploy the release’s film readers and `call-sheet-worker` with all checked-in shared modules. Keep v1–v4 supported. Versions belong to fixtures, so a single season can span several rules profiles.
+2. Verify the frontend can load the v5 probability table. Send a GET to the deployed worker. Expect HTTP 405 with `X-Call-Sheet-Engine: 5` and `X-Call-Sheet-Credits: roster-validated`. This read-only probe does not claim or wake a game.
+3. Apply `20261216040000_csf_fixture_rules_v5.sql` once. Managed deployments that use the Drizzle journal apply the equivalent `0014_csf_fixture_rules_v5.sql` instead. Both scripts include the same validator and public template projection. A stored receiving route can contain only task, depth, break, read and motion.
+4. Check the first newly locked game’s version in the authorized film response. The worker uses each fixture’s frozen version for every drive and report repair. The same profile selects the film and scout projections.
+
+Activation updates the default for new schedules. In active seasons only current or future scheduled fixtures qualify. A lock on either side, a frozen plan, a job or a film packet protects the old version. Scores, seed, snapshots, checkpoints and archived games stay intact. If deployment must pause, keep a v5-capable worker available for fixtures that have already frozen.
 
 When both sheets are locked, the league creates one durable job with the official seed, rules version, rosters, books and plans. Each claim issues a new 90-second lease. One packet runs until the current drive or period changes, with a maximum of 24 events. A compare-and-swap on the lease and chunk number publishes the packet, authorizes the next checkpoint and releases the lease in one transaction. The final drive renews its lease while retrieving the scoring evidence. The final packet also writes the scorebook, both coaching packets and the league settlement. The server verifies the aggregate score against the terminal game state.
 
@@ -71,10 +76,11 @@ Rebuild reads the original play evidence, checks for missing sequence numbers an
 
 ```sh
 npm test -- src/test/callSheetWorkerHttp.test.ts src/test/callSheetWorkerReplay.test.ts
-node --import tsx scripts/test-call-sheet-worker.mts
+node --import tsx scripts/test-call-sheet-worker.mts --postseason
+node --import tsx scripts/test-call-sheet-player-ledger.mts
 ```
 
-The HTTP suite exercises scheduler and operator authorization, request validation and failure redaction. The season harness uses a local PostgreSQL-compatible database, the production migrations, the production engine and the actual drive worker. It runs a complete two-coach season and checks permission boundaries, failed and renewed leases, response loss, frozen team identity, disable/re-enable, report repair and notification deduplication. Cron registration uses a local shim. A hosted smoke check additionally needs a deployed Edge function, enabled cron, the project's Vault configuration and an installed club.
+The HTTP suite exercises scheduler and operator authorization, request validation and failure redaction. The season harness uses a local PostgreSQL-compatible database, the production migrations, the production engine and the actual drive worker. It runs a complete two-coach season and checks permission boundaries, failed and renewed leases, response loss, frozen team identity, disable/re-enable, report repair and notification deduplication. The postseason command also checks every rollout guard independently and plays a v5 season through the championship. The ledger test changes versions during active drives and checks the original snapshots, film, player credits and shared templates. Cron registration uses a local shim. A hosted smoke check additionally needs a deployed Edge function, enabled cron, the project's Vault configuration and an installed club.
 
 The checked-in [season receipt](CALL_SHEET_SEASON_RECEIPT.json) records a local championship, its score lines, and a coach's change from opponent scouting through a credited snap. Run the harness with `--write-receipt` to capture a fresh season. Each new league receives fresh server-generated fixture IDs and seeds. Within each run the harness compares every public event of the uninterrupted first game with the official replay after an interrupted worker checkpoint.
 

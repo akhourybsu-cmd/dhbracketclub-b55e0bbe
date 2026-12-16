@@ -12,6 +12,9 @@ import {
   selectCall,
   setFormation,
   setProtection,
+  setMotion,
+  progression,
+  publicOffenseConcept,
   setRead,
   setRoute,
   skill,
@@ -67,6 +70,59 @@ describe("Coach's book", () => {
     for (const p of [six, seven, setProtection(seven, 5)]) expect(validatePlay(p)).toEqual([]);
     six.assignments.find((a) => a.slot === "B")!.read = 1;
     expect(validatePlay(six).join(" ")).toMatch(/block and be/);
+  });
+  it("restores the screen, custom landmarks, motion and read after changing protection and reloading", () => {
+    const stock = b.plays.find((p) => p.id === "screen")!;
+    const six = setProtection(stock, 6);
+    expect(progression(six)[0].slot).toBe("S");
+    expect(publicOffenseConcept(six)).not.toContain("screen");
+    expect(setProtection(six, 5)).toEqual(stock);
+    const custom: typeof stock = JSON.parse(JSON.stringify(setMotion(setRoute(stock, "B", "corner"), "B")));
+    const back = custom.assignments.find((a) => a.slot === "B")!;
+    back.depth = 16;
+    back.breakX = -7;
+    for (const path of [[6], [7], [6, 7], [7, 6], [6, 7, 6, 7]]) {
+      let play = custom;
+      for (const count of path) {
+        play = JSON.parse(JSON.stringify(setProtection(play, count)));
+        expect(validatePlay(play)).toEqual([]);
+        expect(play.motion).toBeNull();
+        expect(play.assignments.find((a) => a.slot === "B")?.savedRoute)
+          .toEqual({ task: "corner", read: 1, depth: 16, breakX: -7, motion: true });
+      }
+      expect(setProtection(play, 5)).toEqual(custom);
+      expect(setProtection(mirrorPlay(play), 5)).toEqual(mirrorPlay(custom));
+    }
+    expect(stock.assignments.find((a) => a.slot === "B")?.task).toBe("screen");
+  });
+  it("keeps the new live order and new motion when the back and tight end return", () => {
+    const mesh = b.plays.find((p) => p.id === "mesh")!;
+    const base = setMotion(setRead(setRead(mesh, "Y", 1), "B", 2), "B");
+    const max = setProtection(base, 7);
+    expect(publicOffenseConcept(max)).toBe("cross · curl · corner");
+    expect(publicOffenseConcept(setProtection(b.plays.find((p) => p.id === "verticals")!, 7))).toBe("3 verticals");
+    const edited = setMotion(setRead(max, "S", 1), "Z");
+    const six = setProtection(edited, 6);
+    expect(progression(six).map((a) => a.slot)).toEqual(["Y", "S", "X", "Z"]);
+    const restored = setProtection(six, 5);
+    expect(progression(restored).map((a) => a.slot)).toEqual(["Y", "B", "S", "X", "Z"]);
+    expect(restored.motion).toBe("Z");
+    expect(validatePlay(restored)).toEqual([]);
+  });
+  it("restores the original order of a legacy protected play and rejects hidden invalid assignments", () => {
+    const screen = b.plays.find((p) => p.id === "screen")!;
+    const seven = setProtection(screen, 7);
+    const legacy = structuredClone(seven);
+    for (const a of legacy.assignments) delete a.savedRoute;
+    expect(validatePlay(legacy)).toEqual([]);
+    expect(setProtection(legacy, 5)).toEqual(screen);
+    for (const invalid of [{ read: 5 }, { read: 0 }, { task: "carry" }, { depth: 38 }, { private: "leak" }, { motion: 1 }]) {
+      const bad = structuredClone(seven);
+      Object.assign(bad.assignments.find((a) => a.slot === "B")!.savedRoute!, invalid);
+      expect(validatePlay(bad)).not.toEqual([]);
+    }
+    const defense = b.plays.find((p) => p.kind === "coverage" && p.assignments.some((a) => a.task === "flat"))!;
+    expect(setRoute(defense, defense.assignments.find((a) => a.task === "flat")!.slot, "go")).toBe(defense);
   });
   it("lets a slot receiver break early and take the first read without sacrificing his teammates", () => {
     const p = b.plays.find((p) => p.id === "mesh")!;

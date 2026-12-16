@@ -1,7 +1,7 @@
 import { memo, useEffect, useId, useRef, useState } from "react";
 import { assignmentPath } from "../../../supabase/functions/_shared/call-sheet/book";
 import { jerseyInk } from "@/lib/callSheet/crest";
-import { downLabel, fieldPosition, stadiumX, trackAt } from "./filmData";
+import { downLabel, fieldPosition, keyMatchup, stadiumX, trackAt } from "./filmData";
 import type { CallDesign, FilmGame, FilmTeam, PublicSnap } from "./filmData";
 import { ballFrame, broadcastCamera } from "./broadcastFrame";
 import { StadiumSurface } from "./StadiumSurface";
@@ -178,14 +178,12 @@ export function Field({
   // Paint paths behind both squads. Draw the carrier last so the marker stays
   // attached to the right uniform even in a tackle or at the exchange.
   const actors = holder ? [...snap.actors.filter((a) => a !== holder), holder] : snap.actors;
+  const duel = traces === "duel" ? keyMatchup(snap) : null;
   const paths = [];
   const players = actors.map((actor) => {
     const pos = trackAt(actor.path, fraction);
     if (!pos) return null;
-    const featured = traces === "duel" && [
-      snap.participants.rusher ?? snap.participants.tackler,
-      snap.participants.runner ?? snap.participants.qb,
-    ].includes(actor.id);
+    const featured = duel && (duel.attack === actor.id || duel.defense === actor.id);
     const offense = actor.side === snap.before.offense;
     const draw = featured ||
       (traces === "design" && design && offense === (design.unit === "offense")) ||

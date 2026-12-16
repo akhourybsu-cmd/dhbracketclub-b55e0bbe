@@ -150,7 +150,7 @@ function NewCall({
                     ))}
                   </select>
                 </label>
-                {isRoute(selected.task) && (
+                {draft.kind === "pass" && isRoute(selected.task) && (
                   <label className="cs-field">
                     <span>Route</span>
                     <select

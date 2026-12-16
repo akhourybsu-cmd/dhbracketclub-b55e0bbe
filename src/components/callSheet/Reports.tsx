@@ -32,6 +32,7 @@ const teamStatGroups: Record<string, readonly string[]> = {
   situations: [
     "plays",
     "firstDowns",
+    "firstDownsByPenalty",
     "thirdDownConversions",
     "thirdDownAttempts",
     "fourthDownConversions",
@@ -353,9 +354,10 @@ export function Scorebook({
                             {entry.total}
                             <ArrowUpRight />
                           </button>
-                        ) : v2PlayerStats.has(stat) &&
+                        ) : (stat === "firstDownsByPenalty" && (game.rulesVersion ?? 1) < 5) ||
+                          (v2PlayerStats.has(stat) &&
                           !hasUnitSnaps &&
-                          (player || !["twoPointAttempts", "twoPointMade"].includes(stat)) ? (
+                          (player || !["twoPointAttempts", "twoPointMade"].includes(stat))) ? (
                           <span aria-label="Not tracked under these rules">—</span>
                         ) : (
                           0
@@ -694,7 +696,7 @@ function Review({
             <dd>
               {drive.redTDs} / {drive.redTrips}
             </dd>
-            <dd>One trip per possession</dd>
+            <dd>{(game.rulesVersion ?? 1) >= 5 ? "First counted snap at their 20 or closer" : "Official trips in this game"}</dd>
           </div>
           <div>
             <dt>Three-and-outs</dt>

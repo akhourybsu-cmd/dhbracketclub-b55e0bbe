@@ -1,4 +1,4 @@
-import type { RulesVersion } from "../../../supabase/functions/_shared/call-sheet/state";
+import { supportsRules, type RulesVersion } from "../../../supabase/functions/_shared/call-sheet/state";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { QUERY_TIMEOUT_MS, withTimeout } from "@/lib/asyncGuards";
@@ -163,6 +163,12 @@ export function filmTeam(team: Team): FilmTeam {
     venue: team.stadium,
   };
 }
+// Pre-versioned film uses the original rules. A newer, unknown model must
+// never be presented as an older game's win probabilities or scoring profile.
+function filmRules(version: number = 1): RulesVersion {
+  if (!supportsRules(version)) throw new Error("Update DH Club to view this game's rules.");
+  return version;
+}
 interface FilmChunk {
   rulesVersion?: RulesVersion;
   designs?: Record<string, { assignments: Assignment[]; direction: 1 | -1; unit: "offense" | "defense" }>;
@@ -190,6 +196,7 @@ export async function loadFilm(
   const read = (p_chunk: number) =>
     request<FilmChunk>("csf_film", { p_club: club, p_fixture: fixture.id, p_chunk }, signal);
   const first = await read(0);
+  const rulesVersion = filmRules(first.rulesVersion);
   if (!Number.isSafeInteger(first.chunks) || first.chunks < 0 || first.chunks > 256)
     throw new Error("The film reel is incomplete.");
   const identity = (id: string, frozen?: FilmTeam) => {
@@ -198,7 +205,8 @@ export async function loadFilm(
     return { ...(team ? filmTeam(team) : {}), ...frozen } as FilmTeam;
   };
   let reel =
-    existing?.game.id === fixture.id && existing.loadedChunks > 0 && existing.loadedChunks <= first.chunks
+    existing?.game.id === fixture.id && (existing.game.rulesVersion ?? 1) === rulesVersion &&
+    existing.loadedChunks > 0 && existing.loadedChunks <= first.chunks
       ? {
           ...existing,
           // Drives are immutable. Packet zero lists every design this coach may see now.
@@ -209,7 +217,7 @@ export async function loadFilm(
           game: {
             id: fixture.id,
             week: fixture.week,
-            rulesVersion: first.rulesVersion ?? 1,
+            rulesVersion,
             designs: first.designs,
             starterVersion: first.starterVersion,
             postseason: fixture.stage !== "regular",
@@ -227,6 +235,8 @@ export async function loadFilm(
     const parts = await Promise.all(
       Array.from({ length: Math.min(4, first.chunks - n) }, (_, i) => read(n + i)),
     );
+    if (parts.some((packet) => filmRules(packet.rulesVersion) !== rulesVersion))
+      throw new Error("The drives use different rules. Reload the game film.");
     reel = {
       game: { ...reel.game, events: reel.game.events.concat(parts.flatMap((p) => p.events)) },
       overlays: reel.overlays.concat(parts.flatMap((p) => p.overlay ?? [])),
@@ -276,7 +286,7 @@ export async function scoutWeek(
       {
         id: row.id,
         week: row.week,
-        rulesVersion: row.rulesVersion ?? 1,
+        rulesVersion: filmRules(row.rulesVersion),
         home,
         away,
         postseason: row.postseason,

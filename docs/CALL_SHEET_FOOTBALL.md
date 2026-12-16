@@ -51,7 +51,7 @@ The headline records use settled **regular-season** player credits. A tie shares
 
 ## Install and verify
 
-Apply the release's ordered migrations once via the existing DH Supabase migration workflow. Deploy the two Edge functions and their shared modules from the same revision. Use the linked DH backend. Confirm the public functions origin against the deployed client. The cron job needs the public backend origin in Vault under `SUPABASE_URL` and the installed `pg_cron`, `pg_net`, and Vault extensions. The ticket-based scheduler never places a service credential into a job command.
+Deploy film readers, the worker and its shared modules before enabling a new rules version. Follow the [DH Pro 5 release sequence](CALL_SHEET_WORKER.md#dh-pro-5-rollout) and apply each migration once. Use the linked DH backend. Confirm the public functions origin against the deployed client. The cron job needs the public backend origin in Vault under `SUPABASE_URL` and the installed `pg_cron`, `pg_net`, and Vault extensions. The ticket-based scheduler never places a service credential into a job command.
 
 | Migration | Purpose |
 | --- | --- |
@@ -76,6 +76,7 @@ Apply the release's ordered migrations once via the existing DH Supabase migrati
 | `20261203114000_csf_team_statistics.sql` | Season and game team/opponent statistics from published results, scorebooks and complete archived film. |
 | `20261203115000_csf_player_season_register.sql` | Private season roster membership, historical backfill and the season/career player projection. |
 | `20261214050000_csf_player_history.sql` | Read-only player game history through one season, restricted to the club and franchise, with coach-only roster slot resolution. |
+| `20261216040000_csf_fixture_rules_v5.sql` | Enables DH Pro 5 for new and eligible scheduled games. Validates saved receiver routes and restricts what shared templates contain. |
 
 The database checks run in disposable local PostgreSQL instances. Identity fixtures, cron and notification transport are isolated. They do not enroll real clubs or write real member records.
 
@@ -104,25 +105,25 @@ The DH Games cover shows the same night-stadium artwork as the game's lettered t
 
 The browser run exercised 360 × 740, 393 × 873 and 1366 × 850 CSS pixels in Chromium and WebKit, with light and dark themes and reduced motion. Each run opened week two, loaded the prior week's official film, saved a private cut, returned directly to snap three, confirmed the cut persisted on the second device, and locked and reopened the next week's sheet against the database. Testing exposed an initialization bug that could select kickoff before a bookmarked drive arrived. The screen now waits for the requested snap.
 
-The postseason regression runs four independently managed franchises through six doubleheaders and a championship with the official worker. It checks that a partially settled week stays open, then re-enrolls a franchise and compares the previous championship film and scorebooks with the archive.
+The postseason command runs the original rules and DH Pro 5 in separate local leagues. Each league takes four franchises through six doubleheaders and a championship with the official worker. It checks that a partially settled week stays open, then re-enrolls a franchise and compares the previous championship film and scorebooks with the archive.
 
 [Phone league office](media/call-sheet/phone-office.webp) · [Desktop film room](media/call-sheet/desktop-film.webp)
 
 The release sweep plays 10,000 official-rules games across four cohorts. Another 3,584 games measure home-side fairness and the effects of a three-, six-, or ten-point roster advantage. Each unequal matchup is played in both directions with the same seed. The scorebook uses a probability table fitted to 320 games of its recorded rules version and evaluated against 80 separate complete games. The professional benchmark covers the 2024 regular season, including 272 games and 544 team performances. Raw professional playbooks and club member data are outside the training set.
 
-| Measured per team in 4,000 balanced games | DH Pro 1 | DH Pro 2 | DH Pro 3 | DH Pro 4 | NFL 2024 |
-|---|---:|---:|---:|---:|---:|
-| Points per game | 21.06 | 21.67 | 21.94 | 22.03 | 22.91 |
-| Offensive plays per game | 59.91 | 59.09 | 59.20 | 58.96 | 62.15 |
-| Net yards per offensive play | 5.59 | 5.64 | 5.66 | 5.64 | 5.43 |
-| Passes completed per attempt | 62.01% | 64.66% | 64.79% | 62.96% | 65.29% |
-| Sacks per pass attempt or sack | 5.29% | 7.10% | 7.12% | 8.15% | 6.87% |
+| Measured per team in 4,000 balanced games | DH Pro 1 | DH Pro 2 | DH Pro 3 | DH Pro 4 | DH Pro 5 | NFL 2024 |
+|---|---:|---:|---:|---:|---:|---:|
+| Points per game | 21.06 | 21.67 | 21.94 | 22.03 | 22.45 | 22.91 |
+| Offensive plays per game | 59.91 | 59.09 | 59.20 | 58.96 | 59.98 | 62.15 |
+| Net yards per offensive play | 5.59 | 5.64 | 5.66 | 5.64 | 5.65 | 5.43 |
+| Passes completed per attempt | 62.01% | 64.66% | 64.79% | 62.96% | 67.86% | 65.29% |
+| Sacks per pass attempt or sack | 5.29% | 7.10% | 7.12% | 8.15% | 7.09% | 6.87% |
 
-Under DH Pro 4, the home team won 52.3% of 512 equal-roster games and tied 1.4%. With sides reversed under the same seeds, a team facing a three-, six- or ten-point ratings disadvantage won 31.0%, 22.3% or 8.9% of its games, respectively.
+Under DH Pro 5, the home team won 49.8% of 512 equal-roster games and tied 1.2%. With sides reversed under the same seeds, a team facing a three-, six- or ten-point ratings disadvantage won 31.9%, 15.5% or 6.6% of its games, respectively.
 
-The release sweep checked 92,336,647 player credits against frozen rosters. It reconciled passing with receiving, points with the final score, and participation across both units. The 80 held-out calibration games supplied 12,323 snaps. The model covered 96.0% of them with a Brier score of 0.184.
+The release sweep checked 93,704,930 player credits against frozen rosters. It reconciled passing with receiving, points with the final score, and participation across both units. The 80 held-out calibration games supplied 12,740 snaps. The model covered 94.8% of them with a Brier score of 0.166.
 
-[Balance results](CALL_SHEET_BALANCE.json) · [Coaching treatment comparisons](CALL_SHEET_COACHING_EFFECTS.md) · [Model validation](CALL_SHEET_CALIBRATION.json)
+[DH Pro 5 audit and repeatable checks](CALL_SHEET_AUDIT.md) · [Balance results](CALL_SHEET_BALANCE.json) · [Coaching treatment comparisons](CALL_SHEET_COACHING_EFFECTS.md) · [Model validation](CALL_SHEET_CALIBRATION.json)
 
 ```sh
 node --import tsx scripts/balance-call-sheet.mts --preview

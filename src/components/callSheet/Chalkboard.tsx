@@ -1,7 +1,9 @@
-import { Play as TraceIcon } from "lucide-react";
+import { Play as TraceIcon, TriangleAlert } from "lucide-react";
 import {
   assignmentPath,
   isRoute,
+  progression,
+  setProtection,
   routes,
   setCoverageShell,
   setRoute,
@@ -93,6 +95,55 @@ function QuickCalls({ play, selected, change }: { play: Play; selected: Assignme
   );
 }
 
+/** A coach can see which receiver stays in before committing the call to the sheet. */
+function PassReads({ play, selected, change, pick, locked }: Omit<ChalkboardProps, "move" | "trace" | "preview">) {
+  const reads = progression(play);
+  const primary = play.assignments.find((a) => a.savedRoute?.read === 1);
+  return (
+    <div className="cs-read-strip">
+      <div role="group" aria-label="Pass protection" className="cs-protection-keys">
+        {[5, 6, 7].map((count, index) => {
+          const removesFirst = reads[0]?.slot === "B" && count >= 6 || reads[0]?.slot === "Y" && count === 7;
+          const label = ["Line", "+ Back", "+ Back & TE"][index];
+          return (
+            <button type="button" key={count} aria-pressed={play.protection === count} disabled={locked}
+              aria-label={count + " protectors · " + label + (removesFirst ? " · removes first read" : "")}
+              onClick={() => {
+                if (play.protection === count) return;
+                const next = setProtection(play, count);
+                change(next);
+                if (selected.read && next.assignments.some((a) => a.slot === selected.slot && a.task === "protect"))
+                  pick(progression(next)[0].slot);
+              }}>
+              <b>{count}</b> {label}
+              {removesFirst && <TriangleAlert aria-hidden="true" size={13} />}
+            </button>
+          );
+        })}
+      </div>
+      <div aria-live="polite" aria-atomic="true">
+        {primary && reads.length > 0 && (
+          <span className="cs-read-note">
+            <TriangleAlert aria-hidden="true" size={15} />
+            First read removed. {primary.slot} blocks instead of running {primary.savedRoute!.task}. Look to {reads[0].slot} first.
+          </span>
+        )}
+        <ol aria-label="Quarterback progression">
+          {reads.map((a) => (
+            <li key={a.slot}>
+              <button type="button" aria-label={"Read " + a.read + " · " + a.slot + " " + a.task}
+                aria-pressed={a.slot === selected.slot} onClick={() => pick(a.slot)}>
+                <span>{a.read} · {a.slot}</span>
+                {a.task}
+              </button>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  );
+}
+
 interface ChalkboardProps {
   play: Play;
   selected: Assignment;
@@ -122,10 +173,14 @@ export function Chalkboard({ play, selected, pick, move, change, trace, preview,
           {selected.task}{selected.read > 0 && " · read " + selected.read}
           {selected.depth !== 0 && " · " + (selected.depth > 0 ? "+" : "") + selected.depth + " yd"}
         </span>
-        <button type="button" className="cs-trace-action" onClick={trace}>
+        <button type="button" className="cs-trace-action" title="Preview only. Tracing has no effect on the game." onClick={trace}>
           <TraceIcon size={14} aria-hidden="true" /> Trace call
         </button>
       </div>
+      {play.kind === "pass" && (
+        <PassReads play={play} selected={selected} pick={pick} change={change} locked={locked} />
+      )}
+      {selected.task === "handoff" && <span className="cs-read-note">The handoff path is for the diagram only.</span>}
       {!locked && <QuickCalls play={play} selected={selected} change={change} />}
     </div>
   );

@@ -65,6 +65,23 @@ describe("Call Sheet integration", () => {
     expect(next.game.events.map((e) => e.seq)).toEqual([1, 2, 3, 4]);
     expect(next.overlays).toHaveLength(4);
   });
+  it("loads a v5 reel independently of older cached drives and rejects mismatched packets", async () => {
+    function packet(rulesVersion: number, seq: number, chunks = 1) {
+      db.rpc.mockResolvedValueOnce({ data: { rulesVersion, chunks, events: [{ seq }] } });
+    }
+    packet(4, 10);
+    const cached = await loadFilm("club", fixture, teams);
+    packet(5, 1, 2);
+    packet(5, 2, 2);
+    const current = await loadFilm("club", fixture, teams, undefined, cached);
+    expect(current.game.rulesVersion).toBe(5);
+    expect(current.game.events.map((snap) => snap.seq)).toEqual([1, 2]);
+    packet(5, 1, 2);
+    packet(4, 2, 2);
+    await expect(loadFilm("club", fixture, teams)).rejects.toThrow(/different rules/);
+    packet(6, 1);
+    await expect(loadFilm("club", fixture, teams)).rejects.toThrow(/Update DH Club/);
+  });
   it("handles a queued kickoff and fails visibly on an inaccessible film", async () => {
     db.rpc.mockResolvedValueOnce({ data: { chunks: 0, events: [] }, error: null });
     expect((await loadFilm("club", fixture, teams)).game.events).toEqual([]);
@@ -93,9 +110,10 @@ describe("Call Sheet integration", () => {
   it("keeps the weekly scout independent of full animation packets", async () => {
     db.rpc.mockResolvedValueOnce({
       error: null,
-      data: [{ id: "f", week: 1, homeId: "a", awayId: "b", events: [{ seq: 1 }], postseason: false }],
+      data: [{ id: "f", week: 1, rulesVersion: 5, homeId: "a", awayId: "b", events: [{ seq: 1 }], postseason: false }],
     });
     const game = (await scoutWeek("club", "season", 1, teams))[0];
+    expect(game.rulesVersion).toBe(5);
     expect(game.events[0]).toMatchObject({
       seq: 1,
       actors: [],

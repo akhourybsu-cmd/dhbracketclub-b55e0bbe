@@ -3,11 +3,13 @@ import rules1 from "./dhProCalibration.json";
 import rules2 from "./dhProCalibrationV2.json";
 import rules3 from "./dhProCalibrationV3.json";
 import rules4 from "./dhProCalibrationV4.json";
+import rules5 from "./dhProCalibrationV5.json";
+import type { RulesVersion } from "../../../supabase/functions/_shared/call-sheet/state";
 import { clockLabel, periodName } from "./filmData";
 import type { FilmGame, PublicSnap } from "./filmData";
 import { playValue, type Calibration } from "./calibration";
 
-const references = { 1: rules1, 2: rules2, 3: rules3, 4: rules4 };
+const references = { 1: rules1, 2: rules2, 3: rules3, 4: rules4, 5: rules5 } satisfies Record<RulesVersion, unknown>;
 
 export function ProbabilityPanel({
   game,

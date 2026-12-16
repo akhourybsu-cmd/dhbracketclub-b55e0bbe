@@ -7,7 +7,7 @@ export interface EngineTeam {
   book: Playbook;
   plan: WeeklyPlan;
 }
-export type RulesVersion = 1 | 2 | 3 | 4;
+export type RulesVersion = 1 | 2 | 3 | 4 | 5;
 export interface GameInput {
   /** Snapshots without a version predate the matchup model. */
   rulesVersion?: RulesVersion;
@@ -27,6 +27,11 @@ export interface SnapDecision {
   outOfBounds?: boolean;
   made?: boolean;
   lost?: boolean;
+  recoveryId?: string;
+  advance?: number;
+  muffed?: boolean;
+  /** Controlled rulings can specify exact ball landmarks in yards relative to scrimmage. */
+  pass?: Partial<import("./engineTypes.ts").PassFlight>;
   penalty?: SnapEvent["penalty"];
   /** Live v3 foul awaiting the offended team's acceptance or decline. */
   offeredFoul?: Omit<NonNullable<SnapEvent["penalty"]>, "disposition">;
@@ -40,8 +45,9 @@ export interface SnapDecision {
   touchbackSpot?: 20 | 35;
   kicked?: "punt" | "fieldGoal";
 }
-export const ENGINE_VERSION = 4;
-export const supportsRules = (version: number): version is RulesVersion => version === 1 || version === 2 || version === 3 || version === ENGINE_VERSION;
+export const ENGINE_VERSION = 5;
+export const supportsRules = (version: number): version is RulesVersion =>
+  version === 1 || version === 2 || version === 3 || version === 4 || version === ENGINE_VERSION;
 export const other = (side: Side): Side => (side === "home" ? "away" : "home");
 export const pair = (n = 0): Pair => ({ home: n, away: n });
 export const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));

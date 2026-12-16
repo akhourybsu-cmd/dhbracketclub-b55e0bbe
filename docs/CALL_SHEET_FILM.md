@@ -14,6 +14,16 @@ The call strip above the field shows the coach’s exact saved call and the oppo
 
 Snap sequences, recorded uniforms, custom labels in an owning coach’s overlay, progress and links survive changes to the current book. The public report exposes observable calls/families and official credits. The owner’s design overlay reads only that game's frozen call and only if the owning coach's trace exists. The server checks whether current opponents or other members may open a fixture. Week scouting requires a settled week.
 
+## DH Pro 5 control and contacts
+
+The worker records the passer’s release and the first touch in yards from the line of scrimmage and hash. It rules on direction before projecting the film. On DH Pro 5 passes the field extends ten yards behind the offense’s goal line. A screen from inside the end zone to the goal line visibly travels forward in both orientations. The next snap uses the official dead spot. Incomplete passes retain the previous lateral spot.
+
+On ordinary kickoffs the ten coverage players wait at the receiving 40. The seven up front and two setup blockers across from them hold until the ball arrives. An onside kick has its own formation and records the first touch, recovery spot and live seconds. A clean kicking-team recovery before a receiving touch uses no time. A receiver’s muff can start the clock and make an earlier recovery legal. Touching first before ten yards gives the other team the ball there. On fieldable punts the returner can muff the ball and either team can fall on it. This version resolves punt muffs at the spot without an advance.
+
+A placekick follows the dressed holder, including substitutions. A defensive two-point return follows the actual scorer to the other goal. A credited tackle, assist or pass breakup gets a recorded contact frame. A strip-sack can be followed by a return, so compare that tackle with the strip itself.
+
+Run `node scripts/audit-call-sheet-film.mts` on Node 22.18 or newer to replay 100 seeded DH Pro 5 games with and without tracking. The script checks positions, control markers, kick formations, both directions of flight and official credits. The script checks releases inside the end zone at their original depth.
+
 ## Report windows and definitions
 
 A weekly inbox receipt opens its club, season, franchise and published week. Game receipts open the saved fixture on its regular-season or postseason split. Bye receipts show the coach’s recovery summary. Administrative results show the ruling. Switching games in **Report** changes the scorebook, named calls and film clips together. Only the owning coach sees private call labels.

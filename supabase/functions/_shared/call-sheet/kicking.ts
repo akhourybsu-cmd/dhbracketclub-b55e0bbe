@@ -2,7 +2,7 @@
 // determine its kick. Yard lines and distances are relative to the offense.
 import { skill, type Player, type WeeklyPlan } from "./book.ts";
 import { clamp, integer, other, type SnapDecision } from "./state.ts";
-import type { GameState } from "./engineTypes.ts";
+import type { GameState, SnapGeometry } from "./engineTypes.ts";
 
 type KickDecision = "play" | "fieldGoal" | "punt";
 type Kick = Exclude<KickDecision, "play"> | "extraPoint" | "kickoff" | "freeKick";
@@ -102,6 +102,30 @@ function returnDistance(
   const burst = draw() < lane ? (draw() < 0.105 ? 100 : integer(draw, 11, 39)) : 0;
   return Math.max(0, Math.round(base + 0.12 * edge + 3 * risk - (directional ? 2 : 0) + burst));
 }
+// Free-kick timing begins at a legal touch, not the foot of the kicker.
+// The kicking team cannot advance its own onside recovery. First touching
+// inside ten awards the receiving team that spot unless it touched first.
+export function onsideRuling(
+  call: SnapDecision,
+  start: number,
+  cover: string,
+  receiver: string,
+): NonNullable<SnapGeometry["onside"]> {
+  const distance = Math.round(call.yards ?? 0);
+  const recoveryYard = clamp(start + distance, 1, 99);
+  const muffed = !!call.muffed;
+  const recoverer = call.made ? cover : receiver;
+  return {
+    firstToucher: muffed ? receiver : recoverer,
+    firstTouchYard: muffed ? Math.max(start, recoveryYard - 1) : recoveryYard,
+    recoverer,
+    recoveryYard,
+    muffed,
+    illegalTouch: !!call.made && distance < 10 && !muffed,
+    liveSeconds: call.made && !muffed ? 0 : Math.max(1, Math.round(call.seconds ?? (muffed ? 2 : 1))),
+  };
+}
+
 export function resolveKick(
   kind: Kick,
   s: GameState,
@@ -111,6 +135,7 @@ export function resolveKick(
   kickingUnit: Player[],
   receivingUnit: Player[],
   draw: () => number,
+  rulesVersion = 2,
 ): SnapDecision {
   const kicker = kickingUnit[0],
     snapper = kickingUnit[3],
@@ -120,6 +145,19 @@ export function resolveKick(
     margin = s.score[side] - s.score[other(side)];
   if (kind === "kickoff" || kind === "freeKick") {
     if (kind === "kickoff" && s.period === 4 && margin < 0 && s.clock < 130) {
+      if (rulesVersion >= 5) {
+        const muffed = draw() < clamp(0.18 - (skill(returner, "hands") - 80) * 0.004, 0.06, 0.28);
+        const placement = skill(kicker, "placement") - 80;
+        const short = draw() < clamp(0.06 - placement * 0.002, 0.02, 0.12);
+        const made = draw() < clamp((muffed ? 0.25 : 0.056) + placement * 0.003, 0.02, 0.38);
+        return {
+          outcome: "onside",
+          made,
+          muffed,
+          yards: short ? integer(draw, 7, 9) : integer(draw, 10, 15),
+          seconds: muffed ? integer(draw, 1, 3) : made ? 0 : 1,
+        };
+      }
       return {
         outcome: "onside",
         made: draw() < clamp(0.087 + (skill(kicker, "placement") - 80) * 0.003, 0.035, 0.19),
@@ -191,6 +229,17 @@ export function resolveKick(
       : draw() < clamp(0.52 - risk * 0.37 + hang * 0.008 + (directional ? 0.09 : 0), 0.12, 0.84)
         ? "fair catch"
         : "returned";
+  if (rulesVersion >= 5 && (fielding === "fair catch" || fielding === "returned")) {
+    // A bobble before possession is a muff. A downed kick or touchback
+    // never reaches this roll. Better hang time brings the gunner closer.
+    const handling = skill(returner, "hands") - 80;
+    const bobble = clamp(0.015 - handling * 0.0006 + Math.abs(wind) * 0.0003, 0.004, 0.04);
+    if (draw() < bobble) return {
+      outcome: "punt", yards, muffed: true,
+      lost: draw() < clamp(0.39 + hang * 0.009 + (directional ? 0.06 : 0), 0.18, 0.7),
+      seconds: integer(draw, 6, 9),
+    };
+  }
   return {
     outcome: "punt",
     yards,

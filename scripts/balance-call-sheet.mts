@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { cpus, platform, arch } from "node:os";
+import { teamNetYards } from "../supabase/functions/_shared/call-sheet/scorebook.ts";
 import {
   defaultPlan,
   generateRoster,
@@ -157,6 +158,7 @@ const metrics = new Set([
   "dropbacks",
   "sacksTaken",
   "rushYards",
+  "fumbleRecoveryYards",
   "passYards",
   "sackYards",
   "interceptionsThrown",
@@ -289,7 +291,7 @@ function evaluate(group: keyof typeof counts) {
         "redZoneTDDrives",
         [...redZone[s]].filter((d) => tds[s].has(d)).length,
       );
-      const net = (t.rushYards ?? 0) + (t.passYards ?? 0) - (t.sackYards ?? 0);
+      const net = teamNetYards(t);
       arrays.points.push(state.score[s]);
       arrays.snaps.push(t.plays);
       arrays.possessions.push(drives[s].size);
@@ -357,7 +359,7 @@ function evaluate(group: keyof typeof counts) {
       offensivePlaysPerTeamGame: dist.offensiveSnaps.mean,
       netYardsPerOffensivePlay: rnd(
         ratio(
-          metric("rushYards") + metric("passYards") - metric("sackYards"),
+          teamNetYards(all),
           metric("plays"),
         ),
       ),

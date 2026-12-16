@@ -330,6 +330,14 @@ export type Formation =
   | "Goal line";
 export type Route = "flat" | "out" | "slant" | "cross" | "seam" | "go" | "curl" | "corner" | "screen";
 export const routes: Route[] = ["flat", "out", "slant", "cross", "seam", "go", "curl", "corner", "screen"];
+/** Only B and Y can trade a route for protection. Rank includes all five eligible receivers. */
+interface SavedRoute {
+  task: Route;
+  depth: number;
+  breakX: number;
+  read: number;
+  motion: boolean;
+}
 export interface Assignment {
   slot: string;
   task: string;
@@ -340,6 +348,7 @@ export interface Assignment {
   read: number;
   /** Keep a coach-drawn responsibility when changing the coverage shell. */
   customDuty?: true;
+  savedRoute?: SavedRoute;
 }
 /** Local field landmarks used by both the chalkboard and the guarded football engine. */
 export function assignmentPath(a: Assignment): Array<[progress: number, x: number, y: number]> {
@@ -814,7 +823,10 @@ export function mirrorPlay(p: Play): Play {
   return {
     ...p,
     direction: p.direction === 1 ? -1 : 1,
-    assignments: p.assignments.map((a) => ({ ...a, x: -a.x, breakX: -a.breakX })),
+    assignments: p.assignments.map((a) => ({
+      ...a, x: -a.x, breakX: -a.breakX,
+      ...(a.savedRoute && { savedRoute: { ...a.savedRoute, breakX: -a.savedRoute.breakX } }),
+    })),
   };
 }
 
@@ -826,7 +838,7 @@ const range = (value: number, min: number, max: number) => Number.isInteger(valu
 export const isRoute = (task: string): task is Route => routes.includes(task as Route);
 export function setRoute(play: Play, slot: string, route: Route): Play {
   const a = play.assignments.find((a) => a.slot === slot);
-  if (!a || !isRoute(a.task)) return play;
+  if (play.kind !== "pass" || !a || !isRoute(a.task)) return play;
   const [depth, bend] = routeShape[route];
   return {
     ...play,
@@ -837,32 +849,86 @@ export function setRoute(play: Play, slot: string, route: Route): Play {
     ),
   };
 }
-export function setProtection(play: Play, count: number): Play {
-  if (play.kind !== "pass" || !range(count, 5, 7)) return play;
-  const base = play.templateId === customPass[0] ? createAuthoredCall("pass", play.id, play.name)
-    : starterBook().plays.find((p) => p.id === play.templateId);
-  if (!base) return play;
-  const assignments = play.assignments.map((a) => {
-    if (a.slot !== "B" && a.slot !== "Y") return { ...a };
-    const protects = a.slot === "B" ? count >= 6 : count >= 7;
-    if (protects) return { ...a, task: "protect", read: 0, depth: 0, breakX: 0 };
-    if (a.task !== "protect") return { ...a };
-    const original = base.assignments.find((b) => b.slot === a.slot)!;
-    return { ...a, task: original.task, read: 6, depth: original.depth, breakX: original.breakX * play.direction };
-  });
-  assignments
-    .filter((a) => isRoute(a.task))
-    .sort((a, b) => a.read - b.read)
-    .forEach((a, i) => (a.read = i + 1));
+const passTemplates = new Map(passStructures.map((c, i) => [c[0], offensivePlay(c, "pass", i)]));
+
+export function progression(play: Play) {
+  return play.kind === "pass"
+    ? play.assignments.filter((a) => isRoute(a.task)).sort((a, b) => a.read - b.read)
+    : [];
+}
+
+/** Describe the routes visible on film. Never expose names, reads or a blocked receiver’s saved route. */
+export function publicOffenseConcept(play: Play): string {
+  if (play.kind !== "pass") return play.family;
+  const template = passTemplates.get(play.templateId);
+  if (play.protection === 5 && template && play.templateId !== "custom-pass" &&
+    template.assignments.every((a, i) => a.slot === play.assignments[i]?.slot && a.task === play.assignments[i]?.task))
+    return play.family;
+  const counts = new Map<string, number>();
+  for (const a of play.assignments) {
+    if (isRoute(a.task)) counts.set(a.task, (counts.get(a.task) ?? 0) + 1);
+  }
+  if ([...counts.keys()].every((task) => task === "go" || task === "seam"))
+    return ((counts.get("go") ?? 0) + (counts.get("seam") ?? 0)) + " verticals";
+  return routes.filter((task) => counts.has(task))
+    .map((task) => (counts.get(task)! > 1 ? counts.get(task) + "× " : "") + task).join(" · ");
+}
+
+export function setMotion(play: Play, motion: string | null): Play {
+  if (play.unit !== "offense") return play;
+  // A deliberate new motion replaces any earlier motion parked with a blocker.
   return {
-    ...play,
-    protection: count,
-    assignments,
-    motion: assignments.some((a) => a.slot === play.motion && a.task === "protect") ? null : play.motion,
+    ...play, motion,
+    assignments: play.assignments.map((a) =>
+      a.savedRoute?.motion ? { ...a, savedRoute: { ...a.savedRoute, motion: false } } : a),
+  };
+}
+
+export function setProtection(play: Play, count: number): Play {
+  if (play.kind !== "pass" || !range(count, 5, 7) || count === play.protection) return play;
+  const base = passTemplates.get(play.templateId);
+  if (!base) return play;
+  const saved = new Map<string, SavedRoute>();
+  for (const a of play.assignments) {
+    if ((a.slot !== "B" && a.slot !== "Y") || a.task !== "protect") continue;
+    // Older books did not retain the original drawing. Restore that template's read rather than appending it.
+    const original = base.assignments.find((v) => v.slot === a.slot)!;
+    saved.set(a.slot, a.savedRoute ?? {
+      task: original.task as Route, depth: original.depth, breakX: original.breakX * play.direction,
+      read: original.read, motion: false,
+    });
+  }
+
+  // Expand the live reads into a full order before removing either receiver.
+  // This preserves active reorders through 5 → 6 → 7 → 6 → 5 and direct jumps.
+  const order = progression(play).map((a) => a.slot);
+  for (const [slot, route] of [...saved].sort((a, b) => a[1].read - b[1].read))
+    order.splice(route.read - 1, 0, slot);
+  const blocks = (slot: string) => (slot === "B" && count >= 6) || (slot === "Y" && count >= 7);
+  const live = order.filter((slot) => !blocks(slot));
+  const motion = play.motion ?? [...saved].find(([, route]) => route.motion)?.[0] ?? null;
+  const assignments = play.assignments.map((a): Assignment => {
+    const route = saved.get(a.slot);
+    if (blocks(a.slot)) {
+      if (route) return { ...a, savedRoute: route };
+      if (!isRoute(a.task)) return a;
+      const savedRoute = { task: a.task, depth: a.depth, breakX: a.breakX, read: order.indexOf(a.slot) + 1, motion: motion === a.slot };
+      return { ...a, task: "protect", read: 0, depth: 0, breakX: 0, savedRoute };
+    }
+    const read = live.indexOf(a.slot) + 1;
+    if (!route) return read ? { ...a, read } : a;
+    const restored = { ...a, task: route.task, read, depth: route.depth,
+      breakX: Math.max(-26 - a.x, Math.min(26 - a.x, route.breakX)) };
+    delete restored.savedRoute;
+    return restored;
+  });
+  return {
+    ...play, protection: count, assignments,
+    motion: assignments.some((a) => a.slot === motion && a.y < 0 && isRoute(a.task)) ? motion : null,
   };
 }
 export function setRead(play: Play, slot: string, rank: number): Play {
-  const reads = play.assignments.filter((a) => isRoute(a.task)).sort((a, b) => a.read - b.read);
+  const reads = progression(play);
   const match = reads.findIndex((a) => a.slot === slot);
   if (match < 0 || !range(rank, 1, reads.length)) return play;
   const [moved] = reads.splice(match, 1);
@@ -915,11 +981,23 @@ export function validatePlay(p: Play): string[] {
   const seen = new Set<string>(),
     origins = new Set<string>(),
     reads: number[] = [];
+  const savedReads = new Set<number>();
+  let hasMotion = p.motion !== null;
   let rush = 0,
     block = 0;
   for (const a of p.assignments) {
     if (!a || !slots.includes(a.slot) || seen.has(a.slot)) return ["Every position must appear exactly once."];
     seen.add(a.slot);
+    if (a.savedRoute !== undefined) {
+      const r = a.savedRoute;
+      if (p.kind !== "pass" || !["B", "Y"].includes(a.slot) || a.task !== "protect" ||
+        !r || typeof r !== "object" || Object.keys(r).length !== 5 || !isRoute(r.task) ||
+        !range(r.depth, -6, 32) || !range(r.breakX, -26, 26) || !range(r.read, 1, 5) ||
+        typeof r.motion !== "boolean" || savedReads.has(r.read) || (r.motion && hasMotion))
+        return ["Restore the receiving route before changing protection."];
+      savedReads.add(r.read);
+      if (r.motion) hasMotion = true;
+    }
     if (
       !range(a.x, -26, 26) ||
       !range(a.y, p.unit === "offense" ? -10 : 1, p.unit === "offense" ? 0 : 20) ||
@@ -1145,7 +1223,7 @@ export function setFormation(play: Play, formation: Formation): Play {
     ...play,
     formation,
     motion: null,
-    assignments: play.assignments.map((a) => {
+    assignments: setMotion(play, null).assignments.map((a) => {
       const alignment = designed.assignments.find((v) => v.slot === a.slot)!;
       const x = alignment.x * play.direction;
       return { ...a, x, y: alignment.y, breakX: Math.max(-26 - x, Math.min(26 - x, a.breakX)) };

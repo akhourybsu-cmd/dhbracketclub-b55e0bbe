@@ -4,6 +4,7 @@ import { ChartNoAxesColumn, ChevronDown, Film, EyeOff, Users, Shield, Trophy } f
 import { leagueState, type Fixture, type LeagueState, type Season, type Team } from "@/lib/callSheet/api";
 import { playerStatLabel } from "@/lib/callSheet/playerStats";
 import { teamStatistics, type TeamBox, type TeamGameLine } from "@/lib/callSheet/teamStatistics";
+import { teamNetYards as net } from "../../../supabase/functions/_shared/call-sheet/scorebook";
 import { PlayerRecords } from "./PlayerRecords";
 import { LeagueStandings } from "./LeagueStandings";
 import { SeasonRecords } from "./SeasonRecords";
@@ -31,7 +32,6 @@ const format = (value: number) => value.toLocaleString();
 const oneDecimal = (value: number) =>
   value.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 type Stats = Record<string, number>;
-const net = (s: Stats) => (s.rushYards ?? 0) + (s.passYards ?? 0) - (s.sackYards ?? 0);
 
 function Compare({ box, label, games }: { box: TeamBox; label: string; games: number }) {
   const sides = [box.stats, box.opponentStats];

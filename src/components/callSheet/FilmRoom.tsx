@@ -1,4 +1,5 @@
 import { effectiveCoverage, starterBook } from "../../../supabase/functions/_shared/call-sheet/book";
+import { changedOnDowns, isRedZoneSnap, isTakeaway } from "../../../supabase/functions/_shared/call-sheet/scorebook";
 import { Field, type TraceMode } from "./BroadcastField";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
@@ -22,6 +23,7 @@ import {
   drives,
   fieldPosition,
   highlights,
+  keyMatchup,
   periodName,
   readable,
 } from "./filmData";
@@ -380,12 +382,13 @@ function FilmSession({
       : visible.filter(
           (s) =>
             (!down || s.before.down === Number(down)) &&
-            (!zone || (zone === "red" ? s.before.yard >= 80 : s.before.yard <= 20)) &&
+            (!zone || (zone === "red" ? isRedZoneSnap(s) : s.counted && s.before.phase === "snap" && s.before.yard <= 20)) &&
             (!family || s.offenseConcept === family || s.defenseConcept === family) &&
             (!player || s.actors.some((a) => a.id === player)) &&
             (filter === "all" ||
               (filter === "score" && s.points > 0) ||
-              (filter === "takeaway" && s.turnover) ||
+              (filter === "takeaway" && isTakeaway(s)) ||
+              (filter === "downs" && changedOnDowns(s)) ||
               (filter === "saved" && savedClips.includes(s.seq))),
         );
   const actors = new Map(
@@ -629,10 +632,7 @@ function FilmSession({
                   <option value="off">Off</option>
                   <option value="paths">Actual paths</option>
                   <option value="rush">Rush lanes</option>
-                  {(snap.participants.qb || snap.participants.runner) &&
-                    (snap.participants.rusher || snap.participants.tackler) && (
-                      <option value="duel">Key matchup</option>
-                    )}
+                  <option value="duel" disabled={!keyMatchup(snap)}>Key matchup</option>
                   {design && <option value="design">Called vs. actual</option>}
                 </select>
               </label>
@@ -696,6 +696,7 @@ function FilmSession({
                 <option value="all">All snaps</option>
                 <option value="score">Scoring</option>
                 <option value="takeaway">Takeaways</option>
+                <option value="downs">Turnovers on downs</option>
                 <option value="saved">Bookmarked</option>
               </select>
             </label>

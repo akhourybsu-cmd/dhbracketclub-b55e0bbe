@@ -48,8 +48,10 @@ import {
   routes,
   selectCall,
   setFormation,
+  setMotion,
   setProtection,
   setRead,
+  publicOffenseConcept,
   setRoute,
   situationNames,
   unitSituations,
@@ -536,7 +538,7 @@ function PlayEditor({
           change={editSlot}
         />
         <fieldset disabled={locked}>
-          {isRoute(a.task) && (
+          {p.kind === "pass" && isRoute(a.task) && (
             <Choice
               label="Route"
               value={a.task}
@@ -600,12 +602,12 @@ function PlayEditor({
                   ["", "None"],
                   ...p.assignments
                     .filter((v) => v.y < 0 && ["X", "Z", "S", "Y", "B"].includes(v.slot) && v.task !== "protect")
-                    .map((v) => [v.slot, v.slot] as [string, string]),
+                    .map((v) => [v.slot, v.task === "lead" ? v.slot + " · diagram only" : v.slot] as [string, string]),
                 ]}
-                change={(v) => replace({ ...p, motion: v || null })}
+                change={(v) => replace(setMotion(p, v || null))}
               />
             )}
-            {isRoute(a.task) && (
+            {p.kind === "pass" && isRoute(a.task) && (
               <Choice
                 label="Read order"
                 value={String(a.read)}
@@ -647,7 +649,7 @@ function PlayEditor({
       </div>
       <div className="cs-call-management">
         <div className="cs-stamp">
-          {p.family} · Revision {p.revision}
+          {publicOffenseConcept(p)} · Revision {p.revision}
         </div>
         <div className="cs-inline">
           <label className="cs-field">
@@ -655,6 +657,7 @@ function PlayEditor({
             <input
               disabled={locked}
               maxLength={48}
+              title="Changing the name has no effect on execution."
               value={p.name}
               onChange={(e) => replace({ ...p, name: e.target.value })}
             />
@@ -670,6 +673,8 @@ function PlayEditor({
           </button>
         </div>
         <Fold title="Manage call">
+          {share && p.assignments.some((v) => v.savedRoute) &&
+            <p>Shared templates include the routes restored when blockers release.</p>}
           <div className="cs-actions">
             <button
               disabled={locked}

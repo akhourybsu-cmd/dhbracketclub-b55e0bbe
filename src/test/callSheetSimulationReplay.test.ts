@@ -19,10 +19,10 @@ function footballFacts(event: SnapEvent) {
   return decision;
 }
 
-it("replays 30 DH Pro 4 games from serialized checkpoints and reconciles the official points", () => {
+it.each([4, 5] as const)("replays 30 DH Pro %i games from serialized checkpoints and reconciles the official points", (rulesVersion) => {
   const home = team("Harbor"), away = team("Grove");
   for (let i = 0; i < 30; i++) {
-    const input = { home, away, gameId: "review-season", seed: "season" + i, rulesVersion: 4 as const, postseason: i % 3 === 0, wind: i % 15 };
+    const input = { home, away, gameId: "review-season", seed: "season" + i, rulesVersion, postseason: i % 3 === 0, wind: i % 15 };
     const uninterrupted = simulateGame(input, false);
     let state = initialGame(input);
     let played = 0;
