@@ -30,7 +30,6 @@
     const unused = draft => people.filter(w => ready(w) && !busy(draft,w));
     const others = rows.filter(r => r.id !== id);
     const detail = w => [w.trade,w.second].filter(Boolean).join(' · ');
-    const plates = () => A.plate(s) || !!s.staff?.kitchen;
     const supplies = goods => goods.food + ' food · ' + goods.water + ' water';
     const when = w => 'Free ' + time(A.availableAt(s,w));
     const count = n => n === 1 ? '1 duty' : n + ' duties';
@@ -144,13 +143,15 @@
 
     function record(w) {
       if (!w) return lost();
-      const job = shift(w), active = job && posts[job.post];
+      const job = shift(w);
       let action;
       if (job) {
-        action = ticket(line('Duty',job.name) + (active ? line('At',active.place) : '') + line('Back',time(job.ends)) +
+        // Guest errands leave the list of open postings as soon as they are assigned.
+        const place = job.guestId ? 'Guest room' : posts[job.post]?.place;
+        action = ticket(line('Duty',job.name) + (place ? line('At',place) : '') + line('Back',time(job.ends)) +
             line('Next start',time(A.availableAt(s,w)))) +
           (withdrawn(job) ? note('Withdraw now to recover the crates and shifts.') + withdrawal(job) :
-            !isRed(job.post) ? menu(route('recall',{id}),'Call back…') : note('The party has left. No recall.'));
+            !isRed(job.post) ? menu(route('recall',{id,token:job.token}),'Call back…') : note('The party has left. No recall.'));
       } else if (!ready(w)) {
         action = ticket(line(w.restUntil > s.minute ? 'Recovering' : 'Off duty',when(w))) +
           note('The next club day, 12 hours between starts and any rest must all pass.');
@@ -172,10 +173,11 @@
     function personnel(w) {
       if (!w) return lost();
       const job = shift(w);
-      if (page === 'recall' && (!job || isRed(job.post))) return lost();
+      if (page === 'recall' && (!job || job.token !== args.token || isRed(job.post))) return lost();
       if (page === 'learn' && !w.apprenticeships.includes(args.trade)) return lost();
       return identity(w,'Confirm') + (page === 'recall' ?
-        warn('Calling back ends this duty. The crate and today’s shift are spent.') +
+        ticket(line('Duty',job.name) + line('Back',time(job.ends))) +
+          warn('Calling back ends this duty. The crate and today’s shift are spent.') +
           act('withdraw',job.token,'Call back ' + name(w),'sk-reg-danger') :
         page === 'learn' ? note('As a ' + args.trade + ', ' + name(w) + ' can finish those duties faster. This choice is permanent.') +
           act('train',w.id + ':' + args.trade,'Train as ' + args.trade) :
@@ -196,14 +198,14 @@
     }
 
     function bill() {
-      const {due,production} = E.upkeep(s);
-      const stores = E.availableSupplies(s) + production;
-      const paid = Math.min(due,stores), plate = Number(plates() && paid < due);
+      const {due,production,free,paid,plate,short,left,kitchen} = E.night(s);
+      const supper = kitchen ? (plate ? '1 covered' : 'Not needed') + (kitchen === 'ready' ? ' · Ready' : ' · Cooking') : 'None';
       return banner('diner','Forecast   /   Midnight','Tonight’s bill') +
-        ticket(line('After usual savings',due + ' due') + line('Free supplies + harvest',stores) + line('Paid from stores',paid) +
-          line('Emergency plate',plate ? '1 covered' : plates() ? 'Not needed' : 'None') + line('Still missing',due-paid-plate) + line('Left in stores',stores-paid)) +
+        ticket(line('After usual savings',due + ' due') + line('Free supplies + harvest',free + production) + line('Paid from stores',paid) +
+          line('Emergency plate',supper) + line('Still missing',short) + line('Free after midnight',left)) +
         note('A warm supper covers one missing supply. If the motel has enough at midnight, the plate expires.') +
-        note('The forecast counts signed kitchen work. Donations and crew returns can change the bill.') + back();
+        note('The forecast counts signed kitchen work. Donations and crew returns can change the bill.') +
+        trigger('ledger','Motel status',{icon:'home',cls:'sk-btn'}) + back();
     }
 
     function draftRow(w,key,pay) {
@@ -304,6 +306,9 @@
     function review() {
       if (!rows.length || rows.some(r => !person(r.id) || (r.partner && !person(r.partner)))) return lost();
       const q = quote(rows);
+      // Bind the exact tool (including none) to the signed quote. If another
+      // device changes the locker in transit, the host can reject the order.
+      const signed = q.orders && JSON.stringify(rows.map((r,i) => ({...r,tool:q.orders[i].tool})));
       const red = rows.find(r => isRed(r.post));
       const solo = red?.post === 'solo';
       const casualty = red && person(red.id);
@@ -311,9 +316,9 @@
       const assignments = rows.map(r => {
         const w = person(r.id);
         const job = q.orders?.find(j => j.id === r.id);
-        const tool = job?.tool ? ' · Uses ' + job.tool : '';
+        const tool = job?.tool ? ' · Uses ' + root.VacancyMarket.spec(job.tool).name : '';
         const receipt = (w,pay) => pair(w,posts[r.post]?.name || 'Posting closed',
-          '<em>1 ' + pay + (job ? ' · ' + esc(time(job.ends)) : '') + esc(tool) + '</em>');
+          '<em>1 ' + pay + (job ? ' · ' + esc(time(job.ends)) : '') + (w.id === r.id ? esc(tool) : '') + '</em>');
         return nav(route('crate',{id:w.id,post:r.post,rows}),receipt(w,r.pay) + icon('chevron')) +
           (r.partner ? nav(route('crate',{id:w.id,post:r.post,rows}),receipt(person(r.partner),r.extra) + icon('chevron')) : '');
       }).join('');
@@ -329,11 +334,11 @@
         return title('Bus lot   /   Final decision',solo ? 'Send ' + name(casualty) + ' alone?' : 'Send both people?') +
           warn(warning) + odds(red) + summary +
           note('Withdraw the bus lot party before ' + time(s.minute + 5) + ' for a full refund. After departure there’s no recall.' + (rows.length > 1 ? ' Other duties start now and cannot be refunded.' : '')) +
-          act('dispatch',JSON.stringify(rows),solo ? 'Risk ' + casualty.name + '’s life' : 'Send the pair','sk-reg-danger') +
+          act('dispatch',signed,solo ? 'Risk ' + casualty.name + '’s life' : 'Send the pair','sk-reg-danger') +
           menu(route('review',{rows}),'Go back');
       }
-      const sign = red ? go(route('sign',{rows}),'Review ' + name(casualty) + '’s risk','sk-reg-danger') :
-        act('dispatch',JSON.stringify(rows),'Start ' + count(rows.length));
+      const sign = q.reason ? '' : red ? go(route('sign',{rows}),'Review ' + name(casualty) + '’s risk','sk-reg-danger') :
+        act('dispatch',signed,'Start ' + count(rows.length));
       return title(n + (n === 1 ? ' person' : ' people') + '   /   ' + time(s.minute),'Before you sign') +
         assignments + addButton + summary +
         (q.reason ? '' : (red ? odds(red) : note('Calling someone back costs their shift and the crate.')) + sign) +

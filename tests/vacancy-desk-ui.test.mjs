@@ -68,3 +68,35 @@ test('the board offers off-duty jobs, unique stamps and a saved story with no sp
   assert.equal(reload.window.document.querySelectorAll('.fd-note').length, 1);
   assert.doesNotMatch(reload.find('.drawer').textContent, /ticket punch/);
 });
+
+test('a filed receipt tracks later crew savings but never a repeat dispatch', async t => {
+  let s = E.apply(start(), {type:'createSurvivor', playerId:'b', name:'Bee', background:'guide', strength:'Strength'}, now);
+  for (const id of [playerId,'b']) s = E.apply(s, {type:'join', missionId:'depot', playerId:id}, now);
+  const game = await launch(t, {save:JSON.stringify(s), member:playerId});
+  await game.click('[data-arrival=enter]');
+  await game.click('.operations [data-action=desk]');
+  assert.match(await file(game, 'keys'), /min saved/);
+  s = game.state();
+  const desk = globalThis.VacancyDesk;
+  const helper = s.survivors[1];
+  const moves = globalThis.VacancyDeskPuzzles.solve(desk.board(s,helper,'water'));
+  s = E.apply(s, {type:'desk', playerId:'b', kind:'water', ticket:'0', shift:desk.quote(s,helper).shift, moves}, now);
+  assert.ok(s.runs.depot.endsAt < s.survivors[0].desk.last.endsAt);
+  const receipt = () => game.window.VacancyDeskUI(s,s.survivors[0], {
+    trigger:()=>'', esc:String, time:String, mission:()=>({name:'Depot'})
+  }).detail('desk-receipt').body;
+  assert.ok(receipt().includes('Due ' + s.runs.depot.endsAt));
+  s.runs.depot.dispatchId++;
+  assert.match(receipt(), /Shift ended/);
+});
+
+test('Night Line points to the recruiting channel when other crews have left', async t => {
+  const s = start();
+  const game = await launch(t, {save:JSON.stringify(s), member:playerId});
+  const jobs = s.colony.line.channels.map(slot=>game.window.VacancyLine.jobs(slot.call)[0]);
+  for (const job of jobs) s.runs[job.id] = {phase:'active'};
+  const desk = () => game.window.VacancyLineUI(s,s.survivors[0],{icon:()=>'',fieldArt:()=>''}).desk();
+  assert.match(desk(), /Crews out/);
+  s.runs[jobs[1].id].phase='recruiting';
+  assert.match(desk(), /data-action="line" data-id="1".*1 forming/s);
+});

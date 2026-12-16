@@ -1,0 +1,105 @@
+/* The office sign shares the map's enamel finish. Leave the route pins free. */
+.motel-sign {
+  position:absolute; top:21px; right:22px; pointer-events:auto;
+  display:flex; gap:9px; align-items:center; text-align:left;
+  min-height:48px; padding:6px 10px; border-radius:9px;
+  border:1px solid #dfbb79; background:linear-gradient(#2b483a,#12281fee);
+  color:#ffdf9d; box-shadow:inset 0 1px #ffedc124,0 3px #0b1715a6,0 6px 18px #0c121969;
+  font:700 1.04rem/1.1 var(--sign); letter-spacing:.03em;
+}
+.motel-sign small { display:block; font:600 .76rem/1.3 var(--sans); color:#b5eace; letter-spacing:0; }
+.motel-sign.attention { background:linear-gradient(#713921,#3c2019); border-color:#ffb887; }
+.motel-sign.attention small { color:#ffe0cc; }
+.motel-sign .icon { width:15px; }
+.motel-sign:hover,.motel-link:hover,.motel-store:hover,.motel-tabs button:hover { filter:brightness(1.12); }
+.motel-sign:active,.motel-link:active,.motel-store:active,.motel-tabs button:active { transform:translateY(2px); }
+@container (max-width:560px) or (max-height:420px) {
+  .map-switch { top:10px; left:10px; }
+  .motel-sign { right:10px; top:10px; padding:4px 7px; min-height:44px; gap:5px; font-size:.95rem; }
+  .motel-sign .field-art { width:26px; height:26px; }
+  .motel-sign small { font-size:.7rem; }
+}
+@container (max-width:410px) {
+  .map-switch button { gap:4px; padding-inline:7px; }
+  .motel-sign .field-art { display:none; }
+}
+@container (max-width:350px) {
+  .map-switch button .icon { display:none; }
+  .map-switch button { padding-inline:6px; }
+}
+@container (max-height:355px) {
+  .map-switch,.motel-sign { top:4px; }
+  .motel-sign { min-height:39px; }
+}
+.drawer[data-panel="ledger"] { background:linear-gradient(155deg,#253b32,#12251e 62%); }
+.drawer[data-panel="ledger"] .drawer-head { padding-block:16px; border:0; }
+.drawer[data-panel="ledger"] #drawer-title:focus-visible { outline:2px solid var(--gold); outline-offset:3px; border-radius:3px; }
+.motel-totals .detail-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.motel-totals dd { font:700 1.36rem/1.1 var(--sign); color:#ffe1a1; }
+.motel-totals dt { letter-spacing:.03em; }
+
+.drawer[data-panel="ledger"] .drawer-body { gap:10px; padding-block:14px max(20px,env(safe-area-inset-bottom)); }
+.motel-tabs { display:flex; gap:4px; flex:none; padding:4px; margin:0 20px; background:#0c1b16; border:1px solid #53614b; border-radius:9px; }
+.motel-tabs button {
+  flex:1; min-height:41px; padding:4px 1px; color:#e4deca; border-radius:6px;
+  font:700 .96rem/1.15 var(--sign); text-transform:uppercase; letter-spacing:.06em;
+}
+.motel-tabs button[aria-pressed=true] { background:linear-gradient(#ffe5ab,#dcab66); color:#1a2b21; box-shadow:inset 0 1px #fff0d6; }
+.motel-banner {
+  border:1px solid #ac9863; border-radius:10px; padding:17px;
+  background:linear-gradient(90deg,#0d221cf7,#0c211cbe 55%,#12201726),url(assets/motel.webp) center 46%/cover;
+  text-shadow:0 2px 4px #07100c;
+}
+.motel-banner.danger { background-image:linear-gradient(90deg,#311916fa,#321717be 55%,#29141033),url(assets/arrival.webp); border-color:#dc8f69; }
+.motel-banner .eyebrow { display:flex; align-items:center; gap:6px; color:#ffe1a1; font-size:.78rem; }
+.motel-banner .eyebrow .icon { width:16px; height:16px; }
+.drawer .motel-banner .upkeep-result { font:700 clamp(1.85rem,6vw,2.38rem)/1.04 var(--sign); margin:8px 0 5px; color:#d2ffdb; }
+.drawer .motel-banner.danger .upkeep-result { color:#ffbf93; }
+.drawer .motel-banner p { max-width:26ch; color:#fff7e0; line-height:1.32; font-size:.88rem; }
+.motel-vitals .shelter-status { gap:9px; padding:2px 5px 11px; color:#ffdfa1; font-size:.9rem; }
+.motel-vitals .shift-meter { height:7px; }
+.motel-pair,.motel-places { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.motel-link,.motel-store {
+  display:flex; align-items:center; text-align:left; gap:11px; width:100%;
+  padding:11px; min-height:62px; border-radius:8px; color:var(--cream);
+  border:1px solid #58664c; background:linear-gradient(160deg,#30483c,#1b3028 90%);
+  box-shadow:inset 0 1px #e2fadb0d,0 2px #0b1814;
+}
+.motel-link > span,.motel-store > span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.motel-link strong,.motel-store strong { display:block; font:700 1.15rem/1.15 var(--sign); }
+.motel-link small,.motel-store small { display:block; margin-top:3px; color:#c1d4c4; font-size:.81rem; line-height:1.29; }
+.motel-link .icon,.motel-store .icon { color:#e4c98b; width:16px; height:16px; }
+.motel-link .field-art,.motel-link .job-mark,.motel-store .field-art { width:34px; height:34px; }
+.motel-link.danger { border-color:#dd866d; background:linear-gradient(#5c3027,#3d251f); }
+.motel-link.warning { border-color:#b98750; background:linear-gradient(120deg,#503827,#30281e); }
+.motel-link:is(.warning,.danger) small { color:#ffd7aa; }
+:is(.motel-pair,.motel-places) .motel-link { gap:7px; padding:9px 8px; }
+:is(.motel-pair,.motel-places) .motel-link .field-art { width:26px; height:26px; }
+.motel-block { display:grid; gap:8px; }
+.drawer .motel-block h3 { color:#ffdea0; font:700 1.25rem/1.2 var(--sign); margin-top:5px; }
+.motel-store b { padding:4px 6px; border-radius:5px; font-size:.76rem; background:#16261f; color:#cbd2bd; }
+.motel-store b.good { color:#9ce4ba; }
+.motel-store b.warning { color:#ffbb8c; }
+.motel-store .shift-meter { height:5px; margin:6px 0 4px; }
+.drawer .motel-note { color:#c6d2c4; font-size:.83rem; line-height:1.4; }
+@media (max-width:460px){
+  .motel-tabs { margin:0 15px; }
+  .motel-link,.motel-store { padding:9px; gap:7px; }
+  :is(.motel-pair,.motel-places) .motel-link .icon { display:none; }
+  :is(.motel-pair,.motel-places) .motel-link strong { font-size:1.02rem; }
+  .motel-store strong { font-size:1.08rem; }
+}
+@media (max-width:360px) {
+  .motel-store .icon,.motel-places :is(.field-art,.job-mark) { display:none; }
+  .motel-banner { padding:12px; }
+}
+@media (max-height:480px){
+  .drawer[data-panel="ledger"] .drawer-head { padding-block:5px; }
+  .drawer[data-panel="ledger"] .drawer-head h2 { font-size:1.42rem; }
+  .drawer[data-panel="ledger"] .drawer-head .eyebrow { display:none; }
+  .motel-tabs button { min-height:34px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .motel-sign,.motel-link,.motel-store { transition:transform .13s,filter .13s; }
+  .scrim:not(.updating) [data-panel="ledger"] .motel-banner { animation:vacancy-enter .22s ease-out; }
+}

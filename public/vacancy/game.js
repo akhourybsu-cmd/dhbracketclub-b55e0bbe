@@ -90,7 +90,7 @@
   function missions(){return E.MISSIONS.filter(m=>W.visible(state,m));}
   function ongoing() { return missions().filter(m => ['recruiting', 'active'].includes(status(m).phase)); }
   function tierName(t) { return tiers.find(x => x.id === t)?.name ?? 'Assignment'; }
-  function upkeepDue() { return E.upkeep(state).due; }
+  const motel=window.VacancyMotel;
   function energyMarks(p) {
     const fraction=available(p)/p.maxEnergy;
     return '<span class="energy-marks" aria-hidden="true">'+[0,1,2,3].map(i=>{
@@ -163,7 +163,7 @@
     return '<header class="topbar">' +
       '<button class="brand" type="button" data-action="home" aria-label="Vacancy colony map"><span class="brand-mark">' + icon('brand') + '</span><span class="brand-lockup"><span class="brand-word">VACANCY</span><span class="brand-sub">DH GAMES</span></span></button>' +
       avatarButton + '<div class="hud">' +
-      '<button type="button" class="hud-item resource" data-action="ledger">' + fieldArt('crate') +
+      '<button type="button" class="hud-item resource" data-action="ledger" aria-label="Supplies '+esc(state.colony.supplies)+' · Motel status">' + fieldArt('crate') +
         '<span class="hud-text"><span class="hud-label">Supplies</span><strong>' + esc(state.colony.supplies) + '</strong></span></button>' +
       '<button type="button" class="hud-item energy" aria-label="' + (who ? 'Energy ' + charge + ' of '+who.maxEnergy : 'Energy unavailable until check-in') + '" data-action="' + (who ? 'my-character' : 'create') + '">' +
         '<span class="hud-text"><span class="hud-label">Energy</span><span class="charge">' + fieldArt('lightning') +
@@ -223,7 +223,7 @@
       ['Motel','Region'].map((v,i) => '<button type="button" data-action="map-layer"' + attr(i) + selection(Boolean(i)===ui.region) +
         (destination===i && Boolean(i)!==ui.region?' class="follow-crew" aria-label="'+v+(suggested?' · First shift':' · Your crew')+'"':'') +
         '>' + icon(i?'compass':'home') + v + '</button>').join('') +
-      '</div></header>' + trigger('guide','Field guide',{cls:'map-key',icon:'book'}) + '</section>' + operations(active) + '</div>';
+      '</div>'+motel.sign(state,{esc,icon,fieldArt})+'</header>' + trigger('guide','Field guide',{cls:'map-key',icon:'book'}) + '</section>' + operations(active) + '</div>';
   }
   // The meter follows the saved shift window.
   function shiftMeter(m) {
@@ -336,8 +336,9 @@
     }
     const pending=state.colony.line?.channels.findIndex(slot=>slot.branch&&!window.VacancyLine.jobs(slot.call).some(m=>state.runs[m.id]));
     if(pending>=0)return cue('radio','Night Line',window.VacancyLine.story(state.colony.line.channels[pending].call).title,'Choose how the story ends','line',pending);
-    const due=upkeepDue();
-    return cue('board','Next shift','Choose an assignment',due ? due + (due===1?' supply':' supplies')+' due tonight':'Tonight’s upkeep covered','nav','board');
+    const {short}=E.night(state);
+    if(short)return cue('crate','Tonight’s bill','Short by '+short,'See how to help','ledger','');
+    return cue('board','Next shift','Choose an assignment','Tonight’s upkeep covered','nav','board');
   }
   function operations(active) {
     const alert=raids().banner(), next=nextStep(active);
@@ -352,8 +353,7 @@
     const road=ui.region?registerLink('north'):'';
     return '<aside class="operations">'+intro+road+'<div class="lodge-assignments"><div class="section-heading"><h2>Assignments</h2></div>' + tierTabs(ui.tier) + (ui.tier===2?nightLine().desk():'') + listMissions(items) +
       '<button type="button" class="all-link" data-action="nav" data-id="board">All assignments ' + icon('chevron') + '</button>' +
-      (m ? '<section class="spotlight active-spotlight"><span class="eyebrow">' + esc(phaseText(st)) + '</span><h3>' + esc(m.name) + '</h3><p>' + esc(st.phase === 'active' ? 'Returns ' + clock(st.endsAt) : 'Departs ' + clock(st.departsAt)) + '</p>' + trigger('mission','View crew',{id:m.id,cls:'btn secondary'}) + '</section>' :
-      '<section class="spotlight"><span class="eyebrow">' + icon('crate') + ' Tonight’s upkeep</span><div class="upkeep-line"><strong>' + esc(upkeepDue()) + (upkeepDue()===1?' supply':' supplies') + '</strong><button type="button" class="text-link" data-action="ledger">Ledger ' + icon('chevron') + '</button></div></section>') +
+      (m ? '<section class="spotlight active-spotlight"><span class="eyebrow">' + esc(phaseText(st)) + '</span><h3>' + esc(m.name) + '</h3><p>' + esc(st.phase === 'active' ? 'Returns ' + clock(st.endsAt) : 'Departs ' + clock(st.departsAt)) + '</p>' + trigger('mission','View crew',{id:m.id,cls:'btn secondary'}) + '</section>' : '') +
       '</div></aside>';
   }
   function pageHeading(kicker, title, action = '') { return '<header class="page-heading"><div><p class="eyebrow">' + esc(kicker) + '</p><h1>' + esc(title) + '</h1></div>' + action + '</header>'; }
@@ -411,7 +411,7 @@
     const service={'Motel office':'news','Diner':'bar','Garage':'armory','Courtyard':'depot','Clinic':'housing'}[id];
     const shortcut=service?trigger('hub-place','Visit '+W.place(service).name,{id:service,cls:'btn secondary'}):'';
     const office = id === 'Motel office';
-    return {kicker:ui.region?'County location':'Colony location',title:id,body:'<p class="intro">' + esc(id==='Garage'&&state.colony.van?'The repaired supply van carries an extra crate on ferry runs.':id==='Courtyard'&&state.colony.garden>=2?'The shallow end now holds the colony kitchen garden. It produces one supply each midnight.':point.note) + '</p>' + (id==='Ferry landing'?photo('ferry','scene-art','The county ferry at blue hour.'):'') + shortcut + listMissions(items) + (office ? nightLine().desk()+trigger('guide','Read the field guide',{icon:'book',cls:'btn secondary'})+'<h3>Field assignments</h3>' + listMissions(missions().filter(m=>m.tier===2&&(!m.line||state.runs[m.id]))):''),
+    return {kicker:ui.region?'County location':'Colony location',title:id,body:'<p class="intro">' + esc(id==='Garage'&&state.colony.van?'The repaired supply van carries an extra crate on ferry runs.':id==='Courtyard'&&state.colony.garden>=2?'The shallow end now holds the colony kitchen garden. It produces one supply each midnight.':point.note) + '</p>' + (id==='Ferry landing'?photo('ferry','scene-art','The county ferry at blue hour.'):'') + shortcut + listMissions(items) + (office ? trigger('ledger','Motel status',{icon:'home',cls:'btn secondary'})+nightLine().desk()+trigger('guide','Read the field guide',{icon:'book',cls:'btn secondary'})+'<h3>Field assignments</h3>' + listMissions(missions().filter(m=>m.tier===2&&(!m.line||state.runs[m.id]))):''),
       foot:priority ? trigger('mission',priority.name,{id:priority.id,icon:priority.id===first?'board':'users'}) : office?trigger('nav','Open assignment board',{id:'board',icon:'board'}):''};
   }
   function missionDetail(m) {
@@ -438,7 +438,7 @@
       '</strong><small>'+esc(role)+'</small></span>'+icon('chevron')+'</button></li>').join('');
     const rewardIcon=m.delivery?goodsArt(m.delivery):fieldArt(missionIcons[m.id]||'crate');
     const reward=m.id==='cistern'
-      ? '<div class="shift-haul"><span>'+goodsArt('water')+(who?.goods.water>=20?'Pack full':'+1 water')+'</span>'+
+      ? '<div class="shift-haul"><span>'+goodsArt('water')+(who&&who.goods.water>=window.VacancyNorth.packLimit(who,'water')?'Pack full':'+1 water')+'</span>'+
         '<span>'+fieldArt('crate')+'+1 supply each</span></div>'+
         (state.colony.lastHaul!==day(backAt)?'<p class="haul-bonus">First haul of the day · +1 extra shared supply</p>':'')
       : '<p>'+rewardIcon+'<span>'+esc(m.reward)+'</span></p>';
@@ -635,7 +635,9 @@
     }
 
     let next = '';
-    if(['north','stays'].includes(r.missionId)&&spare.enabled(state,actor())){
+    if(r.missionId==='upkeep'){
+      next=trigger('ledger','Motel status',{icon:'home'});
+    }else if(['north','stays'].includes(r.missionId)&&spare.enabled(state,actor())){
       next=trigger('spare',r.missionId==='north'?'North Road':'Guestbook',{id:r.missionId,icon:'book'});
     }else if(m?.line){
       const slot=state.colony.line.channels[m.channel];
@@ -670,26 +672,6 @@
       foot:next + trigger('nav','All reports',{id:'journal',icon:'journal',cls:'btn secondary'})
     };
   }
-  function ledgerDetail() {
-    const c=state.colony, free=E.availableSupplies(state), bill=E.upkeep(state);
-    const ready=state.staff?.kitchen?.ready;
-    const missing=Math.max(0,bill.due-free-bill.production);
-    const short=missing-Number(Boolean(ready)&&missing>0);
-    const stores='<div class="supply-banner">'+fieldArt('crate')+'<div><span class="eyebrow">Supplies on hand</span>'+
-      '<strong>'+esc(c.supplies)+'</strong></div></div>';
-    const repairs='<div class="shelter-status">'+fieldArt('home')+
-      '<span>Shelter condition<progress class="shift-meter" value="'+esc(c.shelter)+'" max="5" aria-label="Shelter condition"></progress></span>'+
-      '<strong>'+esc(c.shelter)+' / 5</strong></div>';
-    const tonight='<section class="upkeep-panel"><h3>Midnight upkeep</h3>'+
-      rows([['Available to pledge',free],['Held for missions',c.supplies-free],['Garden production','+'+bill.production],
-        ...(state.staff?.kitchen?[['Emergency plate', ready ? (missing?'Covers 1 tonight':'Ready · expires at midnight') : 'Cooking']]:[]),
-        ['Due at midnight',bill.due+(bill.due===1?' supply':' supplies')]])+
-      (bill.base ? '<div class="upkeep-result'+(short?' short':'')+'">'+icon(short?'shield':'check')+
-        (short ? 'Short by '+short : 'Covered at current stock')+'</div>' : '')+'</section>';
-    return {kicker:'Motel ledger',title:'Colony stores',body:stores+Pack.fixtures(state)+repairs+tonight+
-      '<details class="guide-chapter"><summary>'+icon('tool')+'Motel improvements'+icon('chevron')+'</summary>'+rows([['Kitchen garden',c.garden>=2?'Producing 1 supply nightly':c.garden===1?'1 of 2 shifts complete':'0 of 2 shifts complete'],['Van battery',c.battery?(c.batteryDryAt>state.minute?'Drying until '+clock(c.batteryDryAt):'Ready to install'):c.van?'Installed':'Needed'],['Supply van',c.van?'Operational':'Awaiting repair']])+'</details>'+
-      '<details class="guide-chapter"><summary>'+icon('compass')+'Field status'+icon('chevron')+'</summary>'+rows([['Ferry goodwill',c.trust||0],['Notoriety',c.awareness+'/'+R.threshold],['Favors',c.town.favors],['Filter assembly',c.filter?'Recovered':'Missing'],['Well Fed',c.wellFedUntil>state.minute?'Until '+clock(c.wellFedUntil):'Inactive']])+'</details>',foot:trigger('mission','Check the pantry',{id:'pantry',icon:'bag',cls:'btn secondary'})+trigger('hub-place','Bob’s depot',{id:'depot'})};
-  }
   function clockDetail() {
     const now=state.minute,next=E.nextEvent(state);
     return {kicker:'Club colony',title:'Colony clock',body:'<div class="clock-readout '+daylight()+'" role="status">'+fieldArt(daylight()==='night'?'moon':'sun')+'<span class="eyebrow">Day '+day(now)+'</span><h3>'+esc(timeOfDay(now))+'</h3></div>'+
@@ -711,7 +693,7 @@
       ['book','Postcards & requests','Find postcards in the Journal. Each story has two endings and eight possible postmarks. Stories return after a circuit of eight. Motel requests on the Board reward successful shifts automatically, even while you’re away.'],
       ['clock','Shorter shifts','The right building, a working van and a yard winch save time. After eight building upgrades, repeat leads and the spillway can pay two extra scrap for a tougher check. The front desk can still shorten a signed shift.'],
       ['users','Crews & risk','Each role uses one skill. Gear and support improve your odds. Even a successful trip can have a dangerous return. Check the Journal for the roll.'],
-      ['crate','Supplies & shelter','The motel uses supplies at midnight. Stored crates help pay the bill. Donate missing goods or take a delivery shift to reopen services. If the shelter floods, choose Find a new foothold.'],
+      ['crate','Supplies & shelter','Tap Motel status on the map or Supplies from any main screen. At midnight Bob uses one crate of each kind, then unpledged supplies. A second short night in a row costs 1 shelter. Patch the clinic roof to restore 1. At zero, take Find a new foothold.'],
       ['tool','Upgrades & leads','Ask around at The Ice Machine in Town for new work. Bring scrap or shared supplies to Bob’s depot. Projects open at the next refill. Final upgrades need a special part.'],
       ['compass','County raids','Choose a base on the Board. Starting costs 1 shared supply and puts you on the crew. You have an hour to change your skill, gear or help. Each raider spends 1 energy at the roll. Add a six-sided die to the crew points. Meet the target to win supplies. A loss adds 1 notoriety.'],
       ['map','Side routes','Once pledged, pick one route. A chance encounter offers two puzzles with different rewards. Finish one to boost the crew. Complete all three routes with teammates for 2 extra shared supplies on a win. Yard 17 awards records instead of a route bonus. Leaving takes your bonus off the board until you rejoin.'],
@@ -746,14 +728,14 @@
       case 'mission': d=missionDetail(mission(id)); break;
       case 'create': d=createDetail(); break;
       case 'character': d=characterDetail(person(id)); break;
-      case 'ledger': d=ledgerDetail(); break;
+      case 'ledger': d=motel.panel(state,actor(),id,{esc,icon,fieldArt,goodsArt,time,duration,rows,shiftTime}); break;
       case 'guide': d=fieldGuide(); break;
       case 'clock': d=clockDetail(); break;
       case 'report': d=reportDetail(state.reports.find(r=>String(r.id)===String(id))); break;
     }
     if(!d){ui.drawer=null;return '';}
     return '<div class="scrim' + (updating ? ' updating' : '') + '"><section class="drawer" data-panel="' + esc(kind) + '" data-item="' + esc(id) + '" role="dialog" aria-modal="true" aria-labelledby="drawer-title"><header class="drawer-head"><div><p class="eyebrow">'+esc(d.kicker)+'</p><h2 id="drawer-title" tabindex="-1">'+esc(d.title)+'</h2></div>'+
-      (kind==='create'?'':fx.switchMarkup())+trigger('close','',{label:'Close panel',icon:'close',cls:'drawer-close'})+'</header><div class="drawer-body">'+d.body+'</div><footer class="drawer-foot">'+(ui.notice?'<p class="notice" role="alert">'+esc(ui.notice)+'</p>':'')+(d.foot||'')+(kind==='create'?fx.switchMarkup():'')+'</footer></section></div>';
+      (kind==='create'?'':fx.switchMarkup())+trigger('close','',{label:'Close panel',icon:'close',cls:'drawer-close'})+'</header>'+(d.tabs||'')+'<div class="drawer-body">'+d.body+'</div><footer class="drawer-foot">'+(ui.notice?'<p class="notice" role="alert">'+esc(ui.notice)+'</p>':'')+(d.foot||'')+(kind==='create'?fx.switchMarkup():'')+'</footer></section></div>';
   }
   function render() {
     if(!state||accessLost)return;
@@ -906,7 +888,7 @@
           if(id==='give'){
             const key=button.dataset.target;
             const restored=before.colony.town.short.includes(key) && !state.colony.town.short.includes(key);
-            ui.delivery={key,restored,covered:E.upkeep(state).crates.includes(key)};
+            ui.delivery={key,restored,covered:E.upkeep(state).due<E.upkeep(before).due};
           } else if(id==='listen'||id==='decision'){
             const r=state.reports.find(v=>v.crew.includes(actor().name)&&v.outcome===(id==='listen'?'Overheard':'Decision'));
             if(r)ui.drawer={kind:'report',id:r.id};
@@ -1014,7 +996,14 @@
           toast(item.name+({buff:' prepared',fixture:' installed',heal:' · health restored',energy:' · energy restored'})[item.kind]);
         });break;
       }
-      case 'clock':case 'guide':case 'ledger':show(a);break;
+      case 'ledger':{
+        const tab=['stores','town'].includes(id)?id:'tonight';
+        const switching=ui.drawer?.kind==='ledger';
+        show('ledger',tab);
+        if(switching)root.querySelector('.motel-tabs [aria-pressed=true]')?.focus({preventScroll:true});
+        break;
+      }
+      case 'clock':case 'guide':show(a);break;
       case 'my-character':ui.packOpen=id==='pack';ui.find='';if(actor())show('character',currentId);else openCreation();break;
       case 'create':openCreation();break;
       case 'create-for':openCreation(id);break;
@@ -1122,7 +1111,7 @@
   }
   async function boot() {
     try {
-      if(!E||!store||!arrival||!fx||!window.VacancyDuty||!window.VacancyHub||!window.MotelReturns)throw new Error('The game files could not be loaded. Refresh this page.');
+      if(!E?.night||!motel||!store||!arrival||!fx||!window.VacancyDuty||!window.VacancyHub||!window.MotelReturns)throw new Error('The game files could not be loaded. Refresh this page.');
       state=await store.load();if(accessLost)return;currentId=store.playerId||'';
       updateArrival();
       store.subscribe?.(next=>{

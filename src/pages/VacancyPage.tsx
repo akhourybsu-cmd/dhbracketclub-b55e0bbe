@@ -1,27 +1,51 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
 import { useClubAssets } from '@/hooks/useClubAssets';
+import { HYDRATE_TIMEOUT_MS } from '@/lib/asyncGuards';
 import { attachVacancyBridge } from '@/lib/vacancyBridge';
 
 function GameFrame({ clubId, memberId }: { clubId: string; memberId: string }) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const [slow, setSlow] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useLayoutEffect(() => {
-    if (frame.current) {
-      return attachVacancyBridge(frame.current, clubId, memberId);
-    }
-  }, [clubId, memberId]);
+    if (!frame.current) return;
+    // The frame handles its own network failures once the scripts start.
+    // Leave a way back if a failed asset load prevented even that first request.
+    const timer = window.setTimeout(() => setSlow(true), HYDRATE_TIMEOUT_MS);
+    const detach = attachVacancyBridge(frame.current, clubId, memberId, () => {
+      window.clearTimeout(timer);
+      setSlow(false);
+    });
+    return () => {
+      window.clearTimeout(timer);
+      detach();
+    };
+  }, [clubId, memberId, attempt]);
 
   return (
-    <iframe
-      ref={frame}
-      className="block min-h-0 w-full flex-1 border-0"
-      title="Vacancy club colony"
-      src={`/vacancy/index.html?mode=club#room=${clubId}.${memberId}`}
-    />
+    <>
+      {slow && (
+        <div role="status" className="flex items-center justify-between gap-3 bg-[#22372e] px-3 text-sm text-[#ffe6b8]">
+          Still opening the motel…
+          <button type="button" className="min-h-11 shrink-0 font-semibold underline" onClick={() => {
+            setSlow(false);
+            setAttempt(n => n + 1);
+          }}>Reload game</button>
+        </div>
+      )}
+      <iframe
+        key={attempt}
+        ref={frame}
+        className="block min-h-0 w-full flex-1 border-0"
+        title="Vacancy club colony"
+        src={`/vacancy/index.html?mode=club#room=${clubId}.${memberId}`}
+      />
+    </>
   );
 }
 

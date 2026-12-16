@@ -181,7 +181,11 @@ test('one kitchen for the whole motel. Even a plate arriving exactly at midnight
   const {due}=E.upkeep(booked);
   for(const short of [0,1,2]){
     booked.colony.supplies=due-short;
+    const bill=E.night(booked);
+    assert.equal(bill.kitchen,'cooking');
+    assert.equal(bill.short,Math.max(0,short-1));
     const next=after(booked,60);
+    assert.equal(bill.plate,next.colony.lastUpkeep.plate);
     assert.equal(next.colony.lastUpkeep.plate,Math.min(short,1));
     assert.equal(next.colony.supplies,0);
     assert.equal(next.colony.shortageStreak,Number(short>1));

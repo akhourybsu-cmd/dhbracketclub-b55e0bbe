@@ -4,7 +4,7 @@
   const souvenirs = { 'quiet-end': 'screen', breakfast: 'meal', 'second-ticket': 'ticket' };
   const letters = globalThis.VacancySpareData.inn.stays;
   globalThis.VacancyStaysUI = (s, p, ui, h) => {
-    const { esc, icon, art, act, go, trigger, motif } = h;
+    const { esc, icon, art, act, go, trigger, motif, time } = h;
     const E = globalThis.ColonyEngine, G = globalThis.VacancyStays;
     const letter = G.current(s), book = s.stays, today = E.day(s.minute, s);
     const { signed, credits } = book;
@@ -56,14 +56,23 @@
 
     let body = '';
     if (letter) {
+      const remaining = G.remaining(s);
+      const assignments = p.staff?.jobs.filter(job => job.guestId === letter.id) || [];
       const stamps = credits.map(c => stamp(c.label, 'Day ' + c.date, true));
       for (const [i, job] of letter.staff.entries()) {
-        if (s.staff?.stays?.['stay' + i] === letter.id) stamps.push(stamp(job[1], 'On duty', false));
+        const post = 'stay' + i;
+        if (s.staff?.stays?.[post] !== letter.id) continue;
+        const duty = assignments.find(order => order.post === post);
+        stamps.push(stamp(job[1], duty ? 'Back ' + time(duty.ends) : 'On duty', false));
       }
       body = banner(letter, 'One room held · ' + credits.length + ' of 2') + quote(letter.letter);
       if (stamps.length) body += '<ul class="sk-stay-slips">' + stamps.join('') + '</ul>';
-      if (credits.length < 2) body += note(credits.length ? 'Help once more to answer.' : 'Help twice to answer. Anyone at the motel can pitch in.') + work();
-      else {
+      if (remaining) {
+        body += note(remaining === 1 ? 'One more errand needs a hand.' : 'Help twice to answer. Anyone at the motel can pitch in.') + work();
+      } else if (stamps.length > credits.length) {
+        body += note('Both errands covered. You can sign when the last staff slip arrives.');
+        if (assignments.length) body += trigger('spare', 'My people', { id:'staff', icon:'users', cls:'btn secondary' });
+      } else {
         const block = G.reason(s, p);
         const index = letter.answers.findIndex((_, i) => ui.page === 'sign.' + letter.id + '.' + i);
         if (block) body += note(block);

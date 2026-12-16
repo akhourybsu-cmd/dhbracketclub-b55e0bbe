@@ -117,6 +117,28 @@ async function verify(width,height,touch){
     await expect(g.locator('.sk-link-staff')).toBeFocused();
     await page.reload();
     await press('[data-arrival=enter]');
+    await g.locator('.motel-sign').waitFor();
+    await g.locator('.motel-sign').evaluate(el=>el.ownerDocument.fonts.ready);
+    const overlaps=await g.locator('.motel-sign').evaluate(el=>{
+      const rect=el.getBoundingClientRect();
+      return [...el.ownerDocument.querySelectorAll('.map-pin,.map-switch')].filter(b=>{
+        const r=b.getBoundingClientRect();
+        return rect.left<r.right&&rect.right>r.left&&rect.top<r.bottom&&rect.bottom>r.top;
+      }).map(b=>b.textContent);
+    });
+    await snap('motel-map');
+    assert.deepEqual(overlaps,[]);
+    await press('.motel-sign');
+    await expect(g.locator('#drawer-title')).toHaveText('Motel status');
+    await snap('motel-tonight');
+    await press('.motel-tabs [data-id=stores]');
+    await expect(g.locator('.motel-store')).toHaveCount(4);
+    await snap('motel-stores');
+    await press('.motel-tabs [data-id=town]');
+    await expect(g.locator('.motel-places button')).toHaveCount(8);
+    await snap('motel-town');
+    await press('.drawer-close');
+    if(!touch)await expect(g.locator('.motel-sign')).toBeFocused();
     await press('.nav-item[data-id=survivors]');
     await snap('crew');
     await press('.sk-link-staff');

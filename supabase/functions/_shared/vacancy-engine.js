@@ -333,6 +333,11 @@ function finishCamp(s,r,m,tokens){
       c.wellFedUntil=nextRefill(s.minute,s);story=p.name+' sets out a hot pot by the diner window. Departing crews carry its warmth into the rain.';tokens.push('Well Fed until '+clock(c.wellFedUntil,s));
       if(p.items.includes('Spice tin')&&c.cookSupplyDay!==day(s.minute,s)){c.cookSupplyDay=day(s.minute,s);c.supplies++;tokens.push('Spice tin · +1 supply');}break;
     case 'clinic':
+      if(c.displaced){
+        story='The last room flooded before the crew could seal the roof. They carried their tools back to the office.';
+        tokens.push('Shelter lost · relocate');
+        break;
+      }
       c.shelter=Math.min(5,c.shelter+1);story=p.name+' checks the roof seam above each recovery bed. By the time rain starts again the blankets are dry.';tokens.push('Shelter +1');break;
     case 'install':
       c.battery=false;c.van=true;story=p.name+' shuts the hood. Two headlamps paint the puddles gold, and neighbors watch the van roll into the courtyard.';tokens.push('Van operational','Ferry cargo +1','Battery installed');break;
@@ -431,35 +436,47 @@ function finishRun(s,r){
   delete s.runs[m.id];
 }
 function upkeep(s){return W.bill(s,day(s.minute,s));}
+// The desk, staff register and midnight settlement share one bill. A
+// signed supper must finish by midnight. Only a finished plate can be spent.
+function payment(s,bill,kitchen){
+  const free=availableSupplies(s);
+  const stores=free+bill.production;
+  const paid=Math.min(bill.due,Math.max(0,stores));
+  const plate=Number(!!kitchen&&paid<bill.due);
+  const short=bill.due-paid-plate;
+  return {...bill,kitchen,free,paid,plate,short,left:stores-paid,
+    damage:Number(short>0&&s.colony.shortageStreak>0)};
+}
+function night(s){
+  const k=s.staff?.kitchen;
+  return payment(s,upkeep(s),k&&k.expires>=calendar.next(s.minute,s,1440)?(k.ready?'ready':'cooking'):null);
+}
 function settle(s){
   const c=s.colony,summary=W.bill(s,day(s.minute-1,s));
-  // A warm supper covers a shortage only after the bill has used real
-  // supplies. Never put an unused plate into the shared pantry.
   const ready=staff?.plate(s);
   staff?.usePlate(s);
   if(!summary.base)return;
-  const {due,production:produced,crates}=summary;
-  c.supplies+=produced;
-  const paid=Math.min(due,Math.max(0,availableSupplies(s)));
-  c.supplies-=paid;
-  const plate=Number(Boolean(ready)&&paid<due), short=due-paid-plate;
+  const {due,production:produced,crates,paid,plate,short,damage}=payment(s,summary,ready);
+  c.supplies+=produced-paid;
   c.shortageStreak=short?c.shortageStreak+1:0;
-  if(c.shortageStreak>1)c.shelter=Math.max(0,c.shelter-1);
+  if(damage)c.shelter=Math.max(0,c.shelter-damage);
   W.charge(s,summary,short);
   c.lastUpkeep={minute:s.minute,produced,due,paid,crates,...(ready?{plate}:{})};
   if(c.awareness<R.threshold)c.awareness=Math.max(0,c.awareness-1);
   const missing=c.town.short;
   record(s,'upkeep','Overnight upkeep',short?'Shortfall':'Paid',
-    !short?'The night watch signs off on a quiet ledger.':'Missing deliveries put services on limited hours. Recovery shifts are posted on the board.',
-    ['Upkeep −'+paid,'Garden +'+produced,...(ready?[plate?'Warm supper · 1 covered':'Warm supper · no shortage']:[]),...crates.map(k=>'Used 1 '+k),...missing.map(k=>'Needed · '+k)],
+    !short?'The night watch signs off on a quiet ledger.':missing.length
+      ? 'Missing deliveries put services on limited hours. Recovery shifts are posted on the board.'
+      : 'Bob used every kind of crate. There still weren’t enough shared supplies to cover the night.',
+    ['Upkeep −'+paid,'Garden +'+produced,...(short?['Short by '+short]:[]),...(damage?['Shelter −1']:[]),...(ready?[plate?'Warm supper · 1 covered':'Warm supper · no shortage']:[]),...crates.map(k=>'Used 1 '+k),...missing.map(k=>'Needed · '+k)],
     'Base cost '+summary.base+' less pantry and storage savings. Mission pledges remain reserved.');
   if(c.shelter===0){
     c.displaced=true;R.cancel(s,record);
     record(s,'resettle','The last room is flooded','Displaced','Take the relocation job at the office. Survivors keep their packs and their county journal.',['New shelter needed'],'Consecutive shortages exhausted the remaining shelter.');
   }
 }
-function nextEvent(s){
-  const times=[nextRefill(s.minute,s),...R.events(s).map(e=>e.endsAt)];
+function nextEvent(s,refill=nextRefill(s.minute,s)){
+  const times=[refill,...R.events(s).map(e=>e.endsAt)];
   for(const module of Object.values(extensions))if(module?.next)times.push(module.next(s));
   for(const r of Object.values(s.runs))times.push(r.phase==='recruiting'?r.departsAt:r.endsAt);
   for(const p of s.survivors){
@@ -474,15 +491,15 @@ function resolveEvents(s){
 }
 function progress(s,target){
   while(s.minute<target){
-    const t=nextEvent(s);if(t>target){s.minute=target;break;}s.minute=t;
+    const refill=nextRefill(s.minute,s),t=nextEvent(s,refill);if(t>target){s.minute=target;break;}s.minute=t;
     for(const r of Object.values(s.runs))if(r.phase==='active'&&r.endsAt<=t)finishRun(s,r);
     resolveEvents(s);
     // Process work first, including a plate which finishes exactly at midnight.
     staff?.tick(s,record);
     north?.tick(s,record);
     stays?.tick?.(s,record);
-    if(calendar.civil(t,s)%720===0){
-      if(calendar.civil(t,s)%1440===0)settle(s);
+    if(t===refill){
+      if(W.period(s)%2===0)settle(s);
       W.refill(s,record);
       for(const p of s.survivors)if(p.condition!=='Lost'){
         p.energy=p.maxEnergy-Number(!!p.tired);p.tired=false;
@@ -563,5 +580,5 @@ function apply(input,a,now=Date.now()){
   Shop.refresh(s);
   return s;
 }
-return {upkeep,STATS,BACKGROUNDS,MISSIONS,create,sync,apply,status,forecast,canJoin,canAssist,availableEnergy,availableSupplies,nextEvent,nextRefill,clock,day,canReplace};
+return {upkeep,night,STATS,BACKGROUNDS,MISSIONS,create,sync,apply,status,forecast,canJoin,canAssist,availableEnergy,availableSupplies,nextEvent,nextRefill,clock,day,canReplace};
 });

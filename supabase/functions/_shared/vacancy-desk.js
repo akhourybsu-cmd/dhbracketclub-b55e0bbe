@@ -70,7 +70,7 @@
       }
     }
     desk.last = { kind, ticket, fresh, full, minutes, scrap, supply,
-      mission: minutes ? q.run.missionId : null, endsAt: minutes ? q.run.endsAt : null };
+      shift: minutes ? q.shift : null, mission: minutes ? q.run.missionId : null, endsAt: minutes ? q.run.endsAt : null };
     // The engine settles an immediate return at the current colony minute.
     // Never advance the whole colony to make one assignment finish early.
     return minutes && q.run.endsAt === s.minute ? q.run : null;

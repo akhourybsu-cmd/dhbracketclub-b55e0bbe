@@ -12,6 +12,14 @@ The red motel tag marks the expansion in DH Games. On the first visit with a rea
 - **Town → Trading Post** opens the tool shelf and locker at level II. Six items have distinct uses. A seller can reserve one item for a named survivor for 24 hours. Both packs and the exact item are checked again on acceptance.
 - **Board → Raids** includes Yard 17 once someone matches the evidence after the vote. The witness account is free. The optional raid has three paths and nine records to recover. A launch costs one shared supply, signup lasts one hour and each remaining raider spends one energy. A defeat adds one notoriety. The first win pays four shared supplies. The yard has a 24-hour cooldown.
 
+## Reading Motel status
+
+Tap **Motel status** on the colony or region map, or tap the shared supplies counter. The sign calls out the most urgent problem. Opening a shortcut just shows the relevant job or counter. You still choose whether to commit.
+
+- **Tonight** shows the time until club midnight, the expected surplus or shortage, shelter, available crew and open services. Look here for rescues, defense and ways to cover a gap. The forecast counts planted garden production and supper due by midnight. Spending, recalls and returning crews can change it.
+- **Stores** separates your pack, shared crates, pledged supplies and tonight’s bill. At most one crate of each kind can pay for upkeep. An extra crate stays in reserve. The first delivery for a missing service reopens it immediately instead of going into storage.
+- **Town** shows which services are open, what each needs, upgrade funding, fixtures and repairs. A short night can interrupt deliveries. Each consecutive short night after the first costs one shelter. A paid night clears delivery shortages and breaks the streak. A broken depot needs its own repair.
+
 ## Rules and persistence
 
 | Personal key | Survivor | Housing | Successful duties | Scrap |

@@ -456,22 +456,9 @@
 .crew-goods .field-art { width:26px; height:26px; }
 .town .stock-row.delivery { display:grid; grid-template-columns:auto 1fr auto; }
 .delivery .shift-meter { margin:6px 0; height:5px; }
-.supply-banner,.shelter-status,.upkeep-result { display:flex; align-items:center; gap:12px; }
-.supply-banner {
-  padding:18px;
-  background:linear-gradient(90deg,#152921f7,#193029c7 44%,#10241e17),url(assets/receiving.webp) center 62% / cover;
-  border:1px solid #a98e5f;
-  border-radius:7px;
-  text-shadow:0 1px 4px #061411;
-}
-.supply-banner .field-art { width:52px; height:52px; }
-.supply-banner strong { font:700 2rem/1 var(--sign); }
-.shelter-status { padding:6px 0; }
+.shelter-status { display:flex; align-items:center; gap:12px; }
 .shelter-status span { flex:1; font-weight:600; }
 .shelter-status .shift-meter { margin-top:6px; height:9px; }
-.upkeep-panel h3 { margin-bottom:12px; }
-.upkeep-result { font-size:.86rem; color:#a5dfbf; margin-top:8px; gap:6px; }
-.upkeep-result.short { color:var(--danger); }
 @media (max-width:375px) {
   .town .stock-row.delivery { gap:6px; }
   .delivery .field-art { width:25px; height:25px; }

@@ -114,7 +114,9 @@
         if (!last) return menu();
         const next = D.kinds.find(k => !stamps.includes(k) && k !== last.kind) || D.kinds.find(k => !stamps.includes(k));
         const payout = [last.scrap ? '+1 scrap' : '',last.supply ? '+1 shared supply' : ''].filter(Boolean);
-        const adjusted = last.minutes && last.endsAt > s.minute;
+        // Teammates may have saved more time while this receipt was open.
+        const adjusted = q.run && (last.shift ? last.shift === q.shift :
+          last.mission === q.run.missionId && q.run.endsAt <= last.endsAt && s.minute < last.endsAt);
         return {
           kicker:'Front desk · ' + total + ' filed', title:last.full ? 'Card complete' : 'Job filed',
           body:'<div class="fd-receipt' + (last.full ? ' fd-gold' : '') + '" role="status">' +
@@ -122,7 +124,7 @@
               '<span class="moment-glint"></span><div class="moment-ribbon">Card ' + desk.cards + ' · 3/3</div></div>' : art(last.kind)) +
             '<strong>' + (last.minutes ? last.minutes + ' min saved' :
             last.full ? 'All three stamps' : last.fresh ? stamps.length + '/3 stamps' : 'Already stamped') + '</strong>' +
-            (last.minutes ? '<span>' + esc(mission(last.mission).name) + ' · ' + (adjusted ? 'Due ' + esc(time(last.endsAt)) : 'Shift ended') + '</span>' : '') +
+            (last.minutes ? '<span>' + esc(mission(last.mission).name) + ' · ' + (adjusted ? 'Due ' + esc(returnTime) : 'Shift ended') + '</span>' : '') +
             '<p>' + jobs[last.kind][3] + '</p>' + (payout.length ? '<b>' + payout.join(' · ') + '</b>' : '') + '</div>' +
             (last.full && desk.cards <= register.length ? note(desk.cards-1) : '') +
             (shift ? '' : '<p>No active shift. You can keep filling cards.</p>'),

@@ -102,6 +102,24 @@ test('withdrawal keeps the launch cost, drops unattended accounts and never coun
   assert.throws(() => start(end), /alert/);
 });
 
+test('relocating the motel keeps the first Yard win, permanent files and county alert clock', () => {
+  const first = settle(solve(all(camp()), 'b', 2, 1));
+  const alertEnds = first.colony.town.raidedUntil['yard-17'];
+  assert.deepEqual(R.archive(first), { won: true, files: { 6: 1 } });
+
+  // The second shortage closes the last room at midnight, before the county alert ends.
+  Object.assign(first.colony, { shelter: 1, shortageStreak: 1, supplies: 0 });
+  const flooded = elapse(first, 1440 - first.minute);
+  assert.equal(flooded.colony.displaced, true);
+  const packing = apply(flooded, { type: 'join', playerId: 'a', missionId: 'resettle' });
+  const next = elapse(packing, packing.runs.resettle.endsAt - packing.minute);
+  assert.equal(next.colony.displaced, false);
+  assert.deepEqual(R.archive(next), R.archive(first));
+  assert.throws(() => start(next), /alert/);
+  const open = elapse(next, alertEnds - next.minute);
+  assert.equal(event(start(open)).loot, 0, 'The club cannot claim the first win twice');
+});
+
 test('missing files are assigned independently, withdrawals and repeat visits cannot rewrite the first account', () => {
   let s = solve(solve(solve(all(camp()), 'a', 0, 0), 'b', 0, 1), 'c', 0, 1);
   assert.deepEqual(event(s).trails.map(t => t.variant), [0, 1, 2]);

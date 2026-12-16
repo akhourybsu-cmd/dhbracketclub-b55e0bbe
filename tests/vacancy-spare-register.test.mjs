@@ -159,3 +159,60 @@ test('stale payroll review cannot spend crates after a different device uses the
   await pick(/Discard plan/);
   assert.match(body(),/Walk the route/);
 });
+
+test('a recall confirmation cannot switch to a newer shift for the same employee', async t => {
+  let s = colony(1);
+  const id = s.survivors[0].staff.people[0].id;
+  const start = (save, post) => act(save, 'dispatch', JSON.stringify([{ id, post, pay:'food' }]));
+  s = start(s,'supper');
+  const { pick, body, refresh, window } = await open(t,s);
+  await pick(/Cora VennKeep supper/);
+  await pick(/Call back/);
+  assert.ok(window.document.querySelector('[data-op=withdraw]'));
+  const next = E.sync(s,s.syncedAt + 1440 * 60000);
+  await refresh(JSON.stringify(start(next,'radio')));
+  assert.equal(!!window.document.querySelector('[data-op=withdraw]'),false);
+  assert.match(body(),/register changed/);
+  await pick(/Back to the register/);
+  await pick(/Cora VennTrace/);
+  await pick(/Call back/);
+  assert.match(body(),/Trace the call/);
+  await pick(/Call back Cora/);
+  assert.match(body(),/Called back/);
+});
+
+test('staff sign-off binds both the quoted tool and a no-tool quote to the order', async t => {
+  const s = colony(1);
+  const {pick, refresh, window, body} = await open(t,s);
+  await pick(/Plan duties/);
+  await pick(/^Field/);
+  await pick(/Walk the route/);
+  await pick(/Review plan/);
+  const dispatchTarget = () => window.document.querySelector('[data-op=dispatch]').dataset.id;
+  const noCart = dispatchTarget();
+  assert.equal(JSON.parse(noCart)[0].tool,null);
+  s.colony.town.levels.trade = 2;
+  const withCart = E.apply(s,{type:'market',playerId,op:'buy',target:'cart/0'},s.syncedAt);
+  assert.throws(() => act(withCart,'dispatch',noCart), /locker changed/);
+  await refresh(JSON.stringify(withCart));
+  const usingCart = dispatchTarget();
+  assert.equal(JSON.parse(usingCart)[0].tool,'cart');
+  assert.match(body(),/Folding handcart/);
+  assert.throws(() => act(s,'dispatch',usingCart), /locker changed/);
+  assert.equal(act(withCart,'dispatch',usingCart).survivors[0].market.locker[0].charges,1);
+});
+
+test('Tonight’s bill accounts for a cooking plate and links to the same motel forecast', async t => {
+  let s = colony(1);
+  s.colony.supplies = 0;
+  const id = s.survivors[0].staff.people[0].id;
+  s = act(s,'dispatch',JSON.stringify([{ id, post:'supper', pay:'food' }]));
+  const { pick, body, advance, window } = await open(t,s);
+  await pick(/Tonight’s bill/);
+  assert.match(body(),/Emergency plate1 covered · Cooking/);
+  assert.match(body(),/Still missing1/);
+  await advance(s.survivors[0].staff.jobs[0].ends);
+  assert.match(body(),/Emergency plate1 covered · Ready/);
+  await pick(/Motel status/);
+  assert.equal(window.document.querySelector('.sk-reg'),null);
+});

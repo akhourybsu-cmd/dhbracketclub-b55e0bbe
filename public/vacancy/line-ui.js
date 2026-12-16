@@ -25,8 +25,10 @@
       const waiting=book.channels.filter(slot=>slot.branch&&!runFor(slot)).length;
       const open=book.channels.filter(slot=>!runFor(slot)).length;
       const total=Requests.cards(s).reduce((a,c)=>a+c.completed,0);
-      const active=waiting?book.channels.findIndex(slot=>slot.branch&&!runFor(slot)):book.channels.findIndex(slot=>!runFor(slot));
-      const rings=waiting?waiting+' to finish':open?open+' open':'Crews out';
+      const recruiting=book.channels.filter(slot=>s.runs[runFor(slot)?.id]?.phase==='recruiting');
+      const active=waiting?book.channels.findIndex(slot=>slot.branch&&!runFor(slot)):
+        open?book.channels.findIndex(slot=>!runFor(slot)):book.channels.indexOf(recruiting[0]);
+      const rings=waiting?waiting+' to finish':open?open+' open':recruiting.length?recruiting.length+' forming':'Crews out';
       return '<div class="line-desk"><button type="button" data-action="line" data-id="'+Math.max(0,active)+'">'+
         art('handset',true)+'<span><strong>Night Line</strong><small>'+rings+'</small></span>'+icon('chevron')+'</button>'+
         '<button type="button" data-action="requests">'+fieldArt('journal')+'<span><strong>Requests</strong><small>'+total+' filled</small></span>'+icon('chevron')+'</button></div>';

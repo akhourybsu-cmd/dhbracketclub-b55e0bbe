@@ -164,3 +164,26 @@ test('a survivor can read a note, review a reply, sign and reopen the keepsake t
   assert.match(find('.sk-stay').textContent,/opens it in the sun/);
   assert.match(find('.sk-stay-gift').textContent,/Folding screen/);
 });
+
+test('the guestbook tells the motel when both errands are covered and who is still on duty', async t => {
+  let s = staffAtDesk(staffAtDesk(hotel()), 'a');
+  s = dispatch(s,'a','stay0');
+  s = dispatch(s,'b','stay1');
+  const { click, find, window, refresh } = await launch(t,{save:JSON.stringify(s)});
+  await click('[data-arrival=enter]');
+  await click('[data-action=nav][data-id=survivors]');
+  await click('[data-action=spare][data-id=stays]');
+  const letter = () => find('.sk-stay').textContent;
+  assert.match(letter(),/errands covered/i);
+  assert.equal(window.document.querySelector('.sk-stay [data-action=mission]'),null);
+  assert.match(letter(),/On duty/);
+  await click('.sk-stay [data-action=spare][data-id=staff]');
+  await click('.sk-reg-active [data-action=skGo]');
+  assert.match(find('.sk-reg').textContent,/Guest room/);
+  await click('.drawer-close');
+  await click('[data-action=spare][data-id=stays]');
+  const token = s.survivors[1].staff.jobs[0].token;
+  await refresh(JSON.stringify(staff(s,'withdraw',token,'b')));
+  assert.match(letter(),/one more/i);
+  assert.ok(window.document.querySelector('.sk-stay [data-action=mission]'));
+});

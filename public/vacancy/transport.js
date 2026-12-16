@@ -48,9 +48,22 @@
   }
 
   function inTurn(fn) {
-    const run = () => (navigator.locks && navigator.locks.request)
-      ? navigator.locks.request(receiptKey, fn)
-      : fn();
+    const run = async () => {
+      if (!navigator.locks?.request) return fn();
+      // A background tab can freeze with this lock held. Cancel just the
+      // queue entry so retrying can't also submit a delayed original tap.
+      const wait = new AbortController();
+      const timer = window.setTimeout(() => wait.abort(), 12000);
+      try {
+        return await navigator.locks.request(receiptKey, {signal:wait.signal}, () => {
+          window.clearTimeout(timer);
+          return fn();
+        });
+      } catch (error) {
+        if (wait.signal.aborted) throw new Error('Vacancy is busy in another tab. Close that tab and try again.');
+        throw error;
+      } finally { window.clearTimeout(timer); }
+    };
     const task = queue.then(run, run);
     queue = task.catch(() => {});
     return task;
@@ -139,7 +152,12 @@
       ? uncertain.id : undefined;
     writing++;
     return inTurn(async()=>{
-      if (uncertain && uncertain.id !== retryId) await reconcile();
+      if (uncertain && uncertain.id !== retryId) {
+        await reconcile();
+        // The earlier action now has a confirmed result. Deliver it after
+        // this tap even if the next request never gets an acknowledgement.
+        publish();
+      }
       return askHost('act', action, retryId);
     }).catch(error=>{
       if(uncertain)link('Save unconfirmed. Retry the same action or reopen Vacancy to check it.');

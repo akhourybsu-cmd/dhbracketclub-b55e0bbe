@@ -163,3 +163,56 @@ test('a reconnect explains if the earlier request expired while the player was o
   assert.deepEqual(shown, [8]);
   assert.match(notices.at(-1), /No water/);
 });
+
+test('when the second command fails, a recovered delivery still updates motel stock', async t => {
+  const { store, requests, reply, frame } = deferredClub(t);
+  const shown = [];
+  let busy = false;
+  store.subscribe(state => { if (!busy) shown.push(state.water); });
+  const lost = store.act(donation);
+  await tick();
+  reply({code:'unavailable', error:'Lost delivery receipt'});
+  await assert.rejects(lost, /Lost delivery/);
+
+  busy = true;
+  const joining = store.act({type:'join', missionId:'cistern'}).finally(() => { busy=false; });
+  await tick();
+  assert.equal(requests[1].id, requests[0].id);
+  reply(snapshot(4));
+  await tick();
+  assert.equal(requests[2].action.type, 'join');
+  reply({code:'unavailable', error:'Connection lost'});
+  await assert.rejects(joining, /Connection lost/);
+  await tick();
+  assert.deepEqual(shown, [4]);
+  assert.equal(JSON.parse(frame.sessionStorage.getItem('vacancy:pending:club.member')).id, requests[2].id);
+});
+
+test('a frozen second tab cannot hold up the colony indefinitely or submit a late command', async t => {
+  const { store, requests, reply, frame } = deferredClub(t);
+  let expire;
+  const schedule = frame.setTimeout.bind(frame);
+  frame.setTimeout = (fn, delay) => {
+    if (delay >= 1000) { expire = fn; return 1; }
+    return schedule(fn, delay);
+  };
+  Object.defineProperty(frame.navigator, 'locks', {
+    configurable:true, value:{ request: (_, { signal }) => new Promise((resolve, reject) => {
+      signal?.addEventListener('abort', () => reject(new frame.DOMException('Lock aborted', 'AbortError')));
+    }) },
+  });
+  const pending = store.act(donation);
+  await tick();
+  assert.equal(typeof expire, 'function');
+  expire();
+  await assert.rejects(pending, /another tab/i);
+  assert.equal(requests.length, 0);
+  assert.equal(frame.sessionStorage.getItem('vacancy:pending:club.member'), null);
+
+  delete frame.navigator.locks;
+  frame.setTimeout = schedule;
+  const retry = store.act(donation);
+  await tick();
+  reply(snapshot(5));
+  assert.equal((await retry).water, 5);
+});

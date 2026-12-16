@@ -126,7 +126,11 @@
   function campLost(s){return Boolean(s.colony.displaced);}
   function relocate(s){
     const old=s.colony.town,t=blankTown();
-    for(const field of ['heard','visits','standing','taken','decisions'])t[field]=old[field];
+    // County history belongs to the club. Moving rooms must not refresh a
+    // raid, erase recovered files or pay out the first win a second time.
+    for(const field of ['heard','visits','standing','taken','decisions','leads','passbook','yard','raidedUntil']){
+      if(old[field]!==undefined)t[field]=old[field];
+    }
     t.favors=old.favors||0;
     s.colony.town=t;
     for(const p of s.survivors){release(s,p);}

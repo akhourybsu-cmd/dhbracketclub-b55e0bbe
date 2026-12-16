@@ -15,7 +15,7 @@
     const title=(text)=>`<h3>${esc(text)}</h3>`;
     const icons={bar:'journal',housing:'home',water:'wave',food:'meal',armory:'tool',trade:'crate',news:'radio',depot:'board'};
     const shortNames={bar:'Bar',housing:'Rooms',water:'Water',food:'Food',armory:'Armory',trade:'Trade',news:'News',depot:'Depot'};
-    const current=E.upkeep(s),free=E.availableSupplies(s);
+    const current=E.night(s),free=current.free;
     const selection=W.facilities.map(k=>{
       const limited=!W.open(s,k.id);
       const rare=k.id==='trade'&&!limited&&t.shop&&!t.shop.buyer&&t.shop.stock.includes(shop.legendary);
@@ -108,7 +108,7 @@
     const guide={
       bar:'A little gossip can open a new assignment for the whole crew.',
       housing:'Invite a companion on your next trip. After a loss, a resident can take your place.',
-      water:'Haul a crate from the cistern. Donate it here to cover one supply at midnight.',
+      water:'Haul a crate from the cistern. The first water crate in storage can cover 1 supply at midnight.',
       food:'Seal the pantry for a food crate. Donate it here to help feed the motel.',
       armory:'Borrow gear or make a kit. Gear and companions add at most +1 per check.',
       news:'Follow a lead or check the crew’s notes.',
@@ -132,7 +132,8 @@
       switch(b.id){
         case 'depot':
           body+=rows([['Shared supplies',free+' available'],['Due tonight',current.due+' '+(current.due===1?'supply':'supplies')]]);
-          if(free+current.production<=current.due)body+='<p class="notice">Save supplies for tonight. Use personal scrap for '+(depotDown?'repairs':'upgrades')+'.</p>';
+          if(current.due&&current.left<=0)body+='<p class="notice">Save supplies for tonight. Use personal scrap for '+(depotDown?'repairs':'upgrades')+'.</p>';
+          body+=trigger('ledger',current.short?'Short by '+current.short+' · Motel status':'Motel status',{icon:'home',cls:'btn secondary'});
           if(depotDown)body+=extra('Take food and water straight to the food stores and water tanks.');
           else {
             if(!unavailable&&!W.goods.some(k=>p.goods[k])&&p.waterDay!==E.day(s.minute,s))body+=go('water','Get water at the cistern');
@@ -167,7 +168,7 @@
           break;
         case 'water':case 'food':
           body+=deposit(b.id)+missionRow(E.MISSIONS.find(m=>m.id===(b.id==='water'?'cistern':'pantry')));
-          body+=extra('Food + water level 5 saves one supply nightly when both are open.');break;
+          body+=extra('Food and water save 1 supply at a combined level of 5. A service on limited hours counts as level 1.');break;
         case 'trade':{
           body+=tools.registerLink?.('market')||'';
           const remaining=W.tradeLimit(s)-(t.tradeAt===W.period(s)?t.tradeCount:0);

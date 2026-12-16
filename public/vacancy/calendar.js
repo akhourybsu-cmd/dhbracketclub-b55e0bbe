@@ -26,9 +26,22 @@
     const goal=(Math.floor((v-phase)/interval)+1)*interval+phase;
     let result=t+goal-v;
     if(s?.calendar) {
+      let previous;
       for(let i=0;i<3;i++){
         const gap=goal-civil(result,s);
         if (!gap) break;
+        // A skipped wall-clock time makes the correction alternate across
+        // the gap. Find the first real minute past the missing boundary.
+        if(result+gap===previous){
+          let low=Math.max(t,Math.min(result,previous)), high=Math.max(result,previous);
+          while(high-low>1){
+            const mid=Math.floor((low+high)/2);
+            if(civil(mid,s)<goal)low=mid;
+            else high=mid;
+          }
+          return high;
+        }
+        previous=result;
         result+=gap;
       }
     }

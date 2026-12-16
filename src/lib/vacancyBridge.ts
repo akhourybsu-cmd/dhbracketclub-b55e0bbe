@@ -1,3 +1,4 @@
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { QUERY_TIMEOUT_MS, withTimeout } from '@/lib/asyncGuards';
 
@@ -15,7 +16,12 @@ function isReply(value: unknown): value is Reply {
 }
 
 /** Connect the club's game frame to the authenticated state service. */
-export function attachVacancyBridge(iframe: HTMLIFrameElement, clubId: string, memberId: string): () => void {
+export function attachVacancyBridge(
+  iframe: HTMLIFrameElement,
+  clubId: string,
+  memberId: string,
+  onFirstContact?: () => void,
+): () => void {
   const origin = window.location.origin;
   let mounted = true;
 
@@ -26,11 +32,16 @@ export function attachVacancyBridge(iframe: HTMLIFrameElement, clubId: string, m
     if (!message || typeof message !== 'object' || message.source !== 'vacancy-client') return;
     if (typeof message.id !== 'string' || message.id.length > 80) return;
     if (message.op !== 'load' && message.op !== 'act') return;
+    onFirstContact?.();
+    onFirstContact = undefined;
 
     let reply: Reply;
     try {
-      const { data: auth } = await withTimeout(supabase.auth.getSession(), QUERY_TIMEOUT_MS, 'Vacancy session');
+      const { data: auth, error: sessionError } = await withTimeout(supabase.auth.getSession(), QUERY_TIMEOUT_MS, 'Vacancy session');
       if (!mounted || iframe.contentWindow !== frame) return;
+      // Supabase returns a null session on a failed token refresh. A
+      // connection outage must not clear the game's pending save receipt.
+      if (isAuthRetryableFetchError(sessionError)) throw sessionError;
       if (auth.session?.user.id !== memberId) {
         if (mounted) frame.postMessage({source:'vacancy-host', id:message.id, code:'sign_in', error:'Reopen Vacancy with your current account.'}, origin);
         return;
@@ -45,9 +56,13 @@ export function attachVacancyBridge(iframe: HTMLIFrameElement, clubId: string, m
         if (response instanceof Response) {
           try { detail = await response.json(); } catch { /* Some gateways return plain text. */ }
         }
-        reply = isReply(detail) && detail.error
-          ? { error: detail.error, code: detail.code ?? 'unavailable' }
-          : { error: 'The shared colony is unavailable. Check your connection or ask your club admin whether the game service is deployed.', code: response instanceof Response && response.status === 401 ? 'sign_in' : 'unavailable' };
+        if (response instanceof Response && response.status === 401) {
+          reply = { error: 'Sign in to DH Club again to reopen the motel.', code: 'sign_in' };
+        } else {
+          reply = isReply(detail) && detail.error
+            ? { error: detail.error, code: detail.code ?? 'unavailable' }
+            : { error: 'Could not reach the motel. Check your connection and try again.', code: 'unavailable' };
+        }
       } else if (isReply(data) && data.state && data.playerId === memberId) {
         reply = { playerId: data.playerId, revision: data.revision, state: data.state };
       } else {
