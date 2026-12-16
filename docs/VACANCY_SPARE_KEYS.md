@@ -14,9 +14,10 @@ The red motel tag marks the expansion in DH Games. On the first visit with a rea
 
 ## Reading the story
 
-Open **Journal → The story so far** from the motel. Reading a page never signs a letter, spends supplies or casts a vote.
+Open **Journal → The story so far** or tap **Where next?** on the Board or in the Field guide. Reading a page never signs a letter, spends supplies or casts a vote.
 
-- **Catch up** shows the latest entry and a way back into the story. A missing survivor or a flooded motel takes priority. When the motel is safe, a reserved crate, an uncast vote or a new letter can take you straight to the right page. You still choose whether to act.
+- **Catch up** explains the job in front of you and why it matters. On shift, it shows when you’re due back and whether a desk puzzle can save time. A missing survivor, a flooded motel or a watch at the gate takes priority over routine work. Follow the gold button to review your next step.
+- **North Road** follows your conversation with Della separately from your shifts. You can listen to the tape from the motel. The first reply opens the club vote. A reply, a vote and delivering a promised crate are separate decisions. After the vote, the clerk keeps the last call for late arrivals. Match the evidence to finish your story. The guestbook, county leads, Night Line and Yard 17 are optional.
 - **Stories** groups the motel, North Road, Night Line, county leads, the red suitcase, the guestbook, staff memories and raid accounts. Della’s conversation and your ballot stay under your key. The motel’s decision belongs to everyone. Each postcard includes only the endings the crew has found.
 - **Timeline** lists dated events from the 120 most recent shift reports, newest first. It shows the latest instance of each routine chore. Tap a report or postcard, then **Back to story log** to resume reading.
 

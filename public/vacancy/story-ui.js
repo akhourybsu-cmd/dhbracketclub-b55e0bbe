@@ -6,12 +6,16 @@
     register:'spare/register.webp',diner:'spare/diner.webp','mile-nine':'spare/mile-nine.webp'};
   const art=id=>'<img src="assets/'+pictures[id]+'" alt="" decoding="async">';
   const tabs=[['now','Catch up'],['stories','Stories'],['timeline','Timeline']];
-  function link({icon}){
+  function link(now,{icon,esc}){
     return '<button type="button" class="story-book" data-action="story" data-id="now">'+art('register')+
-      '<span><small>Motel register</small><strong>The story so far</strong><span>Catch up on choices, clues and letters</span></span>'+icon('chevron')+'</button>';
+      '<span><small>Motel register</small><strong>The story so far</strong><span>Next up · '+esc(now.title)+'</span></span>'+icon('chevron')+'</button>';
+  }
+  function sign(now,{icon,esc}){
+    return '<button type="button" class="story-sign" data-action="story" data-id="now">'+icon('book')+
+      '<strong>Where next?</strong><span>'+esc(now.title)+'</span>'+icon('chevron')+'</button>';
   }
   function panel(s,id,member,{esc,trigger,icon,clock}){
-    const {topics,byId,reports,next,focus,opening,lead}=story.book(s,member);
+    const {topics,byId,reports,opening}=story.book(s,member);
     const current=Object.hasOwn(byId,id)?byId[id]:null;
     const tab=current?'stories':tabs.some(([key])=>key===id)?id:'now';
     const jump=(item,cls='btn')=>trigger(item.action,item.label,{id:item.id,cls,icon:'chevron'});
@@ -49,17 +53,24 @@
           '<p class="story-blank">Your first shift will go here.</p>');
     }else{
       const latest=reports[0];
-      const north=byId.north;
+      const player=s.survivors.find(v=>v.id===member);
+      const {now,also}=window.VacancyGuidance.plan(s,player);
+      const focus=byId[now.topic];
       const start=byId.motel.entries[0];
-      body=banner(opening?'motel':focus.art,'Day '+window.ColonyEngine.day(s.minute,s)+' · '+(opening?'From the register':focus.title),
-        opening?start.title:focus.status,opening?start.lines[0]:lead)+
-        (opening?'<p class="story-bridge">'+esc(lead)+'</p>':'')+
+      const first=opening&&now.topic==='motel'&&(!player||!player.lastActive)&&!Object.keys(s.runs).length;
+      const day='Day '+window.ColonyEngine.day(s.minute,s);
+      const context=also?'<section class="story-other"><small>'+esc(also.label)+'</small><h3>'+esc(also.title)+'</h3>'+
+        '<p class="story-bridge">'+esc(also.why)+'</p>'+jump(also.next,'btn secondary')+'</section>':'';
+      body=banner(first?'motel':focus.art,day+' · '+(first?'From the register':now.label),
+        first?start.title:now.title,first?start.lines[0]:now.why)+
+        (first?'<div class="story-first"><h3>'+esc(now.title)+'</h3><p class="story-bridge">'+esc(now.why)+'</p></div>':'')+
+        context+
         (latest?'<div class="story-recent"><h3>Last entry</h3>'+report(latest)+
           '<p class="story-bridge">'+esc(story.report(latest,s))+'</p></div>':'')+
-        '<div class="story-folders">'+topic(focus)+(north&&focus!==north?topic(north):focus!==byId.motel?topic(byId.motel):'')+'</div>';
-      foot=jump(next);
+        '<div class="story-folders">'+topic(focus)+(also&&also.topic!==now.topic?topic(byId[also.topic]):focus!==byId.motel?topic(byId.motel):'')+'</div>';
+      foot=jump(now.next);
     }
     return {kicker:'Journal · Story log',title:'The story so far',tabs:chapterTabs,body,foot};
   }
-  window.VacancyStoryUI={link,panel};
+  window.VacancyStoryUI={link,sign,panel};
 })();

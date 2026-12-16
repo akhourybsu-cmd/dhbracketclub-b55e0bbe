@@ -166,7 +166,16 @@
       }
       if(n.yard)entries.push(slip('Club record','Yard 17',story.yard,voice(homecoming.closing.witness)));
     }
-    let next=go('spare','north','Open North Road');
+    return {entries,...northStep(s,p)};
+  }
+
+  // The map and the register follow the same member's place on the road.
+  // A club vote, a personal reply and a held crate can all be at different stages.
+  function northStep(s,p){
+    const n=s.north, me=p.north||{}, end=n.ending, answer=me.answer, vote=chapter.votes.find(v=>v.id===me.vote);
+    const traced=me.stop||p.staff?.ticket||p.staff?.radio;
+    let next=go('spare','north',end?me.matched?'Read the morning register':'Open the register':
+      answer?'Read the correspondence':me.ticket?'Meet Della':traced?'Check the fare':'Open the route book');
     const deadline=n.deadline?E.clock(n.deadline,s):'';
     const due=answer&&!end&&homecoming.middle.find(row=>n.mail[row.id]<=s.minute&&me.letters?.[row.id]==null);
     const held=window.VacancyNorth.held(p);
@@ -174,17 +183,19 @@
     else if(!end&&answer&&me.eligible&&!vote)next=go('road-page','ballot','Review voting choices');
     else if(due)next=go('road-page','mail:'+due.id,'Read the letter');
     const ballot=vote?'You voted to '+vote.label.toLowerCase()+'. You can change your vote until '+deadline+'.':
-      !me.eligible?'The vote began before you arrived. You can still '+(answer?'exchange letters with':'speak to')+' Della.':
-      answer?'Della has your reply. The clerk still needs your vote on where the families should stay.':
-        'Eight families need a place to sleep. Answer Della, then cast your vote by '+E.clock(n.deadline,s)+'.';
-    const lead=end?me.matched?'You traced the evidence to the return yard. The witness accounts are at the desk.':
-      'The vote is closed. The clerk saved the recording for you. You can listen even if you arrived late.':
-      held?'Marta is waiting for the '+held+' you set aside. Deliver it by '+deadline+' or it goes back in your pack.':
+      !me.eligible?'The vote began before you arrived. You can still '+(answer?'exchange letters with':'follow the tape and speak to')+' Della until '+deadline+'.':
+      answer?'Della has your reply. Will the motel take in all eight families? Cast your vote by '+deadline+'.':
+        'Eight families need beds. '+(!me.ticket?'Follow the call, then answer':'Answer')+' Della and vote by '+deadline+'.';
+    const lead=end?me.matched?'You traced the evidence to Yard 17. That’s the end of North Road. The passenger accounts are at the desk if you want to go back.':
+      decision(n)+' Play Della’s last call and follow the tracks back to Marigold. Look for “'+homecoming.outcome[end].action+'” in the register.':
+      held?'Marta is waiting for the '+held+' you set aside. Deliver it by '+deadline+' or it goes back in your pack.'+
+        (me.eligible&&!vote?' You still need to cast a separate vote by then.':''):
       due&&(vote||!me.eligible)?due.voice+' left a letter under your key. You can reply until '+deadline+'.':
       n.deadline?ballot:
-      me.ticket?'Eight families are sleeping in the greenhouses. Della needs to know whether the motel can take them in.':
-      me.stop||p?.staff?.ticket||p?.staff?.radio?'The call came from the shelter at Mile 9. Check the fare to find out where the caller’s headed.':'Inez left a recording at the desk. Follow the stops on the tape to find out who needs a room.';
-    return {entries,next,status:window.VacancyNorth.label(s,p),lead,waiting:!!(answer&&!end&&!held&&!due&&(!me.eligible||vote))};
+      me.ticket?'Eight families are sleeping in the greenhouses. Your reply to Della opens a vote at the motel. You’ll cast your ballot separately.':
+      traced?'The call came from the shelter at Mile 9. Check the fare to find out where the caller’s headed.':
+        'Inez left a tape at the desk. Find the stop you hear on it to learn who needs a room. You can listen here without taking a ferry shift.';
+    return {next,status:window.VacancyNorth.label(s,p),lead,waiting:!!(answer&&!end&&!held&&!due&&(!me.eligible||vote))};
   }
 
   const routeAvailable=s=>slot=>slot.branch&&!L.jobs(slot.call).some(m=>s.runs[m.id]);
@@ -356,5 +367,5 @@
     const lead=focus===byId.line?'The crew answered “'+L.story(pending.call).title+'”. One more trip will decide how the story ends.':focus.lead;
     return {topics,byId,reports,next,focus,opening,lead};
   }
-  window.VacancyStory={book,report,category,decision};
+  window.VacancyStory={book,report,category,decision,northStep};
 })();

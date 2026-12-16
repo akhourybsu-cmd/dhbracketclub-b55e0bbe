@@ -17,6 +17,9 @@
     const shortNames={bar:'Bar',housing:'Rooms',water:'Water',food:'Food',armory:'Armory',trade:'Trade',news:'News',depot:'Depot'};
     const current=E.night(s),free=current.free;
     const refill=clock(E.nextRefill(s.minute,s));
+    const choices=Object.entries(W.decisions).filter(([id])=>t.decisions[id]==='open');
+    const pending=t.passbook==='held'?'The passenger list':choices[0]?.[1][0];
+    const talks=Math.max(0,W.rumorLimit(s)-(t.heardAt===W.period(s)?t.rumors:0));
     const storageLevel=['food','water'].reduce((sum,key)=>sum+(W.open(s,key)?t.levels[key]:1),0);
     const remainingText=(n,item)=>extra(Math.max(0,n)+' '+item+(n===1?'':'s')+' left for the motel · Resets '+refill);
     function funding(verb,building,locked=false){
@@ -28,7 +31,8 @@
     const selection=W.facilities.map(k=>{
       const limited=!W.open(s,k.id);
       const rare=k.id==='trade'&&!limited&&t.shop&&!t.shop.buyer&&t.shop.stock.includes(shop.legendary);
-      const status=W.broken(s,k.id)?'Repairs needed':limited?'Limited hours':rare?'Legendary in stock':'Level '+t.levels[k.id];
+      const status=W.broken(s,k.id)?'Repairs needed':s.colony.displaced?'Find shelter first':limited?'Needs '+k.supply:
+        k.id==='bar'&&pending?'Decision waiting':rare?'Legendary in stock':'Level '+t.levels[k.id];
       return `<button type="button" data-action="hub-place" data-id="${k.id}" aria-pressed="${k===b}" aria-label="${shortNames[k.id]} · ${esc(k.name)} · ${status}" class="${limited?'limited':rare?'rare-cart':''}">${fieldArt(icons[k.id])}<span class="town-label">${esc(k.name)}<small>${status}</small></span><span class="town-short">${shortNames[k.id]}</span></button>`;
     }).join('');
     function deposit(k){
@@ -40,7 +44,9 @@
         ? '<div class="delivery-receipt" role="status">'+icon('check')+
           '<span><strong>'+name+' delivered</strong><small>'+
           (delivery.restored?'Service restored':delivery.covered?'Covers 1 supply tonight':'Stocked for later')+
-          '</small></span>'+trigger('nav','Board',{id:'board',cls:'btn secondary',icon:'board'})+'</div>'
+          '</small></span>'+(k==='food'&&delivery.restored
+            ?go('bar',pending?'Decide at the bar':'Visit The Ice Machine')
+            :trigger('nav','Board',{id:'board',cls:'btn secondary',icon:'board'}))+'</div>'
         : '';
       return `<div class="stock-row delivery">${goodsArt(k)}
         <div><strong>${name} · ${t.stock[k]}/${capacity}</strong>${badge?`<small class="${needed?'needed':''}">${badge}</small>`:''}
@@ -57,18 +63,77 @@
         ${extra('Repairs cost twice the build price · 2 × '+(cost/2)+' = '+cost+'. Each payment counts as one.')}
         ${funding('repair','depot')}
         ${extra('Parts, materials and overflow are locked away. Building projects resume after repairs.')}
-        ${!p.salvage&&free<1?go('water','Earn supplies at the cistern'):''}
+        ${!p.salvage&&free<1?trigger('nav','Find work for scrap',{id:'board',cls:'btn secondary',icon:'board'}):''}
       </section>`;
     }
-    const leads=()=>W.missions.filter(m=>W.visible(s,m)).map(m=>{
-      const run=s.runs[m.id],expiry=t.leads[m.id];
-      if(run?.phase==='active')return missionRow(m);
-      const close=run?Math.min(expiry,run.departsAt):expiry;
-      return missionRow(m)+extra(close>s.minute?'Sign up by '+clock(close):'Sign-up closed. The crew keeps its places.');
-    }).join('');
+    function dispatches(){
+      // The posting expires independently of a crew that already signed up.
+      const close=m=>Math.min(t.leads[m.id],s.runs[m.id]?.departsAt??Infinity);
+      const deadline=m=>close(m)>s.minute&&s.runs[m.id]?.crew.length!==m.maxCrew?close(m):Infinity;
+      const posted=W.missions.filter(m=>W.visible(s,m)).sort((a,b)=>deadline(a)-deadline(b));
+      if(!posted.length){
+        const last=W.missions.filter(m=>t.leads[m.id]<=s.minute).sort((a,b)=>t.leads[b.id]-t.leads[a.id])[0];
+        if(!last)return b.id==='news'?extra('No scouting jobs on the Board.'):'';
+        return extra('“'+last.name+'” expired on '+clock(t.leads[last.id])+'. '+(last.id==='waterway'?'The ferryman’s offer has ended.':'You can still follow the next lead.'));
+      }
+      const first=posted[0];
+      const context=!s.runs[first.id]?extra(first.description):'';
+      return title('County dispatches')+context+posted.map(m=>{
+        const run=s.runs[m.id];
+        if(run?.phase==='active')return missionRow(m,true);
+        if(close(m)<=s.minute)return trigger('mission',m.name+' · View crew',{id:m.id,cls:'btn secondary'})+
+          extra('Sign-up closed. The crew keeps its places.');
+        return missionRow(m,true)+extra(run?.crew.length===m.maxCrew?'Crew full · Leaves '+clock(run.departsAt):'Sign up by '+clock(close(m)));
+      }).join('');
+    }
     function fieldbook(){
-      if(!t.heard.length)return extra('Ask around at the bar to learn who’s working together.');
-      return t.heard.map(item=>`<details class="field-note"><summary>${esc(item.from)} ${item.kind==='ally'?'works with':'clashes with'} ${esc(item.to)}<small>${esc(item.status)} · ${esc(item.source)}</small></summary><p>${esc(window.VacancyCountyProse.evidence(item))}</p>${extra(clock(item.minute)+(item.crew.length?' · '+item.crew.join(', '):''))}</details>`).join('');
+      if(!t.heard.length)return extra(W.visible(s,W.missions.find(m=>m.id==='lead-town-0'))
+        ?'The witness saw a road seal. We still need the ferryman to tell us who carried it.'
+        :'No connections on file yet. A clean or exceptional visit can confirm who works with whom.');
+      const meaning={
+        Overheard:'A tip. The crew hasn’t confirmed it.',
+        Corroborated:'Another source backs this up. The crew hasn’t seen it firsthand.',
+        Verified:'The crew confirmed this connection.'
+      };
+      return extra('These notes stay here after a job closes. Open one to read the evidence.')+
+        [...t.heard].sort((a,b)=>b.minute-a.minute).map(item=>{
+          const key=JSON.stringify([item.from,item.to,item.kind]);
+          return `<details class="field-note" data-project="${esc(key)}"><summary>${esc(item.from)} ${item.kind==='ally'?'works with':'clashes with'} ${esc(item.to)}<small>${esc(item.status)} · ${esc(item.source)}</small></summary>
+            <p>${esc(window.VacancyCountyProse.evidence(item))}</p>${extra(meaning[item.status]||item.status)}${extra(clock(item.minute)+(item.crew.length?' · '+item.crew.join(', '):''))}</details>`;
+        }).join('');
+    }
+    function decisions(){
+      if(!pending)return '';
+      const stakes={
+        'enclave-0':'The manager’s envelope was in the school satchel. A tiny van beside the stamp points to a supply cache. The clerk will know if we break the seal.',
+        'insurgent-0':'A buyer wants a copy of the tide log. Leave the pilots’ names in and a patrol could find them.',
+        'bandit-0':'The driver paid twice for one crossing. These slips prove it. The toll office will pay to get them back.'
+      };
+      let out='<p class="eyebrow">You decide for the motel · Each choice is final</p>';
+      if(t.passbook==='held')out+=title('The passenger list')+
+        extra('The ferryman wants those names back. Return the list for a favor, +1 ferry trust and a water run open for 48 hours. Keep it and you pocket 2 scrap, but the motel loses 1 ferry trust.')+
+        `<div class="town-actions">${cmd('passbook','return','Return the list',!open)}${cmd('passbook','keep',p.salvage>97?'Need room for 2 scrap':'Keep it · +2 scrap',!open||p.salvage>97,true)}</div>`;
+      for(const [id,v] of choices){
+        const place=W.missions.find(m=>m.faction===id).location;
+        out+=title(v[0])+extra(stakes[id])+extra(place+' · Standing '+(t.standing[id]||0)+'. From 2 on, visits get +1 within the gear limit.')+
+          '<div class="town-actions">'+cmd('decision',id+'/favor',v[1]+' · +1 standing, +1 favor',!open)+cmd('decision',id+'/stock',v[2]+' · +3 shared supplies, +1 notoriety',!open,true)+'</div>';
+      }
+      return out+extra('Spend favors on raids or defense. Notoriety brings a raid on the motel closer.');
+    }
+    function dutyNotice(){
+      const job=assignment||raiding;
+      if(job){
+        const line=assignment?.phase==='recruiting'
+          ?'You’re signed up. Withdraw before '+clock(job.departsAt)+' or wait until '+clock(job.endsAt)+' to use Town services.'
+          :'You’re on duty until '+clock(job.endsAt)+'. Come back then to use Town services.';
+        return '<p class="notice">'+esc(line)+'</p>'+
+          trigger(assignment?'mission':'raids','Your assignment',{id:assignment?.missionId||raiding.id,icon:'clock',cls:'btn secondary'});
+      }
+      if(p.condition==='Stranded')return extra('You’re stranded. A teammate has to bring you back by '+clock(p.rescueBy)+'.')+
+        trigger('mission','View rescue assignment',{id:'rescue',icon:'compass',cls:'btn secondary'});
+      if(E.canReplace(s,who))return trigger('my-character','Choose a successor',{icon:'users',cls:'btn secondary'});
+      if(p.condition==='Lost')return extra('The motel lost '+p.name+'. Choose a successor at '+clock(p.successorAt)+'.');
+      return '';
     }
     function projects(selected){
       const active=Object.values(t.work).filter(Boolean).length,limit=t.levels.depot>=3&&W.open(s,'depot')?2:1;
@@ -122,38 +187,33 @@
         </section>`;
     }
     const guide={
-      bar:'Ask around to put a scouting job on the Board for everyone. It costs no energy.',
       housing:'Residents help on risky trips for free. Manage your own staff under My people.',
       water:'Haul a crate from the cistern. The first water crate in storage can cover 1 supply at midnight.',
       food:'Seal the pantry for a food crate. Donate it here to help feed the motel.',
       armory:'A kit adds 1 to checks you take part in and uses one charge per risky trip. Gear and companions together add at most 1.',
-      news:'A lead is a job anyone can take. Field notes show which rumors the crew has checked.',
       depot:'At midnight Bob takes one crate of each kind at most, then pays the rest from shared supplies.'
     };
     let body='';
     if(!p)body=trigger('create','Create survivor',{icon:'plus'});
-    else if(s.colony.displaced)body=missionRow(E.MISSIONS.find(m=>m.id==='resettle'));
+    else if(s.colony.displaced)body=dutyNotice()+extra('We lost the motel. Find shelter to reopen Town. The county fieldbook stays with us.')+
+      missionRow(E.MISSIONS.find(m=>m.id==='resettle'));
     else {
+      body+=dutyNotice();
       if(p.escortRefund)body+=extra('Escort refund · '+p.escortRefund+' scrap will return as you spend.');
       if(b.id==='depot'&&depotDown)body+=repairPanel();
       if(t.short.includes(b.supply)){
         const locked=depotDown&&['materials','parts'].includes(b.supply);
         const counter=['food','water'].includes(b.supply)?b.supply:'depot';
-        body+=`<p class="notice">${depotDown&&b.id==='depot'?'Separate shortage':'Limited hours'} · ${locked?'Take this shift to restore the '+b.supply+' delivery.':'Take this shift or donate one '+b.supply+' crate. The first crate restores service instead of filling storage.'}</p>`+
+        const pair=W.facilities.filter(k=>k.supply===b.supply).map(k=>k.name).join(' and ');
+        const action=locked?'Take this shift to restore the delivery. Bob’s depot still needs repairs.':
+          'Take this shift or donate one '+b.supply+' crate. The first crate restores service instead of filling storage.';
+        body+=`<p class="notice">${esc(pair+' are short of '+b.supply+'. '+action)}</p>`+
           missionRow(E.MISSIONS.find(m=>m.id==='service-'+b.supply));
         if(!locked&&counter!==b.id&&b.id!=='armory'&&p.goods[b.supply])body+=go(counter,'Bring '+b.supply+' to '+W.place(counter).name);
       }
       if(raiding&&p.support&&globalThis.VacancyRaids?.reserved(s,p.support.id))body+=extra(p.support.name+' · assigned to '+raiding.name);
       else if(p.support)body+=extra(p.support.name+' · +1 on '+p.support.stat+' checks for one risky trip. Shares the gear bonus limit.')+
         (!unavailable?cmd('release','',p.support.fee?'Release companion · '+p.support.fee+' scrap refund':'Release companion',false,true):'');
-      if(assignment||raiding){
-        const job=assignment||raiding;
-        body+='<p class="notice">You’re on duty until '+esc(clock(job.endsAt))+'. Come back then to use Town services.</p>'+
-          trigger(assignment?'mission':'raids','Your assignment',{id:assignment?.missionId||raiding.id,icon:'clock',cls:'btn secondary'});
-      }
-      else if(p.condition!=='Ready')body+=E.canReplace(s,who)
-        ?trigger('my-character','Choose a successor',{icon:'users',cls:'btn secondary'})
-        :extra('You’ll need a ready survivor to use Town services.');
       switch(b.id){
         case 'depot':
           body+=rows([['Shared supplies',free+' available'],['Due tonight',current.due+' '+(current.due===1?'supply':'supplies')]]);
@@ -168,19 +228,14 @@
           if(t.ledger.length)body+='<details class="field-note"><summary>Receiving log</summary>'+t.ledger.slice(0,6).map(v=>extra(clock(v.minute)+' · '+v.name+' · '+v.text)).join('')+'</details>';
           break;
         case 'bar':{
-          const remaining=W.rumorLimit(s)-(t.heardAt===W.period(s)?t.rumors:0);
-          body+=cmd('listen','','Ask around',!open||remaining<=0)+remainingText(remaining,'conversation');
-          if(t.passbook==='held')body+=title('The passenger list')+extra('You decide for the motel. Returning the list earns a favor, +1 ferry trust and a water run open for 48 hours. Keeping it costs 1 ferry trust.')+`<div class="town-actions">${cmd('passbook','return','Return the list',!open)}${cmd('passbook','keep',p.salvage>97?'Need room for 2 scrap':'Keep it · +2 scrap',!open||p.salvage>97,true)}</div>`;
-          for(const [id,v] of Object.entries(W.decisions)){
-            if(t.decisions[id]!=='open')continue;
-            const place=W.missions.find(m=>m.faction===id).location;
-            body+=title(v[0])+extra(place+' · Standing '+(t.standing[id]||0)+'. At 2, future visits get +1 within the gear limit. Choose once for the motel. Favors help on raids and defense.')+
-              '<div class="town-actions">'+cmd('decision',id+'/favor',v[1]+' · +1 standing, +1 favor',!open)+cmd('decision',id+'/stock',v[2]+' · +3 supplies, +1 notoriety',!open,true)+'</div>';
-          }
-          if(t.offer)body+=title(t.offer.name)+extra('One risky trip · +1 on '+t.offer.stat+' checks. Withdraw before departure for a refund.')+cmd('hire','',p.support?'Release your companion first':'Reserve for '+t.offer.fee+' scrap',!!p.support||p.salvage<t.offer.fee||!open);
-          const posted=leads();
-          if(posted)body+=title('Open leads')+posted;
+          if(!open)body+=extra('The kitchen needs food before anyone here can help. Posted jobs are still on the Board.');
+          body+=decisions()+dispatches();
+          if(open&&talks){
+            body+=extra('Ask around for free. A scouting job goes on the Board for everyone. Open it to pick a role before you commit.')+
+              cmd('listen','','Ask around')+remainingText(talks,'conversation');
+          }else if(open)body+=extra('Ask around again at '+refill+'.');
           body+=go('news','Read the fieldbook');
+          if(t.offer)body+=title(t.offer.name)+extra('One risky trip · +1 on '+t.offer.stat+' checks. Withdraw before departure for a refund.')+cmd('hire','',p.support?'Release your companion first':'Reserve for '+t.offer.fee+' scrap',!!p.support||p.salvage<t.offer.fee||!open);
           break;
         }
         case 'housing':
@@ -197,7 +252,7 @@
           break;
         case 'water':case 'food':
           body+=deposit(b.id)+missionRow(E.MISSIONS.find(m=>m.id===(b.id==='water'?'cistern':'pantry')));
-          body+=extra('Food + water levels · '+storageLevel+(storageLevel>=5?' · Nightly upkeep −1, minimum 1.':'/5 · Reach 5 to cut nightly upkeep by 1.')+(['food','water'].some(k=>t.short.includes(k))?' Limited hours count as level 1.':''));break;
+          body+=extra('Food + water levels · '+storageLevel+(storageLevel>=5?' · Nightly upkeep −1, minimum 1.':'/5 · Reach 5 to cut nightly upkeep by 1.')+(['food','water'].some(k=>t.short.includes(k))?' A service with a shortage counts as level 1.':''));break;
         case 'trade':{
           body+=tools.registerLink?.('market')||'';
           const remaining=W.tradeLimit(s)-(t.tradeAt===W.period(s)?t.tradeCount:0);
@@ -220,8 +275,15 @@
           for(const v of W.equipment.filter(k=>p.items.includes(k)))body+=cmd('store',v,'Deposit '+v,!open||t.rack.length>=level+1,true);
           if(!t.rack.length)body+=extra('The shared rack is empty.');break;
         }
-        case 'news':
-          body+=title('County dispatches')+(leads()||extra('No open leads.'))+go('bar','Visit The Ice Machine')+title('Fieldbook')+fieldbook();break;
+        case 'news':{
+          const kitchen=W.open(s,'bar');
+          if(pending)body+=title(pending)+extra('A decision at the bar will affect everyone at the motel.');
+          if(!kitchen)body+=extra('The Ice Machine needs a food delivery. You can still follow posted leads.');
+          else if(!pending)body+=extra(talks?'Ask around at the bar to post a scouting job for the motel.':'Ask around again at '+refill+'.');
+          body+=go('bar',!kitchen?'Help reopen the bar':pending?'Decide at the bar':'Visit The Ice Machine')+dispatches()+
+            title('Fieldbook')+trigger('story','Review the county story',{id:'county',icon:'book',cls:'btn secondary'})+fieldbook();
+          break;
+        }
       }
     }
     return `<section class="page-view town"><header class="page-heading"><div><p class="eyebrow">Settlement ${s.colony.settlement}</p><h1>Town</h1></div>${p?`<span class="town-purse">${icon('bag')}You · ${p.salvage} scrap</span>`:''}</header><div class="town-layout"><nav aria-label="Town services" class="town-places">${selection}</nav><section class="panel counter">
@@ -229,7 +291,7 @@
         ${b.id==='depot'?'<img class="receiving-art" src="assets/receiving.webp" alt="Bob at the motel receiving table.">':fieldArt(icons[b.id])}
         <div><p class="eyebrow">Level ${level} · ${esc(b.stages[level-1])}</p><h2>${esc(b.name)}</h2></div>
       </header>
-      ${p&&!s.colony.displaced&&guide[b.id]&&!W.broken(s,b.id)?extra(guide[b.id]):''}${body}${b.id!=='depot'?go('depot',depotDown?'Repair Bob’s depot':'Bob’s ledger and upgrades'):''}</section></div></section>`;
+      ${p&&!s.colony.displaced&&guide[b.id]&&!W.broken(s,b.id)?extra(guide[b.id]):''}${body}${p&&!s.colony.displaced&&b.id!=='depot'?go('depot',depotDown?'Repair Bob’s depot':'Bob’s ledger and upgrades'):''}</section></div></section>`;
   }
   window.VacancyHub={view};
 })();

@@ -78,3 +78,23 @@
 }
 .story-back { display:flex; flex:none; align-items:center; gap:9px; color:var(--gold); margin:0 16px; min-height:44px; border-bottom:1px dashed #bb945667; }
 .story-back .icon { width:19px; height:19px }
+
+/* The current shift stays above an independent thread in the register. */
+.story-sign {
+  display:flex; gap:9px; align-items:center; width:100%; text-align:left; min-height:44px;
+  color:var(--gold); background:#192b23; border:1px solid #917b4e; padding:9px 12px; border-radius:7px;
+}
+.board-view .story-sign { margin-bottom:10px }
+.story-sign strong,.story-other small { font:600 .95rem/1.18 var(--sign); color:var(--gold); letter-spacing:.06em; text-transform:uppercase }
+.story-sign span { flex:1; color:var(--cream); font-size:.9rem; overflow-wrap:anywhere }
+.story-sign .icon { flex:none; width:17px; height:17px }
+.story-sign:focus-visible { outline:2px solid var(--gold); outline-offset:2px }
+.story-sign:active { transform:translateY(1px) }
+.story-other { background:#13241f; border-radius:6px; border-left:3px solid #ceaa68; padding:13px 15px }
+.drawer .story-first h3,.drawer .story-other h3 { margin:2px 0 6px; color:var(--cream); font:500 1.28rem/1.15 var(--serif) }
+.story-other .btn { width:100%; margin-top:10px; min-height:44px }
+.story-other,.story-cover h3,.story-first { overflow-wrap:anywhere }
+@media(max-width:365px){
+  .story-sign { gap:6px; padding-inline:8px }
+  .story-sign>.icon:first-child { display:none }
+}

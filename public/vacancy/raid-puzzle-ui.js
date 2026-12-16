@@ -92,8 +92,15 @@
 
   function signal({calls, clues}, picks, help, key) {
     const call = i => '<span>' + glyph(calls[i]) + calls[i] + '</span>';
-    const log = clues.map(([a,op,b]) =>
-      '<div>' + call(a) + '<span>' + labels[op] + '</span>' + call(b) + '</div>').join('');
+    // Only check a full sequence. Moving an early call can still close a gap.
+    const conflict = picks.length !== calls.length ? -1 : clues.findIndex(([a,op,b]) => {
+      const distance = picks.indexOf(b) - picks.indexOf(a);
+      const gap = Math.abs(distance);
+      return {before:distance < 0, then:distance !== 1, beside:gap !== 1, apart:gap === 1, gap:gap !== 2}[op];
+    });
+    const log = clues.map(([a,op,b], i) =>
+      '<div' + (i === conflict ? ' class="rp-conflict"' : '') + '>' +
+        call(a) + '<span>' + labels[op] + '</span>' + call(b) + '</div>').join('');
     const slots = calls.map((_, i) =>
       '<span>' + (i < picks.length ? glyph(calls[picks[i]]) : (i+1)) + '</span>').join('');
     const keys = calls.map((name,i) => {
@@ -104,7 +111,7 @@
     return {
       heading:'Find the order',
       meter:picks.length + ' / 4 calls',
-      guide:picks.length === 4 ? 'Check the order against all three clues. Tap a call to remove it.' :
+      guide:conflict >= 0 ? 'Clue ' + (conflict+1) + ' doesn’t fit. Tap a call to remove it, then try again.' :
         'Read the clues, then tap the calls from first to last. Tap again to undo.',
       hint:picks.includes(help) ? 'Take ' + calls[help] + ' out of the sequence.' : 'Try ' + calls[help] + ' next.',
       body:'<div class="rp-log">' + log + '</div><div class="rp-slots" role="img" aria-label="' +

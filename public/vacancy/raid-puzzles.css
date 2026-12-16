@@ -100,6 +100,7 @@
   padding-block:5px; font-size:.82rem; line-height:1.15; text-align:center;
 }
 .rp-log>div+div { border-top:1px solid #8369425c }
+.rp-log .rp-conflict { background:#f2b38c; color:#572112; outline:2px solid #8e3721 }
 .rp-log span { justify-content:start; gap:4px; font-weight:700 }
 .rp-log span:nth-child(2) { justify-content:center; font-weight:400 }
 .rp-log span:last-child { justify-content:end }

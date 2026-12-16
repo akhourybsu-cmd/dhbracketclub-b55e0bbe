@@ -118,7 +118,7 @@
       home();
     } else {
       const welcome = index === 1;
-      const steps = [['board', 'Board', 'Choose a shift'], ['journal', 'Journal', 'Read the story so far'], ['town', 'Town', 'Share supplies']];
+      const steps = [['board', 'Board', 'Choose a shift'], ['journal', 'Journal', 'Catch up and see what’s next'], ['town', 'Town', 'Share supplies']];
       const welcomeLine = context.flooded ? '“Take the register, will you? The water’s up to the desk. We’ll have to find dry rooms farther up the road.”' :
         context.established ? '“Hang your coat by the stove. The shift list’s on the board. If you want to know how we all ended up here, I kept the journal.”' :
           '“You can stay. When the river took the lights, we still had the stove. Give me a hand at the cistern and I’ll put the soup on.”';
@@ -130,7 +130,7 @@
           : '<div class="arrival-steps">' + steps.map(([icon, label, detail]) =>
             '<div><svg class="arrival-badge" viewBox="0 0 48 48" aria-hidden="true"><use href="assets/shelf.svg#' + icon + '"/></svg><strong>' + label + '</strong><span>' + detail + '</span></div>'
           ).join('') + '</div><p class="arrival-hint">' +
-          'Crews keep working while you’re away. Check Motel status to see what Bob needs by midnight.</p>') +
+          'Crews keep working while you’re away. Keep the rooms open by covering the motel’s bill each midnight.</p>') +
         (welcome ? action('next', 'How can I help?', true) : action('enter', context.survivor ? 'Back to game' : 'Create survivor', true)) +
         '<div class="arrival-controls">' + action('back', 'Back') + '<span aria-label="Step ' + index + ' of 2">' + index + ' / 2</span>' +
         (welcome ? action('enter', 'Skip') : '<span></span>') + '</div></div>';

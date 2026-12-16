@@ -32,6 +32,10 @@
 .report-scene.line-job-img { flex-shrink:0 }
 .drawer-body .line-message { font:1.06rem/1.34 var(--serif); color:var(--cream) }
 .line-message b { color:#ffcf8c; font:600 .98rem var(--sans) }
+.project.line-transcript { padding:0; border:0 }
+.project.line-transcript summary { color:#ffcf8c; font-size:.9rem; padding:10px 0; margin:-4px 0 }
+.line-transcript[open] .line-message { padding-left:10px; border-left:2px solid #ba9667; margin-top:6px }
+.drawer[data-panel=line] .line-hint { border-left:2px solid #ba9667; padding-left:10px; color:#eddcbf }
 .line-signal { justify-content:flex-start; gap:9px; font-size:.85rem; color:#d7e0cf; background:#162722; border:1px solid #475d4e; border-radius:6px; padding:8px 10px }
 .line-signal .icon,.line-signal b,.line-summary b,.line-lap strong,.line-time b,.line-ending strong { color:#ffcf85 }
 .drawer-body .line-hint { font-size:.85rem; line-height:1.35; color:#c8cdbc }
