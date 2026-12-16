@@ -12,6 +12,16 @@ The red motel tag marks the expansion in DH Games. On the first visit with a rea
 - **Town → Trading Post** opens the tool shelf and locker at level II. Six items have distinct uses. A seller can reserve one item for a named survivor for 24 hours. Both packs and the exact item are checked again on acceptance.
 - **Board → Raids** includes Yard 17 once someone matches the evidence after the vote. The witness account is free. The optional raid has three paths and nine records to recover. A launch costs one shared supply, signup lasts one hour and each remaining raider spends one energy. A defeat adds one notoriety. The first win pays four shared supplies. The yard has a 24-hour cooldown.
 
+## Reading the story
+
+Open **Journal → The story so far** from the motel. Reading a page never signs a letter, spends supplies or casts a vote.
+
+- **Catch up** shows the latest entry and a way back into the story. A missing survivor or a flooded motel takes priority.
+- **Stories** groups the motel, North Road, Night Line, county leads, the red suitcase, the guestbook, staff memories and raid accounts. Della’s conversation and your ballot stay under your key. The motel’s decision belongs to everyone. Each postcard includes only the endings the crew has found.
+- **Timeline** lists dated events from the 120 most recent shift reports, newest first. It shows the latest instance of each routine chore. Tap a report or postcard, then **Back to story log** to resume reading.
+
+The log reads the current club snapshot. Lasting records such as letters, yard files and postcards remain available after the original report leaves the timeline. An event with no surviving record cannot be reconstructed. The log never guesses a date from the order of the pages.
+
 ## Reading Motel status
 
 Tap **Motel status** on the colony or region map, or tap the shared supplies counter. The sign calls out the most urgent problem. Opening a shortcut just shows the relevant job or counter. You still choose whether to commit.

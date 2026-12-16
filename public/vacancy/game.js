@@ -395,7 +395,7 @@
         icon('chevron') + '</button>';
     }).join('');
     const stories=spare.enabled(state,actor())?'<div class="sk-links">'+registerLink('north')+registerLink('stays')+'</div>':'';
-    return '<section class="page-view journal-view">' + heading + stories + (state.colony.line?trigger('album','Postcard album',{id:'0',icon:'book',cls:'btn secondary album-link'}):'') + (reports.length
+    return '<section class="page-view journal-view">' + heading + window.VacancyStoryUI.link({icon}) + stories + (state.colony.line?trigger('album','Postcard album',{id:'0',icon:'book',cls:'btn secondary album-link'}):'') + (reports.length
       ? '<div class="panel journal-list">' + entries + '</div>'
       : '<div class="empty-card panel">' + icon('journal') + '<h2>No reports yet</h2><p>Crews file a report when they return.</p>' +
         trigger('nav','Find an assignment',{id:'board',icon:'board'}) + '</div>') + '</section>';
@@ -637,9 +637,7 @@
     const tone = setback ? 'warning' : r.outcome === 'Exceptional success' ? 'exceptional' : '';
     const seal = '<div class="report-seal ' + tone + '">' + icon(missionIcons[r.missionId] || 'journal') + esc(reportHeadline(r)) + '</div>';
     const raidScene=r.site&&paths().picture(r.site);
-    const account=r.raidResult&&window.VacancyRaidStories[r.site];
-    const story=account?(r.outcome==='Failure'?account.lost:account.won):
-      r.missionId==='spillway'&&r.outcome==='Failure'?r.story.replace('The beast returns before the intake can be opened.', 'The beast returns before the crew can reach the crates.'):r.story;
+    const story=window.VacancyStory.report(r);
     const leg=(label,outcome)=>'<div class="'+(outcome==='Failure'?'missed':'')+'"><b>'+esc(label)+'</b>'+esc(outcome)+'</div>';
     const legs=trip?'<div class="report-legs">'+leg(m.id==='pump'?'Get filter':'Get crates',r.outcome)+leg('Get home',trip)+'</div>':'';
     const explanation=m?.tier===1&&r.outcome==='Complete'?'Camp shifts finish automatically once work starts. No roll needed.':r.why;
@@ -656,7 +654,7 @@
       materials:'<g transform="rotate(-18 20 20)"><rect x="4" y="9" width="31" height="22" rx="2" fill="#c68a57"/><path d="M4 16h31M4 24h31"/><path fill="#dbc78e" d="M10 7h4v26h-4zm16 0h4v26h-4Z"/></g>'
     };
     function receipt(token, index) {
-      const item = String(token);
+      const item = window.VacancyCountyProse.token(r,String(token));
       const match = /(?:^| · )\+\d+ (?:shared )?(supplies|supply|salvage|scrap|parts|materials|food|water|\w+ practice)$/.exec(item);
       const promotion = / reached level [0-9]+$/.test(item);
       const kind = promotion ? 'practice' : match?.[1];
@@ -734,6 +732,7 @@
         ['wave','Where do I begin?','Sign the register, then look for Work the cistern on the Board. Pick a role and sign up. One person can do it. If someone else is already working, try an open camp shift.','nav','See the Board','board'],
         ['crate','Where does my haul go?','Shared supplies go straight to the motel. The water in your own pack is extra. Take it to the water tanks in Town if you want to donate it.','nav','Go to Town','town'],
         ['clock','Can I leave the game?','Yes. Work continues while you’re away. Open the Journal to see what happened. The clock follows '+(state.calendar?.zone||'club time')+'.','nav','Read the Journal','journal'],
+        ['journal','What did I miss?','Read the club’s choices and your own letters. The timeline puts recent events in order.','story','The story so far','now'],
         ['users','Who’s free?','Crew shows where everyone is and when they’ll finish. Free means unassigned with at least 1 energy. Tap a name to see their shift and skills.','nav','See the crew','survivors']
       ],
       work:[
@@ -795,11 +794,15 @@
       case 'create': d=createDetail(); break;
       case 'character': d=characterDetail(person(id)); break;
       case 'ledger': d=motel.panel(state,actor(),id,{esc,icon,fieldArt,goodsArt,time,duration,rows,shiftTime}); break;
+      case 'story': d=window.VacancyStoryUI.panel(state,id,currentId,{esc,trigger,icon,clock});break;
       case 'guide': d=fieldGuide(id); break;
       case 'clock': d=clockDetail(); break;
       case 'report': d=reportDetail(state.reports.find(r=>String(r.id)===String(id))); break;
     }
     if(!d){ui.drawer=null;return '';}
+    if(ui.returnPage&&['report','postcard'].includes(kind)){
+      d.tabs=trigger('story','Back to story log',{id:ui.returnPage.id,icon:'book',cls:'story-back'})+(d.tabs||'');
+    }
     return '<div class="scrim' + (updating ? ' updating' : '') + '"><section class="drawer" data-panel="' + esc(kind) + '" data-item="' + esc(id) + '" role="dialog" aria-modal="true" aria-labelledby="drawer-title"><header class="drawer-head"><div><p class="eyebrow">'+esc(d.kicker)+'</p><h2 id="drawer-title" tabindex="-1">'+esc(d.title)+'</h2></div>'+
       (kind==='create'?'':fx.switchMarkup())+trigger('close','',{label:'Close panel',icon:'close',cls:'drawer-close'})+'</header>'+(d.tabs||'')+'<div class="drawer-body">'+d.body+'</div><footer class="drawer-foot">'+(ui.notice?'<p class="notice" role="alert">'+esc(ui.notice)+'</p>':'')+(d.foot||'')+(kind==='create'?fx.switchMarkup():'')+'</footer></section></div>';
   }
@@ -814,6 +817,9 @@
     const sc=samePanel?root.querySelector('.drawer-body').scrollTop:0;
     const savedInput = prev?.matches('input,select') && prev.id ? {id:prev.id,start:prev.selectionStart,end:prev.selectionEnd} : null;
     const lastButton = prev?.matches('button[data-action],button[data-sound]') ? prev : null;
+    const reading=samePanel&&ui.drawer?.kind==='story';
+    const pages=reading?new Map([...root.querySelectorAll('.story-page')].map(el=>[el.dataset.project,el.open])):null;
+    const summary=reading&&prev?.matches('.story-page summary')?prev.parentElement.dataset.project:null;
     const guide = samePanel ? [...root.querySelectorAll('.guide-chapter')].map(el => el.open) : [];
     const expanded=[...root.querySelectorAll('details.project[open]')].map(el=>el.dataset.project);
     const scroll=root.querySelector('.operations')?.scrollTop||0;
@@ -834,6 +840,10 @@
       try{localStorage.setItem(lastKey,ui.drawer.id);}catch{ /* Read markers are optional. */ }
     }
     for(const el of root.querySelectorAll('details.project'))if(expanded.includes(el.dataset.project))el.open=true;
+    if(pages)for(const el of root.querySelectorAll('.story-page')){
+      if(pages.has(el.dataset.project))el.open=pages.get(el.dataset.project);
+      if(summary===el.dataset.project)el.querySelector('summary').focus({preventScroll:true});
+    }
     if (guide.length) root.querySelectorAll('.guide-chapter').forEach((el,i) => { el.open = guide[i]; });
     const ops=root.querySelector('.operations');
     if(ops)ops.scrollTop=scroll;
@@ -860,6 +870,10 @@
     }
   }
   function show(kind,id) {
+    if(ui.drawer?.kind==='story'&&['report','postcard'].includes(kind)){
+      ui.returnPage={id:ui.drawer.id,scroll:root.querySelector('.drawer-body')?.scrollTop||0,
+        expanded:[...root.querySelectorAll('.story-page[open]')].map(el=>el.dataset.project)};
+    }else ui.returnPage=null;
     if(!ui.drawer) {
       const t=document.activeElement;
       latestTrigger=t?.dataset.action?{action:t.dataset.action,id:t.dataset.id}:null;
@@ -1067,6 +1081,18 @@
         const switching=ui.drawer?.kind==='ledger';
         show('ledger',tab);
         if(switching)root.querySelector('.motel-tabs [aria-pressed=true]')?.focus({preventScroll:true});
+        break;
+      }
+      case 'story':{
+        const returning=button.classList.contains('story-back')&&ui.returnPage;
+        const from=ui.drawer;
+        show(a,id||'now');
+        if(returning){
+          const panel=root.querySelector('.drawer-body');
+          for(const entry of panel.querySelectorAll('.story-page'))entry.open=returning.expanded.includes(entry.dataset.project);
+          panel.scrollTop=returning.scroll;
+          [...panel.querySelectorAll('button')].find(b=>b.dataset.action===from.kind&&b.dataset.id===from.id)?.focus({preventScroll:true});
+        }else if(button.closest('.story-tabs'))root.querySelector('.story-tabs [aria-pressed=true]')?.focus({preventScroll:true});
         break;
       }
       case 'clock':show(a);break;

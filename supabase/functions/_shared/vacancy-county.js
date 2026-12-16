@@ -3,7 +3,7 @@ globalThis.VacancyCounty = [
     "id": "enclave-0",
     "name": "Last Shift",
     "place": "Vale’s department store",
-    "hook": "Find the school satchel that went through the returns hatch. Decide whether to open the envelope addressed to the manager.",
+    "hook": "A school satchel went through the returns hatch at Vale’s. Get there before the closing chime.",
     "links": [
       {
         "name": "Union Market",
@@ -21,7 +21,7 @@ globalThis.VacancyCounty = [
     "id": "enclave-1",
     "name": "Platform Choir",
     "place": "East Terminal",
-    "hook": "A stranded traveler says one voice in the chorus just spoke her name. Bring her back to hear the next chime.",
+    "hook": "A traveler heard her name in the station choir. Take her back to Platform Two for the next chime.",
     "links": [
       {
         "name": "Milepost Company",
@@ -39,7 +39,7 @@ globalThis.VacancyCounty = [
     "id": "enclave-2",
     "name": "Home Nine",
     "place": "Little Diamond ballpark",
-    "hook": "Recover the groundskeeper’s cassette before a tow crew empties the clubhouse.",
+    "hook": "The tow crew is clearing out the clubhouse. Find the groundskeeper’s cassette before they haul it away.",
     "links": [
       {
         "name": "Bell Orchard",
@@ -57,7 +57,7 @@ globalThis.VacancyCounty = [
     "id": "mutant-0",
     "name": "Kiln Row",
     "place": "Brickworks and cooling sheds",
-    "hook": "Identify who scratched the makers’ marks off a shipment of filters meant for the motel.",
+    "hook": "The water filters at the loading dock have had their makers’ marks scraped off. Find out who took our shipment.",
     "links": [
       {
         "name": "Candleglass",
@@ -75,7 +75,7 @@ globalThis.VacancyCounty = [
     "id": "mutant-1",
     "name": "Lowwater",
     "place": "Houses moored in the flooded cut",
-    "hook": "Sound a new ferry channel with a pilot whose missing brother appears in a stranger’s debt book.",
+    "hook": "Help a Lowwater pilot sound a new ferry channel. Her brother used to row across this stretch in the dark.",
     "links": [
       {
         "name": "Soundings Detachment",
@@ -93,7 +93,7 @@ globalThis.VacancyCounty = [
     "id": "mutant-2",
     "name": "Afterimage",
     "place": "Drive-in projection booths",
-    "hook": "Deliver a pair of ground lenses to a clinic patient in time to see Friday’s show.",
+    "hook": "A patient at Mercy Hill wants to catch Friday’s picture. Pick up his new lenses at the drive-in.",
     "links": [
       {
         "name": "Mercy Hill",
@@ -111,7 +111,7 @@ globalThis.VacancyCounty = [
     "id": "wild-0",
     "name": "Toll Deer",
     "place": "High gravel shelf above the ferry",
-    "hook": "Follow the herd through a flood to mark a high route for the motel’s van.",
+    "hook": "Follow the herd through the flood. Mark a dry route wide enough for the motel van.",
     "links": [
       {
         "name": "Six Bells Ferry",
@@ -129,7 +129,7 @@ globalThis.VacancyCounty = [
     "id": "wild-1",
     "name": "Tin Crows",
     "place": "Courthouse roofs",
-    "hook": "Trace a missing equipment-locker tag to a courthouse gutter. Bring a trade the flock will take.",
+    "hook": "A crow dropped our locker tag in a courthouse gutter. Take something shiny to trade.",
     "links": [
       {
         "name": "Carbon Copy",
@@ -147,7 +147,7 @@ globalThis.VacancyCounty = [
     "id": "wild-2",
     "name": "Whistlebacks",
     "place": "Old mill culverts",
-    "hook": "Learn which whistle means rising water before sending a crew into a culvert for salvage.",
+    "hook": "The salvage crew needs to know which of the Whistlebacks’ calls means it’s time to leave the culvert.",
     "links": [
       {
         "name": "Blue Loom",
@@ -165,7 +165,7 @@ globalThis.VacancyCounty = [
     "id": "hive-0",
     "name": "Candleglass",
     "place": "Old bottleworks",
-    "hook": "Collect shed comb to seal the clinic roof. The sample in the potters’ shed shows which cells have already been abandoned.",
+    "hook": "Collect empty comb for the leak above bed six. The potter can show you how to tell when the wasps have gone.",
     "links": [
       {
         "name": "Kiln Row",
@@ -183,7 +183,7 @@ globalThis.VacancyCounty = [
     "id": "hive-1",
     "name": "Blue Loom",
     "place": "Flooded dye works",
-    "hook": "Retrieve a length of shed silk for a torn rescue sling before the water reaches the dye floor.",
+    "hook": "The rescue sling has torn. Bring back a length of shed silk before the river reaches the dye floor.",
     "links": [
       {
         "name": "Whistlebacks",
@@ -201,7 +201,7 @@ globalThis.VacancyCounty = [
     "id": "hive-2",
     "name": "Bell Orchard",
     "place": "Cider orchard behind the ballpark",
-    "hook": "Find out why half the orchard has fallen silent before the next blossom opens.",
+    "hook": "The first blossoms are opening, but half the orchard has gone quiet. Find the missing bees.",
     "links": [
       {
         "name": "Home Nine",
@@ -219,7 +219,7 @@ globalThis.VacancyCounty = [
     "id": "insurgent-0",
     "name": "Soundings Detachment",
     "place": "Beached survey vessel",
-    "hook": "Carry their tide log inland. Decide whether the copy you leave at the motel should include the names of their local pilots.",
+    "hook": "Bring the tide log inland. A buyer wants a copy, and the pilots want to know who’ll get their names.",
     "links": [
       {
         "name": "Lowwater",
@@ -237,7 +237,7 @@ globalThis.VacancyCounty = [
     "id": "insurgent-1",
     "name": "Milepost Company",
     "place": "East rail sheds",
-    "hook": "Find an accessible station shelter before the next family train comes through.",
+    "hook": "The water has covered the station signs. Find a platform the families on the next train can reach.",
     "links": [
       {
         "name": "Platform Choir",
@@ -247,7 +247,7 @@ globalThis.VacancyCounty = [
       {
         "name": "Ration Office",
         "kind": "rival",
-        "note": "Rail crews carry grain outside the ration system. The office has struck their depot families from the rolls. Blue Loom. The engine sheds and the moths share the rail bridge. Clearing the silk opens the track and exposes the brood to rain."
+        "note": "Rail crews carry grain outside the ration system. The office has struck their depot families from the rolls."
       },
       {
         "name": "Blue Loom",
@@ -260,7 +260,7 @@ globalThis.VacancyCounty = [
     "id": "insurgent-2",
     "name": "Blue Pennant Post",
     "place": "Island customs house",
-    "hook": "A passenger arrived without the suitcase containing her papers. Find out who claimed it at customs.",
+    "hook": "A passenger’s papers went missing with her suitcase. Check the claim slips at customs.",
     "links": [
       {
         "name": "Velvet Rope",
@@ -270,7 +270,7 @@ globalThis.VacancyCounty = [
       {
         "name": "Curfew Command",
         "kind": "rival",
-        "note": "The post offers night crossings. The command closes its gates at dusk and detains returning passengers. Toll Deer. The post’s new gate cuts across the herd’s crossing. Frightened deer repeatedly smash it, endangering the waiting passengers."
+        "note": "The post offers night crossings. The command closes its gates at dusk and detains returning passengers."
       },
       {
         "name": "Toll Deer",
@@ -283,7 +283,7 @@ globalThis.VacancyCounty = [
     "id": "regime-0",
     "name": "Turnpike Directorate",
     "place": "County toll plaza",
-    "hook": "Escort a family to a hearing and discover whose seal the gate will honor.",
+    "hook": "A family needs to cross for a hearing. Find a county seal the gate clerk will accept.",
     "links": [
       {
         "name": "Tally House",
@@ -293,7 +293,7 @@ globalThis.VacancyCounty = [
       {
         "name": "Soundings Detachment",
         "kind": "rival",
-        "note": "A survey broadcast declared a toll bridge unsafe. The Directorate needs it open and has impounded the survey markers. Candleglass. A proposed toll gate crosses the bottleworks. Survey crews disturb the nest whenever they try to reclaim the site."
+        "note": "A survey broadcast declared a toll bridge unsafe. The Directorate needs it open and has impounded the survey markers."
       },
       {
         "name": "Candleglass",
@@ -306,7 +306,7 @@ globalThis.VacancyCounty = [
     "id": "regime-1",
     "name": "Ration Office",
     "place": "County grain exchange",
-    "hook": "Two households have the same ration number. Find the original ledger before one allocation disappears.",
+    "hook": "Two households share a ration number. Find the original ledger before one family loses its share.",
     "links": [
       {
         "name": "Warm Vault",
@@ -316,7 +316,7 @@ globalThis.VacancyCounty = [
       {
         "name": "Milepost Company",
         "kind": "rival",
-        "note": "Rail crews carry grain outside the ration system. The office has struck their depot families from the rolls. Kiln Row. The office seizes marked water filters and redistributes them as military property. The potters want their last shipment accounted for."
+        "note": "Rail crews carry grain outside the ration system. The office has struck their depot families from the rolls."
       },
       {
         "name": "Kiln Row",
@@ -329,7 +329,7 @@ globalThis.VacancyCounty = [
     "id": "regime-2",
     "name": "Curfew Command",
     "place": "Municipal lighting depot",
-    "hook": "Get a feverish traveler to Mercy Hill before curfew and learn what a lit clinic window costs its neighbors.",
+    "hook": "Get a feverish traveler to Mercy Hill before curfew. Find out who keeps the clinic lights on after dark.",
     "links": [
       {
         "name": "Pennyhook",
@@ -339,7 +339,7 @@ globalThis.VacancyCounty = [
       {
         "name": "Blue Pennant Post",
         "kind": "rival",
-        "note": "The post offers night crossings. The command closes its gates at dusk and detains returning passengers. Afterimage. The projection booth shelters curfew breakers. The command confiscates finished lenses whenever the Friday screening goes ahead."
+        "note": "The post offers night crossings. The command closes its gates at dusk and detains returning passengers."
       },
       {
         "name": "Afterimage",
@@ -352,7 +352,7 @@ globalThis.VacancyCounty = [
     "id": "town-0",
     "name": "Six Bells Ferry",
     "place": "Ferry landing and high-bank houses",
-    "hook": "Work a late crossing and find out why someone is counting passengers from the far bank.",
+    "hook": "Inez sets two brass passes on the bar. A collector with a road seal came for a passenger. Find the list for tonight’s crossing.",
     "links": [
       {
         "name": "Toll Deer",
@@ -370,7 +370,7 @@ globalThis.VacancyCounty = [
     "id": "town-1",
     "name": "Union Market",
     "place": "Covered produce market",
-    "hook": "Return a missing prescription case to the right stallholder before the Saturday board gets washed.",
+    "hook": "The name on a prescription case has washed off. Find its owner before the Saturday stall list comes down.",
     "links": [
       {
         "name": "Last Shift",
@@ -388,7 +388,7 @@ globalThis.VacancyCounty = [
     "id": "town-2",
     "name": "Mercy Hill",
     "place": "School gym and hillside clinic",
-    "hook": "Follow a patient’s directions to a hidden equipment cabinet at the fairground first-aid stand.",
+    "hook": "A patient at Mercy Hill drew a map on a napkin. Follow it to the fairground first-aid stand.",
     "links": [
       {
         "name": "Afterimage",
@@ -406,7 +406,7 @@ globalThis.VacancyCounty = [
     "id": "bandit-0",
     "name": "Carbon Copy",
     "place": "County records annex",
-    "hook": "Bring back both copies of a toll receipt and choose who gets the evidence.",
+    "hook": "A driver paid twice at the toll gate. Bring both receipts back to the bar.",
     "links": [
       {
         "name": "Tin Crows",
@@ -416,7 +416,7 @@ globalThis.VacancyCounty = [
       {
         "name": "Last Shift",
         "kind": "rival",
-        "note": "The clerks sell the contents of the returns desk. Removing an item before the closing chime draws the dead after the collector. Bell Orchard. Clerks sell nesting boxes as a luxury crop. The bees swarm the orchard carts the clerks now use to collect them."
+        "note": "The clerks sell the contents of the returns desk. Removing an item before the closing chime draws the dead after the collector."
       },
       {
         "name": "Bell Orchard",
@@ -429,12 +429,12 @@ globalThis.VacancyCounty = [
     "id": "bandit-1",
     "name": "Velvet Rope",
     "place": "Grand Pavilion cinema",
-    "hook": "A sold-out matinee has an empty front row. Follow the usher who kept the ticket stubs.",
+    "hook": "The matinee sold out, but the front row sits empty. Find the usher who kept the stubs.",
     "links": [
       {
         "name": "Blue Pennant Post",
         "kind": "ally",
-        "note": "The post recognizes cinema tickets as passage vouchers. The ticket bosses reserve fairground routes for the post’s messengers. Courtesy House. The hotel supplies captive labor for the cinema’s route business. Its managers accept cinema referrals for new “guests.”"
+        "note": "The post recognizes cinema tickets as passage vouchers. The ticket bosses reserve fairground routes for the post’s messengers."
       },
       {
         "name": "Tin Crows",
@@ -452,17 +452,17 @@ globalThis.VacancyCounty = [
     "id": "bandit-2",
     "name": "Pennyhook",
     "place": "Canal tow yard",
-    "hook": "Prove the motel’s van belongs to the colony before the tow-yard auction.",
+    "hook": "The tow yard has listed our van for auction. Find proof it belongs to the motel.",
     "links": [
       {
         "name": "Curfew Command",
         "kind": "ally",
-        "note": "The command grants exclusive salvage rights after curfew and takes a cut of the tow- yard auctions."
+        "note": "The command grants exclusive salvage rights after curfew and takes a cut of the tow-yard auctions."
       },
       {
         "name": "Home Nine",
         "kind": "rival",
-        "note": "Tow crews use the diamond as an overflow lot. The dead crowd and tip vehicles left across their base paths. Union Market. The tow bosses charge stallholders to release their own produce wagons. The market has barred the yard’s brokers."
+        "note": "Tow crews use the diamond as an overflow lot. The dead crowd and tip vehicles left across their base paths."
       },
       {
         "name": "Union Market",
@@ -475,7 +475,7 @@ globalThis.VacancyCounty = [
     "id": "strand-0",
     "name": "Tally House",
     "place": "Exchange building",
-    "hook": "A boat pilot asks for the original record that could clear her brother’s name. Ask him first what he wants done with it.",
+    "hook": "A Lowwater pilot has a lead on her brother. Take the debt book to the landing and ask him what to do with his page.",
     "links": [
       {
         "name": "Turnpike Directorate",
@@ -485,7 +485,7 @@ globalThis.VacancyCounty = [
       {
         "name": "Lowwater",
         "kind": "rival",
-        "note": "The pilots ferry escaped debt captives. The brokers claim the moored houses as security for the missing people. Six Bells Ferry. Ferry crews carry families free of debt claims. The brokers want the passenger receipts and send collectors after the ferrymen."
+        "note": "The pilots ferry escaped debt captives. The brokers claim the moored houses as security for the missing people."
       },
       {
         "name": "Six Bells Ferry",
@@ -498,7 +498,7 @@ globalThis.VacancyCounty = [
     "id": "strand-1",
     "name": "Warm Vault",
     "place": "Municipal cold store",
-    "hook": "A refrigeration worker wants safe passage for her shift and has a plan for keeping the clinic’s medicines cold.",
+    "hook": "A refrigeration worker can keep Mercy Hill’s medicines cold. Get her crew across the river before the keepers catch up.",
     "links": [
       {
         "name": "Ration Office",
@@ -508,7 +508,7 @@ globalThis.VacancyCounty = [
       {
         "name": "Whistlebacks",
         "kind": "rival",
-        "note": "The cold-store keepers close the burrows beneath their cellars. Displaced animals keep opening new holes under the loading floor. Mercy Hill. The clinic shelters workers who escaped the cold store. The keepers want them back and withhold cold space for medicine."
+        "note": "The cold-store keepers close the burrows beneath their cellars. Displaced animals keep opening new holes under the loading floor."
       },
       {
         "name": "Mercy Hill",
@@ -521,7 +521,7 @@ globalThis.VacancyCounty = [
     "id": "strand-2",
     "name": "Courtesy House",
     "place": "Old lakeside hotel",
-    "hook": "A former guest wants to return for the names in her room register. Let her choose who receives the copy.",
+    "hook": "A former guest wants a copy of the hotel register. Get her to the desk and let her choose who sees it.",
     "links": [
       {
         "name": "Velvet Rope",

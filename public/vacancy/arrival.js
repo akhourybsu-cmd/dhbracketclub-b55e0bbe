@@ -121,11 +121,11 @@
         '<p class="arrival-speaker">' + (welcome ? 'Bob · Front desk' : 'The courtyard') + '</p>' +
         '<h1 id="arrival-title" tabindex="-1">' + (welcome ? (context.survivor ? 'Good to see you.' : 'Here’s your key.') : 'How to help') + '</h1>' +
         (welcome
-          ? '<p class="arrival-story">“We’ve been catching rain since the blackout. See those barrels in the courtyard? Help me strain the water and we’ll have enough for supper.”</p>'
+          ? '<p class="arrival-story">“When the river came up, we lost the lights. Still got the stove, though. Help me strain a barrel of rainwater and I can put the soup on.”</p>'
           : '<div class="arrival-steps">' + steps.map(([icon, label, detail]) =>
             '<div><svg class="arrival-badge" viewBox="0 0 48 48" aria-hidden="true"><use href="assets/shelf.svg#' + icon + '"/></svg><strong>' + label + '</strong><span>' + detail + '</span></div>'
           ).join('') + '</div><p class="arrival-hint">' +
-          'Crews keep working while you’re away. Bob counts supplies at midnight. Check Motel status to see what’s missing.</p>') +
+          'Crews keep working while you’re away. Bob counts supplies at midnight. Open the Journal to follow the story.</p>') +
         (welcome ? action('next', 'How can I help?', true) : action('enter', context.survivor ? 'Back to game' : 'Create survivor', true)) +
         '<div class="arrival-controls">' + action('back', 'Back') + '<span aria-label="Step ' + index + ' of 2">' + index + ' / 2</span>' +
         (welcome ? action('enter', 'Skip') : '<span></span>') + '</div></div>';

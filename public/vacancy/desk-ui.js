@@ -15,14 +15,14 @@
   const art = kind => '<svg class="fd-art" aria-hidden="true" viewBox="0 0 64 62">' + sketches[kind] + '</svg>';
   // The carbon copies follow one thread, independent of expedition results.
   const register = [
-    'Somebody left a red suitcase in the office. Tied to the handle was a bus ticket for Bellwether, one way.',
-    'Bob knew the ticket punch. He used to ride that bus to school. Said the driver always let him off at the diner.',
+    'I found a red suitcase under the coat hooks. Somebody had tied a bus ticket to the handle. Bellwether, one way.',
+    'Bob knew the ticket punch. He used to ride that bus to school. The driver let him off at the diner on Fridays for a slice of pie.',
     'I put the word out on the radio. Three people called about a brown suitcase. Nobody asked about the red one.',
     'A girl called from the ferry. “Does the latch stick? Press down on the lid. Go on, Gran wants you to look.”',
     'Twelve clean pillowcases. Each one had a different address stitched along the hem.',
-    'I read out the street names over the radio. Half the county knew the woman who stitched them.',
+    'I read the first address over the radio. Before I could get to the second, a woman at the mill finished it for me.',
     'The girl called back. “We slept in all those houses after the flood. Gran wants to give back what we borrowed.”',
-    'We hung the pillowcases behind the desk. By supper two had gone home. Someone left us peaches.',
+    'We strung a line behind the counter. By supper two pillowcases had gone home. In the morning there was a bag of peaches on the step.',
     'Bob spotted our address on one. He turned it inside out and found his name in the seam.',
     '“I gave them one night,” he said. He stood there folding that pillowcase for a long time.',
     'The girl and her gran turned up at dusk. Gran asked if we could get a thank-you note to each house. Bob opened the suitcase.',
@@ -184,5 +184,7 @@
     }
     return {link,detail,edit,submission};
   }
+  // The story log reads the same pages, including when the desk is closed.
+  ui.pages = p => register.slice(0, p?.desk?.cards || 0);
   window.VacancyDeskUI = ui;
 })();

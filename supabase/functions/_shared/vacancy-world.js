@@ -137,38 +137,38 @@
   }
   const tasks=['A satchel at closing','The voice on Platform Two','The last out','Thumbprints in clay','Chart a new sandbar','Friday’s lenses','High ground','The lost locker tag','A whistle below the mill','Amber glass','Silk for a sling','The quiet orchard','A copy of the tide log','The missing station','A passenger without a ticket','The seal at the toll plaza','A duplicate ration number','The curfew crossing','The missing ferry passbook','Return the prescription','Directions from Mercy Hill','Two copies of a receipt','The extra cinema ticket','Proof of ownership','A name in the debt book','Behind the cold store','The guest who came back'];
   const endings=[
-    'The returns clerk turns the satchel inside out. Three pencils, a house key and a dry envelope tumble into the tray.',
-    'The next chime sounds. The traveler answers in harmony. For one whole verse, every voice in the station sings her part.',
-    'The last play on the groundskeeper’s tape is a rain delay that has lasted eleven years. Someone recorded the names of the shelters over the commercials.',
-    'A red thumbprint survives beneath the last filter. The apprentice points out her own mark and the freight tag pasted over it.',
-    'The pilot names the new channel for his brother. He gives the motel the first chart and keeps the one with the coffee ring.',
-    'With the new lenses in place, the patient laughs before the rest of the room. He can finally see the man holding up the moon.',
-    'The herd climbs single file, stopping at every flooded turn until the crew has tied another strip of cloth to a branch.',
+    'The clerk empties the satchel into the tray. Three pencils, a house key and a sealed envelope for the manager. Someone’s drawn a tiny van beside the stamp.',
+    '“That’s my sister. She still comes in a beat early.” The traveler waits for the second verse and comes in early too.',
+    'One out to go. The announcer calls a rain delay. Over the first ad, the groundskeeper cuts in to read the addresses of the shelters.',
+    'An apprentice finds her thumbprint under a freight label. She peels it back. Under it lies the motel address. The freight clerk has signed every filter over to the army.',
+    'The pole touches bottom just shy of the old slip. The pilot draws a careful curve around the sandbar, then writes her brother’s name along it.',
+    'With the new lenses in place, the patient laughs before the rest of the crowd. He can finally see the man holding up the moon.',
+    'At every flooded turn the herd stops to look back. By the time the crew ties off the last strip of cloth, the deer are waiting at the ferry.',
     'A brass curtain ring buys back the tag. The flock insists on a second ring for the little metal chain.',
     'Two low whistles mean wet boots. At the third, the crew and the whole colony of Whistlebacks make for the same tree.',
-    'A strip of empty comb seals the seam above bed six. Even in the rain it casts honey-colored squares across the blanket.',
-    'The sling comes out of the dye house a violent pink. The clinic votes to keep it that way.',
-    'The hives are quiet because the workers have moved below the frost line. Warm air rises from a hundred pinholes around the roots.',
-    'A pilot delivers the tide log in a bread tin. The tide marks are in pencil. The names are written in ink.',
+    'The nurse wedges a strip of comb above bed six. For the first time in a week she can put away the bucket.',
+    'The first patient up in the mended sling leaves a pink handprint on the ceiling. The nurses vote to keep it.',
+    'A fallen blossom stirs at the foot of a tree. Below the frost line, the bees are keeping warm. A hundred pinholes hum among the roots.',
+    'A pilot hands over the tide log in a bread tin. “The river shifts every week,” she says. “Our names stay put.”',
     'The old station ramp clears the flood by two inches. The first family off the train chalks a welcome on the platform for the next.',
-    'The customs clerk finds the suitcase in the lost property office. Someone has been signing out the papers one page at a time.',
-    'The gate clerk accepts a county library stamp. For the first time in weeks, the whole family walks through together.',
-    'A stain joins two pages of the ledger. In the steam from a tea kettle, the second household gets its number back.',
+    'Four slips, four different signatures. The passenger recognizes them all. Her sisters took one page each to get across.',
+    'The youngest hands over her library card. The clerk runs a thumb over the raised county seal, then opens the gate for the whole family.',
+    'Steam from a kettle eases two pages apart. A second number emerges in the clerk’s faint pencil. Both families go home with grain.',
     'Mercy Hill switches on a lamp as the patient arrives. Down the street, three families eat in the dark to cover the power.',
     '',
     'The stallholder recognizes her case by the broken clasp. She opens it and starts calling patients before the crew has its coats off.',
     'There is a cupboard behind the painted clown. A volunteer has dated every roll of gauze and left a note asking for fresh socks.',
-    'The carbon paper is still good. Held against the motel sign, the copies show two different tolls for the same crossing.',
-    'Every seat in the front row was sold to a single gentleman. He brings a different neighbor to the pictures every week.',
+    'Hold the slips against the motel sign and the axle counts line up. So do the signatures. The driver paid two different tolls for a single crossing.',
+    'The usher opens a side door. A dozen tired porters file in as the lights dim. Someone at the market buys out the front row for the late shift.',
     'The van’s first registration is tucked inside an old recipe book. The auctioneer reluctantly reads the entire recipe into the record.',
-    'The pilot’s brother asks for his own page back. He folds it into a boat and sets it on the river himself.',
+    'He’s there on the landing, barefoot, holding his shoes. He asks for his page, folds it into a boat and sets it on the river himself.',
     'The night shift crosses at dawn. Their forewoman leaves the clinic a working cold box and a list of birthdays for the break room.',
-    'The former guest picks the recipients herself. The last envelope goes to a room at the motel that nobody knew was occupied.'
+    'She addresses the envelopes herself. On the last one she writes the number of a room at the motel. Bob checks his keys. That one’s been gone for years.'
   ];
   const decisions={
-    'enclave-0':['The manager’s envelope','Deliver it sealed','Open it for the cache map','The clerk remembers that the seal was intact.','The map leads to a stocked delivery van. Someone has noted its new visitors.'],
-    'insurgent-0':['The tide log','Remove pilot names','Trade the complete copy','The pilots agree to guide future visits.','The buyer pays in full. A patrol is already asking about the pilot list.'],
-    'bandit-0':['The toll receipts','Give them to the drivers','Sell them to the office','The drivers agree to carry news for the motel.','The office pays to bury its mistake. A clerk copies the motel address.']
+    'enclave-0':['The manager’s envelope','Deliver it sealed','Open it for the cache map','The manager holds the envelope to the light. “Still sealed.” The clerk writes the motel into the delivery book.','Inside is a map to a van full of stores. A clerk across the street writes down every crate the crew carries off.'],
+    'insurgent-0':['The tide log','Remove pilot names','Trade the complete copy','The pilots pass the copy around. Where their names ought to be, there’s room to draw a safer way home. They offer to guide the next crew.','The buyer pays in full. By dusk, a patrol is on the landing asking for the pilots by name.'],
+    'bandit-0':['The toll receipts','Give them to the drivers','Sell them to the office','The drivers pin both slips to the toll booth. They promise to bring the motel news from the road.','The office pays for both copies. Before the clerk shuts the drawer, she pencils the motel address on the back of one.']
   };
   const stats=['Dexterity','Composure','Strength','Intelligence','Charisma'];
   const missions=factions.map((f,i)=>({
@@ -179,7 +179,6 @@
     risk:'A failed visit adds 1 notoriety. No mortal risk.'
   }));
   const book=missions.find(m=>m.faction==='town-0');
-  book.description='Inez slides two brass passes across the bar. A collector bearing a road seal came for a ferry passenger. Find the damp passbook and ask who sent him.';
   book.roles=[{id:'talk',name:'Interview the ferryman',stat:'Charisma'},{id:'search',name:'Find the passbook',stat:'Dexterity'}];
   missions.push({...book,id:'waterway',name:'Carry water from Six Bells',difficulty:6,
     description:'The ferryman saved a full water can for the motel. Collect it on the high landing before the next tide.',
@@ -229,6 +228,16 @@
     const clue=id==='town-0'?'A witness saw a turnpike seal. The collector’s identity is still uncertain.':link.note;
     record(s,m.id,m.name,'Overheard',source+' at The Ice Machine · '+m.description,[clue,'A scouting assignment is open.'],'The club can investigate before the posted deadline.',[p.name]);
   }
+  const reportText={
+    clearFerry:'“Tally House,” the ferryman says. “Show that seal to a Turnpike officer and they’ll let you through.” He lifts the damp passenger list from under the till.',
+    costlyFerry:'The crew dries the passenger list by the stove. Nobody got a good look at the collector.',
+    water:'The ferryman has chalked MOTEL on a full can. He waits on the landing until the crew reaches high ground.',
+    list:'The ferryman slips the list inside his coat. “I’ll set a can of water aside for you on the high landing.”',
+    failure:'An unfamiliar voice comes over the radio, reading out the motel’s room numbers. The crew turns back. On the walk home they find fresh tracks beside their own.'
+  };
+  function fieldReport(m,clear,note){
+    return m.ending+(clear?' Verified · ':' Overheard · ')+note;
+  }
   function resolve(s,r,m,check,tokens){
     const t=s.colony.town,f=factions.find(k=>k.id===m.faction);
     const names=r.crew.map(row=>s.survivors.find(p=>p.id===row.playerId).name);
@@ -236,19 +245,19 @@
     const result={outcome:check.outcome,why:check.why};
     if(check.outcome==='Failure'){
       s.colony.awareness++;tokens.push('Notoriety +1');
-      result.story='A second set of tracks follows the crew into '+f.place+'. An unfamiliar voice calls the motel’s room numbers over the radio. The crew turns back before the next roll call.';
+      result.story=reportText.failure;
       return result;
     }
     const clear=check.outcome!=='Costly success';
     const amount=2+Number(clear)+Number(check.outcome==='Exceptional success')+Number(names.length>1);
     s.colony.supplies+=amount;tokens.push('+'+amount+' shared supplies');
     if(m.id==='waterway'){
-      result.story='A chalk mark on the water can reads MOTEL. The ferry keeper waves as the crew takes the path home.';
+      result.story=reportText.water;
       deliver(s,'water');tokens.push('One full water can delivered');
       if(names.length===2)result.returnScene='water';
     }else if(m===book){
       t.passbook='held';
-      result.story=clear?'The ferryman identifies a Tally House collector. A Turnpike officer honors the seal. The crew recovers the passenger list.':'The crew dries the passbook by the stove. The collector was gone before anyone could identify him.';
+      result.story=clear?reportText.clearFerry:reportText.costlyFerry;
       if(clear){
         evidence(s,f,f.links.find(l=>l.name==='Tally House'),'Verified','The ferryman',names);
         const road=factions.find(v=>v.id==='regime-0');
@@ -257,7 +266,7 @@
       tokens.push('Passenger list · decide at the bar');
     }else{
       const link=f.links[(t.standing[f.id]||0)%f.links.length];
-      result.story=m.ending+' '+(clear?'The crew verifies a connection. ':'One witness offers a secondhand account. ')+link.note;
+      result.story=fieldReport(m,clear,link.note);
       if(decisions[f.id]&&!t.decisions[f.id]){
         t.decisions[f.id]='open';
         tokens.push(decisions[f.id][0]+' · decide at the bar');
@@ -357,7 +366,7 @@
         if(key==='return'){
           t.leads.waterway=s.minute+2880;s.colony.trust++;t.favors=(t.favors||0)+1;
           note='Returned the list · +1 favor and a water run at Six Bells.';
-          record(s,'town','The passenger list','Returned','The ferryman tucks the list under his coat. “You ever need a hand, just ask.”',['+1 favor','Ferry trust +1','Water run at Six Bells'],p.name+' returned the passenger list.',[p.name]);
+          record(s,'town','The passenger list','Returned',reportText.list,['+1 favor','Ferry trust +1','Water run at Six Bells'],p.name+' returned the passenger list.',[p.name]);
         }
         else {p.salvage+=2;s.colony.trust--;note='Kept the passenger list for leverage. Ferry trust fell by one.';}
         break;
@@ -446,5 +455,5 @@
     if(p.escortRefund)refund(p);
     log(s,p.name,note);
   }
-  globalThis.VacancyWorld={log,decisions,facilities,goods,place,level,open,broken,damage,repairCost,capacity,period,projectCost,rumorLimit,rate,tradeLimit,kit,equipment,maxUses,availableResidents,claim,init,refill,relocate,missions,campMissions,visible,resolve,deliver,bill,charge,bonus,release,finish,act};
+  globalThis.VacancyWorld={log,decisions,fieldReport,reportText,facilities,goods,place,level,open,broken,damage,repairCost,capacity,period,projectCost,rumorLimit,rate,tradeLimit,kit,equipment,maxUses,availableResidents,claim,init,refill,relocate,missions,campMissions,visible,resolve,deliver,bill,charge,bonus,release,finish,act};
 })();

@@ -68,7 +68,7 @@
     }).join('');
     function fieldbook(){
       if(!t.heard.length)return extra('Ask around at the bar to learn who’s working together.');
-      return t.heard.map(item=>`<details class="field-note"><summary>${esc(item.from)} ${item.kind==='ally'?'works with':'clashes with'} ${esc(item.to)}<small>${esc(item.status)} · ${esc(item.source)}</small></summary><p>${esc(item.note)}</p>${extra(clock(item.minute)+(item.crew.length?' · '+item.crew.join(', '):''))}</details>`).join('');
+      return t.heard.map(item=>`<details class="field-note"><summary>${esc(item.from)} ${item.kind==='ally'?'works with':'clashes with'} ${esc(item.to)}<small>${esc(item.status)} · ${esc(item.source)}</small></summary><p>${esc(window.VacancyCountyProse.evidence(item))}</p>${extra(clock(item.minute)+(item.crew.length?' · '+item.crew.join(', '):''))}</details>`).join('');
     }
     function projects(selected){
       const active=Object.values(t.work).filter(Boolean).length,limit=t.levels.depot>=3&&W.open(s,'depot')?2:1;

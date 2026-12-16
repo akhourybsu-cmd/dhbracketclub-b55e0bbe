@@ -85,7 +85,7 @@ async function verify(width,height,touch){
     assert.deepEqual(overflow,[],width+' '+name+' '+overflow.join(','));
     const scroll=await g.locator('[data-panel=spare], [data-panel=spare] .drawer-body').evaluateAll(els=>els.map(e=>e.scrollTop));
     assert.ok(scroll.every(n=>n<=1),name+' retained scroll '+scroll);
-    await g.locator('.sk-view img, .sk-link img').evaluateAll(els=>Promise.all(els.map(e=>e.decode())));
+    await g.locator('.sk-view img, .sk-link img, [data-panel=story] img').evaluateAll(els=>Promise.all(els.map(e=>e.decode())));
     await page.screenshot({path:join(dir,width+'-'+name+'.png'),animations:'disabled'});
   };
   try {
@@ -170,6 +170,15 @@ async function verify(width,height,touch){
     await snap('clock');
     await press('.drawer-close');
     await press('.nav-item[data-id=journal]');
+    await press('.story-book');
+    await expect(g.locator('.story-tabs [aria-pressed=true]')).toHaveText('Catch up');
+    await snap('catch-up');
+    await press('.story-tabs [data-id=stories]');
+    await snap('stories');
+    await press('.story-folder[data-id=north]');
+    await snap('road-story');
+    await press('.drawer-close');
+    await press('.nav-item[data-id=journal]');
     await press('.sk-link-north');
     await act('route');
     await go('map');
@@ -199,6 +208,17 @@ async function verify(width,height,touch){
     await go('yard');
     await snap('yard');
     assert.equal(state.north.yard,true);
+    await press('.drawer-close');
+    await press('.nav-item[data-id=journal]');
+    await press('.story-book');
+    await press('.story-tabs [data-id=timeline]');
+    await snap('timeline');
+    await press(g.locator('.story-event').first());
+    await press('.story-back');
+    await expect(g.locator('.story-tabs [aria-pressed=true]')).toHaveText('Timeline');
+    await press('.story-tabs [data-id=stories]');
+    await press('.story-folder[data-id=north]');
+    await snap('road-ending');
     assert.equal(state.survivors[0].staff.duties,1);
     assert.deepEqual(errors,[]);
     console.log('PASS',width,height,touch?'touch':'keyboard');
