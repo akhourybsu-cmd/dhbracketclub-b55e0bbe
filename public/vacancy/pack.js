@@ -23,9 +23,9 @@
         (ready&&!maxed?trigger('upgrade','+¼',{id:stat,cls:'btn crew-upgrade',label:'Increase '+stat+' to '+amount(value+.25)}):maxed?'<small>Max</small>':'')+'</div>';
     }).join('');
     return '<section class="crew-section-skills"><h3 tabindex="-1">Training<span class="crew-count">'+p.points+' point'+(p.points===1?'':'s')+'</span></h3>'+
-      (ready?'<div class="training-award">'+art('skill')+'<span><b>Choose your upgrade</b><small>One point adds ¼ to energy capacity or a skill.</small></span></div>':'')+
+      (ready?'<div class="training-award">'+art('skill')+'<span><b>Choose your upgrade</b><small>Spend 1 point for a permanent ¼ increase. Tap +¼ to apply it.</small></span></div>':'')+
       '<div class="stat-grid crew-skills">'+rows+'</div>'+
-      '<details class="guide-chapter"><summary>How training works'+icon('chevron')+'</summary><p>Six practice marks earn a level, a full energy refill and one point. Four quarters give a full energy unit or skill rank.</p>'+
+      '<details class="guide-chapter"><summary>How training works'+icon('chevron')+'</summary><p>Every 6 XP earns a level, a full energy refill and 1 point. Raising maximum energy also gives you ¼ energy now. Four quarters make one full unit.</p>'+
       '<p>Each quarter of a skill adds a 25% chance of rounding up on a check. Skills top out at '+L.skillCap+'.</p></details></section>';
   }
   function bag(s,p,selected,ui,{trigger,esc}){

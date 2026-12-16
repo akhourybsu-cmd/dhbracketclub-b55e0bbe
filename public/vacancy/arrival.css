@@ -419,3 +419,7 @@
   .arrival-post { min-height:clamp(64px,21dvh,81px); }
   .arrival-post::before { background:linear-gradient(0deg,#061715f5,#06171566); }
 }
+
+.drawer[data-panel="guide"] .guide-chapter .btn { margin:0 14px 14px; width:calc(100% - 28px); min-height:43px }
+.drawer .guide-tabs button { min-height:44px; letter-spacing:.02em }
+@media(max-width:360px){ .drawer .guide-tabs button { font-size:.84rem } }

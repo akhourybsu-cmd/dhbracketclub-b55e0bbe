@@ -40,8 +40,8 @@
     function cover(){
       const result=c.displaced?'Shelter lost':!b.base?'No upkeep':b.short?'Short by '+b.short:'Covered tonight';
       const outcome=c.displaced?'Move to a new motel to restore town services.':!b.base?'Upkeep starts with a living survivor.':
-        b.damage?(c.shelter===1?'Another short night will cost us the motel.':'Another short night will cost 1 shelter.'):
-        b.short?'One short night is safe for the roof. Two in a row cost 1 shelter.':
+        b.damage?(c.shelter===1?'Falling short tonight will cost us the motel.':'We came up short last night. Cover the gap by midnight or lose 1 shelter.'):
+        b.short?'Services may close tomorrow. Two short nights in a row cost 1 shelter.':
         b.plate?'Supper covers the last supply.':b.left===0?'Nothing spare. Save shared supplies for tonight.':
         plural(b.left)+' left after upkeep.';
       return '<section class="motel-banner'+(b.short||c.displaced?' danger':'')+'">'+
@@ -116,7 +116,7 @@
           '<small>'+(p?p.goods[k]+' in pack':'')+(t.overflow[k]?' · '+t.overflow[k]+(depotDown?' locked':' overflow'):'')+'</small></span>'+
           '<b class="'+(needed||closed?'warning':used?'good':'')+'">'+badge+'</b>'+icon('chevron')+'</button>';
       }).join('');
-      return block('Shared supplies','<div class="motel-totals">'+rows([['On hand',c.supplies],['Pledged',c.supplies-b.free],['Available',b.free]])+'</div>')+
+      return block('Shared supplies','<div class="motel-totals">'+rows([['On hand',c.supplies],['Held for missions',c.supplies-b.free],['Available',b.free]])+'</div>')+
         block('Stored crates',list+note('Bob takes one crate of each kind at most, in this order. Each pays for one supply.'))+
         (depotDown?repair():'')+
         (t.short.length?note('The first missing crate restores service immediately. It won’t go into storage. A recovery shift also works.'):'')+
@@ -130,12 +130,13 @@
         return link('hub-place',id,fieldArt(artwork[id]),v.name,'Lv '+level+' · '+state+work,W.open(s,id)?'':'warning');
       }).join('');
       return block('Town services','<div class="motel-places">'+places+'</div>')+
-        block('Around the motel',rows([['Kitchen garden',c.garden>=2?'+1 each midnight':c.garden+'/2 shifts'],
-          ['Supply van',c.van?'Operational':c.battery?(c.batteryDryAt>s.minute?'Dry until '+time(c.batteryDryAt):'Install battery'):'Needs battery'],
-          ['Filter assembly',c.filter?'Recovered':'Missing'],['Well Fed',c.wellFedUntil>s.minute?'Until '+time(c.wellFedUntil):'Inactive'],
-          ['Ferry goodwill',c.trust||0],['Favors',t.favors],['Guest rooms',t.guests.length+'/'+(t.levels.housing+1)]]))+
+        block('Around the motel',rows([['Pool garden',c.garden>=2?'+1 each midnight':c.garden+'/2 shifts'],
+          ['Supply van',c.van?'+1 on ferry trips':c.battery?(c.batteryDryAt>s.minute?'Ready at '+time(c.batteryDryAt):'Install battery'):'Needs battery'],
+          ['Station filter',c.filter?'Spillway open':'At the pumps'],['Fatigue protection',c.wellFedUntil>s.minute?'Until '+time(c.wellFedUntil):'Inactive'],
+          ['Ferry trust',c.trust>=3?c.trust+' · Easier trades':(c.trust||0)+' / 3'],['Favors',t.favors],['Guest rooms',t.guests.length+'/'+(t.levels.housing+1)]]))+
         window.VacancyPack.fixtures(s)+
-        (!c.van?link('mission',c.battery?'install':'depot',fieldArt('tool'),c.battery?'Garage':'Find a battery',c.battery?'Check installation':'County depot'):'');
+        (c.van?link('mission','ferry',fieldArt('ferry'),'Trade at the ferry','The van brings back 1 extra supply on success'):
+          link('mission',c.battery?'install':'depot',fieldArt('tool'),c.battery?'Garage':'Find a battery',c.battery?'Check installation':'County depot'));
     }
     const selected=c.displaced?'tonight':tab;
     const tabs=c.displaced?'':'<div class="motel-tabs" role="group" aria-label="Motel status">'+

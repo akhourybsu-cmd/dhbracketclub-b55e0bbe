@@ -163,3 +163,8 @@
   box-shadow:inset 0 0 0 2px #473622;
 }
 .report-receipt .promotion strong { font:700 1.12rem var(--sign); letter-spacing:.04em; }
+
+.report-legs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
+.report-legs div { border:1px solid #57795d; background:#192c24; border-radius:6px; padding:8px; color:#ddf0cd; font-size:.95rem }
+.report-legs b { display:block; color:var(--gold); font:700 .84rem var(--sign); letter-spacing:.07em; text-transform:uppercase }
+.report-legs .missed { border-color:#c57c56; background:#452a22; color:#ffd9b3 }

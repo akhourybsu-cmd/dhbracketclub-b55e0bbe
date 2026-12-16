@@ -243,3 +243,6 @@
   .trail-coin { animation:raid-flip .59s ease-out }
   @keyframes raid-flip { from { transform:translateY(-15px) rotateX(680deg) } 65% { transform:translateY(-3px) rotateX(130deg) } }
 }
+.watch-ticket .watch-odds { display:grid; text-align:center; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.drawer-foot .foot-note.pledge-status { text-align:center; font-variant-numeric:tabular-nums; color:#ffda93; }
+.drawer[data-panel=raids] .raid-cost span { text-align:center; }

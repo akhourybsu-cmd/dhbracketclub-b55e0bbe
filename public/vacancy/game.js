@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const E = window.ColonyEngine;
+  const E = window.ColonyEngine, briefings = window.VacancyBriefing;
   const P=window.VacancyPace, L=window.VacancyLoot, Pack=window.VacancyPack;
   const shiftTime=m=>{const pace=P.plan(state,m);return pace.window+pace.duration;};
   const chargeText=p=>Pack.amount(available(p))+'/'+Pack.amount(p.maxEnergy);
@@ -21,14 +21,14 @@
   const tiers = [
     { id: 1, name: 'Camp needs', short: 'Camp', icon: 'home' },
     { id: 2, name: 'Scouting', short: 'Scouting', icon: 'compass' },
-    { id: 3, name: 'Dungeons', short: 'Dungeons', icon: 'shield' }
+    { id: 3, name: 'Flooded station', short: 'Station', icon: 'shield' }
   ];
   const places = {
-    'Motel office': { x: 16, y: 21, icon: 'radio', note: 'The radio log carries word of nearby work, open crossings and other settlements.' },
-    'Clinic': { x: 80, y: 24, icon: 'plus', note: 'Two old guest rooms keep the colony dry enough to recover.' },
-    'Courtyard': { x: 52, y: 37, icon: 'leaf', note: 'The motel pool can grow food where the shallow end used to be.' },
+    'Motel office': { x: 16, y: 21, icon: 'radio', note: 'The radio carries calls for help. Pick up the Night Line for a job, or open the Board to see every shift.' },
+    'Clinic': { x: 80, y: 24, icon: 'plus', note: 'The clinic took over two guest rooms. A dry roof keeps the beds usable.' },
+    'Courtyard': { x: 52, y: 37, icon: 'leaf', note: 'The rain barrels feed the diner. There’s room in the drained pool for two vegetable beds.' },
     'Diner': { x: 17, y: 50, icon: 'meal', note: 'Keep the pantry stocked and send the next crew off with a hot meal.' },
-    'Garage': { x: 80, y: 52, icon: 'tool', note: 'The supply van needs a sound battery from the county depot.' }
+    'Garage': { x: 80, y: 52, icon: 'tool', note: 'Find a working battery at the county depot, then bring it here to get the van running.' }
   };
   const region = {
     'Motel': { x: 32, y: 68, icon: 'home', note: 'Your colony' },
@@ -238,11 +238,7 @@
     const locked=s.phase==='locked', active=s.phase==='active', recruiting=s.phase==='recruiting';
     const symbol=m.id==='ferry'?'ferry':missionIcons[m.id]||'board';
     // Let players compare benefits before committing. In-flight work shows its real timetable instead.
-    const benefit={
-      cistern:'Water + supplies', pantry:'Lower upkeep', garden:'Nightly supplies', meal:'Fatigue protection',
-      clinic:'Repair shelter', install:'Extra ferry cargo', depot:'Van battery', ferry:'Shared supplies',
-      pump:'Filter + supplies', spillway:'Shared supplies', rescue:'Recover survivor', waterway:'Water delivery'
-    }[m.id] || (m.delivery?'Restore services':m.signature?'Final upgrade part':m.faction?'Supplies + scrap':m.id==='resettle'?'New shelter':m.location);
+    const benefit=briefings.benefit(state,m);
     const who=actor(), assist=who&&!E.canAssist(state,currentId,m.id);
     const join=who&&!E.canJoin(state,currentId,m.id);
     const helpOnly=assist&&!join;
@@ -312,23 +308,29 @@
         'mission', shift.id, shiftMeter(shift)) + frontDesk().link();
     }
     const stranded = state.survivors.filter(p => p.condition === 'Stranded').sort((a,b) => a.rescueBy - b.rescueBy)[0];
-    if (stranded) return cue('plus','Rescue',stranded.name + ' is stranded','Return by ' + clock(stranded.rescueBy),'mission','rescue');
+    if (stranded) {
+      const self=stranded.id===who.id;
+      return cue('plus','Rescue',self?'You’re stranded':stranded.name+' is stranded',
+        (self?'A teammate must return by ':'Return by ')+clock(stranded.rescueBy),'mission','rescue');
+    }
     if (state.colony.displaced) return cue('home','Shelter lost','Find a new foothold','Help the crew relocate','mission','resettle');
     if (!who.lastActive && who.condition === 'Ready') {
       const job = firstJob(who);
       if (job) {
         const m = mission(job);
-        const task = job === 'cistern' ? 'Bring back water' : m.location;
+        const task = job === 'cistern' ? 'Bring back water' : briefings.benefit(state,m);
         return cue(missionIcons[job], 'First shift', m.name,task + ' · ' + duration(state.runs[job]?state.runs[job].endsAt-state.minute:shiftTime(m)) + ' · ' + m.energy + ' energy','mission',job);
       }
     }
     const last = state.reports[0];
     if (last && String(last.id) !== readLast() && ui.drawer?.id !== last.id)
       return cue('journal','New report',last.title,'Open journal','report',last.id);
+    const {short}=E.night(state);
+    if(short)return cue('crate','Tonight’s bill','Short by '+short+(short===1?' supply':' supplies'),'See how to help','ledger','');
     if (canStoreWater()) return cue('wave','In your pack','Water for the motel','Visit the tanks in Town','hub-place','water');
     if(available(who)<1&&Object.keys(who.pack).some(key=>L.items[key]?.energy))return cue('bag','Low energy','Use a provision','Open your pack','my-character','pack');
-    if (available(who)<1) return cue('lightning','Off duty','Energy refills ' + clock(E.nextRefill(state.minute,state)),
-      'View colony clock','clock','');
+    if (available(who)<1) return cue('lightning','Energy refills '+time(E.nextRefill(state.minute,state)),
+      'Play the switchboard','Free puzzle · no energy needed','patch','');
     if (who.points > 0 && who.condition === 'Ready') return cue('survivors','Level ' + who.level,'Choose your upgrade','Max energy or a skill','my-character',who.id);
     if(!R.events(state).length&&!W.broken(state,'depot')){
       const intro=spare.welcome(state,who,store.roomId);
@@ -336,8 +338,6 @@
     }
     const pending=state.colony.line?.channels.findIndex(slot=>slot.branch&&!window.VacancyLine.jobs(slot.call).some(m=>state.runs[m.id]));
     if(pending>=0)return cue('radio','Night Line',window.VacancyLine.story(state.colony.line.channels[pending].call).title,'Choose how the story ends','line',pending);
-    const {short}=E.night(state);
-    if(short)return cue('crate','Tonight’s bill','Short by '+short,'See how to help','ledger','');
     return cue('board','Next shift','Choose an assignment','Tonight’s upkeep covered','nav','board');
   }
   function operations(active) {
@@ -391,7 +391,7 @@
       return '<button class="journal-row" type="button" data-action="report"' + attr(r.id) + '>' +
         '<span class="mission-icon">' + fieldArt(r.missionId==='ferry'?'ferry':missionIcons[r.missionId] || 'journal') + '</span>' +
         '<span class="mission-copy"><small>' + esc(clock(r.minute)) + (isNew ? ' <b>New</b>' : '') + '</small>' +
-        '<strong>' + esc(r.title) + '</strong><span class="log-outcome">' + esc(r.outcome) + '</span></span>' +
+        '<strong>' + esc(r.title) + '</strong><span class="log-outcome">' + esc(reportHeadline(r)) + '</span></span>' +
         icon('chevron') + '</button>';
     }).join('');
     const stories=spare.enabled(state,actor())?'<div class="sk-links">'+registerLink('north')+registerLink('stays')+'</div>':'';
@@ -430,33 +430,39 @@
     const depart=st.departsAt??state.minute+pace.window;
     const backAt=st.endsAt??depart+pace.duration;
     const signTime=depart-state.minute;
-    const seats=m.minCrew===m.maxCrew?String(m.minCrew):m.minCrew+'–'+m.maxCrew;
+    const seats=m.maxCrew===1?'1 worker':(m.minCrew===m.maxCrew?m.minCrew:m.minCrew+'–'+m.maxCrew)+' workers';
     const cost=m.supplyCost+(m.supplyCost===1?' supply':' supplies');
-    const participants=cr.map(c=>[c.playerId,m.roles.find(r=>r.id===c.role)?.name||'Crew'])
+    const roleName=role=>role?.id==='worker'?m.name:role?.name||'Crew';
+    const participants=cr.map(c=>[c.playerId,roleName(m.roles.find(r=>r.id===c.role))])
       .concat(helpers.map(id=>[id,'Camp assist']));
     const crewMarkup=participants.map(([id,role])=>'<li><button type="button" data-action="character"'+attr(id)+'>'+avatar(person(id))+'<span><strong>'+esc(person(id)?.name||'Survivor')+
       '</strong><small>'+esc(role)+'</small></span>'+icon('chevron')+'</button></li>').join('');
     const rewardIcon=m.delivery?goodsArt(m.delivery):fieldArt(missionIcons[m.id]||'crate');
-    const reward=m.id==='cistern'
-      ? '<div class="shift-haul"><span>'+goodsArt('water')+(who&&who.goods.water>=window.VacancyNorth.packLimit(who,'water')?'Pack full':'+1 water')+'</span>'+
-        '<span>'+fieldArt('crate')+'+1 supply each</span></div>'+
-        (state.colony.lastHaul!==day(backAt)?'<p class="haul-bonus">First haul of the day · +1 extra shared supply</p>':'')
-      : '<p>'+rewardIcon+'<span>'+esc(m.reward)+'</span></p>';
+    const brief=briefings.brief(state,who,m,st,backAt,time);
+    const atHome=helping||(!mine&&!!who&&!!joinReason&&!assistReason);
+    const canWork=!!(mine||(signing&&who&&!helping&&!joinReason));
+    const outcome=(art,label,copy)=>'<div>'+art+'<span><b>'+esc(label)+'</b>'+esc(copy)+'</span></div>';
+    const reward='<div class="shift-haul job-return">'+
+      outcome(rewardIcon,m.difficulty?'Motel · on success':'Motel',brief.result)+
+      (atHome?outcome(fieldArt('home'),'Camp assist','Keep the battery dry so the garage can fit it right away. You stay at the motel until the crew returns. No field loot or injury risk.'):
+        canWork?outcome(goodsArt(brief.key),m.difficulty?'Your pack · on success':'Your pack',brief.personal):'')+
+      '</div>';
     const canPick=signing&&who&&!helping&&!mine&&!joinReason;
-    const tip=st.phase==='active'?'The report goes to your Journal on return.'
-      :cr.length<m.minCrew?'Needs '+(m.minCrew-cr.length)+' more to leave. If nobody joins, you get your energy back.'
-      :'You can leave the game. Check the Journal when the crew returns.';
+    const tip=st.phase==='active'?'Work continues while you’re away. Look in the Journal when it ends.'
+      :cr.length<m.minCrew?'Needs '+(m.minCrew-cr.length)+' more to leave. If the crew falls short, everyone gets their pledge back.'
+      :'You can withdraw until '+time(depart)+'. After that, work continues even if you close the game.';
     const artwork=m.id==='ferry'||m.faction==='town-0'?'shift-ferry':'shift-tier-'+m.tier;
     let body='<div class="shift-scene '+(call?'line-job-img':artwork)+'">'+(call?nightLine().art(call.id):'')+'<div class="mission-status">'+phaseBadge(st)+'</div>'+
-      '<div class="shift-costs"><span>'+icon('lightning')+m.energy+' energy</span><span>'+icon('users')+seats+' crew</span>'+
-      (m.supplyCost?'<span>'+icon('crate')+cost+'</span>':'')+'</div></div>';
+      '<div class="shift-costs"><span>'+icon('lightning')+(atHome?1:m.energy)+' energy</span><span>'+icon('users')+seats+'</span>'+
+      (m.supplyCost?'<span>'+icon('crate')+cost+' per trip</span>':'')+'</div></div>';
+    if(!call&&!m.faction)body+='<p class="job-purpose">'+esc(brief.why)+'</p>';
     if(st.phase==='locked'&&st.reason)body+='<p class="notice">'+icon('lock')+esc(st.reason)+'</p>';
     else{
       const active=st.phase==='active';
       const line=(title,value)=>'<div><dt>'+esc(title)+'</dt><dd>'+esc(value)+'</dd></div>';
       body+='<dl class="shift-time">'+line(active?'Started':st.phase==='recruiting'?'Starts':'Sign-up',st.phase==='open'?duration(signTime):time(depart))+
         line(active?'Time left':'Shift',duration(active?backAt-state.minute:backAt-depart))+
-        line(m.tier===1||helping?'Ends':'Back at',time(backAt))+'</dl>';
+        line(m.tier===1||atHome?'Ends':'Back at',time(backAt))+'</dl>';
       if(mine||helping) {
         const duty=participants.find(([id])=>id===currentId)?.[1] || 'Crew';
         body+='<div class="shift-ticket"><div>'+occupation(who.background)+'<span><small>'+
@@ -467,22 +473,22 @@
     if(crewMarkup)body+='<section class="crew-section shift-crew"><h3>'+(st.phase==='active'?'On duty':'Signed up')+' <small>'+cr.length+'/'+m.maxCrew+'</small></h3><ul class="crew-list">'+crewMarkup+'</ul></section>';
     if(call&&st.phase!=='locked'){
       body+='<p class="line-message"><b>'+esc(call.caller)+'</b> · '+esc(m.description)+'</p>'+nightLine().brief(m);
-      if(m.stage&&signing&&!cr.length)body+='<p class="line-hint">Signing up reserves this ending for the motel.</p>';
+      if(m.stage&&signing&&!cr.length)body+='<p class="line-hint">Signing up puts the other route on hold for everyone. A win closes this call.</p>';
     }
     if(m.faction&&signing&&state.colony.town.leads[m.id]>state.minute)body+='<p class="notice">Lead expires '+esc(clock(state.colony.town.leads[m.id]))+'.</p>';
     if(m.faction)body+='<p class="intro">'+esc(m.description)+'</p>';
     if(st.deskMinutes)body+='<p class="shift-saving">'+icon('clock')+'Front desk · '+st.deskMinutes+' min saved</p>';
     if(pace.reason)body+='<p class="shift-saving">'+icon('clock')+esc(pace.reason)+'</p>';
+    const stakes=atHome?'':brief.risk;
     body+='<div class="shift-stakes">'+reward+
-      (L.outside(m)?'<p class="shift-finds">'+Pack.art('map')+'<span>Chance to find supplies or gear</span></p>':'')+
-      (m.tier>1?'<p class="shift-risk">'+icon('shield')+'<span>'+esc(m.risk)+'</span></p>':'')+'</div>';
+      (stakes?'<p class="shift-risk">'+icon('shield')+'<span>'+esc(stakes)+'</span></p>':'')+'</div>';
     if(canPick&&roles.length>1){
       const symbols={Charisma:'radio',Intelligence:'tool',Strength:'crate',Dexterity:'compass',Composure:'clock'};
-      body+='<fieldset class="form-field shift-roles"><legend>'+(m.difficulty?'Choose a role':'Choose a job')+'</legend><div class="role-options">'+
+      body+='<fieldset class="form-field shift-roles"><legend>'+(m.difficulty?'Choose a role · check your odds':'Choose a job · same rewards')+'</legend><div class="role-options">'+
         roles.map(r=>'<button type="button" class="choice '+(ui.role===r.id?'selected':'')+'" data-action="role"'+attr(r.id)+selection(ui.role===r.id)+'>'+
           '<span class="role-skill">'+fieldArt(symbols[r.stat])+'<small>'+esc(r.stat)+' '+statValue(who,r.stat)+'</small>'+icon('check')+'</span>'+
           '<strong>'+esc(r.name)+'</strong></button>').join('')+'</div></fieldset>';
-    }else if(canPick&&roles[0]){
+    }else if(canPick&&roles[0]&&m.difficulty){
       const r=roles[0];
       body+='<p class="role-summary"><strong>'+esc(r.name)+'</strong> · '+esc(r.stat)+' '+statValue(who,r.stat)+'</p>';
     }
@@ -491,20 +497,43 @@
       if(st.phase!=='active'&&L.weak(who))body+='<p class="wound">Wounded · −1 to your checks</p>';
     }
     if(m.difficulty&&who?.support&&(mine||canPick))body+='<p class="notice">'+esc(who.support.name)+' · '+esc(who.support.stat)+' support</p>';
-    if(m.id==='depot'&&!assistReason&&who&&!mine&&!helping)body+='<p class="shift-tip">Assist from camp to keep the battery dry. It can go straight into the van.</p>';
-    if(fc.checks.length){
-      // Six cells represent the die faces. The authoritative forecast includes costly successes.
-      const needed=m.minCrew-cr.length-(canPick?1:0);
-      body+='<section class="forecast shift-forecast"><span class="eyebrow">'+(canPick?'With you on the crew':'Crew forecast')+'</span>'+
-        fc.checks.map(c=>'<div class="forecast-check"><span>'+esc(c.name)+'</span><meter aria-label="'+esc(c.name)+' chance" value="'+c.odds+'"></meter>'+
-          '<strong>'+Math.round(c.odds*100)+'%</strong></div>').join('')+
-        '<p>'+(needed>0 && !mine && !helping?'Needs '+needed+' more to leave. ':'')+'Includes costly successes.</p></section>';
+    if(m.id==='depot'&&!atHome){
+      const wrap=helpers.length?'A helper has packed a dry wrap. The battery can go straight into the van.':
+        !assistReason&&who&&!mine?'Or assist from camp. Stay until the crew returns and save a day of drying. No field loot or injury risk.':
+        signing?'Once sign-up opens, another survivor can help from camp. Otherwise the battery needs 24 hours to dry.':'Without a helper the battery needs 24 hours to dry.';
+      body+='<p class="shift-tip">'+esc(wrap)+'</p>';
     }
-    const note=m.faction||call?'':'<p>'+esc(m.description)+'</p>';
-    body+='<details class="project shift-breakdown" data-project="forecast-'+esc(m.id)+'"><summary>'+(m.difficulty?'Briefing &amp; odds':'Shift notes')+'</summary>'+note+
-      (m.tier===1?'<p>Safe work. Your first camp shift after each refill earns practice in the skill you use.</p>':'')+
-      (m.difficulty?'<p>'+esc(fc.details)+'</p><p>Roll one die per check. Each ¼ skill has a 25% chance to round up. A failed trip costs 1 health.</p>':'')+
-      (signing?'<p>Leaves '+esc(clock(depart))+'. Energy and supplies are reserved until departure.</p>':'')+'</details>';
+    const needed=m.minCrew-cr.length-(canPick?1:0);
+    if(fc.checks.length&&!atHome){
+      const goal={depot:'Find battery',ferry:'Make deal',pump:'Get filter',spillway:'Get crates'}[m.id]||(m.line?'Help caller':'Complete visit');
+      const danger=(m.tier===3?'If either roll fails,':'If the job fails,')+' the motel gains 1 notoriety and each worker can lose 1 health.'+(call?' You can retry the call.':'');
+      body+='<section class="forecast shift-forecast"><span class="eyebrow">'+(canPick?'With you on the crew':'Crew forecast')+'</span>'+
+        fc.checks.map(c=>{
+          const label=c.name==='Return'?'Get home':goal;
+          return '<div class="forecast-check"><span>'+esc(label)+'</span><meter aria-label="'+esc(label)+' chance" value="'+c.odds+'"></meter>'+
+            '<strong>'+Math.round(c.odds*100)+'%</strong></div>';
+        }).join('')+
+        '<p>Odds include costly successes. '+esc(danger)+'</p></section>';
+    }
+    if(signing&&canPick){
+      const neededText=needed>0?'You’ll need '+needed+' more to start. If nobody joins, nothing is spent. ':
+        !cr.length&&m.minCrew===1&&m.maxCrew>1?'You can go alone. ':'';
+      const effect=m.difficulty?m.tier===3?'Intake and brace help get the cargo. The best pair for Dexterity and Composure handles the crossing.':'Everyone adds their role’s skill to the same roll.':
+        m.id==='cistern'?'You can haul once a day. Take your water to the tanks in Town.':m.tier===1?brief.practiceText:'';
+      body+='<p class="shift-tip">'+esc(neededText+effect)+'</p>';
+    }
+    const notes=[atHome?brief.practiceText:brief.extra,
+      mine&&m.tier===1&&m.id!=='cistern'?brief.practiceText:'',
+      L.outside(m)&&!atHome?'Each worker may find gear or a provision'+(m.difficulty?', even if the job fails.':'.'):'',
+      m.difficulty&&!atHome?((m.line&&m.energy===1)?'Earn 1 XP either way.':'Earn '+(m.tier===3?4:2)+' XP for the job, or 1 XP if it fails.')+' Gear and support together can add at most 1 to each roll.':'',
+      m.difficulty&&!atHome?fc.checks.map(check=>
+        (check.name==='Return'?'Crossing':'Job')+' · '+check.explanation+'. Add one die (1–6) to '+check.points+' crew points. Target '+check.target+'.').join(' '):'',
+      m.difficulty&&!atHome?'A tie or one below the target is a costly success. Beat it by 1 or 2 for a clean win, or by 3 or more for an exceptional one.':'',
+      m.difficulty&&!atHome&&(canPick||mine)&&who?.kitUses?'Your field kit spends 1 use on this trip.':'',
+      signing&&(canPick||mine||atHome)?'Signing up holds your energy'+(m.supplyCost?' and the crew’s shared supplies':'')+' until '+clock(depart)+'. Withdraw before then to release them.':''
+    ].filter(Boolean);
+    if(notes.length)body+='<details class="project shift-breakdown" data-project="forecast-'+esc(m.id)+'"><summary>'+(m.difficulty&&!atHome?'How the odds work':'Shift notes')+'</summary>'+
+      notes.map(n=>'<p>'+esc(n)+'</p>').join('')+'</details>';
     let foot='';
     if(st.phase==='locked') {
       if(m.id==='install'&&!state.colony.battery&&!state.colony.van) foot=trigger('mission','View depot run',{id:'depot',icon:'compass',cls:'btn secondary'});
@@ -517,10 +546,10 @@
       foot='<p class="foot-note">On duty until '+esc(time(otherDuty.ends))+'.</p>'+trigger(otherDuty.action,'Your assignment',{id:otherDuty.id,icon:'clock',cls:'btn secondary'});
     } else if(signing) {
       if(joinReason)foot='<p class="foot-note">'+esc(joinReason)+'</p>';
-      else foot=trigger('join','Join crew · '+m.energy+' energy',{id:m.id,icon:'users'});
+      else foot=trigger('join',(m.maxCrew===1?'Take shift':cr.length?'Join crew':'Start a crew')+' · '+m.energy+' energy',{id:m.id,icon:'users'});
       if(!assistReason)foot+=trigger('assist','Assist from camp · 1 energy',{id:m.id,cls:joinReason?'btn':'btn secondary',icon:'bag'});
     } else {
-      foot='<p class="foot-note">Crew away until '+esc(clock(st.endsAt))+'.</p>';
+      foot='<p class="foot-note">'+(m.tier===1?'Working until ':'Crew away until ')+esc(clock(st.endsAt))+'.</p>';
     }
     if(call){
       const link=trigger('line',st.phase==='locked'?'Back to calls':'Night Line',{id:m.channel,icon:'radio',cls:'btn secondary'});
@@ -548,7 +577,7 @@
       '<div class="register-kit" id="register-background-note"><div>'+bg.stats.map(s=>'<b>'+esc(s)+' +1</b>').join('')+'</div>'+
       '<p><strong>'+esc(bg.item)+'</strong> · '+esc(bg.perk)+'</p></div></fieldset>'+
       '<fieldset class="form-field"><legend>Pick one more strength</legend><div class="register-options register-skills">'+strengths+'</div>'+
-      '<p id="register-strength-note">Each skill starts at 1. Your three strengths start at 2.</p></fieldset></form>';
+      '<p id="register-strength-note">Your job gives you two skills at 2. Choose a third. Higher skills improve the odds on risky shifts.</p></fieldset></form>';
     return {kicker:'Motel register',title:ui.replacing?'Your successor':'Your survivor',body,foot:'<button type="submit" form="survivor-form" class="btn">'+icon('check')+'Create survivor</button>'};
   }
   function characterDetail(s) {
@@ -562,8 +591,9 @@
     const pack=W.goods.map(k=>'<li>'+goodsArt(k)+'<strong>'+esc(s.goods[k])+'</strong><small>'+esc(k[0].toUpperCase()+k.slice(1))+'</small></li>').join('');
     const gear=bag.map(item=>{
       const name=typeof item==='string'?item:item.name;
-      const equipment=name===W.kit?' · '+s.kitUses+' uses':'';
-      return '<li class="token">'+(name===b?.item?occupation(s.background):icon(name===W.kit?'bag':'sun'))+esc(name+equipment)+'</li>';
+      const equipment=name===W.kit?' · '+(s.kitUses?s.kitUses+' uses left':'Worn out'):'';
+      const effect=['Pocket lamp','Storm lantern'].includes(name)?' · Helps on the catwalk':'';
+      return '<li class="token">'+(name===b?.item?occupation(s.background):icon(name===W.kit?'bag':'sun'))+esc(name+equipment+effect)+'</li>';
     }).join('');
     const body='<div class="character-head crew-id"><span class="crew-badge">'+occupation(s.background)+'</span><span><strong>'+esc(b?.name||s.background)+'</strong><small>Level '+esc(s.level)+' · '+esc(duty.status)+'</small></span>'+
       '<span class="crew-vitals">'+icon('lightning')+'Energy '+chargeText(s)+energyMarks(s)+'</span>'+
@@ -571,8 +601,8 @@
       '<span class="crew-post">'+register.details(duty,true)+'</span></div>'+
       Pack.status(s)+Pack.prepared(s)+Pack.tabs(s,opened)+
       (opened?Pack.bag(state,s,selected,ui,{trigger,esc})+
-        '<section class="crew-section-pack"><h3>Deliveries</h3><ul class="crew-goods">'+pack+'</ul></section>'+
-        '<section class="crew-section-gear"><h3>Personal equipment</h3>'+
+        '<section class="crew-section-pack"><h3>Crates in your pack</h3><p>Donate these in Town. The motel can use one of each kind at midnight.</p><ul class="crew-goods">'+pack+'</ul></section>'+
+        '<section class="crew-section-gear"><h3>Personal equipment</h3><p>Matching gear works automatically. A field kit spends one use per risky trip.</p>'+
         (bag.length?'<ul class="token-list">'+gear+'</ul>':'<p>No gear in the personal stash.</p>')+
         (b?.perk?'<p>'+esc(b.perk)+'</p>':'')+'</section>':
         Pack.training(s,ready,{trigger,icon}));
@@ -592,6 +622,9 @@
     if(control&&E.canReplace(state,s.id)&&selected)foot+=trigger('hub-place','Choose a resident',{id:'housing',cls:'btn secondary'});
     return {kicker:selected?'Your survivor':'Motel register',title:s.name,body:condition+body,foot};
   }
+  function reportHeadline(r){
+    return briefings.crossing(r)==='Failure'?'Survivor stranded':r.outcome;
+  }
   function reportDetail(r) {
     if (!r) return null;
     const m = mission(r.missionId);
@@ -599,12 +632,17 @@
     const art = r.missionId === 'ferry' || m?.faction === 'town-0' ? 'ferry'
       : r.missionId === 'town' || r.missionId === 'upkeep' ? 'receiving'
       : m?.tier > 1 || r.missionId==='raid' ? 'county' : 'motel';
+    const trip=briefings.crossing(r);
     const setback = fx.setback(r);
     const tone = setback ? 'warning' : r.outcome === 'Exceptional success' ? 'exceptional' : '';
-    const seal = '<div class="report-seal ' + tone + '">' + icon(missionIcons[r.missionId] || 'journal') + esc(r.outcome) + '</div>';
+    const seal = '<div class="report-seal ' + tone + '">' + icon(missionIcons[r.missionId] || 'journal') + esc(reportHeadline(r)) + '</div>';
     const raidScene=r.site&&paths().picture(r.site);
     const account=r.raidResult&&window.VacancyRaidStories[r.site];
-    const story=account?(r.outcome==='Failure'?account.lost:account.won):r.story;
+    const story=account?(r.outcome==='Failure'?account.lost:account.won):
+      r.missionId==='spillway'&&r.outcome==='Failure'?r.story.replace('The beast returns before the intake can be opened.', 'The beast returns before the crew can reach the crates.'):r.story;
+    const leg=(label,outcome)=>'<div class="'+(outcome==='Failure'?'missed':'')+'"><b>'+esc(label)+'</b>'+esc(outcome)+'</div>';
+    const legs=trip?'<div class="report-legs">'+leg(m.id==='pump'?'Get filter':'Get crates',r.outcome)+leg('Get home',trip)+'</div>':'';
+    const explanation=m?.tier===1&&r.outcome==='Complete'?'Camp shifts finish automatically once work starts. No roll needed.':r.why;
     const scene = raidScene?'<div class="report-scene">'+raidScene+seal+'</div>':m?.line?'<div class="report-scene line-job-img">'+nightLine().art(m.line)+seal+'</div>':playback ? '<div class="report-scene with-return">' + playback + seal + '</div>'
       : '<div class="report-scene">' + photo(art,'report-painting','') + seal + '</div>';
 
@@ -628,14 +666,22 @@
       const visual = itemFind?Pack.art(itemFind.id):artKey==='scrap'?Pack.art('scrap'):artKey ? '<svg class="report-emblem" viewBox="0 0 40 40" aria-hidden="true">' + emblems[artKey] + '</svg>'
         : icon(warning ? 'shield' : missionIcons[r.missionId] || 'journal');
       const caption = match && match.index > 0
-        ? '<small>' + esc(item.slice(0,match.index)) + '</small><strong>' + esc(match[0].slice(3)) + '</strong>'
+        ? '<small>' + esc(item.slice(0,match.index)) + '</small><strong>' + esc(match[0].slice(3).replace(/(\w+) practice$/, 'XP · $1').replace(/^\+1 (parts|materials)$/, '+1 $1 crate')) + '</strong>'
         : '<strong>' + esc(item) + '</strong>';
       return '<li class="token ' + (promotion ? 'promotion' : warning ? 'warning' : '') + '" style="--reveal:' + Math.min(index, 6) * 45 + 'ms">' +
         visual + '<span>' + caption + '</span></li>';
     }
 
     let next = '';
-    if(r.missionId==='upkeep'){
+    if(briefings.rescueTarget(state,r)){
+      next=trigger('mission','View rescue',{id:'rescue',icon:'plus'});
+    }else if(r.missionId==='depot'&&r.tokens?.includes('+1 van battery')&&state.colony.battery&&!state.colony.van){
+      next=trigger('mission',state.minute<state.colony.batteryDryAt?'Check drying time':'Fit the battery',{id:'install',icon:'tool'});
+    }else if(r.missionId==='install'&&state.colony.van&&!state.colony.displaced){
+      next=trigger('mission','See ferry trade',{id:'ferry',icon:'wave'});
+    }else if(r.missionId==='garden'&&state.colony.garden===1&&!state.colony.displaced){
+      next=trigger('mission','View second bed',{id:'garden',icon:'board'});
+    }else if(['upkeep','clinic','pantry','garden','resettle'].includes(r.missionId)||m?.delivery){
       next=trigger('ledger','Motel status',{icon:'home'});
     }else if(['north','stays'].includes(r.missionId)&&spare.enabled(state,actor())){
       next=trigger('spare',r.missionId==='north'?'North Road':'Guestbook',{id:r.missionId,icon:'book'});
@@ -665,10 +711,10 @@
     if(!next&&r.site&&!state.colony.displaced)next=trigger('raids','County raids',{icon:'map'});
     return {
       kicker:clock(r.minute), title:r.title,
-      body:scene + '<p class="report-story">' + esc(story) + '</p>' + (r.raidResult?paths().report(r):'') +
+      body:scene + legs + '<p class="report-story">' + esc(story) + '</p>' + (r.raidResult?paths().report(r):'') +
         (r.crew?.length ? '<p class="report-crew">' + icon('users') + '<strong>Crew</strong> ' + esc(r.crew.join(', ')) + '</p>' : '') +
         (r.tokens?.length ? '<ul class="token-list report-receipt" aria-label="Shift results">' + r.tokens.map(receipt).join('') + '</ul>' : '') +
-        (r.why ? '<details class="report-why"><summary>Why this result?</summary><p>' + esc(r.why) + '</p></details>' : ''),
+        (explanation ? '<details class="report-why"><summary>Why this result?</summary><p>' + esc(explanation) + '</p></details>' : ''),
       foot:next + trigger('nav','All reports',{id:'journal',icon:'journal',cls:'btn secondary'})
     };
   }
@@ -678,31 +724,51 @@
       rows([['Next refill',clock(E.nextRefill(now,state))],['Next event',clock(next)]])+frontDesk().link()+desk().agenda()+
       trigger('nav','See all crew',{id:'survivors',icon:'users',cls:'btn secondary'}) + (actor()?.condition==='Ready'&&!state.colony.displaced?trigger('patch','Play switchboard · No energy',{icon:'radio',cls:'btn secondary'}):'') + fx.controls()};
   }
-  function fieldGuide() {
-    const timing = 'Shifts run while you’re away. The clock follows ' + (state.calendar?.zone || 'club time') + '.';
-    const chapters = [
-      ['wave','First shift','On the Board, choose Work the cistern. Pick a role and sign up. When you’re back, open the Journal and take your water to the tanks in Town.'],
-      ['users','Who’s free?', 'Open Crew for every survivor’s location and expected finish. Tap a name for their role, or Schedule for the full timetable. Free means at least 1 energy and no assignment. A camp assist stays at the motel until the crew returns.'],
-      ['lightning','Energy & timing','Start with 4 energy. Refill to your maximum and recover 1 health at noon and midnight. Withdraw before departure to get your pledge back. If the crew is too small, everyone gets a refund. ' + timing],
-      ['book','Training','Your first camp shift after each refill earns practice. Field crews earn it on every trip. Six marks give you a level, a full energy refill and a choice of ¼ more energy capacity or ¼ in a skill. Tap your name to choose.'],
-      ['bag','Field finds','Each person on a trip can find provisions or equipment, even on a failed outing. Open Pack under your name. Prepare notes and lining before signing up. They last one risky trip. A failed mission check or return costs 1 health. At 1 or less, you lose 1 on mission checks until you heal.'],
-      ['crate','Scrap & the trader','The county trades in scrap. Your old salvage is worth one scrap apiece. Upgrade the Trading Post at Bob’s depot. A new cart arrives hourly. The Keeper’s lantern appears on 1 in 2,000 carts, with a single copy for the colony.'],
-      ['radio','Night Line','Open the Board or the motel office. Each line has a different caller. Anyone can take the next job. Choose a route together or go alone. Failure leaves a trail bonus, up to +3. Complete a call to earn a postcard and hear the next caller.'],
-      ['bolt','Switchboard','Follow the gold wires from the lightning bolt. Tap a tile to turn it a quarter turn. Even the power tile turns unless it has four bolts. Tap “Fix one tile” to turn a wire automatically. A check shows which one moved. A lit wire can point the wrong way, so a branch may go dark. Fixes are free. Light every socket and press Connect. The first board each refill earns 1 scrap.'],
-      ['board','Front desk','Open the desk on the Board or your shift. Trace a dry route, measure water or sort keys. Each job saves up to 5 minutes, up to a quarter of the work for the whole crew. Sign-up and raid clocks stay put. Earn one stamp of each kind for a story page and a chance to restock the motel. No energy needed.'],
-      ['book','Postcards & requests','Find postcards in the Journal. Each story has two endings and eight possible postmarks. Stories return after a circuit of eight. Motel requests on the Board reward successful shifts automatically, even while you’re away.'],
-      ['clock','Shorter shifts','The right building, a working van and a yard winch save time. After eight building upgrades, repeat leads and the spillway can pay two extra scrap for a tougher check. The front desk can still shorten a signed shift.'],
-      ['users','Crews & risk','Each role uses one skill. Gear and support improve your odds. Even a successful trip can have a dangerous return. Check the Journal for the roll.'],
-      ['crate','Supplies & shelter','Tap Motel status on the map or Supplies from any main screen. At midnight Bob uses one crate of each kind, then unpledged supplies. A second short night in a row costs 1 shelter. Patch the clinic roof to restore 1. At zero, take Find a new foothold.'],
-      ['tool','Upgrades & leads','Ask around at The Ice Machine in Town for new work. Bring scrap or shared supplies to Bob’s depot. Projects open at the next refill. Final upgrades need a special part.'],
-      ['compass','County raids','Choose a base on the Board. Starting costs 1 shared supply and puts you on the crew. You have an hour to change your skill, gear or help. Each raider spends 1 energy at the roll. Add a six-sided die to the crew points. Meet the target to win supplies. A loss adds 1 notoriety.'],
-      ['map','Side routes','Once pledged, pick one route. A chance encounter offers two puzzles with different rewards. Finish one to boost the crew. Complete all three routes with teammates for 2 extra shared supplies on a win. Yard 17 awards records instead of a route bonus. Leaving takes your bonus off the board until you rejoin.'],
-      ['shield','Motel defense','Failures and costly jobs attract attention. One mark fades at midnight below four. At four, the motel has six hours to rally. Join free. A loss costs a third of each unreserved store, rounded up, and can break the depot. Repair it for twice the build cost.'],
-      ['plus','Rescue & loss','Another survivor must bring a stranded crewmate home within 24 hours. After a loss, take a new key at dawn or choose a resident in Housing.']
-    ];
-    return {kicker:'Motel office',title:'Field guide',body:
-      spare.guide(state,actor(),{trigger,icon})+fx.controls()+chapters.map(([symbol,title,copy],i) => '<details class="guide-chapter" data-section="' + i + '"' + (!i ? ' open' : '') + '><summary>' +
-        icon(symbol) + esc(title) + icon('chevron') + '</summary><p>' + esc(copy) + '</p></details>').join(''),
+  function fieldGuide(page) {
+    const tabs=[['start','Start'],['work','Shifts'],['town','Town'],['road','County']];
+    const section=tabs.some(([id])=>id===page)?page:'start';
+    const me=actor(), home=me?.condition==='Ready'&&!state.colony.displaced;
+    const pages={
+      start:[
+        ['home','Why keep the motel open?','Your club lives here. If the storeroom runs short two nights in a row, rooms start flooding. Check Motel status to see what Bob needs before midnight.','ledger','Motel status'],
+        ['wave','Where do I begin?','Sign the register, then look for Work the cistern on the Board. Pick a role and sign up. One person can do it. If someone else is already working, try an open camp shift.','nav','See the Board','board'],
+        ['crate','Where does my haul go?','Shared supplies go straight to the motel. The water in your own pack is extra. Take it to the water tanks in Town if you want to donate it.','nav','Go to Town','town'],
+        ['clock','Can I leave the game?','Yes. Work continues while you’re away. Open the Journal to see what happened. The clock follows '+(state.calendar?.zone||'club time')+'.','nav','Read the Journal','journal'],
+        ['users','Who’s free?','Crew shows where everyone is and when they’ll finish. Free means unassigned with at least 1 energy. Tap a name to see their shift and skills.','nav','See the crew','survivors']
+      ],
+      work:[
+        ['clock','When do we leave?','Sign-up is time for others to join. The shift starts after that. Your energy and any shared supplies are held until departure. Withdraw before then to get them back. If too few sign up, everyone gets a refund.','clock','View schedule'],
+        ['lightning','How do I get energy back?','At noon and midnight you refill your energy and recover 1 health. Fatigue can cost 1 energy. Use a provision from your pack if you need to head out sooner.','my-character','Check my pack','pack'],
+        ['board','Can I save time?','On shift, play a front desk puzzle. Each one saves up to 5 minutes, up to a quarter of the work for everyone. Sign-up and raid clocks stay put. Collect all three stamps for a story page.','nav','See shifts','board'],
+        ['book','How do I level up?','Earn XP on the first camp job or assist you finish after each refill, and on every field trip. At 6 XP, your energy refills and you choose a permanent quarter point in energy or one skill.','my-character','My survivor'],
+        ['users','How do roles affect the odds?','Camp work is safe. On risky jobs, try each role to see your crew’s chances. The game adds a die roll to your crew’s skills. Gear or support can add 1. A costly success still gets the job done.'],
+        ['bag','What should I pack?','Get route notes or wound cover ready before signing up. Each lasts one risky trip. A failed check can cost 1 health. At 1 health or less, your checks drop by 1. Even on a failed trip, you can find equipment.','my-character','Open pack','pack'],
+        ['plus','What if someone gets stranded?','At the station and spillway, getting the cargo and getting home are separate rolls. A teammate must finish a rescue within 24 hours. If your survivor is lost, take a new key at dawn or choose a resident in Housing.','nav','Check on the crew','survivors']
+      ],
+      town:[
+        ['crate','What does the motel need?','Bob takes up to one crate of each kind, then uses shared supplies that nobody has pledged. A second short night in a row costs 1 shelter. Repair the clinic roof to restore 1. At zero, take Find a new foothold.','ledger','Check tonight’s bill'],
+        ['tool','What should we build?','Fund projects at Bob’s depot with scrap or shared supplies. Upgrades open at the next refill. The last level needs a special part. Buildings, the van and a yard winch can shorten shifts.','hub-place','Visit Bob’s depot','depot'],
+        ['bag','What can I buy with scrap?','Spend personal scrap at the Trading Post. Upgrade it at Bob’s depot to get the hourly cart. Once in 2,000 carts on average, the Keeper’s lantern appears. Only one survivor can buy it.','hub-place','Trading Post','trade'],
+        ['bolt','What does the switchboard do?','This is a free wiring puzzle. Turn the tiles to carry power from the bolt to every socket, then press Connect. Fix one tile turns a wire for you. The first board after each refill pays 1 scrap.',home?'patch':null,'Play switchboard'],
+        ['journal','What are requests?','Check which shifts the motel needs today. Successful work counts automatically, even while you’re away.','requests','See requests']
+      ],
+      road:[
+        ['radio','Who’s calling on the Night Line?','Three lines bring calls from the county. Help a caller once to open two routes. The first crew to sign up holds a route for everyone. Finish it for a postcard. If you fail, the next try gets a bonus of up to 3.','line','Listen to the calls','0'],
+        ['book','Can we try the other ending?','Yes. Each caller comes back after a circuit of eight stories on that line. Look in the Journal to see which endings and postmarks you’ve collected.','album','View postcards','0'],
+        ['compass','Where do leads come from?','Ask around at The Ice Machine in Town. Follow a lead before it expires. A clean or exceptional visit earns the motel a favor. Some trips leave a decision for the club back at the bar.','hub-place','Visit The Ice Machine','bar'],
+        ['map','What does a raid cost?','Starting a raid costs 1 shared supply and signs you up. Each raider spends 1 energy when the hour ends. Your crew’s points plus one die must meet the target. Lose and notoriety rises by 1.','raids','See county raids'],
+        ['compass','Are side routes worth it?','Once pledged, pick a route and solve one encounter puzzle. Cover all three routes with teammates for 2 extra shared supplies on a win. Yard 17 awards records instead. Leaving removes your bonus until you rejoin.'],
+        ['shield','Who might attack us?','Failed trips and some costly wins draw attention. Below 4 notoriety, one mark fades each midnight. At 4 you have six hours to defend the motel. Joining is free. A loss costs a third of each unreserved store, rounded up, and can break the depot.']
+      ]
+    };
+    const chapters=pages[section].map(([symbol,title,copy,action,label,id],i)=>
+      '<details class="guide-chapter" data-section="'+section+'-'+i+'"'+(!i?' open':'')+'><summary>'+
+      icon(symbol)+esc(title)+icon('chevron')+'</summary><p>'+esc(copy)+'</p>'+
+      (action?trigger(action,label,{id,cls:'btn secondary'}):'')+'</details>').join('');
+    return {kicker:'Motel office',title:'Field guide',
+      tabs:'<div class="motel-tabs guide-tabs" role="group" aria-label="Field guide topics">'+tabs.map(([id,title])=>
+        '<button type="button" data-action="guide"'+attr(id)+selection(section===id)+'>'+title+'</button>').join('')+'</div>',
+      body:chapters+spare.guide(state,me,{trigger,icon},section)+(section==='start'?fx.controls():''),
       foot:trigger('nav','Board',{id:'board',icon:'board'}) + trigger('replay','Replay intro',{cls:'btn secondary'})};
   }
   function drawer(updating) {
@@ -729,7 +795,7 @@
       case 'create': d=createDetail(); break;
       case 'character': d=characterDetail(person(id)); break;
       case 'ledger': d=motel.panel(state,actor(),id,{esc,icon,fieldArt,goodsArt,time,duration,rows,shiftTime}); break;
-      case 'guide': d=fieldGuide(); break;
+      case 'guide': d=fieldGuide(id); break;
       case 'clock': d=clockDetail(); break;
       case 'report': d=reportDetail(state.reports.find(r=>String(r.id)===String(id))); break;
     }
@@ -1003,7 +1069,13 @@
         if(switching)root.querySelector('.motel-tabs [aria-pressed=true]')?.focus({preventScroll:true});
         break;
       }
-      case 'clock':case 'guide':show(a);break;
+      case 'clock':show(a);break;
+      case 'guide':{
+        const switching=ui.drawer?.kind==='guide';
+        show('guide',id||'start');
+        if(switching)root.querySelector('.guide-tabs [aria-pressed=true]')?.focus({preventScroll:true});
+        break;
+      }
       case 'my-character':ui.packOpen=id==='pack';ui.find='';if(actor())show('character',currentId);else openCreation();break;
       case 'create':openCreation();break;
       case 'create-for':openCreation(id);break;

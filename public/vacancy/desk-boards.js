@@ -51,7 +51,9 @@
       return control(i, open, highlight, position(i) + '. ' + label, art, 'vd-square' + (current === i ? ' vd-here' : ''));
     });
     return {
-      instruction: 'Tap a nearby ring. Visit every dot once, then the flag.',
+      instruction: path.length === total-1 ? 'One last stop. Tap the flag.' :
+        path.length === 1 ? 'From the motel, tap a ring. Visit every dot once, then the flag.' :
+        'Tap the next ring. Visit each dot once. Finish at the flag.',
       progress: state.solved ? 'Route ready' : path.length + ' / ' + total + ' stops',
       content: '<div class="vd-surface vd-map">' + svg(mapInk + road, '0 0 400 400', 'vd-map-ink') + cells.join('') + '</div>'
     };
@@ -78,7 +80,7 @@
         tag + art, 'vd-square' + stateClass + (i === picks[picks.length - 1] ? ' vd-last' : ''));
     });
     return {
-      instruction: 'Hang one key per row and column. Skip boarded rooms.',
+      instruction: 'Tap open hooks. Hang one key in each row and column.',
       progress: state.solved ? 'Rooms set' : picks.length + ' / 4 keys',
       content: '<div class="vd-surface vd-rack">' + cells.join('') + '</div>'
     };
@@ -112,9 +114,7 @@
 
   const symbols = {
     fill: '<path d="M12 3v12m-5-5 5 5 5-5M3 14v6h18v-6"/>',
-    drain: '<path d="M3 4v6h18V4m-9 10v7m-4-4 4 4 4-4"/>',
-    right: '<path d="M3 12h18m-7-7 7 7-7 7"/>',
-    left: '<path d="M21 12H3m7-7-7 7 7 7"/>'
+    drain: '<path d="M3 4v6h18V4m-9 10v7m-4-4 4 4 4-4"/>'
   };
   function water(b, state, legal, highlight, previous) {
     const names = ['A', 'B'];
@@ -123,12 +123,13 @@
     const taps = [0, 1, 4, 5, 2, 3].map(i => {
       const from = names[i % 2], to = names[1 - i % 2], pour = i >= 4;
       const action = pour ? 'Pour ' + from + ' into ' + to : (i < 2 ? 'Fill ' : 'Drain ') + from;
-      const symbol = svg(symbols[['fill','fill','drain','drain','right','left'][i]], '0 0 24 24', 'vd-flow');
-      const text = pour ? 'A' + symbol + 'B' : symbol + action;
+      const text = pour ? 'Pour ' + from + ' → ' + to :
+        svg(i < 2 ? symbols.fill : symbols.drain, '0 0 24 24', 'vd-flow') + action;
       return control(i, legal[i], highlight, action, text, 'vd-valve' + (pour ? ' vd-transfer' : ''));
     });
     return {
-      instruction: 'Measure ' + b.target + ' L in either can. Pour until one fills or the other empties.',
+      instruction: 'Get ' + b.target + ' L in ' + (b.target > b.capacities[0] ? 'B' : b.target > b.capacities[1] ? 'A' : 'either can') +
+        '. Pouring stops when one fills or empties.',
       progress: state.solved ? 'Water ready' : b.target + ' L',
       details: contents,
       content: '<div class="vd-surface vd-water">' + cans.join('') + taps.join('') + '</div>'
@@ -145,7 +146,8 @@
       : board.kind === 'keys' ? keys(board, state, legal, highlight)
       : water(board, state, legal, highlight, rules.inspect(board, moves.slice(0, -1)));
     const stuck = !state.solved && !legal.some(Boolean);
-    const note = stuck || highlight === -1 ? 'Dead end. Undo a move.' : view.instruction;
+    const note = state.solved ? 'Tap File job to turn this in.' :
+      stuck || highlight === -1 ? 'Dead end. Try Undo or Reset.' : view.instruction;
     return '<div class="vd-board vd-board-' + board.kind + '" role="group" aria-label="' + esc(view.instruction) + '">' +
       '<div class="vd-caption"><span class="vd-instruction">' + esc(note) + '</span>' +
       '<span class="vd-progress" role="status">' + esc(view.progress) +

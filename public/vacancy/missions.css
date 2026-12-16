@@ -194,3 +194,21 @@
   .scrim:not(.updating) .shift-stakes { animation:post-shift .23s .08s ease-out both }
 }
 @keyframes post-shift { from { opacity:0; transform:translateY(5px) } }
+
+/* A single job slip separates the club's return from what lands in your pack. */
+.drawer[data-panel="mission"] .drawer-body { gap:12px }
+.drawer-body p.job-purpose { font:500 1.04rem/1.35 var(--serif); color:var(--cream) }
+.job-return { display:grid; grid-template-columns:1fr; gap:0; border:1px solid #526250; border-radius:7px; background:#1b3028 }
+.job-return > div { display:flex; gap:10px; align-items:center; padding:9px 11px; font-size:.91rem; line-height:1.36 }
+.job-return > div+div { border-top:1px dashed #86ad9861 }
+.job-return > div > svg { flex:none }
+.job-return b { display:block; margin-bottom:1px; color:var(--tile); text-transform:uppercase; font:600 .78rem var(--sign); letter-spacing:.08em }
+.job-return > div+div b { color:var(--gold) }
+.drawer-body .shift-forecast p { font-size:.86rem; line-height:1.42 }
+.drawer .shift-forecast .forecast-check span { min-width:6.6em }
+.shift-costs span { font-variant-numeric:tabular-nums }
+.drawer[data-panel="mission"] .shift-scene { min-height:clamp(82px,13dvh,116px); gap:12px }
+@media(max-width:360px){
+  .drawer[data-panel="mission"] .shift-costs { gap:4px 6px }
+  .drawer[data-panel="mission"] .drawer-body { padding:12px; gap:10px }
+}

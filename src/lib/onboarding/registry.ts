@@ -104,11 +104,11 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
   vacancy: {
     featureKey: 'vacancy', displayName: 'Vacancy', shortDescription: 'Keep a roadside motel alive with your club.',
     featureType: 'game', importance: 'standard', version: 1, iconKey: 'Shield', tags: ['Cooperative', 'Survival'],
-    onboardingTitle: 'A room at the motel', onboardingSummary: 'Your club shares one colony. Each member has a survivor of their own.',
+    onboardingTitle: 'A room at the motel', onboardingSummary: 'Everyone in your club shares the motel. You look after one survivor. Bob counts the supplies at midnight.',
     onboardingSteps: [
       {title: 'Sign the register', body: 'Choose a name, a background and one extra strength. Energy refills at noon and midnight in club time.', iconKey: 'Users'},
-      {title: 'Take your first shift', body: 'Open the Board and choose Work the cistern. Friends can join before you leave. You’ll bring back water for the motel.', iconKey: 'Compass'},
-      {title: 'See how it went', body: 'Read the crew’s report in the Journal. In Town, donate your water or ask around at The Ice Machine for a lead.', iconKey: 'BookOpen'},
+      {title: 'Take your first shift', body: 'Choose Work the cistern on the Board. Pick a role and sign up. You can do it alone. Work continues while you’re away.', iconKey: 'Compass'},
+      {title: 'See how it went', body: 'Read the Journal when the shift ends. The motel gets supplies automatically. Take your extra water to the tanks in Town to donate it.', iconKey: 'BookOpen'},
     ],
     primaryCta: { label: 'Enter the motel', route: '/vacancy-colony' },
   },

@@ -156,8 +156,13 @@ async function verify(width,height,touch){
     await choose(/^1 food/);
     await choose(/Review plan/);
     await snap('review');
+    assert.equal(state.survivors[0].goods.food,3);
     await act('dispatch');
-    await expect(g.locator('.sk-reg')).toContainText('Back ');
+    // The unsigned review also shows a return time. Wait for the assigned worker.
+    const shift=g.locator('.sk-reg-active').filter({hasText:'Cora Venn'});
+    await expect(shift).toContainText('Keep supper warm');
+    await expect(shift).toContainText('Back ');
+    assert.equal(state.survivors[0].staff.jobs[0].post,'supper');
     assert.equal(state.survivors[0].goods.food,2);
     await press('.drawer-close');
     await press('.lodge-clock');

@@ -1,0 +1,122 @@
+// Read-only language for the posted job, the sign-up slip and the return.
+// r may be a saved crew with a frozen pace, a new preview, or a locked job.
+(() => {
+  'use strict';
+  const E=window.ColonyEngine, W=window.VacancyWorld;
+  const packGoods={cistern:'water',waterway:'water',meal:'food',pantry:'food',garden:'food',ferry:'food',depot:'parts',pump:'parts',install:'parts'};
+  const cargo=m=>packGoods[m.id] || 'materials';
+  const practice=(s,p,at)=>p?.lastCampPractice!==Math.floor(window.ColonyCalendar.civil(at,s)/720);
+  const service=k=>W.facilities.filter(b=>b.supply===k).map(b=>b.name).join(' and ');
+  function benefit(s,m){
+    if(m.delivery)return 'Restore '+m.delivery;
+    if(m.signature)return W.place(m.signature).name+' upgrade';
+    if(m.line)return m.stage?'Finish the call':'Open two routes';
+    return ({
+      pantry:'Lower upkeep',garden:s.colony.garden?'Finish the garden':'Plant the first bed',
+      meal:'Prevent fatigue',clinic:'Repair shelter',install:'Extra ferry cargo',depot:'Van battery',
+      ferry:'Shared supplies',pump:'Filter + supplies',spillway:'Shared supplies',rescue:'Bring someone home',
+      waterway:'Water delivery',cistern:'Water + supplies',resettle:'New shelter'
+    })[m.id] || (m.faction?'Supplies + scrap':m.location);
+  }
+  function brief(s,p,m,r,back,clock){
+    const c=s.colony, people=r.crew.length, day=E.day(back,s);
+    const practiceText=practice(s,p,back)?'The first camp job you finish after each refill earns 1 XP.':'You’ve earned your camp XP for this refill. You still get your pack items.';
+    const joining=r.phase==='open'||r.phase==='recruiting';
+    const team=people+Number(!!p && joining && !E.canJoin(s,p.id,m.id));
+    const who=s.survivors.find(v=>v.id===r.targetId) || s.survivors.filter(v=>v.condition==='Stranded').sort((a,b)=>a.rescueBy-b.rescueBy)[0];
+    const pair=Number(team>1);
+    let why=m.description, result=m.reward, risk='', extra='';
+    switch(m.id){
+      case 'cistern':
+        why='Strain the rainwater from the courtyard barrels for the diner.';
+        result='+1 supply per worker'+(c.lastHaul!==day?' and +1 for the first haul of the day.':'.');
+        extra=practiceText;
+        break;
+      case 'pantry':
+        why='Rain gets under the pantry door. A dry sack of flour means one less supply to find.';
+        result='Save 1 supply on '+(E.day(back-1,s)===E.day(s.minute,s)?'tonight’s':'the following night’s')+' bill, down to a minimum bill of 1.';
+        break;
+      case 'garden':
+        why='The pool is empty. Bob wants to grow vegetables in the shallow end.';
+        result=c.garden>=2?'Both beds are growing. The garden adds 1 supply every midnight.':
+          c.garden?'Finish the second bed. The motel gets 1 supply every midnight.':'Plant bed 1 of 2. Finish both to earn 1 supply every midnight.';
+        break;
+      case 'meal':
+        why='Pack a hot supper for the crew crossing the catwalk.';
+        result='Crews leaving for the station or spillway after supper and before '+clock(c.wellFedUntil>s.minute?c.wellFedUntil:E.nextRefill(back,s))+' avoid fatigue.';
+        extra='A cook with a spice tin also earns the motel 1 extra supply once a day.';
+        break;
+      case 'clinic':
+        why='Rain is dripping onto the recovery beds. Patch the roof before the next storm.';
+        result=c.shelter>=5?'The roof is sound.':'Restore 1 shelter. The motel has '+c.shelter+' of 5 now.';
+        break;
+      case 'depot':
+        why='The van won’t start. There may be a working battery at the county depot.';
+        result='Fit the recovered battery in the garage. The van adds 1 supply to successful ferry trips.';
+        risk='A costly success adds 1 notoriety, just like a failure.';
+        extra='An exceptional trip earns the battery tester a pocket lamp.';
+        break;
+      case 'install':
+        why=c.battery?'The depot crew brought back a battery. The van still needs it fitted.':c.van?'The van is back on the road.':'The van needs a working battery from the county depot.';
+        result='The van shortens future shifts and adds 1 supply to every successful ferry trade.';
+        break;
+      case 'ferry':{
+        const bonus=pair+Number(c.van);
+        why='The ferry operator offers provisions for help unloading. One survivor can make the deal.';
+        result=(2+bonus)+'–'+(5+bonus)+' shared supplies with this crew.'+(pair?' Includes +1 for two workers.':' A second worker adds 1.')+(c.van?' Includes +1 for the van.':'');
+        risk='A failed trade also costs 1 ferry trust.';
+        extra='A clean or exceptional trade earns 1 trust. At 3 trust the operator makes the deal easier.';
+        break;
+      }
+      case 'pump':case 'spillway':{
+        const pump=m.id==='pump';
+        why=pump?'A marsh beast nests below the pumps. Get the filter out, then cross the catwalk.':'The filter is working. At low tide you can reach the sealed crates beyond the intake.';
+        result=pump?'Recover the filter and 3 or 5 supplies. This opens the spillway.':'Bring back 6 supplies, or 9 on an exceptional haul.';
+        const exposed=r.crew.find(v=>v.role==='intake') || r.crew[0];
+        const name=s.survivors.find(v=>v.id===exposed?.playerId)?.name;
+        risk='A failed crossing strands '+(name&&r.phase==='active'?name:'the intake worker (or the first volunteer if that role is empty)')+', even if you get the cargo. Another survivor has 24 hours to get them home or they’re lost.';
+        extra='A costly haul draws attention (+1 notoriety). A costly crossing takes 1 energy now or at refill, unless you had a hot meal or carry a first-aid pouch. On an exceptional crossing the survivor at risk earns a storm lantern.';
+        break;
+      }
+      case 'rescue':
+        why=who?.condition==='Stranded'?who.name+' is cut off beyond the catwalk. Follow the crew’s marks.':'If the catwalk gives way, another survivor can follow the crew’s marks.';
+        result=who?.condition==='Stranded'?'Get back by '+clock(who.rescueBy)+' to save '+who.name+'. No roll required.':'A rescue must finish within 24 hours of the failed crossing.';
+        break;
+      case 'resettle':
+        why='The rooms are no longer safe. Move everyone to the next motel.';
+        result='Start with 3 shelter and 3 extra supplies. You keep your pack and county records.';
+        risk='The old town, its stock, garden and filter stay behind.';
+        break;
+      default:
+        if(m.delivery){
+          why='A missed delivery left '+service(m.delivery)+' short of '+m.delivery+'.';
+          result='Reopen both services with one delivery.'+(m.delivery==='materials'?' A broken depot still needs repairs.':'');
+        }else if(m.signature){
+          const building=W.place(m.signature);
+          why='Bob tracked down the '+building.signature+' at the salvage yard.';
+          result='Bring back the last part for '+building.name+'. Finish funding the upgrade at Bob’s depot.';
+        }else if(m.faction){
+          result=(2+pair)+'–'+(4+pair)+' shared supplies. '+(m.id==='waterway'?'Deliver water to the tanks.':m.id==='lead-town-0'?'Bring the passenger list to the bar.':'Build standing with '+m.location+'.');
+          extra='Clean and exceptional visits also earn 1 favor for the motel.';
+        }else if(m.line){
+          result=m.stage?m.reward.split(' · ')[0]+' and a postcard for the album.':'Open two ways to finish the call. The club will follow one.';
+        }
+    }
+    const key=cargo(m), pace=window.VacancyPace.plan(s,m);
+    const scrap=(m.line?m.energy:m.tier)+pace.bonus+((m.line&&window.VacancyLine.signal(s,m).extra)||0);
+    const full=p && p.goods[key]>=window.VacancyNorth.packLimit(p,key);
+    const cash=p?Math.min(99-p.salvage,scrap):scrap;
+    const personal=(full?'Pack full · no extra '+key:'+1 '+key+(['materials','parts'].includes(key)?' crate':''))+' · '+(cash?'+'+cash+' scrap':'Scrap full');
+    return {why,result,risk,extra,personal,key,practiceText};
+  }
+  // Keep the saved objective result intact. The return is a separate roll.
+  function crossing(r){
+    if(!['pump','spillway'].includes(r.missionId))return '';
+    return r.tokens?.find(t=>t.startsWith('Return · '))?.slice('Return · '.length)||'';
+  }
+  function rescueTarget(s,r){
+    if(crossing(r)!=='Failure')return;
+    return s.survivors.find(p=>p.condition==='Stranded'&&p.rescueBy===r.minute+1440);
+  }
+  window.VacancyBriefing={benefit,brief,crossing,rescueTarget};
+})();

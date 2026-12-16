@@ -29,26 +29,29 @@
     }
 
     function humanWork() {
-      if (book.lastHuman === today) return note('Today’s return is in the book. Another one counts tomorrow.');
+      if (book.lastHuman === today) return note('A crew already helped today. Send staff now or finish another shift tomorrow.');
       if (letter.id === 'second-ticket') {
         const branch = s.colony.line.channels.findIndex(c => c.branch);
-        return note('Finish either ending of a Night Line call.') +
+        return note('Listen for the missing passenger. Finish either ending of a Night Line call successfully.') +
           trigger('line', branch === -1 ? 'Pick up the line' : 'Choose an ending', { id: Math.max(0, branch), icon: 'radio' });
       }
-      return note(letter.human) + letter.humanIds.map(id => {
+      const why = letter.id === 'breakfast' ? 'Bring provisions back from the ferry for breakfast.' :
+        'Keep the room dry or bring up clean water.';
+      return note(why) + letter.humanIds.map(id => {
         const m = E.MISSIONS.find(m => m.id === id);
-        return E.status(s, id).phase === 'locked' ? '' : trigger('mission', m.name, { id, icon: id === 'clinic' ? 'plus' : 'wave' });
+        const status = E.status(s, id);
+        return status.phase === 'locked' ? note(status.reason) : trigger('mission', m.name, { id, icon: id === 'clinic' ? 'plus' : 'wave' });
       }).join('');
     }
     function work() {
       if (s.colony.displaced) return trigger('mission', 'Find a new foothold', { id: 'resettle', icon: 'home' });
       const offers = Object.values(G.offers(s));
-      return '<div class="sk-stay-work">' + cap('At the Board · one return per club day') +
+      return '<div class="sk-stay-work">' + cap('One successful crew return per club day') +
         humanWork() + '</div>' + (offers.length ?
-          '<div class="sk-stay-work">' + cap('Or send staff · one food or water each') +
+          '<div class="sk-stay-work">' + cap('Staff · 1 food or water each from your pack') +
           note(offers.map(job => job.name).join('  /  ')) +
-          trigger('spare', 'My people', { id: 'staff', icon: 'users', cls: 'btn secondary' }) + '</div>' : '') +
-        note('The guest will wait. Your room keys and shared beds are free to use.');
+          trigger('spare', p.staff?.people?.length ? 'My people · Plan duties' : 'How to hire staff', { id: 'staff', icon: 'users', cls: 'btn secondary' }) + '</div>' : '') +
+        note('Guests wait as long as you need. They use no staff keys or shared beds.');
     }
 
     const chosen = signed.find(entry => ui.page === 'read.' + entry.id);
@@ -65,10 +68,10 @@
         const duty = assignments.find(order => order.post === post);
         stamps.push(stamp(job[1], duty ? 'Back ' + time(duty.ends) : 'On duty', false));
       }
-      body = banner(letter, 'One room held · ' + credits.length + ' of 2') + quote(letter.letter);
+      body = banner(letter, 'Motel errands · ' + credits.length + ' of 2') + quote(letter.letter);
       if (stamps.length) body += '<ul class="sk-stay-slips">' + stamps.join('') + '</ul>';
       if (remaining) {
-        body += note(remaining === 1 ? 'One more errand needs a hand.' : 'Help twice to answer. Anyone at the motel can pitch in.') + work();
+        body += note(remaining === 1 ? 'One more errand needs a hand.' : 'Help twice to write back. Crews and staff can share the work.') + work();
       } else if (stamps.length > credits.length) {
         body += note('Both errands covered. You can sign when the last staff slip arrives.');
         if (assignments.length) body += trigger('spare', 'My people', { id:'staff', icon:'users', cls:'btn secondary' });
@@ -77,8 +80,9 @@
         const index = letter.answers.findIndex((_, i) => ui.page === 'sign.' + letter.id + '.' + i);
         if (block) body += note(block);
         else if (index !== -1) body += cap('One reply from the whole motel') + quote(letter.answers[index][0]) +
-          act('sign', letter.id + '.' + index, 'Sign the guestbook') + go('home', 'Change my answer', 'sk-stay-back');
-        else body += cap('What should we write?') + letter.answers.map(([line], i) => go('sign.' + letter.id + '.' + i, line)).join('');
+          note('Signing ends this stay for everyone. Your reply stays in the book with the guest’s keepsake.') +
+          act('sign', letter.id + '.' + index, 'Sign for the motel') + go('home', 'Change my answer', 'sk-stay-back');
+        else body += cap('Choose a reply to review') + letter.answers.map(([line], i) => go('sign.' + letter.id + '.' + i, line)).join('');
       }
     } else {
       const latest = signed.at(-1);

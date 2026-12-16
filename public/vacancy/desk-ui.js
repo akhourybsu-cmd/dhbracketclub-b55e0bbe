@@ -3,9 +3,9 @@
   'use strict';
   const D = window.VacancyDesk, P = window.VacancyDeskPuzzles;
   const jobs = {
-    route: ['Delivery map', 'Find a dry route', 'The runner needs a way past the flooded blocks.', 'The runner has a dry route. No more backtracking.'],
+    route: ['Delivery map', 'Find a dry route', 'The truck has a delivery for every house along the way.', 'The driver has the route. Nobody gets missed.'],
     water: ['Water cans', 'Measure a ration', 'The diner’s measuring jug cracked. Two cans will have to do.', 'The cans are ready by the door.'],
-    keys: ['Room keys', 'Find four dry rooms', 'Spread the arrivals out. Two rooms on the same line trip the lights.', 'Four keys on the hooks. The lights stayed on.']
+    keys: ['Room keys', 'Find four dry rooms', 'Two heaters on the same circuit will trip the breaker.', 'Four keys on the hooks. The lights stayed on.']
   };
   const sketches = {
     route: '<path fill="#b7bc90" d="m4 12 18-6 18 6 18-6v40l-18 6-18-6-18 6z"/><path fill="#eee0b5" d="M22 6v40l18 6V12z"/><path fill="none" stroke="#507e80" stroke-width="5" d="m6 21 9 5 8-2 15 7 17-5"/><path d="M11 41V30l17 5V17l20 4" fill="none" stroke="#974634" stroke-width="3" stroke-dasharray="3 4"/><circle cx="11" cy="41" r="4" fill="#406353"/><path d="M47 24v-15l10 5-10 4" fill="#c85437" stroke="#803f28" stroke-width="2"/>',
@@ -17,16 +17,16 @@
   const register = [
     'Somebody left a red suitcase in the office. Tied to the handle was a bus ticket for Bellwether, one way.',
     'Bob knew the ticket punch. He used to ride that bus to school. Said the driver always let him off at the diner.',
-    'We put the suitcase on the radio log. Three people called about a brown one. Nobody asked about the red.',
-    'A girl at the ferry wanted to know if the latch stuck. It does. She said to press down on the lid.',
-    'Inside, twelve clean pillowcases. Each one had a different street stitched along the hem.',
-    'I read the streets over the radio. Half the county seemed to know the woman who did the stitching.',
-    'The girl called again. “She’s my gran. She’s been trying to get those back to the people who took us in.”',
-    'We hung the cases up behind the desk. By supper two of them were gone. Someone left us peaches.',
-    'One case had the motel address. Bob turned it inside out and found his name in the seam.',
+    'I put the word out on the radio. Three people called about a brown suitcase. Nobody asked about the red one.',
+    'A girl called from the ferry. “Does the latch stick? Press down on the lid. Go on, Gran wants you to look.”',
+    'Twelve clean pillowcases. Each one had a different address stitched along the hem.',
+    'I read out the street names over the radio. Half the county knew the woman who stitched them.',
+    'The girl called back. “We slept in all those houses after the flood. Gran wants to give back what we borrowed.”',
+    'We hung the pillowcases behind the desk. By supper two had gone home. Someone left us peaches.',
+    'Bob spotted our address on one. He turned it inside out and found his name in the seam.',
     '“I gave them one night,” he said. He stood there folding that pillowcase for a long time.',
-    'The girl and her gran came up the drive at dusk. Bob took the suitcase. I gave them the room nearest the diner.',
-    'The red suitcase is back on the counter, open this time. A hand-lettered sign says “Going your way? Take a letter.”'
+    'The girl and her gran turned up at dusk. Gran asked if we could get a thank-you note to each house. Bob opened the suitcase.',
+    'The red suitcase sits open on the counter, full of letters. Bob put up a sign. “Going their way? Take one.”'
   ];
   const empty = { counts: {}, stamps: [], cards: 0 };
   // One small, replaceable draft per job. Never store rewards or club state here.
@@ -52,6 +52,8 @@
     const q = D.quote(s, p), desk = p.desk || empty;
     const shift = q.run && mission(q.run.missionId);
     const save = q.minutes ? 'Save ' + q.minutes + ' min' : '';
+    const stampText = kind => desk.stamps.includes(kind) ? 'Already stamped' :
+      desk.stamps.length === D.kinds.length - 1 ? 'Finish your card' : 'Earn a stamp';
     const stamps = desk.stamps;
     const total = D.kinds.reduce((n, k) => n + D.serial(p, k), 0);
     const back = () => trigger('desk', 'All jobs', {icon:'board', cls:'btn secondary'});
@@ -61,18 +63,26 @@
     const ticket = kind => stamps.includes(kind) ? 'Stamped' : 'Open';
     function link() {
       return '<button type="button" class="fd-link" data-action="desk">' + art('keys') +
-        '<span><b>Work the front desk</b><small>' + (save ? save + ' per job' : stamps.length + '/3 stamps') +
+        '<span><b>Work the front desk</b><small>' + (save ? save + ' on your shift' : stamps.length + '/3 stamps') +
         ' · 0 energy cost</small></span>' + icon('chevron') + '</button>';
     }
     function menu() {
       const rewards = D.rewards(s, p);
-      const perks = [rewards.scrap ? '+1 scrap' : p.salvage >= 99 ? 'Scrap full' : '',
-        rewards.supply ? '+1 shared supply' : '', desk.cards < register.length ? 'Story page' : ''].filter(Boolean);
+      const perks = [rewards.scrap ? '+1 scrap' : '', rewards.supply ? '+1 shared supply' : '',
+        desk.cards < register.length ? 'Next suitcase page' : ''].filter(Boolean);
+      const scrapNote = p.salvage >= 99 ? 'Scrap full (99).' : rewards.scrap ?
+        'Your first full card after noon or midnight earns scrap.' :
+        'More scrap at ' + (rewards.period % 2 ? 'midnight.' : 'noon.');
+      const supplyNote = rewards.supply ? 'The first full card at the motel each day adds a supply.' :
+        'The motel already got its supply today.';
       const forecast = shift
         ? '<strong>' + esc(shift.name) + '</strong><span>' + (q.run.phase === 'recruiting' ? 'Starts ' + esc(time(q.run.departsAt)) + ' · ' : '') +
-          'Due ' + esc(returnTime) + '</span>' + (save ? '<b>' + save + ' per job</b>' : '<b>Fastest return reached</b>') +
-          (q.limit ? '<span>' + q.saved + ' / ' + q.limit + ' min saved for the crew</span>' : '')
-        : '<strong>Keep the motel running</strong><span>On a shift, each job can bring your crew back sooner.</span>';
+          'Due ' + esc(returnTime) + '</span>' +
+          (save ? '<b>' + save + ' on the next job</b><span>Repeats count too. Crew saved ' + q.saved + ' of ' + q.limit + ' min.</span>' :
+            '<b>Time limit reached. You can still earn stamps.</b>')
+        : '<strong>Three jobs, three stamps</strong><span>' + (window.VacancyRaids.busy(s,p.id) ?
+          'You can fill a card during a raid. The raid clock stays put.' :
+          'File one of each to fill a card. On a shift, filing also brings your crew back sooner.') + '</span>';
       return {
         kicker: 'Motel · 0 energy cost', title: 'Front desk',
         body: '<div class="fd-ticket">' + icon('clock') + '<div>' + forecast + '</div></div>' +
@@ -84,8 +94,8 @@
               (stamps.includes(k) ? icon('check') : '') + ticket(k) + '</em></button>';
           }).join('') + '</div>' +
           '<div class="fd-card"><strong>Shift card · ' + stamps.length + '/3</strong><span>One stamp from each job</span>' +
-          '<b>' + (perks.join(' · ') || 'Keep playing for your record') + '</b>' +
-          '<small>First card per refill earns scrap. The first card in the colony each day adds a supply.</small></div>' +
+          '<b>' + (perks.join(' · ') || 'No new rewards on this card') + '</b>' +
+          '<small>' + scrapNote + ' ' + supplyNote + '</small></div>' +
           '<div class="fd-history"><span>' + total + ' jobs · ' + desk.cards + (desk.cards === 1 ? ' card' : ' cards') + '</span>' +
           (desk.cards ? trigger('desk-book','Read the log',{icon:'book',cls:'btn secondary'}) : '') + '</div>',
         foot: q.run ? trigger('mission','View shift',{id:q.run.missionId,icon:'clock',cls:'btn secondary'})
@@ -97,8 +107,7 @@
       const tools = trigger('desk-undo','Undo',{disabled:!work.moves,cls:'btn secondary'}) +
         trigger('desk-reset','Reset',{disabled:!work.moves,cls:'btn secondary'}) +
         trigger('desk-hint','Hint',{disabled:solved,cls:'btn secondary'});
-      const clue = work.hint === -1 ? 'No way through from here. Undo or reset.' :
-        work.hint !== null ? 'Try the marked move.' : solved ? 'Ready to file.' : '';
+      const clue = work.hint !== null && work.hint >= 0 ? 'Tap the star for the next move.' : '';
       return window.VacancyDeskBoards.render(work.board,work.moves,work.hint) +
         '<div class="fd-tools">' + tools + '</div><div role="status" class="fd-clue">' + clue + '</div>';
     }
@@ -124,17 +133,19 @@
               '<span class="moment-glint"></span><div class="moment-ribbon">Card ' + desk.cards + ' · 3/3</div></div>' : art(last.kind)) +
             '<strong>' + (last.minutes ? last.minutes + ' min saved' :
             last.full ? 'All three stamps' : last.fresh ? stamps.length + '/3 stamps' : 'Already stamped') + '</strong>' +
+            (last.minutes && !last.full ? '<span>' + (last.fresh ? stamps.length + '/3 stamps' : 'Already stamped') + '</span>' : '') +
             (last.minutes ? '<span>' + esc(mission(last.mission).name) + ' · ' + (adjusted ? 'Due ' + esc(returnTime) : 'Shift ended') + '</span>' : '') +
             '<p>' + jobs[last.kind][3] + '</p>' + (payout.length ? '<b>' + payout.join(' · ') + '</b>' : '') + '</div>' +
             (last.full && desk.cards <= register.length ? note(desk.cards-1) : '') +
-            (shift ? '' : '<p>No active shift. You can keep filling cards.</p>'),
+            (!last.full && !last.fresh ? '<p>File a different job for your next stamp.</p>' :
+              shift ? '' : '<p>No active shift. You can keep filling cards.</p>'),
           foot:trigger('desk-open',jobs[next][0],{id:next, icon:'chevron'}) + back()
         };
       }
       if (!D.kinds.includes(kind)) return menu();
       const work = draft(s,p,kind);
       return {
-        kicker:'Desk · ' + (save || (stamps.includes(kind) ? 'Already stamped' : 'Earn a stamp')),
+        kicker:(save ? save + ' · ' : '') + stampText(kind),
         title: jobs[kind][0],
         body:'<div class="fd-work" data-ticket="' + work.ticket + '">' + controls(work) + '</div>' +
           '<p class="fd-story">' + jobs[kind][2] + '</p>',

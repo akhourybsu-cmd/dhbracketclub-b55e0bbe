@@ -35,7 +35,7 @@
 .line-signal { justify-content:flex-start; gap:9px; font-size:.85rem; color:#d7e0cf; background:#162722; border:1px solid #475d4e; border-radius:6px; padding:8px 10px }
 .line-signal .icon,.line-signal b,.line-summary b,.line-lap strong,.line-time b,.line-ending strong { color:#ffcf85 }
 .drawer-body .line-hint { font-size:.85rem; line-height:1.35; color:#c8cdbc }
-.line-job { display:grid; gap:5px; padding:11px 13px; font-size:.9rem }
+.line-job { display:grid; overflow-wrap:anywhere; gap:5px; padding:11px 13px; font-size:.9rem }
 .line-job strong,.request-slip>strong { font:500 1.31rem/1.14 var(--serif); color:#fff1cf }
 .line-job small:last-child { color:#ffdaa0 }
 .line-time { flex-wrap:wrap; gap:3px }
@@ -174,7 +174,6 @@
   [data-panel=line] .line-print .line-art { max-height:clamp(92px,17dvh,130px) }
   [data-panel=line] .line-message { font-size:1rem }
   [data-panel=line] .line-dial button { padding-block:5px }
-  [data-panel=line] .line-options:has(> .line-job + .line-job) .line-approach { display:none }
   [data-panel=line] .line-job { padding:8px }
   [data-panel=line] .line-print h3 { font-size:1.25rem; padding:34px 8px 7px }
   [data-panel=line] .line-print>span { font-size:.7rem; padding:2px 4px; top:6px; left:6px }

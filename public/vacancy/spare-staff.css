@@ -115,6 +115,8 @@
 .sk-reg .sk-reg-pay { gap: .4rem; font-size: .9rem }
 .sk-reg .sk-reg-tab { gap: .5rem; justify-content: center }
 .sk-reg .sk-reg-match { border-color: var(--sk-mint) }
+.sk-reg .sk-reg-blocked { border-style: dashed; background: #182821; box-shadow: none }
+.sk-reg .sk-reg-blocked .sk-reg-lines b { color: #d5dbd3 }
 .sk-reg .sk-reg-risk { background: #422f26; border-color: #cc8567 }
 .sk-reg .sk-reg-risk > .icon, .sk-reg .sk-reg-risk .sk-reg-lines { color: #f1bc9e }
 .sk-reg .sk-reg-nav[aria-pressed=true] { background: var(--sk-paper); color: #213127; border-color: #dfc488 }

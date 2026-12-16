@@ -63,7 +63,7 @@
     return {
       heading:'Light all nine',
       meter:count(state.toString(2)) + ' / 9 lit',
-      guide:'Each switch flips its lamp and its neighbors above, below and to either side.',
+      guide:'Tap a lamp to flip it and its neighbors up, down, left and right.',
       hint:'Press switch ' + (help+1) + '. Pressing twice cancels a move.',
       body:'<div class="rp-grid">' + keys + '</div>',
     };
@@ -80,7 +80,9 @@
     return {
       heading:'Load 3 crates',
       meter: weight + ' / ' + target + ' lb',
-      guide:'Match ' + target + ' lb exactly. Tap a loaded crate to take it off the scale.',
+      guide:loaded === 3 && weight !== target
+        ? Math.abs(weight-target) + ' lb too ' + (weight > target ? 'heavy' : 'light') + '. Tap a checked crate to swap it.'
+        : 'Tap 3 crates totaling exactly ' + target + ' lb. Tap again to unload.',
       hint:(selected(picks,help) ? 'Unload' : 'Try loading') + ' the ' + weights[help] + ' lb crate.',
       body:'<div class="rp-load" aria-label="' + loaded + ' of 3 crates loaded">' +
         [0,1,2].map(i => '<i class="' + (i < loaded ? 'rp-loaded' : '') + '"></i>').join('') +
@@ -102,7 +104,8 @@
     return {
       heading:'Find the order',
       meter:picks.length + ' / 4 calls',
-      guide:'Use each call once, from left to right. Tap again to remove it.',
+      guide:picks.length === 4 ? 'Check the order against all three clues. Tap a call to remove it.' :
+        'Read the clues, then tap the calls from first to last. Tap again to undo.',
       hint:picks.includes(help) ? 'Take ' + calls[help] + ' out of the sequence.' : 'Try ' + calls[help] + ' next.',
       body:'<div class="rp-log">' + log + '</div><div class="rp-slots" role="img" aria-label="' +
         ([...picks].map(i => calls[i]).join(', ') || 'No calls entered') + '">' + slots +
@@ -124,9 +127,9 @@
       '" aria-label="' + P.titles[kind] + '">' +
       '<div role="status" aria-atomic="true"><div class="rp-readout"><b>' +
       (done ? glyph('Check') + success[kind] : view.heading) + '</b><span>' + view.meter + '</span></div>' +
-      '<div class="rp-guide">' + (help >= 0 ? view.hint : view.guide) + '</div></div>' +
+      '<div class="rp-guide">' + (done ? 'Tap Finish route to save your choice and add the points.' : help >= 0 ? view.hint : view.guide) + '</div></div>' +
       view.body + '<div class="rp-tools">' + button('reset') + '>' + glyph('Reset') + 'Reset</button>' +
-      button('hint') + (done ? ' disabled' : '') + '>' + glyph('Hint') + 'Hint</button></div></section>';
+      button('hint') + (done ? ' disabled' : '') + '>' + glyph('Hint') + 'Free hint</button></div></section>';
   }
 
   function answer(kind, seed, draft) {

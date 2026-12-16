@@ -50,6 +50,9 @@
     }
     const own = recent.find(r => before.runs[r.missionId]?.crew.some(c => c.playerId === playerId));
     const job = own && mission(own.missionId);
+    const stranded = own && window.VacancyBriefing.rescueTarget(after,own);
+    if (stranded) return {kind:'rescue',scene:'postcard',label:'Failed crossing',title:stranded.name+' is stranded',
+      line:'Finish a rescue by '+window.ColonyEngine.clock(stranded.rescueBy,after)+'.'};
     if (job?.line && job.stage && !before.colony.line?.album[job.line]?.ends[job.stage-1] &&
       after.colony.line?.album[job.line]?.ends[job.stage-1]) {
       return {kind:'postcard',scene:'postcard',label:'New postcard',title:job.name,line:'Journal · Postcard album'};
@@ -125,7 +128,7 @@
         '<h2 id="moment-title" tabindex="-1"><span>Level ' + from + '</span>' + icon('chevron') + 'Level ' + level + '</h2>' +
         '<div id="moment-gains"><span>' + art('skill') + points + '</span><span>' + art('energy') + 'Energy refilled</span></div>' +
         '<div class="moment-xp"><b>' + player.xp + '/6 XP</b>' + pips(player.xp) + '<span>Next · Lv. ' + (level+1) + '</span></div>' +
-        '<p id="moment-choice">' + (ready ? 'One point adds ¼ to max energy or a skill.' : 'Your point is safe. Train when you’re back at the motel.') + '</p>' +
+        '<p id="moment-choice">' + (ready ? 'One point adds ¼ to max energy or a skill.' : 'You’re stranded. Your point is safe until you get home.') + '</p>' +
         '<div class="moment-actions">' +
         (ready ? '<button type="button" data-reward="upgrade" class="btn">Choose upgrade' + icon('chevron') + '</button>' : '') +
         '<button type="button" data-reward="dismiss" class="btn secondary">' + (ready ? 'Later' : 'Got it') + '</button></div></div>' +
@@ -166,6 +169,7 @@
       if (pending && (!drawer || ['mission','clock','character','patch','line'].includes(drawer.kind))) {
         const next = pending;
         pending = null;
+        if (next.kind==='rescue' && !state.survivors.some(s=>s.condition==='Stranded')) return;
         flash(next);
       }
     }

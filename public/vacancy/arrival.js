@@ -116,16 +116,16 @@
       home();
     } else {
       const welcome = index === 1;
-      const steps = [['board', 'Board', 'Join a crew'], ['journal', 'Journal', 'Read the report'], ['town', 'Town', 'Share your haul']];
+      const steps = [['board', 'Board', 'Pick a shift'], ['journal', 'Journal', 'See what came back'], ['town', 'Town', 'Donate a crate']];
       stage.innerHTML = '<div class="arrival-copy arrival-dialog">' +
         '<p class="arrival-speaker">' + (welcome ? 'Bob · Front desk' : 'The courtyard') + '</p>' +
-        '<h1 id="arrival-title" tabindex="-1">' + (welcome ? 'You’re in luck.' : 'Take a shift.') + '</h1>' +
+        '<h1 id="arrival-title" tabindex="-1">' + (welcome ? (context.survivor ? 'Good to see you.' : 'Here’s your key.') : 'How to help') + '</h1>' +
         (welcome
-          ? '<p class="arrival-story">“There’s a bed in room six. Since the blackout, we’ve been living on what folks bring back. Can you lend a hand?”</p>'
+          ? '<p class="arrival-story">“We’ve been catching rain since the blackout. See those barrels in the courtyard? Help me strain the water and we’ll have enough for supper.”</p>'
           : '<div class="arrival-steps">' + steps.map(([icon, label, detail]) =>
             '<div><svg class="arrival-badge" viewBox="0 0 48 48" aria-hidden="true"><use href="assets/shelf.svg#' + icon + '"/></svg><strong>' + label + '</strong><span>' + detail + '</span></div>'
           ).join('') + '</div><p class="arrival-hint">' +
-          'Crews keep working while you’re away. Check Motel status on the map.</p>') +
+          'Crews keep working while you’re away. Bob counts supplies at midnight. Check Motel status to see what’s missing.</p>') +
         (welcome ? action('next', 'How can I help?', true) : action('enter', context.survivor ? 'Back to game' : 'Create survivor', true)) +
         '<div class="arrival-controls">' + action('back', 'Back') + '<span aria-label="Step ' + index + ' of 2">' + index + ' / 2</span>' +
         (welcome ? action('enter', 'Skip') : '<span></span>') + '</div></div>';

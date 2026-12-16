@@ -200,8 +200,8 @@ test('a new leader inherits a vote, and a real ticket punch reveals each note on
 
 const go = id => '.sk-road [data-action=skGo][data-id="'+id+'"]';
 const act = (op,id) => '.sk-road [data-op="'+op+'"]'+(id!=null?'[data-id="'+id+'"]':'');
-async function journal(t,s) {
-  const g=await launch(t,{save:JSON.stringify(s)});
+async function journal(t,s,member) {
+  const g=await launch(t,{save:JSON.stringify(s),member});
   await g.click('[data-arrival=enter]');
   await g.click('.nav-item[data-id=journal]');
   await g.click('[data-action=spare][data-id=north]');
@@ -252,4 +252,88 @@ test('Journal plays the route, vote, mail, delayed return and witness account us
   await again.click(go('mail'));
   await again.click(go('mail:still'));
   assert.match(again.find('.sk-road').textContent,/Filed without/);
+});
+
+test('the story explains the stakes before sending a reply, and previews never cast a vote', async t => {
+  const g = await journal(t,ticket(motel('ab')));
+  const page = () => g.find('.sk-road').textContent;
+  assert.match(page(),/Della Shaw.*eight families.*Frost is coming/);
+  assert.doesNotMatch(page(),/Sweepers|Yard 17/);
+  await g.click(go('talk'));
+  await g.click(go('answer:demand'));
+  assert.match(page(),/stop trading.*can’t change this reply.*opens the club vote/);
+  assert.equal(g.state().north.deadline,undefined);
+  await g.click(go('talk'));
+  await g.click(go('answer:terms'));
+  await g.click(act('answer'));
+  assert.match(page(),/Not cast yet/);
+  await g.click(go('ballot'));
+  assert.match(page(),/two matching votes/);
+  await g.click(go('vote:shelter'));
+  assert.match(page(),/Change until.*final totals/);
+  assert.equal(player(g.state()).north.vote,undefined);
+  await g.click(act('vote'));
+  await g.click(go('ballot'));
+  await g.click(go('vote:shelter'));
+  assert.match(page(),/already your vote/);
+  assert.equal(g.window.document.querySelector(act('vote')),null);
+  await g.click(go('ballot'));
+  await g.click(go('vote:trade'));
+  assert.match(page(),/Current voteOffer shelter.*Change my vote/);
+  assert.equal(player(g.state()).north.vote,'shelter');
+  await g.click(act('vote'));
+  assert.equal(player(g.state()).north.vote,'trade');
+});
+
+test('Della remembers the actual reason for an apology, and the porter hold is disclosed before use', async t => {
+  const s=answer(motel(),'a','terms');
+  player(s).goods.food=1;
+  player(s).staff=globalThis.VacancyStaff.state(player(s));
+  player(s).staff.hold=true;
+  const g=await journal(t,s);
+  const page=()=>g.find('.sk-road').textContent;
+  await g.click(go('exchange'));
+  assert.match(page(),/uses your porter’s hold/);
+  assert.ok(player(g.state()).staff.hold);
+  await g.click(go('home'));
+  await g.click(go('relief'));
+  assert.match(page(),/Marta Bell.*from your pack.*lose 1 trust/);
+  await g.click(act('pledge','food'));
+  assert.match(page(),/Reserved1 food.*crate comes back/);
+  await g.click(go('cancel'));
+  await g.click(act('cancel'));
+  assert.equal(player(g.state()).goods.food,1);
+  await g.click(act('amend'));
+  assert.match(page(),/promised that crate/);
+  assert.doesNotMatch(page(),/hand over their names/);
+  await g.advance(g.state().north.deadline);
+  await g.click(go('recap'));
+  assert.match(page(),/promised that crate/);
+});
+
+test('a visitor arriving after the vote can follow the story and unlock the yard without a raid', async t => {
+  const s=answer(motel());
+  const g=await journal(t,resident(advance(s,s.north.deadline),'b'), 'b');
+  const page=()=>g.find('.sk-road').textContent;
+  assert.match(page(),/Della Shaw called the motel.*Eight families/);
+  await g.click(go('recap'));
+  await g.click(go('clue'));
+  assert.match(page(),/open a new stop for the club/);
+  await g.click('.sk-road [data-op=match].sk-road-back');
+  await g.click(go('yard'));
+  assert.match(page(),/optional raid costs nothing/);
+  assert.ok(g.state().north.yard);
+  assert.ok(player(g.state(),'b').north.matched);
+  assert.ok(!g.state().colony.town.raid);
+});
+
+test('the counter explains when today’s trade was the last chance before the vote closes', async t => {
+  let s=answer(motel());
+  player(s).goods.food=2;
+  s=move(advance(s,s.north.deadline-120),'offer','food');
+  s=move(s,'swap','food:'+player(s).north.offer.until);
+  const g=await journal(t,s);
+  await g.click(go('exchange'));
+  assert.match(g.find('.sk-road').textContent,/vote closes before the next trade/);
+  assert.equal(g.window.document.querySelector(act('offer')),null);
 });

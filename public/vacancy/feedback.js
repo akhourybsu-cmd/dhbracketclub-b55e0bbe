@@ -90,7 +90,7 @@
     if (action === 'hub-place') pulse(root.querySelector('.counter'),'unfold');
     if (action === 'nav') pulse(root.querySelector('.nav-item.active'),'picked');
   }
-  const setback = report => ['Failure','Incoming raid','Survivor lost','Displaced','Shortfall','Did not depart','Closed'].includes(report.outcome);
+  const setback = report => window.VacancyBriefing.crossing(report)==='Failure'||['Failure','Incoming raid','Survivor lost','Displaced','Shortfall','Did not depart','Closed'].includes(report.outcome);
   function settled(action, before, after, id) {
     const from = before.survivors.find(p=>p.id===id);
     const to = after.survivors.find(p=>p.id===id);

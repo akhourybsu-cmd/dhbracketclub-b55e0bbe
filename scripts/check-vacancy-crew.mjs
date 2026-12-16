@@ -32,6 +32,8 @@ async function startHost(page) {
     ['dani', 'DaniTheUnreasonablyLongCallsign', 'guide', 'Intelligence'],
   ]) act({ type: 'createSurvivor', playerId, name, background, strength });
   state.survivors.find(p => p.id === 'dani').energy = 0;
+  // Four energy remain after the garden, enough to preview both station rolls.
+  Object.assign(state.survivors.find(p => p.id === 'member'), {level: 5, maxEnergy: 5, energy: 5});
   act({ type: 'join', playerId: 'member', missionId: 'garden' });
   now += 3 * 60_000;
   act({ type: 'join', playerId: 'mina', missionId: 'depot' });
@@ -131,6 +133,26 @@ async function exercise(width, height) {
     await press('[data-action=board-tier][data-id="2"]');
     await expect(game.locator('.board-view .mission-row[data-id=depot]')).toBeVisible();
     await snap('scouting');
+    await press('.board-view .mission-row[data-id=ferry]');
+    await expect(game.locator('.job-return')).toContainText('Your pack');
+    await press('[data-action=role][data-id=load]');
+    await expect(game.locator('[data-action=role][data-id=load]')).toHaveAttribute('aria-pressed','true');
+    await snap('ferry');
+    await press('.drawer-close');
+    await press('[data-action=board-tier][data-id="3"]');
+    await press('.board-view .mission-row[data-id=pump]');
+    await expect(game.locator('.shift-risk')).toContainText('24 hours');
+    await expect(game.locator('.forecast-check')).toHaveCount(2);
+    await snap('crossing');
+    await press('.drawer-close');
+    await press('.nav-item[data-id=journal]');
+    await press('[data-action=guide]');
+    await snap('guide');
+    await press('.guide-tabs [data-id=road]');
+    await expect(game.locator('.guide-tabs [aria-pressed=true]')).toHaveText('County');
+    await press('.guide-chapter[open] [data-action=line]');
+    await expect(game.locator('[data-panel=line]')).toBeVisible();
+    await snap('night-line');
     assert.deepEqual(errors, []);
     console.log(width + '×' + height, 'roster, schedule, profile, live return and board passed');
   } catch (error) {

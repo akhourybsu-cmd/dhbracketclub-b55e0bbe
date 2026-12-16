@@ -32,6 +32,13 @@
 .deliveries{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,266px),1fr));gap:0 24px}
 .town .delivery small{display:inline-block;margin:0 0 0 6px;color:var(--tile)}
 .town .delivery .needed{color:var(--danger)}
+.town .delivery>div{min-width:0}
+.town .delivery .donation-use{display:block;line-height:1.3;margin:3px 0 0;color:var(--gold)}
+.town .delivery .shift-meter{max-width:100%}
+.town .counter .btn{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.town .counter .delivery .btn{max-width:96px;min-height:44px;padding-inline:7px}
+.town .counter .stock-row:not(.delivery){flex-wrap:wrap}
+.town .counter .stock-row>span{min-width:0}
 .town .delivery .btn{min-width:80px}
 .town .delivery .btn:disabled{background:#26382f;border-color:var(--ledger-edge);color:var(--muted);opacity:.8}
 .field-note summary,.project summary{cursor:pointer;padding:6px 0;font-weight:600;line-height:1.35}

@@ -7,12 +7,12 @@
   const labels=['Crew','Haul','Goodwill'], marks=['compass','crate','radio'];
   const poses={relay:'lightning',cargo:'crate',signal:'radio'};
   const benefits=[
-    ['+2 crew points','Even chance of +1 or +3 points'],
+    ['+2 crew points','Coin toss · +1 or +3 crew points'],
     ['+1 point · +1 shared supply on a win','+1 point · +1 scrap for you, win or lose'],
-    ['+1 point · Clear 1 remaining notoriety','+1 point · Earn 1 shared favor on a win']
+    ['+1 point · Clear 1 extra mark, if any','+1 point · Earn 1 shared favor on a win']
   ];
   const reward=(trip)=>{
-    const effect=['','', 'Shared supply on a win','Personal scrap','Clear 1 remaining notoriety','Favor on a win'][trip.route*2+trip.choice];
+    const effect=['','', '+1 shared supply on a win','+1 scrap if you have room','Clear 1 extra mark, if any','+1 shared favor on a win'][trip.route*2+trip.choice];
     return '+'+trip.points+' crew '+(trip.points===1?'point':'points')+(effect?' · '+effect:'');
   };
   const site=event=>event.baseId||'defense';
@@ -73,7 +73,7 @@
               '<p>'+esc(scene.scene)+'</p><p><b>'+esc(choice.label)+'</b> '+esc(choice.end)+'</p></details>';
           }).join('')+'</section>';
       }).join('');
-      const note=archiveCount()===9?'Every account is on the shelf.':'Each solved route files a copy at the roll, even on a loss. Stay pledged to bring it home.';
+      const note=archiveCount()===9?'Every account is on the shelf.':'The motel keeps each new file, even if the raid fails. Finish your puzzle and stay on the crew until the roll.';
       return '<details class="guide-chapter yard-book"><summary>'+icon('book')+'Club archive · '+archiveLabel()+icon('chevron')+'</summary>'+
         '<p>'+note+'</p>'+rows+'</details>';
     }
@@ -81,7 +81,7 @@
       if(R.atYard(event))return archive();
       const routes=new Set(R.activeTrails(event).map(v=>v.route));
       const missing=labels.filter((_,i)=>!routes.has(i));
-      const note=missing.length===3?'One route per survivor.':missing.length?'Still needed · '+missing.join(', '):'All routes covered.';
+      const note=missing.length===3?'Three different survivors must finish one route each.':missing.length?'Still needed · '+missing.join(', '):'All routes covered.';
       return '<div class="trail-bonus"><span>'+labels.map((name,i)=>'<i title="'+name+'" class="'+(routes.has(i)?'stamped-in':'')+'">'+icon(marks[i])+'</i>').join('')+
         '</span><small>'+routes.size+'/3 routes · <b>+2 supplies</b> on a win with all three.<br>'+note+'</small></div>';
     };
@@ -92,8 +92,8 @@
       return '<button type="button" class="trail-ticket" data-action="raid-open" data-id="'+esc(event.id)+'">'+
         icon(trip?.points?'check':trip?marks[trip.route]:'map')+'<span><strong>'+
         (!trip?'Choose a side route':trip.points?name+' complete':'Continue · '+name)+'</strong><small>'+
-        (R.atYard(event)?trip?.points?'Crew +2 · File at the roll':'Optional puzzle · Crew +2 and a record':
-          !trip?'Optional puzzle · Boost your crew for free':trip.points?reward(trip):'Your encounter is waiting')+'</small></span>'+icon('chevron')+'</button>';
+        (R.atYard(event)?trip?.points?'Crew +2 · File at the roll':'Optional puzzle · Crew +2 and a chance to file a record':
+          !trip?'Optional puzzle · Boost your crew for free':trip.points?reward(trip):'Pick a puzzle to earn a bonus')+'</small></span>'+icon('chevron')+'</button>';
     }
     const card=(action,i,mark,title,sub,tag)=>'<button type="button" class="trail-card" data-action="'+action+'" data-id="'+i+'"><i>'+icon(mark)+'</i><span><small>'+esc(tag)+'</small><strong>'+esc(title)+'</strong>'+esc(sub)+'</span>'+icon('chevron')+'</button>';
     function detail(event,playing){
@@ -117,13 +117,13 @@
               ['Find a driver’s name.','Trace a family’s address.','Hear who answers roll call.'][i],tag);
           });
           return {title:'Choose a file',kicker,body:lead+
-            '<p class="trail-copy">One route each. Solve either puzzle for +2 points. Unclaimed routes bring back missing files.</p>'+
+            '<p class="trail-copy">Picking a route locks it in. Look for an unclaimed file to add to the archive. Either puzzle earns +2 crew points.</p>'+
             '<div class="trail-stack">'+cards.join('')+'</div>'+archive(),foot:back};
         }
         return {title:'Pick one route',kicker,body:lead+
-          '<p class="trail-copy">Your route locks when you pick it. See who you meet, then solve one of two puzzles before the roll.</p>'+
+          '<p class="trail-copy">Picking a route locks it in. You’ll get two ways to help. Solve one puzzle before the roll.</p>'+
           '<div class="trail-stack">'+place.routes.map((r,i)=>card('raid-explore',i,marks[i],r.name,
-            ['Take +2 points or risk a coin toss.','Earn supplies or personal scrap.','Lower notoriety or earn a favor.'][i],labels[i])).join('')+'</div>'+bonus(event),foot:back};
+            ['+2 points or flip a coin for +1 or +3.','+1 point and a choice of supplies or scrap.','+1 point and a chance to clear a mark or earn a favor.'][i],labels[i])).join('')+'</div>'+bonus(event),foot:back};
       }
       if(trip.points){
         const decision=scene.choices[trip.choice];
@@ -132,7 +132,7 @@
         const flip=gamble?(trip.points===3?'Heads · ':'Tails · '):'';
         return {title:route.name,kicker,body:lead+'<div class="trail-finish">'+mark+'<strong>'+flip+(yard?'Crew +2 · '+esc(scene.title):reward(trip))+'</strong></div>'+
           '<h3>'+esc(decision.label)+'</h3><p class="report-story">'+esc(decision.end)+'</p>'+bonus(event)+
-          '<p class="trail-copy">Your points are in the forecast. Stay pledged to collect at the roll.</p>',
+          '<p class="trail-copy">Your points count toward the roll. Stay on the crew to keep them.</p>',
           foot:trigger('raid-back','Back to crew',{id,icon:'users'})};
       }
       if(playing){
@@ -143,18 +143,19 @@
             body:track+'<div class="trail-aim"><b>'+esc(scene.choices[choice].label)+'</b><small>'+esc(benefit(choice))+'</small></div>'+
               puzzles.render(kind,seed,draft),
             foot:trigger('raid-submit','Finish route',{id,icon:'check',disabled:!game.answer()})+
-              trigger('raid-open','Choices',{id,cls:'btn secondary'})};
+              trigger('raid-open','Switch puzzle',{id,cls:'btn secondary'})};
         }
       }
       const choiceCard=(action,i)=>{
         const {kind}=R.challenge(trip,i);
         return card('raid-choice',i,poses[kind],action.label,benefit(i),window.VacancyRaidPuzzles.titles[kind]);
       };
-      const cap=trip.route===1&&p.salvage>=99?' Your scrap is full.':'';
-      const quiet=trip.route===2&&!R.extraMarks(s)?' No extra marks to clear right now.':'';
+      const cap=trip.route===1&&p.salvage>=99?' You already have 99 scrap. There’s no room for more.':'';
+      const quiet=trip.route!==2?'':!R.extraMarks(s)?' No extra marks to clear right now.':
+        s.colony.town.defense?' The four marks that called the patrol stay until the watch ends.':'';
       return {title:scene.title,kicker,body:lead+'<p class="report-story">'+esc(scene.scene)+'</p>'+
         '<div class="trail-stack">'+scene.choices.map(choiceCard).join('')+'</div>'+
-        '<p class="trail-copy">Try either puzzle. Only the first one you finish counts.'+(yard?'':cap+quiet)+'</p>',foot:back};
+        '<p class="trail-copy">Try either puzzle for free. Tap Finish route to lock in your choice.'+(yard?'':cap+quiet)+'</p>',foot:back};
     }
     function report(r){
       const result=r.raidResult,place=stories[r.site];
@@ -163,12 +164,14 @@
       const faces=['','5','19','159','1379','13579','134679'];
       const dice='<span class="trail-dice" aria-hidden="true">'+Array.from({length:9},(_,i)=>'<i'+(faces[roll].includes(String(i+1))?' class="pip"':'')+'></i>').join('')+'</span>';
       const breakdown='<div class="trail-tally '+(total>=target?'won':'')+'"><span><b>'+credit+'</b>Crew</span>+<span>'+dice+'Roll '+roll+'</span>=<span><b>'+total+'</b>Total</span><span><b>'+target+'</b>Target</span></div>';
-      const rounded=points===credit?'':'<p class="trail-copy">The crew’s '+points+' rounded to '+credit+' on this roll.</p>';
+      const rounded=points===credit?'':'The crew’s '+points+' points rounded to '+credit+'. ';
+      const gap=target-total;
+      const outcome=gap>0?'We fell '+gap+' '+(gap===1?'point':'points')+' short.':gap===0?'We hit the target exactly.':'We beat the target by '+(-gap)+'.';
       const beats=trails.map(t=>{
         const path=place.routes[t.route],choice=path.encounters[t.variant].choices[t.choice];
         return '<li>'+icon(marks[t.route])+'<span><b>'+esc(t.name)+' · '+esc(path.name)+' +'+t.points+'</b>'+esc(choice.end)+'</span></li>';
       });
-      return breakdown+rounded+(beats.length?'<ul class="trail-receipt">'+beats.join('')+'</ul>':'')+(r.site===R.yardId?archive():'');
+      return breakdown+'<p class="trail-copy">'+rounded+outcome+'</p>'+(beats.length?'<ul class="trail-receipt">'+beats.join('')+'</ul>':'')+(r.site===R.yardId?archive():'');
     }
     return {picture,detail,report,ticket,bonus,archive,archiveLabel,task:event=>task(s,event,p,ui)};
   };

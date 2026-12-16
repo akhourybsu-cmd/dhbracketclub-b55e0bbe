@@ -117,17 +117,18 @@
     window.VacancyAudio?.play(cue||(op==='dispatch'?'depart':'page'));
     return {page,cue};
   }
-  function guide(s,p,{trigger,icon}){
-    if(!enabled(s,p))return '';
+  function guide(s,p,{trigger,icon},section){
+    if(!enabled(s,p)||!['town','road'].includes(section))return '';
     const cards=[
       ['staff','Staff keys','Only you assign your staff. The first key is free at level 2 with Housing I. A duty costs one food or water per worker. Each needs a new club date and 12 hours between starts. Idle keys are free.'],
       ['north','North Road','Open the route book at the desk. You can follow the bus without hiring anyone. Your reply affects Della’s trust. A separate club vote decides where the families go. Read missed letters here.'],
       ['stays','Guests','Answer two errands together. A qualifying crew return counts once a day. You can also put staff on the guest’s errands. Any leader at home can sign.'],
       ['market','Trading post','Upgrade the trading post to level 2. Reserve a tool for another member for up to 24 hours. Only an accepted offer changes hands.']
     ];
-    return '<details class="guide-chapter sk-handbook"><summary>'+icon('book')+'Spare Keys'+icon('chevron')+'</summary>'+
-      cards.map(([id,name,body])=>'<p><strong>'+name+'</strong> · '+body+'</p>'+trigger('spare',titles[id],{id,cls:'btn secondary'})).join('')+
-      '<p>The marked road is safe. A red posting gives you five minutes to withdraw. Once it leaves, the lead can be injured, or lost if sent alone.</p></details>';
+    return cards.filter(([id])=>section==='road'?id==='north':id!=='north').map(([id,name,body])=>
+      '<details class="guide-chapter sk-handbook"><summary>'+icon('book')+'Spare Keys · '+name+icon('chevron')+'</summary>'+
+      '<p>'+body+'</p>'+(id==='staff'?'<p>The marked road is safe. A red posting gives you five minutes to withdraw. Once it leaves, the lead can be injured, or lost if sent alone.</p>':'')+
+      trigger('spare',titles[id],{id,cls:'btn secondary'})+'</details>').join('');
   }
   window.VacancySpareUI={panel,link,invitations,valid,enabled,welcome,open,turn,after,guide};
 })();
