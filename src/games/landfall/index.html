@@ -24,6 +24,15 @@ main{grid-template-columns:minmax(0,1fr) 386px}
 #key{pointer-events:auto;bottom:55px;background:#102e40ed;color:#fff9e8;font-size:12px;padding:9px 12px}
 #picker{border:0;background:var(--paper);color:var(--navy);border-radius:20px;padding:20px;width:min(92vw,490px);max-height:86dvh}
 #picker::backdrop{background:#071d30a6}
+#picker .marketSectors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
+#picker .marketSectors button{display:flex;align-items:center;flex-direction:column;gap:4px;font-size:12px;padding:8px 0}
+#picker .marketSectors .footprint{height:30px;width:30px;flex:none}
+#picker .demandPlaces{grid-template-columns:repeat(2,minmax(0,1fr))}
+#picker .demandPlaces button{display:grid;gap:4px;padding:9px;font-variant-numeric:tabular-nums;line-height:1.3;overflow-wrap:anywhere}
+#picker .demandPlaces small{color:#1c4352;font-size:11px;text-transform:none;letter-spacing:0}
+#picker .demandPlaces .hot{background:#fff0b4;box-shadow:inset 0 0 0 2px #d99d25}
+#picker .gap{display:inline-block;padding:2px 5px;border-radius:5px;color:#122e3e}
+#atlas #key.demandKey{max-width:calc(100% - 106px);background:#ffdd82;color:#163345}
 .places{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:12px}.places button{text-align:left;padding:7px 4px}.modes{display:flex;flex-wrap:wrap;gap:5px;margin-top:12px}.modes button{flex:auto}
 aside,nav{background:var(--paper);color:var(--navy)}
 nav{border-bottom:1px solid #d5dcd7;box-shadow:0 3px 10px #36442b08}
@@ -433,6 +442,20 @@ aside{scroll-padding-top:68px} @media(max-width:760px){aside{scroll-padding-top:
 #contracts .row{line-height:1.4}
 #contracts .contractFocus{border:1px solid #efbf62}
 #contracts button.go{white-space:nowrap}
+.projectOutlook{font-size:12px;line-height:1.45;border:1px solid #14545f40;border-radius:10px;margin:8px 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;color:#123f47;background:#e8efe6}
+.folio .projectOutlook{margin-bottom:0}
+.folio .projectOutlook,.coach .projectOutlook{border-color:#b3efea4d;background:#062333ad;color:#fff8df}
+.projectOutlook summary{cursor:pointer;padding:12px 9px;min-height:44px}
+.projectOutlook summary:focus-visible{outline:2px solid currentColor;border-radius:10px}
+.projectOutlook summary em{font-style:normal;font-weight:700;background:#ffdc99;color:#713711;padding:2px 6px;border-radius:6px;display:inline-block;margin:0 3px}
+.projectOutlook>div{display:flex;justify-content:space-between;gap:6px;padding:3px 10px}
+.projectOutlook>div b{text-align:right}
+.projectOutlook p{margin:6px 10px 10px;color:inherit;font-size:12px;text-align:left}
+.openings>.firstBlocks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,82px),1fr));align-items:stretch;gap:5px}
+.coach .firstBlocks button{display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:flex-start;color:#233c3b;background:#fff7da;text-align:center;font-size:12px;line-height:1.2;padding:7px 2px;border:1px solid #d1cda9;min-width:0;overflow-wrap:anywhere;border-radius:9px}
+.firstBlocks button strong{color:#115445;font-size:15px;margin-top:auto;font-variant-numeric:tabular-nums}
+.firstBlocks button span{font-weight:500;font-size:11px}
+.coach.openings .firstBlocks button:hover,.coach.openings .firstBlocks button:focus-visible{background:#ffd584;box-shadow:0 0 0 2px #fdca71}
 </style>
 <dialog id="opening" aria-label="Landfall opening">
 <div class="horizon"><!--landfall-skyline--></div>
@@ -453,10 +476,125 @@ aside{scroll-padding-top:68px} @media(max-width:760px){aside{scroll-padding-top:
 </svg>Landfall</strong><small id=season></small></div><div id=summary></div></header><button id=news onclick="show(4)">The Landfall Gazette</button>
 <main><div id=atlas><canvas tabindex="0" aria-label="Landfall map. Use arrows to move and plus or minus to zoom."></canvas><canvas id=motion></canvas><canvas id=mini width=240 height=168 hidden aria-label="Country overview. Select a destination."></canvas><div id=lightbar><button id=light onclick="changeLight()"></button><button id=scene onclick="toggleScene()">Scenery</button></div><div id=target></div><div class=bar id=controls></div><button id=expand onclick="expandMap()" aria-label="Expand map"></button><div id=zoom><button hidden id=locate aria-label="Return to selected lot" onclick="recenter()">➤</button><button aria-label="Zoom in" onclick="scale(1.6)">＋</button><button aria-label="Zoom out" onclick="scale(.625)">−</button></div><button id=key onclick="choose(true)">Regions</button><div id=legend></div><div id=owners></div><dialog id=picker></dialog></div>
 <aside><nav id=tabs></nav><section id=panel>Connecting to the land registry…</section></aside></main><dialog id=verify></dialog><div id=toast role=status></div>
+<!-- Market styles -->
+<style>
+.raceBar,.exchangeNav,.dealLinks,.offerTiles,.dealHero,.queueForm{display:grid;gap:6px;margin:10px 0;grid-template-columns:repeat(2,minmax(0,1fr))}
+.raceBar{padding:4px;background:#d8e6db;border-radius:14px;margin:0 0 9px}
+.raceBar button,.exchangeNav button,.dealLinks button{font:700 13px system-ui;min-height:42px;padding:6px;line-height:1.15}
+.raceBar button:not(.on),.exchangeNav button:not(.on){background:transparent;color:#174654;box-shadow:none}
+.raceBar button.on,.exchangeNav button.on{background:var(--navy);color:#ffe393}
+.exchangeNav{grid-template-columns:repeat(3,minmax(0,1fr));background:#e5ecdc;border-radius:12px;padding:4px}
+.dealLinks button{background:#e0ebde;color:#124554}
+.exchangeNav button:not(.on):hover,.dealLinks button:hover,.raceBar button:not(.on):hover{background:#c7dfd4}
+.offerTiles button,.marketSite,.marketStep{display:flex;align-items:center;gap:8px;min-height:59px;background:var(--navy);color:#fffaf0;padding:10px;text-align:left;font:700 13px/1.3 system-ui}
+.offerTiles button.suited{background:#00665c;box-shadow:inset 0 0 0 2px #69b698}
+.offerTiles button .footprint,.marketSite .footprint,.marketStep .footprint{width:30px;height:32px;flex:none}
+.offerTiles small,.marketSite small,.marketStep small{display:block;font:500 12px/1.45 system-ui;color:#d8ece8}
+.marketSite,.marketStep{width:100%;margin:6px 0}
+.marketSite b:last-child,.marketStep b:last-child{margin-left:auto;color:#ffdb84;text-align:right}
+.marketSite b small,.marketStep b small{color:#ffedbb}
+.marketStep{background:#e1ecdf;color:#123d48}
+.marketStep small{color:#245e65}
+.marketStep b:last-child,.marketStep b small{color:#006253}
+.marketStep.warn b:last-child,.marketStep.warn b small{color:#98381c}
+.dealHero{padding:14px 12px;background:#113b48;color:#fff9e5;border-radius:13px;box-shadow:inset 0 -3px #082b3c;overflow-wrap:anywhere;font:750 18px/1.3 system-ui;font-variant-numeric:tabular-nums}
+.dealHero small{display:block;color:#b8e7da;font:600 12px/1.5 system-ui}
+.dealHero>div:last-child{text-align:right;color:#ffda83}
+#verify{max-height:calc(100dvh - 24px);overscroll-behavior:contain}
+#verify .choices{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#verify .choices>button{flex:1 1 auto;min-height:44px}
+#verify .choices>button:only-child{width:100%}
+.queueForm label{line-height:1.4;color:#23444d;text-transform:none;letter-spacing:0;font:600 13px system-ui}
+.queueForm input{display:block;width:100%;min-width:0;margin:5px 0 0;padding:8px;border-radius:8px;background:white;color:#123647;border:1px solid #a2baba;font:16px system-ui;min-height:44px}
+.marketNote{display:block;color:#425e62;font:500 12px/1.45 system-ui;margin:6px 0}
+.marketSheet summary{cursor:pointer;min-height:42px;padding:11px 0;font-weight:700}
+.marketSheet{border-bottom:1px solid #15334120}
+.marketSheet p{margin:0 0 10px}
+.marketSheet .row span{min-width:0}
+#marketAlert{color:#a02f16;font-weight:700}
+@media(max-width:370px){.offerTiles button,.marketSite,.marketStep{padding:8px;gap:5px;font-size:12px}.offerTiles button .footprint{width:22px;height:25px}#verify{padding:15px}.offerTiles small{font-size:11px}}
+.arrival .raceBar{margin-top:9px}
+.orchardChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.orchardChoices .marketSite{margin:0;flex-direction:column;gap:2px;padding:10px 3px;text-align:center;overflow-wrap:anywhere;letter-spacing:-.25px}
+.orchardChoices .marketSite b:last-child{margin:0;text-align:center}
+.orchardChoices .marketSite small{font:500 11px system-ui;text-transform:none;letter-spacing:0}
+@media(max-width:360px),(max-height:590px){
+ .orchardChoices .marketSite{padding:6px 1px;font-size:12px}
+ .orchardChoices .marketSite .footprint{height:23px;width:21px}
+ .marketWelcome .hero{height:55px;margin-bottom:4px;padding:7px 10px}
+ .marketWelcome .hero small{font-size:9px}
+ .marketWelcome .hero h1{font-size:21px}
+}
+</style>
+<style>
+#marketLab{
+ width:min(870px,calc(100% - 18px));max-width:none;max-height:calc(100dvh - 18px);
+ border:0;border-radius:18px;padding:0;color:var(--navy);background:var(--paper);
+ box-shadow:0 20px 80px #041d29aa;overscroll-behavior:contain;
+ font:14px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums
+}
+#marketLab::backdrop{background:#021d31bd}
+#marketLab button{min-height:44px;padding:5px 7px;color:var(--navy)}
+#marketLab button[aria-pressed=true]{background:var(--green);color:white;box-shadow:inset 0 -3px #033d39}
+#marketLab .ml-line{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#marketLab .ml-head{position:sticky;top:0;z-index:2;background:var(--navy);color:#fff3d2;padding:7px 14px}
+#marketLab h2{color:inherit;font-size:23px;line-height:1.15}
+#marketLab .ml-sub{font-size:12px;color:#bfdfdc}
+#marketLab .ml-head button{background:#ffffff18;color:white;font-size:22px;width:44px;flex-shrink:0}
+#marketLab .ml-call{background:linear-gradient(120deg,#11505b,#075d51);color:white;padding:12px 18px;display:grid;gap:10px;grid-template-columns:1.3fr 1fr}
+#marketLab .ml-call small{font-size:11px;letter-spacing:.7px;color:#bfe6e1}
+#marketLab .ml-call b{display:block;color:#ffda80;font:700 21px Georgia,serif}
+#marketLab .ml-total{display:grid;grid-template-columns:1fr 1fr;text-align:center;align-items:center;background:#032c344d;border-radius:9px;padding:6px 0;font-size:12px}
+#marketLab .ml-total div+div{border-left:1px solid #ffffff42}
+#marketLab .ml-total b{font:700 17px system-ui;color:white}
+#marketLab .ml-total b[data-best=true]{color:#ffda80}
+#marketLab .ml-pages{display:none}
+#marketLab .ml-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:16px;gap:20px}
+#marketLab .ml-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 11px}
+#marketLab .ml-shops button{display:flex;align-items:center;justify-content:center;gap:5px}
+#marketLab .footprint{width:28px;height:31px}
+#marketLab .ml-sliders{padding:11px 13px 0;background:#e9f0e4;border-radius:12px}
+#marketLab label{color:var(--navy);font:600 14px system-ui;letter-spacing:0;text-transform:none}
+#marketLab input[type=range]{display:block;accent-color:var(--green);padding:0;margin:0;width:100%;min-width:0;height:40px;background:none}
+#marketLab .ml-sliders span{font-weight:700;color:#005b50}
+#marketLab .ml-presets{margin-top:10px}
+#marketLab .ml-presets button{background:#ffe8b8}
+#marketLab .ml-text{color:#415f61;font-size:13px}
+#marketLab .ml-reset{background:none;color:#005f52;text-decoration:underline;flex-shrink:0}
+#marketLab .ml-plot{background:#fffdf6;border-radius:12px;border:1px solid #dce2d3;padding:10px}
+#marketLab #ml-chart{width:100%;display:block;max-height:165px}
+#marketLab .ml-key{display:flex;gap:14px;font-size:12px;justify-content:center}
+#marketLab .ml-key span:before{display:inline-block;width:19px;border-top:3px solid #00675b;content:"";margin:0 5px 3px 0}
+#marketLab .ml-key span+span:before{border-top:3px dashed #ae5428}
+#marketLab table{width:100%;margin:10px 0;border-collapse:collapse;font-size:13px;text-align:right}
+#marketLab th:first-child{text-align:left}
+#marketLab tbody th{font-weight:500}
+#marketLab th,#marketLab td{padding:3px 5px;border-bottom:1px solid #dce2d3}
+#marketLab tfoot{background:#e9f0e4;font-weight:700}
+#marketLab summary{cursor:pointer;color:var(--green);font-weight:700;padding:12px 0}
+@media(max-width:760px){
+ #marketLab{width:min(490px,calc(100% - 12px));max-height:calc(100dvh - 12px)}
+ #marketLab .ml-call{grid-template-columns:1fr;gap:7px;padding:9px 12px}
+ #marketLab .ml-call b{font-size:18px}
+ #marketLab .ml-total b{font-size:16px}
+ #marketLab .ml-pages{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:10px 10px 0}
+ #marketLab .ml-body{display:block;padding:10px}
+ #marketLab[data-pane=controls] #ml-results,#marketLab[data-pane=results] #ml-controls{display:none}
+ #marketLab .ml-choices{gap:4px;margin-bottom:8px}
+ #marketLab .ml-choices button{font-size:12px;padding:4px}
+ #marketLab .ml-sliders{padding:9px 10px 0}
+}
+@media(max-width:390px){
+ #marketLab .ml-shops button{flex-direction:column;gap:0}
+ #marketLab .footprint{width:24px;height:26px}
+ #marketLab label,#marketLab .ml-sliders span{font-size:13px}
+ #marketLab .ml-head{padding:6px 10px}
+}
+</style>
 <script>
 const W=240,H=168,day=86400000,terms=90
 const names="Westhaven Northmere Alderwick Fairview Kingsport Eastreach Mossbank Glenwood Bellmont Crownvale Lakehurst Ashport Redcliff Willowdale Highgate Sterling Woodbury Seabright Goldbay Southbank Oakmont Brighton Rosefield Tidewater".split(" ")
-const plans=["Vacant","Orchard","Homes","Shops","Depot","Resort"],cost=[0,2400,4800,5800,6500,8500],gross=[0,290,480,500,590,630],fees=[0,55,115,150,190,240]
+const plans=["Vacant","Orchard","Homes","Shops","Depot","Resort","Builder yard"],cost=[0,2400,4800,5800,6500,8500],gross=[0,290,480,500,590,630],fees=[0,55,115,150,190,240]
 const colors=['#f8ba45','#e87971','#8eb9ff','#bc91ef','#64d9be','#f591c9','#cad86a']
 function noise(x,y){let a=Math.sin(x*12.9898+y*78.233)*43758.545;return a-Math.floor(a)}
 function land(x,y){
@@ -471,8 +609,9 @@ function plot(i){
  let z=shore?5:road?4:1+Math.floor(noise(x,y)*3),price=1800+Math.floor(noise(y,x)*12)*100+(shore?1800:road?900:0)
  return {i,x,y,r,near,z,price,road,shore}
 }
-function fresh(now){return {start:now,d:0,p:{},lots:{},log:[],fund:{}}}
-function value(i,l){return plot(+i).price+Math.floor(cost[l.b]*l.lv*.8)}
+function costFor(s,n){return s.economy===2?marketCost[n]:cost[n]}
+function fresh(now,economy=1){return {...(economy===2?{economy}:{}),start:now,d:0,p:{},lots:{},log:[],fund:{}}}
+function value(i,l){return l.economy===2?marketValue(i,l):plot(+i).price+Math.floor(cost[l.b]*l.lv*.8)}
 const cache=new WeakMap()
 const events=[
  ['Farmers’ market','Orchards +25% · Shops +12%',0,25,0,12,0,0],
@@ -502,20 +641,20 @@ function countVotes(s,a){
  for(let [id,n] of Object.entries(s.ballots?.[a.r]||{}))if(a.owners[id])votes[n]++
  return votes
 }
-function elect(s,regions){
+function elect(s,regions,close=s.d+1){
  let councils={}
  for(let a of regions){
   let tally=countVotes(s,a),high=Math.max(...tally)
   if(!high)continue
   let winner=tally.filter(n=>n===high).length===1?tally.indexOf(high):null
-  councils[a.r]={winner,tally,day:s.d+1}
+  councils[a.r]={winner,tally,day:close}
   note(s,a.name+' · '+(winner===null?'Council deadlock · regular rates':platforms[winner].name+' elected · '+platforms[winner].title))
  }
  s.councils=councils;s.ballots={}
 }
 function census(s){
  if(cache.has(s))return cache.get(s)
- let all=names.map((name,r)=>({name,r,units:[0,0,0,0,0,0],pop:s.residents?.[r]??160,jobs:0,traffic:0,total:0,transit:s.fund[r]>=12000,owners:{},anchor:null}))
+ let all=names.map((name,r)=>({name,r,units:Array(s.economy===2?7:6).fill(0),pop:s.residents?.[r]??160,jobs:0,traffic:0,total:0,transit:s.fund[r]>=12000,owners:{},anchor:null}))
  for(let [id,l] of Object.entries(s.lots)){
  if(!l.o||!l.b)continue
  let a=all[plot(+id).r],units=l.lv*l.hp/100
@@ -528,7 +667,7 @@ function census(s){
 }
 function forecast(a){
  let [,farms,homes,stores,depots,resorts]=a.units
- a.jobs=Math.round(80+farms*9+stores*22+depots*32+resorts*40)
+ a.jobs=Math.round(80+farms*9+stores*22+depots*32+resorts*40+(a.units[6]||0)*22)
  a.beds=Math.round(160+homes*60)
  a.traffic=Math.max(0,Math.ceil((a.total-7-depots*3-(a.transit?14:0))/2))
  let target=Math.min(a.beds,a.jobs*2+Math.round(stores*12)+(a.transit?50:0))
@@ -578,6 +717,7 @@ function closeDay(s,u,p,net,ids){
  if(p.history.length>14)p.history.shift()
 }
 function stats(s,i,l){
+ if(s.economy===2)return marketStats(s,i,l)
  let t=plot(+i),adj=t.near.map(j=>s.lots[j]).filter(a=>a?.o&&a.b&&a.hp>=60)
  let bonus=(t.z===l.b?30:0)+adj.filter(a=>a.o===l.o).length*4+(s.fund[t.r]>=12000?15:0)
  if(l.b===3)bonus+=Math.min(3,adj.filter(a=>a.b===2).length)*18
@@ -592,6 +732,7 @@ function stats(s,i,l){
 }
 function overhead(count){return Math.min(390,Math.max(0,count-6)*12)}
 function book(s,u){
+ if(s.economy===2)return marketBook(s,u)
  let ids=Object.keys(s.lots).filter(i=>s.lots[i].o===u),worth=s.p[u].cash,net=0,debt=0
  for(let i of ids){let l=s.lots[i];worth+=value(i,l)-l.debt;debt+=l.debt;net+=stats(s,i,l).net}
  let offices=s.p[u].offices||[],covered=ids.filter(i=>offices.includes(plot(+i).r)).length
@@ -607,7 +748,7 @@ function influence(s){
  for(let [i,l] of Object.entries(s.lots)){
  if(!l.o||!l.b||l.hp<80)continue
  let r=plot(+i).r,scores=table[r]
- let sectors=scores[l.o]??=[0,0,0,0,0,0]
+ let sectors=scores[l.o]??=Array(s.economy===2?7:6).fill(0)
  sectors[l.b]=Math.max(sectors[l.b],l.lv+2)
  if(l.builder===l.o&&l.improved===Math.floor(s.d/7)){
  sectors[0]=Math.max(sectors[0],l.b===focusIndustry(s.d,r)?6:2)
@@ -641,18 +782,27 @@ function regionalClose(s){
  note(s,names[r]+' · '+winners.map(id=>s.p[id].name).join(' & ')+' won with '+top+' points')
  }
  for(let [id,p] of Object.entries(s.p)){
- p.award=Math.min(2400,payouts[id]||0)
+ p.award=s.economy===2?0:Math.min(2400,payouts[id]||0)
  p.cash+=p.award
  }
  s.influence=names.map(()=>({}))
 }
 function rank(s){
+ if(s.economy===2)return marketRank(s)
  return Object.entries(s.p).map(([id,a])=>({id,...a,...book(s,id)})).sort((a,b)=>b.worth-a.worth||b.ids.length-a.ids.length||(b.titles||0)-(a.titles||0)||a.index-b.index)
 }
 function settle(s,now){
  while(s.d<Math.min(terms,Math.floor((now-s.start)/day))){
  let regions=census(s)
  regionalClose(s)
+ if(s.economy===2){
+   marketClose(s,regions,note)
+   if(s.d%7===0)elect(s,regions,s.d)
+   cache.delete(s)
+   marketInvalidate(s)
+   if(s.d<terms)runOrders(s)
+   continue
+ }
  let statements=Object.keys(s.p).map(u=>{
  let b=book(s,u)
  let weakest=b.ids.reduce((i,j)=>i===null||stats(s,j,s.lots[j]).net<stats(s,i,s.lots[i]).net?j:i,null)
@@ -683,10 +833,16 @@ function settle(s,now){
 function check(ok,msg='Action unavailable'){if(!ok)throw Error(msg)}
 function act(s,u,a,name){
  cache.delete(s)
- try{return execute(s,u,a,name)}finally{cache.delete(s)}
+ if(s.economy===2)marketInvalidate(s)
+ try{return execute(s,u,a,name)}finally{
+   cache.delete(s)
+   if(s.economy===2)marketInvalidate(s)
+ }
 }
 function execute(s,u,a,name){
  check(s.d<terms,'Season complete')
+ if(s.economy===2&&!['vote','shield','fund','closeOffice','care','repair','repay'].includes(a.k))
+   return marketAction(s,u,a,name,note)
  let p=s.p[u],i=a.i,t=plot(i),l=s.lots[i],n=a.n
  if(a.k==='join'){
  check(!p)
@@ -760,6 +916,7 @@ function execute(s,u,a,name){
 
 // Isolated quotations run the same orders as settlement. No permits, money or logs are spent.
 function quote(state,who,i,build=0){
+ if(state.economy===2)return marketQuote(state,who,i,build)
  const before=book(state,who),lot=state.lots[i],buy=lot?.o!==who
  const price=buy?(lot?.ask||plot(i).price):0
  const sim={...state,lots:{...state.lots},p:{...state.p},log:[]}
@@ -781,10 +938,1147 @@ function outlookClose(state,who){
  return {balance:p.cash,operations:here.net,additional:p.cash-cash-here.net,loan:Math.max(0,after.debt-here.debt),foreclosed:here.ids.length>after.ids.length,late:p.late}
 }
 
+// Landfall shared markets. Index zero is undeveloped land. The forecast and
+// the server both use this module, including the final whole-dollar rounding.
+const marketCost = [0, 3900, 4500, 4900, 5200, 5400, 4600];
+// Calibrated with the seven-company race in scripts/audit-landfall-market.mjs.
+const marketBase = [0, 489, 588, 621, 692, 733, 625];
+const marketPairing = { retail: 133, freight: 80 };
+const marketFee = [0, 55, 115, 150, 190, 240, 145];
+const marketDemand = [0, 4.7, 4.45, 5.5, 4.2, 4.6, 4.5];
+const marketPremium = [0, 88, 96, 103, 114, 133, 136];
+const marketRisk = [0, .90, .38, .80, .85, 1.25, .72];
+const marketOffices = { opening: 4800, daily: 60, perTier: 28 };
+const marketMissFee = 100;
+
+const marketRound = x => Math.round(x * 100) / 100;
+const marketFloor = x => Math.floor(x + 1e-9); // Correct sub-cent floating point drift at a dollar boundary.
+const marketVector = () => marketBase.map(() => 0);
+
+function marketValue(i, l) {
+  const repairs = l.b ? (100 - l.hp) * 12 : 0;
+  return plot(+i).price + Math.max(0, Math.floor(marketCost[l.b] * l.lv * .8) - repairs);
+}
+
+function marketAdministration(tiers) {
+  const excess = Math.max(0, tiers - 6);
+  return Math.round(excess * Math.min(150, 2.2 * excess) / 2);
+}
+
+// A reserved tier has its own service obligation. Its undelivered fraction
+// cannot return to local supply. The order and clearance prices never stack.
+function marketClear(b, lv, rivals, demand, price, reserved = 0, hp = 100) {
+  const offered = (lv - reserved) * hp / 100;
+  const reservedUnits = reserved * hp / 100;
+  const supply = marketRound(Math.max(0, rivals) + offered);
+  const fill = supply ? Math.min(1, demand / supply) : 0;
+  const localUnits = offered * fill;
+  const local = localUnits * price;
+  const clearance = (offered - localUnits) * price * .28;
+  const premium = lv ? marketPremium[b] * (3 - lv) / 2 * localUnits / lv : 0;
+  const order = reservedUnits * marketBase[b] * .82;
+  const income = marketFloor(local + clearance + premium + order);
+  const due = b === 6 ? Math.floor(income * 2 / 5) : 0;
+  const missed = reserved * (100 - hp) / 100;
+  const penalty = Math.round(missed * marketMissFee);
+  const fees = (b ? 109 : 85) + marketFee[b] * lv;
+  return { demand, supply, fill, price, offered, localUnits, reservedUnits, local,
+    clearance, premium, order, income, due, missed, penalty, fees };
+}
+
+// Build one supply index per snapshot. Whole hundredths of a tier are used
+// in the accumulator so order of insertion and JSON round trips are harmless.
+const marketIndices = new WeakMap();
+function marketReset(s) {
+  marketIndices.delete(s);
+}
+
+function marketVenue(l) {
+  return !!l?.o && l.hp >= 80 && (l.b === 3 || l.b === 5);
+}
+
+function marketIndex(s) {
+  const cached = marketIndices.get(s);
+  if (cached && cached.day === s.d) return cached;
+  const regions = names.map(() => ({ local: marketVector(), reserved: marketVector(), venues: 0, quotes: [] }));
+  const owners = new Map();
+  for (const [i, lot] of Object.entries(s.lots)) {
+    if (!lot.o) continue;
+    if (!owners.has(lot.o)) owners.set(lot.o, []);
+    owners.get(lot.o).push(i);
+    if (!lot.b) continue;
+    const area = regions[plot(+i).r], n = lot.reserved || 0;
+    area.local[lot.b] += (lot.lv - n) * lot.hp;
+    area.reserved[lot.b] += n * lot.hp;
+    if (marketVenue(lot)) area.venues++;
+  }
+  // Keep a public customer base in small clubs. Beyond seven companies
+  // increase demand at the same rate as crews entering the world.
+  const count = Object.keys(s.p).length;
+  const index = { day: s.d, regions, owners, scale: count <= 7 ? .65 + .05 * count : count / 7 };
+  marketIndices.set(s, index);
+  return index;
+}
+
+// Stable sector trends and regional shifts. Only public world data enters the
+// mix, so evaluating a quote cannot consume a random draw from settlement.
+function marketWave(s, r, b, period, span) {
+  let x = Math.imul((s.start / 86400000) | 0, 0x9e3779b1)
+    ^ Math.imul(1 + r * 7 + b, 0x85ebca6b) ^ Math.imul(1 + Math.floor(s.d / period), 0xc2b2ae35);
+  x = Math.imul(x ^ (x >>> 16), 0x7feb352d);
+  x = Math.imul(x ^ (x >>> 15), 0x846ca68b);
+  return ((x ^ (x >>> 16)) >>> 0) % (2 * span + 1) - span;
+}
+
+function marketBoard(s, r, b, area, scale, venue) {
+  const last = s.memory?.[r], jobs = last?.jobs ?? 80, occupied = last?.occupied ?? 0;
+  const served = last?.served ?? marketVector();
+  const [, crops, , shops, freight, nights] = served;
+  // Only actual occupancy supports stores. Empty homes never supply
+  // themselves with jobs. The cap prevents a runaway demand feedback loop.
+  const lag = Math.min(18, Math.round([0, 3 * shops, (jobs - 80) / 12, 4 * occupied,
+    2 * (crops + shops), 2 * shops + occupied, 2 * occupied + nights][b]));
+  const connected = (s.fund?.[r] ?? 0) >= 12000;
+  const transit = connected && b === 4 ? .8 : 0;
+  const traffic = Math.min(12, Math.max(0,
+    Math.ceil(served.reduce((a, n) => a + n, 0) - 7 - 3 * freight - (connected ? 14 : 0))));
+  const policy = council(s, r);
+  // Redistribute the council budget by subtracting the weighted mean change.
+  const civic = policy ? marketRound((policy.rates[b] || 0) -
+    marketDemand.reduce((sum, base, k) => sum + base * (policy.rates[k] || 0), 0) /
+    marketDemand.reduce((sum, base) => sum + base, 0)) : 0;
+  const festival = venue && s.d % 7 < 3 ? (culture(s.d, r).rates[b] || 0) : 0;
+  const shift = marketWave(s, r, b, 21, 16);
+  const demand = marketRound(marketDemand[b] * scale *
+    (1 + (shift + lag + civic + festival - traffic) / 100) + transit);
+  const event = outlook(s.d, r);
+  const exposure = b === 6 ? (event[4] + event[6]) / 2 : event[b + 2];
+  const protectedArea = (s.shields?.[r] ?? 0) >= 6000;
+  const weather = marketRound(exposure * marketRisk[b] * (protectedArea && exposure < 0 ? .25 : 1));
+  const trend = marketRound(marketWave(s, r, b, 7, 9) * marketRisk[b]);
+  const price = marketRound(marketBase[b] * (1 + (weather + trend) / 100));
+  const supply = area.local[b] / 100;
+  return { demand, supply, reserved: area.reserved[b] / 100, fill: supply ? Math.min(1, demand / supply) : 0,
+    price, weather, trend, civic, festival, traffic, shift, lag, transit, jobs, occupied };
+}
+
+function marketRegion(s, r, b) {
+  const index = marketIndex(s), area = index.regions[r];
+  return area.quotes[b] ??= marketBoard(s, r, b, area, index.scale, area.venues > 0);
+}
+
+function marketMemory(s) {
+  return names.map((_, r) => {
+    const served = marketBase.map((_, b) => {
+      if (!b) return 0;
+      const a = marketRegion(s, r, b);
+      return marketRound(Math.min(a.demand, a.supply) + a.reserved);
+    });
+    const [, crops, occupied, shops, freight, nights, jobsites] = served;
+    const jobs = Math.round(80 + crops * 9 + shops * 22 + freight * 32 + nights * 40 + jobsites * 18);
+    return { jobs, occupied, served };
+  });
+}
+
+function marketStats(s, i, l) {
+  const t = plot(+i), old = s.lots[i], b = l.b;
+  const index = marketIndex(s), area = index.regions[t.r];
+  let board = marketRegion(s, t.r, b);
+  // For a quote subtract the old parcel's supply, then add its proposed
+  // replacement. Opening or closing the last venue can also change demand.
+  if (l !== old && marketVenue(l) !== marketVenue(old)) {
+    const venues = area.venues + (marketVenue(l) ? 1 : -1);
+    if (!venues || !area.venues) board = marketBoard(s, t.r, b, area, index.scale, venues > 0);
+  }
+  const previous = old?.o && old.b === b ? old : null;
+  const priorReserved = previous ? (previous.reserved || 0) * previous.hp / 100 : 0;
+  const priorOffered = previous ? previous.lv * previous.hp / 100 - priorReserved : 0;
+  const terrain = !b || t.z === b || (b === 6 && t.road) ? 0 : -10;
+  const price = marketRound(board.price * (1 + terrain / 100));
+  const result = marketClear(b, l.lv, board.supply - priorOffered, board.demand, price, l.reserved, l.hp);
+  const reserved = marketRound(board.reserved - priorReserved + result.reservedUnits);
+  const fees = 85 + (l.care ? 24 : 0) + marketFee[b] * l.lv;
+  const interest = Math.ceil((l.debt || 0) / 40);
+  const charge = fees + interest + result.penalty;
+  const bonus = b ? marketRound((price / marketBase[b] - 1) * 100) : 0;
+  return { ...board, ...result, reserved, terrain, fees, interest, charge, net: result.income - charge, bonus,
+    market: board.shift + board.lag, congestion: board.traffic, hot: 0 };
+}
+
+function marketBook(s, u) {
+  const player = s.p[u], offices = player.offices || [];
+  const ids = marketIndex(s).owners.get(u) ?? [];
+  const active = marketVector(), districts = new Map();
+  let worth = player.cash + (player.invoices || 0), debt = 0, tiers = 0, staffed = 0;
+  let income = 0, charge = 0, interest = 0, fees = 0, reserved = 0, due = 0, missed = 0, penalty = 0;
+  for (const i of ids) {
+    const lot = s.lots[i], region = plot(+i).r, st = marketStats(s, i, lot);
+    worth += marketValue(i, lot) - (lot.debt || 0);
+    debt += lot.debt || 0;
+    tiers += lot.lv;
+    reserved += lot.reserved || 0;
+    income += st.income;
+    charge += st.charge;
+    interest += st.interest;
+    fees += st.fees;
+    due += st.due;
+    if (st.missed > 0) missed++;
+    penalty += st.penalty;
+    if (!lot.b) continue;
+    if (lot.hp >= 80) {
+      active[lot.b] += lot.lv - (lot.starter ? 1 : 0);
+      if (offices.includes(region)) staffed += lot.lv;
+    }
+    if (lot.b >= 2 && lot.b <= 4) {
+      if (!districts.has(region)) districts.set(region, marketVector());
+      districts.get(region)[lot.b] += st.localUnits;
+    }
+  }
+  const specialization = Math.min(fees, active.reduce((sum, n) =>
+    sum + Math.floor(n * Math.min(4200, 85 * n) / 100), 0));
+  let matched = 0;
+  for (const [, , homes, shops, freight] of districts.values()) {
+    const retail = Math.min(homes, shops);
+    matched += retail * marketPairing.retail + Math.min(homes - retail, freight) * marketPairing.freight;
+  }
+  const pairings = Math.min(marketFloor(matched), fees - specialization);
+  const savings = specialization + pairings;
+  const overhead = marketAdministration(tiers);
+  const officeFees = offices.length * marketOffices.daily;
+  const officeSavings = Math.min(overhead, staffed * marketOffices.perTier);
+  const admin = overhead - officeSavings + officeFees;
+  const net = income - charge - admin + savings;
+  return { ids: [...ids], worth, debt, tiers, reserved, income, charge, interest, fees, due, missed, penalty,
+    savings, specialization, pairings, officeSavings, officeFees, admin, net };
+}
+
+// Market and classic races settle independently. No action upgrades an existing world.
+function crewCost(s, u, n, lot) {
+  if (s.economy !== 2) return 1;
+  const chosen = s.p[u].industries || [];
+  return 2 + (chosen.length && !chosen.includes(n) ? 2 : 0);
+}
+
+const seatCache = new WeakMap();
+let orchardSites;
+function homeChoices(s) {
+  if (seatCache.has(s)) return seatCache.get(s);
+  if (!orchardSites) {
+    orchardSites = names.map(() => []);
+    for (let i = 0; i < W * H; i++) {
+      const t = plot(i);
+      if (t?.z === 1 && t.price === 2300 && t.near.every(j => plot(j)?.r === t.r))
+        orchardSites[t.r].push(i);
+    }
+  }
+  // Compare equal-value starter deeds with identical construction, including
+  // a full price cycle. Skip inhospitable regions when there are alternatives.
+  const occupied = Object.values(s.p).map(p => plot(p.home));
+  const candidates = [];
+  const starter = {o:'prospect', b:1, lv:1, hp:100, care:true, debt:0};
+  const days = Array.from({length:Math.min(7, terms - s.d)}, (_,d) => ({...s, d:s.d+d}));
+  for (const sites of orchardSites) {
+    let best, distance = -1;
+    for (const i of sites) {
+      if (s.lots[i]) continue;
+      const t = plot(i);
+      const gap = occupied.reduce((m,h) => Math.min(m, (t.x-h.x)**2 + (t.y-h.y)**2), 100000);
+      if (gap > distance) { best = i; distance = gap; }
+    }
+    if (best === undefined) continue;
+    const gain = days.reduce((n,world) => n+marketStats(world,best,starter).net,0);
+    candidates.push({i:best, gain, distance});
+  }
+  candidates.sort((a,b) => b.gain-a.gain || b.distance-a.distance || a.i-b.i);
+  const target = candidates[0]?.gain;
+  const within = candidates.filter(v => v.gain >= target*.95);
+  const choices = (within.length>=3 ? within.sort((a,b)=>b.distance-a.distance || b.gain-a.gain) : candidates)
+    .slice(0,3).map(v=>v.i);
+  seatCache.set(s,choices);
+  return choices;
+}
+
+function marketInvalidate(s) {
+  seatCache.delete(s);
+  marketReset(s);
+}
+
+function marketCredit(s,u,i) {
+  const l=s.lots[i], b=book(s,u);
+  const cap = !l || l.o!==u || l.debt || l.ask || l.relief ? 0 : Math.floor(marketValue(i,l)*35/100);
+  // Check cash generation under a 25% receipts shock, after existing interest.
+  const stressed = b.net - Math.ceil(b.income*.25) - b.due;
+  const amount = Math.min(cap, Math.max(0,stressed)*40);
+  return {cap,amount,interest:Math.ceil(amount/40),stressed};
+}
+
+function marketRank(s) {
+  const compare = (a,b) => b.worth-a.worth || (b.surplus||0)-(a.surplus||0) || (a.misses||0)-(b.misses||0);
+  const rows = Object.entries(s.p).map(([id,p])=>({id,...p,...book(s,id)})).sort(compare);
+  rows.forEach((p,i) => {p.place=i && !compare(p,rows[i-1]) ? rows[i-1].place : i+1});
+  return rows;
+}
+
+function businessCheck(ok,reason='Order unavailable') {
+  if(!ok) throw Error(reason);
+}
+
+function issueOrchard(s,u,i,relief=false) {
+  s.lots[i]={economy:2,o:u,b:1,lv:1,hp:100,care:true,debt:0,ask:0,starter:true,relief};
+  s.p[u].home=i;
+}
+
+// Exclude a pending forced sale even when a second, unrelated deed changes hands.
+function reservationLimit(s,b,sold=null) {
+  const leaving=b.ids.reduce((sum,i)=>sum+(+i===sold||s.lots[i].liquidate?s.lots[i].lv:0),0);
+  return Math.floor((b.tiers-leaving)/3);
+}
+
+function marketAction(s,u,a,name,note) {
+  const {k,n,i:site}=a, t=plot(site), l=s.lots[site];
+  const p=s.p[u];
+  const check=businessCheck;
+  if(k==='join') {
+    check(!p,'Already enrolled');
+    const options=homeChoices(s), i=site??options[0];
+    check(options.includes(i) && !s.lots[i], 'Choose an available starter orchard.');
+    const index=Object.keys(s.p).length;
+    s.p[u]={name:String(name||'Developer').slice(0,26),permits:6,crews:4,cash:18000,late:0,index,industries:[],invoices:0,queue:[]};
+    issueOrchard(s,u,i);
+    note(s,s.p[u].name+' opened in '+names[plot(i).r]);
+    return;
+  }
+  check(p,'Choose a starter orchard first.');
+  if(k==='queue'||k==='unqueue') return scheduleOrder(s,u,a);
+  if(k==='recover') {
+    check(!p.recovered && !book(s,u).ids.length && p.cash<5700 && !p.invoices,'Recovery unavailable');
+    const i=homeChoices(s)[0];
+    check(i!==undefined,'No starter site available');
+    p.cash=Math.max(1200,p.cash);p.offices=[];p.late=0;p.queue=[];p.recovered=true;
+    issueOrchard(s,u,i,true);
+    note(s,p.name+' reopened with a nontransferable orchard');
+    return;
+  }
+  check(t,'Select an available parcel.');
+  function spend(amount){
+    check(p.cash>=amount,'Insufficient cash');p.cash-=amount;
+  }
+  if(k==='mandate') throw Error('Reserve production at an operating site instead.');
+  if(k==='office'){
+    const local=book(s,u).ids.filter(i=>plot(+i).r===t.r && s.lots[i].b && s.lots[i].hp>=80);
+    check(!p.offices?.includes(t.r) && local.length>=3,'Requires three healthy businesses in this region.');
+    spend(marketOffices.opening);
+    (p.offices??=[]).push(t.r);
+    note(s,p.name+' opened an office in '+names[t.r]);
+    return;
+  }
+  if(k==='project'||k==='build'){
+    const purchase=!l;
+    check(!purchase || k==='project','Buy the land first.');
+    check(!l || (l.o===u && !l.ask && (!l.b||l.b===n) && l.lv<3),'Site unavailable for this project.');
+    check(Number.isInteger(n)&&n>=1&&n<=6,'Choose a business.');
+    const landBill=purchase?t.price:0;
+    if(k==='project')check(a.price===landBill,'Site price changed.');
+    check(!purchase || p.permits>=1,'No permits left today.');
+    const crews=crewCost(s,u,n,l);
+    check(p.crews>=crews,'Requires '+crews+' crew points.');
+    spend(landBill+marketCost[n]);
+    p.crews-=crews;
+    if(purchase)p.permits--;
+    if(!p.industries.includes(n))p.industries.push(n);
+    const lot=l || (s.lots[site]={economy:2,o:u,lv:0,hp:100,debt:0,ask:0});
+    Object.assign(lot,{b:n,lv:lot.lv+1,care:true,builder:u,builtDay:s.d,improved:Math.floor(s.d/7)});
+    note(s,p.name+' · '+plans[n]+' tier '+lot.lv+' · #'+site);
+    return;
+  }
+  if(k==='buy'){
+    check(p.permits>0,'No permits left today');
+    check(!l || (l.ask && l.o!==u && !l.reserved && !l.relief),'Site unavailable');
+    const price=l?l.ask:t.price;
+    check(a.price===price,'Price changed');
+    if(l?.o) {
+      const seller=book(s,l.o);
+      check(seller.reserved<=reservationLimit(s,seller,site),'Seller needs this site to support orders.');
+      check(price<=marketValue(site,l),'Above appraisal');
+    }
+    spend(price);p.permits--;
+    if(l?.o) s.p[l.o].cash+=price-l.debt;
+    s.lots[site]={b:0,lv:0,hp:100,care:false,...l,economy:2,o:u,ask:0,debt:0,starter:false,builder:null};
+    delete s.lots[site].liquidate;
+    delete s.lots[site].until;
+    note(s,p.name+' bought #'+site+' for $'+price);
+    return;
+  }
+  check(l?.o===u,'This is not your property.');
+  if(k==='reserve'){
+    const b=book(s,u);
+    check(s.d%5===0 && s.d+5<=terms,'Orders open at the start of each five-close period.');
+    check(l.b && l.hp>=80 && !l.ask && Number.isInteger(n) && n>=1 && n+(l.reserved||0)<=l.lv,'Select available healthy capacity.');
+    check(n+b.reserved<=reservationLimit(s,b),'One reserved tier per three company tiers.');
+    l.reserved=(l.reserved||0)+n;
+    note(s,p.name+' reserved '+n+' '+plans[l.b]+' tier'+(n===1?'':'s')+' through close '+(s.d+5));
+    return;
+  }
+  if(k==='loan'){
+    const loan=marketCredit(s,u,site);
+    check(loan.amount>0 && n===loan.amount,'Check available credit and review the loan.');
+    l.debt=n;p.cash+=n;
+    note(s,p.name+' borrowed $'+n+' against #'+site);return;
+  }
+  if(k==='sell'||k==='list'||k==='liquidate'){
+    const v=marketValue(site,l), b=book(s,u);
+    check(!l.reserved && !l.relief,'Reserved and recovery properties cannot be transferred.');
+    if(k!=='list'||n)check(b.reserved<=reservationLimit(s,b,site),'Retain capacity for existing orders.');
+    if(k==='liquidate'){
+      check(!l.ask && p.late>=1 && s.d<terms,'Choose an unlisted site after a negative close.');
+      check(!b.ids.some(i=>s.lots[i].liquidate),'Only one property can be in liquidation.');
+      l.ask=Math.floor(v*8/10);l.liquidate=s.d+1;
+      note(s,p.name+' offered #'+site+' for one close before a bank sale.');return;
+    }
+    check(!l.liquidate,'This site is committed to a sale.');
+    if(k==='list'){
+      check(Number.isSafeInteger(n)&&(n===0||n>=Math.ceil(v*6/10)&&n<=v),'List at 60–100% of appraisal.');
+      l.ask=n;
+    }else{
+      p.cash+=Math.floor(v*6/10)-l.debt;
+      delete s.lots[site];
+    }
+    note(s,p.name+' · #'+site+(k==='sell'?' sold to the bank':n?' listed for $'+n:' withdrawn'));
+    return;
+  }
+  throw Error('Unknown order');
+}
+
+function marketClose(s,regions,note) {
+  const dayNo=s.d+1;
+  const memory=marketMemory(s);
+  // Snapshot every statement before wear, liquidation or a competing order.
+  const ledgers=Object.entries(s.p).map(([id,p])=>{
+    const totals=book(s,id);
+    const sites=totals.ids.map(i=>({i,net:marketStats(s,i,s.lots[i]).net}));
+    return {p,totals,sites:sites.sort((a,b)=>a.net-b.net || +a.i- +b.i)};
+  });
+  for(const {p,totals:b,sites} of ledgers) {
+    p.invoices+=b.due;
+    const release=dayNo%5===0?p.invoices:0;
+    p.invoices-=release;
+    p.cash+=b.net-b.due+release;p.last=b.net;
+    p.surplus=(p.surplus||0)+b.net;
+    p.misses=(p.misses||0)+b.missed;
+    p.crews=Math.min(6,p.crews+2);p.permits=Math.min(12,p.permits+4);
+    for(const i of b.ids){
+      const l=s.lots[i];
+      l.hp=l.care?100:Math.max(20,l.hp-5);
+      if(dayNo%5===0)delete l.reserved;
+      const v=marketValue(i,l);
+      if(l.liquidate===dayNo){
+        p.cash+=Math.floor(v*6/10)-l.debt;delete s.lots[i];
+        note(s,p.name+' · bank cleared #'+i);continue;
+      }
+      if(l.ask>v)l.ask=0;
+    }
+    p.late=p.cash<0?p.late+1:0;
+    if(p.late>=3){
+      const i=sites.find(x=>s.lots[x.i]&&!s.lots[x.i].reserved)?.i;
+      if(i!==undefined) {
+        const l=s.lots[i];
+        if(l.relief)delete s.lots[i];
+        else {
+          l.ask=Math.floor(marketValue(i,l)*7/10);
+          p.cash+=l.ask-l.debt;l.debt=0;l.o=null;l.until=dayNo+7;
+        }
+        p.late=0;
+        note(s,'Foreclosure · #'+i+' from '+p.name);
+      }
+    }
+    (p.history??=[]).push({day:dayNo,profit:b.net,cash:p.cash,lots:b.ids.length,due:b.due,release,penalty:b.penalty,orders:b.reserved});
+    p.history=p.history.slice(-14);
+  }
+  s.memory=memory;
+  s.residents=regions.map(a=>a.pop+a.move);
+  s.d=dayNo;
+  for(const [i,l] of Object.entries(s.lots)) if(!l.o&&s.d>=l.until)delete s.lots[i];
+  marketInvalidate(s);
+  if(s.d>=terms)for(const p of Object.values(s.p))p.queue=[];
+}
+
+function marketQuote(s,u,i,n){
+  const before=book(s,u), l=s.lots[i], price=l?.o===u?0:l?.ask||plot(i).price;
+  const spend=price+(marketCost[n]||0);
+  const copy=structuredClone(s);
+  Object.assign(copy.p[u],{cash:spend,crews:6,permits:1});
+  if(l?.o!==u)act(copy,u,{k:'buy',i,price});
+  if(n)act(copy,u,{k:'build',i,n});
+  const b=book(copy,u);
+  return {spend,left:s.p[u].cash-spend,admin:b.admin-before.admin,change:b.net-before.net,net:b.net};
+}
+
+// Each instruction authorizes one tier at a named site. Signing reserves
+// neither a deed nor cash, so a normal player purchase can still take priority.
+function queueSiteIssue(s, u, i, n) {
+  if (!Number.isSafeInteger(i) || !plot(i)) return 'Choose a parcel on land.';
+  const lot = s.lots[i];
+  if (!lot) return '';
+  if (lot.o !== u) return 'Site taken.';
+  if (lot.ask) return 'Site listed for sale.';
+  if (lot.b && lot.b !== n) return 'Different business on site.';
+  if (lot.lv >= 3) return 'Already tier 3.';
+  return '';
+}
+
+function scheduleOrder(s, u, a) {
+  const p = s.p[u];
+  if (s.economy !== 2 || !p || s.d >= terms) throw Error('Planning unavailable.');
+  const items = p.queue ?? [];
+  const { i, n, price, floor, fill, fallback } = a;
+  if (a.k === 'unqueue') {
+    if (!Number.isSafeInteger(i) || i < 0 || i >= items.length) throw Error('Check the queue again.');
+    items.splice(i, 1);
+    items.forEach((item, index) => { item.day = s.d + 1 + index; });
+    return;
+  }
+  if (a.k !== 'queue' || !Number.isInteger(n) || n < 1 || n > 6) throw Error('Choose a business.');
+  if (items.length >= 3) throw Error('Three closes already planned.');
+  const day = s.d + 1 + items.length;
+  if (day >= terms) throw Error('No building after the last close.');
+  if (!Number.isSafeInteger(price) || price < 1 || !Number.isSafeInteger(floor) || floor < 0)
+    throw Error('Set a spending limit and cash reserve in whole dollars.');
+  if (!Number.isInteger(fill) || fill < 0 || fill > 100) throw Error('Choose a minimum fill from 0 to 100%.');
+  if (i === fallback) throw Error('Choose a different fallback site.');
+  const issue = queueSiteIssue(s, u, i, n) || (fallback !== undefined && queueSiteIssue(s, u, fallback, n));
+  if (issue) throw Error(issue);
+  items.push({ i, n, price, floor, fill, day, ...(fallback === undefined ? {} : { fallback }) });
+  p.queue = items;
+}
+
+function runQueueSite(s, u, item, i) {
+  const { n, price, floor, fill } = item;
+  const issue = queueSiteIssue(s, u, i, n);
+  if (issue) return issue;
+  const lot = s.lots[i], company = s.p[u];
+  const landPrice = lot ? 0 : plot(i).price;
+  const total = landPrice + costFor(s, n);
+  if (total > price) return 'Above spending limit.';
+  if (company.cash < total) return 'Short on cash.';
+  if (company.cash - total < floor) return 'Would dip into cash reserve.';
+  if (!lot && !company.permits) return 'No permits left.';
+  if (company.crews < crewCost(s, u, n, lot)) return 'Not enough crew points.';
+
+  // Quote after adding this tier and any earlier winning orders. A tier
+  // that would crowd its own market can fail even at 100% current fill.
+  if (fill > 0) {
+    const target = { hp: 100, debt: 0, ...lot, o: u, b: n, lv: (lot?.lv ?? 0) + 1, care: true };
+    if (marketStats(s, i, target).fill * 100 + 1e-9 < fill) return 'Below minimum local fill.';
+  }
+  act(s, u, { k: 'project', i, n, price: landPrice });
+  return '';
+}
+
+function runOrders(s) {
+  if (s.economy !== 2 || s.d >= terms) return;
+  const due = Object.keys(s.p)
+    .filter(u => s.p[u].queue?.[0]?.day === s.d)
+    .sort((a, b) => s.p[a].index - s.p[b].index);
+  if (!due.length) return;
+
+  // Rotate first claim each close, independent of database object key order.
+  // Finish all primary bids before letting any fallback claim a deed.
+  const first = (s.d - 1) % due.length;
+  const retry = [];
+  function attempt(u, item, prior) {
+    const p = s.p[u], cash = p.cash;
+    const i = prior ? item.fallback : item.i;
+    const reason = runQueueSite(s, u, item, i);
+    if (reason && !prior && item.fallback !== undefined) {
+      retry.push({ u, item, reason });
+      return;
+    }
+    const log = p.queueLog ??= [];
+    const result = reason || 'Built tier ' + s.lots[i].lv + '.';
+    log.unshift({
+      day: s.d, i: reason ? item.i : i, n: item.n, ok: !reason, spent: cash - p.cash,
+      reason: prior ? prior + ' Fallback #' + item.fallback + ' · ' + result : result,
+    });
+    if (log.length > 12) log.length = 12;
+  }
+  for (let j = 0; j < due.length; j++) {
+    const u = due[(first + j) % due.length];
+    attempt(u, s.p[u].queue.shift());
+  }
+  for (const { u, item, reason } of retry) attempt(u, item, reason);
+}
+
+// The club and race come from the authenticated host. These controls only send
+// specific orders against a quoted revision. Forecasts run on isolated copies.
+let exchangeSection='starts'
+const pc=x=>Math.round(100*x)+'%'
+const unit=x=>Number(x.toFixed(2))
+const mIcon=n=>footprint([{x:0,y:0,b:n}])
+const detail=(title,body)=>'<details class=marketSheet><summary>'+title+'</summary>'+body+'</details>'
+const mNote=text=>'<span class=marketNote>'+text+'</span>'
+const pair=(a,x,b,y)=>'<div class=dealHero><div><small>'+a+'</small>'+x+'</div><div><small>'+b+'</small>'+y+'</div></div>'
+const links=(...buttons)=>'<div class=dealLinks>'+buttons.join('')+'</div>'
+const mLink=(name,key)=>btn(name,"showMarket('"+key+"')")
+const labLink=n=>btn('Market Lab','openMarketLab(sel,'+n+')')
+function raceSwitch(){
+ const market=s.economy===2
+ return '<div class=raceBar role=group aria-label="Club race">'+[2,1].map(n=>
+ '<button aria-pressed="'+(market===(n===2))+'" class="'+(market===(n===2)?'on':'')+'" onclick="switchRace('+n+')">'+(n===2?'Market Season':'Classic')+'</button>').join('')+'</div>'
+}
+function switchRace(economy){
+ if((s.economy||1)===economy)return
+ if(busy)return msg('Saving the registry. Try again in a moment.')
+ parent.postMessage({type:'landfall-switch',economy},window.origin)
+}
+function marketEntry(){
+ const count=Object.keys(s.p).length
+ let h=raceSwitch()+'<div class="arrival marketWelcome"><div class=hero><small>Market Season · '+(count?quantity(terms-s.d,'close')+' left':'90 days')+'</small><h1>'+(s.d===terms?'Final standings':'Choose your orchard')+'</h1></div>'
+ if(s.d<terms){
+  h+=mNote('$18,000 + one orchard · Estimated first close')
+  h+='<div class=orchardChoices>'
+  const choices=homeChoices(s)
+  for(const i of choices){
+   const t=terrain[i], st=marketStats(s,i,{b:1,lv:1,hp:100,care:true})
+   h+=btn(mIcon(1)+'<span>'+names[t.r]+'<small>#'+i+'</small></span><b>'+cash(st.net)+'</b>','openOrchard('+i+')','marketSite')
+  }
+  h+='</div>'+mNote(count?'Join on day '+s.d+'. Earnings settle every 24 hours.':'Opening the first orchard starts the club clock.')
+  h+='<p>Build where customers need you. Highest net worth after 90 daily closes wins.</p>'
+  if(!choices.length)h+='<p>No starter deeds left in this race.</p>'
+  h+=mNote('Already playing? Classic keeps your original company. Each race has its own cash, deeds and clock.')
+ }
+ if(count)h+='<h2>Club standings</h2>'+rank(s).map(a=>row(badge(a)+a.place+'. '+esc(a.name),cash(a.worth))).join('')
+ return h+'</div>'
+}
+function mDialog(label,title,body,confirm,go,extra=''){
+ const modal=$('verify'),version=rev,site=sel
+ modal.innerHTML='<label>'+label+'</label><h1>'+title+'</h1>'+body+extra+'<div id=marketAlert role=alert></div><div class=choices><button id=cancel>Back</button>'+(go?'<button id=approve class=go>'+confirm+'</button>':'')+'</div>'
+ $('cancel').onclick=()=>modal.close()
+ if(go)$('approve').onclick=()=>{
+  if(rev!==version||site!==sel){modal.close();return msg('The market changed. Review the new figures.')}
+  const order=go()
+  if(!order)return
+  modal.close()
+  send(order.k,order.n,true,order)
+ }
+ if(!modal.open)modal.showModal()
+ modal.scrollTop=0
+}
+function openOrchard(i){
+ mDialog('Market Season · Lot #'+i,'Settle in '+names[terrain[i].r]+'?',row('Local outlook',outlook(s.d,terrain[i].r)[0])+pair('Cash','$18,000','Crew points','4 / 6')+
+ '<p>Your first industry costs two crew points. A different industry takes two extra to set up.</p>'+mNote(Object.keys(s.p).length?'Join the current club race.':'Start the 90-day race for your club.'),'Open company',()=>({k:'join',i}))
+}
+function marketConfirm(k,i,n,title,body){
+ mDialog(names[terrain[i].r]+' · #'+i,title,body,'Confirm',()=>({k,i,n}))
+}
+function creditDesk(i){
+ const loan=marketCredit(s,u,i)
+ marketConfirm('loan',i,loan.amount,'Mortgage this deed?',pair('Receive now',cash(loan.amount),'Interest per close',cash(loan.interest))+
+ row('35% appraisal limit',cash(loan.cap))+row('After a 25% sales drop¹',cash(loan.stressed-loan.interest))+
+ mNote('¹ Daily cover after interest, before invoice releases. Repay the full principal to stop interest.'))
+}
+function inspectBuild(i,n){
+ const p=s.p[u],l=s.lots[i],t=terrain[i],level=(l?.lv||0)+1,price=l?0:t.price
+ const cost=price+marketCost[n],crews=crewCost(s,u,n,l)
+ const st=marketStats(s,i,{...l,b:n,lv:level,hp:l?.hp??100,care:true,o:u})
+ const q=projectForecast(s,u,i,n)
+ const reason=p.cash<cost?cash(cost-p.cash)+' short':p.crews<crews?'Need '+crews+' crew points':!l&&!p.permits?'No permits left':''
+ const later=p.queue.length<3 && s.d+p.queue.length+1<terms
+ const text=pair('Total cost',cash(cost),'Cash after',cash(p.cash-cost))+row(l?'Improve site':'Land + construction',l?cash(cost):cash(price)+' + '+cash(marketCost[n]))+
+ row('Crew points · permits',crews+' · '+(l?0:1))+row('Local fill after work',pc(st.fill))+row('Site profit per close',cash(st.net))+
+ (n===6?mNote('40% of receipts wait for the next fifth close.'):'')+
+ (st.fill<.7?'<p class=loss>Weak demand. Surplus sells for 28% of the local price.</p>':'')+
+ (st.terrain?mNote('Off-site price adjustment −10%. '+(n===6?'Look for highway frontage.':'Look for a '+plans[n].toLowerCase()+' site.')):'')+
+ forecastStrip(q)+(reason?'<p class=loss>'+reason+' today.</p>':'')
+ mDialog(names[t.r]+' · #'+i,plans[n]+' · Tier '+level,text,l?'Build tier':'Buy & build',reason?null:()=>({k:'project',i,n,price}),
+ later?btn('Schedule instead','queueBuild('+i+','+n+')','wide'):'')
+}
+function queueBuild(i,n){
+ const p=s.p[u],cost=(s.lots[i]?0:terrain[i].price)+marketCost[n]
+ const fields=[['price','Spend at most ($)',cost],['floor','Keep in cash ($)',1000],['fill','Min. local fill (%)',70],['fallback','Backup lot #','']]
+ const form='<div class=queueForm>'+fields.map(([key,label,val])=>'<label>'+label+'<input type=number inputmode=numeric min=0 step=1 id="mq-'+key+'" value="'+val+'" '+(key==='fill'?'max=100':key==='fallback'?'placeholder="Optional"':'')+'></label>').join('')+'</div>'
+ mDialog(names[terrain[i].r]+' · #'+i,'Plan '+plans[n].toLowerCase()+' · Close '+(s.d+p.queue.length+1),form+
+ mNote('One tier. Land included if needed. No funds held. We check each limit again after settlement. If both sites fail, nothing is spent.'),'Queue build',()=>{
+  const order={k:'queue',i,n}
+  for(const [key,label] of fields){
+   const input=$('mq-'+key)
+   if(key==='fallback'&&!input.value)continue
+   if(!input.value||!input.checkValidity()||!Number.isSafeInteger(+input.value)){
+    $('marketAlert').textContent='Check '+label.toLowerCase()+'.';input.focus();return
+   }
+   order[key]=+input.value
+  }
+  try{scheduleOrder(structuredClone(s),u,order)}catch(e){$('marketAlert').textContent=e.message;return}
+  return order
+ })
+}
+function orderRoom(b){
+ return Math.max(0,reservationLimit(s,b)-b.reserved)
+}
+function orderPreview(i,n){
+ const l=s.lots[i],prev=book(s,u),order={k:'reserve',i,n},copy=structuredClone(s)
+ try{act(copy,u,order)}catch(e){msg(e.message);return}
+ const next=book(copy,u)
+ const st=stats(copy,i,copy.lots[i])
+ const total=state=>{
+  const trial=structuredClone(state)
+  for(const p of Object.values(trial.p))p.queue=[]
+  settle(trial,trial.start+(trial.d+5)*day)
+  return book(trial,u).worth
+ }
+ mDialog(names[terrain[i].r]+' · #'+i,'Reserve '+quantity(n,'tier')+'?',pair('Keep local · next close',cash(prev.net),'With order',cash(next.net))+
+ row('Fixed rate per healthy tier','$'+(marketBase[l.b]*.82).toFixed(2))+row('Site delivery next close',cash(st.order))+
+ row('5-close worth vs local',delta(total(copy)-total(s)))+
+ '<p>Locked through close '+(s.d+5)+'. Keep the site healthy. Each missing unit costs $100, prorated for damage.</p>'+mNote('Company forecast holds current plans steady and excludes queues.'),'Reserve',()=>order)
+}
+function reserveDesk(i,b){
+ const l=s.lots[i],count=Math.min(l.lv-(l.reserved||0),orderRoom(b))
+ if(s.d%5||s.d>=terms||!count||l.ask||l.hp<80)return ''
+ const controls=Array.from({length:count},(_,j)=>btn('Compare '+quantity(j+1,'tier')+' ›','orderPreview('+i+','+(j+1)+')')).join('')
+ return '<div class=paper><b>Five-close order</b>'+mNote('Trade local sales for a fixed rate at 82% of base price.')+controls+'</div>'
+}
+function mOffer(n,t,l){
+ const st=marketStats(s,t.i,{...l,b:n,lv:(l?.lv||0)+1,hp:l?.hp??100,care:true,o:u})
+ const price=marketCost[n]+(l?0:t.price)
+ return btn(mIcon(n)+'<span>'+(l?.lv?'Tier '+(l.lv+1):plans[n])+'<small>'+cash(price)+'</small><small>'+pc(st.fill)+' fill</small></span>',
+  'inspectBuild('+t.i+','+n+')',st.terrain?'':'suited')
+}
+function marketLedger(l,st){
+ if(!l.b)return mNote('Vacant land costs $85 each close.')
+ return finances(st,l)+detail('Where the money goes',
+ row('Local sales · '+pc(st.fill)+' fill',cash(st.local))+row('Clearance',cash(st.clearance))+row('Site premium',cash(st.premium))+
+ row('Reserved sales',cash(st.order))+row('Site and tiers',cash(-st.fees))+row('Interest',cash(-st.interest))+row('Missed deliveries',cash(-st.penalty))+
+ (l.b===6?row('Held for invoice day',cash(st.due)):'')+mNote('Receipts round down once after combining sales. Displayed items round separately.'))+
+ mNote(unit(st.demand)+' buyers for '+unit(st.supply)+' local units · '+cash(st.price)+' per sale'+(st.terrain?' · Includes −10% site adjustment':''))
+}
+function marketParcel(p,b,t,l){
+ const work=s.d<terms,own=l?.o===u,n=l?.b||t.z,i=t.i
+ let h='<label>'+names[t.r]+' · #'+i+'</label><h1>'+(l?plans[l.b]+(l.b?' · Tier '+l.lv:''):'Open land')+'</h1>'
+ h+=mNote(p.crews+' crew points · '+quantity(p.permits,'permit')+' · '+(t.road?'Highway':t.shore?'Coast':'Inland'))
+ if(work&&activeDesign){
+  const a=activeDesign,next=a.next,step=a.slots.find(v=>v.i===sel&&!v.done)
+  h+='<div class=paper><b>'+blueprints[a.pin.id].name+' · '+a.built+'/'+a.slots.length+'</b>'+
+   (a.blocked?' · Site changed':step?' · '+plans[step.b]+' tier '+step.tier+' here':next?'':' · Complete')+
+   links(btn('Review','browseDesign()'),!a.blocked&&next&&next.i!==i?btn('Next site ›','visitSite('+next.i+')'):btn('Stop tracking','pinDesign(null);render()'))+'</div>'
+ }else if(work&&own&&i===p.home&&b.tiers===1){
+  h+=btn('Compare your first moves '+svg('next'),"showMarket('starts')",'gold wide')
+ }
+ if(l){
+  h+=row(l.o?badge(s.p[l.o])+esc(s.p[l.o].name):'Bank',cash(value(i,l)))+marketLedger(l,stats(s,i,l))
+  if(l.reserved)h+=mNote(quantity(l.reserved,'tier')+' reserved through close '+(s.d+5-s.d%5))
+ }
+ if(work){
+  h+='<div id=workOrders>'
+  if(!l||own&&!l.ask&&l.lv<3){
+   if(!l?.b)h+='<h2>Build here</h2>'+mNote('Green sites earn full price. Choose a business to see the forecast.')
+   h+='<div class=offerTiles>'+(l?.b?mOffer(n,t,l):[1,2,3,4,5,6].map(b=>mOffer(b,t,l)).join(''))+'</div>'
+  }
+  if(!l)h+=btn('Land only · '+cash(t.price),'inspectPurchase('+i+')','wide')+mNote('Vacant land costs $85 per close.')
+  if(l&&!own&&l.ask)h+=btn('Buy listing · '+cash(l.ask),'inspectPurchase('+i+')','wide gold')
+  if(own&&l.ask)h+=l.liquidate?mNote('Listed for '+cash(l.ask)+' until the bank sale at close '+l.liquidate):order('list','Withdraw listing · '+cash(l.ask))
+  if(own&&l.b)h+=reserveDesk(i,b)
+  h+='</div>'
+ }
+ h+=links(labLink(n),btn('Demand map','openDemand('+n+')'),btn(watchSites().includes(i)?'★ Watching':'☆ Watch site','toggleWatch('+i+')'),mLink('Build queue','queue'))
+ if(own&&work){
+  const v=value(i,l),loan=marketCredit(s,u,i)
+  if(l.b){
+   if(l.hp<100)h+=order('repair','Repair · '+cash((100-l.hp)*12))
+   h+=order('care',l.care?'Pause care · save $24 per close':'Resume care · $24 per close',0,'wide')+
+    mNote('Without care, condition drops 5 points each day. Unrepaired damage lowers the appraisal.')
+  }
+  if(l.debt)h+=order('repay','Repay '+cash(l.debt)+' · save '+cash(Math.ceil(l.debt/40))+' per close')
+  else if(loan.amount)h+=btn('Borrow up to '+cash(loan.amount)+' ›','creditDesk('+i+')','wide')
+  if(!l.relief&&!l.reserved&&!l.liquidate){
+   const list=l.ask?'':'<div class=row><input aria-label="Asking price" id=ask type=number inputmode=numeric min='+Math.ceil(v*.6)+' max='+v+' value='+v+'>'+btn('List for sale','listMarket('+i+')','go')+'</div>'+
+   mNote(cash(Math.ceil(v*.6))+' – '+cash(v)+' · Repay '+cash(l.debt)+' at sale.')
+   h+=detail('Sell this property',list+order('sell','Bank offer · net '+cash(Math.floor(v*.6)-l.debt),0,'wide')+
+    (p.late&&!l.ask?btn('Offer for one close ›','liquidateMarket('+i+')','wide'):''))
+  }else if(l.relief)h+=mNote('Your recovery orchard stays with your company.')
+ }
+ return h
+}
+function inspectPurchase(i){
+ const l=s.lots[i],price=l?.ask||terrain[i].price
+ let q
+ try{q=quote(s,u,i)}catch(e){return msg(e.message)}
+ mDialog(names[terrain[i].r]+' · #'+i,l?'Buy this property?':'Buy vacant land?',pair('One permit',cash(price),'Cash after',cash(q.left))+
+ row('Company gain per close',delta(q.change))+forecastStrip(projectForecast(s,u,i)),l?'Buy listing':'Buy land',()=>({k:'buy',i,price}))
+}
+function listMarket(i){
+ const l=s.lots[i],n=Number($('ask').value)
+ if(!n||!$('ask').checkValidity())return msg('Choose a whole-dollar price between 60% and 100% of appraisal.')
+ marketConfirm('list',i,n,'List for '+cash(n)+'?',row('After repaying debt',cash(n-l.debt)))
+}
+function liquidateMarket(i){
+ const l=s.lots[i],v=value(i,l)
+ marketConfirm('liquidate',i,0,'Commit to a sale?',pair('Member purchase',cash(Math.floor(v*.8)-l.debt),'Bank fallback',cash(Math.floor(v*.6)-l.debt))+
+ mNote('Net proceeds at current condition. Unsold deeds go to the bank next close. You cannot cancel this sale.'))
+}
+let savedWatchKey,watched=[]
+function watchSites(){
+ if(savedWatchKey!==planKey){
+  savedWatchKey=planKey;watched=[]
+  try{
+   const ids=JSON.parse(localStorage.getItem(planKey+':sites'))
+   if(Array.isArray(ids))watched=ids.filter(i=>Number.isInteger(i)&&terrain[i]).slice(0,24)
+  }catch{}
+ }
+ return watched
+}
+function toggleWatch(i){
+ if(!watchSites().includes(i)&&watched.length===24)return msg('Remove a site from your watchlist first.')
+ watched=watched.includes(i)?watched.filter(j=>j!==i):[i,...watched]
+ try{localStorage.setItem(planKey+':sites',JSON.stringify(watched))}catch{msg('Watchlist saved for this session only.')}
+ render()
+}
+function showMarket(section){exchangeSection=section;show(2)}
+function companyMenu(p,b){
+ let h=raceSwitch()+'<h1>Your company</h1>'+pair('Net worth',cash(b.worth),'Last close',p.last===undefined?'—':delta(p.last))
+ if(s.d<terms){
+  const next=outlookClose(s,u)
+  h+=row('Next cash balance',cash(next.balance))+mNote('Includes queued work and invoice releases at the next close.')
+  const weakest=b.ids.filter(i=>s.lots[i].b).map(i=>({i,st:stats(s,i,s.lots[i])})).filter(a=>a.st.offered&&a.st.fill<1).sort((a,b)=>a.st.fill-b.st.fill)[0]
+  if(weakest)h+=btn(plans[s.lots[weakest.i].b]+' · '+pc(weakest.st.fill)+' fill in '+names[terrain[weakest.i].r]+' ›','focusLot('+weakest.i+')','wide gold')
+  if(!b.ids.length&&!p.recovered&&p.cash<5700&&!p.invoices)h+=order('recover','Claim recovery orchard')
+  h+=links(btn(svg('layers')+' Designs','browseDesign()'),mLink('Build queue · '+p.queue.length+'/3','queue'),mLink('Buyers · '+b.reserved+' active','orders'),mLink('Compare sites','starts'))
+ }
+ h+=detail('Earnings and debt',row('Receipts',cash(b.income))+row('Site expenses',cash(b.fees))+row('Interest',cash(b.interest))+row('Missed orders',cash(b.penalty))+
+ row('Specialization',delta(b.specialization))+row('Matched customers',delta(b.pairings))+row('Admin incl. offices',cash(b.admin))+row('Office savings included',cash(b.officeSavings))+
+ row('Operating profit',cash(b.net))+row('Principal owed',cash(b.debt))+row('Invoices outstanding',cash(p.invoices))+mNote('Builder yards collect 60% now. The balance arrives every fifth close.'))
+ h+=journal(p)
+ if(p.history?.length)h+=detail('Settlement history',[...p.history].reverse().map(v=>row('Day '+v.day+' · '+cash(v.cash)+' cash',delta(v.profit))+
+ (v.due||v.release||v.penalty?mNote('Held '+cash(v.due)+' · Paid '+cash(v.release)+' · Penalties '+cash(v.penalty)):'')).join(''))
+ h+='<h2>Properties · '+b.ids.length+'</h2>'+b.ids.sort((a,b)=>stats(s,a,s.lots[a]).net-stats(s,b,s.lots[b]).net).map(i=>holding(i,true)).join('')
+ return h
+}
+const companyStarts=new WeakMap()
+function compareStarts(p){
+ if(companyStarts.has(s))return companyStarts.get(s)
+ const home=terrain[p.home],sites=groups[home.r].all,choices=[]
+ const distance=t=>(t.x-home.x)**2+(t.y-home.y)**2
+ for(let n=1;n<=6;n++){
+  const starter=n===1&&s.lots[p.home]?.o===u&&s.lots[p.home].b===1&&!s.lots[p.home].ask&&s.lots[p.home].lv===1
+  const vacancies=sites.filter(t=>!s.lots[t.i]&&(n===6?t.road:t.z===n))
+  const t=starter?home:vacancies.sort((a,b)=>a.price-b.price||distance(a)-distance(b))[0]
+  if(!t)continue
+  const q=projectForecast(s,u,t.i,n,starter?3:2)
+  if(!q)continue
+  const m=marketRegion(s,t.r,n)
+  choices.push({n,t,q,gap:m.demand-m.supply})
+ }
+ const cards=[]
+ for(const [title,key] of [['Cash cushion','floor'],['Worth gain','gain'],['Open demand','gap']]){
+  const best=choices.filter(v=>!cards.includes(v)).sort((a,b)=>(b.q[key]??b.gap)-(a.q[key]??a.gap))[0]
+  if(best){best.title=title;cards.push(best)}
+ }
+ const option=({n,t,q,gap,title},top=false)=>btn(mIcon(n)+'<span>'+(top?title:plans[n])+'<small>'+(top?plans[n]+' · ':names[t.r]+' · ')+unit(Math.abs(gap))+(gap<0?' excess':' open')+'</small></span><b>'+delta(q.gain)+'<small>'+cash(q.floor)+' low</small></b>',
+  'compareSite('+t.i+','+n+','+(s.lots[t.i]?3:2)+')','marketStep'+(q.fill<.7||!q.completed?' warn':''))
+ const text='<h2>Two tiers in '+names[home.r]+'</h2>'+mNote('Net worth gained over the next '+quantity(Math.min(7,terms-s.d),'close')+' · Lowest cash balance.')+
+ cards.map(v=>option(v,true)).join('')+detail('Compare all six industries',choices.map(v=>option(v)).join(''))+
+ btn(mIcon(2)+'<span>Market lane<small>Homes + shops · staged build</small></span><b>Design ›</b>','browseDesign(1,0,'+p.home+')','marketSite')+
+ links(btn('All designs','browseDesign()'),btn('Demand map','openDemand(1)'))
+ companyStarts.set(s,text)
+ return text
+}
+function compareSite(i,n,tier){
+ const q=projectForecast(s,u,i,n,tier)
+ mDialog(names[terrain[i].r]+' · #'+i,plans[n]+' · Tier '+tier,
+ pair('Total build',cash(q.spend),'Forecast daily profit',cash(q.net))+forecastStrip(q)+mNote('Build one tier at a time. You can schedule the next tier from the same parcel.'),'',null,
+ btn('Visit site ›',"$('verify').close();focusLot("+i+")",'wide gold'))
+}
+function orderBoard(b){
+ const limit=reservationLimit(s,b),wait=(5-s.d%5)%5
+ let h='<h2>Standing orders</h2>'+pair('Reserved tiers',b.reserved+' / '+limit,'Next window',s.d+wait+5>terms?'Closed':wait?'Day '+(s.d+wait):'Today')
+ h+='<p>Reserve one tier for every three you own. Outside buyers pay 82% of base price for five closes. Only delivered units earn money.</p>'
+ if(!limit)h+=mNote('Reach three tiers to unlock your first order.')
+ for(const i of b.ids){
+  const l=s.lots[i]
+  if(!l.b)continue
+  h+=holding(i,true)
+  if(l.reserved)h+=mNote(quantity(l.reserved,'tier')+' reserved through close '+(s.d+5-s.d%5))
+  if(l.hp<80||l.ask)h+=mNote(l.ask?'Listed for sale':'Restore to 80% to qualify.')
+  h+=reserveDesk(+i,b)
+ }
+ return h
+}
+function queueBoard(p){
+ let h='<h2>Build queue · '+p.queue.length+' / 3</h2><p>One tier per close. Choose a site, inspect a building and select Schedule instead. Orders run even when you’re away.</p>'
+ for(const [index,item] of p.queue.entries()){
+  h+=row(btn(plans[item.n]+' · #'+item.i,'focusLot('+item.i+')'),'Close '+item.day)+mNote('Up to '+cash(item.price)+' · Keep '+cash(item.floor)+' · Fill ≥ '+item.fill+'%'+(item.fallback?' · Backup #'+item.fallback:''))+
+  btn('Remove order','dropQueue('+index+')','wide')
+ }
+ if(p.queueLog?.length)h+='<h2>Results</h2>'+p.queueLog.map(a=>row('Close '+a.day+' · '+plans[a.n]+' #'+a.i,a.ok?cash(a.spent):'Skipped')+mNote(esc(a.reason))).join('')
+ return h
+}
+function dropQueue(index){
+ const item=s.p[u].queue[index]
+ mDialog('Close '+item.day,'Remove '+plans[item.n]+' #'+item.i+'?',mNote('Later orders move up one close.'),'Remove',()=>({k:'unqueue',i:index}))
+}
+function exchange(p,b){
+ const sections={starts:'Compare',orders:'Buyers',queue:'Queue',watch:'Watched',listings:'For sale',lab:'Lab'}
+ let h='<h1>Market</h1><div class=exchangeNav>'+Object.entries(sections).map(([key,name])=>btn(name,"showMarket('"+key+"')",key===exchangeSection?'on':'')).join('')+'</div>'
+ if(exchangeSection==='starts')return h+(s.d===terms?'<p>Season complete.</p>':compareStarts(p))
+ if(exchangeSection==='orders')return h+orderBoard(b)
+ if(exchangeSection==='queue')return h+queueBoard(p)
+ if(exchangeSection==='lab')return h+'<h2>Market Lab</h2><p>Compare a local sale with a guaranteed order. Change the competition, price and demand without spending a dollar.</p>'+btn('Run the numbers','openMarketLab(sel,s.lots[sel]?.b||1)','wide gold')
+ const watching=exchangeSection==='watch',ids=watching?watchSites():Object.keys(s.lots).filter(i=>s.lots[i].ask).sort((a,b)=>s.lots[a].ask-s.lots[b].ask)
+ if(!ids.length)return h+'<p>'+(watching?'Choose Watch site on any parcel to save it on this device.':'No deeds listed yet.')+'</p>'
+ for(const i of ids){
+  const t=terrain[i],l=s.lots[i]
+  if(!watching)h+=holding(i,false)
+  else h+=btn(mIcon(l?.b||t.z)+'<span>'+names[t.r]+' #'+i+'<small>'+(l?plans[l.b]:'Open land')+'</small></span><b>'+(l?.b?pc(stats(s,i,l).fill)+' fill':cash(l?.ask||t.price))+'</b>','focusLot('+i+')','marketStep')
+ }
+ return h
+}
+function marketRegionPanel(t,p,b){
+ const r=t.r,info=marketRegion(s,r,2),working=s.d<terms
+ let h='<label>'+outlook(s.d,r)[0]+' · Day '+s.d+'</label><h1>'+names[r]+'</h1>'+
+ pair('Jobs last close',unit(info.jobs),'Occupied tiers',unit(info.occupied))+
+ '<h2>Demand / local supply</h2>'+mNote('Select an industry to compare regions. New conditions every 21 days.')
+ for(let n=1;n<=6;n++){
+  const m=marketRegion(s,r,n)
+  h+=btn(mIcon(n)+'<span>'+plans[n]+'<small>'+cash(m.price)+' base here · '+signed(m.shift)+'% shift</small></span><b>'+unit(m.demand)+' / '+unit(m.supply)+'<small>'+(m.supply?pc(m.fill)+' fill':'No suppliers')+'</small></b>','openDemand('+n+')','marketStep'+(m.supply&&m.fill<.7?' warn':''))
+ }
+ const office=p.offices?.includes(r),healthy=b.ids.filter(i=>terrain[i].r===r&&s.lots[i].b&&s.lots[i].hp>=80)
+ const transit=s.fund[r]||0,guard=s.shields?.[r]||0
+ h+=detail('Regional projects · '+(office?'Office open':healthy.length+' / 3 businesses'),
+ mNote('An office saves $28 per healthy tier against administration and costs $60 each close. Open with three businesses at 80% condition.')+
+ (working?(office?order('closeOffice','Close local office'):healthy.length>=3?order('office','Open office · $4,800'):''):'')+
+ row('Transit',cash(transit)+' / $12,000')+mNote('Relieve congestion and add 0.8 freight demand.')+
+ (working&&transit<12000?order('fund','Back transit · $1,000'):'')+
+ row('Weather protection',cash(guard)+' / $6,000')+mNote('Reduce the impact of negative weather by 75%.')+
+ (working&&guard<6000?order('shield','Fund protection · $1,000'):''))
+ return h+community(r)+contest(r)
+}
+function marketPanel(p,b,t,l){
+ if(tab===0&&t)return marketParcel(p,b,t,l)
+ if(tab===1)return preview?designBook(b):companyMenu(p,b)
+ if(tab===2)return exchange(p,b)
+ if(tab===3)return '<h1>Market standings</h1>'+mNote('Highest net worth wins. Ties go to more operating profit over the season, then fewer missed deliveries. Equal results share a place.')+
+ rank(s).map(a=>row(badge(a)+a.place+'. '+esc(a.name),btn(cash(a.worth),'jumpCompany('+a.index+')'))+
+ mNote(delta(a.surplus||0)+' earned · '+(a.misses||0)+' misses · '+(a.titles||0)+' titles')).join('')+
+ '<h2>Club activity</h2>'+s.log.slice(0,6).map(m=>row(esc(m),'')).join('')+cupList()+detail('Registry',s.log.slice(6).map(m=>row(esc(m),'')).join(''))
+ if(tab===4&&t)return marketRegionPanel(t,p,b)
+ return raceSwitch()+'<h1>Market Season</h1><p>Build where demand beats supply. Every 24 hours the club settles together. Most wealth after 90 closes wins.</p>'+
+ links(mLink('Compare projects','starts'),labLink(1))+
+ detail('Your first move','<p>Upgrade your orchard or choose a green business on open land. Each tier takes two crew points. Opening a different industry uses two extra once. You gain two points and four land permits per close, up to six and twelve.</p>')+
+ detail('What does fill mean?','<p>One healthy tier serves one buyer. Every local business in an industry shares the same fill rate. Surplus earns 28%. A prime spot pays extra for local sales at tiers one and two.</p><p>Sales create jobs for the next close. Filled homes support shops. Serve the same district with homes and shops or freight to cut costs. Healthy specialists save on fees too.</p>')+
+ detail('Five-close orders','<p>At day 0, 5, 10 and every fifth day after that, reserve up to one third of your tiers. Outside buyers pay 82% of base for delivered units. Damage cuts delivery and costs up to $100 per tier. Builder yards defer 40% of all sales until every fifth close.</p>')+
+ detail('Wealth and credit','<p>Worth includes cash, unpaid invoices, land and 80% of building costs, less debt and repairs. Mortgages charge 2.5% each close. After a negative close, choose a property to sell. After three, the bank can take a weak property at 70%. If you lose everything, check Empire for one recovery deed.</p>')+
+ detail('Coming back tomorrow','<p>Use the build queue for up to three closes. Each order needs a site, a business and limits. The first claim rotates. Backup sites are checked after every first choice. Club members share the map, company finances and orders. Watchlists and tracked designs stay on this device.</p>')+
+ btn('Replay opening','openFilm(true)','wide')
+}
+function classicPlan(){
+ const lot=s.lots[sel],own=lot?.o===u
+ const targets=lot?.b?(own&&lot.lv<3?[lot.b]:!own&&lot.ask?[0]:[]):[1,2,3,4,5]
+ let h=''
+ for(const b of targets){
+  const q=projectForecast(s,u,sel,b)
+  if(q)h+='<h2>'+(b?plans[b]:'Purchase listing')+'</h2>'+forecastStrip(q)
+ }
+ mDialog('Classic · #'+sel,'Seven-close outlook',h||'<p>No work available for this property.</p>','',null)
+}
+
+
+// Read-only five-close comparison. The sliders never reach the order handler.
+function openMarketLab(i,b=1){
+ const active=document.getElementById('marketLab')
+ if(active?.open){active.querySelector('button').focus();return}
+ active?.remove()
+ const dialog=document.createElement('dialog')
+ dialog.id='marketLab'
+ dialog.dataset.pane='controls'
+ dialog.setAttribute('aria-labelledby','ml-title')
+ const money=(v,cents=false)=>(v<0?'−':'')+'$'+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:cents?2:0,maximumFractionDigits:cents?2:0})
+ const pct=v=>+(100*v).toFixed(1)+'%'
+ const displays=['demand','supply','price']
+ const presets=[[3.5,15,0],[12,7,18],[7,7,-35]]
+ const initial=Number.isInteger(b)&&b>=1&&b<=6?b:1
+ const site=plot(+i)
+ let lv=1,demand,rivals,price,scenario
+ dialog.innerHTML=`
+  <div class="ml-head ml-line">
+   <div><h2 id="ml-title">Market Lab</h2><div class="ml-sub" id="ml-source"></div></div>
+   <button type="button" aria-label="Close Market Lab" autofocus>×</button>
+  </div>
+  <div class="ml-call" role="status" aria-atomic="true">
+   <div><small>Net over five closes</small><div class="ml-line"><b id="ml-decision"></b><b id="ml-delta"></b></div></div>
+   <div class="ml-total"><div>All local<b id="ml-local"></b></div><div>One order<b id="ml-order"></b></div></div>
+  </div>
+  <div class="ml-pages" role="group" aria-label="Lab view">
+   <button data-show="controls" aria-controls="ml-controls" aria-pressed="true">Market</button>
+   <button data-show="results" aria-controls="ml-results" aria-pressed="false">Chart &amp; ledger</button>
+  </div>
+  <div class="ml-body">
+   <div id="ml-controls">
+    <div class="ml-choices ml-shops" role="group" aria-label="Business">
+     ${[1,2,3,4,5,6].map(k=>`<button data-sector="${k}">${footprint([{x:0,y:0,b:k}])}${plans[k]||'Builder'}</button>`).join('')}
+    </div>
+    <div class="ml-choices" role="group" aria-label="Property level">
+     ${[1,2,3].map(k=>`<button data-level="${k}">Tier ${k}</button>`).join('')}
+    </div>
+    <div class="ml-sliders">
+     ${['Local demand','Other local supply','Price vs. base'].map((title,k)=>`
+      <div class="ml-line"><label for="ml-${displays[k]}">${title}</label><span id="ml-${displays[k]}Value"></span></div>
+      <input id="ml-${displays[k]}" type="range" step="${k===0?0.1:1}">`).join('')}
+    </div>
+    <div class="ml-choices ml-presets" role="group" aria-label="Market examples">
+     ${['Crowded','Demand surge','Price slump'].map((title,k)=>`<button data-example="${k}">${title}</button>`).join('')}
+    </div>
+    <div class="ml-line ml-text"><span id="ml-terms"></span><button class="ml-reset"></button></div>
+    <div class="ml-text">Reserve up to one tier per three company tiers. Estimates assume full condition and steady rates, before debt, company costs and discounts.</div>
+   </div>
+   <div id="ml-results">
+    <div class="ml-plot">
+     <b id="ml-crossing"></b>
+     <div id="ml-threshold" class="ml-text"></div>
+     <svg id="ml-chart" viewBox="0 0 320 126" role="img"></svg>
+     <div class="ml-key"><span>All local</span><span>One order</span></div>
+    </div>
+    <table aria-label="Property earnings per close">
+     <thead><tr><th scope="col">Each close</th><th scope="col">All local</th><th scope="col">One order</th></tr></thead>
+     <tbody id="ml-daily"></tbody><tfoot id="ml-net"></tfoot>
+    </table>
+    <div class="ml-text" id="ml-effect"></div>
+    <details><summary>How the numbers work</summary><div class="ml-text" id="ml-rules"></div></details>
+   </div>
+  </div>`
+ const get=id=>dialog.querySelector('#ml-'+id)
+ const write=(id,value)=>{get(id).textContent=value}
+ const reset=dialog.querySelector('.ml-reset')
+ const buttons=(group,value)=>dialog.querySelectorAll('[data-'+group+']').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset[group]===String(value))))
+ function loadSector(k){
+  b=k
+  scenario=null
+  const local=site&&s.economy===2
+  const lot=local&&s.lots[i]
+  const same=lot?.o&&lot.b===b
+  lv=same?lot.lv:1
+  if(local){
+   const stats=marketStats(s,i,same?lot:{o:u,b,lv,hp:100,care:true,debt:0})
+   demand=stats.demand
+   rivals=+(stats.supply-stats.offered).toFixed(2)
+   price=stats.price
+   write('source',names[site.r]+' · Close '+(s.d+1)+' · Estimate only')
+   reset.textContent='Reload market'
+  }else{
+   demand=5;rivals=9;price=marketBase[b]
+   write('source','Pilot example · No effect on this season')
+   reset.textContent='Reset'
+  }
+  render()
+ }
+
+ // Demand only changes the two fill fractions. Both curves are straight
+ // between zero, saturation of the reserved scenario, and full local fill.
+ function chart(local,order){
+  const points=[...new Set([0,Math.max(0,1-1/local.supply),1])].map(x=>{
+   const net=n=>{
+    const q=marketClear(b,lv,rivals,x*local.supply,price,n)
+    return q.local+q.clearance+q.premium+q.order-q.fees
+   }
+   const a=net(0),c=net(1)
+   return {x,a,c,diff:a-c}
+  })
+  const values=points.flatMap(p=>[p.a,p.c])
+  const low=Math.min(...values),high=Math.max(...values)
+  const X=x=>52+249*x,Y=v=>100-88*(v-low)/(high-low)
+  const end=points.findIndex(p=>p.diff>=-1e-8)
+  let crossing=null
+  if(end>0){
+   const a=points[end-1],c=points[end]
+   crossing=a.x-(c.x-a.x)*a.diff/(c.diff-a.diff)
+  }
+  write('crossing',crossing===null?'Order leads even at full demand':'Local sales match the order at '+pct(crossing)+' fill')
+  write('threshold','Current fill '+pct(local.fill)+(crossing===null?' · Try raising the local price.':' · Match at '+(crossing*local.supply).toFixed(2)+' demand before rounding.'))
+  let art=''
+  for(const v of [low,(low+high)/2,high])art+=`<path d="M52 ${Y(v)}h249" stroke="#dce2d3"/><text text-anchor="end" x="46" y="${Y(v)+4}">${money(Math.round(v))}</text>`
+  for(const x of [0,.25,.5,.75,1])art+=`<text text-anchor="middle" x="${X(x)}" y="119">${pct(x)}</text>`
+  if(crossing!==null)art+=`<path d="M${X(crossing)} 6V100" stroke="#81968c" stroke-dasharray="3 3"/>`
+  for(const [key,q,color,dash] of [['a',local,'#00675b','none'],['c',order,'#ae5428','7 4']]){
+   const path=points.map(p=>X(p.x)+','+Y(p[key])).join(' ')
+   art+=`<polyline points="${path}" fill="none" stroke="${color}" stroke-width="2.6" stroke-dasharray="${dash}"/>
+    <circle cx="${X(local.fill)}" cy="${Y(q.local+q.clearance+q.premium+q.order-q.fees)}" r="4.5" fill="${color}" stroke="white" stroke-width="1.5"/>`
+  }
+  get('chart').innerHTML=`<g font-family="system-ui" font-size="11.5" fill="#415f61">${art}</g>`
+  get('chart').setAttribute('aria-label','Net per close by local fill. '+get('crossing').textContent+'. '+get('threshold').textContent)
+ }
+ function slider(id,min,max,v,text){
+  const input=get(id)
+  input.min=Math.min(min,Math.floor(v))
+  input.max=Math.max(max,Math.ceil(v))
+  input.value=v
+  input.setAttribute('aria-valuetext',text)
+  write(id+'Value',text)
+ }
+ function render(){
+  buttons('sector',b);buttons('level',lv);buttons('example',scenario)
+  const rate=price/marketBase[b]-1
+  slider('demand',0,24,demand,demand+(demand===1?' unit':' units'))
+  slider('supply',0,21,rivals,rivals+(rivals===1?' tier':' tiers'))
+  slider('price',-44,55,100*rate,(rate>0?'+':'')+pct(rate)+' · '+money(price,true))
+  const local=marketClear(b,lv,rivals,demand,price),order=marketClear(b,lv,rivals,demand,price,1)
+  const net=q=>q.income-q.fees
+  const delta=(net(order)-net(local))*5
+  write('decision',delta===0?'Both pay the same':delta>0?'Reserve one tier':'Keep sales local')
+  write('delta',(delta===0?'':'+')+money(Math.abs(delta)))
+  write('local',money(net(local)*5))
+  write('order',money(net(order)*5))
+  get('local').dataset.best=delta<0
+  get('order').dataset.best=delta>0
+  const row=(title,fn)=>`<tr><th scope="row">${title}</th><td>${fn(local)}</td><td>${fn(order)}</td></tr>`
+  get('daily').innerHTML=[
+   row('Local tiers',q=>q.offered),
+   row('Your fill',q=>q.offered?pct(q.fill):'—'),
+   row('Other sites’ fill',q=>rivals?pct(q.fill):'—'),
+   row('Local sales',q=>money(q.local,true)),
+   row('Clearance',q=>money(q.clearance,true)),
+   row('Premium',q=>money(q.premium,true)),
+   row('Order',q=>money(q.order,true)),
+   row('Gross receipts',q=>money(q.income)),
+   row('Care & fees',q=>money(-q.fees))
+  ].join('')
+  get('net').innerHTML=row('Net earned',q=>money(net(q)))
+  write('terms','One order locks a tier at '+money(order.order,true)+' per close.')
+  write('effect',get('terms').textContent+(order.offered?' Your remaining local supply sells at '+pct(order.fill)+' fill.':' That leaves no tiers for local sales.')
+   +(b===6?' Builder earnings include the 40% paid out every fifth close.':'')
+   +(Math.max(net(order),net(local))<0?' Both options lose money.':''))
+  write('rules','Each tier offers one unit. Unsold units earn 28% of the local price. One order pays 82% of the '+money(marketBase[b])+' base rate. The local premium starts at '+money(marketPremium[b])+', halves at tier 2 and ends at tier 3. Multiply it by fill and the share kept local. Round receipts down, then subtract $109 for the site and '+money(marketFee[b])+' per tier.')
+  chart(local,order)
+ }
+ dialog.querySelector('.ml-head button').onclick=()=>dialog.close()
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true})
+ reset.onclick=()=>loadSector(site&&s.economy===2?b:initial)
+ dialog.querySelectorAll('[data-show]').forEach(el=>el.onclick=()=>{
+  dialog.dataset.pane=el.dataset.show
+  buttons('show',el.dataset.show)
+  dialog.scrollTop=0
+ })
+ dialog.querySelectorAll('[data-sector]').forEach(el=>el.onclick=()=>loadSector(+el.dataset.sector))
+ dialog.querySelectorAll('[data-level]').forEach(el=>el.onclick=()=>{lv=+el.dataset.level;render()})
+ dialog.querySelectorAll('[data-example]').forEach(el=>el.onclick=()=>{
+  scenario=+el.dataset.example
+  const [d,r,change]=presets[scenario]
+  demand=d;rivals=r;price=marketBase[b]*(1+change/100)
+  render()
+ })
+ for(const id of displays)get(id).oninput=event=>{
+  scenario=null
+  const value=+event.target.value
+  if(id==='demand')demand=value
+  if(id==='supply')rivals=value
+  if(id==='price')price=marketBase[b]*(1+value/100)
+  render()
+ }
+ loadSector(initial)
+ document.body.append(dialog)
+ dialog.showModal()
+}
+
 const $=id=>document.getElementById(id),cv=document.querySelector('canvas'),cash=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}),esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 let ctx=cv.getContext('2d'),s,u,rev=0,sel,tab=0,cx=120,cy=84,z=4,busy=false,seq=0,timer,layer=false
 const terrain=Array.from({length:W*H},(_,i)=>plot(i))
-const ink=['','#9fc383','#c7ce9b','#e1c08c','#bbb6a9','#f4db99']
+const ink=['','#9fc383','#c7ce9b','#e1c08c','#bbb6a9','#f4db99','#ff9f55']
 const palettes=['#9dcbb9','#f2ce84','#90ccdf','#c9b5dd','#ebad85','#c1da8e','#adc995','#e8a6a3','#93d5cd','#e9d29c','#b1bcef','#96c796']
 const companyPaint=['#0068bd','#c73246','#7740af','#007655','#a54e00','#b02284','#346174','#6d6300','#4646bf','#006e7e','#9a432c','#515f3a']
 function paintOf(p){return !p?'#4a515b':companyPaint[p.index]||'hsl('+((p.index*137.51)%360)+' 68% 34%)'}
@@ -795,6 +2089,36 @@ const groups=names.map((name,i)=>{
  return {name,all,mid:all.reduce((b,t)=>Math.hypot(t.x-x,t.y-y)<Math.hypot(b.x-x,b.y-y)?t:b)}
 })
 let mode='Land',filter=-1,atlasView=false,labels=[],markerRects=[]
+let demandSector=1,demandCache
+function demandView(){
+ return mode==='Demand'&&s?.economy===2
+}
+function demandAtlas(){
+ // Reuse the painted coastline while panning. The engine replaces its
+ // quotes when the supply index changes, even within the same close.
+ const quote=marketRegion(s,0,demandSector)
+ if(demandCache?.quote===quote)return demandCache
+ const regions=groups.map(({name},r)=>{
+  const {demand,supply,price}=marketRegion(s,r,demandSector)
+  const gap=Math.round((demand-supply)*100)/100
+  const color=gap>=3?'#4ec9a0':gap>=1?'#9bddac':gap>=0?'#f2cf81':'#ee9678'
+  return {r,name,price,gap,color}
+ })
+ const ranked=regions.slice().sort((a,b)=>b.gap-a.gap||b.price-a.price||a.r-b.r)
+ const hot=new Set(ranked.slice(0,2).filter(a=>a.gap>0).map(a=>a.r))
+ const image=document.createElement('canvas')
+ image.width=W;image.height=H
+ const c=image.getContext('2d')
+ c.drawImage(zones,0,0)
+ c.globalCompositeOperation='source-atop'
+ // The same 6 × 4 districts as plot(). Mask all 24 against the coastline
+ // in one pass rather than repainting every parcel on each sector change.
+ for(const {r,color} of regions){
+  c.fillStyle=color
+  c.fillRect((r%6)*40,Math.floor(r/6)*42,40,42)
+ }
+ return demandCache={quote,regions,ranked,hot,image}
+}
 const base=document.createElement('canvas');base.width=W*4;base.height=H*4
 const zones=document.createElement('canvas');zones.width=W;zones.height=H
 const regionHue=r=>palettes[(r+(Math.floor(r/6)*3))%12]
@@ -809,6 +2133,12 @@ function paint(){
  t.green=habitat(r)[1]
  c.fillStyle=layer?ink[t.z]:t.shore?'#f4db9d':t.green
  c.fillRect(x*4,y*4,4,4)
+ if(layer&&s?.economy===2&&t.road){
+  // A highway suits a yard. Keep the depot or resort color alongside it.
+  c.fillStyle=ink[6]
+  if(x%20===10)c.fillRect(x*4,y*4,2,4)
+  if(y%21===10)c.fillRect(x*4,y*4,4,2)
+ }
  if(!layer&&!t.shore){c.fillStyle=n<-.2?'#184d4038':n<.65?'#16553819':n<1.7?'#ffe97915':'#fff9a338';c.fillRect(x*4,y*4,4,4)}
  if(t.shore&&!layer)for(let [j,dx,dy] of [[t.i-1,-1,0],[t.i+1,1,0],[t.i-W,0,-1],[t.i+W,0,1]])if(!terrain[j]){
  c.fillStyle='#94dbca';c.fillRect(x*4+Math.max(0,dx)*3,y*4+Math.max(0,dy)*3,dx?1:4,dy?1:4)
@@ -1064,10 +2394,10 @@ function landscaping(t,l,links){
  }
 }
 const groundColors=[
- ['#ccd88d','#b4c864','#afc982','#efd5af','#a2ada9','#9ac98b'],
- ['#c4ce7b','#aab950','#a9c073','#efcca4','#a5afad','#99bf73'],
- ['#c6b475','#c7a344','#bbb571','#e6bf98','#a6aaa3','#b8b96c'],
- ['#d4e1de','#c2d1bd','#d9e7e2','#e8dbca','#b7c3c6','#cce2da']
+ ['#ccd88d','#b4c864','#afc982','#efd5af','#a2ada9','#9ac98b','#d6b481'],
+ ['#c4ce7b','#aab950','#a9c073','#efcca4','#a5afad','#99bf73','#ddb678'],
+ ['#c6b475','#c7a344','#bbb571','#e6bf98','#a6aaa3','#b8b96c','#d4a071'],
+ ['#d4e1de','#c2d1bd','#d9e7e2','#e8dbca','#b7c3c6','#cce2da','#dacab6']
 ]
 function landscapeFloor(t,l,links){
  const {same,built}=links
@@ -1150,6 +2480,12 @@ function commonSpace(t,l,links){
    runPath(shared,north,'#f7d394',1.3,14+offset,86+offset)
    runPath(shared,east,'#f7d394',1.3,14+offset,86+offset)
   }
+ }else if(l.b===6){
+  // Link adjacent loading yards. Public roads still pass above the apron.
+  pathsThrough(shared,'#735441',12)
+  pathsThrough(shared,'#b4916c',9)
+  for(const offset of [-2,2])for(const axis of [north,east])
+   runPath(shared,axis,'#eec384',1.3,14+offset,86+offset)
  }else if(l.b===5){
   rect(22,53,67,32,'#fcf0d2')
   // The pool is a lagoon, with a continuous stone deck around the water.
@@ -1195,11 +2531,12 @@ function orchard(t,l,links){
 // four deeds so an inside corner, diagonal or empty building site stays clear.
 function courtAt(t,l,lots=s.lots){
  if(!l.o||!l.b||l.hp<65||highways(t))return 0
+ const mixedCourt=7
  let kind=l.b
  for(const step of [-1,-W,-1-W]){
   const other=lots[t.i+step]
   if(other?.o!==l.o||!other.b||other.hp<65)return 0
-  if(other.b!==kind)kind=6
+  if(other.b!==kind)kind=mixedCourt
  }
  // Stagger landmarks once adjoining squares form a larger district.
  if((t.x+t.y)%2){
@@ -1208,7 +2545,7 @@ function courtAt(t,l,lots=s.lots){
    if(!adjacent||highways(adjacent))continue
    if([0,-1,-W,-1-W].every(k=>{
     const lot=lots[adjacent.i+k]
-    return lot?.o===l.o&&lot.b&&lot.hp>=65&&(kind===6||lot.b===kind)
+    return lot?.o===l.o&&lot.b&&lot.hp>=65&&(kind===mixedCourt||lot.b===kind)
    }))return 0
   }
  }
@@ -1237,6 +2574,14 @@ function sharedCourt(kind,x,y,scale=z){
    stripe(-10,4+j*2,10,-4+j*2,'#f2d286',2)
    rect(-12,j*5,3,3,'#ffd564');rect(10,j*5,3,3,'#ffd564')
   }
+ }else if(kind===6){
+  // Shared concrete mixer on a steel turntable.
+  oval(0,0,13,9,'#715448');oval(0,-2,13,9,'#495662')
+  for(const x of [-7,7])rect(x-2,-9,4,12,'#f8b333')
+  ctx.rotate(-.5)
+  pill(-10,-12,19,12,'#fff1ca',6)
+  rect(-3,-12,5,12,'#e96b38')
+  oval(8,-6,3,5,'#b77344');oval(9,-6,2,4,'#393b47')
  }else if(kind===5||kind===3){
   oval(0,0,14,11,'#be946a');oval(0,-1,14,11,'#fff2c9')
   oval(0,-1,11,8,'#3a91af');oval(0,0,10,6,sun?'#67f7ef':'#62d5d9')
@@ -1263,6 +2608,45 @@ function sharedCourt(kind,x,y,scale=z){
   }
  }
  ctx.restore()
+}
+function builderYard(level){
+ // Timber stacks, corrugated workshop and a yellow tower crane. Each
+ // upgrade adds a loading bay and a longer boom above the neighboring bays.
+ const roof=level===3?32:39,end=79+level*3
+ rect(21,roof+2,70,65-roof,'#7c553d60')
+ rect(22,roof,35,64-roof,'#f7e4b3');rect(51,roof,8,64-roof,'#9b704e')
+ poly('#154458',19,roof,30,roof-12,53,roof-12,61,roof)
+ poly('#478e91',19,roof,30,roof-12,46,roof-12,36,roof)
+ for(let j=0;j<3;j++){
+  stripe(22+j*5,roof-1,31+j*5,roof-11,'#7ab4ac',1.8)
+  rect(25+j*8,roof+2,5,5,'#2a5661')
+ }
+ rect(26,roof+9,21,55-roof,'#334855')
+ for(let y=roof+10;y<57;y+=4)rect(27,y,19,1.2,'#58717c')
+ rect(24,roof+8,25,1.4,'#947359')
+ for(let i=0;i<level;i++){
+  const x=23+i*15
+  rect(x,65,14,9,'#924b2f');rect(x,64,14,4,'#ffe094')
+  rect(x+3,64,2,9,'#b88051');rect(x+10,64,2,9,'#b88051')
+ }
+ rect(58,60,17,6,'#4b5360')
+ rect(61,17,11,44,'#984321');rect(62,17,8,43,'#f7a52d')
+ for(let j=23;j<58;j+=9)stripe(63,j,69,j+6,'#87401a',2.5)
+ poly('#ffd44e',60,17,66,6,73,17)
+ stripe(39,17,66,7,'#634d42',1.4);stripe(66,7,end,17,'#634d42',1.4)
+ rect(36,16,end-36,7,'#b5672c');rect(36,15,end-36,5,'#ffcb33')
+ rect(36,15,end-36,1.3,'#fff1a5')
+ for(let x=46;x<56;x+=4)stripe(x,16,x+2,20,'#d8882b',1.6)
+ rect(34,18,9,7,'#52606a');rect(55,21,8,10,'#ffdc61');rect(55,22,6,6,'#21556a')
+ stripe(end-2,21,end-2,39,'#483d40',1.6)
+ stripe(end-2,39,end-8,44,'#483d40',1.2);stripe(end-2,39,end+3,44,'#483d40',1.2)
+ rect(end-10,44,16,5,'#ad4930');rect(end-10,44,16,2,'#ffde7e')
+ if(level>1){
+  rect(76,55,14,17,'#48626b')
+  for(let x=77;x<90;x+=5)rect(x,54,3,17,'#b7cfcd')
+  rect(76,60,14,1.6,'#55505a')
+ }
+ if(level===3)poly('#f66535',66,6,66,12,79,10)
 }
 function development(t,l,links=parcelLinks(t,l)){
  let p=habitat(t.r),lv=l.lv,kind=l.b
@@ -1303,6 +2687,8 @@ function development(t,l,links=parcelLinks(t,l)){
   townhouse(t,22,67,50,lv===3?3:2,4,'#d6a553')
   for(let k=0;k<3;k++){rect(24+16*k,54,13,13,'#526574');rect(25+16*k,55,11,7,'#92a4ae')}
   for(let j=0;j<2+lv;j++){let x=21+j*14;rect(x,72,12,8,['#c24d32','#d79931','#30768b'][(j+t.i)%3]);rect(x,71,12,3,'#f3c688')}
+ }else if(kind===6){
+  builderYard(lv)
  }else{
   townhouse(t,31,64,44,lv+1,5,'#336e99')
   pill(34,66,46,16,sun?'#48edff':'#39bddd',6)
@@ -1422,6 +2808,7 @@ function sunset(w,h,X,Y){
  if(l.b===5){wash(52,74,27,'#16edef86');pill(35,66,44,13,'#37f3f994',5)}
  if(l.b===3){rect(44,42,24,3,'#ff5a9f');wash(57,43,24,'#f14ba785')}
  if(l.b===4)lights(76,18,10,'#ff5249')
+ if(l.b===6){lights(66,8,8,'#ff4528');lights(56,24,10,'#ffbd58')}
  }
  }
  ctx.restore()
@@ -1433,6 +2820,7 @@ function kindWindows(l){
  if(l.b===2)return n===1?[[46,37,3,1],[23,65,3,1]]:[[52,n===3?18:36,3,n===3?5:3],[24,n===3?41:59,3,n===3?4:2]]
  if(l.b===3)return [[37,60-(n===3?4:n)*9,5,n===3?4:n]]
  if(l.b===4)return [[25,n===3?38:47,5,n===3?2:1]]
+ if(l.b===6)return [[25,n===3?34:41,3,1]]
  return [[34,62-(n+1)*9,5,n+1]]
 }
 
@@ -1580,10 +2968,11 @@ function draw(){
   stripe(x,y,x+9,y,'#ffffff30',1.2)
   if(atlasView)stripe(x+4,y+3,x+9,y+3,'#ddffff27',1)
  }
- let overview=atlasView||z<12,regions=mode==='Regions'||(overview&&mode==='Land')
+ const demand=demandView()?demandAtlas():null
+ let overview=atlasView||z<12,regions=!!demand||mode==='Regions'||(overview&&mode==='Land')
  ctx.imageSmoothingEnabled=false
  ctx.shadowColor=overview?'#9ee3d6':'transparent';ctx.shadowBlur=overview&&z<5?6:0;ctx.shadowOffsetY=overview?3:0
- const image=regions?zones:base
+ const image=demand?demand.image:regions?zones:base
  let left=Math.max(0,Math.floor(cx-w/(2*z))),top=Math.max(0,Math.floor(cy-h/(2*z)))
  let cols=Math.min(W-left,Math.ceil(w/z)+2),rows=Math.min(H-top,Math.ceil(h/z)+2)
  const res=regions?1:4
@@ -1614,7 +3003,7 @@ function draw(){
  if(mode==='Owners'){rect(0,0,w,h,'#f0f3e590')}
  if(!overview){
  const courts=[]
- const detailed=z>=24&&mode!=='Regions'&&mode!=='Owners'
+ const detailed=z>=24&&!regions&&mode!=='Owners'
 
  ctx.imageSmoothingEnabled=true
  for(let y=Math.max(0,Math.floor(cy-h/2/z));y<Math.min(H,cy+h/2/z);y++)
@@ -1660,6 +3049,8 @@ function draw(){
  labels=[];markerRects=[]
  // Reserve room for the actual controls after rotation. The same label
  // rectangles drive both hit testing and the company-marker collision pass.
+ const key=$('key')
+ key.classList.toggle('demandKey',!!demand)
  const topEdge=atlasView?$('controls').offsetTop+$('controls').offsetHeight+12:0
  const lastRow=atlasView?Math.min($('key').offsetTop,h)-12:h
  if(overview)for(let [j,{name,mid}] of groups.entries()){
@@ -1673,6 +3064,14 @@ function draw(){
    y=first+row*(last-first)/3
   }
  }
+ if(demand){
+  const gap=demand.regions[j].gap
+  const magnitude=Math.abs(gap)
+  const value=magnitude.toFixed(magnitude>0&&magnitude<.1?2:1)
+  label=(gap<0?'−':gap>0?'+':'')+value
+  if(z<1)size=8
+  if(!compact&&z>=4)label=name+'  '+label
+ }
  ctx.font='bold '+size+'px system-ui'
  let len=Math.min(ctx.measureText(label).width+12,40*z-2)
  if(atlasView){
@@ -1682,12 +3081,18 @@ function draw(){
  }
  let champions=s?.crowns?.[j]?.winners||[]
  let champion=champions.length===1?s.p[champions[0]]:null
- if(champions.length)pill(x-len/2-2,y-11,len+4,22,'#ffe993',9)
- pill(x-len/2,y-9,len,18,champion?paintOf(champion):'#173b45ed',7);titleText(label,x,y,size,'#fffbe7')
+ const hot=demand?.hot.has(j)
+ if(demand?hot:champions.length)pill(x-len/2-2,y-11,len+4,22,'#ffe993',9)
+ pill(x-len/2,y-9,len,18,demand?(hot?'#ffe993':'#173b45ed'):champion?paintOf(champion):'#173b45ed',7)
+ if(demand){
+  ctx.fillStyle=hot?'#143441':'#fffbe7';ctx.textAlign='center';ctx.textBaseline='middle'
+  ctx.fillText(label,x,y+.5,len-4)
+ }else titleText(label,x,y,size,'#fffbe7')
  labels.push({x,y,len,j})
  }
  const pins=new Map(),visible=new Map()
  for(let [i,l] of Object.entries(s?.lots||{})){
+ if(demand&&(overview||l.b!==demandSector||!l.o))continue
  let t=terrain[i],p=s.p[l.o],active=filter===-1||p?.index===filter,a=X(t.x),b=Y(t.y),color=paintOf(p)
  if(a+z<0||a>w||b+z<0||b>h)continue
  ctx.globalAlpha=active?1:.15
@@ -1731,7 +3136,7 @@ function draw(){
   if(a<-z||a>w||b<-z||b>h||!l.b)continue
   ctx.save();ctx.translate(a,b);ctx.scale(z/100,z/100)
   if(census(s)[t.r].venue===t.i&&s.d%7<3)marquee(t,0)
-  else if(l.builtDay===s.d)crane(0)
+  else if(l.builtDay===s.d&&l.b!==6)crane(0)
   ctx.restore()
  }
  }
@@ -1743,7 +3148,10 @@ function draw(){
  follow.style.setProperty('--angle',Math.atan2(dy,dx)+'rad')
  }else follow.hidden=true
  let center=terrain[Math.min(W-1,Math.floor(cx))+W*Math.min(H-1,Math.floor(cy))]
- $('key').textContent=atlasView?'24 regions · 27,039 lots ▾':center?(center.r+1)+'  /  '+names[center.r]+'  ▾':'Regions  ▾'
+ if(demand){
+  const gap=!overview&&center?center.r+1+' / '+signed(demand.regions[center.r].gap)+' tiers':'Tier gap'
+  key.textContent=plans[demandSector]+' · '+gap+' ▾'
+ }else key.textContent=atlasView?'24 regions · 27,039 lots ▾':center?(center.r+1)+'  /  '+names[center.r]+'  ▾':'Regions  ▾'
 }
 const quiet=matchMedia('(prefers-reduced-motion: reduce)')
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n))
@@ -1805,7 +3213,7 @@ function travel(x,y,k,{wide=false,instant=false,pulse=true,anchor=false}={}){
  flight=requestAnimationFrame(step)
 }
 function releaseAtlas(){
- if(atlasView||mode==='Regions'&&z<12){atlasView=false;mode='Land';controls()}
+ if(atlasView||mode==='Regions'&&z<12){atlasView=false;if(!demandView())mode='Land';controls()}
  $('controls').firstElementChild?.classList.remove('active')
 }
 function scale(f,dx=0,dy=0){
@@ -1813,11 +3221,11 @@ function scale(f,dx=0,dy=0){
  const k=clamp((zoomGoal||z)*f,screenFit(),106)
  travel(cx+dx*(1/z-1/k),cy+dy*(1/z-1/k),k,{anchor:true,pulse:false})
 }
-function stateHere(){return {cx,cy,z,mode,layer,sel,tab,filter,atlasView,scroll:panelHost.scrollTop}}
+function stateHere(){return {cx,cy,z,mode,layer,sel,tab,filter,atlasView,demandSector,scroll:panelHost.scrollTop}}
 function restore(){
  if(!trip)return
  let q=trip;trip=route=null
- sel=q.sel;mode=q.mode;layer=q.layer;filter=q.filter
+ sel=q.sel;mode=q.mode;layer=q.layer;filter=q.filter;demandSector=q.demandSector
  paint();show(q.tab);panelHost.scrollTop=q.scroll
  travel(q.cx,q.cy,q.z,{wide:q.atlasView,pulse:false})
 }
@@ -1831,19 +3239,19 @@ function focusLot(i,kind='jump'){
  if(kind==='jump'&&tab!==0&&!initial){
   trip=stateHere()
   route=tab===1||tab===2?[...$('panel').querySelectorAll('[data-lot]')].map(e=>Number(e.dataset.lot)):null
- }else if(kind==='tap'&&tab!==0){trip=stateHere();route=null}
+ }else if(kind==='tap'&&(tab!==0||demandView())){trip=stateHere();route=null}
  if(kind==='home'){trip=null;route=null}
  if(kind!=='filter'&&filter>=0&&s.p[s.lots[i]?.o]?.index!==filter){filter=-1;mode='Land'}
  let k=kind==='tap'&&z>=33?z:cv.clientWidth<600?59:74
  sel=i
- if(mode==='Regions')mode='Land'
+ if(mode==='Regions'||demandView())mode='Land'
  show(0)
  travel(t.x+.5,t.y+.5,k,{instant:initial&&kind!=='arrival'})
  initial=false
 }
 function goRegion(j){
  let g=groups[j],t=g.mid
- if(!trip||tab!==0)trip=stateHere()
+ if(!trip||tab!==0||demandView())trip=stateHere()
  route=null;mode='Land';layer=false;filter=-1;sel=t.i;paint()
  const k=clamp(Math.min(cv.clientWidth/43,(cv.clientHeight-80)/43)*Math.sqrt(1600/g.all.length),6,19)
  show(4);travel(t.x+.5,t.y+.5,k,{pulse:false})
@@ -1861,6 +3269,8 @@ function stepLot(d){
  focusLot(route[(route.indexOf(sel)+d+route.length)%route.length],'step')
 }
 function trail(){
+ if(trip?.mode==='Demand'&&!demandView()&&(tab===0||tab===4))
+  return '<div class=trail>'+btn('‹ '+plans[trip.demandSector]+' demand','restore()')+'</div>'
  if(!trip||tab!==0)return ''
  const back=['Map','Empire','Market','League','Region','Guide'][trip.tab]
  const n=route?.indexOf(sel)??-1
@@ -1942,9 +3352,19 @@ window.addEventListener('resize',scheduleDraw)
 
 function badge(p){return '<i class=crest style="background:'+paintOf(p)+'">'+code(p)+'</i>'}
 function controls(){
- $('legend').innerHTML=layer?plans.slice(1).map((n,i)=>'<div><b style="background:'+ink[i+1]+';padding:1px 5px">'+n+'</b></div>').join(''):''
+ $('legend').innerHTML=layer?plans.slice(1,s?.economy===2?7:6).map((name,i)=>'<div><b style="background:'+ink[i+1]+';padding:1px 5px">'+name+'</b></div>').join(''):''
  $('controls').innerHTML=btn('Country','world()',atlasView?'active':'')+btn('Home','home()')+btn(mode==='Land'?'Layers ▾':mode+' ▾','choose()')+btn('Refresh','sync()')
  decorateControls()
+ const picker=$('picker')
+ if(picker.open&&demandView()){
+  const atlas=demandAtlas()
+  // Keep each button under the same finger while another company trades.
+  for(const button of picker.querySelectorAll('[data-demand-region]')){
+   const region=atlas.regions[+button.dataset.demandRegion]
+   button.classList.toggle('hot',atlas.hot.has(region.r))
+   button.innerHTML=demandCard(region)
+  }
+ }
  $('owners').innerHTML=Object.values(s?.p||{}).sort((a,b)=>(b===s.p[u])-(a===s.p[u])).map(p=>btn(badge(p)+esc(p===s.p[u]?'You':p.name),'highlight('+p.index+')',filter===p.index?'selected':'')).join('')
 }
 function home(){mode='Land';layer=false;filter=-1;paint();focusLot(homeLot(),'home')}
@@ -1958,11 +3378,46 @@ function highlight(n){
  }
  paint();controls()
 }
-function setMode(m){if((m==='Land'||m==='Best use')&&atlasView){let t=terrain[sel]||groups[7].mid;travel(t.x+.5,t.y+.5,58)}mode=m;layer=m==='Best use';filter=-1;$('picker').close();paint();render()}
+function openDemand(n=demandSector){
+ if(s?.economy!==2||!Number.isInteger(n)||n<1||n>6)return
+ if(!atlasView&&!trip&&!demandView())trip=stateHere()
+ demandSector=n;route=null;mode='Demand';layer=false;filter=-1
+ $('picker').close();paint();controls()
+ travel(120,84,screenFit(),{wide:true,pulse:false})
+}
+function setMode(m){
+ if(m==='Demand')return openDemand()
+ if((m==='Land'||m==='Best use')&&atlasView){
+  let t=terrain[sel]||groups[7].mid;travel(t.x+.5,t.y+.5,58)
+ }
+ mode=m;layer=m==='Best use';filter=-1;$('picker').close();paint();render()
+}
+function demandCard({name,gap,color,price}){
+ return '<b>'+name+'</b><small><b class=gap style="background:'+color+'">'+signed(gap)+'</b> · '+cash(price)+'/tier</small>'
+}
 function choose(regionsOnly=false){
- let p=$('picker')
- p.innerHTML='<div class=row><h1>Atlas</h1>'+btn('Close',"$('picker').close()")+'</div><div class=modes>'+['Land','Owners','Regions','Best use'].map(m=>btn(m,"setMode('"+m+"')",mode===m?'on':'')).join('')+'</div><p>Tap a company below the map to isolate its holdings. Tap again to restore all owners.</p><h2>Regions</h2><div class=places>'+groups.map(({name},r)=>btn('<i class=regionNum style="background:'+regionHue(r)+'">'+(r+1)+'</i>'+name,"$('picker').close();goRegion("+r+")")).join('')+'</div>'
+ const p=$('picker'),modes=['Land','Owners','Regions','Best use']
+ const demand=demandView()?demandAtlas():null
+ if(s?.economy===2)modes.push('Demand')
+ let html='<div class=row><h1>Atlas</h1>'+btn('Close',"$('picker').close()")+'</div><div class=modes>'+modes.map(m=>btn(m,"setMode('"+m+"')",mode===m?'on':'')).join('')+'</div>'
+ if(s?.economy===2&&(!regionsOnly||demand)){
+  html+='<h2>Demand by business</h2><div class=marketSectors>'+plans.slice(1,7).map((name,k)=>btn(footprint([{x:0,y:0,b:k+1}])+name,'openDemand('+(k+1)+')',demand&&demandSector===k+1?'on':'')).join('')+'</div>'
+  html+='<p>+ means buyers need more tiers. − means there’s a surplus. Gold marks the two biggest openings.</p>'
+ }
+ if(demand){
+  html+='<h2>'+plans[demandSector]+' · Open demand</h2><div class="places demandPlaces">'
+  for(const region of demand.ranked){
+   const r=region.r
+   html+='<button data-demand-region="'+r+'" class="'+(demand.hot.has(r)?'hot':'')+'" onclick="$(\'picker\').close();goRegion('+r+')">'+demandCard(region)+'</button>'
+  }
+  html+='</div>'
+ }else{
+  if(!regionsOnly)html+='<p>Tap a company below the map to isolate its holdings. Tap again to restore all owners.</p>'
+  html+='<h2>Regions</h2><div class=places>'+groups.map(({name},r)=>btn('<i class=regionNum style="background:'+regionHue(r)+'">'+(r+1)+'</i>'+name,"$('picker').close();goRegion("+r+")")).join('')+'</div>'
+ }
+ p.innerHTML=html
  p.showModal()
+ p.scrollTop=0
 }
 
 const paths={
@@ -2057,10 +3512,12 @@ function decorateControls(){
 }
 function feedback(a){
  if(!a||!s.p[u])return
- const title={vote:'Ballot saved',buy:'Property acquired',build:plans[a.n]+' · Tier '+s.lots[a.i]?.lv,loan:'Mortgage issued',repay:'Mortgage cleared',list:a.n?'Listed for '+cash(a.n):'Listing withdrawn',sell:'Sold to bank',repair:'Condition restored',care:s.lots[a.i]?.care?'Maintenance resumed':'Maintenance paused',fund:'Transit contribution recorded',shield:'Protection contribution recorded',office:'Regional office opened',closeOffice:'Office closed',mandate:'Contract signed',recover:'Restart funded'}[a.k]
+ if(a.k==='unqueue')return msg('Order removed. Remaining dates updated.')
+ if(a.k==='join')return
+ const title={project:plans[a.n]+' · Tier '+s.lots[a.i]?.lv,queue:'Build scheduled',reserve:'Capacity reserved',liquidate:'One-close sale listed',vote:'Ballot saved',buy:'Property acquired',build:plans[a.n]+' · Tier '+s.lots[a.i]?.lv,loan:'Mortgage issued',repay:'Mortgage cleared',list:a.n?'Listed for '+cash(a.n):'Listing withdrawn',sell:'Sold to bank',repair:'Condition restored',care:s.lots[a.i]?.care?'Maintenance resumed':'Maintenance paused',fund:'Transit contribution recorded',shield:'Protection contribution recorded',office:'Regional office opened',closeOffice:'Office closed',mandate:'Contract signed',recover:'Restart funded'}[a.k]
  if(!title)return
  msg(title+' · '+names[terrain[a.i].r])
- if(a.i===sel&&['buy','build','repair','sell'].includes(a.k)){
+ if(a.i===sel&&['buy','build','project','repair','sell'].includes(a.k)){
   if(!flight)ripple()
   panelHost.scrollTop=0
   if(!quiet.matches)document.querySelector('.lotArt')?.animate([{opacity:.25,transform:'translateY(5px) scale(.85)'},{transform:'scale(1.05)',offset:.7},{opacity:1,transform:'none'}],{duration:320})
@@ -2079,6 +3536,10 @@ function review(k,n){
   mandate:['Accept contract',mandates[n]?.[0]+' · Earn '+cash(mandates[n]?.[2]||0)+' at close '+(s.d+5)+' or pay $700 if you miss the requirements.'],
   recover:['Restart company','Set cash to $4,200 and close offices. This grant is available once.']
  }[k]
+ if(s.economy===2&&copy){
+  if(k==='office')copy[1]='Pay $4,800 now and $60 per close. Closing gives no refund.'
+  if(k==='recover')copy[1]='Receive one nontransferable orchard, a minimum $1,200 balance and a fresh start without offices or queued builds. Available once.'
+ }
  if(!copy||(k==='buy'&&!l?.ask))return false
  let modal=$('verify'),i=sel,v=rev
  modal.innerHTML='<label>'+names[t.r]+' · #'+i+'</label><h1>'+copy[0]+'</h1><p>'+copy[1]+'</p><div class=choices><button id=cancel>Cancel</button><button id=approve class=go>'+copy[0]+'</button></div>'
@@ -2109,8 +3570,10 @@ function miniMap(w,h){
  mini.hidden=!visible
  if(!visible)return
  const c=miniCtx
- c.clearRect(0,0,W,H);c.drawImage(zones,0,0)
+ const demand=demandView()
+ c.clearRect(0,0,W,H);c.drawImage(demand?demandAtlas().image:zones,0,0)
  for(let [id,l] of Object.entries(s?.lots||{})){
+  if(demand&&(l.b!==demandSector||!l.o))continue
   if(filter!==-1&&s.p[l.o]?.index!==filter)continue
   let t=terrain[id]
   c.fillStyle=paintOf(s.p[l.o]);c.fillRect(t.x-2,t.y-2,5,5)
@@ -2122,7 +3585,7 @@ function miniMap(w,h){
 mini.onclick=e=>{
  let x=Math.floor(e.offsetX*W/mini.clientWidth),y=Math.floor(e.offsetY*H/mini.clientHeight)
  if(!land(x,y))return msg('Choose land on the overview map')
- let nearest=Object.keys(s?.lots||{}).map(id=>terrain[id]).filter(t=>Math.hypot(t.x-x,t.y-y)<5).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0]
+ let nearest=Object.keys(s?.lots||{}).filter(i=>!demandView()||s.lots[i].b===demandSector&&s.lots[i].o).map(id=>terrain[id]).filter(t=>Math.hypot(t.x-x,t.y-y)<5).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0]
  if(nearest)focusLot(nearest.i,'tap')
  else focusLot(x+y*W,'tap')
 }
@@ -2153,17 +3616,18 @@ function impact(rates){
 }
 let ballotOpen=false
 function community(r){
+ const policyText=c=>s.economy===2?'Demand · '+impact(marketDemand.map((d,i)=>i?marketRound((c.rates[i]||0)-marketDemand.reduce((v,x,k)=>v+x*(c.rates[k]||0),0)/marketDemand.reduce((v,x)=>v+x,0)):0)):impact(c.rates)
  const a=census(s)[r],current=council(s,r),act=culture(s.d,r),live=a.venue&&s.d%7<3,tally=countVotes(s,a),vote=s.ballots?.[r]?.[u]
  let h='<article id=showDesk class=festival style="--accent:'+act.color+'"><label>'+habitat(r)[0]+' · '+(live?'Now playing':s.d%7<3?'Venue needed':'Tour ended')+'</label><h2>'+act.name+'</h2><b>'+act.kind+'</b><p>'+act.line+'</p>'
- if(live)h+='<p>'+impact(act.rates)+'</p>'+btn('Visit the show · #'+a.venue,'visitShow('+a.venue+')','wide')
+ if(live)h+='<p>'+(s.economy===2?'Local demand · ':'')+impact(act.rates)+'</p>'+btn('Visit the show · #'+a.venue,'visitShow('+a.venue+')','wide')
  else if(s.d%7<3)h+='<p>Open or restore a shop or resort to 80% condition to bring the show here.</p>'
  if(s.d<84)h+='<small>Next week · '+culture(s.d+7,r).name+'</small>'
  h+='</article><details id=councilDesk class=council ontoggle="if(this.isConnected)ballotOpen=this.open" '+(ballotOpen?'open':'')+'><summary>City council · '+(current?current.name:'Open floor')+'</summary>'
- h+='<p>'+(current?current.title+' · '+impact(current.rates):'Standard rates. Ties and empty ballots leave the next term at standard rates.')+'</p>'
+ h+='<p>'+(current?current.title+' · '+policyText(current):'Standard rates. Ties and empty ballots leave the next term at standard rates.')+'</p>'
  if(s.d<84){
  h+='<p>One ballot per local operator at the close of day '+(7*(Math.floor(s.d/7)+1))+'. Change your pick until then. Results apply next week.</p>'
  if(!a.owners[u])h+='<p>Operate a developed property here to vote.</p>'
- for(let [n,p] of platforms.entries())h+='<button class="ballot '+(n===vote?'chosen':'')+'" '+(!a.owners[u]?'disabled':'')+' onclick="send(\'vote\','+n+')"><b>'+(n===vote?'✓ ':'')+p.name+' · '+tally[n]+'</b><br>'+p.title+'<br>'+impact(p.rates)+'</button>'
+ for(let [n,p] of platforms.entries())h+='<button class="ballot '+(n===vote?'chosen':'')+'" '+(!a.owners[u]?'disabled':'')+' onclick="send(\'vote\','+n+')"><b>'+(n===vote?'✓ ':'')+p.name+' · '+tally[n]+'</b><br>'+p.title+'<br>'+policyText(p)+'</button>'
  }else h+='<p>Final term. Voting has closed.</p>'
  return h+'</details>'
 }
@@ -2229,6 +3693,7 @@ function pedestrians(t,l,time,crowd,lanes){
   y+=Math.sin(time*5+j)*.4
   oval(x+1,y+1,2.5,1,'#1c263555')
   rect(x-1.3,y-3,2.7,3,['#fdc250','#4d8cc7','#ff817c','#ffedbc'][j%4]);oval(x,y-4,1.45,1.45,'#ffe6b4')
+  if(l.b===6&&!crowd){oval(x,y-5,1.8,1.6,'#ffac19');rect(x-2,y-5,4.5,1,'#fff383')}
  }
 }
 function marquee(t,time){
@@ -2311,7 +3776,7 @@ function animateStreets(w,h,time){
  let show=regions[t.r].venue===t.i&&s.d%7<3
  ctx.save();ctx.translate(x,y);ctx.scale(scale,scale)
  const lanes=frontages.get(t.i)
- if(l.o&&(show||lanes||l.b===2||l.b===3))pedestrians(t,l,time,show,lanes)
+ if(l.o&&(show||lanes||l.b===2||l.b===3||l.b===6))pedestrians(t,l,time,show,lanes)
  if((lanes&north)&&regions[t.r].transit&&t.x%4===0){rect(15,9,7,4,'#ffe08a');rect(15,13,7,2,'#126981')}
  if(l.b===4&&l.o){
  for(let k=0;k<4;k++){
@@ -2319,8 +3784,18 @@ function animateStreets(w,h,time){
  oval(76+f*18,18-f*34,2+f*6,2+f*5,'rgba(243,237,217,'+((1-f)*.5)+')')
  }
  }
+ if(l.b===6&&l.o&&l.hp>=65&&!show){
+  // A lift shuttles lumber from the delivery lane to the racks.
+  const phase=(time*.8+t.i)%6.283185,dir=Math.sin(phase)>0?1:-1
+  ctx.save();ctx.translate(59-23*Math.cos(phase),78);ctx.scale(dir,1)
+  rect(-6,-5,12,5,'#ffb529');rect(-3,-9,6,5,'#2b5262')
+  rect(5,-11,2,11,'#4c4140');rect(6,-3,7,2,'#5c3d2c')
+  if(dir>0)rect(7,-7,6,4,'#ffe099')
+  for(const x of [-4,4])oval(x,0,2.3,2.3,'#2d3543')
+  ctx.restore()
+ }
  if(show)marquee(t,time)
- if(l.builtDay===s.d&&!show)crane(time)
+ if(l.builtDay===s.d&&!show&&l.b!==6)crane(time)
  if(l.hp<65||!l.o){rect(15,16,12,12,'#bb5228');titleText('!',21,22,11,'#fff3cc')}
  ctx.restore()
  }
@@ -2368,7 +3843,7 @@ function entry(){
  const launch=order('join',(count?'Join season · '+(terms-s.d)+' days left':'Start the 90-day season')+svg('next'),0,'wide gold')
  const termsText=count?'You’ll join the season in progress.':'This starts the clock for the whole club.'
  const leaders=rank(s).slice(0,finished?count:3).map((a,j)=>row(badge(a)+(j+1)+'. '+esc(a.name),cash(a.worth))).join('')
- return '<div class="arrival">'+hero+(finished?'':starter+'<p class=terms>'+termsText+'</p>'+launch)+
+ return '<div class="arrival">'+hero+(finished?'':starter+'<p class=terms>'+termsText+'</p>'+launch)+raceSwitch()+
    (count&&!finished?'<h2>Leading companies</h2>':'')+leaders+
    (finished?'':'<div class=paper><b>Your first move</b><p>Start at your orchard. Try a blueprint or choose a vacant lot and compare buildings. Income and upkeep settle every 24 hours, even while you’re away. Highest net worth after 90 daily closes wins.</p></div>')+'</div>'
 }
@@ -2438,18 +3913,26 @@ function designSlots(pin){
 function inspectDesign(pin){
  const slots=designSlots(pin)
  if(!slots)return
+ const industries=s.economy===2?[...(s.p[u].industries||[])]:null
+ const estimate=industries&&{p:{[u]:{industries}},economy:2}
  let spend=0,permits=0,crews=0,built=0,owned=0,blocked=false
  for(const slot of slots){
   const {i,b,tier}=slot,l=s.lots[i]
-  slot.blocked=!!(l&&(l.o!==u||l.b&&l.b!==b))
+  slot.blocked=!!(l&&(l.o!==u||l.liquidate||l.b&&l.b!==b))
   blocked ||= slot.blocked
   if(l?.o===u)owned++
   const remaining=Math.max(0,tier-(l?.lv||0))
   slot.done=!slot.blocked&&!remaining
   if(slot.done)built++
   if(!l)permits++
-  crews+=remaining
-  spend+=cost[b]*remaining+(l?0:terrain[i].price)
+  if(remaining&&industries){
+   // Count one setup for each new line after the first, even if the
+   // blueprint contains several sites for the same business.
+   crews+=crewCost(estimate,u,b,l)
+   if(!industries.includes(b))industries.push(b)
+   crews+=(remaining-1)*crewCost(estimate,u,b,l)
+  }else crews+=remaining
+  spend+=designCost(s,b)*remaining+(l?0:terrain[i].price)
  }
  const pending=slots.filter(v=>!v.done)
  const next=pending.find(v=>s.lots[v.i])||pending[0]
@@ -2490,10 +3973,13 @@ function findDesigns(id,anchor){
  searchCache={state:s,id,anchor,pins}
  return pins
 }
+function designCost(state,n){return state.economy===2?costFor(state,n):cost[n]}
 function projectIncome(plan){
- // Forecast today's company-wide change, including administration, market
- // saturation and adjacency. Never send the trial orders or replace the world.
- const sim={...s,lots:{...s.lots},log:[],p:{...s.p,[u]:{...s.p[u],cash:plan.spend,permits:plan.permits,crews:plan.crews}}}
+ // Current run rate at full build. The separate cash forecast below stages
+ // actual orders as funds and crews become available.
+ const me={...s.p[u],cash:plan.spend,permits:plan.permits,crews:plan.crews}
+ if(s.economy===2)me.industries=[...(me.industries||[])]
+ const sim={...s,lots:{...s.lots},log:[],p:{...s.p,[u]:me}}
  for(const {i,b,tier,done} of plan.slots){
   if(done)continue
   if(sim.lots[i])sim.lots[i]={...sim.lots[i],ask:0}
@@ -2502,9 +3988,99 @@ function projectIncome(plan){
  }
  return book(sim,u).net
 }
+// Match the order in which tracking sends the player to each site. Never
+// buy vacant land early and pay holding fees while saving for a first tier.
+function forecastOrders(sim,who,steps){
+ const player=sim.p[who]
+ while(steps.length){
+  const {i,b,tier}=steps[0],lot=sim.lots[i],buy=lot?.o!==who
+  if(lot?.liquidate||buy&&lot&&!lot.ask)return
+  const price=buy?(lot?.ask||terrain[i].price):0
+  const build=b&&tier>(lot?.lv||0)
+  const crews=build?(sim.economy===2?crewCost(sim,who,b,lot):1):0
+  if(buy&&!player.permits||crews>(player.crews??4)||price+(build?designCost(sim,b):0)>player.cash)return
+  if(buy){
+   // A seller can lose capacity during a wait, invalidating the listing.
+   if(lot?.o&&sim.economy===2){
+    const seller=book(sim,lot.o)
+    if(seller.reserved>reservationLimit(sim,seller,i))return
+   }
+   act(sim,who,{k:'buy',i,price})
+  }else if(lot.ask)act(sim,who,{k:'list',i,n:0})
+  if(build)act(sim,who,{k:'build',i,n:b})
+  if(!build||sim.lots[i].lv>=tier)steps.shift()
+ }
+}
+function runProjection(state,who,slots,closes,rival){
+ const sim=structuredClone(state),player=sim.p[who]
+ if(sim.economy===2)for(const p of Object.values(sim.p)){p.queue=[];p.industries??=[]}
+ if(rival){
+  // Add production without inventing another customer base or changing
+  // the number of companies. Two tiers earn at most 28 classic cup points.
+  sim.lots[rival.i]={o:'@comparison',b:rival.b,lv:2,hp:100,care:true,ask:0,debt:0}
+  if(sim.economy===2)marketReset(sim)
+ }
+ const steps=slots.filter(v=>!v.done).sort((a,b)=>Number(!!sim.lots[b.i])-Number(!!sim.lots[a.i]))
+ let floor=player.cash,interest=0,wait=null,fill=1
+ for(let k=0;k<closes;k++){
+  if(steps.length)forecastOrders(sim,who,steps)
+  if(!steps.length&&wait===null)wait=k
+  floor=Math.min(floor,player.cash)
+  const statement=book(sim,who)
+  interest+=statement.interest??statement.ids.reduce((total,i)=>total+Math.ceil(sim.lots[i].debt*.025),0)
+  if(sim.economy===2)for(const {i,b} of slots){
+   const l=sim.lots[i]
+   if(b&&l?.o===who&&l.lv>(l.reserved||0))fill=Math.min(fill,marketRegion(sim,terrain[i].r,b).fill)
+  }
+  settle(sim,sim.start+(sim.d+1)*day)
+  floor=Math.min(floor,player.cash)
+ }
+ const built=slots.filter(({i,b,tier})=>sim.lots[i]?.o===who&&(!b||sim.lots[i].b===b&&sim.lots[i].lv>=tier)).length
+ return {...book(sim,who),floor,interest,wait,fill,built}
+}
+function forecastProject(state,who,slots,spend){
+ const closes=Math.min(7,terms-state.d)
+ if(!state.p[who]||!slots.length||closes<=0)return null
+ const sectors=new Map(),sites=new Set()
+ for(const {i,b,tier} of slots){
+  sites.add(i)
+  if(!b)continue
+  const added=tier-(state.lots[i]?.o===who?state.lots[i].lv:0)
+  if(added>0)sectors.set(b,(sectors.get(b)||0)+added)
+ }
+ const sector=[...sectors].sort((a,b)=>b[1]-a[1])[0]?.[0]
+ const region=terrain[slots[0].i].r
+ const site=sector&&groups[region].all.find(t=>!state.lots[t.i]&&!sites.has(t.i))
+ const idle=runProjection(state,who,[],closes)
+ const trial=runProjection(state,who,slots,closes)
+ const rival=site?runProjection(state,who,slots,closes,{i:site.i,b:sector}):null
+ return {closes,spend,left:state.p[who].cash-spend,sector,market:state.economy===2,
+  gain:trial.worth-idle.worth,floor:trial.floor,interest:trial.interest-idle.interest,
+  debt:trial.debt-idle.debt,rival:rival?rival.worth-idle.worth:null,wait:trial.wait,
+  built:trial.built,sites:slots.length,completed:trial.built===slots.length,net:trial.net,fill:trial.fill}
+}
+function projectedDesign(plan){
+ if(!plan||plan.blocked)return null
+ const slots=plan.slots.map(v=>({...v,tier:v.tier??1}))
+ const spend=plan.spend??slots.reduce((total,{i,b,tier})=>{
+  const lot=s.lots[i],land=lot?.o===u?0:lot?.ask||terrain[i].price
+  return total+land+designCost(s,b)*Math.max(0,tier-(lot?.lv||0))
+ },0)
+ return forecastProject(s,u,slots,spend)
+}
+function projectForecast(state,who,i,n=0,tier){
+ i=Number(i)
+ const lot=state.lots[i],owned=lot?.o===who,lv=lot?.lv||0
+ if(!terrain[i]||!state.p[who]||lot?.liquidate||lot&&!owned&&!lot.ask)return null
+ if(n&&(lot?.b&&lot.b!==n||!designCost(state,n)))return null
+ const target=n?(tier??lv+1):lv
+ if(n&&(!Number.isInteger(target)||target>3||target<=lv))return null
+ const spend=(owned?0:lot?.ask||terrain[i].price)+(n?designCost(state,n)*(target-lv):0)
+ return forecastProject(state,who,[{i,b:n||lot?.b||0,tier:target}],spend)
+}
 let pinned,planKey,preview,activeDesign
 function refreshDesign(club){
- const key='landfall-blueprint-1:'+club+':'+u+':'+s.start
+ const key='landfall-blueprint-'+(s.economy||1)+':'+club+':'+u+':'+s.start
  if(key!==planKey){
   planKey=key;pinned=preview=searchCache=null
   try{const pin=JSON.parse(localStorage.getItem(key));if(pin&&designSlots(pin))pinned=pin}catch{}
@@ -2517,15 +4093,15 @@ function pinDesign(pin){
  try{if(pin)localStorage.setItem(planKey,JSON.stringify(pin));else localStorage.removeItem(planKey)}catch{}
 }
 function featured(){return Math.min(blueprints.length-1,Math.floor(s.d/7))}
-function browseDesign(id=pinned?.id??featured(),site=0){
- const pins=findDesigns(id,sel).slice()
+function browseDesign(id=pinned?.id??featured(),site=0,anchor=sel){
+ const pins=findDesigns(id,anchor).slice()
  if(id===pinned?.id&&!activeDesign.blocked){
   const index=pins.findIndex(v=>v.origin===pinned.origin&&v.turn===pinned.turn)
   if(index>=0)pins.splice(index,1)
   pins.unshift(pinned)
  }
  site=pins.length?site%pins.length:0
- preview={id,site,pin:pins[site],count:pins.length}
+ preview={id,site,pin:pins[site],count:pins.length,anchor}
  show(1,true)
 }
 function stopDesign(){pinDesign(null);show(1)}
@@ -2605,20 +4181,47 @@ function paintModel(canvas,plan){
 // even when several blueprints start with the same industry.
 function footprint(slots){
  const {left,top,cols,rows}=boundsOf(slots),size=Math.max(cols,rows)*20
- const glyphs=['','M9 14v-5M6 10a3 3 0 1 1 0-6 4 4 0 0 1 7 2 3 3 0 0 1-1 6H6Z','M2 9l7-6 7 6v6h-5v-4H7v4H3V9Z','M3 4h12l2 5H1Zm0 7h4v4H3Zm6 0h6v4H9Z','M2 15V8l5-3v4l5-3v5h1V3h3v12Z','M3 4h12v2H3Zm2 3h8v8h-3v-3H8v3H5Z']
+ const glyphs=['','M9 14v-5M6 10a3 3 0 1 1 0-6 4 4 0 0 1 7 2 3 3 0 0 1-1 6H6Z','M2 9l7-6 7 6v6h-5v-4H7v4H3V9Z','M3 4h12l2 5H1Zm0 7h4v4H3Zm6 0h6v4H9Z','M2 15V8l5-3v4l5-3v5h1V3h3v12Z','M3 4h12v2H3Zm2 3h8v8h-3v-3H8v3H5Z','M2 5h3l2-3 2 3h7v2H8v7h2v2H3v-2h2V7H2ZM13 7h1v4h2v2h-5v-2h2Z']
  let art='<svg class=footprint aria-hidden=true viewBox="0 0 '+size+' '+(size+2)+'">'
  for(const {x,y,b,done,tier} of slots){
-  const fill=['','#9dcc63','#ffd77c','#ff9866','#96c3cd','#68cec5'][b]
+  const fill=['','#9dcc63','#ffd77c','#ff9866','#96c3cd','#68cec5','#ffc046'][b]
   art+='<g transform="translate('+((x-left)*20+(size-cols*20)/2+1)+' '+((y-top)*20+(size-rows*20)/2+1)+')"><rect width="18" height="18" y="2" rx="3" fill="#082f3c"/><rect width="18" height="18" rx="3" fill="'+fill+'"/><path d="'+(done?'M2 9l3-2 3 4 7-8 2 3-9 10Z':glyphs[b])+'" fill="#154451" stroke="#154451" stroke-width=".6"/>'
   for(let n=0;tier>1&&n<tier;n++)art+='<rect x="'+(2+n*4)+'" y=".5" width="3" height="2" fill="#fff"/>'
   art+='</g>'
  }
  return art+'</svg>'
 }
+const marketDesignNotes=[
+ 'Grow crops and move freight. Strong harvest sales can bring more hauling work tomorrow.',
+ 'Occupied homes and local shop sales share costs. Each household can support one pairing.',
+ 'Four orchards cut operating costs through scale. Check local fill before adding the last one.',
+ 'Two homes can bring shoppers tomorrow. Look for enough jobs to fill both homes.',
+ 'A road suits your depot. Freight and harvest sales can support more jobs.',
+ 'Shops and a tier 2 resort can host shows. Check for slow travel seasons first.',
+ 'Shoreline resorts sell room nights. A busy shop can help attract more visitors.',
+ 'Three homes need regional jobs. One shop can only share costs with the households it serves.',
+ 'Strong harvests can grow demand for freight. A tier 2 depot shares one site bill.',
+ 'Homes pair with shops first. Remaining households can save costs with freight.',
+ 'Eight tiers of homes need a deep job market. Watch vacancy as the project grows.',
+ 'Each local shop sale can pair with one occupied home. Check fill before adding upper tiers.',
+ 'A tier 3 shop trades its site premium for capacity. The other businesses spread market risk.'
+]
+function forecastStrip(q){
+ if(!q)return ''
+ const status=!q.completed?q.built+'/'+q.sites+' sites finished':q.wait?'Complete after '+quantity(q.wait,'close'):'Can finish today'
+ const line=(label,value)=>'<div><span>'+label+'</span><b>'+value+'</b></div>'
+ const warning=q.fill<.7?'Low local demand':!q.completed?'Partial build':q.floor<0?'Cash shortfall':''
+ let html='<details class=projectOutlook><summary>'+q.closes+'-close gain <b>'+delta(q.gain)+'</b> · Low cash <b>'+cash(q.floor)+'</b>'+(warning?'<em>'+warning+'</em>':'')+'</summary>'
+ html+=line('Build outlook',status)+line('Extra debt',delta(q.debt))+line('Extra interest',delta(q.interest))
+ if(q.market&&q.sector)html+=line('Lowest local fill',Math.round(q.fill*100)+'%')
+ if(q.rival!==null)html+=line('Gain with +2 rival tiers · '+plans[q.sector],delta(q.rival))
+ html+='<p>Net worth versus doing nothing. Build as cash and crews allow. Existing commitments continue. '+(q.market?'No new loans. Queued orders excluded.':'Only automatic mortgages included.')+'</p>'
+ return html+'</details>'
+}
 function stepCost(plan){
  const {i,b}=plan.next,l=s.lots[i]
  if(l?.ask)return 'Withdraw the listing first'
- const price=l?cost[b]:terrain[i].price
+ const price=l?designCost(s,b):terrain[i].price
  return (l?l.b?'Upgrade':'Build':'Land')+' next · '+cash(price)
 }
 function designBook(b){
@@ -2628,17 +4231,18 @@ function designBook(b){
  if(!plan||plan.blocked){
   h+='<p>'+(plan?'A deed changed hands or a different business was built here.':'No open sites fit this layout.')+'</p>'+(plan?btn('Find another site','browseDesign('+id+')','wide gold'):'')
  }else{
-  h+=modelView(plan)+'<p class=why>'+d.why+'</p><div class="bookBar siteBar"><b>'+names[plan.r]+' #'+(plan.next?.i??plan.pin.origin)+'<br>'+plan.built+'/'+plan.slots.length+' built</b>'+(count>1?btn('Site '+(site+1)+'/'+count+' ›','browseDesign('+id+','+(site+1)+')'):'')+'</div>'
+  h+=modelView(plan)+'<p class=why>'+(s.economy===2?marketDesignNotes[id]:d.why)+'</p><div class="bookBar siteBar"><b>'+names[plan.r]+' #'+(plan.next?.i??plan.pin.origin)+'<br>'+plan.built+'/'+plan.slots.length+' built</b>'+(count>1?btn('Site '+(site+1)+'/'+count+' ›','browseDesign('+id+','+(site+1)+','+preview.anchor+')'):'')+'</div>'
   if(plan.next){
    const net=projectIncome(plan),change=net-b.net
-   h+='<div class=priceTag><span><strong>'+cash(plan.spend)+' to finish</strong>'+quantity(plan.permits,'permit')+' · '+quantity(plan.crews,'crew')+'</span><span><strong class="'+(change<0?'fall':'rise')+'">'+delta(change)+'/day</strong>'+stepCost(plan)+'</span></div>'
+   h+='<div class=priceTag><span><strong>'+cash(plan.spend)+' to finish</strong>'+quantity(plan.permits,'permit')+' · '+quantity(plan.crews,s.economy===2?'crew point':'crew')+'</span><span><strong class="'+(change<0?'fall':'rise')+'">'+delta(change)+'/day</strong>'+stepCost(plan)+'</span></div>'
    const warning=capacity(plan)
    if(warning)h+='<p class=shortage>'+warning+'</p>'
    if(net<0)h+='<p class=shortage>Company would lose '+cash(-net)+'/day at today’s rates.</p>'
   }
   h+=btn(plan.next?'Track for free · View '+plans[plan.next.b]+' site':'Show finished block','followDesign()','wide gold')
+  if(plan.next)h+=forecastStrip(projectedDesign(plan))
  }
- h+='</div><p>Buy and build separately. Daily estimates include changes across your company.</p>'
+ h+='</div><p>Tracking is free. Daily gain assumes the full build at today’s prices.</p>'
  h+='<h2>All designs</h2><div class=catalog>'+blueprints.map(v=>btn(footprint(v.cells)+'<span>'+v.name+'<small>'+v.cells.length+' plots'+(v.id===featured()?' · This week':'')+'</small></span>','browseDesign('+v.id+')',v.id===id?'on':'')).join('')+'</div>'
  return h+'</div>'
 }
@@ -2683,6 +4287,44 @@ function siteMarkers(X,Y){
  }
  ctx.restore()
 }
+// Classic companies can compare real, affordable alternatives from their
+// opening deed. Keep the same anchor when the player opens a specific quote.
+const openingCache=new WeakMap()
+function openingDesigns(home){
+ if(openingCache.get(s)?.who===u)return openingCache.get(s).choices
+ const p=s.p[u],starter=s.lots[home],choices=[]
+ for(const d of blueprints){
+  const spend=d.cells.reduce((n,v)=>n+designCost(s,v.b)*v.tier,0)
+  const credit=d.cells.some(v=>v.b===starter.b)?designCost(s,starter.b)*starter.lv:0
+  if(spend-credit+1800*(d.cells.length-1)>p.cash)continue
+  const pins=findDesigns(d.id,home)
+  for(const [index,pin] of pins.entries()){
+   const plan=inspectDesign(pin)
+   if(plan.spend>p.cash||plan.crews>(p.crews??4)||plan.permits>p.permits||!plan.next)continue
+   choices.push({d,index,q:projectedDesign(plan)})
+   break
+  }
+ }
+ choices.sort((a,b)=>b.q.left-a.q.left)
+ const best=choices.reduce((v,c)=>!v||v.q.gain<c.q.gain?c:v,null)
+ if(best&&best!==choices[0])choices.splice(1,0,choices.splice(choices.indexOf(best),1)[0])
+ const pick=choices.slice(0,3)
+ openingCache.set(s,{who:u,choices:pick})
+ return pick
+}
+function openingCards(home,b,desk){
+ const choices=openingDesigns(home)
+ if(!choices.length)return ''
+ let html='<div class="coach openings"><div><b>First block</b>'+btn(svg('layers')+' Designs','browseDesign()','choose')+'</div>'
+ html+='<p>Net worth gain over '+quantity(choices[0].q.closes,'close')+' · Rival adds two tiers</p><div class=firstBlocks>'
+ for(const [i,{d,index,q}] of choices.entries()){
+  const content=footprint(d.cells)+'<b>'+d.name+'</b><strong>'+delta(q.gain)+'</strong><span>'+cash(q.left)+' left</span>'+(q.rival===null?'':'<span>Rival '+delta(q.rival)+'</span>')
+  html+=btn(content,'browseDesign('+d.id+','+index+','+home+')',i===0?'primary':'')
+ }
+ html+='</div>'
+ if(desk)html+='<div class=tracking><span>Net worth <b>'+cash(b.worth)+'</b></span>'+btn(quantity(terms-s.d,'close')+' left ›','show(3)')+'</div>'
+ return html+'</div>'
+}
 function guidance(p,b,here){
  const plan=activeDesign,c=p.contract,days=terms-s.d,desk=tab===1
  const vacant=b.ids.find(i=>!s.lots[i].b&&!s.lots[i].ask)
@@ -2691,7 +4333,12 @@ function guidance(p,b,here){
  function cue(heading,text,label,go){title=heading;copy=text;action=label;fn=go}
  const region=(id,i=sel)=>"districtSection('"+id+"',"+i+")"
  const check=(i)=>'visitSite('+i+')'
- if(!b.ids.length&&!p.recovered&&p.cash<4200&&!c){
+ if(s.economy===2&&!plan){
+  const orders=p.queue?.length
+  cue(orders?'Your build queue':'Choose a business',orders?quantity(orders,'order')+' planned':'Compare six industries and a neighborhood.',orders?'Review orders':'Compare projects',orders?"showMarket('orders')":"showMarket('starts')")
+ }else if(s.economy===2&&plan&&!plan.blocked&&!plan.next){
+  cue('Block complete · '+blueprints[plan.pin.id].name,'See how your next build could change local demand.','Compare projects',"showMarket('starts')")
+ }else if(s.economy!==2&&!b.ids.length&&!p.recovered&&p.cash<4200&&!c){
   cue('Start again','Your one-time restart restores $4,200 and closes any offices.','Find restart',desk?"$('restartOffer').scrollIntoView({block:'center'})":'show(1)')
  }else if(p.cash+b.net<0||p.late){
   cue('Protect your cash','Check the close before taking on more upkeep.',desk?'See forecast':'Check Empire',desk?"$('cashOutlook').scrollIntoView({block:'center'})":'show(1)')
@@ -2705,12 +4352,12 @@ function guidance(p,b,here){
  }else if(plan?.next){
   const {i,b:n,tier}=plan.next,lot=s.lots[i]
   const verb=lot?.ask?'Withdraw listing':!lot?'Inspect '+plans[n]+' site':lot.b?'Upgrade '+plans[n]+' to tier '+tier:'Build '+plans[n]
-  cue(progressLine,capacity(plan)||cash(plan.spend)+' to finish · '+quantity(plan.crews,'crew'),verb+(i===sel&&!desk?' ↓':' #'+i),i===sel&&!desk?"$('workOrders').scrollIntoView({block:'center'})":check(i))
+  cue(progressLine,capacity(plan)||cash(plan.spend)+' to finish · '+quantity(plan.crews,s.economy===2?'crew point':'crew'),verb+(i===sel&&!desk?' ↓':' #'+i),i===sel&&!desk?"$('workOrders').scrollIntoView({block:'center'})":check(i))
  }else if(vacant!==undefined){
   cue('Put vacant land to work','An empty lot costs at least $85 a day.','Compare buildings · #'+vacant,check(vacant))
  }else{
   const r=plan?.r??here.r,anchor=plan?.pin.origin??sel
-  const ready=!c&&[2,1,0].find(n=>!contractCheck(b.ids,r,n,s.d+5).need)
+  const ready=!c&&[0,1,2].find(n=>!contractCheck(b.ids,r,n,s.d+5).need)
   const damaged=b.ids.find(i=>s.lots[i].b&&s.lots[i].hp<80)
   const local=b.ids.filter(i=>terrain[i].r===r)
   const rate=overhead(b.ids.length),savings=(rate-Math.ceil(rate*.45))*local.length-60
@@ -2724,7 +4371,9 @@ function guidance(p,b,here){
   }else if(plan){
    cue('Block complete · '+blueprints[plan.pin.id].name,c?mandates[c.n][0]+' on track · Hold through close '+c.end:'Keep your strongest industries healthy for the weekly cup.','Choose another design','browseDesign('+(plan.pin.id+1)%blueprints.length+')')
   }else if(b.ids.length<=1){
-   cue('Build your first block','Pair an orchard with a depot to qualify for a $2,100 freight contract.','Plan freight link','browseDesign(0)')
+   const cards=!c&&b.ids.length&&openingCards(+b.ids[0],b,desk)
+   if(cards)return cards
+   cue('Plan your next block','Compare land costs and cash before building.','Review designs','browseDesign()')
   }else if(upgrade!==undefined&&(p.crews??4)>0&&cost[s.lots[upgrade].b]<=p.cash&&s.lots[upgrade].improved!==Math.floor(s.d/7)){
    cue('Push for the cup','Upgrading '+plans[s.lots[upgrade].b]+' qualifies for this week’s best development bonus.','Check upgrade',check(upgrade))
   }else if(!(p.crews??4)||!p.permits){
@@ -2734,7 +4383,7 @@ function guidance(p,b,here){
   }
  }
  const current=plan?.blocked?null:plan
- const art=current?footprint(current.slots):b.ids.length===1&&!c&&days>5?footprint(blueprints[0].cells):''
+ const art=current?footprint(current.slots):''
  const meter=current?'<div class=ticks aria-hidden=true>'+current.slots.map(v=>'<i class="'+(v.done?'done':v===current.next?'current':'')+'"></i>').join('')+'</div>':''
  let html='<div class="coach'+(current&&!current.next?' complete':'')+'"><div class=coachHeading>'+art+'<div><b>'+title+'</b><p>'+copy+'</p></div></div>'+meter+'<div>'+btn(action,fn,'gold primary')+btn(svg('layers')+' Designs','browseDesign()','choose')+'</div>'
  if(desk){
@@ -2763,7 +4412,7 @@ function construction(p,i,lot){
  const t=terrain[i],slot=activeDesign&&!activeDesign.blocked&&activeDesign.slots.find(v=>v.i===i)
  const c=p.contract,needed=c?.r===t.r?contractCheck(book(s,u).ids,t.r,c.n,c.end).missing[0]:null
  const n=slot?.b??needed
- const rows=plans.slice(1).map((name,k)=>({name,b:k+1,q:quote(s,u,i,k+1)}))
+ const rows=plans.slice(1,6).map((name,k)=>({name,b:k+1,q:quote(s,u,i,k+1)}))
  rows.sort((a,b)=>Number(b.b===n)-Number(a.b===n)||b.q.change-a.q.change)
  let h='<div class=choicesList><div class=costHead><b>'+(lot?'Build · 1 crew':'Land + construction')+'</b><span>Company change / day</span></div>'
  if(!(p.crews??4))h+='<p class=loss>'+(s.d+1===terms?'No crews left this season.':'Two more crews at the next close.')+'</p>'
@@ -2862,6 +4511,7 @@ function contest(r){
  h+='<p>'+(points+pace*left<36?'Average '+Math.ceil((36-points)/left)+' pts per close to qualify. ':'')+'Build or upgrade '+plans[focusIndustry(s.d,r)]+' for +6 per close this round. Other builds give +2. Only the best bonus counts.</p>'
  if(c&&!c.winners.includes(u))h+='<p>Run two healthy industries for a +2 challenger bonus each close.</p>'
  for(const v of list){let p=s.p[v.id];h+=row(badge(p)+esc(p.name),v.points+' pts · +'+v.today+' today')}
+ if(s.economy===2)return h+mNote('Best healthy site per industry scores its tier plus two. Cups award titles only. Ties share the banner.')+'</div>'
  h+='<details><summary>How to win $1,200</summary><p>Each close, your best building in each industry scores its tier plus two. Buildings need 80% condition to score or earn bonuses. Buyers do not inherit build bonuses. Lead with at least 36 points by close '+due+'. Ties split the prize. Each company can earn up to $2,400 per round across all regions.</p></details>'
  return h+'</div>'
 }
@@ -2990,7 +4640,6 @@ function render(){
  $('summary').innerHTML=p?['Cash','Net / day','Estates'].map((a,i)=>'<div><small>'+a+'</small><b>'+[cash(p.cash),cash(b.net),b.ids.length][i]+'</b></div>').join(''):''
  if(p)$('summary').querySelectorAll('b')[1].className=b.net<0?'loss':'income'
  controls()
- $('legend').innerHTML=layer?plans.slice(1).map((n,i)=>'<div><b style="background:'+ink[i+1]+';padding:1px 5px">'+n+'</b></div>').join(''):''
  $('tabs').innerHTML=['Parcel','Empire','Market','League','Region','Guide'].map((a,j)=>btn(a,'show('+j+')',tab===j?'on':'')).join('')
  let h=''
  if(t&&p){let a=census(s)[t.r];$('news').textContent='◆ '+a.name+' · '+outlook(s.d,t.r)[0]+' · '+a.pop+' residents '+(a.move?'('+signed(a.move)+')':'')+'  ›'}
@@ -2998,7 +4647,8 @@ function render(){
  const line=$('news').textContent
  $('news').innerHTML='<span class=bulletin>'+esc(line)+'</span><span id=closeTime></span>'
  }
- if(!p)h=entry()
+ if(!p)h=s.economy===2?marketEntry():entry()
+ else if(s.economy===2)h=marketPanel(p,b,t,l)
  else if(tab===0&&t){
  h='<label>'+names[t.r]+' / Lot '+sel+' / '+quantity(p.permits,'permit')+' · '+quantity(p.crews??4,'crew')+'</label><h1>'+(l?plans[l.b]+(l.lv?' · Tier '+l.lv:''):'Open land')+'</h1>'
  const work=s.d<terms,own=l?.o===u
@@ -3015,7 +4665,7 @@ function render(){
  if(work&&(!l||own&&!l.b&&!l.ask))h+=construction(p,sel,l)
  if(work&&own&&l.b&&l.lv<3&&!l.ask){
   const block=!(p.crews??4)?(s.d+1===terms?'No crews left this season':'No crews · +2 next close'):p.cash<cost[l.b]?cash(cost[l.b]-p.cash)+' short':''
-  h+=permitOrder('build','Upgrade to tier '+(l.lv+1)+' · '+cash(cost[l.b]),l.b,'go wide',block)+quoteLine(sel,l.b)
+  h+=permitOrder('build','Upgrade to tier '+(l.lv+1)+' · '+cash(costFor(s,l.b)),l.b,'go wide',block)+quoteLine(sel,l.b)
   if(!block&&terms-s.d<=5){
    const gain=quote(s,u,sel,l.b).change*(terms-s.d)-Math.ceil(cost[l.b]*.2)
    h+='<p>At today’s rates, upgrading changes final worth by '+delta(gain)+' before prizes.</p>'
@@ -3070,20 +4720,25 @@ function render(){
  if(s.log.length>6)h+='<h2>Registry</h2>'+s.log.slice(6).map(m=>row(esc(m),'')).join('')
  }else if(tab===4)h=brief(t,p)
  else h=fieldGuide()
+ if(p&&s.economy!==2){
+  if((tab===1&&!preview)||tab===5)h=raceSwitch()+h
+  if(tab===2)h=btn('Explore Market Lab','openMarketLab(sel,1)','wide gold')+h
+  if(tab===0&&t&&s.d<terms)h+=btn('Compare seven closes','classicPlan()','wide')
+ }
  if(s.d>=terms){
  let winner=rank(s)[0]
- h='<div class=paper><label>Season champion</label><h2>'+esc(winner.name)+'</h2>'+cash(winner.worth)+' · '+winner.ids.length+' holdings</div>'+h
+ h='<div class=paper><label>Season champion</label><h2>'+(s.economy===2?rank(s).filter(a=>a.place===1).map(a=>esc(a.name)).join(' & '):esc(winner.name))+'</h2>'+cash(winner.worth)+'</div>'+h
  }
  $('panel').innerHTML=trail()+(s.d>=terms&&p?'<p>Season complete · View League for results.</p>':p?.late?'<p class=down>Negative close '+p.late+'/3 · Raise cash before foreclosure.</p>':'')+h
  releaseUI();polish()
 }
-function send(k,n,confirmed=false){
+function send(k,n,confirmed=false,custom){
  if(busy){msg('Syncing the registry. Please try again in a moment.');return}
  if(!navigator.onLine){msg('Offline. Reconnect to place an order.');return}
  if(wanted>rev){queueRead();msg('Market update arriving. Check the new price before ordering.');return}
  if(needsRefresh){msg('Refreshing the world. Review the order again.');sync();return}
  if(!confirmed&&review(k,n))return
- sync({k,n,i:sel,price:s.lots[sel]?.ask||terrain[sel]?.price})
+ sync(custom||{k,n,i:sel,price:s.lots[sel]?.ask||terrain[sel]?.price})
 }
 let serverEpoch=0,receivedAt=0
 function marketTime(){return serverEpoch?serverEpoch+performance.now()-receivedAt:Date.now()}
@@ -3131,7 +4786,7 @@ if(parent!==window){
    searchCache=activeDesign=preview=pinned=planKey=null;document.body.classList.remove('planning')
    wanted=0;rev=0;catchUp=false;s=null;sel=undefined;stopCamera();$('summary').replaceChildren();$('tabs').replaceChildren()
    $('owners').replaceChildren();$('controls').replaceChildren();$('news').textContent='Club access required'
-   $('verify').close();$('picker').close();draw()
+   $('verify').close();$('marketLab')?.close();$('picker').close();draw()
    $('panel').innerHTML=esc(r.error)+btn('Check access','sync()','wide')
    return
  }

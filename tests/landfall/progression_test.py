@@ -14,7 +14,13 @@ with club_server() as url, sync_playwright() as pw:
     scene(page, url)
     f = enter(page, url)
     initial = f.evaluate('JSON.stringify(s)')
-    f.tap('.coach .primary')
+    # Classic companies see options ordered by cash and projected gain.
+    opening = f.locator('.firstBlocks button')
+    assert opening.count() == 3
+    for name in ['Freight link', 'Market lane', 'Garden court']:
+        card = opening.filter(has_text=name)
+        assert 'left' in card.inner_text() and 'Rival' in card.inner_text()
+    opening.filter(has_text='Freight link').tap()
     assert f.locator('.catalog button').count() == 13
     assert f.evaluate("document.querySelector('#designBook .gold').getBoundingClientRect().bottom <= innerHeight")
     assert f.evaluate("""() => {
@@ -26,6 +32,10 @@ with club_server() as url, sync_playwright() as pw:
     # Explore every weekly layout. Browsing must not consume a permit or log an order.
     for index in range(13):
         assert f.evaluate('preview.id') == index
+        outlook = f.locator('#designBook .projectOutlook')
+        assert '7-close gain' in outlook.inner_text() and 'Low cash' in outlook.inner_text()
+        outlook.locator('summary').tap()
+        assert 'Extra interest' in outlook.inner_text() and 'rival tiers' in outlook.inner_text()
         assert f.locator('.diagram button').count() == f.evaluate('blueprints[preview.id].cells.length')
         assert f.evaluate('''() => {
             const canvas = $('model'), model = canvas.getContext('2d')

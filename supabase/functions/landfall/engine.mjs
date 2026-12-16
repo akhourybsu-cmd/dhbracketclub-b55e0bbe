@@ -1,6 +1,11 @@
+import { runOrders } from './queue.mjs';
+import { marketCost, marketValue, marketStats, marketBook } from './market.mjs';
+import { marketRank, marketClose, marketAction, marketQuote, marketInvalidate } from './enterprise.mjs';
+export { homeChoices, crewCost, marketCredit, reservationLimit } from './enterprise.mjs';
+
 export const W=240,H=168,day=86400000,terms=90
 export const names="Westhaven Northmere Alderwick Fairview Kingsport Eastreach Mossbank Glenwood Bellmont Crownvale Lakehurst Ashport Redcliff Willowdale Highgate Sterling Woodbury Seabright Goldbay Southbank Oakmont Brighton Rosefield Tidewater".split(" ")
-export const plans=["Vacant","Orchard","Homes","Shops","Depot","Resort"],cost=[0,2400,4800,5800,6500,8500],gross=[0,290,480,500,590,630],fees=[0,55,115,150,190,240]
+export const plans=["Vacant","Orchard","Homes","Shops","Depot","Resort","Builder yard"],cost=[0,2400,4800,5800,6500,8500],gross=[0,290,480,500,590,630],fees=[0,55,115,150,190,240]
 export const colors=['#f8ba45','#e87971','#8eb9ff','#bc91ef','#64d9be','#f591c9','#cad86a']
 function noise(x,y){let a=Math.sin(x*12.9898+y*78.233)*43758.545;return a-Math.floor(a)}
 export function land(x,y){
@@ -15,8 +20,9 @@ export function plot(i){
  let z=shore?5:road?4:1+Math.floor(noise(x,y)*3),price=1800+Math.floor(noise(y,x)*12)*100+(shore?1800:road?900:0)
  return {i,x,y,r,near,z,price,road,shore}
 }
-export function fresh(now){return {start:now,d:0,p:{},lots:{},log:[],fund:{}}}
-export function value(i,l){return plot(+i).price+Math.floor(cost[l.b]*l.lv*.8)}
+export function costFor(s,n){return s.economy===2?marketCost[n]:cost[n]}
+export function fresh(now,economy=1){return {...(economy===2?{economy}:{}),start:now,d:0,p:{},lots:{},log:[],fund:{}}}
+export function value(i,l){return l.economy===2?marketValue(i,l):plot(+i).price+Math.floor(cost[l.b]*l.lv*.8)}
 const cache=new WeakMap()
 export const events=[
  ['Farmers’ market','Orchards +25% · Shops +12%',0,25,0,12,0,0],
@@ -46,20 +52,20 @@ export function countVotes(s,a){
  for(let [id,n] of Object.entries(s.ballots?.[a.r]||{}))if(a.owners[id])votes[n]++
  return votes
 }
-function elect(s,regions){
+function elect(s,regions,close=s.d+1){
  let councils={}
  for(let a of regions){
   let tally=countVotes(s,a),high=Math.max(...tally)
   if(!high)continue
   let winner=tally.filter(n=>n===high).length===1?tally.indexOf(high):null
-  councils[a.r]={winner,tally,day:s.d+1}
+  councils[a.r]={winner,tally,day:close}
   note(s,a.name+' · '+(winner===null?'Council deadlock · regular rates':platforms[winner].name+' elected · '+platforms[winner].title))
  }
  s.councils=councils;s.ballots={}
 }
 export function census(s){
  if(cache.has(s))return cache.get(s)
- let all=names.map((name,r)=>({name,r,units:[0,0,0,0,0,0],pop:s.residents?.[r]??160,jobs:0,traffic:0,total:0,transit:s.fund[r]>=12000,owners:{},anchor:null}))
+ let all=names.map((name,r)=>({name,r,units:Array(s.economy===2?7:6).fill(0),pop:s.residents?.[r]??160,jobs:0,traffic:0,total:0,transit:s.fund[r]>=12000,owners:{},anchor:null}))
  for(let [id,l] of Object.entries(s.lots)){
  if(!l.o||!l.b)continue
  let a=all[plot(+id).r],units=l.lv*l.hp/100
@@ -72,7 +78,7 @@ export function census(s){
 }
 function forecast(a){
  let [,farms,homes,stores,depots,resorts]=a.units
- a.jobs=Math.round(80+farms*9+stores*22+depots*32+resorts*40)
+ a.jobs=Math.round(80+farms*9+stores*22+depots*32+resorts*40+(a.units[6]||0)*22)
  a.beds=Math.round(160+homes*60)
  a.traffic=Math.max(0,Math.ceil((a.total-7-depots*3-(a.transit?14:0))/2))
  let target=Math.min(a.beds,a.jobs*2+Math.round(stores*12)+(a.transit?50:0))
@@ -122,6 +128,7 @@ function closeDay(s,u,p,net,ids){
  if(p.history.length>14)p.history.shift()
 }
 export function stats(s,i,l){
+ if(s.economy===2)return marketStats(s,i,l)
  let t=plot(+i),adj=t.near.map(j=>s.lots[j]).filter(a=>a?.o&&a.b&&a.hp>=60)
  let bonus=(t.z===l.b?30:0)+adj.filter(a=>a.o===l.o).length*4+(s.fund[t.r]>=12000?15:0)
  if(l.b===3)bonus+=Math.min(3,adj.filter(a=>a.b===2).length)*18
@@ -136,6 +143,7 @@ export function stats(s,i,l){
 }
 export function overhead(count){return Math.min(390,Math.max(0,count-6)*12)}
 export function book(s,u){
+ if(s.economy===2)return marketBook(s,u)
  let ids=Object.keys(s.lots).filter(i=>s.lots[i].o===u),worth=s.p[u].cash,net=0,debt=0
  for(let i of ids){let l=s.lots[i];worth+=value(i,l)-l.debt;debt+=l.debt;net+=stats(s,i,l).net}
  let offices=s.p[u].offices||[],covered=ids.filter(i=>offices.includes(plot(+i).r)).length
@@ -151,7 +159,7 @@ export function influence(s){
  for(let [i,l] of Object.entries(s.lots)){
  if(!l.o||!l.b||l.hp<80)continue
  let r=plot(+i).r,scores=table[r]
- let sectors=scores[l.o]??=[0,0,0,0,0,0]
+ let sectors=scores[l.o]??=Array(s.economy===2?7:6).fill(0)
  sectors[l.b]=Math.max(sectors[l.b],l.lv+2)
  if(l.builder===l.o&&l.improved===Math.floor(s.d/7)){
  sectors[0]=Math.max(sectors[0],l.b===focusIndustry(s.d,r)?6:2)
@@ -185,18 +193,27 @@ function regionalClose(s){
  note(s,names[r]+' · '+winners.map(id=>s.p[id].name).join(' & ')+' won with '+top+' points')
  }
  for(let [id,p] of Object.entries(s.p)){
- p.award=Math.min(2400,payouts[id]||0)
+ p.award=s.economy===2?0:Math.min(2400,payouts[id]||0)
  p.cash+=p.award
  }
  s.influence=names.map(()=>({}))
 }
 export function rank(s){
+ if(s.economy===2)return marketRank(s)
  return Object.entries(s.p).map(([id,a])=>({id,...a,...book(s,id)})).sort((a,b)=>b.worth-a.worth||b.ids.length-a.ids.length||(b.titles||0)-(a.titles||0)||a.index-b.index)
 }
 export function settle(s,now){
  while(s.d<Math.min(terms,Math.floor((now-s.start)/day))){
  let regions=census(s)
  regionalClose(s)
+ if(s.economy===2){
+   marketClose(s,regions,note)
+   if(s.d%7===0)elect(s,regions,s.d)
+   cache.delete(s)
+   marketInvalidate(s)
+   if(s.d<terms)runOrders(s)
+   continue
+ }
  let statements=Object.keys(s.p).map(u=>{
  let b=book(s,u)
  let weakest=b.ids.reduce((i,j)=>i===null||stats(s,j,s.lots[j]).net<stats(s,i,s.lots[i]).net?j:i,null)
@@ -227,10 +244,16 @@ export function settle(s,now){
 function check(ok,msg='Action unavailable'){if(!ok)throw Error(msg)}
 export function act(s,u,a,name){
  cache.delete(s)
- try{return execute(s,u,a,name)}finally{cache.delete(s)}
+ if(s.economy===2)marketInvalidate(s)
+ try{return execute(s,u,a,name)}finally{
+   cache.delete(s)
+   if(s.economy===2)marketInvalidate(s)
+ }
 }
 function execute(s,u,a,name){
  check(s.d<terms,'Season complete')
+ if(s.economy===2&&!['vote','shield','fund','closeOffice','care','repair','repay'].includes(a.k))
+   return marketAction(s,u,a,name,note)
  let p=s.p[u],i=a.i,t=plot(i),l=s.lots[i],n=a.n
  if(a.k==='join'){
  check(!p)
@@ -304,6 +327,7 @@ function execute(s,u,a,name){
 
 // Isolated quotations run the same orders as settlement. No permits, money or logs are spent.
 export function quote(state,who,i,build=0){
+ if(state.economy===2)return marketQuote(state,who,i,build)
  const before=book(state,who),lot=state.lots[i],buy=lot?.o!==who
  const price=buy?(lot?.ask||plot(i).price):0
  const sim={...state,lots:{...state.lots},p:{...state.p},log:[]}

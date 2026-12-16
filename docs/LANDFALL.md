@@ -13,6 +13,37 @@ Landfall is active in the catalog and enabled for Dry Horse as of 2026-12-13. Ot
 - The Edge Function verifies the bearer token with Supabase Auth, checks membership in the active club and derives the company name from the profile. It runs the supplied engine on server time and submits only authoritative changes. The service RPC checks membership and installation again, serializes competing updates by club and writes the revision and request receipt together. A repeated order ID can replay the same action without a second charge.
 - Subscribers receive the club ID and revision only. Clients fetch the new state through the function and invalidate stale quotes. Polling reconciles roughly every 20 seconds while connected or every five seconds without the subscription. Returning to a visible tab triggers a refresh. The countdown uses the last server timestamp plus elapsed time. Only the server can settle a close. An expired quote must be reviewed again.
 
+## Market Season
+
+Open Landfall to enter Market Season. Classic remains available at the orchard chooser, in Empire and in Guide. Switching races reloads the frame and keeps the choice on this device for this club and member. Each race has its own map ownership, start time, standings, records and 90 closes. Opening a race costs nothing. The first confirmed orchard starts its clock.
+
+Market Season uses the same Landfall installation, member access check, service-only world and transaction RPC. The host sends `economy: 2` and the worker selects `state.marketRace`. Classic remains at the root with its existing rules. Clients omitting the economy field use Classic. An empty Classic root holds no active season. The worker never returns the other race to a frame. The two races share a revision lock and notification channel, so a simultaneous change in either race can require a fresh quote. Request receipts include the Market Season discriminator for writes. No schema migration or club reset is required.
+
+### Operating rules
+
+- Choose among three evenly priced orchard sites ranked on a full week of estimated income. Compare two-tier projects and track a mixed neighborhood. A tier costs two crew points. Each new line after the first chosen business costs two more once. The free starter does not pick a line for you.
+- Local fill equals buyers divided by available supply, capped at one. Unsold units realize 28% of local price. The site premium tapers through tier two and ends at tier three. Sales, jobs and occupancy inform the next close. Demand shifts every 21 days. The Demand layer highlights the two largest gaps per sector.
+- Market → Buyers opens reservations every fifth day, starting at day zero. One in three tiers can be reserved. Each delivered unit earns 82% of the sector base for five closes. Missing units cost $100 each, prorated. Builder yards hold back 40% of receipts until the next multiple-of-five close. Outstanding invoices count toward worth. Club titles no longer mint cash in Market Season.
+- Review the seven-close outlook before a purchase. It compares holding steady with staged construction and a second scenario adding two competing tiers. Estimates exclude future queued work. The next-cash figure in Empire includes the actual queue. Market Lab is a separate fixed-condition comparison that spends nothing.
+- Schedule one tier per close for up to three closes. The selected site fixes the region. Each order rechecks spend, minimum cash, fill after construction, crew, site and permit availability. Rotating first priority settles primary sites before backups. The queue logs each result. A failed order spends nothing.
+- A mortgage is limited to 35% of appraisal and operating cover under a 25% receipts shock. Listings cannot exceed appraisal. Direct sales, one-close liquidation and foreclosure account for outstanding debt. Wear reduces terminal appraisal. Net worth breaks ties by cumulative operating profit and then fewer missed deliveries. Equal records share placement.
+
+### Maintenance and evidence
+
+Run `node scripts/sync-landfall.mjs` after editing the four simulation modules or the Market Lab and interface fragments. The client test checks exact synchronization. Deploy the worker with all sibling modules before the new web build. Verify the `X-Landfall-Economy: 2` response header. Keep the dual-race worker in place for a web rollback. A legacy worker cannot maintain the Market Season contract.
+
+The guide's neutral example is retained in tests. For live play, base receipts per healthy tier are $489, $588, $621, $692, $733 and $625 in orchard-to-builder order. Pairing savings are $133 per local home matched to a shop and $80 per remaining home matched to freight. These rates address the initial overperformance of builders and underperformance of freight.
+
+Reproduce the matched-terrain simulations with the following commands.
+
+```sh
+node scripts/audit-landfall-market.mjs --seeds=280 --race-only
+node scripts/audit-landfall-market.mjs --from=280 --seeds=280 --race-only
+node scripts/audit-landfall-market.mjs --seeds=6
+```
+
+Median final values differed by 1.99% in calibration and 1.85% in the independent sample. Grower won 5.36% in the second sample, below the suggested 7% minimum, and 9.11% across both. Monitor this role. The 132-run comparison of queueing, crowded regions, late arrivals and club sizes produced queued median value of 98.61–100% of daily play. These scripted strategies omit elective financing, votes, transfers and offices. Player-funded escrow, fixed-budget tenders and alternative season lengths remain future work.
+
 ## Connected developments
 
 The Land map joins lots that share an edge and an owner. A single perimeter and company badge identify each visible group. Tap any lot to inspect it, or use the Owners and Regions layers for individual boundaries. Scenery hides trade and ownership markers.
@@ -21,13 +52,13 @@ Orchards share rows, homes share paths, shops share arcades, depots share rails 
 
 ## Blueprints and progression
 
-Open Designs from a developed parcel or Empire. All 13 optional layouts are available immediately. The featured layout changes every seven closes. Freight link connects the starting orchard to a depot. Market lane uses the adjacency bonuses between homes and shops. Later designs combine tier targets, specific terrain and multiple industries.
+Open Designs from a developed parcel or Empire. All 13 optional layouts are available immediately. The featured layout changes every seven closes. Freight link connects the starting orchard to a depot. Market lane uses adjacent homes and shops in Classic and local customer pairings in Market Season. Later designs combine tier targets, specific terrain and multiple industries.
 
 The planner compares rotated layouts within a region, prioritizing existing compatible holdings and nearby sites. If the region has no suitable land, it searches other regions in order of proximity. The plan book shows up to twelve candidate sites, their connected art, remaining cost, permits and crews. The daily estimate applies the proposed orders to an isolated copy at today's rates, including administration and changes to the rest of the company. It assumes any of the player's own unfinished listings will be withdrawn before construction.
 
 Tracking is free. It saves only a design number, origin and rotation in this browser, scoped to the member, club and season. All progress is recomputed from the authoritative deeds. Tracking reserves no land, places no orders and awards no money. A competing purchase prompts the player to find a new site. Each purchase, upgrade and contract still goes through the normal order flow.
 
-Empire highlights cash risks, contract requirements, the next build, regional opportunities and the final standings race. Region shows both current and projected contract eligibility. The deadline check precedes that close's maintenance and wear. For example, a property at 100% with care off will qualify at close five with 80% remaining, then drop to 75%. When the season ends, the planner closes and standings remain available.
+In Classic, Empire highlights cash risks, contract requirements, the next build, regional opportunities and the final standings race. Region shows both current and projected contract eligibility. The deadline check precedes that close's maintenance and wear. For example, a property at 100% with care off will qualify at close five with 80% remaining, then drop to 75%. When the season ends, the planner closes and standings remain available.
 
 ## Setup for new environments
 
@@ -61,7 +92,7 @@ The managed Lovable deployment records these migrations as `drizzle/migrations/0
 
 ## Regression checks
 
-Use the repository dependencies and Node 22 or newer. The seven browser scripts require Python Playwright and Chromium. Set `CHROME` to an installed Chromium binary if needed.
+Use the repository dependencies and Node 22 or newer. The browser scripts require Python Playwright and Chromium. Set `CHROME` to an installed Chromium binary if needed.
 
 ```sh
 npm run test:landfall
@@ -69,7 +100,7 @@ npm run test:unit -- --maxWorkers=1
 npm run typecheck
 npm run lint:member
 npm run build
-for suite in opening atlas browser environment motion club development progression progress_region
+for suite in opening atlas browser environment motion club development progression progress_region market_season
 do
   python3 -B "tests/landfall/${suite}_test.py" || exit 1
 done

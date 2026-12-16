@@ -44,6 +44,9 @@ const result = await esbuild.build({
         build.onLoad({ filter: /.*/, namespace: 'test' }, () => ({
           contents: `
  const user={id:location.pathname==='/one'?'${a}':'${b}'}
+ // Existing visual regressions exercise the original Classic race. Market
+ // tests use the production default and verify switching in both directions.
+ if (!${process.env.LANDFALL_MARKET_TEST === '1'}) localStorage.setItem('landfall-race:${club}:'+user.id,'1')
  export const useAuth=()=>({user}),useClub=()=>({club:{id:'${club}',name:'DH staging'},isAppAdmin:true})
  export const useClubAssets=()=>({isVisible:slug=>slug==='landfall',isInstalled:slug=>slug==='landfall'})
  export const supabase={

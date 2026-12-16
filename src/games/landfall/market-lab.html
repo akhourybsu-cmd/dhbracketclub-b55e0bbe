@@ -1,0 +1,261 @@
+<style>
+#marketLab{
+ width:min(870px,calc(100% - 18px));max-width:none;max-height:calc(100dvh - 18px);
+ border:0;border-radius:18px;padding:0;color:var(--navy);background:var(--paper);
+ box-shadow:0 20px 80px #041d29aa;overscroll-behavior:contain;
+ font:14px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums
+}
+#marketLab::backdrop{background:#021d31bd}
+#marketLab button{min-height:44px;padding:5px 7px;color:var(--navy)}
+#marketLab button[aria-pressed=true]{background:var(--green);color:white;box-shadow:inset 0 -3px #033d39}
+#marketLab .ml-line{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#marketLab .ml-head{position:sticky;top:0;z-index:2;background:var(--navy);color:#fff3d2;padding:7px 14px}
+#marketLab h2{color:inherit;font-size:23px;line-height:1.15}
+#marketLab .ml-sub{font-size:12px;color:#bfdfdc}
+#marketLab .ml-head button{background:#ffffff18;color:white;font-size:22px;width:44px;flex-shrink:0}
+#marketLab .ml-call{background:linear-gradient(120deg,#11505b,#075d51);color:white;padding:12px 18px;display:grid;gap:10px;grid-template-columns:1.3fr 1fr}
+#marketLab .ml-call small{font-size:11px;letter-spacing:.7px;color:#bfe6e1}
+#marketLab .ml-call b{display:block;color:#ffda80;font:700 21px Georgia,serif}
+#marketLab .ml-total{display:grid;grid-template-columns:1fr 1fr;text-align:center;align-items:center;background:#032c344d;border-radius:9px;padding:6px 0;font-size:12px}
+#marketLab .ml-total div+div{border-left:1px solid #ffffff42}
+#marketLab .ml-total b{font:700 17px system-ui;color:white}
+#marketLab .ml-total b[data-best=true]{color:#ffda80}
+#marketLab .ml-pages{display:none}
+#marketLab .ml-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:16px;gap:20px}
+#marketLab .ml-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 11px}
+#marketLab .ml-shops button{display:flex;align-items:center;justify-content:center;gap:5px}
+#marketLab .footprint{width:28px;height:31px}
+#marketLab .ml-sliders{padding:11px 13px 0;background:#e9f0e4;border-radius:12px}
+#marketLab label{color:var(--navy);font:600 14px system-ui;letter-spacing:0;text-transform:none}
+#marketLab input[type=range]{display:block;accent-color:var(--green);padding:0;margin:0;width:100%;min-width:0;height:40px;background:none}
+#marketLab .ml-sliders span{font-weight:700;color:#005b50}
+#marketLab .ml-presets{margin-top:10px}
+#marketLab .ml-presets button{background:#ffe8b8}
+#marketLab .ml-text{color:#415f61;font-size:13px}
+#marketLab .ml-reset{background:none;color:#005f52;text-decoration:underline;flex-shrink:0}
+#marketLab .ml-plot{background:#fffdf6;border-radius:12px;border:1px solid #dce2d3;padding:10px}
+#marketLab #ml-chart{width:100%;display:block;max-height:165px}
+#marketLab .ml-key{display:flex;gap:14px;font-size:12px;justify-content:center}
+#marketLab .ml-key span:before{display:inline-block;width:19px;border-top:3px solid #00675b;content:"";margin:0 5px 3px 0}
+#marketLab .ml-key span+span:before{border-top:3px dashed #ae5428}
+#marketLab table{width:100%;margin:10px 0;border-collapse:collapse;font-size:13px;text-align:right}
+#marketLab th:first-child{text-align:left}
+#marketLab tbody th{font-weight:500}
+#marketLab th,#marketLab td{padding:3px 5px;border-bottom:1px solid #dce2d3}
+#marketLab tfoot{background:#e9f0e4;font-weight:700}
+#marketLab summary{cursor:pointer;color:var(--green);font-weight:700;padding:12px 0}
+@media(max-width:760px){
+ #marketLab{width:min(490px,calc(100% - 12px));max-height:calc(100dvh - 12px)}
+ #marketLab .ml-call{grid-template-columns:1fr;gap:7px;padding:9px 12px}
+ #marketLab .ml-call b{font-size:18px}
+ #marketLab .ml-total b{font-size:16px}
+ #marketLab .ml-pages{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:10px 10px 0}
+ #marketLab .ml-body{display:block;padding:10px}
+ #marketLab[data-pane=controls] #ml-results,#marketLab[data-pane=results] #ml-controls{display:none}
+ #marketLab .ml-choices{gap:4px;margin-bottom:8px}
+ #marketLab .ml-choices button{font-size:12px;padding:4px}
+ #marketLab .ml-sliders{padding:9px 10px 0}
+}
+@media(max-width:390px){
+ #marketLab .ml-shops button{flex-direction:column;gap:0}
+ #marketLab .footprint{width:24px;height:26px}
+ #marketLab label,#marketLab .ml-sliders span{font-size:13px}
+ #marketLab .ml-head{padding:6px 10px}
+}
+</style>
+<script>
+// Read-only five-close comparison. The sliders never reach the order handler.
+function openMarketLab(i,b=1){
+ const active=document.getElementById('marketLab')
+ if(active?.open){active.querySelector('button').focus();return}
+ active?.remove()
+ const dialog=document.createElement('dialog')
+ dialog.id='marketLab'
+ dialog.dataset.pane='controls'
+ dialog.setAttribute('aria-labelledby','ml-title')
+ const money=(v,cents=false)=>(v<0?'−':'')+'$'+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:cents?2:0,maximumFractionDigits:cents?2:0})
+ const pct=v=>+(100*v).toFixed(1)+'%'
+ const displays=['demand','supply','price']
+ const presets=[[3.5,15,0],[12,7,18],[7,7,-35]]
+ const initial=Number.isInteger(b)&&b>=1&&b<=6?b:1
+ const site=plot(+i)
+ let lv=1,demand,rivals,price,scenario
+ dialog.innerHTML=`
+  <div class="ml-head ml-line">
+   <div><h2 id="ml-title">Market Lab</h2><div class="ml-sub" id="ml-source"></div></div>
+   <button type="button" aria-label="Close Market Lab" autofocus>×</button>
+  </div>
+  <div class="ml-call" role="status" aria-atomic="true">
+   <div><small>Net over five closes</small><div class="ml-line"><b id="ml-decision"></b><b id="ml-delta"></b></div></div>
+   <div class="ml-total"><div>All local<b id="ml-local"></b></div><div>One order<b id="ml-order"></b></div></div>
+  </div>
+  <div class="ml-pages" role="group" aria-label="Lab view">
+   <button data-show="controls" aria-controls="ml-controls" aria-pressed="true">Market</button>
+   <button data-show="results" aria-controls="ml-results" aria-pressed="false">Chart &amp; ledger</button>
+  </div>
+  <div class="ml-body">
+   <div id="ml-controls">
+    <div class="ml-choices ml-shops" role="group" aria-label="Business">
+     ${[1,2,3,4,5,6].map(k=>`<button data-sector="${k}">${footprint([{x:0,y:0,b:k}])}${plans[k]||'Builder'}</button>`).join('')}
+    </div>
+    <div class="ml-choices" role="group" aria-label="Property level">
+     ${[1,2,3].map(k=>`<button data-level="${k}">Tier ${k}</button>`).join('')}
+    </div>
+    <div class="ml-sliders">
+     ${['Local demand','Other local supply','Price vs. base'].map((title,k)=>`
+      <div class="ml-line"><label for="ml-${displays[k]}">${title}</label><span id="ml-${displays[k]}Value"></span></div>
+      <input id="ml-${displays[k]}" type="range" step="${k===0?0.1:1}">`).join('')}
+    </div>
+    <div class="ml-choices ml-presets" role="group" aria-label="Market examples">
+     ${['Crowded','Demand surge','Price slump'].map((title,k)=>`<button data-example="${k}">${title}</button>`).join('')}
+    </div>
+    <div class="ml-line ml-text"><span id="ml-terms"></span><button class="ml-reset"></button></div>
+    <div class="ml-text">Reserve up to one tier per three company tiers. Estimates assume full condition and steady rates, before debt, company costs and discounts.</div>
+   </div>
+   <div id="ml-results">
+    <div class="ml-plot">
+     <b id="ml-crossing"></b>
+     <div id="ml-threshold" class="ml-text"></div>
+     <svg id="ml-chart" viewBox="0 0 320 126" role="img"></svg>
+     <div class="ml-key"><span>All local</span><span>One order</span></div>
+    </div>
+    <table aria-label="Property earnings per close">
+     <thead><tr><th scope="col">Each close</th><th scope="col">All local</th><th scope="col">One order</th></tr></thead>
+     <tbody id="ml-daily"></tbody><tfoot id="ml-net"></tfoot>
+    </table>
+    <div class="ml-text" id="ml-effect"></div>
+    <details><summary>How the numbers work</summary><div class="ml-text" id="ml-rules"></div></details>
+   </div>
+  </div>`
+ const get=id=>dialog.querySelector('#ml-'+id)
+ const write=(id,value)=>{get(id).textContent=value}
+ const reset=dialog.querySelector('.ml-reset')
+ const buttons=(group,value)=>dialog.querySelectorAll('[data-'+group+']').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset[group]===String(value))))
+ function loadSector(k){
+  b=k
+  scenario=null
+  const local=site&&s.economy===2
+  const lot=local&&s.lots[i]
+  const same=lot?.o&&lot.b===b
+  lv=same?lot.lv:1
+  if(local){
+   const stats=marketStats(s,i,same?lot:{o:u,b,lv,hp:100,care:true,debt:0})
+   demand=stats.demand
+   rivals=+(stats.supply-stats.offered).toFixed(2)
+   price=stats.price
+   write('source',names[site.r]+' · Close '+(s.d+1)+' · Estimate only')
+   reset.textContent='Reload market'
+  }else{
+   demand=5;rivals=9;price=marketBase[b]
+   write('source','Pilot example · No effect on this season')
+   reset.textContent='Reset'
+  }
+  render()
+ }
+
+ // Demand only changes the two fill fractions. Both curves are straight
+ // between zero, saturation of the reserved scenario, and full local fill.
+ function chart(local,order){
+  const points=[...new Set([0,Math.max(0,1-1/local.supply),1])].map(x=>{
+   const net=n=>{
+    const q=marketClear(b,lv,rivals,x*local.supply,price,n)
+    return q.local+q.clearance+q.premium+q.order-q.fees
+   }
+   const a=net(0),c=net(1)
+   return {x,a,c,diff:a-c}
+  })
+  const values=points.flatMap(p=>[p.a,p.c])
+  const low=Math.min(...values),high=Math.max(...values)
+  const X=x=>52+249*x,Y=v=>100-88*(v-low)/(high-low)
+  const end=points.findIndex(p=>p.diff>=-1e-8)
+  let crossing=null
+  if(end>0){
+   const a=points[end-1],c=points[end]
+   crossing=a.x-(c.x-a.x)*a.diff/(c.diff-a.diff)
+  }
+  write('crossing',crossing===null?'Order leads even at full demand':'Local sales match the order at '+pct(crossing)+' fill')
+  write('threshold','Current fill '+pct(local.fill)+(crossing===null?' · Try raising the local price.':' · Match at '+(crossing*local.supply).toFixed(2)+' demand before rounding.'))
+  let art=''
+  for(const v of [low,(low+high)/2,high])art+=`<path d="M52 ${Y(v)}h249" stroke="#dce2d3"/><text text-anchor="end" x="46" y="${Y(v)+4}">${money(Math.round(v))}</text>`
+  for(const x of [0,.25,.5,.75,1])art+=`<text text-anchor="middle" x="${X(x)}" y="119">${pct(x)}</text>`
+  if(crossing!==null)art+=`<path d="M${X(crossing)} 6V100" stroke="#81968c" stroke-dasharray="3 3"/>`
+  for(const [key,q,color,dash] of [['a',local,'#00675b','none'],['c',order,'#ae5428','7 4']]){
+   const path=points.map(p=>X(p.x)+','+Y(p[key])).join(' ')
+   art+=`<polyline points="${path}" fill="none" stroke="${color}" stroke-width="2.6" stroke-dasharray="${dash}"/>
+    <circle cx="${X(local.fill)}" cy="${Y(q.local+q.clearance+q.premium+q.order-q.fees)}" r="4.5" fill="${color}" stroke="white" stroke-width="1.5"/>`
+  }
+  get('chart').innerHTML=`<g font-family="system-ui" font-size="11.5" fill="#415f61">${art}</g>`
+  get('chart').setAttribute('aria-label','Net per close by local fill. '+get('crossing').textContent+'. '+get('threshold').textContent)
+ }
+ function slider(id,min,max,v,text){
+  const input=get(id)
+  input.min=Math.min(min,Math.floor(v))
+  input.max=Math.max(max,Math.ceil(v))
+  input.value=v
+  input.setAttribute('aria-valuetext',text)
+  write(id+'Value',text)
+ }
+ function render(){
+  buttons('sector',b);buttons('level',lv);buttons('example',scenario)
+  const rate=price/marketBase[b]-1
+  slider('demand',0,24,demand,demand+(demand===1?' unit':' units'))
+  slider('supply',0,21,rivals,rivals+(rivals===1?' tier':' tiers'))
+  slider('price',-44,55,100*rate,(rate>0?'+':'')+pct(rate)+' · '+money(price,true))
+  const local=marketClear(b,lv,rivals,demand,price),order=marketClear(b,lv,rivals,demand,price,1)
+  const net=q=>q.income-q.fees
+  const delta=(net(order)-net(local))*5
+  write('decision',delta===0?'Both pay the same':delta>0?'Reserve one tier':'Keep sales local')
+  write('delta',(delta===0?'':'+')+money(Math.abs(delta)))
+  write('local',money(net(local)*5))
+  write('order',money(net(order)*5))
+  get('local').dataset.best=delta<0
+  get('order').dataset.best=delta>0
+  const row=(title,fn)=>`<tr><th scope="row">${title}</th><td>${fn(local)}</td><td>${fn(order)}</td></tr>`
+  get('daily').innerHTML=[
+   row('Local tiers',q=>q.offered),
+   row('Your fill',q=>q.offered?pct(q.fill):'—'),
+   row('Other sites’ fill',q=>rivals?pct(q.fill):'—'),
+   row('Local sales',q=>money(q.local,true)),
+   row('Clearance',q=>money(q.clearance,true)),
+   row('Premium',q=>money(q.premium,true)),
+   row('Order',q=>money(q.order,true)),
+   row('Gross receipts',q=>money(q.income)),
+   row('Care & fees',q=>money(-q.fees))
+  ].join('')
+  get('net').innerHTML=row('Net earned',q=>money(net(q)))
+  write('terms','One order locks a tier at '+money(order.order,true)+' per close.')
+  write('effect',get('terms').textContent+(order.offered?' Your remaining local supply sells at '+pct(order.fill)+' fill.':' That leaves no tiers for local sales.')
+   +(b===6?' Builder earnings include the 40% paid out every fifth close.':'')
+   +(Math.max(net(order),net(local))<0?' Both options lose money.':''))
+  write('rules','Each tier offers one unit. Unsold units earn 28% of the local price. One order pays 82% of the '+money(marketBase[b])+' base rate. The local premium starts at '+money(marketPremium[b])+', halves at tier 2 and ends at tier 3. Multiply it by fill and the share kept local. Round receipts down, then subtract $109 for the site and '+money(marketFee[b])+' per tier.')
+  chart(local,order)
+ }
+ dialog.querySelector('.ml-head button').onclick=()=>dialog.close()
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true})
+ reset.onclick=()=>loadSector(site&&s.economy===2?b:initial)
+ dialog.querySelectorAll('[data-show]').forEach(el=>el.onclick=()=>{
+  dialog.dataset.pane=el.dataset.show
+  buttons('show',el.dataset.show)
+  dialog.scrollTop=0
+ })
+ dialog.querySelectorAll('[data-sector]').forEach(el=>el.onclick=()=>loadSector(+el.dataset.sector))
+ dialog.querySelectorAll('[data-level]').forEach(el=>el.onclick=()=>{lv=+el.dataset.level;render()})
+ dialog.querySelectorAll('[data-example]').forEach(el=>el.onclick=()=>{
+  scenario=+el.dataset.example
+  const [d,r,change]=presets[scenario]
+  demand=d;rivals=r;price=marketBase[b]*(1+change/100)
+  render()
+ })
+ for(const id of displays)get(id).oninput=event=>{
+  scenario=null
+  const value=+event.target.value
+  if(id==='demand')demand=value
+  if(id==='supply')rivals=value
+  if(id==='price')price=marketBase[b]*(1+value/100)
+  render()
+ }
+ loadSector(initial)
+ document.body.append(dialog)
+ dialog.showModal()
+}
+</script>

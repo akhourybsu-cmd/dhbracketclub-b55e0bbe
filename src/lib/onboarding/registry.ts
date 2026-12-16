@@ -90,13 +90,13 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
 
   landfall: {
     featureKey: 'landfall', displayName: 'Landfall', shortDescription: 'Build a property empire on a shared map.',
-    featureType: 'game', importance: 'standard', version: 1, iconKey: 'Compass', tags: ['Strategy', 'Seasons'],
+    featureType: 'game', importance: 'standard', version: 2, iconKey: 'Compass', tags: ['Strategy', 'Seasons'],
     onboardingTitle: 'Your first neighborhood',
-    onboardingSummary: 'Your club shares one map for 90 days. The company with the highest net worth wins.',
+    onboardingSummary: 'Market Season is a new 90-day race. Select Classic to return to your original company.',
     onboardingSteps: [
-      { title: 'Start a company', body: 'You start with an orchard and $18,000. The first company starts the clock for everyone.', iconKey: 'Users' },
-      { title: 'Plan your first block', body: 'Open Designs to preview a layout. Track it, buy a marked lot and pick a building. You can also build freely.', iconKey: 'Compass' },
-      { title: 'Check the daily close', body: 'Income and upkeep settle every 24 hours. Check Empire for your next move and Region for contracts and cups.', iconKey: 'BookOpen' },
+      { title: 'Start a company', body: 'Choose an orchard and start with $18,000. The first company starts that race for the club.', iconKey: 'Users' },
+      { title: 'Plan your first block', body: 'Compare projects in Market. Look for unmet demand, then choose a site to build now or schedule a tier.', iconKey: 'Compass' },
+      { title: 'Check the daily close', body: 'Sales and upkeep settle every 24 hours. Check Empire for cash and Market for buyers. Highest net worth wins.', iconKey: 'BookOpen' },
     ],
     primaryCta: { label: 'Open Landfall', route: '/landfall' },
   },

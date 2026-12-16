@@ -1,3 +1,4 @@
+import { buildLandfall } from '../../scripts/sync-landfall.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { test } from 'node:test';
@@ -7,8 +8,7 @@ const text = path => readFileSync(file(path), 'utf8');
 
 test('client projections and server settlements share the original economic engine', () => {
   const html = text('src/games/landfall/index.html');
-  const engine = text('supabase/functions/landfall/engine.mjs').replaceAll('export ', '');
-  assert.ok(html.includes(engine), 'Rebuild the game with the authoritative engine');
+  assert.ok(html === buildLandfall(html), 'Run node scripts/sync-landfall.mjs to embed the current engine and market');
   assert.doesNotMatch(html, /practice|resetGame|swapCity|function rival|landfall-v1|\+ Day|\+ Week|location.search/i);
   assert.match(html, /if\(parent!==window\)/);
   assert.doesNotMatch(text('src/pages/LandfallPage.tsx'), /practice|data-slot|data-mode/i);

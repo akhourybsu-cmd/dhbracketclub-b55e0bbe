@@ -12,22 +12,38 @@ const actions = new Set(
     ' ',
   ),
 );
+const marketActions = new Set([...actions, 'project', 'liquidate', 'reserve', 'queue', 'unqueue']);
+marketActions.delete('mandate');
+
+// A single locked club revision keeps old clients and new clients serializable.
+// Keep the original world at the root and never send the other race to the frame.
+function selectRace(root, market, now) {
+  if (market) return root?.marketRace ?? fresh(now, 2);
+  if (!root?.p || !Object.keys(root.p).length) return fresh(now);
+  const classic = { ...root };
+  delete classic.marketRace;
+  return classic;
+}
+
 export async function handle(body, user, store, clock = Date.now) {
   if (!record(body)) return invalid;
-  const { club, member, order, requestId, rev } = body;
+  const { club, member, order, requestId, rev, economy = 1 } = body;
+  if (economy !== 1 && economy !== 2) return invalid;
+  const market = economy === 2;
+  const fields = market && order?.k === 'queue' ? ['i','price','n','floor','fill','fallback'] : ['i','price','n'];
   if (!user || !identifier(member) || user.id !== member || !identifier(club)) return denied;
-  if (Object.keys(body).some((k) => !['club', 'member', 'order', 'requestId', 'rev'].includes(k)))
+  if (Object.keys(body).some((k) => !['club', 'member', 'order', 'requestId', 'rev', 'economy'].includes(k)))
     return invalid;
   if (order == null && requestId != null) return invalid;
   if ((order != null || rev !== undefined) && (!Number.isSafeInteger(rev) || rev < 0)) return invalid;
   if (
     order != null &&
     (!record(order) ||
-      !actions.has(order.k) ||
+      !(market ? marketActions : actions).has(order.k) ||
       !identifier(requestId) ||
-      (order.k !== 'join' && !Number.isSafeInteger(order.i)) ||
-      Object.keys(order).some((k) => !['i', 'k', 'price', 'n'].includes(k)) ||
-      ['i', 'price', 'n'].some((k) => order[k] !== undefined && !Number.isSafeInteger(order[k])))
+      ((market || order.k !== 'join') && !Number.isSafeInteger(order.i)) ||
+      Object.keys(order).some((k) => k !== 'k' && !fields.includes(k)) ||
+      fields.some((k) => order[k] !== undefined && !Number.isSafeInteger(order[k])))
   )
     return invalid;
   if (!(await store.allowed(club))) return denied;
@@ -35,7 +51,7 @@ export async function handle(body, user, store, clock = Date.now) {
     p_club: club,
     p_member: member,
     p_request: order ? requestId : null,
-    p_order: order || null,
+    p_order: order && market ? { ...order, economy } : order || null,
   };
   // Time is response metadata, never part of a client order or saved world.
   const result = (state, version, extra = {}) => ({
@@ -53,7 +69,10 @@ export async function handle(body, user, store, clock = Date.now) {
     const row = await store.sync(base);
     if (row.denied) return denied;
     const now = clock(),
-      state = row.state ?? fresh(now),
+      state = selectRace(row.state, market, now),
+      pack = () => market
+        ? { ...(row.state ?? fresh(now)), marketRace: state }
+        : row.state?.marketRace ? { ...state, marketRace: row.state.marketRace } : state,
       version = row.rev,
       old = state.d;
     settle(state, now);
@@ -63,7 +82,7 @@ export async function handle(body, user, store, clock = Date.now) {
         p_order: null,
         p_request: null,
         p_expected: version,
-        p_next: state,
+        p_next: pack(),
       });
       if (saved.denied) return denied;
       if (saved.conflict) continue;
@@ -80,10 +99,10 @@ export async function handle(body, user, store, clock = Date.now) {
     } catch (e) {
       return { error: e.message };
     }
-    const saved = await store.sync({ ...base, p_expected: version, p_next: state });
+    const saved = await store.sync({ ...base, p_expected: version, p_next: pack() });
     if (saved.denied) return denied;
     if (saved.conflict) continue;
-    return result(saved.state ?? state, saved.rev, { replay: !!saved.replay });
+    return result(saved.state ? selectRace(saved.state, market, now) : state, saved.rev, { replay: !!saved.replay });
   }
   return { error: 'Market busy. Refresh to see the latest ownership.' };
 }
@@ -93,7 +112,8 @@ const headers = {
   'Access-Control-Allow-Headers':
     'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Expose-Headers': 'X-Landfall-Version',
+  'Access-Control-Expose-Headers': 'X-Landfall-Version, X-Landfall-Economy',
+  'X-Landfall-Economy': '2',
   'X-Landfall-Version': '8',
   'Cache-Control': 'no-store',
 };
