@@ -90,6 +90,32 @@ async function verify(width,height,touch){
   };
   try {
     await page.goto('https://vacancy.test/');
+    const arrival = async (screen,selector) => {
+      await g.locator('[data-arrival='+selector+']').waitFor();
+      const layout=await g.locator('#arrival').evaluate(async el=>{
+        await el.ownerDocument.fonts.ready;
+        await Promise.all(Array.from(el.querySelectorAll('img'),img=>img.decode()));
+        const {clientWidth:w,clientHeight:h}=el.ownerDocument.documentElement;
+        const boxes=[...el.querySelectorAll('button')].map(b=>b.getBoundingClientRect());
+        return {w,h,overflow:boxes.some(r=>r.top<0||r.left<0||r.right>w+1||r.bottom>h+1),
+          height:el.scrollHeight,width:el.scrollWidth};
+      });
+      await snap(screen);
+      assert.ok(!layout.overflow&&layout.height<=layout.h+1&&layout.width<=layout.w+1,JSON.stringify(layout));
+    };
+    await arrival('welcome','north');
+    await press('[data-arrival=north]');
+    await expect(g.locator('.sk-view-north')).toBeVisible();
+    await press('.drawer-close');
+    await expect(g.locator('.sk-link-north')).toBeFocused();
+    await page.reload();
+    await arrival('returning','explore');
+    await press('[data-arrival=explore]');
+    await press('[data-arrival=staff]');
+    await expect(g.locator('.sk-view-staff')).toBeVisible();
+    await press('.drawer-close');
+    await expect(g.locator('.sk-link-staff')).toBeFocused();
+    await page.reload();
     await press('[data-arrival=enter]');
     await press('.nav-item[data-id=survivors]');
     await snap('crew');

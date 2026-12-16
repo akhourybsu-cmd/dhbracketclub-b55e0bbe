@@ -63,6 +63,17 @@ describe('DH Games library', () => {
     expect(catalog().getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/deep-claim', '/lockbox']);
   });
 
+  it('marks the Spare Keys edition only on the existing visible Vacancy game', () => {
+    state.installed.add('vacancy');
+    const library = render(page());
+    expect(catalog().queryByRole('link', { name: /Spare Keys/ })).toBeNull();
+    state.visible.add('vacancy');
+    library.rerender(page());
+    const game = catalog().getByRole('link', { name: /Vacancy.*Spare Keys/ });
+    expect(game).toHaveAttribute('href', '/vacancy-colony');
+    expect(game.querySelector('.dhg-keys')).toHaveAttribute('src', '/vacancy/assets/spare/key-tag.svg');
+  });
+
   it('can return to Compete from an empty library', () => {
     state.installed.clear();
     render(page());

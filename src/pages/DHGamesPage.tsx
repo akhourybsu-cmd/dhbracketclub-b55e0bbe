@@ -53,8 +53,11 @@ function ClubGames({ isClubAdmin }: { isClubAdmin: boolean }) {
   return <ul className="dhg-grid" aria-label="Games">
     {games.map(game => <li key={game.slug}>
       <Link className="dhg-game" data-game={game.slug} to={game.path}>
-        <div className="dhg-cover" aria-hidden="true"><Cover {...game} /></div>
-        <div className="dhg-caption"><div><h2>{game.title}</h2><p>{game.genre}</p></div><ArrowUpRight aria-hidden="true" /></div>
+        <div className="dhg-cover" aria-hidden="true">
+          <Cover {...game} />
+          {game.slug === 'vacancy' && <img className="dhg-keys" loading="lazy" src="/vacancy/assets/spare/key-tag.svg" alt="" />}
+        </div>
+        <div className="dhg-caption"><div><h2>{game.title}{game.slug === 'vacancy' && <span className="sr-only"> · Spare Keys</span>}</h2><p>{game.genre}</p></div><ArrowUpRight aria-hidden="true" /></div>
       </Link>
     </li>)}
   </ul>;

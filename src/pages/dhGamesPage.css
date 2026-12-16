@@ -79,6 +79,15 @@
   background: #223532;
   color: #fff4ce;
 }
+.dhg-keys {
+  position: absolute;
+  left: 3%;
+  bottom: 6%;
+  width: 69%;
+  transform: rotate(-5deg);
+  filter: drop-shadow(0 2px 4px #0c0c0cc9);
+}
+.dhg-game[data-game="vacancy"] .dhg-cover-image { object-position: center 26%; }
 .dhg-emblem { display: block; width: 47%; height: 85%; object-fit: contain; filter: drop-shadow(0 3px 4px #0006); }
 .dhg-cover-image { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }
 .dhg-game[data-game="nexus-defense"] .dhg-cover {

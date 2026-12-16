@@ -31,18 +31,36 @@
     const caption=ui.cue?'<div role="status" class="sk-caption">'+esc(data.sound.cues[ui.cue].caption)+'</div>':'';
     return {kicker:'Spare Keys',title:titles[id],body:'<div class="sk-view sk-view-'+id+'">'+caption+content+'</div>'};
   }
+  // Both the opening and the in-game shortcuts point at the current page
+  // of the story or register, even when another device has moved it along.
+  function invitation(s,p,id,time){
+    if(id==='north'){
+      const photo=s.north.ending?'last-bus':p.north?.ticket?'della':'mile-nine';
+      const first=!s.north.ending&&!p.north?.stop&&!p.staff?.radio&&!p.staff?.ticket;
+      return {photo,label:first?'Trace the call':window.VacancyNorth.label(s,p)};
+    }
+    const staff=window.VacancyStaff;
+    const {jobs,people,rooms}=staff.state(p);
+    const photo='register';
+    if(jobs.length)return {photo,label:'Next slip · '+time(Math.min(...jobs.map(j=>j.ends)))};
+    if(people.length)return {photo,label:people.length+' on staff · '+rooms+(rooms===1?' key':' keys')};
+    const label=rooms?'Interview applicants':p.level<2?'Hire staff at level 2':
+      staff.nextKey(s,p).reason?'See key requirements':'Free staff key';
+    return {photo,label};
+  }
+  function invitations(s,p,room,time){
+    if(!enabled(s,p)||p.condition!=='Ready'||s.colony.displaced)return null;
+    return {
+      key:['vacancy:spare-welcome:1',room,s.colony.established].join(':'),
+      north:invitation(s,p,'north',time),
+      staff:invitation(s,p,'staff',time)
+    };
+  }
   function link(s,p,id,{esc,icon,time}){
     if(!enabled(s,p)||!valid(id))return '';
     let photo,label;
-    if(id==='staff'){
-      const {jobs,people,rooms}=window.VacancyStaff.state(p);
-      const next=Math.min(...jobs.map(j=>j.ends));
-      photo='register';
-      label=jobs.length?'Next slip · '+time(next):people.length?people.length+' on staff · '+rooms+' keys':
-        rooms?'Interview applicants':p.level>=2?'Pick up your first key':'First key · Level 2';
-    }else if(id==='north'){
-      photo=s.north?.ending?'last-bus':p.north?.ticket?'marigold':'mile-nine';
-      label=window.VacancyNorth.label(s,p);
+    if(id==='staff'||id==='north'){
+      ({photo,label}=invitation(s,p,id,time));
     }else if(id==='stays'){
       photo='diner';
       label=window.VacancyStays.current(s)?s.stays.credits.length+' / 2 errands':'Read past stays';
@@ -55,13 +73,20 @@
       image(photo,'sk-link-art',esc)+'<span><strong>'+titles[id]+'</strong><small>'+esc(label)+'</small></span>'+icon('chevron')+'</button>';
   }
   function welcome(s,p,room){
-    if(!enabled(s,p)||p.condition!=='Ready'||!p.lastActive&&p.level<2||p.staff?.rooms||s.colony.displaced)return null;
-    try{if(localStorage.getItem('vacancy:register:'+room))return null;}catch{return null;}
-    return data.copy[p.level>=2?'oldSave':'intro'];
+    if(!enabled(s,p)||p.condition!=='Ready'||p.staff?.rooms||s.colony.displaced)return null;
+    try{
+      if(p.level<2){
+        if(!p.lastActive||s.north.ending||p.north?.stop||localStorage.getItem('vacancy:road:'+room))return null;
+        return {id:'north',title:'Inez left you a tape',button:'Trace the call from Mile 9'};
+      }
+      if(localStorage.getItem('vacancy:register:'+room))return null;
+      return {id:'staff',...data.copy.oldSave};
+    }catch{return null;}
   }
   function open(id,room){
-    if(id==='staff'){
-      try{localStorage.setItem('vacancy:register:'+room,'1');}catch{ /* Optional device hint only. */ }
+    if(id==='staff'||id==='north'){
+      const key=id==='north'?'vacancy:road:':'vacancy:register:';
+      try{localStorage.setItem(key+room,'1');}catch{ /* Optional device hint only. */ }
     }
     return {page:'home'};
   }
@@ -104,5 +129,5 @@
       cards.map(([id,name,body])=>'<p><strong>'+name+'</strong> · '+body+'</p>'+trigger('spare',titles[id],{id,cls:'btn secondary'})).join('')+
       '<p>The marked road is safe. A red posting gives you five minutes to withdraw. Once it leaves, the lead can be injured, or lost if sent alone.</p></details>';
   }
-  window.VacancySpareUI={panel,link,valid,enabled,welcome,open,turn,after,guide};
+  window.VacancySpareUI={panel,link,invitations,valid,enabled,welcome,open,turn,after,guide};
 })();

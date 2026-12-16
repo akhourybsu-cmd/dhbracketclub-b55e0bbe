@@ -332,7 +332,7 @@
     if (who.points > 0 && who.condition === 'Ready') return cue('survivors','Level ' + who.level,'Choose your upgrade','Max energy or a skill','my-character',who.id);
     if(!R.events(state).length&&!W.broken(state,'depot')){
       const intro=spare.welcome(state,who,store.roomId);
-      if(intro)return cue('users','My people',intro.title,intro.button,'spare','staff');
+      if(intro)return cue(intro.id==='north'?'radio':'users','Spare Keys',intro.title,intro.button,'spare',intro.id);
     }
     const pending=state.colony.line?.channels.findIndex(slot=>slot.branch&&!window.VacancyLine.jobs(slot.call).some(m=>state.runs[m.id]));
     if(pending>=0)return cue('radio','Night Line',window.VacancyLine.story(state.colony.line.channels[pending].call).title,'Choose how the story ends','line',pending);
@@ -861,15 +861,16 @@
     render();
     fx.settled(action,before,state,currentId);
   }
+  function openBook(id) {
+    if(!spare.valid(id)||!spare.enabled(state,actor()))return;
+    ui.spare=spare.open(id,store.roomId);
+    show('spare',id);
+  }
   async function dispatch(button) {
     if(ui.busy||moments.active())return;
     const a=button.dataset.action,id=button.dataset.id;
     switch(a) {
-      case 'spare':
-        if(!spare.valid(id)||!spare.enabled(state,actor()))return;
-        ui.spare=spare.open(id,store.roomId);
-        show('spare',id);
-        break;
+      case 'spare': openBook(id);break;
       case 'skGo':{
         if(ui.drawer?.kind!=='spare')return;
         ui.spare=spare.turn(ui.drawer.id,id,store.roomId,state,actor());
@@ -1095,9 +1096,15 @@
     else if(!e.shiftKey&&document.activeElement===els[els.length-1]){e.preventDefault();els[0].focus();}
   });
   function updateArrival() {
-    arrival.update({survivor:actor()?.name, day:day(state.minute)}, () => {
+    const invites=spare.invitations(state,actor(),store.roomId,time);
+    arrival.update({survivor:actor()?.name, day:day(state.minute), invites}, destination => {
       if (!actor()) openCreation();
-      else {
+      else if (invites && (destination==='north'||destination==='staff')) {
+        ui.view=destination==='north'?'journal':'survivors';
+        openBook(destination);
+        // Close returns focus to the persistent in-game shortcut.
+        latestTrigger={action:'spare',id:destination};
+      } else {
         render();
         root.querySelector('.nav-item.active')?.focus({preventScroll:true});
       }

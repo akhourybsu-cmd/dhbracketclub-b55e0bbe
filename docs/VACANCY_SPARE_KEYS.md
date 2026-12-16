@@ -4,6 +4,8 @@ The edition 4 field guide and interactive preview supply the story, rules, artwo
 
 ## Where to play
 
+The red motel tag marks the expansion in DH Games. On the first visit with a ready survivor at an established motel, the title offers illustrated shortcuts to North Road and My people. Continue still goes straight to the colony. The shorter menu on later visits has an Explore Spare Keys button. This preference belongs to the current club, member and colony on this device. Opening either shortcut leaves the game save untouched. New players check in and create their survivor first.
+
 - **Crew → My people** opens the staff register. The first key is free at survivor level 2 with Housing I. Interviews rotate by club date. Pin one to keep it. Staff work separately from human crews and motel residents. The schedule shows your current duties. Read the slips under your key when they return.
 - **Journal → North Road** starts the story. The route book and hint cost nothing. Follow the stops with the illustrated pins or numbered buttons. You can finish the story without hiring, trading or raiding. Your reply to Della affects personal trust. The club votes separately on its response.
 - **Crew or Journal → Guestbook** holds three visiting parties. A qualifying mission return can count once per club date. Staff errands can also fill the two spaces. Anyone free at home can sign. The next letter opens on the next club Monday at noon.

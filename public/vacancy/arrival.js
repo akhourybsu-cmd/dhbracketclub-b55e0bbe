@@ -48,19 +48,62 @@
       (primary ? '<svg class="icon" aria-hidden="true"><use href="#i-brand"/></svg>' : '') + '<span>' + text + '</span>' +
       (primary ? '<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>' : '') + '</button>';
 
+  // The desk opens its invitation once per colony and member on this
+  // device. Nothing is spent, accepted or written to the colony on entry.
+  let inviteKey, expanded;
+  function syncInvitation(invites) {
+    if (inviteKey === invites?.key) return;
+    inviteKey = invites?.key;
+    expanded = !!invites;
+    if (invites) {
+      try { expanded = !localStorage.getItem(inviteKey); } catch { /* Optional preference. */ }
+    }
+  }
+  function notice(id, title) {
+    return '<button type="button" class="arrival-post" data-arrival="' + id + '">' +
+      '<img alt="" decoding="async"><strong>' + title +
+      '<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></strong><small></small></button>';
+  }
   function home() {
-    const { survivor, day } = context;
+    const { survivor, day, invites } = context;
     const menu = stage.querySelector('#arrival-menu');
     preload(survivor ? 'motel' : 'check-in');
-    const next = survivor ? action('enter', 'Continue', true) + action('intro', 'How to play')
-      : action('intro', 'Check in', true) + action('enter', 'Skip intro');
-    if (!menu.querySelector('button') || menu.dataset.saved !== String(!!survivor)) {
-      menu.dataset.saved = String(!!survivor);
-      menu.innerHTML = '<p class="arrival-save"></p>' + next;
+    syncInvitation(invites);
+    const mode = !survivor ? 'new' : !invites ? 'saved' : expanded ? 'invited' : 'return';
+    // Refresh the captions in place so the minute clock can't steal focus,
+    // replay an animation or replace the button underneath a finger.
+    if (menu.dataset.mode !== mode) {
+      menu.dataset.mode = mode;
+      const cards = mode === 'invited' ? '<div class="arrival-posts">' +
+        notice('north','North Road') + notice('staff','My people') + '</div>' : '';
+      const play = survivor ? action('enter','Continue',true) : action('intro','Check in',true);
+      const help = survivor ? action('intro','How to play') : action('enter','Skip intro');
+      const discover = mode === 'return' ? action('explore','Explore Spare Keys') : '';
+      menu.innerHTML = cards + '<p class="arrival-save"></p>' + play +
+        '<div class="arrival-options">' + discover + help + '</div>';
     }
-    menu.querySelector('p').textContent = survivor
+    if (mode === 'invited') {
+      for (const id of ['north','staff']) {
+        const card = menu.querySelector('[data-arrival="' + id + '"]');
+        const picture = card.querySelector('img');
+        const path = window.VacancySpareData.art[invites[id].photo].url;
+        if (picture.getAttribute('src') !== path) picture.src = path;
+        card.querySelector('small').textContent = invites[id].label;
+      }
+    }
+    menu.querySelector('.arrival-save').textContent = survivor
       ? survivor + '  ·  Day ' + day
-      : 'Keep the motel running with your club.';
+      : 'Keep the motel running. Find out who’s calling from Mile 9.';
+  }
+
+  function checkIn(destination) {
+    if (destination && !context.invites) return;
+    if (inviteKey && expanded) {
+      expanded = false;
+      try { localStorage.setItem(inviteKey, 'seen'); } catch { /* Check-in works without storage. */ }
+    }
+    hide();
+    enter(destination);
   }
 
   function show(index) {
@@ -107,7 +150,13 @@
       case 'intro': show(1); break;
       case 'next': show(2); break;
       case 'back': show(page - 1); break;
-      case 'enter': hide(); enter(); break;
+      case 'explore':
+        expanded = true;
+        home();
+        stage.querySelector('[data-arrival="north"]')?.focus({preventScroll:true});
+        break;
+      case 'north': case 'staff': checkIn(button.dataset.arrival); break;
+      case 'enter': checkIn(); break;
     }
   });
   scene.addEventListener('keydown', event => {

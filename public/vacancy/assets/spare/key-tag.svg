@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 348 86" fill="none">
+  <title>Spare Keys</title>
+  <defs>
+    <linearGradient id="rim" x2=".18" y2="1">
+      <stop stop-color="#fff1be"/><stop offset=".36" stop-color="#da9145"/>
+      <stop offset=".63" stop-color="#ffe49b"/><stop offset="1" stop-color="#97602f"/>
+    </linearGradient>
+    <linearGradient id="enamel" x2=".06" y2="1">
+      <stop stop-color="#bd452c"/><stop offset=".5" stop-color="#9c2c1d"/><stop offset="1" stop-color="#5e1e16"/>
+    </linearGradient>
+    <path id="fob" d="M84 8h212q5 0 9 3l34 20q12 8 0 16l-34 20q-4 3-9 3H84q-4 0-9-3L41 47q-12-8 0-16l34-20q5-3 9-3Z"/>
+    <path id="letters" d="M14 7V4q0-4-4-4H4Q0 0 0 4v5q0 2 3 4l9 5q2 1 2 4v5q0 4-4 4H4q-4 0-4-4v-4
+      M26 31V0h10q4 0 4 4v8q0 4-4 4H26
+      M49 31 56 0h2l7 31M52 22H62
+      M76 31V0h10q4 0 4 4v8q0 4-4 4H76M83 16l8 15
+      M116 0h-13v31h13M104 15h9
+      M141 0v31m15-31-14 18m5-5 10 18
+      M181 0h-13v31h13M169 15h9
+      M192 0l8 16 8-16m-8 16v15
+      M232 7V4q0-4-4-4h-6q-4 0-4 4v5q0 2 3 4l9 5q2 1 2 4v5q0 4-4 4h-6q-4 0-4-4v-4"/>
+  </defs>
+  <g transform="rotate(-30 39 46)">
+    <path d="M-10 50H28l6-4H-10Z" fill="#8c4c25"/>
+    <path d="M-7 38h38v9H14v7h-5v-4H5v5h-5v-8h-9l-4-4Z" fill="url(#rim)" stroke="#5e3516" stroke-width="1.6"/>
+    <path d="M-6 41h30" stroke="#fff2bd" stroke-width="2"/>
+    <circle cx="35" cy="42" r="14" fill="#b67433" stroke="#482716" stroke-width="2"/>
+    <circle cx="35" cy="41" r="12" stroke="url(#rim)" stroke-width="5"/>
+  </g>
+  <use href="#fob" y="3" fill="#502913" stroke="#341d13" stroke-width="4"/>
+  <use href="#fob" fill="url(#enamel)" stroke="url(#rim)" stroke-width="3"/>
+  <path d="M81 14h219l39 25-39 25H81L42 39Z" stroke="#ffc978" stroke-width="1.2"/>
+  <path d="M83 17h214l26 16-246 0-8-7Z" fill="#ffe7ac" opacity=".06"/>
+  <path d="m297 26 3 10 9 3-9 3-3 10-3-10-9-3 9-3Z" fill="#f9cd88"/>
+  <g stroke-width="5.4" stroke-linejoin="round" stroke-linecap="square">
+    <use href="#letters" transform="translate(86 25) scale(.8 1)" stroke="#631908"/>
+    <use href="#letters" transform="translate(86 23) scale(.8 1)" stroke="#ffedbf"/>
+  </g>
+  <circle cx="61" cy="39" r="8" stroke="url(#rim)" stroke-width="3" fill="#391e13"/>
+  <path d="M37 32C9 13 6 58 46 48Q61 44 60 38" stroke="#3a2115" stroke-width="6"/>
+  <path d="M37 32C9 13 6 58 46 48Q61 44 60 38" stroke="url(#rim)" stroke-width="4"/>
+  <path d="M21 32q6-6 14-2M45 47q12-3 13-8" stroke="#fff1bc" stroke-width="1.5"/>
+</svg>

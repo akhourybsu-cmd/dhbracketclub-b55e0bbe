@@ -58,7 +58,8 @@
     }
     sound.unlock();
     if (button.dataset.arrival) {
-      sound.play(button.dataset.arrival === 'back' ? 'close' : 'page');
+      const cue = { back:'close', staff:'skKey', north:'radio', explore:'open' };
+      sound.play(cue[button.dataset.arrival] || 'page');
     } else if (button.matches('summary,.gate button')) sound.play('page');
   }, true);
   document.addEventListener('submit', event => {
