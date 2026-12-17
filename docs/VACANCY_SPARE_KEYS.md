@@ -12,6 +12,14 @@ The red motel tag marks the expansion in DH Games. On the first visit with a rea
 - **Town → Trading Post** opens the tool shelf and locker at level II. Six items have distinct uses. A seller can reserve one item for a named survivor for 24 hours. Both packs and the exact item are checked again on acceptance.
 - **Board → Raids** includes Yard 17 once someone matches the evidence after the vote. The witness account is free. The optional raid has three paths and nine records to recover. A launch costs one shared supply, signup lasts one hour and each remaining raider spends one energy. A defeat adds one notoriety. The first win pays four shared supplies. The yard has a 24-hour cooldown.
 
+## Recommended actions
+
+On **Colony**, open **Recommended actions** by the map. Bob’s clipboard shows what the motel needs tonight, your available energy and your progress toward the next level. The number on the button counts your options. You can pick just one.
+
+Urgent jobs rise to the top. If the motel needs water before midnight, check whether a shift can get back in time. If you already have a crate, the clipboard can point you to the tanks. Tap a suggestion to see the details. You still decide whether to hand over the crate or join the shift.
+
+Use **Motel** for shared work, **Survivor** for your own gear and training, and **Stories** for leads, letters and promises. The list changes as the crew gets things done. While you’re out, check your return time and look for work you can still do from the road.
+
 ## Reading the story
 
 Open **Journal → The story so far** or tap **Where next?** on the Board or in the Field guide. Reading a page never signs a letter, spends supplies or casts a vote.
@@ -100,6 +108,8 @@ deno check supabase/functions/vacancy-state/index.ts
 deno test supabase/functions/vacancy-state/handler_test.ts
 node scripts/check-vacancy-spare.mjs
 node scripts/check-vacancy-spare.mjs webkit
+node scripts/check-vacancy-actions.mjs
+node scripts/check-vacancy-actions.mjs webkit
 ```
 
 After release, verify a pre-existing colony, a second signed-in member, the kitchen reservation and a single accepted trade through the deployed host. Confirm the original survivor and current trip remain intact.

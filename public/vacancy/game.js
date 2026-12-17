@@ -53,19 +53,20 @@
       (options.disabled ? ' disabled' : '') + (options.label ? ' aria-label="' + esc(options.label) + '"' : '') + '>' +
       (options.icon ? icon(options.icon) : '') + esc(label) + '</button>';
   }
+  function openTraining(){
+    ui.packOpen=false;
+    ui.find='';
+    show('character',currentId);
+    const panel=root.querySelector('.drawer-body'), training=panel?.querySelector('.crew-section-skills');
+    if(training){
+      panel.scrollTop+=training.getBoundingClientRect().top-panel.getBoundingClientRect().top-12;
+      training.querySelector('h3').focus({preventScroll:true});
+    }
+  }
   const moments = window.VacancyMoments.mount({
     esc, icon, mission, store,
     snapshot: () => ({state,player:state && actor(),drawer:ui.drawer,busy:ui.busy}),
-    train() {
-      ui.packOpen=false;
-      ui.find='';
-      show('character',currentId);
-      const panel=root.querySelector('.drawer-body'), training=panel?.querySelector('.crew-section-skills');
-      if (training) {
-        panel.scrollTop += training.getBoundingClientRect().top-panel.getBoundingClientRect().top-12;
-        training.querySelector('h3').focus({preventScroll:true});
-      }
-    }
+    train:openTraining
   });
   const lastKey='vacancy:last-report:club:'+store?.roomId;
   const layoutKey='vacancy:crew-layout:'+store?.roomId;
@@ -185,6 +186,8 @@
     }).join('') + '</nav>';
   }
   const guidance=window.VacancyGuidance;
+  const clipboard=window.VacancyRecommendationUI;
+  let actions;
   const firstJob=who=>guidance.firstJob(state,who);
   const directions=()=>guidance.plan(state,actor());
   const whereNext=()=>window.VacancyStoryUI.sign(directions().now,{esc,icon});
@@ -299,9 +302,15 @@
     }
     const {now,immediate}=directions();
     const {label,title,hint,next}=now;
+    // A report can wait if the crew has only a few minutes to cover the bill.
+    const first=actions[0];
+    if(first.priority>=87&&first.next.action!=='raids'&&first.next.id!=='rescue'&&first.next.id!=='resettle')
+      return cue(first.art,'Before midnight',first.title,first.next.label,first.next.action,first.next.id);
     const last=state.reports[0];
     if(!immediate&&last&&String(last.id)!==readLast()&&ui.drawer?.id!==last.id)
       return cue('journal','New report',last.title,reportHeadline(last)+' · Read the report','report',last.id);
+    if(!immediate&&first.group==='survivor'&&first.priority>=75)
+      return cue(first.art,'Your survivor',first.title,first.next.label,first.next.action,first.next.id);
     if(!immediate&&!R.events(state).length&&!W.broken(state,'depot')&&['north','stays'].includes(now.topic)){
       const intro=spare.welcome(state,who,store.roomId);
       if(intro&&intro.id==='staff'&&!who.north?.ticket)return cue('users','Spare Keys',intro.title,intro.button,'spare',intro.id);
@@ -318,7 +327,9 @@
   }
   function operations(active) {
     const alert=raids().banner(), next=nextStep(active);
-    const intro=R.events(state).length||W.broken(state,'depot')?alert+next:next+alert;
+    const urgent=R.events(state).length||W.broken(state,'depot');
+    const link=clipboard.link(actions,{icon});
+    const intro=urgent?alert+next+link:next+'<div class="office-links">'+link+alert+'</div>';
     const options=missions().filter(m=>!m.line||state.runs[m.id]);
     let items = options.filter(m => m.tier === ui.tier && status(m).phase !== 'locked');
     if (!items.length) items = options.filter(m => m.tier === ui.tier);
@@ -797,6 +808,7 @@
       case 'create': d=createDetail(); break;
       case 'character': d=characterDetail(person(id)); break;
       case 'ledger': d=motel.panel(state,actor(),id,{esc,icon,fieldArt,goodsArt,time,duration,rows,shiftTime}); break;
+      case 'recommendations': d=clipboard.panel(state,actor(),actions,id,{esc,icon,fieldArt,duration});break;
       case 'story': d=window.VacancyStoryUI.panel(state,id,currentId,{esc,trigger,icon,clock});break;
       case 'guide': d=fieldGuide(id); break;
       case 'clock': d=clockDetail(); break;
@@ -831,6 +843,7 @@
     const scroll=root.querySelector('.operations')?.scrollTop||0;
     const lastView=root.querySelector('.game-shell')?.dataset.view;
     const lastLayer=root.querySelector('.map-stage')?.classList.contains('regional');
+    if(ui.view==='map'||ui.drawer?.kind==='recommendations')actions=window.VacancyRecommendations.list(state,actor());
     const view=ui.view==='map'?mapView():ui.view==='town'?window.VacancyHub.view(state,currentId,ui.building,{esc,trigger,icon,fieldArt,goodsArt,missionRow,clock,rows,registerLink,delivery:ui.delivery}):ui.view==='board'?boardView():ui.view==='survivors'?desk().roster(ui.crewFilter,ui.compact,spare.enabled(state,actor())?'<div class="sk-links">'+registerLink('staff')+registerLink('stays')+'</div>':''):journalView();
     const overlay=drawer(samePanel);
     root.innerHTML='<div class="game-shell" data-view="'+ui.view+'"'+(ui.drawer?' inert':'')+'>'+header()+nav()+'<main class="main-view">'+view+'</main></div>'+overlay+(ui.toast?'<div role="status" class="toast">'+esc(ui.toast)+'</div>':'');
@@ -1097,6 +1110,11 @@
           toast(item.name+' · '+result);
         });break;
       }
+      case 'recommendations':show(a,'all');break;
+      case 'action-filter':
+        show('recommendations',id);
+        root.querySelector('.action-tabs [aria-pressed=true]')?.focus({preventScroll:true});
+        break;
       case 'ledger':{
         const tab=['stores','town'].includes(id)?id:'tonight';
         const switching=ui.drawer?.kind==='ledger';
@@ -1124,10 +1142,16 @@
         break;
       }
       case 'my-character':{
-        ui.packOpen=id==='pack';
+        if(id==='training'&&actor()){openTraining();break;}
+        const item=id?.startsWith('pack:')?id.slice(5):'';
+        ui.packOpen=id==='pack'||!!item;
         const source=ui.packOpen&&ui.drawer?.kind==='report'?state.reports.find(r=>r.id===ui.drawer.id):null;
-        ui.find=source?.finds?.find(f=>f.playerId===currentId&&actor()?.pack?.[f.id])?.id||'';
+        ui.find=item||source?.finds?.find(f=>f.playerId===currentId&&actor()?.pack?.[f.id])?.id||'';
         if(actor())show('character',currentId);else openCreation();
+        if(item){
+          const panel=root.querySelector('.drawer-body'),finds=panel?.querySelector('.finds');
+          if(finds)panel.scrollTop+=finds.getBoundingClientRect().top-panel.getBoundingClientRect().top-12;
+        }
         break;
       }
       case 'create':openCreation();break;

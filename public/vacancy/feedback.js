@@ -71,7 +71,7 @@
   }
   function choice(action, id) {
     const sounds = {
-      story:'page',spare:'open',
+      story:'page',spare:'open',recommendations:'open','action-filter':'page',
       'raid-open':'map','raid-back':'close','raid-choice':'select','raid-stat':'select','raid-support':'select','raid-favor':'radio','raid-gear':'select',
       nav:id==='journal'?'page':'tap', home:'map', 'map-layer':'map', place:'map',
       'desk':'open','desk-book':'page','desk-open':'select','patch':'radio','line':'radio','album':'page','requests':'open','request-board':'tap','postcard':'page','raids':'open','hub-place':'open', mission:'open', ledger:'open', guide:'page', report:'page',

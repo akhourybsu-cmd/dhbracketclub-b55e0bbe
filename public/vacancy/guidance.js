@@ -200,5 +200,5 @@
     if(thread&&!thread.waiting&&!thread.done)return {now:thread,also:suggestion};
     return {now:suggestion,also:thread};
   }
-  window.VacancyGuidance={plan,firstJob,canGive};
+  window.VacancyGuidance={plan,firstJob,canGive,duty,emergency,road};
 })();
