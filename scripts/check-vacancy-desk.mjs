@@ -177,7 +177,7 @@ async function exercise(width, height) {
     const reports = club.state().reports.filter(r => r.missionId === 'ferry');
     assert.equal(reports.length, 1);
     assert.equal(reports[0].minute, due);
-    await expect(game.locator('.operations .shift-cue[data-action=report]')).toBeVisible();
+    await expect(game.locator('.operations .dispatch-link[data-action=report]')).toBeVisible();
     assert.deepEqual(errors, []);
     console.log(width + '×' + height, 'all boards, reload, stamp card and return', endsAt - due, 'minutes early passed');
   } catch (error) {

@@ -134,7 +134,11 @@ test('existing raids and watches keep their pledge, deadline and automatic resol
     const pending = explore(restored, 1);
     assert.equal(event(pending).endsAt, event(current).endsAt);
     assert.deepEqual(R.forecast(event(pending)), R.forecast(event(current)));
-    assert.deepEqual(settle(pending), settle(current));
+    // Inspecting a route counts as a visit even when no puzzle is submitted.
+    const baseline=settle(current);
+    assert.equal(pending.survivors[0].lastVisit,restored.minute);
+    baseline.survivors[0].lastVisit=restored.minute;
+    assert.deepEqual(settle(pending),baseline);
     assert.equal(trail(finish(pending, 1)).points, 1);
   }
 });

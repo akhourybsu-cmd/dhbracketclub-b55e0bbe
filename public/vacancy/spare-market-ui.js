@@ -6,12 +6,16 @@
     const locker = M.locker(p), slips = p.market?.slips ?? [];
     const offers = M.offers(s).filter(o => o.from === p.id || o.to === p.id);
     const person = id => s.survivors.find(q => q.id === id);
-    const contact = id => person(id)?.name ?? 'Former resident';
+    const contact = id => {
+      const who=person(id);
+      if(!who)return 'Former resident';
+      return s.survivors.some(other=>other.id!==id&&other.name===who.name)?window.ColonyEngine.keyName(who):who.name;
+    };
     const available = s.survivors.filter(q => q.id !== p.id && q.condition !== 'Lost');
     const where = (target,label) => go(target,label,'sk-shop-back');
     const home = () => where('home','Back to the counter');
     const panel = (label,body) => '<div class="sk-shop"><div class="sk-shop-sign"><h3>' + label +
-      '</h3><span>' + icon('tool') + p.salvage + ' scrap</span></div>' + body + '</div>';
+      '</h3><span>' + icon('tool') + 'You · ' + p.salvage + ' scrap</span></div>' + body + '</div>';
     const note = text => text ? '<p class="sk-shop-note">' + esc(text) + '</p>' : '';
     const stop = text => '<p class="sk-shop-stop" role="status">' + esc(text) + '</p>';
     const list = (body,cls='') => '<div class="sk-shop-list ' + cls + '">' + body + '</div>';
@@ -67,7 +71,7 @@
         return nav(owned ? 'item/' + M.stamp(owned) : 'buy/' + x.id,leaf(x.id,x.name,caption) +
           '<span class="sk-shop-use">' + esc(benefit[x.id] || 'Yard 17 · Reusable') + '</span>');
       }).join('');
-      return panel('Tool shelf',list(cards,'sk-shop-cards') + note('One purchase of each tool per club day. Your locker holds one of each.') + home());
+      return panel('Tool shelf',list(cards,'sk-shop-cards') + note('You keep these tools in your own locker. Buy each once per club day. The Armory rack is shared.') + home());
     }
     if (page === 'buy') {
       const product = M.spec(key);
@@ -123,11 +127,11 @@
       if (!values.includes(ask) || !M.canReceive(p,ask)) return stale();
       if (page === 'address') return panel('Choose one survivor',
         note(M.spec(item.id).name + ' for ' + price(ask)) +
-        list(available.map(q => go('review/' + key + '/' + ask + '/' + q.id,q.name)).join('')) +
+        list(available.map(q => go('review/' + key + '/' + ask + '/' + q.id,contact(q.id))).join('')) +
         where('price/' + key,'Change price'));
       const recipient = available.find(q => q.id === parts.join('/'));
       if (!recipient) return stale();
-      return panel('Review hold',detail(item) + paper('<b>For ' + esc(recipient.name) + '</b>' +
+      return panel('Review hold',detail(item) + paper('<b>For ' + esc(contact(recipient.id)) + '</b>' +
         '<span>You receive ' + price(ask) + ' if accepted</span><span>Until ' + esc(time(s.minute + M.limits.hours*60)) + '</span>') +
         note('Only this survivor can accept. You can’t use the tool or send another offer while it’s on hold. Withdraw any time before they accept.') +
         act('offer',key + '/' + ask + '/' + recipient.id,'Hold for ' + M.limits.hours + ' hours') +

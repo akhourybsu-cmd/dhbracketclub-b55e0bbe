@@ -134,12 +134,11 @@
       (help === i ? ' rp-suggest' : '') + (draft.last === i ? ' rp-moved' : '') +
       '"' + (disabled ? ' disabled' : '') + '>' + body + '</button>';
     const view = ({relay,cargo,signal})[kind](P.board(kind,seed),picks,help,key);
-    const success = {relay:'Power restored', cargo:'Load balanced', signal:'Log restored'};
     return '<section class="rp-device rp-' + kind + (done ? ' rp-done' : '') +
       '" aria-label="' + P.titles[kind] + '">' +
       '<div role="status" aria-atomic="true"><div class="rp-readout"><b>' +
-      (done ? glyph('Check') + success[kind] : view.heading) + '</b><span>' + view.meter + '</span></div>' +
-      '<div class="rp-guide">' + (done ? 'Tap Finish route to save your choice and add the points.' : help >= 0 ? view.hint : view.guide) + '</div></div>' +
+      (done ? glyph('Check') + 'Solved · Unsaved' : view.heading) + '</b><span>' + view.meter + '</span></div>' +
+      '<div class="rp-guide">' + (done ? 'Tap Finish route before the roll to file it and add points.' : help >= 0 ? view.hint : view.guide) + '</div></div>' +
       view.body + '<div class="rp-tools">' + button('reset') + '>' + glyph('Reset') + 'Reset</button>' +
       button('hint') + (done ? ' disabled' : '') + '>' + glyph('Hint') + 'Free hint</button></div></section>';
   }

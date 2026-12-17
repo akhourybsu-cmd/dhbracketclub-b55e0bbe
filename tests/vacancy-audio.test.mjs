@@ -74,7 +74,7 @@ test('all interaction samples have finite, tapered waveforms and overlapping voi
   const { sound, active, nodes } = setup(t);
   sound.setMode('effects');
   sound.unlock();
-  const cues = 'tap open close page map select checkin join leave depart tick reward level trouble water trade repair radio tumble relay crate coin error'.split(' ');
+  const cues = 'tap open close page map select checkin join leave depart tick reward level trouble water trade repair radio knock gate rescue tumble relay crate coin error'.split(' ');
   for (const cue of cues) {
     sound.play(cue);
     sound.play(cue);
@@ -93,6 +93,28 @@ test('all interaction samples have finite, tapered waveforms and overlapping voi
   sound.setMode('off');
   assert.equal(active().length, 0);
   assert.ok(nodes.every(node => node.disconnected));
+});
+
+test('the two knocks have an audible gap and story cues obey mute and background controls', t => {
+  const { sound, window, nodes, active } = setup(t);
+  const play = () => ['knock','gate','rescue'].forEach(name=>sound.play(name));
+  play();
+  assert.equal(nodes.length,0);
+  sound.setMode('effects');
+  sound.unlock();
+  play();
+  assert.equal(active().length,3);
+  const taps = nodes[0].buffer.output[0];
+  assert.ok(taps.slice(0,2000).some(v=>Math.abs(v)>.025));
+  assert.ok(taps.slice(4000,5400).every(v=>!v));
+  assert.ok(taps.slice(5600).some(v=>Math.abs(v)>.025));
+  window.dispatchEvent(new window.Event('pagehide'));
+  play();
+  assert.equal(active().length,0);
+  sound.setMode('off');
+  window.dispatchEvent(new window.Event('pageshow'));
+  play();
+  assert.equal(nodes.length,3);
 });
 
 test('DH preferences override the device mix, including live updates, without changing game data', async t => {

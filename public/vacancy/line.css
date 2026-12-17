@@ -211,3 +211,9 @@
   [data-panel=line] .line-job .icon { display:none }
   [data-panel=line] .line-job .line-time { font-size:.74rem }
 }
+.reading-room article {padding:1rem 0;border-bottom:1px solid var(--line)}
+.reading-room .line-art {display:block;width:100%;height:auto;margin:0 auto .6rem}
+.reading-room .phone-art {float:right;width:4rem;height:4rem}
+.reading-room article small {color:var(--gold)}
+.reading-room article p {margin-top:.75rem;line-height:1.5}
+.album-link-scenes {margin:.4rem 0}

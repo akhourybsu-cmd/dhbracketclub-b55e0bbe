@@ -153,7 +153,7 @@ async function verify(width,height,touch){
     await press('.nav-item[data-id=board]');
     await snap('board-guide');
     await press('.board-view .story-sign');
-    await expect(g.locator('.story-lead')).toContainText('Inez');
+    await expect(g.locator('.story-lead')).toContainText('first key is free');
     await expect(g.locator('.story-other')).toContainText('garden');
     await snap('where-next');
     await press('.story-other [data-action=mission][data-id=garden]');
@@ -217,7 +217,7 @@ async function verify(width,height,touch){
     await press('.drawer-close');
     await press('.nav-item[data-id=journal]');
     await press('.story-book');
-    await expect(g.locator('.story-lead')).toContainText('vote');
+    await expect(g.locator('.story-lead')).toContainText(/vote/i);
     await snap('vote-slip');
     await press('.drawer-foot [data-action=road-page][data-id=ballot]');
     assert.equal(state.survivors[0].north.vote,undefined);

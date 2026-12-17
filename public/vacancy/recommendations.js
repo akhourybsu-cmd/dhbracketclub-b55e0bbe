@@ -9,15 +9,17 @@
   const row=(group,priority,art,title,why,action,id,label)=>({
     group,priority,art,title,why,next:{action,id,label}
   });
-  const fromSlip=(note,priority,group,art)=>row(group,priority,art,note.title,note.why,
-    note.next.action,note.next.id,note.next.label);
+  const fromSlip=(note,priority,group,art)=>({group,priority,art,note,title:note.title,why:note.why,next:note.next});
   const motel=(...args)=>row('motel',...args);
   const story=(...args)=>row('stories',...args);
 
   function urgent(s,p,rows){
     const c=s.colony,t=c.town;
     const emergency=G.emergency(s,p);
-    if(emergency&&emergency.next.id==='rescue')rows.push(fromSlip(emergency,100,'motel','plus'));
+    if(emergency?.next.id==='rescue'){
+      const self=p.condition==='Stranded',canHelp=!E.canJoin(s,p.id,'rescue');
+      if(self||canHelp)rows.push({...fromSlip(emergency,canHelp?100:80,'motel','plus'),kind:self?'Rescue status':''});
+    }
     if(c.displaced){
       const wait=E.status(s,'resettle').phase==='locked';
       const run=s.runs.resettle;
@@ -41,7 +43,7 @@
       const blocked=R.reason(s,p,event);
       if(blocked&&!watch)continue;
       const when=E.clock(event.endsAt,s);
-      rows.push(motel(watch?97:74,watch?'shield':'map',
+      rows.push(motel(blocked?36:watch?97:74,watch?'shield':'map',
         watch?(blocked?'Check the gate watch':'Defend the motel'):event.name,
         (watch?'A patrol reaches the gate at '+when+'. ':'The raid ends at '+when+'. ')+
         (blocked?'You’re unavailable. See who’s on watch.':watch?'Volunteer a skill or gear. The watch costs no energy.':
@@ -60,14 +62,15 @@
     if(!n.ending&&me.answer){
       const due=E.clock(n.deadline,s),free=ready(s,p);
       const held=N.held(p);
-      if(held)rows.push(story(84,'crate','Your promise to Marta',
-        'The '+held+' crate is still at the desk. '+(free?'Deliver it':'Return to deliver it')+' by '+due+' or it goes back in your pack.',
+      if(held)rows.push(story(free?84:80,'crate','Your promise to Marta',
+        'The '+held+' crate is still at the desk. '+(free?'Deliver it':'Return to deliver it')+' by '+due+' or it goes back in your pack. Helping Marta won’t count toward the separate vote.',
         'road-page','relief','Review your promise'));
-      if(me.eligible&&!me.vote)rows.push(story(83,'journal','Where should the families stay?',
-        'Your reply to Della was separate. '+(free?'Vote':'Return to vote')+' by '+due+'.',
+      if(me.eligible&&!me.vote)rows.push(story(free?83:79,'journal','Where should the families stay?',
+        'Your reply to Della was separate. '+(free?'Vote':'Return to vote')+' by '+due+'.'+(free?'':' Sign when you’re free.'),
         'road-page','ballot','Review the ballot'));
       const letter=window.VacancySpareData.homecoming.middle.find(l=>n.mail?.[l.id]<=s.minute&&me.letters?.[l.id]==null);
-      if(letter)rows.push(story(72,'journal',letter.label,
+      // An unanswered letter has a deadline. A first camp shift can wait.
+      if(letter)rows.push(story(82,'journal',letter.label,
         letter.voice+' left a letter. Write back for free by '+due+'.',
         'road-page','mail:'+letter.id,'Read and reply'));
       if(held||letter||(me.eligible&&!me.vote))return;
@@ -76,8 +79,7 @@
       if(n.ending==='hostile'&&!me.relief)rows.push(story(55,'journal','Write to Mercy Hill',
         'The families made it to the gym. A letter costs nothing and keeps the gate shut.',
         'road-page','end','Read Eddie’s message'));
-      rows.push(story(26,'radio','The roll call','The clerk kept the last six pages of North Road at Yard 17. No raid required.',
-        'road-page','yard','Visit Yard 17'));
+      rows.push(fromSlip(step,26,'stories','radio'));
       return;
     }
     rows.push(fromSlip(step,step.timed?82:step.waiting?29:n.ending?68:54,'stories','radio'));
@@ -141,10 +143,10 @@
         'hub-place','bar','Visit the bar'));
     }
     if(s.colony.awareness>=R.threshold-1||window.VacancyLoot.weak(p))return;
-    const lead=W.missions.filter(m=>t.leads[m.id]>s.minute&&!E.canJoin(s,p.id,m.id))
-      .sort((a,b)=>t.leads[a.id]-t.leads[b.id])[0];
+    const lead=W.missions.filter(m=>!E.canJoin(s,p.id,m.id))
+      .sort((a,b)=>E.windowFor(s,a.id).last-E.windowFor(s,b.id).last)[0];
     if(lead)rows.push(story(64,'compass',lead.name,lead.location+' · Sign up by '+E.clock(
-      Math.min(t.leads[lead.id],s.runs[lead.id]?.departsAt??Infinity),s)+'. A successful visit earns supplies and local standing.',
+      E.windowFor(s,lead.id).last,s)+'. A successful visit earns supplies and local standing.',
       'mission',lead.id,'Inspect lead'));
     calls(s,p,rows);
   }
@@ -159,8 +161,8 @@
       const fit=m.roles.filter(role=>!run.crew.some(v=>v.role===role.id))
         .sort((a,b)=>p.stats[b.stat]-p.stats[a.stat])[0];
       const needs=run.crew.length<m.minCrew;
-      rows.push(motel(needs?79:52,'users',m.name,(needs?'The crew needs a partner by ':'There’s a seat until ')+
-        E.clock(run.departsAt,s)+'. '+(fit?'“'+fit.name+'” uses '+fit.stat+'. ':'')+(m.tier===3?'A failed crossing can strand a survivor.':''),
+      rows.push(motel(needs?79:52,'users',m.name,(needs?'The crew needs a partner by ':'Sign up by ')+
+        E.clock(E.windowFor(s,m.id).last,s)+'. '+(fit?'“'+fit.name+'” uses '+fit.stat+'. ':'')+(m.tier===3?'A failed crossing can strand a survivor.':''),
         'mission',m.id,'Check the crew'));
       break;
     }
@@ -174,11 +176,16 @@
   }
 
   function list(s,p){
+    if(!p||p.condition==='Lost'){
+      const rooms=E.roomOffer(s,p?.id);
+      if(rooms.full||rooms.saved)return [motel(60,'users',rooms.full?'The rooms are full':'Your key is in the office',
+        rooms.full?'Open the register to check for a vacancy.':'Check your saved place before signing in.','register','','Check rooms')];
+    }
     const duty=G.duty(s,p);
     if(!p||p.condition==='Lost')return [fromSlip(duty,75,'survivor','users')];
     const rows=[];
     urgent(s,p,rows);
-    if(duty)rows.push(fromSlip(duty,66,'survivor','clock'));
+    if(duty)rows.push({...fromSlip(duty,85,'survivor','clock'),kind:'On duty'});
     if(p.condition==='Stranded'){
       if(!s.runs.rescue&&E.status(s,'rescue').phase!=='locked')
         rows.push(motel(60,'users','Find a teammate','Check who’s free to help. You can’t bring yourself home.','nav','survivors','View crew'));
@@ -186,10 +193,12 @@
       rows.push(...window.VacancyMotelActions.list(s,p),...window.VacancySurvivorActions.list(s,p));
       if(ready(s,p)){
         if(G.canGive(s,p)&&!s.colony.town.short.includes('water')&&!E.night(s).short)
-          rows.push(motel(63,'wave','Water for the tanks','Keep your water crate to trade or leave it in Town for the motel’s next bill.',
+          rows.push(motel(63,'wave','Water for the tanks','This water is yours. Keep it for a trade or leave it at the tanks for Bob to use at midnight.',
             'hub-place','water','Visit the tanks'));
         const bill=E.night(s);
         if(!s.colony.town.defense&&!bill.short){
+          if(s.colony.battery&&!s.colony.van&&s.colony.batteryDryAt>s.minute)
+            rows.push(motel(53,'tool','The battery is drying','Review the schedule. The garage can fit the battery at '+E.clock(s.colony.batteryDryAt,s)+'.','clock','','View schedule'));
           teamwork(s,p,rows);
           if(p.lastActive)county(s,p,rows);
           const yard=s.north?.yard&&R.sites(s).find(site=>site.id===R.yardId);
@@ -206,15 +215,44 @@
     // A crew can read mail away from the motel. Lost and stranded keys
     // cannot sign a reply. The ballot, the crate and the mail are separate choices.
     if(p.condition==='Ready')north(s,p,rows);
-    if(!rows.length)rows.push(motel(25,'board','Check the front desk',
-      'Bob keeps a list of jobs the motel needs. See which requests still need stamps.','requests','','See requests'));
-    const seen=new Set();
-    return rows.sort((a,b)=>b.priority-a.priority).filter(({next})=>{
+    if(!rows.length)rows.push(motel(25,'clock','No assignment due',
+      'You can leave the motel here. The next energy refill is at '+E.clock(E.nextRefill(s.minute,s),s)+'.','clock','','See schedule'));
+    const first=G.firstJob(s,p);
+    for(const item of rows){
+      const {action,id}=item.next;
+      if(action==='mission'&&id===first&&item.priority===81){
+        item.kind='First shift';
+        item.hint='You can go alone';
+        item.why+=' Work continues while you’re away. Look in the Journal when you get back.';
+      }
+      if(action==='hub-place'&&id==='water'&&s.colony.town.short.includes('water')&&G.canGive(s,p))
+        item.why+=' Your delivery reopens services now.';
+      if(action==='mission'&&id==='resettle'&&E.canJoin(s,p.id,id)){
+        item.priority=45;
+        item.kind='Move status';
+      }
+      if(action==='ledger'&&id==='tonight'){
+        item.kind='Motel status';
+        item.priority=60;
+      }
+    }
+    const seen=new Set(),bill=E.night(s);
+    const choices=rows.sort((a,b)=>b.priority-a.priority).filter(({next})=>{
       const key=next.action+'/'+next.id;
       if(seen.has(key))return false;
       seen.add(key);
+      // A fifth worker's camp XP can cost the motel its last room. Leave
+      // the choice on the Board with its quote, never recommend it blindly.
+      if(next.action==='mission'&&!E.canJoin(s,p.id,next.id)&&!['rescue','resettle'].includes(next.id)){
+        const m=jobs.get(next.id);
+        const role=m.tier===3?m.roles.find(v=>!E.canJoin(s,p.id,m.id,v.id))?.id:undefined;
+        const result=E.quoteNight(s,{playerId:p.id,missionId:next.id,role});
+        if(result&&result.short>bill.short)return false;
+      }
       return true;
     });
+    return choices.length?choices:[motel(50,'crate','Keep tonight covered',
+      'A new shift could leave the motel short. Check the bill before booking.','ledger','tonight','See tonight’s bill')];
   }
   window.VacancyRecommendations={list};
 })();

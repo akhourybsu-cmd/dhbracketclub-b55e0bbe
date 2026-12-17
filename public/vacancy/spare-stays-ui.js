@@ -78,7 +78,7 @@
       const story = letters.find(l => l.id === entry.id);
       if (!story || !Number.isInteger(entry.choice) || !story.answers[entry.choice]) return '';
       const heading = motif(souvenirs[story.id]) + '<span><strong>' + esc(story.keepsake) +
-        '</strong>' + cap('Day ' + entry.date + ' · Signed by ' + entry.by) + '</span>';
+        '</strong>' + cap('Day ' + entry.date + ' · Signed by ' + window.VacancyWorld.signedBy(entry,p)) + '</span>';
       if (!full) return '<button type="button" class="sk-stay-gift" data-action="skGo" data-id="read.' +
         esc(entry.id) + '">' + heading + icon('chevron') + '</button>';
       const [answer, ending] = story.answers[entry.choice];
@@ -138,6 +138,7 @@
     if (last && ui.page === 'finale') {
       return page(banner(last, 'The last page', 'diner') +
         '<article class="sk-stay-finale">' + last.lines.map(line => '<p>' + esc(line) + '</p>').join('') + '</article>' +
+        (globalThis.VacancyGuidance?.finish(s,'All three guests left a keepsake. Their letters are in the guestbook.')||'')+
         go('home', 'Back to the guestbook'));
     }
 
@@ -145,19 +146,25 @@
     if (letter) {
       const remaining = G.remaining(s);
       const assignments = p.staff?.jobs.filter(job => job.guestId === letter.id) || [];
+      const personOnDuty = duty => [p.staff.people.find(w => w.id === duty.id)?.name,duty.name].filter(Boolean).join(' · ');
       const stamps = credits.map(c => stamp(c.label, 'Day ' + c.date, true));
+      let lastDue = 0;
       for (const [i, job] of letter.staff.entries()) {
         const post = 'stay' + i;
         if (s.staff?.stays?.[post] !== letter.id) continue;
         const duty = assignments.find(order => order.post === post);
-        stamps.push(stamp(duty?.name || job[1], duty ? 'Back ' + time(duty.ends) : 'On duty', false));
+        const due = duty?.ends ?? s.staff.guestSlips?.[post];
+        lastDue = Math.max(lastDue,due || 0);
+        stamps.push(stamp(duty ? personOnDuty(duty) : job[1], duty ? 'Back ' + time(duty.ends) :
+          'On duty' + (due ? ' · Back ' + time(due) : ''), false));
       }
-      body = banner(letter, 'Errands complete · ' + credits.length + ' of 2') + quote(letter.letter);
+      body = banner(letter, credits.length + ' of 2 errands returned') + quote(letter.letter);
       if (stamps.length) body += '<ul class="sk-stay-slips">' + stamps.join('') + '</ul>';
       if (remaining) {
         body += note(remaining === 1 ? 'One more errand needs a hand.' : 'Help twice to write back for the motel. Send staff, bring a crew back on two different days, or do one of each.') + work();
       } else if (stamps.length > credits.length) {
-        body += note('Both errands covered. Wait for the last worker to return before signing. Check the guestbook again then.');
+        body += note('Both errands covered. Wait for the last worker to return before signing.' +
+          (lastDue ? ' Check back at ' + time(lastDue) + '.' : ''));
         if (assignments.length) body += trigger('spare', 'My people', { id:'staff', icon:'users', cls:'btn secondary' });
       } else {
         const block = G.reason(s, p);

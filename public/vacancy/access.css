@@ -1,0 +1,73 @@
+.trail-back { display:inline-flex; align-items:center; min-height:44px; font-size:.95rem; color:var(--gold); font-weight:700; padding:0 10px; margin:-8px 0 0 -8px; }
+.trail-back + .eyebrow { display:none; }
+.topbar .sound-switch,.map-switch button,.lodge-id,.topbar .hud-item,.lodge-clock { min-height:44px; min-width:44px; }
+.lodge-id > span:last-child { min-width:0; }
+.lodge-id strong { display:block; }
+.map-switch button { position:relative; }
+.nav-item,.topbar button,.drawer :is(p,b,strong,span),.drawer-foot button { overflow-wrap:anywhere; }
+.topbar .sound-switch { width:44px;height:44px }
+.arrival-options { flex-wrap:wrap; }
+#arrival .arrival-link { min-height:44px; }
+:focus-visible:is(summary,button) { outline-offset:-3px; }
+@media(max-width:380px){
+  .topbar .lodge-clock .field-art,.topbar .charge .field-art {display:none}
+  .topbar .lodge-id .lodge-patch { width:28px;height:28px }
+  .topbar .lodge-id .job-mark {width:21px;height:21px}
+  .topbar .resource .hud-label {font-size:.68rem}
+}
+/* Respect browser text enlargement. At large sizes give the name its own
+   row, use full labels and let the drawer scroll as a single surface. */
+.game-shell.large-type .topbar {flex-wrap:wrap;gap:6px;min-height:max-content}
+.game-shell.large-type .lodge-id {flex:1 1 60%;max-width:none}
+.game-shell.large-type .lodge-id strong {overflow:visible;white-space:normal}
+.game-shell.large-type .lodge-clock {order:1}
+.game-shell.large-type .hud {order:2;flex-wrap:wrap;gap:3px}
+.game-shell.large-type .hud-text .charge .energy-marks {display:none}
+.game-shell.large-type .hud-text .charge strong {display:inline}
+.game-shell.large-type .nav-item {font-size:clamp(.62rem,3.55vw,.8rem);letter-spacing:0;line-height:1.1;min-width:0}
+.game-shell.large-type .game-nav {height:auto;min-height:var(--dock)}
+.game-shell.large-type .nav-item .field-art {height:25px}
+.game-shell.large-type {grid-template-rows:auto 1fr}
+.game-shell.large-type .hud-label,.game-shell.large-type .lodge-clock small {letter-spacing:0}
+.game-shell.large-type .map-switch button {font-size:.68rem;}
+.game-shell.large-type .map-stage .pin-label {font-size:.64rem;white-space:normal}
+.game-shell.large-type :is(.map-layout,.operations,.map-switch) {max-width:100%}
+body:has(.large-type) :is(.drawer,.drawer-body) {display:block;overflow-y:auto;max-height:100dvh;}
+body:has(.large-type) .drawer-body {overflow:visible;max-height:none;}
+body:has(.large-type) .drawer-body > * + * {margin-block-start:12px;}
+body:has(.large-type) :is(.drawer-head,.drawer-foot,.drawer-body) {overflow-wrap:anywhere}
+body:has(.large-type) .drawer-head {flex-wrap:wrap;}
+body:has(.large-type) .drawer-head > div {flex-basis:100%}
+@media (max-width:800px) and (orientation:portrait){
+  .game-shell.large-type {--dock:100px;padding-bottom:calc(var(--dock) + env(safe-area-inset-bottom))}
+  .game-shell.large-type .game-nav {gap:0;align-items:stretch;}
+  .game-shell.large-type .game-nav .nav-item {flex:1 0 0; font-size:clamp(14px,4vw,20px)}
+  .game-shell.large-type .map-layout {height:auto;}
+  .game-shell.large-type .lodge-id .lodge-patch {display:none}
+}
+@media (max-height:510px) and (orientation:landscape){
+  .game-shell.large-type .game-nav {position:static;}
+  .game-shell.large-type .game-nav .nav-item {font-size:15px;min-height:48px}
+  .game-shell.large-type .map-layout {height:auto;display:block}
+  .game-shell.large-type .operations {height:auto}
+}
+@container (max-width:490px){
+  .large-type .map-heading .map-switch {left:5px;top:5px;}
+  .large-type .map-switch button {padding:0 5px;font-size:16px;}
+  .large-type .map-switch button .icon,.large-type .motel-sign :is(.icon,.field-art) {display:none;}
+  .large-type .map-heading .motel-sign {right:5px;top:5px;max-width:50%;min-height:50px;font-size:18px;}
+  .large-type .motel-sign small {font-size:14px;}
+  .large-type .pin-label {line-height:1.1;}
+  .large-type .map-stage:not(.regional) .map-pin:is([data-id="Motel office"],[data-id="Clinic"]) {margin-top:9px;}
+}
+body:has(.large-type) .character-head.crew-id {grid-template-columns:auto 1fr;}
+body:has(.large-type) .crew-vitals {grid-column:1/-1;justify-content:start;}
+.map-stage .map-pin {min-width:44px}
+.map-stage :is(.motel-sign,.map-key),.drawer-foot .btn {min-height:44px}
+/* Pause the covered scene during a decision. The clock still runs on the server. */
+.game-shell[inert] *, .game-shell[inert] *::after, .game-shell[inert] *::before {
+  animation-play-state:paused;
+}
+@media(max-width:800px) {
+  .drawer-open .scrim,.game-shell .game-nav {backdrop-filter:none;}
+}

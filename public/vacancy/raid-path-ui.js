@@ -19,7 +19,7 @@
   function picture(id){
     if(!Object.hasOwn(stories,id))return '';
     if(id===R.yardId)return '<span class="raid-landscape yard-scene" aria-hidden="true"><img src="assets/spare/yard.webp" alt=""><i></i></span>';
-    return '<span class="raid-landscape" aria-hidden="true"><svg viewBox="0 0 400 144"><use href="assets/raid-scenes.svg#'+id+'"/></svg><i></i></span>';
+    return '<span class="raid-landscape field-print" aria-hidden="true"><span>Field sketch</span><svg viewBox="0 0 400 144"><use href="assets/raid-scenes.svg#'+id+'"/></svg><i></i></span>';
   }
   const key=(s,event,p,trip)=>['vacancy:route',window.ColonyStore.roomId,s.colony.established,event.id,p.id,trip.seed].join(':');
   function task(s,event,p,ui){
@@ -90,7 +90,8 @@
       const note=ending?(R.archive(s).won?'Every account is on the shelf.':'All nine accounts are safe. The first win is still worth '+window.VacancySpareData.tune.yard.rewardOnce+' shared supplies.'):
         'Pick a route with an unclaimed file. Solve one puzzle and stay on the crew until the roll. The motel keeps the account even on a loss. The first copy stays in the book.';
       const last=ending?'<details class="guide-chapter yard-afterword" data-project="yard-last"><summary>'+icon('book')+esc(ending.title)+icon('chevron')+'</summary>'+
-        ending.lines.map(line=>'<p>'+esc(line)+'</p>').join('')+'</details>':'';
+        ending.lines.map(line=>'<p>'+esc(line)+'</p>').join('')+
+        (window.VacancyGuidance?.finish(s,'All nine accounts are safe in the motel archive.')||'')+'</details>':'';
       return '<details class="guide-chapter yard-book"><summary>'+icon('book')+'Club archive · '+archiveLabel()+icon('chevron')+'</summary>'+
         '<p>'+note+'</p>'+last+rows+'</details>';
     }
@@ -141,7 +142,7 @@
               ['Check the drivers’ paperwork.','Look through the things people left behind.','Follow the last bus route.'][i],tag);
           });
           return {title:'Choose a route',kicker,body:lead+
-            '<p class="trail-copy">Your route is final. '+(allFiled()?'Every file is already in the archive.':'Pick an unclaimed file to add a new account to the archive.')+' Any solved puzzle adds 2 crew points for a '+preview(2)+' chance to win.</p>'+
+            '<p class="trail-copy">Your route is final. '+(allFiled()?'Every file is already in the archive.':'Pick an unclaimed file to add a new account to the archive.')+' Solve a puzzle and tap Finish route for +2 crew points and a '+preview(2)+' chance to win.</p>'+
             '<div class="trail-stack">'+cards.join('')+'</div>'+archive(),foot:back};
         }
         return {title:'Pick one route',kicker,body:lead+
@@ -157,7 +158,7 @@
         const flip=gamble?(trip.points===3?'Heads · ':'Tails · '):'';
         return {title:route.name,kicker,body:lead+'<div class="trail-finish">'+mark+'<strong>'+flip+(yard?'Crew +2 · '+esc(scene.title):reward(trip))+'</strong></div>'+
           '<h3>'+esc(decision.label)+'</h3><p class="report-story">'+esc(decision.end)+'</p>'+
-          '<p class="trail-copy">'+(yard?fileStatus(event,trip)+'. ':'')+'Stay on the crew until the roll. Your points count now. The Journal will show what came home.</p>'+bonus(event),
+          '<p class="trail-copy"><b>Route saved.</b> '+(yard?fileStatus(event,trip)+'. ':'')+'Stay on the crew until the roll. Your points count now. The Journal will show what came home.</p>'+bonus(event),
           foot:trigger('raid-back','Back to crew',{id,icon:'users'})};
       }
       if(playing){

@@ -112,7 +112,8 @@ test('a full crew still has room for a camp assist and the board shows the corre
 });
 
 test('an understaffed crew shows its minimum and drops out of the schedule on cancellation', async t => {
-  const s=join(crew(),'b','pump');
+  const initial=crew();
+  const s=E.apply(initial,E.station(initial,'b','pump','intake').action,initial.syncedAt);
   const { click, find, advance, window } = await open(t,s);
   assert.match(find(card('b')).textContent,/Needs 1 more to leave/);
   await click('.lodge-clock');

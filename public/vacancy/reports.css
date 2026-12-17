@@ -168,3 +168,44 @@
 .report-legs div { border:1px solid #57795d; background:#192c24; border-radius:6px; padding:8px; color:#ddf0cd; font-size:.95rem }
 .report-legs b { display:block; color:var(--gold); font:700 .84rem var(--sign); letter-spacing:.07em; text-transform:uppercase }
 .report-legs .missed { border-color:#c57c56; background:#452a22; color:#ffd9b3 }
+
+/* Front desk handover. Pin the meaningful returns above folded day slips. */
+.journal-view .return-link { width:100%; min-height:48px; margin-block:4px; }
+.return-sheet { display:grid; gap:10px; }
+.journal-view .return-staff { gap:8px; margin:6px 0; }
+.journal-view .return-staff>span { display:grid; gap:5px; min-width:0; }
+.journal-view .return-staff small { color:#f7c98a; }
+.journal-view .return-staff .icon { margin-left:auto; flex:none; }
+.return-sheet button { min-width:0; overflow-wrap:anywhere; }
+.return-entry,.return-next {
+  width:100%; display:flex; align-items:center; gap:12px;
+  padding:11px 13px; text-align:left; line-height:1.4;
+  background:#1d352e; color:#f0ebd7; border:1px solid #687e62; border-radius:8px;
+}
+.return-sheet button>span { display:grid; flex:1; gap:4px; min-width:0; }
+.return-sheet button>.icon { flex:none; }
+.return-sheet button small { font-size:.8rem; color:#f7c98a; font-weight:700; }
+.return-sheet button strong { font-family:var(--serif); font-size:1.16rem; line-height:1.2; }
+.return-lead:first-of-type {
+  color:#29261c; background:#f4e1b9; border-color:#e4b25e;
+  box-shadow:inset 5px 0 #bd7946, 0 3px 0 #121e1a;
+}
+.return-lead:first-of-type small { color:#68431d; }
+.return-next { border:2px solid var(--brass); background:#344e40; }
+.return-sheet .return-day { margin:0; }
+.return-day .return-entry { border-radius:0; border-width:1px 0 0; }
+.return-sheet button:active { transform:translateY(1px); }
+@media (prefers-reduced-motion: no-preference) {
+  .scrim:not(.updating) .return-lead { animation:return-stamp .22s ease-out both; }
+  @keyframes return-stamp { from { opacity:0; transform:translateY(4px); } }
+}
+.journal-day { margin:8px 0; min-width:0; }
+.journal-day > summary {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  min-height:46px; padding:9px 12px; list-style:none; cursor:pointer;
+  border:1px solid #797452; background:#233d31; color:#f6dfa4; border-radius:6px;
+}
+.journal-day > summary::-webkit-details-marker { display:none; }
+.journal-day[open] > summary { margin-bottom:8px; }
+.journal-day[open] > summary .icon { transform:rotate(90deg); }
+.journal-day > summary:focus-visible { outline:2px solid var(--gold); }

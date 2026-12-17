@@ -61,7 +61,7 @@ test('depot holds, camp assist, repeatable report, and the playable van payoff',
 
 test('the clock charges once at midnight and preserves an unfunded crew’s pledges', () => {
   let state = crew();
-  state = act(state, 'join', { playerId: 'EJ', missionId: 'pump' });
+  state = act(state, 'join', E.station(state,'EJ','pump','intake').action);
   assert.equal(E.availableSupplies(state), 5);
   state = advance(state, 45);
   assert.equal(state.reports[0].outcome, 'Did not depart');

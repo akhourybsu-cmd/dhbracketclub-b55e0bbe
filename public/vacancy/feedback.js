@@ -98,16 +98,20 @@
     const previous = shift(before), current = shift(after);
     let cue;
     if (!action) {
-      const raid = after.reports.find(r=>r.eventId && !before.reports.some(v=>v.id===r.id));
-      const report = raid || (previous && !current && after.reports.find(r=>r.missionId===previous.missionId));
+      const fresh = r=>!before.reports.some(v=>v.id===r.id);
+      const rescue = to?.keyNo && after.reports.find(r=>r.outcome==='Rescued' &&
+        (r.rescuedKey===to.keyNo || r.crewKeys?.includes(to.keyNo)) && fresh(r));
+      const raid = after.reports.find(r=>r.eventId && fresh(r));
+      const report = rescue || raid || (previous && !current && after.reports.find(r=>r.missionId===previous.missionId));
       if (report && !before.reports.some(r=>r.id===report.id)) {
-        cue = report.raidResult ? 'tumble' : setback(report) ? 'trouble' : 'reward';
+        cue = report.outcome==='Rescued' ? 'rescue' : report.site==='defense' && report.raidResult ? 'gate' :
+          report.raidResult ? 'tumble' : setback(report) ? 'trouble' : 'reward';
         pulse(root.querySelector('.nav-item[data-id=journal]'),'picked');
       } else if (current?.phase === 'active' && previous?.phase === 'recruiting') {
         cue = 'depart';
         pulse(root.querySelector('.clock-readout, .shift-ticket'),'stamped');
       }
-      if (from && to && to.level > from.level) cue = to.promotion ? null : 'level';
+      if (from && to && to.level > from.level && cue!=='rescue' && cue!=='gate') cue = to.promotion ? null : 'level';
     } else if (action.type === 'raid') {
       const gamble=action.verb==='solve'&&action.route==='0'&&action.choice==='1';
       cue = gamble?'coin':({explore:'radio',solve:'reward',launch:'depart',withdraw:'close',pledge:'repair'})[action.verb];

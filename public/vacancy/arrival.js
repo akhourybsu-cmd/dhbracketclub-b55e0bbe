@@ -50,11 +50,13 @@
 
   // The desk opens its invitation once per colony and member on this
   // device. Nothing is spent, accepted or written to the colony on entry.
-  let inviteKey, expanded;
+  let inviteKey, expanded, autoOffer;
   function syncInvitation(invites) {
-    if (inviteKey === invites?.key) return;
+    if (inviteKey === invites?.key && autoOffer===invites?.auto) return;
+    autoOffer=invites?.auto;
     inviteKey = invites?.key;
     expanded = !!invites;
+    if (invites?.auto===false){expanded=false;return;}
     if (invites) {
       try { expanded = !localStorage.getItem(inviteKey); } catch { /* Optional preference. */ }
     }
@@ -69,18 +71,21 @@
     const menu = stage.querySelector('#arrival-menu');
     preload(survivor ? 'motel' : 'check-in');
     syncInvitation(invites);
-    const mode = !survivor ? 'new' : !invites ? 'saved' : expanded ? 'invited' : 'return';
+    const {rooms, unread}=context;
+    const waiting=!survivor&&(rooms?.full||rooms?.saved);
+    const mode = waiting?'waiting':!survivor ? 'new' : !invites ? 'saved' : expanded ? 'invited' : 'return';
     // Refresh the captions in place so the minute clock can't steal focus,
     // replay an animation or replace the button underneath a finger.
-    if (menu.dataset.mode !== mode) {
+    if (menu.dataset.mode !== mode || menu.dataset.unread!==String(!!unread)) {
+      menu.dataset.unread=String(!!unread);
       menu.dataset.mode = mode;
       const cards = mode === 'invited' ? '<div class="arrival-posts">' +
         notice('north','North Road') + notice('staff','My people') + '</div>' : '';
-      const play = survivor ? action('enter','Continue',true) : action('intro','Check in',true);
-      const help = survivor ? action('intro','How to play') : action('enter','Skip intro');
+      const play = waiting?action('enter','Motel register',true):survivor ? action('enter','Continue',true) : action('intro','Check in',true);
+      const help = waiting?'':survivor ? action('intro','How to play') : action('enter','Skip intro');
       const discover = mode === 'return' ? action('explore','Explore Spare Keys') : '';
       menu.innerHTML = cards + '<p class="arrival-save"></p>' + play +
-        '<div class="arrival-options">' + discover + help + '</div>';
+        '<div class="arrival-options">' + (unread?action('dispatches','Catch up'):'') + discover + help + '</div>';
     }
     if (mode === 'invited') {
       for (const id of ['north','staff']) {
@@ -91,7 +96,11 @@
         card.querySelector('small').textContent = invites[id].label;
       }
     }
-    menu.querySelector('.arrival-save').textContent = survivor
+    const catchUp=menu.querySelector('[data-arrival=dispatches] span');
+    if(catchUp)catchUp.textContent='Catch up · '+unread+(unread===1?' report':' reports');
+    menu.querySelector('.arrival-save').textContent = waiting
+      ? (rooms.full?'All 24 rooms are in use. Check the desk for openings.':rooms.saved.name+' · Bob has your key.')
+      : survivor
       ? survivor + '  ·  Day ' + day
       : context.flooded ? 'The rooms are flooded. Help the crew find dry ground.' :
         context.called ? 'The night clerk saved a message for you.' :
@@ -99,7 +108,7 @@
   }
 
   function checkIn(destination) {
-    if (destination && !context.invites) return;
+    if (destination && destination!=='dispatches' && !context.invites) return;
     if (inviteKey && expanded) {
       expanded = false;
       try { localStorage.setItem(inviteKey, 'seen'); } catch { /* Check-in works without storage. */ }
@@ -118,10 +127,12 @@
       home();
     } else {
       const welcome = index === 1;
-      const steps = [['board', 'Board', 'Sign up for a shift'], ['journal', 'Journal', 'Read reports and follow the story'], ['town', 'Town', 'Donate crates or spend scrap']];
+      const steps = context.flooded
+        ? [['board','Board','Join the move'],['journal','Journal','See who made it back'],['town','Town','Restock the new motel']]
+        : [['board','Board','Pick a shift with your crew'],['journal','Journal','See what came home'],['town','Town','Give a crate or keep it']];
       const welcomeLine = context.flooded ? '“Take the register, will you? The water’s up to the desk. We’ll have to find dry rooms farther up the road.”' :
         context.established ? '“Hang your coat by the stove. The shift list’s on the board. If you want to know how we all ended up here, I kept the journal.”' :
-          '“You can stay. When the river took the lights, we still had the stove. Give me a hand at the cistern and I’ll put the soup on.”';
+          '“Here, take the last key. See the little boy asleep on his mother’s coat? I promised him soup when he wakes up. Bring me a pail from the cistern, will you?”';
       stage.innerHTML = '<div class="arrival-copy arrival-dialog">' +
         '<p class="arrival-speaker">' + (welcome ? 'Bob · Front desk' : 'The courtyard') + '</p>' +
         '<h1 id="arrival-title" tabindex="-1">' + (welcome ? (context.survivor ? 'Good to see you.' : 'Come in.') : 'How to help') + '</h1>' +
@@ -130,7 +141,7 @@
           : '<div class="arrival-steps">' + steps.map(([icon, label, detail]) =>
             '<div><svg class="arrival-badge" viewBox="0 0 48 48" aria-hidden="true"><use href="assets/shelf.svg#' + icon + '"/></svg><strong>' + label + '</strong><span>' + detail + '</span></div>'
           ).join('') + '</div><p class="arrival-hint">' +
-          'Crews keep working while you’re away. At midnight Bob pays the bill from the motel’s stores.</p>') +
+          (context.flooded?'Your crew keeps working while you’re away. Your pack comes with you.':'You play one survivor. Your club shares the motel and pays for each night from its stores. Crews keep working while you’re away.')+'</p>') +
         (welcome ? action('next', 'How can I help?', true) : action('enter', context.survivor ? 'Back to game' : 'Create survivor', true)) +
         '<div class="arrival-controls">' + action('back', 'Back') + '<span aria-label="Step ' + index + ' of 2">' + index + ' / 2</span>' +
         (welcome ? action('enter', 'Skip') : '<span></span>') + '</div></div>';
@@ -160,7 +171,7 @@
         home();
         stage.querySelector('[data-arrival="north"]')?.focus({preventScroll:true});
         break;
-      case 'north': case 'staff': checkIn(button.dataset.arrival); break;
+      case 'dispatches': case 'north': case 'staff': checkIn(button.dataset.arrival); break;
       case 'enter': checkIn(); break;
     }
   });

@@ -266,11 +266,11 @@ test('the story explains the stakes before sending a reply, and previews never c
   await g.click(go('talk'));
   await g.click(go('answer:terms'));
   await g.click(act('answer'));
-  assert.match(page(),/Not cast yet/);
+  assert.match(page(),/Your replySent.*Your voteNot cast yet/);
   await g.click(go('ballot'));
   assert.match(page(),/two matching votes/);
   await g.click(go('vote:shelter'));
-  assert.match(page(),/Change until.*final totals/);
+  assert.match(page(),/Change until.*two matching votes.*final totals/);
   assert.equal(player(g.state()).north.vote,undefined);
   await g.click(act('vote'));
   await g.click(go('ballot'));
@@ -299,7 +299,10 @@ test('Della remembers the actual reason for an apology, and the porter hold is d
   await g.click(go('relief'));
   assert.match(page(),/Marta Bell.*from your pack.*lose 1 trust/);
   await g.click(act('pledge','food'));
-  assert.match(page(),/Reserved1 food.*crate comes back/);
+  assert.match(page(),/Reserved1 foodDeliveryNot sent.*Deadline.*crate comes back/);
+  await g.click(go('home'));
+  assert.match(page(),/Marta’s crateHeld · not delivered.*Send it by/);
+  await g.click(go('relief'));
   await g.click(go('cancel'));
   await g.click(act('cancel'));
   assert.equal(player(g.state()).goods.food,1);

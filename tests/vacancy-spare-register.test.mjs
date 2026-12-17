@@ -72,6 +72,7 @@ test('two staff can share a reviewed order, correct the crate split and read bot
   await pick(/Keep supper warm/);
   await pick(/^1 water/);
   await pick(/Review plan/);
+  assert.match(body(),/Still free on staff(?!Nobody).*Cora · next shiftDay 2/);
   await pick(/Add a duty/);
   await pick(/Trace the call/);
   await pick(/^1 water/);
@@ -80,6 +81,7 @@ test('two staff can share a reviewed order, correct the crate split and read bot
   await pick(/^1 food/);
   await pick(/Review plan/);
   assert.match(body(),/1 food · 1 water/);
+  assert.match(body(),/Still free on staffNobody/);
   assert.equal(leader().staff.jobs.length,0);
   await pick(/Start 2 duties/);
   const p = leader();

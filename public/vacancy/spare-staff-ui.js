@@ -258,7 +258,7 @@
     }
 
     function bill() {
-      const {due,production,free,paid,plate,short,left,kitchen,damage} = E.night(s);
+      const {due,production,projected:free,paid,plate,short,left,kitchen,damage} = E.night(s);
       const supper = kitchen ? (plate ? '1 covered' : 'Not needed') + (kitchen === 'ready' ? ' · Ready' : ' · Cooking') : 'None';
       return banner('diner','Forecast   /   Midnight','Tonight’s bill') +
         ticket(line('After usual savings',due + ' due') + line('Free supplies + harvest',free + production) + line('Paid from stores',paid) +
@@ -411,7 +411,13 @@
       const addButton = !add.length || red ? '' :
         menu(add.length === 1 ? route('posts',{id:add[0].id,rows}) : route('plan',{rows}),'Add a duty');
       const summary = q.reason ? warn(q.reason) : ticket(line('Pay now',supplies(q.used)) +
-        line('Left in pack',supplies(q.left)) + line('Your energy',E.availableEnergy(s,p.id) + ' · unchanged')) +
+        line('Left in pack',supplies(q.left)) + line('Your energy',E.availableEnergy(s,p.id) + ' · unchanged') +
+        line('Still free on staff',add.map(name).join(', ') || 'Nobody') +
+        q.orders.map(job=>{
+          const next = A.availableAt(s,{...person(job.id),lastDay:job.day,lastAt:job.starts});
+          return line([job.id,job.partner].filter(Boolean).map(id=>name(person(id))).join(' & ') + ' · next shift',
+            time(Math.max(next,job.ends)) + (isRed(job.post)?' if unharmed':''));
+        }).join('')) +
         (!q.left.food && !q.left.water ? note('This spends your last provision.') : '');
       if (page === 'sign' && red && !q.reason) {
         const warning = solo ? 'If ' + casualty.name + ' dies, the room opens next midnight. Their name stays in the memorial.' :

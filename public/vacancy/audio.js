@@ -55,6 +55,12 @@
     trade:   [[0, 690, .175, .077], [.003, 1459, .128, .027], [.075, 932, .26, .076], [.078, 1880, .22, .025]],
     repair:  [[0, 258, .12, .101, 146], [0, -860, .1, .19], [.104, -2110, .08, .14], [.107, 731, .294, .082]],
     radio:   [[0, -2300, .146, .135], [.039, 614, .12, .067], [.129, 800, .142, .049], [.211, -1580, .13, .124]],
+    // Otis's two wooden knocks, the desk bell answered from outside, the gate latch.
+    knock:   [[0,-1700,.048,.16],[.003,347,.15,.143,277],[.01,722,.089,.053],
+              [.23,-1550,.044,.14],[.233,335,.151,.13,269],[.24,714,.085,.047]],
+    rescue:  [[0,440,.37,.102],[.014,878,.22,.038],[.127,659,.52,.091],[.141,1322,.25,.029],
+              [.314,880,.55,.072],[.315,443,.41,.048]],
+    gate:    [[0,-540,.23,.24],[.018,212,.32,.11,84],[.127,-1350,.072,.138],[.13,635,.14,.056,355],[.14,117,.24,.093]],
     // Rattle on the counter, a relay snapping home, and a coin settling on edge.
     tumble:  [[0,-1200,.048,.12],[.018,316,.055,.081,205],[.09,-1910,.042,.129],[.1,397,.06,.074,240],
               [.17,-1470,.05,.121],[.22,330,.055,.079,247],[.265,-1300,.044,.11],[.31,261,.085,.082]],
@@ -209,7 +215,7 @@
   }
   function play(name) {
     if (!ctx || !Object.hasOwn(sounds, name) || name === 'arrival') return;
-    const group = spareCues?.[name]?.group ?? (['reward','level','trouble','water','trade','repair','tumble','coin'].includes(name) ? 'rewards' : 'ui');
+    const group = spareCues?.[name]?.group ?? (['reward','level','trouble','water','trade','repair','tumble','coin','rescue','gate'].includes(name) ? 'rewards' : 'ui');
     if (!allowed(group)) return;
     if (ctx.state !== 'running') {
       if (resuming) pending = { name, time: performance.now() };

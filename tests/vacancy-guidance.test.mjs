@@ -66,15 +66,17 @@ test('each decision leads to its own evidence, then optional work without repeat
   const {outcome}=globalThis.VacancySpareData.homecoming;
   for(const [id,ending] of [['shelter','allied'],['trade','wary'],['close','hostile']]){
     const vote=road(openVote(s),'vote',id);
-    assert.equal(g.plan(vote).also.waiting,true);
+    assert.equal(g.window.VacancyGuidance.road(vote,vote.survivors[0]).waiting,true);
+    assert.equal(g.plan(vote).now.next.id,'garden','waiting is not an urgent task');
     const result=until(vote,vote.north.deadline);
     const plan=g.plan(result);
     assert.ok(plan.now.why.includes(outcome[ending].action));
     assert.equal(plan.now.next.id,'north');
     const complete=road(result,'match',String(outcome[ending].right));
     const after=g.plan(complete);
-    assert.equal(after.also.done,true);
-    assert.match(after.also.why,/end of North Road/);
+    const epilogue=g.window.VacancyGuidance.road(complete,complete.survivors[0]);
+    assert.equal(epilogue.done,true);
+    assert.match(epilogue.why,/end of North Road/);
     assert.equal(after.now.next.id,'garden');
     assert.equal(E.canJoin(complete,'a',after.now.next.id),'');
   }
@@ -91,7 +93,8 @@ test('rescue guidance distinguishes the missing survivor, their teammate and a c
   assert.equal(g.plan(signed).also.next.id,'ballot');
   assert.match(g.plan(signed,'b').now.why,/rescue crew is due/);
   s.survivors[1].rescueBy=s.minute+1;
-  assert.match(g.plan().now.why,/no longer make it/);
+  assert.equal(g.plan().now.next.id,'ballot');
+  assert.match(g.window.VacancyGuidance.emergency(s,s.survivors[0]).why,/no longer make it/);
 });
 
 test('guidance follows actual services, reserves, assignment costs and shared crew availability',async t=>{
@@ -101,7 +104,9 @@ test('guidance follows actual services, reserves, assignment costs and shared cr
   p.goods.water=1;
   p.energy=0;
   s.colony.town.short=['water'];
-  assert.match(g.plan().now.why,/reopens services/);
+  const offered=(id,data=s)=>g.window.VacancyRecommendations.list(data,data.survivors[0]).find(item=>item.next.id===id);
+  assert.match(offered('water').why,/reopens services/);
+  assert.match(offered('water').why,/can wait/);
   s.colony.town.short=[];
   assert.match(g.plan().now.why,/midnight/);
   p.goods.water=0;
@@ -114,18 +119,18 @@ test('guidance follows actual services, reserves, assignment costs and shared cr
   s.colony.line.channels[2].branch=false;
   p.energy=4;
   s.colony.garden=2;
-  assert.equal(g.plan().also.next.id,'depot');
+  assert.equal(g.plan().now.next.id,'depot');
   s.colony.battery=true;
   s.colony.batteryDryAt=s.minute+100;
-  assert.match(g.plan().also.title,/drying/);
+  assert.ok(g.window.VacancyRecommendations.list(s,p).some(row=>row.title.includes('drying')));
   s.colony.batteryDryAt=s.minute;
-  assert.equal(g.plan().also.next.id,'install');
+  assert.equal(g.plan().now.next.id,'install');
   Object.assign(s.colony,{battery:false,van:true,trust:3});
-  assert.notEqual(g.plan().also.next.id,'pump','a solo player cannot staff the station');
+  assert.equal(offered('pump'),undefined,'a solo player cannot staff the station');
   const pair=add(s,'b');
-  assert.equal(g.plan(pair).also.next.id,'pump');
+  assert.match(offered('pump',pair).why,/partner/);
   pair.colony.filter=true;
-  assert.equal(g.plan(pair).also.next.id,'spillway');
+  assert.match(offered('spillway',pair).why,/partner/);
   Object.assign(pair.colony,{supplies:0,shelter:1,shortageStreak:1});
   assert.match(g.plan(pair).now.why,/last room/);
 });

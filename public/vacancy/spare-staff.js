@@ -15,7 +15,14 @@
   const state=p=>p?.staff||create();
   function init(s){
     s.staff??={kitchen:null,stays:{}};
-    for(const p of s.survivors)if(p.staff?.returns)refundGoods(p);
+    for(const p of s.survivors){
+      if(p.staff?.returns)refundGoods(p);
+      // Older stays may already be underway. Only share the return minute.
+      for(const job of p.staff?.jobs||[]){
+        if(job.guestId && s.staff.stays[job.post]===job.guestId)
+          (s.staff.guestSlips??={})[job.post]=job.ends;
+      }
+    }
     return s;
   }
   function report(s,b,title,text){
@@ -250,7 +257,10 @@
       if(job.tool)job.payment=globalThis.VacancyMarket.use(p,job.tool);
       if(job.note&&!job.tool)b.note=false;
       if(job.post==='supper')s.staff.kitchen={ready:false,expires:midnight(s)};
-      if(job.guestId)s.staff.stays[job.post]=job.guestId;
+      if(job.guestId){
+        s.staff.stays[job.post]=job.guestId;
+        (s.staff.guestSlips??={})[job.post]=job.ends;
+      }
       for(const id of party(job)){
         const w=person(b,id);
         // At sign-off both availability limits have already elapsed. Only
@@ -300,7 +310,10 @@
       }
     }
     if(job.post==='supper')s.staff.kitchen=null;
-    if(job.guestId)delete s.staff.stays[job.post];
+    if(job.guestId){
+      delete s.staff.stays[job.post];
+      delete s.staff.guestSlips?.[job.post];
+    }
     b.jobs.splice(b.jobs.indexOf(job),1);
     report(s,b,w.name+' · Called back',red(job.post)?
       'The party stayed home. All provisions and shifts returned.':'Today’s shift and crate have been used.');
@@ -426,7 +439,9 @@
       }
       case 'stay0':case 'stay1':
         text=globalThis.VacancyStays.finish(s,p,post,job.guestId);
-        delete s.staff.stays[post];break;
+        delete s.staff.stays[post];
+        delete s.staff.guestSlips?.[post];
+        break;
     }
     if(success){
       for(const id of party(job)){

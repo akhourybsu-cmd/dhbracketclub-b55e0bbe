@@ -250,3 +250,21 @@
 .drawer-foot .foot-note.pledge-status[role=status] { display:block; text-align:center; font-variant-numeric:tabular-nums; color:#ffda93; }
 .pledge-status small { display:block; font-size:.8rem; color:#d2dfcd; }
 .drawer[data-panel=raids] .raid-cost span { text-align:center; }
+
+/* Route drawings are printed in the dossier. Keep the painted Yard photograph. */
+.field-print {
+  background:#c8b48a url('assets/rain.svg') 0 0/120px;
+  border:3px solid #cdbd98;
+  border-radius:3px;
+}
+.field-print svg { filter:sepia(.5) saturate(.8); mix-blend-mode:multiply; }
+.field-print span {
+  position:absolute; z-index:1; top:6px; left:6px; padding:3px 6px;
+  color:#392d21; background:#f2dfb7; border:1px solid #6b5536;
+  font:700 .72rem/1.1 var(--sign); letter-spacing:.08em; text-transform:uppercase;
+}
+.field-print i {
+  background:linear-gradient(#ffe5af44 1px,transparent 1px),linear-gradient(90deg,#ffe5af44 1px,transparent 1px);
+  background-size:27px 27px; opacity:.55; animation:none;
+}
+.raid-site .field-print span,.raid-cover .field-print span { display:none; }

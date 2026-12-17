@@ -34,12 +34,19 @@
         line:to.salvage > from.salvage ? '+1 scrap' : to.patch.solved + ' boards solved'};
     }
     if (to.level !== from.level) return;
-    if (after.reports[0]?.id === before.reports[0]?.id) return;
+    const duty=to.staff?.reports?.[0];
+    if (after.reports[0]?.id === before.reports[0]?.id) {
+      if(!action&&duty&&from.staff?.jobs?.some(job=>job.ends===duty.minute)&&
+        !from.staff.reports?.some(r=>r.minute===duty.minute&&r.title===duty.title)){
+        return {kind:'duty',scene:'postcard',label:'Duty slip',title:duty.title,line:'Under your key · My people'};
+      }
+      return;
+    }
     const known = new Set(before.reports.map(r => r.id));
     const recent = after.reports.filter(r => !known.has(r.id));
     const xp = to.xp - from.xp;
     const track = xp > 0 ? '+' + xp + ' XP · ' + to.xp + '/6 to level ' + (to.level+1) : '';
-    const find = recent.flatMap(r => r.finds || []).find(f => f.playerId === playerId && items[f.id]);
+    const find = recent.flatMap(r => r.finds || []).find(f => (f.keyNo?f.keyNo===to.keyNo:f.playerId===playerId) && items[f.id]);
     const raid = recent.find(r => r.raidResult && r.raidResult.total >= r.raidResult.target &&
       window.VacancyRaids.events(before).some(e => e.id === r.eventId && window.VacancyRaids.member(e,playerId)));
     if (raid) {
@@ -55,11 +62,20 @@
       return {kind:'raid', scene:defended ? 'upgrade' : 'haul', label:defended ? 'Motel watch' : event.name,
         title:raid.outcome, line:defended?'All stores safe':haul?'+'+haul+' shared supplies':archive||'See the raid report'};
     }
-    const own = recent.find(r => before.runs[r.missionId]?.crew.some(c => c.playerId === playerId));
+    const own = recent.find(r=>window.MotelReturns.mine(to,r)||
+      (!r.crewKeys&&before.runs[r.missionId]?.crew.some(c=>c.playerId===playerId)));
     const job = own && mission(own.missionId);
     const stranded = own && window.VacancyBriefing.rescueTarget(after,own);
     if (stranded) return {kind:'rescue',scene:'postcard',label:'Failed crossing',title:stranded.name+' is stranded',
       line:'Finish a rescue by '+window.ColonyEngine.clock(stranded.rescueBy,after)+'.'};
+    if(own?.outcome==='Rescued')return {kind:'relief',scene:'delivery',label:'Back at the motel',
+      title:own.tokens.find(t=>t.endsWith(' rescued'))||'Rescued',line:own.crew.join(', ')+' brought them home.'};
+    if(own?.outcome==='Did not depart')return {kind:'released',scene:'postcard',label:own.title,
+      title:own.outcome,line:'No one spent energy or supplies. Check the Journal.'};
+    if(own?.missionId==='resettle')return {kind:'relief',scene:'delivery',label:'A new home',
+      title:own.tokens[0],line:'The keys and packs came with us. Check the new rooms.'};
+    if(own?.outcome==='Failure')return {kind:'setback',scene:'postcard',label:own.title,
+      title:'The crew fell short',line:'Check the Journal for injuries and what came back.'};
     if (job?.line && job.stage && !before.colony.line?.album[job.line]?.ends[job.stage-1] &&
       after.colony.line?.album[job.line]?.ends[job.stage-1]) {
       const both=own.tokens.includes('Both endings found');
@@ -77,8 +93,9 @@
     if (xp > 0) return {kind:'practice',scene:'upgrade',label:'Practice',title:job?.name || 'Shift complete',line:track,xp:to.xp};
   }
 
-  function mount({ snapshot, train, icon, esc, mission, store }) {
+  function mount({ snapshot, train, icon, esc, mission, store, openReport }) {
     let open, pending, timeout, returnFocus, dismissed;
+    let presented;
     const key = s => 'vacancy:level-seen:' + store.roomId + ':' + s.colony.established;
     function alreadySeen(s, id) {
       if (dismissed === id) return true;
@@ -172,11 +189,22 @@
         if (open.ready !== (player.condition === 'Ready')) promote(player);
         return;
       }
-      // No interruptions while drawing a route, signing a crew up, reading a
-      // story, or in another drawer. A finished assignment itself is safe.
-      const returning = drawer?.kind === 'mission' && !state.runs[drawer.id] && drawer.id === notice?.missionId;
-      if (earned && (!drawer || returning || drawer.kind === 'clock')) return promote(player);
-      if (pending && (!drawer || ['mission','clock','character','patch','line'].includes(drawer.kind))) {
+      // A rescue, loss or evacuation comes before the promotion it earned.
+      // Use the saved receipt on a cold start, too. Never take over a puzzle.
+      if(drawer?.kind==='report'){
+        presented=drawer.id;
+        if(['rescue','relief','released','setback','practice'].includes(pending?.kind))pending=null;
+      }
+      if(earned&&(!drawer||drawer.kind==='clock')){
+        const receipt=window.MotelReturns.pending(state,player).find(r=>r.id===notice.reportId);
+        if(!drawer&&receipt&&receipt.id!==presented&&window.MotelReturns.priority(receipt,player)>=8){
+          presented=receipt.id;
+          return openReport(receipt.id);
+        }
+        return promote(player);
+      }
+      const postcard=drawer?.kind==='report'&&pending?.kind==='postcard';
+      if (pending && (!drawer || postcard || ['mission','clock','character','patch','line'].includes(drawer.kind))) {
         const next = pending;
         pending = null;
         if (next.kind==='rescue' && !state.survivors.some(s=>s.condition==='Stranded')) return;

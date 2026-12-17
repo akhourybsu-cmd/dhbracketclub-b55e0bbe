@@ -162,7 +162,12 @@ test('staff advice follows actual key, interview, ration and duty availability',
   assert.equal(find(list(s),'spare'),undefined);
   me(s).goods.food=1;
   s.colony.supplies=0;
+  const covered=join(s,'cistern');
+  assert.equal(E.night(covered).short,0,'first haul covers both supplies');
+  assert.doesNotMatch(find(list(covered),'spare').why,/supper/);
+  s.colony.lastHaul=E.day(s.minute,s);
   s=join(s,'cistern');
+  assert.equal(E.night(s).short,1);
   assert.match(find(list(s),'spare').why,/supper.*1 food/);
   const id=me(s).staff.people[0].id;
   s=worker(s,'dispatch',JSON.stringify([{id,post:'supper',pay:'food'}]));

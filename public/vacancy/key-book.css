@@ -1,0 +1,17 @@
+.key-link {align-self:start; margin-block:10px; min-height:44px;}
+.key-desk {display:flex;gap:1rem;align-items:center;padding:15px;background:#15231f;border:1px solid var(--brass);border-radius:8px}
+.key-desk img {width:44px;flex:none}
+.key-desk h3 {color:var(--gold);font-size:1.25rem;margin-bottom:4px}
+.key-pages {list-style:none;margin:0;padding:0 18px;background:var(--paper);color:var(--dark-ink);border-radius:6px;box-shadow:inset 6px 0 #9e583b}
+.key-pages li {padding-block:14px;border-bottom:1px solid #65533657}
+.key-pages li:last-child {border:0}
+.key-pages strong,.key-pages small {display:block;}
+.key-pages strong {margin:4px 0;font:600 1.12rem var(--serif)}
+.key-pages small {color:#693d27;font-weight:600}
+.key-pages li p {color:var(--dark-ink)}
+.key-policy summary {cursor:pointer;padding-block:12px;color:var(--gold)}
+.key-policy button {margin-top:8px}
+.key-memorial,.key-desk,.key-pages {overflow-wrap:anywhere;}
+.key-memorial img {display:block;width:100%;height:clamp(80px,20vh,200px);object-fit:cover;border-radius:6px;filter:sepia(.42) brightness(.78)}
+.key-memorial h3 {margin-block:12px;font-size:1.1rem;color:var(--gold)}
+.key-memorial p {margin-top:8px}

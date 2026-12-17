@@ -55,12 +55,13 @@
       const badge=needed?'Needed now':current.crates.includes(k)?'−1 tonight':'';
       const name=k[0].toUpperCase()+k.slice(1);
       const plan=count&&!full?window.VacancyMotel.previewDelivery(s,k):null;
-      const purpose=plan?.restored?'Restores service now'+(plan.covered?' and saves 1 supply tonight':''):
+      const purpose=plan?.restored?'Restores service now'+(plan.covered?' and saves 1 supply tonight':
+        plan.clearsAtMidnight?'. No saving. Paying tonight also reopens it at midnight.':'. Bill unchanged.'):
         plan?.covered?'Saves 1 supply tonight':plan?.held?'Bob uses this tonight and saves 1 '+plan.held+' crate for later.':'Stores it for later';
       const receipt=delivery?.key===k
         ? '<div class="delivery-receipt" role="status">'+icon('check')+
           '<span><strong>'+name+' delivered</strong><small>'+
-          (delivery.restored?'Service restored'+(delivery.covered?' · Saves 1 supply tonight':''):
+          (delivery.restored?'Service restored'+(delivery.covered?' · Saves 1 supply tonight':' · Bill unchanged'):
             delivery.covered?'Covers 1 supply tonight':t.stock[k]===1&&current.crates.includes(k)?
               'Used tonight · Another crate stays in reserve':'Stocked for later · Bill unchanged')+
           '</small></span>'+(k==='food'&&delivery.restored
@@ -71,7 +72,7 @@
         <div><strong>${name} · ${t.stock[k]}/${capacity}</strong>${badge?`<small class="${needed?'needed':''}">${badge}</small>`:''}
         <progress class="shift-meter" value="${t.stock[k]}" max="${capacity}" aria-label="${name} in storage"></progress>
         ${extra(count+' in pack'+(t.overflow[k]?' · '+t.overflow[k]+(depotDown?' locked at depot':' at depot'):''))}
-        ${count&&!full?'<small class="donation-use">'+purpose+'</small>':''}</div>
+        ${plan?'<small class="donation-use">'+purpose+' · '+(plan.short?'Still short by '+plan.short:plan.due+' due tonight')+'</small>':''}</div>
         ${cmd('give',k,full?'Store full':count?'Donate 1 crate':'None in pack',!count||full,!count||full,name)}${receipt}</div>`;
     }
     function repairPanel(){
@@ -88,8 +89,8 @@
     }
     function dispatches(){
       // The posting expires independently of a crew that already signed up.
-      const close=m=>Math.min(t.leads[m.id],s.runs[m.id]?.departsAt??Infinity);
-      const deadline=m=>close(m)>s.minute&&s.runs[m.id]?.crew.length!==m.maxCrew?close(m):Infinity;
+      const close=m=>E.windowFor(s,m.id).last;
+      const deadline=m=>close(m)>=s.minute&&s.runs[m.id]?.crew.length!==m.maxCrew?close(m):Infinity;
       const posted=W.missions.filter(m=>W.visible(s,m)).sort((a,b)=>deadline(a)-deadline(b));
       if(!posted.length){
         const last=W.missions.filter(m=>t.leads[m.id]<=s.minute).sort((a,b)=>t.leads[b.id]-t.leads[a.id])[0];
@@ -97,11 +98,11 @@
         return extra('“'+last.name+'” expired on '+clock(t.leads[last.id])+'. '+(last.id==='waterway'?'The ferryman’s offer has ended.':'You can still follow the next lead.'));
       }
       const first=posted[0];
-      const context=!s.runs[first.id]?extra(first.description):'';
+      const context=!s.runs[first.id]?extra(W.brief(s,first)):'';
       return title('County dispatches')+context+posted.map(m=>{
         const run=s.runs[m.id];
         if(run?.phase==='active')return missionRow(m,true);
-        if(close(m)<=s.minute)return trigger('mission',m.name+' · View crew',{id:m.id,cls:'btn secondary'})+
+        if(close(m)<s.minute)return trigger('mission',m.name+' · View crew',{id:m.id,cls:'btn secondary'})+
           extra('Sign-up closed. The crew keeps its places.');
         return missionRow(m,true)+extra(run?.crew.length===m.maxCrew?'Crew full · Leaves '+clock(run.departsAt):'Sign up by '+clock(close(m)));
       }).join('');
@@ -130,6 +131,10 @@
         'bandit-0':'The driver paid twice for one crossing. These slips prove it. The toll office will pay to get them back.'
       };
       let out='<p class="eyebrow">You decide for the motel · Each choice is final</p>';
+      if(t.passbook==='held'&&t.passbooks?.length){
+        const last=t.passbooks[0];
+        out+=extra('Last crossing · '+W.signedBy(last,p)+(last.choice==='return'?' returned the list.':' kept the list.')+' This is a new passenger list.');
+      }
       if(t.passbook==='held')out+=title('The passenger list')+
         extra('The ferryman wants those names back. Return the list for a favor, +1 ferry trust and 48 hours to sign up for a water run. Keep it and you pocket 2 scrap, but the motel loses 1 ferry trust.')+
         `<div class="town-actions">${cmd('passbook','return','Return the list',!open)}${cmd('passbook','keep',p.salvage>97?'Need room for 2 scrap':'Keep it · +2 scrap',!open||p.salvage>97,true)}</div>`;
@@ -150,7 +155,9 @@
         return '<p class="notice">'+esc(line)+'</p>'+
           trigger(assignment?'mission':'raids','Your assignment',{id:assignment?.missionId||raiding.id,icon:'clock',cls:'btn secondary'});
       }
-      if(p.condition==='Stranded')return extra('You’re stranded. A teammate has to bring you back by '+clock(p.rescueBy)+'.')+
+      if(p.condition==='Stranded')return extra('You’re stranded. '+(E.windowFor(s,'rescue').open?
+        'A teammate has to bring you back by '+clock(p.rescueBy)+'. Sign by '+clock(E.windowFor(s,'rescue').last)+'.':
+        window.VacancyGuidance.rescueTime(s)))+
         trigger('mission','View rescue assignment',{id:'rescue',icon:'compass',cls:'btn secondary'});
       if(E.canReplace(s,who))return trigger('my-character','Choose a successor',{icon:'users',cls:'btn secondary'});
       if(p.condition==='Lost')return extra('The motel lost '+p.name+'. Choose a successor at '+clock(p.successorAt)+'.');
@@ -192,7 +199,7 @@
         const limit=rare?'Owned':'Limit 9';
         const label=sold?'Sold':full?limit:item.price+' scrap';
         const verb=sold?'Sold':full?limit:!open?'Closed':unavailable?'Busy':p.salvage<item.price?'Need '+(item.price-p.salvage)+' more':'Buy';
-        const action=canBuy?'Buy '+item.name+' for '+label:item.name+' · '+verb;
+        const action=canBuy?'Buy '+item.name+' for '+label+' from your purse':item.name+' · '+verb;
         return `<article class="cart-good${rare?' legend':''}">
           <span class="cart-art" aria-hidden="true">${globalThis.VacancyPack.art(itemId)}</span>
           <div>${rare?'<span class="eyebrow">Legendary · One only</span>':''}<strong>${esc(item.name)}</strong>
@@ -202,7 +209,7 @@
           </button></article>`;
       }).join('');
       return `<section class="cart-stock" aria-label="Trading depot">
-        <div class="cart-head"><h3>Trader’s cart</h3><span>${icon('clock')} ${60-s.minute%60} min left</span></div>
+        <div class="cart-head"><h3>Trader’s cart · Your pack</h3><span>${icon('clock')} ${60-s.minute%60} min left</span></div>
         <div class="cart-shelf">${goods}</div>
         <div class="cart-head">${extra('Each cart has a 0.05% chance to carry one legendary item. Only one person can buy it.')}
           ${trigger('my-character','Open pack',{id:'pack',icon:'bag',cls:'btn secondary'})}</div>
@@ -216,7 +223,10 @@
       depot:'Bob takes up to one of each kind of crate at midnight. He pays the rest from the motel’s shared supplies.'
     };
     let body='';
-    if(!p)body=trigger('create','Create survivor',{icon:'plus'});
+    if(!p){
+      const offer=E.roomOffer(s,who);
+      body=trigger('create',offer.full||offer.saved?'Check the register':'Create survivor',{icon:'plus'});
+    }
     else if(s.colony.displaced)body=dutyNotice()+extra('We lost the motel. Find shelter to reopen Town. The county fieldbook stays with us.')+
       missionRow(E.MISSIONS.find(m=>m.id==='resettle'));
     else {
@@ -280,7 +290,7 @@
           for(const g of t.guests){
             const free=W.availableResidents(s).some(x=>x.id===g.id);
             body+=`<div class="stock-row"><span>${esc(g.name)}${extra(g.strength+' · '+g.background)}</span>`+
-              (E.canReplace(s,who)?trigger('takeover','Continue as '+g.name,{id:g.id,disabled:!free||!open}):cmd('invite',g.id,p.support?.id===g.id?'With you':!free?'Away':p.support?'Already paired':'Invite',!free||!open||!!p.support,true))+'</div>';
+              (E.canReplace(s,who)?(E.roomOffer(s,who).full?trigger('register','Check rooms',{icon:'book'}):trigger('takeover','Continue as '+g.name,{id:g.id,disabled:!free||!open})):cmd('invite',g.id,p.support?.id===g.id?'With you':!free?'Away':p.support?'Already paired':'Invite',!free||!open||!!p.support,true))+'</div>';
           }
           break;
         case 'water':case 'food':
@@ -300,7 +310,7 @@
         }
         case 'armory':{
           const owns=p.items.includes(W.kit);
-          body+=(depotDown?extra('Parts storage is locked until Bob’s depot is repaired.'):deposit('parts'))+title('Equipment bench');
+          body+=(depotDown?extra('Parts storage is locked until Bob’s depot is repaired.'):deposit('parts'))+title('Equipment bench · Your gear');
           const max=W.maxUses(s,p);
           if(!open)body+=extra('Restore parts service to use the bench and shared rack.');
           else if(!owns)body+=cmd('kit','make','Make field kit · '+max+' uses · 5 scrap',p.salvage<5)+
@@ -317,7 +327,7 @@
             body+=cmd('claim',v,p.items.includes(v)?'Already carrying '+v:'Take '+v+uses,!open||p.items.includes(v),true);
             if(!p.items.includes(v))body+=extra(window.VacancyHandbook.gear(v));
           }
-          for(const v of W.equipment.filter(k=>p.items.includes(k)))body+=cmd('store',v,'Deposit '+v,!open||t.rack.length>=level+1,true);
+          for(const v of W.equipment.filter(k=>p.items.includes(k)))body+=cmd('store',v,'Deposit '+v+(v===W.kit?' · '+p.kitUses+' uses':''),!open||t.rack.length>=level+1,true);
           if(!t.rack.length)body+=extra('The shared rack is empty.');break;
         }
         case 'news':{

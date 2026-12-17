@@ -122,6 +122,8 @@
 .shift-stakes .icon { color:var(--tile); margin-top:1px }
 .drawer .shift-stakes .shift-risk, .shift-stakes .shift-risk .icon { color:#f0c6a3 }
 .drawer-body .shift-tip { color:var(--gold); font-size:.89rem; line-height:1.4 }
+.drawer-body .shift-forecast { font-size:.87rem; line-height:1.45 }
+.drawer-body .shift-forecast:not(.notice) strong { color:var(--gold) }
 
 .shift-roles .role-options { grid-template-columns:repeat(2,minmax(0,1fr)) }
 .shift-roles .choice {
@@ -211,4 +213,44 @@
 @media(max-width:360px){
   .drawer[data-panel="mission"] .shift-costs { gap:4px 6px }
   .drawer[data-panel="mission"] .drawer-body { padding:12px; gap:10px }
+}
+
+/* A crossing signature stays in the document flow, below the current terms. */
+.drawer-body .seat-gain {
+  padding:8px 10px;
+  border-left:3px solid var(--tile);
+  background:#1b3028;
+  color:var(--cream);
+  font-size:.89rem;
+  line-height:1.4;
+}
+.crossing-slip,.crossing-quote { display:grid; gap:10px; overflow-wrap:anywhere; min-width:0 }
+.crossing-slip h3 { font-size:1.15rem }
+.crossing-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,5.4rem),1fr)); gap:6px }
+.crossing-options button {
+  min-height:52px;
+  min-width:0;
+  border-radius:6px;
+  border:1px solid #62715a;
+  background:#304636;
+  color:var(--cream);
+  line-height:1.25;
+  padding:6px 2px;
+}
+.crossing-options button[aria-pressed=true] {
+  border-color:#f4ce86;
+  background:#56432c;
+  color:#ffe19d;
+  box-shadow:inset 0 0 0 1px #f4ce86;
+}
+.crossing-options small { display:block; font-size:.75rem }
+.crossing-slip .btn { white-space:normal; min-height:46px; width:100% }
+.drawer-body .crossing-slip p { font-size:.88rem; line-height:1.4; color:var(--cream) }
+.drawer-body p.crossing-danger { padding:8px 10px; border:1px solid #be8265; border-radius:5px; background:#452f26 }
+.crossing-danger b { display:block; color:#ffcea4 }
+.crossing-odds { display:flex; gap:8px; flex-wrap:wrap; justify-content:space-between; font-size:.94rem }
+.crossing-odds strong { color:var(--gold); font-variant-numeric:tabular-nums }
+@media(max-width:360px) {
+  .crossing-slip,.crossing-quote { gap:8px }
+  .crossing-options button { font-size:.9rem }
 }

@@ -128,7 +128,7 @@
     const old=s.colony.town,t=blankTown();
     // County history belongs to the club. Moving rooms must not refresh a
     // raid, erase recovered files or pay out the first win a second time.
-    for(const field of ['heard','visits','standing','taken','decisions','leads','passbook','yard','raidedUntil']){
+    for(const field of ['heard','visits','standing','taken','decisions','signatures','leads','passbook','passbooks','yard','raidedUntil']){
       if(old[field]!==undefined)t[field]=old[field];
     }
     t.favors=old.favors||0;
@@ -170,16 +170,45 @@
     'insurgent-0':['The tide log','Remove pilot names','Trade the complete copy','The pilots pass the copy around. Where their names ought to be, there’s room to draw a safer way home. They offer to guide the next crew.','The buyer pays in full. By dusk, a patrol is on the landing asking for the pilots by name.'],
     'bandit-0':['The toll receipts','Give them to the drivers','Sell them to the office','The drivers pin both slips to the toll booth. They promise to bring the motel news from the road.','The office pays for both copies. Before the clerk shuts the drawer, she pencils the motel address on the back of one.']
   };
+  // Public signatures travel with the room register. Keep a small stack of recent
+  // crossings even after ordinary receipts roll off. Never guess a legacy signer.
+  function signedBy(entry,viewer){
+    if(!entry?.by)return '';
+    return entry.by+(entry.keyNo?' · Key '+entry.keyNo+(entry.keyNo===viewer?.keyNo?' · You':''):'');
+  }
+  function signature(s,p,choice){
+    const report=s.reports[0];
+    report.crewKeys=[p.keyNo];
+    return {by:p.name,keyNo:p.keyNo,choice,minute:s.minute,reportId:report.id};
+  }
   const stats=['Dexterity','Composure','Strength','Intelligence','Charisma'];
+  // Job names describe this visit. Role IDs and checks stay compatible with
+  // a crew that signed up before the counter began printing these slips.
+  const work=[
+    ['Reach through the hatch','Ask the returns clerk'],['Listen for her name','Cross the tracks'],
+    ['Lift the clubhouse door','Search the lockers'],['Read the freight tags','Separate the filters'],
+    ['Interview the pilot','Sound the channel'],['Fit the lenses','Find the patient'],
+    ['Follow the herd','Tie the trail markers'],['Raise a ladder','Trade with the crows'],
+    ['Decode the whistles','Check the culvert'],['Ask the potter','Lift the empty comb'],
+    ['Splice the sling','Call the rescue crew'],['Listen below the frost','Check the roots'],
+    ['Carry the tide log','Reach the landing'],['Read the station map','Test the ramp'],
+    ['Question customs','Match the claim slips'],['Check the seals','Speak to the clerk'],
+    ['Hear both families','Separate the pages'],['Carry the patient','Find a lit street'],
+    ['Interview the ferryman','Find the passbook'],['Ask the stallholders','Check the broken clasp'],
+    ['Follow the napkin map','Ask at the fairground'],['Hear the driver out','Match the receipts'],
+    ['Open the side door','Follow the usher'],['Read the registration','Recover the recipe book'],
+    ['Speak to the pilot','Find the right page'],['Cross with the cold box','Arrange the handoff'],
+    ['Wait with the guest','Find the register']
+  ];
   const missions=factions.map((f,i)=>({
     id:'lead-'+f.id,faction:f.id,name:tasks[i],tier:2,location:f.name,duration:90+(i%3)*15,window:45,
     energy:2,supplyCost:0,minCrew:1,maxCrew:2,difficulty:i>=24?8:7,
-    roles:[{id:'field',name:'Lead the visit',stat:stats[i%5]},{id:'route',name:'Guide the return',stat:i%5?'Dexterity':'Charisma'}],
+    roles:[{id:'field',name:work[i][0],stat:stats[i%5]},{id:'route',name:work[i][1],stat:i%5?'Dexterity':'Charisma'}],
     description:f.hook,ending:endings[i],reward:'Shared supplies, personal scrap and a chance to verify a local connection.',
     risk:'A failed visit adds 1 notoriety. No mortal risk.'
   }));
   const book=missions.find(m=>m.faction==='town-0');
-  book.roles=[{id:'talk',name:'Interview the ferryman',stat:'Charisma'},{id:'search',name:'Find the passbook',stat:'Dexterity'}];
+  book.roles=[{id:'talk',name:work[18][0],stat:'Charisma'},{id:'search',name:work[18][1],stat:'Dexterity'}];
   missions.push({...book,id:'waterway',name:'Carry water from Six Bells',difficulty:6,
     description:'The ferryman saved a full water can for the motel. Collect it on the high landing before the next tide.',
     roles:[{id:'haul',name:'Carry the can',stat:'Strength'},{id:'route',name:'Guide the crossing',stat:'Dexterity'}],
@@ -214,19 +243,49 @@
       Object.assign(item,{status,note:link.note,source,minute:s.minute,crew});
     }
   }
+  function brief(s,m){
+    const t=s.colony.town, choice=t.decisions[m.faction];
+    if(m.id==='waterway')return m.description;
+    if(m===book){
+      if(t.passbook==='keep')return '“You kept the last list,” Inez says. “He hasn’t forgotten.” Find tonight’s list and take it to the bar. The motel gets a fresh choice.';
+      if(t.passbook==='return')return 'Inez slides two passes across the counter. “He asked for you. Said you brought the names back.” Collect tonight’s list and decide at the bar.';
+      return m.description;
+    }
+    if(choice==='favor'||choice==='stock')return (choice==='favor'?{
+      'enclave-0':'The clerk waves you past the returns hatch. “I remember that seal.” Check the porters’ route before closing.',
+      'insurgent-0':'One of the pilots has a chart with a blank where her name should be. Check the way inland with her.',
+      'bandit-0':'Both receipts are still on the toll booth. Ask the drivers about the road beyond the gate.'
+    }:{
+      'enclave-0':'The clerk has the count from the van. “Tell me what came off that truck.” Help identify the next load.',
+      'insurgent-0':'The patrol has the pilots’ names. Find out which crossing is still safe.',
+      'bandit-0':'A copy of the motel address has made the rounds. Ask the drivers who’s been reading it.'
+    })[m.faction];
+    if(!t.standing[m.faction])return m.description;
+    const place=factions.find(f=>f.id===m.faction);
+    const link=place.links[t.standing[m.faction]%place.links.length];
+    return 'Return visit · '+place.name+' has news about '+link.name+'. Check the story and bring supplies back to the motel.';
+  }
   function listen(s,p,record){
     const t=s.colony.town;
     if(!open(s,'bar'))throw Error('The bar kitchen needs its food delivery. Take the recovery shift on the board.');
     if(t.heardAt!==period(s)){t.heardAt=period(s);t.rumors=0;}
     if(t.rumors>=rumorLimit(s))throw Error('New visitors arrive at noon and midnight.');
-    const id=deck[t.visits%deck.length],f=factions.find(v=>v.id===id),m=missions.find(v=>v.faction===id);
+    // Never overwrite the ferry offer or a question still waiting at the bar.
+    // Alternate catching up missed leads with the regular county rotation.
+    const cursor=t.visits%deck.length;
+    const options=[...deck.slice(cursor),...deck.slice(0,cursor)].filter(id=>
+      !activeLead(s,'lead-'+id)&&t.decisions[id]!=='open'&&
+      (id!=='town-0'||t.passbook!=='held'&&!activeLead(s,'waterway')));
+    const id=(t.visits%2&&options.find(id=>!t.standing[id]))||options[0];
+    if(!id)throw Error('Every lead is on the Board or waiting for a decision at the bar.');
+    const f=factions.find(v=>v.id===id),m=missions.find(v=>v.faction===id);
     const source=id==='town-0'?'Inez Vale':['The bartender','The night cook','A traveling porter'][t.visits%3];
     t.visits++;t.rumors++;
     t.leads[m.id]=s.minute+2880+360*Math.max(0,staffed(s,'bar')-2)+180*(staffed(s,'news')-1);
     const link=f.links[(t.standing[id]||0)%f.links.length];
     if(id!=='town-0')evidence(s,f,link,'Overheard',source);
-    const clue=id==='town-0'?'A witness saw a turnpike seal. The collector’s identity is still uncertain.':link.note;
-    record(s,m.id,m.name,'Overheard',source+' at The Ice Machine · '+m.description,[clue,'A scouting assignment is open.'],'The club can investigate before the posted deadline.',[p.name]);
+    const clue=id==='town-0'?(t.passbook?'A new passenger list is at the landing.':'A witness saw a turnpike seal. The collector’s identity is still uncertain.'):link.note;
+    record(s,m.id,m.name,'Overheard',source+' at The Ice Machine · '+brief(s,m),[clue,'A scouting assignment is open.'],'The club can investigate before the posted deadline.',[p.name]);
   }
   const reportText={
     clearFerry:'“Tally House,” the ferryman says. “Show that seal to a Turnpike officer and they’ll let you through.” He lifts the damp passenger list from under the till.',
@@ -256,8 +315,11 @@
       deliver(s,'water');tokens.push('One full water can delivered');
       if(names.length===2)result.returnScene='water';
     }else if(m===book){
+      const previous=t.passbook;
       t.passbook='held';
-      result.story=clear?reportText.clearFerry:reportText.costlyFerry;
+      result.story=previous==='return'?'The ferryman has kept the last list in a dry tin. Tonight’s names are on a fresh sheet. “Same deal?”':
+        previous==='keep'?'The ferryman signs across the fold before he lets go of tonight’s list. “Last time I never saw it again.”':
+        clear?reportText.clearFerry:reportText.costlyFerry;
       if(clear){
         evidence(s,f,f.links.find(l=>l.name==='Tally House'),'Verified','The ferryman',names);
         const road=factions.find(v=>v.id==='regime-0');
@@ -266,7 +328,9 @@
       tokens.push('Passenger list · decide at the bar');
     }else{
       const link=f.links[(t.standing[f.id]||0)%f.links.length];
-      result.story=fieldReport(m,clear,link.note);
+      result.story=t.standing[f.id]?
+        'Back at '+f.name+', the crew picks up a consignment for the motel.'+(clear?' Verified · ':' Overheard · ')+link.note:
+        fieldReport(m,clear,link.note);
       if(decisions[f.id]&&!t.decisions[f.id]){
         t.decisions[f.id]='open';
         tokens.push(decisions[f.id][0]+' · decide at the bar');
@@ -289,9 +353,10 @@
   function bill(s,day){
     const c=s.colony,t=c.town;
     const roster=s.survivors.filter(p=>p.condition!=='Lost');
-    if(!roster.length||c.displaced)return {base:0,due:0,crates:[],production:0};
-    const active=roster.filter(p=>p.lastActive===day).length;
-    const base=Math.min(4,roster.length+1)+Math.floor(Math.max(0,active-3)*0.8);
+    const out=(s.departures||[]).filter(row=>row.day===day);
+    if((!roster.length&&!out.length)||c.displaced)return {base:0,due:0,crates:[],production:0};
+    const active=roster.filter(p=>p.lastActive===day).length+out.filter(row=>row.worked).length;
+    const base=Math.min(4,roster.length+out.length+1)+Math.floor(Math.max(0,active-3)*0.8);
     const saving=Number(c.pantryDay===day)+Number(staffed(s,'water')+staffed(s,'food')>=5);
     const total=Math.max(1,base-saving);
     const crates=goods.filter(k=>t.stock[k]>0&&(!depotStock(k)||!broken(s,'depot'))).slice(0,total);
@@ -356,6 +421,7 @@
         else {s.colony.supplies+=3;s.colony.awareness++;}
         note=v[0]+' · '+v[favor?1:2]+(favor?' · +1 favor':'');
         record(s,'town',v[0],'Decision',v[favor?3:4],favor?['Local standing +1','+1 favor']:['+3 shared supplies','Notoriety +1'],p.name+' made the decision at The Ice Machine.',[p.name]);
+        (t.signatures??={})[id]=signature(s,p,choice);
         break;
       }
       case 'passbook':
@@ -368,7 +434,15 @@
           note='Returned the list · +1 favor and a water run at Six Bells.';
           record(s,'town','The passenger list','Returned',reportText.list,['+1 favor','Ferry trust +1','Water run at Six Bells'],p.name+' returned the passenger list.',[p.name]);
         }
-        else {p.salvage+=2;s.colony.trust--;note='Kept the passenger list for leverage. Ferry trust fell by one.';}
+        else {
+          p.salvage+=2;s.colony.trust--;
+          note='Kept the passenger list for leverage. Ferry trust fell by one.';
+          record(s,'town','The passenger list','Kept',
+            'The ferryman watches the list go into the desk drawer. He takes the spare water can off the landing.',
+            [p.name+' · +2 scrap','Ferry trust −1'],p.name+' kept the list on behalf of the motel and pocketed the scrap.',[p.name]);
+        }
+        (t.passbooks??=[]).unshift(signature(s,p,key));
+        t.passbooks.length=Math.min(t.passbooks.length,24);
         break;
       case 'give':
         if(depotStock(key))requireDepot();
@@ -455,5 +529,5 @@
     if(p.escortRefund)refund(p);
     log(s,p.name,note);
   }
-  globalThis.VacancyWorld={log,decisions,fieldReport,reportText,facilities,goods,place,level,open,broken,damage,repairCost,capacity,period,projectCost,rumorLimit,rate,tradeLimit,kit,equipment,maxUses,availableResidents,claim,init,refill,relocate,missions,campMissions,visible,resolve,deliver,bill,charge,bonus,release,finish,act};
+  globalThis.VacancyWorld={log,decisions,signedBy,brief,fieldReport,reportText,facilities,goods,place,level,open,broken,damage,repairCost,capacity,period,projectCost,rumorLimit,rate,tradeLimit,kit,equipment,maxUses,availableResidents,claim,init,refill,relocate,missions,campMissions,visible,resolve,deliver,bill,charge,bonus,release,finish,act};
 })();

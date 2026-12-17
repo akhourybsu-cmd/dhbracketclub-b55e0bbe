@@ -97,7 +97,7 @@
         return run.crew.length>=job.maxCrew?'Crew full':!person||window.ColonyEngine.canJoin(s,person.id,job.id)?'View crew':'Join crew';
       }
       if(s.colony.displaced)return 'On hold';
-      return slot.branch?'Pick a route':slot.misses?'Try again':book.album[slot.call]?'Back on air':'New call';
+      return slot.branch?'Pick a route':slot.misses?'Try again':unlocked(book.album[slot.call])===2?'Replay':book.album[slot.call]?'Back on air':'New call';
     }
     function desk(){
       if(!book)return '';
@@ -164,7 +164,7 @@
         duration(shiftTime(m))+' total';
       const cost=run?.phase==='active'||(run&&(onCrew(run)||run.crew.length>=m.maxCrew))?'':' · '+m.energy+' energy';
       const hint=run?(onCrew(run)?'Your crew':channelLabel(m.channel)):
-        slot.branch?(ended?'Revisit':entry?'Other ending · Bonus favor':'New ending'):slot.misses?'Retry trip':'Review job';
+        slot.branch?(ended?'Revisit':entry?'Other ending · Bonus favor':'New ending'):slot.misses?'Retry trip':entry?'Replay first trip':'Review job';
       return '<button type="button" class="line-job" data-action="mission" data-id="'+m.id+'"><span class="line-time">'+
         '<b>'+hint+'</b><span>'+esc(time+cost)+'</span></span><strong>'+esc(m.name)+icon('chevron')+'</strong>'+
         (m.stage?'<span class="line-approach">'+esc(call.routes[m.stage-1][3])+'</span>':'')+
@@ -190,28 +190,41 @@
         if(person.energy<m.energy)return 'You need '+m.energy+' energy. Check your pack or wait for the refill at '+stamp(E.nextRefill(s.minute,s))+'.';
         return blocked;
       }
-      if(slot.branch)return (slot.misses?'Try either route. ':'Preview both routes. ')+
+      const retry=!person.health?'At zero health a miss earns no XP. ':
+        !Line.canPractice(s,person,m)?'Another miss earns you no XP. ':'';
+      if(slot.branch)return retry+(slot.misses?'Try either route. ':'Preview both routes. ')+
         'The first sign-up picks one for the motel. A win saves the ending in Postcards.';
-      if(book.album[m.line])return (slot.misses?'Retry':'Repeat')+' the first trip to reopen both routes. '+
+      if(book.album[m.line])return retry+(slot.misses?'Retry':'Repeat')+' the first trip to reopen both routes. '+
         (unlocked(book.album[m.line])===2?'Both endings are in the album. The jobs still pay.':'Finish the other ending to earn a favor for the motel.');
-      return (slot.misses?'Try the first trip again. ':'Review the job, then start a crew of one or two. ')+
+      return retry+(slot.misses?'Try the first trip again. ':'Review the job, then start a crew of one or two. ')+
         'On success, anyone at the motel can take the second trip.';
     }
     function panel(ch){
       const slot=track(ch),call=Line.story(slot.call),busy=runFor(slot);
       const jobs=Line.jobs(slot.call).filter(m=>Line.visible(s,m));
+      if(jobs.length===2&&book.album[call.id]?.ends[0]&&!book.album[call.id]?.ends[1])jobs.reverse();
       const n=Line.decks[ch].length;
       const run=busy&&s.runs[busy.id];
       const label=(slot.branch?'Part 2':'Part 1')+' of 2 · '+channelLabel(ch);
       const extra=Line.signal(s,jobs[0]).extra, pay=jobs[0].energy+extra;
       return {kicker:s.colony.displaced?'Motel switchboard':'Motel switchboard · All hours',title:'Night Line',body:dial(ch,'line')+
         picture(call,label)+(slot.branch?transcript(call,false,memory(call))+
-          '<p class="line-message"><b>First trip</b> · '+esc(call.first[3])+'</p>':incoming(call))+
+          '<p class="line-message"><b>'+(book.album[call.id]?'Replay · ':'')+'First trip</b> · '+esc(call.first[3])+'</p>':incoming(call))+
         '<p class="'+(s.colony.displaced?'notice':'line-hint')+'">'+esc(guidance(jobs[0],run))+'</p>'+
         '<div class="line-options">'+jobs.map(route).join('')+'</div>'+signal(jobs[0])+
         '<p class="line-hint">On success each crew member brings home '+pay+' scrap and 1 materials crate, space permitting.'+(extra?' Bonus scrap included.':'')+'</p>',
         foot:'<div class="line-lap"><small>Circuit '+(Math.floor(slot.cleared/n)+1)+'</small><strong>'+slot.cleared%n+' / '+n+' calls</strong></div>'+
           btn('album','Postcards',ch,'book',true)+(person?.condition==='Ready'&&!s.colony.displaced?btn('patch','Switchboard',undefined,'bolt'):'')};
+    }
+    function scenes(){
+      const pages=epilogues(s);
+      const read=pages.map(page=>'<article>'+art(page.art,page.shared)+'<small>'+esc(page.label)+'</small><h3>'+
+        esc(page.title)+'</h3>'+page.lines.map(line=>'<p>'+esc(line)+'</p>').join('')+'</article>').join('');
+      const next=pages.length===8?window.VacancyGuidance?.finish?.(s,'All eight scenes are here. The switchboard stays open for return visits.')||'':
+        '<p class="line-hint">Each line has a scene for reaching all eight callers and another for finding both endings. The whole motel gets two more when the three lines are complete.</p>';
+      return {kicker:'Night Line · '+pages.length+' / 8 scenes',title:'After the calls',
+        body:'<div class="reading-room">'+read+next+'</div>',
+        foot:btn('album','Postcards',0,'book',true)+btn('line','Night Line',0,'radio')};
     }
     function album(ch){
       const total=window.VacancyCalls.length,slot=track(ch);
@@ -236,6 +249,7 @@
       }).join('');
       return {kicker:'The county collection',title:'Postcards',body:dial(ch,'album')+
         '<div class="line-summary">'+Object.keys(book.album).length+' / '+total+' cards <b>'+count()+' / '+total*2+' endings</b></div>'+
+        (pages.length?btn('album','All scenes · '+pages.length+' / 8','scenes','radio',true):'')+
         letters+'<p class="line-hint">'+esc(hint)+'</p>'+
         '<div class="line-photos">'+tiles+'</div>',
         foot:btn('line','Night Line',ch,'radio')};
@@ -287,7 +301,7 @@
         '<p class="line-hint">Scouting and station trips both count as Field.'+packs+' Pledge a favor for 2 extra points on a raid or motel watch.</p>',
         foot:btn('nav','Assignment board','board','board')};
     }
-    return {desk,panel,album,postcard,requests,brief,art};
+    return {desk,panel,album,scenes,postcard,requests,brief,art};
   };
   window.VacancyLineUI.epilogues=epilogues;
   window.VacancyLineUI.reward=reward;

@@ -157,7 +157,7 @@ test('notes and lining survive cancellation, camp work and a failed departure, t
   s=use(use(s,'map'),'padding');
   assert.throws(()=>use(s,'map'),/Already/);
   s=act(join(s,'ferry'),'leave',{missionId:'ferry'});
-  s=tick(join(s,'pump'),45);
+  s=tick(act(s,'join',E.station(s,'kit','pump','intake').action),45);
   assert.equal(s.reports[0].outcome,'Did not depart');
   s=finish(join(s,'pantry'),'pantry');
   assert.deepEqual(kit(s).prepared,{map:true,padding:true});
@@ -242,7 +242,8 @@ test('established colonies see the actual long-haul target and receive the quote
   const targets=state=>E.forecast(state,'spillway','kit','intake').checks.map(c=>c.target);
   assert.deepEqual(targets(s),[9,7]);
   Object.assign(s.colony.town.levels,{housing:5,bar:5});
-  s=join(join(s,'spillway'),'spillway','max');
+  s=act(s,'join',E.station(s,'kit','spillway','intake').action);
+  s=act(s,'join',E.station(s,'max','spillway','brace').action);
   assert.deepEqual(targets(s),[10,7]);
   assert.equal(s.runs.spillway.pace.bonus,2);
   s=tick(s,90);

@@ -57,6 +57,7 @@ test('first shift, continue, report and water donation use the saved club colony
   await advance();
   await openReport();
   assert.equal(state().reports[0].missionId, 'cistern');
+  assert.match(find('.drawer').textContent, /boy wakes to the smell of soup/);
   assert.equal(state().survivors[0].goods.water, 1);
   await click('.drawer [data-action=hub-place][data-id=water]');
   await click('[data-action=hub-command][data-id=give][data-target=water]');
@@ -203,6 +204,9 @@ test('a promotion in the journal opens the earned upgrade and clears the point b
   await click('[data-action=join]');
   await advance();
   await advance();
+  assert.match(find('.report-story').textContent,/pantry|flour/);
+  assert.equal(window.document.querySelector('[data-moment=promotion]'),null);
+  await click('.drawer-close');
   await click('[data-reward=dismiss]');
   await openReport();
   assert.match(find('.report-receipt .promotion').textContent, /Kit reached level 2/);
@@ -425,7 +429,7 @@ test('the office puzzle uses local turns, keyboard focus and only commits an act
 test('a route can switch puzzles without losing moves and locks just one bonus into the saved roll',async t=>{
   const game=await launch(t);
   const {click,find,state,window}=game;
-  const action=(name,id)=>click('[data-action=raid-'+name+']'+(id===undefined?'':'[data-id="'+id+'"]'));
+  const action=(name,id)=>click('.drawer [data-action=raid-'+name+']'+(id===undefined?'':'[data-id="'+id+'"]'));
   await click('[data-arrival=enter]');
   await register(game);
   await click('.watch-ticket');
@@ -479,7 +483,7 @@ test('a defense deadline can arrive in the middle of a puzzle without granting a
   await click('[data-arrival=enter]');
   await click('.alarm');
   await click('[data-action=raid-pledge]');
-  await click('[data-action=raid-open]');
+  await click('.drawer [data-action=raid-open]');
   await click('[data-action=raid-explore][data-id="2"]');
   await click('[data-action=raid-choice][data-id="0"]');
   await click('[data-action=raid-puzzle][data-id="hint"]');

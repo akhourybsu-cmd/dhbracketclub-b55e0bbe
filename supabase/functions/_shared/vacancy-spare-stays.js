@@ -79,11 +79,12 @@
     const choice = letter.answers.findIndex((_, i) => a.target === letter.id + '.' + i);
     if (choice < 0) throw Error('That reply is no longer available. Check the guestbook.');
     const [reply, ending] = letter.answers[choice];
-    s.stays.signed.push({ id: letter.id, choice, by: p.name, date: day(s) });
+    s.stays.signed.push({ id: letter.id, choice, by: p.name, keyNo:p.keyNo, date: day(s) });
     s.stays.credits = [];
     s.stays.opens = s.stays.signed.length < letters.length ? nextMonday(s) : null;
     record(s, 'stays', letter.title, 'Answered', '“' + reply + '” ' + ending,
       [letter.keepsake], 'The guest left a keepsake in the room.', [p.name]);
+    s.reports[0].crewKeys=[p.keyNo];
   }
   globalThis.VacancyStays = { init, current, remaining, offers, finish, human, reason, act };
 })();

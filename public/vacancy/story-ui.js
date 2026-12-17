@@ -73,10 +73,11 @@
       art(row.art)+'<span><strong>'+esc(row.title)+'</strong><small>'+esc(row.status)+'</small></span>'+icon('chevron')+'</button>';
     const banner=(image,label,title,line)=>'<div class="story-cover">'+art(image)+'<div><small>'+esc(label)+'</small><h3>'+esc(title)+'</h3></div></div>'+
       '<p class="story-lead">'+esc(line)+'</p>';
+    const waiting=new Set(window.MotelReturns.pending(s,player).map(r=>r.id));
     const report=r=>{
       const section=byId[story.category(r)]?.title||'Motel';
       const result=window.VacancyBriefing.crossing(r)==='Failure'?'Survivor stranded':r.outcome;
-      return '<button type="button" class="story-event" data-action="report" data-id="'+esc(r.id)+'"><span><small>'+esc(clock(r.minute))+
+      return '<button type="button" class="story-event" data-action="report" data-id="'+esc(r.id)+'"><span><small>'+esc(clock(r.minute))+(waiting.has(r.id)?' · New':'')+
         '</small><strong>'+esc(r.title)+'</strong><span>'+esc(section)+' · '+esc(result)+'</span></span>'+icon('chevron')+'</button>';
     };
     const read=(entry,i)=>{
@@ -101,7 +102,7 @@
       body='<div class="story-folders">'+topics.map(topic).join('')+'</div>';
     }else if(tab==='timeline'){
       body='<p class="story-caption">Newest first, from the last 120 reports. Repeated chores appear once. Find older letters and decisions under Stories.</p>'+
-        (reports.length?'<div class="story-events">'+reports.map(report).join('')+'</div>':
+        (reports.length?window.MotelReturns.grouped(s,reports,report,waiting,icon,true):
           '<p class="story-blank">Your first shift will go here.</p>');
     }else{
       const latest=reports[0];

@@ -88,12 +88,12 @@ test('a pledge, outstanding ballot and road mail stay independent across names a
 test('crew vacancies, assist costs and duplicate destinations follow the current sign-up',async t=>{
   const s=camp('abc');
   s.survivors[0].lastActive=1;
-  let run=act(s,'join',{missionId:'pump'},'b');
+  let run=act(s,'join',E.station(s,'b','pump','intake').action,'b');
   const g=await play(t,run);
   await g.click(link);
   assert.match(g.find(card('mission','pump')).textContent,/partner.*4 energy/);
-  run=act(run,'join',{missionId:'pump'},'c');
-  run=act(run,'join',{missionId:'pump'});
+  run=act(run,'join',E.station(run,'c','pump','brace').action,'c');
+  run=act(run,'join',E.station(run,'a','pump','lookout').action);
   await g.refresh(JSON.stringify(run));
   assert.equal(g.window.document.querySelectorAll(card('mission','pump')).length,1);
   assert.match(g.find(card('mission','pump')).textContent,/your shift/i);

@@ -133,6 +133,7 @@ Deno.test('raid requests preserve the authenticated pledge and repair uses the s
   const f = fixture();
   const preflight = await handleVacancy(new Request('https://test/vacancy-state', { method: 'OPTIONS' }), f.services);
   check(preflight.status, 204);
+  check(preflight.headers.get('X-Vacancy-Register'), '1');
   check(preflight.headers.get('X-Vacancy-Raids'), '1');
   check(preflight.headers.get('X-Vacancy-Progression'), '2');
   check(preflight.headers.get('X-Vacancy-Night-Line'), '1');
@@ -576,14 +577,23 @@ Deno.test('returning members initialize shared calls and motel requests once wit
   delete colony.line;
   delete colony.requests;
   const version = revision();
-  const views = await Promise.all([send(playerId), send(second), send(playerId)]);
+  const readers = [playerId, second, playerId];
+  const views = await Promise.all(readers.map(id=>send(id)));
   check(revision(), version + 1);
   const persisted = current()?.colony as Record<string, unknown>;
+  check(JSON.stringify(current()?.survivors),JSON.stringify(saved.survivors));
   for (const key of ['line', 'requests']) {
     check(!!persisted[key], true);
-    for (const view of views) {
+    for (const [i,view] of views.entries()) {
       check(JSON.stringify(view.colony[key]), JSON.stringify(persisted[key]));
-      check(JSON.stringify(view.survivors), JSON.stringify(saved.survivors));
+      const visible=structuredClone(saved.survivors) as Record<string,unknown>[];
+      for(const survivor of visible)if(survivor.id!==readers[i]){
+        delete survivor.reportRead;
+        delete survivor.lastVisit;
+        delete survivor.staff;
+        delete survivor.north;
+      }
+      check(JSON.stringify(view.survivors), JSON.stringify(visible));
     }
   }
 });
@@ -619,7 +629,7 @@ Deno.test('Night Line serializes opposing choices, retries and offline resolutio
   check((await request(playerId, join(opening.id), requestId)).status, 200);
   check(revision(), start + 1);
 
-  async function returnOffline(id: string) {
+  async function returnOffline(id: string, reader=second) {
     const active = current();
     if (!active) throw Error('Missing persisted state');
     const runs = active.runs as Record<string, { endsAt: number }>;
@@ -632,7 +642,7 @@ Deno.test('Night Line serializes opposing choices, retries and offline resolutio
       check(view.reports.filter((r: { missionId: string }) => r.missionId === id).length, 1);
     }
     check(JSON.stringify(views[0].colony), JSON.stringify(views[1].colony));
-    return views[0];
+    return views[reader===second?0:1];
   }
 
   const first = await returnOffline(opening.id);
@@ -649,7 +659,7 @@ Deno.test('Night Line serializes opposing choices, retries and offline resolutio
   const committed = await send(second);
   check(committed.runs[choices[1 - accepted]], undefined);
   check(committed.runs[selected].crew[0].playerId, members[accepted]);
-  const end = await returnOffline(selected);
+  const end = await returnOffline(selected,members[accepted]);
   check(lineJobs(end).some(sameCall), false);
   const { album, channels } = end.colony.line;
   check(channels[opening.channel].cleared, 1);
@@ -774,6 +784,35 @@ Deno.test('a racing desk solution cuts a shared shift once and a receipt retry c
   check(owner.energy,player.energy);
   check(reload.survivors.find((p: Survivor) => p.id === second).desk,undefined);
   check(reload.rng,undefined);
+});
+
+Deno.test('journal read positions are private, cannot skip future reports and survive retries', async () => {
+  const { request, send, second, current, revision } = await sharedFixture();
+  await send(playerId, { type:'join', missionId:'cistern' });
+  const s=current();
+  if(!s)throw Error('Missing shift');
+  s.syncedAt-=60*60_000;
+  const reportId=(await send(playerId)).reports[0].id;
+  const item={type:'readReceipt',reportId};
+  const all={type:'readReports',reportId};
+  check((await request(second,{ ...item, playerId })).status,403);
+  check((await request(playerId,{ ...item, reportId:'r0007' })).status,400);
+  check((await request(playerId,{ ...all, reportId:'r90001' })).status,409);
+  check((await request(playerId,{ ...all, through:'100' })).status,400);
+  const before=revision();
+  type Member = {id:string};
+  for(const response of await Promise.all([request(playerId,item,requestId),request(playerId,item,requestId)]))
+    check(response.status,200);
+  check(revision(),before+1);
+  const owner=await send(playerId);
+  check(owner.survivors.find((p:Member)=>p.id===playerId).reportRead.seen[0],reportId);
+  const peer=await send(second);
+  check(peer.survivors.find((p:Member)=>p.id===playerId).reportRead,undefined);
+  check(peer.survivors.find((p:Member)=>p.id===second).reportRead.seen.length,0);
+  const after=await send(playerId,all);
+  check(after.survivors.find((p:Member)=>p.id===playerId).reportRead.through,Number(reportId.slice(1)));
+  check(after.colony.supplies,owner.colony.supplies);
+  check(after.reports.length,owner.reports.length);
 });
 
 Deno.test('promotion dismissal only accepts a canonical report ID for the signed-in survivor', async () => {
@@ -948,4 +987,34 @@ Deno.test('Trading post retries transfer one reserved tool and a single payment 
   check(seller.salvage,9);
   check(seller.market,undefined);
   check((await request(second,accept)).status,409);
+});
+
+Deno.test('parking a key is private and idempotent and only its holder can recover it', async () => {
+  const { send, second, request } = await sharedFixture();
+  const original = await send(playerId);
+  const no = original.survivors.find((p:{id:string}) => p.id === playerId).keyNo;
+  const action = {type:'roomKey',op:'leave',key:String(no)};
+  check((await request(second, {...action, playerId})).status,403);
+  check((await request(second, action)).status,409);
+  for(let i=0;i<2;i++)check((await request(playerId, action, requestId)).status,200);
+  const view = await send(second);
+  check(view.resting,undefined);
+  check(view.roomOffer.saved,null);
+  check(view.survivors.length,1);
+  const own = await send(playerId);
+  check(own.roomOffer.saved.keyNo,no);
+  check(own.resting,undefined);
+  check((await request(second,{...action,op:'return'})).status,409);
+  const back = await send(playerId,{...action,op:'return'});
+  check(back.survivors.length,2);
+  check(back.survivors.at(-1).keyNo,no);
+});
+
+Deno.test('two new members racing for the last room cannot overfill it', async () => {
+  const { send, request } = await sharedFixture();
+  const action = {type:'createSurvivor',name:'Lin',background:'guide',strength:'Strength'};
+  for(let i=0;i<21;i++)await send(crypto.randomUUID(),action);
+  const arrivals=await Promise.all([request(crypto.randomUUID(),action),request(crypto.randomUUID(),action)]);
+  check(arrivals.map(r=>r.status).sort().join(), '200,409');
+  check((await send(playerId)).survivors.length,24);
 });

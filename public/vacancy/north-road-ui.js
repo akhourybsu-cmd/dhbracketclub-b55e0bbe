@@ -125,9 +125,12 @@
     }
     function ballot() {
       const vote = D.votes.find(row => row.id === detail);
+      const rule = n.electorate === 1 ? (me.eligible ? copy.solo.body :
+        'One survivor was here when the vote began. Their ballot decides it. Without a vote, the motel stays open for trade.') :
+        'Shelter or a closed gate needs more than half the votes cast and at least two matching votes. Otherwise the motel trades with Marigold.';
       if (vote && me.eligible) {
         return lead('register', 'Club vote', vote.label, text(vote.help) +
-          receipt(label('Current vote', opinion?.label ?? 'None yet') + label('Change until', deadline)) +
+          receipt(label('Current vote', opinion?.label ?? 'None yet') + label('Change until', deadline) + text(rule)) +
           fine('Only the final totals are shared. Voting costs nothing and leaves Della’s trust unchanged.') +
           (opinion === vote ? text('This is already your vote.') : desk('vote', detail, opinion ? 'Change my vote' : 'Cast my vote')) +
           back('ballot', 'Review all options'));
@@ -135,7 +138,7 @@
       return lead('marigold', 'Club vote · Until ' + deadline, 'Where should the families stay?',
         text('“I can fit eight cots along that wall,” Bob says. “Give me a hand with the tables and I can fit eight more.”') +
         text('The families need to know where to go when they leave Marigold. Voting costs no supplies or guest beds. Any crate you send is a separate gift.') +
-        receipt(text(n.electorate === 1 ? (me.eligible ? copy.solo.body : 'One survivor was here when the vote began. Their ballot decides it. Without a vote, the motel stays open for trade.') : 'Shelter or a closed gate needs more than half the votes cast and at least two matching votes. Otherwise the motel trades with Marigold.')) +
+        receipt(text(rule)) +
         (!me.eligible ? text('Only survivors here when voting began can vote. You can still follow the story.') : '') +
         D.votes.map(v => (me.eligible ? go('vote:' + v.id, v.label + (v.id === me.vote ? ' ✓' : '')) : text(v.label)) + fine(v.help)).join('') + back());
     }
@@ -158,10 +161,10 @@
       if (held) {
         const deliver = page === 'deliver', cancel = page === 'cancel';
         return lead('marigold', 'Evacuation ledger', deliver ? 'Deliver the crate?' : cancel ? 'Break the promise?' : 'Your crate is on hold',
-          receipt(label('Reserved', '1 ' + held) + available() + label('Deadline', deadline)) +
+          receipt(label('Reserved', '1 ' + held) + label('Delivery', 'Not sent') + available() + label('Deadline', deadline)) +
           (deliver || cancel ? text(deliver ? 'Marta gets your crate and leaves a note in the passenger book. You can’t take it back.' : copy.break.body) + (deliver ? fine(credit()) : '') +
             desk(page, held, deliver ? 'Give 1 ' + held + ' to Marta' : 'Take the crate back · −1 trust') :
-            text('Sign below to send it to Marta. If time runs out, your crate comes back and your trust stays the same.') +
+            text('Review the delivery, then sign to send it to Marta. If time runs out, your crate comes back and your trust stays the same.') +
             next('deliver', 'Review delivery') + go('cancel', 'Review withdrawal · −1 trust')) + back());
       }
       const notice = me.aid?.status;
@@ -214,10 +217,14 @@
         me.swaps >= tune.contact.exchangesLifetime ? fine('Both trades complete.') :
           go('exchange', me.offer ? 'Review your trade' : 'Trade with Marigold');
       return lead('della', 'Della Shaw · Marigold', 'Della’s answer',
-        quote(reply.reply) + receipt(trust() + label('Vote closes', deadline) + label('Your vote', opinion?.label ?? (me.eligible ? 'Not cast yet' : 'Joined after voting began'))) +
+        quote(reply.reply) + receipt(label('Your reply', 'Sent') + trust() +
+          label('Your vote', opinion?.label ?? (me.eligible ? 'Not cast yet' : 'Joined after voting began')) +
+          (me.aid ? label('Marta’s crate',held ? 'Held · not delivered' : me.aid.status === 'delivered' ? 'Delivered' : 'Returned') : '') +
+          label('Vote closes', deadline)) +
         (me.eligible ? next('ballot', opinion ? 'Review or change vote' : 'See voting choices') : text('You can still exchange letters. Only survivors here at the start can vote.')) +
-        (opinion || !me.eligible ? fine('The clerk will file the result and Della’s next call when voting closes. You can leave the desk.') : '') +
-        go('mail', mailLabel) + help + trading +
+        (held ? help + fine('Send it by ' + deadline + ' or it comes back to your pack.') :
+          opinion || !me.eligible ? fine('The clerk will file the result and Della’s next call when voting closes. You can leave the desk.') : '') +
+        go('mail', mailLabel) + (held ? '' : help) + trading +
         '<details data-project="north-reply"><summary>Your first reply</summary>' + quote(reply.line) + (me.apology ? text(apology) : '') + '</details>' +
         tools(routeLink(), go('signal', 'Replay the call')));
     }
@@ -318,8 +325,11 @@
       const notes=[scene.reply,...(scene.notes||[])].filter(Boolean);
       const post=notes.length?'<details class="sk-road-post" data-project="north-post"><summary>Under your key · '+esc(scene.keepsake)+'</summary>'+
         notes.map(text).join('')+'</details>':'';
-      const lines=scene.lines.map((line,i)=>final&&i===scene.lines.length-1?
-        '<p class="sk-last-knocks">'+esc(line)+'</p>':text(line)).join('');
+      const beats='<span class="sk-taps" aria-hidden="true"><i></i><i></i></span>';
+      const lines=scene.lines.map((line,i)=>{
+        if((index===2||final)&&i===3)return '<p class="sk-last-knocks">'+beats+esc(line)+'</p>';
+        return text(line);
+      }).join('');
       const onward=final?trigger('nav',scene.button,{id:'map',cls:'sk-btn sk-road-primary'}):next('last:'+(index+1),scene.button);
       return lead(scene.art,'The roll call · '+(index+1)+' of '+pages.length,scene.title,
         '<div class="sk-last-pages">'+lines+'</div>'+post+

@@ -38,7 +38,7 @@ async function host(page) {
   };
   await page.exposeFunction('sendToClub', ({ id, op, action }) => {
     if (op === 'act') {
-      assert.ok(['dismissPromotion', 'upgrade'].includes(action.type));
+      assert.ok(['dismissPromotion', 'upgrade', 'readReports'].includes(action.type));
       assert.equal(action.playerId, playerId);
       state = server.apply(state, action, now);
       writes.push(action);
@@ -149,6 +149,21 @@ async function exercise(width, height, upgrade) {
     const energy = upgrade ? 4.25 : 4;
     assert.deepEqual([p.points, p.energy, p.maxEnergy], [upgrade ? 0 : 1, energy, energy]);
     assert.equal(club.writes.length, upgrade ? 2 : 1);
+    // A level ticket isn't an acknowledgement of the shift itself.
+    await page.reload();
+    const catchUp=game.locator('[data-arrival=dispatches]');
+    await press(catchUp);
+    await expect(game.locator('.return-lead')).toContainText('pool garden');
+    const handover=game.locator('.drawer[data-panel=dispatches]');
+    const overflow=await handover.evaluate(el=>el.scrollWidth-el.clientWidth);
+    assert.ok(overflow<=1,'The return summary must fit the drawer');
+    await shot('catch-up');
+    await press(handover.locator('[data-action=read-reports]'));
+    await expect(handover).toBeHidden();
+    assert.deepEqual(club.writes.at(-1),{type:'readReports',playerId,reportId});
+    await page.reload();
+    await expect(game.locator('[data-arrival=enter]')).toBeVisible();
+    await expect(catchUp).toHaveCount(0);
     assert.deepEqual(errors, []);
   } catch (error) {
     console.error(width, errors);
@@ -163,7 +178,7 @@ try {
   for (const [width, height] of mobile ? [[320, 568], [390, 844], [568, 320]] : [[1366, 800]]) {
     await exercise(width, height, false);
     await exercise(width, height, true);
-    console.log(width + '×' + height, 'promotion, dismissal, upgrade and clean reload passed');
+    console.log(width + '×' + height, 'promotion, dismissal, upgrade, catch-up and clean reload passed');
   }
 } finally {
   await browser.close();

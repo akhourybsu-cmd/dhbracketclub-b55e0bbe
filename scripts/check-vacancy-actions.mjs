@@ -125,9 +125,14 @@ async function check(width, height, touch) {
     await expect(items.first()).toBeVisible();
     if (!touch) await expect(drawer.locator('#drawer-title')).toBeFocused();
   };
-  const close = async () => {
+  const close = async source => {
     if (touch) await press(game.locator('.drawer-close'));
-    else await page.keyboard.press('Escape');
+    else {
+      await page.keyboard.press('Escape');
+      await expect(drawer).toBeVisible();
+      await expect(source).toBeFocused();
+      await page.keyboard.press('Escape');
+    }
     await expect(game.locator('.drawer')).toHaveCount(0);
     if (!touch) await expect(home).toBeFocused();
   };
@@ -136,15 +141,27 @@ async function check(width, height, touch) {
     await press(game.locator('[data-arrival=enter]'));
     await expect(home).toBeVisible();
     await snap('home');
+    await press(game.locator('.nav-item[data-id=board]'));
+    const shift = game.locator('.board-view .mission-row').first();
+    await expect(shift).toHaveAttribute('data-id', 'cistern');
+    if (height >= 568) await expect(shift).toBeInViewport({ ratio: 0.8 });
+    if (!touch) {
+      await game.locator('.board-view .mission-row[data-id=garden]').focus();
+      await expect(game.locator('.board-peek')).toHaveAttribute('data-job', 'garden');
+    }
+    await snap('board');
+    await press(game.locator('.nav-item[data-id=map]'));
     await open();
     const first = item('[data-action=mission][data-id=cistern]');
     await expect(first).toBeEnabled();
     await snap('first');
     // Exercise scrolling to the last option without accepting a shift.
+    const extra = drawer.locator('.other-actions > summary');
+    if (await extra.count()) await press(extra);
     await items.last().click({ trial: true });
     await press(first);
     await expect(game.locator('[data-panel=mission] [data-action=join][data-id=cistern]')).toBeEnabled();
-    await close();
+    await close(first);
 
     await open();
     await club.returnWithWater();
@@ -152,10 +169,11 @@ async function check(width, height, touch) {
     await expect(training).toBeEnabled();
     await expect(first).toHaveCount(0);
     await snap('shortage');
+    if (!await training.isVisible()) await press(drawer.locator('.action-tabs [data-id=survivor]'));
     await press(training);
     await expect(game.locator('.crew-section-skills [data-action=upgrade]').first()).toBeEnabled();
     await snap('training');
-    await close();
+    await close(training);
 
     await open();
     const water = item('[data-action=hub-place][data-id=water]');
@@ -168,9 +186,10 @@ async function check(width, height, touch) {
     const desk = item('[data-action=desk]');
     await expect(desk).toBeEnabled();
     await snap('on-shift');
+    if (!await desk.isVisible()) await press(drawer.locator('.action-tabs [data-id=survivor]'));
     await press(desk);
     await expect(game.locator('[data-panel=desk] [data-action=desk-open]').first()).toBeEnabled();
-    await close();
+    await close(desk);
     assert.deepEqual(errors, []);
     console.log('PASS', width, height, touch ? 'touch' : 'keyboard');
   } catch (error) {

@@ -82,6 +82,23 @@ test('turning back keeps both routes and explains the retry bonus without awardi
   assert.equal(g.window.document.querySelectorAll('.line-ending').length,0);
 });
 
+test('a retry slip separates the patrol risk for everyone from my own practice and injury', async t => {
+  let s=finish(join(initial(),first),first);
+  s.rng=1972;
+  s.survivors[0].health=2;
+  s.colony.awareness=2;
+  s=finish(join(s,left),left);
+  const g=await open(t,s);
+  assert.match(body(g),/Another miss earns you no XP/);
+  await g.click('.line-job[data-id="'+right.id+'"]');
+  assert.match(body(g),/One miss brings a patrol to the gate/);
+  assert.match(body(g),/At 1 health or less/);
+  assert.match(body(g),/Success earns 1 XP.*Another miss gives no XP/);
+  const partner=await open(t,s,'b');
+  await partner.click('.line-job[data-id="'+right.id+'"]');
+  assert.match(body(partner),/Only your first miss on this part earns 1 XP/);
+});
+
 test('the album distinguishes a future caller, a saved ending and a replay', async t => {
   let s = finish(join(initial(),first),first);
   s = finish(join(s,right,'b'),right);

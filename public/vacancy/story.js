@@ -169,7 +169,10 @@
         const message=callbacks[m.line]?.[m.stage];
         return message?voice(message)+' — '+call.caller:r.story;
       }
-      if(r.outcome?.endsWith('success'))return m.stage?call.routes[m.stage-1][4]:call.first[3];
+      if(r.outcome?.endsWith('success')){
+        const replay=r.tokens?.includes('Replay · First trip')||r.tokens?.includes('Return visit · '+m.name);
+        return (replay?'Replay · ':'')+(m.stage?call.routes[m.stage-1][4]:call.first[3]);
+      }
     }
     if(r.missionId==='north'){
       if(r.outcome==='Voting open')return 'Eight families are sleeping in the Marigold greenhouses. Della Shaw wants to know if we can take them in. '+voice(chapter.story.meeting);
@@ -180,7 +183,9 @@
     }
     if(r.outcome==='Complete'){
       switch(r.missionId){
-        case 'cistern': return 'The last pail runs clear. Bob takes it straight to the stove. By the time the crew gets the lids back on the barrels, the windows of the diner have steamed up.';
+        case 'cistern':
+          if(r.firstPail)return 'Bob carries the first pail straight to the stove. The boy wakes to the smell of soup. He takes a spoonful, blows on the next one and offers it to his mother.';
+          return 'The last pail runs clear. Bob takes it straight to the stove. By the time the crew gets the lids back on the barrels, the windows of the diner have steamed up.';
         case 'garden':
           if(r.tokens?.includes('Garden 1/2'))return 'The first bed takes up the shallow end. Bob leaves the depth marker showing. “I want to see how tall the beans get.”';
           if(r.tokens?.includes('Garden 2/2'))return 'A plank bridges the two beds. The first shoots are up. Bob kneels on the plank to count them.';
@@ -236,10 +241,10 @@
     if(c.filter)entries.push(slip('Pumping station','Beyond the intake',
       'The filter is running. The crew can now reach the old service tunnel through the spillway.'));
     const missing=s.survivors.filter(x=>x.condition==='Stranded').sort((a,b)=>a.rescueBy-b.rescueBy);
-    for(const person of missing)entries.push(slip('Rescue needed',person.name+' is still out there',
-      'The crew marked the broken crossing. Someone else must bring '+person.name+' back by '+E.clock(person.rescueBy,s)+'.'));
+    for(const person of missing)entries.push(slip(E.windowFor(s,'rescue').open?'Rescue needed':'Rescue status',person.name+' is still out there',
+      'The crew marked the broken crossing. '+window.VacancyGuidance.rescueTime(s)));
     const next=missing.length?go('mission','rescue','See the rescue'):c.displaced?go('mission','resettle','Find shelter'):go('ledger','tonight','Motel status');
-    return {entries,next,status:c.displaced?'Shelter lost':missing.length?'Rescue needed':c.shelter+'/5 shelter',
+    return {entries,next,status:c.displaced?'Shelter lost':missing.length?(E.windowFor(s,'rescue').open?'Rescue needed':'Rescue status'):c.shelter+'/5 shelter',
       lead:!p?'There’s a place for you in the register.':c.displaced?'The rooms have flooded. The crew needs a new place to sleep.':
         missing.length?'Someone is missing at roll call.':E.night(s).short?'The storeroom will come up short tonight.':'Tonight’s bill is covered with what we have.'};
   }
@@ -383,12 +388,14 @@
       next:go('line',String(Math.max(0,focus)),'Answer the Night Line')};
   }
 
-  function county(s){
+  function county(s,p){
     const t=s.colony.town,entries=[];
+    const attribution=row=>row&&E.clock(row.minute,s)+' · '+W.signedBy(row,p);
+    const latest=t.passbook&&t.passbooks?.[0]?.choice===t.passbook?t.passbooks[0]:null;
     const pass={held:'The crew brought the list to the motel. The ferry keeper is waiting to hear what we’ll do.',
       keep:'The motel kept the list. The ferry keeper lost a little trust in us.',return:'We gave the list back. The ferry keeper offered a water run from Six Bells.'};
     if(pass[t.passbook]){
-      const entry=slip('Six Bells','The passenger list',pass[t.passbook]);
+      const entry=slip('Six Bells','The passenger list',pass[t.passbook],attribution(latest));
       if(t.passbook==='held')entry.go=go('hub-place','bar','Decide at The Ice Machine');
       else entry.go=go('story','letters/list-'+t.passbook,'Read the ferryman’s note');
       entries.push(entry);
@@ -397,10 +404,14 @@
       const answer=t.decisions[id];
       if(!answer)continue;
       const entry=slip(answer==='open'?'Waiting at the bar':'Club decision',title,
-        answer==='open'?left+' or '+right+'?':answer==='favor'?left+'. '+one:right+'. '+two);
+        answer==='open'?left+' or '+right+'?':answer==='favor'?left+'. '+one:right+'. '+two,
+        attribution(t.signatures?.[id]));
       entry.go=answer==='open'?go('hub-place','bar','Decide at The Ice Machine'):go('story','letters/'+id,'Read the reply');
       entries.push(entry);
     }
+    const previous=(t.passbooks||[]).slice(latest?1:0);
+    if(previous.length)entries.push(slip('Six Bells · Earlier crossings','Passenger lists',
+      ...previous.map(row=>attribution(row)+' · '+(row.choice==='keep'?'Kept the list. 2 personal scrap, −1 ferry trust.':'Returned the list. +1 favor, +1 ferry trust.'))));
     for(const m of W.missions){
       // Only a completed visit changes standing. Overheard rumours alone
       // must not reveal the resolution or imply that a lead was followed.
@@ -409,7 +420,9 @@
     }
     const leads=W.missions.filter(m=>t.leads[m.id]>s.minute||s.runs[m.id]);
     for(const m of leads){
-      const entry=slip(s.runs[m.id]?'Crew assigned':'Lead · until '+E.clock(t.leads[m.id],s),m.name,m.description);
+      const seat=E.windowFor(s,m.id);
+      const entry=slip(seat.open?'Sign up by '+E.clock(seat.last,s):
+        'Crew assigned · Back '+E.clock(seat.back,s),m.name,W.brief(s,m));
       entry.go=go('mission',m.id,'Review job');
       entries.push(entry);
     }
@@ -419,13 +432,13 @@
       lead:'People trade news at the diner bar. A lead gives the crew somewhere to go. A field note tells you who saw what, and how much of it we could verify.'};
   }
 
-  function guestbook(s){
+  function guestbook(s,p){
     const entries=[];
     for(const record of s.stays.signed){
       const letter=inn.stays.find(v=>v.id===record.id);
       const reply=letter?.answers[record.choice];
       if(reply){
-        const entry=slip('Day '+record.date+' · Signed by '+record.by,letter.title,voice(letter.letter),'The motel replied, '+voice(reply[0]),reply[1],'Left behind · '+letter.keepsake);
+        const entry=slip('Day '+record.date+' · Signed by '+W.signedBy(record,p),letter.title,voice(letter.letter),'The motel replied, '+voice(reply[0]),reply[1],'Left behind · '+letter.keepsake);
         if(window.VacancyStaysUI.letterBack(record))entry.go=go('story','letters/guest-'+record.id,'Read their letter');
         entries.push(entry);
       }

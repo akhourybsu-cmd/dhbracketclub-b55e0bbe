@@ -78,7 +78,8 @@ test('risky jobs distinguish the crossing from the cargo and lead to rescue whil
   assert.match(g.find('.shift-risk').textContent,/strands.*intake worker.*24 hours/);
   assert.match(g.find('.forecast').textContent,/Get filter.*Get home/);
   assert.match(g.find('.shift-breakdown').textContent,/Target 8.*Target 7/);
-  const ready=signup(signup(s,'pump'),'pump','b');
+  const first=E.apply(s,E.station(s,'a','pump','intake').action,s.syncedAt);
+  const ready=E.apply(first,E.station(first,'b','pump','brace').action,s.syncedAt);
   let end;
   for(let i=0;i<150;i++){
     ready.rng=Math.imul(i,2654435761)>>>0;

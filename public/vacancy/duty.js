@@ -18,7 +18,10 @@
       const signing = run.phase==='recruiting';
       const place = locationOf(m);
       const short = m.minCrew-run.crew.length;
-      const need = short>0 ? 'Needs '+short+' more to leave' : '';
+      const signup=E.windowFor(s,m.id);
+      const need = signing&&!signup.open&&run.crew.length<m.maxCrew?'Sign-up closed':
+        short>0?'Needs '+short+' more to leave · Sign by '+time(signup.last):
+        signup.open?'Sign by '+time(signup.last):'';
       const departure = 'Departs '+time(run.departsAt);
       const schedule = (signing ? departure+' · ' : '')+'Returns '+until(run.endsAt);
       const job = {action:'mission', id:m.id, title:m.name, place, ends:run.endsAt, schedule,
@@ -57,11 +60,11 @@
         const pending = rescue?.phase==='recruiting' && p.id===s.survivors.filter(v=>v.condition==='Stranded').sort((a,b)=>a.rescueBy-b.rescueBy)[0]?.id;
         const coming = rescue?.targetId===p.id || pending;
         return {kind:'off', status:'Stranded', symbol:'plus', place:'Pumping station',
-          timing:'Rescue by '+until(p.rescueBy), note:coming?'Rescue due '+time(rescue.endsAt):'Needs a rescue crew'};
+          timing:'Rescue by '+until(p.rescueBy), note:coming?'Rescue due '+time(rescue.endsAt):window.VacancyGuidance.rescueTime(s)};
       }
       if (p.condition==='Lost') {
         return {kind:'off', status:'Lost', symbol:'book', place:'Motel register',
-          timing:E.canReplace(s,p.id)?'Successor available':'Successor from '+time(p.successorAt)};
+          timing:E.roomOffer(s,p.id).full?'Waiting for a room':E.canReplace(s,p.id)?'Successor available':'Successor from '+time(p.successorAt)};
       }
       const duty = itinerary.get(p.id);
       const empty = E.availableEnergy(s,p.id)<1;
@@ -92,14 +95,14 @@
         '<span class="crew-name"><strong>'+esc(p.name)+(me?' <b>You</b>':'')+'</strong>'+
         '<small>'+esc(back(p.background)?.name||p.background)+' · Lv '+esc(p.level)+'</small></span>'+icon('chevron')+'</span>'+
         '<span class="crew-strip"><span class="crew-duty">'+icon(d.symbol)+esc(d.status)+'</span>'+
-        '<span>'+icon('lightning')+'<span class="sr-feedback">Energy </span>'+esc(chargeText(p))+'</span>'+
-        '<span class="'+(L.weak(p)?'hurt':'')+'">'+icon('plus')+'<span class="sr-feedback">Health </span>'+esc(p.health)+'/'+L.healthCap+'</span></span>'+
+        (p.condition==='Lost'?'':'<span>'+icon('lightning')+'<span class="sr-feedback">Energy </span>'+esc(chargeText(p))+'</span>'+
+        '<span class="'+(L.weak(p)?'hurt':'')+'">'+icon('plus')+'<span class="sr-feedback">Health </span>'+esc(p.health)+'/'+L.healthCap+'</span>')+'</span>'+
         details(d)+(points?'<span class="crew-points">'+icon('plus')+esc(p.points)+' level point'+(p.points===1?'':'s')+'</span>':'')+'</button>';
     }
     function row({p,d}) {
       const me=p.id===currentId;
       return '<button type="button" class="crew-pass duty-row '+d.kind+(me?' crew-current':'')+'" data-action="character"'+attr(p.id)+'>'+
-        '<span class="crew-name"><strong>'+esc(p.name)+(me?' <b>You</b>':'')+'</strong><small>'+icon('lightning')+esc(chargeText(p))+' energy</small></span>'+
+        '<span class="crew-name"><strong>'+esc(p.name)+(me?' <b>You</b>':'')+'</strong><small>'+(p.condition==='Lost'?'In memory':icon('lightning')+esc(chargeText(p))+' energy')+'</small></span>'+
         '<span class="row-duty"><b>'+esc(d.status)+'</b>'+esc(d.place)+'</span>'+
         '<span class="row-job">'+(d.job?'<strong>'+esc(d.job.title)+'</strong>':'')+esc(d.timing||d.note)+
         (d.note&&(d.job||p.condition==='Stranded')?'<span class="duty-note">'+esc(d.note)+'</span>':'')+'</span>'+icon('chevron')+'</button>';
@@ -114,7 +117,8 @@
       visible.sort((a,b)=>order(a)-order(b));
       const tabs = filters.map(([id,title])=>'<button type="button" data-action="crew-filter"'+attr(id)+
         ' aria-pressed="'+(id===selected)+'"><b>'+counts[id]+'</b>'+title+'</button>').join('');
-      const newMember = !people.has(currentId)?trigger('create','Create survivor',{icon:'plus'}):'';
+      const offer=E.roomOffer(s,currentId);
+      const newMember = !people.has(currentId)?trigger('create',offer.saved?'Pick up my key':offer.full?'Check rooms':'Create survivor',{icon:'plus'}):'';
       const empty = !all.length?'The register is open.':({free:'Nobody is free for a shift right now.',busy:'Nobody is on assignment.',off:'Nobody is off duty.'})[selected];
       return '<section class="page-view survivors-view">'+
         '<header class="crew-desk"><p class="eyebrow">Motel office</p><h1>Crew</h1>'+
@@ -122,7 +126,7 @@
         (all.length?trigger('crew-layout',compact?'Cards':'List',{icon:compact?'board':'menu',cls:'duty-agenda',label:compact?'Show crew cards':'Show compact crew list'}):'')+'</div></header>'+
         newMember+staffLinks+'<div class="crew-filters" role="group" aria-label="Filter crew">'+tabs+'</div>'+
         (visible.length?'<div class="card-grid survivor-grid'+(compact?' duty-list':'')+'">'+visible.map(compact?row:card).join('')+'</div>':
-          '<div class="empty-card panel" role="status">'+esc(empty)+(all.length?trigger('crew-filter','Show all',{id:'all',cls:'text-link'}):'')+'</div>')+'</section>';
+          '<div class="empty-card panel" role="status">'+esc(empty)+(all.length?trigger('crew-filter','Show all',{id:'all',cls:'text-link'}):'')+'</div>')+(s.register?trigger('register','Motel register',{icon:'book',cls:'btn secondary key-link'}):'')+'</section>';
     }
     function agenda() {
       const staff=people.get(currentId)?.staff;

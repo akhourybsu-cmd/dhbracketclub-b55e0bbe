@@ -311,6 +311,7 @@
       trails:trips.map(({playerId,route,variant,choice,points})=>({
         name:member(event,playerId).name,route,variant,choice,points
       }))};
+    s.reports[0].crewKeys=event.crew.map(row=>s.survivors.find(p=>p.id===row.playerId)?.keyNo??null);
     if(finds.length)s.reports[0].finds=finds;
   }
   function cancel(s,record){

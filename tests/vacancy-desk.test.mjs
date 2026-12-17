@@ -253,7 +253,9 @@ test('filing desk work does not reroll a deployed crew’s checks or loot', () =
 });
 
 test('a fully committed survivor can help with the longest job for free', () => {
-  let s = later(join(join(crew(), 'pump'), 'pump', 'Alex'), 45);
+  let s = crew();
+  s = apply(s,E.station(s,'Jo','pump','intake').action);
+  s = later(apply(s,E.station(s,'Alex','pump','brace').action),45);
   assert.equal(player(s).energy, 0);
   assert.equal(quote(s).limit, 90);
   const { endsAt } = s.runs.pump;

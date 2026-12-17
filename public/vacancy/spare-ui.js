@@ -51,6 +51,7 @@
   function invitations(s,p,room,time){
     if(!enabled(s,p)||p.condition!=='Ready'||s.colony.displaced)return null;
     return {
+      auto:!!(p.level>=2||p.staff?.rooms||p.north?.stop||s.north?.deadline),
       key:['vacancy:spare-welcome:1',room,s.colony.established].join(':'),
       north:invitation(s,p,'north',time),
       staff:invitation(s,p,'staff',time)
@@ -63,7 +64,8 @@
       ({photo,label}=invitation(s,p,id,time));
     }else if(id==='stays'){
       photo='diner';
-      label=window.VacancyStays.current(s)?s.stays.credits.length+' / 2 errands':'Read past stays';
+      label=window.VacancyStays.current(s)?s.stays.credits.length+' / 2 errands returned':
+        s.stays?.opens!=null?'Next guest · '+time(s.stays.opens):'Read past stays';
     }else{
       photo='ferry';
       const inbox=s.market.offers.filter(o=>o.to===p.id).length;
@@ -107,7 +109,10 @@
         }
       }catch{ /* Storage is optional for sound preferences. */ }
     }
-    window.VacancyAudio?.play(cue||'page');
+    const rollCall=id==='north' && p.north?.matched && s.north?.ending;
+    const knock=rollCall && (page==='last:2' || page==='last:5');
+    const gate=rollCall && page==='last:3' && s.north.ending==='hostile';
+    window.VacancyAudio?.play(knock?'knock':gate?'gate':cue||'page');
     return {page,cue};
   }
   function after(id,op,target) {

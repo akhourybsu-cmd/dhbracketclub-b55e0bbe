@@ -29,7 +29,7 @@ test('the active base leads to the real crew and keeps the reason for the raid a
   await click('[data-action=raid-stat][data-id=Dexterity]');
   assert.match(find('.trail-copy').textContent, /Update pledge/);
   assert.equal(find('[data-action=raid-pledge]').dataset.id, id);
-  await click('[data-action=raid-open]');
+  await click('.drawer [data-action=raid-open]');
   await click('[data-action=raid-explore][data-id="0"]');
   await click('[data-action=raid-back]');
   await click('[data-action=raid-withdraw]');
@@ -79,7 +79,7 @@ test('Yard 17 distinguishes duplicate accounts from new files and retires the pa
   await game.click('.raid-site[data-id=yard-17]');
   await game.click('[data-action=raid-start]');
   assert.match(game.find('.report-story').textContent, /roll call/);
-  await game.click('[data-action=raid-open]');
+  await game.click('.drawer [data-action=raid-open]');
   assert.match(game.find('[data-action=raid-explore][data-id="0"]').textContent, /All filed/);
   await game.click('[data-action=raid-explore][data-id="0"]');
   assert.match(game.find('.trail-copy').textContent, /Already filed/);
@@ -104,6 +104,10 @@ test('Yard 17 distinguishes duplicate accounts from new files and retires the pa
   assert.match(complete.find('.raid-site[data-id=yard-17]').textContent, /Archive complete/);
   await complete.click('.raid-site[data-id=yard-17]');
   assert.match(complete.find('.yard-book').textContent, /9\/9 files/);
+  await complete.click('.yard-book > summary');
+  await complete.click('.yard-afterword > summary');
+  assert.equal(complete.find('.yard-afterword .visit-end a').getAttribute('href'),'/dh-games');
+  assert.match(complete.find('.yard-afterword .visit-end').textContent,/All nine accounts are safe/);
   assert.equal(complete.window.document.querySelector('[data-action=raid-start]'), null);
 });
 

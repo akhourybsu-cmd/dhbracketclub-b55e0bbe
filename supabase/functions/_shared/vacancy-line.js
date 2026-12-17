@@ -43,6 +43,24 @@
     const deck=decks[channel],lap=Math.floor(cleared/deck.length);
     return deck[((cleared%deck.length)*(1+2*(lap%4))+2*lap)%deck.length];
   }
+  // One bit per caller, per circuit. Recover the old fixed order in an
+  // existing circuit without changing the current assignment or any stamps.
+  function advance(line,channel){
+    const slot=line.channels[channel], deck=decks[channel], n=deck.length;
+    const bit=call=>1<<deck.indexOf(call);
+    if(slot.heard==null){
+      slot.heard=0;
+      for(let i=slot.cleared-slot.cleared%n;i<slot.cleared;i++)slot.heard|=bit(at(channel,i));
+    }
+    slot.heard|=bit(byId.get(slot.call));
+    slot.cleared++;
+    if(slot.cleared%n===0)slot.heard=0;
+    const start=slot.cleared-slot.cleared%n;
+    const count=call=>line.album[call.id]?.ends.filter(Boolean).length||0;
+    const remaining=deck.map((_,i)=>at(channel,start+i))
+      .filter(call=>!(slot.heard&bit(call))&&call.id!==slot.call);
+    slot.call=remaining.sort((a,b)=>count(a)-count(b))[0]?.id||at(channel,slot.cleared).id;
+  }
   function init(s){
     s.colony.line??={channels:channels.map((_,i)=>({call:at(i,0).id,cleared:0,branch:false,misses:0})),album:{}};
     return s;
@@ -70,6 +88,16 @@
       ...(clues?['trail +'+clues]:[]),...(boost?[mark.name+' +1']:[])
     ]};
   }
+  // Both return routes share a single unresolved stage. The retry trail is
+  // communal. Practice on a miss belongs to each volunteer once per stage.
+  function canPractice(s,p,m){
+    return !s.colony.line.channels[m.channel].failedKeys?.includes(p.keyNo);
+  }
+  function failureXP(s,p,m){
+    if(!p.health||!canPractice(s,p,m))return 0;
+    (s.colony.line.channels[m.channel].failedKeys??=[]).push(p.keyNo);
+    return 1;
+  }
   function resolve(s,r,m,check,tokens){
     const line=s.colony.line,slot=line.channels[m.channel],call=byId.get(m.line);
     const {mark,stamp,extra}=signal(s,m),outcome=check.outcome;
@@ -81,6 +109,7 @@
       return {outcome,why,story:call.caller+' calls back after the crew turns around. “I’ll keep the line open. Try again when you’re ready.”'};
     }
     slot.misses=0;
+    delete slot.failedKeys;
     if((mark.pair&&r.crew.length>1)||(mark.clean&&outcome!=='Costly success')){
       s.colony.supplies++;
       tokens.push(mark.name+' · +1 shared supply');
@@ -88,6 +117,7 @@
     if(extra)for(const row of r.crew)globalThis.VacancyLoot.scrap(s.survivors.find(p=>p.id===row.playerId),extra,tokens);
     if(!m.stage){
       slot.branch=true;
+      if(line.album[m.line])tokens.push('Replay · First trip');
       tokens.push('Two routes open');
       return {outcome,why,story:call.first[3]};
     }
@@ -103,14 +133,13 @@
     tokens.push(newEnding?'Postcard · '+m.name:'Return visit · '+m.name);
     if(newEnding&&entry.ends.every(Boolean)){tokens.push('Both endings found');favor();}
     slot.branch=false;
-    slot.cleared++;
-    slot.call=at(m.channel,slot.cleared).id;
+    advance(line,m.channel);
     if(slot.cleared%decks[m.channel].length===0){
       tokens.push(channels[m.channel]+' circuit complete');
       favor();
     }
     return {outcome,why,story};
   }
-  globalThis.VacancyLine={init,channels,decks,marks,missions,visible,signal,modifiers,resolve,
+  globalThis.VacancyLine={init,channels,decks,marks,missions,visible,signal,modifiers,resolve,canPractice,failureXP,
     story:id=>byId.get(id),jobs:id=>jobs.get(id)};
 })();

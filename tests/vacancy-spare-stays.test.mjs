@@ -59,7 +59,7 @@ test('one motel credit per civil day survives a second volunteer, another hire a
   assert.equal(s.reports[0].missionId, 'stays');
   assert.deepEqual(s.reports[0].tokens, ['Folding screen']);
   assert.match(s.reports[0].story, /opens it in the sun/);
-  assert.deepEqual(s.stays.signed, [{ id:'quiet-end', choice:1, date:2, by:'Ben' }]);
+  assert.deepEqual(s.stays.signed, [{ id:'quiet-end', choice:1, date:2, by:'Ben', keyNo:s.survivors[1].keyNo }]);
   assert.throws(() => sign(s,'quiet-end.0','b'), /No letter/);
   assert.deepEqual(G.offers(s), {});
   assert.equal(G.current(until(s,s.stays.opens-1)), undefined);
@@ -72,11 +72,19 @@ test('staff reservations are shared and each distinct paid job stamps the guestb
   assert.deepEqual(Object.keys(G.offers(s)), ['stay1']);
   assert.throws(() => dispatch(s, 'b', 'stay0'));
   s = dispatch(s, 'b', 'stay1');
+  const slips={stay0:s.survivors[0].staff.jobs[0].ends,stay1:s.survivors[1].staff.jobs[0].ends};
+  assert.deepEqual(s.staff.guestSlips,slips);
+  delete s.staff.guestSlips; // Legacy duty already in progress.
+  s=E.sync(s,s.syncedAt);
+  assert.deepEqual(s.staff.guestSlips,slips);
+  const recalled=staff(s,'withdraw',s.survivors[1].staff.jobs[0].token);
+  assert.deepEqual(recalled.staff.guestSlips,{stay0:slips.stay0});
   assert.deepEqual(G.offers(s), {});
   assert.equal(s.stays.credits.length, 0);
   assert.equal(G.remaining(s), 0);
   s = until(s, Math.max(...s.survivors.map(p => p.staff.jobs[0].ends)));
   assert.deepEqual(s.stays.credits.map(c => c.post).sort(), ['stay0','stay1']);
+  assert.deepEqual(s.staff.guestSlips,{});
   assert.equal(G.reason(s, s.survivors[0]), '');
   const reloaded = E.sync(JSON.parse(JSON.stringify(s)), s.syncedAt);
   assert.deepEqual(reloaded.stays, s.stays);
@@ -176,7 +184,7 @@ test('the guestbook tells the motel when both errands are covered and who is sti
   const letter = () => find('.sk-stay').textContent;
   assert.match(letter(),/errands covered/i);
   assert.equal(window.document.querySelector('.sk-stay [data-action=mission]'),null);
-  assert.match(letter(),/On duty/);
+  assert.match(letter(),/On duty · Back \d+:\d+.*Check back at \d+:\d+/);
   await click('.sk-stay [data-action=spare][data-id=staff]');
   await click('.sk-reg-active [data-action=skGo]');
   assert.match(find('.sk-reg').textContent,/Guest room/);

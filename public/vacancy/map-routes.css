@@ -1,0 +1,18 @@
+.map-stage.garden-ready:not(.regional) .map-canvas::before { content:none; }
+.motel-changes {
+  position:absolute; pointer-events:none;
+  width:var(--scene-w); height:var(--scene-h);
+  top:calc((100% - var(--scene-h)) * var(--anchor)); left:50%; transform:translateX(-50%);
+}
+.night .motel-changes { filter:brightness(.69) saturate(.75); }
+.regional .map-pin { flex-direction:column; gap:2px; }
+@container (max-width:570px) {
+  .regional .raid-pin { left:16%; top:34%; }
+  .regional .map-pin[data-id="County depot"] { left:46%; top:39%; }
+  .regional .map-pin[data-id="County roads"] { left:49%; top:66%; }
+  .regional .map-pin[data-id="Motel"] { left:18%; top:65%; }
+  .regional .map-pin[data-id="Ferry landing"] { left:82%; top:58%; }
+}
+@container (max-height:310px) {
+  .regional .map-pin[data-id="County roads"] { top:76%; }
+}

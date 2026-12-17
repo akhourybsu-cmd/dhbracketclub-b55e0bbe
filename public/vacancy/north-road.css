@@ -185,6 +185,8 @@
 .sk-last-pages {display:grid;gap:.64rem;max-width:57ch;margin-inline:auto}
 .sk-last-pages p {font:500 1.13rem/1.34 var(--serif);text-wrap:pretty}
 .sk-last-pages .sk-last-knocks {color:var(--sk-gold);font-style:italic}
+.sk-taps {display:inline-flex;gap:.31em;vertical-align:.04em;margin-right:.5em}
+.sk-taps i {width:.47em;height:.47em;background:currentColor;border-radius:50%}
 .sk-last-end {
   display:flex;align-items:center;gap:.75em;
   color:var(--sk-gold);font-weight:600;font-size:.84rem;text-align:center;
@@ -194,8 +196,11 @@
 .sk-road-post p {margin:0 0 .85em}
 @media (prefers-reduced-motion:no-preference) {
   .sk-last-pages {animation:sk-paper-in .24s ease-out}
+  .sk-taps i {animation:sk-knock .19s ease-out}
+  .sk-taps i + i {animation-delay:.23s}
   .sk-last-end::before,.sk-last-end::after {animation:sk-call .5s .25s both}
   .sk-last-end::after {animation-delay:.5s}
 }
 @keyframes sk-paper-in {from {transform:translateY(4px);opacity:.55}}
+@keyframes sk-knock {from {transform:scale(1.42);box-shadow:0 0 .7em #f0ca83}}
 @keyframes sk-call {from {opacity:0} 45% {border-color:#ffeecc;box-shadow:0 0 6px #f0ca83}}

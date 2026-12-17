@@ -33,13 +33,17 @@
       (s.colony.town.short.includes(key)?'Reopen storage and save 1 supply tonight.':'A crate from your pack covers 1 supply tonight.'),art[key]);
     // The engine settles completed shifts before charging the midnight bill.
     const inTime=id=>can(s,p,id)&&end(s,id)<=midnight;
+    const help=id=>inTime(id)&&E.quoteNight(s,{missionId:id,playerId:p.id}).short<b.short;
     const c=s.colony,t=c.town;
-    if(inTime('cistern'))return shift(priority,'cistern',warning+'Each worker earns 1 supply by midnight.');
-    if(c.garden===1&&inTime('garden'))return shift(priority,'garden',warning+
+    if(help('cistern')){
+      const q=E.quoteNight(s,{missionId:'cistern',playerId:p.id});
+      return shift(priority,'cistern',warning+'With you, '+(q.short?'we’ll still need '+supplies(q.short):'tonight’s bill is covered')+'.');
+    }
+    if(c.garden===1&&help('garden'))return shift(priority,'garden',warning+
       'The second bed earns 1 supply every midnight, starting tonight.','Finish the pool garden');
-    if(inTime('pantry')&&b.due+b.crates.length>1)
+    if(help('pantry'))
       return shift(priority,'pantry',warning+'Seal the storeroom door to take 1 supply off tonight’s bill.');
-    if(p.items.includes('Spice tin')&&inTime('meal')&&c.cookSupplyDay!==E.day(end(s,'meal'),s))
+    if(p.items.includes('Spice tin')&&help('meal')&&c.cookSupplyDay!==E.day(end(s,'meal'),s))
       return shift(priority,'meal',warning+'Your spice tin earns the motel 1 supply with this meal.');
     const trades=t.tradeAt===W.period(s)?t.tradeCount:0;
     if(W.open(s,'trade')&&trades<W.tradeLimit(s)&&p.salvage>=W.rate(s))
@@ -59,7 +63,9 @@
     if(t.defense||c.awareness>=window.VacancyRaids.threshold-1||window.VacancyLoot.weak(p))return;
     const affordable=id=>can(s,p,id)&&(s.runs[id]||b.left>=jobs.get(id).supplyCost);
     if(affordable('depot'))return shift(56,'depot','The van needs a battery. This trip costs the crew 1 shared supply and can draw patrols.');
-    if(c.van&&c.trust<3&&can(s,p,'ferry'))return shift(49,'ferry','The van carries extra supplies. A clean trade builds trust. At 3 trust, deals get easier.');
+    if(c.van&&c.trust<3&&can(s,p,'ferry'))return shift(49,'ferry',E.ferryQuote(s).light?
+      'Light load. Finish a county visit for a full order on the next booking.':
+      'The van carries extra supplies. A clean trade builds trust. At 3 trust, deals get easier.');
     const site=c.filter?'spillway':'pump';
     if(affordable(site)&&(s.runs[site]?.crew.length||s.survivors.some(v=>v.id!==p.id&&can(s,v,site))))
       return shift(44,site,(c.filter?'Bring back supplies from the tunnel.':'Recover the filter to open the spillway.')+
@@ -110,8 +116,9 @@
     for(const key of t.short){
       const services=W.facilities.filter(v=>v.supply===key&&!W.broken(s,v.id)).map(v=>v.name).join(' and ');
       const id='service-'+key;
-      if(crates[key])add(town(77,counters[key],'Deliver 1 '+key+' crate',
-        'Reopen '+services+' now. The crate goes straight to the counter.',art[key]));
+      if(crates[key])add(town(crates[key].clearsAtMidnight?41:77,counters[key],'Deliver 1 '+key+' crate',
+        'Reopen '+services+' now. '+(crates[key].clearsAtMidnight?
+          'Keep the crate if you can wait for tonight’s paid bill.':'The crate goes straight to the counter.'),art[key]));
       else if(can(s,p,id)&&end(s,id)<=midnight)add(shift(77,id,'Check the overflow sheds to reopen '+services+'.'));
     }
     if(c.shelter<=2&&can(s,p,'clinic')&&(!b.damage||end(s,'clinic')<=midnight))
@@ -120,9 +127,15 @@
     if(rows.length)return rows.sort((a,b)=>b.priority-a.priority);
 
     const first=window.VacancyGuidance.firstJob(s,p);
-    if(first)return [shift(81,first,first==='cistern'?
-      'The diner needs clean water. One safe shift earns shared supplies, even if you work alone.':
-      'Start with a safe shift at the motel. '+jobs.get(first).description)];
+    if(first){
+      const after=E.quoteNight(s,{missionId:first,playerId:p.id});
+      if(after.short>b.short)return [task(88,'Wait for midnight',
+        'Starting now would leave the motel short by '+supplies(after.short)+'. Check the clock before your first shift.',
+        'clock','clock','','See the clock')];
+      return [shift(81,first,first==='cistern'?
+        'The diner needs clean water. One safe shift earns shared supplies, even if you work alone.':
+        'Start with a safe shift at the motel. '+jobs.get(first).description)];
+    }
     if(cover&&!b.plate)add(town(59,counters[cover],'Share 1 '+cover+' crate',
       'You can keep this crate or donate it to save 1 shared supply at midnight.',art[cover]));
     add(development(s,p,b));

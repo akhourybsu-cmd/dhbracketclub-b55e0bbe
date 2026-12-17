@@ -63,7 +63,7 @@ test('repairs reject invalid requests, missing salvage, busy survivors and reser
   assert.throws(() => act(s, 'hub', { playerId: 'ada', verb: 'repair', target: 'depot/shared', paid: 50 }), /repair contribution/);
   assert.throws(() => repair(s), /scrap/);
   s.colony.supplies = 3;
-  s = act(s, 'join', { playerId: 'ada', missionId: 'pump' });
+  s = act(s, 'join', E.station(s,'ada','pump','intake').action);
   assert.throws(() => hub(s, 'repair', 'depot/shared'), /assignment/);
   s = hub(s, 'repair', 'depot/shared', 'ray');
   assert.equal(E.availableSupplies(s), 0);

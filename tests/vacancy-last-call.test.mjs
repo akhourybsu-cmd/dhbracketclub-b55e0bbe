@@ -20,10 +20,11 @@ function vote(ballot='shelter', answer='listen') {
   return road(s,'vote',ballot);
 }
 async function journal(t,s,member='A') {
-  const g = await launch(t,{save:JSON.stringify(s),member});
+  const sounds=[];
+  const g = await launch(t,{save:JSON.stringify(s),member,sounds});
   await g.click('[data-arrival=enter]');
   await g.click('.nav-item[data-id=journal]');
-  return {...g, entries:(snapshot=s,id=member)=>g.window.VacancyStory.book(snapshot,id).byId,
+  return {...g, sounds, entries:(snapshot=s,id=member)=>g.window.VacancyStory.book(snapshot,id).byId,
     body:()=>g.find('.sk-road').textContent, go:id=>g.click('.sk-road [data-action=skGo][data-id="'+id+'"]')};
 }
 
@@ -41,6 +42,8 @@ for(const [choice,ending,place] of [
   assert.match(g.body(),/ending is free/);
   for(let i=0;i<6;i++){
     await g.go('last:'+i);
+    assert.equal(g.sounds.at(-1),i===2||i===5?'knock':i===3&&ending==='hostile'?'gate':'page');
+    assert.equal(g.window.document.querySelectorAll('.sk-taps i').length,i===2||i===5?2:0);
     assert.ok(g.body().includes((i+1)+' of 6'));
     assert.equal(g.window.document.querySelectorAll('.sk-road [data-action=skAct]').length,0);
     if(i===0)assert.match(g.body(),/round hole.*square hole/);
@@ -50,7 +53,9 @@ for(const [choice,ending,place] of [
       assert.ok(g.body().includes(place));
       assert.ok(g.body().includes(homecoming.outcome[ending].keepsake));
       await g.click('.sk-road-post summary');
+      const beforeRefresh=g.sounds.length;
       await g.refresh();
+      assert.equal(g.sounds.length,beforeRefresh);
       assert.ok(g.find('.sk-road-post').open);
       assert.match(g.body(),/sleeping in her coat/);
     }

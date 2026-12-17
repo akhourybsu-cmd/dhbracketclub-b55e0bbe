@@ -32,7 +32,8 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression, X-Vacancy-Night-Line, X-Vacancy-Paths, X-Vacancy-Desk, X-Vacancy-Moments, X-Vacancy-Spare-Keys, X-Vacancy-Motel',
+  'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression, X-Vacancy-Night-Line, X-Vacancy-Paths, X-Vacancy-Desk, X-Vacancy-Moments, X-Vacancy-Spare-Keys, X-Vacancy-Motel, X-Vacancy-Register',
+  'X-Vacancy-Register': '1',
   'X-Vacancy-Motel': '1',
   'X-Vacancy-Spare-Keys': '1',
   'X-Vacancy-Moments': '1',
@@ -106,11 +107,25 @@ function ownedAction(value: unknown, playerId: string): Action {
   }
   const type = field(value, 'type', 24);
   switch (type) {
+    case 'roomKey': {
+      const op = exactField(value, 'op', 6, ['leave','return']);
+      const key = exactField(value, 'key', 16);
+      if (!/^[1-9]\d*$/.test(key)) return inputError('Invalid room key.');
+      return {type, playerId, op, key};
+    }
     case 'createSurvivor':
       if (value.residentId) return { type, playerId, residentId: field(value,'residentId',40) };
       return { type, playerId, name: field(value, 'name', 40), background: field(value, 'background', 40), strength: field(value, 'strength', 40) };
-    case 'join':
-      return { type, playerId, missionId: field(value, 'missionId', 80), ...(value.role ? { role: field(value, 'role', 60) } : {}) };
+    case 'join': {
+      const missionId = field(value, 'missionId', 80);
+      if (missionId === 'pump' || missionId === 'spillway') {
+        if (!value.crossing) return inputError('Reopen Vacancy to review the crossing risk before signing up.');
+        return { type, playerId, missionId, role: exactField(value, 'role', 12, ['intake', 'brace', 'lookout']),
+          crossing: exactField(value, 'crossing', 768),
+          ...('exposed' in value ? { exposed: exactField(value, 'exposed', 3, ['yes']) } : {}) };
+      }
+      return { type, playerId, missionId, ...(value.role ? { role: field(value, 'role', 60) } : {}) };
+    }
     case 'leave':
     case 'assist':
       return { type, playerId, missionId: field(value, 'missionId', 80) };
@@ -185,13 +200,15 @@ function ownedAction(value: unknown, playerId: string): Action {
         return inputError('Invalid pack item.');
       }
       return { type, playerId, target: exactField(value, 'target', 20, usable) };
+    case 'readReceipt':
+    case 'readReports':
     case 'dismissPromotion': {
       if (value.type !== type || Object.keys(value).some(key => !['type', 'playerId', 'reportId'].includes(key))) {
-        return inputError('Unexpected promotion field.');
+        return inputError('Unexpected report field.');
       }
       const reportId = exactField(value, 'reportId', 17);
       if (!/^r[1-9][0-9]*$/.test(reportId) || !Number.isSafeInteger(Number(reportId.slice(1)))) {
-        return inputError('Invalid promotion report.');
+        return inputError('Invalid report number.');
       }
       return { type, playerId, reportId };
     }
@@ -211,6 +228,9 @@ function sameAction(left: Action, right: Action) {
 function publicState(state: ClubState, playerId: string) {
   // Expose the current stock and finds, never the next shop, loot or dice rolls.
   const view = structuredClone(state);
+  const engine = (globalThis as unknown as { ColonyEngine?: { roomOffer(s: ClubState, id: string): unknown } }).ColonyEngine;
+  if (state.register && engine?.roomOffer) view.roomOffer = engine.roomOffer(state, playerId);
+  delete view.resting;
   const keys = globalThis as unknown as Record<string, { view?: (s: ClubState, id: string) => void }>;
   if (view.spareKeys === 1) {
     for (const name of ['VacancyMarket', 'VacancyNorth']) keys[name].view?.(view, playerId);
@@ -227,6 +247,8 @@ function publicState(state: ClubState, playerId: string) {
       if (!record(person) || person.id === playerId) return person;
       const visible = { ...person };
       delete visible.promotion;
+      delete visible.reportRead;
+      delete visible.lastVisit;
       delete visible.staff;
       delete visible.north;
       return visible;

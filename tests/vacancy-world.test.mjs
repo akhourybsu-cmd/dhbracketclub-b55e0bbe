@@ -115,7 +115,7 @@ test('loaned kits retain wear, escrow and service limits hold, and cancelled hir
   s=tick(s,E.nextRefill(s.minute,s)-s.minute);
   s.colony.town.offer={id:'hire',name:'Milo',stat:'Composure',fee:4,until:W.period(s)+2};
   const funds=s.survivors[0].salvage;
-  s=town(s,'hire');s.colony.supplies=2;s=join(s,'pump');
+  s=town(s,'hire');s.colony.supplies=2;s=act(s,'join',E.station(s,'p0','pump','intake').action);
   assert.throws(()=>town(s,'pledge','bar/shared',2));
   s=tick(s,45);assert.equal(s.survivors[0].salvage,funds);assert.equal(s.survivors[0].support,undefined);
   assert.throws(()=>town(s,'hire','',2));
@@ -176,7 +176,9 @@ test('all 27 stories resolve in a rotating county and their choices are final fo
 });
 
 test('a crew can forecast danger and keep a dungeon objective even on a failed return',()=>{
-  let before=join(join(camp(),'pump',0,'intake'),'pump',1,'brace');
+  let before=camp();
+  before=act(before,'join',E.station(before,'p0','pump','intake').action);
+  before=act(before,'join',E.station(before,'p1','pump','brace').action);
   const forecast=E.forecast(before,'pump');
   assert.equal(forecast.checks.length,2);
   let success=0,stranded=0,both=0;

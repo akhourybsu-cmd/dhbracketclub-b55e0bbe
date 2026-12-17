@@ -106,7 +106,7 @@
       }
       if(won&&r.pace?.bonus)scrap(p,r.pace.bonus,tokens);
       const id=find(s,p,tokens,won);
-      if(id)finds.push({playerId:p.id,id});
+      if(id)finds.push({playerId:p.id,id,keyNo:p.keyNo,tokenIndex:tokens.length-1});
     }
     return finds;
   }

@@ -35,7 +35,8 @@ async function startHost(page, defending) {
   const writes = [];
   await page.exposeFunction('sendToClub', ({ id, op, action }) => {
     if (op === 'act') {
-      assert.equal(action.type, 'raid');
+      if(action.type==='readReceipt')assert.equal(action.reportId,state.reports[0].id);
+      else assert.equal(action.type, 'raid');
       assert.equal(action.playerId, playerId);
       writes.push(action.verb);
       state = server.apply(state, action, now);

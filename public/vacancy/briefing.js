@@ -42,10 +42,20 @@
         result='+1 supply per worker'+(c.lastHaul!==day?' and +1 for the first haul of the day.':'.');
         extra=practiceText;
         break;
-      case 'pantry':
+      case 'pantry':{
         why='Rain gets under the pantry door. A dry sack of flour means one less supply to find.';
-        result='Save 1 supply on '+(E.day(back-1,s)===E.day(s.minute,s)?'tonight’s':'the following night’s')+' bill, down to a minimum bill of 1.';
+        const before=E.night(s);
+        const sameNight=back<=before.midnight;
+        const after=joining&&p?E.quoteNight(s,{missionId:m.id,playerId:p.id}):null;
+        const saved=after&&before.due>after.due;
+        result=!sameNight?'The seal helps tomorrow night. It’s too late for tonight’s bill.':
+          after&&!saved?after.crates.length<before.crates.length?
+            'Bob can keep a stored crate in reserve. Tonight’s bill stays the same.':
+            after.base>before.base?'The seal covers the extra mouth at dinner. Tonight’s bill stays the same.':
+            'Tonight’s bill won’t drop. The minimum before crates is 1 supply.':
+          'A dry pantry cuts upkeep by 1, down to a minimum of 1 before crates.';
         break;
+      }
       case 'garden':
         why='The pool is empty. Bob wants to grow vegetables in the shallow end.';
         result=c.garden>=2?'Both beds are growing. The garden adds 1 supply every midnight.':
@@ -71,11 +81,12 @@
         result='The van shortens future shifts and adds 1 supply to every successful ferry trade.';
         break;
       case 'ferry':{
-        const bonus=pair+Number(c.van);
-        why='The ferry operator offers provisions for help unloading. One survivor can make the deal.';
-        result=(2+bonus)+'–'+(5+bonus)+' shared supplies with this crew.'+(pair?' Includes +1 for two workers.':' A second worker adds 1.')+(c.van?' Includes +1 for the van.':'');
+        const price=E.ferryQuote(s,team);
+        why=price.light?'Bob booked a light load. Finish a county visit for a full order on the next booking.':
+          'The ferry operator offers provisions for help unloading. One survivor can make the deal.';
+        result=price.min+'–'+price.max+' shared supplies with this crew.'+(pair?' Includes +1 for two workers.':' A second worker adds 1.')+(c.van?' Includes +1 for the van.':'');
         risk='A failed trade also costs 1 ferry trust.';
-        extra='A clean or exceptional trade earns 1 trust. At 3 trust the operator makes the deal easier.';
+        extra='With two nights of base upkeep in stock, repeat orders are lighter. A successful county visit resets the order. A clean or exceptional trade earns 1 trust. At 3 trust the operator makes the deal easier.';
         break;
       }
       case 'pump':case 'spillway':{
@@ -88,11 +99,17 @@
         extra='A costly haul adds 1 notoriety. A costly crossing takes 1 energy per worker, now or at refill. A hot meal at departure protects the crew. A first-aid pouch protects its owner. An exceptional crossing earns the survivor at risk a storm lantern.';
         break;
       }
-      case 'rescue':
+      case 'rescue':{
+        if(who&&r.phase==='locked'){
+          why=who.name+' is still cut off beyond the catwalk.';
+          result='There isn’t enough time for another rescue. Check the crew register at '+clock(who.rescueBy)+'.';
+          break;
+        }
         why=who?.condition==='Stranded'?who.name+' is cut off beyond the catwalk. Follow the crew’s marks.':'If the catwalk gives way, another survivor can follow the crew’s marks.';
         result=who?.condition==='Stranded'?'Get back by '+clock(who.rescueBy)+' to save '+who.name+'. No roll required.':'A rescue must finish within 24 hours of the failed crossing.';
         extra='One other survivor can make the trip alone and earn 2 XP. This shift uses no prepared gear.';
         break;
+      }
       case 'resettle':
         why='The rooms are no longer safe. Move everyone to the next motel.';
         result='Start with 3 shelter and 3 extra supplies. You keep your pack and county records.';
@@ -111,6 +128,17 @@
           extra='Clean and exceptional visits also earn 1 favor for the motel.';
         }else if(m.line){
           result=window.VacancyLineUI.reward(s,m)+'.';
+          const retry=p&&!window.VacancyLine.canPractice(s,p,m);
+          const marks=window.VacancyRaids.threshold;
+          const riskNote=c.awareness===marks-1?'One miss brings a patrol to the gate.':
+            c.awareness>=marks?'A miss adds another mark while the patrol is out.':
+            'A miss adds 1 notoriety. At '+marks+' the patrol comes.';
+          const practiceNote=retry?'You’ve practiced this part. Another miss gives no XP.':
+            p?.health===0?'At zero health, a miss gives no XP.':'Only your first miss on this part earns 1 XP.';
+          const covered=p?.prepared?.padding||r.crew.find(row=>row.playerId===p?.id)?.padded;
+          risk=riskNote+(covered?' Your lining prevents a wound.':p?.health?' You also lose 1 health.':'')+
+            (p?.health<=1?' At 1 health or less, your roll loses 1. Rest until noon or midnight, or use first aid.':'');
+          extra='Success earns '+m.energy+' XP. '+practiceNote;
         }
     }
     const key=cargo(m), pace=window.VacancyPace.plan(s,m);

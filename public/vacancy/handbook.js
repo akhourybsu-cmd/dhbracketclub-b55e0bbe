@@ -60,7 +60,7 @@
       page('deliveries','home','Which counter needs my crate?',W.broken(s,'depot')?deliveries(s):'If a delivery is missing, these counters close. Donate the matching crate or take the delivery shift.',
         W.goods.map(key=>row(goodsArt(key),stockName(key),services(key)+'.',t.short.includes(key)?'Missing delivery':t.stock[key]+' stored')),
         link('ledger','stores','Check storage')),
-      page('provisions','lightning','Food and first aid','Use these from your pack between shifts. One use spends one item. Anything above full health or energy goes to waste.',finds(['energy','heal']),myPack),
+      page('provisions','lightning','Food and first aid','Use these from your pack between shifts. One use spends one item. Anything above full health or energy goes to waste. At 1 health or less, your roll loses 1. Recover 1 health at noon and midnight, or use first aid.',finds(['energy','heal']),myPack),
       page('prep','compass','Prepare for a risky trip','Preparing an item takes it out of your pack. It stays ready through safe shifts and raids, then goes to work on your next assignment with a dice roll.',finds(['buff']),myPack),
       page('job','users','What came with my job?','Your starting equipment works automatically. Choose the matching role on the sign-up slip.',
         E.BACKGROUNDS.map(bg=>gearRow(bg.item,occupation(bg.id))),myPack),

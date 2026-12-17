@@ -72,7 +72,7 @@ test('the freight scale explains what to change, then prompts for confirmation b
     assert.ok(i < 7);
     U.edit('cargo', seed, draft, { dataset: { id: String(P.hint('cargo', seed, draft.picks)) } });
   }
-  assert.match(U.render('cargo', seed, draft), /Tap Finish route/);
+  assert.match(U.render('cargo', seed, draft), /Solved · Unsaved.*Tap Finish route/);
 });
 
 test('each optional route quotes the saved crew’s odds, with both coin results and the personal scrap cap', async t => {
@@ -80,7 +80,7 @@ test('each optional route quotes the saved crew’s odds, with both coin results
     const { click, find, state, window } = await open(t, (_, p) => { p.salvage = 99; });
     await click('.raid-site[data-id=bandit-0]');
     await click('[data-action=raid-start]');
-    await click('[data-action=raid-open]');
+    await click('.drawer [data-action=raid-open]');
     const event = state().colony.town.raid;
     const R = window.VacancyRaids;
     const odds = points => {

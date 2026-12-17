@@ -134,17 +134,19 @@
         'File a desk puzzle to cut up to '+minutes+(minutes===1?' minute':' minutes')+' from this shift. No energy needed.',
         'desk','','Front desk'));
       else if(oneLeft||!free||low||(short&&supply)){
+        const page=(p.desk?.cards||0)<12;
         const prize=supply?'The first full card today earns the motel 1 supply.':
-          scrap?'A full card earns you 1 scrap this refill.':'Play for stamps without spending energy.';
-        rows.push(action(short&&supply?81:oneLeft?58:44,'board',oneLeft?'One stamp to go':'Work the front desk',
-          stamps.length+'/3 stamps. '+prize,'desk','','See the puzzles'));
+          scrap?'A full card earns you 1 scrap this refill.':page?'Finish the card to uncover another page of the red suitcase.':
+          'Practice only. No more rewards this refill.';
+        rows.push({...action(short&&supply?81:!supply&&!scrap&&!page?8:oneLeft?58:45,'board',oneLeft?'One stamp to go':'Work the front desk',
+          stamps.length+'/3 stamps. '+prize,'desk','','See the puzzles'),kind:!supply&&!scrap&&!page?'Practice':''});
       }
     }
     if(!free||low){
       const paid=window.VacancyPatch.payable(s,p);
-      rows.push(action(paid?50:39,'radio','Connect the switchboard',
+      rows.push({...action(paid?57:7,'radio','Connect the switchboard',
         'Light every socket for '+(paid?'1 scrap.':'practice.')+' No energy needed. It won’t shorten a shift.',
-        'patch','','Open switchboard'));
+        'patch','','Open switchboard'),kind:paid?'':'Practice'});
     }
     return rows.filter(Boolean).sort((a,b)=>b.priority-a.priority);
   }

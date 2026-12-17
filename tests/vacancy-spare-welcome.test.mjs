@@ -3,9 +3,12 @@ import test from 'node:test';
 import { launch, now } from './vacancy-host.mjs';
 import { E } from './vacancy-spare.mjs';
 
-const save = JSON.stringify(E.apply(E.create({ now, seed: 1 }), {
+const initial = E.apply(E.create({ now, seed: 1 }), {
   type: 'createSurvivor', playerId: 'pat', name: 'Pat', background: 'guide', strength: 'Intelligence',
-}, now));
+}, now);
+const newSave = JSON.stringify(initial);
+initial.survivors[0].level=2;
+const save = JSON.stringify(initial);
 
 function checkTitle({ find }) {
   assert.equal(find('#arrival').hidden, false);
@@ -96,7 +99,9 @@ test('the invitation is optional, follows the current club and colony, and survi
 });
 
 test('the invitations use the current story and key requirements without promising a locked room', async t => {
-  const game = await launch(t, { save });
+  const game = await launch(t, { save:newSave });
+  assert.equal(game.window.document.querySelector('.arrival-posts'),null);
+  await game.click('[data-arrival=explore]');
   const { find, state, refresh, window:w } = game;
   const button = find('[data-arrival=north]');
   button.focus();

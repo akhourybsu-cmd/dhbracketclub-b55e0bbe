@@ -41,19 +41,27 @@
         const mins=run?run.endsAt-s.minute:pace.window+pace.duration;
         cost=duration(mins)+' · '+m.energy+' energy'+(!run&&m.supplyCost?' · '+m.supplyCost+(m.supplyCost===1?' supply':' supplies'):'');
       }
-      const badge=priority>=87?'Urgent':i===0?'First pick':'';
+      const badge=priority>=87?'Urgent':item.kind&&item.kind!=='First shift'?item.kind:i===0?'First pick':'';
       const badgeArt=next.action==='my-character'&&next.id.startsWith('pack:')?
         window.VacancyPack.art(next.id.slice(5)):fieldArt(art);
       return '<button type="button" class="recommendation-item'+(priority>=87?' urgent':'')+
         '" data-action="'+esc(next.action)+'" data-id="'+esc(next.id)+'">'+
         '<span class="action-emblem">'+badgeArt+'</span><span class="action-detail">'+
-        '<span class="action-category">'+(badge?'<b>'+badge+'</b>':'')+groupLabel+'</span>'+
+        '<span class="action-category">'+(badge?'<b>'+esc(badge)+'</b>':'')+groupLabel+'</span>'+
         '<strong>'+esc(title)+'</strong><span class="action-why">'+esc(why)+'</span>'+
         '<span class="action-go">'+esc(next.label)+icon('chevron')+'</span>'+
         (cost?'<span class="action-cost">'+esc(cost)+'</span>':'')+'</span></button>';
     }
+    // Leave the next two options in view. Players can browse every category
+    // without treating the whole clipboard as an outstanding to-do list.
+    const lines=shown.map(card);
+    const folded=group==='all'&&lines.length>2;
+    const extra=folded?'<details class="other-actions" data-project="more-actions"><summary>Other options · '+(lines.length-2)+
+      '</summary>'+lines.slice(2).join('')+'</details>':'';
+    const closeOut=group==='all'&&p?.condition==='Ready'&&!bill.short&&!s.colony.displaced&&items[0].priority<70?
+      window.VacancyGuidance.finish(s,'Tonight’s bill is covered. You can leave the key with Bob.'):'';
     return {title:'Recommended actions',kicker:p?p.name+' · Level '+p.level:'Motel office',
-      tabs:tabsMarkup,body:stats+shown.map(card).join('')};
+      tabs:tabsMarkup,body:stats+(folded?lines.slice(0,2):lines).join('')+extra+closeOut};
   }
   window.VacancyRecommendationUI={link,panel};
 })();
