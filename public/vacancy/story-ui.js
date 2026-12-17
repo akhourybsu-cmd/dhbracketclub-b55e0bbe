@@ -5,7 +5,52 @@
   const pictures={motel:'motel.webp',ferry:'ferry.webp',county:'county.webp',crew:'crew.webp',gate:'gate.jpg',
     register:'spare/register.webp',diner:'spare/diner.webp','mile-nine':'spare/mile-nine.webp'};
   const art=id=>'<img src="assets/'+pictures[id]+'" alt="" decoding="async">';
-  const tabs=[['now','Catch up'],['stories','Stories'],['timeline','Timeline']];
+  const folderTabs=[['now','Catch up'],['stories','Stories'],['timeline','Timeline']];
+  const envelope='<svg viewBox="0 0 56 44" class="mail-art" aria-hidden="true">'+
+    '<path d="M4 10 49 5l4 32-45 5Z" fill="#a67944" stroke="#402b1a"/>'+
+    '<g stroke="#62472c" stroke-linejoin="round"><rect x="2" y="7" width="49" height="31" rx="2" fill="#ead1a2"/>'+
+    '<path d="m3 37 21-18h5l21 18" fill="#f8e1b4"/><path d="m2 8 23 18h3L51 8" fill="#fff0c8"/>'+
+    '<circle cx="26.5" cy="24" r="6" fill="#ad422e"/><path d="M24 22h5m-5 2h4m-4 2h3" stroke="#ffc87e"/></g></svg>';
+  function mailLink(s,p,icon){
+    const {mine,shared,road}=window.VacancyLetters.read(s,p);
+    if(!mine.length&&!shared.length&&!road.length)return '';
+    const waiting=road.filter(row=>row.canReply).length;
+    const count=[waiting?waiting+' awaiting reply':road.length&&road.length+' from North Road',
+      mine.length&&mine.length+' under your key',shared.length&&shared.length+' for the motel'].filter(Boolean);
+    return '<button type="button" class="mail-link" data-action="story" data-id="letters">'+envelope+
+      '<span><strong>Letters</strong><small>'+count.join(' · ')+'</small></span>'+icon('chevron')+'</button>';
+  }
+  function mailPages(mail,focus,esc,icon,deadline){
+    const groups=[['Under your key',mail.mine],['For the motel',mail.shared]];
+    const selected=[...mail.mine,...mail.shared].find(note=>note.id===focus);
+    if(focus&&!selected){
+      if(focus.startsWith('list-'))return '<p class="story-blank">A newer passenger list has come in. Check County leads for the latest entry.</p>'+
+        '<button class="btn" data-action="story" data-id="county">Open County leads</button>';
+      return '<p class="story-blank">The clerk has no copy of this letter under your key.</p>';
+    }
+    const first=selected||mail.mine[0]||mail.shared[0];
+    if(!first&&!mail.road.length)return '<p class="story-blank">There are no letters at the desk right now.</p>';
+    const pending=mail.road.some(row=>row.canReply);
+    const road=mail.road.length?'<section class="story-stack mail-stack road-mail"><h3>North Road</h3>'+
+      (pending?'<p class="story-caption">Reply by '+esc(deadline)+'. Writing back is free and won’t change your vote.</p>':'')+
+      mail.road.map(row=>'<button type="button" class="story-event" data-action="road-page" data-id="mail:'+row.id+'">'+
+        '<span><small>'+esc(row.from)+'</small><strong>'+esc(row.title)+'</strong><span>'+
+        (row.canReply?'Read and reply':row.answered?'Read your reply':'Filed without a reply')+'</span></span>'+icon('chevron')+'</button>').join('')+
+      '</section>':'';
+    function page(note){
+      return '<details class="story-page mail-note" data-project="letter-'+esc(note.id)+'"'+(note===first?' open':'')+'>'+
+        '<summary>'+envelope+'<span><small>'+esc(note.from)+'</small><strong>'+esc(note.title)+'</strong></span>'+icon('chevron')+'</summary>'+
+        '<div><small class="mail-about">'+esc(note.about)+'</small>'+
+        note.lines.map(line=>'<p>'+esc(line)+'</p>').join('')+'<p class="mail-signed">— '+esc(note.from)+'</p></div></details>';
+    }
+    if(selected&&mail.shared.includes(selected))groups.reverse();
+    const filed=groups.map(([name,letters])=>{
+      if(!letters.length)return '';
+      const rows=letters.includes(selected)?[selected,...letters.filter(l=>l!==selected)]:letters;
+      return '<section class="story-stack mail-stack"><h3>'+name+'</h3>'+rows.map(page).join('')+'</section>';
+    }).join('');
+    return pending&&!selected?road+filed:filed+road;
+  }
   function link(now,{icon,esc}){
     return '<button type="button" class="story-book" data-action="story" data-id="now">'+art('register')+
       '<span><small>Motel register</small><strong>The story so far</strong><span>Next up · '+esc(now.title)+'</span></span>'+icon('chevron')+'</button>';
@@ -16,8 +61,13 @@
   }
   function panel(s,id,member,{esc,trigger,icon,clock}){
     const {topics,byId,reports,opening}=story.book(s,member);
+    const player=s.survivors.find(v=>v.id===member);
+    const mail=window.VacancyLetters.read(s,player);
+    const hasMail=!!(mail.mine.length||mail.shared.length||mail.road.length);
+    const readingLetter=id?.startsWith('letters/');
+    const tabs=hasMail||id==='letters'||readingLetter?[...folderTabs,['letters','Letters']]:folderTabs;
     const current=Object.hasOwn(byId,id)?byId[id]:null;
-    const tab=current?'stories':tabs.some(([key])=>key===id)?id:'now';
+    const tab=current?'stories':readingLetter?'letters':tabs.some(([key])=>key===id)?id:'now';
     const jump=(item,cls='btn')=>trigger(item.action,item.label,{id:item.id,cls,icon:'chevron'});
     const topic=row=>'<button type="button" class="story-folder" data-action="story" data-id="'+row.id+'">'+
       art(row.art)+'<span><strong>'+esc(row.title)+'</strong><small>'+esc(row.status)+'</small></span>'+icon('chevron')+'</button>';
@@ -45,6 +95,8 @@
       body=banner(current.art,current.status,current.title,current.lead)+
         (copy?'<div class="story-stack">'+copy+'</div>':'<p class="story-blank">The first entry will go here.</p>');
       foot=jump(current.next);
+    }else if(tab==='letters'){
+      body=mailPages(mail,id.split('/')[1],esc,icon,s.north?.deadline?clock(s.north.deadline):'');
     }else if(tab==='stories'){
       body='<div class="story-folders">'+topics.map(topic).join('')+'</div>';
     }else if(tab==='timeline'){
@@ -53,7 +105,6 @@
           '<p class="story-blank">Your first shift will go here.</p>');
     }else{
       const latest=reports[0];
-      const player=s.survivors.find(v=>v.id===member);
       const {now,also}=window.VacancyGuidance.plan(s,player);
       const focus=byId[now.topic];
       const start=byId.motel.entries[0];
@@ -72,5 +123,5 @@
     }
     return {kicker:'Journal · Story log',title:'The story so far',tabs:chapterTabs,body,foot};
   }
-  window.VacancyStoryUI={link,sign,panel};
+  window.VacancyStoryUI={link,sign,panel,mailLink};
 })();

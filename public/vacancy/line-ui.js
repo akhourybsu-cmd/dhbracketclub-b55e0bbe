@@ -137,14 +137,25 @@
       return '<div class="line-signal">'+icon('radio')+'<span><b>'+mark.name+'</b> · '+effect+premium+
         (clues?' The last crew turned back. Their trail gives this crew +'+clues+' on the roll.':'')+'</span></div>';
     }
+    function memory(call){
+      const line=window.VacancyCallerMemories.reply(call.id,book.album[call.id]);
+      return line?'<p class="line-message line-memory"><b>'+esc(call.caller)+'</b> “'+esc(line)+'”</p>':'';
+    }
     // A second crew can pick up the story from the Board without ever seeing the first trip.
-    function transcript(call,includeReport=false){
+    function transcript(call,includeReport=false,reply=''){
       return '<details class="project line-transcript" data-project="line-'+call.id+'"><summary>'+esc(call.caller)+
         (includeReport?' · Call and first trip':' · Read the original call')+'</summary><p class="line-message">“'+esc(call.intro)+'”</p>'+
-        (includeReport?'<p class="line-message"><b>First trip</b> · '+esc(call.first[3])+'</p>':'')+'</details>';
+        (includeReport?'<p class="line-message"><b>First trip</b> · '+esc(call.first[3])+'</p>':'')+reply+'</details>';
+    }
+    function incoming(call){
+      const reply=memory(call);
+      return reply?reply+transcript(call):'<p class="line-message"><b>'+esc(call.caller)+'</b> · “'+esc(call.intro)+'”</p>';
     }
     function brief(m){
-      return (m.stage?transcript(Line.story(m.line),true):'')+signal(m);
+      const call=Line.story(m.line);
+      const message=m.stage?'<p class="line-message"><b>'+esc(call.caller)+'</b> · '+esc(m.description)+'</p>'+
+        transcript(call,true,memory(call)):incoming(call);
+      return message+signal(m);
     }
     function route(m){
       const run=s.runs[m.id],slot=track(m.channel),call=Line.story(m.line);
@@ -181,6 +192,8 @@
       }
       if(slot.branch)return (slot.misses?'Try either route. ':'Preview both routes. ')+
         'The first sign-up picks one for the motel. A win saves the ending in Postcards.';
+      if(book.album[m.line])return (slot.misses?'Retry':'Repeat')+' the first trip to reopen both routes. '+
+        (unlocked(book.album[m.line])===2?'Both endings are in the album. The jobs still pay.':'Finish the other ending to earn a favor for the motel.');
       return (slot.misses?'Try the first trip again. ':'Review the job, then start a crew of one or two. ')+
         'On success, anyone at the motel can take the second trip.';
     }
@@ -192,8 +205,8 @@
       const label=(slot.branch?'Part 2':'Part 1')+' of 2 · '+channelLabel(ch);
       const extra=Line.signal(s,jobs[0]).extra, pay=jobs[0].energy+extra;
       return {kicker:s.colony.displaced?'Motel switchboard':'Motel switchboard · All hours',title:'Night Line',body:dial(ch,'line')+
-        picture(call,label)+(slot.branch?transcript(call):'')+'<p class="line-message"><b>'+(slot.branch?'First trip':esc(call.caller))+'</b> · '+
-          (slot.branch?esc(call.first[3]):'“'+esc(call.intro)+'”')+'</p>'+
+        picture(call,label)+(slot.branch?transcript(call,false,memory(call))+
+          '<p class="line-message"><b>First trip</b> · '+esc(call.first[3])+'</p>':incoming(call))+
         '<p class="'+(s.colony.displaced?'notice':'line-hint')+'">'+esc(guidance(jobs[0],run))+'</p>'+
         '<div class="line-options">'+jobs.map(route).join('')+'</div>'+signal(jobs[0])+
         '<p class="line-hint">On success each crew member brings home '+pay+' scrap and 1 materials crate, space permitting.'+(extra?' Bonus scrap included.':'')+'</p>',
@@ -249,7 +262,7 @@
         '<p class="line-hint">'+icon('lock')+' Ending '+(i+1)+' · Unheard</p>').join('');
       return {kicker:line+' · '+call.caller,title:call.title,body:
         '<div class="line-print">'+art(call.id)+'</div><p class="line-hint">'+esc(progress)+'</p><p class="line-message">“'+esc(call.intro)+'”</p>'+
-        (entry||slot.branch?'<p><b>First trip</b> · '+esc(call.first[3])+'</p>':'')+stories+
+        (entry||slot.branch?'<p><b>First trip</b> · '+esc(call.first[3])+'</p>':'')+stories+memory(call)+
         '<h3>Postmarks · '+marks+' / '+Line.marks.length+'</h3>'+
         '<p class="line-hint">'+(current?'This call carries the '+Line.signal(s,first).mark.name+' postmark. ':'')+
         'Finish either route to earn a postmark. It changes when the caller returns.</p><div class="line-stamps">'+collector+'</div>',

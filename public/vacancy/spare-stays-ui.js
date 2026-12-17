@@ -4,6 +4,37 @@
   const souvenirs = { 'quiet-end': 'screen', breakfast: 'meal', 'second-ticket': 'ticket' };
   const letters = globalThis.VacancySpareData.inn.stays;
 
+  // These notes travel with the signed keepsakes. Even the last one can be
+  // read before Marian reaches the motel, so it must leave the reunion open.
+  function letterBack(record) {
+    if (!record || (record.choice !== 0 && record.choice !== 1)) return;
+    const first = record.choice === 0;
+    switch (record.id) {
+      case 'quiet-end':
+        return first ? {
+          from: 'Mrs. Honeysuckle',
+          body: 'I’m keeping Honeysuckle for the mail. I can hear my mother now. “And how long, may I ask, have you been married to a shrub?”'
+        } : {
+          from: 'The guest at the quiet end',
+          body: 'That morning at six I read my letter right through to the end. Then I read it again. Both times with my back to the door.'
+        };
+      case 'breakfast':
+        return {
+          from: 'The man in the window booth',
+          body: first
+            ? 'I made my tea last all the way to the end of the line. My brother used to finish his at the first stop. Said the second one was too bumpy.'
+            : 'That wobble in the pencil line by the gate is mine. I drew the last bit with my left hand. I needed the other one to wave.'
+        };
+      case 'second-ticket':
+        return {
+          from: 'The man with two tickets',
+          body: first
+            ? 'I nearly wrote “Love” in the box for the fare. I sign all my notes to Marian that way, even the ones that just say we’re out of milk.'
+            : 'Three springs running I put a stake beside that pear tree. Every time, Marian waited till I’d gone inside and pulled it out.'
+        };
+    }
+  }
+
   // The signed book survives a move and the loss of old shift reports.
   function finale(s) {
     const signed = s.stays?.signed;
@@ -45,13 +76,18 @@
 
     function keepsake(entry, full) {
       const story = letters.find(l => l.id === entry.id);
-      const [answer, ending] = story.answers[entry.choice];
+      if (!story || !Number.isInteger(entry.choice) || !story.answers[entry.choice]) return '';
       const heading = motif(souvenirs[story.id]) + '<span><strong>' + esc(story.keepsake) +
         '</strong>' + cap('Day ' + entry.date + ' · Signed by ' + entry.by) + '</span>';
       if (!full) return '<button type="button" class="sk-stay-gift" data-action="skGo" data-id="read.' +
         esc(entry.id) + '">' + heading + icon('chevron') + '</button>';
+      const [answer, ending] = story.answers[entry.choice];
+      const back = letterBack(entry);
+      const insert = back ? '<details class="sk-stay-postscript" data-project="guest-note-' + esc(story.id) + '">' +
+        '<summary><span>' + cap('A note left behind') + esc(back.from) + '</span>' + icon('chevron') + '</summary>' +
+        '<blockquote>' + esc(back.body) + '</blockquote></details>' : '';
       return banner(story, 'From the guestbook') + quote(story.letter) + cap('The motel wrote back') +
-        '<p>“' + esc(answer) + '”</p><p>' + esc(ending) + '</p><div class="sk-stay-gift">' + heading + '</div>';
+        '<p>“' + esc(answer) + '”</p><p>' + esc(ending) + '</p><div class="sk-stay-gift">' + heading + '</div>' + insert;
     }
 
     function humanWork() {
@@ -143,4 +179,5 @@
     return page(body);
   };
   globalThis.VacancyStaysUI.finale = finale;
+  globalThis.VacancyStaysUI.letterBack = letterBack;
 })();

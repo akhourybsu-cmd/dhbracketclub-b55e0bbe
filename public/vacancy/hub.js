@@ -265,6 +265,7 @@
             body+=extra('Ask around for free. A scouting job goes on the Board for everyone. Open it to pick a role before you commit.')+
               cmd('listen','','Ask around')+remainingText(talks,'conversation');
           }else if(open)body+=extra('Ask around again at '+refill+'.');
+          if(t.passbook==='keep'||t.passbook==='return')body+=trigger('story','Read the ferryman’s note',{id:'letters/list-'+t.passbook,icon:'book',cls:'btn secondary'});
           body+=go('news','Read the fieldbook');
           if(t.offer)body+=title(t.offer.name)+extra('One risky trip · +1 on '+t.offer.stat+' checks. Sign up by '+bookingEnds(t.offer.until)+'. Withdraw before departure for a refund.')+
             cmd('hire','',p.support?'Release your companion first':'Reserve for '+t.offer.fee+' scrap',!!p.support||p.salvage<t.offer.fee||!open);

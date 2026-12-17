@@ -32,6 +32,8 @@
 .report-scene.line-job-img { flex-shrink:0 }
 .drawer-body .line-message { font:1.06rem/1.34 var(--serif); color:var(--cream) }
 .line-message b { color:#ffcf8c; font:600 .98rem var(--sans) }
+.drawer-body .line-memory { padding:9px 12px; background:#373326; border-left:3px solid #e3af69; border-radius:2px 7px 7px 2px; text-wrap:pretty }
+.line-memory b { display:block; margin-bottom:3px; font:600 .87rem var(--sign); letter-spacing:.055em; text-transform:uppercase }
 .project.line-transcript { padding:0; border:0 }
 .project.line-transcript summary { color:#ffcf8c; font-size:.9rem; padding:10px 0; margin:-4px 0 }
 .line-transcript[open] .line-message { padding-left:10px; border-left:2px solid #ba9667; margin-top:6px }

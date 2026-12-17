@@ -208,7 +208,7 @@
       const help = held ? next('relief', 'Deliver or withdraw 1 ' + held) : me.aid ? go('relief', me.aid.status === 'delivered' ? 'Delivered to Marta' : 'Crate returned') :
         me.trust >= 0 ? go('relief', 'Help Marta with a crate') : '';
       const nextMail = H.middle.find(l => n.mail[l.id] > s.minute);
-      const mailLabel = waiting ? 'Road mail · ' + waiting + ' unanswered' : nextMail ? 'Next letter · ' + time(n.mail[nextMail.id]) : 'Read your letters';
+      const mailLabel = waiting ? 'Road mail · ' + waiting + ' unanswered' : nextMail ? 'Next letter · ' + time(n.mail[nextMail.id]) : 'Read your replies';
       const trading = me.trust < 0 ? fine(me.apology ? 'Della won’t trade again. You’ve already apologized once.' : 'Della has closed her counter. You can apologize once.') +
         (!me.apology ? act('amend', 'sorry', 'Apologize to reopen · +1 trust') : '') :
         me.swaps >= tune.contact.exchangesLifetime ? fine('Both trades complete.') :
@@ -249,7 +249,7 @@
           (n.ending === 'wary' && n.electorate > 1 ? fine('Shelter or closure needed at least two matching votes and more than half the votes cast.') : '')) +
         text(deskNote[n.ending]) + (crate ? receipt(text(crate)) : '') +
         next('bus', 'Play Della’s recording') + go('recap', 'Read the short version') +
-        tools(go('signal', 'Hear the first call'), go('mail', 'Desk mail')) + (me.matched ? back() : ''));
+        tools(go('signal', 'Hear the first call'), go('mail', 'Road mail')) + (me.matched ? back() : ''));
     }
     function mercy() {
       if (!me.matched || n.ending !== 'hostile') return '';
@@ -272,7 +272,7 @@
         note + text(outcome.permanent) +
         (hill ? '<details data-project="north-hill"><summary>From Mercy Hill</summary>' + hill + '</details>' : '') +
         mercy() +
-        go('mail', 'Read the letters') + back());
+        go('mail', 'Read road mail') + back());
     }
     function match() {
       return lead(outcome.art, evidence.place, evidence.action, text(evidence.line) +
@@ -306,7 +306,7 @@
     function breakfast() {
       return lead('diner', 'The following morning', 'What stayed at the motel', text(evidence.morning) +
         receipt(badge(H.gift[n.ending], evidence.keepsake)) + next('yard', 'Hear the roll call at Yard 17') +
-        tools(go('kept', 'My keepsake'), go('end', outcome.name + ' · Revisit'), go('witnesses', 'Passengers'), go('mail', 'Letters')) +
+        tools(go('kept', 'My keepsake'), go('end', outcome.name + ' · Revisit'), go('witnesses', 'Passengers'), go('mail', 'Road mail')) +
         tools(go('decision', 'Review the club vote'), routeLink()) + tools(go('signal', 'Hear the first call'), go('bus', 'Replay the recording')));
     }
 

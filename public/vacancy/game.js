@@ -371,7 +371,8 @@
         icon('chevron') + '</button>';
     }).join('');
     const stories=spare.enabled(state,actor())?'<div class="sk-links">'+registerLink('north')+registerLink('stays')+'</div>':'';
-    return '<section class="page-view journal-view">' + heading + window.VacancyStoryUI.link(directions().now,{icon,esc}) + stories + (state.colony.line?trigger('album','Postcard album',{id:'0',icon:'book',cls:'btn secondary album-link'}):'') + (reports.length
+    const mail=window.VacancyStoryUI.mailLink(state,actor(),icon);
+    return '<section class="page-view journal-view">' + heading + window.VacancyStoryUI.link(directions().now,{icon,esc}) + mail + stories + (state.colony.line?trigger('album','Postcard album',{id:'0',icon:'book',cls:'btn secondary album-link'}):'') + (reports.length
       ? '<div class="panel journal-list">' + entries + '</div>'
       : '<div class="empty-card panel">' + icon('journal') + '<h2>No reports yet</h2><p>Crews file a report when they return.</p>' +
         trigger('nav','Find an assignment',{id:'board',icon:'board'}) + '</div>') + '</section>';
@@ -448,7 +449,7 @@
     }
     if(crewMarkup)body+='<section class="crew-section shift-crew"><h3>'+(st.phase==='active'?'On duty':'Signed up')+' <small>'+cr.length+'/'+m.maxCrew+'</small></h3><ul class="crew-list">'+crewMarkup+'</ul></section>';
     if(call&&st.phase!=='locked'){
-      body+='<p class="line-message"><b>'+esc(call.caller)+'</b> · '+esc(m.description)+'</p>'+nightLine().brief(m);
+      body+=nightLine().brief(m);
       if(m.stage&&signing&&!cr.length)body+='<p class="line-hint">Signing up puts the other route on hold for everyone. A win closes this call.</p>';
     }
     if(m.faction&&signing&&state.colony.town.leads[m.id]>state.minute)body+='<p class="notice">Lead expires '+esc(clock(state.colony.town.leads[m.id]))+'.</p>';
@@ -513,6 +514,13 @@
       signing&&(canPick||mine||atHome)?'Sign-up holds your energy until '+clock(depart)+'. Withdraw before then to get it back.'+
         (m.supplyCost?' The motel pays once for the trip, even if the job fails.':''):''
     ].filter(Boolean);
+    if(m.faction){
+      const prior=window.VacancyLetters.county(state.colony.town).find(note=>
+        m.id==='lead-town-0'?note.id.startsWith('list-'):note.id===m.faction);
+      if(prior)body+='<details class="project shift-breakdown" data-project="visit-'+esc(prior.id)+'"><summary>'+
+        esc(prior.from)+' · An earlier visit</summary><p>'+esc(prior.about)+'</p><p>“'+esc(prior.lines[0])+'”</p><p>'+
+        (m.id==='lead-town-0'?'The next list brings a fresh decision at the bar.':'The motel’s choice stands. A successful visit still earns supplies and standing.')+'</p></details>';
+    }
     if(notes.length)body+='<details class="project shift-breakdown" data-project="forecast-'+esc(m.id)+'"><summary>'+(m.difficulty&&!atHome?'How the odds work':'Shift notes')+'</summary>'+
       notes.map(n=>'<p>'+esc(n)+'</p>').join('')+'</details>';
     let foot='';
@@ -683,6 +691,9 @@
       next=trigger('hub-place','Repair depot',{id:'depot',icon:'tool'});
     } else if (r.missionId === 'cistern' && guidance.canGive(state,actor())) {
       next = trigger('hub-place','Take water to Town',{id:'water',icon:'wave'});
+    } else if (r.missionId==='town'&&r.outcome==='Decision'){
+      const letter=window.VacancyLetters.county(state.colony.town).find(row=>W.decisions[row.id]?.[0]===r.title);
+      if(letter)next=trigger('story','Read the reply',{id:'letters/'+letter.id,icon:'book'});
     } else if (r.outcome === 'Overheard' && state.colony.town.leads[r.missionId] > state.minute) {
       next = trigger('mission','Inspect the lead',{id:r.missionId});
     } else if ((r.missionId === 'lead-town-0' && state.colony.town.passbook === 'held') || state.colony.town.decisions[m?.faction] === 'open') {
@@ -792,7 +803,9 @@
       case 'report': d=reportDetail(state.reports.find(r=>String(r.id)===String(id))); break;
     }
     if(!d){ui.drawer=null;return '';}
-    if(ui.returnPage&&['report','postcard'].includes(kind)){
+    if(ui.returnPage&&kind==='story'&&id?.startsWith('letters/')){
+      d.foot=trigger('story','Back to story log',{id:ui.returnPage.id,icon:'book',cls:'btn secondary story-back'});
+    }else if(ui.returnPage&&['report','postcard'].includes(kind)){
       d.tabs=trigger('story','Back to story log',{id:ui.returnPage.id,icon:'book',cls:'story-back'})+(d.tabs||'');
     }
     return '<div class="scrim' + (updating ? ' updating' : '') + '"><section class="drawer" data-panel="' + esc(kind) + '" data-item="' + esc(id) + '" role="dialog" aria-modal="true" aria-labelledby="drawer-title"><header class="drawer-head"><div><p class="eyebrow">'+esc(d.kicker)+'</p><h2 id="drawer-title" tabindex="-1">'+esc(d.title)+'</h2></div>'+
@@ -865,7 +878,7 @@
     }
   }
   function show(kind,id) {
-    if(ui.drawer?.kind==='story'&&['report','postcard'].includes(kind)){
+    if(ui.drawer?.kind==='story'&&(['report','postcard'].includes(kind)||(kind==='story'&&id?.startsWith('letters/')))){
       ui.returnPage={id:ui.drawer.id,scroll:root.querySelector('.drawer-body')?.scrollTop||0,
         expanded:[...root.querySelectorAll('.story-page[open]')].map(el=>el.dataset.project)};
     }else ui.returnPage=null;
@@ -971,7 +984,9 @@
             const restored=before.colony.town.short.includes(key) && !state.colony.town.short.includes(key);
             ui.delivery={key,restored,covered:E.upkeep(state).due<E.upkeep(before).due};
           } else if(id==='listen'||id==='decision'){
-            const r=state.reports.find(v=>v.crew.includes(actor().name)&&v.outcome===(id==='listen'?'Overheard':'Decision'));
+            const title=W.decisions[button.dataset.target?.split('/')[0]]?.[0];
+            const r=state.reports.find(v=>!before.reports.some(old=>old.id===v.id)&&
+              (id==='listen'?v.outcome==='Overheard':v.missionId==='town'&&v.outcome==='Decision'&&v.title===title));
             if(r)ui.drawer={kind:'report',id:r.id};
           }
           else if(id!=='buy')toast(state.colony.town.ledger[0]?.text||'Town ledger updated.');

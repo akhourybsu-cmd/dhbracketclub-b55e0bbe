@@ -98,3 +98,40 @@
   .story-sign { gap:6px; padding-inline:8px }
   .story-sign>.icon:first-child { display:none }
 }
+
+/* Mail by the register. Match the paper used on the North Road slips. */
+.mail-link {
+  display:flex; align-items:center; gap:12px; width:100%; margin:0 0 12px;
+  text-align:left; padding:10px 14px; color:var(--cream);
+  border:1px solid #9e875a; border-radius:8px; background:#26352b;
+  box-shadow:inset 0 0 0 3px #14241b;
+}
+.mail-link>span { display:grid; gap:2px; flex:1; min-width:0; overflow-wrap:anywhere }
+.mail-link strong { color:#ffe1a5; font:500 1.23rem/1.15 var(--serif) }
+.mail-link small { font-size:.88rem; line-height:1.34; color:#e5e6d7 }
+.mail-link>.icon { color:var(--gold); flex:none }
+.mail-link:focus-visible { outline:2px solid var(--gold); outline-offset:2px }
+.mail-art { width:43px; height:36px; flex:none; transform:rotate(-5deg); filter:drop-shadow(0 2px 1px #100e08a3) }
+.mail-link:active,.mail-note summary:active { background:#354538 }
+.mail-stack .mail-art { width:32px; height:28px }
+.mail-stack .mail-note[open] .mail-art { transform:rotate(4deg) }
+.drawer .mail-stack h3 { margin:2px 0 1px; font:500 1.25rem/1.2 var(--serif); color:var(--cream) }
+.mail-note .mail-about {
+  display:block; font-weight:600; font-size:.9rem; line-height:1.38; color:#5c4631; text-transform:none; letter-spacing:0;
+  border-bottom:1px solid #9e875a99; padding-bottom:10px; margin-bottom:12px; overflow-wrap:anywhere;
+}
+.drawer .story-page p.mail-signed { text-align:right; color:#743c29 }
+.drawer .drawer-foot .story-back { margin:0 }
+@media(max-width:390px){
+  .story-tabs button { font-size:.84rem; letter-spacing:.015em; min-width:0 }
+  .story-stack .mail-note summary { padding:10px; gap:8px }
+}
+@media(prefers-reduced-motion:no-preference){
+  .mail-note[open]>div { animation:unfold-letter .2s ease-out }
+  .mail-art { transition:transform .18s ease-out }
+  .mail-link:hover .mail-art { transform:translateY(-2px) rotate(2deg) }
+}
+@keyframes unfold-letter {
+  from { opacity:.6; transform:translateY(-3px) }
+  to { opacity:1; transform:none }
+}

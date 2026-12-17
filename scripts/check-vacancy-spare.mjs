@@ -80,7 +80,7 @@ async function verify(width,height,touch){
   const go=id=>press('[data-action=skGo][data-id="'+id+'"]');
   const act=op=>press('[data-op="'+op+'"]');
   const snap=async name=>{
-    const overflow=await g.locator('html,.drawer,.drawer-body,.sk-view,.main-view,.sk-link').evaluateAll(els=>
+    const overflow=await g.locator('html,.drawer,.drawer-body,.sk-view,.main-view,.sk-link,.mail-link,.mail-note,.road-mail,.road-mail button,.story-tabs,.story-tabs button').evaluateAll(els=>
       els.filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className));
     assert.deepEqual(overflow,[],width+' '+name+' '+overflow.join(','));
     const scroll=await g.locator('[data-panel=spare], [data-panel=spare] .drawer-body').evaluateAll(els=>els.map(e=>e.scrollTop));
@@ -224,6 +224,18 @@ async function verify(width,height,touch){
     await go('vote:shelter');
     await act('vote');
     await expect.poll(()=>state.survivors[0].north?.vote).toBe('shelter');
+    state.syncedAt-=(state.north.mail.table-state.minute)*60000;
+    await page.reload();
+    await press('[data-arrival=enter]');
+    await press('.nav-item[data-id=journal]');
+    await expect(g.locator('.mail-link')).toContainText('1 awaiting reply');
+    await press('.mail-link');
+    await expect(g.locator('.road-mail button')).toHaveCount(1);
+    await snap('waiting-letter');
+    await press('.road-mail [data-id="mail:table"]');
+    await press('[data-op=write][data-id="table:0"]');
+    await expect.poll(()=>state.survivors[0].north?.letters.table).toBe(0);
+    assert.equal(state.survivors[0].north.vote,'shelter');
     state.syncedAt-=(state.north.deadline-state.minute)*60000;
     await page.reload();
     await press('[data-arrival=enter]');
@@ -258,7 +270,21 @@ async function verify(width,height,touch){
     await snap('filed-vote');
     await press('.drawer-close');
     await press('.nav-item[data-id=journal]');
-    await press('.story-book');
+    await press('.mail-link');
+    await expect(g.locator('.story-tabs [aria-pressed=true]')).toHaveText('Letters');
+    await expect(g.locator('.mail-note[open]')).toContainText('Della Shaw');
+    await expect(g.locator('.road-mail [data-id="mail:table"]')).toContainText('Read your reply');
+    await expect(g.locator('.road-mail [data-id="mail:carbon"]')).toContainText('Filed without a reply');
+    await snap('letters');
+    await press('[data-project=letter-clue] summary');
+    await expect(g.locator('[data-project=letter-clue] .mail-signed')).toBeVisible();
+    await press('.story-tabs [data-id=stories]');
+    await press('.story-folder[data-id=north]');
+    await press(g.locator('.story-page').filter({hasText:'A note from Della'}).locator('summary'));
+    await press('[data-id="letters/della"]');
+    await expect(g.locator('.mail-note[open]')).toContainText('Della Shaw');
+    await press('.story-back');
+    await expect(g.locator('[data-id="letters/della"]')).toBeFocused();
     await press('.story-tabs [data-id=timeline]');
     await snap('timeline');
     await press(g.locator('.story-event').first());

@@ -38,6 +38,17 @@ After solving the North Road clue, open **Review the club vote** to see the fina
 
 Staff share a memory after three successful duties, a scene from their return after six and a service patch after ten. These follow the worker even after training in a second trade. A replacement can share a portrait without inheriting the previous worker’s memories. The brown case at the shelter and the red suitcase at the front desk have separate entries.
 
+### Letters at the desk
+
+**Journal → Letters** appears as soon as the clerk has mail for you or the motel. The same collection is in **The story so far**. A letter opens with the decision or job that prompted it. You can follow a reply from its story page and use **Back to story log** to pick up where you left off.
+
+- **North Road** lists letters as they arrive. Choose **Read and reply** before the vote closes. You can reread your reply later. The clerk files unanswered letters when the vote ends.
+- **Under your key** opens after the North Road vote. Della remembers your own words at Marigold. The packing slip shows whether a promised crate reached Marta, was withdrawn or came back when time ran out. Matching the evidence brings a note from a witness to the club’s ending. A late arrival can still find the clue and hear from that witness.
+- **For the motel** includes Bob’s note after the first water haul, the van, moving rooms, signed guestbook replies and the county’s answers. The envelope, tide log and toll receipts stay settled even after a move. The ferryman writes about the latest passenger list. When another list comes in, the crew must decide what to do with it at The Ice Machine.
+- **Night Line** callers remember whichever of their two endings the motel has heard. They have a different message once both are in the album. The original call stays available for crews trying the other route.
+
+The clerk reads the same records as the story log, so past decisions count immediately. Opening a note never spends a turn or pays out another reward.
+
 ## Following a job from the board to the pack
 
 Open **Journal → Field guide → Items** to see the difference between motel supplies, personal crates and scrap. The guide reads the current register. It shows which counters need a delivery, which items are ready for departure and which fixtures are already in use. In a survivor’s pack, select an item to read its effect before using it. Job equipment works automatically in the roles listed.

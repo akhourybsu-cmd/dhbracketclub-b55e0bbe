@@ -284,10 +284,16 @@
       result.sealed=true;
       result.go=go('road-page','decision','Review the vote');
       entries.push(result);
-      if(answer)entries.push(slip('Under your key','A note from Della',chapter.personal[String(me.trust)],(answer.id!=='demand'||!me.apology)&&answer.callback));
+      if(answer){
+        const entry=slip('Under your key','A note from Della',chapter.personal[String(me.trust)],(answer.id!=='demand'||!me.apology)&&answer.callback);
+        entry.go=go('story','letters/della','Read Della’s letter');
+        entries.push(entry);
+      }
       if(me.matched){
         const evidence=homecoming.outcome[n.ending];
-        entries.push(slip('Your evidence',evidence.keepsake,end.evidence,n.ending==='allied'&&homecoming.closing.coat,evidence.visit,evidence.morning));
+        const entry=slip('Your evidence',evidence.keepsake,end.evidence,n.ending==='allied'&&homecoming.closing.coat,evidence.visit,evidence.morning);
+        entry.go=go('story','letters/clue','Read the follow-up');
+        entries.push(entry);
         if(me.relief)entries.push(slip('Your message','Mercy Hill',homecoming.closing.relief));
         for(const w of inn.witness)if(me.punches?.includes(w.id)||(w.id==='marta'&&me.aid?.status==='delivered'))
           entries.push(slip(w.name,w.item,w.line));
@@ -348,7 +354,10 @@
       if(!call)return;
       const run=L.jobs(slot.call).find(m=>s.runs[m.id]);
       const status=run?'Crew assigned':slot.branch?'Choose a route':'Incoming call';
-      const entry=slip(L.channels[i]+' · '+status,call.title,call.caller+' · '+voice(call.intro),
+      const greeting=window.VacancyCallerMemories.reply(call.id,album[call.id]);
+      const entry=slip(L.channels[i]+' · '+status,call.title,
+        greeting&&call.caller+' called back. '+voice(greeting),
+        (greeting?'Original call':call.caller)+' · '+voice(call.intro),
         slot.branch&&call.first[3],slot.misses>0&&'The last crew turned back. The caller is still on the line.');
       entry.go=go('line',String(i),'Open '+L.channels[i]);
       entries.push(entry);
@@ -378,12 +387,19 @@
     const t=s.colony.town,entries=[];
     const pass={held:'The crew brought the list to the motel. The ferry keeper is waiting to hear what we’ll do.',
       keep:'The motel kept the list. The ferry keeper lost a little trust in us.',return:'We gave the list back. The ferry keeper offered a water run from Six Bells.'};
-    if(pass[t.passbook])entries.push(slip('Six Bells','The passenger list',pass[t.passbook]));
+    if(pass[t.passbook]){
+      const entry=slip('Six Bells','The passenger list',pass[t.passbook]);
+      if(t.passbook==='held')entry.go=go('hub-place','bar','Decide at The Ice Machine');
+      else entry.go=go('story','letters/list-'+t.passbook,'Read the ferryman’s note');
+      entries.push(entry);
+    }
     for(const [id,[title,left,right,one,two]] of townChoices){
       const answer=t.decisions[id];
       if(!answer)continue;
-      entries.push(slip(answer==='open'?'Waiting at the bar':'Club decision',title,
-        answer==='open'?left+' or '+right+'?':answer==='favor'?left+'. '+one:right+'. '+two));
+      const entry=slip(answer==='open'?'Waiting at the bar':'Club decision',title,
+        answer==='open'?left+' or '+right+'?':answer==='favor'?left+'. '+one:right+'. '+two);
+      entry.go=answer==='open'?go('hub-place','bar','Decide at The Ice Machine'):go('story','letters/'+id,'Read the reply');
+      entries.push(entry);
     }
     for(const m of W.missions){
       // Only a completed visit changes standing. Overheard rumours alone
@@ -408,7 +424,11 @@
     for(const record of s.stays.signed){
       const letter=inn.stays.find(v=>v.id===record.id);
       const reply=letter?.answers[record.choice];
-      if(reply)entries.push(slip('Day '+record.date+' · Signed by '+record.by,letter.title,voice(letter.letter),'The motel replied, '+voice(reply[0]),reply[1],'Left behind · '+letter.keepsake));
+      if(reply){
+        const entry=slip('Day '+record.date+' · Signed by '+record.by,letter.title,voice(letter.letter),'The motel replied, '+voice(reply[0]),reply[1],'Left behind · '+letter.keepsake);
+        if(window.VacancyStaysUI.letterBack(record))entry.go=go('story','letters/guest-'+record.id,'Read their letter');
+        entries.push(entry);
+      }
     }
     const finale=window.VacancyStaysUI.finale(s);
     if(finale)entries.push(slip('After the last stay',finale.title,...finale.lines));
