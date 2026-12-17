@@ -13,20 +13,21 @@
     keys: '<g transform="rotate(30 32 32)"><path fill="#cc744a" d="M34 13q11-6 16 3l5 17-7 17-11-2-9-17z"/><path fill="#ffca83" d="M35 25h14v13H35z"/><path fill="none" stroke="#fce1a2" stroke-width="4" d="M22 25q-7-18 7-20q15-2 13 14"/><path d="M21 15a11 11 0 0 1 4 21v20H13v-6h4v-5h-4v-5h4v-4a11 11 0 0 1 4-21" fill="#deb467" stroke="#936233" stroke-width="2"/><circle cx="21" cy="24" r="4" fill="#3a4739"/></g>'
   };
   const art = kind => '<svg class="fd-art" aria-hidden="true" viewBox="0 0 64 62">' + sketches[kind] + '</svg>';
-  // The carbon copies follow one thread, independent of expedition results.
+  // Each full card reveals the next entry in the clerk’s log. Keep these in
+  // order so an existing room key picks up at the same place after a reload.
   const register = [
-    'I found a red suitcase under the coat hooks. Somebody had tied a bus ticket to the handle. Bellwether, one way.',
-    'Bob knew the ticket punch. He used to ride that bus to school. The driver let him off at the diner on Fridays for a slice of pie.',
-    'I put the word out on the radio. Three people called about a brown suitcase. Nobody asked about the red one.',
-    'A girl called from the ferry. “Does the latch stick? Press down on the lid. Go on, Gran wants you to look.”',
-    'Twelve clean pillowcases. Each one had a different address stitched along the hem.',
-    'I read the first address over the radio. Before I could get to the second, a woman at the mill finished it for me.',
-    'The girl called back. “We slept in all those houses after the flood. Gran wants to give back what we borrowed.”',
-    'We strung a line behind the counter. By supper two pillowcases had gone home. In the morning there was a bag of peaches on the step.',
-    'Bob spotted our address on one. He turned it inside out and found his name in the seam.',
-    '“I gave them one night,” he said. He stood there folding that pillowcase for a long time.',
-    'The girl and her gran turned up at dusk. Gran asked if we could get a thank-you note to each house. Bob opened the suitcase.',
-    'The red suitcase sits open on the counter, full of letters. Bob put up a sign. “Going their way? Take one.”'
+    'I found a red suitcase under the coat hooks and put it in lost property. No name. Somebody had tied a bus ticket to the handle. Bellwether, one way.',
+    'Bob held the ticket up to the light. “I’d know that ticket punch anywhere. See the little star? My school bus driver gave me one of these every Friday.”',
+    'Bob used to take his ticket stub to the diner. “Good for a slice of pie,” he said. I asked if all the kids got one. He thought a minute. “Must’ve.”',
+    'I asked on the radio who’d lost a suitcase. A girl rang from Six Bells. “The red one? Gran left it there for you. Sit on the lid and try the latch.”',
+    'I sat down hard on the suitcase. The latch sprang loose. Twelve clean pillowcases, each with an address stitched along the hem in blue thread. I got out the delivery map.',
+    'I rang the mill. “Mine’s the one with the roses,” a woman said. “If you find one with ducks on it, that’s my sister’s.” Under the roses, a row of yellow ducks.',
+    'The girl called back. “We slept in all those places after the flood. We used the pillowcases to carry our things. Gran promised we’d get them back to everybody.”',
+    'We sent eleven home on the water truck. The driver brought back a bag of peaches and a message from the mill. “The ducks got there fine.”',
+    'The twelfth address was ours. Bob turned the pillowcase inside out. A child had sewn his name along the seam. The second B was backwards.',
+    'He remembered them then. A girl and her gran, in late on foot. “I gave them one night,” he said. He stood there folding that pillowcase for a long time.',
+    'The girl and her gran came by at dusk with twelve thank-you notes. Bob propped the suitcase open on the counter and put up a sign. “Going their way? Take one.”',
+    'Bob’s letter had a little star punched in one corner. “Dear Bobby, I used to pay for your Friday pie on Thursday. Six years I drove that bus and you never caught me.” He carried two slices of peach pie over to their booth.'
   ];
   const empty = { counts: {}, stamps: [], cards: 0 };
   // One small, replaceable draft per job. Never store rewards or club state here.
@@ -58,6 +59,7 @@
     const total = D.kinds.reduce((n, k) => n + D.serial(p, k), 0);
     const back = () => trigger('desk', 'All jobs', {icon:'board', cls:'btn secondary'});
     const note = i => '<blockquote class="fd-note"><small>The red suitcase · ' + (i+1) + ' / ' + register.length +
+      (i === register.length-1 ? ' · End' : '') +
       '</small>' + esc(register[i]) + '</blockquote>';
     const returnTime = q.run && time(q.run.endsAt);
     const ticket = kind => stamps.includes(kind) ? 'Stamped' : 'Open';
@@ -69,7 +71,7 @@
     function menu() {
       const rewards = D.rewards(s, p);
       const perks = [rewards.scrap ? '+1 scrap' : '', rewards.supply ? '+1 shared supply' : '',
-        desk.cards < register.length ? 'Next suitcase page' : ''].filter(Boolean);
+        desk.cards < register.length ? 'The red suitcase · Page ' + (desk.cards+1) + '/' + register.length : ''].filter(Boolean);
       const scrapNote = p.salvage >= 99 ? 'Scrap full (99).' : rewards.scrap ?
         'Your first full card after noon or midnight earns scrap.' :
         'More scrap at ' + (rewards.period % 2 ? 'midnight.' : 'noon.');
@@ -97,7 +99,7 @@
           '<b>' + (perks.join(' · ') || 'No new rewards on this card') + '</b>' +
           '<small>' + scrapNote + ' ' + supplyNote + '</small></div>' +
           '<div class="fd-history"><span>' + total + ' jobs · ' + desk.cards + (desk.cards === 1 ? ' card' : ' cards') + '</span>' +
-          (desk.cards ? trigger('desk-book','Read the log',{icon:'book',cls:'btn secondary'}) : '') + '</div>',
+          (desk.cards ? trigger('desk-book','Read the suitcase log',{icon:'book',cls:'btn secondary'}) : '') + '</div>',
         foot: q.run ? trigger('mission','View shift',{id:q.run.missionId,icon:'clock',cls:'btn secondary'})
           : trigger('nav','Assignments',{id:'board',icon:'board',cls:'btn secondary'})
       };
@@ -136,7 +138,8 @@
             (last.minutes && !last.full ? '<span>' + (last.fresh ? stamps.length + '/3 stamps' : 'Already stamped') + '</span>' : '') +
             (last.minutes ? '<span>' + esc(mission(last.mission).name) + ' · ' + (adjusted ? 'Due ' + esc(returnTime) : 'Shift ended') + '</span>' : '') +
             '<p>' + jobs[last.kind][3] + '</p>' + (payout.length ? '<b>' + payout.join(' · ') + '</b>' : '') + '</div>' +
-            (last.full && desk.cards <= register.length ? note(desk.cards-1) : '') +
+            (last.full && desk.cards <= register.length ? note(desk.cards-1) +
+              (desk.cards > 1 ? trigger('desk-book','Read from the beginning',{icon:'book',cls:'btn secondary'}) : '') : '') +
             (!last.full && !last.fresh ? '<p>File a different job for your next stamp.</p>' :
               shift ? '' : '<p>No active shift. You can keep filling cards.</p>'),
           foot:trigger('desk-open',jobs[next][0],{id:next, icon:'chevron'}) + back()

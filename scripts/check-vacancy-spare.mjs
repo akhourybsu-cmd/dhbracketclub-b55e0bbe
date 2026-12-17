@@ -234,6 +234,19 @@ async function verify(width,height,touch){
     await go('yard');
     await snap('yard');
     assert.equal(state.north.yard,true);
+    for(let i=0;i<6;i++){
+      await go('last:'+i);
+      await expect(g.locator('.sk-road header')).toContainText((i+1)+' of 6');
+      if(i===0||i===3||i===5)await snap('roll-call-'+(i+1));
+      if(i===3){
+        await press('.sk-road-post summary');
+        await expect(g.locator('.sk-road-post p').first()).toBeVisible();
+      }
+    }
+    await expect(g.locator('.sk-last-end')).toContainText('End');
+    await press('.sk-road [data-action=story][data-id=stories]');
+    await press('.story-folder[data-id=north]');
+    await press('.drawer-foot [data-action=road-page]');
     await go('home');
     await go('decision');
     await expect(g.locator('.sk-road')).toContainText('Your vote');

@@ -17,11 +17,22 @@ The red motel tag marks the expansion in DH Games. On the first visit with a rea
 Open **Journal → The story so far** or tap **Where next?** on the Board or in the Field guide. Reading a page never signs a letter, spends supplies or casts a vote.
 
 - **Catch up** explains the job in front of you and why it matters. On shift, it shows when you’re due back and whether a desk puzzle can save time. A missing survivor, a flooded motel or a watch at the gate takes priority over routine work. Follow the gold button to review your next step.
-- **North Road** follows your conversation with Della separately from your shifts. You can listen to the tape from the motel. The first reply opens the club vote. A reply, a vote and delivering a promised crate are separate decisions. After the vote, the clerk keeps the last call for late arrivals. Match the evidence to finish your story. The guestbook, county leads, Night Line and Yard 17 are optional.
+- **The motel** opens with Bob’s last room key, the first shift list and your first night in Bellwether.
+- **North Road** follows your conversation with Della separately from your shifts. You can listen to the tape from the motel. The first reply opens the club vote. A reply, a vote and delivering a promised crate are separate decisions. After the vote, the clerk keeps the last call for late arrivals.
+- **The roll call** is a six-page epilogue. Match your own evidence or ask the clerk to help, then follow the clue and choose **Stay for the roll call**. Return through **Journal → North Road → Hear the roll call at Yard 17** or **Stories → North Road → The roll call**. The club vote determines where the families spend the night. On page four, **Under your key** holds personal correspondence when you have any. Reading is free and never launches a raid.
 - **Stories** groups the motel, North Road, Night Line, county leads, the red suitcase, the guestbook, staff memories and raid accounts. Della’s conversation and your ballot stay under your key. The motel’s decision belongs to everyone. Each postcard includes only the endings the crew has found.
 - **Timeline** lists dated events from the 120 most recent shift reports, newest first. It shows the latest instance of each routine chore. Tap a report or postcard, then **Back to story log** to resume reading.
 
 The log reads the current club snapshot. Lasting records such as letters, yard files and postcards remain available after the original report leaves the timeline. An event with no surviving record cannot be reconstructed. The log never guesses a date from the order of the pages.
+
+### Side stories
+
+These accounts can be read independently, before or after North Road. Existing saves with the matching records can read them immediately.
+
+- **Guestbook** keeps the three signed answers and a closing scene that follows all three choices.
+- **The red suitcase** has twelve pages. Complete a card with three different front desk stamps to read the next page.
+- **Night Line** adds a scene for hearing all eight callers on a line and a second scene for finding both routes for all eight. The whole album has closing scenes at 24 distinct callers and 48 distinct endings. Repeat shifts on the same route never substitute for another ending.
+- **Raids & defense** keeps a separate account once all nine Yard 17 files have been recovered. The account reflects the recorded clues. A filed clue counts even if its raid failed.
 
 After solving the North Road clue, open **Review the club vote** to see the final counts and any crate returned to you. You can replay the call without voting again. In the guestbook, the signed reply determines which ending you read. A staff member already on the way back must return before anyone can sign.
 

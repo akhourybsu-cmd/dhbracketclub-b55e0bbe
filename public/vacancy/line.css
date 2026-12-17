@@ -49,6 +49,25 @@
 .line-lap strong { font-size:.9rem }
 .album-link { margin-bottom:16px }
 .line-summary { flex-wrap:wrap; font-size:.86rem }
+.line-mail { background:#eee0c1; border:1px solid #d5b278; border-radius:7px; color:#302b20 }
+.line-mail summary {
+  display:flex; align-items:center; gap:11px; padding:9px 13px; cursor:pointer; list-style:none;
+  background:#5c3828; color:#ffefce; border-radius:6px; font:500 1.22rem/1.15 var(--serif);
+}
+.line-mail summary::-webkit-details-marker { display:none }
+.line-mail summary:focus-visible { outline:3px solid var(--gold); outline-offset:2px }
+.line-mail .phone-art { width:38px; height:38px; flex:none }
+.line-mail small { display:block; font:600 .83rem/1.3 var(--sign); letter-spacing:.07em; text-transform:uppercase }
+.line-mail summary small,.line-mail .icon { color:#ffd895 }
+.line-mail .icon { width:18px; height:18px; margin-left:auto; flex:none }
+.line-mail[open] .icon { transform:rotate(90deg) }
+.line-mail section { margin:0 14px; padding:16px 0 }
+.line-mail section+section { border-top:1px dashed #917147 }
+.line-mail section :is(.line-art,.phone-art) { float:right; margin:0 0 6px 9px; transform:rotate(2deg) }
+.line-mail section .line-art { width:30%; max-width:118px; box-shadow:0 0 0 3px #fff7df,0 2px 6px #3b251680 }
+.line-mail section small { color:#794427 }
+.drawer .line-mail h3 { font:600 1.25rem/1.22 var(--serif); color:inherit }
+.drawer .line-mail p { clear:both; margin-top:8px; color:inherit; font:500 1.06rem/1.4 var(--serif); text-wrap:pretty }
 .line-photos { gap:12px }
 .line-photo { padding:5px 5px 9px; border:1px solid #edcd87; border-radius:3px; display:flex; flex-direction:column; gap:5px; background:var(--paper); color:var(--dark-ink) }
 .line-photo strong { font:500 1.04rem/1.1 var(--serif); margin:1px 4px }

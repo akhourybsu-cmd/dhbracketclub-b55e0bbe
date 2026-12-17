@@ -4,12 +4,12 @@
   'use strict';
   const E=window.ColonyEngine, W=window.VacancyWorld, L=window.VacancyLine;
   const {chapter,homecoming,inn,yard}=window.VacancySpareData;
+  const lastCall=window.VacancyLastCall;
   const missions=new Map(E.MISSIONS.map(m=>[m.id,m]));
   const voice=text=>'“'+text+'”';
   const go=(action,id,label)=>({action,id,label});
   const slip=(label,title,...lines)=>({label,title,lines:lines.filter(Boolean)});
   const earned=ends=>ends?.filter(n=>n>0).length||0;
-  const clerk='The woman at the counter had a little boy asleep on her shoulder. “Are you full?” she whispered. Bob took his own key off the hook.';
   const townChoices=Object.entries(W.decisions);
 
   function decision(n){
@@ -94,9 +94,9 @@
 
   function motel(s,p){
     const c=s.colony;
-    const entries=[slip('Before the first shift','The last key',clerk,
-      'He slept in the office chair. By morning the river had taken the power lines down. The woman had found a pot big enough to make soup for everybody.',
-      'Bob turned the NO VACANCY sign around. On the back he wrote the first shift list.')];
+    const entries=[slip('Before the first shift','The last key',...lastCall.prologue)];
+    if(p)entries.push(slip('Your first night','The end rooms',...lastCall.key));
+    entries.push(slip('Bellwether County','The returns counter',...lastCall.county));
     if(c.settlement>1)entries.push(slip('Motel '+c.settlement,'A different stretch of road',
       'The water took the rooms. The county book came with us. Bob keeps it on the top shelf now.'));
     if(c.lastHaul!=null)entries.push(slip('Courtyard','Clean water','The crew strained the rainwater for the diner. Bob chalked the haul on the barrels.'));
@@ -143,7 +143,7 @@
     if(answer||end)for(const row of homecoming.middle){
       if(!(n.mail?.[row.id]<=s.minute))continue;
       const reply=row.choices[me.letters?.[row.id]];
-      const entry=slip('Letter from '+row.voice+' · '+E.clock(n.mail[row.id],s),row.label,row.body,
+      const entry=slip('Letter from '+row.voice+' · '+E.clock(n.mail[row.id],s),row.label,lastCall.between[row.id],voice(row.body),
         reply?'Your reply · '+voice(reply[0]):end?'Filed without a reply.':'You can still write back.',reply?.[1]);
       if(!reply&&!end)entry.go=go('road-page','mail:'+row.id,'Read and reply');
       entries.push(entry);
@@ -151,7 +151,7 @@
     if(end){
       const result=slip('Club decision','The vote and the last bus',
         n.counts&&'Shelter '+n.counts.shelter+' · Trade '+n.counts.trade+' · Close the gate '+n.counts.close,
-        decision(n),'Della called again. '+voice(story.last),story.loss,story.reveal,homecoming.closing.safe,
+        decision(n),'Della called again. '+voice(story.last),story.loss,...lastCall.walk,story.reveal,homecoming.closing.safe,lastCall.vigil,
         end.body,end.speaker+' · '+voice(end.first),end.permanent);
       result.sealed=true;
       result.go=go('road-page','decision','Review the vote');
@@ -164,7 +164,18 @@
         for(const w of inn.witness)if(me.punches?.includes(w.id)||(w.id==='marta'&&me.aid?.status==='delivered'))
           entries.push(slip(w.name,w.item,w.line));
       }
-      if(n.yard)entries.push(slip('Club record','Yard 17',story.yard,voice(homecoming.closing.witness)));
+      if(n.yard){
+        const record=slip('Club record','Yard 17',story.yard,voice(homecoming.closing.witness));
+        record.sealed=true;
+        record.go=go('road-page','yard','Open the yard account');
+        entries.push(record);
+      }
+      if(me.matched){
+        const ending=slip('Epilogue · Six pages','The roll call',
+          'Inez knows where the second punch came from. Stay at the desk to hear who answered the clerk.');
+        ending.go=go('road-page','last:0','Read the ending');
+        entries.push(ending);
+      }
     }
     return {entries,...northStep(s,p)};
   }
@@ -174,19 +185,20 @@
   function northStep(s,p){
     const n=s.north, me=p.north||{}, end=n.ending, answer=me.answer, vote=chapter.votes.find(v=>v.id===me.vote);
     const traced=me.stop||p.staff?.ticket||p.staff?.radio;
-    let next=go('spare','north',end?me.matched?'Read the morning register':'Open the register':
+    let next=go('spare','north',end?'Open the register':
       answer?'Read the correspondence':me.ticket?'Meet Della':traced?'Check the fare':'Open the route book');
     const deadline=n.deadline?E.clock(n.deadline,s):'';
     const due=answer&&!end&&homecoming.middle.find(row=>n.mail[row.id]<=s.minute&&me.letters?.[row.id]==null);
     const held=window.VacancyNorth.held(p);
-    if(!end&&held)next=go('road-page','relief','Review your promise');
+    if(end&&me.matched)next=go('road-page','yard','Hear the roll call');
+    else if(!end&&held)next=go('road-page','relief','Review your promise');
     else if(!end&&answer&&me.eligible&&!vote)next=go('road-page','ballot','Review voting choices');
     else if(due)next=go('road-page','mail:'+due.id,'Read the letter');
     const ballot=vote?'You voted to '+vote.label.toLowerCase()+'. You can change your vote until '+deadline+'.':
       !me.eligible?'The vote began before you arrived. You can still '+(answer?'exchange letters with':'follow the tape and speak to')+' Della until '+deadline+'.':
       answer?'Della has your reply. Will the motel take in all eight families? Cast your vote by '+deadline+'.':
         'Eight families need beds. '+(!me.ticket?'Follow the call, then answer':'Answer')+' Della and vote by '+deadline+'.';
-    const lead=end?me.matched?'You traced the evidence to Yard 17. That’s the end of North Road. The passenger accounts are at the desk if you want to go back.':
+    const lead=end?me.matched?'The clerk kept the tape from Yard 17. Stay for the roll call to hear the end of North Road. No raid required.':
       decision(n)+' Play Della’s last call and follow the tracks back to Marigold. Look for “'+homecoming.outcome[end].action+'” in the register.':
       held?'Marta is waiting for the '+held+' you set aside. Deliver it by '+deadline+' or it goes back in your pack.'+
         (me.eligible&&!vote?' You still need to cast a separate vote by then.':''):
@@ -195,7 +207,7 @@
       me.ticket?'Eight families are sleeping in the greenhouses. Your reply to Della opens a vote at the motel. You’ll cast your ballot separately.':
       traced?'The call came from the shelter at Mile 9. Check the fare to find out where the caller’s headed.':
         'Inez left a tape at the desk. Find the stop you hear on it to learn who needs a room. You can listen here without taking a ferry shift.';
-    return {next,status:window.VacancyNorth.label(s,p),lead,waiting:!!(answer&&!end&&!held&&!due&&(!me.eligible||vote))};
+    return {next,status:me.matched?'Epilogue · The roll call':window.VacancyNorth.label(s,p),lead,waiting:!!(answer&&!end&&!held&&!due&&(!me.eligible||vote))};
   }
 
   const routeAvailable=s=>slot=>slot.branch&&!L.jobs(slot.call).some(m=>s.runs[m.id]);
@@ -213,6 +225,11 @@
       entry.go=go('line',String(i),'Open '+L.channels[i]);
       entries.push(entry);
     });
+    for(const page of window.VacancyLineUI.epilogues(s)){
+      const entry=slip(page.label,page.title,...page.lines);
+      entry.go=go('album',String(page.ch),'Open postcards');
+      entries.push(entry);
+    }
     for(const [id,entry] of Object.entries(album)){
       const call=L.story(id),count=earned(entry.ends);
       if(!call||!count)continue;
@@ -265,6 +282,8 @@
       const reply=letter?.answers[record.choice];
       if(reply)entries.push(slip('Day '+record.date+' · Signed by '+record.by,letter.title,voice(letter.letter),'The motel replied, '+voice(reply[0]),reply[1],'Left behind · '+letter.keepsake));
     }
+    const finale=window.VacancyStaysUI.finale(s);
+    if(finale)entries.push(slip('After the last stay',finale.title,...finale.lines));
     const stays=window.VacancyStays;
     const letter=stays.current(s);
     const remaining=stays.remaining(s);
@@ -272,7 +291,8 @@
     if(letter)entries.unshift(slip('At the desk',letter.title,voice(letter.letter),...s.stays.credits.map(c=>'Day '+c.date+' · '+c.label)));
     const ready=!!(letter&&!remaining&&!waiting&&!s.colony.displaced);
     return {entries,status:s.stays.signed.length+' / '+inn.stays.length+' letters signed',
-      ready,lead:!letter?s.stays.opens?'The next guest arrives '+E.clock(s.stays.opens,s)+'.':'The last guest checked out. The clerk kept their letters and the things they left behind.':
+      ready,lead:finale?'Marian came back to the diner. Read the last page to see where your three replies led.':
+        !letter?s.stays.opens?'The next guest arrives '+E.clock(s.stays.opens,s)+'.':'The last guest checked out. The clerk kept their letters and the things they left behind.':
         remaining===2?'Help the guest twice. Then one free survivor signs a reply for the whole motel.':
         remaining?'One errand still needs a crew. Check the guest’s letter to see which shifts count.':
         waiting?'The clerk is waiting for the last staff slip before anyone can sign.':
@@ -299,6 +319,8 @@
     const t=s.colony.town,entries=[];
     if(s.north?.yard){
       const book=window.VacancyRaids.archive(s);
+      const closing=lastCall.archive(s);
+      if(closing)entries.push(slip('Yard 17 · All nine files',closing.title,...closing.lines));
       if(book.won)entries.push(slip('Yard 17','First victory',yard.won));
       for(const [index,pick] of Object.entries(book.files)){
         const route=yard.routes[Math.floor(Number(index)/3)];

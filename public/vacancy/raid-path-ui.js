@@ -85,9 +85,12 @@
               '<p>'+esc(scene.scene)+'</p><p><b>'+esc(choice.label)+'</b> '+esc(choice.end)+'</p></details>';
           }).join('')+'</section>';
       }).join('');
-      const note=archiveCount()===fileCount()?'Every account is on the shelf.':'Pick a route with an unclaimed file. Solve one puzzle and stay on the crew until the roll. The motel keeps the file even if the raid fails.';
+      const ending=window.VacancyLastCall.archive(s);
+      const note=ending?'Every account is on the shelf.':'Pick a route with an unclaimed file. Solve one puzzle and stay on the crew until the roll. The motel keeps the file even if the raid fails.';
+      const last=ending?'<details class="guide-chapter yard-afterword" data-project="yard-last"><summary>'+icon('book')+esc(ending.title)+icon('chevron')+'</summary>'+
+        ending.lines.map(line=>'<p>'+esc(line)+'</p>').join('')+'</details>':'';
       return '<details class="guide-chapter yard-book"><summary>'+icon('book')+'Club archive · '+archiveLabel()+icon('chevron')+'</summary>'+
-        '<p>'+note+'</p>'+rows+'</details>';
+        '<p>'+note+'</p>'+last+rows+'</details>';
     }
     const bonus=event=>{
       if(R.atYard(event))return archive();

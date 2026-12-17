@@ -52,6 +52,18 @@
   font: 400 .9rem/1.45 var(--sans);
   margin: 0;
 }
+.sk-stay-finale {
+  padding: 1rem;
+  background: #efe4c7;
+  border-radius: 4px;
+  box-shadow: 0 2px #a99d7f;
+}
+.sk-stay .sk-stay-finale p {
+  margin: 0;
+  color: #263b34;
+  font: 500 1.08rem/1.45 var(--serif);
+}
+.sk-stay-finale p + p { padding-top: .7rem; }
 .sk-stay .sk-stay-slips {
   list-style: none;
   padding: 0;

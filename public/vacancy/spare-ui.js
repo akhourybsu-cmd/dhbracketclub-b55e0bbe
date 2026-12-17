@@ -37,7 +37,7 @@
     if(id==='north'){
       const photo=s.north.ending?'last-bus':p.north?.ticket?'della':'mile-nine';
       const first=!s.north.ending&&!p.north?.stop&&!p.staff?.radio&&!p.staff?.ticket;
-      return {photo,label:first?'Trace the call':window.VacancyNorth.label(s,p)};
+      return {photo,label:first?'Trace the call':p.north?.matched?'Epilogue · The roll call':window.VacancyNorth.label(s,p)};
     }
     const staff=window.VacancyStaff;
     const {jobs,people,rooms}=staff.state(p);

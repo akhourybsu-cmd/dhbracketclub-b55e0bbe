@@ -57,7 +57,7 @@
     function intro(site){
       const story=stories[site];
       if(!story)return '';
-      const question=site===R.yardId?' Who’s answering the roll call on the clerk’s tape?':'';
+      const question=site===R.yardId?' The roll call tells us who got home. Which way did they walk?':'';
       return '<p class="report-story">'+esc(story.intro+question)+'</p>';
     }
     function directory(){

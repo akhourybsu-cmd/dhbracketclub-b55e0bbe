@@ -4,6 +4,67 @@
   const art=(id,small=false)=>'<svg aria-hidden="true" class="'+(small?'phone-art':'line-art')+'" viewBox="0 0 '+(small?'64 64':'320 150')+'" preserveAspectRatio="xMidYMid slice"><use href="#nl-'+id+'"/></svg>';
   const unlocked=entry=>entry?.ends.filter(Boolean).length||0;
   const shortName=id=>({camp:'Camp',field:'Field',flex:'All'})[id];
+
+  // These pages stay true whichever route the crew chose first. The album
+  // remembers distinct endings, not their order or who heard them.
+  const notes=[
+    [
+      ['lunchpail','The twelfth spoon',
+        'Remember the girl who brings her dad his dinner? She came running down the slip with a spoon. I told her I’d counted twice. Eleven spoons in the blue pail, one for each man.',
+        '“I know,” she said. “This one’s yours.”'],
+      ['forward','Many happy returns',
+        'Marion Keyes brings a birthday card addressed to NIGHT SHIFT, CARE OF THE MOTEL. On the front, a kitten asleep across a switchboard.',
+        '“Dad and I couldn’t agree on a birthday for you. We’ve picked today.”']
+    ],
+    [
+      ['doublebill','Three steps',
+        'There’s a jump in my wedding film. I get to the top of the church steps and I fly the last three.',
+        'The boy in the booth offered to fix it. I told him to leave it. Every time we ran that film at home, my husband put out his hands to catch me.'],
+      ['halftime','A word from our sponsor',
+        'Lenny Price puts the girl in bed six on the phone. “We’re doing ads at half-time. Can we do one for the motel?”',
+        'Bob starts to give her the number at the desk.',
+        '“I know the number, Bob. I just called it. I need you to sing it.”']
+    ],
+    [
+      ['porch','Across the cut',
+        '“On my way down from the tower I flash my light twice. A woman across the cut flashes hers back. This morning I met her in the bread line.”',
+        '“How’d you know it was her?” Bob asks.',
+        '“She winked at me twice.”'],
+      ['icebox','House rules',
+        'Sal Kim sends over the ice crew’s new rules for the lunchroom, in case we’d like a copy.',
+        'Wash your own cup. Leave the kettle full. A person asleep in the good chair is still using it.',
+        'Bob underlines the last one and pins it above his folding chair.']
+    ]
+  ];
+  const closing=[
+    ['The other end of the line',
+      'The phone rings while you’re fitting the last card into the album. Bob answers with a pencil ready. “What do you need, Inez?”',
+      '“That’s what I was calling to ask you.”',
+      'He runs the pencil down the list. Then he turns it over.',
+      '“Company,” he says. “I’m here till six.”'],
+    ['Outgoing',
+      'The next time you hear Bob on the phone, he’s the one who dialed.',
+      '“Nothing’s wrong, Inez. I had a good day and I thought I’d tell somebody.”',
+      'Through the receiver you hear a chair scrape up close.',
+      '“Start at breakfast.”']
+  ];
+  function epilogues(s){
+    const album=s.colony.line?.album;
+    if(!album)return [];
+    const pages=[];
+    // Repeated wins on one route never count as the other ending.
+    for(const [tier,[title,...lines]] of closing.entries()){
+      let all=true;
+      for(const [ch,deck] of Line.decks.entries()){
+        if(!deck.every(call=>unlocked(album[call.id])>tier)){all=false;continue;}
+        const [art,name,...copy]=notes[ch][tier];
+        const label=Line.story(art).caller+' · '+Line.channels[ch]+(tier?' endings':' circuit');
+        pages.push({id:art,ch,label,title:name,lines:copy,art});
+      }
+      if(all)pages.push({id:'all-'+tier,ch:0,shared:true,label:tier?'All 48 endings':'All 24 callers',title,lines,art:'handset'});
+    }
+    return pages;
+  }
   window.VacancyLineUI=(s,person,{esc,trigger,icon,fieldArt,duration,shiftTime,time:stamp})=>{
     const book=s.colony.line;
     const btn=(action,label,id,symbol='chevron',secondary=false)=>trigger(action,label,{id,icon:symbol,cls:secondary?'btn secondary':'btn'});
@@ -35,11 +96,16 @@
         art('handset',true)+'<span><strong>Night Line</strong><small>'+rings+'</small></span>'+icon('chevron')+'</button>'+
         '<button type="button" data-action="requests">'+fieldArt('journal')+'<span><strong>Requests</strong><small>'+total+' filled</small></span>'+icon('chevron')+'</button></div>';
     }
+    function albumProgress(ch){
+      const deck=Line.decks[ch];
+      const ends=deck.map(call=>unlocked(book.album[call.id]));
+      return ends.every(Boolean)?ends.reduce((n,v)=>n+v,0)+' / '+deck.length*2+' endings':
+        ends.filter(Boolean).length+' / '+deck.length+' cards';
+    }
     function dial(ch,action){
       return '<div class="line-dial" role="group" aria-label="Switchboard lines">'+Line.channels.map((channel,i)=>{
-        const n=track(i).cleared;
         return '<button type="button" data-action="'+action+'" data-id="'+i+'" aria-pressed="'+(i===ch)+'">'+
-          '<i aria-hidden="true"></i>'+channel+'<small>'+(action==='album'?n+' solved':channelLabel(i))+'</small></button>';
+          '<i aria-hidden="true"></i>'+channel+'<small>'+(action==='album'?albumProgress(i):channelLabel(i))+'</small></button>';
       }).join('')+'</div>';
     }
     function picture(call,tag){
@@ -111,6 +177,19 @@
     }
     function album(ch){
       const total=window.VacancyCalls.length,slot=track(ch);
+      const pages=epilogues(s);
+      const local=pages.filter(page=>page.ch===ch&&!page.shared);
+      const shared=pages.filter(page=>page.shared);
+      const hint=!local.length?'Each caller gets a card. Finish all eight calls on this line for a favor and a scene at the desk.':
+        local.length===1?'Try the other routes when callers return. Each second ending earns a favor. Find all 16 endings on this line for another scene.':
+        !shared.length?'Both endings are here for every caller on this line. Collect all 24 cards to hear from the motel.':
+        shared.length===1?'You’ve heard every caller. Find all 48 endings for the last scene at the desk.':
+        'Every ending is here. The lines stay open for repeat trips and new postmarks.';
+      const scenes=[...local,...shared];
+      const letters=scenes.length?'<details class="line-mail" data-project="night-mail-'+ch+'"><summary>'+
+        art('handset',true)+'<span><small>Read '+scenes.length+(scenes.length===1?' scene':' scenes')+'</small>After the calls</span>'+icon('chevron')+'</summary>'+
+        scenes.map(page=>'<section>'+art(page.art,page.shared)+'<small>'+esc(page.label)+'</small><h3>'+esc(page.title)+'</h3>'+
+          page.lines.map(line=>'<p>'+esc(line)+'</p>').join('')+'</section>').join('')+'</details>':'';
       const tiles=Line.decks[ch].map(call=>{
         const n=unlocked(book.album[call.id]);
         const current=track(ch).call===call.id;
@@ -119,7 +198,7 @@
       }).join('');
       return {kicker:'The county collection',title:'Postcards',body:dial(ch,'album')+
         '<div class="line-summary">'+Object.keys(book.album).length+' / '+total+' cards <b>'+count()+' / '+total*2+' endings</b></div>'+
-        '<p class="line-hint">The motel keeps one postcard per caller. Finish all eight calls on this line for a favor. When a caller rings again, finding their other ending earns one more.</p>'+
+        letters+'<p class="line-hint">'+esc(hint)+'</p>'+
         '<div class="line-photos">'+tiles+'</div>',
         foot:btn('line','Night Line',ch,'radio')};
     }
@@ -165,4 +244,5 @@
     }
     return {desk,panel,album,postcard,requests,brief,art};
   };
+  window.VacancyLineUI.epilogues=epilogues;
 })();

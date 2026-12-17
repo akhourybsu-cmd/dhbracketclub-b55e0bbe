@@ -81,9 +81,9 @@
     const busy=!window.VacancyNorth.free(s,p);
     const signing=!n.ending&&((me.ticket&&!me.answer)||['ballot','relief'].includes(step.next.id));
     const hint=n.deadline&&!n.ending?'Closes '+E.clock(n.deadline,s):
-      n.ending?me.matched?'Revisit the register':'Follow Della’s last call':
+      n.ending?me.matched?'Read the last six pages':'Follow Della’s last call':
       me.ticket?'Your reply opens a club vote':me.stop||p.staff?.ticket||p.staff?.radio?'Trace the shelter call':'Inez left you a tape';
-    const title=me.matched?'North Road complete':step.next.id==='ballot'?'Cast your vote':
+    const title=me.matched?'The roll call':step.next.id==='ballot'?'Cast your vote':
       step.next.id==='relief'?'A crate for Marta':step.next.id.startsWith('mail:')?'A letter under your key':
       step.waiting?'Waiting for the last bus':step.status;
     return {...slip('north','North Road',title,hint,step.lead+(busy&&signing?' You can read ahead. Sign when you’re free.':''),step.next),

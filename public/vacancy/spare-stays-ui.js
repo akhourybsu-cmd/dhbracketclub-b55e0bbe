@@ -3,6 +3,32 @@
   const pictures = { 'quiet-end': 'register', breakfast: 'diner', 'second-ticket': 'mile-nine' };
   const souvenirs = { 'quiet-end': 'screen', breakfast: 'meal', 'second-ticket': 'ticket' };
   const letters = globalThis.VacancySpareData.inn.stays;
+
+  // The signed book survives a move and the loss of old shift reports.
+  function finale(s) {
+    const signed = s.stays?.signed;
+    if (signed?.length !== letters.length) return null;
+    const replies = new Map(signed.map(entry => [entry.id, entry.choice]));
+    if (!letters.every(({id, answers}) => Number.isInteger(replies.get(id)) && answers[replies.get(id)])) return null;
+    return {
+      title: 'The booth by the window',
+      lines: [
+        replies.get('second-ticket') === 0
+          ? 'A woman traces the M on the ticket by the phone. “That’s my husband’s writing.” She reads the line he squeezed in under her name. “Oh, thank God. He’s at my sister’s.”'
+          : '“It leaned like that the day I planted it.” The woman in the doorway touches the drawing of the pear tree. “I’m Marian. He’s gone to my sister’s.”',
+        replies.get('quiet-end') === 0
+          ? 'You unfold the screen Mrs. Honeysuckle left behind. In the privacy of that little room, Marian gives you the address.'
+          : 'It’s six, the hour the clerk still keeps for private mail. Behind the folding screen, Marian gives you the address.',
+        replies.get('breakfast') === 0
+          ? 'The low road is under water. You turn the breakfast tray over. Marian traces the old route scratched into the tin. “I can get there from the top of the hill.”'
+          : 'The low road is under water. On the breakfast tray, the pencil line turns uphill at the little gate. You copy the route onto a napkin for her.',
+        'A few mornings later you’re filling the sugar bowls when the man who left the ticket asks for the booth by the window.',
+        '“How many?” you ask, without looking up.',
+        '“Two,” say Marian and her husband at exactly the same time.'
+      ]
+    };
+  }
+
   globalThis.VacancyStaysUI = (s, p, ui, h) => {
     const { esc, icon, art, act, go, trigger, motif, time } = h;
     const E = globalThis.ColonyEngine, G = globalThis.VacancyStays;
@@ -11,7 +37,7 @@
     const cap = title => '<small class="sk-stay-cap">' + esc(title) + '</small>';
     const note = text => '<p class="sk-stay-note">' + esc(text) + '</p>';
     const quote = text => '<blockquote>“' + esc(text) + '”</blockquote>';
-    const banner = (story, status) => '<div class="sk-stay-banner">' + art(pictures[story.id], 'sk-stay-photo') +
+    const banner = (story, status, picture = pictures[story.id]) => '<div class="sk-stay-banner">' + art(picture, 'sk-stay-photo') +
       '<div>' + cap(status) + '<h3>' + esc(story.title) + '</h3></div></div>';
     const stamp = (label, status, received) => '<li class="' + (received ? 'sk-stay-earned' : '') + '">' +
       icon(received ? 'check' : 'clock') + '<span>' + esc(label) + '</span><b>' + esc(status) + '</b></li>';
@@ -61,6 +87,12 @@
 
     const chosen = signed.find(entry => ui.page === 'read.' + entry.id);
     if (chosen) return page(keepsake(chosen, true) + go('home', 'Back to the guestbook'));
+    const last = finale(s);
+    if (last && ui.page === 'finale') {
+      return page(banner(last, 'The last page', 'diner') +
+        '<article class="sk-stay-finale">' + last.lines.map(line => '<p>' + esc(line) + '</p>').join('') + '</article>' +
+        go('home', 'Back to the guestbook'));
+    }
 
     let body = '';
     if (letter) {
@@ -92,11 +124,12 @@
     } else {
       const latest = signed.at(-1);
       if (latest) body = keepsake(latest, true);
-      body += note(book.opens === null ? 'All three guests signed out. Their keepsakes are here whenever you come back.' :
-        'The next guest arrives Monday at noon, club time. Day ' + E.day(book.opens, s) + '.');
+      if (last) body += go('finale', 'Read the last page · Marian');
+      else if (book.opens !== null) body += note('The next guest arrives Monday at noon, club time. Day ' + E.day(book.opens, s) + '.');
     }
     const prior = letter ? signed : signed.slice(0, -1);
     if (prior.length) body += cap('On the shelf') + [...prior].reverse().map(entry => keepsake(entry, false)).join('');
     return page(body);
   };
+  globalThis.VacancyStaysUI.finale = finale;
 })();
