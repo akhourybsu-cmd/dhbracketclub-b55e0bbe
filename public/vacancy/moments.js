@@ -45,8 +45,15 @@
     if (raid) {
       const defended = raid.missionId === 'defense';
       const event = before.colony.town[raid.missionId];
+      // The yard pays supplies only on the first win. Use the filed receipt,
+      // including route bonuses, rather than the advertised base reward.
+      const haul=raid.tokens.reduce((total,token)=>{
+        const amount=token.match(/(?:^| · )\+(\d+) shared suppl(?:y|ies)(?: · First win)?$/);
+        return total+(amount?Number(amount[1]):0);
+      },0);
+      const archive=raid.tokens.find(token=>token.startsWith('Archive · '));
       return {kind:'raid', scene:defended ? 'upgrade' : 'haul', label:defended ? 'Motel watch' : event.name,
-        title:raid.outcome, line:defended ? 'All stores safe' : '+' + event.loot + ' shared supplies'};
+        title:raid.outcome, line:defended?'All stores safe':haul?'+'+haul+' shared supplies':archive||'See the raid report'};
     }
     const own = recent.find(r => before.runs[r.missionId]?.crew.some(c => c.playerId === playerId));
     const job = own && mission(own.missionId);
@@ -55,7 +62,10 @@
       line:'Finish a rescue by '+window.ColonyEngine.clock(stranded.rescueBy,after)+'.'};
     if (job?.line && job.stage && !before.colony.line?.album[job.line]?.ends[job.stage-1] &&
       after.colony.line?.album[job.line]?.ends[job.stage-1]) {
-      return {kind:'postcard',scene:'postcard',label:'New postcard',title:job.name,line:'Journal · Postcard album'};
+      const both=own.tokens.includes('Both endings found');
+      const favors=own.tokens.filter(token=>token==='+1 favor').length;
+      return {kind:'postcard',scene:'postcard',label:both?'Both endings found':'New postcard',title:job.name,
+        line:favors?'+'+favors+(favors===1?' favor':' favors')+' for the motel':'Journal · Postcard album'};
     }
     if (own && before.colony.requests) {
       const card = window.VacancyRequests.cards(before).find(c =>

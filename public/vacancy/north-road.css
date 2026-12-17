@@ -131,6 +131,9 @@
   border-radius:50%;
   margin-right:6px;
 }
+/* Eddie's hand punch and the return box leave different marks. */
+.sk-fare b:last-child::before {border-radius:0}
+.sk-fare b {white-space:nowrap}
 .sk-road .sk-road-line {display:flex;align-items:baseline;justify-content:space-between;gap:9px;font-size:.92rem}
 .sk-road-line b {text-align:right}
 .sk-road-line + .sk-road-line {padding-top:6px;border-top:1px dashed #56472854}

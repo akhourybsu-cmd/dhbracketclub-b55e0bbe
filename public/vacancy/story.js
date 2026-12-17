@@ -12,6 +12,131 @@
   const earned=ends=>ends?.filter(n=>n>0).length||0;
   const townChoices=Object.entries(W.decisions);
 
+  // Each caller hears about the setback. The first reply must leave the
+  // discovery for a successful trip. The two later replies leave both routes open.
+  const callbacks={
+    lunchpail:[
+      'I counted the spoons again while you were out. Eleven. Whoever eats out of that pail must set a pretty long table.',
+      'Leave the stove on this bank for now. I’ll put a brick under that short leg before we try again.',
+      'The stockmen say they’re booked solid. I can see three cows from here. I’ll have another word.'
+    ],
+    doublebill:[
+      'Try the cutting room again when you’ve had a rest. I’d like to see who caught the bouquet.',
+      'The bulb went out just as Daddy took my arm. Save me that seat on the aisle, will you?',
+      'Put the lid back on the tin for tonight. I nearly gave the Wilkes boys somebody else’s mother.'
+    ],
+    shoes:[
+      'Come down off that ladder. I can do a day’s business in left boots if I’m careful who I ask.',
+      'There’s the first clerk back already. Leave the pairs where they are. I’ll remember where we got to.',
+      'I heard the chime too. Trouble is, the clerks didn’t. The leather’s still here.'
+    ],
+    foulball:[
+      'Lost sight of second base about the same time I lost sight of you. Glad you made it off the field.',
+      'The ditch filled in behind you. Bea’s put a lantern in the tree where she wants the water to come out.',
+      'All I got out of that fountain was a mouthful of rust. I’ll shut it off down here.'
+    ],
+    duet:[
+      'Put the fork in your pocket. You need both hands on that ladder. I can hold the train.',
+      'He heard the crowd and couldn’t get a breath. Next time we’ll start in the waiting room, just the two of us.',
+      'The chapel wants Sundays off the repair schedule. Give me till I find a pencil.'
+    ],
+    drip:[
+      'Turn your set down a little. I can hear that whistle coming back at me through your end of the phone.',
+      'The station manager wants to know if they can do the tune in thirty seconds. I said I’d ask.',
+      'Stop pulling. Something down there’s pulling back. Let them get to sleep first.'
+    ],
+    saucers:[
+      'I swept up the pieces. Bring me another cup when you can. Even one without a handle will do.',
+      'Hear that little ping? That’s a crack. We’ll have to let the next batch cool slower.',
+      'The tall ones keep folding at the waist. I’ll work that clay back into a ball.'
+    ],
+    wakecall:[
+      'The wire disappears behind the plaster, does it? I’ve still got the floor plan somewhere under this desk.',
+      'Good thing you waited. There was one more bell down by the sheds. I’ll stay up with you.',
+      'Anybody on the hotel switchboard could still hear us. I pulled the plug before we said any names.'
+    ],
+    afloat:[
+      'I saw you throw that rope. Would’ve been a fine catch if the kitchen had stayed put.',
+      'The post came right out again. This time we’ll dig down till we hit gravel.',
+      'The pilots waved us off the shoal. One of them’s still holding his bowl.'
+    ],
+    linen:[
+      'Leave the skylight be for a minute. There’s something caught in the hinge and I’d hate to tear it.',
+      'The wheels won’t turn. I’ve got the stationmaster down here in his good suit looking for the brake.',
+      'That cart shakes too much on the sleepers. I’ll borrow a quilt from the guard.'
+    ],
+    knuckles:[
+      'Bring the kettle back another day, dear. I can’t have the whole diner going without tea on my account.',
+      'They’ll give him a table if we find him the floor to put it on. I’ll ask the flower man.',
+      'He was here all right. Took one look at the clerk’s bicycle and ran. We’ll wait till she goes home.'
+    ],
+    stars:[
+      'I’ve got you back on the pavement and all your buttons still on. That’s good enough for tonight.',
+      'They picked every last hook off the curtain and left us the cloth. Clever little thieves.',
+      'The benches slide downhill. Best leave the kids on the ground till we can fix that.'
+    ],
+    static:[
+      'I heard you on the bridge for half a second. Then the rain came through again, loud as a tin roof.',
+      'That drum’s too narrow. Half the water’s still landing on the radio.',
+      'The toll clerk found us on the new frequency. Nobody talk till I find another one.'
+    ],
+    glove:[
+      'If you see him among the pears again, look which hand he’s got behind his back.',
+      'He gave the new mitt a good long sniff and dropped it. Lu reckons it needs breaking in.',
+      'Still in the thumb, every last one of them. I’ll rub a little wax inside the box.'
+    ],
+    greenrow:[
+      'You can see the light from the road again. I’ll leave the key in the lock for you.',
+      'The wind got under the first sheet. The potter and I are sitting on the rest.',
+      'Leave the glass where it is. You can hear them through the soles of your shoes when they’re that angry.'
+    ],
+    forward:[
+      'The clerk held out her hand for my guest list. I shook it. Bought us a little time.',
+      'The stallholder wanted a name for the ledger. I took the cards back.',
+      'She heard somebody breathing on the other extension. We hung up before he answered.'
+    ],
+    ashes:[
+      'There’s a man with a clipboard at the flour car. I’ll let you know when he moves along.',
+      'The foreman gave us ten minutes between trains. I asked him how he likes his bread.',
+      'That flatcar’s spoken for. Some fellow’s got a whole house coming through on it.'
+    ],
+    bushel:[
+      'Don’t go back on those boards yet. I just put my foot through one clear up to the knee.',
+      'The first two posts sank out of sight. I’ve got a longer pair coming up from the wharf.',
+      'Turns out the spot by the door belongs to the egg man. I’ll see what he’d take for it.'
+    ],
+    regatta:[
+      'Couldn’t get up the bank either, could you? I’m still pouring river out of my shoes.',
+      'They want paper with a seal on it. I can stamp a few sheets if you can keep my boss talking.',
+      'There’s a plug missing from the trough. All the boats went down the drain in a neat little line.'
+    ],
+    pearbell:[
+      'I can hear the bell again. Whatever’s ringing it has more wind than either of us.',
+      'The gate man says he can’t hear a thing over the carts. I’ll have him come stand where I stand.',
+      'The herd went round the end of the fence. Straight through the pears, single file.'
+    ],
+    porch:[
+      'That street’s on the old chart somewhere. Fold it the other way. There’s half the town on the back.',
+      'The boat lamp went out halfway past the church. I left the porch light on.',
+      'The county wants a house number for the light. Give me a minute. I used to deliver their mail.'
+    ],
+    caption:[
+      'I saved your stub. You can come back in on the same ticket. I won’t tell you how it ends.',
+      'She got as far as the first kiss before the back row started yelling that they couldn’t hear.',
+      'The cloth jammed just when he opened the letter. You never heard such a racket in a picture house.'
+    ],
+    halftime:[
+      'She’s still listening. Every so often she holds the other earpiece out for you.',
+      'Somebody on the line started reading names off a program. Coach cut the sound in time.',
+      'That cart won’t go through the ward door. We’ll have to carry the reels in one at a time.'
+    ],
+    icebox:[
+      'Leave the block on the dock. I’ve got a pan under it in case anything falls out.',
+      'The owner’s holding the suite for a wedding. I asked him which year.',
+      'The fan turned once and threw a belt. I’ll prop the door open till we get another.'
+    ]
+  };
+
   function decision(n){
     if(n.ending==='allied')return 'The motel offered shelter.';
     if(n.ending==='hostile')return 'The motel closed its gate.';
@@ -40,7 +165,10 @@
     }
     if(m?.line){
       const call=L.story(m.line);
-      if(r.outcome==='Failure')return 'The crew turns back. When the phone rings again, it’s '+call.caller+'. “I’ll stay by the phone.”';
+      if(r.outcome==='Failure'){
+        const message=callbacks[m.line]?.[m.stage];
+        return message?voice(message)+' — '+call.caller:r.story;
+      }
       if(r.outcome?.endsWith('success'))return m.stage?call.routes[m.stage-1][4]:call.first[3];
     }
     if(r.missionId==='north'){
@@ -151,12 +279,12 @@
     if(end){
       const result=slip('Club decision','The vote and the last bus',
         n.counts&&'Shelter '+n.counts.shelter+' · Trade '+n.counts.trade+' · Close the gate '+n.counts.close,
-        decision(n),'Della called again. '+voice(story.last),story.loss,...lastCall.walk,story.reveal,homecoming.closing.safe,lastCall.vigil,
+        decision(n),lastCall.decisionBridge,voice(story.last),story.loss,...lastCall.walk,story.reveal,homecoming.closing.safe,lastCall.vigil,
         end.body,end.speaker+' · '+voice(end.first),end.permanent);
       result.sealed=true;
       result.go=go('road-page','decision','Review the vote');
       entries.push(result);
-      if(answer)entries.push(slip('Under your key','A note from Della',chapter.personal[String(me.trust)],!me.apology&&answer.callback));
+      if(answer)entries.push(slip('Under your key','A note from Della',chapter.personal[String(me.trust)],(answer.id!=='demand'||!me.apology)&&answer.callback));
       if(me.matched){
         const evidence=homecoming.outcome[n.ending];
         entries.push(slip('Your evidence',evidence.keepsake,end.evidence,n.ending==='allied'&&homecoming.closing.coat,evidence.visit,evidence.morning));
@@ -165,7 +293,7 @@
           entries.push(slip(w.name,w.item,w.line));
       }
       if(n.yard){
-        const record=slip('Club record','Yard 17',story.yard,voice(homecoming.closing.witness));
+        const record=slip('Club record','Yard 17',lastCall.yardLead,story.yard,voice(homecoming.closing.witness));
         record.sealed=true;
         record.go=go('road-page','yard','Open the yard account');
         entries.push(record);

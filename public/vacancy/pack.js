@@ -1,17 +1,35 @@
 (() => {
   'use strict';
-  const L=window.VacancyLoot;
+  const L=window.VacancyLoot,R=window.VacancyRaids,W=window.VacancyWorld;
   const art=id=>'<svg class="find-art" viewBox="0 0 64 64" aria-hidden="true"><use href="assets/finds.svg#'+id+'"/></svg>';
   const count=p=>Object.values(p.pack).reduce((sum,n)=>sum+n,0);
   const amount=n=>(Math.floor(n)||'')+(['','¼','½','¾'][Math.round(n%1*4)]||'')||'0';
   const badge=(id,label)=>'<span>'+art(id)+label+'</span>';
+  // The cart and field guide show the full effect. The pack can also show
+  // exactly how much its owner would recover before spending a provision.
+  function description(id){
+    if(!Object.hasOwn(L.items,id))return '';
+    const item=L.items[id];
+    if(item.energy)return 'Restores up to '+item.energy+' energy.';
+    if(item.kind==='gear')return 'Pledge for +'+item.bonus+' on a watch or raid. Reusable.';
+    switch(id){
+      case 'bandage':return 'Restores up to 2 health.';
+      case 'map':return 'Adds 1 to the carrier’s checks on the next risky trip.';
+      case 'padding':return 'Prevents 1 wound on the next risky trip. Used up even if nobody gets hurt.';
+      case 'winch':return 'Install at Bob’s depot to shorten new shifts for everyone. Stops if the depot breaks.';
+      case 'bell':return 'Install at the office. Each new watch with volunteers gets +1 for the whole crew.';
+      default:return item.desc;
+    }
+  }
   function status(p){
     return '<div class="field-status">'+badge('heart','Health '+p.health+'/'+L.healthCap)+badge('scrap',p.salvage+' scrap')+'</div>'+
-      (L.weak(p)?'<p class="wound">Wounded · −1 to mission checks. Use first aid or recover 1 health at each refill.</p>':'');
+      (L.weak(p)&&p.condition!=='Lost'?'<p class="wound">Wounded · −1 on risky mission checks until health reaches 2. A first aid roll helps. Recover 1 health at noon and 1 at midnight.</p>':'');
   }
   function prepared(p){
-    const list=Object.keys(p.prepared).filter(id=>p.prepared[id]&&Object.hasOwn(L.items,id));
-    return list.length?'<div class="packed-buffs"><small>Next risky mission</small>'+list.map(id=>badge(id,id==='map'?'+1 skill':'Wound cover')).join('')+'</div>':'';
+    if(p.condition==='Lost'||(!p.prepared.map&&!p.prepared.padding))return '';
+    return '<div class="packed-buffs"><small>Prepared for the next risky mission</small>'+
+      (p.prepared.map?badge('map','Route notes · +1 to skill checks'):'')+
+      (p.prepared.padding?badge('padding','Quilted lining · blocks 1 wound'):'')+'</div>';
   }
   function training(p,ready,{trigger,icon}){
     const icons={Energy:'lightning',Charisma:'users',Intelligence:'book',Strength:'tool',Dexterity:'compass',Composure:'shield'};
@@ -23,10 +41,40 @@
         (ready&&!maxed?trigger('upgrade','+¼',{id:stat,cls:'btn crew-upgrade',label:'Increase '+stat+' to '+amount(value+.25)}):maxed?'<small>Max</small>':'')+'</div>';
     }).join('');
     return '<section class="crew-section-skills"><h3 tabindex="-1">Training<span class="crew-count">'+p.points+' point'+(p.points===1?'':'s')+'</span></h3>'+
-      (ready?'<div class="training-award">'+art('skill')+'<span><b>Choose your upgrade</b><small>Spend 1 point for a permanent ¼ increase. Tap +¼ to apply it.</small></span></div>':'')+
+      (ready?'<div class="training-award">'+art('skill')+'<span><b>Choose an upgrade</b><small>Each +¼ spends 1 point. The change is permanent.</small></span></div>':'')+
       '<div class="stat-grid crew-skills">'+rows+'</div>'+
-      '<details class="guide-chapter"><summary>How training works'+icon('chevron')+'</summary><p>Every 6 XP earns a level, a full energy refill and 1 point. Raising maximum energy also gives you ¼ energy now. Four quarters make one full unit.</p>'+
-      '<p>Each quarter of a skill adds a 25% chance of rounding up on a check. Skills top out at '+L.skillCap+'.</p></details></section>';
+      '<details class="guide-chapter"><summary>How training works'+icon('chevron')+'</summary><p>Every 6 XP earns a level, a full energy refill and 1 point. Raising max energy also restores ¼ energy right away.</p>'+
+      '<p>Skills go up to '+L.skillCap+'. The crew adds its skills together before the roll. A total of 3¼ has a 25% chance of counting as 4. At 3½ the chance is 50%, and at 3¾ it’s 75%.</p></details></section>';
+  }
+  function lockNote(s,p,why){
+    if(p.condition==='Lost')return 'This pack is closed.';
+    if(p.condition==='Stranded')return 'Wait for rescue to use this pack.';
+    switch(why){
+      case 'Energy full':return 'Energy is full. Save this for later.';
+      case 'Health full':return 'Health is full. Save the roll for later.';
+      case 'Already packed':return 'Already prepared. Save the spare for another trip.';
+      case 'Already installed':return 'The motel already has one. Keep the spare.';
+      case 'Reopen the depot first.':return W.broken(s,'depot')?'Repair Bob’s depot in Town first.':'Restore the materials delivery first.';
+      case 'Finish or leave your assignment first.':{
+        if(R.busy(s,p.id))return 'Use the pack once your pledge ends.';
+        const assigned=Object.values(s.runs).find(r=>r.crew.some(row=>row.playerId===p.id)||r.assistants.includes(p.id));
+        return assigned?.phase==='recruiting'?'Withdraw before departure to use the pack.':'Wait for this shift to finish.';
+      }
+      default:return why;
+    }
+  }
+  function provision(p,item){
+    const energy=!!item.energy,limit=energy?item.energy:2;
+    const room=energy?p.maxEnergy-p.energy:L.healthCap-p.health;
+    return 'Restores '+amount(Math.min(room,limit))+(energy?' energy':' health')+' now.'+
+      (room<limit?' The rest is lost.':'');
+  }
+  function emptyPack(s,p,selected){
+    if(!selected||p.condition==='Lost')return 'No finds in this pack.';
+    if(s.colony.displaced)return 'No finds yet. Your pack travels with you to the next motel.';
+    return 'Look for finds on trips outside the motel. '+
+      (W.level(s,'trade')<2?'Upgrade the trading post to level 2 to buy provisions.':
+        W.open(s,'trade')?'The trading post sells provisions for scrap.':'Restore the materials delivery to reopen the trading post.');
   }
   function bag(s,p,selected,ui,{trigger,esc}){
     const ids=Object.keys(L.items).filter(id=>p.pack[id]);
@@ -34,23 +82,25 @@
     // put a different item under the same Use button on the next tap.
     if(!ui.find&&ids.length)ui.find=ids[0];
     const pick=ids.includes(ui.find)?ui.find:null;
-    let detail=ids.length?'<p class="find-label" role="status">Choose another item from your pack.</p>':
-      '<p class="no-finds">Search beyond the motel for provisions and equipment. Upgrade the trading post to spend your scrap.</p>';
+    let detail=ids.length?'<p class="find-label" role="status">Choose another item to inspect.</p>':
+      '<p class="no-finds">'+emptyPack(s,p,selected)+'</p>';
     if(pick){
       const item=L.items[pick],why=L.useReason(s,p,pick);
-      const verb=item.kind==='buff'?'Prepare':item.kind==='fixture'?'Install':'Use';
-      let act;
+      const verb=item.kind==='buff'?'Prepare 1':item.kind==='fixture'?'Install':'Use 1';
+      let act,desc=description(pick),note='';
       if(item.kind==='gear'){
-        const event=window.VacancyRaids.busy(s,p.id)||window.VacancyRaids.events(s)[0];
+        const event=R.busy(s,p.id)||R.events(s)[0];
         const label=event?.mode==='defense'?'View watch':event?'View raid':'County raids';
+        note=R.member(event,p.id)?.gear===pick?'Pledged for this '+(event.mode==='defense'?'watch.':'raid.'):'One piece of gear per pledge.';
         act=trigger('raids',label,{id:event?.id,cls:'btn secondary'});
-      }else act=trigger('item',verb,{id:pick,disabled:!!why,label:verb+' '+item.name});
-      const missing=p.maxEnergy-p.energy;
-      let desc=item.desc;
-      if(item.energy&&missing>0&&missing<item.energy)desc='Restores '+amount(missing)+' energy now (up to '+item.energy+').';
-      if(item.kind==='heal'&&p.health===L.healthCap-1)desc='Restores 1 health now, bringing you to full health.';
+      }else{
+        if(selected&&why)note=lockNote(s,p,why);
+        else if(selected&&item.kind==='buff')note='Prepare before signing up. Notes and lining work together.';
+        else if(selected&&(item.energy||item.kind==='heal'))desc=provision(p,item);
+        act=trigger('item',verb,{id:pick,disabled:!!why,label:verb+' '+item.name});
+      }
       detail='<div class="find-label" aria-live="polite">'+art(pick)+'<span><strong>'+esc(item.name)+'</strong><small>'+esc(desc)+'</small>'+
-        (selected&&why&&item.kind!=='gear'?'<small class="find-block">'+esc(why)+'</small>':'')+'</span>'+(selected?act:'')+'</div>';
+        (note?'<small class="find-block">'+esc(note)+'</small>':'')+'</span>'+(selected?act:'')+'</div>';
     }
     const cells=ids.map(id=>'<button type="button" data-action="inspect-find" data-id="'+id+'" aria-label="'+esc(L.items[id].name)+' × '+p.pack[id]+'" aria-pressed="'+(pick===id)+'">'+
       art(id)+(p.pack[id]>1?'<b>×'+p.pack[id]+'</b>':'')+'</button>').join('');
@@ -60,10 +110,14 @@
     const f=s.colony.town.fixtures;
     if(!f.winch&&!f.bell)return '';
     return '<div class="packed-buffs"><small>Installed at the motel</small>'+
-      (f.winch?badge('winch',window.VacancyWorld.broken(s,'depot')?'Winch offline':'Faster shifts'):'')+(f.bell?badge('bell','Defense +1'):'')+'</div>';
+      (f.winch?badge('winch',s.colony.displaced||W.broken(s,'depot')?'Yard winch offline':'Yard winch · faster new shifts'):'')+
+      (f.bell?badge('bell',s.colony.displaced?'Night bell offline':'Night bell · +1 on new watches with volunteers'):'')+'</div>';
   }
-  const tabs=(p,opened)=>'<div role="group" class="pack-tabs" aria-label="Survivor details">'+
-    '<button type="button" data-action="crew-tab" data-id="train" aria-pressed="'+!opened+'">'+art('skill')+'Skills'+(p.points?' · '+p.points:'')+'</button>'+
-    '<button type="button" data-action="crew-tab" data-id="pack" aria-pressed="'+opened+'">'+art('meal')+'Pack · '+count(p)+'</button></div>';
-  window.VacancyPack={art,amount,status,prepared,training,bag,fixtures,tabs};
+  function tabs(p,opened){
+    const finds=count(p);
+    return '<div role="group" class="pack-tabs" aria-label="Survivor details">'+
+      '<button type="button" data-action="crew-tab" data-id="train" aria-pressed="'+!opened+'">'+art('skill')+'Skills'+(p.points?' · '+p.points:'')+'</button>'+
+      '<button type="button" data-action="crew-tab" data-id="pack" aria-pressed="'+opened+'">'+art('meal')+'Pack'+(finds?' · '+finds+(finds===1?' find':' finds'):'')+'</button></div>';
+  }
+  window.VacancyPack={art,amount,description,status,prepared,training,bag,fixtures,tabs};
 })();

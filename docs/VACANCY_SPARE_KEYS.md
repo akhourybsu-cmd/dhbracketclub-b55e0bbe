@@ -38,6 +38,12 @@ After solving the North Road clue, open **Review the club vote** to see the fina
 
 Staff share a memory after three successful duties, a scene from their return after six and a service patch after ten. These follow the worker even after training in a second trade. A replacement can share a portrait without inheriting the previous worker’s memories. The brown case at the shelter and the red suitcase at the front desk have separate entries.
 
+## Following a job from the board to the pack
+
+Open **Journal → Field guide → Items** to see the difference between motel supplies, personal crates and scrap. The guide reads the current register. It shows which counters need a delivery, which items are ready for departure and which fixtures are already in use. In a survivor’s pack, select an item to read its effect before using it. Job equipment works automatically in the roles listed.
+
+The assignment slip separates the motel’s haul from the survivor’s pay. If the guest at the desk needs that job, the slip explains the daily limit. Only the first successful qualifying return each club day counts for the motel. Staff errands count separately. A report with a guestbook credit links back to the letter. The count on that receipt records the day of the job, while the guestbook shows the current visit.
+
 ## Reading Motel status
 
 Tap **Motel status** on the colony or region map, or tap the shared supplies counter. The sign calls out the most urgent problem. Opening a shortcut just shows the relevant job or counter. You still choose whether to commit.

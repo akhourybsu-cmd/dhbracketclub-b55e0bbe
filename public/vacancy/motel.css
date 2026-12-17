@@ -82,6 +82,9 @@
 .motel-store b.warning { color:#ffbb8c; }
 .motel-store .shift-meter { height:5px; margin:6px 0 4px; }
 .drawer .motel-note { color:#c6d2c4; font-size:.83rem; line-height:1.4; }
+.motel-rules { border-block:1px solid #ead99448; }
+.motel-rules summary { color:#ffdea0; font-size:.9rem; cursor:pointer; padding:12px 0; min-height:44px; }
+.motel-rules .motel-note { margin-bottom:10px; }
 @media (max-width:460px){
   .motel-tabs { margin:0 15px; }
   .motel-link,.motel-store { padding:9px; gap:7px; }

@@ -52,8 +52,8 @@
     });
     return {
       instruction: path.length === total-1 ? 'One last stop. Tap the flag.' :
-        path.length === 1 ? 'From the motel, tap a ring. Visit every dot once, then the flag.' :
-        'Tap the next ring. Visit each dot once. Finish at the flag.',
+        path.length === 1 ? 'Tap a ring beside the motel. Visit each dot once, then the flag.' :
+        'Move up, down or sideways. Visit each dot once. Flag last.',
       progress: state.solved ? 'Route ready' : path.length + ' / ' + total + ' stops',
       content: '<div class="vd-surface vd-map">' + svg(mapInk + road, '0 0 400 400', 'vd-map-ink') + cells.join('') + '</div>'
     };
@@ -80,7 +80,7 @@
         tag + art, 'vd-square' + stateClass + (i === picks[picks.length - 1] ? ' vd-last' : ''));
     });
     return {
-      instruction: 'Tap open hooks. Hang one key in each row and column.',
+      instruction: 'Hang one key per row and column. Skip boarded rooms.',
       progress: state.solved ? 'Rooms set' : picks.length + ' / 4 keys',
       content: '<div class="vd-surface vd-rack">' + cells.join('') + '</div>'
     };
@@ -147,8 +147,9 @@
       : water(board, state, legal, highlight, rules.inspect(board, moves.slice(0, -1)));
     const stuck = !state.solved && !legal.some(Boolean);
     const note = state.solved ? 'Tap File job to turn this in.' :
-      stuck || highlight === -1 ? 'Dead end. Try Undo or Reset.' : view.instruction;
-    return '<div class="vd-board vd-board-' + board.kind + '" role="group" aria-label="' + esc(view.instruction) + '">' +
+      stuck || highlight === -1 ? (board.kind === 'water' ? 'Too many moves. Undo or Reset to try again.' :
+        'Dead end. Try Undo or Reset.') : view.instruction;
+    return '<div class="vd-board vd-board-' + board.kind + '" role="group" aria-label="' + esc(note) + '">' +
       '<div class="vd-caption"><span class="vd-instruction">' + esc(note) + '</span>' +
       '<span class="vd-progress" role="status">' + esc(view.progress) +
       (view.details ? '<span class="vd-sr"> ' + esc(view.details) + '</span>' : '') +

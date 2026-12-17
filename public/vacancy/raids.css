@@ -208,6 +208,9 @@
 .trail-receipt { display:grid; gap:10px; list-style:none; padding:0; margin:0 }
 .trail-receipt li { display:flex; align-items:center; color:#e8e4d1; gap:10px; line-height:1.35; font-size:.9rem; overflow-wrap:anywhere }
 .trail-receipt b { color:#ffd786; display:block; margin-bottom:2px }
+.trail-receipt small { display:block; color:#b6dfcd; font:600 .83rem/1.35 var(--sans); margin-bottom:3px }
+.drawer-body .trail-chance { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 10px; font-size:.85rem; color:#d2dfcd; background:#132820; border-radius:5px }
+.trail-chance b { color:#ffda93; font:1.2rem/1 var(--sign); font-variant-numeric:tabular-nums }
 .trail-receipt .icon { color:var(--gold) }
 @media(max-height:720px),(max-width:370px) {
   :is([data-panel=raids],[data-panel=raid-path],[data-panel=raid-task]) .drawer-head { gap:6px; padding:8px 12px }
@@ -244,5 +247,6 @@
   @keyframes raid-flip { from { transform:translateY(-15px) rotateX(680deg) } 65% { transform:translateY(-3px) rotateX(130deg) } }
 }
 .watch-ticket .watch-odds { display:grid; text-align:center; white-space:nowrap; font-variant-numeric:tabular-nums; }
-.drawer-foot .foot-note.pledge-status { text-align:center; font-variant-numeric:tabular-nums; color:#ffda93; }
+.drawer-foot .foot-note.pledge-status[role=status] { display:block; text-align:center; font-variant-numeric:tabular-nums; color:#ffda93; }
+.pledge-status small { display:block; font-size:.8rem; color:#d2dfcd; }
 .drawer[data-panel=raids] .raid-cost span { text-align:center; }

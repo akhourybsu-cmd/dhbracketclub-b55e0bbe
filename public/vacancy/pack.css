@@ -43,12 +43,12 @@
 .find-grid b { position:absolute; right:1px; bottom:1px; padding:0 4px; font-size:.78rem; line-height:1.35; background:#16231d; border-radius:4px; color:#fff2c4; }
 .find-grid button .find-art { width:48px; height:48px; }
 .find-grid button[data-id=lantern] { border-color:#ffe896; box-shadow:inset 0 0 13px #ffc86299; }
-.find-label { padding:10px; border:1px solid #a4865b; border-radius:8px; background:#152820; min-height:87px; }
+.find-label { padding:10px; border:1px solid #a4865b; border-radius:8px; background:#152820; min-height:87px; flex-wrap:wrap; }
 .find-label>.find-art { width:49px; height:49px; }
-.find-label>span { flex:1; overflow-wrap:anywhere; }
+.find-label>span { flex:1 1 14rem; min-width:0; overflow-wrap:anywhere; }
 .find-label strong { display:block; font:1.3rem/1.15 var(--sign); letter-spacing:.01em; color:#ffdb95; }
 .find-label .find-block { margin-top:3px; color:#f5b597; }
-.find-label button.btn { min-height:44px; padding:6px 10px; }
+.find-label button.btn { flex:1 0 auto; min-height:44px; padding:6px 10px; }
 .shift-finds,.drawer-body p.shift-saving { font-size:.85rem; color:#f1d29c; line-height:1.32; }
 .drawer-body p.shift-saving { justify-content:flex-start; }
 .report-receipt .find-art { width:29px; height:29px; }
@@ -63,7 +63,7 @@
   .stat-grid.crew-skills>div { grid-template-columns: minmax(74px,1fr) auto 31px 44px; gap:4px; }
   .stat-grid.crew-skills>div>.icon { display:none; }
   .pack-tabs button,.field-status span { gap:4px; font-size:.85rem; }
-  .find-label { flex-wrap:wrap; }
+  .find-label>span { flex-basis:0; }
   .find-label>.find-art { width:38px; height:38px; }
   .find-label>.btn { width:100%; }
 }

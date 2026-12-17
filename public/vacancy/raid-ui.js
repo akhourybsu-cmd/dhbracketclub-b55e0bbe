@@ -10,7 +10,7 @@
     const c=s.colony,t=c.town,events=R.events(s);
     const eventById=id=>events.find(e=>e.id===id);
     const broken=W.broken(s,'depot');
-    const danger='If the patrol gets in, it takes a third of each unreserved pile, rounded up.'+(broken?' Depot repairs stay safe.':' Bob’s depot has a 50% chance of breaking.');
+    const danger='If the patrol gets in, it takes a third of each free stockpile, rounded up.'+(broken?' Repairs already paid for are safe.':' There’s a 50% chance Bob’s depot breaks, too.');
     function stakes(){
       // Loss is rounded separately for every supply, storage and overflow pile.
       // This is a current estimate. The host uses the balances at the deadline.
@@ -23,13 +23,14 @@
         ' The patrol checks each storage and overflow pile separately at the deadline. Personal packs are safe. '+repair);
     }
     const guide=(title,copy)=>'<details class="guide-chapter"><summary>'+icon('book')+esc(title)+icon('chevron')+'</summary><p>'+esc(copy)+'</p></details>';
-    const rule='We roll one die for the whole crew. Add the roll to your combined points. Reach the target to win. Gold rolls win outright. A striped roll wins only if a partial point rounds up.';
+    const rule='The crew shares one six-sided die. Add the roll to everyone’s points. Match or beat the target to win. Gold numbers win outright. A striped number wins if the crew’s fraction rounds up. Each quarter gives you a 25% chance to round up.';
     const clockwork='The roll is automatic, even offline. Read the result in the Journal.';
+    const finds='Each raider also has a chance to find something for their own pack, even on a loss.';
     function crewStatus(event){
       const trip=R.trail(event,p?.id);
       if(R.member(event,p?.id)){
         if(trip?.points)return 'Route done · Awaiting roll';
-        if(event.trails)return trip?'Continue your route':'Side route open';
+        if(event.trails)return trip?'Continue your route':'Try a free side route';
         return 'On crew · Awaiting roll';
       }
       if(trip)return 'Rejoin to restore your route';
@@ -65,7 +66,7 @@
         const remaining=(t.raidedUntil?.[b.id]||0)-s.minute;
         const active=t.raid?.baseId===b.id?t.raid:null;
         const closed=b.id===R.yardId&&paths.archiveComplete();
-        const note=active?'View crew · '+duration(active.endsAt-s.minute)+' left':closed?'Archive complete':remaining>0?'Reopens in '+duration(remaining):b.stat+' +1';
+        const note=active?'View crew · '+duration(active.endsAt-s.minute)+' left':closed?'Archive complete':remaining>0?'Reopens in '+duration(remaining):b.stat+' +1 here';
         const reward=b.id===R.yardId?paths.archiveLabel():'Win '+b.loot+' supplies';
         return '<button type="button" class="raid-site" data-action="raids" data-id="'+esc(active?.id||b.id)+'">'+
           paths.picture(b.id)+'<span class="site-plate">'+crest(b.id)+'<span><strong>'+esc(b.name)+'</strong><small>'+esc(b.place)+'</small></span>'+icon('chevron')+'</span>'+
@@ -73,13 +74,13 @@
       }).join('');
       return {title:'County raids',kicker:'Bellwether · Choose a base',body:
         (events.length||broken?banner(true):'')+
-        '<div class="watch-ledger"><div>Notoriety '+c.awareness+'/'+R.threshold+watch()+'</div><b>'+t.favors+(t.favors===1?' favor':' favors')+'</b></div>'+
+        '<div class="watch-ledger"><div>Notoriety '+(t.defense?c.awareness:c.awareness+'/'+R.threshold)+watch()+'</div><b>'+t.favors+(t.favors===1?' favor':' favors')+'</b></div>'+
         '<p class="trail-copy">'+(t.defense?'The patrol is here. Open the watch above to protect the motel.':
           t.raid?'One crew can raid at a time. Open the active raid above to help.':
-          'Bring supplies back to the motel. Check a base for free. A loss adds 1 notoriety. At '+R.threshold+', the patrol comes to the motel.')+'</p>'+
+          'Pick a base to check your odds for free. Win to bring supplies home. A loss adds 1 notoriety. At '+R.threshold+', a patrol follows you home.')+'</p>'+
         '<div class="raid-sites">'+rows+'</div>'+
-        guide('How raids work','Starting a raid spends 1 shared supply. You have an hour to join, choose a skill and solve an optional puzzle. Anyone still on the crew spends 1 energy at the roll. '+rule+' '+clockwork)+
-        guide('Defending the motel','Failed or costly missions can also raise notoriety. At four marks you have six hours to join the watch for free. A win protects the motel. If the patrol gets in, you lose a third of each free stockpile, rounded up. The depot can break. Repairs cost twice its build price. Your pack stays safe.')};
+        guide('How raids work','Start a raid for 1 shared supply. You join with your strongest skill for that base. Everyone has an hour to sign up, add help or solve an optional puzzle. Each raider still signed up spends 1 energy at the roll. '+rule+' '+clockwork)+
+        guide('Defending the motel','Failed or costly missions can also raise notoriety. At four marks you have six hours to join the watch for free. With nobody on watch the patrol gets in. '+danger+' Personal packs stay safe. The watch clears four marks either way.')};
     }
     function odds(event,preview,label='Win chance'){
       const plan=R.forecast(event,preview);
@@ -98,22 +99,25 @@
       const closed=yard&&paths.archiveComplete();
       // A teammate can start this raid while our preview is still open.
       const active=t.raid?.baseId===base.id?t.raid:t.defense||t.raid;
-      const prize=yard?(base.loot?'First win · +'+base.loot+' supplies':'Archive only · No loot'):'+'+base.loot+' shared supplies on a win';
+      const prize=closed?'All nine accounts filed':yard?(base.loot?'First win · +'+base.loot+' supplies':'Archive only · No loot'):'+'+base.loot+' shared supplies on a win';
       const wait=(t.raidedUntil?.[base.id]||0)-s.minute;
-      const risk=yard?spare.copy[base.loot?'yard':'replay'].body+' The yard closes for 24 hours.':
-        'Starting spends 1 shared supply now, even if you withdraw. A loss adds 1 notoriety. Wait 24 hours between raids here.';
+      const risk=yard?spare.copy[base.loot?'yard':'replay'].body+' Allow 24 hours between trips.':
+        'Starting spends 1 shared supply now, even if you withdraw. Each raider still on the crew spends 1 energy at the roll. A loss adds 1 notoriety. Wait 24 hours between raids here.';
       const witness=yard?'<details class="guide-chapter yard-witness"><summary>'+icon('radio')+'Witness account · Free'+icon('chevron')+'</summary>'+
         '<img src="assets/spare/sweeper.webp" alt="A yellow machine wheels away a rack of coats." loading="lazy">'+
         '<p>'+esc(spare.chapter.story.yard)+'</p><p>“'+esc(spare.homecoming.closing.witness)+'”</p></details>':'';
       const overview=cover(base.id,icon(yard?'book':'crate')+' '+prize)+intro(base.id)+(yard?witness+paths.archive():'');
       const back=trigger('raids','Bases',{cls:'btn secondary'});
       if(closed)return {title:base.name,kicker:base.place,body:overview,foot:back};
+      const tip=yard?(paths.allFiled()?'You have all nine files. This trip is for the first win.':'Pick an unclaimed file and solve a puzzle. Stay on the crew to keep it, even on a loss.'):
+        preview&&R.forecast({...base,crew:[]},preview).need>=10?'Even the best side route won’t be enough on its own. Bring extra help or ask another survivor to join.':
+          'Before the roll you can change skills, add help or solve a free side route.';
       return {title:base.name,kicker:base.place,body:overview+
         '<div class="raid-cost"><span>'+icon('crate')+'<b>1 supply</b>'+free+' available</span><span>'+icon('clock')+'<b>1 hour</b>to join</span><span>'+icon('lightning')+'<b>1 energy</b>per raider</span></div>'+
         '<p class="raid-risk">'+esc(risk)+'</p>'+
         (preview?odds({...base,crew:[]},preview,'Solo chance')+
-          '<p class="trail-copy">You’ll join with <b>'+esc(preview.stat)+' +'+preview.points+'</b>. '+(yard?'Choose a route and finish one puzzle to bring back a file, even on a loss.':'Add gear, solve a puzzle or ask a teammate to join before the roll.')+'</p>':'')+
-        guide('How to win',rule+' '+clockwork+' Withdraw before the roll to free up your energy.')+
+          '<p class="trail-copy">You’ll join with <b>'+esc(preview.stat)+' +'+preview.points+'</b>. '+tip+'</p>':'')+
+        guide('How to win',rule+' '+clockwork+' Withdraw before the roll to keep your energy.'+(yard?'':' '+finds))+
         (error?'<p class="notice">'+esc(error)+(wait>0?' Try again in '+esc(duration(wait))+'.':'')+'</p>':''),
         foot:(active?trigger('raids',active.mode==='defense'?'View watch':'View raid crew',{id:active.id,icon:'users'}):
           !p?trigger('create','Create survivor'):trigger('raid-start',yard&&!base.loot?'Archive trip · 1 supply':'Start raid · 1 supply',{id:base.id,icon:'compass',disabled:!!error}))+back};
@@ -141,7 +145,7 @@
       if(!row){
         if(trip)return 'Rejoin before the roll to restore your '+(trip.points?'route bonus.':'unfinished route.');
         if(!watch&&!event.crew.length)return 'The crew left. Join before the hour ends or the raid is called off. The opening supply is already spent.';
-        return 'Choose a skill and join '+(watch?'the watch':'the raid')+'. You’ll be busy until the roll unless you withdraw.';
+        return (watch&&!event.crew.length?'Nobody’s at the gate. Without a volunteer the patrol gets in. ':'')+'Choose a skill and join '+(watch?'the watch':'the raid')+'. You’ll be busy until the roll unless you withdraw.';
       }
       if(preview)return 'Tap Update pledge to save these changes. Until then, only your previous pledge counts.';
       if(!R.forecast(event).odds){
@@ -175,18 +179,19 @@
         const changed=plan.points!==row?.points||['stat','gear','support','favor'].some(key=>row?.[key]!==draft[key]);
         if(changed)preview=plan;
         const choices=E.STATS.map(stat=>choice('stat',stat,stat,R.effect(p,event,stat),skillArt[stat])).join('');
-        const extras=gear.map(g=>choice('gear',g.id,g.id==='kit'?'Field kit':g.name,g.bonus,'bag',g.id==='kit'?'1 use · '+p.kitUses+' left':'Reusable')).join('')+
+        const extras=gear.map(g=>choice('gear',g.id,g.id==='kit'?'Field kit':g.name,g.bonus,'bag',g.id==='kit'?'1 use at roll · '+p.kitUses+' left':'Reusable')).join('')+
           allies.map(g=>choice('support',g.id,g.name,1+Number((g.stat||g.strength)===draft.stat),'users',(g.stat||g.strength)+(g.id===p.support?.id?' · Uses escort':' · Resident'))).join('')+
-          (favors?choice('favor','yes','Call in a favor',2,'radio','Spend 1 · '+favors+' available'):'');
+          (favors?choice('favor','yes','Call in a favor',2,'radio','1 shared · '+favors+' available'):'');
         options='<section class="raid-select"><h3>Pick one skill <small>'+esc(event.stat)+' +1 included</small></h3><div>'+choices+'</div></section>'+
           '<section class="raid-select"><h3>Extra help <small>'+(extras?'Optional · Tap again to remove':'None available')+'</small></h3>'+(extras?'<div>'+extras+'</div>':'')+
-          guide('How support works','Pick up to one item, one helper and one shared favor. A matching helper adds 2 points instead of 1. Saving holds the favor and helper. The roll uses a pledged favor, kit charge or hired escort. Residents return. Check the bar for help.')+'</section>';
+          guide('How support works','Pick up to one item, one helper and one shared favor. Helpers add 1 point, or 2 if their skill matches yours. Saving reserves the helper and favor. Withdraw to release them. The roll spends pledged favors, kit charges and escorts, even on a loss. Residents return. Clean or exceptional faction jobs earn favors.')+'</section>';
         const saved=R.forecast(event),proposed=R.forecast(event,preview);
         const cost=defending?'Free watch':'1 energy held';
         const note=row?(changed?'Unsaved · '+percent(saved)+' → '+percent(proposed)+' to win':
           'On crew · '+cost+' · '+percent(saved)+' to win'):
           'Join for +'+(proposed.points-saved.points)+' pts · '+percent(saved)+' → '+percent(proposed)+' to win';
-        foot='<p class="foot-note pledge-status" role="status">'+note+'</p>'+
+        const costs=[draft.gear==='kit'&&'1 kit use',draft.support&&draft.support===p.support?.id&&'escort',draft.favor&&'1 shared favor'].filter(Boolean);
+        foot='<p class="foot-note pledge-status" role="status">'+note+(costs.length?'<small>'+(changed?'If saved · ':'')+'At the roll · '+costs.join(' + ')+'</small>':'')+'</p>'+
           trigger('raid-pledge',row?(changed?'Update pledge':'Pledge saved'):defending?'Join the watch':'Join raid · 1 energy',{id,icon:'shield',disabled:!changed})+
           (row?trigger('raid-withdraw','Withdraw',{id,cls:'btn secondary'}):'');
       }else if(!p)foot=trigger('create','Create survivor');
@@ -197,7 +202,7 @@
       }
       const reward=R.atYard(event)?(event.loot?'First win earns '+event.loot+' supplies.':'Archive trip only. No loot.'):'Win '+event.loot+' shared supplies.';
       const risk=defending?'Four notoriety marks drew the patrol. Watching costs no energy. '+danger:
-        reward+' A loss adds 1 notoriety. We set aside 1 energy per raider and spend it at the roll.';
+        reward+' A loss adds 1 notoriety. Each raider still signed up spends 1 energy at the roll.';
       const timeLeft=duration(event.endsAt-s.minute)+' left';
       const post=defending?'defense':event.baseId;
       return {kicker:(defending?'Motel defense':'County raid')+' · '+timeLeft,title:defending?'Hold the gate':event.name,body:
@@ -210,7 +215,7 @@
         '<section class="raid-roster"><h3>On duty · '+event.crew.length+'</h3>'+(crew?'<ul>'+crew+'</ul>':'<p>No one has pledged yet.</p>')+'</section>'+
         (event.trails?paths.bonus(event):'')+guide('When the crew rolls',rule+' The Journal keeps the crew’s result.'+
           ' Only saved pledges count. Withdraw to release your pledge and pause your route. Rejoin to restore it.'+
-          (defending?' The watch clears four marks, win or lose.':' If everyone leaves, the raid is called off. The base stays on alert and the supply is spent.'))+
+          (defending?' The watch clears four marks, win or lose.':' If nobody stays, the crew stands down. The supply is spent and the base stays on alert.'+(R.atYard(event)?'':' '+finds)))+
         trigger('raids','County bases',{cls:'btn secondary',icon:'compass'}),foot};
     }
     return {banner,pin,detail,toggle,selection,eventById};

@@ -97,6 +97,11 @@
 .sk-shop-cards .sk-shop-link strong {
   font-size: 1rem;
 }
+.sk-shop-use {
+  margin-top: auto;
+  color: var(--sk-mint);
+  font: 600 .85rem/1.35 var(--sans);
+}
 .sk-shop-feature .sk-shop-art {
   width: 4rem;
   height: 4rem;

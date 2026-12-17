@@ -8,6 +8,17 @@
   const artwork={depot:'board',bar:'journal',housing:'home',water:'wave',food:'meal',armory:'tool',trade:'crate',news:'radio'};
   const locked=(s,key)=>W.broken(s,'depot')&&['parts','materials'].includes(key);
   const plural=n=>n+(n===1?' supply':' supplies');
+  // Reopening upgraded food or water storage can change the whole bill.
+  // A new crate may also replace a later one without lowering the total.
+  // Quote the actual delivery rules on a private copy of Bob’s shelves.
+  function previewDelivery(s,key){
+    const t=s.colony.town, restored=t.short.includes(key);
+    if(s.colony.displaced||!W.goods.includes(key)||locked(s,key)||(!restored&&t.stock[key]>=W.capacity(s,key)))return null;
+    const copy={...s,colony:{...s.colony,town:{...t,short:[...t.short],stock:{...t.stock},overflow:{...t.overflow}}}};
+    W.deliver(copy,key);
+    const before=E.upkeep(s),after=E.upkeep(copy);
+    return {restored,covered:after.due<before.due,held:before.crates.find(k=>!after.crates.includes(k))};
+  }
   function sign(s,{esc,icon,fieldArt}){
     const c=s.colony, t=c.town, b=E.night(s);
     const issue=c.displaced?'Shelter lost':t.defense?'Under attack':
@@ -36,13 +47,13 @@
     const trip=id=>E.MISSIONS.find(m=>m.id===id);
     const canFinish=id=>p&&!E.canJoin(s,p.id,id)&&(s.runs[id]?.endsAt??s.minute+shiftTime(trip(id)))<=midnight;
     const repair=()=>link('hub-place','depot',fieldArt('tool'),'Repair Bob’s depot',
-      t.damage.depot.paid+'/'+t.damage.depot.cost+' paid · Parts and materials locked','danger');
+      t.damage.depot.paid+'/'+t.damage.depot.cost+' paid · Use scrap or shared supplies to unlock parts and materials','danger');
     function cover(){
-      const result=c.displaced?'Shelter lost':!b.base?'No upkeep':b.short?'Short by '+b.short:'Covered tonight';
-      const outcome=c.displaced?'Move to a new motel to restore town services.':!b.base?'Upkeep starts with a living survivor.':
+      const result=c.displaced?'Shelter lost':!b.base?'No upkeep':b.short?'Short by '+plural(b.short):'Covered tonight';
+      const outcome=c.displaced?'The last room flooded. Find dry rooms to reopen Town.':!b.base?'Bob starts the nightly bill when a survivor checks in.':
         b.damage?(c.shelter===1?'Falling short tonight will cost us the motel.':'We came up short last night. Cover the gap by midnight or lose 1 shelter.'):
-        b.short?'Services may close tomorrow. Two short nights in a row cost 1 shelter.':
-        b.plate?'Supper covers the last supply.':b.left===0?'Nothing spare. Save shared supplies for tonight.':
+        b.short?'A missed delivery limits service. A second short night costs 1 shelter.':
+        b.plate?'The staff supper covers the last supply.':b.left===0?'Nothing spare. Save shared supplies for tonight.':
         plural(b.left)+' left after upkeep.';
       return '<section class="motel-banner'+(b.short||c.displaced?' danger':'')+'">'+
         '<span class="eyebrow">'+icon('clock')+(b.base?'Midnight in '+esc(duration(midnight-s.minute)):'Upkeep paused')+'</span>'+
@@ -58,19 +69,18 @@
     }
     function actions(){
       const list=[];
-      if(watch)list.push(link('raids',watch.id,fieldArt('shield'),'Defend the motel',watch.crew.length+' pledged · Ends '+time(watch.endsAt),'danger'));
+      if(watch)list.push(link('raids',watch.id,fieldArt('shield'),'Defend the motel',watch.crew.length+' pledged · No energy needed · Ends '+time(watch.endsAt),'danger'));
       if(rescue)list.push(link('mission','rescue',fieldArt('plus'),'Rescue '+rescue.name,'Return by '+time(rescue.rescueBy),'danger'));
       if(c.displaced){
         list.push(link('mission','resettle',fieldArt('home'),'Find a new foothold',s.runs.resettle?'Move ends '+time(s.runs.resettle.endsAt):
-          Object.keys(s.runs).length?'Wait for the last crew to return':'Keep your packs and county records','danger'));
+          Object.keys(s.runs).length?'Wait for the last crew to return':'Keep your packs and county records. Rebuild Town at the new motel.','danger'));
         return list.join('');
       }
+      const key=b.short&&atHome&&W.goods.find(k=>p.goods[k]&&previewDelivery(s,k)?.covered);
       if(b.short){
-        // A donation to reopen a service is consumed immediately. An extra
-        // crate of an already-stocked kind cannot reduce the same bill twice.
-        const key=W.goods.find(k=>p?.goods[k]&&!locked(s,k)&&!t.short.includes(k)&&!t.stock[k]);
         const remaining=W.tradeLimit(s)-(t.tradeAt===W.period(s)?t.tradeCount:0);
-        if(atHome&&key)list.push(link('hub-place',counters[key],goodsArt(key),'Bring 1 '+key+' from your pack','Donate at '+W.place(counters[key]).name+' to save 1 supply'));
+        if(key)list.push(link('hub-place',counters[key],goodsArt(key),'Bring 1 '+key+' crate from your pack',
+          t.short.includes(key)?'Reopen storage and save 1 supply tonight':'Donate at '+W.place(counters[key]).name+' to save 1 supply'));
         else if(canFinish('cistern'))list.push(link('mission','cistern',goodsArt('water'),'Work the cistern','Earn supplies before midnight'));
         else if(canFinish('pantry')&&b.due+b.crates.length>1)
           list.push(link('mission','pantry',goodsArt('food'),'Seal the pantry','Save 1 supply tonight'));
@@ -81,11 +91,13 @@
       }
       if(depotDown)list.push(repair());
       for(const k of t.short){
+        if(k===key)continue;
         const services=W.facilities.filter(v=>v.supply===k&&!W.broken(s,v.id)).map(v=>v.name);
         const give=atHome&&p.goods[k]>0&&!locked(s,k);
         const run=s.runs['service-'+k];
         list.push(link(give?'hub-place':'mission',give?counters[k]:'service-'+k,goodsArt(k),
-          give?'Deliver 1 '+k:run?names[k]+' due '+time(run.endsAt):'Restore '+k+' delivery',services.join(' & ')+' · Limited hours','warning'));
+          give?'Deliver 1 '+k+' crate':run?names[k]+' due '+time(run.endsAt):'Restore '+k+' delivery',
+          services.join(' & ')+(give?' · Reopen now':' · View recovery shift'),'warning'));
       }
       if(c.shelter<5&&b.base)list.push(link('mission','clinic',fieldArt('tool'),'Patch the clinic roof',
         s.runs.clinic?'Shift ends '+time(s.runs.clinic.endsAt):
@@ -95,16 +107,20 @@
     function receipt(){
       if(!b.base)return '';
       const saving=b.base-b.crates.length-b.due;
-      const entries=[['Base upkeep',plural(b.base)],['Pantry & storage',saving?'−'+saving:'—'],
-        ['Crates used',b.crates.length?'−'+b.crates.length:'—'],['Due at midnight',plural(b.due)],
-        ['Shared supplies',c.supplies],['Held for missions',c.supplies-b.free],['Garden harvest','+'+b.production],
-        ['Free after harvest',b.free+b.production]];
+      const pantry=Number(c.pantryDay===E.day(s.minute,s));
+      const entries=[['Base upkeep',plural(b.base)],['Sealed pantry',pantry?'−1':'—'],
+        ['Storage discount',saving>pantry?'−1':'—'],['Crates used',b.crates.length?'−'+b.crates.length:'—'],
+        ['Due at midnight',plural(b.due)],['Garden harvest','+'+b.production],
+        ['Free after harvest',b.free+b.production],['Paid from supplies',b.paid]];
       if(b.kitchen)entries.push([b.kitchen==='cooking'?'Supper cooking':'Supper ready',b.plate?'Covers 1':'Expires unused']);
-      entries.push(['Paid from supplies',b.paid],[b.short?'Still missing':'Left after upkeep',b.short||b.left]);
+      entries.push([b.short?'Still missing':'Left after upkeep',plural(b.short||b.left)]);
       const report=s.reports.find(r=>r.missionId==='upkeep');
       const history=report?link('report',report.id,fieldArt('journal'),'Last upkeep · '+report.outcome,time(report.minute)):'';
-      return block('Midnight bill',rows(entries)+note('Based on current stores and signed supper duty. Crew returns and spending can change the bill.')+
-        note('One short night can limit services. Each short night in a row after that costs 1 shelter. A paid night clears shortages and breaks the streak.')+history);
+      return block('Midnight bill',rows(entries)+
+        '<details class="motel-rules" data-project="motel-bill"><summary>How Bob counts the night</summary>'+
+        note('The bill grows with the crew and the number of people who worked today. Sealing the pantry saves 1. Food and water storage at a combined level of 5 saves another 1. Bob always needs at least 1 before he counts crates.')+
+        note('Bob counts the garden harvest before paying. If the shelves still come up short, a staff supper can cover 1. A hot meal on the Board protects against fatigue instead.')+
+        note('One short night can limit services. Each short night after that costs 1 shelter until a paid night clears the shortages.')+'</details>'+history);
     }
     function stores(){
       const list=W.goods.map(k=>{
@@ -117,9 +133,9 @@
           '<b class="'+(needed||closed?'warning':used?'good':'')+'">'+badge+'</b>'+icon('chevron')+'</button>';
       }).join('');
       return block('Shared supplies','<div class="motel-totals">'+rows([['On hand',c.supplies],['Held for missions',c.supplies-b.free],['Available',b.free]])+'</div>')+
-        block('Stored crates',list+note('Bob takes one crate of each kind at most, in this order. Each pays for one supply.'))+
+        block('Stored crates',list+note('Bob takes up to one of each kind in this order. Each crate covers 1 supply. Tap a row to see where to donate from your pack.'))+
         (depotDown?repair():'')+
-        (t.short.length?note('The first missing crate restores service immediately. It won’t go into storage. A recovery shift also works.'):'')+
+        (t.short.length?note('The first missing crate goes straight to the counter to restore service. No crate? Take a recovery shift on the Board.'):'')+
         receipt();
     }
     function town(){
@@ -130,10 +146,10 @@
         return link('hub-place',id,fieldArt(artwork[id]),v.name,'Lv '+level+' · '+state+work,W.open(s,id)?'':'warning');
       }).join('');
       return block('Town services','<div class="motel-places">'+places+'</div>')+
-        block('Around the motel',rows([['Pool garden',c.garden>=2?'+1 each midnight':c.garden+'/2 shifts'],
-          ['Supply van',c.van?'+1 on ferry trips':c.battery?(c.batteryDryAt>s.minute?'Ready at '+time(c.batteryDryAt):'Install battery'):'Needs battery'],
-          ['Station filter',c.filter?'Spillway open':'At the pumps'],['Fatigue protection',c.wellFedUntil>s.minute?'Until '+time(c.wellFedUntil):'Inactive'],
-          ['Ferry trust',c.trust>=3?c.trust+' · Easier trades':(c.trust||0)+' / 3'],['Favors',t.favors],['Guest rooms',t.guests.length+'/'+(t.levels.housing+1)]]))+
+        block('Around the motel',rows([['Pool garden',c.garden>=2?'+1 supply nightly':c.garden+'/2 shifts'],
+          ['Supply van',c.van?'Shorter shifts':c.battery?(c.batteryDryAt>s.minute?'Dry at '+time(c.batteryDryAt):'Install battery'):'Needs battery'],
+          ['Station filter',c.filter?(rescue?'Rescue before spillway':'Spillway open'):'At the pumps'],['Fatigue protection',c.wellFedUntil>s.minute?'Leave before '+time(c.wellFedUntil):'Inactive'],
+          ['Ferry trust',c.trust>=3?c.trust+' · Ferry target −1':(c.trust||0)+' · Easier trades at 3'],['Favors',t.favors+' · +2 per pledge'],['Guest rooms',t.guests.length+'/'+(t.levels.housing+1)]]))+
         window.VacancyPack.fixtures(s)+
         (c.van?link('mission','ferry',fieldArt('ferry'),'Trade at the ferry','The van brings back 1 extra supply on success'):
           link('mission',c.battery?'install':'depot',fieldArt('tool'),c.battery?'Garage':'Find a battery',c.battery?'Check installation':'County depot'));
@@ -143,13 +159,13 @@
       [['tonight','Tonight'],['stores','Stores'],['town','Town']].map(([id,label])=>
         '<button type="button" data-action="ledger" data-id="'+id+'" aria-pressed="'+(selected===id)+'">'+label+'</button>').join('')+'</div>';
     const summary=()=>cover()+essentials()+actions()+(b.base?
-      link('ledger','stores',fieldArt('crate'),'Tonight’s bill',plural(b.due)+' due · '+b.free+' free'+(b.production?' · Garden +1':'')+(b.plate?' · Supper +1':''))+
+      link('ledger','stores',fieldArt('crate'),'Tonight’s bill',plural(b.due)+' due · '+b.free+' available'+(b.production?' · Garden +1':'')+(b.plate?' · Supper +1':''))+
       link('raids',watch?.id||'',fieldArt('shield'),'Notoriety · '+c.awareness+'/'+R.threshold,
-        watch?'Defend until '+time(watch.endsAt):'At '+R.threshold+' the motel comes under attack',c.awareness>=R.threshold-1?'warning':'')+
+        watch?'Defend until '+time(watch.endsAt):'At '+R.threshold+' a patrol attacks. Below '+R.threshold+', lose one mark at midnight.',c.awareness>=R.threshold-1?'warning':'')+
       (c.garden<2?link('mission','garden',fieldArt('leaf'),'Tend the pool garden',c.garden+'/2 shifts · Then +1 supply each night'):'')+
       (t.short.length?note('Paying tonight’s bill clears delivery shortages. Depot repairs are separate.'):note('Tap Stores for the full bill. Crew returns and spending can change it.')):'');
     return {kicker:'Settlement '+c.settlement+' · Day '+E.day(s.minute,s),title:'Motel status',tabs,
       body:selected==='stores'?stores():selected==='town'?town():summary()};
   }
-  window.VacancyMotel={sign,panel};
+  window.VacancyMotel={sign,panel,previewDelivery};
 })();

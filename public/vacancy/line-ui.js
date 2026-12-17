@@ -3,7 +3,23 @@
   const Line=window.VacancyLine, Requests=window.VacancyRequests;
   const art=(id,small=false)=>'<svg aria-hidden="true" class="'+(small?'phone-art':'line-art')+'" viewBox="0 0 '+(small?'64 64':'320 150')+'" preserveAspectRatio="xMidYMid slice"><use href="#nl-'+id+'"/></svg>';
   const unlocked=entry=>entry?.ends.filter(Boolean).length||0;
-  const shortName=id=>({camp:'Camp',field:'Field',flex:'All'})[id];
+  const jobLink={camp:'View camp shifts',field:'View scouting jobs',flex:'View all assignments'};
+
+  // A route can pay three favors on the same return. Make each source
+  // visible before sign-up. Only a successful second trip fills a card.
+  function reward(s,m){
+    if(!m.stage)return 'Unlock two routes for the second trip';
+    const entry=s.colony.line.album[m.line];
+    const slot=s.colony.line.channels[m.channel];
+    const prize=Line.story(m.line).routes[m.stage-1][5];
+    const parts=[prize==='favor'?'1 favor':prize==='quiet'?
+      '−1 notoriety, or 1 favor if none can be cleared'+(s.colony.town.defense?' (the patrol keeps its '+window.VacancyRaids.threshold+' marks)':''):
+      '1 '+prize+' crate for the motel'];
+    if(!entry)parts.push('New postcard');
+    else if(!entry.ends[m.stage-1])parts.push('+1 favor for both endings');
+    if((slot.cleared+1)%Line.decks[m.channel].length===0)parts.push('+1 favor for finishing the circuit');
+    return parts.join(' · ');
+  }
 
   // These pages stay true whichever route the crew chose first. The album
   // remembers distinct endings, not their order or who heard them.
@@ -27,7 +43,7 @@
     ],
     [
       ['porch','Across the cut',
-        '“On my way down from the tower I flash my light twice. A woman across the cut flashes hers back. This morning I met her in the bread line.”',
+        '“Every evening on my way down from the tower I flash my light twice. A woman across the cut flashes hers back. This morning I met her in the bread line.”',
         '“How’d you know it was her?” Bob asks.',
         '“She winked at me twice.”'],
       ['icebox','House rules',
@@ -91,7 +107,7 @@
       const recruiting=book.channels.filter(slot=>s.runs[runFor(slot)?.id]?.phase==='recruiting');
       const active=waiting?book.channels.findIndex(slot=>slot.branch&&!runFor(slot)):
         open?book.channels.findIndex(slot=>!runFor(slot)):book.channels.indexOf(recruiting[0]);
-      const rings=waiting?waiting+' to finish':open?open+(open===1?' call':' calls'):recruiting.length?recruiting.length+' forming':'Crews out';
+      const rings=s.colony.displaced?'On hold':waiting?waiting+(waiting===1?' route choice':' route choices'):open?open+(open===1?' call':' calls'):recruiting.length?recruiting.length+' forming':'Crews out';
       return '<div class="line-desk"><button type="button" data-action="line" data-id="'+Math.max(0,active)+'">'+
         art('handset',true)+'<span><strong>Night Line</strong><small>'+rings+'</small></span>'+icon('chevron')+'</button>'+
         '<button type="button" data-action="requests">'+fieldArt('journal')+'<span><strong>Requests</strong><small>'+total+' filled</small></span>'+icon('chevron')+'</button></div>';
@@ -112,9 +128,14 @@
       return '<div class="line-print">'+art(call.id)+'<span>'+esc(tag)+'</span><h3>'+esc(call.title)+'</h3></div>';
     }
     function signal(m){
-      const {mark,detail,clues,veteran}=Line.signal(s,m);
-      return '<div class="line-signal">'+icon('radio')+'<span><b>'+mark.name+'</b> · '+detail+
-        (veteran?' Repeat call. Target +1 for 1 extra scrap on success.':'')+(clues?' The last crew turned back. Their trail gives this crew +'+clues+' on the roll.':'')+'</span></div>';
+      const {mark,detail,clues,veteran,extra}=Line.signal(s,m);
+      const effect=mark.stat?'+1 on the roll if anyone on this crew has '+mark.stat+' 2 or more.':
+        mark.pair?'A two-person crew earns the motel 1 extra supply on success.':
+        mark.clean?'A clean or exceptional success earns the motel 1 extra supply.':
+        mark.rush?'':detail;
+      const premium=extra?' '+(veteran?'Repeat call. ':'')+'Target +'+extra+'. On success each crew member gets '+extra+' extra scrap.':'';
+      return '<div class="line-signal">'+icon('radio')+'<span><b>'+mark.name+'</b> · '+effect+premium+
+        (clues?' The last crew turned back. Their trail gives this crew +'+clues+' on the roll.':'')+'</span></div>';
     }
     // A second crew can pick up the story from the Board without ever seeing the first trip.
     function transcript(call,includeReport=false){
@@ -129,13 +150,15 @@
       const run=s.runs[m.id],slot=track(m.channel),call=Line.story(m.line);
       const entry=book.album[m.line],ended=entry?.ends[m.stage-1];
       const time=run?(run.phase==='active'?'':'Leaves '+stamp(run.departsAt)+' · ')+'Back '+stamp(run.endsAt):
-        duration(shiftTime(m))+' total · '+m.energy+' energy';
+        duration(shiftTime(m))+' total';
+      const cost=run?.phase==='active'||(run&&(onCrew(run)||run.crew.length>=m.maxCrew))?'':' · '+m.energy+' energy';
       const hint=run?(onCrew(run)?'Your crew':channelLabel(m.channel)):
         slot.branch?(ended?'Revisit':entry?'Other ending · Bonus favor':'New ending'):slot.misses?'Retry trip':'Review job';
       return '<button type="button" class="line-job" data-action="mission" data-id="'+m.id+'"><span class="line-time">'+
-        '<b>'+hint+'</b><span>'+esc(time)+'</span></span><strong>'+esc(m.name)+icon('chevron')+'</strong>'+
+        '<b>'+hint+'</b><span>'+esc(time+cost)+'</span></span><strong>'+esc(m.name)+icon('chevron')+'</strong>'+
         (m.stage?'<span class="line-approach">'+esc(call.routes[m.stage-1][3])+'</span>':'')+
-        '<small class="line-skills">'+esc(m.location)+' · '+m.roles.map(r=>r.stat).join(' / ')+'</small><small>'+esc(m.reward)+'</small></button>';
+        '<small class="line-skills">'+esc(m.location)+' · '+m.roles.map(r=>r.stat).join(' / ')+'</small>'+
+        '<small>'+esc(reward(s,m))+'</small></button>';
     }
     function guidance(m,run){
       const E=window.ColonyEngine,slot=track(m.channel);
@@ -158,7 +181,7 @@
       }
       if(slot.branch)return (slot.misses?'Try either route. ':'Preview both routes. ')+
         'The first sign-up picks one for the motel. A win saves the ending in Postcards.';
-      return (slot.misses?'Try the first trip again. ':'Open the job and start a crew. ')+
+      return (slot.misses?'Try the first trip again. ':'Review the job, then start a crew of one or two. ')+
         'On success, anyone at the motel can take the second trip.';
     }
     function panel(ch){
@@ -167,12 +190,14 @@
       const n=Line.decks[ch].length;
       const run=busy&&s.runs[busy.id];
       const label=(slot.branch?'Part 2':'Part 1')+' of 2 · '+channelLabel(ch);
-      return {kicker:'Motel switchboard',title:'Night Line',body:dial(ch,'line')+
+      const extra=Line.signal(s,jobs[0]).extra, pay=jobs[0].energy+extra;
+      return {kicker:s.colony.displaced?'Motel switchboard':'Motel switchboard · All hours',title:'Night Line',body:dial(ch,'line')+
         picture(call,label)+(slot.branch?transcript(call):'')+'<p class="line-message"><b>'+(slot.branch?'First trip':esc(call.caller))+'</b> · '+
           (slot.branch?esc(call.first[3]):'“'+esc(call.intro)+'”')+'</p>'+
         '<p class="'+(s.colony.displaced?'notice':'line-hint')+'">'+esc(guidance(jobs[0],run))+'</p>'+
-        '<div class="line-options">'+jobs.map(route).join('')+'</div>'+signal(jobs[0]),
-        foot:'<div class="line-lap"><small>Circuit '+(Math.floor(slot.cleared/n)+1)+'</small><strong>'+slot.cleared%n+' / '+n+' solved</strong></div>'+
+        '<div class="line-options">'+jobs.map(route).join('')+'</div>'+signal(jobs[0])+
+        '<p class="line-hint">On success each crew member brings home '+pay+' scrap and 1 materials crate, space permitting.'+(extra?' Bonus scrap included.':'')+'</p>',
+        foot:'<div class="line-lap"><small>Circuit '+(Math.floor(slot.cleared/n)+1)+'</small><strong>'+slot.cleared%n+' / '+n+' calls</strong></div>'+
           btn('album','Postcards',ch,'book',true)+(person?.condition==='Ready'&&!s.colony.displaced?btn('patch','Switchboard',undefined,'bolt'):'')};
     }
     function album(ch){
@@ -180,7 +205,7 @@
       const pages=epilogues(s);
       const local=pages.filter(page=>page.ch===ch&&!page.shared);
       const shared=pages.filter(page=>page.shared);
-      const hint=!local.length?'Each caller gets a card. Finish all eight calls on this line for a favor and a scene at the desk.':
+      const hint=!local.length?'Finish both trips to keep a postcard. Help all eight callers on this line for a favor and a scene at the desk.':
         local.length===1?'Try the other routes when callers return. Each second ending earns a favor. Find all 16 endings on this line for another scene.':
         !shared.length?'Both endings are here for every caller on this line. Collect all 24 cards to hear from the motel.':
         shared.length===1?'You’ve heard every caller. Find all 48 endings for the last scene at the desk.':
@@ -227,22 +252,30 @@
         (entry||slot.branch?'<p><b>First trip</b> · '+esc(call.first[3])+'</p>':'')+stories+
         '<h3>Postmarks · '+marks+' / '+Line.marks.length+'</h3>'+
         '<p class="line-hint">'+(current?'This call carries the '+Line.signal(s,first).mark.name+' postmark. ':'')+
-        'Either ending earns the stamp. The mark changes each time this caller comes back.</p><div class="line-stamps">'+collector+'</div>',
+        'Finish either route to earn a postmark. It changes when the caller returns.</p><div class="line-stamps">'+collector+'</div>',
         foot:btn('album','Postcards',ch,'book',true)+btn('line',current?'Open call':'Current call',ch,'radio')};
     }
     function requests(){
       const cards=Requests.cards(s);
+      const items=window.VacancyLoot.items;
+      const prize=card=>[items.mint,items.bandage].find(item=>card.reward===item.name+' per finisher');
+      const packs=cards.some(prize)?' If nobody on the finishing crew can carry the item, the motel gets 1 favor instead.':'';
       return {kicker:'At the front desk',title:'Motel requests',body:
-        '<p class="line-hint">Each successful return stamps its Camp or Field card and the Any assignment card. A bonus earns two stamps. The motel collects automatically.</p>'+
+        '<p class="line-hint">A successful shift stamps its Camp or Field card and the Any assignment card. Each card lists a way to earn double. Full cards pay out automatically.</p>'+
         cards.map(c=>{
+          const item=prize(c);
+          const label=item?item.name+' per finisher · '+item.desc:c.reward;
           const dots=Array.from({length:c.target},(_,i)=>'<i class="'+(i<c.progress?'signed':'')+'">'+(i<c.progress?icon('check'):'')+'</i>').join('');
           return '<button type="button" class="request-slip" data-action="request-board" data-id="'+c.id+'"><span class="line-time"><b>'+
             esc(c.person)+'</b><span>'+c.completed+' filled</span></span><strong>'+esc(c.title)+'</strong>'+
             '<span>'+esc(c.goal)+'</span><span class="request-dots"><span aria-hidden="true">'+dots+'</span><b>'+c.progress+'/'+c.target+'</b></span>'+
-            '<small>'+icon('crate')+esc(c.reward)+'</small><span class="request-link">View '+shortName(c.id).toLowerCase()+' jobs '+icon('chevron')+'</span></button>';
-        }).join(''),foot:btn('nav','Assignment board','board','board')};
+            '<small>'+icon('crate')+esc(label)+'</small><span class="request-link">'+jobLink[c.id]+' '+icon('chevron')+'</span></button>';
+        }).join('')+
+        '<p class="line-hint">Scouting and station trips both count as Field.'+packs+' Pledge a favor for 2 extra points on a raid or motel watch.</p>',
+        foot:btn('nav','Assignment board','board','board')};
     }
     return {desk,panel,album,postcard,requests,brief,art};
   };
   window.VacancyLineUI.epilogues=epilogues;
+  window.VacancyLineUI.reward=reward;
 })();

@@ -57,30 +57,41 @@
     function humanWork() {
       if (book.lastHuman === today) return note('A crew already helped today. Staff can still help. Crew returns count again at midnight.');
       if (letter.id === 'second-ticket') {
-        // A route already reserved by someone else may have no free seats.
-        // Prefer a second trip the player can actually choose.
-        const lines = s.colony.line.channels;
-        const free = c => !globalThis.VacancyLine.jobs(c.call).some(m => s.runs[m.id]);
-        const target = lines.find(c => c.branch && free(c)) || lines.find(c => c.branch) || lines.find(free) || lines[0];
-        return note(letter.human) +
-          trigger('line', target.branch ? 'View the second trip' : 'Open Night Line', { id: lines.indexOf(target), icon: 'radio' });
+        // An open second trip is best. A recruiting one may still have room.
+        const lines = s.colony.line.channels.map(({call,branch},id) => {
+          const jobs = globalThis.VacancyLine.jobs(call).filter(m => Boolean(m.stage) === branch);
+          const run = jobs.map(m => s.runs[m.id]).find(Boolean);
+          return { id, branch, run, canJoin: jobs.some(m => !E.canJoin(s,p.id,m.id)) };
+        });
+        const target = lines.find(c => c.branch && !c.run && c.canJoin) || lines.find(c => c.branch && c.canJoin) ||
+          lines.find(c => c.canJoin) || lines.find(c => c.branch) || lines[0];
+        const cue = !target.branch ? 'Finish the first trip to open two routes. Then take one of them.' :
+          target.run?.phase === 'active' ? 'A second trip is out. Due back ' + time(target.run.endsAt) + '.' :
+          target.run ? 'A crew has picked a route. Sign-ups close ' + time(target.run.departsAt) + '.' :
+          'The first trip is done. Choose one of the two routes.';
+        return note(letter.human) + note(cue) +
+          trigger('line', target.branch ? 'View the second trip' : 'Open Night Line', { id: target.id, icon: 'radio' });
       }
       return note(letter.human) + letter.humanIds.map(id => {
         const m = E.MISSIONS.find(m => m.id === id);
         const status = E.status(s, id);
-        if (status.phase === 'locked') return note(status.reason);
-        const label = status.phase === 'active' ? m.name + ' · Back ' + time(status.endsAt) : m.name;
-        return trigger('mission', label, { id, icon: id === 'clinic' ? 'plus' : 'wave' });
+        if (status.phase === 'locked') return note(m.name + ' · ' + status.reason);
+        const active = status.phase === 'active';
+        const label = m.name + (active ? ' · Back ' + time(status.endsAt) :
+          status.phase === 'recruiting' ? ' · Leaves ' + time(status.departsAt) : ' · ' + m.energy + ' energy');
+        const reason = !active && !status.crew.some(c => c.playerId === p.id) && E.canJoin(s,p.id,id);
+        return trigger('mission', label, { id, icon: id === 'clinic' ? 'plus' : 'wave' }) + (reason ? note(reason) : '');
       }).join('');
     }
+    const relocate = () => trigger('mission', 'Find shelter first', { id: 'resettle', icon: 'home' });
     function work() {
-      if (s.colony.displaced) return note('The rooms are flooded. The clerk saved the guestbook.') +
-        trigger('mission', 'Find shelter first', { id: 'resettle', icon: 'home' });
+      if (s.colony.displaced) return note('The clerk saved the guestbook. Find shelter before taking another errand.') + relocate();
       const offers = Object.values(G.offers(s));
       return '<div class="sk-stay-work">' + cap('One successful crew return per club day') +
         humanWork() + '</div>' + (offers.length ?
           '<div class="sk-stay-work">' + cap('Staff · 1 food or water each from your pack') +
-          offers.map(job => note(job.name)).join('') +
+          offers.map(job => note(job.name + ' · ' + job.trade + ' 60 min')).join('') +
+          note('Any other worker takes 90 minutes. Look under Motel duties.') +
           trigger('spare', p.staff?.people?.length ? 'My people · Plan duties' : 'How to hire staff', { id: 'staff', icon: 'users', cls: 'btn secondary' }) + '</div>' : '') +
         note('Guests wait as long as you need. They use no staff keys or shared beds.');
     }
@@ -108,16 +119,16 @@
       body = banner(letter, 'Errands complete · ' + credits.length + ' of 2') + quote(letter.letter);
       if (stamps.length) body += '<ul class="sk-stay-slips">' + stamps.join('') + '</ul>';
       if (remaining) {
-        body += note(remaining === 1 ? 'One more errand needs a hand.' : 'Help twice to write back for the motel. Use crews, staff or both.') + work();
+        body += note(remaining === 1 ? 'One more errand needs a hand.' : 'Help twice to write back for the motel. Send staff, bring a crew back on two different days, or do one of each.') + work();
       } else if (stamps.length > credits.length) {
-        body += note('Both errands covered. Wait for the last worker to return before signing.');
+        body += note('Both errands covered. Wait for the last worker to return before signing. Check the guestbook again then.');
         if (assignments.length) body += trigger('spare', 'My people', { id:'staff', icon:'users', cls:'btn secondary' });
       } else {
         const block = G.reason(s, p);
         const index = letter.answers.findIndex((_, i) => ui.page === 'sign.' + letter.id + '.' + i);
-        if (block) body += note(block);
+        if (block) body += note(block) + (s.colony.displaced ? relocate() : '');
         else if (index !== -1) body += cap('One reply from the whole motel') + quote(letter.answers[index][0]) +
-          note('Signing ends this stay for everyone. Your reply stays in the book with the guest’s keepsake.') +
+          note('Signing ends this stay for everyone. You can’t change the reply. It stays here with the guest’s keepsake.') +
           act('sign', letter.id + '.' + index, 'Sign for the motel') + go('home', 'Review both replies', 'sk-stay-back');
         else body += cap('Choose a reply to review') + letter.answers.map(([line], i) => go('sign.' + letter.id + '.' + i, line)).join('');
       }

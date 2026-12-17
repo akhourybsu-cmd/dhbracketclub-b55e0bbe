@@ -145,6 +145,11 @@ async function verify(width,height,touch){
     await snap('motel-town');
     await press('.drawer-close');
     if(!touch)await expect(g.locator('.motel-sign')).toBeFocused();
+    await press('.nav-item[data-id=town]');
+    await press('[data-action=hub-place][data-id=depot][aria-pressed]');
+    await snap('depot');
+    await press('[data-action=hub-place][data-id=trade][aria-pressed]');
+    await snap('trading-post');
     await press('.nav-item[data-id=board]');
     await snap('board-guide');
     await press('.board-view .story-sign');

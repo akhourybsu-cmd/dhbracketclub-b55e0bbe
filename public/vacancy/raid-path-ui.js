@@ -6,14 +6,14 @@
   const puzzles=window.VacancyRaidPuzzleUI;
   const labels=['Crew','Haul','Goodwill'], marks=['compass','crate','radio'];
   const poses={relay:'lightning',cargo:'crate',signal:'radio'};
-  const benefits=[
-    ['+2 crew points','Coin toss · +1 or +3 crew points'],
-    ['+1 point · +1 shared supply on a win','+1 point · +1 scrap for you, win or lose'],
-    ['+1 point · Clear 1 extra mark, if any','+1 point · Earn 1 shared favor on a win']
+  const effects=[
+    ['',''],
+    ['+1 shared supply on a win','+1 personal scrap if you have room, win or lose'],
+    ['Clear 1 extra notoriety mark, if any','+1 shared favor on a win']
   ];
-  const reward=(trip)=>{
-    const effect=['','', '+1 shared supply on a win','+1 scrap if you have room','Clear 1 extra mark, if any','+1 shared favor on a win'][trip.route*2+trip.choice];
-    return '+'+trip.points+' crew '+(trip.points===1?'point':'points')+(effect?' · '+effect:'');
+  const reward=({route,choice,points})=>{
+    const effect=effects[route][choice];
+    return '+'+points+' crew '+(points===1?'point':'points')+(effect?' · '+effect:'');
   };
   const site=event=>event.baseId||'defense';
   function picture(id){
@@ -44,7 +44,7 @@
         panel.querySelector('.rp-device').outerHTML=puzzles.render(kind,seed,draft);
         panel.querySelector('[data-action=raid-submit]').disabled=!puzzles.answer(kind,seed,draft);
         panel.querySelector('.drawer-foot .notice')?.remove();
-        panel.querySelector('[data-action=raid-puzzle][data-id="'+keyId+'"]')?.focus({preventScroll:true});
+        panel.querySelector('.rp-device :is(.rp-grid,.rp-tools) [data-id="'+keyId+'"]')?.focus({preventScroll:true});
         try{sessionStorage.setItem(id,JSON.stringify(draft));}catch{/* Keep this attempt in memory. */}
       },
       clear(){
@@ -60,7 +60,8 @@
     const archiveCount=()=>Object.keys(R.archive(s).files).length;
     const fileCount=()=>window.VacancySpareData.tune.yard.files;
     const archiveLabel=()=>archiveCount()+'/'+fileCount()+' files';
-    const archiveComplete=()=>R.archive(s).won&&archiveCount()===fileCount();
+    const allFiled=()=>archiveCount()===fileCount();
+    const archiveComplete=()=>R.archive(s).won&&allFiled();
     // Withdrawn raiders keep their route. Two can return with the same account,
     // but only one copy can go in the motel archive.
     const bookedFiles=(event,route)=>new Set(event.trails.filter(t=>t.route===route&&R.member(event,t.playerId)).map(t=>t.variant));
@@ -86,7 +87,8 @@
           }).join('')+'</section>';
       }).join('');
       const ending=window.VacancyLastCall.archive(s);
-      const note=ending?'Every account is on the shelf.':'Pick a route with an unclaimed file. Solve one puzzle and stay on the crew until the roll. The motel keeps the file even if the raid fails.';
+      const note=ending?(R.archive(s).won?'Every account is on the shelf.':'All nine accounts are safe. The first win is still worth '+window.VacancySpareData.tune.yard.rewardOnce+' shared supplies.'):
+        'Pick a route with an unclaimed file. Solve one puzzle and stay on the crew until the roll. The motel keeps the account even on a loss. The first copy stays in the book.';
       const last=ending?'<details class="guide-chapter yard-afterword" data-project="yard-last"><summary>'+icon('book')+esc(ending.title)+icon('chevron')+'</summary>'+
         ending.lines.map(line=>'<p>'+esc(line)+'</p>').join('')+'</details>':'';
       return '<details class="guide-chapter yard-book"><summary>'+icon('book')+'Club archive · '+archiveLabel()+icon('chevron')+'</summary>'+
@@ -115,13 +117,20 @@
       const id=event.id,trip=p&&R.trail(event,p.id);
       const yard=R.atYard(event);
       const place=stories[site(event)],route=trip&&place.routes[trip.route],scene=trip&&route.encounters[trip.variant];
-      const benefit=i=>yard?'+2 crew points · '+scene.title:benefits[trip.route][i];
+      const benefit=i=>yard?'+2 crew points · '+scene.title:
+        trip.route===0&&i===1?'Coin toss · Heads +3, tails +1':reward({route:trip.route,choice:i,points:trip.route===0?2:1});
       const kicker=duration(event.endsAt-s.minute)+' left · '+(event.mode==='defense'?'Motel watch':event.name);
       const back=trigger('raid-back','Crew',{id,icon:'users',cls:'btn secondary'});
       const step=trip?.points?3:playing?2:trip?1:0;
       const track='<ol class="trail-stages" aria-label="Side route">'+['Route','Choice','Puzzle',yard?'File':'Bonus'].map((label,i)=>
         '<li '+(i===step?'aria-current="step"':i<step?'class="visited"':'')+'>'+label+'</li>').join('')+'</ol>';
       const lead=picture(site(event))+track;
+      // Preview a finished route with the saved pledge. No drafts or future recruits count.
+      const preview=points=>{
+        const row=R.member(event,p.id);
+        return Math.round(100*R.forecast(event,{...row,points:row.points+points}).odds)+'%';
+      };
+      const stakes=()=>'<p class="trail-chance">Crew’s chance with saved pledges <b>'+preview(0)+'</b></p>';
       if(!trip){
         if(yard){
           const cards=place.routes.map((r,i)=>{
@@ -129,16 +138,17 @@
             const available=left.filter(variant=>!booked.has(variant)).length;
             const tag=!left.length?'All filed':!available?'Covered by crew':available+' unclaimed';
             return card('raid-explore',i,marks[i],r.name,
-              ['Find a driver’s name.','Trace a family’s address.','Hear who answers roll call.'][i],tag);
+              ['Check the drivers’ paperwork.','Look through the things people left behind.','Follow the last bus route.'][i],tag);
           });
           return {title:'Choose a route',kicker,body:lead+
-            '<p class="trail-copy">Choose once. An unclaimed file adds a new account to the motel archive. Even a repeat earns +2 crew points if you solve a puzzle.</p>'+
+            '<p class="trail-copy">Your route is final. '+(allFiled()?'Every file is already in the archive.':'Pick an unclaimed file to add a new account to the archive.')+' Any solved puzzle adds 2 crew points for a '+preview(2)+' chance to win.</p>'+
             '<div class="trail-stack">'+cards.join('')+'</div>'+archive(),foot:back};
         }
         return {title:'Pick one route',kicker,body:lead+
-          '<p class="trail-copy">Picking a route locks it in. You’ll get two ways to help. Solve one puzzle before the roll.</p>'+
+          '<p class="trail-copy">Your route is final. Each has two puzzles. Finish one before the roll to help the crew.</p>'+stakes()+
           '<div class="trail-stack">'+place.routes.map((r,i)=>card('raid-explore',i,marks[i],r.name,
-            ['+2 points or flip a coin for +1 or +3.','+1 point and a choice of supplies or scrap.','+1 point and a chance to clear a mark or earn a favor.'][i],labels[i])).join('')+'</div>'+bonus(event),foot:back};
+            ['Take +2 or flip for +1 or +3.','Shared supplies on a win or personal scrap either way.','Clear a notoriety mark or earn a shared favor on a win.'][i],
+            labels[i]+' · '+(i===0?preview(2)+' with +2':preview(1)+' with +1'))).join('')+'</div>'+bonus(event),foot:back};
       }
       if(trip.points){
         const decision=scene.choices[trip.choice];
@@ -147,7 +157,7 @@
         const flip=gamble?(trip.points===3?'Heads · ':'Tails · '):'';
         return {title:route.name,kicker,body:lead+'<div class="trail-finish">'+mark+'<strong>'+flip+(yard?'Crew +2 · '+esc(scene.title):reward(trip))+'</strong></div>'+
           '<h3>'+esc(decision.label)+'</h3><p class="report-story">'+esc(decision.end)+'</p>'+
-          '<p class="trail-copy">'+(yard?fileStatus(event,trip)+'. ':'')+'Stay on the crew to keep your points. The roll happens automatically. Check the Journal afterward.</p>'+bonus(event),
+          '<p class="trail-copy">'+(yard?fileStatus(event,trip)+'. ':'')+'Stay on the crew until the roll. Your points count now. The Journal will show what came home.</p>'+bonus(event),
           foot:trigger('raid-back','Back to crew',{id,icon:'users'})};
       }
       if(playing){
@@ -163,31 +173,37 @@
       }
       const choiceCard=(action,i)=>{
         const {kind}=R.challenge(trip,i);
-        return card('raid-choice',i,poses[kind],action.label,benefit(i),window.VacancyRaidPuzzles.titles[kind]);
+        const chance=!yard&&trip.route===0&&i===1&&preview(3)!==preview(1)?preview(3)+' or '+preview(1):preview(yard||trip.route===0?2:1);
+        return card('raid-choice',i,poses[kind],action.label,benefit(i),window.VacancyRaidPuzzles.titles[kind]+' · '+chance+' to win');
       };
-      const cap=trip.route===1&&p.salvage>=99?' You already have 99 scrap. There’s no room for more.':'';
-      const quiet=trip.route!==2?'':!R.extraMarks(s)?' No extra marks to clear right now.':
-        s.colony.town.defense?' The four marks that called the patrol stay until the watch ends.':'';
-      return {title:scene.title,kicker,body:lead+'<p class="report-story">'+esc(scene.scene)+'</p>'+
+      const cap=trip.route===1&&p.salvage>=99?' Your scrap is full (99).':'';
+      const quiet=trip.route!==2?'':(!R.extraMarks(s)?' No extra marks to clear right now.':'')+
+        (s.colony.town.defense?' The four marks that called the patrol clear when the watch ends.':' You can even clear the mark from losing this raid.');
+      return {title:scene.title,kicker,body:lead+'<p class="report-story">'+esc(scene.scene)+'</p>'+stakes()+
         '<div class="trail-stack">'+scene.choices.map(choiceCard).join('')+'</div>'+
-        '<p class="trail-copy">'+(yard?fileStatus(event,trip)+'. ':'')+'Try either puzzle for free. Tap Finish route to lock in your choice.'+(yard?'':cap+quiet)+'</p>',foot:back};
+        '<p class="trail-copy">'+(yard?fileStatus(event,trip)+'. ':'')+'Try either puzzle for free. Tap <b>Finish route</b> to commit to one choice.'+(yard?'':cap+quiet)+'</p>',foot:back};
     }
     function report(r){
       const result=r.raidResult,place=stories[r.site];
       if(!place||!result)return '';
-      const {points,credit,roll,total,target,trails}=result;
+      const {points,credit,roll,total,target,trails=[]}=result;
       const faces=['','5','19','159','1379','13579','134679'];
       const dice='<span class="trail-dice" aria-hidden="true">'+Array.from({length:9},(_,i)=>'<i'+(faces[roll].includes(String(i+1))?' class="pip"':'')+'></i>').join('')+'</span>';
       const breakdown='<div class="trail-tally '+(total>=target?'won':'')+'"><span><b>'+credit+'</b>Crew</span>+<span>'+dice+'Roll '+roll+'</span>=<span><b>'+total+'</b>Total</span><span><b>'+target+'</b>Target</span></div>';
       const rounded=points===credit?'':'The crew’s '+points+' points rounded to '+credit+'. ';
       const gap=target-total;
       const outcome=gap>0?'We fell '+gap+' '+(gap===1?'point':'points')+' short.':gap===0?'We hit the target exactly.':'We beat the target by '+(-gap)+'.';
+      const yard=r.site===R.yardId;
+      const filed=r.tokens?.some(token=>token.startsWith('Filed · '));
+      const resultNote=r.site==='defense'?(r.crew?.length?'':'Nobody took the watch. ')+'The patrol’s four marks cleared.':
+        !yard?'':filed?'The new accounts are safe in the archive.':trails.length?'The motel already had these files.':'Only a finished route brings back a file.';
       const beats=trails.map(t=>{
-        const path=place.routes[t.route],choice=path.encounters[t.variant].choices[t.choice];
-        return '<li>'+icon(marks[t.route])+'<span><b>'+esc(t.name)+' · '+esc(path.name)+' +'+t.points+'</b>'+esc(choice.end)+'</span></li>';
+        const path=place.routes[t.route],scene=path.encounters[t.variant],choice=scene.choices[t.choice];
+        return '<li>'+icon(marks[t.route])+'<span><b>'+esc(t.name)+' · '+esc(path.name)+' +'+t.points+'</b>'+
+          '<small>'+esc(choice.label)+'</small>'+esc(choice.end)+'</span></li>';
       });
-      return breakdown+'<p class="trail-copy">'+rounded+outcome+'</p>'+(beats.length?'<ul class="trail-receipt">'+beats.join('')+'</ul>':'')+(r.site===R.yardId?archive():'');
+      return breakdown+'<p class="trail-copy">'+rounded+outcome+(resultNote?' '+resultNote:'')+'</p>'+(beats.length?'<ul class="trail-receipt">'+beats.join('')+'</ul>':'')+(yard?archive():'');
     }
-    return {picture,detail,report,ticket,bonus,archive,archiveLabel,archiveComplete,task:event=>task(s,event,p,ui)};
+    return {picture,detail,report,ticket,bonus,archive,archiveLabel,archiveComplete,allFiled,task:event=>task(s,event,p,ui)};
   };
 })();

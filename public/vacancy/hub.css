@@ -33,6 +33,8 @@
 .town .delivery small{display:inline-block;margin:0 0 0 6px;color:var(--tile)}
 .town .delivery .needed{color:var(--danger)}
 .town .delivery>div{min-width:0}
+.town .delivery .delivery-receipt{flex-wrap:wrap}
+.town .delivery .delivery-receipt span{flex-basis:105px;overflow-wrap:anywhere}
 .town .delivery .donation-use{display:block;line-height:1.3;margin:3px 0 0;color:var(--gold)}
 .town .delivery .shift-meter{max-width:100%}
 .town .counter .btn{max-width:100%;white-space:normal;overflow-wrap:anywhere}
@@ -40,6 +42,8 @@
 .town .counter .stock-row:not(.delivery){flex-wrap:wrap}
 .town .counter .stock-row>span{min-width:0}
 .town .delivery .btn{min-width:80px}
+.town .counter .town-actions .btn {min-height:44px}
+.town .field-note .btn {margin-top:10px}
 .town .delivery .btn:disabled{background:#26382f;border-color:var(--ledger-edge);color:var(--muted);opacity:.8}
 .field-note summary,.project summary{cursor:pointer;padding:6px 0;font-weight:600;line-height:1.35}
 .town summary{min-height:44px;align-content:center}

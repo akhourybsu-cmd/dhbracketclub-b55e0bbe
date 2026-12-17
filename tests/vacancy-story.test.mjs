@@ -111,6 +111,25 @@ test('Night Line files only earned routes, including both on replay, and preserv
   }
 });
 
+test('each Night Line setback belongs to its trip and caller, independent of later successes',async t=>{
+  const s=camp();
+  const {window:g}=await journal(t,s);
+  const replies=new Set();
+  for(const row of g.VacancyCalls){
+    for(const m of g.VacancyLine.jobs(row.id)){
+      const report={missionId:m.id,outcome:'Failure',story:'earlier edition'};
+      const text=g.VacancyStory.report(report,s);
+      assert.ok(text.endsWith(' — '+row.caller));
+      assert.ok(!text.includes(row.first[3])&&!row.routes.some(route=>text.includes(route[4])));
+      replies.add(text.split(' — ')[0]);
+      const later=structuredClone(s);
+      later.colony.line.album[row.id]={ends:[1,1],stamps:5};
+      assert.equal(g.VacancyStory.report(report,later),text);
+    }
+  }
+  assert.equal(replies.size,72);
+});
+
 test('a signed guestbook is shared, but the suitcase and staff memories belong to the room key',async t=>{
   const s=add(camp(),'b');
   const g=await journal(t,s);

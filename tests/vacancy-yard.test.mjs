@@ -190,3 +190,19 @@ test('the Board opens the free witness, a real puzzle and a readable archived ac
   assert.ok(again.find('.yard-file').textContent.includes(data.yard.routes[1].encounters[0].choices[1].end));
   assert.ok(again.find('[data-action=raid-start]').disabled, 'Alert persists after reload');
 });
+
+test('the second Yard win celebrates the new file without promising the first haul again', async t => {
+  const first = settle(solve(all(camp()), 'b', 2, 1));
+  const second = solve(all(elapse(first, 1380)), 'b', 2, 0);
+  assert.equal(event(second).loot, 0);
+  const g = await launch(t, { save: JSON.stringify(second) });
+  await g.click('[data-arrival=enter]');
+  await g.advance(event(second).endsAt);
+  if (g.window.document.querySelector('.drawer')) await g.click('.drawer-close');
+  const report = g.state().reports[0];
+  assert.equal(report.outcome, 'Raid won');
+  assert.ok(report.tokens.includes('Archive · 2/9'));
+  const note = g.find('[data-moment=raid]').textContent;
+  assert.match(note, /Raid won.*Archive · 2\/9/);
+  assert.doesNotMatch(note, /supplies/);
+});

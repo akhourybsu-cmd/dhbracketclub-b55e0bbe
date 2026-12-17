@@ -88,7 +88,7 @@ async function exercise(width, height) {
   }
   async function snap(name) {
     await page.screenshot({ path: join(dir, width + '-' + name + '.png'), animations: 'disabled' });
-    const overflow = await game.locator('html, .main-view, .crew-pass, .drawer, .drawer-body')
+    const overflow = await game.locator('html, .main-view, .crew-pass, .drawer, .drawer-body, .guide-tabs, .guide-tabs button, .carry-list')
       .evaluateAll(els => els.filter(el => el.scrollWidth > el.clientWidth + 1)
         .map(el => [el.className || el.tagName, el.scrollWidth - el.clientWidth]));
     assert.deepEqual(overflow, [], width + ' ' + name + ' overflow ' + JSON.stringify(overflow));
@@ -148,6 +148,15 @@ async function exercise(width, height) {
     await press('.nav-item[data-id=journal]');
     await press('[data-action=guide]');
     await snap('guide');
+    await press('.guide-tabs [data-id=items]');
+    await expect(game.locator('.guide-tabs [aria-pressed=true]')).toHaveText('Items');
+    await snap('items');
+    await press('[data-section=items-job] summary');
+    await expect(game.locator('[data-section=items-job] .carry-list')).toContainText('Test meter');
+    await press('[data-section=items-job] [data-action=my-character]');
+    await expect(game.locator('.pack-tabs [aria-pressed=true]')).toContainText('Pack');
+    await snap('inventory');
+    await press('.drawer [data-action=guide][data-id=items]');
     await press('.guide-tabs [data-id=road]');
     await expect(game.locator('.guide-tabs [aria-pressed=true]')).toHaveText('County');
     await press('.guide-chapter[open] [data-action=line]');

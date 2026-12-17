@@ -96,7 +96,7 @@
       (damage&&s.colony.shelter===1?'Cover the gap by midnight or the last room will flood.':damage?'Another short night will cost a point of shelter.':'A short night will cut deliveries.')+
       ' Check the bill for a crate you can spare or a shift that can help before midnight.',status);
     if(t.short.includes('water')&&canGive(s,p))return home('Missed delivery','Restore the water supply','One crate reopens services',
-      'The water delivery never came. A crate from your pack reopens services right away. It won’t count toward tonight’s bill.',view('hub-place','water','Visit the water tanks'));
+      'A crate from your pack reopens services right away. It goes to the water tanks and Housing. The next crate can go into storage for midnight.',view('hub-place','water','Visit the water tanks'));
     const missing=t.short.find(k=>can(s,p,'service-'+k));
     if(missing)return home('Missed delivery','Restore '+missing,'Check the overflow sheds',
       'Last night’s shortage interrupted the '+missing+' delivery. A camp shift can get it moving again.',job('service-'+missing));
@@ -126,7 +126,7 @@
       'Water got into the case. Fit the battery after '+E.clock(c.batteryDryAt,s)+'. You can take another shift while it dries.',view('nav','board','Find a shift'));
     if(can(s,p,'depot')&&E.night(s).left>=1)return shift('depot','County depot','Get the van running',
       'The van won’t start. Look for a battery at the county depot, then fit it in the garage. The trip costs one shared supply.');
-    if(c.van&&c.trust<3&&can(s,p,'ferry'))return shift('ferry','Six Bells','Bring back an extra crate',
+    if(c.van&&c.trust<3&&can(s,p,'ferry'))return shift('ferry','Six Bells','Bring back an extra supply',
       'The van can carry more now. A clean trade earns the operator’s trust. At 3 trust the next deal gets easier.');
     const site=c.filter?'spillway':'pump';
     const partner=s.runs[site]?.crew.length||s.survivors.some(x=>x.id!==p.id&&can(s,x,site));
@@ -154,7 +154,7 @@
     if(channel>=0){
       const call=L.story(line.channels[channel].call);
       return slip('line','Night Line',call.title,'Choose the return route',
-        call.caller+' is still on the line. The first volunteer picks a route for the whole crew. A successful return earns the ending and a postcard.',
+        call.caller+' is still on the line. The first volunteer picks a route for the whole crew. The postcard holds both endings. A repeat still pays the listed reward.',
         view('line',String(channel),'Compare the routes'));
     }
   }
@@ -171,7 +171,7 @@
     if(index>=0){
       const call=L.story(lines[index].call);
       return slip('line','Night Line',call.title,'Listen to '+call.caller,
-        'There’s a call for help at the desk. The first trip opens two routes. The second decides how the story ends.',view('line',String(index),'Hear the call'));
+        'There’s a call for help at the desk. Help once to open two routes. Finish either route to earn its ending.',view('line',String(index),'Hear the call'));
     }
     return home('Motel office','Check today’s requests','Find a shift that helps',
       'Bob keeps a list of jobs the motel needs. Check which ones still need a hand before you head out.',view('requests','','See requests'));

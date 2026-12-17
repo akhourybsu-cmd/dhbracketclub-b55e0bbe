@@ -38,13 +38,13 @@
     const available = () => label('In your pack', pack.food + ' food · ' + pack.water + ' water');
     const routeLink = () => go('map', 'Unfold the road map');
     const clue = p.staff?.radio ? H.opening.radio : p.staff?.ticket ? H.opening.scout :
-      'On Inez’s tape, a coin drops into the phone at Mile 9. The night clerk picks up.';
+      'Mile 9. You can hear the wind rattling the glass in the phone booth.';
     const voting = () => active && !reply ? fine(me.eligible
-      ? 'Your club is voting. Reply to Della to vote by ' + deadline + '.'
-      : 'Voting was already open when you arrived. You can still reply to Della by ' + deadline + '.') : '';
+      ? 'The vote is open. Answer Della, then vote by ' + deadline + '.'
+      : 'Voting was already open when you arrived. You can still answer Della and help the families until ' + deadline + '.') : '';
     const apology = reply?.id === 'demand' ? H.closing.apology : H.closing.withdrawal;
-    const credit = () => me.credited ? 'You already earned the trust bonus.' :
-      'Earn 1 trust for your first trade or delivery, whichever comes first.';
+    const credit = () => me.credited ? 'You already earned Della’s trust bonus.' :
+      'Your first trade or delivery earns 1 trust. You can earn this bonus once.';
 
     function chart() {
       const count = n.yard ? 5 : outcome ? 4 : me.ticket ? 3 : 2;
@@ -66,10 +66,11 @@
         passbook === 'held' ? 'The ticket number matches an entry in the ferry list at The Ice Machine.' : D.history.unknown;
       const original=text(H.opening.free)+quote(H.opening.firstWords);
       return lead('mile-nine', 'Part I · Mile 9', 'The call on Inez’s tape',
-        (outcome||!me.stop||page==='signal'?original:'<details><summary>Rewind to the first words</summary>'+original+'</details>')+
-        text(clue) + text(story.intro) + quote(story.call) + receipt(badge('ticket', p.staff?.ticket ? 'The scout’s ticket' : 'A ticket tucked in the cassette case') + text(history)) +
+        (outcome||!me.stop||page==='signal'?original:'<details data-project="north-opening"><summary>Rewind to the first words</summary>'+original+'</details>')+
+        text(clue) + text(story.intro) + quote(story.call) +
+        receipt(badge('ticket', p.staff?.ticket ? 'The scout’s ticket' : 'A ticket tucked in the cassette case') + text(history)) +
         (outcome || me.ticket ? next('meeting', outcome ? 'Read the first conversation' : 'Follow the road to Marigold')
-          : seal('inspect', 'marigold', 'Check the ticket')) + voting() + routeLink() + (outcome || reply ? back() : ''));
+          : seal('inspect', 'marigold', 'Check the ticket for a stop')) + voting() + routeLink() + (outcome || reply ? back() : ''));
     }
     function opening() {
       if (traced) return signal();
@@ -77,24 +78,26 @@
       return lead('ferry', 'Part I · Six Bells ferry', 'A message for the motel',
         text(H.opening.free) + quote(H.opening.firstWords) +
         text('Bob slides the route book across the counter. “You find the stop. I’ll find some blankets.”') +
-        text('Which stop is that in the route book?') + hint +
+        text('Where was she calling from?') + hint +
         tools(go('hint', 'Mile 4 · South platform'), act('route', '9', 'Mile 9 · North shelter')) +
         fine('Follow the story from the desk. Reading costs no energy or supplies.') + voting());
     }
     function meeting() {
       const previous = s.colony.line?.album?.lunchpail?.ends;
       const memories = H.opening.formerLunch.filter((_,i) => previous?.[i]).map(text).join('');
-      const frost = outcome ? 'That first morning the glass was still clear.' :
-        active && n.mail.still <= s.minute ? 'The first frost has come.' : 'Frost is coming.';
+      const frost = outcome ? 'Della wanted a place for them before the frost.' :
+        active && n.mail.still <= s.minute ? 'The first frost has come. There’s ice inside the glass.' :
+          'Frost is coming. The glass won’t keep the cold out.';
+      const place = outcome && !me.ticket ? 'The clerk’s notes take you from Mile 9 to the Marigold nursery.' : story.meetingPlace;
       const options = outcome ? (reply ? receipt(fine('Your reply') + quote(reply.line) + fine('Della’s answer') + quote(reply.reply)) : '') +
         next('bus', 'Play the last call') + back() : reply ? back('home', 'Read your reply') : next('talk', 'Preview your replies');
       return lead('marigold', outcome ? 'Desk archive · Marigold' : 'Part II · Marigold', 'A room for the night',
         '<div class="sk-fare">' + text(story.ticket) + '<span>' +
-          story.times.map(t => '<b>' + esc(t) + '</b>').join('') + '</span></div>' +
-        text(story.meetingPlace + ' ' + story.families) +
-        text(story.driver) + text(frost + (outcome?' Della needed an address for the last bus.':' Della needs an address for the last bus.')) +
+          story.times.map((t,i) => '<b role="img" aria-label="' + (i?'Square':'Round') + ' punch at ' + esc(t) + '">' + esc(t) + '</b>').join('') + '</span></div>' +
+        text(place + ' ' + story.families) +
+        text(story.driver) + text(frost + (outcome?' She asked the motel first.':' Della needs an address for the last bus.')) +
         quote(story.meeting) + options + voting() +
-        (memories ? '<details><summary>From Inez’s lunch pail</summary>' + memories + '</details>' : '') +
+        (memories ? '<details data-project="north-lunch"><summary>From Inez’s lunch pail</summary>' + memories + '</details>' : '') +
         tools(go('signal', 'Replay the call'), routeLink()));
     }
     function talk() {
@@ -103,17 +106,17 @@
         const delta = row.bond ? signed(row.bond) : 'No change';
         return lead('della', 'Your first reply · Review', 'Answer Della?', quote(row.line) +
           receipt(label('Della’s trust', delta) + label('Supplies spent', 'None') + label('Vote closes', deadline)) +
-          (row.bond < 0 ? text('Della will stop trading and taking aid until you apologize.') : '') +
+          (row.bond < 0 ? text('Della will stop trading and taking aid until you apologize. You can still write letters.') : '') +
           text('You can’t change this reply. ' + (!n.deadline ? 'Sending it opens the club vote. Cast your vote separately.' :
             me.eligible ? 'Cast your vote separately after you reply.' : 'You arrived after voting began, so you can’t vote this time.')) +
           desk('answer', row.id, 'Send this reply') + back('talk', 'Choose another reply'));
       }
       const locked = D.answers.filter(a => !N.mayAnswer(s, p, a));
-      const more = locked.length ? '<details><summary>Other ways to reply</summary>' +
+      const more = locked.length ? '<details data-project="north-replies"><summary>Other ways to reply</summary>' +
         locked.map(a => text(a.line) + fine(a.skill + ' ' + a.minimum + ' needed · You have ' + p.stats[a.skill] +
           (a.orFact === 'ledger' ? ' · Or find the ferry passbook' : a.orFact === 'ticket' ? ' · Or send staff to walk the route' : ''))).join('') + '</details>' : '';
       return lead('della', 'Della Shaw · Route 17', 'What do you say?',
-        fine('Pick a reply to preview it. You’ll confirm before sending.') +
+        fine('Preview a reply. Your words affect Della’s trust. The motel votes on beds separately.') +
         D.answers.filter(a => N.mayAnswer(s,p,a)).map(a =>
           go('answer:' + a.id, '“' + a.line + '”') + fine((a.skill ? (p.stats[a.skill] >= a.minimum ?
             a.skill + ' ' + a.minimum : a.orFact === 'ticket' ? 'Scout’s ticket' : 'Ferry passbook') + ' · ' : '') +
@@ -130,8 +133,8 @@
           back('ballot', 'Review all options'));
       }
       return lead('marigold', 'Club vote · Until ' + deadline, 'Where should the families stay?',
-        text('“We can clear the diner,” Bob says. “I just need to know whether to start carrying tables.”') +
-        text('Eight families need a place to sleep before the last bus leaves. The club decides whether to offer shelter. Voting costs no supplies or guest beds.') +
+        text('“I can fit eight cots along that wall,” Bob says. “Give me a hand with the tables and I can fit eight more.”') +
+        text('The families need to know where to go when they leave Marigold. Voting costs no supplies or guest beds. Any crate you send is a separate gift.') +
         receipt(text(n.electorate === 1 ? (me.eligible ? copy.solo.body : 'One survivor was here when the vote began. Their ballot decides it. Without a vote, the motel stays open for trade.') : 'Shelter or a closed gate needs more than half the votes cast and at least two matching votes. Otherwise the motel trades with Marigold.')) +
         (!me.eligible ? text('Only survivors here when voting began can vote. You can still follow the story.') : '') +
         D.votes.map(v => (me.eligible ? go('vote:' + v.id, v.label + (v.id === me.vote ? ' ✓' : '')) : text(v.label)) + fine(v.help)).join('') + back());
@@ -141,7 +144,7 @@
       if (letter) {
         const sent = me.letters?.[detail];
         const response = sent != null ? receipt(text('Your reply · “' + letter.choices[sent][0] + '”') + text(letter.choices[sent][1])) :
-          active && reply ? text(letter.prompt) + fine('Choose one reply for this letter. It costs nothing and leaves your vote unchanged.') +
+          active && reply ? text(letter.prompt) + fine('Send one reply by ' + deadline + '. It costs nothing and won’t affect the vote.') +
           letter.choices.map(([caption], i) => act('write', detail + ':' + i, caption)).join('') : fine('Filed without a reply.');
         return lead(({table:'diner', carbon:'ferry', still:'marigold'})[detail], letter.voice + ' · ' + time(n.mail[detail]),
           letter.label, text(lastCall.between[detail]) + quote(letter.body) + response + back('mail', 'All letters') + back());
@@ -149,7 +152,7 @@
       return lead('register', 'The night desk', 'Letters under your key',
         H.middle.map((l,i) => n.mail[l.id] > s.minute ? receipt(label('Letter ' + (i+1) + ' · ' + l.voice, time(n.mail[l.id]))) :
           go('mail:' + l.id, l.label) + fine(l.voice + ' · ' + (me.letters?.[l.id] != null ? 'Answered' : active ? 'Awaiting reply' : time(n.mail[l.id])))).join('') +
-        fine(active ? 'Catch up any time. Replies close ' + deadline + '.' : copy.archiveMail.body) + back());
+        fine(active ? 'Write back by ' + deadline + '. You can keep reading after the vote.' : copy.archiveMail.body) + back());
     }
     function relief() {
       if (held) {
@@ -158,12 +161,14 @@
           receipt(label('Reserved', '1 ' + held) + available() + label('Deadline', deadline)) +
           (deliver || cancel ? text(deliver ? 'Marta gets your crate and leaves a note in the passenger book. You can’t take it back.' : copy.break.body) + (deliver ? fine(credit()) : '') +
             desk(page, held, deliver ? 'Give 1 ' + held + ' to Marta' : 'Take the crate back · −1 trust') :
-            text('Confirm delivery before the deadline. If time runs out, your crate comes back and your trust stays the same.') +
+            text('Sign below to send it to Marta. If time runs out, your crate comes back and your trust stays the same.') +
             next('deliver', 'Review delivery') + go('cancel', 'Review withdrawal · −1 trust')) + back());
       }
       const notice = me.aid?.status;
+      const blocked = me.trust < 0;
       return lead('marigold', 'Relief desk · One crate', notice ? 'Your promise to Marta' : 'A passenger needs help',
-        receipt(available() + trust()) + (notice ? text(notice === 'delivered' ? 'Marta Bell received your ' + me.aid.crate + '. ' + inn.witness[0].line : H.aid[2]) :
+        receipt(available() + trust()) + (notice ? text(notice === 'delivered' ? 'Marta Bell received your ' + me.aid.crate + '. ' + inn.witness[0].line : H.aid[2] + ' You can’t promise another crate.') :
+          blocked ? text('Della has closed the counter. Apologize before offering a crate.') :
           text('Marta Bell is packing for the slowest walkers. “If the bus is late I’d like to leave while the children can still see the path.”') +
           fine('Reserve one crate from your pack, then sign to deliver it. You can only do this once.') +
           fine('Withdraw early and lose 1 trust. Leave it until ' + deadline + ' and it comes back without penalty.') +
@@ -209,68 +214,94 @@
         me.swaps >= tune.contact.exchangesLifetime ? fine('Both trades complete.') :
           go('exchange', me.offer ? 'Review your trade' : 'Trade with Marigold');
       return lead('della', 'Della Shaw · Marigold', 'Della’s answer',
-        quote(reply.reply) + receipt(trust() + label('Vote closes', deadline) + label('Your vote', opinion?.label ?? (me.eligible ? 'Not cast yet' : 'Joined too late'))) +
-        (me.eligible ? next('ballot', opinion ? 'Review or change vote' : 'See voting choices') : text('Only survivors here when voting began can vote. You can still follow the story.')) +
+        quote(reply.reply) + receipt(trust() + label('Vote closes', deadline) + label('Your vote', opinion?.label ?? (me.eligible ? 'Not cast yet' : 'Joined after voting began'))) +
+        (me.eligible ? next('ballot', opinion ? 'Review or change vote' : 'See voting choices') : text('You can still exchange letters. Only survivors here at the start can vote.')) +
+        (opinion || !me.eligible ? fine('The clerk will file the result and Della’s next call when voting closes. You can leave the desk.') : '') +
         go('mail', mailLabel) + help + trading +
-        '<details><summary>Your first reply</summary>' + quote(reply.line) + (me.apology ? text(apology) : '') + '</details>' +
+        '<details data-project="north-reply"><summary>Your first reply</summary>' + quote(reply.line) + (me.apology ? text(apology) : '') + '</details>' +
         tools(routeLink(), go('signal', 'Replay the call')));
     }
     function witnessFile() {
       const market = globalThis.VacancyMarket;
       return lead('register', 'The evacuation ledger', 'The passengers’ notes',
-        fine('These notes are optional. Each sealed note takes one charge from a brass ticket punch at the Trading Post.') +
+        fine('These notes are optional. Open a sealed note with one charge from a brass ticket punch. The Trading Post sells them at level 2.') +
         inn.witness.map(row => receipt(badge('ticket', row.name) + fine(row.item) +
-          (me.punches?.includes(row.id) || row.id === 'marta' && me.aid?.status === 'delivered' ? text(row.line) :
+          (row.id === 'marta' && me.aid?.status === 'delivered' ? fine('Marta left this with your delivery receipt.') + text(row.line) :
+            me.punches?.includes(row.id) ? text(row.line) :
             market?.has(p, 'punch') ? desk('punch', row.id, 'Reveal a note · 1 punch') :
               fine('Sealed')))).join('') + back());
     }
     function closeBook() {
       const tally = D.votes.map(v => label(v.label, n.counts[v.id])).join('');
       const decision = window.VacancyStory.decision(n);
+      const deskNote = {
+        allied: 'Bob finds the folding cots in the laundry. By lunch he has a row of cots made up along each wall of the diner.',
+        wary: 'Bob writes TRADE on the slate. He leaves the space beside BEDS blank. Inez tries Union Market for a place to sleep.',
+        hostile: 'Bob slides the bolt across the gate. From the phone by the window you hear Inez asking how many cots they have up at Mercy Hill.'
+      };
+      const aid = me.aid;
+      const crate = aid?.status === 'returned' ? 'Your ' + aid.crate + ' crate came back. Trust unchanged.' :
+        aid?.status === 'delivered' ? 'Marta signed for your ' + aid.crate + '. She left you a note in the evacuation ledger.' :
+        aid?.status === 'broken' ? 'You took back the ' + aid.crate + '. Marta repacked for the walk.' : '';
       return lead('register', 'Club decision · ' + time(n.deadline), outcome.name,
         (!reply ? text('Della Shaw called the motel from Mile 9. Eight families were sleeping in the Marigold greenhouses. They needed beds before the frost.') : '') +
         receipt(text(decision) + tally + (opinion ? label('Your vote', opinion.label) : '') +
           (n.ending === 'wary' && n.electorate > 1 ? fine('Shelter or closure needed at least two matching votes and more than half the votes cast.') : '')) +
-        text('Inez read the decision over the wire. Halfway through, Della asked her to hold the line. Something was coming up the road.') +
-        (me.aid?.status === 'returned' ? receipt(text('Your ' + me.aid.crate + ' crate came back. Trust unchanged.')) : '') +
+        text(deskNote[n.ending]) + (crate ? receipt(text(crate)) : '') +
         next('bus', 'Play Della’s recording') + go('recap', 'Read the short version') +
         tools(go('signal', 'Hear the first call'), go('mail', 'Desk mail')) + (me.matched ? back() : ''));
     }
+    function mercy() {
+      if (!me.matched || n.ending !== 'hostile') return '';
+      return me.relief ? receipt(text(H.closing.relief)) :
+        receipt(text('Eddie left the gym’s address in the book. You can write to the families for free. The motel gate stays shut.') +
+          act('relief', 'mercy', 'Send a letter to Mercy Hill'));
+    }
     function ending() {
       const note = reply ? receipt(text(D.personal[String(me.trust)]) +
-        text(me.apology ? apology : reply.callback)) : '';
+        (me.apology && reply.id === 'demand' ? '' : text(reply.callback)) +
+        (me.apology ? text(apology) : '')) : '';
       const games = s.colony.line?.album?.halftime?.ends;
       const hill = n.ending === 'hostile' ? H.opening.formerHill.filter((_,i) => games?.[i]).map(text).join('') : '';
       return lead(outcome.art, 'Part III · ' + outcome.name, outcome.title,
-        (page === 'recap' ? text(story.driver) + quote(story.last) + text(story.loss) + text(lastCall.walk[1]) + text(story.reveal) + text(H.closing.safe) : '') +
+        (page === 'recap' ? text('At six the bus reached the lay-by with nobody at the wheel. Eddie, the morning driver, had seen it take the bend too fast. He ran ahead to warn Della.') +
+          text('Eight families got out on foot. The county’s lost property machines killed the two night workers who went back to turn off the heat. Their names were Sal Finch and Ada Pike.') : '') +
         fine(outcome.speaker) + quote(outcome.first) + text(outcome.body) +
-        (me.matched ? next('kept', 'Review your keepsake') : next('clue', evidence.action)) +
+        (me.matched ? next('kept', 'Review your keepsake') :
+          text('How did the county know where to send that bus? The clerk has a lead.') + next('clue', evidence.action)) +
         note + text(outcome.permanent) +
-        (hill ? '<details><summary>From Mercy Hill</summary>' + hill + '</details>' : '') +
-        (me.matched && n.ending === 'hostile' ? me.relief ? text(H.closing.relief) :
-          fine('A letter opens a line to the gym. It costs nothing and the club decision stands.') + act('relief', 'mercy', 'Send a letter to Mercy Hill') : '') +
+        (hill ? '<details data-project="north-hill"><summary>From Mercy Hill</summary>' + hill + '</details>' : '') +
+        mercy() +
         go('mail', 'Read the letters') + back());
     }
     function match() {
       return lead(outcome.art, evidence.place, evidence.action, text(evidence.line) +
         (page === 'hint' ? receipt(text(evidence.hint)) : '') +
-        fine(n.yard ? 'Match the clue to keep a souvenir. Tries are free.' : 'Match the clue to keep a souvenir and open a new stop for the club. Tries are free.') +
+        fine(n.yard ? 'The club found the yard. Match your own clue for a keepsake and the end of the story. Tries are free.' :
+          'Match the clue to hear the ending, keep a souvenir and open a new stop for the club. Tries are free.') +
         evidence.options.map((caption, i) => i === evidence.right ? act('match', String(i), caption) : go('hint', caption)).join('') +
         act('match', String(evidence.right), 'Let the clerk solve it for me', 'sk-road-back') + back('end', 'Read the entry again'));
     }
     function kept() {
-      return lead(outcome.art, evidence.place, outcome.task, receipt(badge(H.gift[n.ending], evidence.keepsake)) +
-        text(outcome.evidence) + (n.ending === 'allied' ? text(H.closing.coat) : '') + text(evidence.visit) + next('yard', 'Follow the clue to Yard 17') + fine('Read the ending here for free. No raid required.') + go('end', 'Read the motel register') + back());
+      return lead(outcome.art, evidence.place, 'A return address',
+        text(outcome.evidence) + (n.ending === 'allied' ? text(H.closing.coat) : '') +
+        receipt(badge(H.gift[n.ending], evidence.keepsake) + text(evidence.visit)) +
+        next('yard', 'Follow the clue to Yard 17') + fine('Read the ending here for free. No raid required.') +
+        mercy() + go('end', 'Read the motel register') + back());
     }
     function yard() {
       const raid = s.colony.town.raid;
       const underway = raid?.baseId === 'yard-17';
-      return lead('yard', 'Municipal Return Yard', 'Return to sender', text(story.yard) + quote(H.closing.witness) +
+      const complete = lastCall.archive(s);
+      const retired = complete && s.colony.town.yard?.won;
+      return lead('yard', 'Municipal Return Yard', 'Return to sender', text(lastCall.yardLead) + text(story.yard) +
+        fine('The night clerk') + quote(H.closing.witness) +
         (me.matched ? next('last:0','Stay for the roll call') :
-          text('A crew traced the bus here. Read the last call and match your own clue to hear the rest.')+next('decision','Open the register'))+
-        fine('The ending is free. Reviewing the optional raid costs nothing.') +
-        trigger('raids', underway ? 'View the Yard 17 crew' : 'Review Yard 17', {id:underway ? raid.id : 'yard-17', icon:'compass', cls:'sk-btn sk-road-primary'}) +
-        (underway ? '' : fine(copy[s.colony.town.yard?.won ? 'replay' : 'yard'].body)) + back());
+          text('The motel traced the bus here. Play Della’s recording and match your own clue to hear the rest.')+next('decision','Open the register'))+
+        fine('The ending is free. '+(retired ? 'All nine files are back at the motel.' : 'Reviewing the optional raid costs nothing.')) +
+        (complete ? trigger('story','Read “'+complete.title+'” in the watch log',{id:'watch',icon:'book',cls:'sk-btn'}) : '') +
+        (retired ? '' : trigger('raids', underway ? 'View the Yard 17 crew' : 'Review Yard 17', {id:underway ? raid.id : 'yard-17', icon:'compass', cls:'sk-btn'})) +
+        (retired || underway ? '' : fine(copy[s.colony.town.yard?.won ? 'replay' : 'yard'].body)) + back());
     }
     function breakfast() {
       return lead('diner', 'The following morning', 'What stayed at the motel', text(evidence.morning) +
@@ -308,7 +339,7 @@
     if (outcome) {
       if (page === 'decision') return closeBook();
       if (page === 'bus') return lead('last-bus', 'The lay-by · Della Shaw', 'The empty bus',
-        text('Two bells on the clerk’s tape. It’s six in the evening. Headlights swing off the old road into the lay-by. Della’s voice comes through the radio.') + quote(story.last) + text(story.loss) +
+        text(lastCall.decisionBridge) + quote(story.last) + text(story.loss) +
         receipt(text(H.closing.news)) + next('reveal', 'Follow the tracks back to Marigold') + back());
       if (page === 'reveal') return lead('ruins', 'Marigold ruins', 'Under the glass',
         text('Boot prints, big and small, lead away from the greenhouses. At the back, someone took the panes out whole. There isn’t a shard on the path.') +

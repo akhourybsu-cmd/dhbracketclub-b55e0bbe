@@ -31,7 +31,7 @@
   root.VacancyStaffUI = function(s, p, ui, h) {
     const { esc, icon, trigger, duration, time, art, go, act } = h;
     const A = root.VacancyStaff, E = root.ColonyEngine, W = root.VacancyWorld;
-    const { inn } = root.VacancySpareData;
+    const { inn, tune } = root.VacancySpareData;
     const book = A.state(p), status = A.status(s,p), key = A.nextKey(s,p);
     const applicants = A.applicants(s,p), posts = A.postsFor(s,p);
     const { people, jobs, rooms, reports, memorial } = book;
@@ -58,22 +58,23 @@
     const purpose = (key,def) => {
       if (def.guestId) {
         const guest = inn.stays.find(g => g.id === def.guestId);
-        return 'One of the two errands for “' + guest.title + '” in the guestbook.';
+        return 'One of two errands for “' + guest.title + '”. Check the guestbook when the worker returns.';
       }
       switch (key) {
-        case 'supper': return 'Covers one missing supply at midnight. An unused plate expires.';
+        case 'supper': return 'Covers one missing shared supply at midnight. An unused plate expires.';
         case 'radio': return p.north?.stop || book.ticket || s.north?.ending ? 'Keep a copy of the Mile 9 call at the desk.' :
-          'Find the caller’s stop on North Road. Then check the fare at the desk.';
-        case 'walk': return book.note ? 'Adds a safe walk toward the bus lot. You already have the one route note you can carry.' :
-          'Get a route note for the brown case or bus lot.' + (book.ticket || p.north?.ticket || s.north?.ending ? '' : ' Find a ticket for North Road.');
-        case 'repair': return 'Put one charge back in the first worn tool in your locker.';
+          'Find the caller’s stop. Open North Road to check the ticket.';
+        case 'walk': return book.note ? 'Counts as a safe walk. You can only keep one route note at a time.' :
+          'Get a route note. It improves the odds on your next search for the case or a risky trip for the coat.' +
+          (book.ticket || p.north?.ticket || s.north?.ending ? '' : ' Find the ticket for North Road.');
+        case 'repair': return 'Restore one charge to the first worn tool available in your locker when the shift ends.';
         case 'recover': return 'Cut up to 6 hours off staff recovery. A patient still needs 2 hours to rest. Once per injury.';
-        case 'hold': return 'Hold the next North Road price up to a day longer. All offers end when voting closes.';
+        case 'hold': return 'Keep your next North Road price for up to a day longer. The hold ends when voting closes.';
         case 'parcel': return book.parcel ? (book.greenhouse ? inn.parcel.success : inn.parcel.empty) :
-          inn.parcel.description;
+          inn.parcel.description + ' Read the duty slip to see what came back.';
         case 'safe': return book.lotDay == null ? 'Find the coat tag today. Return another day for the coat.' :
           'You found the tag. One more safe trip brings the coat home.';
-        case 'pair': return 'Try for the coat in one trip. Only the lead can be hurt.';
+        case 'pair': return 'Try for the coat in one trip. The lead sets the pace and is the only one who can be hurt.';
         case 'solo': return 'Try for the coat in one trip. The worker could die.';
         default: return def.detail;
       }
@@ -155,17 +156,19 @@
         links([!open && rooms ? menu('slate','Interviews') : '',menu('bill','Tonight’s bill'),...stops]) +
         '<details><summary>How staff keys work</summary>' +
         note('Your staff run errands. Other survivors join your crew. Guests leave requests in the guestbook.') +
-        note('Each worker needs one food or water from your pack. They can start once a day, at least 12 hours apart. Your survivor spends no energy.') +
+        note('Each shift costs one food or water crate from your pack. No survivor energy. Each worker gets one start per club day, at least 12 hours apart.') +
+        note('A worker with the right trade finishes 30 minutes sooner. Read the duty slips for results. Successful shifts count toward new rooms and training.') +
         '</details>';
     }
 
     function fitting() {
       const o = key.offer;
       if (!o) return lost();
-      const check = (label,have,required) => line(label,have >= required ? '✓ ' + have : have + ' / ' + required);
+      const check = (label,have,required) => required ? line(label,(have >= required ? '✓ ' : '') + have + ' / ' + required) : '';
       return banner('register','Key 0' + key.number,'Fit a room') +
         ticket(check('Level',p.level,o.level) + check('Housing',W.level(s,'housing'),o.housing) +
-          check('Successful duties',book.duties,o.duties) + check('Scrap',p.salvage,o.scrap)) +
+          check('Successful duties',book.duties,o.duties) + check('Personal scrap',p.salvage,o.scrap)) +
+        note('One key makes room for one worker.' + (o.scrap ? ' Only the scrap is spent.' : ' Fitting this room is free.')) +
         (key.reason ? warn(key.reason) + (key.missing.includes('housing') || !W.open(s,'housing') ?
           trigger('hub-place','View Housing',{id:'housing',cls:'sk-btn'}) : '') :
           note('The room stays yours. You can hand out the key now or interview people later.') +
@@ -174,7 +177,7 @@
 
     function slate() {
       return title('Interviews   /   ' + status.free + ' spare','Who gets the key?') +
-        note(applicants.length ? 'The list changes each day. Pin one interview to keep it.' : 'Come back tomorrow for the next interviews.') +
+        note(applicants.length ? 'New faces at midnight. Pin one interview to keep it on the list. You can hire later.' : 'Come back tomorrow for the next interviews.') +
         applicants.map(w => nav(route('interview',{id:w.id}),pair(w,w.trade,book.pin === w.id ? '<em>Interview pinned</em>' : '') + icon('chevron'))).join('') +
         (!status.free && key.offer ? emptyKey() : '') + back();
     }
@@ -184,7 +187,7 @@
       const b = biography(w);
       const pinned = book.pin === w.id;
       return identity(w,'Interview') + say(b.interview) + note(specialty(w.trade)) +
-        ticket(line('Signing fee','Free') + line('Day off','Free') + line('Duty','1 food or water')) +
+        ticket(line('Signing and days off','Free') + line('Per shift','1 food or water crate') + line('Starts','Once per day · 12h apart')) +
         (status.home ? warn(status.home) : status.free ? note('Hiring fills one room. You choose their first duty later.') + act('hire',w.id,'Give ' + name(w) + ' a key') :
           note('You need a spare room. Pin this interview for later.')) +
         act('pin',pinned ? '' : w.id,pinned ? 'Unpin interview' : book.pin ? 'Replace pinned interview' : 'Pin interview','sk-reg-sub') +
@@ -198,8 +201,13 @@
       if (job) {
         // Guest errands leave the list of open postings as soon as they are assigned.
         const place = job.guestId ? 'Guest room' : posts[job.post]?.place;
-        action = ticket(line('Duty',job.name) + (place ? line('At',place) : '') + line('Back',time(job.ends)) +
-            line('Next start',time(A.availableAt(s,w)))) +
+        const lead = job.id === w.id;
+        const partner = person(lead ? job.partner : job.id);
+        action = ticket(line('Duty',job.name) + (place ? line('At',place) : '') +
+            (partner ? line(lead ? 'Partner' : 'Lead',partner.name) : '') +
+            line('Paid','1 ' + (lead ? job.pay : job.extra) + ' crate') +
+            line('Back',time(job.ends)) + line('Earliest next start',time(A.availableAt(s,w)))) +
+          note(job.guestId ? 'Check the guestbook when this errand is done.' : purpose(job.post,posts[job.post])) +
           (withdrawn(job) ? note('Withdraw now to recover the crates and shifts.') + withdrawal(job) :
             !isRed(job.post) ? menu(route('recall',{id,token:job.token}),'Call back…') : note('The party has left. No recall.'));
       } else if (!ready(w)) {
@@ -229,7 +237,7 @@
       return identity(w,'Confirm') + (page === 'recall' ?
         ticket(line('Duty',job.name) + line('Back',time(job.ends))) +
           warn('End this duty without a result. You lose today’s shift and 1 ' + job.pay +
-            (job.note && !job.tool ? ' plus the route note' : job.tool ? ' plus the tool charge' : '') + '.') +
+            ' crate' + (job.note && !job.tool ? ' plus the route note' : job.payment === 'voucher' ? ' plus the spare charge' : job.tool ? ' plus the tool charge' : '') + '.') +
           act('withdraw',job.token,'Call back ' + name(w),'sk-reg-danger') :
         page === 'learn' ? note(specialty(args.trade)) + note('Training is free. You can’t change this choice. ' + name(w) + ' keeps both skills.') +
           act('train',w.id + ':' + args.trade,'Train as ' + args.trade) :
@@ -250,11 +258,12 @@
     }
 
     function bill() {
-      const {due,production,free,paid,plate,short,left,kitchen} = E.night(s);
+      const {due,production,free,paid,plate,short,left,kitchen,damage} = E.night(s);
       const supper = kitchen ? (plate ? '1 covered' : 'Not needed') + (kitchen === 'ready' ? ' · Ready' : ' · Cooking') : 'None';
       return banner('diner','Forecast   /   Midnight','Tonight’s bill') +
         ticket(line('After usual savings',due + ' due') + line('Free supplies + harvest',free + production) + line('Paid from stores',paid) +
           line('Emergency plate',supper) + line('Still missing',short) + line('Free after midnight',left)) +
+        (short ? warn(damage ? 'Another short night costs the motel 1 shelter.' : 'Two short nights in a row cost the motel 1 shelter.') : '') +
         note('A warm supper covers one missing supply. If the motel has enough at midnight, the plate expires.') +
         note('The forecast counts signed kitchen work. Donations and crew returns can change the bill.') +
         trigger('ledger','Motel status',{icon:'home',cls:'sk-btn'}) + back();
@@ -284,7 +293,7 @@
         // cart charge, so the second job may take longer than it would alone.
         const {reason, job} = preview(w,key);
         const length = job && duration(job.ends - s.minute);
-        const text = isRed(key) ? length + ' incl. 5 min to withdraw' : length;
+        const text = isRed(key) ? length + ' incl. ' + tune.risk.redWithdrawMinutes + ' min to withdraw' : length;
         const flag = key === 'pair' ? ' · Injury risk' : key === 'solo' ? ' · Permanent loss possible' :
           matching(def) ? ' · ' + def.trade : '';
         return nav(route('crate',{ id,post:key,rows }),icon(reason ? 'lock' : symbols[key] || 'home') +
@@ -293,7 +302,7 @@
       };
       const marked = key => ['safe','pair','solo'].includes(key);
       const lot = road ? title('Driver’s coat   /   Bus lot',book.coat ? 'Coat recovered' : 'Which way in?') +
-        (book.coat ? note('The coat is back at the motel.') : note(book.lotDay == null ? 'The driver’s coat hangs behind the wheel. Take two safe trips on separate days.' : 'You have the tag. The next marked road trip brings the coat home safely.') +
+        (book.coat ? note('The coat is back at the motel.') : note(book.lotDay == null ? 'The driver’s coat hangs behind the wheel. Two trips on separate days will bring it home safely.' : 'The clerk copied the tag. One more marked road trip brings the coat home safely.') +
           allPosts.filter(([k]) => marked(k)).map(button).join('') +
           (rooms < 2 || book.safeWalks < 3 ? note('For a one-trip attempt, fit two rooms and finish three walks. Route walks and marked road trips count. ' + book.safeWalks + ' done.') : '')) : '';
       const cancel = rows.length ? menu(route('review',{rows}),'Back to review') : back();
@@ -301,9 +310,15 @@
         nav(route('posts',{id,rows}),icon('home') + ' Motel','sk-reg-tab',!road),
         nav(route('field',{id,rows}),icon('compass') + ' Field','sk-reg-tab',road)
       ]) + note('From your pack · 1 food or water per worker. ' + (road ? 'One staff party on the road at a time.' : 'No survivor energy.')) +
+        (road && book.note ? note('Route note ready. Staff will use it on the case or a risky trip for the coat.') : '') +
         allPosts.filter(([k]) => !marked(k)).map(button).join('') + lot + cancel;
     }
 
+    // Quote the actual order. A spare charge goes to the first tool, which
+    // may belong to a different worker in the same plan.
+    const spare = (job,orders) => !!(book.repair && job?.tool && orders.find(order => order.tool) === job);
+    const toolCost = (job,orders) => job?.tool ? root.VacancyMarket.spec(job.tool).name +
+      (spare(job,orders) ? ' · Uses spare charge' : ' −1 charge') : job?.note ? 'Uses route note' : '';
     function odds(row) {
       if (!isRed(row.post) && row.post !== 'parcel') return '';
       const {success,empty,injured,lost} = A.risk(row.post === 'parcel' ? 'uncertain' : row.post,row.note);
@@ -311,9 +326,11 @@
       const faces = values.map(([n,,cls]) => ('<i class="sk-reg-' + cls + '"></i>').repeat(n)).join('');
       return '<div class="sk-reg-roll"><div aria-hidden="true">' + faces + '</div>' +
         values.map(([n,text,cls]) => '<span><i class="sk-reg-' + cls + '"></i>' + text + ' ' + n + ' in 12</span>').join('') +
-        (row.note ? note('Uses ' + (book.note ? 'your route note' : 'one route pencil charge') +
-          (row.post === 'parcel' ? ' to reduce the chance of returning empty.' : ' to reduce injury risk.' +
-          (row.post === 'solo' ? ' The chance of death stays the same.' : ''))) : '') + '</div>';
+        (row.note ? note((book.note ? 'Your route note' : 'The route pencil') +
+          (row.post === 'parcel' ? ' cuts the chance of coming back empty' : ' cuts the risk of injury') +
+          ' from 2 in 12 to 1 in 12.' + (row.post === 'solo' ? ' The chance of death stays the same.' : '')) :
+          note('Walk the route first for a note. It cuts ' + (row.post === 'parcel' ? 'the chance of an empty return' : 'injury risk') +
+          ' to 1 in 12.' + (row.post === 'solo' ? ' It can’t prevent a death.' : ''))) + '</div>';
     }
 
     function quote(draft) {
@@ -352,10 +369,13 @@
         links(['food','water'].map(k => nav(link({[field]:k}),icon(k === 'water' ? 'wave' : 'meal') +
           '1 ' + k,'sk-reg-tab',row[field] === k))) + '</div>';
       const patient = person(job?.patient);
-      const benefit = patient ? line('Care for',patient.name) : '';
+      const cost = toolCost(job,q.orders);
+      const benefit = patient ? line('Care for',patient.name) :
+        cost ? line('Automatic',cost) : '';
       const pickPartner = pairPost && partners.length ? title('Both use a shift','Who goes along?') +
         partners.map(q => nav(link({partner:q.id}),pair(q,detail(q)), 'sk-reg-choice',q.id === row.partner)).join('') : '';
-      const riskText = post === 'solo' ? warn(w.name + ' could die. The safe route takes two visits on separate days.') :
+      const riskText = post === 'solo' ? warn(w.name + ' could die. ' + (book.lotDay == null ?
+          'The safe route takes two visits on separate days.' : 'You have the tag number. One more marked trip is safe.')) :
         pairPost ? warn(name(w) + ' could be injured. Both workers come home.') :
         post === 'safe' ? note('No injury risk.') : '';
       return title(posts[post].place,posts[post].name) + note(purpose(post,posts[post])) +
@@ -378,15 +398,12 @@
       const solo = red?.post === 'solo';
       const casualty = red && person(red.id);
       const n = rows.length + Number(red?.post === 'pair');
-      const firstTool = q.orders?.find(job => job.tool);
       const assignments = rows.map(r => {
         const w = person(r.id);
         const job = q.orders?.find(j => j.id === r.id);
-        const tool = job?.tool ? ' · ' + root.VacancyMarket.spec(job.tool).name +
-          (book.repair && job === firstTool ? ' · Uses spare charge' : ' −1 charge') :
-          job?.note ? ' · Uses route note' : '';
+        const tool = toolCost(job,q.orders);
         const receipt = (w,pay) => pair(w,posts[r.post]?.name || 'Posting closed',
-          '<em>1 ' + pay + (job ? ' · Back ' + esc(time(job.ends)) : '') + (w.id === r.id ? esc(tool) : '') + '</em>');
+          '<em>1 ' + pay + (job ? ' · Back ' + esc(time(job.ends)) : '') + (w.id === r.id && tool ? ' · ' + esc(tool) : '') + '</em>');
         return nav(route('crate',{id:w.id,post:r.post,rows}),receipt(w,r.pay) + icon('chevron')) +
           (r.partner ? nav(route('crate',{id:w.id,post:r.post,rows}),receipt(person(r.partner),r.extra) + icon('chevron')) : '');
       }).join('');
@@ -399,9 +416,11 @@
       if (page === 'sign' && red && !q.reason) {
         const warning = solo ? 'If ' + casualty.name + ' dies, the room opens next midnight. Their name stays in the memorial.' :
           casualty.name + ' could need 24 hours of rest. Both people will come home.';
+        const trip = q.orders.find(job => isRed(job.post));
         return title('Bus lot   /   Final decision',solo ? 'Send ' + name(casualty) + ' alone?' : 'Send both people?') +
-          warn(warning) + odds(red) + summary +
-          note('Withdraw the bus lot party before ' + time(s.minute + 5) + ' for a full refund. After departure there’s no recall.' + (rows.length > 1 ? ' Other duties start now and cannot be refunded.' : '')) +
+          warn(warning) + odds(red) + note(toolCost(trip,q.orders)) + summary +
+          note('Withdraw the bus lot party before ' + time(trip.withdrawUntil) +
+            ' for a full refund. After departure there’s no recall.' + (rows.length > 1 ? ' Other duties start now and cannot be refunded.' : '')) +
           act('dispatch',signed,solo ? 'Risk ' + casualty.name + '’s life' : 'Send the pair','sk-reg-danger') +
           menu(route('review',{rows}),'Go back');
       }

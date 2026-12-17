@@ -63,7 +63,7 @@
     return {
       heading:'Light all nine',
       meter:count(state.toString(2)) + ' / 9 lit',
-      guide:'Tap a lamp to flip it and its neighbors up, down, left and right.',
+      guide:'Tap a lamp to switch it and its neighbors above, below, left and right. Diagonals stay put.',
       hint:'Press switch ' + (help+1) + '. Pressing twice cancels a move.',
       body:'<div class="rp-grid">' + keys + '</div>',
     };
@@ -81,8 +81,10 @@
       heading:'Load 3 crates',
       meter: weight + ' / ' + target + ' lb',
       guide:loaded === 3 && weight !== target
-        ? Math.abs(weight-target) + ' lb too ' + (weight > target ? 'heavy' : 'light') + '. Tap a checked crate to swap it.'
-        : 'Tap 3 crates totaling exactly ' + target + ' lb. Tap again to unload.',
+        ? Math.abs(weight-target) + ' lb too ' + (weight > target ? 'heavy' : 'light') + '. Tap a checked crate to unload it.'
+        : !loaded ? 'Tap 3 crates totaling exactly ' + target + ' lb. Tap again to unload.'
+        : weight >= target ? 'Still need ' + (3-loaded) + (loaded === 2 ? ' crate.' : ' crates.') + ' Unload a checked crate to make room.'
+        : (loaded === 2 ? 'One crate left. You need ' : 'Two crates left. Together they must weigh ') + (target-weight) + ' lb. Tap again to unload.',
       hint:(selected(picks,help) ? 'Unload' : 'Try loading') + ' the ' + weights[help] + ' lb crate.',
       body:'<div class="rp-load" aria-label="' + loaded + ' of 3 crates loaded">' +
         [0,1,2].map(i => '<i class="' + (i < loaded ? 'rp-loaded' : '') + '"></i>').join('') +
@@ -101,8 +103,9 @@
     const log = clues.map(([a,op,b], i) =>
       '<div' + (i === conflict ? ' class="rp-conflict"' : '') + '>' +
         call(a) + '<span>' + labels[op] + '</span>' + call(b) + '</div>').join('');
-    const slots = calls.map((_, i) =>
-      '<span>' + (i < picks.length ? glyph(calls[picks[i]]) : (i+1)) + '</span>').join('');
+    const slots = calls.map((_, i) => i < picks.length
+      ? button(picks[i]) + ' aria-label="Remove ' + calls[picks[i]] + ' from position ' + (i+1) + '">' + glyph(calls[picks[i]]) + '</button>'
+      : '<span>' + (i+1) + '</span>').join('');
     const keys = calls.map((name,i) => {
       const pos = picks.indexOf(i);
       return key(i, name + (pos < 0 ? '' : ', call ' + (pos+1)), pos >= 0,
@@ -112,9 +115,11 @@
       heading:'Find the order',
       meter:picks.length + ' / 4 calls',
       guide:conflict >= 0 ? 'Clue ' + (conflict+1) + ' doesn’t fit. Tap a call to remove it, then try again.' :
-        'Read the clues, then tap the calls from first to last. Tap again to undo.',
+        'Tap the calls in order. '+(clues.some(([,op])=>op==='gap')?'“One call between” works in either direction.':
+          clues.some(([,op])=>op==='beside')?'“Next to” works in either order.':
+          clues.some(([,op])=>op==='then')?'“Right before” leaves no gap.':'“Earlier than” allows gaps.'),
       hint:picks.includes(help) ? 'Take ' + calls[help] + ' out of the sequence.' : 'Try ' + calls[help] + ' next.',
-      body:'<div class="rp-log">' + log + '</div><div class="rp-slots" role="img" aria-label="' +
+      body:'<div class="rp-log">' + log + '</div><div class="rp-slots" role="group" aria-label="' +
         ([...picks].map(i => calls[i]).join(', ') || 'No calls entered') + '">' + slots +
         '</div><div class="rp-grid">' + keys + '</div>',
     };

@@ -3,9 +3,9 @@
   'use strict';
   const D = window.VacancyDesk, P = window.VacancyDeskPuzzles;
   const jobs = {
-    route: ['Delivery map', 'Find a dry route', 'The truck has a delivery for every house along the way.', 'The driver has the route. Nobody gets missed.'],
-    water: ['Water cans', 'Measure a ration', 'The diner’s measuring jug cracked. Two cans will have to do.', 'The cans are ready by the door.'],
-    keys: ['Room keys', 'Find four dry rooms', 'Two heaters on the same circuit will trip the breaker.', 'Four keys on the hooks. The lights stayed on.']
+    route: ['Delivery map', 'Plan the truck’s stops', 'Each dot is a house expecting a delivery. The driver has just enough fuel for one pass.', 'You read the turns over the radio. The driver repeats them back, house by house.'],
+    water: ['Water cans', 'Measure a ration', 'The diner’s measuring jug cracked. The cook marked the ration with a gold line.', 'The cook pours the measure into the soup pot and hands the empty cans back.'],
+    keys: ['Room keys', 'Hang four keys', 'The heaters share fuses. Each row and each column can take one warm room.', 'Four keys on the hooks. Four warm rooms. The lights stayed on.']
   };
   const sketches = {
     route: '<path fill="#b7bc90" d="m4 12 18-6 18 6 18-6v40l-18 6-18-6-18 6z"/><path fill="#eee0b5" d="M22 6v40l18 6V12z"/><path fill="none" stroke="#507e80" stroke-width="5" d="m6 21 9 5 8-2 15 7 17-5"/><path d="M11 41V30l17 5V17l20 4" fill="none" stroke="#974634" stroke-width="3" stroke-dasharray="3 4"/><circle cx="11" cy="41" r="4" fill="#406353"/><path d="M47 24v-15l10 5-10 4" fill="#c85437" stroke="#803f28" stroke-width="2"/>',
@@ -53,7 +53,7 @@
     const q = D.quote(s, p), desk = p.desk || empty;
     const shift = q.run && mission(q.run.missionId);
     const save = q.minutes ? 'Save ' + q.minutes + ' min' : '';
-    const stampText = kind => desk.stamps.includes(kind) ? 'Already stamped' :
+    const stampText = kind => desk.stamps.includes(kind) ? (save ? 'Repeat job' : 'Practice only') :
       desk.stamps.length === D.kinds.length - 1 ? 'Finish your card' : 'Earn a stamp';
     const stamps = desk.stamps;
     const total = D.kinds.reduce((n, k) => n + D.serial(p, k), 0);
@@ -73,18 +73,18 @@
       const perks = [rewards.scrap ? '+1 scrap' : '', rewards.supply ? '+1 shared supply' : '',
         desk.cards < register.length ? 'The red suitcase · Page ' + (desk.cards+1) + '/' + register.length : ''].filter(Boolean);
       const scrapNote = p.salvage >= 99 ? 'Scrap full (99).' : rewards.scrap ?
-        'Your first full card after noon or midnight earns scrap.' :
-        'More scrap at ' + (rewards.period % 2 ? 'midnight.' : 'noon.');
-      const supplyNote = rewards.supply ? 'The first full card at the motel each day adds a supply.' :
-        'The motel already got its supply today.';
+        'Your first full card after midnight and after noon earns 1 scrap.' :
+        'Your next scrap is available at ' + (rewards.period % 2 ? 'midnight.' : 'noon.');
+      const supplyNote = rewards.supply ? 'The motel gets 1 supply for the first card anyone fills today.' :
+        'The motel already got today’s supply.';
       const forecast = shift
         ? '<strong>' + esc(shift.name) + '</strong><span>' + (q.run.phase === 'recruiting' ? 'Starts ' + esc(time(q.run.departsAt)) + ' · ' : '') +
           'Due ' + esc(returnTime) + '</span>' +
-          (save ? '<b>' + save + ' on the next job</b><span>Repeats count too. Crew saved ' + q.saved + ' of ' + q.limit + ' min.</span>' :
-            '<b>Time limit reached. You can still earn stamps.</b>')
+          (save ? '<b>' + save + ' for the crew</b><span>File any job, even a repeat. Together you’ve saved ' + q.saved + ' of ' + q.limit + ' min.</span>' :
+            '<b>' + (q.limit ? 'Crew saved all ' + q.limit + ' min.' : 'Too short to cut time.') + ' You can still earn stamps.</b>')
         : '<strong>Three jobs, three stamps</strong><span>' + (window.VacancyRaids.busy(s,p.id) ?
-          'You can fill a card during a raid. The raid clock stays put.' :
-          'File one of each to fill a card. On a shift, filing also brings your crew back sooner.') + '</span>';
+          'You can earn stamps while on watch or raiding. The timer stays the same.' :
+          'Solve a puzzle, then file the job. During a shift, filing can also bring the crew back sooner.') + '</span>';
       return {
         kicker: 'Motel · 0 energy cost', title: 'Front desk',
         body: '<div class="fd-ticket">' + icon('clock') + '<div>' + forecast + '</div></div>' +
@@ -95,10 +95,10 @@
               '</small></span><em class="' + (stamps.includes(k) ? 'is-stamped' : '') + '">' +
               (stamps.includes(k) ? icon('check') : '') + ticket(k) + '</em></button>';
           }).join('') + '</div>' +
-          '<div class="fd-card"><strong>Shift card · ' + stamps.length + '/3</strong><span>One stamp from each job</span>' +
-          '<b>' + (perks.join(' · ') || 'No new rewards on this card') + '</b>' +
+          '<div class="fd-card"><strong>Shift card · ' + stamps.length + '/3</strong><span>File one of each job to fill your card.</span>' +
+          '<b>' + (perks.join(' · ') || 'No payout on this card') + '</b>' +
           '<small>' + scrapNote + ' ' + supplyNote + '</small></div>' +
-          '<div class="fd-history"><span>' + total + ' jobs · ' + desk.cards + (desk.cards === 1 ? ' card' : ' cards') + '</span>' +
+          '<div class="fd-history"><span>' + total + (total === 1 ? ' job' : ' jobs') + ' · ' + desk.cards + (desk.cards === 1 ? ' card' : ' cards') + '</span>' +
           (desk.cards ? trigger('desk-book','Read the suitcase log',{icon:'book',cls:'btn secondary'}) : '') + '</div>',
         foot: q.run ? trigger('mission','View shift',{id:q.run.missionId,icon:'clock',cls:'btn secondary'})
           : trigger('nav','Assignments',{id:'board',icon:'board',cls:'btn secondary'})
@@ -106,10 +106,10 @@
     }
     function controls(work) {
       const solved = P.verify(work.board, work.moves);
-      const tools = trigger('desk-undo','Undo',{disabled:!work.moves,cls:'btn secondary'}) +
-        trigger('desk-reset','Reset',{disabled:!work.moves,cls:'btn secondary'}) +
-        trigger('desk-hint','Hint',{disabled:solved,cls:'btn secondary'});
-      const clue = work.hint !== null && work.hint >= 0 ? 'Tap the star for the next move.' : '';
+      const tools = trigger('desk-undo','Undo',{disabled:!work.moves,label:'Undo the last move',cls:'btn secondary'}) +
+        trigger('desk-reset','Reset',{disabled:!work.moves,label:'Restart this puzzle. Keep your stamps.',cls:'btn secondary'}) +
+        trigger('desk-hint','Hint',{disabled:solved,label:'Show one free hint',cls:'btn secondary'});
+      const clue = work.hint !== null && work.hint >= 0 ? 'Follow the star. Hints are free.' : '';
       return window.VacancyDeskBoards.render(work.board,work.moves,work.hint) +
         '<div class="fd-tools">' + tools + '</div><div role="status" class="fd-clue">' + clue + '</div>';
     }
@@ -140,7 +140,7 @@
             '<p>' + jobs[last.kind][3] + '</p>' + (payout.length ? '<b>' + payout.join(' · ') + '</b>' : '') + '</div>' +
             (last.full && desk.cards <= register.length ? note(desk.cards-1) +
               (desk.cards > 1 ? trigger('desk-book','Read from the beginning',{icon:'book',cls:'btn secondary'}) : '') : '') +
-            (!last.full && !last.fresh ? '<p>File a different job for your next stamp.</p>' :
+            (!last.full && !last.fresh ? '<p>File '+jobs[next][0]+' for your next stamp.</p>' :
               shift ? '' : '<p>No active shift. You can keep filling cards.</p>'),
           foot:trigger('desk-open',jobs[next][0],{id:next, icon:'chevron'}) + back()
         };

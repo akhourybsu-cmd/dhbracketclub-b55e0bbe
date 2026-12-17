@@ -74,3 +74,34 @@ test('the freight scale explains what to change, then prompts for confirmation b
   }
   assert.match(U.render('cargo', seed, draft), /Tap Finish route/);
 });
+
+test('each optional route quotes the saved crew’s odds, with both coin results and the personal scrap cap', async t => {
+  for (const route of [0, 1, 2]) {
+    const { click, find, state, window } = await open(t, (_, p) => { p.salvage = 99; });
+    await click('.raid-site[data-id=bandit-0]');
+    await click('[data-action=raid-start]');
+    await click('[data-action=raid-open]');
+    const event = state().colony.town.raid;
+    const R = window.VacancyRaids;
+    const odds = points => {
+      const trial = { ...event, trails: [{ playerId: 'ava', points }] };
+      return Math.round(R.forecast(trial).odds * 100) + '%';
+    };
+    assert.equal(find('.trail-chance b').textContent, odds(0));
+    await click('[data-action=raid-explore][data-id="' + route + '"]');
+    const choice = i => find('[data-action=raid-choice][data-id="' + i + '"]').textContent;
+    assert.ok(choice(0).includes(odds(route ? 1 : 2)));
+    if (!route) {
+      assert.ok(choice(1).includes(odds(3) + ' or ' + odds(1)));
+      assert.match(choice(1), /Heads \+3, tails \+1/);
+    } else if (route === 1) {
+      assert.match(choice(0), /shared supply on a win/);
+      assert.match(choice(1), /personal scrap if you have room/);
+      assert.match(find('.drawer-body').textContent, /scrap is full/);
+    } else {
+      assert.match(choice(0), /extra notoriety mark/);
+      assert.match(choice(1), /shared favor on a win/);
+    }
+    assert.equal(R.forecast(state().colony.town.raid).points, R.forecast(event).points);
+  }
+});
