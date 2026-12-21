@@ -316,6 +316,10 @@ async function check(width, height, theme) {
     await press(button('Remove'));
     await press(button('Remove pick'));
     await expect(dialog).toHaveCount(0);
+    // Closing the editor starts the post-delete refresh. Wait for its rendered
+    // result before disabling the club, or the in-flight read is rightly denied.
+    await expect(main.locator('article')).toHaveCount(2);
+    await expect(main.getByText('A different take.')).toHaveCount(0);
     assert.deepEqual((await entries(bob, club)).map((r) => r.user_id), [alice, alice]);
     await db.query('update club_installed_assets set visible_to_members=false where club_id=$1', [club]);
     await page.reload();
