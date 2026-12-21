@@ -8380,6 +8380,89 @@ export type Database = {
           },
         ]
       }
+      media_lists_catalog: {
+        Row: {
+          artwork: string
+          category: string
+          external_id: string
+          subtitle: string
+          title: string
+          url: string
+          verified_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          artwork: string
+          category: string
+          external_id: string
+          subtitle?: string
+          title: string
+          url: string
+          verified_at?: string
+        }
+        Update: {
+          artwork?: string
+          category?: string
+          external_id?: string
+          subtitle?: string
+          title?: string
+          url?: string
+          verified_at?: string
+        }
+        Relationships: []
+      }
+      media_lists_ratings: {
+        Row: {
+          category: string
+          club_id: string
+          created_at: string
+          entry_id: string
+          external_id: string
+          review: string
+          score: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          club_id: string
+          created_at?: string
+          entry_id?: string
+          external_id: string
+          review?: string
+          score: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          category?: string
+          club_id?: string
+          created_at?: string
+          entry_id?: string
+          external_id?: string
+          review?: string
+          score?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_lists_ratings_category_external_id_fkey"
+            columns: ["category", "external_id"]
+            isOneToOne: false
+            referencedRelation: "media_lists_catalog"
+            referencedColumns: ["category", "external_id"]
+          },
+          {
+            foreignKeyName: "media_lists_ratings_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       member_birthdays: {
         Row: {
           birth_day: number
@@ -18970,6 +19053,39 @@ export type Database = {
           _target_type?: string
         }
         Returns: string
+      }
+      media_lists_access: { Args: { p_club_id: string }; Returns: boolean }
+      media_lists_entries: {
+        Args: { p_after?: string; p_club_id: string }
+        Returns: {
+          artwork: string
+          avatar_url: string
+          category: string
+          display_name: string
+          entry_id: string
+          external_id: string
+          review: string
+          score: number
+          subtitle: string
+          title: string
+          updated_at: string
+          url: string
+          user_id: string
+        }[]
+      }
+      media_lists_rate: {
+        Args: {
+          p_category: string
+          p_club_id: string
+          p_external_id: string
+          p_review?: string
+          p_score: number
+        }
+        Returns: undefined
+      }
+      media_lists_remove: {
+        Args: { p_category: string; p_club_id: string; p_external_id: string }
+        Returns: undefined
       }
       mesomon_can_play: { Args: Record<PropertyKey, never>; Returns: boolean }
       mesomon_delete_save: {
