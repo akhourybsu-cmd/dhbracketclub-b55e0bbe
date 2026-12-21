@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { MEDIA_LIST_NAME } from "./brand";
 import type { RankAction } from "./forms";
 import {
+  ArrowLeft,
+  Link2,
   Plus,
   Search,
   Users,
@@ -118,7 +121,7 @@ function Spotlight({
         alt=""
         loading="eager"
       />
-      <div className="hero-info" aria-live="polite">
+      <div className="hero-info" aria-live="polite" key={f.id}>
         <div className="eyebrow">
           <Sparkles size={17} strokeWidth={2.1} />
           Spotlight
@@ -197,8 +200,8 @@ function Review({
       </div>
       {showMedia && (
         <button className="review-title" onClick={() => open(m)}>
-          <Icon kind={m.kind} />
-          {m.title}
+          <Cover m={m} styleName="review-art" />
+          <span><small><Icon kind={m.kind} size={14} />{singular[m.kind]}</small>{m.title}</span>
         </button>
       )}
       {r.review && (
@@ -225,6 +228,7 @@ type Props = {
 
 export default function MediaLists({data, commit, loadingPeople}: Props) {
   const navigate = useNavigate();
+  const compact = useMediaQuery("(max-width: 880px)");
   const [params, update] = useSearchParams();
   const page = params.get("view");
   const route = page && (page.startsWith("u-") || navigation.some(t => t.id === page)) ? page : "discover";
@@ -249,7 +253,7 @@ export default function MediaLists({data, commit, loadingPeople}: Props) {
     onlyReviews(false);
     query("");
     show(null);
-    window.scrollTo(0, 0);
+    document.body.scrollTop = 0;
   }, [route]);
   useEffect(() => {
     if (!toast) return;
@@ -291,7 +295,7 @@ export default function MediaLists({data, commit, loadingPeople}: Props) {
     onlyReviews(false);
     query("");
     update({ view: page, category: k });
-    window.scrollTo(0, 0);
+    document.body.scrollTop = 0;
   }
   function visit(p: Person) {
     go(p.id === data.me.id ? "lists" : `u-${p.id}`, kind);
@@ -506,51 +510,42 @@ export default function MediaLists({data, commit, loadingPeople}: Props) {
     <>
       <header>
         <div className="bar wrap">
+          <button className="exit" aria-label="Return to DH Club" title="Return to DH Club"
+            onClick={() => navigate("/dashboard", { replace: true })}>
+            <ArrowLeft size={20} /><span>DH</span>
+          </button>
           <button className="brand" onClick={() => go("discover")}>
             <img alt="" src="/everlist/favicon.svg" />
             {MEDIA_LIST_NAME}
           </button>
           <nav aria-label="Everlist">
             {navigation.map(({ id, name, I }) => (
-              <button
-                key={id}
-                aria-current={onTab === id ? "page" : undefined}
-                onClick={() => go(id)}
-              >
+              <button key={id} aria-current={onTab === id ? "page" : undefined} onClick={() => go(id)}>
                 <I size={21} />
                 {name}
               </button>
             ))}
-            <button className="mobile-search" aria-label="Search Everlist" onClick={() => find(false)}>
-              <Search size={21} />
-              <span>Search</span>
-            </button>
+            {compact && <button className="quick-add" aria-label="Add pick" onClick={() => find()}>
+              <span><Plus size={24} strokeWidth={2.5} /></span>Add
+            </button>}
           </nav>
           <div className="tools">
-            <button
-              className="searchbox"
-              onClick={() => find(false)}
-              aria-label="Search titles or people"
-            >
-              <Search size={18} />
-              <span>Search titles or people</span>
+            <button className="searchbox" onClick={() => find(false)}
+              aria-label={compact ? "Search Everlist" : "Search titles or people"}>
+              <Search size={20} />
+              <span>Search or paste a link</span>
               <kbd>/</kbd>
             </button>
-            <button className="primary add" onClick={() => find()}>
-              <Plus size={20} />
-              Add pick
-            </button>
-            <button
-              className="avatar-link"
-              aria-label="My profile"
-              onClick={() => go("lists")}
-            >
-              <Avatar p={data.me} size={38} />
+            {!compact && <button className="primary add" onClick={() => find()}>
+              <Plus size={20} />Add pick
+            </button>}
+            <button className="avatar-link" aria-label="My profile" onClick={() => go("lists")}>
+              <Avatar p={data.me} size={36} />
             </button>
           </div>
         </div>
       </header>
-      <div className="wrap ml-content">
+      <div className={"wrap ml-content " + (route === "discover" ? "ml-discover" : "")} key={route}>
         {route === "discover" ? (
           <>
             <Spotlight mine={mine} open={open} rank={rank} />
@@ -558,7 +553,7 @@ export default function MediaLists({data, commit, loadingPeople}: Props) {
             {top.length > 0 && (
               <section className="shelf">
                 {heading("Club favorites", "top", top.length, 6, null)}
-                <div className={"grid " + (!expand.top ? "limited" : "")}>
+                <div key={kind} className={"grid " + (!expand.top ? "limited" : "")}>
                   {top
                     .slice(0, expand.top ? limit : 6)
                     .map((t) => asset(t.m, t.score))}
@@ -569,7 +564,7 @@ export default function MediaLists({data, commit, loadingPeople}: Props) {
             {recent.length > 0 && (
               <section className="shelf">
                 {heading("Recent reviews", "reviews", recent.length, 3)}
-                <div className="review-grid">
+                <div className="review-grid" key={kind}>
                   {recent.slice(0, expand.reviews ? limit : 3).map((r) => (
                     <Review
                       key={r.person + r.pick}
@@ -585,7 +580,13 @@ export default function MediaLists({data, commit, loadingPeople}: Props) {
                 {expand.reviews && pageMore(recent.length)}
               </section>
             )}
-            <section className="shelf">
+            {kind === "video" ? (
+              <section className="shelf video-intro">
+                <span className="link-badge"><Link2 aria-hidden /></span>
+                <div><h2>Rank a video</h2><p>Paste a public YouTube or Vimeo link. We’ll find the title and thumbnail.</p></div>
+                <button className="primary" onClick={() => find()}><Plus size={18} /> Add video</button>
+              </section>
+            ) : <section className="shelf">
               {heading(
                 kind === "all"
                   ? "Explore the catalog"
@@ -594,7 +595,7 @@ export default function MediaLists({data, commit, loadingPeople}: Props) {
                 categoryPicks.length,
                 6,
               )}
-              <div className={"grid " + (!expand.catalog ? "limited" : "")}>
+              <div key={kind} className={"grid " + (!expand.catalog ? "limited" : "")}>
                 {(expand.catalog
                   ? categoryPicks.slice(0, limit)
                   : [
@@ -612,7 +613,7 @@ export default function MediaLists({data, commit, loadingPeople}: Props) {
                 <Search size={18} />
                 Search the full catalog
               </button>
-            </section>
+            </section>}
           </>
         ) : route === "club" ? (
           <>
@@ -778,12 +779,12 @@ export default function MediaLists({data, commit, loadingPeople}: Props) {
                   {myPage && !reviews && (
                     <>
                       <p>
-                        Find a title, give it a score, and watch your list sort
-                        itself.
+                        {kind === "video" ? "Paste a YouTube or Vimeo link to start your list." :
+                          "Search for a title or paste a link. Your highest scores rise to the top."}
                       </p>
                       <button className="primary" onClick={() => find()}>
                         <Plus size={19} />
-                        Add pick
+                        Rank a title
                       </button>
                     </>
                   )}
@@ -861,9 +862,9 @@ export default function MediaLists({data, commit, loadingPeople}: Props) {
             </p>
             <h3>Catalog sources</h3>
             <p>
-              Titles and covers come from the same record. Movies and games use
-              IMDb, books use Open Library, and songs, albums and podcasts use
-              Apple and Deezer. TV data is from{" "}
+              Search by title or paste a direct link to a release on IMDb, Steam,
+              Open Library, Apple Music, Apple Podcasts, Deezer or Spotify.
+              For videos, paste a public YouTube or Vimeo link. TV data is from{" "}
               <a
                 href="https://www.tvmaze.com/"
                 target="_blank"
@@ -882,7 +883,8 @@ export default function MediaLists({data, commit, loadingPeople}: Props) {
               . Open any title for its source.
             </p>
             <p>
-              Live searches send your search terms to catalog providers. Different releases may have distinct entries. Songs use the
+              Live title searches go to catalog providers. Member searches stay on this device.
+              Different releases may have distinct entries. Songs use the
               artwork from their release. If a title or its cover is missing, it
               can’t be added by hand.
             </p>

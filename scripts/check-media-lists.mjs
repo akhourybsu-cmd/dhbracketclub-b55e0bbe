@@ -10,6 +10,7 @@ import { chromium, expect, webkit } from '@playwright/test';
 import { build } from 'vite';
 import { createFixture } from '../tests/media-lists/database.mjs';
 import { handleMedia } from '../supabase/functions/media-lists/handler.ts';
+import { resolveLink } from '../supabase/functions/media-lists/links.ts';
 
 const origin = 'https://everlist.test';
 const shots = await mkdtemp(join(process.env.EVERLIST_SHOTS ?? tmpdir(), 'everlist-'));
@@ -100,13 +101,32 @@ const film = films.find((row) => row.external_id === 'tt0245429');
 const second = films.find((row) => row.external_id === 'tt1160419');
 assert.ok(film && second, 'two original releases available');
 
+// Fixture provider data. Exercise parsing of a public share URL without a live
+// request, and reuse a bundled 16:9 backdrop as the provider thumbnail.
+const video = {
+  category: 'videos',
+  external_id: 'youtube:aqz-KE-bpKQ',
+  title: 'Inside Severance',
+  subtitle: 'Studio tour',
+  artwork: 'https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg',
+  url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
+};
+const videoLink = 'https://youtu.be/aqz-KE-bpKQ';
+const thumbnail = await readFile('public/everlist/feature/severance.webp');
+const lookup = async (category, id) => {
+  const item = [video, ...starters].find((r) => r.category === category && r.external_id === id);
+  assert.ok(item, 'unknown provider ID');
+  return item;
+};
+
 async function check(width, height, theme) {
   const touch = width < 1024;
+  const reduced = width === 320;
   const page = await browser.newPage({
     viewport: { width, height },
     isMobile: touch,
     hasTouch: touch,
-    reducedMotion: width === 320 ? 'reduce' : 'no-preference',
+    reducedMotion: reduced ? 'reduce' : 'no-preference',
   });
   const { db, alice, bob, club, member, server, rows, entries, access } = await createFixture();
   const errors = [];
@@ -119,7 +139,16 @@ async function check(width, height, theme) {
   );
   async function respond(route) {
     const req = route.request();
-    const { origin: host, pathname } = new URL(req.url());
+    const { origin: host, pathname, protocol } = new URL(req.url());
+    // WebKit routes local object URLs via Playwright. Let the browser decode
+    // the authenticated artwork Blob without treating it as a Supabase call.
+    if (protocol === 'blob:' && host === origin) return route.continue();
+    if (host === 'https://i.ytimg.com' && pathname.startsWith('/vi/aqz-KE-bpKQ/')) {
+      // A blocked provider must still let the member rate a verified title
+      // when the authenticated image fallback can fetch the same release.
+      if (width === 320) return route.abort('failed');
+      return route.fulfill({ contentType: 'image/webp', body: thumbnail });
+    }
     assert.equal(host, origin);
     if (pathname === '/media-lists' || pathname === '/dashboard') {
       return route.fulfill({
@@ -170,8 +199,13 @@ async function check(width, height, theme) {
           registered: async (category, id) =>
             (await server('select 1 from media_lists_catalog where category=$1 and external_id=$2', category, id))
               .length > 0,
-          verify: async (category, id) =>
-            starters.find((row) => row.category === category && row.external_id === id),
+          resolve: resolveLink,
+          lookup,
+          verify: lookup,
+          cover: async item => {
+            assert.equal(item.external_id, video.external_id);
+            return { data: thumbnail, type: 'image/webp' };
+          },
           register: async (item) =>
             server(
               'insert into media_lists_catalog(category,external_id,title,subtitle,artwork,url) values($1,$2,$3,$4,$5,$6)',
@@ -185,6 +219,12 @@ async function check(width, height, theme) {
         },
       );
       assert.equal(response.status, 200);
+      if (args.action === 'artwork') {
+        return route.fulfill({
+          headers: Object.fromEntries(response.headers),
+          body: Buffer.from(await response.arrayBuffer()),
+        });
+      }
       return route.fulfill({ json: await response.json() });
     }
     assert.equal(args.p_club_id, club);
@@ -197,7 +237,7 @@ async function check(width, height, theme) {
         ),
       });
     }
-    if (pathname === '/rest/v1/rpc/media_lists_entries') {
+    if (pathname === '/rest/v1/rpc/media_lists_entries_v2') {
       return route.fulfill({ json: await entries(actor, club, args.p_after) });
     }
     if (pathname === '/rest/v1/rpc/media_lists_rate') {
@@ -231,7 +271,9 @@ async function check(width, height, theme) {
   const capture = async (key) => {
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: join(shots, width + '-' + key + '.png'), animations: 'disabled' });
-    const clipped = await page.locator('html,main,.dh-media,.dh-media .bar,.dh-media .rank-row,dialog[open],.sheet,input,textarea').evaluateAll((nodes) =>
+    // A long pasted URL can scroll inside its input. The outer controls and
+    // sheet must still fit the viewport.
+    const clipped = await page.locator('html,main,.dh-media,.dh-media .bar,.dh-media .rank-row,dialog[open],.sheet,.query,input:not([type=search]),textarea').evaluateAll((nodes) =>
       nodes.filter((el) => el.scrollWidth > el.clientWidth + 2).map((el) => el.tagName)
     );
     assert.deepEqual(clipped, [], key + ' horizontal overflow');
@@ -245,6 +287,16 @@ async function check(width, height, theme) {
     await press(section.getByRole('link', { name: 'Everlist' }));
     const spotlight = main.locator('.hero');
     await expect(main.locator('.brand')).toContainText('Everlist');
+    await expect(page.locator('[data-mobile-bottom-nav],.app-desktop-sidebar,.app-main-content')).toHaveCount(0);
+    await expect(button('Return to DH Club')).toBeVisible();
+    // Native scrollbars occupy a few layout pixels on WebKit.
+    const shell = await page.locator('.dh-media').evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return { left: rect.left, width: rect.width, height: rect.height,
+        availableWidth: document.body.clientWidth };
+    });
+    assert.ok(Math.abs(shell.left) < 1 && Math.abs(shell.width - shell.availableWidth) < 1 && shell.height >= height - 1,
+      'Everlist must use the entire viewport ' + JSON.stringify(shell));
     await expect(main.getByRole('button', { name: 'Add pick', exact: true })).toBeEnabled();
     const slide = async (id) => {
       const title = starters.find((item) => item.external_id === id).title;
@@ -253,7 +305,19 @@ async function check(width, height, theme) {
       await expect.poll(() => back.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
     };
     await slide('tt15239678');
+    const motion = await spotlight.locator('img.backdrop').evaluate((el) => getComputedStyle(el).animationName);
+    assert.equal(motion === 'none', reduced, 'spotlight animation must respect motion preferences');
     await capture('welcome');
+    // DH scrolls the body. The header should stay usable and tapping
+    // Discover again should restore the beginning of the shelf.
+    const scroll = await page.evaluate(() => {
+      document.body.scrollTop = 160;
+      return document.body.scrollTop;
+    });
+    assert.ok(scroll > 0, 'catalog is scrollable');
+    await expect(button('Return to DH Club')).toBeInViewport();
+    await navigate('Discover');
+    await expect.poll(() => page.evaluate(() => document.body.scrollTop)).toBe(0);
     const next = spotlight.locator('.pagination button');
     await press(next.nth(1));
     await slide('tt10562854');
@@ -302,6 +366,7 @@ async function check(width, height, theme) {
       await score.fill(rating);
       await expect(dialog.locator('.projection')).toContainText('#1 of ' + (remote ? '2' : '1'));
       await review.fill(text);
+      await expect(button('Save ranking')).toBeEnabled();
       await capture(remote ? 'second-editor' : 'editor');
       await press(button('Save ranking'));
       await expect(dialog).toHaveCount(0);
@@ -357,6 +422,7 @@ async function check(width, height, theme) {
     await press(button('Rank this'));
     await score.fill('7.6');
     await review.fill('A different take.');
+    await expect(button('Save ranking')).toBeEnabled();
     await press(button('Save ranking'));
     await expect(dialog).toHaveCount(0);
     await page.reload();
@@ -399,8 +465,54 @@ async function check(width, height, theme) {
     await expect(clubRows).toHaveCount(2);
     await expect(main.getByText('A different take.')).toHaveCount(0);
     assert.deepEqual((await entries(bob, club)).map((r) => r.user_id), [alice, alice]);
-    await db.query('update club_installed_assets set visible_to_members=false where club_id=$1', [club]);
+
+    await navigate('Discover');
+    await press(button('Videos'));
+    await expect(main.getByRole('heading', { name: 'Rank a video' })).toBeVisible();
+    await press(button('Add video'));
+    await expect(dialog.getByRole('combobox')).toHaveValue('video');
+    await search.fill('https://example.invalid/unlisted');
+    await expect(dialog.getByText(/couldn’t match this link/)).toBeVisible();
+    await expect(dialog.locator('.result')).toHaveCount(0);
+    await press(dialog.getByRole('button', { name: 'Close' }));
+    await press(button('All media'));
+    await press(button('Add pick'));
+    await dialog.getByLabel('Search catalog').fill(videoLink);
+    const clip = dialog.locator('.result').filter({ hasText: video.title });
+    const thumb = clip.locator('img.cover-ready');
+    await expect(thumb).toBeVisible();
+    await expect(thumb).toHaveAttribute('src', width === 320 ? /^blob:/ : video.artwork);
+    assert.equal(await thumb.evaluate(img => img.naturalWidth / img.naturalHeight), 16 / 9);
+    assert.ok(calls.some(c => c.action === 'resolve' && c.query === videoLink));
+    assert.ok(!calls.some(c => c.action === 'search' && c.query.includes('://')), 'never send URLs to keyword providers');
+    assert.equal(calls.some(c => c.action === 'artwork' && c.external_id === video.external_id), width === 320);
+    await capture('link');
+    await press(clip);
+    await expect(dialog.getByRole('link', { name: 'View on YouTube' })).toHaveAttribute('href', video.url);
+    await score.fill('9.2');
+    await review.fill('Watch the production design.');
+    await expect(button('Save ranking')).toBeEnabled();
+    await dialog.locator('.summary img.video-cover.cover-ready').evaluate(img => img.decode());
+    await capture('video-editor');
+    await press(button('Save ranking'));
+    await expect(dialog).toHaveCount(0);
+    await navigate('My lists');
+    await press(button('Videos'));
+    await expect(row(video)).toContainText('9.2');
     await page.reload();
+    await expect(row(video)).toContainText('Watch the production design.');
+    assert.deepEqual((await entries(alice, club)).filter(r => r.user_id === bob)
+      .map(r => [r.category, r.external_id, r.artwork]), [[video.category, video.external_id, video.artwork]]);
+    await row(video).locator('img.video-cover.cover-ready').evaluate(img => img.decode());
+    await capture('videos');
+    await press(button('Return to DH Club'));
+    await expect(page).toHaveURL(origin + '/dashboard');
+    await expect(page.getByText('Test home')).toBeVisible();
+    await expect(page.locator(touch ? '[data-mobile-bottom-nav]' : '.app-desktop-sidebar')).toBeVisible();
+    // Disable while on the dashboard so that no authorized Everlist reads
+    // are still in flight. A fresh direct visit should return the member home.
+    await db.query('update club_installed_assets set visible_to_members=false where club_id=$1', [club]);
+    await page.goto(origin + '/media-lists');
     await expect(page).toHaveURL(origin + '/dashboard');
     assert.deepEqual(errors, []);
     console.log(
@@ -408,7 +520,7 @@ async function check(width, height, theme) {
       width,
       height,
       theme,
-      'navigation, spotlight, search, add, edit, reorder, reload, roster, compare, reviews, activity, remove, hide',
+      'full screen, motion, navigation, spotlight, search, add, edit, reorder, reload, roster, compare, reviews, activity, remove, video link, artwork, exit, hide',
     );
   } catch (error) {
     await page.screenshot({ path: join(shots, width + '-error.png') });

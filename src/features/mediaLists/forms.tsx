@@ -8,6 +8,7 @@ import {
   Minus,
   Plus,
   Search,
+  Link2,
   Trash2,
   Users,
   LoaderCircle,
@@ -24,6 +25,7 @@ import {
   kinds,
   norm,
   matches,
+  mediaLink,
   scoreLabel,
   parseScore,
   place,
@@ -67,7 +69,9 @@ export function Browse({
   const input = useRef<HTMLInputElement>(null);
   const q = text.trim();
   const term = norm(q);
-  const live = !directory && q.length >= 2 && !!term;
+  const link = directory ? null : mediaLink(q);
+  const tooLong = !link && q.length > 100;
+  const live = !directory && !tooLong && (!!link || (kind !== "video" && q.length >= 2 && !!term));
   const key = JSON.stringify([scope, q, retry]);
   const current = live && response?.key === key ? response : null;
   const loading = live && !current;
@@ -87,21 +91,21 @@ export function Browse({
         if (!ctrl.signal.aborted)
           setResponse({ key, items: [], partial: true });
       }
-    }, 360);
+    }, link ? 100 : 360);
     return () => {
       clearTimeout(timer);
       ctrl.abort();
     };
-  }, [q, kind, lookup, key, live]);
+  }, [q, kind, lookup, key, live, link]);
 
   // Keep saved metadata when a local suggestion and a provider hit share an ID.
   const unique = new Map<string, Media>();
-  for (const m of [...curated, ...results.values()]) {
+  for (const m of link || directory ? [] : [...curated, ...results.values()]) {
     if ((kind === "all" || kind === m.kind) && (!q || (term && matches(m, q))))
       unique.set(m.id, m);
   }
   for (const m of current?.items ?? []) {
-    if (kind === "all" || m.kind === kind) unique.set(m.id, results.get(m.id) ?? m);
+    if (link || kind === "all" || m.kind === kind) unique.set(m.id, results.get(m.id) ?? m);
   }
   const order = (m: Media) =>
     norm(m.title) === term ? 0 : norm(m.title).startsWith(term) ? 1 : 2;
@@ -142,16 +146,23 @@ export function Browse({
           <ChevronDown size={17} />
         </label>
         <label className="query">
-          <Search size={20} />
+          {link || kind === "video" ? <Link2 size={20} /> : <Search size={20} />}
           <input
             ref={input}
             type="search"
-            maxLength={100}
-            placeholder={directory ? "Search club members…" : kind === "all"
-              ? "Search for a title…" : "Search " + labels[kind].toLowerCase() + "…"}
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            maxLength={directory ? 100 : 2048}
+            placeholder={directory ? "Search club members…" : kind === "video"
+              ? "YouTube or Vimeo link" : "Title or link…"}
             aria-label={directory ? "Search club members" : "Search catalog"}
             value={text}
-            onChange={(e) => query(e.target.value)}
+            onChange={(e) => {
+              const value = e.target.value;
+              if (!directory && mediaLink(value)) filter("all");
+              query(value);
+            }}
           />
         </label>
       </div>
@@ -169,12 +180,12 @@ export function Browse({
           </>
         ) : <>
           <div className="row-head">
-            <h3>{q ? "Search results" : "Browse picks"}</h3>
+            <h3>{link ? "From your link" : q ? "Search results" : kind === "video" ? "Club videos" : "Browse picks"}</h3>
             <span role="status" className="minor inline">
               {loading ? (
                 <>
                   <LoaderCircle size={15} className="spin" aria-hidden />
-                  Searching…
+                  {link ? "Looking up…" : "Searching…"}
                 </>
               ) : q ? (
                 rows.length + (rows.length === 1 ? " result" : " results")
@@ -183,11 +194,13 @@ export function Browse({
           </div>
           {current?.partial && (
             <p className="hint" role="alert">
-              {rows.length ? "Some catalogs couldn’t load." : "Live search is unavailable."}{" "}
+              {link ? "Couldn’t load that release. Check the link is public." :
+                rows.length ? "Some catalogs couldn’t load." : "Live search is unavailable."}{" "}
               <button className="link" onClick={() => requestRetry(n => n + 1)}>Retry</button>
             </p>
           )}
-          {term && !live && <p className="hint">Enter one more character to search online.</p>}
+          {tooLong && <p className="hint">Use a shorter title or paste the release link.</p>}
+          {term && q.length === 1 && kind !== "video" && <p className="hint">Enter one more character to search online.</p>}
           {rows.map((m) => (
             <Result
               key={m.id}
@@ -198,14 +211,21 @@ export function Browse({
           ))}
           {!loading && !current?.partial && !rows.length && (
             <p className="empty-text">
-              No matching titles with artwork. Try a shorter title or a different category.
+              {link ? "We couldn’t match this link. Try the public release page or search by title."
+                : kind === "video" ? "Paste a public YouTube or Vimeo link to add a video."
+                  : "No matching titles with artwork. Try a shorter title or a different category."}
             </p>
           )}
         </>}
       </div>
       <div className="footnote">
-        <BadgeCheck size={17} />
-        {directory ? "Member searches stay in this club." : "Live searches go to catalog providers. Only verified releases can be ranked."}
+        {directory ? <><Users size={17} /> Member searches stay on this device.</> :
+          <details className="link-help">
+            <summary><Link2 size={17} />Which links can I use?<ChevronDown size={15} /></summary>
+            <p>Paste a public YouTube or Vimeo video, an IMDb or TVmaze title, a Steam game or an Open Library book.</p>
+            <p>For audio, use an Apple Music or Deezer release, an Apple Podcasts show, or a Spotify song, album or episode.</p>
+            <p>Use a direct link. Live title searches go to providers. Only releases with verified artwork can be ranked.</p>
+          </details>}
       </div>
     </Modal>
   );
@@ -228,7 +248,7 @@ function Result({
         <Metadata m={m} full />
       </span>
       {ok === false && !rating ? (
-        <small>Art unavailable</small>
+        <small>No cover</small>
       ) : rating ? (
         <Score value={scoreLabel(rating.score)} />
       ) : (
@@ -247,7 +267,7 @@ export function Summary({
   return (
     <div className="summary">
       <Cover
-        styleName={["song", "album", "podcast"].includes(m.kind) ? "album" : "portrait"}
+        styleName={m.kind === "video" ? "video-cover" : ["song", "album", "podcast"].includes(m.kind) ? "album" : "portrait"}
         m={m}
         onStatus={check}
       />

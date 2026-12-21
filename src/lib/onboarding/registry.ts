@@ -410,7 +410,7 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
     onboardingTitle: 'Keep your all-time favorites together',
     onboardingSummary: 'Your lists grow with you. Compare your picks with other members of this club.',
     onboardingSteps: [
-      { title: 'Find a title', body: 'Choose Add pick and search by category. Check the cover, year, or artist to pick the right release.', iconKey: 'BookOpen' },
+      { title: 'Find a title', body: 'Tap Add to search by title or paste a link, including YouTube and Vimeo. Check the cover and creator before you rate it.', iconKey: 'BookOpen' },
       { title: 'Rate it', body: 'Score from 0.0 to 10.0 and add an optional review. Your list reorders every time you edit a score.', iconKey: 'BarChart3' },
       { title: 'Compare lists', body: 'Open People to browse other members’ picks, or tap a title for everyone’s reviews.', iconKey: 'Users' },
     ],

@@ -1,12 +1,12 @@
 import { supabase } from '@/integrations/supabase/client';
 import { memberData } from '@/lib/memberData';
-import type { Category, Entry, Item } from './model';
+import { mediaLink, type Category, type Entry, type Item } from './model';
 
 export async function getEntries(clubId: string) {
   const entries: Entry[] = [];
   let cursor: string | null = null;
   for (;;) {
-    const rows = await memberData(supabase.rpc('media_lists_entries', {
+    const rows = await memberData(supabase.rpc('media_lists_entries_v2', {
       p_club_id: clubId, p_after: cursor,
     }), 'Everlist picks');
     // PostgREST exposes the checked category column as text.
@@ -19,9 +19,12 @@ export async function getEntries(clubId: string) {
 }
 
 export async function searchCatalog(clubId: string, category: Category | 'all', query: string, signal: AbortSignal) {
+  const link = mediaLink(query);
   const result = await memberData(supabase.functions.invoke<{ items: Item[]; partial?: boolean }>('media-lists', {
-    body: { action: 'search', club_id: clubId, category, query }, signal, timeout: 11000,
-  }), 'Everlist search');
+    body: link ? { action: 'resolve', club_id: clubId, category: 'all', query: link }
+      : { action: 'search', club_id: clubId, category, query },
+    signal, timeout: link ? 16000 : 11000,
+  }), 'Everlist search', link ? 17000 : 12000);
   if (!Array.isArray(result?.items)) throw Error('Search unavailable');
   return { items: result.items, partial: result.partial === true };
 }

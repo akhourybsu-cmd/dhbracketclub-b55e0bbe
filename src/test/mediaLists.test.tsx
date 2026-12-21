@@ -26,7 +26,7 @@ function launch(rows: Entry[], route = '') {
   rpc.mockImplementation(async (name: string) => ({
     data: name === 'dh_presence_directory'
       ? ['me','Ana','Bryn'].map(id=>({id,display_name:id,avatar_url:null}))
-      : name === 'media_lists_entries' ? rows : null, error:null,
+      : name === 'media_lists_entries_v2' ? rows : null, error:null,
   }));
   render(<QueryClientProvider client={client}>
     <MemoryRouter initialEntries={['/media-lists' + route]} future={{v7_startTransition:true,v7_relativeSplatPath:true}}>
@@ -100,7 +100,7 @@ describe('Everlist', () => {
     rpc.mockResolvedValueOnce({ data: Array.from({length:250}, (_,i) => ({entry_id:String(i)})) })
       .mockResolvedValueOnce({ data: [entry(0)] });
     expect(await getEntries('here')).toHaveLength(251);
-    expect(rpc).toHaveBeenLastCalledWith('media_lists_entries', {p_club_id:'here', p_after:'249'});
+    expect(rpc).toHaveBeenLastCalledWith('media_lists_entries_v2', {p_club_id:'here', p_after:'249'});
   });
   it('lists visible members with no ratings and filters their profiles', async () => {
     launch([], '?view=people');
@@ -175,6 +175,38 @@ describe('Everlist', () => {
     await waitFor(()=>expect(invoke).toHaveBeenLastCalledWith('media-lists',expect.objectContaining({
       body:{action:'verify',club_id:'home',category:'movies',external_id:'tt9999999'},
     })));
+  });
+  it('resolves a pasted share link across categories, preserving the exact ID when ranking', async () => {
+    launch([], '?view=discover&category=book');
+    const video = { category: 'videos', external_id: 'youtube:aqz-KE-bpKQ', title: 'A public film',
+      subtitle: 'Studio', artwork: 'https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg',
+      url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' };
+    invoke.mockResolvedValueOnce({ data:{items:[video]} });
+    fireEvent.click(await screen.findByRole('button',{name:'Add pick'}));
+    const link = 'https://youtu.be/aqz-KE-bpKQ?si='+'x'.repeat(150);
+    change('Search catalog', 'Shared with friends '+link);
+    fireEvent.click(await screen.findByText(video.title));
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(invoke.mock.calls[0][1].body).toEqual({action:'resolve',club_id:'home',category:'all',query:link});
+    expect(screen.getByRole('link',{name:'View on YouTube'})).toHaveAttribute('href',video.url);
+    fireEvent.load(screen.getByRole('dialog').querySelector('img'));
+    change('Your score','9.4');
+    invoke.mockResolvedValueOnce({ data:{ok:true} });
+    press('Save ranking');
+    await waitFor(()=>expect(rpc).toHaveBeenCalledWith('media_lists_rate',{
+      p_category:'videos',p_external_id:video.external_id,p_review:'',p_club_id:'home',p_score:94,
+    }));
+    expect(invoke.mock.calls[1][1].body).toEqual({action:'verify',club_id:'home',category:'videos',external_id:video.external_id});
+  });
+  it('explains unsupported links without publishing them or starting a keyword lookup', async () => {
+    launch([]);
+    invoke.mockResolvedValueOnce({ data:{ items:[] } });
+    fireEvent.click(await screen.findByRole('button',{name:'Add pick'}));
+    change('Search catalog','https://example.org/video/1234');
+    expect(await screen.findByText(/couldn’t match this link/)).toBeVisible();
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(invoke.mock.calls[0][1].body.action).toBe('resolve');
+    expect(rpc.mock.calls.some(([fn])=>fn==='media_lists_rate')).toBe(false);
   });
   it('retains a draft when background reads and verification fail and writes only the confirmed ID', async () => {
     const client = launch([]);

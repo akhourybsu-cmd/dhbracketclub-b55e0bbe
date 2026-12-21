@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { memberData } from "@/lib/memberData";
-import { toMedia, type Entry, type Library, type Media, type Person, type Rating } from "./model";
+import { categoryOf, toMedia, type Entry, type Library, type Media, type Person, type Rating } from "./model";
 
 // This directory already filters club membership and private profiles. Read it
 // only after the ratings RPC has confirmed access to this installation.
@@ -17,7 +17,9 @@ export function clubLibrary(
   }
   const items = new Map<string, Media>();
   const ratings: Rating[] = [];
+  const supported = new Set(Object.values(categoryOf));
   for (const row of entries) {
+    if (!supported.has(row.category)) continue;
     // Entries include their own authorized profile. Reviews remain available
     // if the optional directory cannot be refreshed.
     if (!members.has(row.user_id)) {

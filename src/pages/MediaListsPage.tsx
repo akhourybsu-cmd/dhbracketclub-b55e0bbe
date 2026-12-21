@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
@@ -10,14 +11,27 @@ import type { RankAction } from "@/features/mediaLists/forms";
 import { fromMedia, type Media } from "@/features/mediaLists/model";
 import { MemberDataError, memberErrorMessage } from "@/lib/memberData";
 import "@/features/mediaLists/everlist.css";
+import "@/features/mediaLists/viewport.css";
+
+function Opening({ unavailable, error, retry }: { unavailable?: boolean; error?: string; retry?: () => void }) {
+  return <main className="dh-media ml-opening">
+    <div className="ml-entry-mark" aria-hidden><i /><i /><i /></div>
+    <h1>Everlist</h1>
+    {error && retry ? <MemberLoadError message={error} onRetry={retry} /> :
+      <p role={unavailable ? "alert" : "status"}>
+        {unavailable ? "Everlist isn’t available in this club." : "Loading your club’s lists…"}
+      </p>}
+    <Link className="soft" to="/dashboard" replace>Return to DH Club</Link>
+  </main>;
+}
 
 export default function MediaListsPage() {
   const { user } = useAuth();
   const { club, membership, loading } = useClub();
   // The existing route AssetGuard checks visibility for every role.
-  if (loading) return <p role="status">Opening Everlist…</p>;
+  if (loading) return <Opening />;
   if (!user || !club || membership?.club_id !== club.id || club.status !== "active")
-    return <p role="status">Everlist is unavailable in this club.</p>;
+    return <Opening unavailable />;
   return <ClubLists key={club.id + "/" + user.id} userId={user.id} clubId={club.id} />;
 }
 
@@ -37,9 +51,10 @@ function ClubLists({ userId, clubId }: { userId: string; clubId: string }) {
   const data = useMemo(() => clubLibrary(userId, entries.data ?? [], roster.data ?? []),
     [userId, entries.data, roster.data]);
 
-  if (revoked) return <p role="alert" className="empty-state">Everlist isn’t available in this club.</p>;
+  if (revoked) return <Opening unavailable />;
+  if (entries.isPending) return <Opening />;
   if (entries.isError && !entries.data) {
-    return <MemberLoadError message={memberErrorMessage(entries.error)} onRetry={() => entries.refetch()} />;
+    return <Opening error={memberErrorMessage(entries.error)} retry={() => entries.refetch()} />;
   }
   async function commit(action: RankAction, media: Media) {
     if (media.id !== action.pick) throw Error("Check the title and try again.");
@@ -60,14 +75,12 @@ function ClubLists({ userId, clubId }: { userId: string; clubId: string }) {
     await entries.refetch();
   }
   return (
-    <div className="dh-media">
-      {entries.isPending ? <p className="loading" role="status">Loading your club’s lists…</p> : <>
+    <main className="dh-media" aria-label="Everlist">
         {(entries.isError || roster.isError) && <div className="alert" role="status">
           {entries.isError ? "Couldn’t refresh these picks." : "Some member profiles may be missing."}
           <button className="link" onClick={() => entries.isError ? entries.refetch() : roster.refetch()}>Retry</button>
         </div>}
         <MediaLists data={data} commit={commit} loadingPeople={roster.isPending} />
-      </>}
-    </div>
+    </main>
   );
 }

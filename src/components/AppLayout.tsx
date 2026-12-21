@@ -26,8 +26,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const isNavAvailable = useCallback((path: string) => filterNavPaths([path]).length > 0, [filterNavPaths]);
   const mobileNavItems = useMostUsedTabs(isNavAvailable);
 
-  // These game shells own their viewport and navigation. Keep DH Score sync mounted.
-  const standalone = ['/drafts', '/nfl', '/pickem', '/call-sheet'].some(path => isRouteActive(pathname.toLowerCase(), path));
+  // Standalone features own their viewport and navigation. Keep DH Score sync mounted.
+  const standalone = ['/drafts', '/nfl', '/pickem', '/call-sheet', '/media-lists'].some(path => isRouteActive(pathname.toLowerCase(), path));
   return (
     <>
       <DHScoreSync />

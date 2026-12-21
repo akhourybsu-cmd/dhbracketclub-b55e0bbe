@@ -21,7 +21,7 @@ function call(services, patch = {}, token = 'member') {
 test('preflight identifies the multi-category catalog without touching member records', async () => {
   const response = await handleMedia(new Request('https://example.org/media-lists', { method: 'OPTIONS' }), {});
   assert.equal(response.status, 204);
-  assert.equal(response.headers.get('x-everlist-catalog'), '2');
+  assert.equal(response.headers.get('x-everlist-catalog'), '3');
 });
 
 test('combined search checks access once, bounds each category and keeps identical IDs in different categories', async () => {
@@ -41,8 +41,8 @@ test('combined search checks access once, bounds each category and keeps identic
   const { items, partial } = await response.json();
   assert.equal(partial, false);
   assert.equal(authorized, 1);
-  assert.deepEqual(lookups.sort(), Object.values(categoryOf).sort());
-  assert.equal(items.length, 4 * kinds.length);
+  assert.deepEqual(lookups.sort(), Object.values(categoryOf).filter(c => c !== 'videos').sort());
+  assert.equal(items.length, 4 * (kinds.length - 1));
   assert.equal(new Set(items.map(keyOf)).size, items.length);
   assert.ok(items.every(item => item.external_id !== '5'));
 });
@@ -111,4 +111,50 @@ test('ranking preserves zero scores and ties and only accepts tenths', () => {
   assert.equal(parseScore('10,0'),100);
   assert.equal(parseScore('0.0'),0);
   for (const invalid of ['10.1','0.51','1e1','-1','']) assert.equal(parseScore(invalid), null);
+});
+
+const video = {
+  category:'videos', external_id:'youtube:aqz-KE-bpKQ', title:'A public film', subtitle:'Studio',
+  artwork:'https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg', url:'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
+};
+
+test('link resolution never sends user links to keyword search or registers a preview', async () => {
+  const log = [];
+  const services = {
+    resolve: async query => { log.push(query); return video; },
+    lookup: async (category,id) => { log.push([category,id]); return video; },
+    register: async () => log.push('register'), search: async () => log.push('search'),
+  };
+  const body = {action:'resolve', query:video.url, artwork:'https://example.invalid/cover'};
+  assert.equal((await call(services, body, 'expired')).status,401);
+  assert.equal((await call(services,{...body,club_id:crypto.randomUUID()})).status,403);
+  assert.equal((await call(services,{...body,action:'search'})).status,400);
+  assert.equal((await call(services,{...body,query:'x'.repeat(2049)})).status,400);
+  assert.deepEqual(log,[]);
+  assert.deepEqual(await (await call(services,body)).json(),{items:[video]});
+  assert.deepEqual(log,[video.url,[video.category,video.external_id]]);
+  assert.deepEqual(await (await call({resolve:async()=>null},body)).json(),{items:[]});
+  assert.equal((await call({...services,lookup:async()=>starters[0]},body)).status,422);
+});
+
+test('artwork fallback is authenticated, bounded by provider IDs and returns the exact binary asset', async () => {
+  const log = [];
+  const data = Uint8Array.from([0xff,0xd8,0xff,0xc0,0x00,0xe0]);
+  const services = {
+    lookup:async (category,id) => { log.push([category,id]); return video; },
+    cover:async item => { log.push(item.artwork); return {data,type:'image/jpeg'}; },
+  };
+  const body = {action:'artwork', category:video.category, external_id:video.external_id, artwork:'https://example.invalid/cover'};
+  assert.equal((await call(services,body,'')).status,401);
+  assert.equal((await call(services,{...body,club_id:crypto.randomUUID()})).status,403);
+  assert.equal((await call(services,{...body,external_id:body.artwork})).status,400);
+  assert.equal((await call({...services,lookup:async()=>starters[0]},body)).status,422);
+  assert.deepEqual(log,[]);
+  const res = await call(services,body);
+  assert.equal(res.status,200);
+  assert.equal(res.headers.get('content-type'),'application/octet-stream');
+  assert.equal(res.headers.get('x-everlist-art-type'),'image/jpeg');
+  assert.deepEqual(new Uint8Array(await res.arrayBuffer()),data);
+  assert.deepEqual(log,[[video.category,video.external_id],video.artwork]);
+  assert.equal((await call({...services,cover:async()=>{throw Error('untrusted')}},body)).status,503);
 });

@@ -34,6 +34,7 @@ export function AssetGuard({
       <div className="empty-state" role="alert">
         <p>Couldn’t check your club’s apps.</p>
         <button className="min-h-11 underline" onClick={refresh}>Try again</button>
+        <Link className="flex min-h-11 items-center justify-center" to="/dashboard">← Return to DH Club</Link>
       </div>
     );
     return isVisible(slug) ? <>{children}</> : <Navigate to="/dashboard" replace />;

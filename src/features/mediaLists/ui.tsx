@@ -1,3 +1,6 @@
+import { useClub } from "@/contexts/ClubContext";
+import { allowedArtwork } from "../../../supabase/functions/media-lists/providers.ts";
+import { requestArtwork } from "./coverFallback";
 import { useState, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import {
   ArrowLeft,
@@ -9,6 +12,7 @@ import {
   Podcast,
   Tv,
   LayoutGrid,
+  Video as VideoIcon,
   Star,
   X,
   ImageOff,
@@ -17,6 +21,7 @@ import {
 } from "lucide-react";
 import {
   alternateImage,
+  fromMedia,
   labels,
   singular,
   type Media,
@@ -34,6 +39,7 @@ const icons = {
   song: Music2,
   album: Disc3,
   podcast: Podcast,
+  video: VideoIcon,
   all: LayoutGrid,
 };
 export function Icon({ kind, size = 16 }: { kind: Filter; size?: number }) {
@@ -115,37 +121,67 @@ export function Avatar({ p, size = 40 }: { p: Person; size?: number }) {
     </span>
   );
 }
-export function Cover({
-  m,
-  styleName = "",
-  onStatus,
-}: {
+type CoverProps = {
   m: Media;
   styleName?: string;
   onStatus?: (ok: boolean) => void;
-}) {
-  const [broken, set] = useState("");
-  const [retry, reload] = useState("");
-  const alt = alternateImage(m);
-  if (broken === m.image)
-    return (
-      <span className={"missing " + styleName} title="Cover unavailable">
-        <ImageOff size={18} aria-label="Cover unavailable" />
-      </span>
-    );
+};
+
+export function Cover(props: CoverProps) {
+  const clubId = useClub().club?.id;
+  // Never reuse a pending request or its loaded state across releases or clubs.
+  const key = JSON.stringify([clubId, props.m.id, props.m.image]);
+  return <CoverImage key={key} {...props} clubId={clubId} />;
+}
+
+function CoverImage({ m, styleName = "", onStatus, clubId }: CoverProps & { clubId?: string }) {
+  const [step, advance] = useState(0);
+  const [relayed, setRelay] = useState<string | null>();
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [{ category, id, sources }] = useState(() => {
+    const item = fromMedia(m);
+    const trusted = /^\/everlist\/[a-z0-9_-]+\.webp$/i.test(m.image) || allowedArtwork(item);
+    const sources = trusted ? [...new Set([m.image, alternateImage(m)])] : [];
+    return { category: item.category, id: item.external_id, sources };
+  });
+  const candidate = sources[step];
+  const needsRelay = !candidate && status !== "error";
+  const failed = status === "error" || (needsRelay && (!clubId || relayed === null));
+  useEffect(() => {
+    // Only time out the eager editor preview. Offscreen thumbnails may not
+    // have started loading yet, so they should never cause speculative calls.
+    if (!styleName || status !== "loading" || !candidate) return;
+    const timeout = window.setTimeout(() => advance(step + 1), 6000);
+    return () => window.clearTimeout(timeout);
+  }, [styleName, status, candidate, step]);
+  useEffect(() => {
+    if (needsRelay && clubId) return requestArtwork(clubId, category, id, setRelay);
+  }, [clubId, category, id, needsRelay]);
+  useEffect(() => {
+    if (failed) onStatus?.(false);
+  }, [failed, onStatus]);
+
+  const classes = [styleName, m.kind === "video" && "video-cover", id.startsWith("steam:") && "steam-cover"].filter(Boolean).join(" ");
+  const src = candidate || relayed;
+  if (failed) return (
+    <span className={"missing cover-error " + classes} title="Cover unavailable">
+      <ImageOff size={18} aria-label="Cover unavailable" />
+    </span>
+  );
+  if (!src) return <span className={"missing cover-loading " + classes} aria-hidden />;
   return (
     <img
-      className={styleName}
+      key={src}
+      className={`cover-${status} ${classes}`}
       alt=""
-      src={retry === m.image ? alt : m.image}
-      onLoad={() => onStatus?.(true)}
+      src={src}
+      onLoad={() => {
+        setStatus("ready");
+        onStatus?.(true);
+      }}
       onError={() => {
-        if (alt !== m.image && retry !== m.image) {
-          reload(m.image);
-          return;
-        }
-        set(m.image);
-        onStatus?.(false);
+        if (candidate) advance(step + 1);
+        else setStatus("error");
       }}
       loading={styleName ? "eager" : "lazy"}
       decoding="async"
@@ -187,10 +223,7 @@ export function Tile({
   return (
     <div className="tile">
       <button onClick={onOpen} className="tile-open">
-        <span
-          className={"poster " + (square ? "square" : "")}
-          style={square ? { backgroundImage: 'url("' + m.image + '")' } : undefined}
-        >
+        <span className={"poster " + (square ? "square" : m.kind === "video" ? "landscape" : m.id.startsWith("game-steam:") ? "banner" : "")}>
           <Cover m={m} />
           {score && <Score value={score} />}
         </span>
