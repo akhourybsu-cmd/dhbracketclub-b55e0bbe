@@ -13,6 +13,8 @@ import { MemberDataError, memberErrorMessage } from "@/lib/memberData";
 import "@/features/mediaLists/everlist.css";
 import "@/features/mediaLists/viewport.css";
 import "@/features/mediaLists/discover.css";
+import "@/features/mediaLists/selection.css";
+import "@/features/mediaLists/ranking.css";
 
 function Opening({ unavailable, error, retry }: { unavailable?: boolean; error?: string; retry?: () => void }) {
   return <main className="dh-media ml-opening">

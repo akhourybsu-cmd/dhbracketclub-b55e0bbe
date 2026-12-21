@@ -46,6 +46,14 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.resetAllMocks(); });
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', {name}));
 const change = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), {target:{value}});
 
+function chooseCategory(name: string) {
+  const panel = within(screen.getByRole('dialog'));
+  fireEvent.click(panel.getByRole('button', {name: /^Category: /}));
+  const choices = within(panel.getByRole('group', {name:'Choose category'}));
+  fireEvent.click(choices.getByRole('button', {name}));
+  expect(panel.getByRole('button', {name:'Category: ' + name})).toHaveAttribute('aria-expanded','false');
+}
+
 describe('Everlist', () => {
   it('has a visible-only social entry alongside the existing Rankings route', () => {
     const section = APP_NAV_SECTIONS.find(s => s.label === 'Club life');
@@ -98,7 +106,7 @@ describe('Everlist', () => {
     press('Close');
     fireEvent.click(first);
     const panel = within(screen.getByRole('dialog', {name:'Add a pick'}));
-    expect(panel.getByLabelText('Category')).toHaveValue('all');
+    expect(panel.getByRole('button', {name:'Category: All media'})).toHaveAttribute('aria-expanded','false');
     change('Search catalog', 'Spirited Away');
     expect(panel.getByText('Spirited Away')).toBeVisible();
     expect(invoke).not.toHaveBeenCalled();
@@ -125,7 +133,7 @@ describe('Everlist', () => {
     launch([]);
     fireEvent.click(await screen.findByRole('button', {name:'Start with Books'}));
     const panel = within(screen.getByRole('dialog', {name:'Add a pick'}));
-    expect(panel.getByLabelText('Category')).toHaveValue('book');
+    expect(panel.getByRole('button', {name:'Category: Books'})).toHaveAttribute('aria-expanded','false');
     change('Search catalog', 'Dune');
     expect(panel.getAllByText('Dune')).toHaveLength(1);
     expect(panel.getByText(/Frank Herbert/)).toBeVisible();
@@ -188,7 +196,7 @@ describe('Everlist', () => {
     press('Videos');
     expect(screen.queryByRole('region', {name:'Club spotlight'})).toBeNull();
     press('Add video');
-    expect(screen.getByLabelText('Category')).toHaveValue('video');
+    expect(screen.getByRole('button', {name:'Category: Videos'})).toHaveAttribute('aria-expanded','false');
     expect(invoke).not.toHaveBeenCalled();
   });
   it('keeps a spotlight selection through refresh, falls back on removal and restores welcome when empty', async () => {
@@ -236,16 +244,46 @@ describe('Everlist', () => {
     expect(await screen.findByText('No picks yet')).toBeVisible();
     expect(screen.queryByText('DH profile')).toBeNull();
   });
+  it('keeps the search when picking a category, handles arrow keys and clears just the input', async () => {
+    launch([]);
+    fireEvent.click(await screen.findByRole('button',{name:'Add your first pick'}));
+    change('Search catalog','Dune');
+    press('Category: All media');
+    const menu = within(screen.getByRole('group',{name:'Choose category'}));
+    expect(menu.queryByRole('button',{name:'People'})).toBeNull();
+    const all = menu.getByRole('button',{name:'All media',pressed:true});
+    expect(all).toHaveFocus();
+    fireEvent.keyDown(all,{key:'ArrowDown'});
+    const books = menu.getByRole('button',{name:'Books'});
+    expect(books).toHaveFocus();
+    fireEvent.click(books);
+    expect(screen.getByLabelText('Search catalog')).toHaveValue('Dune');
+    expect(screen.getByText(/Frank Herbert/)).toBeVisible();
+    press('Clear search');
+    expect(screen.getByRole('button',{name:'Category: Books'})).toBeVisible();
+    expect(screen.getByLabelText('Search catalog')).toHaveFocus();
+    expect(screen.getByLabelText('Search catalog')).toHaveValue('');
+  });
+  it('picks any list filter in a single category sheet without changing tabs', async () => {
+    launch([entry(0)], '?view=lists');
+    fireEvent.click(await screen.findByRole('button',{name:'Show all categories'}));
+    const categories=within(screen.getByRole('dialog',{name:'Categories'}));
+    expect(categories.getAllByRole('button',{pressed:true})).toHaveLength(1);
+    fireEvent.click(categories.getByRole('button',{name:'Movies'}));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button',{name:'Movies',pressed:true})).toBeVisible();
+    expect(screen.getByText(starters[0].title)).toBeVisible();
+  });
   it('keeps directory searches local and clears the member name before switching to media', async () => {
     launch([]);
     await screen.findByRole('button', {name:'Add your first pick'});
     fireEvent.keyDown(window, {key:'/'});
-    change('Category','people');
+    chooseCategory('People');
     change('Search club members','Bryn');
     expect(await within(screen.getByRole('dialog')).findByText('Bryn')).toBeVisible();
     await act(() => new Promise<void>(resolve => setTimeout(resolve, 410)));
     expect(invoke).not.toHaveBeenCalled();
-    change('Category','all');
+    chooseCategory('All media');
     expect(screen.getByLabelText('Search catalog')).toHaveValue('');
   });
   it('opens another member’s reviews without exposing an edit or removal action', async () => {
@@ -280,7 +318,7 @@ describe('Everlist', () => {
     invoke.mockResolvedValue({data:{items:[starters[0],other,other]}});
     launch([]);
     fireEvent.click(await screen.findByRole('button',{name:'Add pick'}));
-    change('Category','movie');
+    chooseCategory('Movies');
     change('Search catalog','Dune');
     await screen.findByText(/Different release/);
     const panel=within(screen.getByRole('dialog'));

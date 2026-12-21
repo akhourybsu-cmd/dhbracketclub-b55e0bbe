@@ -81,7 +81,6 @@
   gap: clamp(10px, 1.2vw, 21px);
 }
 .dh-media .ml-shortcuts button {
-  --tint: #ffa47c;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -106,13 +105,13 @@
   box-shadow: inset 0 1px 1px #fff8, 0 4px 0 color-mix(in srgb, var(--tint) 65%, #492747), 0 8px 18px #17131d18;
   transition: transform .22s ease-out;
 }
-.dh-media .ml-shortcuts [data-media="tv"] { --tint: #afadff; animation-delay: 25ms; }
-.dh-media .ml-shortcuts [data-media="book"] { --tint: #8bdac6; animation-delay: 50ms; }
-.dh-media .ml-shortcuts [data-media="game"] { --tint: #ffcd72; animation-delay: 75ms; }
-.dh-media .ml-shortcuts [data-media="song"] { --tint: #ffa5c4; animation-delay: 100ms; }
-.dh-media .ml-shortcuts [data-media="album"] { --tint: #95cdff; animation-delay: 125ms; }
-.dh-media .ml-shortcuts [data-media="podcast"] { --tint: #c2e184; animation-delay: 150ms; }
-.dh-media .ml-shortcuts [data-media="video"] { --tint: #ffa299; animation-delay: 175ms; }
+.dh-media .ml-shortcuts [data-media="tv"] { animation-delay: 25ms; }
+.dh-media .ml-shortcuts [data-media="book"] { animation-delay: 50ms; }
+.dh-media .ml-shortcuts [data-media="game"] { animation-delay: 75ms; }
+.dh-media .ml-shortcuts [data-media="song"] { animation-delay: 100ms; }
+.dh-media .ml-shortcuts [data-media="album"] { animation-delay: 125ms; }
+.dh-media .ml-shortcuts [data-media="podcast"] { animation-delay: 150ms; }
+.dh-media .ml-shortcuts [data-media="video"] { animation-delay: 175ms; }
 .dh-media .ml-shortcuts button:is(:hover,:focus-visible) { border-color: var(--tint); }
 .dh-media .ml-shortcuts button:is(:hover,:focus-visible) span { transform: translateY(-4px) rotate(-5deg); }
 
@@ -205,15 +204,6 @@
 .dh-media .ml-deck button { border-radius: 50%; width: 44px; height: 44px; }
 .dh-media .ml-deck button:hover, .dh-media .ml-stage-actions .ml-detail:hover { background: #594557; }
 .dh-media .ml-stage-actions .ml-help:hover { text-decoration: underline; }
-.dh-media .sheet .results:has(.ml-picker-start) { max-height: 285px; }
-.dh-media .ml-picker-start {
-  color: var(--muted);
-  text-align: center;
-  padding: clamp(14px, 4dvh, 45px) 14px 10px;
-}
-.dh-media .ml-picker-start svg { margin: 0 auto 12px; color: var(--accent2); }
-.dh-media .ml-picker-start p { max-width: 36ch; margin: auto; text-wrap: balance; }
-.dh-media button.ml-browse { display: flex; min-height: 44px; margin: 6px auto; color: var(--accent2); }
 .dh-media .about .primary { margin: 12px 0 6px; }
 
 @media (min-width: 1050px) {

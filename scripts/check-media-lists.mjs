@@ -311,23 +311,87 @@ async function check(width, height, theme) {
     await press(button('How it works'));
     await expect(dialog).toBeVisible();
     await press(dialog.getByRole('button', { name: 'Close' }));
-    const scope = dialog.getByLabel('Category', { exact: true });
-    for (const [label, value] of [['Movies', 'movie'], ['Books', 'book']]) {
+    const search = dialog.getByRole('searchbox');
+    const searchTop = () => search.evaluate(async input => {
+      await document.fonts.ready;
+      await Promise.allSettled(input.closest('.sheet').getAnimations().map(animation => animation.finished));
+      return input.getBoundingClientRect().top;
+    });
+    const scope = dialog.getByRole('button', { name: /^Category: / });
+    const choices = dialog.getByRole('group', { name: 'Choose category' });
+    const option = (name) => choices.getByRole('button', { name, exact: true });
+    async function openCategories(current, withPeople = false) {
+      await expect(scope).toHaveAccessibleName('Category: ' + current);
+      await press(scope);
+      await expect(scope).toHaveAttribute('aria-expanded', 'true');
+      await expect(choices.getByRole('button')).toHaveCount(withPeople ? 10 : 9);
+      await expect(choices.getByRole('button', { pressed: true })).toHaveCount(1);
+      await expect(option(current)).toHaveAttribute('aria-pressed', 'true');
+      await expect(option('People')).toHaveCount(withPeople ? 1 : 0);
+      await expect(dialog.locator('.results')).toBeHidden();
+      const badTargets = () => choices.getByRole('button').evaluateAll((nodes) =>
+        nodes.filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.left < -1 || r.right > innerWidth + 1 || el.offsetWidth < 40 || el.offsetHeight < 40;
+        }).map((el) => el.textContent));
+      await expect.poll(badTargets, {
+        message: 'category choices must fit and have touch-sized targets',
+      }).toEqual([]);
+    }
+    async function expectCategory(label) {
+      await expect(dialog).toBeVisible();
+      await expect(choices).toBeHidden();
+      await expect(scope).toHaveAttribute('aria-expanded', 'false');
+      await expect(scope).toHaveAccessibleName('Category: ' + label);
+    }
+    for (const label of ['Movies', 'Books']) {
       await press(button('Start with ' + label));
-      await expect(scope).toHaveValue(value);
+      await expectCategory(label);
       await expect(dialog.locator('.result')).toHaveCount(0);
-      if (value === 'book') {
+      if (label === 'Books') {
         await capture('start-book');
+        await openCategories(label);
+        await capture('categories');
+        if (!touch) {
+          await expect(option('Books')).toBeFocused();
+          await page.keyboard.press('Home');
+          await expect(option('All media')).toBeFocused();
+          await page.keyboard.press('ArrowDown');
+          await expect(option('Books')).toBeFocused();
+        }
+        await page.keyboard.press('Escape');
+        await expectCategory(label);
         await press(button('Browse starter titles'));
-        await expect(dialog.locator('.result').first()).toContainText('Book');
+        const books = dialog.locator('.result');
+        await expect(books.first()).toContainText('Book');
+        await expect(books.first().locator('img.cover-ready')).toBeVisible();
+        await capture('starters');
+        await expect(books.first().locator('b')).toBeInViewport({ ratio: 0.98 });
+        // A grid may fit the sheet while its rows collapse, leaving covers
+        // painted on top of the title or the next row of books.
+        await expect.poll(() => books.evaluateAll(items => items.filter(
+          item => item.scrollHeight > item.clientHeight + 2 || item.scrollWidth > item.clientWidth + 2,
+        ).map(item => item.textContent)), { message: 'starter artwork and titles must fit their buttons' }).toEqual([]);
+        await press(books.first());
+        await expect(dialog.getByRole('button', { name: 'Save ranking' })).toBeDisabled();
+        await press(dialog.getByRole('button', { name: 'Back' }));
+        await expectCategory(label);
+        await expect(books.first()).toContainText('Book');
       }
       await press(dialog.getByRole('button', { name: 'Close' }));
     }
 
     if (touch) await press(button('Search Everlist'));
     else await page.keyboard.press('/');
-    await scope.selectOption('people');
-    await dialog.getByRole('searchbox').fill('Bob');
+    await openCategories('All media', true);
+    await capture('search-categories');
+    await press(option('People'));
+    await expectCategory('People');
+    await search.fill('Alice');
+    await press(dialog.getByRole('button', { name: 'Clear search' }));
+    await expect(search).toHaveValue('');
+    await search.fill('Bob');
+    assert.ok(!calls.some(c => c.action === 'search'), 'member search must stay local');
     await press(dialog.getByRole('button', { name: 'Bob', exact: true }));
     await expect(main.locator('.profile-top h1')).toHaveText('Bob');
     assert.equal(new URL(page.url()).searchParams.get('view'), 'u-' + bob);
@@ -335,7 +399,6 @@ async function check(width, height, theme) {
     await expect(main.locator('.member').filter({ hasText: 'Bob' })).toContainText('0 picks');
     await expect(main.getByText('Carol', { exact: true })).toHaveCount(0);
     await navigate('Discover');
-    const search = dialog.getByRole('searchbox');
     const score = dialog.getByLabel('Your score', { exact: true });
     const review = dialog.getByRole('textbox', { name: /Review/ });
     const row = (item) =>
@@ -343,8 +406,12 @@ async function check(width, height, theme) {
     async function add(item, rating, text) {
       const remote = item === second;
       await press(remote ? button('Add pick') : firstPick);
-      if (remote) await scope.selectOption('movie');
-      else await expect(scope).toHaveValue('all');
+      if (remote) {
+        await openCategories('All media');
+        await press(option('Movies'));
+      }
+      await expectCategory(remote ? 'Movies' : 'All media');
+      const before = await searchTop();
       // The release ID cannot match a local title or subtitle. This second
       // result must travel through the Edge handler before selection.
       const term = remote ? item.external_id : item.title;
@@ -354,6 +421,9 @@ async function check(width, height, theme) {
       const result = dialog.locator('.result').filter({ has: page.getByText(item.title, { exact: true }) });
       await expect.poll(() => result.locator('img').evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
       await capture(remote ? 'remote-search' : 'search');
+      await expect(dialog.locator('.result')).toHaveCount(1);
+      const after = await searchTop();
+      assert.ok(Math.abs(after - before) <= 2, `search input jumped from ${before} to ${after} on results`);
       await press(result);
       await expect(dialog.getByRole('link')).toHaveAttribute('href', item.url);
       await score.fill('10.1');
@@ -410,6 +480,16 @@ async function check(width, height, theme) {
     await expect(row(film)).toHaveCount(0);
     await press(main.getByRole('button', { name: 'All media', exact: true }));
     await expect(row(film)).toContainText('10.0');
+    if (touch) {
+      await press(button('Show all categories'));
+      await expect(option('All media')).toHaveAttribute('aria-pressed', 'true');
+      await capture('list-categories');
+      await press(option('Movies'));
+      await expect(dialog).toHaveCount(0);
+      await expect(main.getByRole('button', { name: 'Movies', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await expect(row(film)).toContainText('10.0');
+      await press(button('All media'));
+    }
 
     actor = bob;
     await page.reload();
@@ -513,7 +593,7 @@ async function check(width, height, theme) {
     await press(button('Videos'));
     await expect(main.getByRole('heading', { name: 'Rank a video' })).toBeVisible();
     await press(button('Add video'));
-    await expect(dialog.getByRole('combobox')).toHaveValue('video');
+    await expectCategory('Videos');
     await search.fill('https://example.invalid/unlisted');
     await expect(dialog.getByText(/couldn’t match this link/)).toBeVisible();
     await expect(dialog.locator('.result')).toHaveCount(0);
@@ -563,7 +643,7 @@ async function check(width, height, theme) {
       width,
       height,
       theme,
-      'full screen, motion, navigation, welcome, first pick, club spotlight, search, add, edit, reorder, reload, roster, compare, reviews, activity, remove, video link, artwork, exit, hide',
+      'full screen, motion, navigation, welcome, category picker, escape, back, clear search, first pick, club spotlight, search, add, edit, reorder, reload, roster, compare, reviews, activity, remove, video link, artwork, exit, hide',
     );
   } catch (error) {
     await page.screenshot({ path: join(shots, width + '-error.png') });

@@ -10,7 +10,9 @@ Everlist fills the viewport on phones and desktops. The arrow beside DH returns 
 
 **Discover** invites new members to add their first pick. An empty club offers shortcuts to all eight categories. A member who is the only contributor sees their highest-rated title. As others post, the club spotlight features up to six recently rated titles from other members, giving different reviewers a turn before repeating a reviewer. Category filters, favorites and recent reviews use the current club’s ratings. The starter catalog remains searchable and members can opt into browsing it from the picker. **My lists** opens your own rankings. **People** uses the existing club directory, including members who have yet to post a pick. **Club** shows recent activity. Search all categories together or limit the search to one, then select the exact release. All-category searches return up to four live suggestions per searchable category. A single-category search returns up to 12 live suggestions. The Videos filter searches the current club’s picks.
 
-In Search or Add, paste a supported public HTTPS link to preview a specific release. Choose the result, check the art and creator, then rate it. Only saving a pick registers new catalog metadata.
+Open the category button in Search or Add to choose a media type. Switch categories to narrow the same search. Switching to or from People clears the search so member names stay local. Arrow keys move between categories. Escape closes the grid first. On smaller screens the filter button beside the category strip opens the same grid.
+
+Paste a supported public HTTPS link to preview a specific release, or open **Browse starter titles** to explore by cover. Choose a release, check the art and creator, then tap a whole score or use the slider, typing or the plus and minus buttons for tenths. Back returns to the same search or place in the gallery. Only saving a pick registers new catalog metadata.
 
 | Source | Supported links |
 | --- | --- |

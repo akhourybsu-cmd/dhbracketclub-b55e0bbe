@@ -186,6 +186,7 @@ export default function MediaLists({data, commit, loadingPeople}: Props) {
     function shortcut(e: KeyboardEvent) {
       if (
         !popup &&
+        !(e.target instanceof Element && e.target.closest("dialog")) &&
         !(e.target instanceof HTMLInputElement) &&
         !(e.target instanceof HTMLTextAreaElement) &&
         (e.key === "/" || (e.key === "k" && (e.metaKey || e.ctrlKey)))

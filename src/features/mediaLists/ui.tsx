@@ -12,6 +12,8 @@ import {
   Podcast,
   Tv,
   LayoutGrid,
+  SlidersHorizontal,
+  Users,
   Video as VideoIcon,
   Star,
   X,
@@ -54,6 +56,60 @@ export function Category({ kind }: { kind: Media["kind"] }) {
     </span>
   );
 }
+export type Scope = Filter | "people";
+export function ScopeMark({ scope }: { scope: Scope }) {
+  return (
+    <span className="ml-mark" aria-hidden>
+      {scope === "people" ? <Users size={20} /> : <Icon kind={scope} size={20} />}
+    </span>
+  );
+}
+
+// The same nine choices work in the finder and the lists. Only a general
+// search can switch to the club directory.
+export function CategoryGrid({ value, onPick, onPeople }: {
+  value: Scope;
+  onPick: (kind: Filter) => void;
+  onPeople?: () => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    box.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+  }, []);
+  return (
+    <div className="ml-category-grid" role="group" aria-label="Choose category" ref={box}
+      onKeyDown={e => {
+        if (e.altKey || e.metaKey || e.ctrlKey) return;
+        const items = Array.from(e.currentTarget.querySelectorAll("button"));
+        const from = items.indexOf(e.target as HTMLButtonElement);
+        if (from < 0) return;
+        const positions: Record<string, number> = {
+          Home: 0, End: items.length - 1, ArrowLeft: from - 1, ArrowRight: from + 1,
+          ArrowUp: from - 3, ArrowDown: Math.min(items.length - 1, from + 3),
+        };
+        const to = positions[e.key];
+        if (typeof to !== "number") return;
+        e.preventDefault();
+        items[to]?.focus();
+      }}>
+      {(["all", ...kinds] as Filter[]).map(kind => (
+        <button type="button" key={kind} data-media={kind} aria-pressed={kind === value}
+          onClick={() => onPick(kind)}>
+          <ScopeMark scope={kind} />
+          {kind === "all" ? "All media" : labels[kind]}
+          {kind === value && <Check className="ml-tick" size={16} aria-hidden />}
+        </button>
+      ))}
+      {onPeople && (
+        <button type="button" data-media="people" aria-pressed={value === "people"} onClick={onPeople}>
+          <ScopeMark scope="people" />People
+          {value === "people" && <Check className="ml-tick" size={16} aria-hidden />}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function Filters({
   value,
   onPick,
@@ -62,6 +118,7 @@ export function Filters({
   onPick: (f: Filter) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [expanded, expand] = useState(false);
   useEffect(() => {
     const box = ref.current,
       b = box?.querySelector<HTMLElement>(".chosen");
@@ -73,18 +130,25 @@ export function Filters({
       box.scrollLeft = b.offsetLeft - box.clientWidth / 2 + b.clientWidth / 2;
   }, [value]);
   return (
-    <div className="filters" role="group" aria-label="Media categories" ref={ref}>
-      {(["all", ...kinds] as Filter[]).map((k) => (
-        <button
-          key={k}
-          onClick={() => onPick(k)}
-          aria-pressed={value === k}
-          className={value === k ? "chosen" : ""}
-        >
-          <Icon kind={k} size={18} />
-          {k === "all" ? "All media" : labels[k]}
-        </button>
-      ))}
+    <div className="ml-filter-bar">
+      <div className="filters" role="group" aria-label="Media categories" ref={ref}>
+        {(["all", ...kinds] as Filter[]).map(k => (
+          <button key={k} data-media={k} onClick={() => onPick(k)}
+            aria-pressed={value === k} className={value === k ? "chosen" : ""}>
+            <Icon kind={k} size={18} />
+            {k === "all" ? "All media" : labels[k]}
+          </button>
+        ))}
+      </div>
+      <button className="ml-expand-filters" aria-label="Show all categories"
+        aria-haspopup="dialog" onClick={() => expand(true)}>
+        <SlidersHorizontal size={19} />
+      </button>
+      {expanded && (
+        <Modal title="Categories" close={() => expand(false)}>
+          <CategoryGrid value={value} onPick={k => { expand(false); onPick(k); }} />
+        </Modal>
+      )}
     </div>
   );
 }
@@ -257,6 +321,8 @@ export function Modal({
   back,
   busy = false,
   dismissOutside = true,
+  toolbar,
+  cancel,
 }: {
   title: string;
   close: () => void;
@@ -265,6 +331,8 @@ export function Modal({
   back?: () => void;
   busy?: boolean;
   dismissOutside?: boolean;
+  toolbar?: ReactNode;
+  cancel?: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -273,7 +341,28 @@ export function Modal({
     const old = document.body.style.overflow;
     d.showModal();
     document.body.style.overflow = "hidden";
+    // Some mobile keyboards shrink only the visual viewport, leaving a
+    // bottom sheet underneath the keyboard. Respect pan and pinch zoom.
+    const viewport = window.visualViewport;
+    function fitSheet() {
+      if (!viewport) return;
+      const { offsetTop, height, scale } = viewport;
+      const occluded = window.innerHeight - height;
+      if (scale !== 1 || occluded < 80) {
+        d.removeAttribute("data-keyboard");
+        return;
+      }
+      d.dataset.keyboard = "true";
+      d.style.setProperty("--ml-top", offsetTop + "px");
+      d.style.setProperty("--ml-bottom", Math.max(0, occluded - offsetTop) + "px");
+      d.style.setProperty("--ml-room", height + "px");
+    }
+    fitSheet();
+    viewport?.addEventListener("resize", fitSheet);
+    viewport?.addEventListener("scroll", fitSheet);
     return () => {
+      viewport?.removeEventListener("resize", fitSheet);
+      viewport?.removeEventListener("scroll", fitSheet);
       document.body.style.overflow = old;
       d.close();
       if (trigger instanceof HTMLElement && trigger.isConnected)
@@ -287,7 +376,7 @@ export function Modal({
       className={wide ? "wide" : ""}
       onCancel={(e) => {
         e.preventDefault();
-        if (!busy) close();
+        if (!busy) (cancel ?? close)();
       }}
       onClick={(e) => {
         if (!busy && dismissOutside && e.target === ref.current) close();
@@ -301,6 +390,7 @@ export function Modal({
             </button>
           )}
           <h2>{title}</h2>
+          {toolbar}
           <button type="button" className="round" aria-label="Close" disabled={busy} onClick={close}>
             <X size={20} />
           </button>
