@@ -6,16 +6,18 @@ type ClubState = {
   [key: string]: unknown;
 };
 type Snapshot = { revision: number; state: ClubState | null; priorAction: Action | null };
+// Kept outside of ClubState and discarded alongside any stale compare-and-swap.
+type Observations = Record<string, string | number | boolean | number[] | null>[];
 interface Rules {
   create(options: { now: number; seed: number }): ClubState;
-  sync(state: ClubState, now: number): ClubState;
-  apply(state: ClubState, action: Action, now: number): ClubState;
+  sync(state: ClubState, now: number, events?: Observations): ClubState;
+  apply(state: ClubState, action: Action, now: number, events?: Observations): ClubState;
 }
 export interface VacancyServices {
   rules: Rules;
   authenticate(token: string, clubId: string): Promise<{ playerId: string; timezone: string }>;
   snapshot(clubId: string, playerId: string, requestId: string | null): Promise<Snapshot>;
-  commit(clubId: string, playerId: string, revision: number, state: ClubState, requestId: string | null, action: Action | null): Promise<string>;
+  commit(clubId: string, playerId: string, revision: number, state: ClubState, requestId: string | null, action: Action | null, events: Observations): Promise<string>;
 }
 
 export class VacancyError extends Error {
@@ -32,7 +34,8 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression, X-Vacancy-Night-Line, X-Vacancy-Paths, X-Vacancy-Desk, X-Vacancy-Moments, X-Vacancy-Spare-Keys, X-Vacancy-Motel, X-Vacancy-Register',
+  'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression, X-Vacancy-Night-Line, X-Vacancy-Paths, X-Vacancy-Desk, X-Vacancy-Moments, X-Vacancy-Spare-Keys, X-Vacancy-Motel, X-Vacancy-Register, X-Vacancy-Observations',
+  'X-Vacancy-Observations': '1',
   'X-Vacancy-Register': '1',
   'X-Vacancy-Motel': '1',
   'X-Vacancy-Spare-Keys': '1',
@@ -169,6 +172,15 @@ function ownedAction(value: unknown, playerId: string): Action {
     }
     case 'hub': {
       const verb = field(value, 'verb', 20);
+      if (verb === 'roadSign') {
+        if (value.type !== type || value.verb !== verb ||
+            Object.keys(value).some(key => !['type', 'playerId', 'verb', 'target'].includes(key))) {
+          return inputError('Invalid sign contribution.');
+        }
+        const target = exactField(value, 'target', 60);
+        if (!/^\d+\/[0-5]\/\d+\/\d+$/.test(target)) return inputError('Review the current sign estimate.');
+        return { type, playerId, verb, target };
+      }
       if (verb === 'buy') {
         if (value.type !== type || value.verb !== verb ||
           Object.keys(value).some(key => !['type', 'playerId', 'verb', 'target'].includes(key))) {
@@ -231,6 +243,9 @@ function publicState(state: ClubState, playerId: string) {
   const engine = (globalThis as unknown as { ColonyEngine?: { roomOffer(s: ClubState, id: string): unknown } }).ColonyEngine;
   if (state.register && engine?.roomOffer) view.roomOffer = engine.roomOffer(state, playerId);
   delete view.resting;
+  if (record(view.colony) && record(view.colony.roadSign) && Array.isArray(view.colony.roadSign.daily)) {
+    view.colony.roadSign.daily = view.colony.roadSign.daily.filter(id => id === playerId);
+  }
   const keys = globalThis as unknown as Record<string, { view?: (s: ClubState, id: string) => void }>;
   if (view.spareKeys === 1) {
     for (const name of ['VacancyMarket', 'VacancyNorth']) keys[name].view?.(view, playerId);
@@ -293,13 +308,14 @@ export async function handleVacancy(request: Request, services: VacancyServices)
       });
       const migrated = !base.calendar;
       if (migrated) calendar.attach(base,timezone,now,!!previous.state);
+      const events: Observations = [];
       let next: ClubState;
       const pending = previous.priorAction ? null : action;
       if (pending) {
-        try { next = services.rules.apply(base, pending, now); }
+        try { next = services.rules.apply(base, pending, now, events); }
         catch (error) { throw new VacancyError(409, 'action_unavailable', error instanceof Error ? error.message : 'This assignment changed.'); }
       } else {
-        next = services.rules.sync(base, now);
+        next = services.rules.sync(base, now, events);
         // First loads can initialize packs, roll shared stock or open a watch
         // without advancing time. Persist those changes through the same CAS.
         if (!migrated && previous.state && next.minute === previous.state.minute &&
@@ -307,7 +323,7 @@ export async function handleVacancy(request: Request, services: VacancyServices)
           return json({ playerId, revision: previous.revision, state: publicState(next, playerId) });
         }
       }
-      const outcome = await services.commit(clubId, playerId, previous.revision, next, pending ? requestId : null, pending);
+      const outcome = await services.commit(clubId, playerId, previous.revision, next, pending ? requestId : null, pending, events);
       if (outcome === 'saved') return json({ playerId, revision: previous.revision + 1, state: publicState(next, playerId) });
       if (outcome !== 'conflict' && outcome !== 'replayed') throw new Error('Unknown commit response');
     }

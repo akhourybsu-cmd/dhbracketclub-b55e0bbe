@@ -172,3 +172,10 @@
   .cart-good .cart-art{transition:transform .16s}
   .cart-good:focus-within .cart-art,.cart-good:active .cart-art{transform:translateY(-2px) rotate(-4deg)}
 }
+.counter .road-sign{background:#142720;border:1px solid var(--ledger-edge);border-radius:6px;padding:6px 12px;overflow-wrap:anywhere}
+.road-sign summary{min-height:44px}
+.road-sign summary svg{float:right;width:min(32%,104px);margin:4px 0 4px 8px;transform:rotate(-4deg)}
+.road-sign>summary{display:flow-root list-item}
+.road-sign details{margin-top:8px;border-top:1px solid var(--ledger-edge);padding-top:4px}
+.road-sign details summary{color:var(--gold)}
+.road-sign ol{padding-left:1.5em;line-height:1.6;color:var(--cream);font-size:.85rem}

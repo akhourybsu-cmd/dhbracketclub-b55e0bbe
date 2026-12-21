@@ -35,6 +35,105 @@ const totals = () => one(`
     (select count(*)::int from vacancy_observations where club_id=$1) events
   from vacancy_colonies where club_id=$1`, [club]);
 
+const report = readFileSync(new URL('./vacancy-observation-report.sql', import.meta.url), 'utf8');
+
+async function verifyReport() {
+  const sample = id();
+  await db.exec(`insert into clubs values ('${sample}', 'active', '{}');
+    insert into vacancy_colonies values ('${sample}', 1, '{}');`);
+  // Read via the real operator role, with a non-UTC timezone, in a read-only transaction.
+  const read = value => db.transaction(async tx => {
+    await tx.exec("set transaction read only; set local role service_role; set local timezone='America/New_York'");
+    if (value) await tx.query("select set_config('vacancy.report_club',$1,true)", [value]);
+    return (await tx.query(report)).rows;
+  });
+  assert.deepEqual(await read(), []);
+  assert.deepEqual(await read(id()), []);
+  const blank = await read(sample);
+  assert.equal(blank.length, 2);
+  for (const period of blank) {
+    assert.equal(period.receipt_history, 'no receipts');
+    assert.equal(period.event_history, 'no events');
+    assert.equal(period.observed_supply_change, null);
+    assert.equal(period.lowest_level, null);
+  }
+  const stop = blank[1].ends_at.getTime();
+  const ago = hours => new Date(stop - hours * 3600000);
+  const receipt = (player, type, hours, op) => rows(
+    'insert into vacancy_action_receipts (club_id, member_id, request_id, action, accepted_at) values ($1,$2,$3,$4,$5)',
+    [sample, player, id(), {type, op, target: 'sensitive-content'}, hours === null ? null : ago(hours)]);
+  await receipt(alice, 'desk', null); // Undated legacy data
+  await receipt(alice, 'join', 1008);
+  await receipt(bob, 'desk', 505);
+  await receipt(alice, 'desk', 504); // Exactly the second period's beginning
+  await receipt(alice, 'join', 501);
+  await receipt(alice, 'leave', 500);
+  await receipt(alice, 'readReceipt', 400);
+  await receipt(alice, 'readReports', 390);
+  await receipt(alice, 'dismissPromotion', 380);
+  await receipt(alice, 'market', 360, 'offer');
+  await receipt(bob, 'market', 355, 'accept');
+  await receipt(bob, 'desk', 1);
+  await receipt(bob, 'join', 0); // Outside both complete periods
+  let seq = 0;
+  const add = (hours, fields, delay = 1) => rows(`
+    insert into vacancy_observations (club_id,revision,event_no,occurred_at,recorded_at,
+      kind,supplies,mission_id,dispatch_id,outcome,tier,min_crew,max_crew,crew,assistants,
+      paired_after,base_cost,due,paid,production,shortage,spent,levels)
+    select $1,1,$2,$3,$4,x.kind,x.supplies,x.mission_id,x.dispatch_id,x.outcome,x.tier,x.min_crew,
+      x.max_crew,x.crew,x.assistants,x.paired_after,x.base_cost,x.due,x.paid,x.production,
+      x.shortage,x.spent,x.levels from jsonb_populate_record(null::vacancy_observations,$5) x`,
+  [sample, ++seq, ago(hours), ago(hours - delay), fields]);
+  await add(505, night, 5); // Prior settlement discovered after the second period began
+  await add(504, dispatch);
+  await add(495, {...dispatch, dispatch_id:'2', crew:2, assistants:0, paired_after:8});
+  await add(490, {...dispatch, dispatch_id:'3', max_crew:1, outcome:'Failure'});
+  await add(485, {...dispatch, dispatch_id:'4', outcome:'Did not depart'});
+  await add(465, {...dispatch, dispatch_id:'5', tier:3, min_crew:2, crew:2, paired_after:24});
+  await add(450, {...night, supplies:16});
+  await add(440, {kind:'project', supplies:12, spent:4});
+  await add(435, {kind:'expired', supplies:12});
+  await add(426, {...night, supplies:11, levels:[3,9,10], due:3, paid:2, shortage:1});
+  await add(0, {...night, supplies:29});
+  const [prior, recent] = await read(sample);
+  assert.equal(prior.period, 'prior');
+  assert.equal(recent.period, 'recent');
+  assert.equal(recent.ends_at.getUTCHours(), 0);
+  assert.equal(prior.starts_at.getTime(), ago(1008).getTime());
+  assert.equal(recent.starts_at.getTime(), prior.ends_at.getTime());
+  assert.equal(prior.receipt_history, 'observed');
+  assert.equal(prior.event_history, 'partial');
+  assert.equal(prior.observed_supply_change, null);
+  assert.equal(prior.also_active_in_prior, null);
+  assert.equal(Number(recent.also_active_in_prior), 2);
+  assert.deepEqual(prior.by_action, {join:1, desk:1});
+  assert.equal(recent.by_action.market, 2);
+  assert.equal(Object.values(recent.by_action).reduce((a,n)=>a+n,0), Number(recent.accepted_actions));
+  // PGlite returns numeric aggregate types as strings in some versions.
+  const check = (row, expected) => {
+    for (const [key, value] of Object.entries(expected)) {
+      assert.notEqual(row[key], null, key);
+      assert.equal(Number(row[key]), value, key);
+    }
+  };
+  check(prior, {accepted_actions:2, desk_and_signup_members:0, active_members:2, observations:1,
+    recorded_after_window:1, mean_lag_minutes:300});
+  check(recent, {accepted_actions:9, desk_and_signup_members:1, active_members:2,
+    desk_without_signup_members:1, signup_without_desk_members:0, desk_submissions:2,
+    report_acknowledgments:2, promotion_dismissals:1, other_actions:6, withdrawals:1,
+    market_offers:1, market_accepts:1, market_expirations:1, observations:9,
+    recorded_after_window:0, mean_lag_minutes:60, no_departures:1, departures:4,
+    optional_departures:2, optional_paired:1, mean_pairing_minutes:8, projects:1, project_spend:4,
+    nights:2, fully_offset_nights:1, short_nights:1, supplies_short:1, supplies_paid:2,
+    overnight_production:2, observed_supply_change:-5, survivors_at_last_night:3,
+    lowest_level:3, median_level:9, highest_level:10});
+  assert.deepEqual(recent.by_outcome['Clean success'], {all:3, optional_solo:1, optional_paired:1});
+  for (const value of [alice, bob, outsider, sample, 'sensitive-content']) {
+    assert.equal(JSON.stringify([prior, recent]).includes(value), false);
+  }
+  assert.deepEqual(await read(), []);
+}
+
 try {
   await db.exec(`
     create role anon;
@@ -141,7 +240,8 @@ try {
     { kind: 'project', supplies: 8, spent: 2 },
     { kind: 'expired', supplies: 8, spent: null },
   ]);
-  console.log('Vacancy observations passed. Legacy receipts, deduplication, settlement time, rollback and club isolation verified.');
+  await verifyReport();
+  console.log('Vacancy observations and private report passed. Legacy receipts, deduplication, settlement time, rollback and club isolation verified.');
 } finally {
   await db.close();
 }

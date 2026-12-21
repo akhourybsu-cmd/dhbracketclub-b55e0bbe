@@ -75,9 +75,9 @@
     }
     if(!--p.pack[id])delete p.pack[id];
   }
-  function scrap(p,amount,tokens){
+  function scrap(p,amount,tokens,reason=''){
     const grant=Math.min(amount,99-p.salvage);
-    if(grant>0){p.salvage+=grant;tokens.push(p.name+' · +'+grant+' scrap');}
+    if(grant>0){p.salvage+=grant;tokens.push(p.name+(reason?' · '+reason:'')+' · +'+grant+' scrap');}
   }
   function find(s,p,tokens,won){
     const chance=next(s);
@@ -94,10 +94,18 @@
   const weak=p=>p.health<=1;
   const power=(p,stat)=>p.stats[stat]+Number(!!p.prepared.map)-Number(weak(p));
   const describe=(p,stat)=>p.name+' '+stat+' '+p.stats[stat]+(p.prepared.map?' + notes 1':'')+(weak(p)?' − wound 1':'');
+  // Check the crew that actually travelled. Camp helpers and withdrawn seats
+  // never count. Roles can share a stat while doing different jobs.
+  const partnerJob=m=>m.tier===2&&m.difficulty>0&&m.minCrew===1&&m.maxCrew===2;
+  const partners=(m,crew)=>partnerJob(m)&&crew.length===2&&
+    crew[0].playerId!==crew[1].playerId&&crew[0].role!==crew[1].role&&
+    crew.every(row=>m.roles.some(role=>role.id===row.role));
   function finish(s,r,m,result,returnFailed,tokens){
     const finds=[];
     if(!outside(m)||result.outcome==='Closed')return finds;
     const won=result.outcome!=='Failure';
+    const bonus=partners(m,r.crew)&&!returnFailed&&
+      ['Costly success','Clean success','Exceptional success'].includes(result.outcome);
     for(const row of r.crew){
       const p=s.survivors.find(v=>v.id===row.playerId);
       if(m.difficulty&&(!won||returnFailed)){
@@ -105,6 +113,7 @@
         else if(p.health>0){p.health--;tokens.push(p.name+' · −1 health');}
       }
       if(won&&r.pace?.bonus)scrap(p,r.pace.bonus,tokens);
+      if(bonus)scrap(p,1,tokens,'Teamwork');
       const id=find(s,p,tokens,won);
       if(id)finds.push({playerId:p.id,id,keyNo:p.keyNo,tokenIndex:tokens.length-1});
     }
@@ -118,5 +127,5 @@
     const credit=Math.floor(points)+Number(sub<part*4);
     return {roll,credit,total:roll+credit,rounding:part?' (quarter roll → '+credit+')':''};
   }
-  globalThis.VacancyLoot={healthCap,skillCap,items,init,canGive,give,scrap,useReason,use,find,outside,weak,power,describe,finish,checkedRoll};
+  globalThis.VacancyLoot={healthCap,skillCap,items,init,canGive,give,scrap,useReason,use,find,outside,weak,power,describe,partnerJob,partners,finish,checkedRoll};
 })();

@@ -75,6 +75,23 @@
         ${plan?'<small class="donation-use">'+purpose+' · '+(plan.short?'Still short by '+plan.short:plan.due+' due tonight')+'</small>':''}</div>
         ${cmd('give',k,full?'Store full':count?'Donate 1 crate':'None in pack',!count||full,!count||full,name)}${receipt}</div>`;
     }
+    function roadsidePanel(){
+      const plan=W.roadSign(s,who,free);
+      if(!plan.visible)return '';
+      const {payments,cost,done,reason,reserve,total,target,next}=plan;
+      const map=window.VacancyMap,stage=map.signStage(s);
+      const tally=payments.length*cost+' / '+total;
+      const names=payments.map(entry=>'<li>'+esc(entry.choice)+' · '+esc(W.signedBy(entry,p))+'</li>').join('');
+      const pay=reason?extra(reason):unavailable?extra('Come back with a ready survivor to sign for the work.'):
+        '<details data-project="sign-cost-'+target+'"><summary>Review · '+cost+' shared supplies</summary>'+
+        extra('Payments are final. After crew reservations, '+(free-cost)+' supplies remain. Two nights need '+reserve+'.')+
+        cmd('roadSign',target,'Spend '+cost+' shared supplies')+'</details>';
+      return '<details class="field-note road-sign" data-project="road-sign">'+
+        '<summary><svg viewBox="0 0 270 100" aria-hidden="true">'+map.signFace(stage)+'</svg>'+
+        'Roadside sign<small>'+tally+' · '+(done?'Lights on':'Next · '+esc(next))+'</small></summary>'+
+        extra(done?'The sign will follow us if we move.':'Optional. Every two payments restore part of the sign on the map. No bonuses. Each member can spend up to '+cost+' shared supplies a day.')+
+        (done?'':pay)+(names?'<ol aria-label="Signed for at Bob’s depot">'+names+'</ol>':'')+'</details>';
+    }
     function repairPanel(){
       const {paid,cost}=t.damage.depot;
       return `<section class="depot-repair" aria-label="Depot repairs">
@@ -258,6 +275,7 @@
           if(depotDown)body+=go('food','Deliver food to the pantry')+go('water','Deliver water to the tanks');
           else {
             if(!unavailable&&!W.goods.some(k=>p.goods[k])&&p.waterDay!==E.day(s.minute,s))body+=go('water','Get water at the cistern');
+            body+=roadsidePanel();
             body+=title('Deliveries')+'<div class="deliveries">'+W.goods.map(deposit).join('')+'</div>';
             body+='<details class="field-note" data-project="packing-list"><summary>Where do I get crates?</summary>'+
               extra('Water from the cistern. Food from the pantry or garden. Parts from the county depot or the pumps. Materials from the clinic roof or a county visit.')+

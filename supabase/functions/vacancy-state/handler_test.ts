@@ -1018,3 +1018,32 @@ Deno.test('two new members racing for the last room cannot overfill it', async (
   check(arrivals.map(r=>r.status).sort().join(), '200,409');
   check((await send(playerId)).survivors.length,24);
 });
+
+Deno.test('observation batches are private, server-generated and replaced when a revision changes', async () => {
+  const f = fixture();
+  const batches: number[][] = [];
+  const commit = f.services.commit;
+  let attempts = 0;
+  f.services.rules.apply = (state, action, _now, events) => {
+    check(action.playerId, playerId);
+    check(action.verb, 'roadSign');
+    events?.push({ kind: 'project', minute: ++attempts, supplies: 22, spent: 5 });
+    return { ...state, colony: { roadSign: { daily: [playerId, 'other'] } } };
+  };
+  f.services.commit = (...args) => {
+    batches.push(args[6].map(e => Number(e.minute)));
+    return commit(...args);
+  };
+  const a = { type: 'hub', verb: 'roadSign', target: '1/3/27/6' };
+  check((await f.send({ ...a, events: [{ kind: 'project', spent: 0 }] })).status, 400);
+  check((await f.send({ ...a, target: '1/6/27/6' })).status, 400);
+  const response = await f.send(a);
+  check(response.headers.get('X-Vacancy-Observations'), '1');
+  const body = await response.json();
+  check(body.state.colony.roadSign.daily.join(), playerId);
+  check(body.state.events, undefined);
+  check(body.observations, undefined);
+  check(JSON.stringify(f.current().state?.colony).includes('other'), true);
+  check((await f.send(a)).status, 200);
+  check(JSON.stringify(batches), '[[1],[2]]');
+});

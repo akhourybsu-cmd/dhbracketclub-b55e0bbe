@@ -31,7 +31,7 @@
     const same=checks.every((check,i)=>check.points===before[i].points&&check.target===before[i].target);
     return '<p class="seat-gain">'+(required?'With you the crew can leave. ':same&&m.tier===3?
       'Optional seat. You spend '+m.energy+' energy for personal rewards. Neither roll improves. ':
-      'With your help · ')+text+(m.id==='ferry'?' · +1 supply on success':'')+'</p>';
+      'With your help · ')+text+(m.id==='ferry'||m.faction?' · +1 supply on success':'')+'</p>';
   }
 
   function slip(s,p,m,roles,review,help,{esc,time,trigger}){

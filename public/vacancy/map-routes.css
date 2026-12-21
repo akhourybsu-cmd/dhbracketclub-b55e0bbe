@@ -16,3 +16,10 @@
 @container (max-height:310px) {
   .regional .map-pin[data-id="County roads"] { top:76%; }
 }
+/* Keep the newly restored sign out from under the settlement title. */
+@container (min-width:650px) and (min-aspect-ratio:9/10) {
+  .map-canvas:has([data-scene^="roadside-"]) ~ .map-heading > div:first-child {left:38%}
+}
+@container (max-width:370px) and (max-height:355px) {
+  .map-canvas:has([data-scene^="roadside-"]) ~ .map-heading > div:first-child {left:40%}
+}

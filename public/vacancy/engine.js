@@ -119,9 +119,16 @@ function readReports(s,a){
   }else if(read.saved?.id!==a.reportId&&!read.seen.includes(a.reportId))read.seen.push(a.reportId);
   if(read.saved&&(read.saved.id===a.reportId||Number(read.saved.id.slice(1))<=read.through))delete read.saved;
 }
-function stampDispatch(s,r){
+function stampDispatch(s,r,events,returnFailed=false){
   const report=s.reports[0];
   report.dispatchId=r.dispatchId||'legacy-'+r.departsAt;
+  if(events){
+    const m=mission(r.missionId);
+    events.push({kind:'dispatch',minute:s.minute,supplies:s.colony.supplies,mission_id:m.id,
+      dispatch_id:String(report.dispatchId),outcome:report.outcome,tier:m.tier,min_crew:m.minCrew,
+      max_crew:m.maxCrew,crew:r.crew.length,assistants:r.assistants.length,paired_after:r.pairedAfter??null,
+      desk_minutes:r.deskMinutes||0,return_failed:returnFailed});
+  }
   report.crewKeys=[...r.crew.map(c=>c.playerId),...r.assistants].map(id=>person(s,id)?.keyNo??null);
   if(report.outcome==='Rescued'&&person(s,r.targetId)?.keyNo)report.rescuedKey=person(s,r.targetId).keyNo;
 }
@@ -383,10 +390,11 @@ function join(s,a){
   const r=s.runs[m.id]||{missionId:m.id,dispatchId:desk.dispatched,phase:'recruiting',crew:[],assistants:[],pace,departsAt:s.minute+pace.window,endsAt:s.minute+pace.window+pace.duration};
   if(m.id==='ferry'&&!s.runs.ferry)r.lightLoad=ferryQuote(s).light;
   r.crew.push({playerId:a.playerId,role:a.role||unused(m,r.crew).id});
+  if(r.crew.length===2)r.pairedAfter=Math.max(0,s.minute-r.departsAt+(r.pace?.window??m.window));
   if(m.tier===3&&a.exposed==='yes')r.crossingVolunteer=a.playerId;
   s.runs[m.id]=r;
 }
-function leave(s,a){
+function leave(s,a,events){
   const r=mission(a.missionId)&&s.runs[a.missionId];
   if(!r||r.phase!=='recruiting')throw Error('You can withdraw before departure.');
   if(!r.crew.some(c=>c.playerId===a.playerId)&&!r.assistants.includes(a.playerId))throw Error('You have no pledge on this assignment.');
@@ -396,11 +404,12 @@ function leave(s,a){
     record(s,a.missionId,mission(a.missionId).name,'Did not depart',
       person(s,a.playerId).name+' withdrew from the crossing. The crew must choose who crosses last again.',
       ['Energy released','Supplies released'],'No one inherits another volunteer’s risk.',names(s,r));
-    stampDispatch(s,r);
+    stampDispatch(s,r,events);
     delete s.runs[a.missionId];
     return;
   }
   r.crew=r.crew.filter(c=>c.playerId!==a.playerId);
+  if(r.crew.length<2)delete r.pairedAfter;
   r.assistants=r.assistants.filter(id=>id!==a.playerId);
   if(mission(a.missionId).difficulty)W.release(s,person(s,a.playerId));
   if(!r.crew.length)delete s.runs[a.missionId];
@@ -465,7 +474,7 @@ function campPractice(s,p,stat,tokens){
 }
 function award(p,item,tokens){if(p&&!p.items.includes(item)){p.items.push(item);tokens.push(p.name+' · '+item);}}
 const names=(s,r)=>r.crew.map(row=>person(s,row.playerId).name);
-function departure(s,r){
+function departure(s,r,events){
   const m=mission(r.missionId);
   // A pending pre-consent signup must fail closed. Already-departed crews
   // retain their original outcome and never enter this branch on reload.
@@ -476,7 +485,7 @@ function departure(s,r){
     record(s,m.id,m.name,'Did not depart','The crew released its pledges. Every survivor and supply is available again.',
       ['Energy released','Supplies released'],unconfirmed?'Nobody confirmed the crossing risk. Choose roles again.':
         'The minimum crew or required supplies were missing at departure.',names(s,r));
-    stampDispatch(s,r);
+    stampDispatch(s,r,events);
     delete s.runs[m.id];return;
   }
   r.phase='active';r.wellFed=s.colony.wellFedUntil>s.minute;
@@ -555,7 +564,7 @@ function finishCamp(s,r,m,tokens){
   campPractice(s,p,getRole(m,r.crew[0].role).stat,tokens);
   return {story,outcome:'Complete',why:'The pledged shift met the project requirement.'};
 }
-function finishRun(s,r){
+function finishRun(s,r,events){
   const m=mission(r.missionId),c=s.colony,prior=c.awareness,team=names(s,r),tokens=[];
   // Journal text uses display names, which aren't unique. Track actual participants instead.
   const participants=[...r.crew.map(row=>row.playerId),...r.assistants];
@@ -652,7 +661,7 @@ function finishRun(s,r){
   stays?.human(s,r,m,result,tokens);
   const finds=L.finish(s,r,m,result,returnFailed,tokens);
   record(s,m.id,m.name,result.outcome,result.story,tokens,result.why,team.concat(r.assistants.map(id=>person(s,id).name+' (camp assist)')));
-  stampDispatch(s,r);
+  stampDispatch(s,r,events,returnFailed);
   for(const [id,before] of levels){
     const p=person(s,id);
     if(p.level>before){
@@ -745,13 +754,21 @@ function quoteNight(input,offer){
     pantry,shelter:Math.max(0,s.colony.shelter-result.damage),storage};
 }
 function night(s){return quoteNight(s);}
-function settle(s){
+function settle(s,events){
   const c=s.colony,summary=W.bill(s,day(s.minute-1,s));
   const ready=staff?.plate(s);
   staff?.usePlate(s);
-  if(!summary.base)return;
+  // Observe on the actual clock path only. Neither quoteNight nor a practice
+  // client has the server's per-attempt event sink. Levels exclude vacant rooms.
+  const night=events&&{kind:'night',minute:s.minute,base_cost:summary.base,
+    levels:living(s).map(p=>p.level).sort((a,b)=>a-b)};
+  if(!summary.base){
+    if(events)events.push({...night,supplies:c.supplies,due:0,paid:0,production:0,shortage:0});
+    return;
+  }
   const {due,production:produced,crates,paid,plate,short,damage}=payment(s,summary,ready);
   c.supplies+=produced-paid;
+  if(events)events.push({...night,supplies:c.supplies,due,paid,production:produced,shortage:short});
   c.shortageStreak=short?c.shortageStreak+1:0;
   if(damage)c.shelter=Math.max(0,c.shelter-damage);
   W.charge(s,summary,short);
@@ -783,17 +800,17 @@ function nextEvent(s,refill=nextRefill(s.minute,s)){
 function resolveEvents(s){
   for(const e of R.events(s))if(e.endsAt<=s.minute)R.resolve(s,e,availableSupplies(s),dieRoll,record);
 }
-function progress(s,target){
+function progress(s,target,events){
   while(s.minute<target){
     const refill=nextRefill(s.minute,s),t=nextEvent(s,refill);if(t>target){s.minute=target;break;}s.minute=t;
-    for(const r of Object.values(s.runs))if(r.phase==='active'&&r.endsAt<=t)finishRun(s,r);
+    for(const r of Object.values(s.runs))if(r.phase==='active'&&r.endsAt<=t)finishRun(s,r,events);
     resolveEvents(s);
     // Process work first, including a plate which finishes exactly at midnight.
     staff?.tick(s,record);
     north?.tick(s,record);
     stays?.tick?.(s,record);
     if(t===refill){
-      if(W.period(s)%2===0)settle(s);
+      if(W.period(s)%2===0)settle(s,events);
       W.refill(s,record);
       for(const p of s.survivors)if(p.condition!=='Lost'){
         p.energy=p.maxEnergy-Number(!!p.tired);p.tired=false;
@@ -803,23 +820,26 @@ function progress(s,target){
     for(const p of s.survivors)if(p.condition==='Stranded'&&p.rescueBy<=t){
       p.condition='Lost';rememberLoss(s,p,t);p.rescueBy=0;p.successorAt=calendar.next(t,s,1440,360);record(s,'rescue','A name in the register','Survivor lost','The rescue window for '+p.name+' has closed. The camp records their name in the register.',[p.name+' lost'],'The posted 24-hour rescue window elapsed.',[p.name]);
     }
+    if(events&&market)for(const offer of market.offers(s)){
+      if(offer.expires<=t)events.push({kind:'expired',minute:offer.expires,supplies:s.colony.supplies});
+    }
     market?.tick(s,record);
-    for(const r of Object.values(s.runs))if(r.phase==='recruiting'&&r.departsAt<=t)departure(s,r);
+    for(const r of Object.values(s.runs))if(r.phase==='recruiting'&&r.departsAt<=t)departure(s,r,events);
   }
 }
-function sync(input,now=Date.now()){
+function sync(input,now=Date.now(),events){
   if(!Number.isFinite(now))throw Error('Invalid clock.');
   const s=initialize(copy(input)),steps=Math.max(0,Math.floor((now-s.syncedAt)/60000));
   s.colony.town.favors??=0;
   resolveEvents(s);
-  if(steps){s.syncedAt+=steps*60000;progress(s,s.minute+steps);}
+  if(steps){s.syncedAt+=steps*60000;progress(s,s.minute+steps,events);}
   // Let a returning club respond even if its last failed mission was days ago.
   R.watch(s,record);
   Shop.refresh(s);
   return s;
 }
-function apply(input,a,now=Date.now()){
-  const s=sync(input,now);
+function apply(input,a,now=Date.now(),events){
+  const s=sync(input,now,events);
   if(!a||typeof a!=='object')throw Error('Unknown action.');
   switch(a.type){
     case 'roomKey':handKey(s,a);break;
@@ -832,19 +852,25 @@ function apply(input,a,now=Date.now()){
     }
     case 'desk':{
       const due=globalThis.VacancyDesk.submit(s,person(s,a.playerId),a);
-      if(due)finishRun(s,due);
+      if(due)finishRun(s,due,events);
       break;
     }
     case 'patch':globalThis.VacancyPatch.submit(s,person(s,a.playerId),a.target);break;
     case 'item':L.use(s,person(s,a.playerId),a.target,record);break;
     case 'raid':R.act(s,a,availableSupplies(s),record);break;
-    case 'hub':W.act(s,a,availableSupplies(s),record);break;
+    case 'hub':{
+      const before=s.colony.supplies;
+      W.act(s,a,availableSupplies(s),record);
+      if(events&&a.verb==='roadSign')events.push({kind:'project',minute:s.minute,
+        supplies:s.colony.supplies,spent:before-s.colony.supplies});
+      break;
+    }
     case 'join':join(s,a);break;
-    case 'leave':leave(s,a);break;
+    case 'leave':leave(s,a,events);break;
     case 'assist':{const error=canAssist(s,a.playerId,a.missionId);if(error)throw Error(error);s.runs[a.missionId].assistants.push(a.playerId);break;}
     case 'advance':{
       if(!Number.isInteger(a.minutes)||a.minutes<1||a.minutes>1440)throw Error('Advance by 1–1,440 minutes.');
-      progress(s,s.minute+a.minutes);break;
+      progress(s,s.minute+a.minutes,events);break;
     }
     case 'readReports':case 'readReceipt':readReports(s,a);break;
     case 'dismissPromotion':{

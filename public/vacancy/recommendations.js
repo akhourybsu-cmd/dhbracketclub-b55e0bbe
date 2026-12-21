@@ -158,6 +158,14 @@
       const m=jobs.get(run.missionId);
       if(!m||E.canJoin(s,p.id,m.id))continue;
       if(m.difficulty&&(s.colony.awareness>=R.threshold-1||window.VacancyLoot.weak(p)))continue;
+      const seat=window.VacancyBriefing.openSeat(s,p,m);
+      if(seat){
+        // Keep the cheaper camp assist ahead of a second field seat at the depot.
+        rows.push(motel(m.id==='depot'?60:66,'users',m.name,E.keyName(seat.lead)+' has an open seat. '+seat.role.name+
+          ' ('+seat.role.stat+') by '+E.clock(seat.last,s)+'. '+seat.odds+'.'+
+          (seat.bonus?' Earn 1 extra scrap on success.':''),'mission',m.id,'Review the role'));
+        break;
+      }
       const fit=m.roles.filter(role=>!run.crew.some(v=>v.role===role.id))
         .sort((a,b)=>p.stats[b.stat]-p.stats[a.stat])[0];
       const needs=run.crew.length<m.minCrew;

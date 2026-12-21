@@ -28,6 +28,27 @@
       : 'The first crew to finish a listed job successfully each day earns one errand for the motel.';
     return 'Guestbook · '+letter.title+' · '+note;
   }
+  const L=window.VacancyLoot;
+  const basePay=(s,m)=>(m.line?m.energy:m.tier)+window.VacancyPace.plan(s,m).bonus+
+    ((m.line&&window.VacancyLine.signal(s,m).extra)||0);
+
+  // Joining from the clipboard and from the board must show the same seat,
+  // odds and last legal minute. An expiring county lead can close early.
+  function openSeat(s,p,m){
+    const run=s.runs[m.id];
+    if(!p||run?.phase!=='recruiting'||run.crew.length!==1||!L.partnerJob(m))return null;
+    const first=run.crew[0],lead=s.survivors.find(v=>v.id===first.playerId);
+    const role=m.roles.find(v=>v.id!==first.role);
+    if(!lead||!role||E.canJoin(s,p.id,m.id,role.id)||
+      !L.partners(m,[first,{playerId:p.id,role:role.id}]))return null;
+    const {last,open}=E.windowFor(s,m.id);
+    if(!open)return null;
+    const percent=fc=>Math.round(fc.checks[0].odds*100)+'%';
+    const before=percent(E.forecast(s,m.id)),after=percent(E.forecast(s,m.id,p.id,role.id));
+    const odds=before===after?'Chance stays '+after:'Chance '+before+' → '+after;
+    const bonus=p.salvage+basePay(s,m)<99;
+    return {lead,role,last,odds,bonus};
+  }
   function brief(s,p,m,r,back,clock){
     const c=s.colony, people=r.crew.length, day=E.day(back,s);
     const practiceText=practice(s,p,back)?'The first camp shift or assist you finish after each refill earns 1 XP.':'You’ve earned your camp XP for this refill. The next one is available at '+clock(E.nextRefill(s.minute,s))+'.';
@@ -141,11 +162,13 @@
           extra='Success earns '+m.energy+' XP. '+practiceNote;
         }
     }
-    const key=cargo(m), pace=window.VacancyPace.plan(s,m);
-    const scrap=(m.line?m.energy:m.tier)+pace.bonus+((m.line&&window.VacancyLine.signal(s,m).extra)||0);
+    const key=cargo(m), base=basePay(s,m);
+    const teamed=L.partners(m,r.crew)||!!openSeat(s,p,m);
+    const scrap=base+Number(teamed);
     const full=p && p.goods[key]>=window.VacancyNorth.packLimit(p,key);
     const cash=p?Math.min(99-p.salvage,scrap):scrap;
-    const personal=(full?'Pack full for '+key+' · no extra crate':'+1 '+key+' crate')+' · '+(cash?'+'+cash+' scrap':'Scrap full');
+    const personal=(full?'Pack full for '+key+' · no extra crate':'+1 '+key+' crate')+' · '+(cash?'+'+cash+' scrap':'Scrap full')+
+      (cash>base?' (includes 1 for teamwork)':teamed?' · At the 99 scrap limit':'');
     return {why,result,risk,extra,personal,key,practiceText,guest:guestbook(s,p,m,back)};
   }
   // Keep the saved objective result intact. The return is a separate roll.
@@ -157,5 +180,5 @@
     if(crossing(r)!=='Failure')return;
     return s.survivors.find(p=>p.condition==='Stranded'&&p.rescueBy===r.minute+1440);
   }
-  window.VacancyBriefing={benefit,brief,crossing,rescueTarget};
+  window.VacancyBriefing={benefit,brief,crossing,rescueTarget,openSeat};
 })();

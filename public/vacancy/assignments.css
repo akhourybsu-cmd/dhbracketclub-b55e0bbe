@@ -14,6 +14,27 @@
   border-radius:4px;
   line-height:1.15;
 }
+.board-view .partner-invite {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  padding:12px;
+  margin-bottom:13px;
+  text-align:left;
+  border:1px solid #b7b476;
+  border-left:4px solid #ffda86;
+  border-radius:8px;
+  background:#203f34;
+  color:#ffde9c;
+  box-shadow:0 3px #111e19;
+}
+.board-view .partner-invite:is(:hover,:focus-visible) { background:#285347 }
+.board-view .partner-invite:active { box-shadow:inset 0 2px #121e19 }
+.partner-copy { display:grid; gap:4px; overflow-wrap:anywhere; line-height:1.3 }
+.partner-copy span { color:#fff3d6; font-size:.94rem }
+.partner-copy small { color:#aeecd6; font-size:.83rem }
 .board-view .board-grid { gap:14px }
 .board-view .board-panel {
   --backing:#182920;

@@ -49,10 +49,10 @@ Deno.serve(request => handleVacancy(request, {
     if (!result.data) throw new VacancyError(403, 'club_unavailable', 'This club no longer has access to Vacancy.');
     return result.data;
   },
-  async commit(clubId, memberId, revision, state, requestId, action) {
-    const result = await trusted.rpc('vacancy_commit_v1', {
+  async commit(clubId, memberId, revision, state, requestId, action, events) {
+    const result = await trusted.rpc('vacancy_commit_v2', {
       p_club: clubId, p_member: memberId, p_expected: revision, p_state: state,
-      p_request: requestId, p_action: action,
+      p_request: requestId, p_action: action, p_observations: events,
     }).abortSignal(AbortSignal.timeout(8000));
     if (result.error?.code === '42501') throw new VacancyError(403, 'club_unavailable', 'Vacancy is unavailable in this club.');
     if (result.error) throw result.error;

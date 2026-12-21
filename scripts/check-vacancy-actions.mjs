@@ -79,6 +79,14 @@ async function host(page, errors) {
       assert.equal(engine.night(state).short, 1);
       await refresh();
     },
+    async openFerrySeat() {
+      const partner = '00000000-0000-4000-8000-000000000003';
+      advance(engine.nextRefill(state.runs.garden.endsAt, state));
+      Object.assign(state.colony, { supplies: 12, shortageStreak: 0 });
+      act({ type: 'createSurvivor', playerId: partner, name: 'Kit', background: 'dispatcher', strength: 'Strength' });
+      act({ type: 'join', playerId: partner, missionId: 'ferry', role: 'talk' });
+      await refresh();
+    },
     async startGarden() {
       act({ type: 'hub', verb: 'give', target: 'water' });
       assert.equal(engine.night(state).short, 0);
@@ -113,7 +121,7 @@ async function check(width, height, touch) {
   };
   async function snap(name) {
     await page.screenshot({ path: join(dir, width + '-' + name + '.png'), animations: 'disabled' });
-    const overflow = await game.locator('html,.main-view,.operations,[data-action=recommendations],.drawer,.drawer-body,.recommendation-item')
+    const overflow = await game.locator('html,.main-view,.operations,.partner-invite,[data-action=recommendations],.drawer,.drawer-body,.recommendation-item')
       .evaluateAll(nodes => nodes.filter(el => el.scrollWidth > el.clientWidth + 1 ||
         (el.matches('button') && el.scrollHeight > el.clientHeight + 1)).map(el => el.className || el.tagName));
     assert.deepEqual(overflow, [], width + ' ' + name + ' clipped or overflowing controls');
@@ -190,6 +198,17 @@ async function check(width, height, touch) {
     await press(desk);
     await expect(game.locator('[data-panel=desk] [data-action=desk-open]').first()).toBeEnabled();
     await close(desk);
+    await club.openFerrySeat();
+    await press(game.locator('.nav-item[data-id=board]'));
+    const invite = game.locator('.partner-invite[data-id=ferry]');
+    await expect(invite).toContainText('Kit');
+    await expect(invite).toContainText('+1 scrap bonus on success');
+    await invite.scrollIntoViewIfNeeded();
+    await snap('partner');
+    await press(invite);
+    await expect(game.locator('[data-panel=mission]')).toContainText('includes 1 for teamwork');
+    await expect(game.locator('[data-panel=mission] [data-action=join][data-id=ferry]')).toBeEnabled();
+    await snap('teamwork');
     assert.deepEqual(errors, []);
     console.log('PASS', width, height, touch ? 'touch' : 'keyboard');
   } catch (error) {

@@ -3,6 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import '../public/vacancy/calendar.js';
+import '../public/vacancy/spare-data.js';
 import '../public/vacancy/county.js';
 import '../public/vacancy/world.js';
 import '../public/vacancy/pace.js';
@@ -60,10 +61,16 @@ function solution(trip, choice) {
 const finish = (s, choice, id) => act(s, 'solve', solution(trail(s, id), choice), id);
 const complete = (s, route, choice, id) => finish(explore(s, route, id), choice, id);
 
-test('the scene sheet contains artwork for each raid site and the motel watch', () => {
+test('the scene sheet covers county raids and the watch, and Yard 17 has its own illustration', () => {
   const svg = readFileSync(new URL('../public/vacancy/assets/raid-scenes.svg', import.meta.url), 'utf8');
   const { document } = new JSDOM(svg, { contentType: 'image/svg+xml' }).window;
   for (const site of Object.keys(stories)) {
+    if (site === R.yardId) {
+      const yard = readFileSync(new URL('../public/vacancy/assets/spare/yard.webp', import.meta.url));
+      assert.equal(yard.toString('ascii', 8, 12), 'WEBP');
+      assert.equal(stories[site].routes.length, 3);
+      continue;
+    }
     const scene = document.getElementById(site);
     assert.equal(scene?.localName, 'symbol', site);
     assert.equal(scene.getAttribute('viewBox'), '0 0 400 144');
@@ -75,9 +82,11 @@ test('the scene sheet contains artwork for each raid site and the motel watch', 
   }
 });
 
-test('all 36 encounters and 72 decisions can be reached, solved and read back in the journal', () => {
+test('all 36 base encounters and 72 decisions can be reached, solved and read back in the journal', () => {
   const sites = R.bases.map((b) => b.id).concat('defense');
-  assert.deepEqual(Object.keys(stories).sort(), [...sites].sort());
+  // The expansion's nine cases require the North Road verdict. vacancy-yard
+  // plays those through the archive rather than the standard county launcher.
+  assert.deepEqual(Object.keys(stories).sort(), [...sites, R.yardId].sort());
   const titles = new Set(),
     labels = new Set(),
     endings = new Set(),

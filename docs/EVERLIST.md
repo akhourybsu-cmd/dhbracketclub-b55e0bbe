@@ -2,6 +2,8 @@
 
 Everlist lives under Club life at `/media-lists`. Its optional Social asset is `media-lists`. Group Rankings and the game libraries are independent. There are no demo accounts or seeded ratings.
 
+Open a reviewer’s list from a review, or select their name in People. **Both rated** shows the two scores together, including a score of zero. **New to you** shows picks you have yet to rate. Both views retain the other member’s original positions within the selected category. Return to **Full list** to see the entire selection.
+
 ## Scope and access
 
 The supplied shell patch targets DH commit 843a52ab. The four attachment files lacked the installer’s overlay. The feature, catalog and tests here implement the README contract. The 182 starters are a newly sourced selection of 26 releases per category. Thumbnail provenance is in `public/everlist/sources.json`. Artwork remains the property of its rights holders. Recheck attribution, cache and distribution terms before expanding distribution.

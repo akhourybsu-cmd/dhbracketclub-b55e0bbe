@@ -136,3 +136,23 @@ node scripts/check-vacancy-actions.mjs webkit
 ```
 
 After release, verify a pre-existing colony, a second signed-in member, the kitchen reservation and a single accepted trade through the deployed host. Confirm the original survivor and current trip remain intact.
+
+## Open seats and the roadside sign
+
+The Board offers a place with a traveling survivor when a second role is available. The offer shows the remaining signup window, energy, the change to the first check and possible extra scrap. A successful two-person field job earns one extra personal scrap per traveler for distinct roles. This applies to tier two jobs with a difficulty check and one or two seats. A costly success qualifies. A failed return, a camp assist or a withdrawn pledge does not. The 99 scrap cap still applies. The solo payout, odds, desk rewards and upkeep rules are unchanged.
+
+At shelter 5 with garden 2 and a water filter, open Town → Bob’s depot → Roadside sign. Each of six signatures spends five shared supplies. Two signatures restore one visible stage on the motel map. Every payment needs confirmation and the member can sign once per colony day. The server checks the current day, progress, budget and full two-night reserve again after reservations. An active shortage, broken depot or displacement blocks payment. The work travels with the colony. It gives no production bonus or upkeep discount.
+
+In the tool market the first available incoming offer shows the benefit and the deadline. The holder still reviews the terms before a transfer. North Road still requires a resolved vote and a correct evidence match before the Yard 17 raid opens.
+
+## Private operations report
+
+Apply the additive migration `20261221170000_vacancy_observations.sql` before deploying `vacancy-state` with the updated shared engine, world and loot files. The managed Lovable equivalent is `0016_vacancy_observations.sql`. Apply only one copy. Deploy the client last. On rollback, the previous function can continue calling v1. Keep the new columns, rows and v2 function in place. Automated outcomes during a rollback will be missing from the new series.
+
+New accepted requests take their time from the database. Older undated receipts stay undated. A load can settle several nights without any player action. The server attaches a batch to each attempt to save a revision and drops the batch if the revision changed. Only a successful write stores these outcomes, in the same transaction as the colony. A mission has a separate outcome time from its database recording time. A withdrawal before a crew ever leaves is an action, and only a dispatch with a terminal report produces a dispatch record. Practice runs stay local.
+
+Use the read-only instructions at the top of `scripts/vacancy-observation-report.sql` in a privileged operator session. Never publish club output or put database credentials in the client. The query requires one explicit club and covers two consecutive 21-day periods ending at midnight UTC. A player active in both periods counts once in the overlap. The desk and signup columns measure overlap within a period, not whether a puzzle caused a signup. Optional pairing compares actual travelers and excludes assistants and canceled departures. Pairing minutes are available for new field pairs. Supply change compares the first and last captured nightly balances, including intervening daytime activity. Project spend counts installments. Level summaries use the last nightly roster.
+
+Check the first observed times, missing coverage, late settlements and count of nights before drawing comparisons. Re-run after offline catch-up. Wait for two complete periods of continuous collection before using trends to change difficulty. No attempt to timestamp historical receipts or infer rejected requests is made.
+
+Run `node scripts/test-vacancy-observations-db.mjs` for disposable database checks, `node --test tests/vacancy-*.test.mjs` for gameplay and `node scripts/check-vacancy-actions.mjs` for the browser checks. Add `webkit` to the last command to exercise mobile WebKit.

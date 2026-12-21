@@ -137,11 +137,18 @@
         act('offer',key + '/' + ask + '/' + recipient.id,'Hold for ' + M.limits.hours + ' hours') +
         where('address/' + key + '/' + ask,'Change survivor'));
     }
+    // Surface one expiring hold the survivor can actually use and pay for.
+    // The posting still opens the full review before anything changes hands.
+    const ready = offers.filter(o => o.to === p.id && o.charges !== 0 && !M.acceptReason(s,p,o))
+      .sort((a,b) => a.expires - b.expires)[0];
+    const remaining = offers.filter(o => o !== ready);
     return panel('Tools and trades',
       (block ? stop(access(block)) : '') +
       (needsYard ? trigger('hub-place','View the cart yard project',{id:'trade',cls:'sk-btn sk-shop-back'}) : '') +
+      (ready ? '<h4>Ready to trade</h4>' + list(posting(ready)) +
+        note((benefit[ready.item] || 'Yard 17 · Reusable') + ' · Held until ' + time(ready.expires)) : '') +
       go('shelf','Browse tools') +
-      (offers.length ? '<h4>Open offers</h4>' + list(offers.map(posting).join('')) : '') +
+      (remaining.length ? '<h4>Open offers</h4>' + list(remaining.map(posting).join('')) : '') +
       '<h4>My locker · ' + locker.length + ' / ' + M.limits.lockerSlots + '</h4>' +
       (p.staff?.repair ? note('One spare charge. It pays for your next use of a tool, even an empty one.') : '') +
       (locker.length ? list(locker.map(row).join('')) :

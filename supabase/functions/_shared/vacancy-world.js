@@ -350,13 +350,16 @@
     if((!depotStock(key)||!broken(s,'depot'))&&t.stock[key]<capacity(s,key)){t.stock[key]++;return 'In storage';}
     t.overflow[key]++;return 'Held at the depot';
   }
+  function baseBill(count,active){
+    return Math.min(4,count+1)+Math.floor(Math.max(0,active-3)*0.8);
+  }
   function bill(s,day){
     const c=s.colony,t=c.town;
     const roster=s.survivors.filter(p=>p.condition!=='Lost');
     const out=(s.departures||[]).filter(row=>row.day===day);
     if((!roster.length&&!out.length)||c.displaced)return {base:0,due:0,crates:[],production:0};
     const active=roster.filter(p=>p.lastActive===day).length+out.filter(row=>row.worked).length;
-    const base=Math.min(4,roster.length+out.length+1)+Math.floor(Math.max(0,active-3)*0.8);
+    const base=baseBill(roster.length+out.length,active);
     const saving=Number(c.pantryDay===day)+Number(staffed(s,'water')+staffed(s,'food')>=5);
     const total=Math.max(1,base-saving);
     const crates=goods.filter(k=>t.stock[k]>0&&(!depotStock(k)||!broken(s,'depot'))).slice(0,total);
@@ -395,6 +398,32 @@
       if(p.support?.departed){tokens.push(p.support.name+' returned to town');delete p.support;}
     }
   }
+  // The sign travels with the colony. Its six signatures survive a move, a
+  // change of survivor or a full Journal. Only the daily cap uses member IDs.
+  const signWork=[
+    ['Brass strips','Bob lays six bent lengths of brass on the counter. “That’s the whole frame,” he says. “Mind the nails.”'],
+    ['New frame','The last corner fits. For the first time in years the wind can’t knock the sign against its post.'],
+    ['Enamel','Under three coats of brown paint, somebody finds the original color. A jar of it still sits behind the paint cans.'],
+    ['Fresh lettering','A red thumbprint dries under the L. Bob catches you looking at it. “Leave it. We’ll know it’s ours.”'],
+    ['Glass tubes','The tubes arrive in a suitcase, each letter wrapped in a different shirt. The screws are buttoned into a breast pocket.'],
+    ['Lights on','The red letters come on all at once. Out on the road, a driver gives two short taps on the horn. Bob waves until the taillights disappear.']
+  ];
+  function roadSign(s,who,free){
+    const c=s.colony,day=date(s),sign=c.roadSign,payments=sign?.payments||[],paid=payments.length;
+    // Hold the full cost even if everyone works and no credits come in.
+    // The caller has already subtracted all outstanding crew reservations.
+    const count=s.survivors.filter(p=>p.condition!=='Lost').length+(s.departures||[]).filter(row=>row.day===day).length;
+    const reserve=2*baseBill(count,count),cost=5,done=paid>=signWork.length;
+    const established=c.shelter>=5&&c.garden>=2&&c.filter;
+    const reason=done?'The roadside sign is finished.':
+      campLost(s)?'Find shelter first.':broken(s,'depot')?'Repair Bob’s depot first.':
+      c.shortageStreak||c.town.short.length?'Clear shortages and cover a full night first.':
+      !established?'Finish the garden, install the filter and restore shelter to 5.':
+      sign?.day===day&&sign.daily.includes(who)?'You already paid today. Come back after midnight.':
+      free<reserve+cost?'Keep '+reserve+' supplies for two nights. Need '+(reserve+cost-free)+' more to pay.':'';
+    return {day,reserve,cost,done,reason,payments,visible:!!(established||paid),
+      total:signWork.length*cost,next:signWork[paid]?.[0],target:[day,paid,free,reserve].join('/')};
+  }
   function act(s,a,free,record){
     const t=s.colony.town,p=s.survivors.find(v=>v.id===a.playerId),key=a.target||'';
     if(!p||p.condition!=='Ready'||campLost(s))throw Error('A ready survivor and a standing camp are required.');
@@ -410,6 +439,22 @@
     const requireOpen=id=>{if(!open(s,id))throw Error('Restore the '+place(id).supply+' delivery first.');};
     let note;
     switch(a.verb){
+      case 'roadSign':{
+        const plan=roadSign(s,p.id,free);
+        if(plan.reason)throw Error(plan.reason);
+        if(key!==plan.target)throw Error('The depot balance or sign changed. Review the cost again.');
+        const sign=s.colony.roadSign??={payments:[]};
+        if(sign.day!==plan.day){sign.day=plan.day;sign.daily=[];}
+        sign.daily.push(p.id);
+        s.colony.supplies-=plan.cost;
+        const [step,story]=signWork[sign.payments.length];
+        const tally=(sign.payments.length+1)*plan.cost+' / '+plan.total;
+        note='Roadside sign · '+step+' · −'+plan.cost+' shared supplies';
+        record(s,'town','The roadside sign',step,story,['−'+plan.cost+' shared supplies',tally+' paid',free-plan.cost+' available'],
+          p.name+' signed for the work at Bob’s depot. The sign stays with the motel and gives no bonuses.',[p.name]);
+        sign.payments.push(signature(s,p,step));
+        break;
+      }
       case 'listen':return listen(s,p,record);
       case 'decision':{
         requireOpen('bar');
@@ -529,5 +574,5 @@
     if(p.escortRefund)refund(p);
     log(s,p.name,note);
   }
-  globalThis.VacancyWorld={log,decisions,signedBy,brief,fieldReport,reportText,facilities,goods,place,level,open,broken,damage,repairCost,capacity,period,projectCost,rumorLimit,rate,tradeLimit,kit,equipment,maxUses,availableResidents,claim,init,refill,relocate,missions,campMissions,visible,resolve,deliver,bill,charge,bonus,release,finish,act};
+  globalThis.VacancyWorld={log,decisions,signedBy,brief,fieldReport,reportText,facilities,goods,place,level,open,broken,damage,repairCost,capacity,period,projectCost,rumorLimit,rate,tradeLimit,kit,equipment,maxUses,availableResidents,claim,init,refill,relocate,missions,campMissions,visible,resolve,deliver,bill,charge,bonus,release,finish,roadSign,act};
 })();

@@ -370,6 +370,20 @@
       '</div></aside>';
   }
   function pageHeading(kicker, title, action = '') { return '<header class="page-heading"><div><p class="eyebrow">' + esc(kicker) + '</p><h1>' + esc(title) + '</h1></div>' + action + '</header>'; }
+  function crewInvite(live) {
+    const p=actor();
+    if(!live.length||!p||L.weak(p)||state.colony.town.defense||state.colony.awareness>=R.threshold-1)return '';
+    const first=live.map(m=>({m,seat:briefings.openSeat(state,p,m)})).filter(v=>v.seat)
+      .sort((a,b)=>a.seat.last-b.seat.last)
+      .find(({m,seat})=>E.quoteNight(state,{playerId:p.id,missionId:m.id,role:seat.role.id})?.short===0);
+    if(!first)return '';
+    const {m,seat:{lead,role,last,odds,bonus}}=first;
+    return '<button type="button" class="partner-invite" data-action="mission"'+attr(m.id)+'>'+avatar(lead)+
+      '<span class="partner-copy"><strong>Open seat · '+esc(E.keyName(lead))+' · '+esc(m.name)+'</strong>'+
+      '<span>'+esc(role.name)+' · '+esc(odds)+'</span>'+
+      '<small>Sign up by '+esc(time(last))+' · '+m.energy+' energy'+(bonus?' · +1 scrap bonus on success':'')+'</small></span>'+
+      icon('chevron')+'</button>';
+  }
   function boardView() {
     const banners=['','Safe shifts','Field work','Mortal risk'];
     const target=actions[0].next;
@@ -403,7 +417,7 @@
     const liveLink=live.length?trigger('clock',live.length===1?live[0].name+' · '+time(state.runs[live[0].id].endsAt):
         live.length+' crews · View schedule',{cls:'board-live',icon:'users'}):'';
     const top=pageHeading('Motel office','Assignment board',trigger('clock','Schedule',{cls:'duty-agenda',icon:'clock'}));
-    return '<section class="page-view board-view">'+top+whereNext()+liveLink+tierTabs(ui.boardTier,true)+
+    return '<section class="page-view board-view">'+top+whereNext()+(crewInvite(live)||liveLink)+tierTabs(ui.boardTier,true)+
       '<div class="board-layout"><div class="card-grid board-grid">'+groups.join('')+'</div>'+
       '<aside class="board-side"><div class="board-preview">'+boardPreview(selected)+'</div>'+deskTools+'</aside></div></section>';
   }
@@ -599,6 +613,7 @@
     if(canPick&&cr.length)body+=station.marginal(state,m,fc.checks);
     if(signing&&canPick){
       const neededText=needed>0?'You’ll need '+needed+' more to start. If nobody joins, nothing is spent. ':
+        !cr.length&&L.partnerJob(m)?'You can go alone. Fill both roles and each worker earns 1 extra scrap on success (limit 99). ':
         !cr.length&&m.minCrew===1&&m.maxCrew>1?'You can go alone. ':'';
       const effect=m.difficulty?m.tier===3?(ui.role==='lookout'?'Lookout only helps on the way back. ':'Intake and brace help get the cargo. ')+
         'The strongest pair for Dexterity and Composure handles the crossing.':'Everyone adds their role’s skill to the same roll.':
@@ -1140,6 +1155,10 @@
             const key=button.dataset.target;
             const restored=before.colony.town.short.includes(key) && !state.colony.town.short.includes(key);
             ui.delivery={key,restored,covered:E.night(state).due<E.night(before).due};
+          } else if(id==='roadSign'){
+            const r=state.reports.find(v=>v.missionId==='town'&&v.title==='The roadside sign'&&
+              !before.reports.some(old=>old.id===v.id));
+            if(r)ui.drawer={kind:'report',id:r.id};
           } else if(id==='listen'||id==='decision'){
             const title=W.decisions[button.dataset.target?.split('/')[0]]?.[0];
             const r=state.reports.find(v=>!before.reports.some(old=>old.id===v.id)&&
