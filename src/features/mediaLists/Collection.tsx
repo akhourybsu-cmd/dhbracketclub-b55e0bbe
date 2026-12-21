@@ -46,8 +46,8 @@ export function ItemInfo({ item }: { item: Item }) {
   return <span className="el-info"><strong>{item.title}</strong><small>{item.subtitle || categories[item.category][0]}</small></span>;
 }
 
-export function ListedPick({ entry, rank, onOpen, onEdit }: {
-  entry: Entry; rank?: number; onOpen(): void; onEdit?: () => void;
+export function ListedPick({ entry, rank, myScore, onOpen, onEdit }: {
+  entry: Entry; rank?: number; myScore?: number; onOpen(): void; onEdit?: () => void;
 }) {
   return <article className="el-row">
     <button className="el-row-main" onClick={onOpen}>
@@ -59,7 +59,10 @@ export function ListedPick({ entry, rank, onOpen, onEdit }: {
         <small>{entry.subtitle || categories[entry.category][0]}</small>
         {entry.review && <span className="el-excerpt">{entry.review}</span>}
       </span>
-      <span className="el-score">{formatScore(entry.score)}</span>
+      <span className="el-scores">
+        <span className="el-score">{formatScore(entry.score)}</span>
+        {myScore != null && <small>You {formatScore(myScore)}</small>}
+      </span>
       {!onEdit && <ChevronRight aria-hidden className="el-go" size={15} />}
     </button>
     {onEdit && <button className="el-icon" aria-label={'Edit ' + entry.title} onClick={onEdit}><Edit3 size={17} /></button>}

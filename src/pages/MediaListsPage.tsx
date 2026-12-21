@@ -27,6 +27,7 @@ function Everlist({ userId, clubId, clubName }: { userId: string; clubId: string
   const [view, setView] = useState<Tab>('My list');
   const [filter, setFilter] = useState<Filter>('all');
   const [personId, setPersonId] = useState('');
+  const [comparison, setComparison] = useState<'all' | 'shared' | 'new'>('all');
   const [limit, setLimit] = useState(30);
   const [panel, setPanel] = useState<Panel>(null);
   const query = useQuery({
@@ -34,7 +35,9 @@ function Everlist({ userId, clubId, clubName }: { userId: string; clubId: string
     queryFn: () => getEntries(clubId),
     gcTime: 0, staleTime: 0, retry: false, refetchOnWindowFocus: true, networkMode: 'always',
   });
-  if (query.isError) return query.error instanceof MemberDataError && query.error.code === '42501'
+  // Keep an unsaved review mounted if a background refresh loses connectivity.
+  const revoked = query.error instanceof MemberDataError && ['42501', 'PGRST301'].includes(query.error.code);
+  if (query.isError && (revoked || !query.data)) return revoked
     ? <div role="alert" className="empty-state">Everlist isn’t available in this club.</div>
     : <MemberLoadError message={memberErrorMessage(query.error)} onRetry={() => query.refetch()} />;
 
@@ -50,11 +53,22 @@ function Everlist({ userId, clubId, clubName }: { userId: string; clubId: string
   const owner = selected || userId;
   const personal = ranked(people.get(owner) ?? []);
   const recent = view === 'Club' ? [...filtered].sort((a, b) => b.updated_at.localeCompare(a.updated_at)) : [];
-  const list = view === 'Club' ? recent : personal;
+  const comparing = selected && selected !== userId;
+  const scores = new Map(mine.map(pick => [keyOf(pick), pick.score]));
+  const shared = personal.filter(pick => scores.has(keyOf(pick))).length;
+  // Filter after ranking so a title always keeps its position in the member’s list.
+  const visible = comparing && comparison !== 'all'
+    ? personal.filter(entry => scores.has(keyOf(entry)) === (comparison === 'shared')) : personal;
+  const list = view === 'Club' ? recent : visible;
   const suggestions = starters.filter(item => filter === 'all' ? item.category === 'movies' : item.category === filter);
   const covers = [...new Map([...ranked(mine), ...suggestions].map(i => [keyOf(i), i])).values()].slice(0, 3);
-  const chooseCategory = (key: Filter) => { setFilter(key); setLimit(30); };
-  const switchView = (tab: Tab) => { setView(tab); setPersonId(''); setLimit(30); };
+  const chooseCategory = (key: Filter) => { setFilter(key); setComparison('all'); setLimit(30); };
+  const switchView = (tab: Tab) => { setView(tab); setComparison('all'); setPersonId(''); setLimit(30); };
+  function openMember(id: string) {
+    setPanel(null);
+    switchView(id === userId ? 'My list' : 'People');
+    if (id !== userId) setPersonId(id);
+  }
   const add = () => setPanel({ view: 'find', category: filter === 'all' ? 'movies' : filter });
   const categoryName = filter === 'all' ? 'All picks' : categories[filter][0];
   const person = entries.find(e => e.user_id === selected);
@@ -76,15 +90,21 @@ function Everlist({ userId, clubId, clubName }: { userId: string; clubId: string
         return <button key={tab} aria-pressed={view === tab} onClick={() => switchView(tab)}><Icon aria-hidden size={17} />{tab}</button>;
       })}
     </div>
+    {query.isError && <p className="el-retry" role="status">Couldn’t refresh these picks. <button onClick={() => query.refetch()}>Try again</button></p>}
     <Categories value={filter} onChange={chooseCategory} />
     {query.isPending ? <p role="status" className="el-empty">Loading picks…</p> :
       <section className="el-section" key={view + personId + filter}>
         {selected && <button className="el-back" onClick={() => switchView('People')}><ArrowLeft size={16} />People</button>}
         <div className="el-heading"><h2>{heading}</h2><span>{count}</span></div>
+        {comparing && personal.length > 0 && <div className="el-compare" role="group" aria-label="Compare picks">
+          {([['all', 'Full list', personal.length], ['shared', 'Both rated', shared], ['new', 'New to you', personal.length - shared]] as const)
+            .map(([value, label, size]) => <button key={value} aria-pressed={comparison === value}
+              onClick={() => { setComparison(value); setLimit(30); }}>{label} <b>{size}</b></button>)}
+        </div>}
         {directory ? <div className="el-directory">
           {[...people.values()].sort(([a], [b]) => a.display_name.localeCompare(b.display_name)).map(group => {
             const profile = group[0];
-            return <button key={profile.user_id} onClick={() => { setPersonId(profile.user_id); setLimit(30); }}>
+            return <button key={profile.user_id} onClick={() => openMember(profile.user_id)}>
               <Person person={profile} /><small>{group.length} {group.length === 1 ? 'pick' : 'picks'}</small>
               <ChevronRight size={17} />
             </button>;
@@ -92,13 +112,17 @@ function Everlist({ userId, clubId, clubName }: { userId: string; clubId: string
         </div> : <>
           <div className="el-list">
             {list.slice(0, limit).map((entry, index) => <ListedPick key={entry.entry_id}
-              entry={entry} rank={view === 'Club' ? undefined : personal[index].rank}
+              entry={entry} rank={view === 'Club' ? undefined : visible[index].rank}
+              myScore={comparing ? scores.get(keyOf(entry)) : undefined}
               onOpen={() => setPanel({ view: 'read', item: entry })}
               onEdit={entry.user_id === userId && view !== 'Club' ? () => setPanel({ view: 'edit', item: entry }) : undefined} />)}
           </div>
           {count > limit && <button className="el-secondary w-full" onClick={() => setLimit(n => n + 30)}>Show more</button>}
         </>}
-        {!count && (view === 'My list' ? <div className="el-empty">
+        {!count && (comparing && personal.length > 0 ? <div className="el-empty">
+          <h3>{comparison === 'shared' ? 'No ratings in common yet' : 'You’ve rated all these picks'}</h3>
+          <button className="el-secondary" onClick={() => setComparison('all')}>See full list</button>
+        </div> : view === 'My list' ? <div className="el-empty">
           <h3>What would you put at #1?</h3>
           <p>Tap a cover or search for a title. Your scores set the order.</p>
           <div className="el-shelf">{(filter === 'all' ? sampler : suggestions.slice(0, 7)).map(item => <button key={keyOf(item)}
@@ -113,7 +137,7 @@ function Everlist({ userId, clubId, clubName }: { userId: string; clubId: string
           </button>
         </div>)}
       </section>}
-    {panel && <PickDialog panel={panel} entries={entries} userId={userId} clubId={clubId} onClose={() => setPanel(null)}
+    {panel && <PickDialog onPerson={openMember} panel={panel} entries={entries} userId={userId} clubId={clubId} onClose={() => setPanel(null)}
       onSaved={(item, removed) => {
         setPanel(null);
         if (!removed) {

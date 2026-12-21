@@ -196,3 +196,20 @@
   .el-section { margin-top: 10px; }
   .el-empty { padding-top: 4px; }
 }
+.el-reviewer, .el-compare, .el-retry { display: flex; align-items: center; gap: 6px; }
+.el-reviewer { min-width: 0; min-height: 44px; text-align: left; }
+.el-reviewer > svg { color: var(--accent-el); flex-shrink: 0; }
+.el-scores { display: grid; text-align: right; gap: 4px; flex: none; }
+.el-scores small { font-weight: 600; }
+.el-compare { margin-bottom: 14px; flex-wrap: wrap; gap: 4px; }
+.el-compare button, .el-retry button {
+  font-size: 13px; font-weight: 600; min-height: 44px; padding-inline: 12px;
+  border-radius: 12px; background: var(--el-paper); color: var(--el-dim);
+}
+.el-compare b { color: var(--accent-el); }
+.el-compare button[aria-pressed=true] { background: var(--coral); color: var(--ink); }
+.el-compare button[aria-pressed=true] b { color: inherit; }
+.el-retry { justify-content: space-between; font-size: 14px; }
+@media (max-width:400px) {
+  .el-compare button { padding-inline: 5px; font-size: 12px; flex-grow: 1; }
+}

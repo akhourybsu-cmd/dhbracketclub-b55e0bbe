@@ -68,6 +68,19 @@ describe('Everlist', () => {
     expect(panel.getByLabelText('Review')).toHaveValue('');
     expect(panel.queryByText('Remove')).toBeNull();
   });
+  it('jumps from reviews to a personal comparison, keeping rank and a zero score', async () => {
+    launch([entry(0, 0), { ...entry(0, 67, 'Ana'), entry_id: 'ana0' }, entry(1, 98, 'Ana')]);
+    fireEvent.click(await screen.findByText(starters[0].title));
+    fireEvent.click(screen.getByRole('button', { name: 'Open Ana’s list' }));
+    fireEvent.click(screen.getByRole('button', { name: /Both rated/ }));
+    expect(screen.getByText('You 0.0')).toBeVisible();
+    expect(screen.getByText('#2')).toBeVisible();
+    expect(screen.queryByText(starters[1].title)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /New to you/ }));
+    expect(screen.getByText(starters[1].title)).toBeVisible();
+    expect(screen.getByText('#1')).toBeVisible();
+    expect(screen.queryByText('You 0.0')).toBeNull();
+  });
   it('does not send unconfirmed metadata to the write RPC and retains the form on failure', async () => {
     launch([]);
     const pick = starters[0];

@@ -9,7 +9,7 @@ import { search, savePick, removePick } from './api';
 export type Panel = { view: 'find'; category: Category } | { view: 'read' | 'edit'; item: Item };
 type Props = {
   panel: Panel; clubId: string; userId: string; entries: Entry[]; onClose(): void;
-  onSaved(item: Item, removed: boolean): void;
+  onSaved(item: Item, removed: boolean): void; onPerson(userId: string): void;
 };
 
 function Finder({ initial, initialTerm, clubId, entries, userId, onSelect }: {
@@ -114,7 +114,7 @@ function Editor({ item, existing, clubId, onSaved, busy, onBusy }: {
   </form>;
 }
 
-export function PickDialog({ panel, clubId, userId, entries, onClose, onSaved }: Props) {
+export function PickDialog({ panel, clubId, userId, entries, onClose, onSaved, onPerson }: Props) {
   const [lastSearch, setLastSearch] = useState({ category: panel.view === 'find' ? panel.category : panel.item.category, term: '' });
   const [item, setItem] = useState(panel.view === 'find' ? null : panel.item);
   const [edit, setEdit] = useState(panel.view !== 'read');
@@ -146,7 +146,9 @@ export function PickDialog({ panel, clubId, userId, entries, onClose, onSaved }:
           <>
             <button className="el-action" onClick={() => setEdit(true)}>{mine ? 'Edit pick' : 'Rate this pick'}</button>
             {reviews.map(entry => <article className="el-review" key={entry.user_id}>
-              <div className="el-score-label"><Person person={entry} /><span className="el-score">{formatScore(entry.score)}</span></div>
+              <div className="el-score-label"><button className="el-reviewer" aria-label={'Open ' + entry.display_name + '’s list'} onClick={() => onPerson(entry.user_id)}>
+                <Person person={entry} /><ChevronRight size={16} aria-hidden />
+              </button><span className="el-score">{formatScore(entry.score)}</span></div>
               {entry.review && <p>{entry.review}</p>}
             </article>)}
           </>}

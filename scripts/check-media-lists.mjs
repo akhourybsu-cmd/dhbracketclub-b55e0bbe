@@ -303,7 +303,14 @@ async function check(width, height, theme) {
     await expect(dialog).toContainText(note);
     await expect(dialog).toContainText('A different take.');
     await capture('compare');
-    await press(dialog.getByRole('button', { name: 'Close' }));
+    await press(dialog.getByRole('button', { name: 'Open Alice’s list' }));
+    await press(main.getByRole('button', { name: /Both rated/ }));
+    await expect(row(film)).toContainText('You 7.6');
+    await expect(row(second)).toHaveCount(0);
+    await capture('shared');
+    await press(main.getByRole('button', { name: /New to you/ }));
+    await expect(row(second)).toContainText('#2');
+    await expect(row(film)).toHaveCount(0);
     await press(main.getByRole('button', { name: 'Club', exact: true }));
     await expect(main.locator('article')).toHaveCount(3);
     await expect(row(film)).toContainText('A different take.');
