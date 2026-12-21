@@ -19169,28 +19169,6 @@ export type Database = {
           user_id: string
         }[]
       }
-      media_lists_entries_v2: {
-        Args: {
-          p_after?: string
-          p_club_id: string
-          p_include_videos?: boolean
-        }
-        Returns: {
-          artwork: string
-          avatar_url: string
-          category: string
-          display_name: string
-          entry_id: string
-          external_id: string
-          review: string
-          score: number
-          subtitle: string
-          title: string
-          updated_at: string
-          url: string
-          user_id: string
-        }[]
-      }
       media_lists_rate: {
         Args: {
           p_category: string
