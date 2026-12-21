@@ -1,0 +1,38 @@
+# Everlist release guide
+
+Everlist lives under Club life at `/media-lists`. Its optional Social asset is `media-lists`. Group Rankings and the game libraries are independent. There are no demo accounts or seeded ratings.
+
+## Scope and access
+
+The supplied shell patch targets DH commit 843a52ab. The four attachment files lacked the installer’s overlay. The feature, catalog and tests here implement the README contract. The 182 starters are a newly sourced selection of 26 releases per category. Thumbnail provenance is in `public/everlist/sources.json`. Artwork remains the property of its rights holders. Recheck attribution, cache and distribution terms before expanding distribution.
+
+The Edge Function checks the bearer with Supabase Auth and uses the member JWT to check membership and the active, enabled, visible installation. The function resolves only IDs and categories. Client artwork, titles and profile IDs are never authoritative. Only the server registers releases. Existing verified entries can be reused. Source links are on the review and rating screens. The client reads club entries in pages of 250 and renders in groups of 30. Tied scores share rank (1, 1, 3). The viewer's own ID and club scope the query cache.
+
+Search terms go to IMDb (movies and games), TVmaze, Open Library or Apple (audio with Deezer fallback). Live artwork may change. A failed provider leaves matching curated and already rated releases available. No token, scores or reviews go to providers. Club members can see each other’s published reviews. A member can edit or remove only their own picks. The SQL functions derive ownership from auth.uid(). Disabling the asset retains existing data.
+
+## Local verification
+
+With Node 24 and the normal DH Vite environment, install from the lockfile on a clean checkout. PGlite and Playwright are existing dev dependencies. Browser tests need local Chromium and WebKit binaries. All fixtures are disposable.
+
+```sh
+npm ci
+npm run typecheck
+npm run lint:member
+npm run test:member
+npx vitest run src/test/mediaLists.test.tsx
+node tests/media-lists/database.mjs
+node --test tests/media-lists/*.test.mjs
+deno check --node-modules-dir=manual --no-lock --no-config supabase/functions/media-lists/index.ts
+node scripts/check-media-lists.mjs
+node scripts/check-media-lists.mjs webkit
+npm run build
+```
+
+For live provider checks run `node tests/media-lists/providers.mjs` with public internet access. It uses only public title terms. In a staging club with disposable users, confirm that the deployed function can look up a nonstarter in each category, then rate, change, reload and remove it. Check both profiles, a separate club and the hidden installation. Never seed test reviews into a member club.
+
+## Deployment order
+
+1. Confirm that the target is the DH Supabase project for the selected environment and check its migration history. Apply only `supabase/migrations/20261218010000_media_lists.sql` through the normal migration runner. For a project with unrelated pending history, run this file as a single transaction via SQL Editor or `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f supabase/migrations/20261218010000_media_lists.sql` and record the version through the migration process. Skip an already applied migration. No club is enrolled by the migration.
+2. From the repository root run `supabase functions deploy media-lists --project-ref "$PROJECT_REF"` or deploy that function from the synchronized Lovable project. Include the starter JSON import and the function's config in supabase/config.toml. Gateway JWT verification is off for this function because it explicitly calls Auth before using club access. It uses the standard server-provided SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY. Never put the service role in Vite.
+3. Verify a POST without a token returns 401 from the handler. Publish the GitHub-synchronized DH frontend and confirm the current index references the MediaListsPage chunk and the static thumbnails are served.
+4. In the intended club use Club Apps → Social → Everlist → Install, then enable it and set it visible to members. Existing clubs can opt in separately. Confirm Club life → Everlist and the original Rankings link. If there is a problem, disable Everlist in Club Apps. Keep the tables and reviews intact.

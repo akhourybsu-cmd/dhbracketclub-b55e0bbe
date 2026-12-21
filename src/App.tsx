@@ -45,6 +45,7 @@ const ProfilePage = lazyWithRetry(() => import("./pages/ProfilePage"));
 const DHFeatsPage = lazyWithRetry(() => import("./pages/DHFeatsPage"));
 const NotificationsPage = lazyWithRetry(() => import("./pages/NotificationsPage"));
 const ResetPasswordPage = lazyWithRetry(() => import("./pages/ResetPasswordPage"));
+const MediaListsPage = lazyWithRetry(() => import("./pages/MediaListsPage"));
 const RankingsListPage = lazyWithRetry(() => import("./pages/RankingsListPage"));
 const CreateRankingPage = lazyWithRetry(() => import("./pages/CreateRankingPage"));
 const RankingDetailPage = lazyWithRetry(() => import("./pages/RankingDetailPage"));
@@ -339,6 +340,8 @@ function AnimatedRoutes() {
         <Route path="/pools/:poolId/leaderboard" element={<ProtectedPage assetSlug="brackets"><LeaderboardPage /></ProtectedPage>} />
         <Route path="/pools/:poolId/admin" element={<ProtectedPage assetSlug="brackets"><AdminToolsPage /></ProtectedPage>} />
         <Route path="/pools/:poolId/games" element={<ProtectedPage assetSlug="brackets"><GameCenterPage /></ProtectedPage>} />
+
+        <Route path="/media-lists" element={<ProtectedPage assetSlug="media-lists"><MediaListsPage /></ProtectedPage>} />
 
         {/* Rankings module */}
         <Route path="/rankings" element={<ProtectedPage assetSlug="rankings"><RankingsListPage /></ProtectedPage>} />

@@ -22,6 +22,7 @@ const TILE_ART: Record<string, { tint: string; emblem?: string }> = {
   '/lore': { tint: '270 70% 65%' },
   '/feed': { tint: '195 80% 65%' },
   '/polls': { tint: '38 95% 60%' },
+  '/media-lists': { tint: '14 100% 64%' },
   '/rankings': { tint: '195 80% 60%' },
   '/posts': { tint: '195 80% 65%' },
   '/shared': { tint: '195 80% 65%' },

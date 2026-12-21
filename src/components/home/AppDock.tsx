@@ -13,6 +13,7 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
+  BookOpen,
   Bookmark, TrendingUp, Lock, Trophy, MessageSquareText,
   CalendarDays, ScrollText, Newspaper, MessageCircle, BarChart3, FileText, Link2,
   Plus, Sparkles, Cake, Flame,
@@ -46,6 +47,7 @@ const ASSET_META: Record<string, TileMeta> = {
   'lore':                  { to: '/lore',            icon: ScrollText,       tint: '270 70% 65%' },
   'feed':                  { to: '/feed',            icon: Newspaper,        tint: '195 80% 65%' },
   'polls':                 { to: '/polls',           icon: MessageCircle,    tint: '38 95% 60%' },
+  'media-lists': { to: '/media-lists', icon: BookOpen, tint: '14 100% 64%' },
   'rankings':              { to: '/rankings',        icon: BarChart3,        tint: '195 80% 60%' },
   'posts':                 { to: '/posts',           icon: FileText,         tint: '195 80% 65%' },
   'shared-media':          { to: '/shared',          icon: Link2,            tint: '195 80% 65%' },

@@ -1,6 +1,8 @@
+import { MEDIA_LIST_NAME } from '@/features/mediaLists/brand';
 import type { LucideIcon } from 'lucide-react';
 import { gameLibraryPathForRoute } from './gameLibraries';
 import {
+  BookOpen,
   BarChart3,
   Bookmark,
   Brackets as BracketsIcon,
@@ -59,6 +61,7 @@ export const APP_NAV_SECTIONS: AppNavSection[] = [
       { path: '/lore', label: 'Lore', icon: ScrollText },
       { path: '/celebrations', label: 'Celebrations', shortLabel: 'Bdays', icon: Cake },
       { path: '/polls', label: 'Polls', icon: MessageCircle },
+      { path: '/media-lists', label: MEDIA_LIST_NAME, icon: BookOpen },
       { path: '/rankings', label: 'Rankings', icon: BarChart3 },
       { path: '/posts', label: 'Discussions', shortLabel: 'Discuss', icon: FileText },
       { path: '/shared', label: 'Shared Media', shortLabel: 'Media', icon: Link2 },
@@ -119,6 +122,7 @@ const ROUTE_TITLES: Array<[RegExp, string]> = [
   [/^\/notifications/, 'Notifications'],
   [/^\/posts/, 'Discussions'],
   [/^\/polls/, 'Polls'],
+  [/^\/media-lists(?:\/|$)/, MEDIA_LIST_NAME],
   [/^\/rankings/, 'Rankings'],
   [/^\/shared/, 'Shared Media'],
   [/^\/celebrations/, 'Celebrations'],

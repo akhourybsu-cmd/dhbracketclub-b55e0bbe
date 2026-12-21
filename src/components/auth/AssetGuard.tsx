@@ -6,7 +6,7 @@ import { useClub } from "@/contexts/ClubContext";
  * Frontend defense-in-depth guard for asset-gated pages.
  *
  * Blocks navigation to a page when the parent asset is not installed/enabled
- * for the current club. App admins always bypass so they can audit/manage
+ * for the current club. App admins normally bypass so they can audit/manage
  * uninstalled assets. RLS still enforces data access at the DB layer — this
  * is purely a UX/route-leak prevention layer.
  */
@@ -19,7 +19,7 @@ export function AssetGuard({
   children: React.ReactNode;
   fallback?: React.ReactNode;
 }) {
-  const { isInstalled, loading, installedAssetsFailed, refresh } = useClubAssets();
+  const { isInstalled, isVisible, loading, installedAssetsFailed, refresh } = useClubAssets();
   const { isAppAdmin } = useClub();
 
   // Wait for asset list to load before deciding — avoids flicker-redirects
@@ -28,6 +28,16 @@ export function AssetGuard({
       Opening Landfall…
     </main>
   ) : null);
+  // Everlist reviews are only available to visible installations, including for admins.
+  if (slug === "media-lists") {
+    if (installedAssetsFailed) return (
+      <div className="empty-state" role="alert">
+        <p>Couldn’t check your club’s apps.</p>
+        <button className="min-h-11 underline" onClick={refresh}>Try again</button>
+      </div>
+    );
+    return isVisible(slug) ? <>{children}</> : <Navigate to="/dashboard" replace />;
+  }
   if (isAppAdmin) return <>{children}</>;
   // Keep the protected game unmounted until the club lookup succeeds.
   if (slug === "landfall" && installedAssetsFailed) {

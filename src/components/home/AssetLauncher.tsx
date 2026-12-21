@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 import { SectionHeader } from './SectionHeader';
 import { StatusPill, type StatusPillVariant } from '@/components/ui/status-pill';
 import {
+  BookOpen,
   Bookmark, TrendingUp, Lock, Trophy, MessageSquareText,
   CalendarDays, ScrollText, Newspaper, MessageCircle, BarChart3, FileText, Link2,
   BookMarked, Plus, Dumbbell, VenetianMask, Gem,
@@ -62,6 +63,7 @@ const ASSET_META: Record<string, TileMeta> = {
   'lore':           { to: '/lore',            icon: ScrollText,       tint: '270 70% 65%' },
   'feed':           { to: '/feed',            icon: Newspaper,        tint: '195 80% 65%' },
   'polls':          { to: '/polls',           icon: MessageCircle,    tint: '38 95% 60%' },
+  'media-lists': { to: '/media-lists', icon: BookOpen, tint: '14 100% 64%' },
   'rankings':       { to: '/rankings',        icon: BarChart3,        tint: '195 80% 60%' },
   'posts':          { to: '/posts',           icon: FileText,         tint: '195 80% 65%' },
   'workout-competition': { to: '/workouts', icon: Dumbbell, tint: '15 90% 58%' },

@@ -8,7 +8,7 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  Bookmark, Sparkles, TrendingUp, Lock, Trophy, MessageSquareText,
+  BookOpen, Bookmark, Sparkles, TrendingUp, Lock, Trophy, MessageSquareText,
   CalendarDays, ScrollText, Newspaper, MessageCircle, BarChart3,
   FileText, Link2, Plus, Gem,
 } from 'lucide-react';
@@ -30,6 +30,7 @@ const ICON_BY_SLUG: Record<string, LucideIcon> = {
   'lore':           ScrollText,
   'feed':           Newspaper,
   'polls':          MessageCircle,
+  'media-lists':       BookOpen,
   'rankings':       BarChart3,
   'posts':          FileText,
   'shared-media':   Link2,
@@ -49,6 +50,7 @@ const TINT_BY_SLUG: Record<string, string> = {
   'lore':           '270 70% 65%',
   'feed':           '195 80% 65%',
   'polls':          '38 95% 60%',
+  'media-lists':       '14 100% 64%',
   'rankings':       '195 80% 60%',
   'posts':          '195 80% 65%',
   'shared-media':   '195 80% 65%',

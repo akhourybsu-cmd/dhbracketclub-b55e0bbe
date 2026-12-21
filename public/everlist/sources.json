@@ -1,0 +1,730 @@
+{
+  "movies-tt1160419.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/d/dune.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BNWIyNmU5MGYtZDZmNi00ZjAwLWJlYjgtZTc0ZGIxMDE4ZGYwXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt0245429.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/s/spirited%20away.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BNTEyNmEwOWUtYzkyOC00ZTQ4LTllZmUtMjk0Y2YwOGUzYjRiXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt0468569.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/t/the%20dark%20knight.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BMTMxNTMwODM0NF5BMl5BanBnXkFtZTcwODAyMTk2Mw@@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt1375666.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/i/inception.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BMjAxMzY3NjcxNF5BMl5BanBnXkFtZTcwNTI5OTM0Mw@@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt6751668.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/p/parasite.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BYjk1Y2U4MjQtY2ZiNS00OWQyLWI3MmYtZWUwNmRjYWRiNWNhXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt0107290.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/j/jurassic%20park.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BMjM2MDgxMDg0Nl5BMl5BanBnXkFtZTgwNTM2OTM5NDE@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt4633694.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/s/spider-man%20into%20the%20spider-verse.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BMjMwNDkxMTgzOF5BMl5BanBnXkFtZTgwNTkwNTQ3NjM@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt1517268.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/b/barbie.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BYjI3NDU0ZGYtYjA2YS00Y2RlLTgwZDAtYTE2YTM5ZjE1M2JlXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt0088763.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/b/back%20to%20the%20future.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BZmM3ZjE0NzctNjBiOC00MDZmLTgzMTUtNGVlOWFlOTNiZDJiXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt0111161.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/t/the%20shawshank%20redemption.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BMDAyY2FhYjctNDc5OS00MDNlLThiMGUtY2UxYWVkNGY2ZjljXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt0133093.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/t/the%20matrix.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BN2NmN2VhMTQtMDNiOS00NDlhLTliMjgtODE2ZTY0ODQyNDRhXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt3783958.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/l/la%20la%20land.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BMDllYjliOTUtMDJjZC00ODIzLWJmNGMtOWI2NzQxMjA2NzdlXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt0068646.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/t/the%20godfather.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BNGEwYjgwOGQtYjg5ZS00Njc1LTk2ZGEtM2QwZWQ2NjdhZTE5XkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt6710474.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/e/everything%20everywhere%20all%20at%20once.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BOWNmMzAzZmQtNDQ1NC00Nzk5LTkyMmUtNGI2N2NkOWM4MzEyXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt0120737.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/t/the%20lord%20of%20the%20rings%20the%20fellowship%20of%20the%20ring.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BNzIxMDQ2YTctNDY4MC00ZTRhLTk4ODQtMTVlOWY4NTdiYmMwXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt0816692.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/i/interstellar.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BYzdjMDAxZGItMjI2My00ODA1LTlkNzItOWFjMDU5ZDJlYWY3XkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt8946378.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/k/knives%20out.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BZDU5ZTRkYmItZjg0Mi00ZTQwLThjMWItNWM3MTMxMzVjZmVjXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt0110912.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/p/pulp%20fiction.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BYTViYTE3ZGQtNDBlMC00ZTAyLTkyODMtZGRiZDg0MjA2YThkXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt0120382.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/t/the%20truman%20show.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BNzA3ZjZlNzYtMTdjMy00NjMzLTk5ZGYtMTkyYzNiOGM1YmM3XkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt0081505.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/t/the%20shining.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BNmM5ZThhY2ItOGRjOS00NzZiLWEwYTItNDgyMjFkOTgxMmRiXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt0034583.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/c/casablanca.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BNWEzN2U1YTYtYTQyMS00NTVkLWE2NGQtZWFlMmM0MDNjMmRiXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt0114709.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/t/toy%20story.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BZTA3OWVjOWItNjE1NS00NzZiLWE1MjgtZDZhMWI1ZTlkNzYwXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt1392190.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/m/mad%20max%20fury%20road.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BZDRkODJhOTgtOTc1OC00NTgzLTk4NjItNDgxZDY4YjlmNDY2XkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt5052448.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/g/get%20out.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BMjUxMDQwNjcyNl5BMl5BanBnXkFtZTgwNzcwMzc0MTI@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt2278388.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/t/the%20grand%20budapest%20hotel.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BMzM5NjUxOTEyMl5BMl5BanBnXkFtZTgwNjEyMDM0MDE@._V1_QL75_UX300_.jpg"
+  },
+  "movies-tt0110357.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/t/the%20lion%20king.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BZGRiZDZhZjItM2M3ZC00Y2IyLTk3Y2MtMWY5YjliNDFkZTJlXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "tv-169.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=breaking+bad",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/501/1253519.jpg"
+  },
+  "tv-44933.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=severance",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/548/1371406.jpg"
+  },
+  "tv-526.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=the+office",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/481/1204342.jpg"
+  },
+  "tv-82.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=game+of+thrones",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/498/1245274.jpg"
+  },
+  "tv-23470.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=succession",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/453/1134275.jpg"
+  },
+  "tv-38753.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=avatar+the+last+airbender",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/633/1582667.jpg"
+  },
+  "tv-527.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=the+sopranos",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/4/11341.jpg"
+  },
+  "tv-54198.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=the+bear",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/629/1574642.jpg"
+  },
+  "tv-44458.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=ted+lasso",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/634/1585930.jpg"
+  },
+  "tv-431.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=friends",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/41/104565.jpg"
+  },
+  "tv-2993.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=stranger+things",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/595/1489169.jpg"
+  },
+  "tv-305.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=black+mirror",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/564/1411764.jpg"
+  },
+  "tv-179.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=the+wire",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/504/1260189.jpg"
+  },
+  "tv-38963.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=the+mandalorian",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/501/1253498.jpg"
+  },
+  "tv-49.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=brooklyn+nine+nine",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/402/1007484.jpg"
+  },
+  "tv-46562.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=the+last+of+us",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/563/1409008.jpg"
+  },
+  "tv-2790.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=the+good+place",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/395/989291.jpg"
+  },
+  "tv-83.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=the+simpsons",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/637/1594614.jpg"
+  },
+  "tv-618.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=better+call+saul",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/501/1253515.jpg"
+  },
+  "tv-16149.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=fleabag",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/192/482341.jpg"
+  },
+  "tv-30770.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=chernobyl",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/193/482599.jpg"
+  },
+  "tv-318.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=community",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/2/5134.jpg"
+  },
+  "tv-80.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=modern+family",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/359/898320.jpg"
+  },
+  "tv-37336.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=shogun",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/506/1265637.jpg"
+  },
+  "tv-55138.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=arcane",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/536/1340287.jpg"
+  },
+  "tv-55350.webp": {
+    "metadata": "https://api.tvmaze.com/singlesearch/shows?q=abbott+elementary",
+    "original": "https://static.tvmaze.com/uploads/images/medium_portrait/644/1611887.jpg"
+  },
+  "games-tt10562854.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/e/elden%20ring.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BZGQxMjYyOTUtNjYyMC00NzdmLWI4YmYtMDhiODU3Njc5ZDJkXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt1479962.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/r/red%20dead%20redemption.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BMWYzZTI5ZmQtOTcwOS00YjllLTljOWMtOWE3YTQ4ZTc5MDI0XkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt3253986.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/t/the%20legend%20of%20zelda%20breath%20of%20the%20wild.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BY2QwOGJlZDQtMDhhNi00M2YwLWFiNzctZGI3NDc4ZGY0OGZjXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt5580378.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/s/stardew%20valley.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BMGZhOTkwY2MtYWFhZC00NTJiLTgzOWUtN2VhNGQ2NmE0NmYwXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt2140553.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/t/the%20last%20of%20us.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BMTE2MmQ3OTctZmExNi00ZTYxLTgzMGYtOTdlYjFjNzIxNWMxXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt2011970.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/m/minecraft.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BMjM4MzE0MGItY2U4OS00MTU5LTgwNWUtYzMxZjMzMTQ5Yjg1XkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt13258344.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/b/baldur%20s%20gate%203.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BN2I0N2Y3MWUtNjJiNy00NjRjLWE4ZTctOTQ2YWVhM2VhMTM4XkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt7791150.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/h/hollow%20knight.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BMGIyYmJmZDgtOWQ1Ny00NDFiLTk2OTgtM2Q2ZWQ4OWIxZjg3XkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt5838588.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/g/god%20of%20war.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BNjJiNTFhY2QtNzZkYi00MDNiLWEzNGEtNWE1NzBkOWIxNmY5XkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt0879874.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/s/super%20mario%20galaxy.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BNjA0Yjc4YzYtM2I3Mi00ZDkzLWE3ZjAtNWQ3YmJmMzZjZDI2XkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt9459718.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/h/hades.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BM2Q2YjRiZmMtODlkMy00Zjc3LWIyYTktOWM3ZDc4YzI2YTYwXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt10949454.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/o/outer%20wilds.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BNDY3YzliYTUtMmEzMy00OWYwLThhYzUtYWI1ZGIwYTE0NTA3XkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt0309654.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/h/halo%20combat%20evolved.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BZWIyNzFkMzItNmIyNS00OWMyLWI3MWYtZjg1ZmJmZjdlODI0XkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt1648163.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/p/portal%202.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BYzk0NDNlODgtNGU4Ni00MmYzLTkzYTMtYmQ3MWI1MDQ5ZDgzXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt2993508.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/t/the%20witcher%203.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BNTQ2NjNkMTItNjViYy00MjhlLTgxMTEtOTM1ODJiNmFiMmJhXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt1814884.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/t/the%20elder%20scrolls%20v%20skyrim.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BM2MzYzE4OTMtNWFkYi00ZDA0LWJiYjctODQ2MjgyYTg5Mjk3XkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt1094581.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/b/bioshock.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BMTgwYzkzYzUtNTc2Mi00MTU3LTk4YzMtOWMzODY3YTY2MWE5XkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt3810192.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/c/cyberpunk%202077.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BZWYyNDRkNzAtOTI0Ny00NDQwLWE5M2YtMWFiZDdmMDc4MmQ0XkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt2103188.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/g/grand%20theft%20auto%20v.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BOGI2Yjk1ZTEtZTA2Yy00ZjQ3LTk4MTgtYTgyMGQ1Zjk3YjgzXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt1540125.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/m/mass%20effect%202.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BMmQxZTExYTEtZWU0NS00ZmRlLThkOTMtZDBhMGI0NjZkNTkwXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt0374692.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/h/half%20life%202.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BOGVhMGFhNGYtZWViNC00MzQ0LTg5MTAtYjM4MmMzNjA0YjUyXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt21047286.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/r/resident%20evil%204.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BZDRkZjA2NWMtMGMxOC00NzcyLWE4NWEtYzY1MGM4YTQzMmZhXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt1568322.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/b/batman%20arkham%20city.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BOTA4MzY3MWYtMTFmYy00NTRiLTk4MDMtYmNlMTU0ZGFkYmM2XkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt7651352.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/g/ghost%20of%20tsushima.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BMzVhMGQyM2ItNTVkNi00NDZiLWFiMDMtMTQwOGE3NzQxZmM2XkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt0276506.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/t/the%20sims.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BNzYzMmQxNTMtYWIxOS00ZTYzLTg1YTEtY2VlNjBhMjZhNzhiXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "games-tt0208155.webp": {
+    "metadata": "https://v3.sg.media-imdb.com/suggestion/f/final%20fantasy%20vii.json",
+    "original": "https://m.media-amazon.com/images/M/MV5BZDFiZThkZTAtMzBlNC00MmRiLWExZWQtZjY2NmQ5N2QzYzVhXkEyXkFqcGc@._V1_QL75_UX300_.jpg"
+  },
+  "books-OL893414W.webp": {
+    "metadata": "https://openlibrary.org/search.json?q=dune&limit=5",
+    "original": "https://covers.openlibrary.org/b/id/11481354-M.jpg"
+  },
+  "books-OL27482W.webp": {
+    "metadata": "https://openlibrary.org/search.json?q=the+hobbit&limit=5",
+    "original": "https://covers.openlibrary.org/b/id/14627509-M.jpg"
+  },
+  "books-OL1168083W.webp": {
+    "metadata": "https://openlibrary.org/works/OL1168083W.json",
+    "original": "https://covers.openlibrary.org/b/id/12804575-M.jpg"
+  },
+  "books-OL35616W.webp": {
+    "metadata": "https://openlibrary.org/search.json?q=kindred&limit=5",
+    "original": "https://covers.openlibrary.org/b/id/8745330-M.jpg"
+  },
+  "books-OL66554W.webp": {
+    "metadata": "https://openlibrary.org/works/OL66554W.json",
+    "original": "https://covers.openlibrary.org/b/id/8748572-M.jpg"
+  },
+  "books-OL21745884W.webp": {
+    "metadata": "https://openlibrary.org/search.json?q=project+hail+mary&limit=5",
+    "original": "https://covers.openlibrary.org/b/id/11200092-M.jpg"
+  },
+  "books-OL675783W.webp": {
+    "metadata": "https://openlibrary.org/search.json?q=the+handmaid%27s+tale&limit=5",
+    "original": "https://covers.openlibrary.org/b/id/8231851-M.jpg"
+  },
+  "books-OL5735363W.webp": {
+    "metadata": "https://openlibrary.org/search.json?q=the+hunger+games&limit=5",
+    "original": "https://covers.openlibrary.org/b/id/12646537-M.jpg"
+  },
+  "books-OL3140822W.webp": {
+    "metadata": "https://openlibrary.org/search.json?q=to+kill+a+mockingbird&limit=5",
+    "original": "https://covers.openlibrary.org/b/id/14351077-M.jpg"
+  },
+  "books-OL3335245W.webp": {
+    "metadata": "https://openlibrary.org/search.json?q=the+catcher+in+the+rye&limit=5",
+    "original": "https://covers.openlibrary.org/b/id/9273490-M.jpg"
+  },
+  "books-OL50548W.webp": {
+    "metadata": "https://openlibrary.org/search.json?q=beloved&limit=5",
+    "original": "https://covers.openlibrary.org/b/id/8261367-M.jpg"
+  },
+  "books-OL2163649W.webp": {
+    "metadata": "https://openlibrary.org/search.json?q=the+hitchhiker%27s+guide+to+the+galaxy&limit=5",
+    "original": "https://covers.openlibrary.org/b/id/12986869-M.jpg"
+  },
+  "books-OL1095427W.webp": {
+    "metadata": "https://openlibrary.org/works/OL1095427W.json",
+    "original": "https://covers.openlibrary.org/b/id/419525-M.jpg"
+  },
+  "books-OL17762217W.webp": {
+    "metadata": "https://openlibrary.org/search.json?q=pachinko&limit=5",
+    "original": "https://covers.openlibrary.org/b/id/8044605-M.jpg"
+  },
+  "books-OL17091839W.webp": {
+    "metadata": "https://openlibrary.org/search.json?q=the+martian&limit=5",
+    "original": "https://covers.openlibrary.org/b/id/11447888-M.jpg"
+  },
+  "books-OL29983W.webp": {
+    "metadata": "https://openlibrary.org/search.json?q=little+women&limit=5",
+    "original": "https://covers.openlibrary.org/b/id/8775559-M.jpg"
+  },
+  "books-OL40873W.webp": {
+    "metadata": "https://openlibrary.org/search.json?q=the+road&limit=5",
+    "original": "https://covers.openlibrary.org/b/id/198120-M.jpg"
+  },
+  "books-OL64365W.webp": {
+    "metadata": "https://openlibrary.org/search.json?q=brave+new+world&limit=5",
+    "original": "https://covers.openlibrary.org/b/id/8231823-M.jpg"
+  },
+  "books-OL16086747W.webp": {
+    "metadata": "https://openlibrary.org/search.json?q=the+night+circus&limit=5",
+    "original": "https://covers.openlibrary.org/b/id/8773134-M.jpg"
+  },
+  "books-OL450063W.webp": {
+    "metadata": "https://openlibrary.org/search.json?q=frankenstein&limit=5",
+    "original": "https://covers.openlibrary.org/b/id/12356249-M.jpg"
+  },
+  "books-OL27513W.webp": {
+    "metadata": "https://openlibrary.org/works/OL27513W.json",
+    "original": "https://covers.openlibrary.org/b/id/14921825-M.jpg"
+  },
+  "books-OL8193416W.webp": {
+    "metadata": "https://openlibrary.org/works/OL8193416W.json",
+    "original": "https://covers.openlibrary.org/b/id/15038055-M.jpg"
+  },
+  "books-OL81633W.webp": {
+    "metadata": "https://openlibrary.org/search.json?q=the+shining&limit=5",
+    "original": "https://covers.openlibrary.org/b/id/12376585-M.jpg"
+  },
+  "books-OL85892W.webp": {
+    "metadata": "https://openlibrary.org/search.json?q=dracula&limit=5",
+    "original": "https://covers.openlibrary.org/b/id/12216503-M.jpg"
+  },
+  "books-OL17202418W.webp": {
+    "metadata": "https://openlibrary.org/search.json?q=station+eleven&limit=5",
+    "original": "https://covers.openlibrary.org/b/id/7369961-M.jpg"
+  },
+  "books-OL20799434W.webp": {
+    "metadata": "https://openlibrary.org/search.json?q=the+vanishing+half&limit=5",
+    "original": "https://covers.openlibrary.org/b/id/10095692-M.jpg"
+  },
+  "songs-apple-1526194192.webp": {
+    "metadata": "https://itunes.apple.com/search?term=the+killers&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/07/1a/5a/071a5aee-6e42-060c-35b9-6a6e45b9ea59/06UMGIM10441.rgb.jpg/300x300bb.jpg"
+  },
+  "songs-apple-1441133277.webp": {
+    "metadata": "https://itunes.apple.com/search?term=the+beatles&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/a6/8b/65/a68b657c-cac6-68e6-3bde-b79d58fbc795/18UMGIM30762.rgb.jpg/300x300bb.jpg"
+  },
+  "songs-apple-1781270323.webp": {
+    "metadata": "https://itunes.apple.com/search?term=kendrick+lamar&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/50/c2/cc/50c2cc95-3658-9417-0d4b-831abde44ba1/24UM1IM28978.rgb.jpg/300x300bb.jpg"
+  },
+  "songs-apple-697195462.webp": {
+    "metadata": "https://itunes.apple.com/search?term=daft+punk&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/fd/4a/77/fd4a77db-0ebc-d043-41a2-f32fa1bb0fb4/dj.qrikkdwj.jpg/300x300bb.jpg"
+  },
+  "songs-apple-6781080934.webp": {
+    "metadata": "https://itunes.apple.com/search?term=queen&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/15/c7/55/15c755bc-7603-3ce3-e243-e59f1f9863ea/602527724171.jpg/300x300bb.jpg"
+  },
+  "songs-apple-1774799818.webp": {
+    "metadata": "https://itunes.apple.com/search?term=hey+ya+outkast&entity=song&limit=8",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/71/ae/6a/71ae6a46-99a6-e9d8-d7f3-41c0f2df45c4/196872579123.jpg/300x300bb.jpg"
+  },
+  "songs-apple-259107548.webp": {
+    "metadata": "https://itunes.apple.com/search?term=amy+winehouse&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/9b/c3/36/9bc3369b-250a-5efb-af02-eb29b5a17d0c/mzi.hcitlgrl.jpg/300x300bb.jpg"
+  },
+  "songs-apple-1737497080.webp": {
+    "metadata": "https://itunes.apple.com/search?term=chappell+roan&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/29/a7/c4/29a7c478-351d-25eb-a116-3e68118cdab8/24UMGIM31246.rgb.jpg/300x300bb.jpg"
+  },
+  "songs-apple-663097965.webp": {
+    "metadata": "https://itunes.apple.com/search?term=arctic+monkeys&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/69/9c/b5/699cb5d6-115c-ff73-9d26-e57ea4350d72/887828031795.png/300x300bb.jpg"
+  },
+  "songs-apple-1544491998.webp": {
+    "metadata": "https://itunes.apple.com/search?term=adele&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/eb/ca/25/ebca2596-cd1e-b295-91a3-771c868d0a79/191404113868.png/300x300bb.jpg"
+  },
+  "songs-apple-1739659144.webp": {
+    "metadata": "https://itunes.apple.com/search?term=billie+eilish&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/92/9f/69/929f69f1-9977-3a44-d674-11f70c852d1b/24UMGIM36186.rgb.jpg/300x300bb.jpg"
+  },
+  "songs-apple-1441154439.webp": {
+    "metadata": "https://itunes.apple.com/search?term=rihanna&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/2b/c0/81/2bc081c8-25f0-ba43-d451-587a54613778/16UMGIM59202.rgb.jpg/300x300bb.jpg"
+  },
+  "songs-apple-1440827492.webp": {
+    "metadata": "https://itunes.apple.com/search?term=chris+stapleton&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/e2/4b/60/e24b6016-8278-bb18-cf5d-d44bf68371da/00602547223838.rgb.jpg/300x300bb.jpg"
+  },
+  "songs-apple-1787022572.webp": {
+    "metadata": "https://itunes.apple.com/search?term=bad+bunny&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/90/5e/7e/905e7ed5-a8fa-a8f3-cd06-0028fdf3afaa/199066342442.jpg/300x300bb.jpg"
+  },
+  "songs-apple-1538003843.webp": {
+    "metadata": "https://itunes.apple.com/search?term=levitating+dua+lipa&entity=song&limit=8",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/6c/11/d6/6c11d681-aa3a-d59e-4c2e-f77e181026ab/190295092665.jpg/300x300bb.jpg"
+  },
+  "songs-apple-651880159.webp": {
+    "metadata": "https://itunes.apple.com/search?term=fleetwood+mac&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/2a/eb/dc/2aebdc18-c2c0-0fdd-fb85-07538a925700/603497925766.jpg/300x300bb.jpg"
+  },
+  "songs-apple-1714012402.webp": {
+    "metadata": "https://itunes.apple.com/search?term=alicia+keys&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/7d/a3/2d/7da32df5-bec0-99fa-1431-5df4d6fd930a/196871575188.jpg/300x300bb.jpg"
+  },
+  "songs-apple-1750307079.webp": {
+    "metadata": "https://itunes.apple.com/search?term=sabrina+carpenter&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/f6/15/d0/f615d0ab-e0c4-575d-907e-1cc084642357/24UMGIM61704.rgb.jpg/300x300bb.jpg"
+  },
+  "songs-apple-268443097.webp": {
+    "metadata": "https://itunes.apple.com/search?term=miles+davis&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music/7f/9f/d6/mzi.vtnaewef.jpg/300x300bb.jpg"
+  },
+  "songs-apple-1440924808.webp": {
+    "metadata": "https://itunes.apple.com/search?term=love+story+taylor+swift&entity=song&limit=8",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/cb/6e/a7/cb6ea70a-6cb8-89a0-4da7-91e2d04a7bba/08PNDIM05386.rgb.jpg/300x300bb.jpg"
+  },
+  "songs-apple-158618071.webp": {
+    "metadata": "https://itunes.apple.com/search?term=billy+joel&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/37/68/4c/37684c52-dbdf-9bfe-0d87-07492f43dc4c/dj.gmcbwich.jpg/300x300bb.jpg"
+  },
+  "songs-apple-1422721989.webp": {
+    "metadata": "https://itunes.apple.com/search?term=sweet+caroline+neil+diamond&entity=song&limit=8",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/11/5a/12/115a123b-d3b6-b661-e2a3-88d6e137e25a/17UMGIM03521.rgb.jpg/300x300bb.jpg"
+  },
+  "songs-apple-1193701400.webp": {
+    "metadata": "https://itunes.apple.com/search?term=ed+sheeran&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/15/e6/e8/15e6e8a4-4190-6a8b-86c3-ab4a51b88288/190295851286.jpg/300x300bb.jpg"
+  },
+  "songs-apple-1440910931.webp": {
+    "metadata": "https://itunes.apple.com/search?term=elton+john&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/75/b6/da/75b6da76-a3e0-6a77-cbe5-ad6c42cb0692/06UMGIM48050.rgb.jpg/300x300bb.jpg"
+  },
+  "songs-apple-900672691.webp": {
+    "metadata": "https://itunes.apple.com/search?term=hozier&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/5e/1b/f1/5e1bf1de-e5f1-e73e-0752-e7882b4f2d57/886444718820.jpg/300x300bb.jpg"
+  },
+  "songs-apple-1097861834.webp": {
+    "metadata": "https://itunes.apple.com/search?term=radiohead&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/07/60/ba/0760ba0f-148c-b18f-d0ff-169ee96f3af5/634904078164.png/300x300bb.jpg"
+  },
+  "albums-apple-617154241.webp": {
+    "metadata": "https://itunes.apple.com/search?term=daft+punk&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/e8/43/5f/e8435ffa-b6b9-b171-40ab-4ff3959ab661/886443919266.jpg/300x300bb.jpg"
+  },
+  "albums-apple-1544491232.webp": {
+    "metadata": "https://itunes.apple.com/search?term=adele&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/eb/ca/25/ebca2596-cd1e-b295-91a3-771c868d0a79/191404113868.png/300x300bb.jpg"
+  },
+  "albums-apple-1698723205.webp": {
+    "metadata": "https://itunes.apple.com/search?term=chappell+roan&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/fb/65/cb/fb65cb0f-4260-d740-d6f5-bb80c9c27c1b/23UMGIM84225.rgb.jpg/300x300bb.jpg"
+  },
+  "albums-apple-1097861387.webp": {
+    "metadata": "https://itunes.apple.com/search?term=radiohead&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/07/60/ba/0760ba0f-148c-b18f-d0ff-169ee96f3af5/634904078164.png/300x300bb.jpg"
+  },
+  "albums-apple-1781270319.webp": {
+    "metadata": "https://itunes.apple.com/search?term=kendrick+lamar&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/50/c2/cc/50c2cc95-3658-9417-0d4b-831abde44ba1/24UM1IM28978.rgb.jpg/300x300bb.jpg"
+  },
+  "albums-apple-251499221.webp": {
+    "metadata": "https://itunes.apple.com/search?term=arctic+monkeys&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/82/90/14/829014ad-a301-62ab-bee6-f4cca4457411/mzi.hozudery.jpg/300x300bb.jpg"
+  },
+  "albums-apple-201274359.webp": {
+    "metadata": "https://itunes.apple.com/search?term=beyonce&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music/03/c5/d4/mzi.ldvrmhxt.jpg/300x300bb.jpg"
+  },
+  "albums-apple-1440833098.webp": {
+    "metadata": "https://itunes.apple.com/search?term=the+beatles&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/f2/98/fb/f298fb48-1e0e-6ad4-4cff-fb824b77f02e/15UMGIM59587.rgb.jpg/300x300bb.jpg"
+  },
+  "albums-apple-202271826.webp": {
+    "metadata": "https://itunes.apple.com/search?term=fleetwood+mac&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/d2/48/f4/d248f4ae-a7e4-a48e-1588-6617de3e8d76/mzi.izeorbmm.jpg/300x300bb.jpg"
+  },
+  "albums-apple-6829015491.webp": {
+    "metadata": "https://itunes.apple.com/search?term=stevie+wonder&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/d1/f4/bb/d1f4bbe5-bac3-2cdb-eebb-bb30b0fbde4e/19UMGIM40715.rgb.jpg/300x300bb.jpg"
+  },
+  "albums-apple-1750307020.webp": {
+    "metadata": "https://itunes.apple.com/search?term=sabrina+carpenter&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/f6/15/d0/f615d0ab-e0c4-575d-907e-1cc084642357/24UMGIM61704.rgb.jpg/300x300bb.jpg"
+  },
+  "albums-apple-1739659134.webp": {
+    "metadata": "https://itunes.apple.com/search?term=billie+eilish&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/92/9f/69/929f69f1-9977-3a44-d674-11f70c852d1b/24UMGIM36186.rgb.jpg/300x300bb.jpg"
+  },
+  "albums-apple-1657869377.webp": {
+    "metadata": "https://itunes.apple.com/search?term=sza&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/bd/3b/a9/bd3ba9fb-9609-144f-bcfe-ead67b5f6ab3/196589564931.jpg/300x300bb.jpg"
+  },
+  "albums-apple-1526194184.webp": {
+    "metadata": "https://itunes.apple.com/search?term=the+killers&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/07/1a/5a/071a5aee-6e42-060c-35b9-6a6e45b9ea59/06UMGIM10441.rgb.jpg/300x300bb.jpg"
+  },
+  "albums-apple-255342344.webp": {
+    "metadata": "https://itunes.apple.com/search?term=alicia+keys&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/c2/07/c6/c207c6ee-e3f1-cad2-1259-69a3ebd08b5c/828765571227.jpg/300x300bb.jpg"
+  },
+  "albums-apple-1228739599.webp": {
+    "metadata": "https://itunes.apple.com/search?term=dua+lipa&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/c1/54/2d/c1542d45-c6c2-12ca-7308-6eacd762c562/190295807870.jpg/300x300bb.jpg"
+  },
+  "albums-apple-1193701079.webp": {
+    "metadata": "https://itunes.apple.com/search?term=ed+sheeran&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/15/e6/e8/15e6e8a4-4190-6a8b-86c3-ab4a51b88288/190295851286.jpg/300x300bb.jpg"
+  },
+  "albums-apple-1774798661.webp": {
+    "metadata": "https://itunes.apple.com/search?term=outkast&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/71/ae/6a/71ae6a46-99a6-e9d8-d7f3-41c0f2df45c4/196872579123.jpg/300x300bb.jpg"
+  },
+  "albums-apple-1787022393.webp": {
+    "metadata": "https://itunes.apple.com/search?term=bad+bunny&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/90/5e/7e/905e7ed5-a8fa-a8f3-cd06-0028fdf3afaa/199066342442.jpg/300x300bb.jpg"
+  },
+  "albums-apple-268443092.webp": {
+    "metadata": "https://itunes.apple.com/search?term=miles+davis&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music/7f/9f/d6/mzi.vtnaewef.jpg/300x300bb.jpg"
+  },
+  "albums-apple-923529751.webp": {
+    "metadata": "https://itunes.apple.com/search?term=hozier&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/2f/0a/cb/2f0acb50-8ec8-577f-9405-478b5329c83b/886444702157.jpg/300x300bb.jpg"
+  },
+  "albums-apple-1440827477.webp": {
+    "metadata": "https://itunes.apple.com/search?term=chris+stapleton&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/e2/4b/60/e24b6016-8278-bb18-cf5d-d44bf68371da/00602547223838.rgb.jpg/300x300bb.jpg"
+  },
+  "albums-apple-1461891971.webp": {
+    "metadata": "https://itunes.apple.com/search?term=billy+joel&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/76/15/b4/7615b45f-428c-e269-a2b5-c02949924a66/886447594681.jpg/300x300bb.jpg"
+  },
+  "albums-apple-259107346.webp": {
+    "metadata": "https://itunes.apple.com/search?term=amy+winehouse&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/9b/c3/36/9bc3369b-250a-5efb-af02-eb29b5a17d0c/mzi.hcitlgrl.jpg/300x300bb.jpg"
+  },
+  "albums-apple-6781080933.webp": {
+    "metadata": "https://itunes.apple.com/search?term=queen&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/15/c7/55/15c755bc-7603-3ce3-e243-e59f1f9863ea/602527724171.jpg/300x300bb.jpg"
+  },
+  "albums-apple-1440863013.webp": {
+    "metadata": "https://itunes.apple.com/search?term=elton+john&entity=song,album&limit=26",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/b3/60/b6/b360b655-4d28-179d-d0d4-4e128ebdf4c9/13UAEIM19273.rgb.jpg/300x300bb.jpg"
+  },
+  "podcasts-apple-201671138.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/b7/73/47/b773474c-0534-4e80-480c-b00aa32f25d4/mza_3756570108403768713.png/300x300bb.png"
+  },
+  "podcasts-apple-1089022756.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/35/74/6a/35746a0c-7687-7dde-ff04-338d93e78303/mza_10377078556009223546.jpg/300x300bb.png"
+  },
+  "podcasts-apple-1200361736.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/ab/64/66/ab6466a9-9a7d-e20e-7a3d-bc5be37d29ce/mza_15084852813176276273.jpg/300x300bb.png"
+  },
+  "podcasts-apple-1795483480.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/2b/94/bb/2b94bb6e-44f1-9d57-7748-b7456072806d/mza_1064202164981856225.jpg/300x300bb.png"
+  },
+  "podcasts-apple-278981407.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/aa/82/91/aa82912f-23ee-6f6a-583c-a4e993164d0e/mza_12111158076643383507.jpg/300x300bb.png"
+  },
+  "podcasts-apple-1322200189.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts126/v4/8c/35/04/8c350430-2fbf-98d0-0a25-00b76550ffeb/mza_13445204151221888086.jpg/300x300bb.png"
+  },
+  "podcasts-apple-1043699613.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/cc/80/7a/cc807ada-eefc-d962-fb19-514a729249ce/mza_4622982796810028676.jpg/300x300bb.png"
+  },
+  "podcasts-apple-1438054347.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/c6/02/8a/c6028ab7-bffd-db83-53e4-34a4ea9bef21/mza_16944101310108746053.jpg/300x300bb.png"
+  },
+  "podcasts-apple-1028908750.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/e2/18/b8/e218b838-b790-3a33-441f-c3772d9abbbf/mza_6896085647855199484.jpg/300x300bb.png"
+  },
+  "podcasts-apple-1345682353.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/f0/13/8f/f0138f4b-8bc3-0a64-2c11-ef566840f60f/mza_3062409012210474882.jpeg/300x300bb.png"
+  },
+  "podcasts-apple-1291423644.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/69/af/0d/69af0ddd-1e0f-7ae3-c84b-88f18e31ad0c/mza_14445920128472365296.png/300x300bb.png"
+  },
+  "podcasts-apple-1537788786.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/12/e4/4e/12e44e6e-f250-0621-75c4-668fda6c48a3/mza_9347628783012573828.jpg/300x300bb.png"
+  },
+  "podcasts-apple-1521578868.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/b1/93/5f/b1935f9f-35be-9144-e813-626bd8dabfb4/mza_4132654708551836825.jpg/300x300bb.png"
+  },
+  "podcasts-apple-152249110.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/2b/b2/4d/2bb24d28-f3bb-916f-6bf3-9e125ba5219b/mza_4476298389845914795.jpg/300x300bb.png"
+  },
+  "podcasts-apple-917453719.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/e0/f6/ed/e0f6edb8-b352-1dd1-1836-c77fdf5c6f17/mza_1578365354745278550.jpeg/300x300bb.png"
+  },
+  "podcasts-apple-354668519.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts115/v4/f7/0c/c5/f70cc540-ce36-d96f-b111-c970aad5505c/mza_17703422762227531425.jpg/300x300bb.png"
+  },
+  "podcasts-apple-214089682.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/68/35/32/683532c0-dd91-676a-eeef-3ace951cd6e9/mza_6896198885971355473.jpg/300x300bb.png"
+  },
+  "podcasts-apple-1651876897.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/e3/d3/48/e3d34893-d1ac-8840-cb95-f753773bc10f/mza_1644670244607841438.jpg/300x300bb.png"
+  },
+  "podcasts-apple-1643745036.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/63/ef/c6/63efc63f-e1b0-1446-4a9d-48bff56f5e49/mza_11767787270623353060.jpeg/300x300bb.png"
+  },
+  "podcasts-apple-290783428.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/85/df/53/85df5334-0fae-28a9-2bc4-b97b81061d0e/mza_10839245066228881011.jpg/300x300bb.png"
+  },
+  "podcasts-apple-1268527882.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/99/63/f5/9963f58d-1bc5-9bed-b1bb-254711ab4d6b/mza_11356609841155522187.jpg/300x300bb.png"
+  },
+  "podcasts-apple-1222114325.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/0e/35/25/0e352569-e694-81d9-ea55-5f935981c15a/mza_1788275989855583986.png/300x300bb.png"
+  },
+  "podcasts-apple-1378040733.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/87/f2/26/87f226c9-77ac-d4fe-6b98-4da2345de5c0/mza_5833691041544808336.jpg/300x300bb.png"
+  },
+  "podcasts-apple-201853034.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/90/34/b4/9034b43b-0a18-3ed4-1f69-c18dc001c891/mza_2187886854309824642.jpg/300x300bb.png"
+  },
+  "podcasts-apple-279241099.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/90/b1/9a/90b19a5c-d764-343c-97d8-84f56ae74395/mza_7113890044180766507.jpg/300x300bb.png"
+  },
+  "podcasts-apple-1073226719.webp": {
+    "metadata": "https://rss.marketingtools.apple.com/api/v2/us/podcasts/top/100/podcasts.json",
+    "original": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/13/22/39/1322397a-976e-3c8f-7764-91cc38d0dd70/mza_12130189257448841692.jpeg/300x300bb.png"
+  }
+}

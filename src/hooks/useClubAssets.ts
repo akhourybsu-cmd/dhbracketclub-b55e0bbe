@@ -151,6 +151,7 @@ export function useClubAssets(): UseClubAssetsReturn {
       if (p === '/dh-pocket' || p === '/dh-games') {
         return libraryHasGames(p, slug => isInstalled(slug) && canDiscoverAsset(slug, isVisible(slug), isClubAdmin));
       }
+      if (p === '/media-lists') return isVisible('media-lists');
       // Retain legacy navigation in clubs without a populated catalog.
       if (allAssets.length === 0) return true;
       const slug = NAV_ASSET_SLUGS[p];

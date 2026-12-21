@@ -16,6 +16,7 @@
 // the New Feature prompt; `standard`+ do. Critical-tagged features can be
 // pinned more prominently in the future.
 
+import { MEDIA_LIST_NAME } from '@/features/mediaLists/brand';
 import type { PlatformAsset } from '@/types/assets';
 
 export type OnboardingImportance = 'minor' | 'standard' | 'important' | 'critical';
@@ -396,6 +397,24 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
       { title: 'Spin one up in seconds', body: 'Title, 2+ options, optional close time. Results visible after voting.', iconKey: 'MessageCircle' },
     ],
     primaryCta: { label: 'Open Polls', route: '/polls' },
+  },
+
+  'media-lists': {
+    featureKey: 'media-lists',
+    displayName: MEDIA_LIST_NAME,
+    shortDescription: 'Your personal media rankings and reviews.',
+    featureType: 'social',
+    importance: 'standard',
+    version: 1,
+    iconKey: 'BookOpen',
+    onboardingTitle: 'Keep your all-time favorites together',
+    onboardingSummary: 'Your lists grow with you. Compare your picks with other members of this club.',
+    onboardingSteps: [
+      { title: 'Find a title', body: 'Choose Add pick and search by category. Check the cover, year, or artist to pick the right release.', iconKey: 'BookOpen' },
+      { title: 'Rate it', body: 'Score from 0.0 to 10.0 and add an optional review. Your list reorders every time you edit a score.', iconKey: 'BarChart3' },
+      { title: 'Compare lists', body: 'Open People to browse other members’ picks, or tap a title for everyone’s reviews.', iconKey: 'Users' },
+    ],
+    primaryCta: { label: 'Open ' + MEDIA_LIST_NAME, route: '/media-lists' },
   },
 
   'rankings': {

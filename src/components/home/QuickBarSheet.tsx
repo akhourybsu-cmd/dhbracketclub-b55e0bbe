@@ -13,7 +13,7 @@ import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import { ArrowDown, ArrowUp, Plus, X, Pencil, RotateCcw } from 'lucide-react';
 import {
-  Bookmark, Sparkles, Shield, Target, TrendingUp, Lock, Trophy,
+  BookOpen, Bookmark, Sparkles, Shield, Target, TrendingUp, Lock, Trophy,
   MessageSquareText, CalendarDays, ScrollText, Newspaper, MessageCircle,
   BarChart3, FileText, Link2,
 } from 'lucide-react';
@@ -40,6 +40,7 @@ const META: Record<string, RowMeta> = {
   'lore':           { icon: ScrollText,       tint: '270 70% 65%' },
   'feed':           { icon: Newspaper,        tint: '195 80% 65%' },
   'polls':          { icon: MessageCircle,    tint: '38 95% 60%' },
+  'media-lists':       { icon: BookOpen,        tint: '14 100% 64%' },
   'rankings':       { icon: BarChart3,        tint: '195 80% 60%' },
   'posts':          { icon: FileText,         tint: '195 80% 65%' },
   'shared-media':   { icon: Link2,            tint: '195 80% 65%' },

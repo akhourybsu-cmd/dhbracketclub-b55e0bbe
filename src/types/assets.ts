@@ -47,7 +47,7 @@ export interface InstalledAsset {
 
 /** These shared worlds require a member-visible installation even for club admins. */
 export function canDiscoverAsset(slug: string, visibleToMembers: boolean, isClubAdmin: boolean) {
-  return visibleToMembers || (isClubAdmin && slug !== 'landfall' && slug !== 'vacancy');
+  return visibleToMembers || (isClubAdmin && slug !== 'landfall' && slug !== 'vacancy' && slug !== 'media-lists');
 }
 
 /** Map from nav path → asset slug for filtering */
@@ -76,6 +76,7 @@ export const NAV_ASSET_SLUGS: Record<string, string> = {
   '/finds':           'daily-find',
   '/feed':            'feed',
   '/polls':           'polls',
+  '/media-lists':     'media-lists',
   '/rankings':        'rankings',
   '/posts':           'posts',
   '/shared':          'shared-media',

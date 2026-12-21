@@ -73,3 +73,7 @@ verify_jwt = false
 # The Landfall function verifies getUser and checks DH club access.
 [functions.landfall]
 verify_jwt = false
+
+# The function verifies the bearer with getUser before using the active club.
+[functions.media-lists]
+verify_jwt = false
