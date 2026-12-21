@@ -16250,6 +16250,7 @@ export type Database = {
       }
       vacancy_action_receipts: {
         Row: {
+          accepted_at: string | null
           action: NonNullable<Json>
           club_id: string
           member_id: string
@@ -16257,12 +16258,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          accepted_at?: string | null
           action: NonNullable<Json>
           club_id: string
           member_id: string
           request_id: string
         }
         Update: {
+          accepted_at?: string | null
           action?: NonNullable<Json>
           club_id?: string
           member_id?: string
@@ -16302,6 +16305,99 @@ export type Database = {
             isOneToOne: true
             referencedRelation: "clubs"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      vacancy_observations: {
+        Row: {
+          assistants: number | null
+          base_cost: number | null
+          club_id: string
+          crew: number | null
+          desk_minutes: number | null
+          dispatch_id: string | null
+          due: number | null
+          event_no: number
+          kind: string
+          levels: number[] | null
+          max_crew: number | null
+          min_crew: number | null
+          mission_id: string | null
+          occurred_at: string
+          outcome: string | null
+          paid: number | null
+          paired_after: number | null
+          production: number | null
+          recorded_at: string
+          return_failed: boolean | null
+          revision: number
+          shortage: number | null
+          spent: number | null
+          supplies: number
+          tier: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          assistants?: number | null
+          base_cost?: number | null
+          club_id: string
+          crew?: number | null
+          desk_minutes?: number | null
+          dispatch_id?: string | null
+          due?: number | null
+          event_no: number
+          kind: string
+          levels?: number[] | null
+          max_crew?: number | null
+          min_crew?: number | null
+          mission_id?: string | null
+          occurred_at: string
+          outcome?: string | null
+          paid?: number | null
+          paired_after?: number | null
+          production?: number | null
+          recorded_at?: string
+          return_failed?: boolean | null
+          revision: number
+          shortage?: number | null
+          spent?: number | null
+          supplies: number
+          tier?: number | null
+        }
+        Update: {
+          assistants?: number | null
+          base_cost?: number | null
+          club_id?: string
+          crew?: number | null
+          desk_minutes?: number | null
+          dispatch_id?: string | null
+          due?: number | null
+          event_no?: number
+          kind?: string
+          levels?: number[] | null
+          max_crew?: number | null
+          min_crew?: number | null
+          mission_id?: string | null
+          occurred_at?: string
+          outcome?: string | null
+          paid?: number | null
+          paired_after?: number | null
+          production?: number | null
+          recorded_at?: string
+          return_failed?: boolean | null
+          revision?: number
+          shortage?: number | null
+          spent?: number | null
+          supplies?: number
+          tier?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vacancy_observations_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "vacancy_colonies"
+            referencedColumns: ["club_id"]
           },
         ]
       }
@@ -19790,6 +19886,18 @@ export type Database = {
           p_expected: number
           p_member: string
           p_request?: string
+          p_state: Json
+        }
+        Returns: string
+      }
+      vacancy_commit_v2: {
+        Args: {
+          p_action: Json
+          p_club: string
+          p_expected: number
+          p_member: string
+          p_observations: Json
+          p_request: string
           p_state: Json
         }
         Returns: string

@@ -113,6 +113,13 @@
       "when": 1797394605855,
       "tag": "0015_csf_verify_rules_v5",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797871455281,
+      "tag": "0016_vacancy_observations",
+      "breakpoints": true
     }
   ]
 }
