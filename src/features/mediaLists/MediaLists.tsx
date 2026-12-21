@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { MEDIA_LIST_NAME } from "./brand";
 import type { RankAction } from "./forms";
 import {
   ArrowLeft,
-  Link2,
   Plus,
   Search,
   Users,
@@ -17,8 +16,6 @@ import {
   Check,
   Copy,
   MessageSquareText,
-  Info,
-  Sparkles,
   AlertCircle,
 } from "lucide-react";
 import {
@@ -35,9 +32,9 @@ import {
   scoreLabel,
   norm,
 } from "./model";
-import { curated, features, local } from "./featured";
+import { features, local } from "./featured";
+import { DiscoverStart } from "./Discover";
 import {
-  Category,
   Filters,
   Icon,
   Score,
@@ -47,12 +44,13 @@ import {
   Cover,
   Metadata,
 } from "./ui";
-import { RankForm, Browse, Summary } from "./forms";
+import { RankForm, Browse, Summary, type BrowsePosition } from "./forms";
 
 type SearchState = {
   type: "find";
   adding: boolean;
   query: string;
+  position?: BrowsePosition;
   kind: Filter;
 };
 type Popup =
@@ -85,93 +83,6 @@ function grouped(rows: Rating[]) {
     values.get(row.pick)!.push(row);
   }
   return values;
-}
-function Spotlight({
-  rank,
-  open,
-  mine,
-}: {
-  rank: (m: Media) => void;
-  open: (m: Media) => void;
-  mine: Map<string, Rating>;
-}) {
-  const [n, slide] = useState(0),
-    start = useRef({x: 0, y: 0});
-  function next(dir: number) {
-    slide((i) => (i + dir + features.length) % features.length);
-  }
-  const f = features[n],
-    m = local.get(f.id)!,
-    r = mine.get(m.id);
-  return (
-    <section
-      aria-label="Spotlight"
-      className={"hero frame" + n}
-      onTouchStart={(e) => { start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
-      onTouchEnd={(e) => {
-        const dx = e.changedTouches[0].clientX - start.current.x;
-        const dy = e.changedTouches[0].clientY - start.current.y;
-        if (!e.touches.length && Math.abs(dx) > Math.max(65, Math.abs(dy))) next(dx < 0 ? 1 : -1);
-      }}
-    >
-      <img
-        className="backdrop"
-        key={n}
-        src={"/everlist/feature/" + f.art + ".webp"}
-        alt=""
-        loading="eager"
-      />
-      <div className="hero-info" aria-live="polite" key={f.id}>
-        <div className="eyebrow">
-          <Sparkles size={17} strokeWidth={2.1} />
-          Spotlight
-        </div>
-        <h1>{m.title}</h1>
-        <div className="facts">
-          <Category kind={m.kind} />
-          <i />
-          {m.year}
-          <i />
-          {f.meta}
-        </div>
-        <div className="hero-actions">
-          <button className="primary" onClick={() => rank(m)}>
-            {r ? <PenLine size={18} /> : <Plus size={20} />}
-            {r
-              ? "Edit score · " + scoreLabel(r.score)
-              : "Rank this " +
-                (m.kind === "tv"
-                  ? "TV show"
-                  : singular[m.kind].toLowerCase().replace("video ", ""))}
-          </button>
-          <button className="soft" onClick={() => open(m)}>
-            <Info size={18} />
-            Details
-          </button>
-        </div>
-      </div>
-      <div className="pagination">
-        {features.map((it, i) => (
-          <button
-            key={i}
-            aria-label={"Show " + local.get(it.id)!.title}
-            aria-current={n === i}
-            onClick={() => slide(i)}
-          >
-            <span />
-          </button>
-        ))}
-      </div>
-      <div className="deck">
-        <button aria-label="Previous spotlight" onClick={() => next(-1)}>
-          <ChevronLeft />
-        </button>
-        <button aria-label="Next spotlight" onClick={() => next(1)}>
-          <ChevronRight />
-        </button>
-      </div>
-    </section>
-  );
 }
 function Review({
   p,
@@ -261,12 +172,12 @@ export default function MediaLists({data, commit, loadingPeople}: Props) {
     return () => clearTimeout(t);
   }, [toast]);
   const find = useCallback(
-    (adding = true) => {
+    (adding = true, scope: Filter = kind) => {
       show({
         type: "find",
         adding,
         query: "",
-        kind: route === "people" ? "all" : kind,
+        kind: route === "people" ? "all" : scope,
       });
     },
     [route, kind],
@@ -350,9 +261,7 @@ export default function MediaLists({data, commit, loadingPeople}: Props) {
     .map(([id, rows]) => ({ m: media.get(id)!, score: mean(rows) }))
     .sort((a, b) => Number(b.score) - Number(a.score));
   const recent = featured.filter((r) => r.review);
-  const categoryPicks = curated.filter(
-    (m) => kind === "all" || m.kind === kind,
-  );
+  const hasOthers = featured.some(r => r.person !== data.me.id);
   const onTab = route.startsWith("u-")
     ? friendly
       ? "lists"
@@ -548,72 +457,58 @@ export default function MediaLists({data, commit, loadingPeople}: Props) {
       <div className={"wrap ml-content " + (route === "discover" ? "ml-discover" : "")} key={route}>
         {route === "discover" ? (
           <>
-            <Spotlight mine={mine} open={open} rank={rank} />
-            <Filters value={kind} onPick={select} />
-            {top.length > 0 && (
+            <DiscoverStart viewer={data.me.id}
+              rows={featured} members={members} mine={mine} media={media} kind={kind}
+              select={select} add={scope => find(true, scope)} rank={rank} open={open}
+              viewList={() => go("lists", kind)} visit={visit} about={() => show({ type: "about" })} />
+            {!mine.size && hasOthers && (
               <section className="shelf">
-                {heading("Club favorites", "top", top.length, 6, null)}
-                <div key={kind} className={"grid " + (!expand.top ? "limited" : "")}>
-                  {top
-                    .slice(0, expand.top ? limit : 6)
-                    .map((t) => asset(t.m, t.score))}
+                <div className="section-title">
+                  <h2>From your club</h2>
+                  <button className="text-action" onClick={() => go("club", kind)}>See all <ChevronRight size={16} /></button>
                 </div>
-                {expand.top && pageMore(top.length)}
-              </section>
-            )}
-            {recent.length > 0 && (
-              <section className="shelf">
-                {heading("Recent reviews", "reviews", recent.length, 3)}
                 <div className="review-grid" key={kind}>
-                  {recent.slice(0, expand.reviews ? limit : 3).map((r) => (
-                    <Review
-                      key={r.person + r.pick}
-                      r={r}
-                      p={members.get(r.person)!}
-                      m={media.get(r.pick)!}
-                      visit={visit}
-                      open={open}
-                      showMedia
-                    />
+                  {featured.slice(0, 3).map(r => (
+                    <Review key={r.person + r.pick} r={r} p={members.get(r.person)!}
+                      m={media.get(r.pick)!} visit={visit} open={open} showMedia />
                   ))}
                 </div>
-                {expand.reviews && pageMore(recent.length)}
               </section>
             )}
-            {kind === "video" ? (
-              <section className="shelf video-intro">
-                <span className="link-badge"><Link2 aria-hidden /></span>
-                <div><h2>Rank a video</h2><p>Paste a public YouTube or Vimeo link. We’ll find the title and thumbnail.</p></div>
-                <button className="primary" onClick={() => find()}><Plus size={18} /> Add video</button>
-              </section>
-            ) : <section className="shelf">
-              {heading(
-                kind === "all"
-                  ? "Explore the catalog"
-                  : "Explore " + labels[kind].toLowerCase(),
-                "catalog",
-                categoryPicks.length,
-                6,
-              )}
-              <div key={kind} className={"grid " + (!expand.catalog ? "limited" : "")}>
-                {(expand.catalog
-                  ? categoryPicks.slice(0, limit)
-                  : [
-                      ...categoryPicks.filter(
-                        (m) => !top.slice(0, 6).some((t) => t.m.id === m.id),
-                      ),
-                      ...categoryPicks.filter((m) =>
-                        top.slice(0, 6).some((t) => t.m.id === m.id),
-                      ),
-                    ].slice(0, 6)
-                ).map((m) => asset(m))}
+            {mine.size > 0 && hasOthers && (
+              <div className={top.length > 1 && top.length <= 3 && recent.length ? "ml-paired" : undefined}>
+                {top.length > 1 && (
+                  <section className="shelf">
+                    {heading("Club favorites", "top", top.length, 6, null)}
+                    <div key={kind} className={"grid " + (!expand.top ? "limited" : "")}>
+                      {top
+                        .slice(0, expand.top ? limit : 6)
+                        .map((t) => asset(t.m, t.score))}
+                    </div>
+                    {expand.top && pageMore(top.length)}
+                  </section>
+                )}
+                {recent.length > 0 && (
+                  <section className="shelf">
+                    {heading("Recent reviews", "reviews", recent.length, 3)}
+                    <div className="review-grid" key={kind}>
+                      {recent.slice(0, expand.reviews ? limit : 3).map((r) => (
+                        <Review
+                          key={r.person + r.pick}
+                          r={r}
+                          p={members.get(r.person)!}
+                          m={media.get(r.pick)!}
+                          visit={visit}
+                          open={open}
+                          showMedia
+                        />
+                      ))}
+                    </div>
+                    {expand.reviews && pageMore(recent.length)}
+                  </section>
+                )}
               </div>
-              {expand.catalog && pageMore(categoryPicks.length)}
-              <button className="soft browse-more" onClick={() => find(false)}>
-                <Search size={18} />
-                Search the full catalog
-              </button>
-            </section>}
+            )}
           </>
         ) : route === "club" ? (
           <>
@@ -814,17 +709,19 @@ export default function MediaLists({data, commit, loadingPeople}: Props) {
         <Browse
           category={popup.kind}
           initial={popup.query}
+          position={popup.position}
           rankMode={popup.adding}
           close={close}
           results={media}
+          clubPicks={Array.from(group.keys(), id => media.get(id)!)}
           people={Array.from(members.values())}
           mine={mine}
           visit={visit}
-          pick={(m, q, k) =>
+          pick={(m, q, k, position) =>
             show({
               type: popup.adding ? "rank" : "details",
               m,
-              origin: { ...popup, query: q, kind: k },
+              origin: { ...popup, query: q, kind: k, position },
             })
           }
         />
@@ -848,12 +745,16 @@ export default function MediaLists({data, commit, loadingPeople}: Props) {
       {popup?.type === "about" && (
         <Modal title={"How " + MEDIA_LIST_NAME + " works"} close={close}>
           <div className="about">
-            <h3>One score per title</h3>
+            <h3>1. Find a favorite</h3>
+            <p>Search by title or paste a link. Check the artwork and creator to pick the right release.</p>
+            <h3>2. Give it a score</h3>
             <p>
-              Rate a pick from 0 to 10 in tenths. Edit it any time. Your lists
-              always run highest to lowest. Equal scores share a rank, with
-              titles shown alphabetically.
+              Rate it from 0 to 10. A review is optional. Save to share it with your club.
+              Your highest scores rise to the top of My lists. Ties share a rank.
             </p>
+            <h3>3. Compare with your club</h3>
+            <p>Tap a cover to see everyone’s scores. Open a member’s list and choose Both rated to compare picks side by side.</p>
+            <button className="primary" onClick={() => find()}>{mine.size ? "Add a pick" : "Get started"}</button>
             <h3>Your club</h3>
             <p>
               Only members of your current club can see these lists. Club

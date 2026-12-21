@@ -1,4 +1,4 @@
-import { starters, toMedia, type Media } from "./model";
+import { starters, toMedia, type Rating, type Media } from "./model";
 
 const originals = starters.map(item => toMedia(item));
 export const local = new Map<string, Media>(originals.map(m => [m.id, m]));
@@ -76,3 +76,22 @@ const order = [
 ];
 const byId = new Set([...order, ...local.keys()]);
 export const curated = Array.from(byId, id => local.get(id)).filter((m): m is Media => !!m);
+
+// The entries RPC is already club-scoped. Use its most recently updated ratings,
+// giving different reviewers a turn before a single prolific member fills the deck.
+export function spotlightPicks(rows: Rating[], viewer: string) {
+  const people = new Set<string>(), seen = new Set<string>();
+  const picks: Rating[] = [], more: Rating[] = [];
+  for (const row of rows) {
+    if (row.person === viewer || seen.has(row.pick)) continue;
+    seen.add(row.pick);
+    if (people.has(row.person)) {
+      if (more.length < 5) more.push(row);
+    } else {
+      people.add(row.person);
+      picks.push(row);
+      if (picks.length === 6) break;
+    }
+  }
+  return picks.concat(more.slice(0, 6 - picks.length));
+}

@@ -134,12 +134,8 @@
 .dh-media .between,
 .dh-media .row-head,
 .dh-media .title-line,
-.dh-media .facts,
 .dh-media .tools,
 .dh-media .bar,
-.dh-media .hero-actions,
-.dh-media .deck,
-.dh-media .pagination,
 .dh-media .filters,
 .dh-media .section-title,
 .dh-media .section-title > div,
@@ -286,122 +282,6 @@
   padding: 30px 0 66px;
   min-height: calc(100vh - 172px);
 }
-.dh-media .hero {
-  height: clamp(305px, 26vw, 350px);
-  overflow: hidden;
-  border-radius: 21px;
-  position: relative;
-  isolation: isolate;
-  background: #171615;
-  color: white;
-  display: flex;
-  align-items: center;
-  padding: 0 clamp(32px, 3.65vw, 60px);
-}
-.dh-media .hero:after {
-  position: absolute;
-  content: "";
-  inset: 0;
-  pointer-events: none;
-  border-radius: inherit;
-  border: 1px solid #ffffff16;
-  background:
-    linear-gradient(
-      90deg,
-      #0e0e10 0%,
-      rgba(16, 15, 16, 0.93) 14%,
-      rgba(20, 18, 17, 0.54) 43%,
-      transparent 72%
-    ),
-    linear-gradient(0deg, rgba(0, 0, 0, 0.36), transparent 43%);
-  z-index: -1;
-}
-.dh-media .backdrop {
-  position: absolute;
-  right: 0;
-  width: 76%;
-  height: 100%;
-  z-index: -2;
-  object-position: center 49%;
-  mask-image: linear-gradient(90deg, transparent, #000 31%);
-  animation: dhml-appear 0.45s ease;
-}
-.dh-media .frame0 {
-  background: #27231f;
-}
-.dh-media .frame0 .backdrop {
-  width: 72%;
-  object-position: 50% 49%;
-}
-.dh-media .frame1 {
-  background: #0d2425;
-}
-.dh-media .frame2 {
-  background: #324137;
-}
-.dh-media .frame2 .backdrop {
-  width: 69%;
-  object-position: center 40%;
-}
-.dh-media .frame3 {
-  background: #680a0f;
-}
-.dh-media .frame3 .backdrop {
-  width: 88%;
-}
-.dh-media .eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  text-transform: uppercase;
-  color: var(--accent2);
-  letter-spacing: 0.145em;
-  font-size: 0.82rem;
-  font-weight: 800;
-}
-.dh-media .hero h1 {
-  font-size: clamp(3.25rem, 4.7vw, 4.6rem);
-  font-weight: 800;
-  letter-spacing: -0.044em;
-  word-spacing: 0.035em;
-  margin: 13px 0 12px;
-  line-height: 1.05;
-}
-.dh-media .frame3 h1 {
-  font-size: clamp(2.65rem, 3.85vw, 3.55rem);
-}
-.dh-media .facts {
-  gap: 14px;
-  color: #eeedeb;
-  font-weight: 500;
-  font-size: 1rem;
-  line-height: 1.45;
-}
-.dh-media .facts i {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: #bdbbb7;
-}
-.dh-media .facts svg {
-  width: 18px;
-  height: 18px;
-}
-.dh-media .hero-actions {
-  gap: 12px;
-  margin-top: 30px;
-}
-.dh-media .hero-actions button {
-  min-height: 46px;
-  padding: 0 21px;
-}
-.dh-media .deck {
-  position: absolute;
-  bottom: 23px;
-  right: 27px;
-  gap: 9px;
-}
-.dh-media .deck button,
 .dh-media .round,
 .dh-media .quick {
   width: 37px;
@@ -411,30 +291,6 @@
   background: #10101254;
   backdrop-filter: blur(10px);
   flex: none;
-}
-.dh-media .deck svg {
-  width: 21px;
-}
-.dh-media .pagination {
-  position: absolute;
-  bottom: 14px;
-  left: 50%;
-  transform: translateX(-50%);
-}
-.dh-media .pagination button {
-  height: 28px;
-  padding: 4px;
-}
-.dh-media .pagination span {
-  width: 7px;
-  height: 7px;
-  border-radius: 10px;
-  background: #ffffff70;
-  transition: width 0.22s;
-}
-.dh-media .pagination [aria-current="true"] span {
-  width: 24px;
-  background: #fff;
 }
 .dh-media .filters {
   overflow-x: auto;
@@ -669,10 +525,6 @@
 .dh-media .review small {
   display: block;
   margin-top: 9px;
-}
-.dh-media .browse-more {
-  display: flex;
-  margin: 30px auto 0;
 }
 .dh-media footer.wrap {
   border-top: 1px solid #28292d;
@@ -1320,10 +1172,9 @@
     background: #ff8868;
   }
   .dh-media .soft:hover,
-  .dh-media .round:hover,
-  .dh-media .deck button:hover,
-  .dh-media .member:hover,
-  .dh-media .result:hover {
+.dh-media .round:hover,
+.dh-media .member:hover,
+.dh-media .result:hover {
     background-color: #292a31;
   }
   .dh-media .filters button:not(.chosen):hover,
@@ -1388,9 +1239,6 @@
   .dh-media .brand {
     font-size: 1.7rem;
   }
-  .dh-media .hero {
-    height: 295px;
-  }
   .dh-media .tile-title {
     font-size: 1rem;
   }
@@ -1408,12 +1256,6 @@
   .dh-media .searchbox span,
   .dh-media .searchbox kbd {
     display: none;
-  }
-  .dh-media .hero h1 {
-    font-size: 2.85rem;
-  }
-  .dh-media .hero {
-    height: 270px;
   }
   .dh-media .filters {
     margin-right: -3.76%;
@@ -1461,16 +1303,6 @@
   .dh-media .brand img {
     width: 30px;
   }
-  .dh-media .deck {
-    right: 16px;
-    bottom: 17px;
-  }
-  .dh-media .facts {
-    font-size: 0.94rem;
-  }
-  .dh-media .hero-actions {
-    margin-top: 24px;
-  }
 }
 @media (max-width: 785px) {
   .dh-media nav {
@@ -1489,16 +1321,6 @@
   .dh-media .tools .add {
     padding: 0 10px;
     min-height: 39px;
-  }
-  .dh-media .hero {
-    padding-left: 25px;
-  }
-  .dh-media .frame3 h1 {
-    max-width: 360px;
-    font-size: 2.25rem;
-  }
-  .dh-media .hero h1 {
-    font-size: 2.55rem;
   }
   .dh-media .limited .tile {
     flex-basis: 25%;
@@ -1555,90 +1377,6 @@
   }
   .dh-media .ml-content.wrap {
     padding: 17px 0 32px;
-  }
-  .dh-media .hero {
-    height: 285px;
-    align-items: flex-end;
-    padding: 0 20px 48px;
-    border-radius: 16px;
-  }
-  .dh-media .hero h1,
-  .dh-media .frame3 h1 {
-    font-size: clamp(2rem, 7.9vw, 2.85rem);
-    margin: 10px 0 8px;
-  }
-  .dh-media .hero .backdrop {
-    height: 100%;
-    width: 100%;
-    max-width: none;
-    mask-image: none;
-    object-position: 50% center;
-  }
-  .dh-media .frame0 .backdrop {
-    height: 105%;
-    top: -19%;
-    width: 114%;
-    right: -17%;
-    object-position: 50% 34%;
-  }
-  .dh-media .frame1 .backdrop {
-    object-position: 47% center;
-  }
-  .dh-media .frame3 .backdrop {
-    object-position: 61% center;
-  }
-  .dh-media .hero:after {
-    background:
-      linear-gradient(0deg, #0c0d10fa, #0c0d1094 46%, transparent 100%),
-      linear-gradient(90deg, #0c0d10a8 0%, transparent 82%);
-  }
-  .dh-media .facts {
-    font-size: 0.88rem;
-    gap: 9px;
-  }
-  .dh-media .facts .inline {
-    gap: 6px;
-  }
-  .dh-media .facts svg {
-    width: 16px;
-    height: 16px;
-  }
-  .dh-media .hero-actions {
-    gap: 9px;
-    margin-top: 18px;
-  }
-  .dh-media .hero-actions button {
-    font-size: 0.89rem;
-    min-height: 40px;
-    padding: 0 14px;
-    border-radius: 10px;
-  }
-  .dh-media .hero-actions svg {
-    width: 17px;
-  }
-  .dh-media .hero .pagination {
-    bottom: 7px;
-  }
-  .dh-media .eyebrow {
-    font-size: 0.76rem;
-    color: #ff987a;
-  }
-  .dh-media .eyebrow svg {
-    width: 15px;
-  }
-  .dh-media .deck {
-    top: 13px;
-    right: 13px;
-    bottom: auto;
-    gap: 6px;
-  }
-  .dh-media .deck button {
-    width: 31px;
-    height: 31px;
-    background: #10111470;
-  }
-  .dh-media .deck svg {
-    width: 18px;
   }
   .dh-media .filters,
   .dh-media .grid.limited {
@@ -1922,14 +1660,6 @@
   .dh-media .limited .tile {
     flex-basis: 41%;
   }
-  .dh-media .frame0 .backdrop {
-    width: 130%;
-    right: -28%;
-  }
-  .dh-media .frame3 h1 {
-    max-width: 265px;
-    line-height: 1.02;
-  }
   .dh-media .detail-actions > div {
     max-width: 50%;
   }
@@ -1940,16 +1670,6 @@
 @media (max-width: 385px) {
   .dh-media .wrap {
     width: 92%;
-  }
-  .dh-media .hero {
-    padding-left: 15px;
-    padding-right: 12px;
-  }
-  .dh-media .hero-actions button {
-    padding: 0 10px;
-  }
-  .dh-media .facts {
-    font-size: 0.8rem;
   }
   .dh-media .section-title > div {
     gap: 7px;
@@ -2009,15 +1729,6 @@
 @media (max-width: 705px) {
   .dh-media .profile-top .grow {
     min-width: 155px;
-  }
-  .dh-media .frame0 .hero-info {
-    text-shadow: 0 1px 12px #000a;
-  }
-  .dh-media .hero-actions button {
-    text-shadow: none;
-  }
-  .dh-media .facts {
-    font-weight: 550;
   }
   .dh-media .rank-main img,
   .dh-media .rank-main .missing {
@@ -2095,12 +1806,6 @@
 .dh-media .bar {
   gap: clamp(14px, 3vw, 36px);
 }
-.dh-media .hero h1 {
-  font-size: clamp(2rem, 5vw, 4rem);
-}
-.dh-media .frame3 h1 {
-  font-size: clamp(1.7rem, 4vw, 3rem);
-}
 .dh-media .searchbox {
   max-width: 248px;
 }
@@ -2139,13 +1844,6 @@
   .dh-media .wrap {
     width: 93%;
   }
-  .dh-media .hero {
-    padding-left: 16px;
-    padding-right: 12px;
-  }
-  .dh-media .hero-actions button {
-    padding: 0 12px;
-  }
   .dh-media .filters,
   .dh-media .grid.limited {
     margin-right: -3.7%;
@@ -2158,21 +1856,8 @@
     padding-left: 14px;
     padding-right: 14px;
   }
-  .dh-media .facts {
-    font-size: 0.82rem;
-    gap: 8px;
-  }
   .dh-media .tile-meta {
     font-size: 0.8rem;
-  }
-  .dh-media .hero h1 {
-    font-size: clamp(1.8rem, 8vw, 2.8rem);
-  }
-  .dh-media .frame3 h1 {
-    font-size: clamp(1.75rem, 7vw, 2.3rem);
-  }
-  .dh-media .frame0 .backdrop {
-    object-position: 50% 38%;
   }
   .dh-media .ml-content.wrap {
     padding-bottom: 30px;
@@ -2181,18 +1866,6 @@
 @media (max-width: 370px) {
   .dh-media .tools .avatar-link {
     display: none;
-  }
-  .dh-media .hero-actions button {
-    font-size: 0.82rem;
-    padding: 0 9px;
-    gap: 6px;
-  }
-  .dh-media .hero-actions {
-    gap: 7px;
-  }
-  .dh-media .hero .facts {
-    font-size: 0.78rem;
-    gap: 6px;
   }
   .dh-media .profile-top .avatar {
     height: 48px !important;
@@ -2307,12 +1980,11 @@
 .light .dh-media :is(.query input, .empty h2,.review .score,.detail-actions .score,.score-pair .score,
   .result .score, .result b, .query input:focus, .result:hover, .filters button:not(.chosen):hover, nav button:hover) { color: var(--ink); }
 .light .dh-media :is(.detail-actions,.review,.rank-edit,.result) .score svg { color: #b66b08; }
-.light .dh-media :is(.profile-top,.empty,.actions,.detail-actions,.ml-content,.sheet) .soft:not(.hero .soft) {
+.light .dh-media :is(.profile-top,.empty,.actions,.detail-actions,.ml-content,.sheet) .soft {
   background: #faf4ee;
   border-color: var(--border);
   color: var(--ink);
 }
-.light .dh-media .hero { --accent2: #ff9678; }
 .light .dh-media :is(.query input,textarea)::placeholder { color:#756d70; }
 .light .dh-media .select select { color: var(--ink); }
 .light .dh-media :is(.result:hover,.member:hover,.plain:hover,.round:hover) { background: #f5ede7; }

@@ -39,26 +39,6 @@
 }
 .dh-media .exit:hover { color: var(--ink); }
 .dh-media .brand img { animation: ml-logo .48s cubic-bezier(.16,1,.3,1); }
-.dh-media .hero {
-  margin-inline: calc(-1 * var(--gutter));
-  padding-inline: var(--gutter);
-  border-radius: 0;
-  height: clamp(340px, 46svh, 580px);
-  touch-action: pan-y pinch-zoom;
-}
-.dh-media .hero:after {
-  border: 0;
-  background: linear-gradient(90deg, #101013f5 0%, #101013c4 27%, transparent 72%),
-    linear-gradient(0deg, #110f17b0, transparent 48%);
-}
-.dh-media .hero .backdrop { animation: ml-film 1.2s cubic-bezier(.2,.72,.26,1); }
-.dh-media .hero-info { animation: ml-title .34s ease-out; }
-.dh-media .hero h1 { font-size: clamp(3rem, 5vw, 5.6rem); }
-.dh-media .frame3 h1 { max-width: 11ch; font-size: clamp(2.6rem, 4.2vw, 4.5rem); }
-.dh-media .hero .deck { right: var(--gutter); }
-.dh-media .deck button { width: 44px; height: 44px; }
-.dh-media .hero .pagination button { min-width: 27px; height: 38px; }
-.dh-media .hero-actions button { min-height: 46px; }
 .dh-media .filters { margin-right: 0; padding-right: 0; }
 .dh-media .filters button { min-height: 43px; }
 .dh-media .filters button.chosen svg, .dh-media nav button[aria-current] svg {
@@ -203,22 +183,6 @@
   .dh-media .shelf { scroll-margin-top: calc(70px + env(safe-area-inset-top)); }
 }
 @media (max-width: 705px) {
-  .dh-media .ml-discover .hero {
-    height: clamp(278px, 43svh, 430px);
-    padding: 0 var(--gutter) 43px;
-  }
-  .dh-media .hero::after {
-    background: linear-gradient(0deg,#090a0de8, #10111494 38%, transparent 85%),
-      linear-gradient(70deg,#0a0b10a1, transparent 76%);
-  }
-  .dh-media .hero .backdrop { inset: 0; width: 100%; height: 100%; mask-image: none; }
-  .dh-media .hero.frame0 .backdrop { object-position: 47% center; }
-  .dh-media .hero h1 { font-size: clamp(2rem, 8.7vw, 3rem); }
-  .dh-media .hero.frame3 h1 { max-width: 11ch; font-size: clamp(1.85rem,7vw,2.55rem); }
-  .dh-media .hero .deck { top: 12px; }
-  .dh-media .hero .deck button { width: 40px; height: 40px; }
-  .dh-media .hero-actions button { min-height: 44px; }
-  .dh-media .hero .pagination { bottom: 2px; }
   .dh-media .video-intro { align-items: flex-start; flex-direction: column; }
   .dh-media .video-intro .primary { margin-left: 0; width: 100%; }
   .dh-media dialog[open] { max-width: 100%; }
@@ -227,7 +191,6 @@
   .dh-media .rank-main .video-cover { width: 56px; }
 }
 @media (max-height: 475px) and (max-width: 880px) {
-  .dh-media .hero { height: 266px; }
   .dh-media header { position: relative; }
 }
 @keyframes ml-in { from { opacity: 0; transform: translateY(7px); } }

@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import MediaListsPage from '@/pages/MediaListsPage';
 import { parseScore, place, ranked, scoreLabel, starters, toMedia, type Entry } from '@/features/mediaLists/model';
-import { local, curated, features } from '@/features/mediaLists/featured';
+import { local, spotlightPicks } from '@/features/mediaLists/featured';
 import { APP_NAV_SECTIONS, getRouteTitle, isGameShellRoute, isMobilePrimaryActive } from '@/lib/appNavigation';
 import { canDiscoverAsset, NAV_ASSET_SLUGS } from '@/types/assets';
 import { getOnboarding } from '@/lib/onboarding/registry';
@@ -85,16 +85,140 @@ describe('Everlist', () => {
     expect(ranks()).toEqual([1, 2, 2]);
     expect(ranked(rows,local)[0].pick).toBe(rows[0].pick);
   });
-  it('retains every provider key in the curated catalog and changes spotlight without writing', async () => {
-    expect(curated.length).toBe(starters.length);
-    expect(new Set(curated.map(m=>m.id))).toEqual(new Set(starters.map(m=>toMedia(m).id)));
+  it('keeps every starter searchable without presenting a canned list to a new club', async () => {
+    expect(new Set(local.keys())).toEqual(new Set(starters.map(m => toMedia(m).id)));
     launch([]);
-    await screen.findByRole('region',{name:'Spotlight'});
-    for (const f of features) {
-      expect(screen.getByRole('heading',{level:1})).toHaveTextContent(local.get(f.id).title);
-      press('Next spotlight');
-    }
+    const first = await screen.findByRole('button', {name:'Add your first pick'});
+    expect(screen.queryByRole('region', {name:'Club spotlight'})).toBeNull();
+    expect(screen.queryByText(/Dune|Interstellar|Explore the catalog/)).toBeNull();
+    expect(screen.queryByText('From your club')).toBeNull();
     expect(invoke).not.toHaveBeenCalled();
+    press('How it works');
+    expect(screen.getByRole('dialog', {name:'How Everlist works'})).toBeVisible();
+    press('Close');
+    fireEvent.click(first);
+    const panel = within(screen.getByRole('dialog', {name:'Add a pick'}));
+    expect(panel.getByLabelText('Category')).toHaveValue('all');
+    change('Search catalog', 'Spirited Away');
+    expect(panel.getByText('Spirited Away')).toBeVisible();
+    expect(invoke).not.toHaveBeenCalled();
+  });
+  it('lets a new member try the guide and return to the same page of optional starters', async () => {
+    launch([]);
+    fireEvent.click(await screen.findByRole('button', {name:'How it works'}));
+    press('Get started');
+    const results = () => screen.getByRole('dialog').querySelectorAll('button.result');
+    expect(results()).toHaveLength(0);
+    press('Browse starter titles');
+    expect(results()).toHaveLength(12);
+    press('Show more');
+    const pick = results()[19];
+    const title = pick.textContent;
+    pick.parentElement!.scrollTop = 700;
+    fireEvent.click(pick);
+    press('Back');
+    expect(results()[19]).toHaveTextContent(title!);
+    expect(results()[19].parentElement!.scrollTop).toBe(700);
+    expect(invoke).not.toHaveBeenCalled();
+  });
+  it('starts an empty club in the chosen category without pre-ranking a title', async () => {
+    launch([]);
+    fireEvent.click(await screen.findByRole('button', {name:'Start with Books'}));
+    const panel = within(screen.getByRole('dialog', {name:'Add a pick'}));
+    expect(panel.getByLabelText('Category')).toHaveValue('book');
+    change('Search catalog', 'Dune');
+    expect(panel.getAllByText('Dune')).toHaveLength(1);
+    expect(panel.getByText(/Frank Herbert/)).toBeVisible();
+    expect(rpc.mock.calls.some(([name]) => name === 'media_lists_rate')).toBe(false);
+  });
+  it('keeps the first-pick welcome when joining a club with ratings and shows real club picks', async () => {
+    launch([entry(1, 84, 'Ana')]);
+    expect(await screen.findByRole('button', {name:'Add your first pick'})).toBeEnabled();
+    expect(screen.getByRole('heading', {name:'From your club'})).toBeVisible();
+    expect(screen.getAllByText(starters[1].title).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('region', {name:'Club spotlight'})).toBeNull();
+    expect(screen.queryByText(/Dune|Explore the catalog/)).toBeNull();
+  });
+  it('shows the highest scoring personal pick when no one else has rated anything', async () => {
+    launch([entry(1, 0), entry(2, 91)]);
+    const view = await screen.findByRole('button', {name:'View my list'});
+    expect(screen.queryByRole('button', {name:'Add your first pick'})).toBeNull();
+    expect(screen.queryByRole('region', {name:'Club spotlight'})).toBeNull();
+    expect(screen.getByRole('heading', {level:1})).toHaveTextContent(starters[2].title);
+    fireEvent.click(view);
+    expect((await screen.findAllByText('#1'))[0]).toBeVisible();
+    expect(screen.getByText('0.0')).toBeVisible();
+  });
+  it('keeps one spotlight per title and gives other reviewers a turn before repeating a reviewer', () => {
+    const picks = [
+      ['me','mine'], ['Ana','shared'], ['Ana','second'], ['Bryn','shared'], ['Bryn','third'],
+      ['Ana','fourth'], ['Ana','fifth'], ['Ana','sixth'], ['Ana','seventh'],
+    ].map(([person,pick], i) => ({person,pick,score:90,review:'',updated:100-i}));
+    expect(spotlightPicks(picks,'me').map(r => r.pick)).toEqual([
+      'shared', 'third', 'second', 'fourth', 'fifth', 'sixth',
+    ]);
+  });
+  it('cycles only other members’ recent picks, respects the category and opens the selected release', async () => {
+    const book = starters.findIndex(m => m.title === 'The Hobbit' && m.category === 'books');
+    const recent = { ...entry(2, 0, 'Bryn'), updated_at:'2026-01-03T00:00:00Z' };
+    const older = { ...entry(1, 95, 'Ana'), updated_at:'2026-01-02T00:00:00Z' };
+    launch([
+      { ...entry(0, 100), updated_at:'2026-01-04T00:00:00Z' },
+      older,
+      entry(book, 83, 'Ana'),
+      recent,
+    ], '?view=discover&category=movie');
+    const current = () => screen.getByRole('region', {name:'Club spotlight'});
+    await screen.findByRole('region', {name:'Club spotlight'});
+    expect(current()).toHaveTextContent(recent.title);
+    expect(current()).toHaveTextContent('Bryn');
+    expect(current()).toHaveTextContent('0.0');
+    press('Next spotlight');
+    expect(current()).toHaveTextContent(older.title);
+    fireEvent.click(within(current()).getByRole('button', {name:'Details'}));
+    const details = within(screen.getByRole('dialog', {name:'Pick details'}));
+    expect(details.getByRole('heading', {name:older.title})).toBeVisible();
+    expect(details.getByRole('link', {name:'View on IMDb'})).toHaveAttribute('href', older.url);
+    press('Close');
+    press('Next spotlight');
+    expect(current()).toHaveTextContent(recent.title);
+    press('Books');
+    expect(current()).toHaveTextContent(starters[book].title);
+    expect(screen.queryByRole('button', {name:'Next spotlight'})).toBeNull();
+    press('Videos');
+    expect(screen.queryByRole('region', {name:'Club spotlight'})).toBeNull();
+    press('Add video');
+    expect(screen.getByLabelText('Category')).toHaveValue('video');
+    expect(invoke).not.toHaveBeenCalled();
+  });
+  it('keeps a spotlight selection through refresh, falls back on removal and restores welcome when empty', async () => {
+    const own = entry(1, 0);
+    const first = entry(2, 75, 'Ana');
+    const shared = entry(1, 88, 'Bryn');
+    const client = launch([own, first, shared]);
+    const refresh = async (data: Entry[]) => {
+      rpc.mockResolvedValueOnce({data,error:null});
+      await act(async () => { await client.refetchQueries({queryKey:['media-lists']}); });
+    };
+    const current = () => screen.getByRole('region', {name:'Club spotlight'});
+    await screen.findByRole('region', {name:'Club spotlight'});
+    press('Next spotlight');
+    expect(current()).toHaveTextContent(shared.title);
+    expect(current()).toHaveTextContent('You 0.0');
+    expect(within(current()).getByRole('button', {name:'Edit my score'})).toBeEnabled();
+
+    await refresh([own, {...shared,score:93}, first]);
+    await waitFor(() => expect(current()).toHaveTextContent('9.3'));
+    expect(current()).toHaveTextContent(shared.title);
+    await refresh([own, first]);
+    await waitFor(() => expect(current()).toHaveTextContent(first.title));
+    expect(current()).not.toHaveTextContent(shared.title);
+
+    await refresh([]);
+    expect(await screen.findByRole('button', {name:'Add your first pick'})).toBeEnabled();
+    expect(screen.queryByRole('region', {name:'Club spotlight'})).toBeNull();
+    expect(screen.queryByText(starters[1].title)).toBeNull();
+    expect(screen.queryByText(starters[2].title)).toBeNull();
   });
   it('uses the last entry as a cursor for larger clubs', async () => {
     rpc.mockResolvedValueOnce({ data: Array.from({length:250}, (_,i) => ({entry_id:String(i)})) })
@@ -114,7 +238,7 @@ describe('Everlist', () => {
   });
   it('keeps directory searches local and clears the member name before switching to media', async () => {
     launch([]);
-    await screen.findByRole('region', {name:'Spotlight'});
+    await screen.findByRole('button', {name:'Add your first pick'});
     fireEvent.keyDown(window, {key:'/'});
     change('Category','people');
     change('Search club members','Bryn');
@@ -210,8 +334,10 @@ describe('Everlist', () => {
   });
   it('retains a draft when background reads and verification fail and writes only the confirmed ID', async () => {
     const client = launch([]);
-    const m = local.get(features[0].id);
-    fireEvent.click(await screen.findByRole('button',{name:'Rank this movie'}));
+    const movie = starters.find(m => m.title === 'Spirited Away');
+    fireEvent.click(await screen.findByRole('button', {name:'Add your first pick'}));
+    change('Search catalog', movie.title);
+    fireEvent.click(within(screen.getByRole('dialog')).getByText(movie.title));
     const save = screen.getByRole('button', { name:'Save ranking' });
     expect(save).toBeDisabled();
     fireEvent.load(screen.getByRole('dialog').querySelector('img'));
@@ -228,8 +354,12 @@ describe('Everlist', () => {
     invoke.mockResolvedValueOnce({data:{ok:true}});
     fireEvent.click(save);
     await waitFor(() => expect(rpc).toHaveBeenCalledWith('media_lists_rate', {
-      p_category: 'movies', p_external_id: m.id.slice(6), p_review:'My opinion', p_club_id:'home', p_score:0,
+      p_category: 'movies', p_external_id: movie.external_id, p_review:'My opinion', p_club_id:'home', p_score:0,
     }));
     expect(await screen.findByText(/Ranked #1/)).toBeVisible();
+    expect(invoke.mock.calls.map(([,options]) => options.body)).toEqual([
+      {action:'verify', club_id:'home', category:'movies', external_id:movie.external_id},
+      {action:'verify', club_id:'home', category:'movies', external_id:movie.external_id},
+    ]);
   });
 });

@@ -1,6 +1,6 @@
 import { MEDIA_LIST_NAME } from "./brand";
 import { useCatalogSearch } from "./client";
-import { useState, useEffect, useRef, type FormEvent } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, type FormEvent } from "react";
 import {
   ArrowDownUp,
   BadgeCheck,
@@ -35,12 +35,16 @@ import { Cover, Modal, Metadata, Avatar, Icon, Score } from "./ui";
 export type RankAction =
   | { action: "rate"; pick: string; score: number; review: string }
   | { action: "remove"; pick: string };
+export type BrowsePosition = { browsing: boolean; limit: number; scrollTop: number };
+
 export function Browse({
   close,
   category,
   results,
+  clubPicks,
   people,
   initial,
+  position,
   pick,
   visit,
   mine,
@@ -49,9 +53,11 @@ export function Browse({
   close: () => void;
   category: Filter;
   results: Map<string, Media>;
+  clubPicks: Media[];
   people: Person[];
   initial: string;
-  pick: (m: Media, q: string, f: Filter) => void;
+  position?: BrowsePosition;
+  pick: (m: Media, q: string, f: Filter, position: BrowsePosition) => void;
   visit: (p: Person) => void;
   mine: Map<string, Rating>;
   rankMode: boolean;
@@ -60,6 +66,12 @@ export function Browse({
   const directory = scope === "people";
   const kind = directory ? "all" : scope;
   const [text, query] = useState(initial);
+  const [browsing, browse] = useState(position?.browsing ?? false);
+  const [limit, setLimit] = useState(position?.limit ?? 12);
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (list.current && position) list.current.scrollTop = position.scrollTop;
+  }, [position]);
   const [retry, requestRetry] = useState(0);
   const [response, setResponse] = useState<{
     key: string;
@@ -100,7 +112,8 @@ export function Browse({
 
   // Keep saved metadata when a local suggestion and a provider hit share an ID.
   const unique = new Map<string, Media>();
-  for (const m of link || directory ? [] : [...curated, ...results.values()]) {
+  const suggestions = browsing ? curated : clubPicks;
+  for (const m of link || directory ? [] : q ? [...curated, ...results.values()] : suggestions) {
     if ((kind === "all" || kind === m.kind) && (!q || (term && matches(m, q))))
       unique.set(m.id, m);
   }
@@ -111,7 +124,7 @@ export function Browse({
     norm(m.title) === term ? 0 : norm(m.title).startsWith(term) ? 1 : 2;
   const rows = Array.from(unique.values())
     .sort((a, b) => order(a) - order(b))
-    .slice(0, q ? 50 : 12);
+    .slice(0, q ? 50 : limit);
   const peopleResults =
     directory
       ? people.filter((p) => norm(p.name).includes(term)).slice(0, 30)
@@ -131,6 +144,8 @@ export function Browse({
             onChange={(e) => {
               const next = e.target.value as typeof scope;
               if (directory !== (next === "people")) query("");
+              browse(false);
+              setLimit(12);
               filter(next);
               input.current?.focus();
             }}
@@ -160,13 +175,15 @@ export function Browse({
             value={text}
             onChange={(e) => {
               const value = e.target.value;
+              browse(false);
+              setLimit(12);
               if (!directory && mediaLink(value)) filter("all");
               query(value);
             }}
           />
         </label>
       </div>
-      <div className="results" key={scope + q}>
+      <div className="results" ref={list} key={JSON.stringify([scope, q, browsing])}>
         {directory ? (
           <>
             <h3>People</h3>
@@ -180,7 +197,7 @@ export function Browse({
           </>
         ) : <>
           <div className="row-head">
-            <h3>{link ? "From your link" : q ? "Search results" : kind === "video" ? "Club videos" : "Browse picks"}</h3>
+            <h3>{link ? "From your link" : q ? "Search results" : browsing ? "Starter titles" : rows.length ? "Club picks" : "Find a favorite"}</h3>
             <span role="status" className="minor inline">
               {loading ? (
                 <>
@@ -206,10 +223,20 @@ export function Browse({
               key={m.id}
               m={m}
               rating={mine.get(m.id)}
-              choose={() => pick(m, text, kind)}
+              choose={() => pick(m, text, kind, { browsing, limit, scrollTop: list.current?.scrollTop ?? 0 })}
             />
           ))}
-          {!loading && !current?.partial && !rows.length && (
+          {!q && !rows.length && kind !== "video" && (
+            <div className="ml-picker-start">
+              <Icon kind={kind} size={30} />
+              <p>Search for something you {kind === "book" ? "read" : kind === "game" ? "played" : kind === "movie" || kind === "tv" ? "watched" : kind === "all" ? "love" : "heard"}, or paste a link.</p>
+            </div>
+          )}
+          {!q && !browsing && kind !== "video" && (
+            <button className="ml-browse" onClick={() => { browse(true); setLimit(12); }}>Browse starter titles</button>
+          )}
+          {!q && unique.size > limit && <button className="ml-browse" onClick={() => setLimit(n => n + 24)}>Show more</button>}
+          {(q || kind === "video") && !loading && !current?.partial && !rows.length && (
             <p className="empty-text">
               {link ? "We couldn’t match this link. Try the public release page or search by title."
                 : kind === "video" ? "Paste a public YouTube or Vimeo link to add a video."

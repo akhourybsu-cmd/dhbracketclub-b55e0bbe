@@ -285,7 +285,9 @@ async function check(width, height, theme) {
     const section = page.getByText('Club life', { exact: true }).locator('..');
     await expect(section.getByRole('link', { name: 'Rankings' })).toHaveAttribute('href', '/rankings');
     await press(section.getByRole('link', { name: 'Everlist' }));
-    const spotlight = main.locator('.hero');
+    const welcome = main.locator('.ml-welcome');
+    const firstPick = welcome.getByRole('button', { name: 'Add your first pick', exact: true });
+    const spotlight = main.getByRole('region', { name: 'Club spotlight' });
     await expect(main.locator('.brand')).toContainText('Everlist');
     await expect(page.locator('[data-mobile-bottom-nav],.app-desktop-sidebar,.app-main-content')).toHaveCount(0);
     await expect(button('Return to DH Club')).toBeVisible();
@@ -298,41 +300,33 @@ async function check(width, height, theme) {
     assert.ok(Math.abs(shell.left) < 1 && Math.abs(shell.width - shell.availableWidth) < 1 && shell.height >= height - 1,
       'Everlist must use the entire viewport ' + JSON.stringify(shell));
     await expect(main.getByRole('button', { name: 'Add pick', exact: true })).toBeEnabled();
-    const slide = async (id) => {
-      const title = starters.find((item) => item.external_id === id).title;
-      const back = spotlight.locator('img.backdrop');
-      await expect(spotlight.getByRole('heading')).toHaveText(title);
-      await expect.poll(() => back.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
-    };
-    await slide('tt15239678');
-    const motion = await spotlight.locator('img.backdrop').evaluate((el) => getComputedStyle(el).animationName);
-    assert.equal(motion === 'none', reduced, 'spotlight animation must respect motion preferences');
+    await expect(firstPick).toBeInViewport();
+    await expect(spotlight).toHaveCount(0);
+    await expect(main.getByRole('heading', { name: 'Explore the catalog' })).toHaveCount(0);
+    await expect(main.locator('.tile, img[src^="/everlist/feature/"]')).toHaveCount(0);
+    await expect(main.getByRole('button', { name: /^Start with / })).toHaveCount(8);
+    const motion = await main.locator('.ml-illustration').evaluate((el) => getComputedStyle(el).animationName);
+    assert.equal(motion === 'none', reduced, 'welcome animation must respect motion preferences');
     await capture('welcome');
-    // DH scrolls the body. The header should stay usable and tapping
-    // Discover again should restore the beginning of the shelf.
-    const scroll = await page.evaluate(() => {
-      document.body.scrollTop = 160;
-      return document.body.scrollTop;
-    });
-    assert.ok(scroll > 0, 'catalog is scrollable');
-    await expect(button('Return to DH Club')).toBeInViewport();
-    await navigate('Discover');
-    await expect.poll(() => page.evaluate(() => document.body.scrollTop)).toBe(0);
-    const next = spotlight.locator('.pagination button');
-    await press(next.nth(1));
-    await slide('tt10562854');
-    await press(next.nth(2));
-    await slide('44933');
-    await press(next.nth(3));
-    await slide('tt6161168');
-    await capture('spotlight');
-    await press(spotlight.getByRole('button', { name: 'Details' }));
-    await expect(dialog.getByRole('link', { name: 'Spotlight artwork source' })).toBeVisible();
+    await press(button('How it works'));
+    await expect(dialog).toBeVisible();
     await press(dialog.getByRole('button', { name: 'Close' }));
+    const scope = dialog.getByLabel('Category', { exact: true });
+    for (const [label, value] of [['Movies', 'movie'], ['Books', 'book']]) {
+      await press(button('Start with ' + label));
+      await expect(scope).toHaveValue(value);
+      await expect(dialog.locator('.result')).toHaveCount(0);
+      if (value === 'book') {
+        await capture('start-book');
+        await press(button('Browse starter titles'));
+        await expect(dialog.locator('.result').first()).toContainText('Book');
+      }
+      await press(dialog.getByRole('button', { name: 'Close' }));
+    }
 
     if (touch) await press(button('Search Everlist'));
     else await page.keyboard.press('/');
-    await dialog.getByLabel('Category', {exact:true}).selectOption('people');
+    await scope.selectOption('people');
     await dialog.getByRole('searchbox').fill('Bob');
     await press(dialog.getByRole('button', { name: 'Bob', exact: true }));
     await expect(main.locator('.profile-top h1')).toHaveText('Bob');
@@ -347,9 +341,10 @@ async function check(width, height, theme) {
     const row = (item) =>
       main.locator('.rank-row').filter({ has: page.getByText(item.title, { exact: true }) });
     async function add(item, rating, text) {
-      await press(main.getByRole('button', { name: 'Add pick', exact: true }));
       const remote = item === second;
-      if (remote) await dialog.getByRole('combobox').selectOption('movie');
+      await press(remote ? button('Add pick') : firstPick);
+      if (remote) await scope.selectOption('movie');
+      else await expect(scope).toHaveValue('all');
       // The release ID cannot match a local title or subtitle. This second
       // result must travel through the Edge handler before selection.
       const term = remote ? item.external_id : item.title;
@@ -370,7 +365,19 @@ async function check(width, height, theme) {
       await capture(remote ? 'second-editor' : 'editor');
       await press(button('Save ranking'));
       await expect(dialog).toHaveCount(0);
-      await navigate('My lists');
+      if (remote) await navigate('My lists');
+      else {
+        await expect(main.locator('.toast')).toContainText('Ranked #1 in Movies');
+        await expect(button('View my list')).toBeVisible();
+        await expect(firstPick).toHaveCount(0);
+        const personal = main.getByRole('region', { name: 'Your top pick' });
+        await expect(personal.getByRole('heading')).toHaveText(item.title);
+        await expect(personal).toContainText(rating);
+        await expect(personal).toContainText(text);
+        await expect(personal.locator('img.cover-ready')).toBeVisible();
+        await capture('first-pick');
+        await press(button('View my list'));
+      }
       await expect(row(item)).toContainText(rating);
     }
     const note = 'Worth a second watch.';
@@ -406,6 +413,11 @@ async function check(width, height, theme) {
 
     actor = bob;
     await page.reload();
+    await navigate('Discover');
+    await expect(firstPick).toBeVisible();
+    await expect(main.getByText('From your club', { exact: true })).toBeVisible();
+    await expect(main).toContainText(film.title);
+    await capture('new-member');
     await navigate('People');
     await main.getByRole('searchbox', { name: 'Find people' }).fill('ali');
     const aliceCard = main.locator('.member').filter({ hasText: 'Alice' });
@@ -443,9 +455,41 @@ async function check(width, height, theme) {
     await press(main.getByRole('button', { name: /Full list/ }));
     await expect(main.locator('.rank-row')).toHaveCount(2);
     await navigate('Discover');
+    await expect(spotlight).toBeVisible();
+    await expect(firstPick).toHaveCount(0);
+    await expect(main.getByRole('heading', { name: 'Explore the catalog' })).toHaveCount(0);
+    // Bob sees Alice's latest review first, including his own comparison.
+    // Cycling should reach her other title and offer the appropriate action.
+    const featuredTitle = spotlight.getByRole('heading');
+    await expect(featuredTitle).toHaveText(film.title);
+    await expect(spotlight).toContainText('Alice');
+    await expect(spotlight).toContainText('You 7.6');
+    await expect(spotlight).toContainText(note);
+    await expect(button('Edit my score')).toBeVisible();
+    await press(button('Next spotlight'));
+    await expect(featuredTitle).toHaveText(second.title);
+    await expect(button('Rate it too')).toBeVisible();
+    await press(button('Previous spotlight'));
+    await expect(featuredTitle).toHaveText(film.title);
+    await expect(spotlight.locator('img.cover-ready')).toBeVisible();
     await expect(main.getByRole('heading', { name: 'Club favorites' })).toBeVisible();
     await expect(main.getByRole('heading', { name: 'Recent reviews' })).toBeVisible();
     await capture('discover');
+    await press(spotlight.getByRole('button', { name: 'Details', exact: true }));
+    await expect(dialog).toContainText(film.title);
+    await expect(dialog).toContainText(note);
+    await capture('spotlight');
+    await press(dialog.getByRole('button', { name: 'Close' }));
+    // Only a populated library will necessarily have enough content to scroll.
+    const scroll = await page.evaluate(() => {
+      document.body.scrollTop = 160;
+      return document.body.scrollTop;
+    });
+    if (scroll > 0) {
+      await expect(button('Return to DH Club')).toBeInViewport();
+      await navigate('Discover');
+      await expect.poll(() => page.evaluate(() => document.body.scrollTop)).toBe(0);
+    }
     await navigate('Club');
     const clubRows = main.locator('article');
     await expect(clubRows).toHaveCount(3);
@@ -460,8 +504,7 @@ async function check(width, height, theme) {
     await press(button('Remove'));
     await press(button('Remove pick'));
     await expect(dialog).toHaveCount(0);
-    // Closing the editor starts the post-delete refresh. Wait for its rendered
-    // result before disabling the club, or the in-flight read is rightly denied.
+    // Wait for the post-delete refresh before checking the new home state.
     await expect(clubRows).toHaveCount(2);
     await expect(main.getByText('A different take.')).toHaveCount(0);
     assert.deepEqual((await entries(bob, club)).map((r) => r.user_id), [alice, alice]);
@@ -520,7 +563,7 @@ async function check(width, height, theme) {
       width,
       height,
       theme,
-      'full screen, motion, navigation, spotlight, search, add, edit, reorder, reload, roster, compare, reviews, activity, remove, video link, artwork, exit, hide',
+      'full screen, motion, navigation, welcome, first pick, club spotlight, search, add, edit, reorder, reload, roster, compare, reviews, activity, remove, video link, artwork, exit, hide',
     );
   } catch (error) {
     await page.screenshot({ path: join(shots, width + '-error.png') });

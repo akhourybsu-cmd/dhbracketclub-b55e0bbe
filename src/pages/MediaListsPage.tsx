@@ -12,6 +12,7 @@ import { fromMedia, type Media } from "@/features/mediaLists/model";
 import { MemberDataError, memberErrorMessage } from "@/lib/memberData";
 import "@/features/mediaLists/everlist.css";
 import "@/features/mediaLists/viewport.css";
+import "@/features/mediaLists/discover.css";
 
 function Opening({ unavailable, error, retry }: { unavailable?: boolean; error?: string; retry?: () => void }) {
   return <main className="dh-media ml-opening">
