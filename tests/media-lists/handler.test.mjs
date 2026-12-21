@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { handleMedia } from '../../supabase/functions/media-lists/handler.ts';
 
 const catalog = JSON.parse(readFileSync('supabase/functions/media-lists/starters.json', 'utf8'));
@@ -18,19 +18,50 @@ function call(input, services, token = 'member') {
 }
 
 test('every starter has real local WebP artwork, source and reference', () => {
-  assert.equal(catalog.length, 182);
+  assert.equal(catalog.length, 288);
   assert.equal(new Set(catalog.map(r => r.category + '/' + r.external_id)).size, catalog.length);
-  for (const category of ['movies', 'tv', 'books', 'songs', 'albums', 'games', 'podcasts']) {
-    assert.equal(catalog.filter(i => i.category === category).length, 26);
+  const counts = {movies:47, tv:32, books:37, songs:47, albums:47, games:41, podcasts:37};
+  for (const [category, size] of Object.entries(counts)) {
+    assert.equal(catalog.filter(i => i.category === category).length, size);
   }
+  // Tracks and their album can use the same sleeve. Check files by path, not pick count.
+  const covers = new Set(catalog.map(i => i.artwork.slice('/everlist/'.length)));
+  assert.deepEqual(covers, new Set(Object.keys(sources)));
+  assert.deepEqual(covers, new Set(readdirSync('public/everlist').filter(f => f.endsWith('.webp'))));
   for (const item of catalog) {
     assert.ok(item.title && item.url.startsWith('https://'));
     assert.match(item.artwork, /^\/everlist\/[-_a-z0-9]+\.webp$/i);
+    assert.ok(item.url.includes(item.external_id.replace(/^apple:/, '')), item.title);
     const bytes = readFileSync('public' + item.artwork);
     assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
     assert.ok(bytes.length > 1024);
     const source = sources[item.artwork.slice('/everlist/'.length)];
     assert.ok(source.original.startsWith('https://') && source.metadata.startsWith('https://'));
+  }
+});
+
+test('curation keeps established identities and distinguishes other adaptations and album releases', () => {
+  const releases = (category, title) => catalog.filter(i => i.category === category && i.title === title);
+  assert.deepEqual(releases('movies','Dune').map(i => i.external_id).sort(), ['tt0087182','tt1160419']);
+  assert.equal(releases('books','Dune')[0].external_id, 'OL893414W');
+  assert.deepEqual(releases('albums','OK Computer').map(i => i.external_id), ['apple:1097861387']);
+  assert.deepEqual(releases('podcasts','Radiolab').map(i => i.external_id), ['apple:152249110']);
+  const tracks = releases('songs','Mr. Brightside');
+  assert.equal(tracks.length, 2);
+  assert.match(tracks.find(i => i.external_id === '71955234').subtitle, /Direct Hits/);
+  assert.match(tracks.find(i => i.external_id === 'apple:1526194192').subtitle, /Hot Fuss/);
+});
+
+test('all four spotlights have local WebP backdrops and selectable releases', () => {
+  const releases = [
+    ['dune','movies','tt15239678'], ['6','games','tt10562854'],
+    ['severance','tv','44933'], ['8','games','tt6161168'],
+  ];
+  for (const [art, category, id] of releases) {
+    const bytes = readFileSync('public/everlist/feature/' + art + '.webp');
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    assert.ok(bytes.length > 1024);
+    assert.ok(catalog.some(i => i.category === category && i.external_id === id));
   }
 });
 

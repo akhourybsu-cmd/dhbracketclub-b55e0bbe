@@ -18,12 +18,12 @@ export async function getEntries(clubId: string) {
   }
 }
 
-export async function search(clubId: string, category: Category, query: string, signal: AbortSignal) {
-  const result = await memberData(supabase.functions.invoke<{ items: Item[] }>('media-lists', {
+export async function searchCatalog(clubId: string, category: Category | 'all', query: string, signal: AbortSignal) {
+  const result = await memberData(supabase.functions.invoke<{ items: Item[]; partial?: boolean }>('media-lists', {
     body: { action: 'search', club_id: clubId, category, query }, signal, timeout: 11000,
   }), 'Everlist search');
-  if (!result?.items) throw Error('Search unavailable');
-  return result.items;
+  if (!Array.isArray(result?.items)) throw Error('Search unavailable');
+  return { items: result.items, partial: result.partial === true };
 }
 
 export async function savePick(clubId: string, item: Item, score: number, review: string, isNew: boolean) {

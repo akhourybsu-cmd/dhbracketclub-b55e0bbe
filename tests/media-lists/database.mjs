@@ -169,6 +169,15 @@ async function verify() {
       assert.equal((await entries(a, one))[0].review, 'Bob review');
     }
 
+    // Verify the merged starter data with the existing production schema and roles.
+    const catalog = readFileSync(new URL('../../supabase/functions/media-lists/starters.json', import.meta.url), 'utf8');
+    const registered = await server(`insert into media_lists_catalog(category,external_id,title,subtitle,artwork,url)
+      select * from jsonb_to_recordset($1::jsonb)
+        as r(category text,external_id text,title text,subtitle text,artwork text,url text)
+      returning category,external_id`, catalog);
+    assert.equal(registered.length, 288);
+    assert.equal((await entries(a, one)).length, 1);
+
     // Exercise the cursor against a populated club, including a deleted anchor.
     await server(`insert into media_lists_catalog(category,external_id,title,artwork,url)
       select 'books',i::text,'Book ' || i,'https://example.org/cover','https://example.org/book' from generate_series(1,255) i`);

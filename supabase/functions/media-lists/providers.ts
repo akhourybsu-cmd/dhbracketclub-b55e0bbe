@@ -188,7 +188,7 @@ async function deezer(category: Audio, term: string, lookup: boolean): Promise<I
   return rows.filter(r => r.type === kind).map(r => ({
     category, external_id: String(r.id), title: r.title, subtitle: subtitle(r.artist?.name, r.album?.title),
     artwork: r.album?.cover_medium || r.cover_medium || r.picture_medium || "",
-    url: `https://www.deezer.com/${kind}/${r.id}`,
+    url: `https://www.deezer.com/${kind === "podcast" ? "show" : kind}/${r.id}`,
   }));
 }
 

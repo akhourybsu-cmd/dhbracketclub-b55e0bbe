@@ -1454,5 +1454,853 @@
     "subtitle": "New York Magazine",
     "url": "https://podcasts.apple.com/us/podcast/pivot/id1073226719",
     "artwork": "/everlist/podcasts-apple-1073226719.webp"
+  },
+  {
+    "category": "movies",
+    "external_id": "tt0087182",
+    "title": "Dune",
+    "subtitle": "1984 · Kyle MacLachlan, Virginia Madsen",
+    "url": "https://www.imdb.com/title/tt0087182/",
+    "artwork": "/everlist/movies-tt0087182.webp"
+  },
+  {
+    "category": "movies",
+    "external_id": "tt15239678",
+    "title": "Dune: Part Two",
+    "subtitle": "2024 · Timothée Chalamet, Zendaya",
+    "url": "https://www.imdb.com/title/tt15239678/",
+    "artwork": "/everlist/movies-tt15239678.webp"
+  },
+  {
+    "category": "movies",
+    "external_id": "tt1345836",
+    "title": "The Dark Knight Rises",
+    "subtitle": "2012 · Christian Bale, Tom Hardy",
+    "url": "https://www.imdb.com/title/tt1345836/",
+    "artwork": "/everlist/movies-tt1345836.webp"
+  },
+  {
+    "category": "movies",
+    "external_id": "tt2582802",
+    "title": "Whiplash",
+    "subtitle": "2014 · Miles Teller, J.K. Simmons",
+    "url": "https://www.imdb.com/title/tt2582802/",
+    "artwork": "/everlist/movies-tt2582802.webp"
+  },
+  {
+    "category": "movies",
+    "external_id": "tt13238346",
+    "title": "Past Lives",
+    "subtitle": "2023 · Greta Lee, Teo Yoo",
+    "url": "https://www.imdb.com/title/tt13238346/",
+    "artwork": "/everlist/movies-tt13238346.webp"
+  },
+  {
+    "category": "movies",
+    "external_id": "tt0071562",
+    "title": "The Godfather Part II",
+    "subtitle": "1974 · Al Pacino, Robert De Niro",
+    "url": "https://www.imdb.com/title/tt0071562/",
+    "artwork": "/everlist/movies-tt0071562.webp"
+  },
+  {
+    "category": "movies",
+    "external_id": "tt0167260",
+    "title": "The Lord of the Rings: The Return of the King",
+    "subtitle": "2003 · Elijah Wood, Viggo Mortensen",
+    "url": "https://www.imdb.com/title/tt0167260/",
+    "artwork": "/everlist/movies-tt0167260.webp"
+  },
+  {
+    "category": "movies",
+    "external_id": "tt0167261",
+    "title": "The Lord of the Rings: The Two Towers",
+    "subtitle": "2002 · Elijah Wood, Ian McKellen",
+    "url": "https://www.imdb.com/title/tt0167261/",
+    "artwork": "/everlist/movies-tt0167261.webp"
+  },
+  {
+    "category": "movies",
+    "external_id": "tt15398776",
+    "title": "Oppenheimer",
+    "subtitle": "2023 · Cillian Murphy, Emily Blunt",
+    "url": "https://www.imdb.com/title/tt15398776/",
+    "artwork": "/everlist/movies-tt15398776.webp"
+  },
+  {
+    "category": "movies",
+    "external_id": "tt31193180",
+    "title": "Sinners",
+    "subtitle": "2025 · Michael B. Jordan, Jack O'Connell",
+    "url": "https://www.imdb.com/title/tt31193180/",
+    "artwork": "/everlist/movies-tt31193180.webp"
+  },
+  {
+    "category": "movies",
+    "external_id": "tt0099685",
+    "title": "GoodFellas",
+    "subtitle": "1990 · Robert De Niro, Ray Liotta",
+    "url": "https://www.imdb.com/title/tt0099685/",
+    "artwork": "/everlist/movies-tt0099685.webp"
+  },
+  {
+    "category": "movies",
+    "external_id": "tt1856101",
+    "title": "Blade Runner 2049",
+    "subtitle": "2017 · Harrison Ford, Ryan Gosling",
+    "url": "https://www.imdb.com/title/tt1856101/",
+    "artwork": "/everlist/movies-tt1856101.webp"
+  },
+  {
+    "category": "movies",
+    "external_id": "tt2543164",
+    "title": "Arrival",
+    "subtitle": "2016 · Amy Adams, Jeremy Renner",
+    "url": "https://www.imdb.com/title/tt2543164/",
+    "artwork": "/everlist/movies-tt2543164.webp"
+  },
+  {
+    "category": "movies",
+    "external_id": "tt9362722",
+    "title": "Spider-Man: Across the Spider-Verse",
+    "subtitle": "2023 · Shameik Moore, Hailee Steinfeld",
+    "url": "https://www.imdb.com/title/tt9362722/",
+    "artwork": "/everlist/movies-tt9362722.webp"
+  },
+  {
+    "category": "movies",
+    "external_id": "tt0076759",
+    "title": "Star Wars: Episode IV - A New Hope",
+    "subtitle": "1977 · Mark Hamill, Harrison Ford",
+    "url": "https://www.imdb.com/title/tt0076759/",
+    "artwork": "/everlist/movies-tt0076759.webp"
+  },
+  {
+    "category": "movies",
+    "external_id": "tt1877830",
+    "title": "The Batman",
+    "subtitle": "2022 · Robert Pattinson, Zoë Kravitz",
+    "url": "https://www.imdb.com/title/tt1877830/",
+    "artwork": "/everlist/movies-tt1877830.webp"
+  },
+  {
+    "category": "movies",
+    "external_id": "tt0137523",
+    "title": "Fight Club",
+    "subtitle": "1999 · Brad Pitt, Edward Norton",
+    "url": "https://www.imdb.com/title/tt0137523/",
+    "artwork": "/everlist/movies-tt0137523.webp"
+  },
+  {
+    "category": "movies",
+    "external_id": "tt0241527",
+    "title": "Harry Potter and the Sorcerer's Stone",
+    "subtitle": "2001 · Daniel Radcliffe, Rupert Grint",
+    "url": "https://www.imdb.com/title/tt0241527/",
+    "artwork": "/everlist/movies-tt0241527.webp"
+  },
+  {
+    "category": "movies",
+    "external_id": "tt1285016",
+    "title": "The Social Network",
+    "subtitle": "2010 · Jesse Eisenberg, Andrew Garfield",
+    "url": "https://www.imdb.com/title/tt1285016/",
+    "artwork": "/everlist/movies-tt1285016.webp"
+  },
+  {
+    "category": "movies",
+    "external_id": "tt29623480",
+    "title": "The Wild Robot",
+    "subtitle": "2024 · Lupita Nyong'o, Pedro Pascal",
+    "url": "https://www.imdb.com/title/tt29623480/",
+    "artwork": "/everlist/movies-tt29623480.webp"
+  },
+  {
+    "category": "movies",
+    "external_id": "tt6105098",
+    "title": "The Lion King",
+    "subtitle": "2019 · Donald Glover, Beyoncé",
+    "url": "https://www.imdb.com/title/tt6105098/",
+    "artwork": "/everlist/movies-tt6105098.webp"
+  },
+  {
+    "category": "tv",
+    "external_id": "1292",
+    "title": "The Office",
+    "subtitle": "2001 · BBC Two",
+    "url": "https://www.tvmaze.com/shows/1292/the-office",
+    "artwork": "/everlist/tv-1292.webp"
+  },
+  {
+    "category": "tv",
+    "external_id": "51394",
+    "title": "The White Lotus",
+    "subtitle": "2021 · HBO",
+    "url": "https://www.tvmaze.com/shows/51394/the-white-lotus",
+    "artwork": "/everlist/tv-51394.webp"
+  },
+  {
+    "category": "tv",
+    "external_id": "52341",
+    "title": "Andor",
+    "subtitle": "2022 · Disney+",
+    "url": "https://www.tvmaze.com/shows/52341/andor",
+    "artwork": "/everlist/tv-52341.webp"
+  },
+  {
+    "category": "tv",
+    "external_id": "17861",
+    "title": "Dark",
+    "subtitle": "2017 · Netflix",
+    "url": "https://www.tvmaze.com/shows/17861/dark",
+    "artwork": "/everlist/tv-17861.webp"
+  },
+  {
+    "category": "tv",
+    "external_id": "919",
+    "title": "Attack on Titan",
+    "subtitle": "2013 · NHK",
+    "url": "https://www.tvmaze.com/shows/919/attack-on-titan",
+    "artwork": "/everlist/tv-919.webp"
+  },
+  {
+    "category": "tv",
+    "external_id": "156",
+    "title": "Twin Peaks",
+    "subtitle": "1990 · Paramount+ with Showtime",
+    "url": "https://www.tvmaze.com/shows/156/twin-peaks",
+    "artwork": "/everlist/tv-156.webp"
+  },
+  {
+    "category": "games",
+    "external_id": "tt35005105",
+    "title": "Elden Ring: Nightreign",
+    "subtitle": "2025 · Action, Adventure, Fantasy",
+    "url": "https://www.imdb.com/title/tt35005105/",
+    "artwork": "/everlist/games-tt35005105.webp"
+  },
+  {
+    "category": "games",
+    "external_id": "tt6298000",
+    "title": "The Last of Us: Part II",
+    "subtitle": "2020 · Action, Drama, Horror",
+    "url": "https://www.imdb.com/title/tt6298000/",
+    "artwork": "/everlist/games-tt6298000.webp"
+  },
+  {
+    "category": "games",
+    "external_id": "tt20918700",
+    "title": "The Last of Us: Part I",
+    "subtitle": "2022 · Action, Drama, Horror",
+    "url": "https://www.imdb.com/title/tt20918700/",
+    "artwork": "/everlist/games-tt20918700.webp"
+  },
+  {
+    "category": "games",
+    "external_id": "tt6161168",
+    "title": "Red Dead Redemption II",
+    "subtitle": "2018 · Action, Adventure, Crime",
+    "url": "https://www.imdb.com/title/tt6161168/",
+    "artwork": "/everlist/games-tt6161168.webp"
+  },
+  {
+    "category": "games",
+    "external_id": "tt24215206",
+    "title": "Hades II",
+    "subtitle": "2024 · Action, Adventure, Fantasy",
+    "url": "https://www.imdb.com/title/tt24215206/",
+    "artwork": "/everlist/games-tt24215206.webp"
+  },
+  {
+    "category": "games",
+    "external_id": "tt10323784",
+    "title": "Hollow Knight: Silksong",
+    "subtitle": "2025 · Animation, Action, Adventure",
+    "url": "https://www.imdb.com/title/tt10323784/",
+    "artwork": "/everlist/games-tt10323784.webp"
+  },
+  {
+    "category": "games",
+    "external_id": "tt13119450",
+    "title": "God of War: Ragnarök",
+    "subtitle": "2022 · Action, Adventure, Drama",
+    "url": "https://www.imdb.com/title/tt13119450/",
+    "artwork": "/everlist/games-tt13119450.webp"
+  },
+  {
+    "category": "games",
+    "external_id": "tt0416779",
+    "title": "God of War",
+    "subtitle": "2005 · Action, Adventure, Fantasy",
+    "url": "https://www.imdb.com/title/tt0416779/",
+    "artwork": "/everlist/games-tt0416779.webp"
+  },
+  {
+    "category": "games",
+    "external_id": "tt6423026",
+    "title": "Super Mario Odyssey",
+    "subtitle": "2017 · Action, Adventure, Family",
+    "url": "https://www.imdb.com/title/tt6423026/",
+    "artwork": "/everlist/games-tt6423026.webp"
+  },
+  {
+    "category": "games",
+    "external_id": "tt32591698",
+    "title": "Clair Obscur: Expedition 33",
+    "subtitle": "2025 · Action, Adventure, Drama",
+    "url": "https://www.imdb.com/title/tt32591698/",
+    "artwork": "/everlist/games-tt32591698.webp"
+  },
+  {
+    "category": "games",
+    "external_id": "tt21066342",
+    "title": "Final Fantasy VII Rebirth",
+    "subtitle": "2024 · Action, Adventure, Drama",
+    "url": "https://www.imdb.com/title/tt21066342/",
+    "artwork": "/everlist/games-tt21066342.webp"
+  },
+  {
+    "category": "games",
+    "external_id": "tt6057416",
+    "title": "Final Fantasy VII Remake",
+    "subtitle": "2020 · Action, Adventure, Drama",
+    "url": "https://www.imdb.com/title/tt6057416/",
+    "artwork": "/everlist/games-tt6057416.webp"
+  },
+  {
+    "category": "games",
+    "external_id": "tt11177022",
+    "title": "Disco Elysium",
+    "subtitle": "2019 · Comedy, Crime, Drama",
+    "url": "https://www.imdb.com/title/tt11177022/",
+    "artwork": "/everlist/games-tt11177022.webp"
+  },
+  {
+    "category": "games",
+    "external_id": "tt0204657",
+    "title": "Super Mario 64",
+    "subtitle": "1996 · Action, Adventure, Comedy",
+    "url": "https://www.imdb.com/title/tt0204657/",
+    "artwork": "/everlist/games-tt0204657.webp"
+  },
+  {
+    "category": "games",
+    "external_id": "tt10471854",
+    "title": "The Legend of Zelda: Tears of the Kingdom",
+    "subtitle": "2023 · Action, Adventure, Fantasy",
+    "url": "https://www.imdb.com/title/tt10471854/",
+    "artwork": "/everlist/games-tt10471854.webp"
+  },
+  {
+    "category": "books",
+    "external_id": "OL20965973W",
+    "title": "The Midnight Library",
+    "subtitle": "Matt Haig · 2020",
+    "url": "https://openlibrary.org/works/OL20965973W",
+    "artwork": "/everlist/books-OL20965973W.webp"
+  },
+  {
+    "category": "books",
+    "external_id": "OL82563W",
+    "title": "Harry Potter and the Philosopher's Stone",
+    "subtitle": "J. K. Rowling · 1997",
+    "url": "https://openlibrary.org/works/OL82563W",
+    "artwork": "/everlist/books-OL82563W.webp"
+  },
+  {
+    "category": "books",
+    "external_id": "OL82537W",
+    "title": "Harry Potter and the Chamber of Secrets",
+    "subtitle": "J. K. Rowling · 1998",
+    "url": "https://openlibrary.org/works/OL82537W",
+    "artwork": "/everlist/books-OL82537W.webp"
+  },
+  {
+    "category": "books",
+    "external_id": "OL82536W",
+    "title": "Harry Potter and the Prisoner of Azkaban",
+    "subtitle": "J. K. Rowling · 1999",
+    "url": "https://openlibrary.org/works/OL82536W",
+    "artwork": "/everlist/books-OL82536W.webp"
+  },
+  {
+    "category": "books",
+    "external_id": "OL20150260W",
+    "title": "Normal People",
+    "subtitle": "Sally Rooney · 2018",
+    "url": "https://openlibrary.org/works/OL20150260W",
+    "artwork": "/everlist/books-OL20150260W.webp"
+  },
+  {
+    "category": "books",
+    "external_id": "OL16509148W",
+    "title": "The Song of Achilles",
+    "subtitle": "Madeline Miller · 2011",
+    "url": "https://openlibrary.org/works/OL16509148W",
+    "artwork": "/everlist/books-OL16509148W.webp"
+  },
+  {
+    "category": "books",
+    "external_id": "OL27448W",
+    "title": "The Lord of the Rings",
+    "subtitle": "J.R.R. Tolkien · 1954",
+    "url": "https://openlibrary.org/works/OL27448W",
+    "artwork": "/everlist/books-OL27448W.webp"
+  },
+  {
+    "category": "books",
+    "external_id": "OL23166W",
+    "title": "East of Eden",
+    "subtitle": "John Steinbeck · 1952",
+    "url": "https://openlibrary.org/works/OL23166W",
+    "artwork": "/everlist/books-OL23166W.webp"
+  },
+  {
+    "category": "books",
+    "external_id": "OL8479867W",
+    "title": "The Name of the Wind",
+    "subtitle": "Patrick Rothfuss · 2007",
+    "url": "https://openlibrary.org/works/OL8479867W",
+    "artwork": "/everlist/books-OL8479867W.webp"
+  },
+  {
+    "category": "books",
+    "external_id": "OL4321141W",
+    "title": "The Secret History",
+    "subtitle": "Donna Tartt · 1992",
+    "url": "https://openlibrary.org/works/OL4321141W",
+    "artwork": "/everlist/books-OL4321141W.webp"
+  },
+  {
+    "category": "books",
+    "external_id": "OL18012166W",
+    "title": "Circe",
+    "subtitle": "Madeline Miller · 2018",
+    "url": "https://openlibrary.org/works/OL18012166W",
+    "artwork": "/everlist/books-OL18012166W.webp"
+  },
+  {
+    "category": "songs",
+    "external_id": "138547415",
+    "title": "Creep",
+    "subtitle": "Radiohead · Pablo Honey",
+    "url": "https://www.deezer.com/track/138547415",
+    "artwork": "/everlist/songs-138547415.webp"
+  },
+  {
+    "category": "songs",
+    "external_id": "138539157",
+    "title": "No Surprises",
+    "subtitle": "Radiohead · No Surprises",
+    "url": "https://www.deezer.com/track/138539157",
+    "artwork": "/everlist/songs-138539157.webp"
+  },
+  {
+    "category": "songs",
+    "external_id": "116914042",
+    "title": "Wish You Were Here",
+    "subtitle": "Pink Floyd · Wish You Were Here",
+    "url": "https://www.deezer.com/track/116914042",
+    "artwork": "/everlist/songs-116914042.webp"
+  },
+  {
+    "category": "songs",
+    "external_id": "717273862",
+    "title": "Pink + White",
+    "subtitle": "Frank Ocean · Blonde",
+    "url": "https://www.deezer.com/track/717273862",
+    "artwork": "/everlist/songs-717273862.webp"
+  },
+  {
+    "category": "songs",
+    "external_id": "97328580",
+    "title": "Lost",
+    "subtitle": "Frank Ocean · channel ORANGE",
+    "url": "https://www.deezer.com/track/97328580",
+    "artwork": "/everlist/songs-97328580.webp"
+  },
+  {
+    "category": "songs",
+    "external_id": "2783963122",
+    "title": "Not Like Us",
+    "subtitle": "Kendrick Lamar · Not Like Us",
+    "url": "https://www.deezer.com/track/2783963122",
+    "artwork": "/everlist/songs-2783963122.webp"
+  },
+  {
+    "category": "songs",
+    "external_id": "63480992",
+    "title": "The Chain (2004 Remaster)",
+    "subtitle": "Fleetwood Mac · Rumours",
+    "url": "https://www.deezer.com/track/63480992",
+    "artwork": "/everlist/songs-63480992.webp"
+  },
+  {
+    "category": "songs",
+    "external_id": "63480987",
+    "title": "Dreams (2004 Remaster)",
+    "subtitle": "Fleetwood Mac · Rumours",
+    "url": "https://www.deezer.com/track/63480987",
+    "artwork": "/everlist/songs-63480992.webp"
+  },
+  {
+    "category": "songs",
+    "external_id": "908604612",
+    "title": "Blinding Lights",
+    "subtitle": "The Weeknd · After Hours",
+    "url": "https://www.deezer.com/track/908604612",
+    "artwork": "/everlist/songs-908604612.webp"
+  },
+  {
+    "category": "songs",
+    "external_id": "107471926",
+    "title": "Starman (2012 Remaster)",
+    "subtitle": "David Bowie · The Rise and Fall of Ziggy Stardust and the Spiders from Mars (2012 Remaster)",
+    "url": "https://www.deezer.com/track/107471926",
+    "artwork": "/everlist/songs-107471926.webp"
+  },
+  {
+    "category": "songs",
+    "external_id": "426703682",
+    "title": "Hotel California (2013 Remaster)",
+    "subtitle": "Eagles · Hotel California (40th Anniversary Expanded Edition)",
+    "url": "https://www.deezer.com/track/426703682",
+    "artwork": "/everlist/songs-426703682.webp"
+  },
+  {
+    "category": "songs",
+    "external_id": "4091937401",
+    "title": "Bohemian Rhapsody",
+    "subtitle": "Queen · A Night At The Opera",
+    "url": "https://www.deezer.com/track/4091937401",
+    "artwork": "/everlist/songs-4091937401.webp"
+  },
+  {
+    "category": "songs",
+    "external_id": "3579685431",
+    "title": "The Fate of Ophelia",
+    "subtitle": "Taylor Swift · The Life of a Showgirl",
+    "url": "https://www.deezer.com/track/3579685431",
+    "artwork": "/everlist/songs-3579685431.webp"
+  },
+  {
+    "category": "songs",
+    "external_id": "71955234",
+    "title": "Mr. Brightside",
+    "subtitle": "The Killers · Direct Hits",
+    "url": "https://www.deezer.com/track/71955234",
+    "artwork": "/everlist/songs-71955234.webp"
+  },
+  {
+    "category": "songs",
+    "external_id": "67238732",
+    "title": "Instant Crush (feat. Julian Casablancas)",
+    "subtitle": "Daft Punk · Random Access Memories",
+    "url": "https://www.deezer.com/track/67238732",
+    "artwork": "/everlist/songs-67238732.webp"
+  },
+  {
+    "category": "songs",
+    "external_id": "2801558052",
+    "title": "BIRDS OF A FEATHER",
+    "subtitle": "Billie Eilish · HIT ME HARD AND SOFT",
+    "url": "https://www.deezer.com/track/2801558052",
+    "artwork": "/everlist/songs-2801558052.webp"
+  },
+  {
+    "category": "songs",
+    "external_id": "374283061",
+    "title": "Purple Rain (2015 Paisley Park Remaster)",
+    "subtitle": "Prince · Purple Rain (Deluxe Expanded Edition)",
+    "url": "https://www.deezer.com/track/374283061",
+    "artwork": "/everlist/songs-374283061.webp"
+  },
+  {
+    "category": "songs",
+    "external_id": "2743578151",
+    "title": "Espresso",
+    "subtitle": "Sabrina Carpenter · Espresso",
+    "url": "https://www.deezer.com/track/2743578151",
+    "artwork": "/everlist/songs-2743578151.webp"
+  },
+  {
+    "category": "songs",
+    "external_id": "116348464",
+    "title": "Here Comes The Sun (Remastered 2009)",
+    "subtitle": "The Beatles · Abbey Road (Remastered 2009)",
+    "url": "https://www.deezer.com/track/116348464",
+    "artwork": "/everlist/songs-116348464.webp"
+  },
+  {
+    "category": "songs",
+    "external_id": "1174602992",
+    "title": "Rolling in the Deep",
+    "subtitle": "Adele · 21",
+    "url": "https://www.deezer.com/track/1174602992",
+    "artwork": "/everlist/songs-1174602992.webp"
+  },
+  {
+    "category": "songs",
+    "external_id": "4603408",
+    "title": "Billie Jean",
+    "subtitle": "Michael Jackson · Michael Jackson's This Is It",
+    "url": "https://www.deezer.com/track/4603408",
+    "artwork": "/everlist/songs-4603408.webp"
+  },
+  {
+    "category": "albums",
+    "external_id": "14880659",
+    "title": "In Rainbows",
+    "subtitle": "Radiohead",
+    "url": "https://www.deezer.com/album/14880659",
+    "artwork": "/everlist/albums-14880659.webp"
+  },
+  {
+    "category": "albums",
+    "external_id": "12114240",
+    "title": "The Dark Side of the Moon",
+    "subtitle": "Pink Floyd",
+    "url": "https://www.deezer.com/album/12114240",
+    "artwork": "/everlist/albums-12114240.webp"
+  },
+  {
+    "category": "albums",
+    "external_id": "9908666",
+    "title": "channel ORANGE",
+    "subtitle": "Frank Ocean",
+    "url": "https://www.deezer.com/album/9908666",
+    "artwork": "/everlist/songs-97328580.webp"
+  },
+  {
+    "category": "albums",
+    "external_id": "344137457",
+    "title": "Blonde",
+    "subtitle": "Frank Ocean",
+    "url": "https://www.deezer.com/album/344137457",
+    "artwork": "/everlist/albums-344137457.webp"
+  },
+  {
+    "category": "albums",
+    "external_id": "39949511",
+    "title": "DAMN.",
+    "subtitle": "Kendrick Lamar",
+    "url": "https://www.deezer.com/album/39949511",
+    "artwork": "/everlist/albums-39949511.webp"
+  },
+  {
+    "category": "albums",
+    "external_id": "9896728",
+    "title": "To Pimp A Butterfly",
+    "subtitle": "Kendrick Lamar",
+    "url": "https://www.deezer.com/album/9896728",
+    "artwork": "/everlist/albums-9896728.webp"
+  },
+  {
+    "category": "albums",
+    "external_id": "6237061",
+    "title": "Rumours",
+    "subtitle": "Fleetwood Mac",
+    "url": "https://www.deezer.com/album/6237061",
+    "artwork": "/everlist/songs-63480992.webp"
+  },
+  {
+    "category": "albums",
+    "external_id": "137272602",
+    "title": "After Hours",
+    "subtitle": "The Weeknd",
+    "url": "https://www.deezer.com/album/137272602",
+    "artwork": "/everlist/albums-137272602.webp"
+  },
+  {
+    "category": "albums",
+    "external_id": "302127",
+    "title": "Discovery",
+    "subtitle": "Daft Punk",
+    "url": "https://www.deezer.com/album/302127",
+    "artwork": "/everlist/albums-302127.webp"
+  },
+  {
+    "category": "albums",
+    "external_id": "272247412",
+    "title": "Red (Taylor's Version)",
+    "subtitle": "Taylor Swift",
+    "url": "https://www.deezer.com/album/272247412",
+    "artwork": "/everlist/albums-272247412.webp"
+  },
+  {
+    "category": "albums",
+    "external_id": "12047952",
+    "title": "Abbey Road (Remastered 2009)",
+    "subtitle": "The Beatles",
+    "url": "https://www.deezer.com/album/12047952",
+    "artwork": "/everlist/songs-116348464.webp"
+  },
+  {
+    "category": "albums",
+    "external_id": "10709540",
+    "title": "Currents",
+    "subtitle": "Tame Impala",
+    "url": "https://www.deezer.com/album/10709540",
+    "artwork": "/everlist/albums-10709540.webp"
+  },
+  {
+    "category": "albums",
+    "external_id": "662648981",
+    "title": "CHROMAKOPIA",
+    "subtitle": "Tyler, The Creator",
+    "url": "https://www.deezer.com/album/662648981",
+    "artwork": "/everlist/albums-662648981.webp"
+  },
+  {
+    "category": "albums",
+    "external_id": "97140952",
+    "title": "IGOR",
+    "subtitle": "Tyler, The Creator",
+    "url": "https://www.deezer.com/album/97140952",
+    "artwork": "/everlist/albums-97140952.webp"
+  },
+  {
+    "category": "albums",
+    "external_id": "96126",
+    "title": "Thriller",
+    "subtitle": "Michael Jackson",
+    "url": "https://www.deezer.com/album/96126",
+    "artwork": "/everlist/albums-96126.webp"
+  },
+  {
+    "category": "albums",
+    "external_id": "42724001",
+    "title": "Ctrl",
+    "subtitle": "SZA",
+    "url": "https://www.deezer.com/album/42724001",
+    "artwork": "/everlist/albums-42724001.webp"
+  },
+  {
+    "category": "albums",
+    "external_id": "597350882",
+    "title": "BRAT",
+    "subtitle": "Charli xcx",
+    "url": "https://www.deezer.com/album/597350882",
+    "artwork": "/everlist/albums-597350882.webp"
+  },
+  {
+    "category": "albums",
+    "external_id": "6899610",
+    "title": "AM",
+    "subtitle": "Arctic Monkeys",
+    "url": "https://www.deezer.com/album/6899610",
+    "artwork": "/everlist/albums-6899610.webp"
+  },
+  {
+    "category": "albums",
+    "external_id": "11540632",
+    "title": "Hozier (Special Edition)",
+    "subtitle": "Hozier",
+    "url": "https://www.deezer.com/album/11540632",
+    "artwork": "/everlist/albums-11540632.webp"
+  },
+  {
+    "category": "albums",
+    "external_id": "6916342",
+    "title": "In Utero (Deluxe Edition)",
+    "subtitle": "Nirvana",
+    "url": "https://www.deezer.com/album/6916342",
+    "artwork": "/everlist/albums-6916342.webp"
+  },
+  {
+    "category": "albums",
+    "external_id": "340077257",
+    "title": "RENAISSANCE",
+    "subtitle": "Beyoncé",
+    "url": "https://www.deezer.com/album/340077257",
+    "artwork": "/everlist/albums-340077257.webp"
+  },
+  {
+    "category": "podcasts",
+    "external_id": "1523",
+    "title": "Serial",
+    "subtitle": "",
+    "url": "https://www.deezer.com/show/1523",
+    "artwork": "/everlist/podcasts-1523.webp"
+  },
+  {
+    "category": "podcasts",
+    "external_id": "52889",
+    "title": "99% Invisible",
+    "subtitle": "",
+    "url": "https://www.deezer.com/show/52889",
+    "artwork": "/everlist/podcasts-52889.webp"
+  },
+  {
+    "category": "podcasts",
+    "external_id": "15",
+    "title": "The Joe Rogan Experience",
+    "subtitle": "",
+    "url": "https://www.deezer.com/show/15",
+    "artwork": "/everlist/podcasts-15.webp"
+  },
+  {
+    "category": "podcasts",
+    "external_id": "2101202",
+    "title": "Huberman Lab",
+    "subtitle": "",
+    "url": "https://www.deezer.com/show/2101202",
+    "artwork": "/everlist/podcasts-2101202.webp"
+  },
+  {
+    "category": "podcasts",
+    "external_id": "52885",
+    "title": "How I Built This With Guy Raz",
+    "subtitle": "",
+    "url": "https://www.deezer.com/show/52885",
+    "artwork": "/everlist/podcasts-52885.webp"
+  },
+  {
+    "category": "podcasts",
+    "external_id": "9249",
+    "title": "Dan Carlin's Hardcore History",
+    "subtitle": "",
+    "url": "https://www.deezer.com/show/9249",
+    "artwork": "/everlist/podcasts-9249.webp"
+  },
+  {
+    "category": "podcasts",
+    "external_id": "23151",
+    "title": "Criminal",
+    "subtitle": "",
+    "url": "https://www.deezer.com/show/23151",
+    "artwork": "/everlist/podcasts-23151.webp"
+  },
+  {
+    "category": "podcasts",
+    "external_id": "15397",
+    "title": "Song Exploder",
+    "subtitle": "",
+    "url": "https://www.deezer.com/show/15397",
+    "artwork": "/everlist/podcasts-15397.webp"
+  },
+  {
+    "category": "podcasts",
+    "external_id": "46073",
+    "title": "Science Vs",
+    "subtitle": "",
+    "url": "https://www.deezer.com/show/46073",
+    "artwork": "/everlist/podcasts-46073.webp"
+  },
+  {
+    "category": "podcasts",
+    "external_id": "428932",
+    "title": "Business Wars",
+    "subtitle": "",
+    "url": "https://www.deezer.com/show/428932",
+    "artwork": "/everlist/podcasts-428932.webp"
+  },
+  {
+    "category": "podcasts",
+    "external_id": "53586",
+    "title": "Heavyweight",
+    "subtitle": "",
+    "url": "https://www.deezer.com/show/53586",
+    "artwork": "/everlist/podcasts-53586.webp"
   }
 ]

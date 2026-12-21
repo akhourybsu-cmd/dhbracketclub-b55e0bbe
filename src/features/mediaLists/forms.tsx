@@ -1,0 +1,507 @@
+import { MEDIA_LIST_NAME } from "./brand";
+import { useCatalogSearch } from "./client";
+import { useState, useEffect, useRef, type FormEvent } from "react";
+import {
+  ArrowDownUp,
+  BadgeCheck,
+  Check,
+  Minus,
+  Plus,
+  Search,
+  Trash2,
+  Users,
+  LoaderCircle,
+  ChevronDown,
+} from "lucide-react";
+import {
+  labels,
+  singular,
+  providerName,
+  type Media,
+  type Person,
+  type Filter,
+  type Rating,
+  kinds,
+  norm,
+  matches,
+  scoreLabel,
+  parseScore,
+  place,
+} from "./model";
+import { curated } from "./featured";
+import { Cover, Modal, Metadata, Avatar, Icon, Score } from "./ui";
+export type RankAction =
+  | { action: "rate"; pick: string; score: number; review: string }
+  | { action: "remove"; pick: string };
+export function Browse({
+  close,
+  category,
+  results,
+  people,
+  initial,
+  pick,
+  visit,
+  mine,
+  rankMode,
+}: {
+  close: () => void;
+  category: Filter;
+  results: Map<string, Media>;
+  people: Person[];
+  initial: string;
+  pick: (m: Media, q: string, f: Filter) => void;
+  visit: (p: Person) => void;
+  mine: Map<string, Rating>;
+  rankMode: boolean;
+}) {
+  const [scope, filter] = useState<Filter | "people">(category);
+  const directory = scope === "people";
+  const kind = directory ? "all" : scope;
+  const [text, query] = useState(initial);
+  const [retry, requestRetry] = useState(0);
+  const [response, setResponse] = useState<{
+    key: string;
+    items: Media[];
+    partial: boolean;
+  }>();
+  const input = useRef<HTMLInputElement>(null);
+  const q = text.trim();
+  const term = norm(q);
+  const live = !directory && q.length >= 2 && !!term;
+  const key = JSON.stringify([scope, q, retry]);
+  const current = live && response?.key === key ? response : null;
+  const loading = live && !current;
+  const lookup = useCatalogSearch();
+  useEffect(() => {
+    // Touch users should be able to browse the first row without a keyboard over it.
+    if (!window.matchMedia("(pointer: coarse)").matches) input.current?.focus();
+  }, []);
+  useEffect(() => {
+    if (!live) return;
+    const ctrl = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const data = await lookup(q, kind, ctrl.signal);
+        if (!ctrl.signal.aborted) setResponse({ key, ...data });
+      } catch {
+        if (!ctrl.signal.aborted)
+          setResponse({ key, items: [], partial: true });
+      }
+    }, 360);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [q, kind, lookup, key, live]);
+
+  // Keep saved metadata when a local suggestion and a provider hit share an ID.
+  const unique = new Map<string, Media>();
+  for (const m of [...curated, ...results.values()]) {
+    if ((kind === "all" || kind === m.kind) && (!q || (term && matches(m, q))))
+      unique.set(m.id, m);
+  }
+  for (const m of current?.items ?? []) {
+    if (kind === "all" || m.kind === kind) unique.set(m.id, results.get(m.id) ?? m);
+  }
+  const order = (m: Media) =>
+    norm(m.title) === term ? 0 : norm(m.title).startsWith(term) ? 1 : 2;
+  const rows = Array.from(unique.values())
+    .sort((a, b) => order(a) - order(b))
+    .slice(0, q ? 50 : 12);
+  const peopleResults =
+    directory
+      ? people.filter((p) => norm(p.name).includes(term)).slice(0, 30)
+      : [];
+  return (
+    <Modal
+      title={rankMode ? "Add a pick" : "Search " + MEDIA_LIST_NAME}
+      close={close}
+      wide
+    >
+      <div className="browse-inputs">
+        <label className="select">
+          {directory ? <Users size={16} aria-hidden /> : <Icon kind={kind} />}
+          <select
+            aria-label="Category"
+            value={scope}
+            onChange={(e) => {
+              const next = e.target.value as typeof scope;
+              if (directory !== (next === "people")) query("");
+              filter(next);
+              input.current?.focus();
+            }}
+          >
+            <option value="all">All media</option>
+            {!rankMode && <option value="people">People</option>}
+            {kinds.map((k) => (
+              <option key={k} value={k}>
+                {labels[k]}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={17} />
+        </label>
+        <label className="query">
+          <Search size={20} />
+          <input
+            ref={input}
+            type="search"
+            maxLength={100}
+            placeholder={directory ? "Search club members…" : kind === "all"
+              ? "Search for a title…" : "Search " + labels[kind].toLowerCase() + "…"}
+            aria-label={directory ? "Search club members" : "Search catalog"}
+            value={text}
+            onChange={(e) => query(e.target.value)}
+          />
+        </label>
+      </div>
+      <div className="results" key={scope + q}>
+        {directory ? (
+          <>
+            <h3>People</h3>
+            {!peopleResults.length && <p className="empty-text">No matching members.</p>}
+            {peopleResults.map((p) => (
+              <button className="result" key={p.id} onClick={() => visit(p)}>
+                <Avatar p={p} />
+                {p.name}
+              </button>
+            ))}
+          </>
+        ) : <>
+          <div className="row-head">
+            <h3>{q ? "Search results" : "Browse picks"}</h3>
+            <span role="status" className="minor inline">
+              {loading ? (
+                <>
+                  <LoaderCircle size={15} className="spin" aria-hidden />
+                  Searching…
+                </>
+              ) : q ? (
+                rows.length + (rows.length === 1 ? " result" : " results")
+              ) : null}
+            </span>
+          </div>
+          {current?.partial && (
+            <p className="hint" role="alert">
+              {rows.length ? "Some catalogs couldn’t load." : "Live search is unavailable."}{" "}
+              <button className="link" onClick={() => requestRetry(n => n + 1)}>Retry</button>
+            </p>
+          )}
+          {term && !live && <p className="hint">Enter one more character to search online.</p>}
+          {rows.map((m) => (
+            <Result
+              key={m.id}
+              m={m}
+              rating={mine.get(m.id)}
+              choose={() => pick(m, text, kind)}
+            />
+          ))}
+          {!loading && !current?.partial && !rows.length && (
+            <p className="empty-text">
+              No matching titles with artwork. Try a shorter title or a different category.
+            </p>
+          )}
+        </>}
+      </div>
+      <div className="footnote">
+        <BadgeCheck size={17} />
+        {directory ? "Member searches stay in this club." : "Live searches go to catalog providers. Only verified releases can be ranked."}
+      </div>
+    </Modal>
+  );
+}
+function Result({
+  m,
+  rating,
+  choose,
+}: {
+  m: Media;
+  rating?: Rating;
+  choose: () => void;
+}) {
+  const [ok, set] = useState<boolean | null>(null);
+  return (
+    <button className="result" onClick={choose} disabled={ok === false && !rating}>
+      <Cover m={m} onStatus={set} />
+      <span className="grow">
+        <b>{m.title}</b>
+        <Metadata m={m} full />
+      </span>
+      {ok === false && !rating ? (
+        <small>Art unavailable</small>
+      ) : rating ? (
+        <Score value={scoreLabel(rating.score)} />
+      ) : (
+        <small>{providerName(m)}</small>
+      )}
+    </button>
+  );
+}
+export function Summary({
+  m,
+  check,
+}: {
+  m: Media;
+  check?: (v: boolean) => void;
+}) {
+  return (
+    <div className="summary">
+      <Cover
+        styleName={["song", "album", "podcast"].includes(m.kind) ? "album" : "portrait"}
+        m={m}
+        onStatus={check}
+      />
+      <div>
+        <h2>{m.title}</h2>
+        <Metadata m={m} full />
+        <a
+          className="source"
+          href={m.link}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <BadgeCheck size={16} />
+          View on {providerName(m)}
+        </a>
+      </div>
+    </div>
+  );
+}
+export function RankForm({
+  m,
+  close,
+  rating,
+  others,
+  me,
+  action,
+  back,
+}: {
+  m: Media;
+  close: () => void;
+  rating?: Rating;
+  others: Rating[];
+  me: Person;
+  action: (payload: RankAction) => Promise<void>;
+  back?: () => void;
+}) {
+  const [review, write] = useState(rating?.review ?? ""),
+    [value, change] = useState(rating ? scoreLabel(rating.score) : ""),
+    [error, report] = useState(""),
+    [busy, wait] = useState(false),
+    [remove, confirm] = useState(false),
+    [ok, check] = useState<boolean | null>(null);
+  const score = parseScore(value);
+  const blocked = score === null || (!rating && ok !== true);
+  const pending = useRef(false);
+  const alert = useRef<HTMLParagraphElement>(null);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const prevConfirm = useRef(false);
+  useEffect(() => {
+    if (prevConfirm.current !== remove) {
+      prevConfirm.current = remove;
+      removeButton.current?.focus();
+    }
+  }, [remove]);
+  useEffect(() => {
+    if (error) alert.current?.focus();
+  }, [error]);
+  function update(n: number) {
+    change(scoreLabel(Math.min(100, Math.max(0, n))));
+    report("");
+  }
+  async function submit(payload: RankAction) {
+    if (pending.current) return;
+    pending.current = true;
+    wait(true);
+    report("");
+    try {
+      await action(payload);
+    } catch (e) {
+      report(e instanceof Error ? e.message : "Couldn’t save changes. Try again.");
+    } finally {
+      pending.current = false;
+      wait(false);
+    }
+  }
+  function save(e: FormEvent) {
+    e.preventDefault();
+    if (remove || score === null || blocked) return;
+    void submit({ action: "rate", pick: m.id, score, review });
+  }
+  return (
+    <Modal
+      title={
+        remove
+          ? "Remove this pick?"
+          : rating
+            ? "Edit ranking"
+            : "Rank this " +
+              (m.kind === "tv" ? "TV show" : singular[m.kind].toLowerCase())
+      }
+      close={close}
+      back={remove ? undefined : back}
+      busy={busy}
+      dismissOutside={false}
+    >
+      <form onSubmit={save} aria-busy={busy}>
+        <Summary m={m} check={check} />
+        {remove ? (
+          <p>
+            Remove <b>{m.title}</b> and your review from your list? This can’t
+            be undone.
+          </p>
+        ) : (
+          <>
+            <div className="score-row">
+              <label htmlFor="score">Your score</label>
+              <span className="adjust">
+                <button
+                  type="button"
+                  className="round"
+                  aria-label="Lower score"
+                  disabled={busy || score === 0}
+                  onClick={() => update((score ?? 50) - 1)}
+                >
+                  <Minus size={17} />
+                </button>
+                <input
+                  id="score"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder="—"
+                  disabled={busy}
+                  aria-invalid={!!value && score === null}
+                  aria-describedby="score-projection"
+                  value={value}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => {
+                    change(e.target.value);
+                    report("");
+                  }}
+                  onBlur={() => {
+                    if (score !== null) update(score);
+                  }}
+                />
+                <span>/ 10</span>
+                <button
+                  type="button"
+                  className="round"
+                  aria-label="Raise score"
+                  disabled={busy || score === 100}
+                  onClick={() => update((score ?? 50) + 1)}
+                >
+                  <Plus size={17} />
+                </button>
+              </span>
+            </div>
+            <input
+              aria-label="Score slider"
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              disabled={busy}
+              aria-valuetext={
+                score === null ? "No score" : scoreLabel(score) + " out of 10"
+              }
+              value={score ?? 50}
+              onPointerUp={(e) => update(e.currentTarget.valueAsNumber)}
+              onChange={(e) => update(e.target.valueAsNumber)}
+              style={{
+                background:
+                  "linear-gradient(to right,var(--accent) " +
+                  (score ?? 0) +
+                  "%,var(--border) " +
+                  (score ?? 0) +
+                  "%)",
+              }}
+            />
+            <div className="ticks">
+              {Array.from({ length: 11 }, (_, n) => (
+                <button key={n} type="button" disabled={busy} onClick={() => update(n * 10)}>
+                  {n}
+                </button>
+              ))}
+            </div>
+            <div id="score-projection" className="projection" role="status">
+              {score !== null ? (
+                <>
+                  <ArrowDownUp size={16} />
+                  {others.some((r) => r.score === score) ? "Tied for " : ""}#
+                  {place(others, score)} of {others.length + 1} in your{" "}
+                  {labels[m.kind]} list
+                </>
+              ) : value ? (
+                "Use 0 to 10 with up to one decimal place."
+              ) : (
+                "Choose a score or type one, like 8.7."
+              )}
+            </div>
+            <div className="row-head">
+              <label htmlFor="review">
+                Review <small>Optional</small>
+              </label>
+              <small>{review.length} / 3,000</small>
+            </div>
+            <textarea
+              id="review"
+              aria-label="Review"
+              disabled={busy}
+              placeholder="What stood out to you?"
+              rows={4}
+              maxLength={3000}
+              value={review}
+              onChange={(e) => { write(e.target.value); report(""); }}
+            />
+            <p className="hint">
+              {me.name !== "You" && <>Posting as {me.name} · </>}Only visible to this club
+            </p>
+            {ok === false && !rating && (
+              <p className="error" role="alert">This cover couldn’t load. Try a different release.</p>
+            )}
+          </>
+        )}
+        {error && (
+          <p className="error" role="alert" tabIndex={-1} ref={alert}>
+            {error}
+          </p>
+        )}
+        <div className="actions">
+          {rating && (
+            <button
+              ref={removeButton}
+              type="button"
+              className={remove ? "plain" : "plain danger"}
+              disabled={busy}
+              onClick={() => { report(""); confirm(!remove); }}
+            >
+              {remove ? "Cancel" : <><Trash2 size={16} /> Remove</>}
+            </button>
+          )}
+          <button
+            key={remove ? "delete" : "save"}
+            className={"primary " + (remove ? "destructive" : "")}
+            type={remove ? "button" : "submit"}
+            onClick={remove ? () => void submit({ action: "remove", pick: m.id }) : undefined}
+            disabled={busy || (!remove && blocked)}
+          >
+            {busy ? (
+              <LoaderCircle className="spin" size={18} />
+            ) : remove ? (
+              <Trash2 size={17} />
+            ) : (
+              <Check size={18} />
+            )}
+            {busy
+              ? (remove ? "Removing…" : "Saving…")
+              : remove
+                ? "Remove pick"
+                : rating
+                  ? "Save changes"
+                  : "Save ranking"}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
