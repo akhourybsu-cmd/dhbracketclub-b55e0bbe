@@ -2,7 +2,8 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, CheckCheck, X, Loader2 } from 'lucide-react';
 import { isToday, isYesterday } from 'date-fns';
-import { notificationPath, notificationTime } from '@/lib/notifications';
+import { useNavDrawer } from '@/contexts/NavDrawerContext';
+import { notificationPath, notificationSourceAvailable, notificationTime } from '@/lib/notifications';
 import { cn } from '@/lib/utils';
 import { useNotifications, type AppNotification } from '@/hooks/useNotifications';
 import { notifIcon } from '@/components/notifications/meta';
@@ -23,20 +24,27 @@ export default function NotificationsPage() {
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>('all');
   const panelId = useId();
-  const { items, unreadCount, loading, loadingMore, hasMore, error, pending, loadMore, markRead, markAllRead, dismiss, refresh } =
+  const { isNavAvailable } = useNavDrawer();
+  const { items: inbox, unreadCount, loading, loadingMore, hasMore, error, pending, loadMore, markRead, markAllRead, dismiss, refresh } =
     useNotifications({ pageSize: 30, unreadOnly: tab === 'unread' });
 
-  // Infinite scroll sentinel.
+  const items = useMemo(() => inbox.filter(item => notificationSourceAvailable(item, isNavAvailable)), [inbox, isNavAvailable]);
+  const filtered = items.length !== inbox.length;
+
+  // Use the manual pager for a whole page of hidden items. Don't fetch the
+  // member's entire history looking for a visible row.
+  const autoLoad = items.length > 0 && !error && !loading;
+
   const sentinelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = sentinelRef.current;
-    if (!el || !hasMore || typeof IntersectionObserver === 'undefined') return;
+    if (!el || !autoLoad || !hasMore || typeof IntersectionObserver === 'undefined') return;
     const io = new IntersectionObserver((entries) => {
       if (entries[0]?.isIntersecting) void loadMore();
     }, { rootMargin: '200px' });
     io.observe(el);
     return () => io.disconnect();
-  }, [hasMore, loadMore]);
+  }, [autoLoad, hasMore, loadMore]);
 
   const groups = useMemo(() => {
     const map = new Map<string, AppNotification[]>();
@@ -61,7 +69,7 @@ export default function NotificationsPage() {
             <div className="page-header-icon"><Bell className="w-5 h-5" style={{ color: 'hsl(var(--primary))' }} /></div>
             <div>
               <h1 className="page-header-title">Notifications</h1>
-              <p className="page-header-subtitle">{loading ? 'Checking your inbox…' : error ? 'Could not refresh' : unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}</p>
+              <p className="page-header-subtitle">{loading ? 'Checking your inbox…' : error ? 'Could not refresh' : unreadCount > 0 ? `${unreadCount} unread${filtered ? ' across your account' : ''}` : 'All caught up'}</p>
             </div>
           </div>
           {unreadCount > 0 && (
@@ -110,16 +118,16 @@ export default function NotificationsPage() {
             </div>
           }
         >
-          {items.length === 0 ? (
-          <div className="glass-card p-12 text-center">
-            <div className="w-14 h-14 rounded-2xl mx-auto mb-3 flex items-center justify-center bg-primary/10">
-              <Bell className="w-7 h-7 text-primary/60" />
-            </div>
-            <p className="text-sm font-bold mb-1">{tab === 'unread' ? 'No unread notifications' : 'No notifications yet'}</p>
-            <p className="text-[12px] text-muted-foreground/65">Mentions, replies, turns, and RSVPs will show up here.</p>
-          </div>
-        ) : (
           <div className="space-y-5">
+            {items.length === 0 && (
+              <div className="glass-card p-12 text-center">
+                <div className="w-14 h-14 rounded-2xl mx-auto mb-3 flex items-center justify-center bg-primary/10">
+                  <Bell className="w-7 h-7 text-primary/60" />
+                </div>
+                <p className="text-sm font-bold mb-1">{filtered ? 'No updates to show here' : tab === 'unread' ? 'No unread notifications' : 'No notifications yet'}</p>
+                {filtered && hasMore && <p className="text-xs text-muted-foreground">Check older notifications below.</p>}
+              </div>
+            )}
             {groups.map(([label, group]) => (
               <div key={label}>
                 <h2 className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-muted-foreground/55 mb-2">{label}</h2>
@@ -166,7 +174,6 @@ export default function NotificationsPage() {
             </div>
             {hasMore && <button disabled={loadingMore || pending} onClick={() => void loadMore()} className="min-h-11 w-full rounded-xl border border-border text-sm font-semibold">{loadingMore ? 'Loading…' : 'Load more notifications'}</button>}
           </div>
-        )}
         </LoadingSwap>}
         </div>
       </div>

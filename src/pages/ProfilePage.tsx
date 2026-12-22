@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useRef } from 'react';
+import { useCallback, useEffect, useState, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
-import { LogOut, User, Volume2, VolumeX, BarChart3, MessageCircle, CalendarDays, MessageSquareText, Trophy, Bookmark, Zap, Sun, Moon, Bell, BellOff, Camera, Loader2, RefreshCw, Settings, ShieldCheck, KeyRound, Eye, EyeOff, Copy } from 'lucide-react';
+import { LogOut, User, Volume2, VolumeX, BarChart3, MessageCircle, CalendarDays, MessageSquareText, Trophy, Bookmark, Zap, Sun, Moon, Bell, BellOff, Camera, Loader2, RefreshCw, Settings, ShieldCheck, KeyRound, Eye, EyeOff, Copy, type LucideIcon } from 'lucide-react';
 import { nukeAndReload } from '@/lib/forceUpdate';
 import { useTheme } from 'next-themes';
 import dhMonogram from '@/assets/dh-monogram.png';
@@ -16,7 +16,10 @@ import { usePushNotifications } from '@/hooks/usePushNotifications';
 import { formatDistanceToNow } from 'date-fns';
 import NotificationPreferencesSection from '@/components/profile/NotificationPreferences';
 import SecurityInfoPanel from '@/components/profile/SecurityInfoPanel';
-import AdminHub from '@/components/profile/AdminHub';
+import { useClubAssets } from '@/hooks/useClubAssets';
+import { canDiscoverAsset } from '@/types/assets';
+import { fullFeedEvents } from '@/lib/home/mobileHome';
+import type { Tables } from '@/integrations/supabase/types';
 import { validateImageFile, sanitizeUploadError } from '@/lib/uploadValidation';
 import SoundSettingsCard from '@/components/profile/SoundSettingsCard';
 import { ProfileCelebrationsSection } from '@/components/celebrations/ProfileCelebrationsSection';
@@ -26,7 +29,20 @@ import LinkedAccounts from '@/components/profile/LinkedAccounts';
 import { MemberLoadError } from '@/components/member/MemberLoadError';
 import { memberData, memberErrorMessage } from '@/lib/memberData';
 
+type RecentActivity = Pick<Tables<'activity_feed'>, 'id' | 'club_id' | 'event_type' | 'metadata' | 'created_at'>;
+
 export default function ProfilePage() {
+  const { user } = useAuth();
+  const { club, isClubAdmin } = useClub();
+  const { installedAssets } = useClubAssets();
+  const installed = useMemo(() => new Set(installedAssets
+    .filter(({ enabled, asset, visible_to_members }) =>
+      enabled && asset && asset.is_active !== false && canDiscoverAsset(asset.slug, visible_to_members, isClubAdmin))
+    .map(({ asset }) => asset.slug)), [installedAssets, isClubAdmin]);
+  return <MemberProfile key={user?.id + ':' + club?.id} installed={installed} />;
+}
+
+function MemberProfile({ installed }: { installed: ReadonlySet<string> }) {
   const { theme, setTheme } = useTheme();
   const { user, signOut } = useAuth();
   const { club, isClubAdmin, isPlatformOwner } = useClub();
@@ -39,8 +55,39 @@ export default function ProfilePage() {
   const [showClubPwd, setShowClubPwd] = useState(false);
   const { play, soundEnabled, toggleSound } = useSoundEffect();
   const { isSupported: pushSupported, isSubscribed: pushSubscribed, loading: pushLoading, subscribe: pushSubscribe, unsubscribe: pushUnsubscribe } = usePushNotifications();
-  const [stats, setStats] = useState({ polls: 0, rankings: 0, events: 0, messages: 0, drafts: 0, draftPoints: 0, draftWins: 0 });
-  const [recentActivity, setRecentActivity] = useState<any[]>([]);
+  const [stats, setStats] = useState({ polls: 0, rankings: 0, events: 0, drafts: 0, draftPoints: 0, draftWins: 0 });
+  const [history, setHistory] = useState<RecentActivity[]>([]);
+  const eventTypes = useMemo(() => fullFeedEvents(installed), [installed]);
+  const recentActivity = history.filter(item => item.club_id === club?.id && eventTypes.includes(item.event_type));
+  const uid = user?.id, cid = club?.id;
+
+  // Keep a club's optional stats separate from account edits. A visibility
+  // change must never overwrite an unsaved name or expose an old response.
+  useEffect(() => {
+    if (!uid || !cid) return;
+    let current = true;
+    void Promise.all([
+      installed.has('polls') ? memberData(supabase.from('poll_votes').select('id').eq('club_id', cid).eq('user_id', uid), 'Load poll stats').catch(() => []) : [],
+      installed.has('rankings') ? memberData(supabase.from('ranking_submissions').select('id').eq('club_id', cid).eq('user_id', uid), 'Load ranking stats').catch(() => []) : [],
+      installed.has('events') ? memberData(supabase.from('event_rsvps').select('id').eq('club_id', cid).eq('user_id', uid).eq('status', 'going'), 'Load event stats').catch(() => []) : [],
+      eventTypes.length ? memberData(supabase.from('activity_feed').select('id,club_id,event_type,metadata,created_at')
+        .eq('club_id', cid).eq('actor_user_id', uid).in('event_type', eventTypes)
+        .order('created_at', { ascending: false }).limit(5), 'Load recent activity').catch(() => []) : [],
+      installed.has('draft-arena') ? memberData(supabase.from('draft_results').select('points_awarded,rank').eq('club_id', cid).eq('user_id', uid), 'Load draft stats').catch(() => []) : [],
+    ]).then(([polls, rankings, events, activity, drafts]) => {
+      if (!current) return;
+      const results: Pick<Tables<'draft_results'>, 'points_awarded' | 'rank'>[] = drafts ?? [];
+      setStats({
+        polls: polls?.length ?? 0, rankings: rankings?.length ?? 0, events: events?.length ?? 0,
+        drafts: results.length,
+        draftPoints: results.reduce((sum, row) => sum + (row.points_awarded || 0), 0),
+        draftWins: results.filter(row => row.rank === 1).length,
+      });
+      setHistory(activity ?? []);
+    });
+    return () => { current = false; };
+  }, [uid, cid, installed, eventTypes]);
+
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileError, setProfileError] = useState<string | null>(null);
 
@@ -52,31 +99,11 @@ export default function ProfilePage() {
     setProfileLoading(true);
     setProfileError(null);
     try {
-      const [profile, pollVotes, rankSubs, rsvps, activity, draftResultsData] = await Promise.all([
-        memberData(supabase.from('profiles').select('display_name, avatar_url').eq('id', user.id).single(), 'Load profile'),
-        memberData(supabase.from('poll_votes').select('id').eq('user_id', user.id), 'Load poll stats').catch(() => []),
-        memberData(supabase.from('ranking_submissions').select('id').eq('user_id', user.id), 'Load ranking stats').catch(() => []),
-        memberData(supabase.from('event_rsvps').select('id').eq('user_id', user.id).eq('status', 'going'), 'Load event stats').catch(() => []),
-        memberData(supabase.from('activity_feed').select('*, profiles:actor_user_id(display_name)').eq('actor_user_id', user.id).order('created_at', { ascending: false }).limit(5), 'Load recent activity').catch(() => []),
-        memberData((supabase.from('draft_results' as any) as any).select('points_awarded, rank').eq('user_id', user.id), 'Load draft stats').catch(() => []),
-      ]);
+      const profile = await memberData(supabase.from('profiles').select('display_name, avatar_url').eq('id', user.id).single(), 'Load profile');
       if (profile) {
         setDisplayName(profile.display_name);
         setAvatarUrl(profile.avatar_url);
       }
-      const drResults = (draftResultsData || []) as any[];
-      const totalDraftPts = drResults.reduce((sum: number, r: any) => sum + (r.points_awarded || 0), 0);
-      const draftWins = drResults.filter((r: any) => r.rank === 1).length;
-      setStats({
-        polls: pollVotes?.length || 0,
-        rankings: rankSubs?.length || 0,
-        events: rsvps?.length || 0,
-        messages: 0,
-        drafts: drResults.length,
-        draftPoints: totalDraftPts,
-        draftWins,
-      });
-      setRecentActivity(activity ?? []);
     } catch (loadError) {
       setProfileError(memberErrorMessage(loadError));
     } finally {
@@ -160,7 +187,16 @@ export default function ProfilePage() {
     return <div className="member-page max-w-md lg:max-w-3xl mx-auto"><MemberLoadError message={profileError} onRetry={() => void fetchProfile()} /></div>;
   }
 
-  const ACTIVITY_ICONS: Record<string, { icon: any; color: string }> = {
+  const tiles = [
+    { app: 'polls', label: 'Polls Voted', value: stats.polls, icon: MessageCircle, color: 'warning' },
+    { app: 'rankings', label: 'Rankings', value: stats.rankings, icon: BarChart3, color: 'accent' },
+    { app: 'events', label: 'Events', value: stats.events, icon: CalendarDays, color: 'success' },
+    { app: 'draft-arena', label: 'Drafts', value: stats.drafts, icon: Bookmark, color: 'gold' },
+    { app: 'draft-arena', label: 'Draft Pts', value: stats.draftPoints, icon: Trophy, color: 'gold' },
+    { app: 'draft-arena', label: 'Draft Wins', value: stats.draftWins, icon: Trophy, color: 'primary' },
+  ].filter(tile => installed.has(tile.app));
+  const hasStats = tiles.length > 0 || recentActivity.length > 0;
+  const ACTIVITY_ICONS: Record<string, { icon: LucideIcon; color: string }> = {
     ranking_created: { icon: BarChart3, color: 'accent' },
     ranking_submitted: { icon: BarChart3, color: 'accent' },
     poll_created: { icon: MessageCircle, color: 'warning' },
@@ -195,7 +231,7 @@ export default function ProfilePage() {
           Page header above stays full-width. Settings + Sound +
           Sign Out follow below the grid as a full-width block. */}
       <DHScoreCard />
-      <div className="flex flex-col gap-0 lg:grid lg:grid-cols-2 lg:gap-5 lg:items-start">
+      <div className={hasStats ? 'flex flex-col gap-0 lg:grid lg:grid-cols-2 lg:gap-5 lg:items-start' : ''}>
         <div className="min-w-0">
 
       {/* Identity card */}
@@ -314,20 +350,13 @@ export default function ProfilePage() {
         </div>{/* /lg left column — Identity + Club */}
 
         {/* RIGHT column — stats + recent activity */}
-        <div className="min-w-0">
+        {hasStats && <div className="min-w-0">
 
       {/* Stats */}
-      <div className="glass-card p-5 mb-4">
+      {tiles.length > 0 && <div className="glass-card p-5 mb-4">
         <h3 className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/60 mb-3">Your Stats</h3>
-        <div className="grid grid-cols-3 gap-3">
-          {[
-            { label: 'Polls Voted', value: stats.polls, icon: MessageCircle, color: 'warning' },
-            { label: 'Rankings', value: stats.rankings, icon: BarChart3, color: 'accent' },
-            { label: 'Events', value: stats.events, icon: CalendarDays, color: 'success' },
-            { label: 'Drafts', value: stats.drafts, icon: Bookmark, color: 'gold' },
-            { label: 'Draft Pts', value: stats.draftPoints, icon: Trophy, color: 'gold' },
-            { label: 'Draft Wins', value: stats.draftWins, icon: Trophy, color: 'primary' },
-          ].map(stat => (
+        <div className={tiles.length === 1 ? 'grid' : tiles.length === 2 ? 'grid grid-cols-2 gap-3' : 'grid grid-cols-3 gap-3'}>
+          {tiles.map(stat => (
             <div key={stat.label} className="text-center">
               <div className="w-9 h-9 rounded-xl mx-auto mb-1.5 flex items-center justify-center" style={{
                 background: `linear-gradient(135deg, hsl(var(--${stat.color}) / 0.12), hsl(var(--${stat.color}) / 0.04))`,
@@ -339,7 +368,7 @@ export default function ProfilePage() {
             </div>
           ))}
         </div>
-      </div>
+      </div>}
 
       {/* Recent Activity */}
       {recentActivity.length > 0 && (
@@ -349,8 +378,8 @@ export default function ProfilePage() {
             {recentActivity.map(a => {
               const config = ACTIVITY_ICONS[a.event_type] || { icon: Zap, color: 'primary' };
               const Icon = config.icon;
-              const meta = typeof a.metadata === 'object' ? a.metadata : {};
-              const title = meta?.title || meta?.topic || meta?.question || '';
+              const meta = a.metadata && typeof a.metadata === 'object' && !Array.isArray(a.metadata) ? a.metadata : {};
+              const title = [meta.title, meta.topic, meta.question].find((text): text is string => typeof text === 'string' && text.length > 0);
               return (
                 <div key={a.id} className="flex items-center gap-2.5">
                   <div className="w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0" style={{
@@ -372,7 +401,7 @@ export default function ProfilePage() {
         </div>
       )}
 
-        </div>{/* /lg right column — Stats + Recent Activity */}
+        </div>}{/* /lg right column — Stats + Recent Activity */}
       </div>{/* /lg 2-col grid */}
 
       {/* Settings — full width again on every breakpoint (the panel is
@@ -435,7 +464,7 @@ export default function ProfilePage() {
               )}
               <div>
                 <p className="text-[13px] font-semibold">Push Notifications</p>
-                <p className="text-[10px] text-muted-foreground">Get alerts for new chat messages</p>
+                <p className="text-[10px] text-muted-foreground">Receive club alerts on this device</p>
               </div>
             </div>
             <Switch
@@ -500,23 +529,23 @@ export default function ProfilePage() {
       )}
 
       {/* Celebrations — only renders if the plugin is installed for this club */}
-      <div className="mb-4">
+      {installed.has('birthdays-milestones') && <div className="mb-4">
         <ProfileCelebrationsSection />
-      </div>
+      </div>}
 
       {/* READSHIFT stats — only renders if the plugin is installed + played */}
-      <ProfileReadshiftSection />
+      {installed.has('readshift') && <ProfileReadshiftSection />}
 
-      <NotificationPreferencesSection />
+      <NotificationPreferencesSection installed={installed} />
 
       {/* Linked sign-in providers */}
       <LinkedAccounts />
 
       {/* Sound & Haptics */}
-      <SoundSettingsCard />
+      <SoundSettingsCard showRuneMusic={installed.has('rune-delve')} />
 
       {/* Security & Privacy */}
-      <SecurityInfoPanel />
+      <SecurityInfoPanel installed={installed} />
 
 
       {/* DH branding */}
@@ -548,7 +577,7 @@ function ClubPasswordRow({
 }) {
   useEffect(() => {
     let cancelled = false;
-    (supabase as any).rpc('get_club_password', { _club_id: clubId }).then(({ data }: any) => {
+    supabase.rpc('get_club_password', { _club_id: clubId }).then(({ data }) => {
       if (!cancelled) setValue((data as string | null) ?? null);
     });
     return () => { cancelled = true; };

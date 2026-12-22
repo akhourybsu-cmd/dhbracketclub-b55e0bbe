@@ -5,7 +5,7 @@ import { Bookmark, MessageSquare } from 'lucide-react';
 import { useQuickBar } from '@/components/home/useQuickBar';
 import { MobileHome } from '@/components/home/MobileHome';
 import { buildHomeUpdates, homeShortcut } from '@/lib/home/mobileHome';
-import { notificationCursor, notificationPath, notificationTime } from '@/lib/notifications';
+import { notificationCursor, notificationPath, notificationTime, showClubPreview } from '@/lib/notifications';
 import type { InstalledAsset } from '@/types/assets';
 import type { NextAction } from '@/lib/home/nextAction';
 
@@ -13,7 +13,7 @@ vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({user: {id:'fixture-m
 vi.mock('@/contexts/ClubContext', () => ({ useClub: () => ({club: {id:'fixture-club'}}) }));
 const now=Date.parse('2026-09-10T17:00:00Z');
 const asset=(slug:string,name=slug)=>({id:slug,asset:{slug,name},enabled:true,visible_to_members:true,sort_order:1}) as InstalledAsset;
-const shortcuts={pinned:[asset('nfl-pickem'),asset('chat')],available:[asset('events')],max:6,pin:vi.fn(),unpin:vi.fn(),move:vi.fn(),reset:vi.fn()};
+const shortcuts={pinned:[asset('nfl-pickem'),asset('chat')],available:[asset('events')],max:6,replace:vi.fn(),pin:vi.fn(),unpin:vi.fn(),move:vi.fn(),reset:vi.fn()};
 const actions:NextAction[]=[{id:'pick',label:'Your draft pick is up',sub:'Best movie villains',priority:100,icon:Bookmark,accent:'gold',to:'/drafts/one',assetSlug:'draft-arena'},
  {id:'chat',label:'New chat in #general',priority:55,icon:MessageSquare,accent:'primary',to:'/chat',assetSlug:'chat'}];
 const input={installed:new Set(['feed','draft-arena','chat','events','birthdays-milestones']),now,
@@ -137,15 +137,31 @@ describe('Mobile home organization',()=>{
   expect(screen.getByRole('button',{name:'Unpin DH Games'})).toBeVisible();
   expect(screen.getAllByRole('button',{name:'Unpin DH Pocket'})).toHaveLength(1);
  });
- it('supports customization, clear errors, and a quiet club without invented urgency',()=>{
+ it('supports customization, clear errors, and a quiet club without invented urgency',async()=>{
   const refresh=vi.fn();render(<MemoryRouter><MobileHome displayName="" clubName="DH Club" installedSlugs={input.installed} actions={[]} updates={[]} shortcuts={shortcuts} error="Connection failed" onRefresh={refresh} /></MemoryRouter>);
   expect(screen.queryByRole('region',{name:'For you'})).not.toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent('Connection failed');fireEvent.click(screen.getByRole('button',{name:'Try again'}));expect(refresh).toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button',{name:'Customize shortcuts'}));
-  expect(screen.getByRole('dialog')).toBeInTheDocument();fireEvent.click(screen.getByRole('button',{name:'Unpin chat'}));expect(shortcuts.unpin).toHaveBeenCalledWith('chat');
+  const sheet = within(screen.getByRole('dialog'));
+  fireEvent.click(sheet.getByRole('button',{name:'Unpin Chat'}));
+  expect(shortcuts.replace).not.toHaveBeenCalled();
+  expect(sheet.getByRole('button',{name:'Chat'})).toBeVisible();
+  await act(async () => { fireEvent.click(sheet.getByRole('button',{name:'Done'})); });
+  expect(shortcuts.replace).toHaveBeenCalledWith(['nfl-pickem']);
  });
 });
 describe('Notification links and stable cursors',()=>{
+ it('keeps stale club notifications and unavailable app links out of the Home bell preview',()=>{
+  const show=(url:string|null,type='system',club_id:string|null='here') => showClubPreview(
+    {url,type,club_id},'here',path=>!['/drafts','/dh-pocket?game=dead-air','/chat'].includes(path));
+  expect(show('/drafts/old?tab=1')).toBe(false);
+  expect(show(null,'draft_turn')).toBe(false);
+  expect(show('/dh-pocket?game=dead-air')).toBe(false);
+  expect(show('/dh-pocket?game=bellwake')).toBe(true);
+  expect(show('/posts/123','mention')).toBe(true);
+  expect(show('/events/old','event','elsewhere')).toBe(false);
+  expect(show('/profile','system',null)).toBe(true);
+ });
  it('allows internal deep links but rejects external or ambiguous destinations',()=>{
   expect(notificationPath('/chat?channel=one&message=two')).toContain('/chat?');
   for(const url of ['https://evil.test','//evil.test','/\\evil.test','/bad\npath','javascript:alert(1)',null]) expect(notificationPath(url)).toBeNull();

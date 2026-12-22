@@ -8,7 +8,7 @@ export async function installHomeFixture(page, { mesomon = false, pocket, homeBr
       ? route.continue()
       : route.abort(),
   );
-  await page.addInitScript(({ mesomon: withMesomon, pocket: pocketFixture, includePocket, clubId }) => {
+  await page.addInitScript(({ mesomon: withMesomon, pocket: pocketFixture, includePocket, clubId, userId }) => {
     const scenario =
       new URLSearchParams(location.search).get("scenario") || "full";
     const slugs =
@@ -28,7 +28,8 @@ export async function installHomeFixture(page, { mesomon = false, pocket, homeBr
               "posts",
               "rune-delve",
             ];
-    if ((withMesomon || includePocket) && scenario === "full") slugs.push("mesomon");
+    if ((withMesomon || includePocket) && ["full", "disabled"].includes(scenario)) slugs.push("mesomon");
+    if (scenario === "disabled") slugs.push("media-lists", "nfl-pickem");
     if (pocketFixture?.riftwatch) slugs.push("riftwatch");
     if (pocketFixture?.deadAir && pocketFixture.deadAir !== "available") slugs.push("dead-air");
     if (pocketFixture?.installedSlugs) slugs.splice(0, slugs.length, ...pocketFixture.installedSlugs);
@@ -38,17 +39,28 @@ export async function installHomeFixture(page, { mesomon = false, pocket, homeBr
       id: slug, slug, name: title[slug] ?? slug, sort_order,
       category: "games", placement_area: "games", icon_name: "BookOpen",
       short_description: slug === "dead-air" ? "Play the Camera Two opening in DH Pocket." : slug,
-      requires_configuration: false, is_active: true,
+      requires_configuration: false, is_active: scenario !== "disabled" || slug !== "nfl-pickem",
     }));
     const installKey = "pocket-qa-assets:" + clubId;
     const installed = slugs.map((slug, sort_order) => ({
       id: slug, sort_order, club_id: clubId, asset_id: slug,
-      enabled: slug !== "dead-air" || pocketFixture.deadAir !== "disabled",
-      visible_to_members: slug !== "dead-air" || pocketFixture.deadAir !== "hidden",
-      asset: pocketFixture ? platformAssets[sort_order] : { id: slug, slug, name: slug },
+      enabled: scenario === "disabled"
+        ? ["chat", "events", "feed", "posts", "media-lists", "nfl-pickem"].includes(slug)
+        : slug !== "dead-air" || pocketFixture?.deadAir !== "disabled",
+      visible_to_members: (scenario !== "disabled" || slug !== "media-lists") &&
+        (slug !== "dead-air" || pocketFixture?.deadAir !== "hidden"),
+      asset: platformAssets[sort_order],
     }));
+    const metadataKey = "qa-member-metadata:" + userId;
     window.homeQa = {
       scenario,
+      metadataKey,
+      user: {
+        id: userId,
+        user_metadata: JSON.parse(sessionStorage.getItem(metadataKey)) ??
+          { display_name: "Alex", dh_home_v2_other: { compact: true } },
+      },
+      failSave: false,
       queries: [],
       rpcs: [],
       writes: [],
@@ -60,20 +72,21 @@ export async function installHomeFixture(page, { mesomon = false, pocket, homeBr
       installKey,
       assets: (pocketFixture && JSON.parse(sessionStorage.getItem(installKey))) || installed,
     };
-  }, { mesomon, pocket, includePocket, clubId });
+  }, { mesomon, pocket, includePocket, clubId, userId });
   const stub = (path, body) =>
     page.route("**/" + path + "*", (route) =>
       route.fulfill({ contentType: "text/javascript", body }),
     );
   await stub(
     "src/contexts/AuthContext.tsx",
-    `const user={id:${JSON.stringify(userId)},user_metadata:{display_name:'Alex'}};export const useAuth=()=>({user,loading:false,signOut:async()=>{}});export const AuthProvider=({children})=>children;`,
+    `export const useAuth=()=>({user:window.homeQa.user,loading:false,signOut:async()=>{}});export const AuthProvider=({children})=>children;`,
   );
   await stub(
     "src/contexts/ClubContext.tsx",
     `const logo=${homeBranding ? `window.homeQa.scenario==='empty' ? null : window.homeQa.scenario==='broken-logo' ? 'data:image/png;base64,AA==' : '/pwa-icon-192.png'` : "null"};const club={id:${JSON.stringify(clubId)},name:'Dry My Horse',logo_url:logo,accent_color:'152 72% 46%'};export const useClub=()=>({club,loading:false,isClubAdmin:${Boolean(pocket?.admin)},isAppAdmin:false,isPlatformOwner:false});export const ClubProvider=({children})=>children;`,
   );
-  if (!pocket) await stub(
+  // Dashboard and Pocket checks exercise the real visibility and refresh rules.
+  if (!pocket && !homeBranding) await stub(
     "src/hooks/useClubAssets.ts",
     `import {NAV_ASSET_SLUGS} from '/src/types/assets.ts';const assets=window.homeQa.assets;const has=slug=>assets.some(a=>a.asset.slug===slug);const paths=list=>list.filter(p=>!NAV_ASSET_SLUGS[p]||has(NAV_ASSET_SLUGS[p]));export const useClubAssets=()=>({installedAssets:assets,allAssets:[],loading:false,isInstalled:has,isVisible:has,filterNavPaths:paths});`,
   );
@@ -129,7 +142,8 @@ export async function installHomeFixture(page, { mesomon = false, pocket, homeBr
     const progress=qa.scenario==='empty'?{score:0,unlocked:0,club_rank:1,goals:[]}:{score:1240,unlocked:34,club_rank:2,goals:[goal,{...goal,key:'active_days',category:'club',title:'Club Regular',value:5,target:7,tier:2,progress:4/6,tracked:false}]};
     const drops=[{id:'drop',club_id:'club',user_id:'jordan',title:'Saturday plans, sorted.',note:'A great read to get the weekend going.',url:'https://example.com/read',find_date:date.slice(0,10),kind:'article',image_path:null,tags:[],reactions:[],comments:[],created_at:date,updated_at:date,profiles:{id:'jordan',display_name:'Jordan',avatar_url:null}}];
     function data(table,filters,single){
-      if(table==='platform_assets' && qa.pocket)return qa.platformAssets;
+      if(table==='platform_assets')return qa.platformAssets.filter(asset=>asset.is_active);
+      if(table==='club_installed_assets')return qa.assets.filter(row=>filters.some(f=>f.key==='club_id' && f.value===row.club_id));
       if(table==='profiles')return {display_name:'Alex',avatar_url:null};
       if(table==='drafts')return qa.scenario==='resume'?[]:[{
         id:'draft',topic:'All-time movie villains',status:'in_progress',num_rounds:5,
@@ -170,13 +184,24 @@ export async function installHomeFixture(page, { mesomon = false, pocket, homeBr
         return builder;
       }
       const filters=[],request={table,filters};qa.queries.push(request);let single=false;
-      const builder={select:columns=>{request.columns=columns;return builder;},eq:(key,value)=>{filters.push({key,value});return builder;},in:()=>builder,gte:()=>builder,lte:()=>builder,order:()=>builder,limit:()=>builder,abortSignal:()=>builder,is:()=>builder,contains:()=>builder,or:()=>builder,
+      const builder={select:columns=>{request.columns=columns;return builder;},eq:(key,value)=>{filters.push({key,value});return builder;},in:(key,value)=>{filters.push({key,value});return builder;},gte:()=>builder,lte:()=>builder,order:()=>builder,limit:()=>builder,abortSignal:()=>builder,is:()=>builder,contains:()=>builder,or:()=>builder,
         maybeSingle:()=>{single=true;return builder;},single:()=>{single=true;return builder;},
         insert:()=>{qa.writes.push(table);throw new Error('Unexpected write');},update:()=>{qa.writes.push(table);throw new Error('Unexpected write');},delete:()=>{qa.writes.push(table);throw new Error('Unexpected write');},
         then:(resolve,reject)=>Promise.resolve(qa.failTables.includes(table)?{data:null,error:{message:'Fixture source failed'}}:{data:data(table,filters,single),error:null,count:0}).then(resolve,reject)};
       return builder;
     }
-    export const supabase={from,channel:inbox.channel,removeChannel:inbox.removeChannel,
+    const auth={
+      getUser:async()=>({data:{user:qa.user},error:null}),
+      getSession:async()=>({data:{session:{user:qa.user}},error:null}),
+      updateUser:async({data})=>{
+        if(qa.failSave)return {data:{user:null},error:{message:'Profile unavailable'}};
+        qa.user={...qa.user,user_metadata:{...qa.user.user_metadata,...data}};
+        sessionStorage.setItem(qa.metadataKey,JSON.stringify(qa.user.user_metadata));
+        qa.writes.push('auth.updateUser');
+        return {data:{user:qa.user},error:null};
+      },
+    };
+    export const supabase={from,auth,channel:inbox.channel,removeChannel:inbox.removeChannel,
       ${pocket?.chainRattle ? `functions:{invoke:async(name,{body})=>{
         if(name!=='arcade-run')throw Error('Unexpected arcade function '+name);
         const response=await fetch('/__qa/arcade-run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});

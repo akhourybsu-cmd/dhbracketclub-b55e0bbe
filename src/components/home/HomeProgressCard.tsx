@@ -31,8 +31,10 @@ export function HomeProgressCard({
   const rank = data ? dhRank(data.score) : null;
   const summaryId = useId();
   const goal = data?.goals.find((candidate) => {
-    const asset = FEAT_CATEGORIES[candidate.category]?.asset;
-    return !asset || installed.has(asset);
+    // Scores are lifetime totals. Only suggest a goal when its source is
+    // known and available in this club, even for previously tracked goals.
+    const category = FEAT_CATEGORIES[candidate.category];
+    return category?.asset ? installed.has(category.asset) : candidate.category === "club";
   });
 
   return (

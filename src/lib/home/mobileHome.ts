@@ -1,8 +1,8 @@
 import { Bookmark, CalendarDays, Cake, MessageCircle, Newspaper, ScrollText, Trophy, BarChart3, type LucideIcon } from 'lucide-react';
 import { APP_NAV_SECTIONS } from '@/lib/appNavigation';
-import { gameLibraryPathForSlug } from '@/lib/gameLibraries';
+import { gameLibraryPathForSlug, libraryHasGames } from '@/lib/gameLibraries';
 import { NAV_ASSET_SLUGS } from '@/types/assets';
-import type { HomeDrop } from './signals';
+import type { HomeDrop, HomeSignals } from './signals';
 import { draftRoomPath } from '@/lib/draft/lineup';
 
 export type HomeSection = 'latest' | 'upcoming' | 'playing';
@@ -19,6 +19,49 @@ const EVENTS: Record<string,{verb:string;slug:string;path:string;label:string;ic
   lore_created:{verb:'added to the club story',slug:'lore',path:'/lore',label:'Lore',icon:ScrollText},
   bracket_submitted:{verb:'submitted a bracket',slug:'brackets',path:'/brackets',label:'Brackets',icon:Trophy},
 };
+
+/** Filter before applying the row limit, so old activity from disabled apps
+ * cannot push current club updates out of view. */
+export function homeFeedEvents(installed: ReadonlySet<string>): string[] {
+  if (!installed.has('feed')) return [];
+  return Object.keys(EVENTS).filter(type => installed.has(EVENTS[type].slug));
+}
+
+// The full feed also includes lower-volume actions and member milestones.
+const OTHER_FEED_EVENTS: Record<string, string> = {
+  draft_pick: 'draft-arena', poll_voted: 'polls', ranking_submitted: 'rankings',
+  event_rsvp: 'events', lore_added: 'lore', member_joined: 'feed',
+  lockbox_created: 'lockbox', lockbox_cracked: 'lockbox',
+  readshift_created: 'readshift', readshift_joined: 'readshift',
+};
+export function fullFeedEvents(installed: ReadonlySet<string>): string[] {
+  if (!installed.has('feed')) return [];
+  return [...homeFeedEvents(installed), ...Object.keys(OTHER_FEED_EVENTS)
+    .filter(type => installed.has(OTHER_FEED_EVENTS[type]))];
+}
+
+export function homeActivitySections(installed: ReadonlySet<string>, showCelebrations = true): HomeSection[] {
+  const sections: HomeSection[] = [];
+  const celebrations = showCelebrations && installed.has('birthdays-milestones');
+  if (installed.has('feed') || installed.has('daily-find') || celebrations) sections.push('latest');
+  if (installed.has('events') || celebrations) sections.push('upcoming');
+  if (installed.has('draft-arena') || installed.has('narrative-rpg')) sections.push('playing');
+  return sections;
+}
+
+/** Keep the chooser and actual cards in sync. An old checkpoint can survive
+ * a club switching off Nexus, but can never make the game available. */
+export function homeFocusSlugs(installed: ReadonlySet<string>, signals?: HomeSignals): string[] {
+  const ordered = [
+    'daily-find', 'portfolio-wars',
+    ...(signals?.checkpoint ? ['nexus-defense'] : []),
+    ...(signals?.forge.data ? ['workout-competition'] : []),
+    'dh-games', 'workout-competition', 'draft-arena', 'nfl-pickem',
+  ];
+  return [...new Set(ordered)].filter(slug => slug === 'dh-games'
+    ? libraryHasGames('/dh-games', game => installed.has(game))
+    : installed.has(slug));
+}
 
 export function homeShortcut(slug:string) {
   const canonical = slug === 'narrative' || slug === 'narrative rpg' ? 'narrative-rpg' : slug;
@@ -42,7 +85,7 @@ export function buildHomeUpdates(input: {
     // An activity row may outlive its target. Never fabricate /undefined links.
     const target=activity.target_id ? encodeURIComponent(activity.target_id) : null;
     const to=meta.slug==='brackets' ? (target && activity.target_type==='pool' ? '/pools/'+target : '/brackets') : meta.path+(target?'/'+target:'');
-    const title=activity.metadata?.title||activity.metadata?.topic;
+    const title=activity.metadata?.title||activity.metadata?.topic||activity.metadata?.question;
     rows.push({id:'activity-'+activity.id,section:'latest',title:(activity.profiles?.display_name || 'A club member')+' '+meta.verb,
       detail:typeof title==='string'?title.slice(0,160):undefined,label:meta.label,at:activity.created_at,to,icon:meta.icon});
   }

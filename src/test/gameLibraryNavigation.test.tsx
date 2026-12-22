@@ -117,7 +117,7 @@ describe('Landfall discovery', () => {
   ] as const)('keeps Landfall out of the library and onboarding (%s)', async (_, override) => {
     source.rows = [{ ...installation, ...override }];
     updateIntroStatus('member', 'club-a', 'completed');
-    const { result } = renderHook(useNewFeatures);
+    const { result } = renderHook(() => useNewFeatures(useClubAssets()));
     render(<MemoryRouter><DHGamesPage /></MemoryRouter>);
     await screen.findByText('No games available');
     expect(screen.queryByText('Landfall')).not.toBeInTheDocument();
@@ -128,7 +128,7 @@ describe('Landfall discovery', () => {
     source.admin = true;
     source.rows = [{ ...installation, asset: { slug, is_active: true }, visible_to_members: false }];
     updateIntroStatus('member', 'club-a', 'completed');
-    const { result } = renderHook(useNewFeatures);
+    const { result } = renderHook(() => useNewFeatures(useClubAssets()));
     render(<MemoryRouter><DHGamesPage /></MemoryRouter>);
     await screen.findByText('No games available');
     expect(result.current.newFeatures).toEqual([]);
@@ -136,14 +136,14 @@ describe('Landfall discovery', () => {
 
   it('leaves hidden games unseen during the tour, then offers the tutorial and cover when released', async () => {
     source.rows = [{ ...installation, visible_to_members: false }];
-    const intro = renderHook(useClubOnboarding);
+    const intro = renderHook(() => useClubOnboarding(useClubAssets()));
     await waitFor(() => expect(intro.result.current.needsFirstTime).toBe(true));
     act(() => intro.result.current.complete());
     expect(readRecord('member', 'club-a').features.landfall).toBeUndefined();
     intro.unmount();
 
     source.rows = [installation];
-    const { result } = renderHook(useNewFeatures);
+    const { result } = renderHook(() => useNewFeatures(useClubAssets()));
     render(<MemoryRouter><DHGamesPage /></MemoryRouter>);
     const card = await screen.findByRole('link', { name: /Landfall/ });
     expect(card).toHaveAttribute('href', '/landfall');

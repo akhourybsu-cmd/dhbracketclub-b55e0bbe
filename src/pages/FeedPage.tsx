@@ -1,12 +1,15 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, Navigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/contexts/AuthContext';
+import { useClub } from '@/contexts/ClubContext';
+import { useClubAssets } from '@/hooks/useClubAssets';
+import { canDiscoverAsset } from '@/types/assets';
+import { fullFeedEvents } from '@/lib/home/mobileHome';
+import type { Tables } from '@/integrations/supabase/types';
 import { cn } from '@/lib/utils';
 import {
   Trophy, BarChart3, MessageCircle, Bookmark, CalendarDays, FileText, Newspaper,
-  Zap, Users, Pin, ChevronRight, Plus, Lock, Unlock
+  Zap, Users, Pin, ChevronRight, Plus, Lock, Unlock, type LucideIcon
 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -15,7 +18,7 @@ import { Stagger, StaggerItem } from '@/components/motion/Stagger';
 import { MemberLoadError } from '@/components/member/MemberLoadError';
 import { memberData, memberErrorMessage } from '@/lib/memberData';
 
-const FEED_ICONS: Record<string, { icon: any; color: string }> = {
+const FEED_ICONS: Record<string, { icon: LucideIcon; color: string }> = {
   ranking_created: { icon: BarChart3, color: 'accent' },
   ranking_submitted: { icon: BarChart3, color: 'accent' },
   poll_created: { icon: MessageCircle, color: 'warning' },
@@ -43,6 +46,12 @@ const FEED_LABELS: Record<string, string> = {
   event_rsvp: 'RSVPed to an event',
   lockbox_created: 'set their daily lock 🔒',
   lockbox_cracked: 'cracked a lock 🔓',
+  draft_pick: 'made a draft pick',
+  lore_created: 'added to the club story',
+  lore_added: 'added to the club story',
+  member_joined: 'joined the club',
+  readshift_created: 'started a READSHIFT game',
+  readshift_joined: 'joined a READSHIFT game',
 };
 
 type Post = {
@@ -52,12 +61,29 @@ type Post = {
   is_pinned: boolean;
   comments_count: number;
   created_at: string;
-  profiles?: { display_name: string };
+  profiles?: { display_name: string | null } | null;
 };
 
+type Activity = Tables<'activity_feed'> & { profiles?: Post['profiles'] };
+
 export default function FeedPage() {
-  const { user } = useAuth();
-  const [activity, setActivity] = useState<any[]>([]);
+  const { club, isClubAdmin } = useClub();
+  const { installedAssets, loading, installedAssetsFailed, refresh } = useClubAssets();
+  const eventTypes = useMemo(() => fullFeedEvents(new Set(installedAssets
+    .filter(({ enabled, asset, visible_to_members }) =>
+      enabled && asset && asset.is_active !== false && canDiscoverAsset(asset.slug, visible_to_members, isClubAdmin))
+    .map(({ asset }) => asset.slug))), [installedAssets, isClubAdmin]);
+  if (loading) return <div className="member-page" aria-busy="true" role="status">Loading activity…</div>;
+  if (installedAssetsFailed) return <MemberLoadError onRetry={() => void refresh()} />;
+  if (!club || !eventTypes.length) return <Navigate to="/dashboard" replace />;
+  // Unmount old data immediately when the member switches clubs or an app
+  // disappears. A late response for the previous feed cannot repopulate it.
+  return <ClubFeed key={club.id + ':' + eventTypes.join(',')} clubId={club.id} eventTypes={eventTypes} />;
+}
+
+function ClubFeed({ clubId, eventTypes }: { clubId: string; eventTypes: string[] }) {
+  const showPosts = eventTypes.includes('post_created');
+  const [activity, setActivity] = useState<Activity[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -68,23 +94,25 @@ export default function FeedPage() {
     try {
       const [actData, postData] = await Promise.all([
         memberData(
-          supabase.from('activity_feed').select('*, profiles:actor_user_id(display_name)').order('created_at', { ascending: false }).limit(30),
+          supabase.from('activity_feed').select('*, profiles:actor_user_id(display_name)')
+            .eq('club_id', clubId).in('event_type', eventTypes).order('created_at', { ascending: false }).limit(30),
           'Load activity feed',
         ),
-        memberData(
-          supabase.from('posts').select('*, profiles:user_id(display_name)').order('is_pinned', { ascending: false }).order('created_at', { ascending: false }).limit(20),
+        showPosts ? memberData(
+          supabase.from('posts').select('*, profiles:user_id(display_name)').eq('club_id', clubId)
+            .order('is_pinned', { ascending: false }).order('created_at', { ascending: false }).limit(20),
           'Load discussions',
-        ),
+        ) : [],
       ]);
 
-      const activities = actData ?? [];
-      const discussions = postData ?? [];
+      const activities = (actData ?? []).filter(item => item.club_id === clubId && eventTypes.includes(item.event_type));
+      const discussions = (postData ?? []).filter(post => post.club_id === clubId);
       setActivity(activities);
       const postIds = discussions.map(p => p.id);
       const countMap = new Map<string, number>();
       if (postIds.length > 0) {
         const comments = (await memberData(
-          supabase.from('post_comments').select('post_id').in('post_id', postIds),
+          supabase.from('post_comments').select('post_id').eq('club_id', clubId).in('post_id', postIds),
           'Load discussion replies',
         )) ?? [];
         comments.forEach(c => countMap.set(c.post_id, (countMap.get(c.post_id) || 0) + 1));
@@ -95,21 +123,23 @@ export default function FeedPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [clubId, eventTypes, showPosts]);
 
   useEffect(() => { void fetchData(); }, [fetchData]);
 
   useActivityFeedUpdates(() => { void fetchData(); });
 
-  const getLink = (item: any) => {
+  const getLink = (item: Activity) => {
     if (!item.target_id) return null;
     const type = item.target_type;
-    if (type === 'ranking') return `/rankings/${item.target_id}`;
-    if (type === 'poll') return `/polls/${item.target_id}`;
-    if (type === 'draft') return `/drafts/${item.target_id}`;
-    if (type === 'bracket') return `/brackets`;
-    if (type === 'event') return `/events/${item.target_id}`;
-    if (type === 'post') return `/posts/${item.target_id}`;
+    if (!type || !item.event_type.startsWith(type + '_')) return null;
+    const target = encodeURIComponent(item.target_id);
+    if (type === 'ranking') return `/rankings/${target}`;
+    if (type === 'poll') return `/polls/${target}`;
+    if (type === 'draft') return `/drafts/${target}`;
+    if (type === 'bracket') return '/brackets';
+    if (type === 'event') return `/events/${target}`;
+    if (type === 'post') return `/posts/${target}`;
     return null;
   };
 
@@ -124,14 +154,14 @@ export default function FeedPage() {
             <div className="page-header-icon"><Newspaper /></div>
             <div>
               <h1 className="page-header-title">Feed</h1>
-              <p className="page-header-subtitle">Activity & discussions</p>
+              <p className="page-header-subtitle">{showPosts ? 'Activity & discussions' : 'Club activity'}</p>
             </div>
           </div>
-          <Button asChild size="sm" className="page-action gap-1.5 text-xs">
+          {showPosts && <Button asChild size="sm" className="page-action gap-1.5 text-xs">
             <Link to="/posts/create">
               <Plus className="w-3.5 h-3.5" /> Post
             </Link>
-          </Button>
+          </Button>}
         </div>
 
         {error && !loading && <MemberLoadError message={error} onRetry={() => void fetchData()} />}
@@ -140,7 +170,7 @@ export default function FeedPage() {
         {loading && (
           <div className="space-y-6">
             {/* Discussion skeletons */}
-            <div>
+            {showPosts && <div>
               <div className="h-3 w-24 rounded skeleton-shimmer mb-3" />
               <div className="space-y-2">
                 {[1, 2, 3].map(i => (
@@ -154,7 +184,7 @@ export default function FeedPage() {
                   </div>
                 ))}
               </div>
-            </div>
+            </div>}
             {/* Activity skeletons */}
             <div>
               <div className="h-3 w-16 rounded skeleton-shimmer mb-3" />
@@ -181,7 +211,7 @@ export default function FeedPage() {
             The Activity stream is high-volume realtime micro-events;
             it naturally belongs in a sidebar. Discussions are the
             bigger content cards and stay in the primary column. */}
-        {!error && <div className="flex flex-col gap-0 lg:grid lg:grid-cols-[1fr_360px] lg:gap-6 lg:items-start">
+        {!error && <div className={cn('flex flex-col gap-0', showPosts && 'lg:grid lg:grid-cols-[1fr_360px] lg:gap-6 lg:items-start')}>
           <div className="min-w-0">
 
         {/* Pinned posts */}
@@ -248,8 +278,8 @@ export default function FeedPage() {
               const Icon = iconConfig.icon;
               const label = FEED_LABELS[item.event_type] || item.event_type;
               const link = getLink(item);
-              const meta = typeof item.metadata === 'object' ? item.metadata : {};
-              const title = meta?.title || meta?.topic || meta?.question || '';
+              const meta = item.metadata && typeof item.metadata === 'object' && !Array.isArray(item.metadata) ? item.metadata : {};
+              const title = [meta.title, meta.topic, meta.question].find((text): text is string => typeof text === 'string' && text.length > 0);
 
               const content = (
                 <div className="flex items-center gap-2.5 px-2 py-2.5 -mx-2 rounded-lg hover:bg-muted/25 transition-colors group">
@@ -284,12 +314,14 @@ export default function FeedPage() {
                 <Newspaper className="w-7 h-7 text-primary/60" />
               </div>
               <p className="text-sm font-semibold text-foreground/70 mb-1">No activity yet</p>
+              {showPosts && <>
               <p className="text-xs text-muted-foreground/60 mb-4">Start a discussion or create something to get the feed going</p>
               <Button asChild size="sm" variant="outline" className="h-11 gap-1.5 text-xs rounded-xl">
                 <Link to="/posts/create">
                   <Plus className="w-3.5 h-3.5" /> Start a Discussion
                 </Link>
               </Button>
+              </>}
             </div>
           )}
         </div>

@@ -4,7 +4,9 @@
 
 ## Hierarchy and themes
 
-The opening pairs DH Score, current rank and a next/tracked feat with the highest-ranked action. Urgent actions come first on phones; desktop places the two cards side by side. A quiet club gets a useful invitation rather than invented urgency. The saved app dock follows, then a maximum of four feature summaries and the Latest / Upcoming / In progress activity view.
+Home starts with For you, Your apps, DH Score, Club activity and In focus, subject to availability. The Customize button opens a sheet where members can reorder and hide sections, switch between Clubhouse and Compact, choose the opening activity tab, toggle the Pocket launcher, arrange up to six shortcuts and select up to four focus cards. Automatic selection follows available apps. The editor keeps one section visible. If a change to the club removes the last selected section, For you remains accessible.
+
+Done saves changed preferences in Supabase Auth user metadata under `dh_home_v2_<clubId>`. The editor discards unsaved changes on cancel and offers a retry after a failed save. The dashboard uses the signed-in session for the initial layout and refreshes the account copy on mount. Existing `dh_home_quickbar_v1:<user>:<club>` pins are respected until a layout is saved. Reset restores the defaults for this member in this club. No migration is required for layout preferences.
 
 Light mode uses paper surfaces, deep green ink and restrained category colors. Dark mode uses layered charcoal surfaces and softer accents. Both use the same typography, spacing and information hierarchy. Entrance and hover motion respect reduced motion. Keyboard navigation, native progress labels, 44px controls and portaled sheets are retained.
 
@@ -21,16 +23,18 @@ Each feature request has its own query state and a bounded timeout. A failed fea
 
 ## Secondary content and navigation
 
-Profile settings and the shared navigation remain unchanged. App shortcuts retain `dh_home_quickbar_v1:<user>:<club>` preferences, six-pin limit and reorder controls. Larger app widgets, presence, season/story details, What's New, admin discovery and PWA install remain available in the portaled Club extras sheet. They mount only when that sheet opens. First-time onboarding remains a single page-level flow.
+Member preferences control presentation only. The navigation, editor, progress links, feed, onboarding and profile options use current club availability independently of saved choices. Larger app widgets, presence, season and story details, What's New and PWA install remain in Club extras. Admins manage installations in settings.
+
+The bell preview limits updates to the current club and account-wide messages. Both the preview and full inbox omit app notifications with unavailable destinations or source types. The unread count and Mark all read action apply to the whole account. Filtering never changes message history or score totals.
 
 Tracked-goal links use `/feats?goal=<key>` and open the actual feat detail. A new-unlock reveal takes precedence over the detail, then returns to it on dismissal. Empty clubs retain their setup guidance. Availability/visibility checks gate app links, shortcuts, activity and signals.
 
 ## Validation
 
-- `npm run test:unit`: 398 tests; includes dashboard scope, partial-source failures, updates, canonical Nexus resume, finite portfolio charts and saved-capital calculations.
+- `npm run test:unit`: includes dashboard scope, partial-source failures, updates, canonical Nexus resume, finite portfolio charts and saved-capital calculations.
 - `npx tsc -p tsconfig.app.json --noEmit`, scoped ESLint and `npm run build`.
 - `node scripts/test-dh-home-db.mjs`: real PostgreSQL Home/Feats protocol in isolated PGlite. Tests member-only access, fresh/complete careers, thresholds, pinned order, club standing, repeat evaluation without new score, and preserved achievement acknowledgements. Requires the same optional PGlite setup as `docs/DH_FEATS.md`.
-- `node scripts/check-dh-home.mjs` against Vite :8080: actual Dashboard/shared shell/signals, goal detail and Drop composer with isolated data/peripheral hooks. Eight viewport sizes in both themes; readable secondary-text contrast, no horizontal overflow, own-data filters, no feature creation, lazy extras, customization, activity, direct links, scoped Nexus resume, unavailable apps and independent error recovery.
+- `node scripts/check-dh-home.mjs` against Vite :8080: actual Dashboard/shared shell/signals, goal detail and Drop composer with isolated data/peripheral hooks. Phone and desktop sizes in both themes; readable secondary-text contrast, no horizontal overflow, own-data filters, no feature creation, lazy extras, customization, activity, direct links, scoped Nexus resume, unavailable apps and independent error recovery.
 - `node scripts/check-mobile-home-ui.mjs`: shared inbox, notifications, theme contrast, shortcut persistence, enlarged six-pin layout, keyboard focus, reduced motion and live resizing regression checks. These QA scripts perform no live account writes.
 
 The only database addition is migration `20261029050000_dh_home_progress.sql`; existing source records and game economies are unchanged.

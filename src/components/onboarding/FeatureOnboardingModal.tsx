@@ -5,11 +5,11 @@
 // tutorial routes. Mobile-first bottom sheet with progress dots.
 
 import { useState } from 'react';
-import { createPortal } from 'react-dom';
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  X, ChevronLeft, ChevronRight, Check, Sparkles,
+  ChevronLeft, ChevronRight, Sparkles,
 } from 'lucide-react';
 import type { FeatureOnboarding } from '@/lib/onboarding/registry';
 import { ONBOARDING_ICONS as ICON_BY_NAME } from '@/lib/onboarding/icons';
@@ -40,39 +40,27 @@ export function FeatureOnboardingModal({
   const isLast = step >= totalSteps - 1;
   const HeaderIcon = ICON_BY_NAME[onboarding.iconKey ?? ''] ?? Sparkles;
 
+  const handleClose = () => {
+    setStep(0);
+    onClose();
+  };
+
   const handleNext = () => {
     if (isLast) {
       onComplete?.();
-      onClose();
-      setTimeout(() => setStep(0), 200);
+      handleClose();
     } else {
       setStep(s => s + 1);
     }
   };
 
-  const handleClose = () => {
-    onClose();
-    setTimeout(() => setStep(0), 200);
-  };
-
-  return createPortal(
-    <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.18 }}
-        className="fixed inset-0 z-[60] flex items-end justify-center"
-        style={{ background: 'hsl(218 50% 3% / 0.65)', backdropFilter: 'blur(6px)' }}
-        onClick={handleClose}
-      >
-        <motion.div
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 12 }}
-          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-          onClick={e => e.stopPropagation()}
-          className="relative w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-t-2xl"
+  // What's New is already in a sheet. Use the same dialog stack so focus,
+  // touch input and Escape stay with the active tutorial.
+  return (
+    <Sheet open={open} onOpenChange={next => { if (!next) handleClose(); }}>
+        <SheetContent
+          side="bottom"
+          className="mx-auto w-full max-w-md max-h-[88dvh] px-0 pt-7"
           style={{
             background:
               `radial-gradient(ellipse 90% 40% at 50% 0%, hsl(${accent} / 0.18), transparent 70%),` +
@@ -82,23 +70,9 @@ export function FeatureOnboardingModal({
             paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))',
           }}
         >
-          {/* Drag handle + close */}
-          <div className="flex items-center justify-between px-4 pt-2.5 pb-1">
-            <div className="w-10 h-1 rounded-full bg-border/40 mx-auto" />
-          </div>
-          <button
-            type="button"
-            onClick={handleClose}
-            aria-label="Close"
-            className="absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center text-muted-foreground/60 hover:text-foreground active:scale-90 transition"
-            style={{ background: 'hsl(var(--muted) / 0.4)' }}
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-
           {/* Header */}
           <div className="px-5 pt-2">
-            <div className="flex items-center gap-3 mb-3">
+            <div className="flex items-center gap-3 mb-3 pr-8">
               <div
                 className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0"
                 style={{
@@ -117,14 +91,14 @@ export function FeatureOnboardingModal({
                 >
                   {previewMode ? 'Preview · ' : '✦ New · '}{onboarding.featureType.toUpperCase()}
                 </p>
-                <h2 className="text-[17px] font-extrabold tracking-tight leading-tight truncate">
+                <SheetTitle className="text-[17px] font-extrabold tracking-tight leading-tight">
                   {onboarding.onboardingTitle}
-                </h2>
+                </SheetTitle>
               </div>
             </div>
-            <p className="text-[12px] text-foreground/80 leading-relaxed">
+            <SheetDescription className="text-[13px] text-foreground/80 leading-relaxed">
               {onboarding.onboardingSummary}
-            </p>
+            </SheetDescription>
             {onboarding.tags && onboarding.tags.length > 0 && (
               <div className="flex items-center gap-1 mt-2 flex-wrap">
                 {onboarding.tags.map(tag => (
@@ -240,16 +214,14 @@ export function FeatureOnboardingModal({
               <button
                 type="button"
                 onClick={() => { onDismiss?.(); handleClose(); }}
-                className="text-[10.5px] text-muted-foreground/55 hover:text-muted-foreground/80 transition-colors"
+                className="min-h-11 px-3 text-xs text-muted-foreground hover:text-foreground transition-colors"
               >
                 Don&apos;t show again
               </button>
             </div>
           )}
-        </motion.div>
-      </motion.div>
-    </AnimatePresence>,
-    document.body,
+        </SheetContent>
+    </Sheet>
   );
 }
 

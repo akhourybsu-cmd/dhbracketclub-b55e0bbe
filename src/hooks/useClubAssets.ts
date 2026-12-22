@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import { replaceEqualDeep } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useClub } from '@/contexts/ClubContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -23,11 +24,7 @@ interface UseClubAssetsReturn {
   isInstalled: (slug: string) => boolean;
   /** True if slug is installed, enabled, AND visible_to_members */
   isVisible: (slug: string) => boolean;
-  /**
-   * Filter a nav path list: if the club has configured any assets,
-   * only paths whose slugs are installed+visible are returned.
-   * If nothing is configured yet, all paths pass through (backward compat).
-   */
+  /** Core navigation is always available. App links require a visible installation. */
   filterNavPaths: (paths: string[]) => string[];
   install: (assetId: string) => Promise<void>;
   uninstall: (installedId: string) => Promise<void>;
@@ -45,16 +42,77 @@ const removeFromSet = (s: Set<string>, v: string) => {
   const next = new Set(s); next.delete(v); return next;
 };
 
+// The shell, drawer, home and route guards can mount independently. Share the
+// current request, never a cached result from another account or club.
+function loadCatalog(clubId: string) {
+  return withTimeout(
+    Promise.allSettled([
+      withTimeout(
+        supabase.from('platform_assets')
+          .select('*')
+          .eq('is_active', true)
+          .order('sort_order'),
+        QUERY_TIMEOUT_MS,
+        'platform assets',
+      ),
+      withTimeout(
+        supabase.from('club_installed_assets')
+          .select('*, asset:platform_assets(*)')
+          .eq('club_id', clubId)
+          .order('sort_order'),
+        QUERY_TIMEOUT_MS,
+        'club installed assets',
+      ),
+    ]),
+    HYDRATE_TIMEOUT_MS,
+    'club assets hydrate',
+  );
+}
+
+const reads = new Map<string, ReturnType<typeof loadCatalog>>();
+function readCatalog(scope: string, clubId: string) {
+  const active = reads.get(scope);
+  if (active) return active;
+  const request = loadCatalog(clubId).finally(() => {
+    if (reads.get(scope) === request) reads.delete(scope);
+  });
+  reads.set(scope, request);
+  return request;
+}
+
+type Refresh = (background: boolean) => Promise<void>;
+type Edit = (rows: InstalledAsset[]) => InstalledAsset[];
+interface Reader { refresh: Refresh; edit: (change: Edit) => void }
+const readers = new Map<string, Set<Reader>>();
+
+// Publish committed edits to mounted views immediately. Only re-read when
+// there was a pending request that might have captured the previous value.
+function installationsChanged(scope: string, apply: Edit) {
+  const superseded = reads.delete(scope);
+  readers.get(scope)?.forEach(reader => {
+    reader.edit(apply);
+    if (superseded) void reader.refresh(true);
+  });
+}
+
+function upsert(row: InstalledAsset): Edit {
+  return rows => rows.some(item => item.asset_id === row.asset_id)
+    ? rows.map(item => item.asset_id === row.asset_id ? row : item)
+    : [...rows, row];
+}
+
 export function useClubAssets(): UseClubAssetsReturn {
   const { club, isClubAdmin } = useClub();
   const clubId = club?.id;
   const { user } = useAuth();
+  const scope = user && clubId ? `${user.id}:${clubId}` : '';
+  const [loadedScope, setLoadedScope] = useState('');
   const [installedAssets, setInstalledAssets] = useState<InstalledAsset[]>([]);
   // Inactive catalog rows can be visible to platform admins or null under member RLS.
   // Neither is a playable installation, even if its club flag is still enabled.
   const clubAssets = useMemo(() => installedAssets.filter(row =>
-    row.club_id === clubId && row.asset && row.asset.is_active !== false,
-  ), [installedAssets, clubId]);
+    loadedScope === scope && row.club_id === clubId && row.asset && row.asset.is_active !== false,
+  ), [installedAssets, clubId, loadedScope, scope]);
   const [allAssets, setAllAssets] = useState<PlatformAsset[]>([]);
   const [loading, setLoading] = useState(true);
   const [failedClubId, setFailedClubId] = useState<string | null>(null);
@@ -71,37 +129,26 @@ export function useClubAssets(): UseClubAssetsReturn {
   const installedRef = useRef<InstalledAsset[]>(clubAssets);
   useEffect(() => { installedRef.current = clubAssets; }, [clubAssets]);
   const latestRequest = useRef<symbol>();
+  const readyScope = useRef<string>();
 
-  const fetchAssets = useCallback(async () => {
+  const fetchAssets = useCallback(async (quiet: boolean) => {
+    // A second subscriber may join the first request during hydration. Its
+    // refresh must not turn our initial failure into a silent empty state.
+    const background = quiet && readyScope.current === scope;
     const request = Symbol();
     latestRequest.current = request;
-    setFailedClubId(null);
-    if (!clubId) { setInstalledAssets([]); setAllAssets([]); setLoading(false); return; }
-    setLoading(true);
+    if (!scope || !clubId) {
+      readyScope.current = undefined;
+      setLoadedScope(''); setFailedClubId(null); setInstalledAssets([]); setAllAssets([]); setLoading(false);
+      return;
+    }
+    if (!background) {
+      readyScope.current = undefined;
+      setLoading(true);
+      setFailedClubId(null);
+    }
     try {
-      const [platformResult, installedResult] = await withTimeout(
-        Promise.allSettled([
-          withTimeout(
-            supabase.from('platform_assets')
-              .select('*')
-              .eq('is_active', true)
-              .order('sort_order'),
-            QUERY_TIMEOUT_MS,
-            'platform assets',
-          ),
-          withTimeout(
-            supabase.from('club_installed_assets')
-              .select('*, asset:platform_assets(*)')
-              .eq('club_id', clubId)
-              .order('sort_order'),
-            QUERY_TIMEOUT_MS,
-            'club installed assets',
-          ),
-        ]),
-        HYDRATE_TIMEOUT_MS,
-        'club assets hydrate',
-      );
-
+      const [platformResult, installedResult] = await readCatalog(scope, clubId);
       if (request !== latestRequest.current) return;
       const platformResponse = platformResult.status === 'fulfilled' ? platformResult.value : null;
       const installedResponse = installedResult.status === 'fulfilled' ? installedResult.value : null;
@@ -117,24 +164,58 @@ export function useClubAssets(): UseClubAssetsReturn {
       if (installedResponse?.error) {
         console.error('[useClubAssets] club_installed_assets fetch error:', installedResponse.error.message, installedResponse.error.code);
       }
-      setAllAssets((platformResponse?.data as PlatformAsset[]) ?? []);
-      setFailedClubId(installedResult.status === 'rejected' || installedResponse?.error ? clubId : null);
-      setInstalledAssets((installedResponse?.data as InstalledAsset[]) ?? []);
+      // A failed background refresh must not eject someone from an active game.
+      if (!background || (platformResponse && !platformResponse.error)) {
+        setAllAssets(previous => replaceEqualDeep(previous, (platformResponse?.data as PlatformAsset[]) ?? []));
+      }
+      const failed = installedResult.status === 'rejected' || !!installedResponse?.error;
+      if (!background || !failed) {
+        setFailedClubId(failed ? clubId : null);
+        setInstalledAssets(previous => replaceEqualDeep(previous, (installedResponse?.data as InstalledAsset[]) ?? []));
+      }
     } catch (err) {
       if (request !== latestRequest.current) return;
       console.error('[useClubAssets] unexpected fetch error:', err);
+      if (background) return;
       setFailedClubId(clubId);
       setAllAssets([]);
       setInstalledAssets([]);
     } finally {
-      if (request === latestRequest.current) setLoading(false);
+      if (request === latestRequest.current) {
+        readyScope.current = scope;
+        setLoadedScope(scope);
+        setLoading(false);
+      }
     }
-  }, [clubId]);
+  }, [clubId, scope]);
+
+  const refresh = useCallback(async () => {
+    const active = readers.get(scope);
+    if (active) await Promise.all(Array.from(active, reader => reader.refresh(reader.refresh !== fetchAssets)));
+  }, [scope, fetchAssets]);
 
   useEffect(() => {
-    void fetchAssets();
-    return () => { latestRequest.current = undefined; };
-  }, [fetchAssets]);
+    const active = readers.get(scope) ?? new Set<Reader>();
+    const reader = { refresh: fetchAssets, edit: setInstalledAssets };
+    readers.set(scope, active);
+    active.add(reader);
+    void refresh();
+    let lastFocus = -Infinity;
+    const resume = () => {
+      if (document.hidden || Date.now() - lastFocus < 15_000) return;
+      lastFocus = Date.now();
+      void fetchAssets(true);
+    };
+    window.addEventListener('focus', resume);
+    document.addEventListener('visibilitychange', resume);
+    return () => {
+      latestRequest.current = undefined;
+      window.removeEventListener('focus', resume);
+      document.removeEventListener('visibilitychange', resume);
+      active.delete(reader);
+      if (!active.size) { readers.delete(scope); reads.delete(scope); }
+    };
+  }, [scope, fetchAssets, refresh]);
 
   const isInstalled = useCallback((slug: string) =>
     clubAssets.some(ia => ia.asset?.slug === slug && ia.enabled),
@@ -151,14 +232,15 @@ export function useClubAssets(): UseClubAssetsReturn {
       if (p === '/dh-pocket' || p === '/dh-games') {
         return libraryHasGames(p, slug => isInstalled(slug) && canDiscoverAsset(slug, isVisible(slug), isClubAdmin));
       }
-      if (p === '/media-lists') return isVisible('media-lists');
-      // Retain legacy navigation in clubs without a populated catalog.
-      if (allAssets.length === 0) return true;
+      if (p.startsWith('/dh-pocket?game=')) {
+        const game = p.slice('/dh-pocket?game='.length);
+        return libraryHasGames('/dh-pocket', slug => slug === game && isInstalled(slug) && canDiscoverAsset(slug, isVisible(slug), isClubAdmin));
+      }
       const slug = NAV_ASSET_SLUGS[p];
       if (!slug) return true; // non-asset paths always pass (dashboard, compete, profile…)
       return isVisible(slug);
     });
-  }, [allAssets, isClubAdmin, isInstalled, isVisible]);
+  }, [isClubAdmin, isInstalled, isVisible]);
 
   /**
    * Optimistic install. Inserts a temporary InstalledAsset row into local
@@ -212,10 +294,7 @@ export function useClubAssets(): UseClubAssetsReturn {
         .select('*, asset:platform_assets(*)')
         .single();
       if (error) throw error;
-
-      // Replace the temp row with the real one — keep position so list doesn't reflow.
-      const real = data as InstalledAsset;
-      setInstalledAssets(prev => prev.map(ia => ia.id === tempId ? real : ia));
+      installationsChanged(scope, upsert(data as InstalledAsset));
     } catch (err) {
       console.error('[useClubAssets] install failed:', err);
       // Rollback the optimistic insert.
@@ -224,7 +303,7 @@ export function useClubAssets(): UseClubAssetsReturn {
     } finally {
       setPendingInstall(prev => removeFromSet(prev, assetId));
     }
-  }, [club, user, allAssets]);
+  }, [club, user, allAssets, scope]);
 
   /**
    * Optimistic uninstall. Captures the row first so we can restore it on
@@ -242,6 +321,7 @@ export function useClubAssets(): UseClubAssetsReturn {
         .delete()
         .eq('id', installedId);
       if (error) throw error;
+      installationsChanged(scope, rows => rows.filter(row => row.id !== installedId));
     } catch (err) {
       console.error('[useClubAssets] uninstall failed:', err);
       // Rollback — restore the row.
@@ -250,7 +330,7 @@ export function useClubAssets(): UseClubAssetsReturn {
     } finally {
       setPendingUninstall(prev => removeFromSet(prev, installedId));
     }
-  }, []);
+  }, [scope]);
 
   /**
    * Re-insert a previously-uninstalled asset, used by the Undo toast flow.
@@ -274,14 +354,13 @@ export function useClubAssets(): UseClubAssetsReturn {
         .select('*, asset:platform_assets(*)')
         .single();
       if (error) throw error;
-      const real = data as InstalledAsset;
-      setInstalledAssets(prev => prev.map(ia => ia.id === asset.id ? real : ia));
+      installationsChanged(scope, upsert(data as InstalledAsset));
     } catch (err) {
       console.error('[useClubAssets] restore failed:', err);
       setInstalledAssets(prev => prev.filter(ia => ia.id !== asset.id));
       throw err;
     }
-  }, [club, user]);
+  }, [club, user, scope]);
 
   /** Optimistic toggle with rollback. Snapshot from the ref so the captured
    *  callback closure always sees the latest installedAssets. */
@@ -295,6 +374,7 @@ export function useClubAssets(): UseClubAssetsReturn {
         .update({ enabled })
         .eq('id', installedId);
       if (error) throw error;
+      installationsChanged(scope, rows => rows.map(row => row.id === installedId ? { ...row, enabled } : row));
     } catch (err) {
       console.error('[useClubAssets] setEnabled failed:', err);
       setInstalledAssets(before);
@@ -302,7 +382,7 @@ export function useClubAssets(): UseClubAssetsReturn {
     } finally {
       setPendingToggle(prev => removeFromSet(prev, installedId));
     }
-  }, []);
+  }, [scope]);
 
   const setVisible = useCallback(async (installedId: string, visible_to_members: boolean) => {
     const before = installedRef.current;
@@ -314,6 +394,7 @@ export function useClubAssets(): UseClubAssetsReturn {
         .update({ visible_to_members })
         .eq('id', installedId);
       if (error) throw error;
+      installationsChanged(scope, rows => rows.map(row => row.id === installedId ? { ...row, visible_to_members } : row));
     } catch (err) {
       console.error('[useClubAssets] setVisible failed:', err);
       setInstalledAssets(before);
@@ -321,13 +402,16 @@ export function useClubAssets(): UseClubAssetsReturn {
     } finally {
       setPendingToggle(prev => removeFromSet(prev, installedId));
     }
-  }, []);
+  }, [scope]);
 
   return {
-    installedAssets: clubAssets, allAssets, loading, installedAssetsFailed: !!clubId && failedClubId === clubId,
+    installedAssets: clubAssets,
+    allAssets: loadedScope === scope ? allAssets : [],
+    loading: loading || loadedScope !== scope,
+    installedAssetsFailed: !!clubId && loadedScope === scope && failedClubId === clubId,
     pendingInstall, pendingUninstall, pendingToggle,
     isInstalled, isVisible, filterNavPaths,
     install, uninstall, restore, setEnabled, setVisible,
-    refresh: fetchAssets,
+    refresh,
   };
 }

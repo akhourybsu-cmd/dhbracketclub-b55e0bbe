@@ -27,6 +27,19 @@ function card(progress: HomeSignals["progress"], installed = new Set<string>(), 
 }
 
 describe("Member scorecard", () => {
+  it("skips retired and disabled goals without changing lifetime points", () => {
+    const data = {
+      score: 750, unlocked: 10, club_rank: 1, goals: [
+        { ...goal, category: "obsolete", title: "Retired goal" },
+        goal,
+        { ...goal, category: "club", key: "active_days", title: "Club Regular" },
+      ],
+    };
+    render(card({ loading: false, error: false, data }));
+    expect(screen.getByText("750")).toBeVisible();
+    expect(screen.queryByText(/Retired goal|Make the Drop/)).toBeNull();
+    expect(screen.getByRole("link", { name: "View goal: Club Regular" })).toHaveAttribute("href", "/feats?goal=active_days");
+  });
   it("distinguishes an unknown score, a failed read, and a member with zero points", () => {
     const refresh = vi.fn();
     const view = render(card({ loading: true, error: false }));

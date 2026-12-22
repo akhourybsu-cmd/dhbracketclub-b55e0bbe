@@ -17,14 +17,14 @@ import { useUpcomingCelebrations, useTodayCelebrations, useCelebrationSettings }
 import { useUnreadChannels } from '@/hooks/useUnreadChannels';
 
 import { MobileHome } from '@/components/home/MobileHome';
-import { buildHomeUpdates } from '@/lib/home/mobileHome';
+import { buildHomeUpdates, homeFeedEvents } from '@/lib/home/mobileHome';
 import { gameLibraryPathForSlug } from '@/lib/gameLibraries';
 import { useHomeSignals } from '@/hooks/useHomeSignals';
 import { memberErrorMessage } from '@/lib/memberData';
 import { useQuickBar } from '@/components/home/useQuickBar';
 import { FeaturedModule } from '@/components/home/FeaturedModule';
 import { MembersOnline } from '@/components/home/MembersOnline';
-import { DiscoverStrip } from '@/components/home/DiscoverStrip';
+import { useHomeLayout } from '@/components/home/useHomeLayout';
 import { EmptyClubState } from '@/components/home/EmptyClubState';
 import { HomeWidgetHub } from '@/components/home/HomeWidgetHub';
 
@@ -62,7 +62,7 @@ export default function DashboardPage() {
 function DashboardHome() {
   const { user } = useAuth();
   const { club, isClubAdmin } = useClub();
-  const { installedAssets, allAssets, loading: assetsLoading, installedAssetsFailed, refresh: refreshAssets, isInstalled, isVisible } = useClubAssets();
+  const { installedAssets, loading: assetsLoading, installedAssetsFailed, refresh: refreshAssets, isInstalled, isVisible } = useClubAssets();
   const { canInstall, install: doInstall } = usePwaInstall();
 
   const available = (slug: string) => isInstalled(slug) && canDiscoverAsset(slug, isVisible(slug), isClubAdmin);
@@ -102,14 +102,24 @@ function DashboardHome() {
   const showCelebrationsOnHome = hasCelebrations && (celebrationSettings?.show_on_home !== false);
 
   const enabledAssets = useMemo(
-    () => installedAssets.filter(ia => ia.enabled && canDiscoverAsset(ia.asset.slug, ia.visible_to_members, isClubAdmin)),
+    () => installedAssets.filter(ia => ia.enabled && ia.asset && ia.asset.is_active !== false && canDiscoverAsset(ia.asset.slug, ia.visible_to_members, isClubAdmin)),
     [installedAssets, isClubAdmin],
   );
 
-  const qb = useQuickBar(enabledAssets);
+  const installedSlugs = useMemo(
+    () => new Set(enabledAssets.map(ia => ia.asset.slug)),
+    [enabledAssets],
+  );
 
-  const onboarding = useClubOnboarding();
-  const newFeatures = useNewFeatures();
+  const feedEvents = useMemo(() => homeFeedEvents(installedSlugs), [installedSlugs]);
+  const personalHome = useHomeLayout();
+  const qb = useQuickBar(enabledAssets, personalHome.saved ? personalHome.layout.pins : undefined);
+
+  const onboardingAssets = useMemo(() => ({
+    installedAssets: enabledAssets, loading: assetsLoading || installedAssetsFailed,
+  }), [enabledAssets, assetsLoading, installedAssetsFailed]);
+  const onboarding = useClubOnboarding(onboardingAssets);
+  const newFeatures = useNewFeatures(onboardingAssets);
 
   const fetchData = useCallback(async () => {
     if (assetsLoading) return;
@@ -127,11 +137,12 @@ function DashboardHome() {
 
     const draftsPromise = hasDrafts ? fetchHomeDraftRooms(club.id, user.id) : Promise.resolve([]);
 
-    const activityPromise = hasFeed
+    const activityPromise = feedEvents.length
       ? supabase
           .from('activity_feed')
           .select('id, event_type, created_at, target_type, target_id, metadata, profiles:actor_user_id(display_name)')
           .eq('club_id', club.id)
+          .in('event_type', feedEvents)
           .order('created_at', { ascending: false })
           .limit(10)
       : Promise.resolve({ data: [] as ActivityRow[], error: null });
@@ -178,7 +189,7 @@ function DashboardHome() {
     } finally {
       if (version === requestVersion.current) { setLoading(false); setRefreshing(false); loadedOnce.current = true; }
     }
-  }, [user, club?.id, assetsLoading, hasDrafts, hasFeed, hasEvents]);
+  }, [user, club?.id, assetsLoading, hasDrafts, feedEvents, hasEvents]);
 
   useEffect(() => {
     const requests = requestVersion;
@@ -187,11 +198,6 @@ function DashboardHome() {
   }, [fetchData]);
   useActivityFeedUpdates(() => { if (hasFeed) void fetchData(); });
   useDraftListUpdates(fetchData, !!user && hasDrafts);
-
-  const installedSlugs = useMemo(
-    () => new Set(enabledAssets.map(ia => ia.asset.slug)),
-    [enabledAssets],
-  );
 
   const seasonTarget = season ? getSeasonDraftTarget(season) : 0;
   const regularCompleted = seasonEntries.filter(entry => entry.season_id === season?.id && !entry.is_playoff && entry.drafts?.status === 'complete').length;
@@ -222,7 +228,7 @@ function DashboardHome() {
   const isFreshClub = !loading && !assetsLoading && !installedAssetsFailed && !hasAnyGameInstalled && !season && events.length === 0 && activity.length === 0;
   const homeError = loadError ?? (installedAssetsFailed ? 'Your club apps couldn’t load. Try again to see your games and shortcuts.' : null);
   function refreshHome() {
-    if (installedAssetsFailed) void refreshAssets();
+    void refreshAssets();
     void fetchData();
     void homeSignals.refresh();
     refreshChat();
@@ -239,7 +245,7 @@ function DashboardHome() {
     userId={user?.id} clubId={club?.id} drafts={drafts} draftSeason={hasDrafts ? season ?? null : null}
     draftSeasonTarget={seasonTarget} draftSeasonCompleted={regularCompleted} draftStandings={standings} />;
 
-  if (loading || assetsLoading) return <div className="member-page space-y-5" aria-label="Loading home" aria-busy="true">
+  if (loading || (assetsLoading && !loadedOnce.current)) return <div className="member-page space-y-5" aria-label="Loading home" aria-busy="true">
     <div className="space-y-2 pt-2"><div className="h-3 w-32 rounded skeleton-shimmer" /><div className="h-8 w-52 rounded skeleton-shimmer" /></div>
     <div className="h-24 rounded-2xl skeleton-shimmer" /><div className="grid grid-cols-2 gap-2">{[1,2,3,4].map(n=><div key={n} className="h-16 rounded-xl skeleton-shimmer" />)}</div>
     <div className="h-52 rounded-2xl skeleton-shimmer" /><button onClick={()=>{if (assetsLoading) void refreshAssets(); else void fetchData();}} className="min-h-11 text-sm text-primary">Taking a while? Retry home</button>
@@ -247,9 +253,9 @@ function DashboardHome() {
 
   return <div className="member-page">
     <MobileHome displayName={displayName} clubName={club?.name || 'your club'} clubLogoUrl={club?.logo_url} installedSlugs={installedSlugs}
-      actions={actions} updates={updates} shortcuts={qb} signals={homeSignals.data} refreshing={refreshing||homeSignals.refreshing} error={homeError} onRefresh={refreshHome} widgets={widgetHub} empty={isFreshClub&&!homeError?<EmptyClubState isAdmin={isClubAdmin} hasChat={installedSlugs.has('chat')} accent={accent} clubName={club?.name}/>:undefined}>
+      actions={actions} updates={updates} shortcuts={qb} personalHome={personalHome} showCelebrations={showCelebrationsOnHome} signals={homeSignals.data} refreshing={refreshing||homeSignals.refreshing} error={homeError} onRefresh={refreshHome} widgets={widgetHub} empty={isFreshClub&&!homeError?<EmptyClubState isAdmin={isClubAdmin} hasChat={installedSlugs.has('chat')} accent={accent} clubName={club?.name}/>:undefined}>
       {(hasDrafts&&season || installedSlugs.has('narrative-rpg')&&narrativeActiveCount>0)&&<details className="rounded-2xl border border-border/70 bg-card px-4">
-        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between text-sm font-semibold">Your season & stories<ChevronDown className="h-4 w-4 text-muted-foreground" /></summary>
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between text-sm font-semibold">{hasDrafts && season ? "Your draft season" : "Your stories"}<ChevronDown className="h-4 w-4 text-muted-foreground" /></summary>
         <FeaturedModule season={hasDrafts?season??null:null} standings={standings} regularEntries={regularCompleted}
           seasonTarget={seasonTarget} userId={user?.id} campaigns={installedSlugs.has('narrative-rpg')?narrativeCampaigns:[]} />
       </details>}
@@ -260,10 +266,6 @@ function DashboardHome() {
           onFeatureCompleted={(key,ver)=>newFeatures.setStatus(key,ver,'completed')}
           onFeatureDismissed={(key,ver)=>newFeatures.setStatus(key,ver,'dismissed')}
           onFeatureRemindLater={(key,ver)=>newFeatures.setStatus(key,ver,'remind_later')} onDismissAll={newFeatures.dismissAll} />
-      </details>}
-      {isClubAdmin&&<details className="rounded-2xl border border-border/70 bg-card px-4">
-        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between text-sm font-semibold">Make this club yours<ChevronDown className="h-4 w-4 text-muted-foreground" /></summary>
-        <DiscoverStrip allAssets={allAssets} installedAssets={installedAssets} isAdmin={isClubAdmin} accent={accent} />
       </details>}
       <AnimatePresence>{canInstall&&!pwaDismissed&&<motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="flex items-center gap-1 rounded-xl border border-border px-2">
         <button type="button" onClick={doInstall} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-2 text-left text-xs font-medium"><Download className="h-4 w-4 shrink-0" />Keep DH on your home screen</button>

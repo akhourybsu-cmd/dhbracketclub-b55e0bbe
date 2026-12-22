@@ -6,15 +6,16 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 
 vi.mock("framer-motion", () => ({
+  useReducedMotion: () => false,
   AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
   motion: {
     div: ({ children, ...props }: React.HTMLAttributes<HTMLDivElement> & Record<string, unknown>) => {
       const dom = { ...props };
-      for (const key of ["initial", "animate", "exit", "transition"]) delete dom[key];
+      for (const key of ["initial", "animate", "exit", "transition", "variants"]) delete dom[key];
       return <div {...dom}>{children}</div>;
     },
   },
@@ -22,6 +23,23 @@ vi.mock("framer-motion", () => ({
 
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ user: { id: "fixture-member" } }),
+}));
+const feed = vi.hoisted(() => ({
+  club: "club-a",
+  apps: ["feed", "posts"],
+  requests: [] as string[],
+  filters: [] as [string, string, unknown][],
+  responses: {} as Record<string, unknown[]>,
+}));
+vi.mock("@/contexts/ClubContext", () => ({
+  useClub: () => ({ club: { id: feed.club }, isClubAdmin: false }),
+}));
+vi.mock("@/hooks/useClubAssets", () => ({
+  useClubAssets: () => ({
+    installedAssets: ["feed", "posts", "draft-arena", "polls", "events"].map(slug => ({
+      asset: { slug }, enabled: feed.apps.includes(slug), visible_to_members: slug !== "events",
+    })),
+  }),
 }));
 vi.mock("@/hooks/useSoundEffect", () => ({
   useSoundEffect: () => ({ play: vi.fn() }),
@@ -31,14 +49,20 @@ vi.mock("@/hooks/useRealtimeSubscription", () => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    from: () => {
+    from: (table: string) => {
+      feed.requests.push(table);
+      const filter = (key: string, value: unknown) => {
+        feed.filters.push([table, key, value]);
+        return query;
+      };
       const query = {
         select: () => query,
         order: () => query,
         limit: () => query,
-        in: () => query,
-        then: (resolve: (value: { data: []; error: null }) => unknown) =>
-          Promise.resolve({ data: [], error: null }).then(resolve),
+        in: filter,
+        eq: filter,
+        then: (resolve: (value: { data: unknown[]; error: null }) => unknown) =>
+          Promise.resolve({ data: feed.responses[table] ?? [], error: null }).then(resolve),
       };
       return query;
     },
@@ -62,8 +86,55 @@ function setup(route: string) {
     </MemoryRouter>,
   );
 }
+beforeEach(() => {
+  feed.club = "club-a";
+  feed.apps = ["feed", "posts"];
+  feed.requests = [];
+  feed.filters = [];
+  feed.responses = {};
+});
 afterEach(cleanup);
 describe("connected discussion entry", () => {
+  it("keeps only the current club's visible activity and never fetches hidden discussions", async () => {
+    feed.apps = ["feed", "events", "polls"];
+    const item = { created_at: new Date().toISOString(), club_id: "club-a", target_type: "poll", target_id: "one" };
+    feed.responses.activity_feed = [
+      { ...item, id: "a", event_type: "poll_created", metadata: { question: "Dinner?" } },
+      { ...item, id: "b", event_type: "draft_created", metadata: { topic: "Draft room" } },
+      { ...item, id: "c", event_type: "event_created", metadata: { title: "Hidden dinner" } },
+      { ...item, id: "d", event_type: "post_created", metadata: { title: "Hidden post" } },
+      { ...item, id: "e", event_type: "poll_created", club_id: "club-b", metadata: { question: "Elsewhere?" } },
+    ];
+    const renderFeed = () => <MemoryRouter initialEntries={["/feed"]}><FeedPage /></MemoryRouter>;
+    const view = render(renderFeed());
+    expect(await screen.findByRole("link", { name: /Dinner\?/ })).toHaveAttribute("href", "/polls/one");
+    expect(screen.queryByText(/discussion|post|draft|hidden|elsewhere/i)).toBeNull();
+    expect(feed.requests).toEqual(["activity_feed"]);
+    expect(feed.filters).toContainEqual(["activity_feed", "club_id", "club-a"]);
+    expect(feed.filters).toContainEqual(["activity_feed", "event_type", ["poll_created", "poll_voted", "member_joined"]]);
+    feed.club = "club-b";
+    view.rerender(renderFeed());
+    expect(screen.queryByText(/Dinner\?/)).toBeNull();
+    expect(await screen.findByRole("link", { name: /Elsewhere\?/ })).toBeVisible();
+    feed.apps = ["feed"];
+    view.rerender(renderFeed());
+    expect(screen.queryByText(/Elsewhere\?/)).toBeNull();
+    expect(await screen.findByText("No activity yet")).toBeVisible();
+    expect(screen.queryByText(/discussion|post/i)).toBeNull();
+  });
+
+  it("keeps discussions and their reply counts scoped to the selected club", async () => {
+    feed.responses.posts = [
+      { id: "test", title: "Club A post", club_id: "club-a", created_at: new Date().toISOString() },
+      { id: "other", title: "Club B post", club_id: "club-b", created_at: new Date().toISOString() },
+    ];
+    setup("/feed");
+    expect(await screen.findByText("Club A post")).toBeVisible();
+    expect(screen.queryByText("Club B post")).toBeNull();
+    expect(feed.filters).toContainEqual(["posts", "club_id", "club-a"]);
+    expect(feed.filters).toContainEqual(["post_comments", "club_id", "club-a"]);
+    expect(feed.filters).toContainEqual(["post_comments", "post_id", ["test"]]);
+  });
   it("opens the real composer from the activity feed Post link", async () => {
     setup("/feed");
     fireEvent.click(screen.getByRole("link", { name: "Post" }));

@@ -17,7 +17,7 @@
 // pinned more prominently in the future.
 
 import { MEDIA_LIST_NAME } from '@/features/mediaLists/brand';
-import type { PlatformAsset } from '@/types/assets';
+import { canDiscoverAsset, type InstalledAsset, type PlatformAsset } from '@/types/assets';
 
 export type OnboardingImportance = 'minor' | 'standard' | 'important' | 'critical';
 export type OnboardingType = 'club_intro' | 'new_feature' | 'feature_update';
@@ -376,9 +376,9 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
     version: 1,
     iconKey: 'Newspaper',
     onboardingTitle: 'Your club has a feed',
-    onboardingSummary: 'A scrollable timeline of club activity — picks, wins, posts, events.',
+    onboardingSummary: 'Catch up on what your club has been doing.',
     onboardingSteps: [
-      { title: 'See everything at a glance', body: 'Draft completions, brackets locked in, new events — the feed has it all.', iconKey: 'Newspaper' },
+      { title: 'Start with the latest', body: 'The newest updates appear first. Scroll back to see what you missed.', iconKey: 'Newspaper' },
     ],
     primaryCta: { label: 'Open Feed', route: '/feed' },
   },
@@ -448,7 +448,7 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
     onboardingSummary: 'Share the good stuff with your club.',
     onboardingSteps: [
       { title: 'Make a Drop', body: 'Post a thought, link or photo. Paste a link into the composer without writing a separate headline.', iconKey: 'Sparkles' },
-      { title: 'Keep it going', body: 'Like, reply and share to Chat from the feed. Search past posts or browse the archive by day.', iconKey: 'MessageSquareText' },
+      { title: 'Keep it going', body: 'Like or reply to a Drop. Search past posts or browse the archive by day.', iconKey: 'MessageSquareText' },
       { title: 'Watch inline', body: 'Tap a video to play in the feed. Opening another player or a sharing sheet stops the current one.', iconKey: 'Play' },
     ],
     primaryCta: { label: 'Open The Drop', route: '/finds' },
@@ -490,7 +490,7 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
   'shared-media': {
     featureKey: 'shared-media',
     displayName: 'Shared Media',
-    shortDescription: 'Links and media shared in club Chat.',
+    shortDescription: 'Links and media from your club’s conversations.',
     featureType: 'social',
     importance: 'minor',
     version: 2,
@@ -498,7 +498,7 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
     onboardingTitle: 'Your club has shared media',
     onboardingSummary: 'Find the links, images and clips from your club’s conversations.',
     onboardingSteps: [
-      { title: 'Browse the collection', body: 'Shared Media collects links and previews from Chat. Filter by media type or channel to find a source again.', iconKey: 'Link2' },
+      { title: 'Browse the collection', body: 'Filter shared links and previews by media type or channel to find a source again.', iconKey: 'Link2' },
     ],
     primaryCta: { label: 'Open Shared Media', route: '/shared' },
   },
@@ -522,7 +522,7 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
       },
       {
         title: 'See what\'s coming up',
-        body: 'Today\'s celebrations and the next few upcoming ones appear right on Home.',
+        body: 'Open Celebrations to see upcoming dates and who’s celebrating today.',
         iconKey: 'CalendarHeart',
       },
       {
@@ -684,4 +684,13 @@ export function isVisibleToRole(o: FeatureOnboarding, isAdmin: boolean): boolean
   if (o.requiredRole === 'admin') return isAdmin;
   if (o.requiredRole === 'member') return !isAdmin;
   return true;
+}
+
+/** The tour, its seen markers and What's New must all use the same visible apps. */
+export function visibleClubTours(installations: readonly InstalledAsset[], isAdmin: boolean) {
+  return installations
+    .filter(row => row.enabled && row.asset && row.asset.is_active !== false &&
+      canDiscoverAsset(row.asset.slug, row.visible_to_members, isAdmin))
+    .map(({ asset }) => ({ asset, onboarding: resolveOnboarding(asset) }))
+    .filter(({ onboarding }) => isVisibleToRole(onboarding, isAdmin));
 }

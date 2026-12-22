@@ -75,7 +75,7 @@ export function HomeWidgetHub({
   className,
 }: HomeWidgetHubProps) {
   const reduce = useReducedMotion();
-  const launchers = useMemo(() => buildLauncherItems(enabledAssets), [enabledAssets]);
+  const launchers = useMemo(() => buildLauncherItems(enabledAssets, installedSlugs), [enabledAssets, installedSlugs]);
   const hasSpecialized = Array.from(SPECIAL_WIDGETS).some(slug => installedSlugs.has(slug));
 
   if (!hasSpecialized && launchers.length === 0) return null;
@@ -410,8 +410,9 @@ function ProgressLine({ value, label }: { value: number; label: string }) {
   );
 }
 
-function buildLauncherItems(enabledAssets: InstalledAsset[]): Array<{ path: string; label: string; icon: LucideIcon }> {
-  return distinctHomeShortcuts(enabledAssets.filter(({ asset }) => !SPECIAL_WIDGETS.has(asset.slug)))
+function buildLauncherItems(enabledAssets: InstalledAsset[], installedSlugs: Set<string>) {
+  return distinctHomeShortcuts(enabledAssets.filter(({ asset }) =>
+    installedSlugs.has(asset.slug) && !SPECIAL_WIDGETS.has(asset.slug)))
     .slice(0, 8)
     .map(({ nav, library }) => ({ path: nav.path, label: library ? nav.label : nav.shortLabel ?? nav.label, icon: nav.icon }));
 }

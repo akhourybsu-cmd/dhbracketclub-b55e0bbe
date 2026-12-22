@@ -4,7 +4,7 @@ import { ArrowRight, ArrowUpRight, Bookmark, Flame, Gamepad2, Plus, Shield, Tren
 import { format } from "date-fns";
 import type { HomeSignals } from "@/lib/home/signals";
 import { portfolioHistory, portfolioReturn, homeRelativeTime } from "@/lib/home/signals";
-import { homeShortcut, type HomeUpdate } from "@/lib/home/mobileHome";
+import { homeFocusSlugs, homeShortcut, type HomeUpdate } from "@/lib/home/mobileHome";
 import { visibleLibraryGames } from "@/lib/gameLibraries";
 import { kindMeta } from "@/lib/dailyFind";
 import draftEmblem from "@/assets/draft-emblem.webp";
@@ -54,24 +54,21 @@ function FeatureTile({ kind, name, to, icon: Icon, art, title, detail, footer, c
   );
 }
 
-export function HomeFeatureGrid({ installed, signals, updates }: {
+export function HomeFeatureGrid({ installed, signals, updates, slugs: selected }: {
   installed: Set<string>;
   signals?: HomeSignals;
   updates: HomeUpdate[];
+  slugs?: string[];
 }) {
   const games = visibleLibraryGames("/dh-games", slug => installed.has(slug));
   const drop = signals?.drop.data?.[0];
   const portfolio = signals?.portfolio.data;
   const session = signals?.forge.data;
   const checkpoint = signals?.checkpoint;
-  const ordered = [
-    "daily-find", "portfolio-wars",
-    ...(checkpoint ? ["nexus-defense"] : []),
-    ...(session ? ["workout-competition"] : []),
-    ...(games.length ? ["dh-games"] : []),
-    "workout-competition", "draft-arena", "nfl-pickem",
-  ];
-  const slugs = [...new Set(ordered)].filter(slug => slug === "dh-games" || installed.has(slug)).slice(0, 4);
+  const available = homeFocusSlugs(installed, signals);
+  const slugs = (selected
+    ? [...new Set(selected)].filter(slug => available.includes(slug))
+    : available).slice(0, 4);
   if (!slugs.length) return null;
 
   return (

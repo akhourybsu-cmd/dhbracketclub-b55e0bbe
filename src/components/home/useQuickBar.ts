@@ -1,8 +1,6 @@
 // DH Club Home — QuickBar persistence + selection state
 //
-// Stores the user's pinned-app slug list per (user, club) so each club gets
-// its own dock. Lives in localStorage — a future pass can promote this to a
-// `user_preferences` table without changing the public hook surface.
+// Account layouts supersede the previous on-device pins once customized.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -47,22 +45,24 @@ export interface UseQuickBarReturn {
   reset: () => void;
   /** Maximum pin count. Useful for the editor UI. */
   max: number;
+  replace?: (slugs: string[] | null) => void;
 }
 
 // Store a library destination independently of which game currently represents it.
-function keyFor(slug: string) {
+export function keyFor(slug: string) {
   const path = homeShortcut(slug)?.path;
   return path === '/dh-games' || path === '/dh-pocket' ? path.slice(1) : slug;
 }
 
-export function useQuickBar(installedAssets: InstalledAsset[]): UseQuickBarReturn {
+export function useQuickBar(installedAssets: InstalledAsset[], accountPins?: string[] | null): UseQuickBarReturn {
   const { user } = useAuth();
   const userId = user?.id;
   const { club } = useClub();
-  const [pinnedSlugs, setPinnedSlugs] = useState<string[]>([]);
+  const [localPins, setPinnedSlugs] = useState<string[]>([]);
   const destinations = useMemo(() => {
     const items = new Map<string, InstalledAsset>();
     for (const row of [...installedAssets].sort((a, b) => a.sort_order - b.sort_order)) {
+      if (!row.enabled || row.asset.is_active === false) continue;
       const key = keyFor(row.asset.slug);
       if (homeShortcut(row.asset.slug) && !items.has(key)) items.set(key, row);
     }
@@ -75,6 +75,10 @@ export function useQuickBar(installedAssets: InstalledAsset[]): UseQuickBarRetur
     const defaults = [...destinations.keys()].slice(0, DEFAULT_PINNED);
     setPinnedSlugs(stored === null ? defaults : [...new Set(stored.map(keyFor))].filter(key => destinations.has(key)).slice(0, MAX_PINNED));
   }, [userId, club?.id, destinations]);
+
+  const pinnedSlugs = accountPins === undefined ? localPins
+    : accountPins === null ? [...destinations.keys()].slice(0, DEFAULT_PINNED)
+    : [...new Set(accountPins.map(keyFor))].filter(key => destinations.has(key)).slice(0, MAX_PINNED);
 
   const persist = useCallback((next: string[]) => {
     if (!user) return;
@@ -110,5 +114,5 @@ export function useQuickBar(installedAssets: InstalledAsset[]): UseQuickBarRetur
   const pinned = pinnedSlugs.map(key => destinations.get(key)).filter((row): row is InstalledAsset => !!row);
   const available = [...destinations].filter(([key]) => !pinnedSlugs.includes(key)).map(([, row]) => row);
 
-  return { pinned, available, pin, unpin, move, reset, max: MAX_PINNED };
+  return { pinned, available, pin, unpin, move, reset, max: MAX_PINNED, replace: keys => keys === null ? reset() : persist(keys) };
 }

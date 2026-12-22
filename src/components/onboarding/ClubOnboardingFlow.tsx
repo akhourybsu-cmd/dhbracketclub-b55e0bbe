@@ -21,7 +21,7 @@ import nexusEmblem from '@/assets/nexus-emblem.png';
 import pickemEmblem from '@/assets/pickem-emblem-small.webp';
 import type { Club } from '@/contexts/ClubContext';
 import type { InstalledAsset } from '@/types/assets';
-import { resolveOnboarding, isVisibleToRole } from '@/lib/onboarding/registry';
+import { visibleClubTours } from '@/lib/onboarding/registry';
 import { ONBOARDING_ICONS as ICON_BY_NAME } from '@/lib/onboarding/icons';
 
 const EMBLEM_BY_SLUG: Record<string, string> = {
@@ -50,13 +50,8 @@ export function ClubOnboardingFlow({
   const totalSteps = 3;
   const accent = club?.accent_color ?? '152 72% 46%';
 
-  // Only show features the user has access to
-  const visibleFeatures = installedAssets
-    .filter(ia => ia.enabled)
-    .map(ia => ({ asset: ia.asset, onboarding: resolveOnboarding(ia.asset) }))
-    .filter(f => isVisibleToRole(f.onboarding, isAdmin));
-
   if (!open || typeof document === 'undefined') return null;
+  const visibleFeatures = visibleClubTours(installedAssets, isAdmin);
 
   const handleNext = () => {
     if (step >= totalSteps - 1) {
@@ -112,7 +107,7 @@ export function ClubOnboardingFlow({
               <WelcomeStep key="welcome" club={club} displayName={displayName} accent={accent} />
             )}
             {step === 1 && (
-              <HomeOverviewStep key="home" accent={accent} />
+              <HomeOverviewStep key="home" accent={accent} hasApps={visibleFeatures.length > 0} />
             )}
             {step === 2 && (
               <AppsOverviewStep key="apps" features={visibleFeatures} accent={accent} />
@@ -202,10 +197,10 @@ function WelcomeStep({ club, displayName, accent }: { club: Club | null; display
   );
 }
 
-function HomeOverviewStep({ accent }: { accent: string }) {
+function HomeOverviewStep({ accent, hasApps }: { accent: string; hasApps: boolean }) {
   const highlights = [
-    { icon: Sparkles, title: 'Your next move', body: 'See draft turns, unread conversations and the club activity that needs your attention.' },
-    { icon: Bookmark, title: 'Your apps', body: 'Keep your most-used apps close. Edit your shortcuts from Home.' },
+    { icon: Sparkles, title: 'Layout', body: 'Move sections up or down. Hide the ones you don’t use.' },
+    ...(hasApps ? [{ icon: Bookmark, title: 'Shortcuts', body: 'Pin the apps you use most and put them in your own order.' }] : []),
     { icon: Star,     title: 'Your DH Score', body: 'Track achievements across the club and see what to work toward next.' },
   ];
 
@@ -227,7 +222,7 @@ function HomeOverviewStep({ accent }: { accent: string }) {
         </p>
         <h2 className="text-[22px] font-extrabold tracking-tight leading-tight">Your club, at a glance</h2>
         <p className="text-[11.5px] text-muted-foreground/75 mt-1.5 max-w-[300px] mx-auto leading-relaxed">
-          Home adapts to what your club has installed. No clutter, no empty sections.
+          Tap Customize on Home. Only you see your changes.
         </p>
       </div>
       <div className="space-y-2.5">
@@ -264,7 +259,7 @@ function AppsOverviewStep({
   features,
   accent,
 }: {
-  features: Array<{ asset: InstalledAsset['asset']; onboarding: ReturnType<typeof resolveOnboarding> }>;
+  features: ReturnType<typeof visibleClubTours>;
   accent: string;
 }) {
   const empty = features.length === 0;
@@ -285,12 +280,12 @@ function AppsOverviewStep({
           Step 3 · Apps in this Club
         </p>
         <h2 className="text-[22px] font-extrabold tracking-tight leading-tight">
-          {empty ? 'No apps yet' : `${features.length} app${features.length === 1 ? '' : 's'} installed`}
+          {empty ? 'Welcome to the club' : `${features.length} app${features.length === 1 ? '' : 's'} available`}
         </h2>
         <p className="text-[11.5px] text-muted-foreground/75 mt-1.5 max-w-[300px] mx-auto leading-relaxed">
           {empty
-            ? 'Your admin will enable games and tools from the Asset Library. You\'ll see them here as they\'re added.'
-            : "Tap any tile after onboarding to dive in. When new apps are added, you'll get a quick intro."}
+            ? 'Open Club to meet your fellow members.'
+            : 'Find these apps in the club menu. Pin your favorites on Home.'}
         </p>
       </div>
       <div className="grid grid-cols-3 gap-2">

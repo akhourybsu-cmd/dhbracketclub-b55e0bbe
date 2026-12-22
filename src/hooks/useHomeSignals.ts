@@ -30,7 +30,10 @@ export function useHomeSignals(installed: Set<string>) {
   const root = ["home-signals", uid, cid],
     ready = !!uid && !!cid;
   const [checkpoint, setCheckpoint] = useState<HomeSignals["checkpoint"]>(null);
-  const nexusEnabled = installed.has("nexus-defense");
+  const nexusEnabled = ready && installed.has("nexus-defense");
+  const dropEnabled = ready && installed.has("daily-find");
+  const portfolioEnabled = ready && installed.has("portfolio-wars");
+  const forgeEnabled = ready && installed.has("workout-competition");
   useEffect(() => {
     const read = () =>
       setCheckpoint(
@@ -64,7 +67,7 @@ export function useHomeSignals(installed: Set<string>) {
   });
   const drop = useQuery({
     queryKey: [...root, "drop"],
-    enabled: ready && installed.has("daily-find"),
+    enabled: dropEnabled,
     staleTime: 30_000,
     refetchInterval: 60_000,
     retry: 1,
@@ -81,7 +84,7 @@ export function useHomeSignals(installed: Set<string>) {
   });
   const portfolio = useQuery({
     queryKey: [...root, "portfolio"],
-    enabled: ready && installed.has("portfolio-wars"),
+    enabled: portfolioEnabled,
     staleTime: 30_000,
     refetchInterval: 60_000,
     retry: 1,
@@ -121,7 +124,7 @@ export function useHomeSignals(installed: Set<string>) {
   });
   const forge = useQuery({
     queryKey: [...root, "forge"],
-    enabled: ready && installed.has("workout-competition"),
+    enabled: forgeEnabled,
     staleTime: 30_000,
     retry: 1,
     queryFn: () =>
@@ -138,30 +141,32 @@ export function useHomeSignals(installed: Set<string>) {
         "Home FORGE",
       ),
   });
-  const signal = <T>(q: { data: T; isLoading: boolean; isError: boolean }) => ({
-    data: q.data,
-    loading: q.isLoading,
-    error: q.isError,
+  // Disabled queries still expose their cache. Drop that data before a
+  // previous installation can surface in a widget or the home editor.
+  const signal = <T>(q: { data: T; isLoading: boolean; isError: boolean }, enabled: boolean) => ({
+    data: enabled ? q.data : undefined,
+    loading: enabled && q.isLoading,
+    error: enabled && q.isError,
   });
   return {
     data: {
-      progress: signal(progress),
-      drop: signal(drop),
-      portfolio: signal(portfolio),
-      forge: signal(forge),
-      checkpoint,
+      progress: signal(progress, ready),
+      drop: signal(drop, dropEnabled),
+      portfolio: signal(portfolio, portfolioEnabled),
+      forge: signal(forge, forgeEnabled),
+      checkpoint: nexusEnabled ? checkpoint : null,
     } satisfies HomeSignals,
     refresh: () =>
       Promise.allSettled([
-        progress.refetch(),
-        ...(installed.has("daily-find") ? [drop.refetch()] : []),
-        ...(installed.has("portfolio-wars") ? [portfolio.refetch()] : []),
-        ...(installed.has("workout-competition") ? [forge.refetch()] : []),
+        ...(ready ? [progress.refetch()] : []),
+        ...(dropEnabled ? [drop.refetch()] : []),
+        ...(portfolioEnabled ? [portfolio.refetch()] : []),
+        ...(forgeEnabled ? [forge.refetch()] : []),
       ]),
     refreshing:
-      progress.isFetching ||
-      drop.isFetching ||
-      portfolio.isFetching ||
-      forge.isFetching,
+      (ready && progress.isFetching) ||
+      (dropEnabled && drop.isFetching) ||
+      (portfolioEnabled && portfolio.isFetching) ||
+      (forgeEnabled && forge.isFetching),
   };
 }

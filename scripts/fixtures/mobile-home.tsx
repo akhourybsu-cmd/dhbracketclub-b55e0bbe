@@ -39,6 +39,8 @@ const assets = [
   "workout-competition",
 ].map((slug, index) => ({
   id: slug,
+  enabled: true,
+  visible_to_members: true,
   sort_order: index,
   asset: { slug, name: slug },
 })) as InstalledAsset[];

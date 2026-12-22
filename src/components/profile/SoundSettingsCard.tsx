@@ -6,7 +6,7 @@ import { useMusicPref } from '@/hooks/useAmbientMusic';
 
 const CATEGORY_META: Record<SoundCategory, { label: string; desc: string; Icon: typeof MousePointerClick }> = {
   ui:      { label: 'UI & Menus',     desc: 'Taps, sheet open/close, tab switches', Icon: MousePointerClick },
-  combat:  { label: 'Combat',         desc: 'Rune chains, hits, abilities, healing', Icon: Swords },
+  combat:  { label: 'Combat',         desc: 'Hits, abilities and healing', Icon: Swords },
   rewards: { label: 'Rewards',        desc: 'Coins, stars, level-ups, fanfares',     Icon: Trophy },
   ambient: { label: 'Ambient & Boot', desc: 'Boot drone and idle world sounds',      Icon: Sparkles },
 };
@@ -16,6 +16,7 @@ const CATEGORY_ORDER: SoundCategory[] = ['ui', 'combat', 'rewards', 'ambient'];
 interface Props {
   /** When true, render without the outer card chrome (e.g. inside a sheet). */
   embedded?: boolean;
+  showRuneMusic?: boolean;
 }
 
 /**
@@ -23,7 +24,7 @@ interface Props {
  * (Rune Delve themed cues, Chat pings, Lockbox/Drafts beeps, etc.) plus
  * mobile vibration. Persisted to `localStorage` and synced across tabs.
  */
-export function SoundSettingsCard({ embedded = false }: Props) {
+export function SoundSettingsCard({ embedded = false, showRuneMusic = true }: Props) {
   const { settings, setMaster, setHaptics, setCategory, reset } = useSoundSettings();
   const { enabled: musicEnabled, setEnabled: setMusicEnabled } = useMusicPref();
   const masterOff = !settings.master;
@@ -79,14 +80,14 @@ export function SoundSettingsCard({ embedded = false }: Props) {
       />
 
       {/* Music */}
-      <Row
+      {showRuneMusic && <Row
         title="Background Music"
         desc="Subtle fantasy ambient on the Rune Delve home screen."
         Icon={Music}
         checked={musicEnabled}
         onChange={setMusicEnabled}
         disabled={ambientOff}
-      />
+      />}
 
       {/* Categories */}
       <div className="pt-1">

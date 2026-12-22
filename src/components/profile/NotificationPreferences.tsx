@@ -31,7 +31,7 @@ const GROUPS: PrefGroup[] = [
     items: [
       { key: 'chat_messages', label: 'Chat Messages', description: 'New messages, thread replies, reactions', icon: MessageCircle },
       { key: 'mentions', label: 'Mentions', description: '@mentions always break through', icon: AtSign },
-      { key: 'posts', label: 'Posts & Feed', description: 'Comments and reactions on your posts', icon: FileText },
+      { key: 'posts', label: 'Posts', description: 'Comments and reactions on your posts', icon: FileText },
       { key: 'lore', label: 'Lore', description: 'Contributions and reactions on your lore', icon: ScrollText },
       { key: 'celebrations', label: 'Birthdays & Milestones', description: 'Daily celebrations digest', icon: Cake },
     ],
@@ -67,12 +67,25 @@ const GROUPS: PrefGroup[] = [
   },
 ];
 
-export default function NotificationPreferencesSection() {
+const APP_PREFS: Record<Exclude<keyof NotificationPreferences, 'system'>, string> = {
+  chat_messages: 'chat', mentions: 'chat', posts: 'posts', lore: 'lore',
+  celebrations: 'birthdays-milestones', drafts: 'draft-arena', pickem: 'nfl-pickem',
+  brackets: 'brackets', portfolio_wars: 'portfolio-wars', polls: 'polls',
+  rankings: 'rankings', events: 'events', lockbox: 'lockbox', nexus: 'nexus-defense',
+  runedelve: 'rune-delve', call_sheet: 'call-sheet-football', deep_claim: 'deep-claim',
+  narrative: 'narrative-rpg',
+};
+
+export default function NotificationPreferencesSection({ installed }: { installed: ReadonlySet<string> }) {
   const { prefs, loading, saving, error, update, refresh } = useNotificationPreferences();
   const { isSupported, isSubscribed, subscribe } = usePushNotifications();
   const { play } = useSoundEffect();
   const { user } = useAuth();
   const [testingSend, setTestingSend] = useState(false);
+  const groups = GROUPS.map(group => ({
+    ...group,
+    items: group.items.filter(({ key }) => key === 'system' || installed.has(APP_PREFS[key])),
+  })).filter(group => group.items.length > 0);
 
   const handleTestPush = async () => {
     if (!user) return;
@@ -113,7 +126,7 @@ export default function NotificationPreferencesSection() {
       {loading && <p className="text-sm text-muted-foreground" role="status">Loading notification preferences…</p>}
       {error && <div role="alert" className="text-sm text-destructive">{error}<Button variant="outline" size="sm" onClick={() => void refresh()}>Retry preferences</Button></div>}
 
-      {GROUPS.map((group) => (
+      {groups.map((group) => (
         <div key={group.title} className="space-y-3">
           <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-muted-foreground/50">
             {group.title}
@@ -128,6 +141,7 @@ export default function NotificationPreferencesSection() {
                 </div>
               </div>
               <Switch
+                aria-label={label}
                 checked={prefs[key]}
                 disabled={loading || saving}
                 onCheckedChange={async (checked) => {

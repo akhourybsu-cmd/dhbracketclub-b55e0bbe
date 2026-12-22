@@ -13,11 +13,26 @@ const active: HomeSignals = {
   progress: idle,
 };
 
-function grid(slugs: string[], signals?: HomeSignals) {
-  return <MemoryRouter><HomeFeatureGrid installed={new Set(slugs)} updates={[]} signals={signals}/></MemoryRouter>;
+function grid(slugs: string[], signals?: HomeSignals, selected?: string[]) {
+  return <MemoryRouter><HomeFeatureGrid installed={new Set(slugs)} updates={[]} signals={signals} slugs={selected}/></MemoryRouter>;
 }
 
 describe("Home feature tiles", () => {
+  it("applies personal order after rejecting duplicates and unavailable cards, even when disabled data is cached", () => {
+    const selected = ["unknown", "portfolio-wars", "workout-competition", "nexus-defense", "dh-games", "dh-games", "nfl-pickem", "daily-find", "draft-arena"];
+    const names = () => screen.queryAllByRole("heading", { level: 3 }).map(heading => heading.textContent);
+    const view = render(grid(["nfl-pickem", "nexus-defense", "daily-find", "draft-arena"], active, selected));
+    expect(names()).toEqual(["Nexus Defense", "DH Games", "NFL Game Center", "The Drop"]);
+    view.rerender(grid(["nfl-pickem", "deep-claim", "draft-arena"], active, selected));
+    expect(names()).toEqual(["DH Games", "NFL Game Center", "Draft Arena"]);
+    expect(screen.getByText("1 game installed")).toBeVisible();
+    expect(screen.getByText("Deep Claim")).toBeVisible();
+    expect(screen.queryByText(/Harbor notes|wave 7|nexus|leg day|portfolio/i)).toBeNull();
+    view.rerender(grid(["nfl-pickem"], active, ["draft-arena", "dh-games"]));
+    expect(screen.queryByRole("region", { name: "In focus" })).toBeNull();
+    view.rerender(grid(["daily-find"], active, []));
+    expect(screen.queryByRole("region", { name: "In focus" })).toBeNull();
+  });
   it("keeps the latest Drop, its compose link, the real portfolio return and both saved activities accessible within four tiles", () => {
     render(grid(["nexus-defense", "draft-arena", "daily-find", "workout-competition", "portfolio-wars"], active));
     const tiles = within(screen.getByRole("region", { name: "In focus" }));

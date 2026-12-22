@@ -38,9 +38,8 @@ const SECURITY_SECTIONS = [
     summary: 'Row-Level Security (RLS) ensures you can only access data you are authorized to see.',
     details: [
       'Every database table has Row-Level Security policies that restrict reads and writes to authorized users only.',
-      'You can only edit your own profile, brackets, and messages — no one else can modify your data.',
-      'Pool data (brackets, standings, picks) is scoped to pool members only.',
-      'Admin actions are restricted to verified pool administrators and are audit-logged.',
+      'Members can edit their own profile.',
+      'Administrative tools require the appropriate permissions.',
       'Security-critical operations use server-side "security definer" functions that bypass client permissions safely.',
     ],
   },
@@ -85,7 +84,6 @@ const SECURITY_SECTIONS = [
       'Your data is never sold, shared, or provided to third-party advertisers.',
       'Profile photos are stored in isolated, user-scoped storage buckets.',
       'You can change your display name and avatar at any time from your profile.',
-      'Chat messages and bracket picks are only visible to authenticated members.',
     ],
   },
   {
@@ -102,7 +100,7 @@ const SECURITY_SECTIONS = [
       'Message pinning uses a separate, secure server-side function so it does not grant broader edit access.',
       'Image uploads are validated for type and size (max 10MB) before acceptance.',
       'Link previews are fetched server-side with protections against internal network probing (SSRF protection).',
-      'Note: Messages are not end-to-end encrypted. The server can read message content to provide features like search, link previews, push notifications, and shared media. This is standard for apps like Slack, Discord, and iMessage (non-E2EE mode).',
+      'Messages are not end-to-end encrypted. The server can read message content to provide search, link previews and push notifications.',
     ],
   },
   {
@@ -152,7 +150,7 @@ const SECURITY_SECTIONS = [
   },
 ];
 
-export default function SecurityInfoPanel() {
+export default function SecurityInfoPanel({ installed }: { installed: ReadonlySet<string> }) {
   return (
     <div className="glass-card p-5 mb-4">
       <div className="flex items-center gap-3 mb-4">
@@ -190,6 +188,7 @@ export default function SecurityInfoPanel() {
       {/* Accordion sections */}
       <Accordion type="multiple" className="space-y-1">
         {SECURITY_SECTIONS.map((section) => {
+          if (section.id === 'message-security' && !installed.has('chat')) return null;
           const Icon = section.icon;
           return (
             <AccordionItem key={section.id} value={section.id} className="border-b-0">
@@ -226,6 +225,9 @@ export default function SecurityInfoPanel() {
                 <div className="pl-10 pr-2 pb-2 space-y-2">
                   <p className="text-[11px] text-muted-foreground/80 leading-relaxed">{section.summary}</p>
                   <ul className="space-y-1.5">
+                    {section.id === 'access-control' && installed.has('brackets') && (
+                      <li className="text-[10px] text-muted-foreground/70">Brackets, picks and standings are visible to pool members.</li>
+                    )}
                     {section.details.map((detail, i) => (
                       <li key={i} className="flex items-start gap-2">
                         <span

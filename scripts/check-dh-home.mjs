@@ -38,6 +38,160 @@ const settle = (page) =>
         .map((a) => a.finished.catch(() => {})),
     );
   });
+
+async function expectEditorFits(editor) {
+  const geometry = await editor.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    const list = el.querySelector(".home-sheet-scroll");
+    const footer = el.querySelector(".home-sheet-actions").getBoundingClientRect();
+    return {
+      withinViewport: box.left >= -1 && box.right <= innerWidth + 1 && box.top >= -1 && box.bottom <= innerHeight + 1,
+      horizontalOverflow: Math.max(el.scrollWidth - el.clientWidth, list.scrollWidth - list.clientWidth),
+      footerOverlap: list.getBoundingClientRect().bottom - footer.top,
+      listHeight: list.clientHeight,
+    };
+  });
+  assert.ok(geometry.withinViewport && geometry.horizontalOverflow <= 1 &&
+    geometry.footerOverlap <= 1 && geometry.listHeight >= 44,
+    "Home editor fits with no overlap above Done " + JSON.stringify(geometry));
+  await expect(editor.getByRole("button", { name: "Done", exact: true })).toBeInViewport();
+}
+
+async function checkPersonalHome(page) {
+  const home = page.locator(".home-experience");
+  const score = home.getByRole("region", { name: "Your DH progress" });
+  const layout = page.getByRole("dialog", { name: "Customize home", exact: true });
+  const button = name => page.getByRole("button", { name, exact: true });
+  const metadata = () => page.evaluate(() => window.homeQa.user.user_metadata);
+  const open = async () => {
+    await button("Customize home").click();
+    await expect(layout).toBeVisible();
+    await settle(page);
+    await expectEditorFits(layout);
+  };
+  const changed = async () => {
+    await expect(home).toHaveAttribute("data-compact", "true");
+    await expect(score).toHaveCount(0);
+    const apps = home.getByRole("region", { name: "Your shortcuts" });
+    await expect(apps).toBeVisible();
+    await expect(apps.getByRole("link").first()).toHaveText("Draft Arena");
+    await expect(home.getByRole("link", { name: "Launch DH Pocket" })).toHaveCount(0);
+    await expect(home.getByRole("tab", { name: "Upcoming" })).toHaveAttribute("aria-selected", "true");
+    const cards = home.getByRole("region", { name: "In focus" });
+    await expect(cards.getByRole("heading", { name: "The Drop" })).toHaveCount(0);
+    await expect(cards.getByRole("heading", { name: "Draft Arena" })).toBeVisible();
+    const first = await home.getByRole("region").first().getAttribute("aria-label");
+    assert.equal(first, "Your shortcuts", "Moving shortcuts first also changes reading order");
+  };
+  await go(page);
+  await expect(score).toBeVisible();
+  await open();
+  await page.screenshot({ path: join(output, "editor-phone-dark.png") });
+  await button("Hide DH Score").click();
+  await page.keyboard.press("Escape");
+  await expect(layout).toHaveCount(0);
+  await expect(score).toBeVisible();
+  assert.equal((await metadata()).dh_home_v2_club, undefined, "Cancel leaves member preferences untouched");
+  await open();
+  await button("Compact").click();
+  await button("Move Your apps up").click();
+  await button("Hide DH Score").click();
+  await settle(page);
+  await page.screenshot({ path: join(output, "personal-layout.png") });
+  await layout.getByRole("switch", { name: "DH Pocket launcher" }).click();
+  await button("Upcoming").click();
+  await button("Shortcuts").click();
+  await button("Move Draft Arena up").click();
+  await button("In focus").click();
+  await button("The Drop").click();
+  await button("Draft Arena").click();
+  await settle(page);
+  await expectEditorFits(layout);
+  await page.screenshot({ path: join(output, "personal-focus.png") });
+  await page.evaluate(() => { window.homeQa.failSave = true; });
+  await button("Done").click();
+  await expect(layout.getByRole("alert")).toBeVisible();
+  assert.equal((await metadata()).dh_home_v2_club, undefined, "Failed save must not commit preferences");
+  await page.evaluate(() => { window.homeQa.failSave = false; });
+  await button("Done").click();
+  await expect(layout).toHaveCount(0);
+  await changed();
+  const saved = await metadata();
+  assert.equal(saved.dh_home_v2_club.compact, true);
+  assert.equal(saved.dh_home_v2_club.order[0], "apps");
+  assert.deepEqual(saved.dh_home_v2_club.hidden, ["score"]);
+  assert.equal(saved.display_name, "Alex");
+  assert.deepEqual(saved.dh_home_v2_other, { compact: true });
+  assert.deepEqual(await page.evaluate(() => window.homeQa.writes), ["auth.updateUser"]);
+  // A fresh device starts without the old quick bar in local storage.
+  await page.evaluate(() => localStorage.clear());
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await go(page, "light");
+  await changed();
+  await noOverflow(page);
+  await page.screenshot({ path: join(output, "personal-desktop.png") });
+  await open();
+  await page.screenshot({ path: join(output, "editor-desktop-light.png") });
+  await button("Reset layout").click();
+  await button("Done").click();
+  await expect(layout).toHaveCount(0);
+  await expect(score).toBeVisible();
+  await expect(home).not.toHaveAttribute("data-compact", "true");
+  await expect(home.getByRole("link", { name: "Launch DH Pocket" })).toBeVisible();
+  await expect(home.getByRole("tab", { name: "Latest" })).toHaveAttribute("aria-selected", "true");
+}
+
+async function checkDisabledApps(page) {
+  const home = page.locator(".home-experience");
+  const button = name => page.getByRole("button", { name, exact: true });
+  const unavailable = /Draft Arena|Your draft pick|All-time movie villains|The Drop|Saturday plans|Portfolio Wars|FORGE|DH Pocket|DH Games|Nexus Defense|Everlist|NFL Game Center|In progress/i;
+  const check = async () => {
+    await expect(page.locator("body")).not.toContainText(unavailable, { useInnerText: true });
+    await expect(page.locator(
+      'a:is([href^="/drafts"],[href^="/portfolio-wars"],[href^="/dh-pocket"],[href^="/dh-games"],[href^="/workouts"],[href^="/nexus"],[href^="/finds"],[href^="/media-lists"],[href^="/nfl"])',
+    )).toHaveCount(0);
+  };
+  // Previous club settings are deliberately still present on both device and account.
+  await page.evaluate(() => {
+    const qa = window.homeQa;
+    const pins = ["draft-arena", "daily-find", "portfolio-wars", "dh-pocket", "dh-games", "chat"];
+    localStorage.setItem("dh_home_quickbar_v1:member:club", JSON.stringify(pins));
+    const prefs = { pins, activity: "playing", focus: ["draft-arena", "daily-find", "portfolio-wars"] };
+    sessionStorage.setItem(qa.metadataKey, JSON.stringify({ ...qa.user.user_metadata, dh_home_v2_club: prefs }));
+  });
+  await go(page, "light", "disabled");
+  await expect(home.getByRole("heading", { name: "Hey, Alex." })).toBeVisible();
+  await expect(home.getByRole("region", { name: "Your shortcuts" }).getByRole("link", { name: "Chat" })).toBeVisible();
+  await expect(home.getByRole("link", { name: "View goal: Club Regular" })).toBeVisible();
+  await expect(home.getByRole("tab", { name: "Latest" })).toHaveAttribute("aria-selected", "true");
+  await expect(home.getByRole("tab", { name: "Upcoming" })).toBeVisible();
+  await check();
+  const queries = await page.evaluate(() => window.homeQa.queries);
+  assert.ok(!queries.some(q => ["drafts", "daily_finds", "pw_portfolios", "workout_log_sessions"].includes(q.table)));
+  assert.ok(queries.some(q => q.table === "activity_feed" &&
+    q.filters.some(f => f.key === "event_type" && f.value.includes("post_created") && !f.value.includes("draft_created"))));
+  // The member leaves the calendar tab open while another device changes the club settings.
+  await home.getByRole("tab", { name: "Upcoming" }).click();
+  await expect(home.getByText("Sunday watch party", { exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    window.homeQa.assets = window.homeQa.assets.map(row =>
+      row.asset.slug === "events" ? { ...row, enabled: false } : row);
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(home.getByRole("tab", { name: "Upcoming" })).toHaveCount(0);
+  await expect(home.getByText("Sunday watch party", { exact: true })).toHaveCount(0);
+  await expect(page.locator('a[href^="/events"]')).toHaveCount(0);
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const name of ["Customize home", "Customize shortcuts", "Open navigation menu"]) {
+    await button(name).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await check();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+  await noOverflow(page);
+}
+
 try {
   for (const [width, height] of [
     [320, 568],
@@ -212,7 +366,20 @@ try {
       await expect(
         page.getByRole("dialog", { name: "Your shortcuts", exact: true }),
       ).toBeVisible();
+      await settle(page);
+      await page.screenshot({ path: join(output, `${width}-${theme}-shortcuts.png`) });
+      await expectEditorFits(page.getByRole("dialog", { name: "Your shortcuts" }));
       await page.getByRole("button", { name: "Done", exact: true }).click();
+      await expect(page.getByRole("dialog", { name: "Your shortcuts" })).toHaveCount(0);
+      await page.getByRole("button", { name: "Customize home", exact: true }).click();
+      const layout = page.getByRole("dialog", { name: "Customize home", exact: true });
+      await expect(layout).toBeVisible();
+      await settle(page);
+      await page.screenshot({ path: join(output, `${width}-${theme}-layout.png`) });
+      await expectEditorFits(layout);
+      await page.keyboard.press("Escape");
+      await expect(layout).toHaveCount(0);
+      assert.deepEqual(await page.evaluate(() => window.homeQa.writes), [], "Unchanged settings do not trigger an account write");
       await page
         .getByRole("button", { name: "Club extras", exact: true })
         .first()
@@ -331,9 +498,11 @@ try {
   await expect(
     page.getByRole("link", { name: "View goal: Make the Drop", exact: true }),
   ).toBeVisible();
+  await checkPersonalHome(page);
+  await checkDisabledApps(page);
   assert.deepEqual(errors, []);
   console.log(
-    "PASS Dashboard and shared shell across nine sizes and both themes; club branding, Pocket access, action and score layout, scoped reads, no feature writes, shortcuts, activity tabs, deep links, saved run and recovery",
+    "PASS Dashboard and shared shell across nine sizes and both themes, club branding, Pocket access, action and score layout, scoped reads, shortcuts, activity tabs, deep links, saved run, recovery, personal layout save and disabled app filtering",
   );
 } finally {
   await browser.close();

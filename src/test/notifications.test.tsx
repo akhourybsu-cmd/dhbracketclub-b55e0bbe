@@ -1,5 +1,8 @@
 import React from 'react';
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { NavDrawerProvider } from '@/contexts/NavDrawerContext';
+import NotificationsPage from '@/pages/NotificationsPage';
+import { act, cleanup, fireEvent, render, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNotificationBackend, notificationRow } from './fixtures/notificationBackend';
@@ -18,6 +21,29 @@ beforeEach(()=>{mock.user='member';mock.club='club';mock.db=createNotificationBa
 afterEach(()=>{cleanup();cache.clear();});
 
 describe('Shared notification inbox',()=>{
+  it('keeps the older inbox reachable behind a hidden page and restores the original rows when re-enabled', async () => {
+    const db = mock.db!;
+    db.rows[97] = { ...db.rows[97], title: 'New club event', type: 'event', url: '/events' };
+    db.rows[127] = { ...db.rows[127], title: 'Draft Arena time', url: '/drafts/123' };
+    const view = (enabled: boolean) => (
+      <MemoryRouter>
+        <NavDrawerProvider isNavAvailable={path => path !== '/drafts' || enabled}>
+          <NotificationsPage />
+        </NavDrawerProvider>
+      </MemoryRouter>
+    );
+    const screen = render(view(false), { wrapper: Wrapper });
+    await screen.findByText('No updates to show here');
+    expect(screen.container.textContent).not.toContain('Draft Arena');
+    expect(screen.queryByRole('button', { name: 'Dismiss Draft Arena time' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Load more notifications' }));
+    await screen.findByText('New club event');
+    expect(screen.container.textContent).not.toContain('Draft Arena');
+    screen.rerender(view(true));
+    await screen.findByText('Draft Arena time');
+    expect(db.writes).toHaveLength(0);
+    expect(db.rows).toHaveLength(128);
+  });
   it('counts all unread rows, scopes by account, and paginates equal timestamps without gaps',async()=>{
     mock.db!.rows.push(notificationRow(200,'someone-else'));
     const {result}=renderHook(()=>useNotifications({pageSize:30}),{wrapper:Wrapper});
@@ -93,7 +119,7 @@ describe('Shared notification inbox',()=>{
 });
 
 describe('Home shortcut persistence',()=>{
-  const assets=['chat','nfl-pickem'].map((slug,i)=>({id:slug,sort_order:i,asset:{slug,name:slug}})) as InstalledAsset[];
+  const assets=['chat','nfl-pickem'].map((slug,i)=>({id:slug,enabled:true,visible_to_members:true,sort_order:i,asset:{slug,name:slug}})) as InstalledAsset[];
   it('remembers intentionally unpinning every app across remounts and keeps club preferences separate',()=>{
     const first=renderHook(()=>useQuickBar(assets));
     act(()=>first.result.current.unpin('chat'));act(()=>first.result.current.unpin('nfl-pickem'));

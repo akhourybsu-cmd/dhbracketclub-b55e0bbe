@@ -6,8 +6,8 @@
 // carousel — one feature at a time — each launching the full
 // FeatureOnboardingModal.
 
-import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
 import { Sparkles, ChevronRight, X } from 'lucide-react';
 import type { FeatureOnboarding } from '@/lib/onboarding/registry';
 import { FeatureOnboardingModal } from './FeatureOnboardingModal';
@@ -32,7 +32,13 @@ export function WhatIsNewCard({
   onFeatureCompleted, onFeatureDismissed, onFeatureRemindLater,
   onDismissAll,
 }: Props) {
-  const [activeFeature, setActiveFeature] = useState<FeatureOnboarding | null>(null);
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  // An app may disappear while its tutorial is open. Never retain its copy or
+  // launch link independently of the current club's visible features.
+  const activeFeature = newFeatures.find(feature => feature.featureKey === activeKey);
+  useEffect(() => {
+    if (!activeFeature) setActiveKey(null);
+  }, [activeFeature]);
 
   if (newFeatures.length === 0) return null;
 
@@ -62,13 +68,13 @@ export function WhatIsNewCard({
             type="button"
             onClick={onDismissAll}
             aria-label="Dismiss"
-            className="absolute top-2 right-2 w-7 h-7 rounded-full flex items-center justify-center text-muted-foreground/55 hover:text-foreground active:scale-90 transition"
+            className="absolute z-10 top-1 right-1 w-11 h-11 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground active:scale-90 transition"
             style={{ background: 'hsl(var(--muted) / 0.35)' }}
           >
             <X className="w-3 h-3" />
           </button>
 
-          <div className="relative p-3.5 pr-9">
+          <div className="relative p-3.5 pr-14">
             <div className="flex items-center gap-1.5 mb-1">
               <Sparkles className="w-3 h-3 flex-shrink-0" style={{ color: `hsl(${accent})` }} />
               <p
@@ -93,8 +99,8 @@ export function WhatIsNewCard({
             <div className="mt-2.5 flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setActiveFeature(top)}
-                className="flex-1 h-9 rounded-xl text-[11.5px] font-extrabold flex items-center justify-center gap-1.5 active:scale-[0.98] transition"
+                onClick={() => setActiveKey(top.featureKey)}
+                className="flex-1 min-h-11 rounded-xl text-[13px] font-extrabold flex items-center justify-center gap-1.5 active:scale-[0.98] transition"
                 style={{
                   background: `linear-gradient(135deg, hsl(${accent}), hsl(${accent} / 0.85))`,
                   color: 'hsl(218 50% 6%)',
@@ -112,8 +118,8 @@ export function WhatIsNewCard({
                   <button
                     key={f.featureKey}
                     type="button"
-                    onClick={() => setActiveFeature(f)}
-                    className="flex-shrink-0 px-2.5 h-7 rounded-full text-[10.5px] font-bold active:scale-95 transition flex items-center gap-1"
+                    onClick={() => setActiveKey(f.featureKey)}
+                    className="flex-shrink-0 px-3 min-h-11 rounded-full text-xs font-bold active:scale-95 transition flex items-center gap-1"
                     style={{
                       background: `hsl(${accent} / 0.12)`,
                       border: `1px solid hsl(${accent} / 0.28)`,
@@ -130,15 +136,16 @@ export function WhatIsNewCard({
       </motion.div>
 
       {/* Per-feature tutorial */}
-      <FeatureOnboardingModal
-        open={!!activeFeature}
+      {activeFeature && <FeatureOnboardingModal
+        key={activeFeature.featureKey}
+        open
         onboarding={activeFeature}
         accent={accent}
-        onClose={() => setActiveFeature(null)}
-        onComplete={() => activeFeature && onFeatureCompleted(activeFeature.featureKey, activeFeature.version)}
-        onDismiss={() => activeFeature && onFeatureDismissed(activeFeature.featureKey, activeFeature.version)}
-        onRemindLater={() => activeFeature && onFeatureRemindLater(activeFeature.featureKey, activeFeature.version)}
-      />
+        onClose={() => setActiveKey(null)}
+        onComplete={() => onFeatureCompleted(activeFeature.featureKey, activeFeature.version)}
+        onDismiss={() => onFeatureDismissed(activeFeature.featureKey, activeFeature.version)}
+        onRemindLater={() => onFeatureRemindLater(activeFeature.featureKey, activeFeature.version)}
+      />}
     </>
   );
 }

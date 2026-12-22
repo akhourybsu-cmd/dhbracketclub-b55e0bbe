@@ -120,7 +120,7 @@
 .home-masthead .home-pocket-play { width: 20px; height: 20px; margin-left: 2px; }
 .home-masthead :is(a,button):focus-visible { outline-color: white; outline-offset: 2px; }
 
-.home-opening-grid, .home-club-grid { display: grid; min-width: 0; gap: 1rem; }
+.home-sections { display: grid; min-width: 0; gap: 1rem; }
 .home-priority {
   align-self: start;
   --pick-ink: var(--hc-accent);
@@ -267,13 +267,13 @@
   .home-masthead .home-pocket-key { gap: .7rem; padding: .45rem .8rem; }
   .home-masthead .home-pocket-glyph { width: 23px; height: 30px; }
   .home-masthead .home-pocket-label strong { font-size: 1rem; }
-  .home-opening-grid { grid-template-columns: minmax(0,1.3fr) minmax(0,1fr); gap: .75rem 1.15rem; }
-  .home-priority, .home-shortcuts-section { grid-column: 1; }
-  .home-opening-grid > .home-progress { grid-column: 2; grid-row: 1; }
-  .home-opening-grid:has(.home-shortcuts-section) > .home-progress { grid-row: 1 / span 2; }
+  .home-sections { grid-template-columns: minmax(0,1.3fr) minmax(0,1fr); gap: 1.15rem; align-items: start; }
+  .home-sections[data-stack="true"] > .home-progress { grid-column: 2; grid-row: 1 / span 2; align-self: stretch; }
+  .home-sections[data-stack="true"] > :nth-child(-n+2) { grid-column: 1; }
+  .home-sections[data-stack="true"] > :last-child:nth-child(even),
+  .home-sections[data-stack="false"] > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .home-priority-top { padding: .3rem 1.15rem 0; }
   .home-next-action { padding: .1rem 1.15rem 1.05rem; }
-  .home-club-grid:has(.home-focus-section) { grid-template-columns: minmax(0,1.3fr) minmax(0,1fr); gap: 1.15rem; }
 }
 @media (hover: hover) {
   .home-shortcut:hover, .home-extra-actions a:hover, .home-activity-row:hover, .home-pin-option:hover { background-color: hsl(var(--hc-accent) / .065); }
@@ -384,7 +384,7 @@
   text-align: left;
   font-size: 12px;
 }
-.home-pin-option > span {
+.home-pin-option > span:not(.home-shortcut-icon) {
   flex: 1;
 }
 .home-pin-option > svg {

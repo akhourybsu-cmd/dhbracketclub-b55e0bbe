@@ -8,8 +8,40 @@ import {
 import { rankNextActions } from "@/lib/home/nextAction";
 import { createRun } from "@/lib/nexus/core/engine";
 import { ENDLESS } from "@/lib/nexus/core/catalog";
-import { buildHomeUpdates } from "@/lib/home/mobileHome";
+import { buildHomeUpdates, homeActivitySections, homeFeedEvents, homeFocusSlugs } from "@/lib/home/mobileHome";
 describe("Home feature signals", () => {
+  it("offers activity views only when the relevant sources are available", () => {
+    expect(homeActivitySections(new Set())).toEqual([]);
+    expect(homeActivitySections(new Set(["birthdays-milestones"]), false)).toEqual([]);
+    expect(homeActivitySections(new Set(["birthdays-milestones"]))).toEqual(["latest", "upcoming"]);
+    expect(homeActivitySections(new Set(["events", "draft-arena"]))).toEqual(["upcoming", "playing"]);
+    expect(homeActivitySections(new Set(["daily-find", "events", "narrative-rpg"]))).toEqual(["latest", "upcoming", "playing"]);
+    expect(homeFocusSlugs(new Set(["nexus-defense", "workout-competition"]))).toEqual(["dh-games", "workout-competition"]);
+    expect(homeFocusSlugs(new Set(["dh-games", "dead-air"]))).toEqual([]);
+  });
+  it("limits both the feed query and stale Home activity to enabled sources", () => {
+    const installed = new Set(["feed", "polls"]);
+    expect(homeFeedEvents(installed)).toEqual(["poll_created"]);
+    expect(homeFeedEvents(new Set(["polls"]))).toEqual([]);
+    const common = { created_at: "2026-12-01T00:00:00Z" };
+    const rows = buildHomeUpdates({
+      installed, activity: [
+        { ...common, id: "1", event_type: "draft_completed", metadata: { topic: "Disabled draft" } },
+        { ...common, id: "2", event_type: "poll_created", metadata: { question: "Pizza?" } },
+      ],
+      drafts: [{ id: "3", topic: "Old draft", status: "in_progress" }],
+      campaigns: [{ id: "4", title: "Old campaign", status: "active" }],
+      events: [], today: [], upcoming: [], showCelebrations: false,
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ label: "Poll", detail: "Pizza?" });
+    expect(rankNextActions({
+      userId: "me", installedSlugs: installed,
+      drafts: [{ id: "3", topic: "Old draft", status: "in_progress", current_pick_user_id: "me" }],
+      endlessSavedRun: { missionName: "Endless", waveLabel: "Wave 2" },
+      unreadChannels: [{ id: "chat", name: "general" }],
+    })).toEqual([]);
+  });
   it("surfaces only registered current endless checkpoints with the canonical resume route", () => {
     const run = createRun(ENDLESS);
     run.registered = true;
