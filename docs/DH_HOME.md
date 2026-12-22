@@ -4,7 +4,7 @@
 
 ## Hierarchy and themes
 
-Home starts with For you, Your apps, DH Score, Club activity and In focus, subject to availability. The Customize button opens a sheet where members can reorder and hide sections, switch between Clubhouse, Compact and Minimal headers, choose the opening activity tab, toggle the Pocket launcher, arrange up to six shortcuts and select up to four focus cards. Automatic selection follows available apps. The editor keeps one section visible. If a change to the club removes the last selected section, For you remains accessible.
+Home starts with For you, Your apps, DH Score, Club activity and In focus, subject to availability. Open the three-dot Club extras menu and choose **Customize home**. Members can reorder and hide sections, switch between Clubhouse, Compact and Minimal headers, choose the opening activity tab, toggle the Pocket launcher, arrange up to six shortcuts and select up to four focus cards. Automatic selection follows available apps. The editor keeps one section visible. If a change to the club removes the last selected section, For you remains accessible.
 
 Four presets offer starting points. Each keeps hidden sections, pins, focus picks, the DH Pocket setting and the preferred activity tab. If the usual first section is unavailable, the thumbnail names the first visible section.
 

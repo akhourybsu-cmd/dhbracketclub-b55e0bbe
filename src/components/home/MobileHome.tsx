@@ -1,5 +1,5 @@
 // One responsive Home composition for phones, tablets and desktop.
-import { Children, Fragment, useEffect, useId, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
@@ -83,24 +83,37 @@ const SECTIONS: { key: HomeSection; label: string; empty: string }[] = [
     empty: "No games or stories in progress.",
   },
 ];
+type HomePanel = "extras" | EditorPage;
+
 export function MobileHome(props: Props) {
   const { installedSlugs, showCelebrations, signals, shortcuts, personalHome, widgets, children } =
     props;
-  const [edit, setEdit] = useState<EditorPage | null>(null);
-  const [tools, setTools] = useState(false);
+  const [panel, setPanel] = useState<HomePanel | null>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  function openPanel(page: HomePanel, trigger: HTMLButtonElement) {
+    opener.current = trigger;
+    setPanel(page);
+  }
+
+  // Keep the original opener when switching from extras to the editor.
+  useEffect(() => {
+    if (!panel && opener.current) {
+      opener.current.focus({ preventScroll: true });
+      opener.current = null;
+    }
+  }, [panel]);
   const layout = personalHome?.layout ?? defaultHomeLayout();
   const sections = homeActivitySections(installedSlugs, showCelebrations);
   const tabs = SECTIONS.filter((tab) => sections.includes(tab.key));
   const pinned = distinctHomeShortcuts(shortcuts.pinned);
   const available = distinctHomeShortcuts(shortcuts.available);
-  const extra = !!widgets || Children.toArray(children).length > 0;
   const hasPocket = libraryHasGames("/dh-pocket", (slug) => installedSlugs.has(slug));
   const focusOptions = homeFocusSlugs(installedSlugs, signals);
   const eligible: HomeBlock[] = ["priority", "score"];
   if (pinned.length || available.length) eligible.push("apps");
   if (tabs.length) eligible.push("activity");
   if (focusOptions.length) eligible.push("focus");
-  const common = { data: props, hasPocket, tabs, eligible, focusOptions, extra, setEdit, setTools };
+  const common = { data: props, hasPocket, tabs, eligible, focusOptions, openPanel };
 
   async function save(next: HomeLayout) {
     if (personalHome) await personalHome.save(next);
@@ -110,52 +123,58 @@ export function MobileHome(props: Props) {
   return (
     <>
       <HomeView {...common} layout={layout} pinned={pinned} />
-      <Sheet open={tools} onOpenChange={setTools}>
-        <SheetContent side="bottom" className="home-tools-sheet home-sheet">
-          <SheetHeader>
-            <SheetTitle>More from your club</SheetTitle>
-            <SheetDescription className="sr-only">
-              Club widgets, updates and settings.
-            </SheetDescription>
-          </SheetHeader>
-          <div className="home-sheet-scroll">
-            {tools && (
-              <>
-                {widgets}
-                {children}
-              </>
-            )}
-          </div>
-        </SheetContent>
-      </Sheet>
       <Sheet
-        open={!!edit}
+        open={panel !== null}
         onOpenChange={(open) => {
-          if (!open) setEdit(null);
+          if (!open) setPanel(null);
         }}
       >
-        {edit && (
-          <HomeEditor
-            initial={edit}
-            preview={(draft, rows) => (
-              <HomeView {...common} layout={draft} pinned={distinctHomeShortcuts(rows)} />
-            )}
-            layout={
-              personalHome?.saved
-                ? layout
-                : {
-                    ...layout,
-                    pins: pinned.map(({ asset }) => keyFor(asset.slug)),
-                  }
-            }
-            shortcuts={shortcuts}
-            eligible={eligible}
-            focusOptions={focusOptions}
-            tabs={tabs}
-            hasPocket={hasPocket}
-            close={() => setEdit(null)}
-            save={save}
-          />
+        {panel === "extras" ? (
+          <SheetContent side="bottom" className="home-tools-sheet home-sheet">
+            <SheetHeader>
+              <SheetTitle>More from your club</SheetTitle>
+              <SheetDescription className="sr-only">
+                Home layout, club widgets and updates.
+              </SheetDescription>
+            </SheetHeader>
+            <div className="home-sheet-scroll">
+              <button
+                type="button"
+                className="home-layout-entry"
+                onClick={() => setPanel("Layout")}
+              >
+                <SlidersHorizontal size={18} aria-hidden />
+                Customize home
+                <ChevronRight size={18} aria-hidden />
+              </button>
+              {widgets}
+              {children}
+            </div>
+          </SheetContent>
+        ) : (
+          panel && (
+            <HomeEditor
+              initial={panel}
+              preview={(draft, rows) => (
+                <HomeView {...common} layout={draft} pinned={distinctHomeShortcuts(rows)} />
+              )}
+              layout={
+                personalHome?.saved
+                  ? layout
+                  : {
+                      ...layout,
+                      pins: pinned.map(({ asset }) => keyFor(asset.slug)),
+                    }
+              }
+              shortcuts={shortcuts}
+              eligible={eligible}
+              focusOptions={focusOptions}
+              tabs={tabs}
+              hasPocket={hasPocket}
+              close={() => setPanel(null)}
+              save={save}
+            />
+          )
         )}
       </Sheet>
     </>
@@ -172,9 +191,7 @@ interface HomeViewProps {
   eligible: HomeBlock[];
   focusOptions: string[];
   hasPocket: boolean;
-  extra: boolean;
-  setEdit: (page: EditorPage) => void;
-  setTools: (open: boolean) => void;
+  openPanel: (page: HomePanel, trigger: HTMLButtonElement) => void;
 }
 
 function HomeView({
@@ -185,9 +202,7 @@ function HomeView({
   eligible,
   focusOptions,
   hasPocket,
-  extra,
-  setEdit,
-  setTools,
+  openPanel,
 }: HomeViewProps) {
   const {
     displayName,
@@ -303,7 +318,7 @@ function HomeView({
           <button
             aria-label="Customize shortcuts"
             className="home-text-link"
-            onClick={() => setEdit("Shortcuts")}
+            onClick={(event) => openPanel("Shortcuts", event.currentTarget)}
           >
             <Pencil size={14} />
             Edit
@@ -327,7 +342,10 @@ function HomeView({
             })}
           </div>
         ) : (
-          <button className="home-add-shortcuts" onClick={() => setEdit("Shortcuts")}>
+          <button
+            className="home-add-shortcuts"
+            onClick={(event) => openPanel("Shortcuts", event.currentTarget)}
+          >
             <Plus size={16} />
             Choose your favorite apps
           </button>
@@ -501,15 +519,6 @@ function HomeView({
           </>
         )}
         <div className="home-welcome-actions">
-          <button
-            className="home-customize"
-            aria-label="Customize home"
-            aria-haspopup="dialog"
-            onClick={() => setEdit("Layout")}
-          >
-            <SlidersHorizontal size={15} aria-hidden />
-            <span>Customize</span>
-          </button>
           <MobileIconButton
             aria-label="Refresh home"
             disabled={refreshing}
@@ -518,11 +527,14 @@ function HomeView({
           >
             <RefreshCw className={cn("h-4 w-4", refreshing && "animate-spin")} />
           </MobileIconButton>
-          {extra && (
-            <MobileIconButton aria-label="Club extras" onClick={() => setTools(true)}>
-              <MoreHorizontal className="h-5 w-5" />
-            </MobileIconButton>
-          )}
+          <MobileIconButton
+            aria-label="Club extras"
+            aria-haspopup="dialog"
+            title="Club extras"
+            onClick={(event) => openPanel("extras", event.currentTarget)}
+          >
+            <MoreHorizontal className="h-5 w-5" aria-hidden />
+          </MobileIconButton>
         </div>
         {!layout.minimal && (
           <div className="home-greeting">

@@ -44,7 +44,7 @@ describe('Home uses one current list of apps', () => {
     render(<ClubOnboardingFlow open club={null} displayName="Ada" installedAssets={apps} isAdmin={false}
       onComplete={vi.fn()} onDismiss={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    await screen.findByText(/Tap Customize on Home/);
+    await screen.findByText(/tap the three dots and choose Customize home/);
     expect(screen.getByText('Layout')).toBeInTheDocument();
     expect(screen.getByText('Shortcuts')).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/draft|chat|conversation/i);

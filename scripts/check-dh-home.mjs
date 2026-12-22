@@ -57,18 +57,38 @@ async function expectEditorFits(editor) {
   await expect(editor.getByRole("button", { name: "Done", exact: true })).toBeInViewport();
 }
 
+const extrasButton = (page) =>
+  page.locator(".home-experience").getByRole("button", { name: "Club extras", exact: true });
+
+async function openLayoutEditor(page, { keyboard = false, screenshot } = {}) {
+  const home = page.locator(".home-experience");
+  const customize = { name: "Customize home", exact: true };
+  await expect(home.getByRole("button", customize)).toHaveCount(0);
+  await expect(home.locator(".home-masthead")).not.toContainText(/customize/i);
+  const trigger = extrasButton(page);
+  const extras = page.getByRole("dialog", { name: "More from your club", exact: true });
+  if (keyboard) await trigger.press("Enter");
+  else await trigger.click();
+  await expect(extras).toBeVisible();
+  const entry = extras.getByRole("button", customize);
+  await settle(page);
+  await expect(entry).toBeInViewport();
+  if (screenshot) await page.screenshot({ path: join(output, screenshot) });
+  if (keyboard) await entry.press("Enter");
+  else await entry.click();
+  const editor = page.getByRole("dialog", customize);
+  await expect(editor).toBeVisible();
+  await expect(extras).toHaveCount(0);
+  await settle(page);
+  await expectEditorFits(editor);
+}
+
 async function checkPersonalHome(page) {
   const home = page.locator(".home-experience");
   const score = home.getByRole("region", { name: "Your DH progress" });
   const layout = page.getByRole("dialog", { name: "Customize home", exact: true });
   const button = name => page.getByRole("button", { name, exact: true });
   const metadata = () => page.evaluate(() => window.homeQa.user.user_metadata);
-  const open = async () => {
-    await button("Customize home").click();
-    await expect(layout).toBeVisible();
-    await settle(page);
-    await expectEditorFits(layout);
-  };
   const changed = async () => {
     await expect(home).toHaveAttribute("data-compact", "true");
     await expect(score).toHaveCount(0);
@@ -85,14 +105,15 @@ async function checkPersonalHome(page) {
   };
   await go(page);
   await expect(score).toBeVisible();
-  await open();
+  await openLayoutEditor(page, { keyboard: true, screenshot: "extras-phone-dark.png" });
   await page.screenshot({ path: join(output, "editor-phone-dark.png") });
   await button("Hide DH Score").click();
   await page.keyboard.press("Escape");
   await expect(layout).toHaveCount(0);
+  await expect(extrasButton(page)).toBeFocused();
   await expect(score).toBeVisible();
   assert.equal((await metadata()).dh_home_v2_club, undefined, "Cancel leaves member preferences untouched");
-  await open();
+  await openLayoutEditor(page);
   await button("Compact").click();
   await button("Move Your apps up").click();
   await button("Hide DH Score").click();
@@ -130,7 +151,7 @@ async function checkPersonalHome(page) {
   await changed();
   await noOverflow(page);
   await page.screenshot({ path: join(output, "personal-desktop.png") });
-  await open();
+  await openLayoutEditor(page, { screenshot: "extras-desktop-light.png" });
   await page.screenshot({ path: join(output, "editor-desktop-light.png") });
   await button("Reset layout").click();
   await button("Done").click();
@@ -145,12 +166,6 @@ async function checkHomeTemplates(page) {
   const home = page.locator(".home-experience");
   const editor = page.getByRole("dialog", { name: "Customize home", exact: true });
   const select = async name => editor.getByRole("button", { name, exact: true }).click();
-  const open = async () => {
-    await home.getByRole("button", { name: "Customize home", exact: true }).click();
-    await expect(editor).toBeVisible();
-    await settle(page);
-    await expectEditorFits(editor);
-  };
   const save = async () => {
     await select("Done");
     await expect(editor).toHaveCount(0);
@@ -197,7 +212,7 @@ async function checkHomeTemplates(page) {
     ["Classic", ...classic],
   ]) {
     await page.setViewportSize(mobile);
-    await open();
+    await openLayoutEditor(page);
     await select(name);
     await save();
     for (const size of [mobile, desktop]) {
@@ -212,17 +227,18 @@ async function checkHomeTemplates(page) {
   }
   // Verify manual settings override templates, support cancellation, and survive reload.
   const unchanged = await state();
-  await open();
+  await openLayoutEditor(page);
   await select("Minimal");
   await select("Display");
   await expectEditorFits(editor);
   for (const option of ["Auto", "Rows", "8 updates", "Split", "List", "3 updates"]) await select(option);
   await page.keyboard.press("Escape");
   await expect(editor).toHaveCount(0);
+  await expect(extrasButton(page)).toBeFocused();
   await check(...classic);
   assert.deepEqual(await state(), unchanged, "Cancelling discards every display change");
   await page.setViewportSize(mobile);
-  await open();
+  await openLayoutEditor(page);
   await select("Minimal");
   await select("Display");
   await expectEditorFits(editor);
@@ -251,7 +267,7 @@ async function checkHomeTemplates(page) {
   await page.setViewportSize(desktop);
   await go(page, "dark");
   await check(...custom);
-  await open();
+  await openLayoutEditor(page);
   await select("Clubhouse");
   await select("Display");
   await expectEditorFits(editor);
@@ -313,8 +329,9 @@ async function checkDisabledApps(page) {
   await expect(home.getByText("Sunday watch party", { exact: true })).toHaveCount(0);
   await expect(page.locator('a[href^="/events"]')).toHaveCount(0);
   await page.setViewportSize({ width: 320, height: 568 });
-  for (const name of ["Customize home", "Customize shortcuts", "Open navigation menu"]) {
-    await button(name).click();
+  for (const name of ["Club extras", "Customize home", "Customize shortcuts", "Open navigation menu"]) {
+    if (name === "Customize home") await openLayoutEditor(page);
+    else await button(name).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await check();
     if (name === "Customize home") {
@@ -507,19 +524,14 @@ async function checkDashboard() {
       await expectEditorFits(page.getByRole("dialog", { name: "Your shortcuts" }));
       await page.getByRole("button", { name: "Done", exact: true }).click();
       await expect(page.getByRole("dialog", { name: "Your shortcuts" })).toHaveCount(0);
-      await page.getByRole("button", { name: "Customize home", exact: true }).click();
+      await openLayoutEditor(page);
       const layout = page.getByRole("dialog", { name: "Customize home", exact: true });
-      await expect(layout).toBeVisible();
-      await settle(page);
       await page.screenshot({ path: join(output, `${width}-${theme}-layout.png`) });
-      await expectEditorFits(layout);
       await page.keyboard.press("Escape");
       await expect(layout).toHaveCount(0);
+      await expect(extrasButton(page)).toBeFocused();
       assert.deepEqual(await page.evaluate(() => window.homeQa.writes), [], "Unchanged settings do not trigger an account write");
-      await page
-        .getByRole("button", { name: "Club extras", exact: true })
-        .first()
-        .click();
+      await extrasButton(page).click();
       await expect(
         page.getByRole("dialog", { name: "More from your club", exact: true }),
       ).toBeVisible();
@@ -592,6 +604,9 @@ async function checkDashboard() {
   await expect(
     page.getByText("0 feats unlocked", { exact: true }),
   ).toBeVisible();
+  await openLayoutEditor(page);
+  await page.keyboard.press("Escape");
+  await expect(extrasButton(page)).toBeFocused();
   await go(page, "light", "broken-logo");
   await expect(page.getByRole("heading", { name: "Hey, Alex." })).toBeVisible();
   await expect(page.locator(".home-club-identity img")).toHaveCount(0);
@@ -647,7 +662,7 @@ try {
   await checkHomeTemplates(page);
   await checkDisabledApps(page);
   assert.deepEqual(errors, []);
-  console.log("PASS Personal layout save, recovery and disabled app filtering");
+  console.log("PASS Home customization through Club extras, keyboard focus, personal layout save, recovery and disabled app filtering");
 } finally {
   await browser.close();
 }

@@ -222,7 +222,7 @@ function HomeOverviewStep({ accent, hasApps }: { accent: string; hasApps: boolea
         </p>
         <h2 className="text-[22px] font-extrabold tracking-tight leading-tight">Your club, at a glance</h2>
         <p className="text-[11.5px] text-muted-foreground/75 mt-1.5 max-w-[300px] mx-auto leading-relaxed">
-          Tap Customize on Home. Only you see your changes.
+          On Home, tap the three dots and choose Customize home. Only you see your changes.
         </p>
       </div>
       <div className="space-y-2.5">

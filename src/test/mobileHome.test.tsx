@@ -58,6 +58,8 @@ describe('Mobile home organization',()=>{
   </MemoryRouter>;
   const view = render(open(true));
   const choose = (name:string) => fireEvent.click(screen.getByRole('button',{name}));
+  expect(screen.queryByRole('button', {name: 'Customize home'})).toBeNull();
+  choose('Club extras');
   choose('Customize home');
   choose('Launcher');
   choose('Preview');
@@ -76,6 +78,27 @@ describe('Mobile home organization',()=>{
   await act(async()=>choose('Done'));
   expect(save).toHaveBeenCalledOnce();
   expect(save).toHaveBeenCalledWith(expect.objectContaining({pins:layout.pins,minimal:true,shortcutStyle:'rows'}));
+ });
+ it('keeps customization in the three-dot menu with no apps, widgets or visible shortcuts', () => {
+  const save = vi.fn();
+  const layout = defaultHomeLayout();
+  layout.minimal = true;
+  layout.hidden = ['apps','score','activity','focus'];
+  render(<MemoryRouter><MobileHome displayName="Alex" clubName="DH" installedSlugs={new Set()}
+    actions={[]} updates={[]} onRefresh={vi.fn()} shortcuts={{...shortcuts,pinned:[],available:[]}}
+    personalHome={{saved:true,save,layout}} /></MemoryRouter>);
+  const trigger = screen.getByRole('button',{name:'Club extras'});
+  expect(screen.queryByRole('button',{name:/Customize/i})).toBeNull();
+  fireEvent.click(trigger);
+  const menu = screen.getByRole('dialog',{name:'More from your club'});
+  fireEvent.click(within(menu).getByRole('button',{name:'Customize home'}));
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  const editor = screen.getByRole('dialog',{name:'Customize home'});
+  expect(within(editor).getByRole('button',{name:'Show DH Score'})).toBeVisible();
+  fireEvent.click(within(editor).getByRole('button',{name:'Done'}));
+  expect(trigger).toHaveFocus();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(save).not.toHaveBeenCalled();
  });
  it('links directly to change requests below the main content even when More is closed',()=>{
   render(<MemoryRouter><MobileHome displayName="Alex" clubName="DH Club" installedSlugs={input.installed}
