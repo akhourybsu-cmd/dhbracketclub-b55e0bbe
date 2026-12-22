@@ -1,0 +1,100 @@
+/* Density and layout are independent of the sections a member chose. */
+.home-experience[data-columns=single] {
+  width: 100%;
+  max-width: 49rem;
+  margin-inline: auto;
+}
+@container dh-home (min-width: 46rem) {
+  .home-experience[data-columns=single] .home-sections { grid-template-columns: minmax(0,1fr); }
+  .home-experience[data-columns=split] .home-sections { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+.home-experience[data-minimal=true] { gap: .85rem; }
+.home-experience[data-minimal=true] .home-masthead {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid hsl(var(--hc-line) / .65);
+  border-radius: 0;
+  color: hsl(var(--foreground));
+  gap: .6rem;
+  min-height: 0;
+  padding: 0 0 .8rem;
+}
+.home-experience[data-minimal=true] .home-masthead::before { content: none; }
+.home-experience[data-minimal=true] .home-minimal-title {
+  min-width: 0;
+  font: 400 clamp(1.8rem, 5cqi, 2.65rem)/1.1 "Instrument Serif", Georgia, serif;
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+.home-experience[data-minimal=true] .home-welcome-actions button {
+  color: hsl(var(--foreground));
+  border: 1px solid hsl(var(--hc-line) / .75);
+  background: hsl(var(--card));
+}
+.home-experience[data-minimal=true] .home-welcome-actions button:hover { background: hsl(var(--muted)); }
+.home-experience[data-minimal=true] .home-masthead :is(button, a):focus-visible { outline-color: hsl(var(--ring)); outline-offset: -3px; }
+@container dh-home (min-width: 29rem) {
+  .home-experience[data-minimal=true] .home-masthead .home-pocket-key { grid-column: 1/-1; justify-self: start; }
+}
+@container dh-home (min-width: 43rem) {
+  .home-experience[data-minimal=true] .home-masthead { display: flex; align-items: center; }
+  .home-experience[data-minimal=true] .home-minimal-title { flex: 1; }
+}
+.home-shortcuts-section { container: home-apps / inline-size; }
+.home-experience:is([data-shortcuts=rows],[data-shortcuts=list]) .home-shortcut {
+  flex-direction: row;
+  padding: .48rem .62rem;
+  text-align: start;
+  gap: .55rem;
+  min-height: 48px;
+}
+.home-experience:is([data-shortcuts=rows],[data-shortcuts=list]) .home-shortcut > span:last-child {
+  font-size: .86rem;
+  font-weight: 620;
+}
+.home-experience[data-shortcuts=rows] .home-shortcuts {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: .45rem;
+}
+.home-experience[data-shortcuts=rows] .home-shortcuts[data-count="1"] { grid-template-columns: minmax(0,1fr); }
+@container home-apps (max-width: 19rem) {
+  .home-experience[data-shortcuts=rows] .home-shortcut { padding-inline: .38rem; gap: .35rem; }
+  .home-experience[data-shortcuts=rows] .home-shortcut-icon { width: 28px; height: 30px; }
+  .home-experience[data-shortcuts=rows] .home-shortcut > span:last-child { font-size: .8rem; }
+}
+@container home-apps (min-width: 33rem) {
+  .home-experience[data-shortcuts=rows] .home-shortcuts:not([data-count="1"],[data-count="2"],[data-count="4"]) {
+    grid-template-columns: repeat(3,minmax(0,1fr));
+  }
+}
+.home-experience[data-shortcuts=list] .home-shortcuts {
+  grid-template-columns: minmax(0,1fr);
+  gap: 0;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--hc-line) / .72);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.home-experience[data-shortcuts=list] .home-shortcut {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: .38rem .9rem;
+  gap: .8rem;
+}
+.home-experience[data-shortcuts=list] .home-shortcut:focus-visible { outline-offset: -3px; }
+.home-experience[data-shortcuts=list] .home-shortcut + .home-shortcut { border-top: 1px solid hsl(var(--hc-line) / .5); }
+.home-experience[data-shortcuts=list] .home-shortcut::after {
+  content: "";
+  margin-inline-start: auto;
+  width: .46rem;
+  height: .46rem;
+  flex: none;
+  color: hsl(var(--muted-foreground));
+  border-color: currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+@media (hover:hover) {
+  .home-experience[data-shortcuts=list] .home-shortcut:hover { background: hsl(var(--hc-accent) / .07); }
+}

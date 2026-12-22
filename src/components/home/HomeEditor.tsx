@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowDown,
+  ArrowLeft,
   ArrowUp,
   Check,
   Eye,
@@ -28,10 +29,10 @@ import {
   type HomeLayout,
 } from "@/lib/home/layout";
 import { homeShortcut, type HomeSection } from "@/lib/home/mobileHome";
-import clubhouse from "@/assets/home-clubhouse.webp";
+import { DisplayOptions, LayoutOptions } from "./HomeLayoutOptions";
 import { keyFor, type UseQuickBarReturn } from "./useQuickBar";
 
-export type EditorPage = "Layout" | "Shortcuts" | "In focus";
+export type EditorPage = "Layout" | "Display" | "Shortcuts" | "In focus";
 const sections: Record<HomeBlock, [string, LucideIcon]> = {
   priority: ["For you", Sparkles],
   apps: ["Your apps", LayoutGrid],
@@ -48,6 +49,7 @@ interface Props {
   hasPocket: boolean;
   focusOptions: string[];
   tabs: { key: HomeSection; label: string }[];
+  preview: (draft: HomeLayout, rows: UseQuickBarReturn["pinned"]) => ReactNode;
   save: (layout: HomeLayout) => Promise<void>;
   close: () => void;
 }
@@ -87,17 +89,24 @@ export function HomeEditor({
   hasPocket,
   focusOptions,
   tabs,
+  preview,
   save,
   close,
 }: Props) {
   const [opening] = useState(layout);
   const [draft, setDraft] = useState(opening);
   const [current, selectPage] = useState(initial);
+  const [previewing, setPreviewing] = useState(false);
+  const previewButton = useRef<HTMLButtonElement>(null);
+  const previewPane = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (previewing) previewPane.current?.focus({ preventScroll: true });
+  }, [previewing]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [message, announce] = useState("");
   const patch = (fields: Partial<HomeLayout>) => setDraft((prev) => ({ ...prev, ...fields }));
-  const pages: EditorPage[] = ["Layout"];
+  const pages: EditorPage[] = ["Layout", "Display"];
   if (eligible.includes("apps")) pages.push("Shortcuts");
   if (focusOptions.length) pages.push("In focus");
   const page = pages.includes(current) ? current : "Layout";
@@ -108,12 +117,35 @@ export function HomeEditor({
   const catalog = [...shortcuts.pinned, ...shortcuts.available].sort(
     (a, b) => a.sort_order - b.sort_order,
   );
-  const options = [...new Set(catalog.map(({ asset }) => keyFor(asset.slug)))];
+  const byKey = new Map(catalog.map((row) => [keyFor(row.asset.slug), row]));
+  const options = [...byKey.keys()];
   const pins = draft.pins
     ? [...new Set(draft.pins.map(keyFor))].filter((slug) => options.includes(slug))
     : options.slice(0, 4);
   const editingBlock = page === "Shortcuts" ? "apps" : page === "In focus" ? "focus" : null;
-  const currentTitle = page === "Shortcuts" ? "Your shortcuts" : "Customize home";
+  const currentTitle = previewing
+    ? "Home preview"
+    : page === "Shortcuts"
+      ? "Your shortcuts"
+      : "Customize home";
+
+  function reset() {
+    const defaults = defaultHomeLayout();
+    if (page === "Layout") setDraft({ ...defaults, pins: draft.pins, focus: draft.focus });
+    if (page === "Shortcuts") patch({ pins: null });
+    if (page === "In focus") patch({ focus: null });
+    if (page === "Display") {
+      patch({
+        columns: defaults.columns,
+        shortcutStyle: defaults.shortcutStyle,
+        activityLimit: defaults.activityLimit,
+      });
+    }
+  }
+  function backToEditor() {
+    setPreviewing(false);
+    previewButton.current?.focus();
+  }
 
   function reorder(block: HomeBlock, step: 1 | -1) {
     const moved = shiftItem(order, block, step);
@@ -146,8 +178,10 @@ export function HomeEditor({
     <SheetContent
       side="bottom"
       className="home-sheet home-editor"
+      data-preview={previewing}
       onEscapeKeyDown={(e) => {
-        if (busy) e.preventDefault();
+        if (busy || previewing) e.preventDefault();
+        if (previewing && !busy) backToEditor();
       }}
       onInteractOutside={(e) => {
         if (busy) e.preventDefault();
@@ -155,16 +189,29 @@ export function HomeEditor({
     >
       <SheetHeader>
         <SheetTitle>{currentTitle}</SheetTitle>
-        <SheetDescription>Only you see these changes in this club.</SheetDescription>
+        <SheetDescription>
+          {previewing ? (
+            <>
+              Scroll to preview. Tap Done to save.
+              <span className="sr-only">
+                {" "}
+                Sections in order: {shown.map((id) => sections[id][0]).join(", ")}.
+              </span>
+            </>
+          ) : (
+            "Only you see these changes in this club."
+          )}
+        </SheetDescription>
       </SheetHeader>
       <div
         className="home-editor-fields"
+        hidden={previewing}
         ref={(el) => {
           if (el) el.inert = busy;
         }}
       >
         {pages.length > 1 && (
-          <div className="home-segment" role="group" aria-label="Customize">
+          <div className="home-segment home-editor-tabs" role="group" aria-label="Customize">
             {pages.map((id) => (
               <button
                 key={id}
@@ -190,25 +237,12 @@ export function HomeEditor({
           )}
           {page === "Layout" && (
             <>
-              <div className="home-header-options" role="group" aria-label="Header style">
-                {[false, true].map((compact) => (
-                  <button
-                    key={String(compact)}
-                    aria-pressed={draft.compact === compact}
-                    onClick={() => patch({ compact })}
-                  >
-                    <span className="home-header-sample" aria-hidden data-small={compact}>
-                      <img src={clubhouse} alt="" />
-                      <i />
-                      <i />
-                    </span>
-                    <span>
-                      {compact ? "Compact" : "Clubhouse"}
-                      {draft.compact === compact && <Check size={15} />}
-                    </span>
-                  </button>
-                ))}
-              </div>
+              <LayoutOptions
+                draft={draft}
+                patch={patch}
+                eligible={eligible}
+                label={(id) => sections[id][0]}
+              />
               {hasPocket && (
                 <button
                   className="home-pocket-option"
@@ -263,6 +297,7 @@ export function HomeEditor({
               )}
             </>
           )}
+          {page === "Display" && <DisplayOptions draft={draft} patch={patch} eligible={eligible} />}
           {page === "Shortcuts" && (
             <>
               <h3>
@@ -301,7 +336,9 @@ export function HomeEditor({
                 );
               })}
               {options.length > pins.length && (
-                <h3>{pins.length >= shortcuts.max ? "Unpin an app to add another" : "More apps"}</h3>
+                <h3>
+                  {pins.length >= shortcuts.max ? "Unpin an app to add another" : "More apps"}
+                </h3>
               )}
               {options
                 .filter((key) => !pins.includes(key))
@@ -369,27 +406,60 @@ export function HomeEditor({
           )}
         </div>
       </div>
+      {previewing && (
+        <div
+          className="home-layout-preview"
+          role="region"
+          aria-label="Preview your Home"
+          tabIndex={0}
+          ref={previewPane}
+        >
+          <div
+            aria-hidden
+            ref={(el) => {
+              if (el) el.inert = true;
+            }}
+          >
+            {preview(
+              draft,
+              pins.flatMap((key) => byKey.get(key) ?? []),
+            )}
+          </div>
+        </div>
+      )}
       {error && (
         <div role="alert" className="home-save-error">
           Couldn’t save. Check your connection and press Done to retry.
         </div>
       )}
       <div className="home-sheet-actions">
+        {!previewing && (
+          <button
+            className="home-reset"
+            disabled={busy}
+            onClick={reset}
+            aria-label={page === "In focus" ? "Automatic" : "Reset " + page.toLowerCase()}
+          >
+            <RotateCcw size={15} /> {page === "In focus" ? "Automatic" : "Reset"}
+          </button>
+        )}
         <button
+          ref={previewButton}
+          className="home-preview-button"
           disabled={busy}
-          onClick={() => {
-            if (page === "Layout")
-              setDraft({ ...defaultHomeLayout(), pins: draft.pins, focus: draft.focus });
-            else if (page === "Shortcuts") patch({ pins: null });
-            else patch({ focus: null });
-          }}
+          onClick={() => (previewing ? backToEditor() : setPreviewing(true))}
         >
-          <RotateCcw size={15} />
-          {page === "Layout"
-            ? "Reset layout"
-            : page === "Shortcuts"
-              ? "Reset shortcuts"
-              : "Automatic"}
+          {previewing ? (
+            <>
+              <ArrowLeft size={16} />
+              Back to editing
+            </>
+          ) : (
+            <>
+              <Eye size={17} />
+              Preview
+            </>
+          )}
         </button>
         <button className="home-done-button" onClick={finish} disabled={busy}>
           {busy ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}{" "}

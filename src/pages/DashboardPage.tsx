@@ -154,7 +154,7 @@ function DashboardHome() {
           .eq('club_id', club.id)
           .gte('starts_at', new Date().toISOString())
           .order('starts_at', { ascending: true })
-          .limit(4)
+          .limit(10) // Allow the eight-row activity view plus Show all.
       : Promise.resolve({ data: [] as EventRow[], error: null });
 
     try {

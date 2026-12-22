@@ -1,6 +1,9 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { activeFocus, defaultHomeLayout, readHomeLayout, shiftItem, visibleBlocks } from '@/lib/home/layout';
+import {
+  activeFocus, applyHomePreset, defaultHomeLayout, HOME_PRESETS,
+  matchingHomePreset, readHomeLayout, shiftItem, visibleBlocks,
+} from '@/lib/home/layout';
 import { useHomeLayout } from '@/components/home/useHomeLayout';
 import { useQuickBar } from '@/components/home/useQuickBar';
 import type { InstalledAsset } from '@/types/assets';
@@ -24,6 +27,57 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.resetAllMocks(); localStorage.clear(); });
 
 describe('Personal home', () => {
+  it('retains legacy compact layouts and gives minimal mode precedence over compact', () => {
+    const legacy = readHomeLayout({ compact: true, pins: ['chat'] });
+    expect(legacy).toEqual({ ...defaultHomeLayout(), compact: true, pins: ['chat'] });
+    expect(matchingHomePreset(legacy)).toBeNull();
+    expect(readHomeLayout({ ...legacy, minimal: true })).toEqual({ ...legacy, compact: false, minimal: true });
+  });
+
+  it('ignores malformed display preferences and never trusts a preset name in stored metadata', () => {
+    const bad = readHomeLayout({
+      preset: 'Scoreboard', minimal: 'true', compact: 1, columns: 'three', shortcutStyle: ['rows'], activityLimit: '8',
+    });
+    expect(bad).toEqual(defaultHomeLayout());
+    expect(matchingHomePreset(bad)).toBe('Classic');
+    for (const activityLimit of [0, -1, 5.5, 100, Infinity]) {
+      expect(readHomeLayout({ activityLimit }).activityLimit).toBe(5);
+    }
+  });
+
+  it.each([
+    ['Classic', ['priority','apps','score','activity','focus'], false, false, 'auto', 'tiles', 5],
+    ['Launcher', ['apps','priority','activity','focus','score'], false, true, 'split', 'rows', 3],
+    ['Social', ['activity','priority','apps','focus','score'], true, false, 'single', 'tiles', 8],
+    ['Scoreboard', ['score','priority','apps','activity','focus'], false, false, 'split', 'list', 3],
+  ] as const)('applies %s while retaining member choices', (name, order, compact, minimal, columns, shortcutStyle, activityLimit) => {
+    const choices = { hidden: ['focus'], pins: ['events', 'chat'], activity: 'upcoming', pocket: false, focus: ['daily-find'] };
+    const original = readHomeLayout(choices);
+    const layout = applyHomePreset(applyHomePreset(original, 'Launcher'), name);
+    expect(layout).toEqual({ ...choices, order, compact, minimal, columns, shortcutStyle, activityLimit });
+    expect(readHomeLayout(JSON.parse(JSON.stringify(layout)))).toEqual(layout);
+    expect(matchingHomePreset(layout)).toBe(name);
+    expect(matchingHomePreset({ ...layout, order: [...layout.order].reverse() })).toBeNull();
+    expect(matchingHomePreset({ ...layout, activityLimit: activityLimit === 3 ? 8 : 3 })).toBeNull();
+    layout.order.pop();
+    expect(applyHomePreset(original, name).order).toEqual(order);
+    expect(original).toEqual(readHomeLayout(choices));
+  });
+
+  it('saves and restores display selections across sessions, including custom layouts', async () => {
+    const { result, unmount } = renderHook(useHomeLayout);
+    expect(HOME_PRESETS).toEqual(['Classic', 'Launcher', 'Social', 'Scoreboard']);
+    const social = applyHomePreset(defaultHomeLayout(), 'Social');
+    const custom = { ...social, shortcutStyle: 'list' as const };
+    await act(() => result.current.save(custom));
+    expect(fixture.updateUser).toHaveBeenCalledWith({ data: { dh_home_v2_west: custom } });
+    unmount();
+    fixture.user.user_metadata = fixture.updateUser.mock.calls[0][0].data;
+    const restored = renderHook(useHomeLayout);
+    await waitFor(() => expect(restored.result.current.layout).toEqual(custom));
+    expect(matchingHomePreset(restored.result.current.layout)).toBeNull();
+  });
+
   it('only sends a preference patch for the signed-in member’s active club', async () => {
     const { result } = renderHook(useHomeLayout);
     expect(result.current.layout.compact).toBe(false);

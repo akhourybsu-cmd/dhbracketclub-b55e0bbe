@@ -1,5 +1,5 @@
 // One responsive Home composition for phones, tablets and desktop.
-import { Children, Fragment, useId, useState, type ReactNode } from "react";
+import { Children, Fragment, useEffect, useId, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
@@ -54,6 +54,7 @@ import type { PersonalHome } from "./useHomeLayout";
 import { HomeEditor, type EditorPage } from "./HomeEditor";
 import "./mobileHome.css";
 import "./homeEditor.css";
+import "./homeLayouts.css";
 
 interface Props {
   displayName: string;
@@ -82,43 +83,138 @@ const SECTIONS: { key: HomeSection; label: string; empty: string }[] = [
     empty: "No games or stories in progress.",
   },
 ];
-export function MobileHome({
-  displayName,
-  clubName,
-  clubLogoUrl,
-  installedSlugs,
-  actions,
-  updates,
-  shortcuts,
-  personalHome,
-  showCelebrations,
-  refreshing,
-  error,
-  onRefresh,
-  signals,
-  widgets,
-  children,
-  empty,
-}: Props) {
-  const [selected, setSection] = useState<HomeSection>(),
-    [edit, setEdit] = useState<EditorPage | null>(null),
-    [tools, setTools] = useState(false),
-    [expanded, setExpanded] = useState(false),
-    [showAll, setShowAll] = useState(false);
-  const [failedLogo, setFailedLogo] = useState<string | null>(null);
-  const moreId = useId();
-  const panelId = useId(),
-    firstName = displayName.trim().split(/\s+/)[0];
-  const pinned = distinctHomeShortcuts(shortcuts.pinned);
-  const pinnedPaths = new Set(pinned.map((item) => item.nav.path));
-  const available = distinctHomeShortcuts(shortcuts.available).filter(
-    (item) => !pinnedPaths.has(item.nav.path),
-  );
+export function MobileHome(props: Props) {
+  const { installedSlugs, showCelebrations, signals, shortcuts, personalHome, widgets, children } =
+    props;
+  const [edit, setEdit] = useState<EditorPage | null>(null);
+  const [tools, setTools] = useState(false);
   const layout = personalHome?.layout ?? defaultHomeLayout();
   const sections = homeActivitySections(installedSlugs, showCelebrations);
   const tabs = SECTIONS.filter((tab) => sections.includes(tab.key));
-  const section = tabs.find((tab) => tab.key === (selected ?? layout.activity))?.key ?? tabs[0]?.key;
+  const pinned = distinctHomeShortcuts(shortcuts.pinned);
+  const available = distinctHomeShortcuts(shortcuts.available);
+  const extra = !!widgets || Children.toArray(children).length > 0;
+  const hasPocket = libraryHasGames("/dh-pocket", (slug) => installedSlugs.has(slug));
+  const focusOptions = homeFocusSlugs(installedSlugs, signals);
+  const eligible: HomeBlock[] = ["priority", "score"];
+  if (pinned.length || available.length) eligible.push("apps");
+  if (tabs.length) eligible.push("activity");
+  if (focusOptions.length) eligible.push("focus");
+  const common = { data: props, hasPocket, tabs, eligible, focusOptions, extra, setEdit, setTools };
+
+  async function save(next: HomeLayout) {
+    if (personalHome) await personalHome.save(next);
+    else shortcuts.replace?.(next.pins);
+  }
+
+  return (
+    <>
+      <HomeView {...common} layout={layout} pinned={pinned} />
+      <Sheet open={tools} onOpenChange={setTools}>
+        <SheetContent side="bottom" className="home-tools-sheet home-sheet">
+          <SheetHeader>
+            <SheetTitle>More from your club</SheetTitle>
+            <SheetDescription className="sr-only">
+              Club widgets, updates and settings.
+            </SheetDescription>
+          </SheetHeader>
+          <div className="home-sheet-scroll">
+            {tools && (
+              <>
+                {widgets}
+                {children}
+              </>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
+      <Sheet
+        open={!!edit}
+        onOpenChange={(open) => {
+          if (!open) setEdit(null);
+        }}
+      >
+        {edit && (
+          <HomeEditor
+            initial={edit}
+            preview={(draft, rows) => (
+              <HomeView {...common} layout={draft} pinned={distinctHomeShortcuts(rows)} />
+            )}
+            layout={
+              personalHome?.saved
+                ? layout
+                : {
+                    ...layout,
+                    pins: pinned.map(({ asset }) => keyFor(asset.slug)),
+                  }
+            }
+            shortcuts={shortcuts}
+            eligible={eligible}
+            focusOptions={focusOptions}
+            tabs={tabs}
+            hasPocket={hasPocket}
+            close={() => setEdit(null)}
+            save={save}
+          />
+        )}
+      </Sheet>
+    </>
+  );
+}
+
+// Preview and Home render the same data and responsive composition. Only
+// the editor owns unsaved choices. The preview mounts no extra data sources.
+interface HomeViewProps {
+  data: Props;
+  layout: HomeLayout;
+  pinned: ReturnType<typeof distinctHomeShortcuts>;
+  tabs: typeof SECTIONS;
+  eligible: HomeBlock[];
+  focusOptions: string[];
+  hasPocket: boolean;
+  extra: boolean;
+  setEdit: (page: EditorPage) => void;
+  setTools: (open: boolean) => void;
+}
+
+function HomeView({
+  data,
+  layout,
+  pinned,
+  tabs,
+  eligible,
+  focusOptions,
+  hasPocket,
+  extra,
+  setEdit,
+  setTools,
+}: HomeViewProps) {
+  const {
+    displayName,
+    clubName,
+    clubLogoUrl,
+    installedSlugs,
+    actions,
+    updates,
+    refreshing,
+    error,
+    onRefresh,
+    signals,
+    empty,
+  } = data;
+  const [selected, setSection] = useState<HomeSection>();
+  const [expanded, setExpanded] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const [failedLogo, setFailedLogo] = useState<string | null>(null);
+  const moreId = useId();
+  const panelId = useId();
+  const firstName = displayName.trim().split(/\s+/)[0];
+  const greeting = firstName ? `Hey, ${firstName}.` : "Welcome home.";
+  const section =
+    tabs.find((tab) => tab.key === (selected ?? layout.activity))?.key ?? tabs[0]?.key;
   const current = updates.filter((row) => row.section === section);
+  useEffect(() => setSection(undefined), [layout.activity]);
+  useEffect(() => setShowAll(false), [section, layout.activityLimit]);
   const attention = actions.filter(
       (action) => !action.assetSlug || installedSlugs.has(action.assetSlug),
     ),
@@ -144,24 +240,11 @@ export function MobileHome({
           icon: Trophy,
         };
   const ActionIcon = lead?.icon || quiet.icon;
-  const extra = !!widgets || Children.toArray(children).length > 0;
-  const hasPocket = libraryHasGames("/dh-pocket", (slug) => installedSlugs.has(slug));
-  const focusOptions = homeFocusSlugs(installedSlugs, signals);
-  const eligible: HomeBlock[] = ["priority", "score"];
-  if (pinned.length || available.length) eligible.push("apps");
-  if (tabs.length) eligible.push("activity");
-  if (focusOptions.length) eligible.push("focus");
   const blocks = visibleBlocks(layout, eligible);
   const stacked =
-    blocks[2] === "score" && blocks.slice(0, 2).every((id) => id === "apps" || id === "priority");
-  async function save(next: HomeLayout) {
-    if (personalHome) await personalHome.save(next);
-    else shortcuts.replace?.(next.pins);
-    if (next.activity !== layout.activity) {
-      setSection(undefined);
-      setShowAll(false);
-    }
-  }
+    layout.columns === "auto" &&
+    blocks[2] === "score" &&
+    blocks.slice(0, 2).every((id) => id === "apps" || id === "priority");
   const content: Record<HomeBlock, ReactNode> = {
     priority: (
       <section
@@ -327,7 +410,7 @@ export function MobileHome({
               </div>
             ) : (
               <ul className="home-activity-list">
-                {(showAll ? current : current.slice(0, 5)).map((row) => (
+                {(showAll ? current : current.slice(0, layout.activityLimit)).map((row) => (
                   <li key={row.id}>
                     <Link to={row.to} className="home-activity-row">
                       <span className="home-activity-icon" data-kind={row.label}>
@@ -359,7 +442,7 @@ export function MobileHome({
               </ul>
             )}
           </div>
-          {current.length > 5 && (
+          {current.length > layout.activityLimit && (
             <button
               className="home-feed-more"
               aria-expanded={showAll}
@@ -383,21 +466,40 @@ export function MobileHome({
   };
 
   return (
-    <div className="mobile-home home-experience" data-compact={layout.compact}>
+    <div
+      className="mobile-home home-experience"
+      data-compact={layout.compact}
+      data-minimal={layout.minimal}
+      data-columns={layout.columns}
+      data-shortcuts={layout.shortcutStyle}
+      data-activity-limit={layout.activityLimit}
+    >
       <header className="home-masthead">
-        <img className="home-masthead-art" src={clubhouseArt} alt="" width={1440} height={480} />
-        <div className="home-club-identity">
-          {clubLogoUrl && failedLogo !== clubLogoUrl && (
+        {layout.minimal ? (
+          <h1 className="home-minimal-title">{greeting}</h1>
+        ) : (
+          <>
             <img
-              src={clubLogoUrl}
+              className="home-masthead-art"
+              src={clubhouseArt}
               alt=""
-              width={28}
-              height={28}
-              onError={() => setFailedLogo(clubLogoUrl)}
+              width={1440}
+              height={480}
             />
-          )}
-          <span>{clubName}</span>
-        </div>
+            <div className="home-club-identity">
+              {clubLogoUrl && failedLogo !== clubLogoUrl && (
+                <img
+                  src={clubLogoUrl}
+                  alt=""
+                  width={28}
+                  height={28}
+                  onError={() => setFailedLogo(clubLogoUrl)}
+                />
+              )}
+              <span>{clubName}</span>
+            </div>
+          </>
+        )}
         <div className="home-welcome-actions">
           <button
             className="home-customize"
@@ -422,10 +524,12 @@ export function MobileHome({
             </MobileIconButton>
           )}
         </div>
-        <div className="home-greeting">
-          <p className="home-date">{format(new Date(), "EEEE, MMMM d")}</p>
-          <h1>{firstName ? `Hey, ${firstName}.` : "Welcome home."}</h1>
-        </div>
+        {!layout.minimal && (
+          <div className="home-greeting">
+            <p className="home-date">{format(new Date(), "EEEE, MMMM d")}</p>
+            <h1>{greeting}</h1>
+          </div>
+        )}
         {hasPocket && layout.pocket && <PocketLaunchLink />}
       </header>
       {error && (
@@ -449,56 +553,12 @@ export function MobileHome({
         </span>
         <span className="min-w-0 flex-1">
           <strong className="block text-sm font-bold">Request a change</strong>
-          <span className="block text-xs text-muted-foreground">Suggest an idea or report a bug</span>
+          <span className="block text-xs text-muted-foreground">
+            Suggest an idea or report a bug
+          </span>
         </span>
         <ArrowRight size={18} aria-hidden />
       </Link>
-
-      <Sheet open={tools} onOpenChange={setTools}>
-        <SheetContent side="bottom" className="home-tools-sheet home-sheet">
-          <SheetHeader>
-            <SheetTitle>More from your club</SheetTitle>
-            <SheetDescription className="sr-only">
-              Club widgets, updates and settings.
-            </SheetDescription>
-          </SheetHeader>
-          <div className="home-sheet-scroll">
-            {tools && (
-              <>
-                {widgets}
-                {children}
-              </>
-            )}
-          </div>
-        </SheetContent>
-      </Sheet>
-      <Sheet
-        open={!!edit}
-        onOpenChange={(open) => {
-          if (!open) setEdit(null);
-        }}
-      >
-        {edit && (
-          <HomeEditor
-            initial={edit}
-            layout={
-              personalHome?.saved
-                ? layout
-                : {
-                    ...layout,
-                    pins: pinned.map(({ asset }) => keyFor(asset.slug)),
-                  }
-            }
-            shortcuts={shortcuts}
-            eligible={eligible}
-            focusOptions={focusOptions}
-            tabs={tabs}
-            hasPocket={hasPocket}
-            close={() => setEdit(null)}
-            save={save}
-          />
-        )}
-      </Sheet>
     </div>
   );
 }

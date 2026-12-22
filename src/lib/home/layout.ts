@@ -2,11 +2,17 @@ import type { HomeSection } from './mobileHome';
 
 export const HOME_BLOCKS = ['priority', 'apps', 'score', 'activity', 'focus'] as const;
 export type HomeBlock = typeof HOME_BLOCKS[number];
+export const HOME_PRESETS = ['Classic', 'Launcher', 'Social', 'Scoreboard'] as const;
+export type HomePreset = typeof HOME_PRESETS[number];
 
 export interface HomeLayout {
   order: HomeBlock[];
   hidden: HomeBlock[];
   compact: boolean;
+  minimal: boolean;
+  columns: 'auto' | 'single' | 'split';
+  shortcutStyle: 'tiles' | 'rows' | 'list';
+  activityLimit: 3 | 5 | 8;
   pocket: boolean;
   activity: HomeSection;
   /** null keeps the automatic selection as the club's catalog changes. */
@@ -14,9 +20,50 @@ export interface HomeLayout {
   focus: string[] | null;
 }
 
+// Presets control presentation only. A change of layout should never bring
+// back sections a member hid or replace their personal app choices.
+type Presentation = Pick<HomeLayout, 'order' | 'compact' | 'minimal' | 'columns' | 'shortcutStyle' | 'activityLimit'>;
+const presentations: Record<HomePreset, Presentation> = {
+  Classic: {
+    order: [...HOME_BLOCKS], compact: false, minimal: false,
+    columns: 'auto', shortcutStyle: 'tiles', activityLimit: 5,
+  },
+  Launcher: {
+    order: ['apps', 'priority', 'activity', 'focus', 'score'], compact: false, minimal: true,
+    columns: 'split', shortcutStyle: 'rows', activityLimit: 3,
+  },
+  Social: {
+    order: ['activity', 'priority', 'apps', 'focus', 'score'], compact: true, minimal: false,
+    columns: 'single', shortcutStyle: 'tiles', activityLimit: 8,
+  },
+  Scoreboard: {
+    order: ['score', 'priority', 'apps', 'activity', 'focus'], compact: false, minimal: false,
+    columns: 'split', shortcutStyle: 'list', activityLimit: 3,
+  },
+};
+
+function presentation(preset: HomePreset): Presentation {
+  const settings = presentations[preset];
+  return { ...settings, order: [...settings.order] };
+}
+
 export function defaultHomeLayout(): HomeLayout {
-  return { order: [...HOME_BLOCKS], hidden: [], compact: false, pocket: true,
+  return { ...presentation('Classic'), hidden: [], pocket: true,
     activity: 'latest', pins: null, focus: null };
+}
+
+export function applyHomePreset(layout: HomeLayout, preset: HomePreset): HomeLayout {
+  return { ...layout, ...presentation(preset) };
+}
+
+export function matchingHomePreset(layout: HomeLayout): HomePreset | null {
+  return HOME_PRESETS.find(key => {
+    const preset = presentations[key];
+    return layout.compact === preset.compact && layout.minimal === preset.minimal
+      && layout.columns === preset.columns && layout.shortcutStyle === preset.shortcutStyle
+      && layout.activityLimit === preset.activityLimit && layout.order.length === preset.order.length
+      && preset.order.every((block, i) => layout.order[i] === block);
+  }) ?? null;
 }
 
 // Account metadata is member-editable. Store UI choices only. Never take
@@ -34,7 +81,11 @@ export function readHomeLayout(value: unknown): HomeLayout {
   layout.hidden = blocks(raw.hidden);
   if (layout.hidden.length === HOME_BLOCKS.length) layout.hidden = [];
   if (raw.activity === 'playing' || raw.activity === 'upcoming') layout.activity = raw.activity;
-  layout.compact = raw.compact === true;
+  layout.minimal = raw.minimal === true;
+  layout.compact = !layout.minimal && raw.compact === true;
+  if (raw.columns === 'single' || raw.columns === 'split') layout.columns = raw.columns;
+  if (raw.shortcutStyle === 'rows' || raw.shortcutStyle === 'list') layout.shortcutStyle = raw.shortcutStyle;
+  if (raw.activityLimit === 3 || raw.activityLimit === 8) layout.activityLimit = raw.activityLimit;
   layout.pocket = raw.pocket !== false;
   layout.pins = list(raw.pins, 6);
   layout.focus = list(raw.focus, 4);

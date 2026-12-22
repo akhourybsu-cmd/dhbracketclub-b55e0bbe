@@ -141,6 +141,136 @@ async function checkPersonalHome(page) {
   await expect(home.getByRole("tab", { name: "Latest" })).toHaveAttribute("aria-selected", "true");
 }
 
+async function checkHomeTemplates(page) {
+  const home = page.locator(".home-experience");
+  const editor = page.getByRole("dialog", { name: "Customize home", exact: true });
+  const select = async name => editor.getByRole("button", { name, exact: true }).click();
+  const open = async () => {
+    await home.getByRole("button", { name: "Customize home", exact: true }).click();
+    await expect(editor).toBeVisible();
+    await settle(page);
+    await expectEditorFits(editor);
+  };
+  const save = async () => {
+    await select("Done");
+    await expect(editor).toHaveCount(0);
+    await settle(page);
+  };
+  const state = () => page.evaluate(() => window.homeQa.user.user_metadata.dh_home_v2_club);
+  const before = await state();
+  const checkGeometry = async (root, columns) => {
+    await noOverflow(page);
+    const geometry = await root.evaluate(el => {
+      const boxes = [...el.querySelectorAll(".home-sections > section")].map(section => section.getBoundingClientRect());
+      return {
+        columns: new Set(boxes.map(box => Math.round(box.left))).size,
+        outside: boxes.some(box => box.left < -1 || box.right > innerWidth + 1),
+        clipped: [...el.querySelectorAll(".home-shortcut")].some(link => link.scrollWidth > link.clientWidth + 1),
+      };
+    });
+    const wideSplit = page.viewportSize().width >= 1280 && columns !== "single";
+    assert.deepEqual(geometry, { columns: wideSplit ? 2 : 1, outside: false, clipped: false },
+      "The rendered sections respect the viewport and the selected layout");
+  };
+  const check = async (first, header, columns, shortcuts, limit) => {
+    await expect(home.getByRole("region").first()).toHaveAttribute("aria-label", first);
+    await expect(home).toHaveAttribute("data-columns", columns);
+    await expect(home).toHaveAttribute("data-shortcuts", shortcuts);
+    await expect(home).toHaveAttribute("data-activity-limit", String(limit));
+    for (const style of ["minimal", "compact"]) {
+      const attr = "data-" + style;
+      if (header === style) await expect(home).toHaveAttribute(attr, "true");
+      else await expect(home).not.toHaveAttribute(attr, "true");
+    }
+    const apps = home.getByRole("region", { name: "Your shortcuts" });
+    await expect(apps.getByRole("link").first()).toHaveText("Draft Arena");
+    await expect(apps.getByRole("link", { name: "Chat", exact: true })).toBeVisible();
+    await checkGeometry(home, columns);
+  };
+  const mobile = { width: 320, height: 568 };
+  const desktop = { width: 1440, height: 900 };
+  const classic = ["For you", "clubhouse", "auto", "tiles", 5];
+  for (const [name, ...expected] of [
+    ["Launcher", "Your shortcuts", "minimal", "split", "rows", 3],
+    ["Social", "Club activity", "compact", "single", "tiles", 8],
+    ["Scoreboard", "Your DH progress", "clubhouse", "split", "list", 3],
+    ["Classic", ...classic],
+  ]) {
+    await page.setViewportSize(mobile);
+    await open();
+    await select(name);
+    await save();
+    for (const size of [mobile, desktop]) {
+      await page.setViewportSize(size);
+      await settle(page);
+      await check(...expected);
+      await page.screenshot({ path: join(output, `template-${name}-${size.width}.png`) });
+    }
+    const saved = await state();
+    assert.deepEqual(saved.pins, before.pins, "Templates preserve the member's shortcut choices");
+    assert.deepEqual(saved.focus, before.focus, "Templates preserve the member's focus cards");
+  }
+  // Verify manual settings override templates, support cancellation, and survive reload.
+  const unchanged = await state();
+  await open();
+  await select("Minimal");
+  await select("Display");
+  await expectEditorFits(editor);
+  for (const option of ["Auto", "Rows", "8 updates", "Split", "List", "3 updates"]) await select(option);
+  await page.keyboard.press("Escape");
+  await expect(editor).toHaveCount(0);
+  await check(...classic);
+  assert.deepEqual(await state(), unchanged, "Cancelling discards every display change");
+  await page.setViewportSize(mobile);
+  await open();
+  await select("Minimal");
+  await select("Display");
+  await expectEditorFits(editor);
+  for (const option of ["Single", "Tiles", "List", "5 updates", "8 updates"]) await select(option);
+  await settle(page);
+  await page.screenshot({ path: join(output, "display-mobile.png") });
+  await select("Preview");
+  const preview = page.getByRole("dialog", { name: "Home preview", exact: true });
+  const sample = preview.locator(".home-layout-preview .home-experience");
+  await expect(sample).toBeVisible();
+  await expect(sample).toHaveAttribute("data-minimal", "true");
+  await expect(sample).toHaveAttribute("data-columns", "single");
+  await expect(sample).toHaveAttribute("data-shortcuts", "list");
+  await expect(sample).toHaveAttribute("data-activity-limit", "8");
+  await expect(sample.locator(".home-shortcut").first()).toHaveText("Draft Arena");
+  await expect(sample.getByRole("link")).toHaveCount(0);
+  await settle(page);
+  await checkGeometry(sample, "single");
+  await page.screenshot({ path: join(output, "preview-mobile.png") });
+  await preview.getByRole("button", { name: "Back to editing", exact: true }).click();
+  await expect(editor).toBeVisible();
+  assert.deepEqual(await state(), unchanged, "Preview leaves the saved layout untouched");
+  await save();
+  const custom = ["For you", "minimal", "single", "list", 8];
+  await check(...custom);
+  await page.setViewportSize(desktop);
+  await go(page, "dark");
+  await check(...custom);
+  await open();
+  await select("Clubhouse");
+  await select("Display");
+  await expectEditorFits(editor);
+  await page.screenshot({ path: join(output, "display-desktop.png") });
+  await select("Layout");
+  await select("Reset layout");
+  await select("Preview");
+  await expect(sample).toHaveAttribute("data-columns", "auto");
+  await expect(sample).toHaveAttribute("data-shortcuts", "tiles");
+  await expect(sample).toHaveAttribute("data-activity-limit", "5");
+  await settle(page);
+  await checkGeometry(sample, "auto");
+  await page.screenshot({ path: join(output, "preview-desktop.png") });
+  await preview.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(preview).toHaveCount(0);
+  await check(...classic);
+  console.log("PASS Four templates on phone and desktop, display overrides, preview, cancel, reload, reset and shortcut visibility");
+}
+
 async function checkDisabledApps(page) {
   const home = page.locator(".home-experience");
   const button = name => page.getByRole("button", { name, exact: true });
@@ -156,7 +286,8 @@ async function checkDisabledApps(page) {
     const qa = window.homeQa;
     const pins = ["draft-arena", "daily-find", "portfolio-wars", "dh-pocket", "dh-games", "chat"];
     localStorage.setItem("dh_home_quickbar_v1:member:club", JSON.stringify(pins));
-    const prefs = { pins, activity: "playing", focus: ["draft-arena", "daily-find", "portfolio-wars"] };
+    const prefs = { pins, activity: "playing", focus: ["draft-arena", "daily-find", "portfolio-wars"],
+      minimal: true, columns: "split", shortcutStyle: "list", activityLimit: 3 };
     sessionStorage.setItem(qa.metadataKey, JSON.stringify({ ...qa.user.user_metadata, dh_home_v2_club: prefs }));
   });
   await go(page, "light", "disabled");
@@ -186,13 +317,18 @@ async function checkDisabledApps(page) {
     await button(name).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await check();
+    if (name === "Customize home") {
+      await button("Display").click();
+      await expectEditorFits(page.getByRole("dialog"));
+      await check();
+    }
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
   }
   await noOverflow(page);
 }
 
-try {
+async function checkDashboard() {
   for (const [width, height] of [
     [320, 568],
     [360, 740],
@@ -498,12 +634,20 @@ try {
   await expect(
     page.getByRole("link", { name: "View goal: Make the Drop", exact: true }),
   ).toBeVisible();
+  await page.close();
+  console.log("PASS Dashboard and shared shell across nine sizes and both themes, club branding, Pocket access, scoped reads, deep links, saved run and recovery");
+}
+
+try {
+  if (!process.argv.includes("--layouts-only")) await checkDashboard();
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  page.on("pageerror", (e) => errors.push(e.message));
+  await installHomeFixture(page, { homeBranding: true, includePocket: true });
   await checkPersonalHome(page);
+  await checkHomeTemplates(page);
   await checkDisabledApps(page);
   assert.deepEqual(errors, []);
-  console.log(
-    "PASS Dashboard and shared shell across nine sizes and both themes, club branding, Pocket access, action and score layout, scoped reads, shortcuts, activity tabs, deep links, saved run, recovery, personal layout save and disabled app filtering",
-  );
+  console.log("PASS Personal layout save, recovery and disabled app filtering");
 } finally {
   await browser.close();
 }

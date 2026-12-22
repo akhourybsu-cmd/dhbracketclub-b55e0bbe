@@ -4,9 +4,20 @@
 
 ## Hierarchy and themes
 
-Home starts with For you, Your apps, DH Score, Club activity and In focus, subject to availability. The Customize button opens a sheet where members can reorder and hide sections, switch between Clubhouse and Compact, choose the opening activity tab, toggle the Pocket launcher, arrange up to six shortcuts and select up to four focus cards. Automatic selection follows available apps. The editor keeps one section visible. If a change to the club removes the last selected section, For you remains accessible.
+Home starts with For you, Your apps, DH Score, Club activity and In focus, subject to availability. The Customize button opens a sheet where members can reorder and hide sections, switch between Clubhouse, Compact and Minimal headers, choose the opening activity tab, toggle the Pocket launcher, arrange up to six shortcuts and select up to four focus cards. Automatic selection follows available apps. The editor keeps one section visible. If a change to the club removes the last selected section, For you remains accessible.
 
-Done saves changed preferences in Supabase Auth user metadata under `dh_home_v2_<clubId>`. The editor discards unsaved changes on cancel and offers a retry after a failed save. The dashboard uses the signed-in session for the initial layout and refreshes the account copy on mount. Existing `dh_home_quickbar_v1:<user>:<club>` pins are respected until a layout is saved. Reset restores the defaults for this member in this club. No migration is required for layout preferences.
+Four presets offer starting points. Each keeps hidden sections, pins, focus picks, the DH Pocket setting and the preferred activity tab. If the usual first section is unavailable, the thumbnail names the first visible section.
+
+| Preset | First section | Header | Wide screens | Shortcuts | Updates before Show all |
+| --- | --- | --- | --- | --- | --- |
+| Classic | For you | Clubhouse | Auto | Tiles | 5 |
+| Launcher | Your apps | Minimal | Split | Rows | 3 |
+| Social | Club activity | Compact | Single | Tiles | 8 |
+| Scoreboard | DH Score | Clubhouse | Split | List | 3 |
+
+Display lets members set columns, shortcut style and activity length independently. Wide screens can group sections automatically, center a single column or pair sections in equal columns. Small screens always stack sections in reading order. Preview renders a read-only copy of Home with the current draft and available data. Back or Escape in Preview returns to the editor. Reset in Layout restores default layout and display choices while keeping pins and focus picks. Other tabs reset their own controls.
+
+Done saves changed preferences in Supabase Auth user metadata under `dh_home_v2_<clubId>`. The editor discards unsaved changes on cancel and offers a retry after a failed save. The dashboard uses the signed-in session for the initial layout and refreshes the account copy on mount. Existing `dh_home_quickbar_v1:<user>:<club>` pins are respected until a layout is saved. No migration is required for layout preferences.
 
 Light mode uses paper surfaces, deep green ink and restrained category colors. Dark mode uses layered charcoal surfaces and softer accents. Both use the same typography, spacing and information hierarchy. Entrance and hover motion respect reduced motion. Keyboard navigation, native progress labels, 44px controls and portaled sheets are retained.
 
@@ -34,7 +45,7 @@ Tracked-goal links use `/feats?goal=<key>` and open the actual feat detail. A ne
 - `npm run test:unit`: includes dashboard scope, partial-source failures, updates, canonical Nexus resume, finite portfolio charts and saved-capital calculations.
 - `npx tsc -p tsconfig.app.json --noEmit`, scoped ESLint and `npm run build`.
 - `node scripts/test-dh-home-db.mjs`: real PostgreSQL Home/Feats protocol in isolated PGlite. Tests member-only access, fresh/complete careers, thresholds, pinned order, club standing, repeat evaluation without new score, and preserved achievement acknowledgements. Requires the same optional PGlite setup as `docs/DH_FEATS.md`.
-- `node scripts/check-dh-home.mjs` against Vite :8080: actual Dashboard/shared shell/signals, goal detail and Drop composer with isolated data/peripheral hooks. Phone and desktop sizes in both themes; readable secondary-text contrast, no horizontal overflow, own-data filters, no feature creation, lazy extras, customization, activity, direct links, scoped Nexus resume, unavailable apps and independent error recovery.
+- `node scripts/check-dh-home.mjs` against Vite :8080: actual Dashboard/shared shell/signals, goal detail and Drop composer with isolated data/peripheral hooks. Phone and desktop sizes in both themes; readable secondary-text contrast, no horizontal overflow, own-data filters, no feature creation, lazy extras, presets, preview, customization, activity, direct links, scoped Nexus resume, unavailable apps and independent error recovery.
 - `node scripts/check-mobile-home-ui.mjs`: shared inbox, notifications, theme contrast, shortcut persistence, enlarged six-pin layout, keyboard focus, reduced motion and live resizing regression checks. These QA scripts perform no live account writes.
 
 The only database addition is migration `20261029050000_dh_home_progress.sql`; existing source records and game economies are unchanged.

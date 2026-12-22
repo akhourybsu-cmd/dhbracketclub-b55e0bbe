@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, renderHook, screen, within, act } from '@te
 import { MemoryRouter } from 'react-router-dom';
 import { Bookmark, MessageSquare } from 'lucide-react';
 import { useQuickBar } from '@/components/home/useQuickBar';
+import { defaultHomeLayout } from '@/lib/home/layout';
 import { MobileHome } from '@/components/home/MobileHome';
 import { buildHomeUpdates, homeShortcut } from '@/lib/home/mobileHome';
 import { notificationCursor, notificationPath, notificationTime, showClubPreview } from '@/lib/notifications';
@@ -23,6 +24,59 @@ const input={installed:new Set(['feed','draft-arena','chat','events','birthdays-
  campaigns:[],drafts:[{id:'one',topic:'Best movie villains',status:'in_progress'}],today:[],upcoming:[],showCelebrations:true};
 beforeEach(()=>{cleanup();vi.clearAllMocks();});
 describe('Mobile home organization',()=>{
+ it('applies the chosen activity length and keeps the remaining updates accessible', () => {
+  const events = Array.from({length:10}, (_,idx) => ({
+    id:String(idx), title:'Match ' + idx, starts_at:new Date(now + (idx+1)*60_000).toISOString(),
+  }));
+  const updates = buildHomeUpdates({...input, events});
+  const home = (activityLimit:3|5|8) => <MemoryRouter>
+    <MobileHome displayName="Alex" clubName="DH" installedSlugs={input.installed}
+      actions={[]} updates={updates} shortcuts={shortcuts} onRefresh={vi.fn()}
+      personalHome={{saved:true,save:vi.fn(),layout:{...defaultHomeLayout(),activity:'upcoming',activityLimit}}} />
+  </MemoryRouter>;
+  const view = render(home(3));
+  const count = () => within(screen.getByRole('tabpanel')).getAllByRole('listitem').length;
+  expect(count()).toBe(3);
+  fireEvent.click(screen.getByRole('button',{name:'Show all 10 updates'}));
+  expect(count()).toBe(10);
+  view.rerender(home(8));
+  expect(count()).toBe(8);
+  fireEvent.click(screen.getByRole('button',{name:'Show all 10 updates'}));
+  fireEvent.click(screen.getByRole('button',{name:'Show less'}));
+  expect(count()).toBe(8);
+  view.rerender(home(5));
+  expect(count()).toBe(5);
+ });
+ it('previews the current draft using available pins and leaves the underlying Home unchanged until Done', async () => {
+  const save = vi.fn().mockResolvedValue(undefined);
+  const layout = {...defaultHomeLayout(),pins:['chat','draft-arena','events']};
+  const open = (showEvents:boolean) => <MemoryRouter>
+    <MobileHome displayName="Alex" clubName="DH" installedSlugs={new Set(showEvents?['chat','events']:['chat'])}
+      actions={[]} updates={[]} onRefresh={vi.fn()}
+      shortcuts={{...shortcuts,pinned:[asset('chat')],available:showEvents?[asset('events')]:[]}}
+      personalHome={{saved:true,save,layout}}/>
+  </MemoryRouter>;
+  const view = render(open(true));
+  const choose = (name:string) => fireEvent.click(screen.getByRole('button',{name}));
+  choose('Customize home');
+  choose('Launcher');
+  choose('Preview');
+  const preview = screen.getByRole('region',{name:'Preview your Home'});
+  expect(preview).toHaveFocus();
+  expect(preview).toHaveTextContent('Events');
+  expect(preview).not.toHaveTextContent('Draft Arena');
+  expect(preview.querySelector('.home-experience')).toHaveAttribute('data-minimal','true');
+  expect(view.container.querySelector('.home-experience')).toHaveAttribute('data-minimal','false');
+  view.rerender(open(false));
+  expect(preview).not.toHaveTextContent('Events');
+  fireEvent.keyDown(document,{key:'Escape'});
+  expect(await screen.findByRole('button',{name:'Preview'})).toHaveFocus();
+  expect(screen.getByRole('button',{name:'Launcher'})).toHaveAttribute('aria-pressed','true');
+  expect(save).not.toHaveBeenCalled();
+  await act(async()=>choose('Done'));
+  expect(save).toHaveBeenCalledOnce();
+  expect(save).toHaveBeenCalledWith(expect.objectContaining({pins:layout.pins,minimal:true,shortcutStyle:'rows'}));
+ });
  it('links directly to change requests below the main content even when More is closed',()=>{
   render(<MemoryRouter><MobileHome displayName="Alex" clubName="DH Club" installedSlugs={input.installed}
     actions={[]} updates={[]} shortcuts={shortcuts} onRefresh={vi.fn()}>
