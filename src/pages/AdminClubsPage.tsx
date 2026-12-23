@@ -1,352 +1,193 @@
-import { useEffect, useState, useCallback } from 'react';
-import { Link, Navigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { useState } from 'react';
+import { Navigate } from 'react-router-dom';
+import { toast } from 'sonner';
+import { Building2, Check, MessageCircle, Users, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { QUERY_TIMEOUT_MS, withTimeout } from '@/lib/asyncGuards';
 import { useClub } from '@/contexts/ClubContext';
+import { AdminLayout } from '@/components/admin/AdminLayout';
+import { AdminConfirm, AdminMessage, AdminRefresh } from '@/components/admin/AdminPrimitives';
+import { useAdminQuery } from '@/components/admin/useAdminQuery';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { toast } from 'sonner';
-import { Shield, Check, X, Building2, ArrowLeft, Users, Copy, MessageCircle } from 'lucide-react';
 
-type Request = {
-  id: string;
-  requested_by: string;
-  proposed_name: string;
-  reason: string | null;
-  status: string;
-  created_at: string;
-  profile?: { display_name: string };
-};
-
-type ClubRow = {
-  id: string;
-  name: string;
-  slug: string;
-  accent_color: string;
-  status: string;
-  member_count?: number;
-};
-
-function slugify(s: string) {
-  return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 48) || `club-${Date.now()}`;
+async function readClubs() {
+  const [requests, clubs] = await Promise.all([
+    withTimeout(
+      supabase.from('club_requests')
+        .select('id, requested_by, proposed_name, reason, user_note, review_notes, status, created_at, profile:profiles!club_requests_requested_by_fkey(display_name)')
+        .order('created_at', { ascending: false }),
+      QUERY_TIMEOUT_MS, 'club requests',
+    ),
+    withTimeout(
+      supabase.from('clubs').select('id, name, slug, accent_color, status, club_members(count)').order('created_at'),
+      QUERY_TIMEOUT_MS, 'club directory',
+    ),
+  ]);
+  if (requests.error) throw requests.error;
+  if (clubs.error) throw clubs.error;
+  return { requests: requests.data, clubs: clubs.data };
 }
 
-function genCode(name: string) {
+type Request = Awaited<ReturnType<typeof readClubs>>['requests'][number];
+
+async function createClub(request: Request) {
+  const name = request.proposed_name;
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 48) || `club-${Date.now()}`;
+  const { data, error } = await supabase.from('clubs').insert({
+    name, slug, accent_color: '152 72% 46%', owner_admin_id: request.requested_by, status: 'active',
+  }).select('id').single();
+  if (error) throw error;
+  const member = await supabase.from('club_members').insert({ club_id: data.id, user_id: request.requested_by, role: 'admin' });
+  if (member.error) throw new Error('Club created, but the requester could not be added. Check their existing membership.');
   const base = name.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) || 'CLUB';
   const suffix = Math.random().toString(36).substring(2, 6).toUpperCase();
-  return `${base}-${suffix}`;
+  const invite = await supabase.from('invite_codes').insert({ code: `${base}-${suffix}`, is_active: true, club_id: data.id });
+  if (invite.error) toast.warning('Club created, but the invite code could not be generated.');
 }
 
 export default function AdminClubsPage() {
-  const { isPlatformOwner, loading: clubLoading } = useClub();
-  const [requests, setRequests] = useState<Request[]>([]);
-  const [clubs, setClubs] = useState<ClubRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
+  const { isPlatformOwner, loading } = useClub();
+  if (loading) return <AdminMessage loading>Checking access…</AdminMessage>;
+  if (!isPlatformOwner) return <Navigate to="/dashboard" replace />;
+  return <ClubDirectory />;
+}
+
+function ClubDirectory() {
+  const { data, isFetching, isError, refetch } = useAdminQuery('clubs', readClubs);
+  const [notes, setNotes] = useState<Record<string, string>>({});
   const [actingId, setActingId] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    const [{ data: reqs }, { data: cbs }] = await Promise.all([
-      (supabase as any)
-        .from('club_requests')
-        .select('id, requested_by, proposed_name, reason, user_note, status, created_at, profile:requested_by(display_name)')
-        .order('created_at', { ascending: false }),
-      (supabase as any)
-        .from('clubs')
-        .select('id, name, slug, accent_color, status')
-        .order('created_at', { ascending: true }),
-    ]);
-    if (reqs) setRequests(reqs as Request[]);
-    if (cbs) {
-      // fetch member counts in parallel
-      const ids = (cbs as ClubRow[]).map((c) => c.id);
-      const counts = await Promise.all(
-        ids.map((id) =>
-          (supabase as any).from('club_members').select('id', { count: 'exact', head: true }).eq('club_id', id)
-        )
-      );
-      const enriched = (cbs as ClubRow[]).map((c, i) => ({ ...c, member_count: counts[i].count ?? 0 }));
-      setClubs(enriched);
-    }
-    setLoading(false);
-  }, []);
-
-  useEffect(() => {
-    if (!clubLoading && isPlatformOwner) void load();
-  }, [clubLoading, isPlatformOwner, load]);
-
-  if (clubLoading) {
-    return <div className="min-h-screen flex items-center justify-center"><div className="loading-spinner-ring" /></div>;
-  }
-  if (!isPlatformOwner) {
-    return <Navigate to="/dashboard" replace />;
-  }
-
-  const approve = async (req: Request) => {
-    setActingId(req.id);
-    try {
-      // Create the club
-      const slug = slugify(req.proposed_name);
-      const { data: newClub, error: clubErr } = await (supabase as any)
-        .from('clubs')
-        .insert({
-          name: req.proposed_name,
-          slug,
-          accent_color: '152 72% 46%',
-          owner_admin_id: req.requested_by,
-          status: 'active',
-        })
-        .select()
-        .maybeSingle();
-      if (clubErr) throw clubErr;
-
-      // Make requester the admin (one-club-per-account: insert; if user already in another club this fails)
-      const { error: memErr } = await (supabase as any)
-        .from('club_members')
-        .insert({ club_id: newClub.id, user_id: req.requested_by, role: 'admin' });
-      if (memErr) throw new Error('User is already a member of another club. They must leave it first.');
-
-      // Generate an invite code for the new club
-      await (supabase as any).from('invite_codes').insert({
-        code: genCode(req.proposed_name),
-        is_active: true,
-        club_id: newClub.id,
-      });
-
-      // Mark request as approved
-      await (supabase as any)
-        .from('club_requests')
-        .update({
-          status: 'approved',
-          reviewed_at: new Date().toISOString(),
-          review_notes: reviewNotes[req.id] || null,
-        })
-        .eq('id', req.id);
-
-      toast.success(`${req.proposed_name} approved!`);
-      await load();
-    } catch (err: any) {
-      toast.error(err.message ?? 'Approval failed');
-    } finally {
-      setActingId(null);
-    }
-  };
-
-  const reject = async (req: Request) => {
-    setActingId(req.id);
-    const { error } = await (supabase as any)
-      .from('club_requests')
-      .update({
-        status: 'rejected',
-        reviewed_at: new Date().toISOString(),
-        review_notes: reviewNotes[req.id] || null,
-      })
-      .eq('id', req.id);
-    if (error) toast.error(error.message);
-    else { toast.success('Request rejected'); await load(); }
-    setActingId(null);
-  };
-
-  const requestInfo = async (req: Request) => {
-    const note = (reviewNotes[req.id] || '').trim();
-    if (!note) {
-      toast.error('Add a note explaining what info you need');
+  async function review(request: Request, status: 'approved' | 'rejected' | 'needs_info') {
+    const note = notes[request.id]?.trim();
+    if (status === 'needs_info' && !note) {
+      toast.error('Add a note explaining what information you need.');
       return;
     }
-    setActingId(req.id);
-    const { error } = await (supabase as any).rpc('admin_set_request_needs_info', {
-      _request_id: req.id,
-      _admin_note: note,
-    });
-    if (error) toast.error(error.message);
-    else { toast.success('User notified — waiting on their reply'); await load(); }
-    setActingId(null);
-  };
+    setActingId(request.id);
+    try {
+      if (status === 'needs_info') {
+        const { error } = await supabase.rpc('admin_set_request_needs_info', { _request_id: request.id, _admin_note: note });
+        if (error) throw error;
+        toast.success('Information requested');
+      } else {
+        if (status === 'approved') await createClub(request);
+        const { error } = await supabase.from('club_requests')
+          .update({ status, reviewed_at: new Date().toISOString(), review_notes: note || null })
+          .eq('id', request.id).select('id').single();
+        if (error) throw error;
+        toast.success(`${request.proposed_name} ${status}`);
+      }
+      setNotes(previous => ({ ...previous, [request.id]: '' }));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not complete the review. Check the club and request status.');
+    } finally {
+      await refetch();
+      setActingId(null);
+    }
+  }
 
-  const pending = requests.filter((r) => r.status === 'pending' || r.status === 'needs_info');
-  const reviewed = requests.filter((r) => !['pending', 'needs_info'].includes(r.status));
+  const { requests = [], clubs = [] } = data ?? {};
+  const open = (request: Request) => ['pending', 'needs_info'].includes(request.status);
+  const pending = requests.filter(open);
+  const reviewed = requests.filter(request => !open(request)).slice(0, 10);
+  const busy = !!actingId || isFetching;
 
   return (
-    <div className="min-h-screen bg-background px-4 py-6" style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-2xl mx-auto"
-      >
-        <Link to="/profile" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-4 btn-press">
-          <ArrowLeft className="w-4 h-4" /> Back to Profile
-        </Link>
-
-        <div className="flex items-center gap-3 mb-6">
-          <div
-            className="w-11 h-11 rounded-2xl flex items-center justify-center"
-            style={{
-              background: 'linear-gradient(135deg, hsl(var(--gold) / 0.22), hsl(var(--gold) / 0.06))',
-              border: '1px solid hsl(var(--gold) / 0.3)',
-            }}
-          >
-            <Shield className="w-5 h-5" style={{ color: 'hsl(var(--gold))' }} />
-          </div>
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: 'hsl(var(--gold))' }}>
-              Platform Owner
-            </p>
-            <h1 className="text-lg font-extrabold leading-tight">Club Management</h1>
-          </div>
-        </div>
-
-        {loading ? (
-          <div className="flex justify-center py-10"><div className="loading-spinner-ring" /></div>
-        ) : (
-          <>
-            {/* Pending requests */}
-            <section className="mb-6">
-              <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground/80 mb-2 px-1">
-                Pending Requests {pending.length > 0 && <span className="ml-1 text-gold">({pending.length})</span>}
-              </h2>
-              {pending.length === 0 ? (
-                <div className="glass-card p-5 text-center">
-                  <p className="text-sm text-muted-foreground">No pending requests</p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {pending.map((req) => (
-                    <div key={req.id} className="glass-card p-4 space-y-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="text-base font-bold">{req.proposed_name}</p>
-                          <p className="text-xs text-muted-foreground mt-0.5">
-                            requested by {req.profile?.display_name ?? 'unknown'}
+    <AdminLayout title="Clubs" subtitle="Review applications and check club membership counts.">
+      {isError ? <AdminMessage retry={() => void refetch()}>Couldn’t load clubs and requests.</AdminMessage>
+        : !data ? <AdminMessage loading>Loading clubs and requests…</AdminMessage>
+        : (
+          <div className="space-y-6">
+            <section>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-extrabold">Pending requests ({pending.length})</h2>
+                <AdminRefresh onClick={() => void refetch()} loading={isFetching} disabled={!!actingId} />
+              </div>
+              {!pending.length ? <AdminMessage>No applications awaiting review.</AdminMessage> : (
+                <div className="admin-grid items-start">
+                  {pending.map(request => (
+                    <article key={request.id} className="admin-panel space-y-3 p-4" aria-busy={actingId === request.id}>
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <h3 className="font-extrabold">{request.proposed_name}</h3>
+                          <p className="mt-1 text-[13px] text-muted-foreground">
+                            {request.profile?.display_name || 'Unknown'} · {new Date(request.created_at).toLocaleDateString()}
                           </p>
                         </div>
-                        <span
-                          className="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md flex-shrink-0"
-                          style={{
-                            background: req.status === 'needs_info' ? 'hsl(var(--gold) / 0.16)' : 'hsl(var(--muted) / 0.4)',
-                            color: req.status === 'needs_info' ? 'hsl(var(--gold))' : 'hsl(var(--muted-foreground))',
-                          }}
-                        >
-                          {req.status === 'needs_info' ? 'Awaiting reply' : 'Pending'}
+                        <span className="rounded-lg bg-gold/10 px-2 py-1 text-xs font-bold">
+                          {request.status === 'needs_info' ? 'Awaiting reply' : 'Pending'}
                         </span>
                       </div>
-                      {req.reason && (
-                        <p className="text-sm leading-relaxed bg-muted/30 rounded-lg p-3 break-words">
-                          {req.reason}
-                        </p>
-                      )}
-                      {(req as any).user_note && (
-                        <div className="text-sm leading-relaxed bg-primary/5 border border-primary/15 rounded-lg p-3 break-words">
-                          <p className="text-[10px] uppercase font-bold tracking-wider text-primary mb-1">User reply</p>
-                          {(req as any).user_note}
-                        </div>
-                      )}
-                      <Textarea
-                        placeholder="Notes for requester (used by Reject and Needs Info)"
-                        value={reviewNotes[req.id] ?? ''}
-                        onChange={(e) => setReviewNotes((s) => ({ ...s, [req.id]: e.target.value }))}
-                        rows={2}
-                        className="form-input resize-none text-sm"
-                      />
-                      <div className="grid grid-cols-3 gap-2">
-                        <Button
-                          variant="outline"
-                          className="btn-press"
-                          onClick={() => requestInfo(req)}
-                          disabled={actingId === req.id}
-                          title="Ask the user for more info"
-                        >
-                          <MessageCircle className="w-4 h-4 mr-1.5" /> Info
+                      {request.reason && <p className="rounded-xl bg-muted/50 p-3 text-sm">{request.reason}</p>}
+                      {request.review_notes && <p className="text-sm"><strong>Previous note</strong> · {request.review_notes}</p>}
+                      {request.user_note && <p className="rounded-xl bg-primary/10 p-3 text-sm"><strong>Reply</strong> · {request.user_note}</p>}
+                      <label className="block text-sm font-semibold">
+                        Note for {request.profile?.display_name || 'requester'}
+                        <Textarea rows={2} className="mt-2 rounded-xl text-base font-normal" disabled={busy}
+                          placeholder="Required to request more information"
+                          value={notes[request.id] ?? ''}
+                          onChange={event => {
+                            const value = event.target.value;
+                            setNotes(previous => ({ ...previous, [request.id]: value }));
+                          }} />
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button variant="outline" className="page-action col-span-2" disabled={busy}
+                          onClick={() => void review(request, 'needs_info')}>
+                          <MessageCircle aria-hidden />Request info
                         </Button>
-                        <Button
-                          variant="outline"
-                          className="btn-press"
-                          onClick={() => reject(req)}
-                          disabled={actingId === req.id}
-                        >
-                          <X className="w-4 h-4 mr-1.5" /> Reject
-                        </Button>
-                        <Button
-                          className="btn-press"
-                          onClick={() => approve(req)}
-                          disabled={actingId === req.id}
-                        >
-                          <Check className="w-4 h-4 mr-1.5" /> Approve
-                        </Button>
+                        <AdminConfirm title={`Reject ${request.proposed_name}?`} description="The requester can see this decision and your note."
+                          action="Reject" onConfirm={() => void review(request, 'rejected')}>
+                          <Button variant="outline" className="page-action" disabled={busy}><X aria-hidden />Reject</Button>
+                        </AdminConfirm>
+                        <AdminConfirm title={`Approve ${request.proposed_name}?`} description="This creates the club and makes the requester its admin."
+                          action="Approve" onConfirm={() => void review(request, 'approved')}>
+                          <Button className="page-action bg-primary/10 text-primary hover:bg-primary/20" disabled={busy}><Check aria-hidden />Approve</Button>
+                        </AdminConfirm>
                       </div>
-                    </div>
+                    </article>
                   ))}
                 </div>
               )}
             </section>
-
-            {/* Active clubs */}
-            <section className="mb-6">
-              <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground/80 mb-2 px-1">
-                All Clubs ({clubs.length})
-              </h2>
-              <div className="space-y-2">
-                {clubs.map((c) => (
-                  <div key={c.id} className="glass-card p-3 flex items-center gap-3">
-                    <div
-                      className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-                      style={{
-                        background: `linear-gradient(135deg, hsl(${c.accent_color} / 0.22), hsl(${c.accent_color} / 0.04))`,
-                        border: `1px solid hsl(${c.accent_color} / 0.3)`,
-                      }}
-                    >
-                      <Building2 className="w-5 h-5" style={{ color: `hsl(${c.accent_color})` }} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold truncate">{c.name}</p>
-                      <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-                        <Users className="w-3 h-3" /> {c.member_count} members · {c.slug}
-                      </p>
-                    </div>
-                    <span
-                      className="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md"
-                      style={{
-                        background: c.status === 'active' ? 'hsl(var(--primary) / 0.14)' : 'hsl(var(--muted) / 0.4)',
-                        color: c.status === 'active' ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
-                      }}
-                    >
-                      {c.status}
-                    </span>
-                  </div>
-                ))}
-              </div>
+            <section>
+              <h2 className="admin-heading">All clubs ({clubs.length})</h2>
+              {!clubs.length ? <AdminMessage icon={Building2}>No clubs yet.</AdminMessage>
+                : <ul className="admin-grid">
+                  {clubs.map(club => {
+                    const members = club.club_members?.[0]?.count;
+                    return (
+                      <li key={club.id} className="admin-panel flex items-center gap-3 p-4">
+                        <span className="admin-icon" style={{ background: `hsl(${club.accent_color} / .12)` }}><Building2 aria-hidden size={20} /></span>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-sm font-extrabold">{club.name}</h3>
+                          <p className="mt-1 text-xs text-muted-foreground"><Users aria-hidden size={14} className="mr-1 inline" />
+                            {members ?? '—'} {members === 1 ? 'member' : 'members'} · {club.slug}
+                          </p>
+                        </div>
+                        <span className="rounded-lg bg-muted px-2 py-1 text-xs font-bold capitalize">{club.status}</span>
+                      </li>
+                    );
+                  })}
+                </ul>}
             </section>
-
-            {/* Reviewed history */}
-            {reviewed.length > 0 && (
-              <section>
-                <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground/80 mb-2 px-1">
-                  Recent Reviews
-                </h2>
-                <div className="space-y-2">
-                  {reviewed.slice(0, 10).map((req) => (
-                    <div key={req.id} className="glass-card p-3 flex items-center gap-3 opacity-80">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold truncate">{req.proposed_name}</p>
-                        <p className="text-[11px] text-muted-foreground">by {req.profile?.display_name ?? 'unknown'}</p>
-                      </div>
-                      <span
-                        className="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md"
-                        style={{
-                          background: req.status === 'approved' ? 'hsl(var(--primary) / 0.14)' : 'hsl(var(--destructive) / 0.14)',
-                          color: req.status === 'approved' ? 'hsl(var(--primary))' : 'hsl(var(--destructive))',
-                        }}
-                      >
-                        {req.status}
-                      </span>
+            {reviewed.length > 0 && <section>
+              <h2 className="admin-heading">Recent reviews</h2>
+              <ul className="admin-panel divide-y">
+                {reviewed.map(request => (
+                  <li key={request.id} className="flex items-center justify-between gap-3 p-4">
+                    <div>
+                      <p className="text-sm font-bold">{request.proposed_name}</p>
+                      <p className="text-xs text-muted-foreground">{request.profile?.display_name || 'Unknown'}</p>
                     </div>
-                  ))}
-                </div>
-              </section>
-            )}
-          </>
+                    <span className="rounded-lg bg-muted px-2 py-1 text-xs font-bold capitalize">{request.status}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>}
+          </div>
         )}
-      </motion.div>
-    </div>
+    </AdminLayout>
   );
 }

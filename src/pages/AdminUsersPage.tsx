@@ -1,70 +1,60 @@
 import { useState } from 'react';
+import { Loader2, Users } from 'lucide-react';
 import { AdminLayout } from '@/components/admin/AdminLayout';
-import { Input } from '@/components/ui/input';
-import { Search, Loader2, User as UserIcon } from 'lucide-react';
+import { AdminMessage, AdminSearch } from '@/components/admin/AdminPrimitives';
+import { useAdminQuery } from '@/components/admin/useAdminQuery';
+import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
+import { QUERY_TIMEOUT_MS, withTimeout } from '@/lib/asyncGuards';
 
-type Row = { id: string; display_name: string | null; avatar_url: string | null };
+async function searchUsers(term: string) {
+  let query = supabase.from('profiles').select('id, display_name, avatar_url').limit(50).order('display_name');
+  if (term) query = query.ilike('display_name', `%${term}%`);
+  const { data, error } = await withTimeout(query, QUERY_TIMEOUT_MS, 'user search');
+  if (error) throw error;
+  return data;
+}
 
 export default function AdminUsersPage() {
   const [query, setQuery] = useState('');
-  const [rows, setRows] = useState<Row[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  const search = async (q: string) => {
-    setLoading(true);
-    let req = (supabase as any).from('profiles').select('id, display_name, avatar_url').limit(50).order('display_name');
-    const trimmed = q.trim();
-    if (trimmed) req = req.ilike('display_name', `%${trimmed}%`);
-    const { data } = await req;
-    setRows((data ?? []) as Row[]);
-    setLoading(false);
-  };
+  const [term, setTerm] = useState<string | null>(null);
+  const { data, isError, isFetching, refetch } = useAdminQuery(`users:${term}`, () => searchUsers(term ?? ''), term !== null);
 
   return (
-    <AdminLayout title="Users" subtitle="Search profiles and view memberships. Promote/demote and suspension are coming soon.">
-      <div className="relative mb-3">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/60" />
-        <Input
-          placeholder="Search by display name…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') void search(query); }}
-          className="pl-9 form-input"
-        />
-      </div>
-      <button
-        onClick={() => void search(query)}
-        className="w-full mb-4 h-10 rounded-xl font-bold text-[12px] btn-press"
-        style={{ background: 'hsl(var(--primary) / 0.14)', color: 'hsl(var(--primary))' }}
-      >
-        {loading ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : 'Search'}
-      </button>
-
-      {rows.length === 0 && !loading && (
-        <div className="glass-card p-6 text-center">
-          <UserIcon className="w-6 h-6 mx-auto text-muted-foreground/40 mb-2" />
-          <p className="text-[12px] text-muted-foreground/80">Run a search to view users.</p>
-        </div>
-      )}
-
-      <div className="space-y-1.5">
-        {rows.map((r) => (
-          <div key={r.id} className="glass-card p-3 flex items-center gap-3">
-            {r.avatar_url ? (
-              <img src={r.avatar_url} alt="" className="w-9 h-9 rounded-full object-cover" />
-            ) : (
-              <div className="w-9 h-9 rounded-full bg-muted flex items-center justify-center font-bold">
-                {(r.display_name ?? '?')[0]?.toUpperCase()}
-              </div>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-bold truncate">{r.display_name ?? 'Unnamed'}</p>
-              <p className="text-[10px] text-muted-foreground/70 font-mono truncate">{r.id.slice(0, 8)}…</p>
-            </div>
-          </div>
-        ))}
-      </div>
+    <AdminLayout title="Users" subtitle="Find a profile by display name or leave the field empty to browse the first 50 profiles.">
+      <form role="search" className="mb-4 flex items-center gap-2" onSubmit={event => {
+        event.preventDefault();
+        if (query.trim() === term) void refetch();
+        else setTerm(query.trim());
+      }}>
+        <AdminSearch label="Display name" value={query} onChange={setQuery} />
+        <Button type="submit" disabled={isFetching} className="page-action bg-primary/10 text-primary hover:bg-primary/20">
+          {isFetching && <Loader2 className="motion-safe:animate-spin" aria-hidden />}Search
+        </Button>
+      </form>
+      {isError ? <AdminMessage retry={() => void refetch()}>Couldn’t load profiles.</AdminMessage>
+        : isFetching ? <AdminMessage loading>Searching profiles…</AdminMessage>
+        : term !== null && !data?.length ? <AdminMessage icon={Users}>No profiles found{term && ` for “${term}”`}.</AdminMessage>
+        : data && <>
+          <p className="mb-3 text-sm text-muted-foreground" role="status">
+            {data.length === 50 ? 'First 50 profiles' : `${data.length} ${data.length === 1 ? 'profile' : 'profiles'}`}{term && ` matching “${term}”`}
+          </p>
+          <ul className="admin-grid">
+            {data.map(row => (
+              <li key={row.id} className="admin-panel flex items-center gap-3 p-4">
+                {row.avatar_url ? (
+                  <img src={row.avatar_url} alt="" loading="lazy" className="size-11 shrink-0 rounded-full object-cover" />
+                ) : (
+                  <span aria-hidden className="admin-icon font-bold">{row.display_name?.[0]?.toUpperCase() || '?'}</span>
+                )}
+                <div className="min-w-0">
+                  <p className="text-sm font-bold">{row.display_name || 'Unnamed'}</p>
+                  <p className="mt-1 select-all font-mono text-xs text-muted-foreground">{row.id}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>}
     </AdminLayout>
   );
 }

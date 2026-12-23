@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270">
+  <defs>
+    <linearGradient id="room" x2="1" y2="1"><stop stop-color="#7f79db"/><stop offset="50%" stop-color="#454ab3"/><stop offset="100%" stop-color="#202353"/></linearGradient>
+    <linearGradient id="paper" x2="1" y2="1"><stop stop-color="#ffffff"/><stop offset="100%" stop-color="#d4efff"/></linearGradient>
+    <linearGradient id="ballot" x2="1" y2="1"><stop stop-color="#ffce70"/><stop offset="50%" stop-color="#fc9356"/><stop offset="100%" stop-color="#e0524b"/></linearGradient>
+    <pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(36)"><circle r="1.8" cx="4" cy="4" fill="#fff" opacity=".16"/></pattern>
+    <path id="spark" d="M0-18 2-2 16 0 2 2 0 18-2 2-16 0-2-2Z" fill="#fffbed"/>
+    <g id="slip">
+      <rect x="-34" y="-45" width="68" height="90" rx="3" fill="url(#paper)"/>
+      <path d="M-20-32h17v17h-17zm0 27h17v17h-17zm0 27h17v17h-17z" stroke="#4557b8" stroke-width="3" fill="none"/>
+      <path d="M5-24h20M5 3h20M5 30h20" stroke="#898bd3" stroke-width="5"/>
+      <path d="m-18-25 6 6L0-35" stroke="#00918d" stroke-width="5" fill="none"/>
+    </g>
+  </defs>
+  <path fill="url(#room)" d="M0 0h480v270H0z"/>
+  <path d="M0 233 97 0H0Zm288 37L480 59v211Z" fill="url(#dots)"/>
+  <use href="#slip" transform="translate(104 118) rotate(-20) scale(.72)"/>
+  <use href="#slip" transform="translate(399 113) rotate(31) scale(.81)"/>
+  <ellipse cx="231" cy="244" rx="168" ry="19" fill="#171949" opacity=".45"/>
+  <path d="M129 139h226v72l-54 33H129Z" fill="url(#ballot)"/>
+  <path d="M301 143h54v68l-54 33Z" fill="#972954"/>
+  <path d="M120 146h188l56-38v28l-56 38H120Z" fill="#be3c47"/>
+  <path d="M120 146h188l56-38H176Z" fill="#ffdb79"/>
+  <path d="M120 146h188v17H120Z" fill="#ffb752"/>
+  <path d="M308 146v17l56-37v-18Z" fill="#ed7551"/>
+  <path d="M166 134h136l20-14H186Z" fill="#842c51"/>
+  <g transform="translate(245 65) rotate(13)">
+    <path d="M-51-34h102v92l-102 23Z" fill="url(#paper)"/>
+    <path d="M-25-10h50v50h-50Z" fill="none" stroke="#4449a6" stroke-width="5"/>
+    <path d="M-13 10 3 25 36-16" fill="none" stroke="#00b397" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <path d="M165 201h13m12 0h43m10 0h20" fill="none" stroke="#ffe99b" stroke-width="11" stroke-linecap="round"/>
+  <use href="#spark" x="160" y="77"/>
+  <use href="#spark" x="347" y="64"/>
+</svg>

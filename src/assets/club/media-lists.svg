@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270">
+  <defs>
+    <linearGradient id="wall" x2="1" y2="1"><stop stop-color="#ffb25a"/><stop offset="33%" stop-color="#f26548"/><stop offset="67%" stop-color="#b33156"/><stop offset="100%" stop-color="#5d1545"/></linearGradient>
+    <linearGradient id="record" x2="1" y2="1"><stop stop-color="#17162d"/><stop offset="25%" stop-color="#433650"/><stop offset="50%" stop-color="#15132c"/><stop offset="75%" stop-color="#4a3553"/><stop offset="100%" stop-color="#171329"/></linearGradient>
+    <pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(36)"><circle r="1.8" cx="4" cy="4" fill="#fff" opacity=".16"/></pattern>
+    <path id="spark" d="M0-18 2-2 16 0 2 2 0 18-2 2-16 0-2-2Z" fill="#fffbed"/>
+    <pattern id="stripes" width="49" height="32" patternUnits="userSpaceOnUse"><path d="M0 0h26l23 32H23Z" fill="#f9f3cf"/></pattern>
+    <path id="book" d="M0 0h230v9H15a10 10 0 0 0 0 20h215v9H0a19 19 0 0 1 0-38Z"/>
+  </defs>
+  <path fill="url(#wall)" d="M0 0h480v270H0z"/>
+  <path d="M0 0h247L0 184Zm480 69V270H168Z" fill="url(#dots)"/>
+  <ellipse cx="240" cy="229" rx="173" ry="18" fill="#4f0f3a" opacity=".44"/>
+  <g transform="translate(293 127)">
+    <circle r="92" fill="url(#record)" stroke="#f4a17c" stroke-width="2"/>
+    <circle r="62" fill="none" stroke="#fba5ab" stroke-width="43" stroke-dasharray="35 160" opacity=".17"/>
+    <circle r="41" fill="none" stroke="#ffa7a1" opacity=".38"/><circle r="52" fill="none" stroke="#ffa7a1" opacity=".38"/><circle r="57" fill="none" stroke="#ffa7a1" opacity=".38"/><circle r="72" fill="none" stroke="#ffa7a1" opacity=".38"/><circle r="80" fill="none" stroke="#ffa7a1" opacity=".38"/>
+    <circle r="31" fill="#ff6647"/>
+    <circle r="21" fill="#ffce74"/>
+    <circle r="6" fill="#2f1431"/>
+  </g>
+  <g transform="translate(93 108) rotate(-7)">
+    <rect width="175" height="115" rx="8" fill="#25223b"/>
+    <path d="M0 0h175v30H0Z" fill="url(#stripes)"/>
+    <path d="M14 62h147M14 90h147M63 62v40m57-40v40" stroke="#e8dacf" fill="none" stroke-width="3"/>
+    <g transform="rotate(-17)">
+      <rect y="-29" width="175" height="29" rx="2" fill="#25223b"/>
+      <path transform="translate(0 -29)" d="M0 0h175v29H0Z" fill="url(#stripes)"/>
+    </g>
+    <path d="M-3-20h14l23 47H-3Z" fill="#514358"/>
+    <circle cx="5" cy="-10" r="4" fill="#ded4cc"/><circle cx="5" cy="18" r="4" fill="#ded4cc"/>
+  </g>
+  <g transform="translate(177 191)">
+    <rect width="224" height="35" fill="#ffe7af"/>
+    <path d="M0 19h196" stroke="#ecb786" stroke-width="3"/>
+    <use href="#book" fill="#123d4d"/>
+    <rect x="-6" y="-23" width="204" height="21" fill="#fff2bf"/>
+    <use href="#book" transform="translate(-7 -26) scale(.9 .69)" fill="#419b92"/>
+  </g>
+  <use href="#spark" x="340" y="56"/><use href="#spark" x="94" y="150"/>
+</svg>

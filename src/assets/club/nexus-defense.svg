@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270">
+  <defs>
+    <radialGradient id="space" cx=".5" cy=".5" r=".61"><stop stop-color="#25e4ff"/><stop offset="25%" stop-color="#1769c4"/><stop offset="50%" stop-color="#132f73"/><stop offset="75%" stop-color="#0a1236"/><stop offset="100%" stop-color="#03071f"/></radialGradient>
+    <radialGradient id="electric" cx=".5" cy=".5" r=".5"><stop stop-color="#ffffff"/><stop offset="50%" stop-opacity=".65" stop-color="#8cffff"/><stop offset="100%" stop-opacity="0" stop-color="#01baff"/></radialGradient>
+    <linearGradient id="crystal" x2="1" y2="1"><stop stop-color="#ffffff"/><stop offset="33%" stop-color="#7cfbff"/><stop offset="67%" stop-color="#15b4ff"/><stop offset="100%" stop-color="#453ee3"/></linearGradient>
+    <pattern id="stars" width="163" height="88" patternUnits="userSpaceOnUse"><path d="M16 27h2m48 5h1m25 39h2m42-24h1m-35-34h1M12 69h1m51 5h2" stroke="#fff" stroke-width="2" opacity=".5"/><path d="m132 13 1 5 4 1-4 1-1 5-1-5-5-1 5-1zm-88 37 1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="#fff"/></pattern>
+    <path id="spark" d="M0-18 2-2 16 0 2 2 0 18-2 2-16 0-2-2Z" fill="#fffbed"/>
+    <pattern id="mesh" width="48" height="28" patternUnits="userSpaceOnUse"><path d="M0 14 8 0H24L32 14H48M0 14 8 28H24L32 14" stroke="#a1ffff" fill="none" opacity=".25"/></pattern>
+    <g id="ship">
+      <path d="m0 0 51-23-8 18 20 5-20 5 8 18Z" fill="#241342" stroke="#ff727e" stroke-width="2"/>
+      <path d="m5 0 41-19-14 14 26 5-26 5 14 14Z" fill="#ff436a"/>
+      <path d="m17 0 11-4 17 4-17 4Z" fill="#fff6c2"/>
+      <path d="m51-17 110 4-112 3zm0 34 110-4-112-3Z" fill="#ff427a"/>
+    </g>
+  </defs>
+  <path fill="url(#space)" d="M0 0h480v270H0z"/>
+  <path fill="url(#stars)" d="M0 0h480v270H0z"/>
+  <path fill="url(#mesh)" d="M0 0h480v270H0z"/>
+  <g transform="translate(240 135)" fill="none">
+    <circle r="145" stroke="#418ef1" stroke-width="6" stroke-dasharray="56 44 3 6"/>
+    <circle r="118" stroke="#4ec8ee" stroke-width="1.5" stroke-dasharray="2 6"/>
+    <circle r="86" stroke="#79ffff" stroke-width="3" stroke-dasharray="26 4 9 5"/>
+    <circle r="76" stroke="#a7e8ff" fill="#0b3064" opacity=".84"/>
+    <path d="M0-65 55-32V32L0 65-55 32V-32Z" fill="#0a1e5b" stroke="#70eaff" stroke-width="4"/>
+    <path d="M0-47 32 0 0 47-32 0Z" fill="url(#crystal)" stroke="#cdffff" stroke-width="3"/>
+    <path d="M0-47V47L-13 0Z" fill="#fff"/><path d="M0-47 32 0 13-7 0 47Z" fill="#4194f7"/>
+  </g>
+  <path d="M0 232 148 174M415 5 294 103M305 167 495 261M192 85 142 32" stroke="#4affff" stroke-width="8" opacity=".4"/>
+  <path d="M0 232 148 174M415 5 294 103M305 167 495 261M192 85 142 32" stroke="#efffff" stroke-width="2"/>
+  <use href="#ship" transform="translate(130 88) rotate(-159) scale(1.2)"/>
+  <use href="#ship" transform="translate(88 97) rotate(-167) scale(.55)"/>
+  <use href="#ship" transform="translate(358 170) rotate(25) scale(1.35)"/>
+  <use href="#ship" transform="translate(352 87) rotate(-21) scale(.72)"/>
+  <use href="#ship" transform="translate(137 214) rotate(144) scale(.68)"/>
+  <circle cx="295" cy="103" r="47" fill="url(#electric)"/><use href="#spark" x="295" y="103"/>
+  <circle cx="148" cy="174" r="30" fill="url(#electric)"/><use href="#spark" x="148" y="174"/>
+  <path d="M58 152h17m8-3h17m257-44 31-11m47-18 15-5" stroke="#ff4265" stroke-width="4"/>
+</svg>

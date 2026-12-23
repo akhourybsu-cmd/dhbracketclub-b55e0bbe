@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270">
+  <defs>
+    <linearGradient id="wood" x2="1" y2="1"><stop stop-color="#482420"/><stop offset="33%" stop-color="#80422b"/><stop offset="67%" stop-color="#46201d"/><stop offset="100%" stop-color="#1d1521"/></linearGradient>
+    <linearGradient id="leather" x2="1" y2="1"><stop stop-color="#124747"/><stop offset="33%" stop-color="#04302d"/><stop offset="67%" stop-color="#0f5442"/><stop offset="100%" stop-color="#06262c"/></linearGradient>
+    <linearGradient id="paper" x2="0" y2="1"><stop stop-color="#ffe4aa"/><stop offset="50%" stop-color="#d9a769"/><stop offset="100%" stop-color="#a56731"/></linearGradient>
+    <linearGradient id="gold" x2="1" y2="0"><stop stop-color="#8e3b1f"/><stop offset="17%" stop-color="#f6ac3f"/><stop offset="33%" stop-color="#fff6ac"/><stop offset="50%" stop-color="#ffbd4e"/><stop offset="67%" stop-color="#db6e26"/><stop offset="83%" stop-color="#722616"/><stop offset="100%" stop-color="#ffc95f"/></linearGradient>
+    <path id="spark" d="M0-18 2-2 16 0 2 2 0 18-2 2-16 0-2-2Z" fill="#fffbed"/>
+    <pattern id="grain" width="57" height="240" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+      <path d="M0 0v240M4 0v64m0 70v106M14 0q15 42 0 90T14 240M49 0q-22 80 0 140v100" stroke="#210e19" fill="none" stroke-width="3" opacity=".32"/>
+    </pattern>
+  </defs>
+  <path fill="url(#wood)" d="M0 0h480v270H0z"/>
+  <path fill="url(#grain)" d="M0 0h480v270H0z"/>
+  <g transform="translate(113 70) rotate(-11) skewX(15)">
+    <rect x="-21" y="47" width="213" height="181" rx="12" fill="#2a1016" opacity=".7"/>
+    <rect y="36" width="211" height="173" rx="10" fill="#001f22"/>
+    <rect x="11" y="16" width="194" height="185" rx="3" fill="url(#paper)"/>
+    <path d="M15 177h184m-162 6h168m-116 10h104" fill="none" stroke="#b9793c" stroke-width="2"/>
+    <path d="M167 168h25v63l-13-14-12 14Z" fill="#c83629"/>
+    <rect width="211" height="169" rx="7" fill="url(#leather)" stroke="#ce9f50" stroke-width="3"/>
+    <path d="M33 12h163v144H33Z" fill="none" stroke="#d7b969" stroke-width="2"/>
+    <path d="M66 13H34V45ZM35 123v32h31ZM163 13h33v32ZM196 122v33h-33Z" fill="url(#gold)"/>
+    <path d="M22 0v167q-7 28 0 41H6q-6 0-6-9V10Q0 0 8 0Z" fill="#031f24"/>
+    <path d="M0 18h22M0 28h22M0 132h22M0 142h22M0 185h19" stroke="#d8a753" stroke-width="5"/>
+    <circle cx="115" cy="82" r="47" fill="#063030" stroke="#dab365" stroke-width="2"/>
+    <circle cx="115" cy="82" r="42" fill="none" stroke="#d8a753" stroke-width="4" stroke-dasharray="2 6.25"/>
+    <path d="m115 29 10 42 40 11-40 11-10 41-10-41-40-11 40-11Z" fill="url(#gold)"/>
+    <path d="m115 29 10 42-10 11-10 11-40-11h50Z" fill="#fff6ab"/>
+    <circle cx="115" cy="82" r="7" fill="#042c2e"/>
+  </g>
+  <g transform="translate(309 227) rotate(24)">
+    <path d="M0-12Q-61-85 4-226Q35-181 24-124L12-102 23-114Q25-82 0-12Z" fill="#eaab5b"/>
+    <path d="M-2-25Q-49-92-15-184L-7-170-12-192 4-226Z" fill="#fff1ae"/>
+    <path d="M-3 0Q6-140 4-212" stroke="#fff8d9" stroke-width="4" fill="none"/>
+  </g>
+  <use href="#spark" x="179" y="74"/>
+</svg>

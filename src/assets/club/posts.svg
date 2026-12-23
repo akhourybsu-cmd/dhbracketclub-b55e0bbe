@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270">
+  <defs>
+    <linearGradient id="desk" x2="1" y2="1"><stop stop-color="#f9d78f"/><stop offset="50%" stop-color="#e5975d"/><stop offset="100%" stop-color="#cf6252"/></linearGradient>
+    <linearGradient id="machine" x2="0" y2="1"><stop stop-color="#52c1ae"/><stop offset="50%" stop-color="#218682"/><stop offset="100%" stop-color="#266264"/></linearGradient>
+    <linearGradient id="metal" x2="0" y2="1"><stop stop-color="#637775"/><stop offset="50%" stop-color="#f5e9bd"/><stop offset="100%" stop-color="#313745"/></linearGradient>
+    <linearGradient id="sheet" x2="0" y2="1"><stop stop-color="#fff7da"/><stop offset="50%" stop-color="#f2dfb0"/><stop offset="100%" stop-color="#eaaa74"/></linearGradient>
+    <g id="key">
+      <circle r="10" cy="3" fill="#111326"/>
+      <circle r="10" fill="#34334a" stroke="#f3daae" stroke-width="2"/>
+      <path d="M-2 0h4" stroke="#fff7dc" stroke-width="2"/>
+    </g>
+    <g id="keys"><use href="#key" x="0"/><use href="#key" x="25"/><use href="#key" x="50"/><use href="#key" x="75"/><use href="#key" x="100"/><use href="#key" x="125"/><use href="#key" x="150"/><use href="#key" x="175"/></g>
+  </defs>
+  <path fill="url(#desk)" d="M0 0h480v270H0z"/>
+  <path d="M0 260h480M0 71h480M0 161h480" stroke="#73423d" stroke-width="4" opacity=".35"/>
+  <path d="M0 5h85L0 134Zm425-5h55v99l-96 171h-98Z" fill="#fff6bd" opacity=".22"/>
+  <path d="M0 225 97 91h281v151l-24 28H0Z" fill="#69273c" opacity=".52"/>
+  <g transform="translate(56 155) rotate(-19)">
+    <path d="M-6-80h12V59L0 74-6 59Z" fill="#fdd770"/>
+    <path d="M-6-80h12v15H-6Z" fill="#da4945"/>
+    <path d="M-6-64H6" stroke="#322a42" stroke-width="6"/>
+  </g>
+  <rect x="92" y="83" width="298" height="33" rx="13" fill="#262037"/>
+  <rect x="114" y="68" width="252" height="48" rx="13" fill="url(#metal)"/>
+  <rect x="120" y="72" width="240" height="44" rx="13" fill="#221c2a"/>
+  <path d="M148 15h184l-9 98H157Z" fill="url(#sheet)"/>
+  <path d="M174 42h109M174 56h132M174 69h97" stroke="#624749" stroke-width="6"/>
+  <rect x="113" y="83" width="249" height="7" rx="3" fill="url(#metal)"/>
+  <rect x="109" y="192" width="262" height="53" rx="15" fill="#133142"/>
+  <path d="M134 94H346L375 200Q384 234 361 234H119Q96 234 105 200Z" fill="url(#machine)" stroke="#94ebc6" stroke-width="3"/>
+  <path d="M145 136H335L353 220H127Z" fill="#162034"/>
+  <use href="#keys" x="153" y="146"/>
+  <use href="#keys" x="159" y="170"/>
+  <use href="#keys" x="152" y="194"/>
+  <path d="M186 214h108" stroke="#edc88b" stroke-width="8" stroke-linecap="round"/>
+  <path d="M199 95h82q-41 65-82 0" fill="#18273a"/>
+  <path d="m219 105 10 8m-1-11 6 12m6-15v15m12-12-6 12m15-9-10 8" stroke="#f8cf8a" stroke-width="3"/>
+</svg>

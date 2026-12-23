@@ -1,6 +1,5 @@
 import { ReactNode, useCallback } from 'react';
 import { useLocation, Link } from 'react-router-dom';
-import { Settings, Shield } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { NotificationBell } from '@/components/NotificationBell';
@@ -12,7 +11,7 @@ import { useClub } from '@/contexts/ClubContext';
 import { AppDrawer } from '@/components/AppDrawer';
 import { NavDrawerProvider, useNavDrawer } from '@/contexts/NavDrawerContext';
 import { useClubAssets } from '@/hooks/useClubAssets';
-import { APP_NAV_SECTIONS, getRouteTitle, isGameShellRoute, isRouteActive, type AppNavItem, type AppNavSection } from '@/lib/appNavigation';
+import { adminNavigation, APP_NAV_SECTIONS, getRouteTitle, isGameShellRoute, isRouteActive, type AppNavItem, type AppNavSection } from '@/lib/appNavigation';
 import { useMostUsedTabs } from '@/hooks/useMostUsedTabs';
 import { MobileAppHeader } from '@/components/mobile/MobileAppHeader';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -119,13 +118,7 @@ function AppLayoutInner({ children, filterNavPaths, mobileNavItems }: {
           ...sec,
           items: sec.items.filter(item => filterNavPaths([item.path]).length > 0),
         })).filter(sec => sec.items.length > 0);
-        if (isClubAdmin || isPlatformOwner || isAppAdmin) {
-          const adminItems = [
-            ...(isClubAdmin ? [{ path: '/club/settings', label: 'Club Settings', icon: Settings }] : []),
-            ...((isAppAdmin || isPlatformOwner) ? [{ path: '/admin', label: 'Admin Portal', icon: Shield }] : []),
-          ];
-          sections.push({ label: 'Admin', items: adminItems });
-        }
+        sections.push(...adminNavigation(!!club, isClubAdmin, isAppAdmin, isPlatformOwner));
 
         return (
           <aside className="app-desktop-sidebar hidden lg:flex fixed left-0 top-0 bottom-0 w-64 flex-col z-40 bg-sidebar-background border-r border-border/50" style={{
@@ -153,8 +146,8 @@ function AppLayoutInner({ children, filterNavPaths, mobileNavItems }: {
             {/* Scrollable nav — fills remaining height */}
             <nav className="flex-1 overflow-y-auto px-3 py-3 min-h-0">
               {sections.map((sec) => (
-                <div key={sec.label} className="mb-4">
-                  <p className="px-3 mb-1.5 text-[8px] font-bold uppercase tracking-[0.2em] text-muted-foreground/60">
+                <div key={sec.label} className={cn("mb-4", sec.label === "Admin" && "rounded-2xl border border-primary/20 bg-primary/5 p-1.5 pt-3")}>
+                  <p className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
                     {sec.label}
                   </p>
                   <div className="flex flex-col gap-0.5">

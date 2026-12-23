@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270">
+  <defs>
+    <linearGradient id="hall" x2="0" y2="1"><stop stop-color="#16324b"/><stop offset="50%" stop-color="#1e7778"/><stop offset="100%" stop-color="#8cc796"/></linearGradient>
+    <linearGradient id="slate" x2="0" y2="1"><stop stop-color="#406074"/><stop offset="100%" stop-color="#203249"/></linearGradient>
+    <linearGradient id="top" x2="1" y2="1"><stop stop-color="#fff4b1"/><stop offset="50%" stop-color="#f7b454"/><stop offset="100%" stop-color="#dc7840"/></linearGradient>
+    <linearGradient id="silver" x2="1" y2="1"><stop stop-color="#fdf5e9"/><stop offset="50%" stop-color="#a9c5de"/><stop offset="100%" stop-color="#7793a7"/></linearGradient>
+    <linearGradient id="bronze" x2="1" y2="1"><stop stop-color="#ffc990"/><stop offset="50%" stop-color="#e2875f"/><stop offset="100%" stop-color="#aa4b4e"/></linearGradient>
+    <path id="spark" d="M0-18 2-2 16 0 2 2 0 18-2 2-16 0-2-2Z" fill="#fffbed"/>
+    <radialGradient id="flare" cx=".5" cy=".5" r=".5"><stop stop-color="#fffada"/><stop offset="50%" stop-opacity=".64" stop-color="#ffc64c"/><stop offset="100%" stop-opacity="0" stop-color="#ff7511"/></radialGradient>
+    <g id="plinth">
+      <path d="M-52 0h104v120H-52Z" fill="url(#slate)"/>
+      <path d="M-52 0q52-20 104 0Q0 21-52 0Z" fill="#a9eacf"/>
+      <path d="M-46 0v123m88 0V0" stroke="#baffdc" stroke-width="3" opacity=".28"/>
+    </g>
+    <g id="award">
+      <path d="M0-48 14-15 50-12 22 11 30 47 0 27-30 47-22 11-50-12-14-15Z" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M0-48V0L-50-12-14-15Z" fill="#fff" opacity=".65"/>
+      <path d="M0 0 30 47 22 11 50-12Z" fill="#852735" opacity=".34"/>
+    </g>
+  </defs>
+  <path fill="url(#hall)" d="M0 0h480v270H0z"/>
+  <path d="m240 223-130-223h65zm0 0L0 42v65Zm0 0L369 0h-64zm0 0L480 37v70Z" fill="#fff4c5" opacity=".19"/>
+  <circle cx="240" cy="94" r="102" fill="url(#flare)"/>
+  <ellipse cx="245" cy="241" rx="227" ry="41" fill="#132840"/>
+  <use href="#plinth" x="125" y="186"/><use href="#plinth" x="355" y="209"/>
+  <use href="#plinth" x="240" y="148"/>
+  <use href="#award" transform="translate(125 137) rotate(-9) scale(.77)" fill="url(#silver)" color="#e4fffc"/>
+  <use href="#award" transform="translate(355 166) rotate(11) scale(.68)" fill="url(#bronze)" color="#ffbc94"/>
+  <use href="#award" transform="translate(240 82) scale(1.1)" fill="url(#top)" color="#ffe28b"/>
+  <path d="M115 206h20m92-25h26m92 47h20" stroke="#fff9ca" stroke-width="6" stroke-linecap="round"/>
+  <path d="M74 71l10 8m-28 65 3-10m107-86-4 12m107-39 6 11m33 91 7-10m80 24 9-9M176 162l-7 7" stroke="#ffdc74" stroke-width="5"/>
+  <path d="M155 90l7 5m156-40 5 12m66 3-8 9M73 187l-8-9m233 9 4-8" stroke="#ff9163" stroke-width="5"/>
+  <use href="#spark" x="203" y="65"/>
+  <use href="#spark" x="335" y="147"/>
+</svg>

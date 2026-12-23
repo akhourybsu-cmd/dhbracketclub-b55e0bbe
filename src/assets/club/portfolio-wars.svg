@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270">
+  <defs>
+    <linearGradient id="dusk" x2="0" y2="1"><stop stop-color="#052236"/><stop offset="33%" stop-color="#07605b"/><stop offset="67%" stop-color="#20aa89"/><stop offset="100%" stop-color="#e5ad4e"/></linearGradient>
+    <linearGradient id="chart" x2="0" y2="1"><stop stop-opacity=".58" stop-color="#31ff9a"/><stop offset="100%" stop-opacity="0" stop-color="#20b688"/></linearGradient>
+    <pattern id="lit" width="14" height="13" patternUnits="userSpaceOnUse">
+      <path d="M1 2h4m4 0h4M9 9h4" stroke="#4da699" stroke-width="3"/>
+      <path d="M1 9h4" stroke="#f7c668" stroke-width="3"/>
+    </pattern>
+    <pattern id="graph" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M0 36V0H36" fill="none" stroke="#ffe597" opacity=".4"/></pattern>
+    <path id="city" d="M0 270V156h19v-26h15v-20h15v39h16v-21h31v71h28v-31h18v-14h15v59h22v-23h26v-50h7v-23h10v23h6v45h44v27h23v-79h37v38h24v-68h10V89h15v14h11v97h26v-40h14v-35h33v31h15v114"/>
+    <path id="bar" d="M0-35v70M0-20v40" stroke-width="3"/>
+    <path id="spark" d="M0-18 2-2 16 0 2 2 0 18-2 2-16 0-2-2Z" fill="#fffbed"/>
+  </defs>
+  <path fill="url(#dusk)" d="M0 0h480v270H0z"/>
+  <circle cx="290" cy="167" r="71" fill="#ffdf82"/>
+  <path d="M0 270V100h10v40h21v47h40v-69h10V84h17v11h10v80h27v-46h23v34h7v-27h16v13h30v25h24v-59h12v-11h12v72h12v-37h39v23h20V85h16v36h33v55h20V73h18v48h14v67h49v83" fill="#124351"/>
+  <use href="#city" fill="#032333"/><use href="#city" fill="url(#lit)" opacity=".65"/>
+  <path fill="url(#graph)" d="M0 0h480v270H0z"/>
+  <path d="M0 182 107 92l53 35 73-63 47 27 83-51 70 35 47-54" stroke="#61ffab" opacity=".3" fill="none" stroke-width="2"/>
+  <path d="M0 219 83 145l49 30 86-83 45 24 90-65v219H0" fill="url(#chart)"/>
+  <path d="M0 219 83 145l49 30 86-83 45 24 90-65" stroke="#003430" fill="none" stroke-width="17" stroke-linejoin="round"/>
+  <path d="M0 219 83 145l49 30 86-83 45 24 90-65" stroke="#73ffb4" fill="none" stroke-width="9" stroke-linejoin="round"/>
+  <path d="m309 54 57-14-21 56-10-32Z" fill="#d2ff93"/>
+  <g stroke="#a6ffd2" stroke-width="3">
+    <use href="#bar" x="100" y="103"/><use href="#bar" x="123" y="91"/><use href="#bar" x="165" y="70"/><use href="#bar" x="283" y="172"/><use href="#bar" x="306" y="154"/><use href="#bar" x="352" y="114"/>
+    <path stroke-width="12" d="M100 87v32m23-43v25m42-48v35m118 70v29m23-51v32m46-72v35"/>
+  </g>
+  <path d="M144 84v55m185-34v54" stroke="#ff8055" stroke-width="3"/>
+  <path d="M144 98v24m185-5v25" stroke="#ff8055" stroke-width="12"/>
+  <use href="#spark" x="217" y="92"/>
+</svg>

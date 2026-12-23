@@ -144,6 +144,8 @@ export async function installHomeFixture(page, { mesomon = false, pocket, homeBr
     function data(table,filters,single){
       if(table==='platform_assets')return qa.platformAssets.filter(asset=>asset.is_active);
       if(table==='club_installed_assets')return qa.assets.filter(row=>filters.some(f=>f.key==='club_id' && f.value===row.club_id));
+      if(qa.pocket?.admin&&table==='narrative_campaigns')return [];
+      if(qa.pocket?.admin&&['club_ai_settings','club_celebration_settings'].includes(table))return null;
       if(table==='profiles')return {display_name:'Alex',avatar_url:null};
       if(table==='drafts')return qa.scenario==='resume'?[]:[{
         id:'draft',topic:'All-time movie villains',status:'in_progress',num_rounds:5,

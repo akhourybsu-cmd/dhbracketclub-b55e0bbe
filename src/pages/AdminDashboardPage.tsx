@@ -1,83 +1,89 @@
-import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Activity, ArrowUpRight, Building2, Loader2, ShieldCheck, Trophy, Users } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { AdminLayout } from '@/components/admin/AdminLayout';
-import { AdminStatTile, AdminSectionCard } from '@/components/admin/AdminPrimitives';
-import {
-  Building2, Users, Activity, Trophy, Inbox, Megaphone, Flag, ScrollText, Wrench, Sparkles, BarChart3, Package,
-} from 'lucide-react';
+import { QUERY_TIMEOUT_MS, withTimeout } from '@/lib/asyncGuards';
+import { useClub } from '@/contexts/ClubContext';
+import { AdminSectionCard } from '@/components/admin/AdminPrimitives';
+import { getAdminNavigation } from '@/components/admin/adminNavigation';
+import { useAdminQuery } from '@/components/admin/useAdminQuery';
+import '@/components/admin/adminPortal.css';
 
-type Stats = {
-  clubs: number | null;
-  users: number | null;
-  drafts: number | null;
-  recentActivity: number | null;
-};
+const metrics = [
+  { label: 'Clubs', icon: Building2 },
+  { label: 'Users', icon: Users },
+  { label: 'Drafts', icon: Trophy },
+  { label: 'Activity · 7d', icon: Activity },
+];
+
+async function fetchStats() {
+  const since = new Date(Date.now() - 7 * 86400_000).toISOString();
+  const queries = [
+    supabase.from('clubs').select('id', { count: 'exact', head: true }),
+    supabase.from('profiles').select('id', { count: 'exact', head: true }),
+    supabase.from('drafts').select('id', { count: 'exact', head: true }),
+    supabase.from('activity_feed').select('id', { count: 'exact', head: true }).gte('created_at', since),
+  ];
+  const results = await Promise.allSettled(queries.map((query, i) =>
+    withTimeout(query, QUERY_TIMEOUT_MS, metrics[i].label)));
+  return results.map(result => result.status === 'fulfilled' && !result.value.error ? result.value.count : null);
+}
 
 export default function AdminDashboardPage() {
-  const [stats, setStats] = useState<Stats>({ clubs: null, users: null, drafts: null, recentActivity: null });
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-      const [clubs, users, drafts, activity] = await Promise.all([
-        supabase.from('clubs').select('id', { count: 'exact', head: true }),
-        supabase.from('profiles').select('id', { count: 'exact', head: true }),
-        supabase.from('drafts').select('id', { count: 'exact', head: true }),
-        supabase.from('activity_feed').select('id', { count: 'exact', head: true }).gte('created_at', since),
-      ]);
-      if (cancelled) return;
-      setStats({
-        clubs: clubs.count ?? 0,
-        users: users.count ?? 0,
-        drafts: drafts.count ?? 0,
-        recentActivity: activity.count ?? 0,
-      });
-    })();
-    return () => { cancelled = true; };
-  }, []);
+  const context = useClub();
+  const { groups, clubGroup } = getAdminNavigation(context);
+  const { data, isFetching, isError, refetch } = useAdminQuery('overview', fetchStats);
 
   return (
-    <AdminLayout
-      title="Platform Control"
-      subtitle="Manage the broader DH Club ecosystem — clubs, users, competitions, and platform-wide settings."
-    >
-      {/* Stat tiles */}
-      <div className="grid grid-cols-2 gap-2.5 mb-5">
-        <AdminStatTile icon={Building2} label="Clubs" value={stats.clubs ?? '—'} color="gold" loading={stats.clubs === null} />
-        <AdminStatTile icon={Users} label="Users" value={stats.users ?? '—'} color="primary" loading={stats.users === null} />
-        <AdminStatTile icon={Trophy} label="Drafts" value={stats.drafts ?? '—'} color="accent" loading={stats.drafts === null} />
-        <AdminStatTile icon={Activity} label="Activity (7d)" value={stats.recentActivity ?? '—'} color="warning" loading={stats.recentActivity === null} />
-      </div>
+    <div className="member-page admin-portal space-y-6">
+      <header className="admin-hero">
+        <div className="admin-kicker flex items-center gap-2">
+          <ShieldCheck aria-hidden size={19} />{context.isPlatformOwner ? 'Platform owner' : 'App admin'}
+        </div>
+        <h1 className="mt-1 text-[1.75rem] font-extrabold tracking-[-0.04em] sm:text-4xl">Admin Portal</h1>
+        <dl className="admin-stats" aria-label="Platform overview" aria-busy={isFetching}>
+          {metrics.map(({ icon: Icon, label }, index) => (
+            <div key={label}>
+              <dt><Icon aria-hidden size={15} />{label}</dt>
+              <dd>{isFetching && !data
+                ? <Loader2 size={21} className="motion-safe:animate-spin" aria-label="Loading" />
+                : data?.[index]?.toLocaleString() ?? '—'}</dd>
+            </div>
+          ))}
+        </dl>
+        {(isError || data?.includes(null)) && (
+          <div role="alert" className="mt-2 flex flex-wrap items-center gap-x-4 text-sm">
+            Some counts are unavailable.
+            <button className="min-h-11 font-bold underline" disabled={isFetching} onClick={() => void refetch()}>Try again</button>
+          </div>
+        )}
+      </header>
 
-      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground/70 mb-2 px-1">
-        Management
-      </p>
-      <div className="space-y-2 mb-5">
-        <AdminSectionCard to="/admin/clubs" icon={Building2} label="Clubs" description="Approve requests, suspend, edit any club" color="gold" />
-        <AdminSectionCard to="/admin/users" icon={Users} label="Users" description="Search profiles, memberships, roles" color="primary" />
-        <AdminSectionCard to="/admin/competitions" icon={Trophy} label="Competitions" description="Drafts, Pick'em, Nexus, Rune Delve admin" color="accent" />
-      </div>
+      <nav aria-label="Platform tools" className="admin-overview grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
+        {groups.map(({ label, tools }) => (
+          <section key={label} className="min-w-0">
+            <h2 className="admin-heading">{label}</h2>
+            <div className="admin-panel">
+              {tools.map(tool => <AdminSectionCard key={tool.to} {...tool} />)}
+            </div>
+          </section>
+        ))}
+      </nav>
 
-      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground/70 mb-2 px-1">
-        Platform
-      </p>
-      <div className="space-y-2 mb-5">
-        <AdminSectionCard to="/admin/requests" icon={Inbox} label="App requests" description="Review ideas and bugs from all clubs" color="primary" />
-        <AdminSectionCard to="/admin/assets" icon={Package} label="Asset Catalog" description="Manage features available to clubs" color="primary" />
-        <AdminSectionCard to="/admin/announcements" icon={Megaphone} label="Announcements" description="Push platform-wide messages" color="warning" badge="Soon" />
-        <AdminSectionCard to="/admin/feature-flags" icon={Flag} label="Feature Flags" description="Toggle modules and beta tools" color="primary" badge="Soon" />
-        <AdminSectionCard to="/admin/notes" icon={Sparkles} label="Polish Notes" description="UI / mobile refinement checklist" color="accent" badge="Soon" />
-      </div>
-
-      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground/70 mb-2 px-1">
-        Operations
-      </p>
-      <div className="space-y-2">
-        <AdminSectionCard to="/admin/audit" icon={ScrollText} label="Audit Log" description="Recent platform-wide activity" color="gold" />
-        <AdminSectionCard to="/admin/diagnostics" icon={Wrench} label="Diagnostics" description="Force refresh, push test, build info" color="primary" />
-        <AdminSectionCard to="/nexus/balance" icon={BarChart3} label="Nexus Balance" description="Mission, tower & ability telemetry" color="accent" />
-      </div>
-    </AdminLayout>
+      {clubGroup && (
+        <section className="admin-panel flex flex-wrap items-center justify-between gap-2 p-4 lg:px-5">
+          <div>
+            <p className="admin-kicker">Your club</p>
+            <h2 className="text-lg font-extrabold tracking-tight">{clubGroup.label}</h2>
+          </div>
+          <div className="flex w-full flex-col lg:w-auto lg:flex-row lg:flex-wrap lg:gap-x-4">
+            {clubGroup.tools.map(({ to, icon: Icon, label }) => (
+              <Link key={to} to={to} className="flex min-h-11 items-center gap-2 rounded-lg text-sm font-bold text-primary hover:underline">
+                <Icon aria-hidden size={17} />{label}<ArrowUpRight size={16} className="ml-auto" aria-hidden />
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
   );
 }

@@ -1,0 +1,30 @@
+.club-art {
+  background: linear-gradient(145deg, hsl(var(--primary) / .32), hsl(var(--muted)));
+}
+
+.club-art[data-cover="clubhouse"] img { object-position: 88% 50%; }
+.club-art[data-cover="draft-arena"] img:first-child { object-position: 76% 50%; }
+.club-art[data-cover="nfl-pickem"] img { object-position: 84% 50%; }
+.club-art[data-cover="rune-delve"] img { object-position: 72% 42%; }
+.club-art[data-cover="call-sheet-football"] img { object-position: 81% 50%; }
+.club-art[data-cover="vacancy"] img { object-position: 69% 26%; }
+
+.club-art:is([data-cover="chain-rattle"], [data-cover="riftwatch"], [data-cover="bellwake"], [data-cover="deep-claim"]) img {
+  image-rendering: pixelated;
+}
+
+/* Cartridge labels include their titles in the upper left. */
+.club-art:is([data-cover="chain-rattle"], [data-cover="dead-air"]) img {
+  object-position: left top;
+}
+
+.club-art[data-cover="birthdays-milestones"] {
+  background: radial-gradient(ellipse at 50% 90%, #473217, #0b170e 68%);
+}
+
+.club-art[data-cover="birthdays-milestones"] img {
+  object-fit: contain;
+  mask-image: linear-gradient(to right, transparent, black 15% 85%, transparent);
+  width: auto;
+  margin-inline: auto;
+}

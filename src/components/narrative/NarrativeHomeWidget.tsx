@@ -71,7 +71,7 @@ export function NarrativeHomeWidget({ enabled }: Props) {
         {/* Admin nudge */}
         {isClubAdmin && pending.length > 0 && (
           <Link
-            to="/club/settings"
+            to="/club/settings?tab=apps&tool=narrative-rpg"
             className="block rounded-xl border p-2.5 active:scale-[0.99] transition-transform"
             style={{ borderColor: 'hsl(38 95% 50% / 0.45)', background: 'hsl(38 95% 50% / 0.06)' }}
           >

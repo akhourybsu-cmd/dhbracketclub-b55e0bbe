@@ -1,8 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { useState } from 'react';
+import { Link, Navigate } from 'react-router-dom';
+import { useAuth } from '@/contexts/AuthContext';
+import { useClub } from '@/contexts/ClubContext';
+import { useClubSection } from '@/components/clubSettings/useClubSection';
+import { MemberLoadError } from '@/components/member/MemberLoadError';
+import { memberData } from '@/lib/memberData';
 import { supabase } from '@/integrations/supabase/client';
-import { ArrowLeft, BarChart3, Zap, AlertTriangle, RefreshCw, Cpu } from 'lucide-react';
+import { ArrowLeft, BarChart3, Zap, RefreshCw, Cpu } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 // ── Types mirroring the ai_usage_summary() RPC payload ──
@@ -20,17 +24,17 @@ interface Summary {
 }
 
 const RANGES = [
-  { label: '7d', days: 7 },
-  { label: '30d', days: 30 },
-  { label: '90d', days: 90 },
+  { label: '7 days', days: 7 },
+  { label: '30 days', days: 30 },
+  { label: '90 days', days: 90 },
 ];
 
 // Relative cost tier per model, so the report explains WHY tokens cost what
 // they do (a "pro" call is ~20-30x the price of "flash-lite").
 function modelTier(model: string): { label: string; cls: string } {
-  if (model.includes('pro')) return { label: 'Premium', cls: 'text-rose-500 bg-rose-500/10 border-rose-500/20' };
-  if (model.includes('flash-lite')) return { label: 'Economy', cls: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20' };
-  if (model.includes('flash')) return { label: 'Standard', cls: 'text-amber-500 bg-amber-500/10 border-amber-500/20' };
+  if (model.includes('pro')) return { label: 'Premium', cls: 'text-rose-700 dark:text-rose-400 bg-rose-500/10 border-rose-500/20' };
+  if (model.includes('flash-lite')) return { label: 'Economy', cls: 'text-primary bg-emerald-500/10 border-emerald-500/20' };
+  if (model.includes('flash')) return { label: 'Standard', cls: 'text-amber-800 dark:text-amber-400 bg-amber-500/10 border-amber-500/20' };
   return { label: 'Other', cls: 'text-muted-foreground bg-muted/40 border-border' };
 }
 
@@ -40,188 +44,164 @@ function fmt(n: number): string {
   return `${n}`;
 }
 
+// The usage RPC is newer than the generated database types. It chooses
+// global or club scope from the signed-in account on the server.
+interface UsageClient {
+  rpc(name: 'ai_usage_summary', args: { _days: number }): PromiseLike<{ data: Summary; error: { message: string } | null }>;
+}
+
+async function readSummary(days: number) {
+  const client = supabase as unknown as UsageClient;
+  const summary = await memberData(client.rpc('ai_usage_summary', { _days: days }), 'Load AI usage');
+  if (!summary?.totals || summary.error) throw new Error(summary?.error || 'Missing usage data');
+  return summary;
+}
+
 export default function AiUsageReportPage() {
+  const { user } = useAuth();
+  const { club, loading, isClubAdmin } = useClub();
+  if (loading) return <p role="status">Loading AI usage…</p>;
+  if (!club || !user || !isClubAdmin) return <Navigate to="/profile" replace />;
+  return <UsageReport key={user.id + ':' + club.id} />;
+}
+
+function UsageReport() {
   const [days, setDays] = useState(30);
-  const [data, setData] = useState<Summary | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const { data: res, error: rpcErr } = await (supabase as any).rpc('ai_usage_summary', { _days: days });
-      if (rpcErr) throw rpcErr;
-      if (res?.error) throw new Error(res.error);
-      setData(res as Summary);
-    } catch (e: any) {
-      setError(e?.message || 'Failed to load usage');
-    } finally {
-      setLoading(false);
-    }
-  }, [days]);
-
-  useEffect(() => { void load(); }, [load]);
-
+  const { data, error, retry } = useClubSection(days, readSummary);
+  const loading = !data && !error;
   const totals = data?.totals;
   const maxDaily = Math.max(1, ...(data?.daily || []).map(d => d.total_tokens));
   const maxFn = Math.max(1, ...(data?.by_function || []).map(f => f.total_tokens));
 
   return (
-    <div className="min-h-screen px-4 pt-4 pb-24 max-w-2xl mx-auto">
-      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-        <Link to="/club/settings" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-4 btn-press">
-          <ArrowLeft className="w-4 h-4" /> Club Settings
-        </Link>
-
-        <div className="flex items-center justify-between gap-3 mb-4">
-          <div className="flex items-center gap-2">
-            <BarChart3 className="w-6 h-6 text-primary" />
-            <div>
-              <h1 className="text-xl font-black tracking-tight">AI Usage</h1>
-              <p className="text-xs text-muted-foreground">
-                {data?.scope === 'global' ? 'All clubs' : 'Your club'} · last {days} days
-              </p>
-            </div>
+    <div className="member-page mx-auto max-w-4xl">
+      <Link to="/club/settings?tab=apps" className="back-link">
+        <ArrowLeft aria-hidden /> Club Settings
+      </Link>
+      <div className="page-toolbar">
+        <div className="page-header !mb-0">
+          <div className="page-header-icon"><BarChart3 aria-hidden /></div>
+          <div>
+            <h1 className="page-header-title">AI usage</h1>
+            <p className="page-header-subtitle">{data && (data.scope === 'global' ? 'All clubs · ' : 'Your club · ')}Last {days} days</p>
           </div>
-          <button onClick={load} disabled={loading} className="p-2 rounded-lg hover:bg-muted/60 btn-press" aria-label="Refresh">
-            <RefreshCw className={cn('w-4 h-4', loading && 'animate-spin')} />
+        </div>
+        <button onClick={retry} disabled={loading} className="page-action grid min-w-11 place-items-center hover:bg-muted/60" aria-label="Refresh">
+          <RefreshCw className={cn('size-4', loading && 'motion-safe:animate-spin')} />
+        </button>
+      </div>
+      <div role="group" aria-label="Report period" className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-border/50 bg-card p-1">
+        {RANGES.map(range => (
+          <button key={range.days} aria-pressed={days === range.days} onClick={() => setDays(range.days)}
+            className="min-h-11 rounded-xl text-sm font-bold text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-primary/15 aria-pressed:text-primary">
+            {range.label}
           </button>
-        </div>
+        ))}
+      </div>
 
-        {/* Range selector */}
-        <div className="flex gap-1.5 mb-4">
-          {RANGES.map(r => (
-            <button
-              key={r.days}
-              onClick={() => setDays(r.days)}
-              className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-bold transition-colors btn-press',
-                days === r.days ? 'bg-primary text-primary-foreground' : 'bg-muted/50 text-muted-foreground hover:bg-muted',
-              )}
-            >
-              {r.label}
-            </button>
-          ))}
-        </div>
+      {error && <MemberLoadError compact message={error} onRetry={retry} />}
+      {loading && <p role="status" className="py-6 text-center text-sm text-muted-foreground">Loading AI usage…</p>}
 
-        {error && (
-          <div className="glass-card p-5 text-center space-y-3">
-            <AlertTriangle className="w-6 h-6 text-amber-500 mx-auto" />
-            <p className="text-sm text-muted-foreground">{error}</p>
-            <button onClick={load} className="text-sm font-bold text-primary hover:underline">Retry</button>
-          </div>
-        )}
-
-        {loading && !data && (
-          <div className="space-y-3">
-            {[0, 1, 2].map(i => <div key={i} className="glass-card h-24 animate-pulse" />)}
-          </div>
-        )}
-
-        {data && !error && (
-          <div className="space-y-4">
-            {/* Totals */}
-            <div className="grid grid-cols-3 gap-2">
-              <div className="glass-card p-4">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Calls</p>
-                <p className="text-2xl font-black tabular-nums">{fmt(totals?.calls || 0)}</p>
-              </div>
-              <div className="glass-card p-4">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Tokens</p>
-                <p className="text-2xl font-black tabular-nums">{fmt(totals?.total_tokens || 0)}</p>
-              </div>
-              <div className="glass-card p-4">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Failures</p>
-                <p className={cn('text-2xl font-black tabular-nums', (totals?.failures || 0) > 0 && 'text-rose-500')}>{fmt(totals?.failures || 0)}</p>
-              </div>
+      {data && !error && (
+        <div className="space-y-4">
+          {/* Totals */}
+          <div className="grid grid-cols-3 gap-2">
+            <div className="glass-card p-3 sm:p-4">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Calls</p>
+              <p className="text-xl font-black tabular-nums sm:text-2xl">{fmt(totals?.calls || 0)}</p>
             </div>
-
-            {(totals?.calls || 0) === 0 && (
-              <div className="glass-card p-6 text-center text-sm text-muted-foreground">
-                No AI calls recorded in this window yet. New usage will appear here as it happens.
-              </div>
-            )}
-
-            {/* By function */}
-            {(data.by_function?.length || 0) > 0 && (
-              <section className="glass-card p-5 space-y-3">
-                <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground/80 flex items-center gap-1.5">
-                  <Zap className="w-3 h-3" /> By feature
-                </h2>
-                <div className="space-y-2.5">
-                  {data.by_function.map(f => (
-                    <div key={f.function_name}>
-                      <div className="flex items-baseline justify-between gap-2 mb-1">
-                        <span className="text-sm font-semibold truncate">{f.function_name}</span>
-                        <span className="text-xs text-muted-foreground tabular-nums flex-shrink-0">
-                          {fmt(f.calls)} calls · {fmt(f.total_tokens)} tok
-                          {f.failures > 0 && <span className="text-rose-500"> · {f.failures} failed</span>}
-                        </span>
-                      </div>
-                      <div className="h-1.5 rounded-full bg-muted/50 overflow-hidden">
-                        <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(3, (f.total_tokens / maxFn) * 100)}%` }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {/* By model */}
-            {(data.by_model?.length || 0) > 0 && (
-              <section className="glass-card p-5 space-y-3">
-                <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground/80 flex items-center gap-1.5">
-                  <Cpu className="w-3 h-3" /> By model
-                </h2>
-                <div className="space-y-2">
-                  {data.by_model.map(m => {
-                    const tier = modelTier(m.model);
-                    return (
-                      <div key={m.model} className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className={cn('text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border flex-shrink-0', tier.cls)}>{tier.label}</span>
-                          <span className="text-sm font-medium truncate">{m.model.replace('google/', '')}</span>
-                        </div>
-                        <span className="text-xs text-muted-foreground tabular-nums flex-shrink-0">
-                          {fmt(m.calls)} calls · {fmt(m.total_tokens)} tok
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
-
-            {/* Daily trend */}
-            {(data.daily?.length || 0) > 0 && (
-              <section className="glass-card p-5 space-y-3">
-                <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground/80">Daily tokens</h2>
-                <div className="flex items-end gap-1 h-28">
-                  {data.daily.map(d => (
-                    <div key={d.day} className="flex-1 flex flex-col items-center justify-end group relative" title={`${d.day}: ${d.total_tokens} tokens, ${d.calls} calls`}>
-                      <div
-                        className="w-full rounded-t bg-primary/70 group-hover:bg-primary transition-colors"
-                        style={{ height: `${Math.max(2, (d.total_tokens / maxDaily) * 100)}%` }}
-                      />
-                    </div>
-                  ))}
-                </div>
-                <div className="flex justify-between text-[10px] text-muted-foreground">
-                  <span>{data.daily[0]?.day.slice(5)}</span>
-                  <span>{data.daily[data.daily.length - 1]?.day.slice(5)}</span>
-                </div>
-              </section>
-            )}
-
-            <p className="text-[11px] text-muted-foreground/70 leading-relaxed px-1">
-              Counts every call your app makes to the Lovable AI gateway. Premium (pro) calls cost
-              far more per token than economy calls — watch the "By model" split. This is app-side
-              usage; your Lovable billing dashboard remains the source of truth for credit balance.
-            </p>
+            <div className="glass-card p-3 sm:p-4">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Tokens</p>
+              <p className="text-xl font-black tabular-nums sm:text-2xl">{fmt(totals?.total_tokens || 0)}</p>
+            </div>
+            <div className="glass-card p-3 sm:p-4">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Failures</p>
+              <p className={cn('text-xl font-black tabular-nums sm:text-2xl', (totals?.failures || 0) > 0 && 'text-rose-700 dark:text-rose-400')}>{fmt(totals?.failures || 0)}</p>
+            </div>
           </div>
-        )}
-      </motion.div>
+
+          {(totals?.calls || 0) === 0 && (
+            <div className="glass-card p-6 text-center text-sm text-muted-foreground">
+              No AI calls recorded in this window yet. New usage will appear here as it happens.
+            </div>
+          )}
+
+          {/* By function */}
+          {(data.by_function?.length || 0) > 0 && (
+            <section className="glass-card p-5 space-y-3">
+              <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground flex items-center gap-1.5">
+                <Zap className="w-3 h-3" /> By feature
+              </h2>
+              <div className="space-y-2.5">
+                {data.by_function.map(f => (
+                  <div key={f.function_name}>
+                    <div className="mb-1 flex flex-wrap items-baseline justify-between gap-1">
+                      <span className="text-sm font-semibold truncate">{f.function_name}</span>
+                      <span className="text-xs text-muted-foreground tabular-nums flex-shrink-0">
+                        {fmt(f.calls)} calls · {fmt(f.total_tokens)} tok
+                        {f.failures > 0 && <span className="text-rose-700 dark:text-rose-400"> · {f.failures} failed</span>}
+                      </span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-muted/50 overflow-hidden">
+                      <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(3, (f.total_tokens / maxFn) * 100)}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* By model */}
+          {(data.by_model?.length || 0) > 0 && (
+            <section className="glass-card p-5 space-y-3">
+              <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground flex items-center gap-1.5">
+                <Cpu className="w-3 h-3" /> By model
+              </h2>
+              <div className="space-y-2">
+                {data.by_model.map(m => {
+                  const tier = modelTier(m.model);
+                  return (
+                    <div key={m.model} className="flex flex-wrap items-center justify-between gap-1">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className={cn('text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border flex-shrink-0', tier.cls)}>{tier.label}</span>
+                        <span className="text-sm font-medium truncate">{m.model.replace('google/', '')}</span>
+                      </div>
+                      <span className="text-xs text-muted-foreground tabular-nums flex-shrink-0">
+                        {fmt(m.calls)} calls · {fmt(m.total_tokens)} tok
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* Daily trend */}
+          {(data.daily?.length || 0) > 0 && (
+            <section className="glass-card p-5 space-y-3">
+              <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Daily tokens</h2>
+              <div className="flex h-28 items-end gap-px sm:gap-1">
+                {data.daily.map(d => (
+                  <div key={d.day} className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end" title={`${d.day}: ${d.total_tokens} tokens, ${d.calls} calls`}>
+                    <div
+                      className="w-full rounded-t bg-primary/70 group-hover:bg-primary transition-colors"
+                      style={{ height: `${Math.max(2, (d.total_tokens / maxDaily) * 100)}%` }}
+                    />
+                  </div>
+                ))}
+              </div>
+              <div className="flex justify-between text-[10px] text-muted-foreground">
+                <span>{data.daily[0]?.day.slice(5)}</span>
+                <span>{data.daily[data.daily.length - 1]?.day.slice(5)}</span>
+              </div>
+            </section>
+          )}
+
+          <p className="text-xs text-muted-foreground leading-relaxed px-1">
+            This report counts calls to the Lovable AI gateway. Costs vary by model. Check the Lovable billing dashboard for your credit balance.
+          </p>
+        </div>
+      )}
     </div>
   );
 }

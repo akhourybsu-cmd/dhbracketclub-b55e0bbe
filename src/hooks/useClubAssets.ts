@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { replaceEqualDeep } from '@tanstack/react-query';
+import type { Json } from '@/integrations/supabase/types';
 import { supabase } from '@/integrations/supabase/client';
 import { useClub } from '@/contexts/ClubContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -14,6 +15,7 @@ interface UseClubAssetsReturn {
   loading: boolean;
   /** The active club's installed asset list could not be loaded. Retry with refresh(). */
   installedAssetsFailed: boolean;
+  catalogFailed: boolean;
   /** Asset ids currently being installed — drives per-card inline spinners. */
   pendingInstall: Set<string>;
   /** Installed-row ids currently being uninstalled. */
@@ -115,6 +117,7 @@ export function useClubAssets(): UseClubAssetsReturn {
   ), [installedAssets, clubId, loadedScope, scope]);
   const [allAssets, setAllAssets] = useState<PlatformAsset[]>([]);
   const [loading, setLoading] = useState(true);
+  const [catalogFailed, setCatalogFailed] = useState(false);
   const [failedClubId, setFailedClubId] = useState<string | null>(null);
   // Transient "pending" sets — drive per-asset spinners without freezing the UI.
   const [pendingInstall, setPendingInstall] = useState<Set<string>>(new Set());
@@ -138,6 +141,7 @@ export function useClubAssets(): UseClubAssetsReturn {
     const request = Symbol();
     latestRequest.current = request;
     if (!scope || !clubId) {
+      setCatalogFailed(false);
       readyScope.current = undefined;
       setLoadedScope(''); setFailedClubId(null); setInstalledAssets([]); setAllAssets([]); setLoading(false);
       return;
@@ -166,6 +170,7 @@ export function useClubAssets(): UseClubAssetsReturn {
       }
       // A failed background refresh must not eject someone from an active game.
       if (!background || (platformResponse && !platformResponse.error)) {
+        setCatalogFailed(!platformResponse || !!platformResponse.error);
         setAllAssets(previous => replaceEqualDeep(previous, (platformResponse?.data as PlatformAsset[]) ?? []));
       }
       const failed = installedResult.status === 'rejected' || !!installedResponse?.error;
@@ -177,6 +182,7 @@ export function useClubAssets(): UseClubAssetsReturn {
       if (request !== latestRequest.current) return;
       console.error('[useClubAssets] unexpected fetch error:', err);
       if (background) return;
+      setCatalogFailed(true);
       setFailedClubId(clubId);
       setAllAssets([]);
       setInstalledAssets([]);
@@ -282,7 +288,7 @@ export function useClubAssets(): UseClubAssetsReturn {
     setPendingInstall(prev => addToSet(prev, assetId));
 
     try {
-      const { data, error } = await supabase
+      const { data, error } = await withTimeout(supabase
         .from('club_installed_assets')
         .insert({
           club_id: club.id,
@@ -292,7 +298,7 @@ export function useClubAssets(): UseClubAssetsReturn {
           visible_to_members: true,
         })
         .select('*, asset:platform_assets(*)')
-        .single();
+        .single(), QUERY_TIMEOUT_MS, 'Save installation');
       if (error) throw error;
       installationsChanged(scope, upsert(data as InstalledAsset));
     } catch (err) {
@@ -312,20 +318,21 @@ export function useClubAssets(): UseClubAssetsReturn {
    */
   const uninstall = useCallback(async (installedId: string) => {
     const target = installedRef.current.find(ia => ia.id === installedId);
-    if (!target) return;
+    if (!target) throw new Error('This app has already been removed. Refresh the library.');
     setInstalledAssets(prev => prev.filter(ia => ia.id !== installedId));
     setPendingUninstall(prev => addToSet(prev, installedId));
     try {
-      const { error } = await supabase
+      const { error, count } = await withTimeout(supabase
         .from('club_installed_assets')
-        .delete()
-        .eq('id', installedId);
+        .delete({ count: 'exact' })
+        .eq('id', installedId), QUERY_TIMEOUT_MS, 'Remove app');
       if (error) throw error;
+      if (count === 0) throw new Error('This installation changed. Refresh the library.');
       installationsChanged(scope, rows => rows.filter(row => row.id !== installedId));
     } catch (err) {
       console.error('[useClubAssets] uninstall failed:', err);
       // Rollback — restore the row.
-      setInstalledAssets(prev => [...prev, target]);
+      setInstalledAssets(upsert(target));
       throw err;
     } finally {
       setPendingUninstall(prev => removeFromSet(prev, installedId));
@@ -337,12 +344,12 @@ export function useClubAssets(): UseClubAssetsReturn {
    * Idempotent if the asset is already back in place.
    */
   const restore = useCallback(async (asset: InstalledAsset) => {
-    if (!club || !user) return;
+    if (!club || !user || asset.club_id !== club.id) throw new Error('Club unavailable');
     if (installedRef.current.some(ia => ia.asset_id === asset.asset_id)) return;
     // Optimistic re-add.
     setInstalledAssets(prev => [...prev, asset]);
     try {
-      const { data, error } = await supabase
+      const { data, error } = await withTimeout(supabase
         .from('club_installed_assets')
         .insert({
           club_id: club.id,
@@ -350,9 +357,11 @@ export function useClubAssets(): UseClubAssetsReturn {
           installed_by: user.id,
           enabled: asset.enabled,
           visible_to_members: asset.visible_to_members,
+          configuration_json: asset.configuration_json as NonNullable<Json>,
+          sort_order: asset.sort_order,
         })
         .select('*, asset:platform_assets(*)')
-        .single();
+        .single(), QUERY_TIMEOUT_MS, 'Save installation');
       if (error) throw error;
       installationsChanged(scope, upsert(data as InstalledAsset));
     } catch (err) {
@@ -362,52 +371,41 @@ export function useClubAssets(): UseClubAssetsReturn {
     }
   }, [club, user, scope]);
 
-  /** Optimistic toggle with rollback. Snapshot from the ref so the captured
-   *  callback closure always sees the latest installedAssets. */
-  const setEnabled = useCallback(async (installedId: string, enabled: boolean) => {
-    const before = installedRef.current;
-    setInstalledAssets(prev => prev.map(ia => ia.id === installedId ? { ...ia, enabled } : ia));
+  // A zero-row write (stale installation or changed permissions) must never
+  // produce an enabled receipt. Roll back only the field this edit touched.
+  const toggle = useCallback(async (
+    installedId: string, field: 'enabled' | 'visible_to_members', value: boolean,
+  ) => {
+    const target = installedRef.current.find(row => row.id === installedId);
+    if (!target) throw new Error('This installation changed. Refresh the library.');
+    const patch = (next: boolean): Edit => rows =>
+      rows.map(row => row.id === installedId ? { ...row, [field]: next } : row);
+    setInstalledAssets(patch(value));
     setPendingToggle(prev => addToSet(prev, installedId));
     try {
-      const { error } = await supabase
+      const { error, count } = await withTimeout(supabase
         .from('club_installed_assets')
-        .update({ enabled })
-        .eq('id', installedId);
+        .update(field === 'enabled' ? { enabled: value } : { visible_to_members: value }, { count: 'exact' })
+        .eq('id', installedId), QUERY_TIMEOUT_MS, 'Update app');
       if (error) throw error;
-      installationsChanged(scope, rows => rows.map(row => row.id === installedId ? { ...row, enabled } : row));
+      if (count === 0) throw new Error('This installation changed. Refresh the library.');
+      installationsChanged(scope, patch(value));
     } catch (err) {
-      console.error('[useClubAssets] setEnabled failed:', err);
-      setInstalledAssets(before);
+      setInstalledAssets(patch(target[field]));
       throw err;
     } finally {
       setPendingToggle(prev => removeFromSet(prev, installedId));
     }
   }, [scope]);
 
-  const setVisible = useCallback(async (installedId: string, visible_to_members: boolean) => {
-    const before = installedRef.current;
-    setInstalledAssets(prev => prev.map(ia => ia.id === installedId ? { ...ia, visible_to_members } : ia));
-    setPendingToggle(prev => addToSet(prev, installedId));
-    try {
-      const { error } = await supabase
-        .from('club_installed_assets')
-        .update({ visible_to_members })
-        .eq('id', installedId);
-      if (error) throw error;
-      installationsChanged(scope, rows => rows.map(row => row.id === installedId ? { ...row, visible_to_members } : row));
-    } catch (err) {
-      console.error('[useClubAssets] setVisible failed:', err);
-      setInstalledAssets(before);
-      throw err;
-    } finally {
-      setPendingToggle(prev => removeFromSet(prev, installedId));
-    }
-  }, [scope]);
+  const setEnabled = useCallback((id: string, value: boolean) => toggle(id, 'enabled', value), [toggle]);
+  const setVisible = useCallback((id: string, value: boolean) => toggle(id, 'visible_to_members', value), [toggle]);
 
   return {
     installedAssets: clubAssets,
     allAssets: loadedScope === scope ? allAssets : [],
     loading: loading || loadedScope !== scope,
+    catalogFailed: loadedScope === scope && catalogFailed,
     installedAssetsFailed: !!clubId && loadedScope === scope && failedClubId === clubId,
     pendingInstall, pendingUninstall, pendingToggle,
     isInstalled, isVisible, filterNavPaths,

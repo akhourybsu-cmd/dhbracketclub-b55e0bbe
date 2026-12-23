@@ -350,10 +350,14 @@ async function checkInstall(page) {
   await expect(button(page, 'Play Dead Air')).toHaveCount(0);
   await page.goto(base + '/club/assets');
   await expect(page.getByRole('heading', { name: 'Asset Library' })).toBeVisible();
-  await page.getByRole('button', { name: /^Games/ }).tap();
-  await page.getByPlaceholder('Search features…').fill('Dead Air');
+  await page.getByRole('group', { name: 'Categories' }).getByRole('button', { name: 'DH Pocket', exact: true }).tap();
+  await page.getByRole('searchbox', { name: 'Search apps' }).fill('Dead Air');
   await expect(page.getByRole('heading', { name: 'Dead Air' })).toBeVisible();
+  await select(page, 'Preview Dead Air');
+  assert.deepEqual(await page.evaluate(() => window.homeQa.writes), []);
   await select(page, 'Add to Club');
+  await expect(page.getByRole('heading', { name: 'Dead Air is ready' })).toBeVisible();
+  await select(page, 'Manage');
   await expect(button(page, 'Disable')).toBeEnabled();
   assert.deepEqual(await page.evaluate(() => window.homeQa.writes), ['club_installed_assets']);
   await page.goto(base + direct);

@@ -1,0 +1,117 @@
+.club-settings {
+  /* The clubhouse photo keeps the same dark scrim and cream ink in both themes. */
+  --club-forest: 160 51% 9%;
+  --club-cream: 44 87% 96%;
+  --club-gold: 42 86% 73%;
+}
+
+.club-settings .settings-hero {
+  color: hsl(var(--club-cream));
+  background-color: hsl(var(--club-forest));
+  box-shadow: var(--shadow-card);
+}
+
+.club-settings .settings-hero::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: '';
+  background: linear-gradient(95deg, hsl(var(--club-forest) / .96), hsl(var(--club-forest) / .75) 48%, hsl(var(--club-forest) / .17));
+}
+
+.club-settings .settings-hero .page-header {
+  max-width: 34rem;
+  text-shadow: 0 1px 3px hsl(var(--club-forest) / .7);
+}
+
+.club-settings .settings-eyebrow { color: hsl(var(--club-gold)); }
+
+.club-settings .settings-library {
+  color: hsl(var(--club-forest));
+  background: hsl(var(--club-gold));
+}
+
+.club-settings .settings-library:hover { background: hsl(var(--club-cream)); }
+
+.club-settings [role='tabpanel'] {
+  margin-top: 1rem;
+  border-radius: 1rem;
+}
+
+.club-settings h2 {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  font-size: 1.075rem;
+  line-height: 1.4;
+  font-weight: 800;
+  letter-spacing: -.025em;
+  text-transform: none;
+  color: hsl(var(--foreground));
+}
+
+.club-settings h2 > svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex-shrink: 0;
+  color: hsl(var(--primary));
+}
+
+.club-settings a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+/* Preserve the plugin panels' own layout, with the same control sizes as the main settings. */
+.club-settings .settings-apps .glass-card { margin-bottom: 0; }
+.club-settings .settings-apps { overflow-wrap: anywhere; }
+.club-settings .settings-apps :is(button:not([role='switch']), select, a) {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  font-size: .8125rem;
+}
+
+.club-settings .settings-apps p { font-size: .8125rem; line-height: 1.5; }
+
+.club-settings button[role='switch'] { position: relative; }
+.club-settings button[role='switch']::before {
+  content: '';
+  position: absolute;
+  inset: -.75rem -.125rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .club-settings [role='tabpanel'][data-state='active'] {
+    animation: settings-in var(--motion-base) var(--ease-app);
+  }
+
+  @keyframes settings-in {
+    from { opacity: .6; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+@media (max-width: 380px) {
+  .club-settings .settings-hero .page-action { font-size: .8rem; padding-inline: .625rem; }
+  .club-settings [role='tab'] { font-size: .7rem; }
+}
+
+.club-settings button[type='submit']:disabled {
+  background: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
+  opacity: 1;
+  box-shadow: none;
+}
+
+.club-settings button[role='switch'][data-state='unchecked'] {
+  background: hsl(var(--muted-foreground) / .55);
+}
+
+.club-settings .settings-apps h2 + :is(a, button) {
+  flex-shrink: 0;
+  color: hsl(var(--primary));
+}
+
+.club-settings .settings-apps p[class*='text-muted-foreground/'] {
+  color: hsl(var(--muted-foreground));
+}

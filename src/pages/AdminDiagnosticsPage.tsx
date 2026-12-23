@@ -1,4 +1,4 @@
-import { useEffect, useState, Fragment } from 'react';
+import { useEffect, useState } from 'react';
 import { AdminLayout } from '@/components/admin/AdminLayout';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -6,7 +6,11 @@ import { usePushNotifications } from '@/hooks/usePushNotifications';
 import { useSoundEffect } from '@/hooks/useSoundEffect';
 import { nukeAndReload, subscribeProbeState, fetchRemoteBuildId, type ProbeState } from '@/lib/forceUpdate';
 import { toast } from 'sonner';
-import { Bell, RefreshCw, Loader2, Activity } from 'lucide-react';
+import { AdminConfirm, AdminMessage } from '@/components/admin/AdminPrimitives';
+import { Button } from '@/components/ui/button';
+import { useAdminQuery } from '@/components/admin/useAdminQuery';
+import { QUERY_TIMEOUT_MS, withTimeout } from '@/lib/asyncGuards';
+import { Bell, RefreshCw, Loader2 } from 'lucide-react';
 
 function formatRelative(ts: number | null): string {
   if (!ts) return 'never';
@@ -17,14 +21,16 @@ function formatRelative(ts: number | null): string {
   return `${Math.floor(diff / 3_600_000)}h ago`;
 }
 
-function outcomeColor(o: ProbeState['lastOutcome'] | undefined): string {
-  switch (o) {
-    case 'ok': return 'hsl(var(--primary))';
-    case 'mismatch': return 'hsl(var(--gold))';
-    case 'network-failed':
-    case 'invalid-json': return 'hsl(var(--destructive))';
-    default: return 'hsl(var(--muted-foreground))';
-  }
+async function readActivity() {
+  const since = new Date(Date.now() - 86400_000).toISOString();
+  const { data, error } = await withTimeout(
+    supabase.from('notification_sent_log').select('type').gte('sent_at', since),
+    QUERY_TIMEOUT_MS, 'notification activity',
+  );
+  if (error) throw error;
+  const counts = new Map<string, number>();
+  for (const row of data) counts.set(row.type, (counts.get(row.type) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]);
 }
 
 export default function AdminDiagnosticsPage() {
@@ -35,25 +41,10 @@ export default function AdminDiagnosticsPage() {
   const [testing, setTesting] = useState(false);
   const [probe, setProbe] = useState<ProbeState | null>(null);
   const [checking, setChecking] = useState(false);
-  const [activity, setActivity] = useState<Array<{ type: string; count: number }>>([]);
-  const [activityLoading, setActivityLoading] = useState(true);
+  const activity = useAdminQuery('notification activity', readActivity);
   const buildId = typeof __BUILD_ID__ !== 'undefined' ? __BUILD_ID__ : 'dev';
 
   useEffect(() => subscribeProbeState(setProbe), []);
-
-  useEffect(() => {
-    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    (supabase as any)
-      .from('notification_sent_log')
-      .select('type')
-      .gte('sent_at', since)
-      .then(({ data }: { data: any[] | null }) => {
-        const counts = new Map<string, number>();
-        for (const r of data || []) counts.set(r.type, (counts.get(r.type) || 0) + 1);
-        setActivity([...counts.entries()].map(([type, count]) => ({ type, count })).sort((a, b) => b.count - a.count));
-        setActivityLoading(false);
-      });
-  }, []);
 
   const handleForceRefresh = async () => {
     setRefreshing(true);
@@ -74,9 +65,9 @@ export default function AdminDiagnosticsPage() {
           return;
         }
       }
-      const { data, error } = await supabase.functions.invoke('send-push-notification', {
+      const { data, error } = await withTimeout(supabase.functions.invoke('send-push-notification', {
         body: { test: true, user_id: user.id },
-      });
+      }), QUERY_TIMEOUT_MS, 'test push');
       if (error) throw error;
       if (data?.sent > 0) {
         toast.success('Test notification sent!');
@@ -95,8 +86,13 @@ export default function AdminDiagnosticsPage() {
 
   const handleCheck = async () => {
     setChecking(true);
-    await fetchRemoteBuildId();
-    setChecking(false);
+    try {
+      await withTimeout(fetchRemoteBuildId(), QUERY_TIMEOUT_MS, 'check build');
+    } catch {
+      toast.error('Could not check the latest build.');
+    } finally {
+      setChecking(false);
+    }
   };
 
   const localShort = String(buildId).slice(0, 12);
@@ -104,114 +100,65 @@ export default function AdminDiagnosticsPage() {
   const isStale = probe?.lastOutcome === 'mismatch';
 
   return (
-    <AdminLayout title="Diagnostics" subtitle="Force the app to refresh, send a test notification, and inspect the build/service-worker probe.">
-      <div className="space-y-3">
-        <button
-          onClick={handleForceRefresh}
-          disabled={refreshing}
-          className="w-full glass-card p-4 flex items-center gap-3 btn-press text-left disabled:opacity-60"
-        >
-          <div
-            className="w-10 h-10 rounded-xl flex items-center justify-center"
-            style={{ background: 'hsl(var(--primary) / 0.14)', border: '1px solid hsl(var(--primary) / 0.22)' }}
-          >
-            {refreshing ? <Loader2 className="w-4 h-4 animate-spin text-primary" /> : <RefreshCw className="w-4 h-4 text-primary" />}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-[14px] font-bold leading-tight">Force Refresh App</p>
-            <p className="text-[11px] text-muted-foreground/80">Clear cache &amp; pull latest build</p>
-          </div>
-        </button>
-
-        <button
-          onClick={handleTestPush}
-          disabled={testing}
-          className="w-full glass-card p-4 flex items-center gap-3 btn-press text-left disabled:opacity-60"
-        >
-          <div
-            className="w-10 h-10 rounded-xl flex items-center justify-center"
-            style={{ background: 'hsl(var(--warning) / 0.14)', border: '1px solid hsl(var(--warning) / 0.22)' }}
-          >
-            {testing ? <Loader2 className="w-4 h-4 animate-spin text-warning" /> : <Bell className="w-4 h-4 text-warning" />}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-[14px] font-bold leading-tight">Send Test Notification</p>
-            <p className="text-[11px] text-muted-foreground/80">Verify push delivery to this device</p>
-          </div>
-        </button>
-      </div>
-
-      <div
-        className="mt-4 glass-card p-4 space-y-2"
-        style={{ borderColor: isStale ? 'hsl(var(--gold) / 0.4)' : undefined }}
-      >
-        <div className="flex items-center justify-between">
-          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground/80">
-            Update Diagnostics
-          </p>
-          <button
-            type="button"
-            onClick={handleCheck}
-            disabled={checking}
-            className="text-[10px] font-semibold px-2 py-1 rounded-md disabled:opacity-50 btn-press"
-            style={{
-              color: 'hsl(var(--primary))',
-              background: 'hsl(var(--primary) / 0.1)',
-              border: '1px solid hsl(var(--primary) / 0.3)',
-            }}
-          >
-            {checking ? 'Checking…' : 'Check now'}
+    <AdminLayout title="Diagnostics" subtitle="Check this device’s app version and test push notifications.">
+      <div className="admin-grid">
+        <AdminConfirm title="Force refresh this device?" description="The app will clear its cache and reload the latest build. Unsaved changes may be lost."
+          action="Force refresh" onConfirm={() => void handleForceRefresh()}>
+          <button disabled={refreshing} className="admin-panel flex items-center gap-3 p-4 text-left hover:border-primary/50">
+            <span className="admin-icon">{refreshing ? <Loader2 className="motion-safe:animate-spin" aria-hidden /> : <RefreshCw size={19} aria-hidden />}</span>
+            <span>
+              <span className="block text-sm font-extrabold">Force refresh</span>
+              <span className="mt-1 block text-[13px] text-muted-foreground">Clear the app cache and reload</span>
+            </span>
           </button>
-        </div>
-
-        <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[10px] font-mono">
-          <span className="text-muted-foreground/70">local build</span>
-          <span className="text-right truncate">{localShort}</span>
-
-          <span className="text-muted-foreground/70">remote build</span>
-          <span className="text-right truncate" style={{ color: isStale ? 'hsl(var(--gold))' : undefined }}>
-            {remoteShort}
+        </AdminConfirm>
+        <button onClick={handleTestPush} disabled={testing || !user} className="admin-panel flex items-center gap-3 p-4 text-left hover:border-primary/50">
+          <span className="admin-icon">{testing ? <Loader2 className="motion-safe:animate-spin" aria-hidden /> : <Bell size={19} aria-hidden />}</span>
+          <span>
+            <span className="block text-sm font-extrabold">Send test notification</span>
+            <span className="mt-1 block text-[13px] text-muted-foreground">Check delivery to your account</span>
           </span>
-
-          <span className="text-muted-foreground/70">last probe</span>
-          <span className="text-right" style={{ color: outcomeColor(probe?.lastOutcome) }}>
-            {probe?.lastOutcome ?? 'never'} · {formatRelative(probe?.lastAttemptAt ?? null)}
-          </span>
-
-          <span className="text-muted-foreground/70">last success</span>
-          <span className="text-right">{formatRelative(probe?.lastSuccessAt ?? null)}</span>
-
-          <span className="text-muted-foreground/70">probes ok / fail</span>
-          <span className="text-right">{probe?.successes ?? 0} / {probe?.failures ?? 0}</span>
-        </div>
-      </div>
-
-      <div className="mt-4 glass-card p-4 space-y-2">
-        <div className="flex items-center gap-2">
-          <Activity className="w-3 h-3 text-primary" />
-          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground/80">
-            Notification Activity (24h)
-          </p>
-        </div>
-        {activityLoading ? (
-          <p className="text-[11px] text-muted-foreground/70">Loading…</p>
-        ) : activity.length === 0 ? (
-          <p className="text-[11px] text-muted-foreground/70">No scheduled pushes in last 24h.</p>
-        ) : (
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] font-mono">
-            {activity.map((a) => (
-              <Fragment key={a.type}>
-                <span className="text-muted-foreground/70">{a.type}</span>
-                <span className="text-right">{a.count}</span>
-              </Fragment>
-            ))}
+        </button>
+        <section className="admin-panel p-4">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-extrabold">App version</h2>
+            <Button variant="outline" className="page-action" onClick={handleCheck} disabled={checking}>
+              {checking ? 'Checking…' : 'Check now'}
+            </Button>
           </div>
-        )}
-      </div>
-
-      <div className="mt-3 px-1 flex items-center justify-between text-[9px] font-mono text-muted-foreground/60">
-        <span>build {localShort}</span>
-        <span className="truncate max-w-[160px]">uid {user?.id.slice(0, 8)}…</span>
+          {isStale && <p role="status" className="mb-3 rounded-xl bg-gold/10 p-3 text-sm">Builds differ. Force refresh to get the latest version.</p>}
+          <dl className="divide-y text-[13px]">
+            {[
+              ['Local build', localShort],
+              ['Remote build', remoteShort],
+              ['Last check', probe?.lastAttemptAt ? `${probe.lastOutcome} · ${formatRelative(probe.lastAttemptAt)}` : 'never'],
+              ['Last success', formatRelative(probe?.lastSuccessAt ?? null)],
+              ['Passed / failed', `${probe?.successes ?? 0} / ${probe?.failures ?? 0}`],
+              ['User ID', `${user?.id.slice(0, 8)}…`],
+            ].map(([label, value]) => (
+              <div key={label} className="flex items-baseline justify-between gap-3 py-2">
+                <dt className="shrink-0 text-muted-foreground">{label}</dt>
+                <dd className="text-right font-mono">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+        <section className="admin-panel p-4">
+          <h2 className="mb-4 font-extrabold">Notifications · last 24 hours</h2>
+          {activity.isError ? <AdminMessage retry={() => void activity.refetch()}>Couldn’t load notification activity.</AdminMessage>
+            : !activity.data ? <p role="status" className="text-sm text-muted-foreground">Loading activity…</p>
+            : !activity.data.length ? <p className="text-sm text-muted-foreground">No scheduled notifications sent.</p>
+            : (
+              <dl className="divide-y text-sm">
+                {activity.data.map(([type, count]) => (
+                  <div key={type} className="flex justify-between gap-3 py-2">
+                    <dt className="text-muted-foreground first-letter:uppercase">{type.replace(/_/g, ' ')}</dt>
+                    <dd className="font-bold tabular-nums">{count}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+        </section>
       </div>
     </AdminLayout>
   );

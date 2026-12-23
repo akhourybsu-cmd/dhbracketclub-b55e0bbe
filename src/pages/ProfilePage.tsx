@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
-import { LogOut, User, Volume2, VolumeX, BarChart3, MessageCircle, CalendarDays, MessageSquareText, Trophy, Bookmark, Zap, Sun, Moon, Bell, BellOff, Camera, Loader2, RefreshCw, Settings, ShieldCheck, KeyRound, Eye, EyeOff, Copy, type LucideIcon } from 'lucide-react';
+import { LogOut, User, Volume2, VolumeX, BarChart3, MessageCircle, CalendarDays, MessageSquareText, Trophy, Bookmark, Zap, Sun, Moon, Bell, BellOff, Camera, Loader2, RefreshCw, Settings, LibraryBig, ChevronRight, ShieldCheck, KeyRound, Eye, EyeOff, Copy, type LucideIcon } from 'lucide-react';
 import { nukeAndReload } from '@/lib/forceUpdate';
 import { useTheme } from 'next-themes';
 import dhMonogram from '@/assets/dh-monogram.png';
@@ -45,7 +45,7 @@ export default function ProfilePage() {
 function MemberProfile({ installed }: { installed: ReadonlySet<string> }) {
   const { theme, setTheme } = useTheme();
   const { user, signOut } = useAuth();
-  const { club, isClubAdmin, isPlatformOwner } = useClub();
+  const { club, isClubAdmin, isPlatformOwner, isAppAdmin } = useClub();
   const [displayName, setDisplayName] = useState('');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -313,17 +313,20 @@ function MemberProfile({ installed }: { installed: ReadonlySet<string> }) {
                 {isClubAdmin ? 'Admin' : 'Member'}
               </p>
             </div>
-            {isClubAdmin && (
-              <Button asChild size="sm" variant="ghost" className="h-11 px-3 gap-1.5 text-[11px] font-bold rounded-xl">
-                <Link to="/club/settings">
-                  <Settings className="w-3.5 h-3.5" /> Manage
-                </Link>
-              </Button>
-            )}
           </div>
+          {isClubAdmin && (
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <Link to="/club/settings" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-muted/60 px-2 py-2 text-xs font-bold hover:bg-muted">
+                <Settings size={16} className="shrink-0" /> Club Settings
+              </Link>
+              <Link to="/club/assets" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary/10 px-2 py-2 text-xs font-bold text-primary hover:bg-primary/15">
+                <LibraryBig size={16} className="shrink-0" /> Asset Library
+              </Link>
+            </div>
+          )}
           {isPlatformOwner && (
-            <Link to="/admin/clubs" className="mt-3 flex items-center gap-2 text-[11px] font-semibold text-primary/85 hover:text-primary">
-              <ShieldCheck className="w-3.5 h-3.5" /> Platform Owner — Review club requests
+            <Link to="/admin/clubs" className="mt-2 flex min-h-11 items-center gap-2 text-xs font-semibold text-primary">
+              <ShieldCheck className="w-3.5 h-3.5" /> Review club requests <ChevronRight className="ml-auto" size={16} />
             </Link>
           )}
 
@@ -515,7 +518,7 @@ function MemberProfile({ installed }: { installed: ReadonlySet<string> }) {
       </div>
 
       {/* Admin Portal entry — only for global app admin / platform owner */}
-      {(isPlatformOwner) && (
+      {(isPlatformOwner || isAppAdmin) && (
         <Link to="/admin" className="block glass-card arena-edge p-4 mb-4 flex items-center gap-3 btn-press" style={{ borderColor: 'hsl(var(--gold) / 0.3)' }}>
           <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: 'linear-gradient(135deg, hsl(var(--gold) / 0.22), hsl(var(--gold) / 0.06))', border: '1px solid hsl(var(--gold) / 0.3)' }}>
             <ShieldCheck className="w-4 h-4" style={{ color: 'hsl(var(--gold))' }} />
@@ -588,7 +591,7 @@ function ClubPasswordRow({
     if (!isAdmin) return null;
     return (
       <div className="mt-3 pt-3 border-t border-border/30">
-        <Link to="/club/settings" className="flex items-center gap-2 text-[11px] font-semibold" style={{ color: 'hsl(var(--gold))' }}>
+        <Link to="/club/settings?tab=access" className="flex min-h-11 items-center gap-2 text-xs font-semibold" style={{ color: 'hsl(var(--gold))' }}>
           <KeyRound className="w-3.5 h-3.5" /> Set your club password
         </Link>
       </div>

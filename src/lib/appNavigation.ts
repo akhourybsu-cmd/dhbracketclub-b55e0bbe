@@ -14,6 +14,9 @@ import {
   House,
   Joystick,
   Link2,
+  LibraryBig,
+  Settings,
+  Shield,
   MessageCircle,
   MessageSquareText,
   Newspaper,
@@ -93,6 +96,19 @@ export const APP_NAV_SECTIONS: AppNavSection[] = [
   },
 ];
 
+// Keep privileged destinations out of the member navigation and usage-based tabs.
+export function adminNavigation(hasClub: boolean, isClubAdmin: boolean, isAppAdmin: boolean, isPlatformOwner: boolean): AppNavSection[] {
+  const items: AppNavItem[] = [];
+  if (hasClub && (isClubAdmin || isAppAdmin)) {
+    items.push(
+      { path: '/club/settings', label: 'Club Settings', icon: Settings },
+      { path: '/club/assets', label: 'Asset Library', icon: LibraryBig },
+    );
+  }
+  if (isAppAdmin || isPlatformOwner) items.push({ path: '/admin', label: 'Admin Portal', icon: Shield });
+  return items.length ? [{ label: 'Admin', items }] : [];
+}
+
 export const MOBILE_PRIMARY_NAV: AppNavItem[] = [
   { path: '/dashboard', label: 'Home', icon: House },
   { path: '/chat', label: 'Chat', icon: MessageSquareText },
@@ -109,7 +125,7 @@ const ROUTE_TITLES: Array<[RegExp, string]> = [
   [/^\/chat/, 'Chat'],
   [/^\/compete/, 'Compete'],
   [/^\/club\/settings/, 'Club Settings'],
-  [/^\/club\/assets/, 'Club Apps'],
+  [/^\/club\/assets/, 'Asset Library'],
   [/^\/club\/request/, 'Club Access'],
   [/^\/club\/ai-usage/, 'AI Usage'],
   [/^\/clubs\/[^/]+\/settings/, 'Club Settings'],
@@ -161,6 +177,7 @@ export function isRouteActive(pathname: string, path: string): boolean {
   }
   if (path === '/dashboard') return pathname === '/dashboard';
   if (path === '/club') return pathname === '/club';
+  if (path === '/club/settings' && pathname === '/club/ai-usage') return true;
   if (path === '/compete') return pathname === '/compete';
   if (path === '/feed') return pathname === '/feed';
   if (path === '/brackets') return pathname.startsWith('/brackets') || pathname.startsWith('/pools');

@@ -98,7 +98,10 @@ it('lets the owner add Bellwake to one club and enforces its installation, visib
   await open('/club/settings', true);
   await click(screen.getByRole('link', { name: /Browse Asset Library/ }));
   expect(screen.getByRole('heading', { name: 'Bellwake' })).toBeInTheDocument();
+  await click(screen.getByRole('button', { name: 'Preview Bellwake' }));
+  expect(rows.size).toBe(0);
   await click(screen.getByRole('button', { name: 'Add to Club' }));
+  expect(screen.getByRole('status')).toHaveTextContent('Bellwake is ready');
   expect(rows.get('installed-first')).toMatchObject({ club_id: 'first', asset_id: asset.id, installed_by: 'owner', enabled: true, visible_to_members: true });
   expect(screen.getByRole('link', { name: 'Play Bellwake' })).toHaveAttribute('href', BELLWAKE.route);
   await open('/dh-pocket', false);
@@ -107,6 +110,7 @@ it('lets the owner add Bellwake to one club and enforces its installation, visib
   expect(screen.getByText('No cartridges installed')).toBeVisible();
 
   await open('/club/assets', true);
+  await click(screen.getByRole('button', { name: 'Manage Bellwake' }));
   await click(screen.getByRole('button', { name: 'Hide from members' }));
   await open(BELLWAKE.route, false);
   expect(screen.getByText('No cartridges installed')).toBeVisible();
@@ -114,14 +118,62 @@ it('lets the owner add Bellwake to one club and enforces its installation, visib
   expect(screen.getByRole('button', { name: 'Play Bellwake' })).toBeVisible();
 
   await open('/club/assets', true);
+  await click(screen.getByRole('button', { name: 'Manage Bellwake' }));
   await click(screen.getByRole('button', { name: 'Disable' }));
   expect(screen.queryByRole('link', { name: 'Play Bellwake' })).toBeNull();
   await open(BELLWAKE.route, true);
   expect(screen.getByText('No cartridges installed')).toBeVisible();
 
   await open('/club/assets', true);
+  await click(screen.getByRole('button', { name: 'Manage Bellwake' }));
   await click(screen.getByTitle('Remove from club'));
+  expect(rows.size).toBe(1);
+  await click(screen.getByRole('button', { name: 'Remove app' }));
   expect(rows.size).toBe(0);
   await open('/dh-pocket', true);
   expect(screen.getByText('No cartridges installed')).toBeVisible();
+});
+
+it('keeps a failed installation on the preview and never celebrates an optimistic write', async () => {
+  vi.useFakeTimers();
+  const rows = installTransport();
+  await open('/club/assets?view=available', true);
+  await click(screen.getByRole('button', { name: 'Preview Bellwake' }));
+  let finish: (response: Response) => void;
+  session.request.mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve; }));
+  await click(screen.getByRole('button', { name: 'Add to Club' }));
+  expect(screen.getByRole('button', { name: 'Installing…' })).toBeDisabled();
+  expect(screen.queryByText('Bellwake is ready')).toBeNull();
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    await act(async () => {
+      finish(Response.json({ message: 'Denied' }, { status: 403 }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(rows.size).toBe(0);
+    expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t confirm');
+    expect(screen.queryByText('Bellwake is ready')).toBeNull();
+    await click(screen.getByRole('button', { name: 'Add to Club' }));
+    expect(rows.size).toBe(1);
+    expect(screen.getByText('Bellwake is ready')).toBeVisible();
+  } finally { error.mockRestore(); }
+});
+
+it('never advertises a hidden app as ready, including on a stale enable attempt', async () => {
+  vi.useFakeTimers();
+  const rows = installTransport();
+  rows.set('old', { id: 'old', asset_id: asset.id, club_id: 'first', enabled: false, visible_to_members: false, installed_by: 'owner' });
+  await open('/club/assets?view=installed', true);
+  await click(screen.getByRole('button', { name: 'Manage Bellwake' }));
+  session.request.mockResolvedValueOnce(new Response(null, { status: 204, headers: { 'content-range': '*/0' } }));
+  await click(screen.getByRole('button', { name: 'Enable' }));
+  expect(screen.getByRole('alert')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Enable' })).toBeEnabled();
+  await click(screen.getByRole('button', { name: 'Enable' }));
+  expect(screen.getByText('Bellwake is enabled')).toBeVisible();
+  expect(screen.queryByRole('link', { name: 'Play Bellwake' })).toBeNull();
+  await click(screen.getByRole('button', { name: 'Manage' }));
+  await click(screen.getByRole('button', { name: 'Show to members' }));
+  expect(screen.getByText('Bellwake is ready')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Play Bellwake' })).toHaveAttribute('href', BELLWAKE.route);
 });

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270">
+  <defs>
+    <linearGradient id="sky" x2="1" y2="1"><stop stop-color="#3e36a9"/><stop offset="50%" stop-color="#0963dc"/><stop offset="100%" stop-color="#07abcf"/></linearGradient>
+    <linearGradient id="bubble" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="50%" stop-color="#f3fcff"/><stop offset="100%" stop-color="#cddfff"/></linearGradient>
+    <linearGradient id="mint" x2="1" y2="1"><stop stop-color="#a7ffdf"/><stop offset="50%" stop-color="#62efc7"/><stop offset="100%" stop-color="#20b59e"/></linearGradient>
+    <linearGradient id="heart" x2="1" y2="1"><stop stop-color="#ffb99b"/><stop offset="50%" stop-color="#ff5164"/><stop offset="100%" stop-color="#c32e64"/></linearGradient>
+    <pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(36)"><circle r="1.8" cx="4" cy="4" fill="#fff" opacity=".16"/></pattern>
+    <path id="spark" d="M0-18 2-2 16 0 2 2 0 18-2 2-16 0-2-2Z" fill="#fffbed"/>
+    <path id="reply" d="M-51-49h102a49 49 0 0 1 15 96q-1 18 13 30-27-3-45-27h-85a49 49 0 1 1 0-99Z"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h480v270H0z"/>
+  <path d="M-5 68Q55 36 81 73L202 224Q230 255 181 283H-5Z M355-4H493V166Q426 122 355-4" fill="url(#dots)"/>
+  <path d="M-2 109C141 67 4 259 179 238S387 169 484 239" fill="none" stroke="#a2f8ff" stroke-width="3" stroke-dasharray="9 7"/>
+  <g transform="translate(200 99) scale(-1 1) rotate(10)">
+    <use href="#reply" y="14" fill="#052795" opacity=".52"/>
+    <use href="#reply" y="6" fill="#a2bcff"/>
+    <use href="#reply" fill="url(#bubble)"/>
+    <path d="M-40-2h.5M0-2h.5M40-2h.5" stroke="#3262d5" stroke-width="22" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(291 163) rotate(9) scale(.93)">
+    <use href="#reply" y="15" fill="#162d90" opacity=".4"/>
+    <use href="#reply" y="7" fill="#00838a"/>
+    <use href="#reply" fill="url(#mint)"/>
+    <use href="#reply" fill="none" stroke="#afffe5" stroke-width="2"/>
+    <path d="M-43-14h86M-43 11h58" stroke="#066681" stroke-width="10" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(340 84) rotate(15)">
+    <path d="M0-11C-34-55-78-7 0 49C78-7 34-55 0-11" fill="#2433a4" opacity=".25"/>
+    <path d="M0-13C-34-57-78-9 0 44C78-9 34-57 0-13" fill="url(#heart)" stroke="#ff918f" stroke-width="2"/>
+    <path d="M-31-9q0-10 12-10" stroke="#ffe0cc" stroke-width="5" fill="none" stroke-linecap="round"/>
+  </g>
+  <use href="#spark" x="72" y="95"/><use href="#spark" x="188" y="191"/><use href="#spark" x="402" y="124"/>
+</svg>

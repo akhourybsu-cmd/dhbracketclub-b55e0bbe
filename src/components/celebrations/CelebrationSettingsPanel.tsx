@@ -32,9 +32,9 @@ export function CelebrationSettingsPanel({ installed, isAdmin }: Props) {
   );
   if (!settings) return null;
 
-  const togglable = (key: keyof typeof settings) => () => {
+  const togglable = (key: Exclude<keyof typeof settings, 'reminder_days_before'>) => () => {
     if (!isAdmin) return;
-    save({ [key]: !settings[key] } as any);
+    save({ [key]: !settings[key] });
   };
 
   return (
@@ -129,6 +129,7 @@ export function CelebrationSettingsPanel({ installed, isAdmin }: Props) {
               </p>
             </div>
             <select
+              aria-label="Reminder window"
               value={settings.reminder_days_before}
               onChange={e => save({ reminder_days_before: parseInt(e.target.value, 10) })}
               disabled={!isAdmin || saving}
@@ -160,7 +161,7 @@ function Row({
         <p className="text-[12px] font-bold leading-tight">{label}</p>
         <p className="text-[10.5px] text-muted-foreground/70 leading-snug mt-0.5">{description}</p>
       </div>
-      <Switch checked={checked} onCheckedChange={onChange} disabled={disabled} className="mt-0.5" />
+      <Switch aria-label={label} checked={checked} onCheckedChange={onChange} disabled={disabled} className="mt-0.5" />
     </div>
   );
 }

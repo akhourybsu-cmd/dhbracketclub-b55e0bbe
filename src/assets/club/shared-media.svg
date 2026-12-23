@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270">
+  <defs>
+    <linearGradient id="sea" x2="1" y2="1"><stop stop-color="#08797f"/><stop offset="50%" stop-color="#4ab6ac"/><stop offset="100%" stop-color="#97dcaa"/></linearGradient>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#159ae4"/><stop offset="50%" stop-color="#84e1de"/><stop offset="100%" stop-color="#f6f8ad"/></linearGradient>
+    <linearGradient id="lens" x2="1" y2="1"><stop stop-color="#193956"/><stop offset="50%" stop-color="#266480"/><stop offset="100%" stop-color="#172239"/></linearGradient>
+    <linearGradient id="sunset" x2="0" y2="1"><stop stop-color="#fb8181"/><stop offset="100%" stop-color="#ffc842"/></linearGradient>
+    <path id="spark" d="M0-18 2-2 16 0 2 2 0 18-2 2-16 0-2-2Z" fill="#fffbed"/>
+    <g id="photo">
+      <rect x="4" y="7" width="152" height="171" fill="#182744" opacity=".32"/>
+      <rect width="152" height="171" fill="#fffaf0"/>
+    </g>
+  </defs>
+  <path fill="url(#sea)" d="M0 0h480v270H0z"/>
+  <path d="M0 80Q70 105 120 15M100 0Q52 69 0 62M480 159Q400 156 346 270M480 190Q410 192 369 270" fill="none" stroke="#dffff0" stroke-width="4" opacity=".43"/>
+  <g transform="translate(65 72) rotate(-14)">
+    <use href="#photo"/>
+    <path d="M11 11h130v126H11Z" fill="url(#sky)"/>
+    <path d="M11 84 60 24 111 89 141 54v83H11Z" fill="#296489"/>
+    <path d="M28 63 60 24 91 64 66 51 61 60 53 48Z" fill="#effcff"/>
+    <path d="M11 94 71 75 141 115v22H11Z" fill="#66ac5b"/>
+    <path d="M11 107h130v30H11Z" fill="#006977"/>
+  </g>
+  <g transform="translate(277 24) rotate(13)">
+    <use href="#photo"/>
+    <path d="M11 11h130v126H11Z" fill="url(#sunset)"/>
+    <circle cx="99" cy="70" r="32" fill="#fff499"/>
+    <path d="M11 88h130v49H11Z" fill="#b35072"/>
+    <path d="M69 95h64m-53 9h31m-19 11h23" stroke="#ffb973" stroke-width="5"/>
+  </g>
+  <g transform="translate(151 122)">
+    <rect x="2" y="12" width="185" height="110" rx="16" fill="#142637"/>
+    <rect width="185" height="110" rx="15" fill="#fcbb65"/>
+    <path d="M19-7h34v10H19Zm44 8 11-23h50l12 23Z" fill="#172b36"/>
+    <path d="M0 26H185V94H0Z" fill="#b44838"/>
+    <circle cx="98" cy="57" r="54" fill="#121e32" stroke="#ffd88e" stroke-width="6"/>
+    <circle cx="98" cy="57" r="39" fill="url(#lens)" stroke="#7193a0" stroke-width="3"/>
+    <circle cx="98" cy="57" r="26" fill="#0e1931"/>
+    <circle cx="85" cy="42" r="11" fill="#b9feec"/>
+    <rect x="145" y="8" width="30" height="13" rx="2" fill="#fffcce"/>
+  </g>
+  <use href="#spark" x="166" y="73"/><use href="#spark" x="314" y="127"/>
+</svg>

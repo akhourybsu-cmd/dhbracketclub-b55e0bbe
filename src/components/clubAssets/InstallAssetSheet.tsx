@@ -1,253 +1,202 @@
-import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { cn } from '@/lib/utils';
+import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
-  X, Check, ChevronRight, MapPin, Settings2, Crown, Gem,
-  Bookmark, Sparkles, Shield, Trophy, TrendingUp, Lock,
-  MessageSquareText, CalendarDays, ScrollText, Newspaper,
-  MessageCircle, BarChart3, FileText, Link2, Star, Brackets,
-  PartyPopper, BookOpen, Dumbbell, VenetianMask,
+  ArrowUpRight, BookOpen, Check, ChevronRight, Crown, Eye, EyeOff, Loader2,
+  MapPin, Power, Settings2, Trash2,
 } from 'lucide-react';
-import type { PlatformAsset } from '@/types/assets';
-import { CATEGORY_META } from '@/types/assets';
+import { useClub } from '@/contexts/ClubContext';
+import type { useClubAssets } from '@/hooks/useClubAssets';
+import { FeatureOnboardingModal } from '@/components/onboarding/FeatureOnboardingModal';
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import type { InstalledAsset } from '@/types/assets';
+import { AssetArtwork } from './AssetArtwork';
+import { setupLink, type Listing } from './catalog';
 
-const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
-  Bookmark, Sparkles, Shield, Trophy, TrendingUp, Lock,
-  MessageSquareText, CalendarDays, ScrollText, Newspaper,
-  MessageCircle, BarChart3, FileText, Link2, Star, Brackets, BookOpen, Dumbbell, VenetianMask, Gem,
-};
-
-const PLACEMENT_LABELS: Record<string, string> = {
-  games:      'Games section in Compete',
-  navigation: 'Main navigation sidebar & drawer',
-  community:  'Community section',
-  social:     'Social section',
-  admin:      'Admin tools area',
-};
-
-interface InstallAssetSheetProps {
-  asset: PlatformAsset | null;
-  open: boolean;
-  installing: boolean;
+interface Props {
+  listing: Listing;
+  installed?: InstalledAsset;
+  actions: Pick<ReturnType<typeof useClubAssets>, 'install' | 'setEnabled' | 'setVisible' | 'uninstall' | 'refresh'>;
+  onRemoved: (snapshot: InstalledAsset) => void;
   onClose: () => void;
-  onInstall: (asset: PlatformAsset) => Promise<void>;
-  onConfigureNow: (asset: PlatformAsset) => void;
+  returnFocus: () => void;
 }
 
-type Step = 'confirm' | 'success';
+type Operation = 'install' | 'power' | 'visibility' | 'remove';
+type Receipt = 'Installed' | 'Enabled' | 'Visible';
 
-export function InstallAssetSheet({
-  asset, open, installing, onClose, onInstall, onConfigureNow,
-}: InstallAssetSheetProps) {
-  const [step, setStep] = useState<Step>('confirm');
+export function InstallAssetSheet({ listing, installed, actions, onRemoved, onClose, returnFocus }: Props) {
+  const { club, isAppAdmin, isPlatformOwner } = useClub();
+  const { asset, name, description, location, path, tour, group } = listing;
+  const [pending, setPending] = useState<Operation | null>(null);
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [problem, setProblem] = useState('');
+  const [preview, setPreview] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const details = useRef<HTMLDivElement>(null);
+  const inFlight = useRef(false);
+  const setup = setupLink(asset.slug, { isAppAdmin, isPlatformOwner });
+  const ready = installed?.enabled && installed.visible_to_members;
+  const showReceipt = !!receipt && !!installed?.enabled && (receipt !== 'Visible' || ready);
+  const play = group === 'games' || group === 'pocket';
+  const discovery = group === 'games' || group === 'pocket' ? `Compete → ${location}` : location;
+  const canOpen = ready && path;
+  const busy = !!pending;
 
-  const handleClose = () => {
-    onClose();
-    setTimeout(() => setStep('confirm'), 300);
-  };
+  function resetView() {
+    details.current?.scrollTo?.(0, 0);
+    details.current?.focus({ preventScroll: true });
+  }
 
-  const handleInstall = async () => {
-    if (!asset) return;
-    await onInstall(asset);
-    setStep('success');
-  };
+  async function change(operation: Operation) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setProblem('');
+    setPending(operation);
+    try {
+      if (operation === 'install') {
+        await actions.install(asset.id);
+        setReceipt('Installed');
+      } else if (installed) {
+        if (operation === 'remove') {
+          await actions.uninstall(installed.id);
+          onRemoved(installed);
+          return;
+        }
+        if (operation === 'power') {
+          await actions.setEnabled(installed.id, !installed.enabled);
+          if (!installed.enabled) setReceipt('Enabled');
+        } else {
+          await actions.setVisible(installed.id, !installed.visible_to_members);
+          if (installed.enabled && !installed.visible_to_members) setReceipt('Visible');
+        }
+      }
+      resetView();
+    } catch {
+      setProblem('Couldn’t confirm the change. Check your connection or reload the library before trying again.');
+    } finally {
+      setPending(null);
+      inFlight.current = false;
+    }
+  }
 
-  if (!asset) return null;
-
-  const Icon = ICON_MAP[asset.icon_name] ?? Star;
-  const categoryMeta = CATEGORY_META[asset.category] ?? { label: asset.category, color: 'hsl(var(--primary))' };
+  const loader = <Loader2 className="animate-spin" size={17} aria-hidden />;
+  // Keep the old controls mounted until the write is confirmed. Optimistic
+  // records in useClubAssets must never show the success animation.
+  const installing = pending === 'install';
+  const removing = pending === 'remove';
+  const settings = setup && ready && (
+    <Link to={setup.to} className="shelf-setup"><Settings2 size={16} /> {setup.label}<ChevronRight size={16} /></Link>
+  );
+  const launch = canOpen && !busy && (
+    <Link className="shelf-primary" to={path} aria-label={`${play ? 'Play' : 'Open'} ${name}`}>
+      {play ? 'Play' : 'Open'} {name} <ArrowUpRight size={17} />
+    </Link>
+  );
 
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          {/* Backdrop */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm"
-            onClick={handleClose}
-          />
-
-          {/* Sheet */}
-          <motion.div
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
-            transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-            className="fixed bottom-0 left-0 right-0 z-50 bg-background rounded-t-3xl max-w-lg mx-auto overflow-hidden"
-            style={{ paddingBottom: 'env(safe-area-inset-bottom, 16px)' }}
-            onClick={e => e.stopPropagation()}
-          >
-            {/* Drag handle */}
-            <div className="flex justify-center pt-3 pb-1">
-              <div className="w-10 h-1 rounded-full bg-border/50" />
+    <Sheet open onOpenChange={open => { if (!open && !busy) onClose(); }}>
+      <SheetContent
+        side="bottom" className="shelf-sheet"
+        onCloseAutoFocus={event => { event.preventDefault(); returnFocus(); }}
+        onOpenAutoFocus={event => { event.preventDefault(); resetView(); }}
+        aria-busy={busy}
+      >
+        <div ref={details} className="shelf-scroll" tabIndex={-1}>
+          {showReceipt ? (
+            <div className="shelf-receipt">
+              <div className="shelf-celebrate" aria-hidden>
+                <AssetArtwork asset={asset} />
+                <svg viewBox="0 0 48 48">
+                  <circle cx="24" cy="24" r="22" />
+                  <path d="m14 24 7 7 13-14" />
+                </svg>
+              </div>
+              <div role="status">
+                <p>{receipt === 'Visible' ? 'Visible to members' : receipt}</p>
+                <SheetTitle>{name} {ready ? 'is ready' : 'is enabled'}</SheetTitle>
+                <SheetDescription>
+                  {ready ? `Find it under ${discovery}.` : 'It’s still hidden. Choose Show to members to share it with the club.'}
+                </SheetDescription>
+              </div>
+              {settings}
             </div>
-
-            <AnimatePresence mode="wait">
-              {step === 'confirm' ? (
-                <motion.div
-                  key="confirm"
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -20 }}
-                  transition={{ duration: 0.18 }}
-                  className="px-6 pb-6"
-                >
-                  {/* Close */}
-                  <div className="flex items-center justify-between mb-5">
-                    <span className="text-[11px] font-bold uppercase tracking-[0.15em] text-muted-foreground/60">
-                      Add to Club
-                    </span>
-                    <button onClick={handleClose} className="p-1.5 rounded-full hover:bg-muted/50 transition-colors">
-                      <X className="w-4 h-4 text-muted-foreground/70" />
-                    </button>
-                  </div>
-
-                  {/* Hero */}
-                  <div className="flex items-center gap-4 mb-5">
-                    <div
-                      className="w-16 h-16 rounded-2xl flex items-center justify-center flex-shrink-0"
-                      style={{ background: `linear-gradient(135deg, ${categoryMeta.color}28, ${categoryMeta.color}10)` }}
-                    >
-                      <Icon className="w-7 h-7" style={{ color: categoryMeta.color }} />
-                    </div>
-                    <div>
-                      <h2 className="font-extrabold text-[18px] tracking-tight">{asset.name}</h2>
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        <span
-                          className="text-[10px] font-bold uppercase tracking-[0.12em]"
-                          style={{ color: categoryMeta.color }}
-                        >
-                          {categoryMeta.label}
-                        </span>
-                        {asset.is_premium && (
-                          <span className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-yellow-400/15 text-yellow-500 border border-yellow-400/20">
-                            <Crown className="w-2.5 h-2.5" /> PRO
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Full description */}
-                  <p className="text-[13px] text-foreground/80 leading-relaxed mb-5">
-                    {asset.full_description}
-                  </p>
-
-                  {/* Info pills */}
-                  <div className="space-y-2 mb-6">
-                    <div className="flex items-start gap-2.5 p-3 rounded-xl bg-muted/20 border border-border/10">
-                      <MapPin className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-muted-foreground/60" />
-                      <div>
-                        <p className="text-[11px] font-bold text-foreground/80 mb-0.5">Appears in</p>
-                        <p className="text-[11px] text-muted-foreground/70">
-                          {PLACEMENT_LABELS[asset.placement_area] ?? asset.placement_area}
-                        </p>
-                      </div>
-                    </div>
-                    <div className={cn(
-                      'flex items-start gap-2.5 p-3 rounded-xl border',
-                      asset.requires_configuration
-                        ? 'bg-orange-400/6 border-orange-400/15'
-                        : 'bg-muted/20 border-border/10',
-                    )}>
-                      <Settings2 className={cn(
-                        'w-3.5 h-3.5 mt-0.5 flex-shrink-0',
-                        asset.requires_configuration ? 'text-orange-400/80' : 'text-muted-foreground/60',
-                      )} />
-                      <div>
-                        <p className="text-[11px] font-bold text-foreground/80 mb-0.5">Setup required</p>
-                        <p className="text-[11px] text-muted-foreground/70">
-                          {asset.requires_configuration
-                            ? 'This asset needs configuration before members can use it.'
-                            : 'Ready to use immediately after installation.'}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Install CTA */}
-                  <button
-                    onClick={handleInstall}
-                    disabled={installing}
-                    className={cn(
-                      'w-full h-12 rounded-2xl font-extrabold text-[14px] flex items-center justify-center gap-2 transition-all active:scale-[0.98]',
-                      installing ? 'opacity-60 cursor-not-allowed' : '',
-                    )}
-                    style={{
-                      background: `linear-gradient(135deg, ${categoryMeta.color}, ${categoryMeta.color}bb)`,
-                      color: 'hsl(220 60% 4%)',
-                      boxShadow: `0 4px 20px ${categoryMeta.color}40`,
-                    }}
-                  >
-                    {installing ? 'Installing…' : (
-                      <>Install {asset.name} <ChevronRight className="w-4 h-4" strokeWidth={3} /></>
-                    )}
+          ) : confirming ? (
+            <div className="shelf-confirm">
+              <Trash2 size={24} />
+              <SheetTitle>Remove {name}?</SheetTitle>
+              <SheetDescription>
+                This removes the app from {club?.name}. Disable it instead to keep its settings and pause access.
+              </SheetDescription>
+            </div>
+          ) : (
+            <>
+              <div className="shelf-feature"><AssetArtwork asset={asset} /></div>
+              <div className="shelf-copy">
+                <div className="shelf-place">
+                  <MapPin size={14} />{location}
+                  {asset.is_premium && <span><Crown size={14}/> Pro</span>}
+                  {asset.category === 'experimental' && <span>Beta</span>}
+                </div>
+                <SheetTitle>{name}</SheetTitle>
+                <SheetDescription>{description}</SheetDescription>
+                {!!tour?.tags?.length && <ul>{tour.tags.slice(0, 3).map(tag => <li key={tag}>{tag}</li>)}</ul>}
+                {tour && (
+                  <button className="shelf-tour" disabled={busy} onClick={() => setPreview(true)}>
+                    <BookOpen size={17} /> Preview member tour <ChevronRight size={16} />
                   </button>
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="success"
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ type: 'spring', damping: 20, stiffness: 300 }}
-                  className="px-6 pb-8 text-center"
-                >
-                  <div className="flex justify-end mb-2">
-                    <button onClick={handleClose} className="p-1.5 rounded-full hover:bg-muted/50 transition-colors">
-                      <X className="w-4 h-4 text-muted-foreground/70" />
+                )}
+                {installed && !installing ? (
+                  <div className="shelf-management">
+                    <button type="button" disabled={busy} onClick={() => change('power')} aria-label={installed.enabled ? 'Disable' : 'Enable'}>
+                      <Power size={18} />
+                      <span><strong>App access</strong>{installed.enabled ? 'Enabled' : 'Disabled for the club'}</span>
+                      <b>{pending === 'power' ? loader : installed.enabled ? 'Disable' : 'Enable'}</b>
+                    </button>
+                    <button type="button" disabled={busy} onClick={() => change('visibility')} aria-label={installed.visible_to_members ? 'Hide from members' : 'Show to members'}>
+                      {installed.visible_to_members ? <Eye size={18} /> : <EyeOff size={18} />}
+                      <span><strong>Show to members</strong>{!installed.visible_to_members ? 'Hidden from menus' : installed.enabled ? 'Visible in menus' : 'When enabled'}</span>
+                      <b>{pending === 'visibility' ? loader : installed.visible_to_members ? 'Hide' : 'Show'}</b>
+                    </button>
+                    {settings}
+                    <button className="shelf-remove" title="Remove from club" disabled={busy} onClick={() => { setConfirming(true); setProblem(''); resetView(); }}>
+                      <Trash2 size={16} /> Remove from club
                     </button>
                   </div>
-
-                  {/* Success icon */}
-                  <motion.div
-                    initial={{ scale: 0, rotate: -15 }}
-                    animate={{ scale: 1, rotate: 0 }}
-                    transition={{ type: 'spring', damping: 14, stiffness: 280, delay: 0.1 }}
-                    className="w-20 h-20 rounded-3xl flex items-center justify-center mx-auto mb-4"
-                    style={{ background: `linear-gradient(135deg, ${categoryMeta.color}28, ${categoryMeta.color}10)` }}
-                  >
-                    <PartyPopper className="w-9 h-9" style={{ color: categoryMeta.color }} />
-                  </motion.div>
-
-                  <h2 className="font-extrabold text-[20px] tracking-tight mb-1">
-                    {asset.name} installed!
-                  </h2>
-                  <p className="text-[13px] text-muted-foreground/70 mb-6 leading-relaxed">
-                    {asset.name} is now active for your club.
-                    {asset.requires_configuration && ' Configure it to get your members started.'}
+                ) : (
+                  <p className="shelf-notice">
+                    <Eye size={16} /> <span>Adding this app makes it visible to everyone in {club?.name}.
+                    {asset.requires_configuration && (setup ? ` Next, choose “${setup.label}” to finish setup.` : path ? ' Open the app to finish setup.' : ' Additional setup is required.')}</span>
                   </p>
-
-                  <div className="flex flex-col gap-2">
-                    {asset.requires_configuration && (
-                      <button
-                        onClick={() => { onConfigureNow(asset); handleClose(); }}
-                        className="w-full h-11 rounded-2xl font-bold text-[13px] flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
-                        style={{
-                          background: `linear-gradient(135deg, ${categoryMeta.color}, ${categoryMeta.color}bb)`,
-                          color: 'hsl(220 60% 4%)',
-                        }}
-                      >
-                        <Settings2 className="w-4 h-4" /> Configure Now
-                      </button>
-                    )}
-                    <button
-                      onClick={handleClose}
-                      className="w-full h-11 rounded-2xl font-bold text-[13px] bg-muted/30 hover:bg-muted/50 text-foreground/80 transition-colors border border-border/15"
-                    >
-                      Done
-                    </button>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+        <div className="shelf-actions">
+          {problem && <div role="alert">{problem} <button onClick={() => void actions.refresh()}>Reload</button></div>}
+          {showReceipt ? (
+            <>
+              <button className="shelf-secondary" onClick={() => { setReceipt(null); resetView(); }}>Manage</button>
+              {launch || <button className="shelf-primary" onClick={onClose}>Done <Check size={16} /></button>}
+            </>
+          ) : confirming ? (
+            <>
+              <button className="shelf-secondary" disabled={busy} onClick={() => { setConfirming(false); setProblem(''); resetView(); }}>Cancel</button>
+              <button className="shelf-danger" disabled={busy} onClick={() => change('remove')}>{removing && loader} Remove app</button>
+            </>
+          ) : installed && !installing ? (
+            <>
+              <button className="shelf-secondary" disabled={busy} onClick={onClose}>Done</button>
+              {launch}
+            </>
+          ) : (
+            <button className="shelf-primary" disabled={busy} onClick={() => change('install')}>
+              {installing ? <>{loader} Installing…</> : 'Add to Club'}
+            </button>
+          )}
+        </div>
+        {preview && tour && <FeatureOnboardingModal open onboarding={tour} previewMode accent="152 72% 46%" onClose={() => setPreview(false)} />}
+      </SheetContent>
+    </Sheet>
   );
 }

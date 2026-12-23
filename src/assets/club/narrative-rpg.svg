@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270">
+  <defs>
+    <linearGradient id="page" x2="1" y2="1"><stop stop-color="#c18953"/><stop offset="33%" stop-color="#f1d59b"/><stop offset="67%" stop-color="#e7b475"/><stop offset="100%" stop-color="#b87741"/></linearGradient>
+    <linearGradient id="rune" x2="1" y2="1"><stop stop-color="#ffbada"/><stop offset="33%" stop-color="#f55ba0"/><stop offset="67%" stop-color="#9237a3"/><stop offset="100%" stop-color="#291674"/></linearGradient>
+    <linearGradient id="facet" x2="1" y2="1"><stop stop-color="#9a519b"/><stop offset="50%" stop-color="#48278a"/><stop offset="100%" stop-color="#2e1345"/></linearGradient>
+    <path id="spark" d="M0-18 2-2 16 0 2 2 0 18-2 2-16 0-2-2Z" fill="#fffbed"/>
+    <g id="peak" stroke-linejoin="round">
+      <path d="M-26 27 0-18 26 27" fill="#c88b55" stroke="#834626" stroke-width="2"/>
+      <path d="M0-17-16 22-7 18-2 27H23Z" fill="#854d2f"/>
+      <path d="M-11 5 0-15l10 19-6-5-3 5-5-6Z" fill="#ffdca4"/>
+    </g>
+    <g id="tree"><path d="M0-13-12 12H12Z" fill="#78522f"/><path d="M0 9v11" stroke="#715931" stroke-width="4"/></g>
+    <path id="mark" stroke="#8c442d" stroke-width="9" d="M-13-13 13 13M13-13-13 13"/>
+  </defs>
+  <path fill="url(#page)" d="M0 0h480v270H0z"/>
+  <path d="M0 120Q104 108 76 168T131 245L244 270H0ZM295 0Q280 102 396 89Q459 64 480 117V0Z" fill="#509c91" stroke="#7b6743" stroke-width="5"/>
+  <path d="M0 140Q78 121 59 170T114 255M312 0Q303 77 381 71T480 90" fill="none" stroke="#eedc8f" stroke-width="2"/>
+  <use href="#peak" x="61" y="41"/><use href="#peak" x="132" y="52"/><use href="#peak" transform="translate(98 51) scale(1.4)"/>
+  <use href="#tree" x="403" y="170"/><use href="#tree" x="445" y="165"/><use href="#tree" x="418" y="189"/>
+  <use href="#tree" x="72" y="95"/><use href="#tree" x="54" y="90"/>
+  <use href="#peak" x="302" y="215"/><use href="#peak" x="328" y="233"/><use href="#peak" x="369" y="230"/>
+  <path d="M95 0 174 270M347 0l48 270" fill="none" stroke="#793f2b" stroke-width="12" opacity=".18"/>
+  <path d="M39 177Q95 229 134 156T212 102Q287 217 344 142T406 114" fill="none" stroke="#984030" stroke-width="5" stroke-dasharray="10 8"/>
+  <use href="#mark" x="402" y="121"/>
+  <g transform="translate(235 134) rotate(-14)" stroke="#ffe2a7" stroke-width="3.5" stroke-linejoin="round">
+    <path d="M-8-88 79-39 79 62-8 112-96 61-96-39Z" fill="#3e161f" opacity=".49" stroke="none"/>
+    <path d="M0-100 87-50 87 50 0 100-87 50-87-50Z" fill="url(#facet)"/>
+    <path d="M0-100 87-50 58 34 0 100-58 34-87-50Z" fill="url(#rune)"/>
+    <path d="M0-100V-65L87-50M0-65-87-50M-87 50-58 34M87 50 58 34" fill="none"/>
+    <path d="M-58 34 0-65 58 34Z" fill="url(#facet)"/>
+    <path d="m0-27 15 26-15 24-15-24Z" fill="#fba176"/>
+    <path d="M-15-1H0v24Z" fill="#fff4ce"/>
+  </g>
+  <use href="#spark" x="211" y="38"/><use href="#spark" x="333" y="160"/>
+</svg>

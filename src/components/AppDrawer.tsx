@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutGrid, LogOut, Settings, Shield } from 'lucide-react';
+import { LayoutGrid, LogOut } from 'lucide-react';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { cn } from '@/lib/utils';
@@ -10,7 +10,7 @@ import { useSoundEffect } from '@/hooks/useSoundEffect';
 import { useClubAssets } from '@/hooks/useClubAssets';
 import { NAV_ASSET_SLUGS } from '@/types/assets';
 import dhMonogram from '@/assets/dh-monogram.png';
-import { APP_NAV_SECTIONS, isRouteActive, type AppNavItem } from '@/lib/appNavigation';
+import { adminNavigation, APP_NAV_SECTIONS, isRouteActive, type AppNavItem } from '@/lib/appNavigation';
 import { gameLibraryPathForRoute } from '@/lib/gameLibraries';
 import { useNavDrawer } from '@/contexts/NavDrawerContext';
 
@@ -69,15 +69,7 @@ export function AppDrawer({ open, onOpenChange, unreadChatCount = 0 }: AppDrawer
   if (extras.length > 0) sections.push({ label: 'More Apps', items: extras });
 
 
-  if (isClubAdmin || isPlatformOwner || isAppAdmin) {
-    sections.push({
-      label: 'Admin',
-      items: [
-        ...(isClubAdmin ? [{ path: '/club/settings', label: 'Club Settings', icon: Settings }] : []),
-        ...((isAppAdmin || isPlatformOwner) ? [{ path: '/admin', label: 'Admin Portal', icon: Shield }] : []),
-      ],
-    });
-  }
+  sections.push(...adminNavigation(!!club, isClubAdmin, isAppAdmin, isPlatformOwner));
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -118,10 +110,10 @@ export function AppDrawer({ open, onOpenChange, unreadChatCount = 0 }: AppDrawer
         {/* Nav scroll area */}
         <nav className="flex-1 overflow-y-auto px-2.5 py-3">
           {sections.map((sec) => (
-            <div key={sec.label} className="mb-3">
+            <div key={sec.label} className={cn("mb-3", sec.label === "Admin" && "rounded-2xl border border-primary/20 bg-primary/5 p-1.5 pt-3")}>
               {/* Matches the SectionHeader spec used across Home so eyebrows
                   read as one visual family across the shell. */}
-              <p className="px-3 mb-1 text-[9.5px] font-extrabold uppercase tracking-[0.22em] text-muted-foreground/70">
+              <p className="px-3 mb-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-muted-foreground">
                 {sec.label}
               </p>
               <div className="flex flex-col gap-0.5">
@@ -133,7 +125,7 @@ export function AppDrawer({ open, onOpenChange, unreadChatCount = 0 }: AppDrawer
                       key={item.path}
                       to={item.path}
                       aria-current={active ? 'page' : undefined}
-                      onClick={() => { play('tap'); }}
+                      onClick={() => { play('tap'); if (location.pathname === item.path) onOpenChange(false); }}
                       className={cn(
                         'group flex items-center gap-3 px-3 py-2.5 rounded-xl min-h-[44px] text-[14px] font-medium transition-colors',
                         active
