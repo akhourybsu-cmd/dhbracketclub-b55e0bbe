@@ -31,6 +31,13 @@ test('the opening points to the tape, then the first haul and garden pay off in 
   assert.equal(g.book().topics.length,8);
   assert.equal(g.book().reports.length,0);
   assert.equal(g.book().next.id,'north');
+  const initialSave=g.saved();
+  await g.click('.story-continue');
+  assert.equal(g.find('.story-tabs [aria-pressed=true]').textContent,'Stories');
+  assert.match(g.find('.story-page[open]').textContent,/first shift list on the back/);
+  await g.tab('now');
+  assert.match(g.find('.story-first').textContent,/diner needs clean water/);
+  assert.equal(g.saved(),initialSave);
   const water=shift(s,'cistern');
   const beds=shift(water,'garden');
   const before=JSON.stringify(beds);

@@ -63,6 +63,45 @@ test('Project funding distinguishes the personal balance, club stores and missin
   assert.ok(find('[data-project=food] [data-id=fetch-food]'));
 });
 
+test('a counter and Bob’s ledger show the same project, including the wait before it opens', async t => {
+  const s = colony();
+  s.survivors[0].salvage = 4;
+  const { visit, find, state, click, advance } = await enter(t, s);
+  await visit('water');
+  await click('[data-project=water] summary');
+  const contribute = '[data-target="water/personal"]';
+  await click(contribute);
+  assert.equal(find('[data-project=water] progress').value, 1);
+  assert.equal(state().colony.supplies, s.colony.supplies);
+  await visit('depot');
+  await click('[data-project=building-list] > summary');
+  assert.equal(find('[data-project=water] progress').value, 1);
+  await click(contribute);
+  await click(contribute);
+  await click(contribute);
+  await visit('water');
+  assert.match(find('[data-project=water] summary').textContent, /Opens/);
+  assert.equal(find('[data-project=water]').querySelector(contribute), null);
+  assert.equal(state().survivors[0].salvage, 0);
+  assert.equal(state().colony.town.levels.water, 1);
+  await advance(state().colony.town.pending.water);
+  assert.equal(state().colony.town.levels.water, 2);
+  assert.equal(find('.town-rank').querySelectorAll('.lit').length, 2);
+});
+
+test('a short night puts help first and the shelter windows track the signed-in motel', async t => {
+  const s = colony();
+  Object.assign(s.colony, { supplies: 0, shelter: 1, shortageStreak: 1 });
+  const { find, click, refresh } = await enter(t, s);
+  await click('.hud-item.resource');
+  assert.equal(find('.room-row').querySelectorAll('.lit').length, 1);
+  assert.equal(find('.drawer-body button').dataset.action, 'mission');
+  Object.assign(s.colony, { supplies: 9, shelter: 5 });
+  await refresh(JSON.stringify(s));
+  assert.equal(find('.room-row').querySelectorAll('.lit').length, 5);
+  assert.match(find('.upkeep-result').textContent, /Covered tonight/);
+});
+
 test('The passenger list previews motel-wide effects and a timed assignment rather than free water', async t => {
   const s = colony();
   s.colony.town.passbook = 'held';

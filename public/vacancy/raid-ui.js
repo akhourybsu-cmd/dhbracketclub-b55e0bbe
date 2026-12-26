@@ -54,7 +54,7 @@
     }
     const crest=id=>id===R.yardId?'<b class="yard-stamp" aria-hidden="true">17</b>':
       '<svg class="raid-crest" viewBox="0 0 64 64" aria-hidden="true"><use href="assets/outposts.svg#'+esc(id)+'"/></svg>';
-    const cover=(site,label)=>'<div class="raid-cover">'+paths.picture(site)+'<strong>'+label+'</strong></div>';
+    const cover=(site,label,active=false)=>'<div class="raid-cover'+(active?' raid-clock':'')+'">'+paths.picture(site)+'<strong>'+label+'</strong></div>';
     function intro(site){
       const story=stories[site];
       if(!story)return '';
@@ -206,12 +206,13 @@
       const timeLeft=duration(event.endsAt-s.minute)+' left';
       const post=defending?'defense':event.baseId;
       return {kicker:(defending?'Motel defense':'County raid')+' · '+timeLeft,title:defending?'Hold the gate':event.name,body:
-        cover(post,icon('clock')+'Auto roll · '+esc(clock(event.endsAt)))+
+        cover(post,icon('clock')+'Auto roll · '+esc(clock(event.endsAt)),true)+
         intro(post)+
         odds(event,preview,preview?(row?'If saved':'If you join'):'Win chance')+(event.bell?'<p class="shift-saving">'+window.VacancyPack.art('bell')+'Night bell · +1 with a volunteer</p>':'')+
+        paths.ticket(event)+
         '<p class="raid-risk">'+esc(risk)+'</p>'+(defending?stakes():'')+(error?'<p class="notice">'+esc(error)+'</p>':'')+
         (draft?'<p class="trail-copy">'+esc(crewGuide(event,row,preview))+'</p>':'')+
-        paths.ticket(event)+options+
+        options+
         '<section class="raid-roster"><h3>On duty · '+event.crew.length+'</h3>'+(crew?'<ul>'+crew+'</ul>':'<p>No one has pledged yet.</p>')+'</section>'+
         (event.trails?paths.bonus(event):'')+guide('When the crew rolls',rule+' The Journal keeps the crew’s result.'+
           ' Only saved pledges count. Withdraw to release your pledge and pause your route. Rejoin to restore it.'+

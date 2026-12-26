@@ -52,6 +52,12 @@
         } else if (joint<7.5){ // resident looking over the lot
           p.xz=pivot.xz+rotate(.42*sin(time*.78))*(p.xz-pivot.xz);
           p.y+=.024*sin(time*2.0);
+        } else { // the ferry rises and rolls about the waterline
+          mat2 roll=rotate(.022*sin(time*1.26));
+          p.yz=pivot.yz+roll*(p.yz-pivot.yz);
+          n.yz=roll*n.yz;
+          p.y+=.063*sin(time*1.53);
+          p.x+=.083*sin(time*.87);
         }
       }
       if(surface>5.5) {
@@ -62,6 +68,9 @@
       }
       world=p;
       p.y=water+(p.y-water)*mirror;
+      if(water>0.&&mirror<0.){
+        p.x+=.052*sin(7.*p.y+time*2.+p.z)*sin(p.y*5.7+p.x*.77);
+      }
       vec3 d=p-eye;
       float z=dot(forward,d);
       gl_Position=vec4(dot(right,d)*lens.x,dot(up,d)*lens.y,z*1.002-.20,z);
@@ -102,7 +111,11 @@
         float dry=smoothstep(-.13,.12,wet+stone*.2+noise(world.xz*.003)*.7);
         c+=dry*.055+stone*.11;
         c*=texture2D(atlas,vUV).r;
-        alpha=water>0.? .5 : mix(.55,.94,dry);
+        if(water>0.) {
+          float waves=noise(world.xz*vec2(.004,.044)+time*vec2(.002,.01));
+          c+=smoothstep(.17,.39,waves)*vec3(.35,.52,.52);
+          alpha=.58+.21*waves;
+        }else alpha=mix(.55,.94,dry);
         // Rings expand where the eaves drip onto the apron.
         vec2 lot=world.xz*vec2(.55,.66);
         float cycle=fract(time*.47+dot(floor(lot),vec2(.33,.17)));

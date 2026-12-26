@@ -18,21 +18,59 @@
 .operations .fd-link{margin:8px 0 12px}
 .board-view>.fd-link{margin:0 0 14px;max-width:520px}
 .fd-jobs{display:grid;gap:10px}
-.fd-jobs button{background:linear-gradient(100deg,#434b37,#24392e);border-color:#756e51}
-.fd-jobs button:nth-child(2){background:linear-gradient(100deg,#304e4a,#203731);border-color:#4c7266}
-.fd-jobs button:nth-child(3){background:linear-gradient(100deg,#524034,#302e26);border-color:#84604a}
-.fd-jobs em{
-  font:600 .82rem/1.1 var(--sign);color:#f5d997;display:flex;gap:2px;align-items:center;
-  border:1px dashed #dabd7677;padding:6px 7px;border-radius:6px;text-transform:uppercase
+.fd-jobs button{
+  --enamel:#4b553c; --metal:#b69e69;
+  background:linear-gradient(118deg,#ffffff14,transparent 45%),linear-gradient(100deg,var(--enamel),#1b3029);
+  border-color:var(--metal) #78674a #574e38 var(--metal);
+  box-shadow:0 3px #0c1916,0 5px 7px #09120d5c,inset 0 1px #ffefc739,inset 0 -4px 6px #0c16162b;
 }
-.fd-jobs em.is-stamped{color:#bce9bf;border:2px solid #92bc99;transform:rotate(-5deg)}
+.fd-jobs button[data-id=water]{--enamel:#315953;--metal:#78a696}
+.fd-jobs button[data-id=keys]{--enamel:#654432;--metal:#bc8157}
+.fd-jobs .fd-art{filter:drop-shadow(1px 4px 2px #091412a6)}
+.fd-jobs b{text-shadow:0 2px #0a141984}
+.fd-jobs small{color:#e2ebdd}
+.fd-jobs em{
+  font:600 .82rem/1.1 var(--sign);color:#322816;display:flex;gap:2px;align-items:center;
+  background:linear-gradient(#ffe4a3,#d7a95d);box-shadow:inset 0 1px #ffefc7,0 2px #604b2f,0 3px 4px #07120db0;
+  padding:7px 10px;border-radius:5px;text-transform:uppercase;letter-spacing:.025em
+}
+.fd-jobs em.is-stamped{
+  color:#bce9bf;border:2px solid #92bc99;transform:rotate(-5deg);background:#142f2880;
+  padding:5px 6px;box-shadow:inset 0 0 0 2px #142f28,inset 0 0 0 3px #92bc991f;
+}
 .fd-jobs em .icon{height:14px;width:14px}
 .fd-ticket,.fd-card,.fd-receipt,.fd-note{border-radius:9px;padding:15px}
-.fd-ticket{display:flex;gap:12px;align-items:center;background:#13271fea;border:1px solid #507263}
-.fd-ticket>.icon{width:28px;height:28px;flex:none;color:var(--tile)}
-.fd-ticket b,.fd-card b,.fd-receipt b{display:block;margin-top:7px;color:#ffda91;font-size:.92rem}
-.fd-card{border:1px dashed #ccb47a88;background:#13231d99}
-.fd-card small{border-top:1px dashed #d9c58e52;padding-top:8px;margin-top:8px}
+.fd-ticket{
+  display:flex;gap:10px;align-items:flex-start;border:1px solid #726e4f;
+  background:linear-gradient(0deg,#0f211cef 2%,#10231c96 55%,#0f211c00),
+    linear-gradient(270deg,#13271f00 8%,#13271fdd 155px,#13271f 197px),
+    url('assets/sites/office.webp') right -55px top 27% / auto max(100%,165px) no-repeat #13271f;
+  box-shadow:inset 0 1px #e3d0924f,0 3px 6px #0f1a1766;
+  text-shadow:0 1px 2px #05170e;
+}
+.fd-ticket>.icon{
+  width:26px;height:26px;flex:none;color:var(--gold);border:1px solid #cfa15c;
+  border-radius:50%;box-shadow:inset 0 1px 4px #00180c,0 1px #a48450
+}
+.fd-ticket strong{padding-right:26%;font-size:1.34rem}
+.fd-ticket span{color:#edf1e6;text-wrap:pretty}
+.fd-ticket b,.fd-receipt b{display:block;margin-top:7px;color:#ffda91;font-size:.92rem}
+.fd-card{
+  color:#22382e;border:1px solid #f7e9c0;border-left:4px double #a1663d;
+  background:repeating-linear-gradient(6deg,#7f412604 0 1px,transparent 1px 3px),
+    linear-gradient(100deg,#e3cc9f,#f6edcd 12%,#ebdcb6 84%,#dcbe8c);
+  border-radius:3px;box-shadow:0 2px #a68a5b,0 4px #6d573f,0 6px 6px #0f1b18aa;
+}
+.fd-card-head,.fd-punches,.fd-punches i{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.fd-punches i{
+  width:22px;height:22px;justify-content:center;border-radius:50%;border:1px dashed #855b3b;
+  background:#c5956526;box-shadow:inset 0 2px 3px #7657332e
+}
+.fd-punches .punched{box-shadow:inset 0 3px #10291cc9,0 1px #fff4da;background:#2f5849;border-color:#234633;color:#d7f6cd}
+.fd-punches .icon{width:17px;height:17px;stroke-width:3}
+.fd-card span,.fd-card small{color:#3f4433}
+.fd-card b{display:block;color:#7a371f;font-size:.92rem;margin-top:7px}
+.fd-card small{border-top:1px dashed #8364449c;padding-top:8px;margin-top:8px}
 .fd-history{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .fd-note{margin:0;background:linear-gradient(96deg,#ded0a9,#f2eace);box-shadow:0 3px #161e1880;color:#243b31;font:1.08rem/1.5 var(--serif)}
 .fd-note small{display:block;font:600 .86rem/1.2 var(--sign);color:#84442d;text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px}
@@ -54,6 +92,10 @@
 }
 @media(max-width:375px){
  .fd-jobs button,.fd-link{padding:9px;gap:8px}
+ .fd-jobs em.is-stamped{padding-inline:4px}
+ .fd-ticket{padding:11px;gap:7px;background-position:center,center,right -60px top 27%}
+ .fd-ticket strong{font-size:1.18rem}
+ .fd-card{padding:11px}
  .fd-jobs .fd-art{width:37px;height:37px}
  .fd-jobs em{font-size:.74rem;padding:5px}
  .fd-jobs b{font-size:1.14rem}
@@ -93,5 +135,65 @@
  .fd-link,.fd-jobs button{transition:transform .12s,border-color .18s}
  .fd-link:active,.fd-jobs button:active{transform:translateY(2px) scale(.99)}
  .scrim:not(.updating) .fd-receipt .fd-art,.scrim:not(.updating) .fd-note{animation:fd-stamp .28s ease-out both}
+ .fd-jobs .fd-art{transition:transform .15s ease-out}
+ .fd-jobs button:is(:active,:focus-visible) .fd-art{transform:translateY(-3px) rotate(-5deg)}
  @keyframes fd-stamp{from{opacity:0;transform:translateY(-9px) rotate(-3deg) scale(1.1)}}
+}
+
+/* Brass contacts sit across each seam. Rotate the bridge beneath the glass
+   pilot, leaving the lamp fixed and the original hit boxes unobstructed. */
+[data-panel=patch] .patch-grid{
+  border-color:#e4c48b #a7794c #85623b #cb9f66;
+  box-shadow:inset 0 0 0 2px #735835,inset 0 0 0 3px #bd985e,inset 0 0 5px 5px #07100f,0 4px #533e2b,0 7px 9px #0e1917b5
+}
+[data-panel=patch] .patch-heading::before{
+  content:"";flex:1;order:1;height:4px;border-block:1px solid #bd985e63;
+}
+[data-panel=patch] .patch-counter{
+  order:2;font-variant-numeric:tabular-nums;color:#ffdc96;
+  text-shadow:0 2px #11231e
+}
+[data-panel=patch] .patch-tile{
+  --bridge:#815036,#d09c71 35%,#c88d62 65%,#693e25;
+  box-shadow:inset 0 0 0 1px #081915,inset 2px 2px 1px #8eab9070,inset -2px -3px #08181388;
+}
+[data-panel=patch] .patch-tile:enabled{
+  background:linear-gradient(129deg,#50635a,#2c4239 43%,#182f2b 89%)
+}
+[data-panel=patch] .patch-tile.lit{--bridge:#d48121,#ffdf72 26%,#fff2ab 50%,#ffcd57 74%,#d3801e}
+[data-panel=patch] .patch-tile.lit:enabled{
+  background:radial-gradient(ellipse,#ba873b4d,transparent 68%),linear-gradient(129deg,#626958,#364a3d 45%,#1f352d);
+}
+[data-panel=patch] .patch-tile.traced{background:#326159}
+[data-panel=patch] .patch-tile:enabled:active{
+  box-shadow:inset 0 2px 6px #061713, inset 0 0 0 1px #f1d387;
+}
+[data-panel=patch] .patch-tile i{
+  background:linear-gradient(var(--axis,to right),var(--bridge));
+  box-shadow:0 1px 2px #081713bb,inset 1px 0 #4a2e23a8,inset -1px 0 #4a2e23a8;
+}
+[data-panel=patch] .patch-tile :is(.w,.e){
+  --axis:to bottom;
+  box-shadow:0 2px 2px #081713bb,inset 0 1px #4a2e23a8,inset 0 -1px #4a2e23a8;
+}
+[data-panel=patch] .patch-tile b{
+  background:radial-gradient(ellipse at 34% 20%,#869784 0 6%,#354843 17%,#09130f 67%);
+  border-color:#d5b581;
+  box-shadow:0 0 0 1px #281a0c,0 1px 0 2px #574a32,0 3px 4px 2px #0a19169c;
+}
+[data-panel=patch] .patch-tile.lit b{
+  border-color:#a8691f;
+  background:radial-gradient(ellipse at 36% 29%,#fff 7%,#fffbd5 18%,#ffe280 65%,#f7a33c 96%);
+  box-shadow:0 0 0 1px #422b10,0 2px #9d641d,0 0 11px #ffc234bb,0 2px 17px #f7bd463d
+}
+[data-panel=patch] .patch-tile.power b{
+  background:linear-gradient(134deg,#fff1b6,#ffd170 39%,#f3af40);
+  box-shadow:inset 0 0 0 1px #fff1b9,0 2px #ab662a,0 3px 3px #3b240f,0 0 10px #ffd66b98
+}
+[data-panel=patch]:has([data-action=patch-submit]:enabled) .patch-counter{color:#b2f6ca}
+@media(prefers-reduced-motion:no-preference){
+  [data-panel=patch] .patch-tile:enabled b{transition:transform .1s ease-out,box-shadow .17s}
+  [data-panel=patch] .patch-tile:enabled:active b{transform:translateY(1px) scale(.95)}
+  [data-panel=patch]:has([data-action=patch-submit]:enabled) .patch-grid{animation:fd-powered .5s ease-out}
+  @keyframes fd-powered{32%{border-color:#fff0b2;box-shadow:inset 0 0 0 3px #d7ae55,0 4px #533e2b,0 0 16px #fed57996}}
 }

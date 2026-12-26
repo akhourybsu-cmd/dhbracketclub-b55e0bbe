@@ -76,6 +76,7 @@ async function check(width, height) {
   const press = el => touch ? el.tap() : el.press('Enter');
 
   async function snap(name) {
+    await game.locator('html').evaluate(el => el.ownerDocument.fonts.ready);
     const screenshot = await page.screenshot({ path: join(dir, width + '-' + name + '.png'), animations: 'disabled' });
     // Check the composited pixels. An invalid smoothstep on lower-precision
     // WebKit GPUs painted solid primary-color bands without a WebGL error.
@@ -126,6 +127,7 @@ async function check(width, height) {
     await expect(button('open')).toBeVisible();
     await snap('map');
     await press(button('open'));
+    await expect(street.locator('[data-street-scene]')).not.toHaveClass(/preparing/, { timeout: 60000 });
     const canvas = street.locator('[data-street-scene] canvas');
     const photo = street.locator('[data-street-scene] img');
     if (fallback || (safari && !await canvas.isVisible())) {
@@ -177,14 +179,52 @@ async function check(width, height) {
     await expect(game.locator('.county-ink')).toBeVisible();
     await expect(button('open')).toBeHidden();
     await snap('county');
-    console.log(width + '×' + height + ' street controls and map return passed');
+    await press(game.locator('.map-pin[data-id="Ferry landing"]'));
+    await press(game.locator('.street-preview'));
+    await expect(place).toHaveAttribute('data-id', 'Ferry landing');
+    await snap('ferry');
+    await press(button('next'));
+    await expect(place).toHaveAttribute('data-id', 'Pumping station');
+    await snap('station');
+    await press(button('map'));
+    await expect(game.locator('.map-stage.regional')).toBeVisible();
+    await press(game.locator('.nav-item[data-action=nav][data-id=board]'));
+    await game.locator('.board-view .site-photo').evaluateAll(images => Promise.all(images.map(i => i.decode())));
+    await snap('board');
+    await press(game.locator('[data-action=board-tier][data-id="-1"]'));
+    await press(game.locator('.board-panel [data-action=mission][data-id=depot]'));
+    const control = game.locator('.inspect-site');
+    await press(control);
+    await expect(control).toHaveAttribute('aria-expanded', 'true');
+    const scene = game.locator('.job-site [data-street-scene]');
+    await expect(scene).toHaveAttribute('data-street-scene', 'County depot');
+    if (fallback || (safari && !await scene.locator('canvas').isVisible())) {
+      await scene.locator('img').evaluate(img => img.decode());
+    } else {
+      await expect(scene.locator('canvas')).toBeVisible();
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await scene.locator('canvas').evaluate(c => c.getContext('webgl').getError()), 0);
+    }
+    await snap('inspection');
+    await page.keyboard.press('Escape');
+    await expect(control).toHaveAttribute('aria-expanded', 'false');
+    await press(game.locator('.shift-roles button').last());
+    await expect(game.locator('.shift-roles button').last()).toHaveAttribute('aria-pressed', 'true');
+    await snap('role');
+    await press(game.locator('.drawer-close'));
+    await expect(game.locator('.drawer')).toBeHidden();
+    assert.deepEqual(errors, []);
+    console.log(width + '×' + height + ' street, county tour and assignment board passed');
   } finally {
     await page.close();
   }
 }
 
 try {
-  for (const [width, height] of [[320, 568], [844, 390], [390, 844], [1280, 800]]) await check(width, height);
+  const widths = process.argv.slice(2).map(Number).filter(Boolean);
+  for (const [width, height] of [[320, 568], [844, 390], [390, 844], [1280, 800]]) {
+    if (!widths.length || widths.includes(width)) await check(width, height);
+  }
 } finally {
   await browser.close();
 }

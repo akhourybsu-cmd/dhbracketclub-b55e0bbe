@@ -6,6 +6,11 @@
     register:'spare/register.webp',diner:'spare/diner.webp','mile-nine':'spare/mile-nine.webp'};
   const art=id=>'<img src="assets/'+pictures[id]+'" alt="" decoding="async">';
   const folderTabs=[['now','Catch up'],['stories','Stories'],['timeline','Timeline']];
+  // One office postmark throughout the register. No date is inferred for old letters.
+  const postmark='<svg class="story-postmark" viewBox="0 0 86 52" fill="none" stroke="currentColor" aria-hidden="true">'+
+    '<circle cx="58" cy="26" r="24" stroke-width="2"/><circle cx="58" cy="26" r="21"/>'+
+    '<path d="M40 20h36M40 32h36M44 25H34C20 25 18 19 2 22M38 31C21 32 16 25 3 29M39 17C21 18 16 11 3 15M54 13h8m-8 26h8"/>'+
+    '<text x="58" y="29.5" text-anchor="middle" fill="currentColor" stroke="none">MOTEL</text></svg>';
   const envelope='<svg viewBox="0 0 56 44" class="mail-art" aria-hidden="true">'+
     '<path d="M4 10 49 5l4 32-45 5Z" fill="#a67944" stroke="#402b1a"/>'+
     '<g stroke="#62472c" stroke-linejoin="round"><rect x="2" y="7" width="49" height="31" rx="2" fill="#ead1a2"/>'+
@@ -40,7 +45,7 @@
     function page(note){
       return '<details class="story-page mail-note" data-project="letter-'+esc(note.id)+'"'+(note===first?' open':'')+'>'+
         '<summary>'+envelope+'<span><small>'+esc(note.from)+'</small><strong>'+esc(note.title)+'</strong></span>'+icon('chevron')+'</summary>'+
-        '<div><small class="mail-about">'+esc(note.about)+'</small>'+
+        '<div>'+postmark+'<small class="mail-about">'+esc(note.about)+'</small>'+
         note.lines.map(line=>'<p>'+esc(line)+'</p>').join('')+'<p class="mail-signed">— '+esc(note.from)+'</p></div></details>';
     }
     if(selected&&mail.shared.includes(selected))groups.reverse();
@@ -52,8 +57,8 @@
     return pending&&!selected?road+filed:filed+road;
   }
   function link(now,{icon,esc}){
-    return '<button type="button" class="story-book" data-action="story" data-id="now">'+art('register')+
-      '<span><small>Motel register</small><strong>The story so far</strong><span>Next up · '+esc(now.title)+'</span></span>'+icon('chevron')+'</button>';
+    return '<button type="button" class="story-book" data-action="story" data-id="now">'+
+      '<span><strong>The story so far</strong><span><small>Next</small> '+esc(now.title)+'</span></span>'+icon('chevron')+'</button>';
   }
   function sign(now,{icon,esc}){
     return '<button type="button" class="story-sign" data-action="story" data-id="now">'+icon('book')+
@@ -74,11 +79,13 @@
     const banner=(image,label,title,line)=>'<div class="story-cover">'+art(image)+'<div><small>'+esc(label)+'</small><h3>'+esc(title)+'</h3></div></div>'+
       '<p class="story-lead">'+esc(line)+'</p>';
     const waiting=new Set(window.MotelReturns.pending(s,player).map(r=>r.id));
-    const report=r=>{
-      const section=byId[story.category(r)]?.title||'Motel';
+    const report=(r,illustrated=false)=>{
+      const section=byId[story.category(r)]||byId.motel;
       const result=window.VacancyBriefing.crossing(r)==='Failure'?'Survivor stranded':r.outcome;
-      return '<button type="button" class="story-event" data-action="report" data-id="'+esc(r.id)+'"><span><small>'+esc(clock(r.minute))+(waiting.has(r.id)?' · New':'')+
-        '</small><strong>'+esc(r.title)+'</strong><span>'+esc(section)+' · '+esc(result)+'</span></span>'+icon('chevron')+'</button>';
+      return '<button type="button" class="story-event" data-action="report" data-id="'+esc(r.id)+'">'+
+        (illustrated?art(section.art):'')+
+        '<span><small>'+esc(clock(r.minute))+(waiting.has(r.id)?' · New':'')+
+        '</small><strong>'+esc(r.title)+'</strong><span>'+esc(section.title)+' · '+esc(result)+'</span></span>'+icon('chevron')+'</button>';
     };
     const read=(entry,i)=>{
       // Timed refreshes may add another page. Keep disclosures by their identity, not their position.
@@ -101,8 +108,8 @@
     }else if(tab==='stories'){
       body='<div class="story-folders">'+topics.map(topic).join('')+'</div>';
     }else if(tab==='timeline'){
-      body='<p class="story-caption">Newest first, from the last 120 reports. Repeated chores appear once. Find older letters and decisions under Stories.</p>'+
-        (reports.length?window.MotelReturns.grouped(s,reports,report,waiting,icon,true):
+      body='<p class="story-caption">Highlights from the last 120 reports, newest first. Routine shifts appear once. Earlier decisions stay in Stories.</p>'+
+        (reports.length?window.MotelReturns.grouped(s,reports,r=>report(r),waiting,icon,true):
           '<p class="story-blank">Your first shift will go here.</p>');
     }else{
       const latest=reports[0];
@@ -111,14 +118,16 @@
       const start=byId.motel.entries[0];
       const first=opening&&now.topic==='motel'&&(!player||!player.lastActive)&&!Object.keys(s.runs).length;
       const day='Day '+window.ColonyEngine.day(s.minute,s);
-      const context=also?'<section class="story-other"><small>'+esc(also.label)+'</small><h3>'+esc(also.title)+'</h3>'+
+      const context=also?'<section class="story-other"><small>Also · '+esc(also.label)+'</small><h3>'+esc(also.title)+'</h3>'+
         '<p class="story-bridge">'+esc(also.why)+'</p>'+jump(also.next,'btn secondary')+'</section>':'';
       body=banner(first?'motel':focus.art,day+' · '+(first?'From the register':now.label),
         first?start.title:now.title,first?start.lines[0]:now.why)+
-        (first?'<div class="story-first"><h3>'+esc(now.title)+'</h3><p class="story-bridge">'+esc(now.why)+'</p></div>':'')+
+        (first&&start.lines.length>1?'<button type="button" class="story-continue" data-action="story" data-id="motel">'+
+          icon('book')+'Read the rest of “'+esc(start.title)+'”'+icon('chevron')+'</button>':'')+
+        (first?'<div class="story-first"><small>First shift</small><h3>'+esc(now.title)+'</h3><p class="story-bridge">'+esc(now.why)+'</p></div>':'')+
         context+
-        (latest?'<div class="story-recent"><h3>Last entry</h3>'+report(latest)+
-          '<p class="story-bridge">'+esc(story.report(latest,s))+'</p></div>':'')+
+        (latest?'<section class="story-recent"><h3>Last entry</h3>'+report(latest,true)+
+          '<p class="story-bridge">'+esc(story.report(latest,s))+'</p></section>':'')+
         '<div class="story-folders">'+topic(focus)+(also&&also.topic!==now.topic?topic(byId[also.topic]):focus!==byId.motel?topic(byId.motel):'')+'</div>';
       foot=jump(now.next);
     }

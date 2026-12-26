@@ -16,10 +16,65 @@
     return '+'+points+' crew '+(points===1?'point':'points')+(effect?' · '+effect:'');
   };
   const site=event=>event.baseId||'defense';
+  // Stage the painted details on the same 400 × 144 field as the original
+  // panoramas. The hooks, lamps and headlights stay attached across viewports.
+  function atmosphere(id) {
+    const lampsByHue = new Map();
+    const glow = (x,y,size,colour='#ffb04d') => {
+      if(!lampsByHue.has(colour))lampsByHue.set(colour,'lamp-'+id+'-'+lampsByHue.size);
+      return '<circle cx="'+x+'" cy="'+y+'" r="'+size+'" fill="url(#'+lampsByHue.get(colour)+')"/>';
+    };
+    const birds = '<path class="raid-gulls" d="M30 22q4-3 7 1 2-5 7-5m-2 9q3-2 5 1 1-4 5-4m1-10q4-2 6 1 1-4 5-4" stroke="#21262b" fill="none" stroke-width="1.5"/>';
+    const lamps = (coords,size=16) => coords.map(([x,y])=>glow(x,y,size)).join('');
+    const gradients = () => '<defs>'+Array.from(lampsByHue,([colour,name])=>
+      '<radialGradient id="'+name+'" color="'+colour+'">'+
+      '<stop stop-color="#fff3c0" stop-opacity=".88"/><stop offset=".21" stop-color="currentColor" stop-opacity=".66"/>'+
+      '<stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient>').join('')+
+      '<linearGradient id="edge-'+id+'"><stop stop-color="#021112" stop-opacity=".64"/><stop offset=".28" stop-color="#07201f" stop-opacity="0"/>'+
+      '<stop offset=".72" stop-color="#07201f" stop-opacity="0"/><stop offset="1" stop-color="#031518" stop-opacity=".64"/></linearGradient></defs>';
+    const shadows = '<rect width="400" height="144" fill="url(#edge-'+id+')"/>';
+    let layer='';
+    if(id==='defense'){
+      // The clerk rings twice. Keep the truck behind the chain at the gate.
+      const lampsOn = [174,226].map(x=>
+        '<g transform="translate('+x+' 91)"><g class="raid-headlamp">'+
+        '<path d="M-5 0l-90 77h128L5 0Z" fill="#ffe298" opacity=".26"/>'+
+        '<path d="M-4 0l-61 77h65L4 0Z" fill="#ffdf8e" opacity=".34"/></g>'+
+        glow(0,0,38)+'<circle r="5" fill="#fff7ce"/></g>').join('');
+      layer=glow(139,28,54,'#6d93b0')+
+        '<g class="raid-motel-neon">'+glow(74,35,61,'#ff4432')+'</g>'+
+        '<path stroke="#fff0be" stroke-width="1.4" opacity=".8" d="M304 13h2m-52 15h1m-30-17h2m-12 6h2m-32 11h2m185-9h2m-51 9h1"/>'+
+        lamps([[35,87],[72,90],[109,92],[265,94],[305,87],[344,80]],14)+lampsOn+
+        '<path d="M120 109q76 32 148 0" stroke="#131d20" stroke-width="5" fill="none"/>'+
+        '<path d="M120 107q76 32 148 0" stroke="#deb372" stroke-width="2" stroke-dasharray="4 3" fill="none"/>'+
+        [121,268].map(x=>'<g transform="translate('+x+' 83)"><rect x="-6" y="-6" width="12" height="9" rx="2" fill="#491817"/>'+
+          '<path d="M-4-6v-4q4-7 8 0v4z" fill="#e1532c"/><g class="raid-alert">'+glow(0,-9,24,'#ff321a')+
+          '<path d="M-2-7v-3h4v3" fill="#fff2c7"/></g></g>').join('');
+    } else if(id==='bandit-0') {
+      layer=glow(99,45,68)+birds+lamps([[182,73],[221,73],[201,35]],12)+
+        '<path d="M191 98h20l19 13h-57z" fill="#fec865" opacity=".32"/>'+
+        '<g class="raid-receipt"><path d="M62 86l12-6 4 9-12 6z" fill="#f5dcb0"/><path d="M65 87l8-4m-7 7 8-4" stroke="#875441"/></g>'+
+        '<path d="M210 98h14l16 12-20 2z" fill="#ffc868" opacity=".24"/>';
+    } else if(id==='bandit-2') {
+      layer=glow(265,48,77)+birds+lamps([[113,60],[144,69],[246,76],[340,71]],19)+
+        '<path d="M163 118l39 1-17 2 32 3-38 2 26 2-62 3 28-6-31-2zm103-4h39l-14 4 30 2-41 2 9-4z" fill="#ffc679" opacity=".4"/>'+
+        '<path class="raid-tide" d="M144 115h38m3 6h37m-18 4h24m45-6h33m-145 12h20m57-1h12m-71 7h32m53-4h46" stroke="#ffd698" stroke-width="1.5"/>'+
+        '<g transform="translate(245 69)"><g class="raid-load" stroke="#172526"><path d="M0 0l-9 8h18z" fill="none"/>'+
+        '<path d="M-10 8h20v11h-20z" fill="#a15c38"/><path d="M-8 9l16 9M8 9l-16 9M-10 8h20" stroke="#e7a361"/></g></g>';
+    } else if(id==='regime-0') {
+      layer=glow(119,46,67)+lamps([[76,71],[151,71],[248,71],[317,71]])+
+        '<path fill="#ffca86" opacity=".32" d="M124 144l32-42h6l-21 42zm105-42h9l32 42h-26z"/>'+
+        [113,200,284].map((x,i)=>'<g transform="translate('+x+' 62)">'+
+          '<circle r="7" fill="#301c1a"/><circle r="4" fill="#d1472d"/><g class="raid-stop stop-'+i+'">'+glow(0,0,21,'#ff4023')+'</g></g>').join('')+
+        [105,287].map(x=>'<g transform="translate('+x+' 117)"><path fill="#d06437" d="M-2-2h4l7 20h-18z"/>'+
+          '<path stroke="#ffdb9b" stroke-width="4" d="M-5 10h10"/><path stroke="#142323" stroke-width="4" d="M-11 19h22"/></g>').join('');
+    }
+    return gradients()+layer+shadows;
+  }
   function picture(id){
     if(!Object.hasOwn(stories,id))return '';
     if(id===R.yardId)return '<span class="raid-landscape yard-scene" aria-hidden="true"><img src="assets/spare/yard.webp" alt=""><i></i></span>';
-    return '<span class="raid-landscape field-print" aria-hidden="true"><span>Field sketch</span><svg viewBox="0 0 400 144"><use href="assets/raid-scenes.svg#'+id+'"/></svg><i></i></span>';
+    return '<span class="raid-landscape field-print" data-site="'+id+'" aria-hidden="true"><svg viewBox="0 0 400 144"><use href="assets/raid-scenes.svg#'+id+'"/>'+atmosphere(id)+'</svg><i></i></span>';
   }
   const key=(s,event,p,trip)=>['vacancy:route',window.ColonyStore.roomId,s.colony.established,event.id,p.id,trip.seed].join(':');
   function task(s,event,p,ui){
@@ -189,7 +244,13 @@
       if(!place||!result)return '';
       const {points,credit,roll,total,target,trails=[]}=result;
       const faces=['','5','19','159','1379','13579','134679'];
-      const dice='<span class="trail-dice" aria-hidden="true">'+Array.from({length:9},(_,i)=>'<i'+(faces[roll].includes(String(i+1))?' class="pip"':'')+'></i>').join('')+'</span>';
+      // The server has already rolled. Rotate the standard cube so its
+      // front face agrees with the report and opposite faces sum to seven.
+      const [above,right]=[null,[2,3],[6,3],[1,2],[1,5],[1,3],[5,3]][roll];
+      const dice='<span class="trail-dice" aria-hidden="true"><span class="roll-cube">'+
+        [roll,above,right,7-roll,7-above,7-right].map((n,index)=>'<span class="die-face">'+
+          Array.from({length:9},(_,i)=>'<i'+(faces[n].includes(String(i+1))?' class="'+(index?'side-dot':'pip')+'"':'')+'></i>').join('')+'</span>').join('')+
+        '</span></span>';
       const breakdown='<div class="trail-tally '+(total>=target?'won':'')+'"><span><b>'+credit+'</b>Crew</span>+<span>'+dice+'Roll '+roll+'</span>=<span><b>'+total+'</b>Total</span><span><b>'+target+'</b>Target</span></div>';
       const rounded=points===credit?'':'The crew’s '+points+' points rounded to '+credit+'. ';
       const gap=target-total;

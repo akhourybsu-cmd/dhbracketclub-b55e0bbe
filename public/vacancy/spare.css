@@ -41,3 +41,35 @@
   @keyframes sk-slip{from{transform:translateY(-4px);opacity:.25}}
 }
 @media(prefers-reduced-motion:reduce){.sk-link,.sk-btn{transition:none}}
+
+/* The register rack stays at the top of each index, never fixed over a story. */
+.sk-bindings {
+  display:grid;grid-template-columns:1fr 1fr 1.38fr 1fr;gap:4px;position:relative;
+  background:linear-gradient(#101c17,#263027);border:1px solid #705639;
+  border-radius:7px;box-shadow:inset 0 2px 4px #0006,0 1px #fff1cd33;
+  margin:0 0 16px;padding:5px;
+}
+.sk-bindings>* {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;
+  padding:4px 2px 6px;min-width:0;text-align:center;line-height:1;text-transform:uppercase;
+  color:#ffe5b6;border-radius:5px;border:1px solid #697258;box-shadow:inset 0 1px #ffedbd33,0 2px #0c1916;
+  font:600 clamp(.86rem,3.6vw,1rem)/1 var(--sign);background:linear-gradient(150deg,#355449,#19312d);
+}
+.sk-bindings>[aria-current] {
+  color:#212f20;background:linear-gradient(#f9e1a7,#d5aa68);border-color:#e8ca86;
+  box-shadow:inset 0 0 0 2px #f3cc88,inset 0 0 0 3px #926232,0 2px #0c1916
+}
+.sk-bindings .sk-motif {width:27px;height:27px;filter:drop-shadow(0 1px 1px #18201a60)}
+.sk-bindings>button:hover {border-color:#ffe3a9}
+.sk-bindings>button:focus-visible {outline:2px solid #ffdc86;outline-offset:1px}
+.sk-bindings>button:active {transform:translateY(2px)}
+@media(max-height:480px){
+  .sk-bindings>* {min-height:44px; font-size:.87rem;flex-direction:row}
+  .sk-bindings .sk-motif {width:21px;height:21px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .sk-bindings>button .sk-motif {transition:transform .15s}
+  .sk-bindings>button:is(:focus-visible,:hover) .sk-motif {transform:translateY(-2px) rotate(-5deg)}
+  .scrim:not(.updating) .sk-bindings>[aria-current] {animation:sk-slot .23s ease-out}
+  @keyframes sk-slot {from{transform:translateY(-5px) rotate(-3deg)}}
+}

@@ -2,7 +2,7 @@
   'use strict';
   const W=window.VacancyWorld, E=window.ColonyEngine, shop=window.VacancyShop;
   function view(s,who,id,tools){
-    const {esc,trigger,icon,fieldArt,goodsArt,missionRow,clock,rows,delivery}=tools;
+    const {esc,trigger,icon,fieldArt,goodsArt,missionRow,clock,delivery}=tools;
     const t=s.colony.town,p=s.survivors.find(v=>v.id===who);
     const b=W.place(id)||W.place('depot'),level=t.levels[b.id],open=W.open(s,b.id);
     const depotDown=W.broken(s,'depot');
@@ -46,9 +46,12 @@
     const selection=W.facilities.map(k=>{
       const limited=!W.open(s,k.id);
       const rare=k.id==='trade'&&!limited&&t.shop&&!t.shop.buyer&&t.shop.stock.includes(shop.legendary);
+      const choice=k.id==='bar'&&pending;
+      const funding=t.work[k.id]?(depotDown?'Paused':t.pending[k.id]?'Opens '+clock(t.pending[k.id]):t.work[k.id]+'/'+W.projectCost(s,k.id)+' paid'):'';
       const status=W.broken(s,k.id)?'Repairs needed':s.colony.displaced?'Find shelter first':limited?'Needs '+k.supply:
-        k.id==='bar'&&pending?'Decision waiting':rare?'Legendary in stock':'Level '+t.levels[k.id];
-      return `<button type="button" data-action="hub-place" data-id="${k.id}" aria-pressed="${k===b}" aria-label="${shortNames[k.id]} · ${esc(k.name)} · ${status}" class="${limited?'limited':rare?'rare-cart':''}">${fieldArt(icons[k.id])}<span class="town-label">${esc(k.name)}<small>${status}</small></span><span class="town-short">${shortNames[k.id]}</span></button>`;
+        choice?'Decision waiting':rare?'Legendary in stock':funding||'Level '+t.levels[k.id];
+      const mark=limited||choice?'!':rare?'✦':funding?'↑':'';
+      return `<button type="button" data-action="hub-place" data-id="${k.id}" aria-pressed="${k===b}" aria-label="${shortNames[k.id]} · ${esc(k.name)} · ${esc(status)}" class="${limited?'limited':rare?'rare-cart':''}"><span class="town-badge">${fieldArt(icons[k.id])}</span><span class="town-label">${esc(k.name)}<small>${esc(status)}</small></span><span class="town-short">${shortNames[k.id]}</span>${mark?'<b class="town-flag" aria-hidden="true">'+mark+'</b>':''}</button>`;
     }).join('');
     function deposit(k){
       const count=p.goods[k],capacity=W.capacity(s,k),needed=t.short.includes(k),full=!needed&&t.stock[k]>=capacity;
@@ -180,7 +183,7 @@
       if(p.condition==='Lost')return extra('The motel lost '+p.name+'. Choose a successor at '+clock(p.successorAt)+'.');
       return '';
     }
-    function projects(selected){
+    function projects(selected,local=false){
       const active=Object.values(t.work).filter(Boolean).length,limit=t.levels.depot>=3&&W.open(s,'depot')?2:1;
       return W.facilities.filter(v=>!selected||v.id===selected).map(v=>{
         const i=v.id,lv=t.levels[i],need=W.projectCost(s,i),paid=t.work[i]||0;
@@ -199,7 +202,10 @@
         }[i]+(['water','food'].includes(i)&&storageLevel===4&&W.open(s,i)?' Cuts nightly upkeep by 1, down to a minimum of 1.':'');
         let actions=waiting?extra('Opens '+clock(waiting)):blocked?extra('An upgrade must open before you can start another.'):funding('pledge',i,!found&&paid===need-1);
         if(!found&&!waiting)actions+=extra('Bring Bob the '+v.signature+' before the last payment.')+missionRow(E.MISSIONS.find(m=>m.id==='fetch-'+i));
-        return `<details class="project" data-project="${i}" ${paid||selected?'open':''}><summary>${esc(v.name)}<small>Level ${lv+1} · ${esc(v.stages[lv])} · ${cost}</small></summary><progress value="${paid}" max="${need}" aria-label="${esc(v.name)} project"></progress>${extra(benefit)}${actions}</details>`;
+        const terms=local&&!waiting&&!blocked?extra('Payments are final. Opens at '+refill+' once fully funded.')+spendingNote():'';
+        return `<details class="project town-blueprint" data-project="${i}" ${!local&&(paid||selected)?'open':''}>
+          <summary>${fieldArt(local?'tool':icons[i])}<span>${local?'Upgrade · '+esc(v.stages[lv]):esc(v.name)}<small>Level ${lv+1}${local?'':' · '+esc(v.stages[lv])} · ${waiting?'Opens '+esc(clock(waiting)):cost}</small></span>${icon('chevron')}</summary>
+          <progress value="${paid}" max="${need}" aria-label="${esc(v.name)} project"></progress>${extra(benefit)}${terms}${actions}</details>`;
       }).join('');
     }
     function cart(){
@@ -270,10 +276,18 @@
       }
       switch(b.id){
         case 'depot':
-          body+=rows([['Shared supplies',free+' available'],['Due tonight',current.due+' '+(current.due===1?'supply':'supplies')]]);
-          body+=trigger('ledger',current.short?'Short by '+current.short+' · Motel status':'Motel status',{icon:'home',cls:'btn secondary'});
+          body+=`<button type="button" class="town-bill${current.short?' due':''}" data-action="ledger" aria-label="Motel status · ${free} available · ${current.due} due tonight${current.short?' · Short by '+current.short:''}">
+            ${fieldArt('crate')}<span>Shared supplies<strong>${free} available</strong></span>
+            <span>Due tonight<strong>${current.due} ${current.due===1?'supply':'supplies'}</strong></span>
+            <span>${current.short?'Short by '+current.short:'Motel status'}${icon('chevron')}</span></button>`;
           if(depotDown)body+=go('food','Deliver food to the pantry')+go('water','Deliver water to the tanks');
           else {
+            const underway=W.facilities.filter(v=>t.work[v.id]);
+            const plans=W.facilities.filter(v=>W.projectCost(s,v.id)).length;
+            body+=`<details class="town-plans" data-project="building-list">
+              <summary>${fieldArt('tool')}<strong>Building projects</strong><span>${underway.length?underway.length+' active':plans?plans+(plans===1?' plan':' plans'):'All built'}</span>${icon('chevron')}</summary>
+              ${extra('One payment takes 1 scrap from you or 1 supply from the motel. Payments are final. Fully funded upgrades open at '+refill+'.')}
+              ${spendingNote()}${projects()}</details>`;
             if(!unavailable&&!W.goods.some(k=>p.goods[k])&&p.waterDay!==E.day(s.minute,s))body+=go('water','Get water at the cistern');
             body+=roadsidePanel();
             body+=title('Deliveries')+'<div class="deliveries">'+W.goods.map(deposit).join('')+'</div>';
@@ -281,8 +295,6 @@
               extra('Water from the cistern. Food from the pantry or garden. Parts from the county depot or the pumps. Materials from the clinic roof or a county visit.')+
               extra('Finish the job successfully with room in your pack. You can keep the crate or donate it here. Extra crates at the depot replace stored ones as Bob uses them.')+
               trigger('nav','See shifts',{id:'board',cls:'btn secondary'})+'</details>';
-            body+=title('Building projects')+extra('One payment takes 1 scrap from you or 1 supply from the motel. Payments are final. Fully funded upgrades open at '+refill+'.')+
-              spendingNote()+projects();
           }
           if(t.ledger.length)body+='<details class="field-note"><summary>Receiving log</summary>'+t.ledger.slice(0,6).map(v=>extra(clock(v.minute)+' · '+v.name+' · '+v.text)).join('')+'</details>';
           break;
@@ -359,12 +371,16 @@
         }
       }
     }
+    const canUpgrade=p&&open&&!depotDown&&b.id!=='depot'&&level<5&&!(b.id==='trade'&&level<2);
+    const status=s.colony.displaced?'Closed':W.broken(s,b.id)?'Repair needed':!open?'Needs '+b.supply:'';
     return `<section class="page-view town"><header class="page-heading"><div><p class="eyebrow">Settlement ${s.colony.settlement}</p><h1>Town</h1></div>${p?`<span class="town-purse">${icon('bag')}You · ${p.salvage} scrap</span>`:''}</header><div class="town-layout"><nav aria-label="Town services" class="town-places">${selection}</nav><section class="panel counter">
-      <header class="town-sign ${b.id==='depot'?'receiving':''}">
-        ${b.id==='depot'?'<img class="receiving-art" src="assets/receiving.webp" alt="Bob at the motel receiving table.">':fieldArt(icons[b.id])}
-        <div><p class="eyebrow">Level ${level} · ${esc(b.stages[level-1])}</p><h2>${esc(b.name)}</h2></div>
+      <header class="town-sign receiving" data-service="${b.id}">
+        <div class="counter-scene" aria-hidden="true"></div>
+        <div class="counter-name"><p class="eyebrow">Level ${level} · ${esc(b.stages[level-1])}</p><h2>${esc(b.name)}</h2>
+          ${status?'<span class="counter-closed">'+esc(status)+'</span>':'<span class="town-rank" aria-hidden="true">'+b.stages.map((_,i)=>'<i class="'+(i<level?'lit':'')+'"></i>').join('')+'</span>'}
+        </div><div class="counter-emblem" aria-hidden="true">${fieldArt(icons[b.id])}</div>
       </header>
-      ${p&&!s.colony.displaced&&guide[b.id]&&!W.broken(s,b.id)?extra(guide[b.id]):''}${body}${p&&!s.colony.displaced&&b.id!=='depot'?go('depot',depotDown?'Repair Bob’s depot':'Bob’s ledger and upgrades'):''}</section></div></section>`;
+      ${p&&!s.colony.displaced&&guide[b.id]&&!W.broken(s,b.id)?extra(guide[b.id]):''}${canUpgrade?projects(b.id,true):''}${body}${p&&!s.colony.displaced&&b.id!=='depot'?go('depot',depotDown?'Repair Bob’s depot':'Bob’s ledger and upgrades'):''}</section></div></section>`;
   }
   window.VacancyHub={view};
 })();

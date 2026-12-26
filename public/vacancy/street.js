@@ -4,6 +4,27 @@
   'use strict';
   const services=window.VacancyMap.services;
   const stops=Object.keys(services);
+  const county=['County depot','Ferry landing','Pumping station'];
+  const names={'Motel office':'office',Diner:'diner',Garage:'garage',Clinic:'clinic',
+    Courtyard:'yard','County depot':'depot','Ferry landing':'ferry','Pumping station':'pump',Cistern:'cistern'};
+  function siteFor(m){
+    return !m||m.line?'':m.id==='cistern'?'Cistern':window.VacancyMap.pin(m);
+  }
+  function photograph(place,c) {
+    if(place==='Courtyard'&&c.garden)return c.garden>=2?'garden':'bed';
+    if(place==='Garage'&&c.van)return 'van';
+    if(place==='Motel office'&&c.restored)return 'neon';
+    return names[place];
+  }
+  function print(state,place){
+    if(!Object.hasOwn(names,place))return '';
+    const id=photograph(place,place==='Motel office'?{restored:window.VacancyMap.signStage(state)===3}:state.colony);
+    return id?'<img class="site-photo" src="assets/sites/'+id+'.webp" alt="" decoding="sync">':'';
+  }
+  function ticket(place,inspect){
+    return (inspect?scene(place):'')+'<button type="button" class="inspect-site" data-action="inspect-site" aria-expanded="'+!!inspect+'">'+
+      cube+(inspect?'Close view':failed||!window.WebGLRenderingContext?'Enlarge':'Look around')+'</button>';
+  }
   const cube='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></svg>';
   const arrow='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>';
   function open(){
@@ -12,13 +33,15 @@
   }
   function move(place,id) {
     if(id==='map')return '';
-    if(stops.includes(id))return id;
+    if(stops.includes(id)||county.includes(id))return id;
     if(!place)return stops[0];
     const delta=id==='next'?1:id==='prev'?-1:0;
-    return stops[(stops.indexOf(place)+delta+stops.length)%stops.length];
+    const route=county.includes(place)?county:stops;
+    return route[(route.indexOf(place)+delta+route.length)%route.length];
   }
   function snapshot(state,place,sky) {
     const c=state.colony, w=window.VacancyWorld, service=services[place];
+    if(!service)return {place,sky,filter:!!c.filter};
     const signStage=window.VacancyMap.signStage(state);
     const occupied=!c.displaced&&state.survivors.some(p=>p.condition==='Ready'&&
       !Object.values(state.runs).some(run=>run.crew?.some(member=>member.playerId===p.id))&&
@@ -30,18 +53,19 @@
   function scene(place) {
     return '<div data-street-scene="'+place+'" aria-hidden="true"></div>';
   }
-  function preview(place){
-    if(!stops.includes(place))return '';
+  function preview(place,state){
+    if(!stops.includes(place)&&!county.includes(place))return '';
     return '<button type="button" class="street-preview" data-action="street" data-id="'+place+'">'+
-      scene(place)+'<span>'+cube+' Street view</span></button>';
+      print(state,place)+'<span>'+cube+(county.includes(place)?' Explore site':' Street view')+'</span></button>';
   }
   function view(place,state,sign) {
-    const service=window.VacancyWorld.place(services[place]);
-    const detail=state.colony.displaced?'Relocate at the office':
+    const field=county.includes(place);
+    const service=!field&&window.VacancyWorld.place(services[place]);
+    const detail=field?(place==='Pumping station'?'Flooded intake':'Scouting'):state.colony.displaced?'Relocate at the office':
       !window.VacancyWorld.open(state,service.id)?service.name+' closed':
       window.VacancyMap.caption(state,place).short||service.stages[state.colony.town.levels[service.id]-1];
-    return '<section class="map-stage street-stage" aria-label="Motel street view">'+scene(place)+
-      '<button type="button" class="street-map" data-action="street" data-id="map">'+arrow+'Map</button>'+sign+
+    return '<section class="map-stage street-stage" aria-label="'+(field?'County':'Motel')+' street view">'+scene(place)+
+      '<button type="button" class="street-map" data-action="street" data-id="map">'+arrow+'Map</button>'+(field?'':sign)+
       '<div class="street-controls"><span class="street-drag">Drag to look around</span>'+
       '<button type="button" data-action="street" data-id="prev" aria-label="Previous location, '+move(place,'prev')+'">'+arrow+'</button>'+
       '<button type="button" data-action="place" data-id="'+place+'" aria-label="Visit '+place+', '+detail+'">'+
@@ -55,7 +79,7 @@
   const canvas=document.createElement('canvas');
   const clamp=n=>Math.max(-1,Math.min(1,n));
   let host,renderer,model,failed=false,signature='',lastPlace='',frame=0,drag;
-  let slowFrames=0,budget=620000;
+  let warmup=0,slowFrames=0,budget=620000;
   let visible=false,paused=false,previous=0,elapsed=0,entry=0,pan=0,tilt=0;
   const intersection=window.IntersectionObserver&&new IntersectionObserver(entries=>{
     for(const item of entries)if(item.target===host&&visible!==item.isIntersecting){visible=item.isIntersecting;refresh();}
@@ -65,7 +89,8 @@
   const cover=new MutationObserver(()=>refresh());
   function stop(){
     cancelAnimationFrame(frame);
-    frame=previous=0;
+    cancelAnimationFrame(warmup);
+    warmup=frame=previous=0;
     intersection?.disconnect();
     resize?.disconnect();
     cover.disconnect();
@@ -75,14 +100,9 @@
     if(!host)return;
     const image=document.createElement('img');
     image.alt='';
-    image.src='assets/motel.webp';
-    // Coordinates in the original 1086 × 1448 painting, independent of pin
-    // offsets on the interactive map. Keep the building under the lens.
-    const focus={'Motel office':[.18,.16],Clinic:[.77,.15],Garage:[.84,.47],Courtyard:[.52,.31],Diner:[.115,.42]};
-    const [x,y]=focus[host.dataset.streetScene];
-    image.style.setProperty('--aim-x',x);
-    image.style.setProperty('--aim-y',y);
+    image.src='assets/sites/'+photograph(model.place,model)+'.webp';
     host.classList.remove('interactive');
+    host.parentElement.querySelector('.inspect-site')?.removeAttribute('aria-keyshortcuts');
     host.replaceChildren(image);
   }
   function fail(){
@@ -127,6 +147,9 @@
     if(!motion.matches&&!paused&&!failed)frame=requestAnimationFrame(animate);
   }
   function mount(){
+    warmup=0;
+    if(!host?.isConnected)return;
+    host.classList.remove('preparing');
     const place=model.place;
     if(failed||!window.WebGLRenderingContext){fallback();return;}
     try{
@@ -141,6 +164,7 @@
       host.replaceChildren(canvas);
       visible=true;
       host.classList.add('interactive');
+      host.parentElement.querySelector('.inspect-site')?.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight ArrowUp ArrowDown');
       intersection?.observe(host);
       resize?.observe(host);
       refresh();
@@ -148,15 +172,30 @@
   }
   function attach(root,state,sky,covered){
     stop();
-    host=root.querySelector('[data-street-scene]');
+    host=root.querySelector('.drawer [data-street-scene]')||root.querySelector('[data-street-scene]');
     if(!host){lastPlace='';return;}
     cover.observe(root,{attributes:true,attributeFilter:['inert','hidden']});
-    paused=covered&&!host.closest('.street-preview');
+    paused=covered&&!host.closest('.shift-scene');
     model=snapshot(state,host.dataset.streetScene,sky);
-    mount();
+    // Give the first touch an immediate painted response. Shader compilation
+    // can be expensive, particularly on software renderers. A quick exit
+    // cancels both frames before allocating a graphics context.
+    if(!renderer&&!failed&&intersection&&window.WebGLRenderingContext){
+      fallback();
+      host.classList.add('preparing');
+      warmup=requestAnimationFrame(()=>{warmup=requestAnimationFrame(mount);});
+    }else mount();
+  }
+  function turn(key){
+    if(!host?.classList.contains('interactive')||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(key))return false;
+    if(key==='ArrowLeft'||key==='ArrowRight')pan=clamp(pan+(key==='ArrowLeft'?-.24:.24));
+    else tilt=clamp(tilt+(key==='ArrowDown'? .24 : -.24));
+    entry=0;
+    if(motion.matches)draw();
+    return true;
   }
   canvas.addEventListener('pointerdown',e=>{
-    if(!e.isPrimary||e.button!==0||paused||!host?.closest('.street-stage'))return;
+    if(!e.isPrimary||e.button!==0||paused||!host?.closest('.street-stage,.shift-scene'))return;
     canvas.setPointerCapture(e.pointerId);
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,pan,tilt};
   });
@@ -177,5 +216,5 @@
   window.addEventListener('pagehide',()=>cancelAnimationFrame(frame));
   window.addEventListener('pageshow',refresh);
   motion.addEventListener?.('change',refresh);
-  window.VacancyStreet={open,move,preview,view,attach,stop,snapshot};
+  window.VacancyStreet={open,move,preview,view,attach,stop,snapshot,county,print,ticket,siteFor,turn};
 })();

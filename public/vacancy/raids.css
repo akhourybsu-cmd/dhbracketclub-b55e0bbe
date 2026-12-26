@@ -200,11 +200,27 @@
 .trail-tally b { font:1.87rem/1 var(--sign); color:#fff0d6 }
 .trail-tally>span:nth-child(3) b { color:#ffa98d }
 .trail-tally.won>span:nth-child(3) b { color:#a1edbe }
-.trail-dice {
-  display:grid; grid-template:repeat(3,1fr)/repeat(3,1fr); gap:2px; width:31px; height:31px; padding:5px;
-  border-radius:5px; background:#f9dc9f; box-shadow:inset 0 -2px #b88d53,0 2px #0a1713; transform:rotate(7deg);
+/* A short tumble shows the saved roll, independent of animation timing. */
+.trail-dice { display:block; perspective:170px; width:32px; height:32px; margin:4px auto; }
+.roll-cube {
+  display:block; position:relative; width:100%; height:100%;
+  transform-style:preserve-3d;
+  transform:rotateX(-13deg) rotateY(-14deg) rotateZ(6deg);
 }
-.trail-dice .pip { background:#2b3528; border-radius:50% }
+.die-face {
+  display:grid; position:absolute; inset:0; backface-visibility:hidden;
+  grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr)); gap:2px; padding:5px;
+  border:1px solid #efcb8b; border-radius:4px;
+  background:linear-gradient(125deg,#fff6d1,#e0ad60);
+  box-shadow:inset 0 0 0 1px #ffedd0c9;
+  transform:translateZ(15px);
+}
+.die-face:nth-child(2) {transform:rotateX(90deg) translateZ(15px); background:#ffeaa8;}
+.die-face:nth-child(3) {transform:rotateY(90deg) translateZ(15px); background:#a7783b;}
+.die-face:nth-child(4) {transform:rotateY(180deg) translateZ(15px);}
+.die-face:nth-child(5) {transform:rotateX(-90deg) translateZ(15px); background:#ab7639;}
+.die-face:nth-child(6) {transform:rotateY(-90deg) translateZ(15px); background:#e4b26c;}
+.die-face :is(.pip,.side-dot) {background:#253327; border-radius:50%; box-shadow:0 1px #fff2ba;}
 .trail-receipt { display:grid; gap:10px; list-style:none; padding:0; margin:0 }
 .trail-receipt li { display:flex; align-items:center; color:#e8e4d1; gap:10px; line-height:1.35; font-size:.9rem; overflow-wrap:anywhere }
 .trail-receipt b { color:#ffd786; display:block; margin-bottom:2px }
@@ -227,16 +243,17 @@
 }
 @media(prefers-reduced-motion:no-preference) {
   .raid-site,.trail-card,.trail-ticket { transition:transform .13s ease,border-color .18s,filter .18s }
-  .raid-site:hover .raid-landscape svg { transform:scale(1.04) }
-  .raid-landscape svg { transition:transform .4s ease-out }
-  .raid-landscape i { animation:raid-rain 8s linear infinite }
+  .raid-landscape i { animation:raid-rain 1.8s linear infinite }
   .scrim:not(.updating) :is(.trail-card,.raid-site,.trail-ticket),.trail-finish { animation:raid-deliver .25s ease-out backwards }
   .scrim:not(.updating) :is(.trail-card,.raid-site):nth-child(2) { animation-delay:.045s }
   .scrim:not(.updating) :is(.trail-card,.raid-site):nth-child(3) { animation-delay:.09s }
-  .scrim:not(.updating) .trail-dice { animation:raid-roll .54s cubic-bezier(.21,.76,.3,1.15) both }
-  @keyframes raid-roll { from { transform:translate(-26px,-10px) rotate(-315deg); opacity:0 } 65% { transform:translate(2px,1px) rotate(17deg) } }
+  .scrim:not(.updating) .roll-cube { animation:raid-roll .68s cubic-bezier(.21,.76,.3,1.04) both }
+  @keyframes raid-roll {
+    from { transform:translate(-28px,-12px) rotateX(-305deg) rotateY(-205deg) rotateZ(-42deg); }
+    72% { transform:translate(1px,1px) rotateX(-5deg) rotateY(7deg) rotateZ(9deg); }
+  }
   @keyframes raid-deliver { from { opacity:0; transform:translateY(7px) } }
-  @keyframes raid-rain { to { background-position:-340px 680px } }
+  @keyframes raid-rain { to { transform:translate(-9px,180px) } }
 }
 .trail-coin {
   display:grid; place-items:center; width:40px; height:40px; flex:none; border-radius:50%; border:3px double #61411e;
@@ -251,20 +268,95 @@
 .pledge-status small { display:block; font-size:.8rem; color:#d2dfcd; }
 .drawer[data-panel=raids] .raid-cost span { text-align:center; }
 
-/* Route drawings are printed in the dossier. Keep the painted Yard photograph. */
-.field-print {
-  background:#c8b48a url('assets/rain.svg') 0 0/120px;
-  border:3px solid #cdbd98;
-  border-radius:3px;
+/* The dossier opens on the scene itself. Frame its artwork without covering
+   the headlights, entrance and route landmarks the crew are reading about. */
+.field-print { border:1px solid #af925a; background:#1b302f; }
+.field-print .raid-motel-neon { opacity:.34; }
+.field-print .raid-stop { opacity:.74; }
+.raid-landscape i { inset:-180px -12px 0 0; background-size:260px 180px; opacity:.27; }
+.raid-site .field-print { border:0; }
+.raid-site .site-plate {
+  background:linear-gradient(to top,#061916fa,#0b1a17bd 34%,transparent 86%),
+    linear-gradient(95deg,#0b18154d,transparent 70%);
 }
-.field-print svg { filter:sepia(.5) saturate(.8); mix-blend-mode:multiply; }
-.field-print span {
-  position:absolute; z-index:1; top:6px; left:6px; padding:3px 6px;
-  color:#392d21; background:#f2dfb7; border:1px solid #6b5536;
-  font:700 .72rem/1.1 var(--sign); letter-spacing:.08em; text-transform:uppercase;
+.site-plate .raid-crest { filter:drop-shadow(0 2px 3px #071510ab); }
+.site-plate strong { font-size:clamp(1.23rem,5.8vw,1.54rem); }
+.raid-site .site-labels { align-items:center; background:linear-gradient(139deg,#26433a,#142c26); }
+.site-labels b { font-weight:600; }
+.raid-cover .field-print { border:none; }
+.raid-cover.raid-clock strong {
+  bottom:4px; right:6px; left:auto;
+  font-variant-numeric:tabular-nums;
+  font-size:.8rem;
+  background:#071a19e3;
+  padding:4px 7px;
 }
-.field-print i {
-  background:linear-gradient(#ffe5af44 1px,transparent 1px),linear-gradient(90deg,#ffe5af44 1px,transparent 1px);
-  background-size:27px 27px; opacity:.55; animation:none;
+.raid-cover.raid-clock strong .icon {width:15px; height:15px;}
+.raid-clock:has([data-site="defense"]) { border-color:#dc9060; }
+.raid-clock:has([data-site="defense"]) strong { top:6px; bottom:auto; background:#401c17ed; border-color:#ffb475; }
+.raid-forecast {
+  background:linear-gradient(130deg,#273d33,#0f241e);
+  border-color:#b89765;
 }
-.raid-site .field-print span,.raid-cover .field-print span { display:none; }
+.raid-forecast>div:first-child { min-width:31%; padding-right:8px; border-right:1px dashed #ae9d6c80; }
+.raid-forecast small {color:#ebeddd;}
+.raid-forecast .raid-die i {min-height:24px; border:1px solid #526655; box-shadow:inset 0 -2px #04110d45;}
+.raid-forecast .raid-die i.win {border-color:#ffe8b7; box-shadow:inset 0 -3px #ae6d33,0 2px 2px #131e1c;}
+.raid-forecast .raid-die i.partial {border-color:#ebc079;}
+.raid-select button {background:linear-gradient(147deg,#253e33,#122720); box-shadow:0 2px #0a1c18;}
+.raid-select button[aria-pressed=true] {
+  background:linear-gradient(152deg,#ffe7b8,#dc9e54);
+  box-shadow:inset 0 0 0 2px #edc584,inset 0 0 0 3px #91622f,0 2px #7c4c25;
+}
+.raid-select button[aria-pressed=true] b { color:#1c251a; }
+.raid-select button b {
+  display:grid; place-items:center; min-width:24px; min-height:24px;
+  border-radius:4px; background:#0002; font-variant-numeric:tabular-nums;
+}
+.raid-select button:is(:hover,:focus-visible) {border-color:#ffdc9f;}
+.trail-card i {
+  border:1px solid #d0a562;
+  box-shadow:0 2px #9d743d,inset 0 0 0 3px #21362a,inset 0 0 0 4px #a79059;
+  background:radial-gradient(circle at 35% 22%,#4e6855,#15231d);
+}
+.trail-card[data-id="1"] i {background:radial-gradient(circle at 35% 22%,#956747,#3c1c10);}
+.trail-card[data-id="2"] i {background:radial-gradient(circle at 35% 22%,#576d77,#122437);}
+.trail-stages li[aria-current] {font-weight:700;}
+.trail-stages .visited::before {content:"✓";font-family:var(--sans);}
+@media(max-width:370px) {
+  .raid-cover.raid-clock strong {font-size:.76rem; gap:3px;}
+  .raid-forecast>div:first-child {min-width:26%;}
+  .raid-die {gap:3px;}
+  .trail-stages .visited::before {content:none;}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .raid-headlamp {transform-origin:0 0; animation:raid-sweep 6s ease-in-out infinite;}
+  .raid-alert {animation:raid-beacon 4.8s ease-in-out infinite;}
+  .raid-load {animation:raid-lift 6s ease-in-out infinite;}
+  .raid-tide {animation:raid-tide 3s ease-in-out infinite alternate;}
+  .raid-stop {animation:raid-signal 3s ease-in-out infinite;}
+  .stop-1 {animation-delay:-1s;}
+  .stop-2 {animation-delay:-2s;}
+  .raid-receipt {animation:raid-wind 6.7s ease-in-out infinite;transform-box:fill-box;transform-origin:center;}
+  .raid-gulls {animation:raid-flight 12s linear infinite;}
+  .raid-select button {transition:border-color .14s,transform .14s;}
+  .scrim:not(.updating) .raid-clock:has([data-site="defense"]) { animation:raid-arrival .7s ease-out; }
+  @keyframes raid-arrival {from {box-shadow:0 0 15px 2px #fc843665;}}
+  @keyframes raid-sweep {
+    0%,100% {transform:rotate(-16deg);opacity:.42;}
+    45% {transform:rotate(17deg);opacity:1;}
+    68% {transform:rotate(4deg);opacity:.83;}
+  }
+  @keyframes raid-beacon {0%,19%,100% {opacity:.96;} 10%,37%,80% {opacity:.2;}}
+  @keyframes raid-lift {0%,100% {transform:rotate(10deg);} 50% {transform:rotate(-12deg);}}
+  @keyframes raid-tide {from {transform:translateX(-12px);opacity:.4;} to {transform:translateX(8px);opacity:1;}}
+  @keyframes raid-signal {0%,70% {opacity:.22;} 88% {opacity:1;}}
+  @keyframes raid-flight {from {transform:translateX(-52px);} to {transform:translateX(390px);}}
+  @keyframes raid-wind {
+    0%,100% {transform:none;}
+    32% {transform:translate(14px,-9px) rotate(-33deg);}
+    62% {transform:translate(35px,20px) rotate(125deg);opacity:1;}
+    74% {transform:translate(48px,31px) rotate(190deg);opacity:0;}
+    75%,86% {transform:none;opacity:0;}
+  }
+}

@@ -56,7 +56,7 @@
 .drawer .motel-banner .upkeep-result { font:700 clamp(1.85rem,6vw,2.38rem)/1.04 var(--sign); margin:8px 0 5px; color:#d2ffdb; }
 .drawer .motel-banner.danger .upkeep-result { color:#ffbf93; }
 .drawer .motel-banner p { max-width:26ch; color:#fff7e0; line-height:1.32; font-size:.88rem; }
-.motel-vitals .shelter-status { gap:9px; padding:2px 5px 11px; color:#ffdfa1; font-size:.9rem; }
+.room-row progress { position:absolute;width:1px;height:1px;clip-path:inset(50%) }
 .motel-vitals .shift-meter { height:7px; }
 .motel-pair,.motel-places { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 .motel-link,.motel-store {
@@ -106,3 +106,68 @@
   .motel-sign,.motel-link,.motel-store { transition:transform .13s,filter .13s; }
   .scrim:not(.updating) [data-panel="ledger"] .motel-banner { animation:vacancy-enter .22s ease-out; }
 }
+
+/* The clerk’s night register. The pool of light across the windows
+   shows remaining shelter, independent of how many players are home. */
+.drawer[data-panel=ledger] .drawer-head { padding-block:12px; }
+.motel-tabs button { display:flex; align-items:center; justify-content:center; gap:6px; }
+.motel-tabs button .field-art { width:22px; height:22px; }
+.drawer[data-panel=ledger] .motel-banner {
+  padding:15px 16px 0; isolation:isolate; overflow:hidden;
+  background:linear-gradient(88deg,#0c1c1bfa,#16211abb 47%,#1719171c),url(assets/check-in.webp) center 42%/cover;
+  box-shadow:0 3px #081712,inset 0 0 0 3px #080f1244;
+}
+.drawer[data-panel=ledger] .motel-banner.danger {
+  background-image:linear-gradient(90deg,#2f170ff7,#411e12bd 50%,#16141838),url(assets/arrival.webp);
+}
+.motel-banner .room-row { display:flex; align-items:center; gap:12px; margin:14px -16px 0; padding:8px 15px; color:#fadd9b; background:#10201edb; border-top:1px solid #c09758; font:700 1rem/1.1 var(--sign); letter-spacing:.03em; }
+.room-row > span { display:flex; flex:1; gap:5px; }
+.room-row i { position:relative; height:22px; flex:1; border:2px solid #6c5d43; border-top:3px solid #b99458; background:#091916; box-shadow:0 1px #000a,inset 0 0 0 1px #0d171c; }
+.room-row .lit { background:linear-gradient(90deg,#a9512b,#ffe4a0 40%,#ffcb71 65%,#a35a34); box-shadow:0 0 8px #ffb2515e; }
+.room-row i::before { content:""; position:absolute; width:2px; top:0; bottom:0; left:48%; background:#423221; }
+.room-row .dark::before { background:#846343; transform:rotate(44deg); width:4px; }
+.room-row .lit::after { content:""; position:absolute; width:100%; top:30%; height:2px; background:#5d4024; }
+.motel-vitals .motel-link:only-child { grid-column:1/-1; }
+.motel-store.urgent { background:linear-gradient(120deg,#5d3420,#301f18); border-color:#cd8455; }
+.motel-store.urgent small { color:#ffdfb1; }
+.motel-store .shift-meter { height:8px; }
+.motel-store .field-art { width:44px; height:44px; }
+.motel-totals { padding:0 10px; border-radius:8px; border:1px solid #887354; background:linear-gradient(95deg,#342b1aab,#172a1cf5),url(assets/receiving.webp) center/cover; }
+.motel-totals .detail-grid { border:0; }
+.motel-totals .detail-grid dt { color:#ffefc3; }
+.motel-places .motel-link {
+  position:relative; isolation:isolate; min-height:75px;
+  color:#fff8e0; border-color:#786748; overflow:hidden;
+  background:var(--service-art); background-size:var(--counter-zoom,cover);
+  text-shadow:0 1px 3px #000;
+}
+.motel-places .motel-link::before {
+  content:""; position:absolute; inset:0; z-index:-1;
+  background:linear-gradient(20deg,#0a1d17,#0c221bd6 45%,#12231e55);
+}
+.motel-places .motel-link.warning { border-color:#e6955f; }
+.motel-places .motel-link.warning::before { background:linear-gradient(20deg,#361204,#5b2817d6 57%,#26131361); }
+.motel-places .motel-link:not(.warning) small { color:#c9efce; }
+.motel-places .motel-link .icon { display:none; }
+.motel-places .motel-link .field-art { filter:drop-shadow(0 2px 3px #0f0c09); }
+.motel-link[data-action="mission"]:not(.danger,.warning) { background:linear-gradient(110deg,#354d3c,#273d30); border-left:3px solid #a6c590; }
+.motel-link.danger,.motel-link.warning { box-shadow:inset 4px 0 #db8951,0 3px #151514; }
+.motel-link.danger strong { color:#ffdab4; }
+@media (max-width:360px) {
+  .motel-tabs button { gap:3px; font-size:.82rem; letter-spacing:.03em; }
+  .motel-tabs button .field-art { width:18px; height:18px; }
+  .room-row > span { gap:3px; }
+  .motel-store .field-art { width:31px; height:31px; }
+}
+@media (max-height:480px) { .drawer[data-panel=ledger] .drawer-head { padding-block:5px; } }
+@media (prefers-reduced-motion:no-preference) {
+  .scrim:not(.updating) .room-row .lit { animation:motel-lit .23s ease-in-out backwards; }
+  .room-row i:nth-child(2) { animation-delay:.05s; }
+  .room-row i:nth-child(3) { animation-delay:.1s; }
+  .room-row i:nth-child(4) { animation-delay:.15s; }
+  .room-row i:nth-child(5) { animation-delay:.2s; }
+  .motel-tabs button { transition:transform .15s; }
+  .motel-link .field-art,.motel-store .field-art { transition:transform .16s ease-out; }
+  :is(.motel-link,.motel-store):active .field-art { transform:rotate(-6deg) scale(.96); }
+}
+@keyframes motel-lit { from { opacity:.3; } to { opacity:1; } }

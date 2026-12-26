@@ -1,3 +1,112 @@
+/* The cover, correspondence and keepsakes share the left side of the desk.
+   On a phone the log follows the open book in the same scroll surface. */
+.page-view.journal-view {
+  padding:clamp(12px,2.4vw,34px);
+  background:
+    repeating-linear-gradient(108deg,#e6d9a403 0 1px,transparent 1px 4px),
+    radial-gradient(ellipse at 30% -15%,#6656396b,transparent 64%),#182923;
+}
+.journal-spread { display:grid; gap:22px; max-width:1280px; margin-inline:auto; align-items:start; }
+.journal-desk { display:grid; min-width:0; gap:12px; }
+.journal-log { min-width:0; }
+.journal-log>h2 {
+  display:flex; align-items:center; gap:14px; font:500 1.56rem/1.15 var(--serif);
+  color:#ffedc9; margin:0 0 12px;
+}
+.journal-log>h2::after { content:""; flex:1; border-top:3px double #bb9a5e82; }
+@media(min-width:820px) {
+  .journal-spread { grid-template-columns:minmax(330px, .87fr) minmax(0, 1fr); gap:clamp(20px,3.3vw,48px); }
+}
+@media(min-width:820px) and (min-height:810px) {
+  .journal-desk { position:sticky; top:16px; }
+}
+.journal-binding {
+  position:relative;
+  border-radius:6px 12px 12px 6px;
+  border:1px solid #c6a574;
+  padding:14px 12px 12px 25px;
+  background:
+    linear-gradient(0deg,#0f1814e6,#121f1845 51%,#13171059),
+    linear-gradient(110deg,#0b1a15ed,transparent 76%),
+    url("assets/spare/register.webp") center 58%/cover #313323;
+  box-shadow:
+    inset 0 0 0 4px #241c18,inset 0 0 0 5px #ebc16a8c,
+    inset 0 -12px 28px #07120cb0,0 2px 0 #594629,0 4px 0 #d0ae72,
+    0 5px 0 #584431,0 7px 0 #332317,0 9px 12px #0a120dd6;
+  margin-bottom:4px;
+}
+.journal-binding::before {
+  content:""; position:absolute; inset:0 auto 0 -1px; width:15px; border-radius:5px 1px 1px 5px;
+  background:
+    radial-gradient(circle at 50% 16px,#ffe6a1 1px,#a16c31 2px,#3a2212 3px,transparent 4px),
+    radial-gradient(circle at 50% calc(100% - 16px),#ffe6a1 1px,#a16c31 2px,#3a2212 3px,transparent 4px),
+    linear-gradient(90deg,#312116,#955234 31%,#643324 52%,#382219 88%,#a26d4a);
+  border-inline:1px solid #3e291a; box-shadow:2px 0 6px #0006;
+}
+.journal-binding .page-heading {
+  gap:6px; margin:0; padding:0 0 19px 4px; border:0; background:none;
+  align-items:flex-start; min-height:clamp(86px,12dvh,138px);
+}
+.journal-binding .page-heading::before { content:none; }
+.journal-binding .page-heading .eyebrow { letter-spacing:.11em; font-size:.79rem; color:#ffdf98; }
+.journal-binding .page-heading .eyebrow::before { display:none; }
+.journal-binding .page-heading h1 { font:500 clamp(2.2rem,5vw,3.7rem)/1 var(--serif); color:#fff2ca; }
+.journal-binding .page-heading .btn { min-height:44px; background:#11251ee0; border-color:#987c4f; }
+.journal-desk .sk-links,.journal-desk .mail-link,.journal-view .journal-desk .return-link { margin:0; }
+.journal-desk .sk-links .sk-link {
+  min-height:clamp(88px,12dvh,136px); align-items:end; border:2px solid #c4a571;
+  border-radius:4px; box-shadow:0 2px #755637,0 5px 7px #0a16137a; padding:10px;
+}
+.journal-desk .sk-links .sk-link::before {
+  background:linear-gradient(0deg,#0b1916fa,#091616ab 45%,#11252203 95%);
+  box-shadow:inset 0 0 20px #241e15b5;
+}
+.journal-shelf { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.journal-shelf .btn {
+  margin:0; align-self:stretch; min-height:55px; padding:8px; justify-content:start;
+  font-size:.89rem; line-height:1.2; text-align:left; gap:8px;
+  background:linear-gradient(115deg,#3f5748,#1b332d); border:1px solid #92805b;
+  box-shadow:0 2px #081612,inset 0 0 0 3px #182921,inset 0 0 0 4px #eed58e29;
+}
+.journal-shelf>.btn:last-child:nth-child(odd) { grid-column:1/-1; }
+.journal-shelf .key-link .icon,.journal-shelf .album-link .icon { display:none; }
+.journal-shelf .btn::before {
+  content:""; width:33px; height:29px; flex:none; background:center/cover; transform:rotate(-6deg);
+  box-shadow:0 2px 4px #08130da8;
+}
+.journal-shelf .key-link::before {
+  background:linear-gradient(90deg,#321e13,#80452d 15%,#e2bf7866 18%,transparent 21%),url("assets/spare/register.webp") 50% 65%/cover;
+  width:27px; height:32px; border:1px solid #d1a970; border-radius:2px;
+}
+.journal-shelf .album-link::before {
+  background-image:url("assets/ferry.webp"); border:2px solid #f3e5c5;
+  box-shadow:2px 2px #b99051,3px 3px #f2d99e,4px 5px 4px #0f110e83;
+}
+.journal-shelf .album-link-scenes::before { content:none; }
+.journal-log .journal-day>summary {
+  background:linear-gradient(100deg,#3c4533,#253c32); border-color:#88764c;
+  box-shadow:inset 0 1px #ffedc22e,0 2px #0e1c17;
+  font:600 .97rem/1.2 var(--sign); letter-spacing:.07em; text-transform:uppercase;
+}
+.journal-log .journal-row[data-section=north] { --scene:url("assets/spare/mile-nine.webp"); }
+.journal-log .journal-row[data-section=stays] { --scene:url("assets/spare/diner.webp"); }
+.journal-log .journal-row[data-section=line] { --scene:url("assets/ferry.webp"); }
+.journal-log .journal-row[data-section=county] { --scene:url("assets/county.webp"); }
+.journal-log .journal-row[data-section=watch] { --scene:url("assets/gate.jpg"); }
+.journal-log .log-outcome.warning { color:#ffae94; }
+@media(max-width:360px) {
+  .journal-binding .page-heading .eyebrow { font-size:.72rem; letter-spacing:.05em; }
+  .journal-binding .page-heading h1 { font-size:2rem; }
+  .journal-binding .page-heading .btn { padding-inline:5px; font-size:.83rem; }
+  .journal-shelf .btn { font-size:.82rem; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .enter-view .journal-binding { animation:vacancy-file .34s ease-out both; }
+  .journal-shelf .btn::before,.journal-desk .sk-link .sk-link-art { transition:transform .22s ease; }
+  .journal-shelf .btn:is(:hover,:focus-visible)::before { transform:translateY(-2px) rotate(3deg); }
+  .journal-desk .sk-link:is(:hover,:focus-visible) .sk-link-art { transform:scale(1.05); }
+}
+
 /* Motel logbook and each crew’s stamped receipt. */
 .journal-view .journal-list {
   display:grid;
@@ -22,7 +131,7 @@
   grid-column:1/-1;
   border-color:var(--brass);
   background:linear-gradient(95deg,#182f29 0%,#192e26df 45%,#0d1d1766),
-    url('assets/receiving.webp') right 50% / cover;
+    var(--scene,url('assets/receiving.webp')) right 50% / cover;
   min-height:120px;
   text-shadow:0 1px 5px #091912;
 }

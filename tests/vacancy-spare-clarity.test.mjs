@@ -96,3 +96,20 @@ test('the guestbook names the actual blocked job, lists both staff trades and ex
   assert.match(text(),/first trip is done/);
   assert.ok(g.find('.sk-stay [data-action=line][data-id="1"]'));
 });
+
+test('the four register tabs share one drawer and respect the trading post lock',async t=>{
+  const s=motel();
+  s.colony.town.levels.trade=1;
+  const g=await open(t,s,'staff');
+  const before=g.saved();
+  for(const id of ['stays','north','market','staff']){
+    await g.click('.sk-bindings [data-id='+id+']');
+    assert.equal(g.find('.drawer').dataset.item,id);
+    assert.equal(g.window.document.querySelectorAll('.sk-bindings [aria-current=page]').length,1);
+    assert.equal(g.window.document.querySelector('.trail-back'),null);
+    if(id==='market')assert.match(g.find('.sk-view-market').textContent,/Trading post to level 2/);
+  }
+  await g.click('.drawer-close');
+  assert.equal(g.find('.game-shell').dataset.view,'survivors');
+  assert.equal(g.saved(),before);
+});

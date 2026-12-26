@@ -41,12 +41,15 @@
         const mins=run?run.endsAt-s.minute:pace.window+pace.duration;
         cost=duration(mins)+' · '+m.energy+' energy'+(!run&&m.supplyCost?' · '+m.supplyCost+(m.supplyCost===1?' supply':' supplies'):'');
       }
+      const street=window.VacancyStreet;
+      const photo=i===0&&street&&next.action==='mission'?
+        street.print(s,street.siteFor(E.MISSIONS.find(m=>m.id===next.id))):'';
       const badge=priority>=87?'Urgent':item.kind&&item.kind!=='First shift'?item.kind:i===0?'First pick':'';
       const badgeArt=next.action==='my-character'&&next.id.startsWith('pack:')?
         window.VacancyPack.art(next.id.slice(5)):fieldArt(art);
       return '<button type="button" class="recommendation-item'+(priority>=87?' urgent':'')+
         '" data-action="'+esc(next.action)+'" data-id="'+esc(next.id)+'">'+
-        '<span class="action-emblem">'+badgeArt+'</span><span class="action-detail">'+
+        photo+'<span class="action-emblem">'+badgeArt+'</span><span class="action-detail">'+
         '<span class="action-category">'+(badge?'<b>'+esc(badge)+'</b>':'')+groupLabel+'</span>'+
         '<strong>'+esc(title)+'</strong><span class="action-why">'+esc(why)+'</span>'+
         '<span class="action-go">'+esc(next.label)+icon('chevron')+'</span>'+

@@ -65,18 +65,19 @@
     const ticket = kind => stamps.includes(kind) ? 'Stamped' : 'Open';
     function link() {
       return '<button type="button" class="fd-link" data-action="desk">' + art('keys') +
-        '<span><b>Work the front desk</b><small>' + (save ? save + ' on your shift' : stamps.length + '/3 stamps') +
+        '<span><b><span class="desk-prefix">Work the </span>front desk</b><small>' + (save ? save + ' on your shift' : stamps.length + '/3 stamps') +
         ' · 0 energy cost</small></span>' + icon('chevron') + '</button>';
     }
     function menu() {
       const rewards = D.rewards(s, p);
-      const perks = [rewards.scrap ? '+1 scrap' : '', rewards.supply ? '+1 shared supply' : '',
-        desk.cards < register.length ? 'The red suitcase · Page ' + (desk.cards+1) + '/' + register.length : ''].filter(Boolean);
+      const payout = [rewards.scrap ? '+1 scrap' : '', rewards.supply ? '+1 shared supply' : ''].filter(Boolean).join(' · ');
+      const page = desk.cards < register.length ? 'The red suitcase · Page ' + (desk.cards+1) + '/' + register.length : '';
       const scrapNote = p.salvage >= 99 ? 'Scrap full (99).' : rewards.scrap ?
         'Your first full card after midnight and after noon earns 1 scrap.' :
         'Your next scrap is available at ' + (rewards.period % 2 ? 'midnight.' : 'noon.');
       const supplyNote = rewards.supply ? 'The motel gets 1 supply for the first card anyone fills today.' :
         'The motel already got today’s supply.';
+      const punches = D.kinds.map(k => stamps.includes(k) ? '<i class="punched">' + icon('check') + '</i>' : '<i></i>').join('');
       const forecast = shift
         ? '<strong>' + esc(shift.name) + '</strong><span>' + (q.run.phase === 'recruiting' ? 'Starts ' + esc(time(q.run.departsAt)) + ' · ' : '') +
           'Due ' + esc(returnTime) + '</span>' +
@@ -95,8 +96,9 @@
               '</small></span><em class="' + (stamps.includes(k) ? 'is-stamped' : '') + '">' +
               (stamps.includes(k) ? icon('check') : '') + ticket(k) + '</em></button>';
           }).join('') + '</div>' +
-          '<div class="fd-card"><strong>Shift card · ' + stamps.length + '/3</strong><span>File one of each job to fill your card.</span>' +
-          '<b>' + (perks.join(' · ') || 'No payout on this card') + '</b>' +
+          '<div class="fd-card"><div class="fd-card-head"><strong>Shift card · ' + stamps.length + '/3</strong>' +
+          '<div aria-hidden="true" class="fd-punches">' + punches + '</div></div><span>File one of each job to fill your card.</span>' +
+          '<b>' + ([payout,page].filter(Boolean).join('<br>') || 'No payout on this card') + '</b>' +
           '<small>' + scrapNote + ' ' + supplyNote + '</small></div>' +
           '<div class="fd-history"><span>' + total + (total === 1 ? ' job' : ' jobs') + ' · ' + desk.cards + (desk.cards === 1 ? ' card' : ' cards') + '</span>' +
           (desk.cards ? trigger('desk-book','Read the suitcase log',{icon:'book',cls:'btn secondary'}) : '') + '</div>',

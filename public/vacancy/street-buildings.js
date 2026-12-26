@@ -1,4 +1,4 @@
-// Original scale models for the five courtyard landmarks. Geometry is built
+// Original scale models for the courtyard and county landmarks. Geometry is built
 // once per material change, never once per animation frame.
 (() => {
   'use strict';
@@ -260,7 +260,11 @@
       }
       if(level>1)for(let i=1;i<level;i++)planter(-5.6+i*.8,2.24,.28);
     }
-    lodge();
+    const field=window.VacancyFieldModels;
+    const site=field?.sites.includes(place)?field.build(place,{
+      box,beam,tube,quad,crate,drum,glow,lamp,sign,shade,fan,rand,leaves,filter,
+    }):null;
+    if(!site)lodge();
     if(office){
       door(.18,teal);panes(-3.4,1.67,2.35,1.43,4);panes(3.54,1.69,2.5,1.45,4);
       sign(0,3.37,2.04,3.86,.97,'OFFICE',0x213e3e,lit?0xffd892:0x96815e,lit);
@@ -409,7 +413,7 @@
         beam([x+1.03,1.71,3.44],[x+1.03,2.41,3.25],.025,iron);
       }
     }
-    for(const side of [-1,1]){
+    if(!site)for(const side of [-1,1]){
       for(let j=0;j<4;j++)leaves((5.5+rand())*side,.02,2+j*.69,.54+rand()*.35);
       // Grass silhouettes run into the foreground at the edge of the lens.
       for(let i=0;i<19;i++){
@@ -419,7 +423,7 @@
       }
     }
     // A grounded figure in a rain slicker, braced against the breeze.
-    if(occupied&&!displaced) {
+    if(!site&&occupied&&!displaced) {
       const x=garage ? 1.22 : gardenView ? -2.34 : 1.93, z=gardenView?5.53:4.31;
       const body=[6,0,0,0],head=[7,x,1.54,z];
       shade(x,z,.9,.42,.93);
@@ -451,13 +455,13 @@
     }
     // Combine the static and rigged meshes so each pass uses one draw call.
     const ground=mesh.length/16;
-    const water=displaced?.42:0;
-    quad([-25.6,water,25.6],[25.6,water,25.6],[25.6,water,-25.6],[-25.6,water,-25.6],displaced?0x375861:0x60554c,3,still,[0,0,.499,1]);
+    const water=site?site.water:displaced ? .42 : 0;
+    quad([-25.6,water,25.6],[25.6,water,25.6],[25.6,water,-25.6],[-25.6,water,-25.6],water?0x375861:0x60554c,3,still,[0,0,.499,1]);
     const solids=mesh.length/16;
     for(const halo of halos)halo();
     while(lights.length<12)lights.push(0,-200,0);
     return {mesh:new Float32Array(mesh),painting,water,ground,solids,total:mesh.length/16,lights:lights.slice(0,12),
-      angle:office ? .14 : garage ? -.26 : clinic ? .25 : diner ? -.21 : .18,night,amber,haze};
+      angle:site?site.angle:office ? .14 : garage ? -.26 : clinic ? .25 : diner ? -.21 : .18,night,amber,haze};
   }
   window.VacancyStreetModels={build};
 })();

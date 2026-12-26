@@ -1,0 +1,126 @@
+/* The brass desk rail and pinned prints belong to the assignment board.
+   Only a site opened deliberately ever needs the moving 3D canvas. */
+.board-view {
+  background:repeating-linear-gradient(89deg,#fee0a507 0 1px,transparent 1px 6px),
+    radial-gradient(ellipse at 85% 0%,#60543caa,transparent 48%),#152921;
+}
+.board-view>.tier-tabs {padding:3px; border-color:#8d7957; border-radius:9px; box-shadow:0 2px #0a1815}
+.board-view>.tier-tabs button {white-space:normal; padding:6px clamp(4px,1.1vw,16px); overflow-wrap:anywhere;
+  border-radius:5px; min-height:44px; letter-spacing:.012em}
+.board-view>.tier-tabs button.selected {background:linear-gradient(#ffe2a7,#dda967); color:#212619;box-shadow:0 2px #82572f,inset 0 1px #fff2c2}
+.board-view>.tier-tabs button[data-id="-1"]:not(.selected) {color:#a1eece}
+.board-view .board-panel {border-color:#7b7755;border-radius:12px}
+.board-view .board-panel .shift-scene {min-height:clamp(99px,14vh,143px);padding:14px;overflow:hidden}
+.shift-scene:has(>.site-photo){background-image:none}
+.shift-scene>.site-photo {position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:50% 45%}
+.board-view .board-panel .shift-scene::before {background:
+  linear-gradient(0deg,#101e17f2,transparent 75%),linear-gradient(70deg,#0a1914bb,transparent 72%)}
+.board-view .board-panel .shift-scene h2 {color:#fff0cb;letter-spacing:.01em;font-size:1.82rem;line-height:1.04}
+.board-view .board-panel .shift-scene .eyebrow {color:#ffda99;font-size:.83rem;letter-spacing:.05em;padding-right:0}
+.board-panel .mission-list {gap:6px}
+.board-panel .mission-row {padding:10px 9px;border:1px solid #e4eab41a;border-radius:8px}
+.mission-row .mission-icon.job-print {width:clamp(46px,6vw,66px);height:52px;position:relative;
+  border:2px solid #dab986;border-radius:4px;box-shadow:0 3px 6px #102019b8;transform:rotate(-2deg)}
+.mission-row .job-print .site-photo {position:absolute;inset:0;width:100%;height:100%;object-fit:cover; border-radius:2px}
+.mission-row .job-print>:not(.site-photo) {position:absolute;bottom:-6px;right:-5px;
+  width:25px;height:25px;background:#202f24;border-radius:50%;padding:2px;border:1px solid #d3b377}
+.mission-row:nth-child(even) .job-print {transform:rotate(2deg)}
+.board-peek>.site-photo {display:block;width:100%;height:clamp(96px,16vh,170px);object-fit:cover;
+  border:4px solid #fff2ce;box-shadow:0 4px 7px #482a164d;transform:rotate(-1.4deg);margin-bottom:15px}
+.board-break {padding:16px;display:grid;gap:10px;border:1px solid #887554;border-radius:8px;background:#20362e}
+.board-break>.field-art {height:42px;width:42px}
+.board-break p {color:#dfddbf;line-height:1.4}
+.board-break button {justify-self:start}
+.drawer[data-panel="mission"] .shift-scene.job-site {
+  min-height:clamp(122px,20dvh,202px);border:1px solid #b28a50;border-radius:10px;
+  box-shadow:0 3px 6px #091c17aa;padding:8px 10px 9px;
+}
+.drawer-body .shift-scene.job-site::before {pointer-events:none;background:linear-gradient(0deg,#071915f7 0%,transparent 36%,transparent 77%,#0f191c66)}
+.job-site>.mission-status {align-self:start;margin:5px 0;pointer-events:none;max-width:calc(100% - 122px)}
+.job-site .shift-costs {pointer-events:none; text-shadow:0 1px 4px #071915,0 0 6px black; color:#ffefce}
+.job-site .inspect-site {position:absolute;top:6px;right:7px;padding:6px 10px;min-height:44px;
+  border:1px solid #d7b577;background:#121e1ae8;color:#ffe19b;display:flex;align-items:center;
+  gap:5px;border-radius:8px;font:600 .98rem var(--sign);box-shadow:0 3px 5px #08141161}
+.job-site .inspect-site[aria-expanded=true] {background:#f5cf8e;color:#1c3027}
+.drawer[data-panel="mission"] .job-site.inspecting {min-height:clamp(196px,37dvh,345px)}
+.job-site [data-street-scene] {z-index:-2}
+.job-site.inspecting [data-street-scene].interactive~.mission-status::after {
+  content:"Drag to look around";font-size:.77rem;display:table;margin-top:4px;padding:3px 6px;color:#ffebc7;
+  border-radius:4px;background:#14211ed9;
+}
+.shift-roles .role-options .choice:has(.role-odds) {grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.shift-roles .choice .role-skill {grid-column:1/-1}
+.shift-roles .choice strong {overflow-wrap:anywhere}
+.role-odds {font:600 1.14rem var(--sign);color:#a7e5d0}
+.selected .role-odds {color:#ffdb98}
+@media (max-width:939px){
+  .board-layout {gap:13px}
+  .board-side,.board-view .board-tools :is(.watch-board,.line-desk) {display:contents}
+  .board-view .board-tools {grid-row:1;display:grid;gap:6px;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .board-tools>h2,.board-tools .watch-ticket .watch-meter {display:none}
+  .board-tools .watch-ticket.high:not(.alarm,.outbound) {border:2px solid #f79868}
+  .board-tools .watch-ticket.high:not(.alarm,.outbound) small {position:static;clip-path:none;white-space:normal;width:auto;height:auto;color:#ffc699}
+  .board-tools :is(.watch-ticket.alarm,.watch-ticket.outbound,.depot-warning) {grid-column:1/-1}
+  .board-tools:has(.watch-ticket.alarm,.watch-ticket.outbound) {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .board-view .board-tools :is(.fd-link,.line-desk button,.watch-ticket:not(.alarm,.outbound)) {
+    min-width:0;margin:0;display:flex;align-items:center;justify-content:center;flex-direction:column;
+    gap:4px;text-align:center;border-radius:8px;padding:6px 2px;
+    box-shadow:inset 0 1px #fff8df2e,0 2px #12211b,0 4px 6px #1116;
+  }
+  .board-tools :is(.fd-link,.line-desk button,.watch-ticket:not(.alarm,.outbound))>span {flex:0 1 auto}
+  .board-tools :is(.fd-link,.line-desk button,.watch-ticket:not(.alarm,.outbound))>:is(.fd-art,.field-art,.phone-art) {width:32px;height:32px}
+  .board-tools :is(.fd-link,.line-desk button,.watch-ticket:not(.alarm,.outbound)) :is(b,strong) {
+    font:600 1rem/1 var(--sign);letter-spacing:0;color:#ffe2a4;overflow-wrap:anywhere
+  }
+  .board-tools :is(.fd-link,.line-desk button,.watch-ticket:not(.alarm,.outbound)) :is(.icon,.desk-prefix) {display:none}
+  .board-tools .fd-link b {text-transform:capitalize}
+}
+@media (max-width:600px){
+  .board-tools :is(.fd-link,.line-desk button,.watch-ticket:not(.alarm,.outbound)) small{
+    position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap
+  }
+  .board-view .tier-tabs {min-width:0;width:100%;margin-bottom:10px}
+  .board-view .tier-tabs button {font-size:clamp(.8rem,3.9vw,.94rem);padding-inline:2px}
+  .board-view .tier-tabs button[data-id="-1"] {flex-shrink:0}
+  .large-type .board-view .tier-tabs {flex-wrap:wrap}
+  .large-type .board-view .tier-tabs button {font-size:.83rem;flex-basis:30%}
+  .large-type .board-view .board-tools {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .board-view .board-panel .shift-scene {min-height:105px;padding:12px}
+  .board-panel .mission-row {padding:8px 6px}
+}
+@media(max-height:460px){
+  .drawer[data-panel="mission"] .shift-scene.job-site {min-height:106px}
+  .drawer[data-panel="mission"] .job-site.inspecting {min-height:196px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .board-view :is(.tier-tabs button,.board-tools button,.job-print),.inspect-site {transition:transform .16s,filter .16s}
+  .board-view .mission-row:is(:hover,:focus-visible) .job-print {transform:rotate(0) scale(1.07)}
+  .board-view .board-tools button:hover,.job-site .inspect-site:hover {filter:brightness(1.14)}
+  .board-view .board-tools button:active,.job-site .inspect-site:active {transform:translateY(2px) scale(.98)}
+  .enter-view .board-panel .site-photo,.scrim:not(.updating) .job-site>.site-photo {animation:field-focus .44s ease-out both}
+  .board-peek .site-photo {animation:pin-photo .22s ease-out both}
+  @keyframes field-focus {from{opacity:.6;scale:1.09}}
+  @keyframes pin-photo {from{opacity:.7;transform:translateY(-4px) rotate(2deg)}}
+}
+
+/* Keep the same location visible from the office to the shift slip. */
+.operations .cue-emblem:has(.site-photo) {
+  position:relative;isolation:isolate;border-radius:8px;box-shadow:0 2px 4px #42271177;
+  outline:1px solid #94653d;outline-offset:1px;
+}
+.cue-emblem>.site-photo {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.shift-cue .cue-emblem>.site-photo+svg {position:absolute;right:-4px;bottom:-4px;
+  width:24px;height:24px;padding:2px;border:1px solid #efcd94;border-radius:50%;background:#20392f}
+.recommendation-item:has(>.site-photo) {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start}
+.recommendation-item>.site-photo {grid-column:1/-1;width:100%;height:clamp(80px,14dvh,132px);
+  object-fit:cover;object-position:50% 47%;border-radius:5px;border:1px solid #84643a}
+.recommendation-item:has(>.site-photo) .action-go {padding:7px 11px;background:#254634;border-radius:5px;color:#ffe8b4}
+@media(max-height:590px){
+  .recommendation-item>.site-photo {display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+  .game-nav .nav-item.arriving .field-art {animation:hang-key .42s ease-out;transform-origin:50% 20%}
+  .shift-roles .choice.selected:focus .role-odds {animation:stamp-chance .25s ease-out}
+  @keyframes hang-key {0%{transform:translateY(2px) rotate(10deg)}40%{transform:translateY(-3px) rotate(-14deg) scale(1.12)}75%{transform:translateY(-2px) rotate(3deg) scale(1.08)}}
+  @keyframes stamp-chance {from{opacity:.3;transform:scale(1.23)}}
+}

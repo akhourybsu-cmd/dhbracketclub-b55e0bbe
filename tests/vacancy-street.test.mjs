@@ -114,3 +114,59 @@ test('a lost graphics context restores the same scene and one canvas across draw
   assert.equal(find('[data-street-scene] canvas'), canvas);
   assert.equal(saved(), before);
 });
+
+test('the county tour wraps within the region and returns to the same map without changing a save', async t => {
+  const { click, find, saved, refresh, window } = await atMotel(t);
+  const before = saved();
+  await click('[data-action=map-layer][data-id="1"]');
+  await click('.map-pin[data-id="Ferry landing"]');
+  await click('.street-preview');
+  for (const site of ['Ferry landing', 'Pumping station', 'County depot']) {
+    assert.equal(find(visit).dataset.id, site);
+    assert.match(find('[data-street-scene] img').src, /sites\/(ferry|pump|depot)\.webp/);
+    await click(street('next'));
+  }
+  await refresh();
+  assert.equal(find(visit).dataset.id, 'Ferry landing');
+  await click(visit);
+  find('.drawer [data-action="mission"][data-id="ferry"]');
+  await click('.drawer-close');
+  await click(street('map'));
+  find('.map-stage.regional');
+  assert.equal(window.document.activeElement.dataset.id, '1');
+  assert.equal(saved(), before);
+});
+
+test('the worksite, role previews and Can join filter use the actual crew and do not dispatch anyone', async t => {
+  const { click, find, saved, window, state, refresh } = await atMotel(t);
+  const before = saved(), e = window.ColonyEngine;
+  await click('[data-action=nav][data-id=board]');
+  await click('[data-action=board-tier][data-id="-1"]');
+  const jobs = [...window.document.querySelectorAll('.board-panel .mission-row')];
+  assert.ok(jobs.length);
+  for (const job of jobs) {
+    assert.ok(!e.canJoin(state(),'sam',job.dataset.id) || !e.canAssist(state(),'sam',job.dataset.id));
+  }
+  await click('.board-panel [data-id=depot]');
+  const roles = [...window.document.querySelectorAll('.shift-roles button')];
+  assert.equal(roles.length, 2);
+  for (const role of roles) {
+    const check = e.forecast(state(), 'depot', 'sam', role.dataset.id).checks[0];
+    assert.equal(role.querySelector('.role-odds').textContent, Math.round(check.odds * 100) + '%');
+  }
+  const chosen = roles[1].dataset.id;
+  await click('[data-action=role][data-id="'+chosen+'"]');
+  await click('.inspect-site');
+  await refresh();
+  find('.inspecting [data-street-scene="County depot"] img');
+  window.document.activeElement.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  find('.inspect-site[aria-expanded=false]');
+  assert.equal(find('.shift-roles .selected').dataset.id, chosen);
+  assert.equal(saved(), before);
+  await click('[data-action=join]');
+  assert.equal(state().runs.depot.crew[0].role, chosen);
+  await click('.drawer-close');
+  find('.board-break');
+  await click('.board-break button');
+  find('.mission-row.assigned[data-id=depot]');
+});

@@ -27,9 +27,17 @@
       art:(k,cls='')=>image(k,cls,esc),
       motif:k=>'<svg class="sk-motif" aria-hidden="true" viewBox="0 0 48 48"><use href="#sk-'+esc(k)+'"/></svg>',
     };
+    // The four bindings are shortcuts to existing registers. Once a player
+    // picks up a letter, role or offer, let that page own the whole surface.
+    const bindings=[['staff','Staff','pencil'],['stays','Guests','bloom'],['north','North Road','ticket'],['market','Trade','cart']];
+    const index=ui.page==='home'?'<nav class="sk-bindings" aria-label="Spare Keys registers">'+bindings.map(([key,name,mark])=>{
+      const tag=tools.motif(mark)+'<span>'+name+'</span>';
+      return id===key?'<span aria-current="page">'+tag+'</span>':
+        '<button type="button" data-action="skTab" data-id="'+key+'" aria-label="'+titles[key]+'">'+tag+'</button>';
+    }).join('')+'</nav>':'';
     const content=window['Vacancy'+modules[id]+'UI'](s,p,ui,tools);
     const caption=ui.cue?'<div role="status" class="sk-caption">'+esc(data.sound.cues[ui.cue].caption)+'</div>':'';
-    return {kicker:'Spare Keys',title:titles[id],body:'<div class="sk-view sk-view-'+id+'">'+caption+content+'</div>'};
+    return {kicker:'Spare Keys',title:titles[id],body:index+'<div class="sk-view sk-view-'+id+'">'+caption+content+'</div>'};
   }
   // Both the opening and the in-game shortcuts point at the current page
   // of the story or register, even when another device has moved it along.

@@ -77,17 +77,16 @@
         b.short?'A missed delivery limits service. A second short night costs 1 shelter.':
         b.plate?'The staff supper covers the last supply.':b.left===0?'Nothing spare. Save shared supplies for tonight.':
         plural(b.left)+' left after upkeep.';
+      const windows=Array.from({length:5},(_,i)=>'<i class="'+(i<c.shelter?'lit':'dark')+'"></i>').join('');
       return '<section class="motel-banner'+(b.short||c.displaced?' danger':'')+'">'+
         '<span class="eyebrow">'+icon('clock')+(b.base?'Midnight in '+esc(duration(midnight-s.minute)):'Upkeep paused')+'</span>'+
-        '<h3 class="upkeep-result">'+esc(result)+'</h3><p>'+esc(outcome)+'</p></section>';
+        '<h3 class="upkeep-result">'+esc(result)+'</h3><p>'+esc(outcome)+'</p>'+
+        '<div class="room-row shelter-status"><strong>Shelter</strong><progress aria-label="Shelter condition" max="5" value="'+c.shelter+'"></progress><span aria-hidden="true">'+windows+'</span><b aria-hidden="true">'+c.shelter+' / 5</b></div></section>';
     }
     function essentials(){
       const crew=link('nav','survivors',fieldArt('users'),'Crew',free+' of '+roster.length+' free');
       const services=c.displaced?'':link('ledger','town',fieldArt('board'),'Services',open+'/'+W.facilities.length+' open');
-      const shelter='<div class="shelter-status">'+fieldArt('home')+
-        '<span>Shelter<progress class="shift-meter" value="'+c.shelter+'" max="5" aria-label="Shelter condition"></progress></span>'+
-        '<strong>'+c.shelter+' / 5</strong></div>';
-      return '<div class="motel-vitals">'+shelter+'<div class="motel-pair">'+crew+services+'</div></div>';
+      return '<div class="motel-vitals"><div class="motel-pair">'+crew+services+'</div></div>';
     }
     function actions(){
       const list=[];
@@ -155,7 +154,7 @@
         const closed=locked(s,k), needed=t.short.includes(k), used=b.crates.includes(k);
         const badge=c.displaced?'Closed':closed?'Depot locked':needed?'Restock':used?'−1 tonight':t.stock[k]?'In reserve':'Empty';
         const dest=closed?'depot':counters[k];
-        return '<button class="motel-store" data-action="hub-place" data-id="'+dest+'" type="button">'+goodsArt(k)+
+        return '<button class="motel-store'+(needed||closed?' urgent':'')+'" data-action="hub-place" data-id="'+dest+'" type="button">'+goodsArt(k)+
           '<span><strong>'+inventory(k)+'</strong><progress class="shift-meter" aria-label="'+names[k]+' in storage" value="'+t.stock[k]+'" max="'+W.capacity(s,k)+'"></progress>'+
           '<small>'+(p?p.goods[k]+' in pack':'')+(t.overflow[k]?' · '+t.overflow[k]+(depotDown?' locked':' overflow'):'')+'</small></span>'+
           '<b class="'+(needed||closed?'warning':used?'good':'')+'">'+badge+'</b>'+icon('chevron')+'</button>';
@@ -184,9 +183,10 @@
     }
     const selected=c.displaced?'tonight':tab;
     const tabs=c.displaced?'':'<div class="motel-tabs" role="group" aria-label="Motel status">'+
-      [['tonight','Tonight'],['stores','Stores'],['town','Town']].map(([id,label])=>
-        '<button type="button" data-action="ledger" data-id="'+id+'" aria-pressed="'+(selected===id)+'">'+label+'</button>').join('')+'</div>';
-    const summary=()=>cover()+essentials()+actions()+(b.base?
+      [['tonight','Tonight','moon'],['stores','Stores','crate'],['town','Town','home']].map(([id,label,symbol])=>
+        '<button type="button" data-action="ledger" data-id="'+id+'" aria-pressed="'+(selected===id)+'">'+fieldArt(symbol)+label+'</button>').join('')+'</div>';
+    const urgent=!!(watch||rescue||c.displaced||b.short||depotDown||t.short.length||c.shelter===1);
+    const summary=()=>cover()+(urgent?actions()+essentials():essentials()+actions())+(b.base?
       link('ledger','stores',fieldArt('crate'),'Tonight’s bill',plural(b.due)+' due · '+b.projected+' before harvest'+(b.production?' · Garden +1':'')+(b.plate?' · Supper +1':''))+
       link('raids',watch?.id||'',fieldArt('shield'),'Notoriety · '+c.awareness+'/'+R.threshold,
         watch?'Defend until '+time(watch.endsAt):'At '+R.threshold+' a patrol attacks. Below '+R.threshold+', lose one mark at midnight.',c.awareness>=R.threshold-1?'warning':'')+

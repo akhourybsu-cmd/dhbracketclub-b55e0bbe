@@ -62,6 +62,24 @@ test('the whole club roster distinguishes pending, working, assisting, free and 
   assert.equal(window.document.querySelectorAll('.duty-row').length,5);
 });
 
+test('crew kit follows the register key and the next shift changes with club time', async t => {
+  let s = join(crew(), 'b', 'garden');
+  s = E.sync(s,now+3*60000);
+  s = join(s,'c','depot');
+  const { click, find, advance } = await open(t,s);
+  const key = 'Key '+s.survivors[1].keyNo;
+  assert.equal(find(card('b')+' .kit-tag').textContent,key);
+  assert.equal(find('.crew-call').dataset.id,'garden');
+  await click(card('b'));
+  assert.equal(find('.crew-id .kit-tag').textContent,key);
+  await click('.drawer-close');
+  await click('[data-action=crew-layout]');
+  await advance(s.runs.garden.endsAt);
+  assert.equal(find('.crew-call').dataset.id,'depot');
+  await click('.crew-call');
+  assert.equal(find('.drawer').dataset.item,'depot');
+});
+
 test('the clock and profiles link to the saved assignment and keep the camp assistant out of the field', async t => {
   const s = act(join(crew(),'a','depot'), 'assist','b',{ missionId:'depot' });
   const { click, find, window, advance, state } = await open(t,s,'b');
