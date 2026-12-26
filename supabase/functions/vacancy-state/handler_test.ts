@@ -134,6 +134,7 @@ Deno.test('raid requests preserve the authenticated pledge and repair uses the s
   const preflight = await handleVacancy(new Request('https://test/vacancy-state', { method: 'OPTIONS' }), f.services);
   check(preflight.status, 204);
   check(preflight.headers.get('X-Vacancy-Register'), '1');
+  check(preflight.headers.get('X-Vacancy-Quotes'), '1');
   check(preflight.headers.get('X-Vacancy-Raids'), '1');
   check(preflight.headers.get('X-Vacancy-Progression'), '2');
   check(preflight.headers.get('X-Vacancy-Night-Line'), '1');
@@ -601,8 +602,18 @@ Deno.test('returning members initialize shared calls and motel requests once wit
 type SharedState = NonNullable<Awaited<ReturnType<VacancyServices['snapshot']>>['state']>;
 type LineJob = { id: string; line: string; difficulty: number; stage: number; channel: number };
 const { ColonyEngine, VacancyWorld } = globalThis as unknown as {
-  ColonyEngine: { MISSIONS: LineJob[] };
-  VacancyWorld: { visible(state: SharedState, job: LineJob): boolean };
+  ColonyEngine: {
+    MISSIONS: LineJob[];
+    availableSupplies(state: SharedState): number;
+    booking(state: SharedState, playerId: string, missionId: string): string;
+    night(state: SharedState): { short: number; due: number };
+    budgetKey(forecast: { short: number; due: number }): string;
+  };
+  VacancyWorld: {
+    visible(state: SharedState, job: LineJob): boolean;
+    projectKey(state: SharedState, buildingId: string): string;
+    act(state: SharedState, action: Record<string, string>, free: number, record: () => void): void;
+  };
 };
 function lineJobs(state: SharedState) {
   return ColonyEngine.MISSIONS.filter(m => m.line && VacancyWorld.visible(state, m));
@@ -1093,4 +1104,228 @@ Deno.test('a stale budget or freight quote cannot charge or sign up a member', a
   const booked = await send(playerId,{...booking,split:'0'});
   check(booked.runs.ferry.freightCap,0);
   check(booked.colony.supplies,7);
+});
+
+// Project the payment from the same redacted view that reaches Bob’s depot.
+function depotPayment(view: SharedState, who: string, verb: 'repair' | 'pledge') {
+  const projection = structuredClone(view);
+  const building = verb === 'repair' ? 'depot' : 'water';
+  const action = { type: 'hub', verb, target: building + '/shared', playerId: who,
+    project: VacancyWorld.projectKey(view, building) };
+  VacancyWorld.act(projection, action, ColonyEngine.availableSupplies(projection), () => {});
+  const budget = ColonyEngine.budgetKey(ColonyEngine.night(projection));
+  return { ...action, budget };
+}
+
+Deno.test('concurrent water payments preserve the last safe supply and bind retries to the approved bill', async () => {
+  const { send, request, second, current, revision } = await sharedFixture();
+  const saved = current();
+  if (!saved) throw Error('Missing persisted state');
+  saved.syncedAt = Date.now();
+  (saved.colony as { supplies: number }).supplies = 4;
+  const actions = await Promise.all([playerId, second].map(async who =>
+    depotPayment(await send(who), who, 'pledge')));
+  check(actions[0].budget, actions[1].budget);
+  const before = revision();
+  const attempts = await Promise.all(actions.map(a => request(a.playerId, a, requestId)));
+  check(attempts.map(r => r.status).sort().join(), '200,409');
+  check(revision(), before + 1);
+  const winner = actions[attempts.findIndex(r => r.ok)];
+  const other = actions[attempts.findIndex(r => !r.ok)];
+  const view = await send(other.playerId);
+  check(ColonyEngine.night(view).short, 0);
+  check(view.colony.supplies, 3);
+  check(view.colony.town.work.water, 1);
+
+  // Reviewing a new shortage can authorize a second payment. The old receipt
+  // still answers a lost response without spending again, even on another tab.
+  const changed = depotPayment(view, other.playerId, 'pledge');
+  check((await request(other.playerId, { ...changed, project: other.project })).status, 409);
+  check((await request(other.playerId, changed, requestId)).status, 200);
+  const mismatch = await request(winner.playerId, { ...winner, budget: changed.budget }, requestId);
+  check(mismatch.status, 409);
+  check((await mismatch.json()).code, 'request_reused');
+  const replay = await request(winner.playerId, winner, requestId);
+  check(replay.status, 200);
+  const latest = (await replay.json()).state;
+  check(ColonyEngine.night(latest).short, 1);
+  check(latest.colony.town.work.water, 2);
+  check(latest.colony.supplies, 2);
+  check(revision(), before + 2);
+});
+
+Deno.test('a quoted final repair opens the depot once and accounts for reserved expedition supplies', async () => {
+  const { send, request, second, current, revision } = await sharedFixture();
+  const saved = current();
+  if (!saved) throw Error('Missing persisted state');
+  saved.syncedAt = Date.now();
+  const colony = saved.colony as {
+    supplies: number;
+    town: { damage: Record<string, { cost: number; paid: number }>; overflow: { parts: number }; stock: { materials: number } };
+  };
+  colony.supplies = 3;
+  colony.town.damage.depot = { cost: 8, paid: 7 };
+  colony.town.overflow.parts = 1;
+  colony.town.stock.materials = 1;
+  const action = depotPayment(await send(playerId), playerId, 'repair');
+  const booked = await send(second, { type: 'join', missionId: 'depot', role: 'repair' });
+  check(ColonyEngine.availableSupplies(booked), 2);
+  const before = revision();
+  check((await request(playerId, action)).status, 409);
+  check(revision(), before);
+  const unchanged = await send(playerId);
+  check(unchanged.colony.town.damage.depot.paid, 7);
+  check(unchanged.colony.town.overflow.parts, 1);
+  check(unchanged.colony.supplies, 3);
+  const updated = depotPayment(unchanged, playerId, 'repair');
+  const responses = await Promise.all([request(playerId, updated, requestId), request(playerId, updated, requestId)]);
+  for (const response of responses) {
+    check(response.status, 200);
+    const view = (await response.json()).state;
+    check(view.colony.supplies, 2);
+    check(ColonyEngine.availableSupplies(view), 1);
+    check(view.colony.town.damage.depot, undefined);
+    check(view.colony.town.overflow.parts, 0);
+    check(view.colony.town.stock.parts, 1);
+    check(ColonyEngine.night(view).short, 0);
+  }
+  check(revision(), before + 1);
+});
+
+Deno.test('a supply trade changing a full ferry order to a light load invalidates the quoted seat even with an unchanged split', async () => {
+  const { send, request, current, second, revision } = await sharedFixture();
+  const saved = current();
+  if (!saved) throw Error('Missing persisted state');
+  saved.syncedAt = Date.now();
+  Object.assign(saved.colony as object, { supplies: 5, ferryFilled: true });
+  for (const p of saved.survivors as { salvage: number }[]) p.salvage = 10;
+  const ferry = { type: 'join', missionId: 'ferry', role: 'talk', split: '0' };
+  const booking = ColonyEngine.booking(await send(playerId), playerId, 'ferry');
+  const traded = await send(second, { type: 'hub', verb: 'trade' });
+  check(traded.colony.supplies, 6);
+  const before = revision();
+  check((await request(playerId, { ...ferry, booking })).status, 409);
+  check(revision(), before);
+  const fresh = await send(playerId);
+  check(fresh.runs.ferry, undefined);
+  const updated = await send(playerId, { ...ferry, booking: ColonyEngine.booking(fresh, playerId, 'ferry') });
+  check(updated.runs.ferry.freightCap, 0);
+  check(updated.runs.ferry.lightLoad, true);
+});
+
+Deno.test('racing for the same ferry seat and replaying the original booking preserves both roles and one dispatch', async () => {
+  const { send, request, current, second, revision } = await sharedFixture();
+  const saved = current();
+  if (!saved) throw Error('Missing persisted state');
+  saved.syncedAt = Date.now();
+  Object.assign(saved.colony as object, { supplies: 30, ferryFilled: true });
+  const actions = await Promise.all([playerId, second].map(async who => ({
+    type: 'join', missionId: 'ferry', playerId: who, role: 'talk', split: '1',
+    booking: ColonyEngine.booking(await send(who), who, 'ferry'),
+  })));
+  const before = revision();
+  const attempts = await Promise.all(actions.map(a => request(a.playerId, a, requestId)));
+  check(attempts.map(r => r.status).sort().join(), '200,409');
+  const leader = actions[attempts.findIndex(r => r.ok)];
+  const partner = actions[attempts.findIndex(r => !r.ok)].playerId;
+  const first = await send(partner);
+  const join = { type: 'join', missionId: 'ferry', role: 'load', split: '1',
+    booking: ColonyEngine.booking(first, partner, 'ferry') };
+  await send(partner, join);
+  const replay = await request(leader.playerId, leader, requestId);
+  check(replay.status, 200);
+  const { ferry } = (await replay.json()).state.runs;
+  check(ferry.dispatchId, first.runs.ferry.dispatchId);
+  check(ferry.freightCap, 1);
+  check(ferry.crew.length, 2);
+  check(ferry.crew[0].playerId, leader.playerId);
+  check(ferry.crew[0].role, 'talk');
+  check(ferry.crew[1].playerId, partner);
+  check(ferry.crew[1].role, 'load');
+  check(revision(), before + 2);
+});
+
+Deno.test('a stale invite cannot create a solo run or withdraw from or assist its replacement', async () => {
+  const { send, request, second, current, revision } = await sharedFixture();
+  const saved = current();
+  if (!saved) throw Error('Missing persisted state');
+  saved.syncedAt = Date.now();
+  const depart = { type: 'join', missionId: 'depot', role: 'repair' };
+  const first = await send(playerId, depart);
+  const leave = { type: 'leave', missionId: 'depot', booking: ColonyEngine.booking(first, playerId, 'depot') };
+  const invite = { missionId: 'depot', booking: ColonyEngine.booking(await send(second), second, 'depot') };
+  const join = { ...invite, type: 'join', role: 'route' };
+  await send(playerId, leave);
+  const closed = revision();
+  check((await request(second, join)).status, 409);
+  check(revision(), closed);
+  check((await send(second)).runs.depot, undefined);
+
+  // Same volunteers and timing, different dispatch. The two old tabs may
+  // still have a withdrawal or a support offer pinned to the previous trip.
+  const next = await send(playerId, depart);
+  check(next.runs.depot.dispatchId === first.runs.depot.dispatchId, false);
+  check((await request(second, { ...invite, type: 'assist' })).status, 409);
+  check((await request(playerId, leave)).status, 409);
+  check((await request(second, join)).status, 409);
+  check(revision(), closed + 1);
+  const fresh = await send(second);
+  const crew = await send(second, { type: 'assist', missionId: 'depot',
+    booking: ColonyEngine.booking(fresh, second, 'depot') });
+  check(crew.runs.depot.assistants.join(), second);
+  check(crew.runs.depot.crew[0].playerId, playerId);
+  check(ColonyEngine.availableSupplies(crew), crew.colony.supplies - 1);
+});
+
+Deno.test('a payment held across noon cannot start the next building level, even if the midnight bill is unchanged', async () => {
+  const { send, request, second, current, revision } = await sharedFixture();
+  const saved = current();
+  if (!saved) throw Error('Missing persisted state');
+  registerFixture(saved);
+  saved.minute = 719;
+  (saved.colony as { town: { work: { water: number } } }).town.work.water = 3;
+  const first = await send(playerId);
+  const shared = depotPayment(first, playerId, 'pledge');
+  const cash = { type: 'hub', verb: 'pledge', target: 'water/personal', project: shared.project };
+  check((await request(second, cash, requestId)).status, 200);
+  const funded = current();
+  if (!funded) throw Error('Missing project');
+  funded.syncedAt -= 60_000;
+  const fresh = await send(playerId);
+  const before = revision();
+  const next = depotPayment(fresh, playerId, 'pledge');
+  check(fresh.colony.town.levels.water, 2);
+  check(next.budget, shared.budget);
+  check(next.project === shared.project, false);
+  check((await request(playerId, shared)).status, 409);
+  check((await request(playerId, cash)).status, 409);
+  // Retry the winner's original request after the upgrade was installed.
+  check((await request(second, cash, requestId)).status, 200);
+  check(revision(), before);
+  const unchanged = await send(playerId);
+  check(unchanged.colony.supplies, first.colony.supplies);
+  check(unchanged.colony.town.work.water, undefined);
+  check(unchanged.survivors.find((p: KeyOwner) => p.id === second).salvage, 9);
+  check(unchanged.survivors.find((p: KeyOwner) => p.id === playerId).salvage, 10);
+  check((await send(playerId, next)).colony.town.work.water, 1);
+});
+
+Deno.test('only one member spends scrap at the same quoted depot repair step', async () => {
+  const { send, request, second, current, revision } = await sharedFixture();
+  const saved = current();
+  if (!saved) throw Error('Missing persisted state');
+  registerFixture(saved);
+  const town = (saved.colony as { town: { damage: Record<string, { cost: number; paid: number }> } }).town;
+  town.damage.depot = { cost: 8, paid: 6 };
+  const view = await send(playerId);
+  const cash = { type: 'hub', verb: 'repair', target: 'depot/personal',
+    project: VacancyWorld.projectKey(view, 'depot') };
+  const before = revision();
+  const attempts = await Promise.all([playerId, second].map(who => request(who, cash, requestId)));
+  check(attempts.map(r => r.status).sort().join(), '200,409');
+  check(revision(), before + 1);
+  const after = await send(second);
+  check(after.colony.town.damage.depot.paid, 7);
+  check(after.colony.supplies, view.colony.supplies);
+  check(after.survivors.map((p: KeyOwner) => p.salvage).sort((a: number, b: number) => a - b).join(), '9,10');
 });

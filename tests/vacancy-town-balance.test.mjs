@@ -35,6 +35,9 @@ for(const morning of [true,false])test('final storage payment forecasts a '+(mor
     await g.click(water+' .town-risk summary');
   }
   assert.equal(g.saved(),before);
+  for(const selector of [pay,'[data-target="water/personal"]']){
+    assert.equal(g.find(selector).dataset.projectKey,W.projectKey(s,'water'));
+  }
   await g.click(pay);
   assert.equal(g.state().colony.supplies,1);
   await g.advance(1440);

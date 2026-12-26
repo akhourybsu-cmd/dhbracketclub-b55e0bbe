@@ -1016,9 +1016,11 @@
     const sc=samePanel?root.querySelector('.drawer-body').scrollTop:0;
     const savedInput = prev?.matches('input,select') && prev.id ? {id:prev.id,start:prev.selectionStart,end:prev.selectionEnd} : null;
     const lastButton = prev?.matches('button[data-action],button[data-sound]') ? prev : null;
-    const reading=samePanel&&ui.drawer?.kind==='story';
-    const pages=reading?new Map([...root.querySelectorAll('.story-page')].map(el=>[el.dataset.project,el.open])):null;
-    const summary=reading&&prev?.matches('.story-page summary')?prev.parentElement.dataset.project:null;
+    const reading=samePanel&&['story','freight'].includes(ui.drawer?.kind);
+    const pageSelector='.story-page,.cargo-note';
+    const pages=reading?new Map([...oldDrawer.querySelectorAll(pageSelector)].map(el=>[el.dataset.project,el.open])):null;
+    const summary=reading&&prev?.matches('summary')?prev.parentElement.dataset.project:null;
+    const reviewingFreight=samePanel&&prev?.closest('.cargo-order,.cargo-pause');
     const guideFocus=samePanel&&prev?.matches('.guide-chapter[data-section] summary')?prev.parentElement.dataset.section:null;
     const guide = samePanel ? [...root.querySelectorAll('.guide-chapter')].map(el => el.open) : [];
     const expanded=[...root.querySelectorAll('details[data-project][open]')].map(el=>el.dataset.project);
@@ -1049,7 +1051,7 @@
       try{localStorage.setItem(lastKey,ui.drawer.id);}catch{ /* Read markers are optional. */ }
     }
     for(const el of root.querySelectorAll('details[data-project]'))if(expanded.includes(el.dataset.project))el.open=true;
-    if(pages)for(const el of root.querySelectorAll('.story-page')){
+    if(pages)for(const el of root.querySelectorAll(pageSelector)){
       if(pages.has(el.dataset.project))el.open=pages.get(el.dataset.project);
       if(summary===el.dataset.project)el.querySelector('summary').focus({preventScroll:true});
     }
@@ -1062,7 +1064,14 @@
       panel.scrollTop=sc;
       if (samePanel) panel.parentElement.scrollTop=drawerScroll;
     }
-    if (savedInput && samePanel) {
+    if (panel && reviewingFreight) {
+      // A changed quote closes the old order. Focus its new summary or the
+      // reason for the pause, never a new confirmation the reader hasn't seen.
+      const order=panel.querySelector('.cargo-order,.cargo-pause');
+      const unchanged=order?.dataset.project===reviewingFreight.dataset.project;
+      const target=lastButton&&unchanged&&order?.open?order.querySelector('button'):order?.querySelector('summary');
+      (target||order)?.focus({preventScroll:unchanged});
+    } else if (savedInput && samePanel) {
       const el = document.getElementById(savedInput.id);
       if (el) {
         el.focus({preventScroll:true});
@@ -1225,6 +1234,7 @@
       case 'hub-command':
         if(!actor()){openCreation();return;}
         await mutate({type:'hub',playerId:currentId,verb:id,target:button.dataset.target||'',
+          ...(button.dataset.projectKey?{project:button.dataset.projectKey}:{}),
           ...(button.dataset.budget?{budget:button.dataset.budget}:{})},before=>{
           ui.delivery=null;
           if(id==='give'){
@@ -1447,7 +1457,7 @@
       case 'join':case 'leave':case 'assist':
         if(a==='join'&&mission(id)?.tier===3)return;
         if(!actor()){openCreation(id);return;}
-        await mutate({type:a,playerId:currentId,missionId:id,
+        await mutate({type:a,playerId:currentId,missionId:id,booking:E.booking(state,currentId,id),
           ...(a==='join'&&ui.role?{role:ui.role}:{}),
           ...(a==='join'&&(id==='ferry'||mission(id)?.faction)?{split:String(E.freightQuote(state,mission(id)).cap)}:{})});
         break;

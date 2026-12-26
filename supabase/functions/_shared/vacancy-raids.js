@@ -298,29 +298,34 @@
       for(const row of event.crew){
         const p=s.survivors.find(v=>v.id===row.playerId);
         const id=L.find(s,p,tokens,won);
-        if(id)finds.push({playerId:p.id,id});
+        if(id)finds.push({playerId:p.id,id,keyNo:p.keyNo,tokenIndex:tokens.length-1});
       }
     }
     delete t[event.mode];
     if(!atYard(event))payTrails(s,trips,won,tokens);
     record(s,event.mode,defending?'Defense · Motel':'Raid · '+event.name,won?(defending?'Held the gate':'Raid won'):'Failure',
       story,tokens,points+' crew'+rounding+' + roll '+roll+' = '+total+' vs '+event.target+'.',event.crew.map(v=>v.name));
-    s.reports[0].eventId=event.id;
-    s.reports[0].site=event.baseId||'defense';
+    linkCrew(s,event);
     s.reports[0].raidResult={roll,points,credit,total,target:event.target,
       trails:trips.map(({playerId,route,variant,choice,points})=>({
         name:member(event,playerId).name,route,variant,choice,points
       }))};
-    s.reports[0].crewKeys=event.crew.map(row=>s.survivors.find(p=>p.id===row.playerId)?.keyNo??null);
     if(finds.length)s.reports[0].finds=finds;
+  }
+  function linkCrew(s,event){
+    s.reports[0].eventId=event.id;
+    s.reports[0].site=event.baseId||'defense';
+    s.reports[0].crewKeys=event.crew.map(row=>s.survivors.find(p=>p.id===row.playerId)?.keyNo??null);
   }
   function cancel(s,record){
     for(const event of events(s)){
-      s.colony.town.favors+=event.crew.filter(v=>v.favor).length;
+      const returned=event.crew.filter(v=>v.favor).length;
+      s.colony.town.favors+=returned;
       delete s.colony.town[event.mode];
-      record(s,event.mode,event.name,'Called off','The camp was evacuated. The crew stood down.',['Pledges released'],'The colony was displaced.');
-      s.reports[0].eventId=event.id;
-      s.reports[0].site=event.baseId||'defense';
+      const tokens=['Pledges released'];
+      if(returned)tokens.push(returned+(returned===1?' shared favor returned':' shared favors returned'));
+      record(s,event.mode,event.name,'Called off','The camp was evacuated. The crew stood down.',tokens,'The colony was displaced.',event.crew.map(v=>v.name));
+      linkCrew(s,event);
     }
   }
   globalThis.VacancyRaids={threshold,watchMinutes,raidMinutes,bases,sites,archive,openFiles,atYard,yardId,home,events,member,busy,reserved,watch,reason,launchReason,helpers,gearOptions,gearLabel,effect,best,contribution,forecast,trail,activeTrails,extraMarks,sweep,challenge,act,resolve,cancel};

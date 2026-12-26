@@ -29,6 +29,22 @@ function camp() {
   return s;
 }
 
+test('a saved repair offer cannot fund a second breakdown at the same price', () => {
+  let s = camp();
+  s.survivors[0].salvage = 9;
+  W.damage(s, 'depot');
+  const offer = { playerId: 'ada', verb: 'repair', target: 'depot/personal', project: W.projectKey(s, 'depot') };
+  for (let i = 0; i < 8; i++) s = repair(s);
+  assert.equal(W.broken(s, 'depot'), false);
+  W.damage(s, 'depot');
+  assert.throws(() => act(s, 'hub', offer), /project changed/);
+  assert.equal(s.colony.town.damage.depot.paid, 0);
+  assert.equal(s.survivors[0].salvage, 1);
+  const fresh = act(s, 'hub', { ...offer, project: W.projectKey(s, 'depot') });
+  assert.equal(fresh.colony.town.damage.depot.paid, 1);
+  assert.equal(fresh.survivors[0].salvage, 0);
+});
+
 test('legacy colonies retain their upgrades and pay twice the built stage, even at the cap', () => {
   for (const [level, buildCost] of [4, 4, 7, 10, 13].entries()) {
     let s = camp();

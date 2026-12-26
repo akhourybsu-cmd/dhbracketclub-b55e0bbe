@@ -106,6 +106,20 @@ The seven-day simulation uses the same 32 seeds per scenario in version `40303b6
 
 Across both starting balances (7 and 40), all eight groups had the same mean trip count, failures, XP and scrap as the baseline. No modeled shortages occurred. With optional shipments, a second set of 64 two-person runs over 28 days and 64 developed four-person runs over 14 days also finished without a short night. The developed setup rotates two workers per trip and starts with the garden, van, filter, upgraded food and water storage, shelter 5 and trust 6. It omits pantry shifts, desk jobs, staff, raids and trading. These are repeatable simulations. Check actual shipment uptake, favor accumulation, overnight supply growth and shortages before tightening costs further.
 
+### Eight-week raid comparison
+
+The campaign check replays eight seeds per setup, alternating between the spring and fall clock changes in New York. It starts a developed motel with 40 supplies and new survivors. Each day the player tries to send the truck, work a ferry shift, follow one lead and cover any gate watch. Up to two survivors work together, rotating through the roster. They spend their training points, rotate through three ordinary raid sites and reload their save each day. They skip gear, side routes, staff, desk puzzles and discretionary construction. The favor strategy commits only enough shared favors to improve the crew's chances, stopping at a guaranteed win.
+
+The table shows average supplies left after 56 days. For each raid schedule the supply column uses the favor strategy. The last two columns compare daily raids with the same starting seeds.
+
+| Members | No raids | Weekly raids | Every third day | Daily raids | Wins out of 56, save favors | Wins out of 56, use favors |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 27.88 | 27.38 | 28.63 | 193.38 | 12.50 | 21.50 |
+| 2 | 26.50 | 26.13 | 81.63 | 274.25 | 48.13 | 55.50 |
+| 4 | 32.50 | 32.00 | 33.00 | 194.13 | 43.00 | 53.63 |
+
+All 168 campaigns finished without a shortage or displacement. Two-member motels still held an average of 59.88 favors after using 36.75 in the daily scenario. A successful raid can also change the timing of subsequent freight and the sequence of rolls. These are results for the entire routine, including those interactions. The trial measures neither how frequently real clubs raid nor what beginners can afford. Check repeated wins and unspent favors at established motels before changing supply payouts. A broad upkeep increase would also affect the weekly and non-raiding groups that ended below their starting balance.
+
 ## Reading Motel status
 
 Tap **Motel status** on the colony or region map, or tap the shared supplies counter. The sign calls out the most urgent problem. Opening a shortcut just shows the relevant job or counter. You still choose whether to commit.
@@ -140,9 +154,11 @@ The current club and member come from the DH session and the existing Vacancy ac
 
 The server owns elapsed time, daily cutovers, hidden field outcomes, costs and transfers. The client only submits a selection. Private books, pending rolls and third-party offers are removed from responses. Device preferences remember the first register prompt and deliberate audio reveals. The ordinary Vacancy mute settings also apply to these cues.
 
+New frames send the reviewed assignment with ordinary signups, withdrawals and offers to assist. The server checks the room keys, dispatch, crew, roles, route, rescue target and cargo again after each competing save. A crossing still needs its own explicit consent. Building and repair payments carry the settlement, building, stage, repair cycle, current price and paid amount. A shared payment also checks the projected bill. Any mismatch cancels the action before commit and triggers a fresh review. These comparisons protect a player's intent. Authentication, availability, cost and resource checks remain mandatory even for older requests without the new fields. Existing receipts remain valid.
+
 Keep shared rules in public/vacancy and supabase/functions/_shared/vacancy-*.js identical. The release test compares the import order and bytes and verifies the 18 supplied WebP files. The original motel and ferry images are reused. The route map and button art use SVG.
 
-For a coordinated release, deploy vacancy-state to the existing project first, then publish the normal web build. Check the OPTIONS response for X-Vacancy-Register 1 before releasing the web bundle. A pre-update browser must refresh to confirm new crossing terms. An existing active trip finishes normally. A pending crossing without consent is released at departure. Preserve the deployed function when rolling back the browser bundle so scheduled jobs keep settling.
+For a coordinated release, deploy vacancy-state to the existing project first, then publish the normal web build. Check the OPTIONS response for X-Vacancy-Register 1 and X-Vacancy-Quotes 1 before releasing the web bundle. A pre-update browser must refresh to confirm new crossing terms. An existing active trip finishes normally. A pending crossing without consent is released at departure. Preserve the deployed function when rolling back the browser bundle so scheduled jobs keep settling.
 
 ### Motel presentation
 
@@ -164,6 +180,10 @@ node --test tests/vacancy-*.test.mjs
 node scripts/simulate-vacancy-provisioning.mjs 32
 node scripts/simulate-vacancy-provisioning.mjs 8 28 --truck
 node scripts/simulate-vacancy-provisioning.mjs 8 14 --truck --established
+node scripts/simulate-vacancy-campaign.mjs 8 56 0
+node scripts/simulate-vacancy-campaign.mjs 8 56 7
+node scripts/simulate-vacancy-campaign.mjs 8 56 3
+node scripts/simulate-vacancy-campaign.mjs 8 56 1
 deno check supabase/functions/vacancy-state/index.ts
 deno test supabase/functions/vacancy-state/handler_test.ts
 node scripts/check-vacancy-spare.mjs

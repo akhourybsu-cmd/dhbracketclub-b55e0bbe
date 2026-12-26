@@ -394,6 +394,23 @@ function freightQuote(s,m,workers=1){
   const cap=r?r.freightCap||0:plan.ready&&repeat?(gross.light?1:2):0;
   return {...gross,cap,reserve:plan.reserve};
 }
+// Confirm what the member saw. A mission id alone can refer to a different
+// crew by the time a second phone reconnects. Room keys also protect a
+// successor from actions intended for a previous survivor on that account.
+function booking(s,playerId,missionId){
+  const m=mission(missionId);
+  if(!m)throw Error('Unknown assignment.');
+  const key=id=>person(s,id)?.keyNo??null;
+  const r=s.runs[m.id],pace=P.plan(s,m);
+  const crew=r?[r.dispatchId??null,r.departsAt,r.crew.map(row=>[key(row.playerId),row.role]),
+    r.assistants.map(key)]:null;
+  const cargo=m.id==='ferry'||m.faction?freightQuote(s,m):null;
+  // Minutes on an unsigned itinerary naturally advance. A change of crew,
+  // lead, rescue target, route premium or actual cargo requires another look.
+  return JSON.stringify([m.id,key(playerId),crew,pace.duration,pace.challenge,
+    m.faction?s.colony.town.leads[m.id]:null,m.id==='rescue'?stranded(s)?.keyNo:null,
+    cargo&&[cargo.min,cargo.clean,cargo.max,cargo.cap]]);
+}
 function join(s,a){
   const error=canJoin(s,a.playerId,a.missionId,a.role);if(error)throw Error(error);
   const m=mission(a.missionId);
@@ -896,6 +913,10 @@ function sync(input,now=Date.now(),events){
 function apply(input,a,now=Date.now(),events){
   const s=sync(input,now,events);
   if(!a||typeof a!=='object')throw Error('Unknown action.');
+  if(a.booking!==undefined&&['join','leave','assist'].includes(a.type)&&
+     a.booking!==booking(s,a.playerId,a.missionId)){
+    throw Error('The crew or trip changed. Check the updated shift before trying again.');
+  }
   switch(a.type){
     case 'roomKey':handKey(s,a);break;
     case 'createSurvivor':addPerson(s,a);break;
@@ -961,5 +982,5 @@ function apply(input,a,now=Date.now(),events){
   Shop.refresh(s);
   return s;
 }
-return {keyName,roomOffer,upkeep,night,quoteNight,budgetKey,ferryQuote,freightQuote,STATS,BACKGROUNDS,MISSIONS,create,sync,apply,status,windowFor,forecast,canJoin,station,exposedRow,canAssist,availableEnergy,availableSupplies,nextEvent,nextRefill,clock,day,canReplace};
+return {keyName,roomOffer,upkeep,night,quoteNight,budgetKey,ferryQuote,freightQuote,STATS,BACKGROUNDS,MISSIONS,create,sync,apply,status,windowFor,forecast,canJoin,booking,station,exposedRow,canAssist,availableEnergy,availableSupplies,nextEvent,nextRefill,clock,day,canReplace};
 });

@@ -179,9 +179,19 @@
         const changed=plan.points!==row?.points||['stat','gear','support','favor'].some(key=>row?.[key]!==draft[key]);
         if(changed)preview=plan;
         const choices=E.STATS.map(stat=>choice('stat',stat,stat,R.effect(p,event,stat),skillArt[stat])).join('');
+        let favorChoice='';
+        if(favors){
+          const without=draft.favor?R.contribution(s,event,p,{...draft,favor:undefined}):plan;
+          const withFavor=draft.favor?plan:R.contribution(s,event,p,{...draft,favor:'yes'});
+          const base=R.forecast(event,without),boost=R.forecast(event,withFavor);
+          const impact=base.odds===1?'Already 100%':boost.odds===0?'Still 0% · Need more help':
+            percent(base)+' → '+percent(boost)+' to win';
+          favorChoice=choice('favor','yes','Call in a favor',withFavor.points-without.points,'radio',
+            '1 shared · '+favors+' available · '+impact);
+        }
         const extras=gear.map(g=>choice('gear',g.id,g.id==='kit'?'Field kit':g.name,g.bonus,'bag',g.id==='kit'?'1 use at roll · '+p.kitUses+' left':'Reusable')).join('')+
           allies.map(g=>choice('support',g.id,g.name,1+Number((g.stat||g.strength)===draft.stat),'users',(g.stat||g.strength)+(g.id===p.support?.id?' · Uses escort':' · Resident'))).join('')+
-          (favors?choice('favor','yes','Call in a favor',2,'radio','1 shared · '+favors+' available'):'');
+          favorChoice;
         options='<section class="raid-select"><h3>Pick one skill <small>'+esc(event.stat)+' +1 included</small></h3><div>'+choices+'</div></section>'+
           '<section class="raid-select"><h3>Extra help <small>'+(extras?'Optional · Tap again to remove':'None available')+'</small></h3>'+(extras?'<div>'+extras+'</div>':'')+
           guide('How support works','Pick up to one item, one helper and one shared favor. Helpers add 1 point, or 2 if their skill matches yours. Saving reserves the helper and favor. Withdraw to release them. The roll spends pledged favors, kit charges and escorts, even on a loss. Residents return. Clean or exceptional faction jobs earn favors.')+'</section>';

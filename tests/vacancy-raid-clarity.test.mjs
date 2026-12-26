@@ -27,17 +27,41 @@ test('raid preview and unsaved support describe who pays and when odds change', 
   assert.equal(state().colony.supplies, 7);
   await click('[data-action=raid-start]');
   assert.match(find('.pledge-status').textContent, /1 energy held/);
+  const hint = () => find('[data-action=raid-favor] small').textContent;
+  assert.match(hint(), /33% → 67% to win/);
   await click('[data-action=raid-gear]');
+  assert.match(hint(), /67% → 100% to win/);
   await click('[data-action=raid-favor]');
+  assert.match(hint(), /67% → 100% to win/);
   assert.match(find('.pledge-status').textContent, /Unsaved · 33% → 100%/);
   assert.equal(state().colony.town.favors, 1);
   await click('[data-action=raid-pledge]');
   assert.match(find('.pledge-status').textContent, /100% to win/);
   assert.equal(state().colony.town.favors, 0);
+  assert.match(hint(), /67% → 100% to win/);
   await click('[data-action=raid-withdraw]');
   assert.equal(state().colony.town.favors, 1);
   assert.equal(state().survivors[0].kitUses, 2);
   assert.equal(state().colony.supplies, 6);
+});
+
+test('the shared favor shows when the current crew would spend it without changing the result', async t => {
+  for (const sure of [true, false]) {
+    const { click, find, state } = await open(t, (c,p) => {
+      c.town.favors = 1;
+      if (sure) {
+        p.stats.Intelligence = 4;
+        p.items.push('County field kit');
+        p.kitUses = 1;
+      }
+    });
+    await click(sure ? '.raid-site[data-id=bandit-0]' : '.raid-site[data-id=regime-0]');
+    await click('[data-action=raid-start]');
+    if (sure) await click('[data-action=raid-gear]');
+    const hint = () => find('[data-action=raid-favor] small').textContent;
+    assert.match(hint(), sure ? /Already 100%/ : /Still 0%/);
+    assert.equal(state().colony.town.favors, 1);
+  }
 });
 
 test('motel defense estimates match separate stock and overflow losses if nobody volunteers', async t => {

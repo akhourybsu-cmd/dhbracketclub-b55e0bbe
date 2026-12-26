@@ -43,6 +43,14 @@
   const capacity=(s,k)=>depotStock(k)?6+3*level(s,'depot'):4+2*level(s,k);
   const buildCosts=[0,4,7,10,13,0];
   const projectCost=(s,id)=>buildCosts[level(s,id)];
+  // Even an identical overnight bill can refer to the next stage after noon.
+  function projectKey(s,id){
+    if(!place(id))throw Error('Choose a building.');
+    const t=s.colony.town,repair=t.damage?.[id];
+    return [s.colony.settlement,id,level(s,id),repair?'repair':'build',
+      repair?t.repairCycle||0:0,repair?.paid??t.work[id]??0,
+      repair?.cost??projectCost(s,id),t.pending[id]??0].join('/');
+  }
   function repairCost(s,id){
     if(id!=='depot')throw Error('Choose Bob’s depot for repairs.');
     // Price the existing stage, never the next upgrade (zero at the cap).
@@ -53,6 +61,7 @@
     if(broken(s,id)||campLost(s))return false;
     const cost=repairCost(s,id);
     const t=s.colony.town;
+    t.repairCycle=(t.repairCycle||0)+1;
     t.damage[id]={cost,paid:0};
     log(s,'Bob','Depot closed · '+cost+' scrap or supplies needed for repairs');
     return true;
@@ -477,6 +486,9 @@
     };
     const requireDepot=()=>{if(broken(s,'depot'))throw Error('Repair Bob’s depot first.');};
     const requireOpen=id=>{if(!open(s,id))throw Error('Restore the '+place(id).supply+' delivery first.');};
+    if(a.project!==undefined&&['repair','pledge'].includes(a.verb)&&a.project!==projectKey(s,key.split('/')[0])){
+      throw Error('The project changed. Check the new cost before paying. No payment was taken.');
+    }
     let note;
     switch(a.verb){
       case 'freight':{
@@ -553,7 +565,7 @@
         if(!t.short.includes(key)&&t.stock[key]>=capacity(s,key))throw Error('Storage is full. Keep this crate for now.');
         p.goods[key]--;note='Donated 1 '+key+' · '+deliver(s,key);break;
       case 'repair':{
-        if(!['depot/personal','depot/shared'].includes(key)||Object.keys(a).some(k=>!['type','playerId','verb','target','budget'].includes(k)))throw Error('Choose a depot repair contribution.');
+        if(!['depot/personal','depot/shared'].includes(key)||Object.keys(a).some(k=>!['type','playerId','verb','target','budget','project'].includes(k)))throw Error('Choose a depot repair contribution.');
         if(!broken(s,'depot'))throw Error('The depot needs no repairs.');
         const repair=t.damage.depot,source=key.split('/')[1];
         contribute(source);
@@ -632,5 +644,5 @@
     if(p.escortRefund)refund(p);
     log(s,p.name,note);
   }
-  globalThis.VacancyWorld={log,decisions,signedBy,brief,fieldReport,reportText,facilities,goods,place,level,open,broken,damage,repairCost,capacity,period,projectCost,rumorLimit,rate,tradeLimit,kit,equipment,maxUses,availableResidents,claim,init,refill,relocate,missions,campMissions,visible,resolve,deliver,bill,charge,bonus,release,finish,roadSign,freightPlan,splitFreight,act};
+  globalThis.VacancyWorld={log,decisions,signedBy,brief,fieldReport,reportText,facilities,goods,place,level,open,broken,damage,repairCost,capacity,period,projectCost,projectKey,rumorLimit,rate,tradeLimit,kit,equipment,maxUses,availableResidents,claim,init,refill,relocate,missions,campMissions,visible,resolve,deliver,bill,charge,bonus,release,finish,roadSign,freightPlan,splitFreight,act};
 })();

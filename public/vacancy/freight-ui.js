@@ -23,24 +23,30 @@
   }
   function panel(s,p,id,{esc}){
     const q=plan(s);
-    if(!q.visible)return;
+    // If another crew spends the reserve while this drawer is open, keep the
+    // reader in place and explain why the confirmation disappeared.
+    if(!s.colony.freight)return;
     const dest=q.stops[q.stop],done=Math.min(q.deliveries,q.stops.length);
     const reason=q.reason||(!p?'Sign the register to send supplies.':
       p.condition!=='Ready'||window.VacancyRaids.busy(s,p.id)||Object.values(s.runs).some(r=>r.crew.some(v=>v.playerId===p.id)||r.assistants.includes(p.id))?
         'Come back when you’re free to load the truck.':'');
     const notes=q.stops.slice(0,done).map((stop,i)=>
       '<details class="cargo-note" data-project="reply-'+i+'"'+(id===String(i)?' open':'')+'><summary>'+stop.place+'</summary>'+
-      '<p>'+stop.letter+'</p></details>').join('');
+      '<p>'+stop.letter+'</p></details>');
+    // Keep the selected reply above the fold on short phones. Receipt links
+    // retain the original stop index even after the truck starts a new lap.
+    const selected=notes.findIndex((_,i)=>id===String(i));
+    if(selected>0)notes.unshift(...notes.splice(selected,1));
     const label=q.cost+' shared supplies';
-    const order=reason?'<p class="cargo-fine">'+esc(reason)+'</p>':
+    const order=reason?'<p class="cargo-fine cargo-pause" tabindex="-1" role="status">'+esc(reason)+'</p>':
       '<details class="cargo-order" data-project="stock-'+q.target+'"><summary>Send from stock · '+label+'</summary>'+
       '<p>One truck a day for the whole motel. This leaves '+(q.free-q.cost)+' available after pledges. Once loaded, the crates stay on the truck.</p>'+
       '<button type="button" class="btn" data-action="hub-command" data-id="freight" data-target="'+q.target+'">Spend '+label+'</button></details>';
     const header='<div class="cargo-banner"><svg class="'+plates[q.stop]+'" viewBox="0 0 240 120" aria-hidden="true"><use href="assets/freight.svg#'+plates[q.stop]+'"/></svg><span>Next stop</span><strong>'+dest.place+'</strong>'+
       '<b>'+q.packed+' / '+q.loadSize+' crates</b></div>'+
       '<div class="cargo-boxes" aria-hidden="true">'+Array.from({length:q.loadSize},(_,i)=>'<i class="'+(i<q.packed?'loaded':'')+'"></i>').join('')+'</div>';
-    const letters=notes?'<section class="cargo-mail"><h3>Replies · '+done+' of '+q.stops.length+'</h3>'+notes+'</section>':'';
-    const highlight=id!==undefined&&Number(id)<done;
+    const letters=notes.length?'<section class="cargo-mail"><h3>Replies · '+done+' of '+q.stops.length+'</h3>'+notes.join('')+'</section>':'';
+    const highlight=selected!==-1;
     return {kicker:'Bob’s depot · '+q.sent+' crates packed',title:'County freight',body:
       (highlight?letters:'')+header+
       '<p class="cargo-explain">Every '+q.loadSize+' crates earn a favor for raids or gate defense. Each stop writes back on its first delivery. Leftovers go to the next stop.</p>'+

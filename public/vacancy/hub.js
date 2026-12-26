@@ -9,7 +9,10 @@
     const assignment=Object.values(s.runs).find(r=>r.crew.some(v=>v.playerId===who)||r.assistants.includes(who));
     const raiding=p&&globalThis.VacancyRaids?.busy(s,p.id);
     const unavailable=p?.condition!=='Ready'||!!assignment||raiding;
-    const cmd=(verb,target,label,disabled=false,quiet=false,context='',budget='')=>`<button type="button" class="btn ${quiet?'secondary':''}" data-action="hub-command" data-id="${esc(verb)}" data-target="${esc(target)}" ${budget?'data-budget="'+esc(budget)+'"':''} ${context?'aria-label="'+esc(label+' · '+context)+'"':''} ${disabled||unavailable?'disabled':''}>${esc(label)}</button>`;
+    const cmd=(verb,target,label,disabled=false,quiet=false,context='',budget='')=>{
+      const project=verb==='pledge'||verb==='repair'?W.projectKey(s,target.split('/')[0]):'';
+      return `<button type="button" class="btn ${quiet?'secondary':''}" data-action="hub-command" data-id="${esc(verb)}" data-target="${esc(target)}" ${project?'data-project-key="'+esc(project)+'"':''} ${budget?'data-budget="'+esc(budget)+'"':''} ${context?'aria-label="'+esc(label+' · '+context)+'"':''} ${disabled||unavailable?'disabled':''}>${esc(label)}</button>`;
+    };
     const go=(id,label)=>trigger('hub-place',label,{id,cls:'btn secondary'});
     const extra=(text)=>`<p class="fine">${esc(text)}</p>`;
     const title=(text)=>`<h3>${esc(text)}</h3>`;

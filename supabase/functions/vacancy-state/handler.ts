@@ -34,9 +34,10 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression, X-Vacancy-Night-Line, X-Vacancy-Paths, X-Vacancy-Desk, X-Vacancy-Moments, X-Vacancy-Spare-Keys, X-Vacancy-Motel, X-Vacancy-Register, X-Vacancy-Observations',
+  'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression, X-Vacancy-Night-Line, X-Vacancy-Paths, X-Vacancy-Desk, X-Vacancy-Moments, X-Vacancy-Spare-Keys, X-Vacancy-Motel, X-Vacancy-Register, X-Vacancy-Observations, X-Vacancy-Quotes',
   'X-Vacancy-Observations': '1',
   'X-Vacancy-Register': '1',
+  'X-Vacancy-Quotes': '1',
   'X-Vacancy-Motel': '1',
   'X-Vacancy-Spare-Keys': '1',
   'X-Vacancy-Moments': '1',
@@ -127,12 +128,15 @@ function ownedAction(value: unknown, playerId: string): Action {
           crossing: exactField(value, 'crossing', 768),
           ...('exposed' in value ? { exposed: exactField(value, 'exposed', 3, ['yes']) } : {}) };
       }
-      return { type, playerId, missionId, ...(value.role ? { role: field(value, 'role', 60) } : {}),
+      return { type, playerId, missionId,
+        ...('booking' in value ? { booking: exactField(value, 'booking', 768) } : {}),
+        ...(value.role ? { role: field(value, 'role', 60) } : {}),
         ...('split' in value ? { split: exactField(value, 'split', 1, ['0', '1', '2']) } : {}) };
     }
     case 'leave':
     case 'assist':
-      return { type, playerId, missionId: field(value, 'missionId', 80) };
+      return { type, playerId, missionId: field(value, 'missionId', 80),
+        ...('booking' in value ? { booking: exactField(value, 'booking', 768) } : {}) };
     case 'raid':
       return raidAction(value, playerId);
     case 'staff':
@@ -204,6 +208,8 @@ function ownedAction(value: unknown, playerId: string): Action {
         }
         return { type, playerId, verb, target };
       }
+      const project = 'project' in value ? exactField(value, 'project', 160) : undefined;
+      if (project && !['repair','pledge'].includes(verb)) return inputError('Invalid building project.');
       let budget: string | undefined;
       if ('budget' in value) {
         budget = exactField(value, 'budget', 100);
@@ -212,16 +218,16 @@ function ownedAction(value: unknown, playerId: string): Action {
       }
       if (verb === 'repair') {
         if (value.type !== type || value.verb !== verb ||
-          Object.keys(value).some(key => !['type', 'playerId', 'verb', 'target', 'budget'].includes(key)) ||
+          Object.keys(value).some(key => !['type', 'playerId', 'verb', 'target', 'budget', 'project'].includes(key)) ||
           (value.target !== 'depot/personal' && value.target !== 'depot/shared')) {
           return inputError('Invalid depot repair.');
         }
-        return { type, playerId, verb, target: value.target, ...(budget ? {budget} : {}) };
+        return { type, playerId, verb, target: value.target, ...(project ? {project} : {}), ...(budget ? {budget} : {}) };
       }
       if (!['listen','decision','passbook','give','pledge','trade','kit','store','claim','invite','hire','release'].includes(verb)) {
         return inputError('Unknown town service.');
       }
-      return {type, playerId, verb, ...(budget ? {budget} : {}), ...(value.target ? {target:field(value,'target',80)} : {})};
+      return {type, playerId, verb, ...(project ? {project} : {}), ...(budget ? {budget} : {}), ...(value.target ? {target:field(value,'target',80)} : {})};
     }
     case 'item':
       if (value.type !== type || Object.keys(value).some(key => !['type', 'playerId', 'target'].includes(key))) {

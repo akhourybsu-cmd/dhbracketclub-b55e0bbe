@@ -1,6 +1,6 @@
 // node scripts/check-vacancy-actions.mjs [webkit]
-// The frame may only request snapshots. A simulated second device advances
-// the real colony rules while the first player is reading their suggestions.
+// Recommendations are read-only. After the previews, test a real booking and
+// a competing withdrawal against an isolated handler with a controlled clock.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { mkdtemp } from 'node:fs/promises';
@@ -33,20 +33,35 @@ async function host(page, errors) {
   const act = action => { state = engine.apply(state, { playerId, ...action }, state.syncedAt); };
   const advance = minute => { state = engine.sync(state, state.syncedAt + (minute - state.minute) * 60000); };
   act({ type: 'createSurvivor', name: 'Sal', background: 'cook', strength: 'Intelligence' });
+  let expected = '', commits = 0;
   const services = {
-    rules: { ...engine, sync: s => engine.sync(s, s.syncedAt) },
+    rules: { ...engine, sync: s => engine.sync(s, s.syncedAt),
+      apply: (s, a) => engine.apply(s, a, s.syncedAt) },
     authenticate: async () => ({ playerId, timezone: 'UTC' }),
-    snapshot: async () => ({ state: engine.sync(state, state.syncedAt), revision: state.minute, priorAction: null }),
-    commit: async () => { throw Error('Unexpected write in recommendation preview'); },
+    snapshot: async () => ({ state: engine.sync(state, state.syncedAt), revision: state.minute + commits, priorAction: null }),
+    commit: async (_, member, revision, next, id, action) => {
+      assert.equal(member, playerId);
+      assert.equal(revision, state.minute + commits);
+      assert.ok(expected && expected !== 'stale' && id);
+      assert.equal(action.type, expected);
+      assert.equal(action.booking, engine.booking(state, playerId, 'ferry'));
+      commits++;
+      state = next;
+      return 'saved';
+    },
   };
   await page.exposeFunction('loadSnapshot', async ({ id, op, action }) => {
-    if (op !== 'load' || action) errors.push('Preview attempted a write ' + JSON.stringify(action));
+    if (op !== 'load' && !expected) errors.push('Preview attempted a write ' + JSON.stringify(action));
     const response = await handleVacancy(new Request('https://vacancy.test/state', {
       method: 'POST', headers: { authorization: 'Bearer fixture' },
       body: JSON.stringify({ op, id, action, clubId, memberId: playerId }),
     }), services);
     const payload = await response.json();
-    if (!response.ok) errors.push(payload.error);
+    if (expected === 'stale' && op === 'act') {
+      assert.equal(response.status, 409);
+      assert.equal(payload.code, 'action_unavailable');
+    } else if (!response.ok) errors.push(payload.error);
+    if (op === 'act') expected = '';
     return { source: 'vacancy-host', id, ...payload };
   });
   await page.route('**/*', route => {
@@ -90,6 +105,16 @@ async function host(page, errors) {
       act({ type: 'createSurvivor', playerId: partner, name: 'Kit', background: 'dispatcher', strength: 'Strength' });
       act({ type: 'join', playerId: partner, missionId: 'ferry', role: 'talk' });
       await refresh();
+    },
+    expectBooking(intent) {
+      expected = intent;
+      if (intent === 'stale') {
+        act({type:'leave', playerId:state.runs.ferry.crew[0].playerId, missionId:'ferry'});
+      }
+    },
+    verifyBooking(count, crew) {
+      assert.equal(commits, count);
+      assert.equal(state.runs.ferry?.crew.length || 0, crew);
     },
     async startGarden() {
       act({ type: 'hub', verb: 'give', target: 'water' });
@@ -227,6 +252,25 @@ async function check(width, height, touch) {
       await expect(route).toContainText('leaves 35 available');
       await route.locator('.cargo-order button').scrollIntoViewIfNeeded();
       await snap('freight');
+    } else {
+      const join = game.locator('[data-panel=mission] [data-action=join][data-id=ferry]');
+      const leave = game.locator('[data-panel=mission] [data-action=leave][data-id=ferry]');
+      if (width === 390) {
+        club.expectBooking('stale');
+        await press(join);
+        await expect(game.locator('[data-panel=mission]')).toContainText('crew or trip changed');
+        await expect(join).toContainText('Start a crew');
+        club.verifyBooking(0, 0);
+      } else {
+        club.expectBooking('join');
+        await press(join);
+        await expect(leave).toBeEnabled();
+        club.verifyBooking(1, 2);
+        club.expectBooking('leave');
+        await press(leave);
+        await expect(join).toContainText('Join crew');
+        club.verifyBooking(2, 1);
+      }
     }
     assert.deepEqual(errors, []);
     console.log('PASS', width, height, touch ? 'touch' : 'keyboard');
