@@ -121,6 +121,7 @@ function readReports(s,a){
 }
 function stampDispatch(s,r,events,returnFailed=false){
   const report=s.reports[0];
+  if(r.freight)report.freight=r.freight;
   report.dispatchId=r.dispatchId||'legacy-'+r.departsAt;
   if(events){
     const m=mission(r.missionId);
@@ -316,6 +317,7 @@ function status(s,id){
 }
 const busy=(s,id)=>!!R.busy(s,id)||Object.values(s.runs).some(r=>r.crew.some(c=>c.playerId===id)||r.assistants.includes(id));
 const unused=(m,crew)=>m.roles.find(r=>!crew.some(c=>c.role===r.id));
+const refillEnergy=p=>p.maxEnergy-Number(!!p.tired);
 function canJoin(s,id,mid,roleId){
   const m=mission(mid),p=person(s,id),r=m?s.runs[mid]:null,locked=lockReason(s,m);
   if(!p)return 'Create or select a survivor first.';
@@ -327,6 +329,13 @@ function canJoin(s,id,mid,roleId){
   if(busy(s,id))return 'You already have an assignment. Withdraw before departure or wait for your return.';
   if(r?.assistants.includes(id))return 'Withdraw your assist before taking a seat.';
   if(availableEnergy(s,id)<m.energy)return 'Requires '+m.energy+' available energy.';
+  // A tonic can restore today's energy without clearing the next refill's fatigue.
+  // Refills settle before departures on the same minute, including for later seats.
+  if(p.tired&&refillEnergy(p)<m.energy){
+    const refill=nextRefill(s.minute,s);
+    if((r?.departsAt??s.minute+P.plan(s,m).window)>=refill)
+      return 'Fatigue leaves you with '+refillEnergy(p)+' energy at '+clock(refill,s)+'. You need '+m.energy+' at departure.';
+  }
   if(!r&&availableSupplies(s)<m.supplyCost)return 'Requires '+m.supplyCost+' available shared supplies.';
   const crew=r?.crew||[];
   if(crew.length>=m.maxCrew)return 'The crew is full.';
@@ -375,6 +384,16 @@ function ferryQuote(s,workers=1){
   const loads=light?[1,1,2]:[2,3,5];
   return {light,min:loads[0]+extra,clean:loads[1]+extra,max:loads[2]+extra};
 }
+// The first volunteer fixes the destination of extra cargo. A new partner
+// still adds one crate. Waiting for midnight cannot reprice a signed load.
+function freightQuote(s,m,workers=1){
+  const ferry=m.id==='ferry',pair=Number(workers>1),c=s.colony,r=s.runs[m.id];
+  const gross=ferry?ferryQuote(s,workers):{min:2+pair,clean:3+pair,max:4+pair};
+  const plan=W.freightPlan(s,availableSupplies(s));
+  const repeat=ferry?c.ferryFilled||c.freight?.traded:c.town.standing[m.faction]>0;
+  const cap=r?r.freightCap||0:plan.ready&&repeat?(gross.light?1:2):0;
+  return {...gross,cap,reserve:plan.reserve};
+}
 function join(s,a){
   const error=canJoin(s,a.playerId,a.missionId,a.role);if(error)throw Error(error);
   const m=mission(a.missionId);
@@ -388,7 +407,15 @@ function join(s,a){
   const desk=s.colony.frontDesk;
   if(!s.runs[m.id])desk.dispatched=(desk.dispatched||0)+1;
   const r=s.runs[m.id]||{missionId:m.id,dispatchId:desk.dispatched,phase:'recruiting',crew:[],assistants:[],pace,departsAt:s.minute+pace.window,endsAt:s.minute+pace.window+pace.duration};
-  if(m.id==='ferry'&&!s.runs.ferry)r.lightLoad=ferryQuote(s).light;
+  if(m.id==='ferry'||m.faction){
+    const quote=freightQuote(s,m);
+    if(a.split!==undefined&&a.split!==String(quote.cap))
+      throw Error('The motel’s share changed. Refresh and review the load before you sign up.');
+    if(!s.runs[m.id]){
+      if(m.id==='ferry')r.lightLoad=quote.light;
+      r.freightCap=quote.cap;
+    }
+  }
   r.crew.push({playerId:a.playerId,role:a.role||unused(m,r.crew).id});
   if(r.crew.length===2)r.pairedAfter=Math.max(0,s.minute-r.departsAt+(r.pace?.window??m.window));
   if(m.tier===3&&a.exposed==='yes')r.crossingVolunteer=a.playerId;
@@ -474,6 +501,18 @@ function campPractice(s,p,stat,tokens){
 }
 function award(p,item,tokens){if(p&&!p.items.includes(item)){p.items.push(item);tokens.push(p.name+' · '+item);}}
 const names=(s,r)=>r.crew.map(row=>person(s,row.playerId).name);
+function shortOnEnergy(s,r){
+  // availableEnergy includes the pledge itself, so zero covers the full cost.
+  return r.crew.some(row=>availableEnergy(s,row.playerId)<0)||r.assistants.some(id=>availableEnergy(s,id)<0);
+}
+function cancelDeparture(s,r,events,why){
+  const m=mission(r.missionId);
+  for(const row of r.crew)if(m.difficulty)W.release(s,person(s,row.playerId));
+  record(s,m.id,m.name,'Did not depart','The crew released its pledges. Every survivor and supply is available again.',
+    ['Energy released','Supplies released'],why,names(s,r));
+  stampDispatch(s,r,events);
+  delete s.runs[m.id];
+}
 function departure(s,r,events){
   const m=mission(r.missionId);
   // A pending pre-consent signup must fail closed. Already-departed crews
@@ -481,13 +520,10 @@ function departure(s,r,events){
   const unconfirmed=m.tier===3&&(!r.crossingVolunteer||exposedRow(r.crew)?.playerId!==r.crossingVolunteer);
   if(unconfirmed||r.crew.length<m.minCrew||s.colony.supplies<m.supplyCost||
       (s.colony.displaced&&!['rescue','resettle'].includes(m.id))){
-    for(const row of r.crew)if(m.difficulty)W.release(s,person(s,row.playerId));
-    record(s,m.id,m.name,'Did not depart','The crew released its pledges. Every survivor and supply is available again.',
-      ['Energy released','Supplies released'],unconfirmed?'Nobody confirmed the crossing risk. Choose roles again.':
-        'The minimum crew or required supplies were missing at departure.',names(s,r));
-    stampDispatch(s,r,events);
-    delete s.runs[m.id];return;
+    return cancelDeparture(s,r,events,unconfirmed?'Nobody confirmed the crossing risk. Choose roles again.':
+      'The minimum crew or required supplies were missing at departure.');
   }
+  if(shortOnEnergy(s,r))return cancelDeparture(s,r,events,'A volunteer had too little energy at departure.');
   r.phase='active';r.wellFed=s.colony.wellFedUntil>s.minute;
   if(m.id==='rescue')r.targetId=stranded(s)?.id;
   s.colony.supplies-=m.supplyCost;
@@ -612,8 +648,9 @@ function finishRun(s,r,events){
         (o==='Costly success'?' A patrol slows at the turnoff as the crew heads home.':''):'The last shelf has been picked clean. The crew returns without the battery, and the patrol notices fresh tracks.';
     }else if(m.id==='ferry'){
       const price=ferryQuote(s,r.crew.length);
-      const haul=won?(exceptional?price.max:o==='Clean success'?price.clean:price.min):0;
+      const haul=won?W.splitFreight(s,r,exceptional?price.max:o==='Clean success'?price.clean:price.min,tokens):0;
       if(haul){
+        c.freight.traded=true;
         c.ferryFilled=!r.freshOrder;
         if(price.light)tokens.push(r.freshOrder?'Light load · Full order next trip':'Light load · A successful county visit brings fresh orders');
       }
@@ -699,7 +736,7 @@ function quoteNight(input,offer){
   const project=offer||pending||losses.length||Object.keys(input.runs).length;
   const s=project?{...input,reports:[],register:{serial:input.register?.serial,pages:[]},runs:copy(input.runs),survivors:input.survivors.map(p=>({
     ...p,practiced:[...p.practiced],pack:{...p.pack},support:p.support&&{...p.support}
-  })),colony:{...input.colony,frontDesk:{...input.colony.frontDesk},
+  })),colony:{...input.colony,freight:{...input.colony.freight},frontDesk:{...input.colony.frontDesk},
     requests:copy(input.colony.requests),town:{...t,
       stock:{...t.stock},overflow:{...t.overflow},found:{...t.found},short:[...t.short],
       work:{...t.work},pending:{...t.pending},levels:{...t.levels}
@@ -718,20 +755,25 @@ function quoteNight(input,offer){
   const free=availableSupplies(s),events=[];
   // Ties follow progress(): crews return before the refill, and leave after.
   for(const r of Object.values(s.runs))if(r.endsAt<=midnight)events.push({at:r.endsAt,kind:'return',r});
-  if(pending)events.push({at:noon,kind:'upgrade'});
+  const heldAtNoon=noon<midnight&&Object.values(s.runs).some(r=>r.phase==='recruiting'&&r.departsAt>=noon);
+  if(pending||heldAtNoon)events.push({at:noon,kind:'refill'});
   for(const p of losses)events.push({at:p.rescueBy,kind:'loss',id:p.id});
   for(const r of Object.values(s.runs))if(r.phase==='recruiting'&&r.departsAt<midnight)
     events.push({at:r.departsAt,kind:'depart',r});
   for(const {at,kind,r,id} of events.sort((a,b)=>a.at-b.at)){
     s.minute=at;
-    if(kind==='upgrade'){W.refill(s,()=>{});continue;}
+    if(kind==='refill'){
+      if(pending)W.refill(s,()=>{});
+      if(heldAtNoon)refillCrew(s);
+      continue;
+    }
     if(kind==='loss'){
       const p=person(s,id);
       if(p.condition==='Stranded')p.condition='Lost';
       continue;
     }
-    if(kind==='depart'){departure(s,r);continue;}
     if(!s.runs[r.missionId])continue; // Did not depart
+    if(kind==='depart'){departure(s,r);continue;}
     const m=mission(r.missionId),tokens=[];
     if(m.difficulty)uncertain=true;
     else if(m.tier===1){
@@ -754,6 +796,12 @@ function quoteNight(input,offer){
     pantry,shelter:Math.max(0,s.colony.shelter-result.damage),storage};
 }
 function night(s){return quoteNight(s);}
+// Compare the forecast that was actually shown with the server's projected
+// bill after payment. A concurrent purchase must not turn a safe tap into a
+// shortage. Old clients and queued receipts may omit this comparison.
+function budgetKey(q){
+  return [q.midnight,q.free,q.due,q.short,q.left,q.plate,q.damage,q.shelter].join('/');
+}
 function settle(s,events){
   const c=s.colony,summary=W.bill(s,day(s.minute-1,s));
   const ready=staff?.plate(s);
@@ -800,6 +848,16 @@ function nextEvent(s,refill=nextRefill(s.minute,s)){
 function resolveEvents(s){
   for(const e of R.events(s))if(e.endsAt<=s.minute)R.resolve(s,e,availableSupplies(s),dieRoll,record);
 }
+function refillCrew(s,events){
+  for(const p of s.survivors)if(p.condition!=='Lost'){
+    p.energy=refillEnergy(p);p.tired=false;
+    p.health=Math.min(L.healthCap,p.health+1);
+  }
+  // Previously saved crews could pledge more than a tired volunteer refills.
+  // Release the entire crew immediately, never changing who bears crossing risk.
+  for(const r of Object.values(s.runs))if(r.phase==='recruiting'&&shortOnEnergy(s,r))
+    cancelDeparture(s,r,events,'Fatigue left a volunteer short of energy after the refill. Choose the crew again.');
+}
 function progress(s,target,events){
   while(s.minute<target){
     const refill=nextRefill(s.minute,s),t=nextEvent(s,refill);if(t>target){s.minute=target;break;}s.minute=t;
@@ -812,10 +870,7 @@ function progress(s,target,events){
     if(t===refill){
       if(W.period(s)%2===0)settle(s,events);
       W.refill(s,record);
-      for(const p of s.survivors)if(p.condition!=='Lost'){
-        p.energy=p.maxEnergy-Number(!!p.tired);p.tired=false;
-        p.health=Math.min(L.healthCap,p.health+1);
-      }
+      refillCrew(s,events);
     }
     for(const p of s.survivors)if(p.condition==='Stranded'&&p.rescueBy<=t){
       p.condition='Lost';rememberLoss(s,p,t);p.rescueBy=0;p.successorAt=calendar.next(t,s,1440,360);record(s,'rescue','A name in the register','Survivor lost','The rescue window for '+p.name+' has closed. The camp records their name in the register.',[p.name+' lost'],'The posted 24-hour rescue window elapsed.',[p.name]);
@@ -861,6 +916,8 @@ function apply(input,a,now=Date.now(),events){
     case 'hub':{
       const before=s.colony.supplies;
       W.act(s,a,availableSupplies(s),record);
+      if(a.budget!==undefined&&a.budget!==budgetKey(night(s)))
+        throw Error('The midnight forecast changed. Refresh and check the cost again. No payment was taken.');
       if(events&&a.verb==='roadSign')events.push({kind:'project',minute:s.minute,
         supplies:s.colony.supplies,spent:before-s.colony.supplies});
       break;
@@ -904,5 +961,5 @@ function apply(input,a,now=Date.now(),events){
   Shop.refresh(s);
   return s;
 }
-return {keyName,roomOffer,upkeep,night,quoteNight,ferryQuote,STATS,BACKGROUNDS,MISSIONS,create,sync,apply,status,windowFor,forecast,canJoin,station,exposedRow,canAssist,availableEnergy,availableSupplies,nextEvent,nextRefill,clock,day,canReplace};
+return {keyName,roomOffer,upkeep,night,quoteNight,budgetKey,ferryQuote,freightQuote,STATS,BACKGROUNDS,MISSIONS,create,sync,apply,status,windowFor,forecast,canJoin,station,exposedRow,canAssist,availableEnergy,availableSupplies,nextEvent,nextRefill,clock,day,canReplace};
 });

@@ -486,7 +486,7 @@
       trigger('nav','Find an assignment',{id:'board',icon:'board'})+'</div>';
     return '<section class="page-view journal-view"><div class="journal-spread"><div class="journal-desk">'+
       '<div class="journal-binding">'+heading+window.VacancyStoryUI.link(directions().now,{icon,esc})+'</div>'+
-      recap+mail+stories+window.VacancyAlbum.link(state)+(shelf?'<div class="journal-shelf">'+shelf+'</div>':'')+
+      recap+mail+stories+window.VacancyAlbum.link(state)+window.VacancyFreightUI.link(state)+(shelf?'<div class="journal-shelf">'+shelf+'</div>':'')+
       '</div><div class="journal-log">'+log+'</div></div></section>';
   }
   function placeDetail(id) {
@@ -534,7 +534,7 @@
     const canWork=!!(mine||(signing&&who&&!helping&&!joinReason));
     const outcome=(art,label,copy)=>'<div>'+art+'<span><b>'+esc(label)+'</b>'+esc(copy)+'</span></div>';
     const reward='<div class="shift-haul job-return">'+
-      outcome(rewardIcon,m.difficulty?'Motel · on success':'Motel',brief.result)+
+      outcome(rewardIcon,brief.freight?'On success · County freight':m.difficulty?'Motel · on success':'Motel',brief.result)+
       (atHome?outcome(fieldArt('home'),'Camp assist','Keep the battery dry so the garage can fit it right away. You stay at the motel until the crew returns. No field loot or injury risk.'):
         canWork?outcome(goodsArt(brief.key),m.difficulty?'Your pack · on success':'Your pack',brief.personal):'')+
       '</div>';
@@ -565,7 +565,10 @@
       (image?street.ticket(site,inspect,watching):'')+'<div class="mission-status">'+phaseBadge(st)+'</div>'+
       '<div class="shift-costs"><span>'+icon('lightning')+(atHome?1:m.energy)+' energy</span><span>'+icon('users')+seats+'</span>'+
       (m.supplyCost?'<span>'+icon('crate')+cost+' per trip</span>':'')+'</div></div>';
-    if(!call&&!m.faction)body+='<p class="job-purpose">'+esc(brief.why)+'</p>';
+    // A player on a short screen should see the division of supplies above
+    // the role picker and the fixed sign-up button, even with a full crew.
+    if(brief.freight)body+='<div class="shift-stakes">'+reward+'</div>';
+    else if(!call&&!m.faction)body+='<p class="job-purpose">'+esc(brief.why)+'</p>';
     if(partner)body+='<p class="shift-tip">'+esc(partner.text)+'</p>';
     if(m.id==='rescue'){
       const {due,last,open}=E.windowFor(state,m.id);
@@ -613,7 +616,7 @@
     if(st.deskMinutes)body+='<p class="shift-saving">'+icon('clock')+'Front desk · '+st.deskMinutes+' min saved</p>';
     if(pace.reason)body+='<p class="shift-saving">'+icon('clock')+esc(pace.reason)+'</p>';
     const stakes=atHome?'':brief.risk;
-    body+='<div class="shift-stakes">'+reward+
+    if(stakes||!brief.freight)body+='<div class="shift-stakes">'+(brief.freight?'':reward)+
       (stakes?'<p class="shift-risk">'+icon('shield')+'<span>'+esc(stakes)+'</span></p>':'')+'</div>';
     if(canPick)body+=motel.shiftQuote(state,who,m,ui.role,esc);
     if(brief.guest&&st.phase!=='locked')body+='<p class="shift-saving shift-guest">'+icon('book')+'<span>'+esc(brief.guest)+'</span></p>';
@@ -876,7 +879,7 @@
     if(!next&&r.site&&!state.colony.displaced)next=trigger('raids','County raids',{icon:'map'});
     return {
       kicker:clock(r.minute)+(m?.line||m?.faction?' · '+locationOf(m):''), title:r.title,
-      body:scene + legs + '<p class="report-story">' + esc(story) + '</p>' + (r.raidResult?paths().report(r):'') +
+      body:scene + legs + window.VacancyFreightUI.receipt(state,r) + '<p class="report-story">' + esc(story) + '</p>' + (r.raidResult?paths().report(r):'') +
         (r.crew?.length ? '<p class="report-crew">' + icon('users') + '<strong>Crew</strong> ' +
           esc(r.crew.map((by,i)=>W.signedBy({by,keyNo:r.crewKeys?.[i]},me)).join(', ')) + '</p>' : '') +
         (r.tokens?.length ? '<ul class="token-list report-receipt" aria-label="Shift results">' + r.tokens.map(receipt).join('') + '</ul>' : '') +
@@ -960,6 +963,7 @@
       }
       case 'raids': d=raids().detail(id);break;
       case 'place': d=placeDetail(id); break;
+      case 'freight': d=window.VacancyFreightUI.panel(state,actor(),id,{esc});break;
       case 'keepsake': d=window.VacancyAlbum.panel(state,actor(),id,{esc,trigger,icon,clock});break;
       case 'mission': d=missionDetail(mission(id)); break;
       case 'register': d=keyBook().panel(id); break;
@@ -1220,14 +1224,15 @@
         break;
       case 'hub-command':
         if(!actor()){openCreation();return;}
-        await mutate({type:'hub',playerId:currentId,verb:id,target:button.dataset.target||''},before=>{
+        await mutate({type:'hub',playerId:currentId,verb:id,target:button.dataset.target||'',
+          ...(button.dataset.budget?{budget:button.dataset.budget}:{})},before=>{
           ui.delivery=null;
           if(id==='give'){
             const key=button.dataset.target;
             const restored=before.colony.town.short.includes(key) && !state.colony.town.short.includes(key);
             ui.delivery={key,restored,covered:E.night(state).due<E.night(before).due};
-          } else if(id==='roadSign'){
-            const r=state.reports.find(v=>v.missionId==='town'&&v.title==='The roadside sign'&&
+          } else if(id==='roadSign'||id==='freight'){
+            const r=state.reports.find(v=>v.missionId==='town'&&v.title===(id==='freight'?'County freight':'The roadside sign')&&
               !before.reports.some(old=>old.id===v.id));
             if(r)ui.drawer={kind:'report',id:r.id};
           } else if(id==='listen'||id==='decision'){
@@ -1329,7 +1334,7 @@
         show(a,id);
         if(state.reports.some(r=>r.id===id&&r.raidResult)){sound?.play('tumble');return;}
         break;
-      case 'keepsake':case 'place':case 'mission':show(a,id);break;
+      case 'freight':case 'keepsake':case 'place':case 'mission':show(a,id);break;
       case 'character':ui.packOpen=false;ui.find='';show(a,id);break;
       case 'crew-tab':ui.packOpen=id==='pack';ui.notice='';render();break;
       case 'inspect-find':ui.find=id;ui.notice='';render();break;
@@ -1442,7 +1447,10 @@
       case 'join':case 'leave':case 'assist':
         if(a==='join'&&mission(id)?.tier===3)return;
         if(!actor()){openCreation(id);return;}
-        await mutate({type:a,playerId:currentId,missionId:id,...(a==='join'&&ui.role?{role:ui.role}:{})});break;
+        await mutate({type:a,playerId:currentId,missionId:id,
+          ...(a==='join'&&ui.role?{role:ui.role}:{}),
+          ...(a==='join'&&(id==='ferry'||mission(id)?.faction)?{split:String(E.freightQuote(state,mission(id)).cap)}:{})});
+        break;
       case 'upgrade':{
         const sid=ui.drawer?.id;if(!sid||sid!==store.playerId)return;
         await mutate({type:'upgrade',playerId:sid,stat:id});break;

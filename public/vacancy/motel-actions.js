@@ -55,7 +55,7 @@
 
   function development(s,p,b){
     const c=s.colony,t=c.town;
-    if(can(s,p,'install'))return shift(66,'install','The battery is dry. The van shortens new shifts and carries 1 extra supply on successful ferry trades.');
+    if(can(s,p,'install'))return shift(66,'install','The battery is dry. The van shortens new shifts and carries 1 extra crate for the motel or county on successful ferry trades.');
     if(can(s,p,'garden'))return shift(62,'garden',c.garden?
       'One bed left. With both growing, the garden earns 1 supply every midnight.':
       'Turn the empty pool into a garden. Two shifts earn the motel 1 supply every midnight.',c.garden?'Finish the pool garden':'Plant the first bed');
@@ -113,12 +113,26 @@
     if(b.short)add(tonight(s,p,b,midnight,cover,free));
     if(!free)return rows;
 
+    let recovery=false;
     for(const key of t.short){
       const services=W.facilities.filter(v=>v.supply===key&&!W.broken(s,v.id)).map(v=>v.name).join(' and ');
       const id='service-'+key;
+      // Donating now would only open the counter. Let the crew restore it
+      // first if Bob can still count this kind of crate and there's time
+      // for a separate donation. Suggest one such route at a time.
+      if(b.short&&!cover&&crates[key]&&can(s,p,id)&&end(s,id)<midnight){
+        const q=E.quoteNight(s,{missionId:id,playerId:p.id});
+        if(q.short===b.short&&!q.crates.includes(key)){
+          if(!recovery)add(shift(80,id,'Keep your '+key+' crate. Finish this shift first, then donate it at '+
+            W.place(counters[key]).name+' before midnight to '+(q.short===1?'cover the last supply.':'cut the shortage by 1.')));
+          recovery=true;
+          continue;
+        }
+      }
       if(crates[key])add(town(crates[key].clearsAtMidnight?41:77,counters[key],'Deliver 1 '+key+' crate',
         'Reopen '+services+' now. '+(crates[key].clearsAtMidnight?
-          'Keep the crate if you can wait for tonight’s paid bill.':'The crate goes straight to the counter.'),art[key]));
+          'Keep the crate if you can wait for tonight’s paid bill.':crates[key].covered?
+            'This also saves 1 supply tonight.':'The crate reopens service but won’t lower tonight’s bill.'),art[key]));
       else if(can(s,p,id)&&end(s,id)<=midnight)add(shift(77,id,'Check the overflow sheds to reopen '+services+'.'));
     }
     if(c.shelter<=2&&can(s,p,'clinic')&&(!b.damage||end(s,'clinic')<=midnight))

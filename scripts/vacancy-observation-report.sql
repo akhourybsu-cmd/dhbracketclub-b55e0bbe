@@ -26,7 +26,7 @@ with selected as (
           where club_id=s.club_id) as first_recorded
   from selected s
 ), timed as (
-  select p.period, r.member_id, r.action->>'op' as op,
+  select p.period, r.member_id, r.action->>'op' as op, r.action->>'verb' as verb,
     case when r.action->>'type' in ('roomKey','createSurvivor','join','leave','assist','raid','staff',
       'north','market','stays','desk','patch','hub','item','readReceipt','readReports','dismissPromotion','upgrade')
       then r.action->>'type' else 'other' end as kind
@@ -40,6 +40,7 @@ with selected as (
     count(*) filter(where kind='desk') as desk,
     count(*) filter(where kind='join') as signups,
     count(*) filter(where kind='leave') as withdrawals,
+    count(*) filter(where kind='hub' and verb='freight') as trucks,
     count(*) filter(where kind='market' and op='offer') as offers,
     count(*) filter(where kind='market' and op='accept') as accepts
   from timed group by period, member_id
@@ -83,6 +84,10 @@ cross join lateral (
     count(*) filter(where desk>0 and signups=0) as desk_without_signup_members,
     count(*) filter(where desk=0 and signups>0) as signup_without_desk_members,
     coalesce(sum(withdrawals),0) as withdrawals,
+    -- Direct contributions only. Bookings and automatic on-return cargo do
+    -- not spend existing stock and are not additional player actions.
+    coalesce(sum(trucks),0) as freight_trucks,
+    count(*) filter(where trucks>0) as freight_contributors,
     coalesce(sum(offers),0) as market_offers, coalesce(sum(accepts),0) as market_accepts
   from activity where period=p.period
 ) a

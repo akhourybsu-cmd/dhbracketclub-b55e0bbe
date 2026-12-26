@@ -92,7 +92,7 @@
     function cover(){
       const result=c.displaced?'Shelter lost':!b.base?'No upkeep':b.short?'Short by '+plural(b.short):'Covered tonight';
       const outcome=c.displaced?'The last room flooded. Find dry rooms to reopen Town.':!b.base?'Bob starts the nightly bill when a survivor checks in.':
-        b.damage?(c.shelter===1?'Falling short tonight will cost us the motel.':'We came up short last night. Cover the gap by midnight or lose 1 shelter.'):
+        b.damage?(b.shelter===0?'Falling short tonight will cost us the motel.':'We came up short last night. Cover the gap by midnight or lose 1 shelter.'):
         b.short?'A missed delivery limits service. A second short night costs 1 shelter.':
         b.plate?'The staff supper covers the last supply.':b.left===0?'Nothing spare. Save shared supplies for tonight.':
         plural(b.left)+' left after upkeep.';
@@ -200,7 +200,7 @@
           ['Station filter',c.filter?(rescue?'Rescue before spillway':'Spillway open'):'At the pumps'],['Fatigue protection',c.wellFedUntil>s.minute?'Leave before '+time(c.wellFedUntil):'Inactive'],
           ['Ferry trust',c.trust>=3?c.trust+' · Ferry target −1':(c.trust||0)+' · Easier trades at 3'],['Favors',t.favors+' · +2 per pledge'],['Guest rooms',t.guests.length+'/'+(t.levels.housing+1)]]))+
         window.VacancyPack.fixtures(s)+
-        (c.van?link('mission','ferry',fieldArt('ferry'),'Trade at the ferry','The van brings back 1 extra supply on success'):
+        (c.van?link('mission','ferry',fieldArt('ferry'),'Trade at the ferry','The van carries 1 extra load for the motel or county'):
           link('mission',c.battery?'install':'depot',fieldArt('tool'),c.battery?'Garage':'Find a battery',c.battery?'Check installation':'County depot'));
     }
     const selected=c.displaced?'tonight':tab;

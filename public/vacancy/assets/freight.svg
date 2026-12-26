@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+  <!-- Four small screen prints. Keep the focal point on the right of the fold. -->
+  <defs>
+    <g id="window">
+      <path fill="#233939" d="M0 0h14v18H0z"/><path fill="#eeb05c" d="M2 3h9v12H2z"/>
+      <path fill="#fae39b" d="M2 3h9v5H2z"/><path stroke="#694538" d="M6 3v12M2 8h9"/>
+    </g>
+    <g id="row">
+      <use xlink:href="#window"/><use xlink:href="#window" x="14"/><use xlink:href="#window" x="28"/>
+    </g>
+    <g id="storefront">
+      <use xlink:href="#row" x="88"/><use xlink:href="#row" x="131"/><use xlink:href="#row" x="174"/>
+    </g>
+    <path id="hills" d="M0 73l38-25 20 8 37-13 37 26 47-29 39 15 22-15v80H0Z"/>
+    <path id="pines" d="M0 94l11-33 7 15 9-28 9 32 6-20 4 9 6-15 7 24 7-10 4 7 6-19 8 23 6-15 4 8 8-30 14 40 8-16 5 6 9-18 5 14 5-9 12 18 3-10 6 6 11-25 7 23 7-11 9 17 9-30 11 31 7-19 10 23v40H0Z"/>
+    <g id="county">
+      <circle cx="161" cy="43" r="19" fill="#fce2a5"/>
+      <path fill="#ffd395" d="M30 25h81l9 3H75l-4 3H35zm116 13h35l14-4h25l20 5h-94Z"/>
+      <use xlink:href="#hills" fill="#9b5e4d"/><use xlink:href="#pines" fill="#364c45"/>
+    </g>
+    <g id="lamps">
+      <path fill="#1c3134" d="M-2 0h4v81h-4zM-17 0h34v15h-34z"/>
+      <path stroke="#ffdf92" stroke-width="1.4" d="M-16 1h32"/>
+      <path fill="#fff6bf" d="M-14 4h5v3h-5zm8 0h5v3h-5zm8 0h5v3H2zm8 0h5v3h-5zm-24 6h5v3h-5zm8 0h5v3h-5zm8 0h5v3H2zm8 0h5v3h-5z"/>
+      <path fill="#fff9b5" opacity=".18" d="M-15 7h30l46 79H-60z"/>
+    </g>
+  </defs>
+  <g id="terminal">
+    <use xlink:href="#county"/>
+    <path fill="#192e31" d="M0 88h240v32H0zM90 33L240 4v17L96 42zM112 37h6v57h-6zm100-19h9v82h-9z"/>
+    <path stroke="#243737" fill="none" stroke-width="4" d="M90 37l24 23 27-34m42-5 33 34 24-35"/>
+    <path stroke="#ffd085" stroke-width="2" d="m90 36 150-29M53 100h187m-210 11h210"/>
+    <path stroke="#834430" stroke-width="4" d="M127 105h113M99 117h141"/>
+    <path fill="#804536" stroke="#241f29" stroke-width="2" d="M144 70h49v10h-49zm-3 12h55v4h-55z"/>
+    <path stroke="#1a282a" stroke-width="3" d="M148 76v17m41-17v17"/>
+    <path stroke="#f4b157" d="M144 71h49m-52 12h55"/>
+    <circle cx="215" cy="44" r="16" fill="#f6d591" stroke="#18262b" stroke-width="4"/>
+    <path stroke="#5a3b33" stroke-width="2" fill="none" d="M215 34v11l7 5"/>
+    <path fill="#d6974e" d="M110 63h10v3h-10zm101 1h11v3h-11z"/>
+  </g>
+  <g id="diamond">
+    <circle cx="165" cy="33" r="12" fill="#f1e3b7"/>
+    <path fill="#f6e2ad" d="M98 15h2v2h-2zm31 22h2v2h-2zm77-27h2v2h-2zm18 41h2v2h-2zm-76-41h2v2h-2z"/>
+    <use xlink:href="#pines" fill="#1d3738"/>
+    <path fill="#335550" d="M0 78h240v42H0z"/>
+    <path fill="#15282c" d="M132 55h60v27h-60zM90 70h150v15H90z"/>
+    <path stroke="#dc9560" d="M135 60h54m-54 5h54m-97 9h148"/>
+    <use xlink:href="#lamps" transform="translate(111 21) scale(.8)"/>
+    <use xlink:href="#lamps" transform="translate(214 16) scale(.88)"/>
+    <path fill="#cc8650" d="M161 85l42 10-42 11-42-11z"/>
+    <path fill="#38675d" stroke="#f1d491" d="M161 88l29 7-29 8-29-8z"/>
+    <path fill="#f4cd89" d="M160 93h5v2h-5zM110 120l46-17h10l52 17h-5l-52-16-47 16z"/>
+    <path fill="#142b2e" d="M0 90l129 30H0zm197 30 43-19v19z"/>
+  </g>
+  <g id="mercy">
+    <use xlink:href="#county"/>
+    <path fill="#754339" d="M66 61h173v41H66zM137 35h75v63h-75z"/>
+    <path fill="#222f31" d="M60 59h169v5H60zm71-25 44-16 42 16v4h-86z"/>
+    <use xlink:href="#row" x="91" y="71"/><use xlink:href="#window" x="143" y="43"/><use xlink:href="#window" x="193" y="43"/>
+    <path fill="#efaf64" d="M155 76h39v21h-39z"/><path stroke="#4f3d31" stroke-width="2" d="M175 76v21m-20-15h39"/>
+    <circle cx="175" cy="49" r="15" fill="#f5dba1"/>
+    <path fill="#9a3d2e" d="M172 39h6v7h7v6h-7v7h-6v-7h-7v-6h7z"/>
+    <path fill="#183236" d="M0 97h240v23H0zm145-27h60v6h-60zm4 5h5v24h-5zm46 0h5v24h-5zM199 103l19-64 4 15 12-38 6 36v58Z"/>
+    <path fill="#b98356" d="M153 97h44l6 4h-56zm-8 6h58l6 4h-70zm-8 6h73l7 4h-87z"/>
+  </g>
+  <g id="vale">
+    <use xlink:href="#county"/>
+    <path fill="#854836" d="M60 28h171v72H60z"/>
+    <use xlink:href="#storefront" y="34"/><use xlink:href="#storefront" y="68"/><use xlink:href="#storefront" y="84"/>
+    <path fill="#172e32" d="M56 20h178v11H56zM0 102h240v18H0zm92-42h6v44h-6zm39 0h5v44h-5zm51 0h6v44h-6zm37 0h5v44h-5z"/>
+    <path fill="#dc6950" d="M60 54h170l9 14H54z"/>
+    <path fill="#f2d39e" d="M102 54h12l-2 14H99zm24 0h12l-1 14h-13zm24 0h12v14h-12zm24 0h12l1 14h-12zm24 0h12l3 14h-12zm24 0h8l8 14h-12z"/>
+    <path fill="#173032" d="M126 13h80v26h-80z"/>
+    <path stroke="#ffdc81" fill="none" stroke-width="3" d="M132 19l4 14h2l5-14m1 14 4-13h2l4 13m-8-5h6m6-9v13h9m12-12h-8v12h8m-7-6h6m5-8v5m15-3h-9v6h9v6h-10"/>
+    <path stroke="#d18258" d="M60 106h170m-99 6h32m23 0h27"/>
+  </g>
+</svg>

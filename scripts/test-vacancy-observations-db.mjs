@@ -59,9 +59,9 @@ async function verifyReport() {
   }
   const stop = blank[1].ends_at.getTime();
   const ago = hours => new Date(stop - hours * 3600000);
-  const receipt = (player, type, hours, op) => rows(
+  const receipt = (player, type, hours, op, verb) => rows(
     'insert into vacancy_action_receipts (club_id, member_id, request_id, action, accepted_at) values ($1,$2,$3,$4,$5)',
-    [sample, player, id(), {type, op, target: 'sensitive-content'}, hours === null ? null : ago(hours)]);
+    [sample, player, id(), {type, op, verb, target: 'sensitive-content'}, hours === null ? null : ago(hours)]);
   await receipt(alice, 'desk', null); // Undated legacy data
   await receipt(alice, 'join', 1008);
   await receipt(bob, 'desk', 505);
@@ -73,6 +73,9 @@ async function verifyReport() {
   await receipt(alice, 'dismissPromotion', 380);
   await receipt(alice, 'market', 360, 'offer');
   await receipt(bob, 'market', 355, 'accept');
+  await receipt(alice, 'hub', 90, undefined, 'freight');
+  await receipt(alice, 'hub', 60, undefined, 'freight');
+  await receipt(bob, 'hub', 48, undefined, 'roadSign');
   await receipt(bob, 'desk', 1);
   await receipt(bob, 'join', 0); // Outside both complete periods
   let seq = 0;
@@ -118,9 +121,9 @@ async function verifyReport() {
   };
   check(prior, {accepted_actions:2, desk_and_signup_members:0, active_members:2, observations:1,
     recorded_after_window:1, mean_lag_minutes:300});
-  check(recent, {accepted_actions:9, desk_and_signup_members:1, active_members:2,
+  check(recent, {accepted_actions:12, freight_trucks:2, freight_contributors:1, desk_and_signup_members:1, active_members:2,
     desk_without_signup_members:1, signup_without_desk_members:0, desk_submissions:2,
-    report_acknowledgments:2, promotion_dismissals:1, other_actions:6, withdrawals:1,
+    report_acknowledgments:2, promotion_dismissals:1, other_actions:9, withdrawals:1,
     market_offers:1, market_accepts:1, market_expirations:1, observations:9,
     recorded_after_window:0, mean_lag_minutes:60, no_departures:1, departures:4,
     optional_departures:2, optional_paired:1, mean_pairing_minutes:8, projects:1, project_spend:4,

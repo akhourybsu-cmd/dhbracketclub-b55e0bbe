@@ -9,13 +9,14 @@
     const assignment=Object.values(s.runs).find(r=>r.crew.some(v=>v.playerId===who)||r.assistants.includes(who));
     const raiding=p&&globalThis.VacancyRaids?.busy(s,p.id);
     const unavailable=p?.condition!=='Ready'||!!assignment||raiding;
-    const cmd=(verb,target,label,disabled=false,quiet=false,context='')=>`<button type="button" class="btn ${quiet?'secondary':''}" data-action="hub-command" data-id="${esc(verb)}" data-target="${esc(target)}" ${context?'aria-label="'+esc(label+' · '+context)+'"':''} ${disabled||unavailable?'disabled':''}>${esc(label)}</button>`;
+    const cmd=(verb,target,label,disabled=false,quiet=false,context='',budget='')=>`<button type="button" class="btn ${quiet?'secondary':''}" data-action="hub-command" data-id="${esc(verb)}" data-target="${esc(target)}" ${budget?'data-budget="'+esc(budget)+'"':''} ${context?'aria-label="'+esc(label+' · '+context)+'"':''} ${disabled||unavailable?'disabled':''}>${esc(label)}</button>`;
     const go=(id,label)=>trigger('hub-place',label,{id,cls:'btn secondary'});
     const extra=(text)=>`<p class="fine">${esc(text)}</p>`;
     const title=(text)=>`<h3>${esc(text)}</h3>`;
     const icons={bar:'journal',housing:'home',water:'wave',food:'meal',armory:'tool',trade:'crate',news:'radio',depot:'board'};
     const shortNames={bar:'Bar',housing:'Rooms',water:'Water',food:'Food',armory:'Armory',trade:'Trade',news:'News',depot:'Depot'};
     const current=E.night(s),free=current.free;
+    const midnight=current.short?'Short by '+current.short:current.plate?'Covered by supper':current.left?current.left+' left':'Covered exactly';
     const {started,built,total,slots}=window.VacancyMotel.works(s);
     const refill=clock(E.nextRefill(s.minute,s));
     const bookingEnds=until=>clock(until>W.period(s)+1
@@ -26,23 +27,42 @@
     const storageLevel=['food','water'].reduce((sum,key)=>sum+(W.open(s,key)?t.levels[key]:1),0);
     const remainingText=(n,item)=>extra(Math.max(0,n)+' '+item+(n===1?'':'s')+' left for the motel · Resets '+refill);
     const needScrap=cost=>p.salvage<cost?'Need '+(cost-p.salvage)+' more scrap':'';
-    const spendingNote=()=>{
-      // A final repair unlocks stores immediately. Don't claim a shortage
-      // based on the still-locked shelves in this snapshot.
-      if(free<1||current.left||unavailable)return '';
-      const repair=t.damage?.depot;
-      const line=repair&&repair.paid+1===repair.cost
-        ?'The final payment unlocks the shelves. Check tonight’s bill again after repairs.'
-        :current.kitchen&&!current.plate?'Spend 1 shared supply and the staff supper will have to cover the gap.':
-          'Spend 1 shared supply and we’ll be short by '+(current.short+1)+' tonight. Use personal scrap to keep the shelves stocked.';
-      return '<p class="notice">'+esc(line)+'</p>';
-    };
+    // Partial payments all cost one supply. A final payment can reopen
+    // locked shelves immediately or change the bill at the noon refill.
+    let partialBill;
+    function paymentForecast(verb,building,final){
+      if(!final&&partialBill)return partialBill;
+      const copy={...s,survivors:s.survivors.map(member=>({...member})),
+        colony:{...s.colony,town:{...t,ledger:[],work:{...t.work},pending:{...t.pending},
+          stock:{...t.stock},overflow:{...t.overflow},damage:depotDown?{depot:{...t.damage.depot}}:{}}}};
+      W.act(copy,{type:'hub',playerId:who,verb,target:building+'/shared'},free,()=>{});
+      const after=E.night(copy);
+      if(!final)partialBill=after;
+      return after;
+    }
     function funding(verb,building,locked=false){
       const personal=p.salvage?'Pay 1 scrap':'No scrap';
       const shared=free>0?'Use 1 shared supply':'No supplies available';
       const project=W.place(building).name+(verb==='repair'?' repairs':' upgrade');
-      return '<div class="town-actions">'+cmd(verb,building+'/personal',personal,!p.salvage||locked,verb==='pledge',project)+
-        cmd(verb,building+'/shared',shared,free<1||locked,true,project)+'</div>';
+      const scrap=cmd(verb,building+'/personal',personal,!p.salvage||locked,verb==='pledge',project);
+      const buttons='<div class="town-actions">'+scrap;
+      if(unavailable||locked||free<1)return buttons+cmd(verb,building+'/shared',shared,true,true,project)+'</div>';
+      const repair=verb==='repair';
+      const paid=repair?t.damage.depot.paid:t.work[building]||0;
+      const final=paid+1===(repair?t.damage.depot.cost:W.projectCost(s,building));
+      const after=paymentForecast(verb,building,final);
+      const supply=cmd(verb,building+'/shared',shared,false,true,project,E.budgetKey(after));
+      const change=after.due<current.due?'Bill drops to '+after.due+'. ':'';
+      if(after.short){
+        // Re-close the confirmation if the colony pays or the risk changes.
+        const key=[verb,building,paid,free,after.midnight,after.short,after.shelter,after.damage,after.due].join('-');
+        const risk=after.damage?(after.shelter?'we’ll lose 1 shelter.':'we’ll lose the motel.'):'town services may close.';
+        return buttons+'</div><details class="town-risk" data-project="'+esc(key)+'">'+
+          '<summary class="notice">Review 1 shared supply · short by '+after.short+' tonight</summary>'+
+          extra(change+'Unless we cover the gap by midnight, '+risk)+supply+'</details>';
+      }
+      const balance=after.plate?'Staff supper covers the gap.':after.left?after.left+' left at midnight.':'Tonight’s bill covered exactly.';
+      return buttons+supply+'</div><p class="town-forecast">After 1 shared supply · '+change+balance+'</p>';
     }
     const selection=W.facilities.map(k=>{
       const limited=!W.open(s,k.id);
@@ -122,7 +142,6 @@
         <div class="repair-counter"><strong>Depot closed</strong><span aria-live="polite">${paid} / ${cost} paid</span></div>
         <progress value="${paid}" max="${cost}" aria-label="Depot repair progress"></progress>
         ${extra('Twice the build price · 2 × '+(cost/2)+' = '+cost+'. Anyone can chip in with 1 scrap or 1 shared supply.')}
-        ${spendingNote()}
         ${funding('repair','depot')}
         ${extra('The last payment unlocks parts, materials and overflow. Fully funded upgrades open at the next refill.')}
         ${!p.salvage&&free<1?trigger('nav','Find work for scrap',{id:'board',cls:'btn secondary',icon:'board'}):''}
@@ -257,7 +276,7 @@
           blocked?extra('Finish '+started.map(v=>v.name).join(' or ')+' before starting another project.'):funding('pledge',i,!found&&paid===need-1);
         if(lv===4&&found&&!waiting)actions+=extra('Bob has the '+v.signature+'.');
         if(!found&&!waiting)actions+=extra('Bring Bob the '+v.signature+' before the last payment.')+missionRow(E.MISSIONS.find(m=>m.id==='fetch-'+i));
-        const terms=local&&!waiting&&!blocked?extra('Payments are final. Opens at '+refill+' once fully funded.')+spendingNote():'';
+        const terms=local&&!waiting&&!blocked?extra('Payments are final. Opens at '+refill+' once fully funded.'):'';
         return `<details class="project town-blueprint" data-project="${i}" ${!local&&(paid||selected)?'open':''}>
           <summary>${fieldArt(local?'tool':icons[i])}<span>${local?'Upgrade · '+esc(v.stages[lv]):esc(v.name)}<small>Level ${lv+1}${local?'':' · '+esc(v.stages[lv])} · ${waiting?'Opens '+esc(clock(waiting)):cost}</small></span>${icon('chevron')}</summary>
           <progress value="${paid}" max="${need}" aria-label="${esc(v.name)} project"></progress>${extra(benefit)}${terms}${actions}</details>`;
@@ -266,7 +285,7 @@
     function cart(){
       if(level<2)return '<section class="cart-project">'+title('Build the cart yard')+
         (depotDown?extra('Repair Bob’s depot to resume construction.'):
-          extra('Payments are final. Fully funded upgrades open at '+refill+'.')+spendingNote()+projects('trade'))+'</section>';
+          extra('Payments are final. Fully funded upgrades open at '+refill+'.')+projects('trade'))+'</section>';
       const offer=t.shop;
       if(!offer)return extra('The trader is on her way.');
       const loot=globalThis.VacancyLoot;
@@ -331,10 +350,10 @@
       }
       switch(b.id){
         case 'depot':
-          body+=`<button type="button" class="town-bill${current.short?' due':''}" data-action="ledger" aria-label="Motel status · ${free} available · ${current.due} due tonight${current.short?' · Short by '+current.short:''}">
+          body+=`<button type="button" class="town-bill${current.short?' due':''}" data-action="ledger" aria-label="Motel status · ${free} available · ${current.due} due tonight · Midnight · ${midnight}">
             ${fieldArt('crate')}<span>Shared supplies<strong>${free} available</strong></span>
             <span>Due tonight<strong>${current.due} ${current.due===1?'supply':'supplies'}</strong></span>
-            <span>${current.short?'Short by '+current.short:'Motel status'}${icon('chevron')}</span></button>`;
+            <span>Midnight · ${midnight}${icon('chevron')}</span></button>`;
           if(depotDown){
             if(started.length)body+=extra('Work paused on '+started.map(v=>v.name).join(' and ')+'. Your payments are safe.');
             body+=roadsidePanel()+go('food','Deliver food to the pantry')+go('water','Deliver water to the tanks');
@@ -346,9 +365,10 @@
               <summary>${fieldArt(complete?'home':'tool')}<strong>${complete?'Town restored':'Building projects'}</strong><span>${built}/${total} built</span>${icon('chevron')}${progress}</summary>
               ${complete?extra('All eight buildings are at level 5. Deliveries and repairs keep them working.'):
                 extra(slots===2?'Bob can run two projects at once.':'One project at a time. An open level 3 depot can run two.')}
-              ${funding?extra('Each payment costs 1 personal scrap or 1 shared supply and is final. Fully funded upgrades open at '+refill+'.')+spendingNote():''}
+              ${funding?extra('Each payment costs 1 personal scrap or 1 shared supply and is final. Fully funded upgrades open at '+refill+'.'):''}
               ${projects()}</details>`;
             body+=roadsidePanel();
+            body+=window.VacancyFreightUI.link(s);
             if(!unavailable&&!W.goods.some(k=>p.goods[k])&&p.waterDay!==E.day(s.minute,s))body+=go('water','Get water at the cistern');
             body+=title('Deliveries')+'<div class="deliveries">'+W.goods.map(deposit).join('')+'</div>';
             body+='<details class="field-note" data-project="packing-list"><summary>Where do I get crates?</summary>'+

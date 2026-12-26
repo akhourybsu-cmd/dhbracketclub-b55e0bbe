@@ -47,6 +47,29 @@
     return work;
   }
 
+  // If filing shaved off the last minute, the run has already left the
+  // board. Never point at a different crew that took the same job later.
+  function filedReport(s,p,last) {
+    if (!last.shift) return;
+    const [id,start,serial] = last.shift.split('@');
+    const dispatch = serial === '0' ? 'legacy-' + start : Number(serial);
+    const match = r => r?.missionId === id && r.dispatchId === dispatch && r.crewKeys?.includes(p.keyNo);
+    return s.reports.find(match) || (match(p.reportRead?.saved) ? p.reportRead.saved : undefined);
+  }
+
+  // From a dead end, find the nearest earlier move with a legal continuation.
+  // Work on the local replay only. The player decides when to undo.
+  function clueFor(work) {
+    if (work.hint === null) return '';
+    if (work.hint >= 0) return 'Follow the star. Hints are free.';
+    for (let steps=1; steps<=work.moves.length; steps++) {
+      if (P.hint(work.board,work.moves.slice(0,-steps)) !== null) {
+        return 'Undo ' + steps + (steps === 1 ? ' move' : ' moves') + ', then tap Hint.';
+      }
+    }
+    return 'Reset to start again.';
+  }
+
   function ui(s, p, { trigger, esc, icon, time, mission }) {
     const available = D.open(s, p);
     if (!available) return { link: () => '', detail: () => null };
@@ -62,26 +85,31 @@
       (i === register.length-1 ? ' · End' : '') +
       '</small>' + esc(register[i]) + '</blockquote>';
     const returnTime = q.run && time(q.run.endsAt);
-    const ticket = kind => stamps.includes(kind) ? 'Stamped' : 'Open';
+    const ticket = kind => stamps.includes(kind) ? 'Stamped' : stamps.length === 2 ? 'Last stamp' : 'Open';
+    const recruiting = q.run?.phase === 'recruiting';
+    const waiting = recruiting && shift.minCrew > q.run.crew.length;
+    const times = !shift ? '' : (recruiting ? 'Starts ' + esc(time(q.run.departsAt)) + ' · ' : '') +
+      'Due ' + esc(returnTime);
+    const partner = waiting ? '<span class="fd-partner">One more volunteer needed to leave.</span>' : '';
+    const rewards = D.rewards(s,p);
+    const scrapNote = p.salvage >= 99 ? 'Scrap full (99).' : rewards.scrap ?
+      'You earn 1 scrap on your first card after midnight and noon.' :
+      'Next scrap at ' + (rewards.period % 2 ? 'midnight.' : 'noon.');
+    const supplyNote = rewards.supply ? 'The motel gets 1 supply for the first card anyone fills today.' :
+      'The motel already got today’s supply.';
     function link() {
       return '<button type="button" class="fd-link" data-action="desk">' + art('keys') +
         '<span><b><span class="desk-prefix">Work the </span>front desk</b><small>' + (save ? save + ' on your shift' : stamps.length + '/3 stamps') +
         ' · 0 energy cost</small></span>' + icon('chevron') + '</button>';
     }
     function menu() {
-      const rewards = D.rewards(s, p);
       const payout = [rewards.scrap ? '+1 scrap' : '', rewards.supply ? '+1 shared supply' : ''].filter(Boolean).join(' · ');
       const page = desk.cards < register.length ? 'The red suitcase · Page ' + (desk.cards+1) + '/' + register.length : '';
-      const scrapNote = p.salvage >= 99 ? 'Scrap full (99).' : rewards.scrap ?
-        'Your first full card after midnight and after noon earns 1 scrap.' :
-        'Your next scrap is available at ' + (rewards.period % 2 ? 'midnight.' : 'noon.');
-      const supplyNote = rewards.supply ? 'The motel gets 1 supply for the first card anyone fills today.' :
-        'The motel already got today’s supply.';
       const punches = D.kinds.map(k => stamps.includes(k) ? '<i class="punched">' + icon('check') + '</i>' : '<i></i>').join('');
       const forecast = shift
-        ? '<strong>' + esc(shift.name) + '</strong><span>' + (q.run.phase === 'recruiting' ? 'Starts ' + esc(time(q.run.departsAt)) + ' · ' : '') +
-          'Due ' + esc(returnTime) + '</span>' +
-          (save ? '<b>' + save + ' for the crew</b><span>File any job, even a repeat. Together you’ve saved ' + q.saved + ' of ' + q.limit + ' min.</span>' :
+        ? '<strong>' + esc(shift.name) + '</strong><span>' + times + '</span>' + partner +
+          (save ? '<b>' + save + ' for the crew</b><span>File any job, even a repeat. ' +
+            (recruiting ? 'The start time stays fixed. ' : '') + 'Crew saved ' + q.saved + ' of ' + q.limit + ' min.</span>' :
             '<b>' + (q.limit ? 'Crew saved all ' + q.limit + ' min.' : 'Too short to cut time.') + ' You can still earn stamps.</b>')
         : '<strong>Three jobs, three stamps</strong><span>' + (window.VacancyRaids.busy(s,p.id) ?
           'You can earn stamps while on watch or raiding. The timer stays the same.' :
@@ -98,7 +126,7 @@
           }).join('') + '</div>' +
           '<div class="fd-card"><div class="fd-card-head"><strong>Shift card · ' + stamps.length + '/3</strong>' +
           '<div aria-hidden="true" class="fd-punches">' + punches + '</div></div><span>File one of each job to fill your card.</span>' +
-          '<b>' + ([payout,page].filter(Boolean).join('<br>') || 'No payout on this card') + '</b>' +
+          '<b>' + [payout || 'No payout on this card',page].filter(Boolean).join('<br>') + '</b>' +
           '<small>' + scrapNote + ' ' + supplyNote + '</small></div>' +
           '<div class="fd-history"><span>' + total + (total === 1 ? ' job' : ' jobs') + ' · ' + desk.cards + (desk.cards === 1 ? ' card' : ' cards') + '</span>' +
           (desk.cards ? trigger('desk-book','Read the suitcase log',{icon:'book',cls:'btn secondary'}) : '') + '</div>',
@@ -111,7 +139,7 @@
       const tools = trigger('desk-undo','Undo',{disabled:!work.moves,label:'Undo the last move',cls:'btn secondary'}) +
         trigger('desk-reset','Reset',{disabled:!work.moves,label:'Restart this puzzle. Keep your stamps.',cls:'btn secondary'}) +
         trigger('desk-hint','Hint',{disabled:solved,label:'Show one free hint',cls:'btn secondary'});
-      const clue = work.hint !== null && work.hint >= 0 ? 'Follow the star. Hints are free.' : '';
+      const clue = clueFor(work);
       return window.VacancyDeskBoards.render(work.board,work.moves,work.hint) +
         '<div class="fd-tools">' + tools + '</div><div role="status" class="fd-clue">' + clue + '</div>';
     }
@@ -130,20 +158,26 @@
         // Teammates may have saved more time while this receipt was open.
         const adjusted = q.run && (last.shift ? last.shift === q.shift :
           last.mission === q.run.missionId && q.run.endsAt <= last.endsAt && s.minute < last.endsAt);
+        const report = !adjusted && filedReport(s,p,last);
+        const stoodDown = report?.outcome === 'Did not depart';
+        const status = adjusted ? times : stoodDown ? 'Did not depart' : 'Shift ended';
+        const slip = report ? trigger('report','Read shift report',{id:report.id,icon:'journal',cls:'btn secondary fd-result'}) : '';
+        const paid = payout.length ? '<b>' + payout.join(' · ') + '</b>' :
+          last.full ? '<b>No payout on this card</b><span>' + scrapNote + ' ' + supplyNote + '</span>' : '';
         return {
           kicker:'Front desk · ' + total + ' filed', title:last.full ? 'Card complete' : 'Job filed',
           body:'<div class="fd-receipt' + (last.full ? ' fd-gold' : '') + '" role="status">' +
             (last.full ? '<div class="moment-scene">' + window.VacancyMoments.picture('delivery') +
               '<span class="moment-glint"></span><div class="moment-ribbon">Card ' + desk.cards + ' · 3/3</div></div>' : art(last.kind)) +
-            '<strong>' + (last.minutes ? last.minutes + ' min saved' :
+            '<strong>' + (stoodDown ? 'Crew stood down' : last.minutes ? last.minutes + ' min saved' :
             last.full ? 'All three stamps' : last.fresh ? stamps.length + '/3 stamps' : 'Already stamped') + '</strong>' +
             (last.minutes && !last.full ? '<span>' + (last.fresh ? stamps.length + '/3 stamps' : 'Already stamped') + '</span>' : '') +
-            (last.minutes ? '<span>' + esc(mission(last.mission).name) + ' · ' + (adjusted ? 'Due ' + esc(returnTime) : 'Shift ended') + '</span>' : '') +
-            '<p>' + jobs[last.kind][3] + '</p>' + (payout.length ? '<b>' + payout.join(' · ') + '</b>' : '') + '</div>' +
+            (last.minutes ? '<span>' + esc(mission(last.mission).name) + ' · ' + status + '</span>' + (adjusted ? partner : '') : '') +
+            '<p>' + jobs[last.kind][3] + '</p>' + paid + '</div>' + slip +
             (last.full && desk.cards <= register.length ? note(desk.cards-1) +
               (desk.cards > 1 ? trigger('desk-book','Read from the beginning',{icon:'book',cls:'btn secondary'}) : '') : '') +
             (!last.full && !last.fresh ? '<p>File '+jobs[next][0]+' for your next stamp.</p>' :
-              shift ? '' : '<p>No active shift. You can keep filling cards.</p>'),
+              shift || report ? '' : '<p>No active shift. You can keep filling cards.</p>'),
           foot:trigger('desk-open',jobs[next][0],{id:next, icon:'chevron'}) + back()
         };
       }
@@ -177,7 +211,8 @@
       if (focused) {
         const matching = [...container.querySelectorAll('button:enabled')].find(b =>
           b.dataset.action === action && b.dataset.id === btn.dataset.id);
-        const focus = solved ? submit : container.querySelector('.vd-hint') || matching || container.querySelector('button:enabled');
+        const focus = solved ? submit : work.hint === -1 ? container.querySelector('[data-action=desk-undo]') :
+          container.querySelector('.vd-hint') || matching || container.querySelector('button:enabled');
         focus?.focus({preventScroll:true});
       }
       window.VacancyAudio?.play(solved ? 'checkin' : action === 'desk-hint' ? 'relay' : 'tick');

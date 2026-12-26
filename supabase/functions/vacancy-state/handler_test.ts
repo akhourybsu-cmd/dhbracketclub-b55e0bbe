@@ -1047,3 +1047,50 @@ Deno.test('observation batches are private, server-generated and replaced when a
   check((await f.send(a)).status, 200);
   check(JSON.stringify(batches), '[[1],[2]]');
 });
+
+Deno.test('one depot truck per motel even across simultaneous members and a lost reply', async () => {
+  const { request, send, current, second } = await sharedFixture();
+  const saved = current();
+  if (!saved) throw Error('Missing persisted state');
+  saved.syncedAt = Date.now();
+  const colony = saved.colony as {supplies:number;freight:{sent:number}};
+  colony.supplies = 46;
+  colony.freight.sent = 10;
+  const W = (globalThis as unknown as {
+    VacancyWorld: {freightPlan(s: unknown, free: number): {target:string}};
+  }).VacancyWorld;
+  const action = {type:'hub',verb:'freight',target:W.freightPlan(saved,46).target};
+  check((await request(playerId,{...action,amount:'1'})).status,400);
+  check((await request(second,{...action,target:'free'})).status,400);
+  check((await request(playerId,{...action,target:action.target+'0'})).status,409);
+  const buyers = [playerId,second].map(who=>({who,id:crypto.randomUUID()}));
+  const responses = await Promise.all(buyers.map(({who,id})=>request(who,action,id)));
+  check(responses.map(r=>r.status).sort().join(),'200,409');
+  const winner = buyers[responses.findIndex(r=>r.ok)];
+  check((await request(winner.who,action,winner.id)).status,200);
+  for(const who of [playerId,second]){
+    const result = await send(who);
+    check(result.colony.supplies,41);
+    check(result.colony.freight.sent,15);
+    check(result.colony.town.favors,1);
+    check(result.reports.filter((r:{title:string})=>r.title==='County freight').length,1);
+  }
+});
+
+Deno.test('a stale budget or freight quote cannot charge or sign up a member', async () => {
+  const {request,send,current,revision} = await sharedFixture();
+  const state = current();
+  if (!state) throw Error('Missing persisted state');
+  state.syncedAt = Date.now();
+  const version = revision();
+  const pledge = {type:'hub',verb:'pledge',target:'water/shared'};
+  check((await request(playerId,{...pledge,budget:'free'})).status,400);
+  check((await request(playerId,{...pledge,budget:'1/0/2/3/1/1/0/4'})).status,409);
+  const booking = {type:'join',missionId:'ferry'};
+  check((await request(playerId,{...booking,split:'99'})).status,400);
+  check((await request(playerId,{...booking,split:'1'})).status,409);
+  check(revision(),version);
+  const booked = await send(playerId,{...booking,split:'0'});
+  check(booked.runs.ferry.freightCap,0);
+  check(booked.colony.supplies,7);
+});

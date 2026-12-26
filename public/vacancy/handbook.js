@@ -68,9 +68,11 @@
         W.equipment.map(name=>gearRow(name,icon(name===W.kit?'bag':'sun'))),link('hub-place','armory','Visit the Armory')),
       page('watch','shield','Gear and motel fixtures','Choose gear when you join a watch or raid. Installing a fixture takes it out of your pack and puts it to work at this motel.',finds(['gear','fixture']),myPack),
       page('progress','journal','What stays with the motel?', 'Some finds go straight to a room, a workbench or a page in the register.',[
-        row(fieldArt('tool'),'Van battery','The garage keeps it. Fit it once it’s dry to shorten new shifts and earn an extra supply on successful ferry trades.'),
+        row(fieldArt('tool'),'Van battery','The garage keeps it. Fit it once it’s dry to shorten new shifts and carry an extra crate for the motel or county on successful ferry trades.'),
         row(fieldArt('wave'),'Filter','A successful haul at the pumping station opens the spillway, even if someone needs rescuing first.'),
         row(fieldArt('radio'),'Favor','A promise to the motel. Pledge one for +2 in a raid or on watch. The whole club shares the same pool.',t.favors+' available'),
+        ...(W.freightPlan(s,E.availableSupplies(s)).visible?[row(fieldArt('crate'),'County freight',
+          'The motel keeps the first crate on light orders and the first two on full ones. On repeat routes with a safe reserve, the rest travel on. Track the truck in the Journal.')]:[]),
         row(fieldArt('journal'),'Keepsakes','Find your letters, postcards and the stories behind them in the Journal. You don’t need to equip them.')
       ],link('story','stories','Read the stories'))
     ];

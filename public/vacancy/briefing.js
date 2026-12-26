@@ -56,6 +56,8 @@
     const team=people+Number(!!p && joining && !E.canJoin(s,p.id,m.id));
     const who=s.survivors.find(v=>v.id===r.targetId) || s.survivors.filter(v=>v.condition==='Stranded').sort((a,b)=>a.rescueBy-b.rescueBy)[0];
     const pair=Number(team>1);
+    const quote=m.id==='ferry'||m.faction?E.freightQuote(s,m,team):null;
+    const freight=quote?.cap?quote.cap+' to the motel · '+(quote.min-quote.cap)+'–'+(quote.max-quote.cap)+' to county freight.':'';
     let why=m.description, result=m.reward, risk='', extra='';
     switch(m.id){
       case 'cistern':
@@ -93,19 +95,19 @@
         break;
       case 'depot':
         why='The van won’t start. There may be a working battery at the county depot.';
-        result='Bring the battery to the garage. Fit it on a separate shift to shorten trips and bring back 1 extra supply on successful ferry trades.';
+        result='Bring the battery to the garage. Fit it on a separate shift to shorten trips and carry 1 extra crate for the motel or county on successful ferry trades.';
         risk='A costly success adds 1 notoriety, just like a failure.';
         extra='On an exceptional trip, the battery tester gets a pocket lamp for the catwalk.';
         break;
       case 'install':
         why=c.battery?'The depot crew brought back a battery. The van still needs it fitted.':c.van?'The van is back on the road.':'The van needs a working battery from the county depot.';
-        result='The van shortens future shifts and adds 1 supply to every successful ferry trade.';
+        result='The van shortens future shifts and adds 1 crate for the motel or county to every successful ferry trade.';
         break;
       case 'ferry':{
-        const price=E.ferryQuote(s,team);
+        const price=quote;
         why=price.light?'Bob booked a light load. Finish a county visit for a full order on the next booking.':
           'The ferry operator offers provisions for help unloading. One survivor can make the deal.';
-        result=price.min+'–'+price.max+' shared supplies with this crew.'+(pair?' Includes +1 for two workers.':' A second worker adds 1.')+(c.van?' Includes +1 for the van.':'');
+        result=freight||price.min+'–'+price.max+' shared supplies with this crew.'+(pair?' Includes +1 for two workers.':' A second worker adds 1.')+(c.van?' Includes +1 for the van.':'');
         risk='A failed trade also costs 1 ferry trust.';
         extra='With two nights of base upkeep in stock, repeat orders are lighter. A successful county visit resets the order. A clean or exceptional trade earns 1 trust. At 3 trust the operator makes the deal easier.';
         break;
@@ -145,7 +147,7 @@
           why='Bob tracked down the '+building.signature+' at the salvage yard.';
           result='Bring back the last part for '+building.name+'. Finish funding the upgrade at Bob’s depot.';
         }else if(m.faction){
-          result=(2+pair)+'–'+(4+pair)+' shared supplies. '+(m.id==='waterway'?'Deliver water to the tanks.':m.id==='lead-town-0'?'Bring the passenger list to the bar.':'Build standing with '+m.location+'.');
+          result=(freight||((2+pair)+'–'+(4+pair)+' shared supplies.'))+' '+(m.id==='waterway'?'Deliver water to the tanks.':m.id==='lead-town-0'?'Bring the passenger list to the bar.':'Build standing with '+m.location+'.');
           extra='Clean and exceptional visits also earn 1 favor for the motel.';
         }else if(m.line){
           result=window.VacancyLineUI.reward(s,m)+'.';
@@ -169,7 +171,12 @@
     const cash=p?Math.min(99-p.salvage,scrap):scrap;
     const personal=(full?'Pack full for '+key+' · no extra crate':'+1 '+key+' crate')+' · '+(cash?'+'+cash+' scrap':'Scrap full')+
       (cash>base?' (includes 1 for teamwork)':teamed?' · At the 99 scrap limit':'');
-    return {why,result,risk,extra,personal,key,practiceText,guest:guestbook(s,p,m,back)};
+    if(freight){
+      result+=' Every '+W.freightPlan(s,E.availableSupplies(s)).loadSize+' crates earn 1 favor.';
+      extra='On repeat trips, the first booking sets the split. Keep '+quote.reserve+
+        ' supplies free for county freight. See the Journal. '+extra;
+    }
+    return {why,result,risk,extra,freight,personal,key,practiceText,guest:guestbook(s,p,m,back)};
   }
   // Keep the saved objective result intact. The return is a separate roll.
   function crossing(r){

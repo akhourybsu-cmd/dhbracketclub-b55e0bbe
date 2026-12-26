@@ -80,6 +80,7 @@
   function init(s){
     const c=s.colony;
     c.town ||= blankTown();
+    c.freight ??= {sent:0,traded:!!c.ferryFilled};
     c.established ??= Math.floor(s.syncedAt/60000);
     c.town.decisions ||= {};
     c.town.damage ||= {};
@@ -308,7 +309,7 @@
       return result;
     }
     const clear=check.outcome!=='Costly success';
-    const amount=2+Number(clear)+Number(check.outcome==='Exceptional success')+Number(names.length>1);
+    const amount=splitFreight(s,r,2+Number(clear)+Number(check.outcome==='Exceptional success')+Number(names.length>1),tokens);
     s.colony.supplies+=amount;tokens.push('+'+amount+' shared supplies');
     if(m.id==='waterway'){
       result.story=reportText.water;
@@ -408,6 +409,45 @@
     ['Glass tubes','The tubes arrive in a suitcase, each letter wrapped in a different shirt. The screws are buttoned into a breast pocket.'],
     ['Lights on','The red letters come on all at once. Out on the road, a driver gives two short taps on the horn. Bob waves until the taillights disappear.']
   ];
+  // A county circuit remembers delivered crates, never a second copy of the
+  // motel inventory. Old dispatches have no split and keep their full load.
+  const stops=[
+    {place:'East Terminal',letter:'We burned the benches our first winter here. There’s a new one on Platform Two. I sat on it all through lunch.'},
+    {place:'Little Diamond',letter:'Tell Bob the bulbs work. We finally played the ninth inning. Ask him if he remembers who was up to bat.'},
+    {place:'Mercy Hill',letter:'Mrs. Bell took her first steps today. Straight down the hall to tell us we’d hung the curtains inside out.'},
+    {place:'Vale’s',letter:'We put the kettle by the door so we’d hear the next truck. Come inside for a cup this time, will you?'}
+  ];
+  const loadSize=12;
+  function freightPlan(s,free){
+    const c=s.colony,day=date(s),f=c.freight,sent=f?.sent||0;
+    const count=s.survivors.filter(p=>p.condition!=='Lost').length+(s.departures||[]).filter(row=>row.day===day).length;
+    const reserve=Math.max(21,7*baseBill(count,count)),cost=5;
+    const pause=!f||campLost(s)?'Find shelter first.':broken(s,'depot')?'Repair Bob’s depot first.':
+      c.shortageStreak||c.town.short.length?'Clear shortages and cover a full night first.':
+      c.shelter<3?'Restore shelter to 3 first.':free<reserve?'Keep '+reserve+' available supplies in reserve.':'';
+    const reason=pause||(f.day===day?'The motel sent today’s truck. Next one at midnight.':
+      free<reserve+cost?'Need '+(reserve+cost-free)+' more supplies to fill the truck and keep the reserve.':'');
+    const deliveries=Math.floor(sent/loadSize);
+    return {day,sent,free,reserve,cost,reason,ready:!pause,visible:!!f&&(!pause||sent>0),
+      target:[day,sent,free,reserve].join('/'),stops,loadSize,deliveries,stop:deliveries%stops.length,packed:sent%loadSize};
+  }
+  function creditFreight(s,amount,tokens){
+    const c=s.colony,f=c.freight,stop=Math.floor(f.sent/loadSize)%stops.length;
+    const left=loadSize-f.sent%loadSize;
+    f.sent+=amount;
+    const delivered=amount>=left;
+    tokens.push('County freight +'+amount);
+    if(delivered){
+      c.town.favors++;
+      tokens.push(stops[stop].place+' · +1 favor');
+    }
+    return {amount,stop,delivered,sent:f.sent};
+  }
+  function splitFreight(s,r,gross,tokens){
+    if(!r.freightCap||gross<=r.freightCap)return gross;
+    r.freight=creditFreight(s,gross-r.freightCap,tokens);
+    return r.freightCap;
+  }
   function roadSign(s,who,free){
     const c=s.colony,day=date(s),sign=c.roadSign,payments=sign?.payments||[],paid=payments.length;
     // Hold the full cost even if everyone works and no credits come in.
@@ -439,6 +479,24 @@
     const requireOpen=id=>{if(!open(s,id))throw Error('Restore the '+place(id).supply+' delivery first.');};
     let note;
     switch(a.verb){
+      case 'freight':{
+        const plan=freightPlan(s,free);
+        if(plan.reason)throw Error(plan.reason);
+        if(key!==plan.target)throw Error('The freight order changed. Check the new balance before sending.');
+        s.colony.supplies-=plan.cost;
+        s.colony.freight.day=plan.day;
+        const tokens=['−'+plan.cost+' shared supplies',(free-plan.cost)+' available'];
+        const delivery=creditFreight(s,plan.cost,tokens);
+        const stop=stops[delivery.stop].place;
+        note='County freight · '+p.name+' sent '+plan.cost+' supplies';
+        record(s,'town','County freight',delivery.delivered?'Delivered':'Packed',
+          delivery.delivered?'A folded note comes back from '+stop+' on the empty truck.':
+            p.name+' marks the crates for '+stop+'. Bob counts the stack again and chalks the number on the door.',
+          tokens,'One shipment from motel stores per day. Every '+loadSize+' crates earn the motel a favor.',[p.name]);
+        s.reports[0].freight=delivery;
+        s.reports[0].crewKeys=[p.keyNo];
+        break;
+      }
       case 'roadSign':{
         const plan=roadSign(s,p.id,free);
         if(plan.reason)throw Error(plan.reason);
@@ -495,7 +553,7 @@
         if(!t.short.includes(key)&&t.stock[key]>=capacity(s,key))throw Error('Storage is full. Keep this crate for now.');
         p.goods[key]--;note='Donated 1 '+key+' · '+deliver(s,key);break;
       case 'repair':{
-        if(!['depot/personal','depot/shared'].includes(key)||Object.keys(a).some(k=>!['type','playerId','verb','target'].includes(k)))throw Error('Choose a depot repair contribution.');
+        if(!['depot/personal','depot/shared'].includes(key)||Object.keys(a).some(k=>!['type','playerId','verb','target','budget'].includes(k)))throw Error('Choose a depot repair contribution.');
         if(!broken(s,'depot'))throw Error('The depot needs no repairs.');
         const repair=t.damage.depot,source=key.split('/')[1];
         contribute(source);
@@ -574,5 +632,5 @@
     if(p.escortRefund)refund(p);
     log(s,p.name,note);
   }
-  globalThis.VacancyWorld={log,decisions,signedBy,brief,fieldReport,reportText,facilities,goods,place,level,open,broken,damage,repairCost,capacity,period,projectCost,rumorLimit,rate,tradeLimit,kit,equipment,maxUses,availableResidents,claim,init,refill,relocate,missions,campMissions,visible,resolve,deliver,bill,charge,bonus,release,finish,roadSign,act};
+  globalThis.VacancyWorld={log,decisions,signedBy,brief,fieldReport,reportText,facilities,goods,place,level,open,broken,damage,repairCost,capacity,period,projectCost,rumorLimit,rate,tradeLimit,kit,equipment,maxUses,availableResidents,claim,init,refill,relocate,missions,campMissions,visible,resolve,deliver,bill,charge,bonus,release,finish,roadSign,freightPlan,splitFreight,act};
 })();

@@ -76,9 +76,35 @@ The assignment slip separates the motel’s haul from the survivor’s pay. If t
 
 ## Provisioning and the last shift of the day
 
-A successful ferry run fills the current order. A repeat gets a lighter load only if the town has no short services and unreserved supplies cover twice the base nightly cost. A successful county visit opens a fresh order. Existing bookings keep the quote they signed. A full order brings 2, 3 or 5 supplies on a costly, clean or exceptional return. A light order brings 1, 1 or 2. A restored van and a second worker each add one. Signed trips from earlier saves keep full rates.
+A successful ferry run fills the current order. A repeat gets a lighter load only if the town has no short services and unreserved supplies cover twice the base nightly cost. A successful county visit opens a fresh order. Existing bookings keep the quote they signed. A full order brings 2, 3 or 5 supplies on a costly, clean or exceptional return. A light order brings 1, 1 or 2. A restored van and a second worker each add one. Trips booked before county freight keep their original loads, including any signed light orders.
 
 The midnight preview uses the current roster, pantry, reserved departures, known returns, kitchen and available storage. Compare the preview before and after joining. A fifth worker can increase the bill. Uncertain returns are flagged and the preview never rolls a result or grants credit.
+
+At Bob’s depot, review the cost of a shared contribution against the forecast after payment. The last payment can reopen a counter or complete a building in time for the next refill. A payment that leaves a shortfall takes a second tap. Updated clients include the displayed forecast in the request. The server checks it again before committing, including on a concurrent retry. An outdated quote costs nothing. The recommendations can also suggest working a closed counter first, leaving time to donate a crate to cover the bill.
+
+Fatigue can reduce a survivor’s next refill even after a tonic. Sign-up checks the energy available at departure, including an exact noon or midnight departure. An old booking that becomes unaffordable releases the whole crew and supplies with one cancellation report. The desk distinguishes departure from return and links to the actual result when a puzzle finishes a shift.
+
+## County freight
+
+Open **Town → Bob’s depot → County freight** or use the Journal. Freight starts with a working depot, at least three shelter, no missing deliveries or shortage streak, and a reserve of seven full base nights or 21 available supplies, whichever is higher. The calculation counts the entire roster as active, includes people who left today and excludes pledged supplies. If the motel later falls below those conditions, new bookings keep the full haul. Past deliveries and replies remain in the Journal across relocation and report rollover.
+
+- A first successful ferry order and first visits to a faction pay their normal cargo. On eligible repeat bookings, light orders leave one supply at the motel. Full orders and repeat county visits leave two. The remaining new cargo goes on the truck, including any extra crate from a partner or the van. The first volunteer fixes the split. The same quote appears for later volunteers. Failed attempts send nothing. Crew XP, personal loot, other mission rewards, daily upkeep and desk payouts follow existing rules.
+- Once per club day, a free survivor may also spend five shared supplies to pack five crates. Bob must have the full reserve left after payment. The confirmation expires if the club date, available balance, packed total or reserve changes. The authenticated service checks eligibility, price and the current quote. A repeated request ID cannot contribute twice.
+- Each 12 crates earn one shared favor, usable for a raid or defense. Overflow goes to the next stop. East Terminal, Little Diamond, Mercy Hill and Vale’s reply once each. The route then repeats. The club saves one cumulative counter, its last manual shipment date and whether a ferry trade has succeeded. The server attaches each shipment to the corresponding report. No SQL changes or colony reset are required for freight.
+- The operator report counts direct trucks and unique contributors within each window. Automatic cargo from finished jobs never creates extra player actions. Existing roadside sign spending stays separate.
+
+### Balance checks
+
+The seven-day simulation uses the same 32 seeds per scenario in version `40303b66` and the freight build. It models two dispatchers, two or four opportunities per day, ferry-only trips or alternating with available leads, with no optional shipments. Starting with 40 supplies, the mean change in the motel’s supplies was as follows.
+
+| Daily visits | Route | Before | With freight | Mean crates packed |
+| --- | --- | ---: | ---: | ---: |
+| 2 | Ferry | +23.88 | +0.19 | 23.69 |
+| 2 | Alternating | +31.66 | +13.78 | 17.88 |
+| 4 | Ferry | +51.88 | +10.19 | 41.69 |
+| 4 | Alternating | +69.94 | +32.88 | 37.06 |
+
+Across both starting balances (7 and 40), all eight groups had the same mean trip count, failures, XP and scrap as the baseline. No modeled shortages occurred. With optional shipments, a second set of 64 two-person runs over 28 days and 64 developed four-person runs over 14 days also finished without a short night. The developed setup rotates two workers per trip and starts with the garden, van, filter, upgraded food and water storage, shelter 5 and trust 6. It omits pantry shifts, desk jobs, staff, raids and trading. These are repeatable simulations. Check actual shipment uptake, favor accumulation, overnight supply growth and shortages before tightening costs further.
 
 ## Reading Motel status
 
@@ -136,6 +162,8 @@ npm run test:unit
 npm run build
 node --test tests/vacancy-*.test.mjs
 node scripts/simulate-vacancy-provisioning.mjs 32
+node scripts/simulate-vacancy-provisioning.mjs 8 28 --truck
+node scripts/simulate-vacancy-provisioning.mjs 8 14 --truck --established
 deno check supabase/functions/vacancy-state/index.ts
 deno test supabase/functions/vacancy-state/handler_test.ts
 node scripts/check-vacancy-spare.mjs

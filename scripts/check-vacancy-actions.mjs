@@ -79,10 +79,14 @@ async function host(page, errors) {
       assert.equal(engine.night(state).short, 1);
       await refresh();
     },
-    async openFerrySeat() {
+    async openFerrySeat(sent) {
       const partner = '00000000-0000-4000-8000-000000000003';
       advance(engine.nextRefill(state.runs.garden.endsAt, state));
       Object.assign(state.colony, { supplies: 12, shortageStreak: 0 });
+      if (sent) {
+        Object.assign(state.colony, { supplies: 40, shelter: 4, ferryFilled: true });
+        state.colony.freight.sent = sent;
+      }
       act({ type: 'createSurvivor', playerId: partner, name: 'Kit', background: 'dispatcher', strength: 'Strength' });
       act({ type: 'join', playerId: partner, missionId: 'ferry', role: 'talk' });
       await refresh();
@@ -121,7 +125,7 @@ async function check(width, height, touch) {
   };
   async function snap(name) {
     await page.screenshot({ path: join(dir, width + '-' + name + '.png'), animations: 'disabled' });
-    const overflow = await game.locator('html,.main-view,.operations,.partner-invite,[data-action=recommendations],.drawer,.drawer-body,.recommendation-item')
+    const overflow = await game.locator('html,.main-view,.operations,.partner-invite,[data-action=recommendations],.drawer,.drawer-body,.recommendation-item,.cargo-ticket,.cargo-boxes,.cargo-order button')
       .evaluateAll(nodes => nodes.filter(el => el.scrollWidth > el.clientWidth + 1 ||
         (el.matches('button') && el.scrollHeight > el.clientHeight + 1)).map(el => el.className || el.tagName));
     assert.deepEqual(overflow, [], width + ' ' + name + ' clipped or overflowing controls');
@@ -198,7 +202,8 @@ async function check(width, height, touch) {
     await press(desk);
     await expect(game.locator('[data-panel=desk] [data-action=desk-open]').first()).toBeEnabled();
     await close(desk);
-    await club.openFerrySeat();
+    const freight = width === 320 || !touch;
+    await club.openFerrySeat(freight ? (touch ? 10 : 46) : 0);
     await press(game.locator('.nav-item[data-id=board]'));
     const invite = game.locator('.partner-invite[data-id=ferry]');
     await expect(invite).toContainText('Kit');
@@ -209,6 +214,20 @@ async function check(width, height, touch) {
     await expect(game.locator('[data-panel=mission]')).toContainText('includes 1 for teamwork');
     await expect(game.locator('[data-panel=mission] [data-action=join][data-id=ferry]')).toBeEnabled();
     await snap('teamwork');
+    if (freight) {
+      await expect(game.locator('.job-return')).toContainText('1 to the motel · 1–2 to county freight');
+      await expect(game.locator('.job-return > div').first()).toBeInViewport({ratio:0.95});
+      await press(game.locator('.drawer-close'));
+      await press(game.locator('.nav-item[data-id=journal]'));
+      await press(game.locator('.cargo-ticket'));
+      const route = game.locator('[data-panel=freight]');
+      await expect(route).toContainText(touch ? 'East Terminal' : 'Vale’s');
+      await expect.poll(() => route.locator('.cargo-banner use').evaluate(el => el.getBBox().width)).toBeGreaterThan(0);
+      await press(route.locator('.cargo-order summary'));
+      await expect(route).toContainText('leaves 35 available');
+      await route.locator('.cargo-order button').scrollIntoViewIfNeeded();
+      await snap('freight');
+    }
     assert.deepEqual(errors, []);
     console.log('PASS', width, height, touch ? 'touch' : 'keyboard');
   } catch (error) {

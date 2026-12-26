@@ -127,7 +127,8 @@ function ownedAction(value: unknown, playerId: string): Action {
           crossing: exactField(value, 'crossing', 768),
           ...('exposed' in value ? { exposed: exactField(value, 'exposed', 3, ['yes']) } : {}) };
       }
-      return { type, playerId, missionId, ...(value.role ? { role: field(value, 'role', 60) } : {}) };
+      return { type, playerId, missionId, ...(value.role ? { role: field(value, 'role', 60) } : {}),
+        ...('split' in value ? { split: exactField(value, 'split', 1, ['0', '1', '2']) } : {}) };
     }
     case 'leave':
     case 'assist':
@@ -172,6 +173,15 @@ function ownedAction(value: unknown, playerId: string): Action {
     }
     case 'hub': {
       const verb = field(value, 'verb', 20);
+      if (verb === 'freight') {
+        if (value.type !== type || value.verb !== verb ||
+            Object.keys(value).some(key => !['type', 'playerId', 'verb', 'target'].includes(key))) {
+          return inputError('Invalid freight order.');
+        }
+        const target = exactField(value, 'target', 60);
+        if (!/^\d+\/\d+\/\d+\/\d+$/.test(target)) return inputError('Review the current freight order.');
+        return { type, playerId, verb, target };
+      }
       if (verb === 'roadSign') {
         if (value.type !== type || value.verb !== verb ||
             Object.keys(value).some(key => !['type', 'playerId', 'verb', 'target'].includes(key))) {
@@ -194,18 +204,24 @@ function ownedAction(value: unknown, playerId: string): Action {
         }
         return { type, playerId, verb, target };
       }
+      let budget: string | undefined;
+      if ('budget' in value) {
+        budget = exactField(value, 'budget', 100);
+        if (!['repair','pledge'].includes(verb) || !String(value.target).endsWith('/shared') ||
+          !/^\d+(?:\/\d+){7}$/.test(budget)) return inputError('Invalid payment forecast.');
+      }
       if (verb === 'repair') {
         if (value.type !== type || value.verb !== verb ||
-          Object.keys(value).some(key => !['type', 'playerId', 'verb', 'target'].includes(key)) ||
+          Object.keys(value).some(key => !['type', 'playerId', 'verb', 'target', 'budget'].includes(key)) ||
           (value.target !== 'depot/personal' && value.target !== 'depot/shared')) {
           return inputError('Invalid depot repair.');
         }
-        return { type, playerId, verb, target: value.target };
+        return { type, playerId, verb, target: value.target, ...(budget ? {budget} : {}) };
       }
       if (!['listen','decision','passbook','give','pledge','trade','kit','store','claim','invite','hire','release'].includes(verb)) {
         return inputError('Unknown town service.');
       }
-      return {type, playerId, verb, ...(value.target ? {target:field(value,'target',80)} : {})};
+      return {type, playerId, verb, ...(budget ? {budget} : {}), ...(value.target ? {target:field(value,'target',80)} : {})};
     }
     case 'item':
       if (value.type !== type || Object.keys(value).some(key => !['type', 'playerId', 'target'].includes(key))) {
