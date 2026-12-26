@@ -17,8 +17,9 @@
     const f=r.freight,q=plan(s),stop=q.stops[f.stop];
     const first=f.sent<q.loadSize*(q.stops.length+1);
     const packed=f.sent%q.loadSize,carry=f.delivered&&packed?' · '+packed+' rolled forward':'';
+    const split=Number.isInteger(f.supplies)?'<small>Raid haul · '+f.supplies+' to motel · '+f.amount+' to county freight</small>':'';
     return '<button type="button" class="cargo-ticket" data-action="freight" data-id="'+(f.delivered?f.stop:'route')+'">'+waybill+
-      '<span><b>'+stop.place+(f.delivered?(first?' · Read reply':' · Reread letter'):' · Freight')+'</b><small>'+
+      '<span><b>'+stop.place+(f.delivered?(first?' · Read reply':' · Reread letter'):' · Freight')+'</b>'+split+'<small>'+
       (f.delivered?'Delivered · Motel earned 1 favor'+carry:packed+' / '+q.loadSize+' packed after this load')+'</small></span></button>';
   }
   function panel(s,p,id,{esc}){
@@ -50,7 +51,7 @@
     return {kicker:'Bob’s depot · '+q.sent+' crates packed',title:'County freight',body:
       (highlight?letters:'')+header+
       '<p class="cargo-explain">Every '+q.loadSize+' crates earn a favor for raids or gate defense. Each stop writes back on its first delivery. Leftovers go to the next stop.</p>'+
-      '<p class="cargo-fine">Keep '+q.reserve+' supplies free. When the motel is secure, repeat ferry and county trips pack extra cargo here. Check the split before signing up.</p>'+
+      '<p class="cargo-fine">Keep '+q.reserve+' supplies free. When the motel is secure, repeat ferry trips, county jobs and frequent group raids can pack extra cargo here. Check the split before signing up.</p>'+
       order+(highlight?'':letters),foot:''};
   }
   window.VacancyFreightUI={link,receipt,panel};

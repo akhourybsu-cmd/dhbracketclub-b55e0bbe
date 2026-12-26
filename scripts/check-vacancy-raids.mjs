@@ -22,7 +22,7 @@ const browser = await (mobile ? webkit : chromium).launch({
 });
 console.log('Screens:', dir);
 
-async function startHost(page, defending) {
+async function startHost(page, defending, shared) {
   let now = Date.UTC(2026, 11, 12, 14);
   const playerId = 'member';
   let state = server.apply(
@@ -31,6 +31,17 @@ async function startHost(page, defending) {
     now,
   );
   if (defending) state.colony.awareness = 4;
+  if (shared) {
+    state = server.apply(state, { type:'createSurvivor', playerId:'other', name:'Kit',
+      background:'guide', strength:'Intelligence' }, now);
+    for (const p of state.survivors) {
+      p.raidWins = [state.minute-180, state.minute-60];
+      p.stats.Intelligence = 4;
+    }
+    state.colony.supplies = 90;
+    state.colony.freight.sent = 11;
+    state = server.apply(state, { type:'raid', playerId:'other', verb:'launch', target:'bandit-0' }, now);
+  }
   let revision = 1;
   const writes = [];
   await page.exposeFunction('sendToClub', ({ id, op, action }) => {
@@ -93,7 +104,8 @@ async function exercise(width, height, site, path, choice) {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   const defending = site === 'defense';
-  const club = await startHost(page, defending);
+  const shared = site === 'freight';
+  const club = await startHost(page, defending, shared);
   const game = page.frameLocator('iframe');
   const button = (name, id) =>
     game.locator('[data-action="' + name + '"]' + (id == null ? '' : '[data-id="' + id + '"]')).first();
@@ -127,6 +139,34 @@ async function exercise(width, height, site, path, choice) {
   const ticket = game.locator(defending ? '.watch-ticket.alarm' : '.watch-ticket.outbound').first();
   try {
     await enter();
+    if (shared) {
+      await press(ticket);
+      const quote = game.locator('.raid-quote summary');
+      await expect(quote).toContainText('2 to motel · 2 to county freight');
+      await press(quote);
+      await expect(game.locator('.raid-quote[open]')).toContainText('2 group raid wins');
+      await snap('quote');
+      await press(button('raid-pledge'));
+      await expect(quote).toContainText('this crew');
+      await page.reload();
+      await enter();
+      await press(ticket);
+      await expect(quote).toContainText('2 to motel · 2 to county freight');
+      await club.finish();
+      const receipt = game.locator('.drawer .cargo-ticket');
+      await expect(receipt).toContainText('earned 1 favor');
+      await expect(receipt).toContainText('2 to motel · 2 to county freight');
+      await receipt.scrollIntoViewIfNeeded();
+      await snap('delivery');
+      await press(receipt);
+      await expect(game.locator('.cargo-note[open]')).toContainText('East Terminal');
+      assert.equal(club.state().colony.supplies, 91);
+      assert.equal(club.state().colony.freight.sent, 13);
+      assert.equal(club.state().colony.town.favors, 1);
+      assert.deepEqual(errors, []);
+      console.log(width + '×' + height, 'crew freight, reload, receipt and letter passed');
+      return;
+    }
     if (defending) {
       await press(ticket);
       await snap('watch');
@@ -219,6 +259,7 @@ try {
         [1024, 720, 'defense', 2, 0],
         [375, 667, 'bandit-2', 1, 1],
       ];
+  await exercise(...(mobile ? [320, 568] : [1280, 820]), 'freight');
   for (const scenario of scenarios) await exercise(...scenario);
 } finally {
   await browser.close();

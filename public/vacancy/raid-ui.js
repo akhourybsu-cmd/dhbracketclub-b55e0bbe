@@ -61,13 +61,26 @@
       const question=site===R.yardId?' The roll call tells us who got home. Which way did they walk?':'';
       return '<p class="report-story">'+esc(story.intro+question)+'</p>';
     }
+    // A live invitation can change the destination of a load. Quote both
+    // crews without treating a preview as a saved pledge.
+    const loadLabel=(home,crates)=>home+' to motel · '+crates+' to county freight';
+    function sharing(q,title,home=q.supplies){
+      return '<details class="guide-chapter raid-quote"><summary>'+icon('crate')+
+        '<span><small>'+esc(title)+'</small>'+esc(loadLabel(home,q.loot-home))+'</span>'+icon('chevron')+'</summary>'+
+        '<p>Solo raiders bring it all home. Bob only shares a win if everyone on the crew has at least '+
+        R.repeatWins+' group raid wins in the last '+R.repeatDays+' days when the die rolls. Gate watches and Yard 17 don’t count.</p>'+
+        '<p>The motel needs a working depot, shelter 3 or better, no shortages and '+q.reserve+
+        ' supplies free after launch and at the roll. Every '+W.freightPlan(s,E.availableSupplies(s)).loadSize+' freight crates earn a shared favor.</p></details>';
+    }
     function directory(){
       const rows=R.sites(s).map(b=>{
         const remaining=(t.raidedUntil?.[b.id]||0)-s.minute;
         const active=t.raid?.baseId===b.id?t.raid:null;
         const closed=b.id===R.yardId&&paths.archiveComplete();
         const note=active?'View crew · '+duration(active.endsAt-s.minute)+' left':closed?'Archive complete':remaining>0?'Reopens in '+duration(remaining):b.stat+' +1 here';
-        const reward=b.id===R.yardId?paths.archiveLabel():'Win '+b.loot+' supplies';
+        const q=b.id!==R.yardId&&R.haul(s,active||b,active?undefined:p?.id);
+        const reward=!q?paths.archiveLabel():q.crates?loadLabel(q.supplies,q.crates):
+          ((q.eligible||active?.haulLimit)&&q.regular?'Up to ':'Win ')+q.loot+' supplies';
         return '<button type="button" class="raid-site" data-action="raids" data-id="'+esc(active?.id||b.id)+'">'+
           paths.picture(b.id)+'<span class="site-plate">'+crest(b.id)+'<span><strong>'+esc(b.name)+'</strong><small>'+esc(b.place)+'</small></span>'+icon('chevron')+'</span>'+
           '<span class="site-labels"><span>'+esc(note)+'</span><b>Target '+b.target+'</b><b>'+reward+'</b></span></button>';
@@ -99,7 +112,10 @@
       const closed=yard&&paths.archiveComplete();
       // A teammate can start this raid while our preview is still open.
       const active=t.raid?.baseId===base.id?t.raid:t.defense||t.raid;
-      const prize=closed?'All nine accounts filed':yard?(base.loot?'First win · +'+base.loot+' supplies':'Archive only · No loot'):'+'+base.loot+' shared supplies on a win';
+      const q=!yard&&!active&&R.haul(s,base,p?.id);
+      const share=q?.eligible&&q.regular;
+      const prize=closed?'All nine accounts filed':yard?(base.loot?'First win · +'+base.loot+' supplies':'Archive only · No loot'):
+        active?.baseId===base.id?'Raid underway':share?'Solo win · +'+q.loot+' shared supplies':'+'+base.loot+' shared supplies on a win';
       const wait=(t.raidedUntil?.[base.id]||0)-s.minute;
       const risk=yard?spare.copy[base.loot?'yard':'replay'].body+' Allow 24 hours between trips.':
         'Starting spends 1 shared supply now, even if you withdraw. Each raider still on the crew spends 1 energy at the roll. A loss adds 1 notoriety. Wait 24 hours between raids here.';
@@ -115,6 +131,7 @@
       return {title:base.name,kicker:base.place,body:overview+
         '<div class="raid-cost"><span>'+icon('crate')+'<b>1 supply</b>'+free+' available</span><span>'+icon('clock')+'<b>1 hour</b>to join</span><span>'+icon('lightning')+'<b>1 energy</b>per raider</span></div>'+
         '<p class="raid-risk">'+esc(risk)+'</p>'+
+        (share?sharing(q,'Win with other regulars',q.limit):'')+
         (preview?odds({...base,crew:[]},preview,'Solo chance')+
           '<p class="trail-copy">You’ll join with <b>'+esc(preview.stat)+' +'+preview.points+'</b>. '+tip+'</p>':'')+
         guide('How to win',rule+' '+clockwork+' Withdraw before the roll to keep your energy.'+(yard?'':' '+finds))+
@@ -210,16 +227,36 @@
         foot=other&&other.id!==id?trigger('raids','View your crew',{id:other.id,icon:'users'}):
           trigger('my-character','Check your survivor',{icon:'users'});
       }
-      const reward=R.atYard(event)?(event.loot?'First win earns '+event.loot+' supplies.':'Archive trip only. No loot.'):'Win '+event.loot+' shared supplies.';
+      let reward='',freight='';
+      if(R.atYard(event))reward=event.loot?'First win earns '+event.loot+' supplies.':'Archive trip only. No loot.';
+      else if(!defending){
+        const current=R.haul(s,event);
+        const joining=!row&&draft;
+        const q=joining?R.haul(s,event,p.id):current;
+        if(q.crates){
+          freight=sharing(q,joining?'Win if you join':'Win with this crew');
+          if(!current.crates)reward='Without you, a win brings all '+q.loot+' supplies home.';
+        }else{
+          reward=current.crates?'If you join, a win brings all '+q.loot+' supplies home.':'Win '+q.loot+' shared supplies.';
+          if(current.crates)freight=sharing(current,'Win without you');
+          else if(q.eligible&&q.regular)freight=sharing(q,'Win with other regulars',q.limit);
+          else if(event.haulLimit&&q.regular){
+            // A donation or repair can restore eligibility before the roll.
+            const group=event.crew.length+Number(!!joining)>=2;
+            reward='As things stand, a win brings all '+q.loot+' supplies home.';
+            freight=sharing(q,group?'If the motel recovers by the roll':'If the motel recovers and another regular joins',q.limit);
+          }
+        }
+      }
       const risk=defending?'Four notoriety marks drew the patrol. Watching costs no energy. '+danger:
-        reward+' A loss adds 1 notoriety. Each raider still signed up spends 1 energy at the roll.';
+        (reward?reward+' ':'')+'A loss adds 1 notoriety. Each raider still signed up spends 1 energy at the roll.';
       const timeLeft=duration(event.endsAt-s.minute)+' left';
       const post=defending?'defense':event.baseId;
       return {kicker:(defending?'Motel defense':'County raid')+' · '+timeLeft,title:defending?'Hold the gate':event.name,body:
         cover(post,icon('clock')+'Auto roll · '+esc(clock(event.endsAt)),true)+
         intro(post)+
         odds(event,preview,preview?(row?'If saved':'If you join'):'Win chance')+(event.bell?'<p class="shift-saving">'+window.VacancyPack.art('bell')+'Night bell · +1 with a volunteer</p>':'')+
-        paths.ticket(event)+
+        freight+paths.ticket(event)+
         '<p class="raid-risk">'+esc(risk)+'</p>'+(defending?stakes():'')+(error?'<p class="notice">'+esc(error)+'</p>':'')+
         (draft?'<p class="trail-copy">'+esc(crewGuide(event,row,preview))+'</p>':'')+
         options+

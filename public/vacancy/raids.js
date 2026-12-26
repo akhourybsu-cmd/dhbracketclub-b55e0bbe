@@ -3,13 +3,16 @@
   'use strict';
   const W=globalThis.VacancyWorld,L=globalThis.VacancyLoot;
   const threshold=4, watchMinutes=360, raidMinutes=60, cooldown=1440;
+  // The regular crew can share with the county only above two protected
+  // reserves. A guest or a returning player always restores the full haul.
+  const repeatDays=5,repeatWins=2;
   const bases=[
-    ['bandit-0','Intelligence',8,4],
-    ['bandit-2','Dexterity',10,6],
-    ['regime-0','Strength',12,9]
-  ].map(([id,stat,target,loot])=>{
+    ['bandit-0','Intelligence',8,4,2],
+    ['bandit-2','Dexterity',10,6,2],
+    ['regime-0','Strength',12,9,3]
+  ].map(([id,stat,target,loot,keep])=>{
     const {name,place}=globalThis.VacancyCounty.find(f=>f.id===id);
-    return {id,name,place,stat,target,loot};
+    return {id,name,place,stat,target,loot,keep};
   });
   const home={name:'Motel watch',place:'Motel',stat:'Composure',target:8};
   // Unlike a county supply run, the municipal archive stays with the motel
@@ -22,6 +25,27 @@
     if(s.north?.yard!==true||!config)return bases;
     const {stat,target,rewardOnce}=config;
     return [...bases,{id:yardId,name:'Yard 17',place:'Municipal Return Yard',stat,target,loot:archive(s).won?0:rewardOnce}];
+  }
+  // Use the same quote for the site, a prospective volunteer and the final roll.
+  // Only human crew members count. The two most recent wins on each survivor
+  // survive Journal rollover, without inferring activity from an older save.
+  function haul(s,site,playerId){
+    const base=bases.find(b=>b.id===(site.baseId||site.id));
+    const loot=site.loot||0;
+    const launched=site.mode==='raid';
+    const free=globalThis.ColonyEngine.availableSupplies(s)-Number(!launched);
+    const plan=W.freightPlan(s,free),reserve=2*plan.reserve;
+    const limit=(launched?site.haulLimit:base?.keep)||loot;
+    const eligible=!!base&&limit<loot&&plan.ready&&free>=reserve;
+    const ids=new Set((site.crew||[]).map(row=>row.playerId));
+    if(playerId)ids.add(playerId);
+    const roll=site.endsAt??s.minute+raidMinutes;
+    const regular=ids.size>0&&[...ids].every(id=>{
+      const wins=s.survivors.find(p=>p.id===id)?.raidWins||[];
+      return wins.filter(at=>at>roll-repeatDays*1440&&at<roll).length>=repeatWins;
+    });
+    const supplies=eligible&&regular&&ids.size>=2?limit:loot;
+    return {loot,supplies,crates:loot-supplies,regular,reserve,eligible,limit};
   }
   function openFiles(s,route){
     const {files}=archive(s);
@@ -154,8 +178,11 @@
       const base=sites(s).find(b=>b.id===a.target);
       const error=launchReason(s,p,base,free);
       if(error)throw Error(error);
+      // Never divert a load promised in full on launch (including legacy trips).
+      const quote=haul(s,base,p.id);
       c.supplies--;
       const event=t.raid={...base,id:'raid-'+(++s.seq),baseId:base.id,mode:'raid',endsAt:s.minute+raidMinutes,crew:[],trails:[]};
+      if(quote.eligible)event.haulLimit=quote.limit;
       event.crew.push(contribution(s,event,p,{stat:best(p,event)}));
       (t.raidedUntil??={})[base.id]=s.minute+cooldown;
       record(s,'raid','Raid · '+base.name,'Crew forming',p.name+' marked '+base.place+' on the county map.',
@@ -292,7 +319,18 @@
       story=fileAccounts(s,event,trips,won,tokens);
     }else{
       story=won?'The crew comes home from '+event.place+' with a truckload of provisions.':'The gate stays shut. Word of the raid reaches the patrol.';
-      if(won){c.supplies+=event.loot;tokens.unshift('+'+event.loot+' shared supplies');}
+      if(won){
+        const reward=haul(s,event);
+        if(reward.crates)event.freightCap=reward.supplies;
+        const supplies=W.splitFreight(s,event,event.loot,tokens);
+        c.supplies+=supplies;
+        if(event.freight)event.freight.supplies=supplies;
+        tokens.unshift('+'+supplies+' shared supplies');
+        if(event.crew.length>=2)for(const row of event.crew){
+          const survivor=s.survivors.find(p=>p.id===row.playerId);
+          survivor.raidWins=[...survivor.raidWins||[],event.endsAt].slice(-repeatWins);
+        }
+      }
       else{c.awareness++;tokens.unshift('Notoriety +1');}
       tokens.push('1 energy per raider');
       for(const row of event.crew){
@@ -306,6 +344,7 @@
     record(s,event.mode,defending?'Defense · Motel':'Raid · '+event.name,won?(defending?'Held the gate':'Raid won'):'Failure',
       story,tokens,points+' crew'+rounding+' + roll '+roll+' = '+total+' vs '+event.target+'.',event.crew.map(v=>v.name));
     linkCrew(s,event);
+    if(event.freight)s.reports[0].freight=event.freight;
     s.reports[0].raidResult={roll,points,credit,total,target:event.target,
       trails:trips.map(({playerId,route,variant,choice,points})=>({
         name:member(event,playerId).name,route,variant,choice,points
@@ -328,5 +367,5 @@
       linkCrew(s,event);
     }
   }
-  globalThis.VacancyRaids={threshold,watchMinutes,raidMinutes,bases,sites,archive,openFiles,atYard,yardId,home,events,member,busy,reserved,watch,reason,launchReason,helpers,gearOptions,gearLabel,effect,best,contribution,forecast,trail,activeTrails,extraMarks,sweep,challenge,act,resolve,cancel};
+  globalThis.VacancyRaids={repeatDays,repeatWins,haul,threshold,watchMinutes,raidMinutes,bases,sites,archive,openFiles,atYard,yardId,home,events,member,busy,reserved,watch,reason,launchReason,helpers,gearOptions,gearLabel,effect,best,contribution,forecast,trail,activeTrails,extraMarks,sweep,challenge,act,resolve,cancel};
 })();

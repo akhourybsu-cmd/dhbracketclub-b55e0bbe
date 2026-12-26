@@ -93,6 +93,9 @@ Deno.test('raid actions reject forged survivors, unrecognized fields and invalid
     { ...pledge, support: ' ' }, { ...pledge, support: 'b'.repeat(41) }, { ...pledge, support: { stat: 99 } },
     { ...pledge, favor: true }, { ...pledge, favor: 'no' }, { ...pledge, points: 999 },
     { ...raid, verb: 'launch', favor: 'yes' }, { ...raid, verb: 'withdraw', gear: 'kit' },
+    { type: 'raid', verb: 'launch', target: 'bandit-0', loot: 999 },
+    { type: 'raid', verb: 'launch', target: 'regime-0', freightCap: 0 },
+    { ...pledge, raidWins: [] }, { ...pledge, supplies: 99 }, { ...pledge, crates: 0 },
   ]) check((await f.send(invalid)).status, 400);
   check(f.current().revision, 0);
 });
@@ -135,7 +138,7 @@ Deno.test('raid requests preserve the authenticated pledge and repair uses the s
   check(preflight.status, 204);
   check(preflight.headers.get('X-Vacancy-Register'), '1');
   check(preflight.headers.get('X-Vacancy-Quotes'), '1');
-  check(preflight.headers.get('X-Vacancy-Raids'), '1');
+  check(preflight.headers.get('X-Vacancy-Raids'), '2');
   check(preflight.headers.get('X-Vacancy-Progression'), '2');
   check(preflight.headers.get('X-Vacancy-Night-Line'), '1');
   check(preflight.headers.get('X-Vacancy-Paths'), '1');
@@ -902,6 +905,64 @@ function registerFixture(state: SharedState) {
     person.goods.food = 2;
     person.salvage = 10;
   }
+}
+
+// Win two real raids before checking a third site. The same history must reach
+// both clients, even after a reload, with no client-provided payout fields.
+for (const finish of ['pair', 'solo', 'newcomer']) {
+  Deno.test('raid freight settles once across two loads and a retried pledge (' + finish + ')', async () => {
+    const { send, request, second, current, revision } = await sharedFixture();
+    const { VacancyRaids } = globalThis as unknown as {
+      VacancyRaids: { haul(s: SharedState, event: unknown, id?: string): { supplies: number; crates: number } };
+    };
+    const saved = current()!;
+    registerFixture(saved);
+    const colony = saved.colony as { supplies: number; freight: { sent: number } };
+    colony.supplies = 100;
+    colony.freight.sent = 11;
+    for (const p of saved.survivors as { stats: Record<string, number> }[]) {
+      Object.assign(p.stats, { Strength: 4, Dexterity: 4, Intelligence: 4 });
+    }
+    const newcomer = '00000000-0000-4000-8000-000000000005';
+    for (const site of ['regime-0', 'bandit-2', 'bandit-0']) {
+      const last = site === 'bandit-0';
+      const launch = await send(playerId, { type: 'raid', verb: 'launch', target: site });
+      const raid = launch.colony.town.raid;
+      const pledge = { type: 'raid', verb: 'pledge', target: raid.id, stat: raid.stat };
+      const id = crypto.randomUUID();
+      check((await request(second, pledge, id)).status, 200);
+      if (last && finish === 'solo') await send(second, { type: 'raid', verb: 'withdraw', target: raid.id });
+      if (last && finish === 'newcomer') {
+        await send(newcomer, { type: 'createSurvivor', name: 'Lee', background: 'guide', strength: 'Charisma' });
+        await send(newcomer, pledge);
+      }
+      const view = await send(second);
+      const quote = VacancyRaids.haul(view, view.colony.town.raid);
+      const split = last && finish === 'pair';
+      check(quote.crates > 0, split);
+      check(quote.supplies + quote.crates, raid.loot);
+      const active = current()!;
+      active.rng = 1550; // Roll a six for the solo finish and the hardest site.
+      active.syncedAt -= (raid.endsAt - active.minute) * 60_000;
+      const before = revision();
+      // Simulate a lost pledge response arriving again as two phones reopen.
+      const [first, peer, retry] = await Promise.all([send(playerId), send(second), request(second, pledge, id)]);
+      check(retry.status, 200);
+      for (const result of [first, peer, (await retry.json()).state]) {
+        check(result.colony.town.raid, undefined);
+        check(result.colony.supplies, launch.colony.supplies + quote.supplies);
+        check(result.colony.freight.sent, 11 + quote.crates);
+        check(result.colony.town.favors, Number(split));
+        const wins = result.reports.filter((r: { eventId: string; outcome: string }) =>
+          r.eventId === raid.id && r.outcome === 'Raid won');
+        check(wins.length, 1);
+        check(wins[0].freight?.amount ?? 0, quote.crates);
+        if (split) check(wins[0].freight.supplies, quote.supplies);
+        else check(wins[0].freight, undefined);
+      }
+      check(revision(), before + 1);
+    }
+  });
 }
 
 Deno.test('Spare Keys authenticates the owner, serializes the last kitchen slot, and never repeats a paid duty', async () => {

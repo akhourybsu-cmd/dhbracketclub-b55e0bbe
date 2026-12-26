@@ -129,3 +129,63 @@ test('each optional route quotes the saved crew’s odds, with both coin results
     assert.equal(R.forecast(state().colony.town.raid).points, R.forecast(event).points);
   }
 });
+
+test('the raid shows both hauls before launch and joining, and credits the split in the Journal', async t => {
+  const { window } = await launch(t);
+  const E = window.ColonyEngine;
+  let camp = E.create({ now, seed: 1 });
+  for (const name of ['Ava', 'Ben', 'Kit']) {
+    camp = E.apply(camp, { type:'createSurvivor', playerId:name, name, background:'guide', strength:'Intelligence' }, now);
+  }
+  for (const p of camp.survivors.slice(0,2)) {
+    p.stats.Intelligence = 4;
+    p.raidWins = [camp.minute-180, camp.minute-60];
+  }
+  Object.assign(camp.colony, { supplies:90, shelter:4 });
+  camp.colony.freight.sent = 11;
+  const lead = await launch(t, { save:JSON.stringify(camp) });
+  await lead.click('[data-arrival=enter]');
+  await lead.click('.watch-ticket');
+  const site = '.raid-site[data-id=bandit-0]';
+  assert.match(lead.find(site).textContent, /Up to 4 supplies/);
+  await lead.click(site);
+  assert.match(lead.find('.raid-cover').textContent, /Solo win.*4 shared supplies/);
+  assert.match(lead.find('.raid-quote summary').textContent, /2 to motel · 2 to county freight/);
+  assert.match(lead.find('.raid-quote').textContent, /2 group raid wins in the last 5 days/);
+  await lead.click('[data-action=raid-start]');
+  const ben = await launch(t, { save:lead.saved(), member:'Ben' });
+  await ben.click('[data-arrival=enter]');
+  await ben.click('.outbound');
+  assert.match(ben.find('.raid-quote summary').textContent, /if you join.*2 to motel · 2 to county freight/);
+  assert.equal(ben.state().colony.town.raid.crew.length, 1);
+  await ben.click('[data-action=raid-pledge]');
+  assert.match(ben.find('.raid-quote summary').textContent, /this crew.*2 to motel · 2 to county freight/);
+
+  // A donation can restore the launch terms during recruitment.
+  const stocked = ben.saved();
+  const low = ben.state();
+  low.colony.supplies = 10;
+  await ben.refresh(JSON.stringify(low));
+  assert.match(ben.find('.raid-quote summary').textContent, /recovers by the roll.*2 to motel · 2 to county freight/);
+  assert.match(ben.find('.raid-risk').textContent, /a win brings all 4 supplies home/);
+  await ben.refresh(stocked);
+  assert.match(ben.find('.raid-quote summary').textContent, /this crew.*2 to motel · 2 to county freight/);
+
+  // A first-time volunteer sees that joining puts the entire load back in the motel.
+  const guest = await launch(t, { save:ben.saved(), member:'Kit' });
+  await guest.click('[data-arrival=enter]');
+  await guest.click('.outbound');
+  assert.match(guest.find('.raid-risk').textContent, /If you join, a win brings all 4 supplies home/);
+  await guest.click('[data-action=raid-pledge]');
+  assert.match(guest.find('.raid-risk').textContent, /Win 4 shared supplies/);
+  assert.equal(guest.window.document.querySelector('.raid-quote'), null);
+  await guest.click('[data-action=raid-withdraw]');
+  await ben.refresh(guest.saved());
+  await ben.advance(ben.state().colony.town.raid.endsAt);
+  assert.match(ben.find('.report-seal').textContent, /Raid won/);
+  assert.equal(ben.state().colony.supplies, 91);
+  assert.equal(ben.state().colony.freight.sent, 13);
+  assert.match(ben.find('.drawer .cargo-ticket').textContent, /2 to motel · 2 to county freight.*earned 1 favor/);
+  await ben.click('.drawer .cargo-ticket');
+  assert.match(ben.find('.cargo-note[open]').textContent, /East Terminal/);
+});

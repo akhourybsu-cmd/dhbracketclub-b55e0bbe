@@ -106,7 +106,7 @@ The seven-day simulation uses the same 32 seeds per scenario in version `40303b6
 
 Across both starting balances (7 and 40), all eight groups had the same mean trip count, failures, XP and scrap as the baseline. No modeled shortages occurred. With optional shipments, a second set of 64 two-person runs over 28 days and 64 developed four-person runs over 14 days also finished without a short night. The developed setup rotates two workers per trip and starts with the garden, van, filter, upgraded food and water storage, shelter 5 and trust 6. It omits pantry shifts, desk jobs, staff, raids and trading. These are repeatable simulations. Check actual shipment uptake, favor accumulation, overnight supply growth and shortages before tightening costs further.
 
-### Eight-week raid comparison
+### Eight-week raid comparison before the split (919de90d)
 
 The campaign check replays eight seeds per setup, alternating between the spring and fall clock changes in New York. It starts a developed motel with 40 supplies and new survivors. Each day the player tries to send the truck, work a ferry shift, follow one lead and cover any gate watch. Up to two survivors work together, rotating through the roster. They spend their training points, rotate through three ordinary raid sites and reload their save each day. They skip gear, side routes, staff, desk puzzles and discretionary construction. The favor strategy commits only enough shared favors to improve the crew's chances, stopping at a guaranteed win.
 
@@ -119,6 +119,31 @@ The table shows average supplies left after 56 days. For each raid schedule the 
 | 4 | 32.50 | 32.00 | 33.00 | 194.13 | 43.00 | 53.63 |
 
 All 168 campaigns finished without a shortage or displacement. Two-member motels still held an average of 59.88 favors after using 36.75 in the daily scenario. A successful raid can also change the timing of subsequent freight and the sequence of rolls. These are results for the entire routine, including those interactions. The trial measures neither how frequently real clubs raid nor what beginners can afford. Check repeated wins and unspent favors at established motels before changing supply payouts. A broad upkeep increase would also affect the weekly and non-raiding groups that ended below their starting balance.
+
+### Returning crews and county freight
+
+One person always brings the whole raid haul home. A crew does too whenever anyone on the final roster has fewer than two prior multiplayer supply raid wins in the five 24-hour periods before the roll. A resident, escort or favor never counts as a second survivor. The engine keeps just the last two qualifying win times per survivor, starting empty on old saves. Defenses, Yard 17, solo wins, withdrawals and losses add no entries. A win exactly five days old has expired.
+
+The split also requires a healthy freight route and at least twice the normal reserve in unpledged supplies, both after the opening fee and at the roll. Trips launched before this update and trips launched below the threshold always pay in full. If the depot breaks, a shortage opens, shelter falls below three or the reserve runs low by settlement, everything comes home. Check the crew screen to preview how joining affects the load.
+
+| Target | Normal win | Frequent crew, stocked motel | County crates |
+| ---: | ---: | ---: | ---: |
+| 8 | 4 | 2 | 2 |
+| 10 | 6 | 2 | 4 |
+| 12 | 9 | 3 | 6 |
+
+The split uses the existing route, letters and favor threshold. It does not consume the daily manual truck. The receipt records both shares. Side-route bonuses, finds, energy, launch fee, odds and notoriety rules stay the same.
+
+The same 168 campaigns (9,408 colony days) ran after the change. All reported measures matched the baseline for solo, weekly, every-third-day and no-raid groups. None incurred shortages or displacement. These are simulations using the routine above.
+
+| Daily raids | End supplies before | End supplies after | Favors after | Wins after, out of 56 |
+| --- | ---: | ---: | ---: | ---: |
+| Two members, save favors | 219.88 | 49.38 | 110.75 | 48.13 |
+| Two members, use favors | 274.25 | 61.63 | 76.50 | 55.63 |
+| Four members, save favors | 123.25 | 58.75 | 88.75 | 43.00 |
+| Four members, use favors | 194.13 | 59.00 | 42.25 | 54.00 |
+
+More deliveries can mean more unused favors. Check favor balances and crew size alongside shared supplies before adjusting prices or rewards again.
 
 ## Reading Motel status
 
@@ -158,7 +183,7 @@ New frames send the reviewed assignment with ordinary signups, withdrawals and o
 
 Keep shared rules in public/vacancy and supabase/functions/_shared/vacancy-*.js identical. The release test compares the import order and bytes and verifies the 18 supplied WebP files. The original motel and ferry images are reused. The route map and button art use SVG.
 
-For a coordinated release, deploy vacancy-state to the existing project first, then publish the normal web build. Check the OPTIONS response for X-Vacancy-Register 1 and X-Vacancy-Quotes 1 before releasing the web bundle. A pre-update browser must refresh to confirm new crossing terms. An existing active trip finishes normally. A pending crossing without consent is released at departure. Preserve the deployed function when rolling back the browser bundle so scheduled jobs keep settling.
+For a coordinated release, deploy vacancy-state to the existing project first, then publish the normal web build. Check the OPTIONS response for X-Vacancy-Register 1, X-Vacancy-Quotes 1 and X-Vacancy-Raids 2 before releasing the web bundle. A pre-update browser must refresh to confirm new crossing terms. An existing active trip finishes normally. A pending crossing without consent is released at departure. Preserve the deployed function when rolling back the browser bundle so scheduled jobs keep settling.
 
 ### Motel presentation
 
@@ -190,6 +215,8 @@ node scripts/check-vacancy-spare.mjs
 node scripts/check-vacancy-spare.mjs webkit
 node scripts/check-vacancy-actions.mjs
 node scripts/check-vacancy-actions.mjs webkit
+node scripts/check-vacancy-raids.mjs
+node scripts/check-vacancy-raids.mjs webkit
 node --test tests/vacancy-street.test.mjs
 node scripts/check-vacancy-street.mjs
 node scripts/check-vacancy-street.mjs --watch
