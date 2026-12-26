@@ -137,7 +137,7 @@ Deno.test('raid requests preserve the authenticated pledge and repair uses the s
   const preflight = await handleVacancy(new Request('https://test/vacancy-state', { method: 'OPTIONS' }), f.services);
   check(preflight.status, 204);
   check(preflight.headers.get('X-Vacancy-Register'), '1');
-  check(preflight.headers.get('X-Vacancy-Quotes'), '1');
+  check(preflight.headers.get('X-Vacancy-Quotes'), '2');
   check(preflight.headers.get('X-Vacancy-Raids'), '2');
   check(preflight.headers.get('X-Vacancy-Progression'), '2');
   check(preflight.headers.get('X-Vacancy-Night-Line'), '1');
@@ -906,6 +906,71 @@ function registerFixture(state: SharedState) {
     person.salvage = 10;
   }
 }
+
+Deno.test('recheck the quoted haul and odds before charging a launch or reserving a favor', async () => {
+  const { send, request, second, current, revision } = await sharedFixture();
+  const third = '00000000-0000-4000-8000-000000000005';
+  await send(third, { type: 'createSurvivor', name: 'Lee', background: 'guide', strength: 'Charisma' });
+  const saved = current()!;
+  registerFixture(saved);
+  const c = saved.colony as { supplies: number; town: { favors: number } };
+  c.supplies = 57;
+  c.town.favors = 1;
+  for (const p of saved.survivors as {id: string; raidWins?: number[]}[]) {
+    if (p.id !== third) p.raidWins = [saved.minute - 150, saved.minute - 60];
+  }
+  type Site = {id: string; crew?: unknown[]};
+  const { VacancyRaids: R } = globalThis as unknown as {
+    VacancyRaids: {
+      bases: Site[];
+      best(person: unknown, site: Site): string;
+      contribution(s: SharedState, site: Site, person: unknown, fields: Record<string,string>): unknown;
+      booking(s: SharedState, site: Site, person: unknown, plan: unknown): string;
+    };
+  };
+  function quote(s: SharedState, who: string, site: Site, fields?: Record<string,string>) {
+    const p = (s.survivors as { id: string }[]).find(v => v.id === who);
+    const plan = R.contribution(s, { crew: [], ...site }, p, fields ?? { stat: R.best(p, site) });
+    return R.booking(s, site, p, plan);
+  }
+  const site = R.bases[2];
+  const launch = { type: 'raid', verb: 'launch', target: site.id };
+  const held = await send(third, { type: 'join', missionId: 'depot', role: 'repair' });
+  const old = quote(held, playerId, site);
+  const released = await send(third, { type: 'leave', missionId: 'depot' });
+  const before = revision();
+  check((await request(playerId, { ...launch, booking: 'x'.repeat(385) })).status, 400);
+  check((await request(playerId, { ...launch, booking: old })).status, 409);
+  check(revision(), before);
+  const updated = { ...launch, booking: quote(released, playerId, site) };
+  const ok = await request(playerId, updated, requestId);
+  check(ok.status, 200);
+  const open = (await ok.json()).state;
+  check(open.colony.supplies, 56);
+  const target = open.colony.town.raid.id;
+  const pledge = { type: 'raid', verb: 'pledge', target, stat: 'Strength', favor: 'yes' };
+  const guest = await send(third, { type: 'raid', verb: 'pledge', target, stat: 'Charisma' });
+  const first = quote(guest, second, guest.colony.town.raid, pledge);
+  const leave = { type: 'raid', verb: 'withdraw', target };
+  check((await request(third, { ...leave, booking: first })).status, 400);
+  const fresh = await send(third, leave);
+  const version = revision();
+  const stale = await request(second, { ...pledge, booking: first });
+  check(stale.status, 409);
+  check((await stale.json()).code, 'action_unavailable');
+  check(revision(), version);
+  const freshTerms = quote(fresh, second, fresh.colony.town.raid, pledge);
+  const confirm = { ...pledge, booking: freshTerms };
+  const pair = await Promise.all([request(second, confirm, requestId), request(second, confirm, requestId)]);
+  for (const response of pair) {
+    check(response.status, 200);
+    const view = (await response.json()).state;
+    check(view.colony.town.favors, 0);
+    check(view.colony.town.raid.crew.length, 2);
+  }
+  check((await request(playerId, updated, requestId)).status, 200);
+  check(revision(), version + 1);
+});
 
 // Win two real raids before checking a third site. The same history must reach
 // both clients, even after a reload, with no client-provided payout fields.

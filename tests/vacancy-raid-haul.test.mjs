@@ -29,6 +29,59 @@ function pair(s,id='bandit-0'){
   return raid(started,'b','pledge',active(started).id,{stat:active(started).stat});
 }
 
+function preview(s,id,site,fields){
+  const p=s.survivors.find(v=>v.id===id);
+  const plan=R.contribution(s,site.mode?site:{...site,crew:[]},p,fields||{stat:R.best(p,site)});
+  return R.booking(s,site,p,plan);
+}
+
+test('releasing a depot reservation never silently changes a full launch into a shared load',()=>{
+  const s=ready(),base=R.bases[0];
+  s.colony.supplies=57;
+  const held=E.apply(s,{type:'join',playerId:'c',missionId:'depot'},now);
+  const booking=preview(held,'a',base);
+  assert.equal(R.haul(held,base,'a').eligible,false);
+  const free=E.apply(held,{type:'leave',playerId:'c',missionId:'depot'},now);
+  assert.equal(R.haul(free,base,'a').eligible,true);
+  assert.throws(()=>raid(free,'a','launch',base.id,{booking}),/plan changed/);
+  assert.equal(free.colony.supplies,57);
+  assert.equal(active(free),undefined);
+  const updated=raid(free,'a','launch',base.id,{booking:preview(free,'a',base)});
+  assert.equal(active(updated).haulLimit,2);
+  assert.equal(updated.colony.supplies,56);
+});
+
+test('a changed split requires review even when the odds and crew points stay identical',()=>{
+  const s=ready();
+  const launched=raid(s,'a','launch','regime-0');
+  const invited=raid(launched,'c','pledge',active(launched).id,{stat:'Strength'});
+  invited.colony.town.favors=1;
+  const fields={stat:'Strength',favor:'yes'},id=active(invited).id;
+  const booking=preview(invited,'b',active(invited),fields);
+  // Compare equally skilled crews with different recent win histories.
+  const changed=structuredClone(invited);
+  changed.survivors[2].raidWins=[];
+  assert.equal(R.haul(invited,active(invited),'b').crates,6);
+  assert.equal(R.haul(changed,active(changed),'b').crates,0);
+  const next=preview(changed,'b',active(changed),fields);
+  assert.throws(()=>raid(invited,'b','pledge',id,{...fields,booking:next}),/plan changed/);
+  assert.throws(()=>raid(changed,'b','pledge',id,{...fields,booking}),/plan changed/);
+  assert.equal(changed.colony.town.favors,1);
+  const joined=raid(changed,'b','pledge',id,{...fields,booking:next});
+  assert.equal(joined.colony.town.favors,0);
+  assert.equal(finish(joined).colony.supplies,108);
+});
+
+test('unrelated updates keep the quote valid while a successor or an offline launch needs a new look',()=>{
+  const s=ready(),base=R.bases[0],booking=preview(s,'a',base);
+  const start=state=>raid(state,'a','launch',base.id,{booking});
+  s.colony.supplies++;
+  assert.ok(active(start(E.sync(s,now+59*60000))));
+  assert.throws(()=>start(E.sync(s,now+60*60000)),/expired/);
+  s.survivors[0].keyNo=4;
+  assert.throws(()=>start(s),/plan changed/);
+});
+
 test('the roll only shares a load after two recent crew wins for every attending survivor',()=>{
   const s=ready();
   const boundary=s.minute+R.raidMinutes-5*1440;

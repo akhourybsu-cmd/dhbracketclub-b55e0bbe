@@ -38,9 +38,13 @@ async function startHost(page, defending, shared) {
       p.raidWins = [state.minute-180, state.minute-60];
       p.stats.Intelligence = 4;
     }
+    state = server.apply(state, { type:'createSurvivor', playerId:'guest', name:'Val',
+      background:'guide', strength:'Intelligence' }, now);
     state.colony.supplies = 90;
     state.colony.freight.sent = 11;
     state = server.apply(state, { type:'raid', playerId:'other', verb:'launch', target:'bandit-0' }, now);
+    state = server.apply(state, { type:'raid', playerId:'guest', verb:'pledge',
+      target:state.colony.town.raid.id, stat:'Intelligence' }, now);
   }
   let revision = 1;
   const writes = [];
@@ -49,8 +53,24 @@ async function startHost(page, defending, shared) {
       if(action.type==='readReceipt')assert.equal(action.reportId,state.reports[0].id);
       else assert.equal(action.type, 'raid');
       assert.equal(action.playerId, playerId);
-      writes.push(action.verb);
+      if (action.verb === 'launch' || action.verb === 'pledge') {
+        assert.equal(typeof action.booking, 'string');
+        assert.ok(action.booking.length > 0);
+      }
+      // A casual volunteer leaves on another phone between the preview and
+      // the first pledge. Let the real server rules reject the stale terms.
+      if (shared && action.verb === 'pledge' && state.colony.town.raid.crew.some(row => row.playerId === 'guest')) {
+        state = server.apply(state, { type:'raid', playerId:'guest', verb:'withdraw', target:action.target }, now);
+        revision++;
+        try {
+          server.apply(state, action, now);
+        } catch (error) {
+          return { source:'vacancy-host', id, code:'action_unavailable', error:error.message };
+        }
+        assert.fail('A stale pledge was accepted after the crew changed');
+      }
       state = server.apply(state, action, now);
+      writes.push(action.verb);
       revision++;
     } else {
       state = server.sync(state, now);
@@ -142,12 +162,23 @@ async function exercise(width, height, site, path, choice) {
     if (shared) {
       await press(ticket);
       const quote = game.locator('.raid-quote summary');
+      await expect(game.locator('.raid-risk')).toContainText('Win 4 shared supplies');
+      await expect(quote).toHaveCount(0);
+      await press(button('raid-pledge'));
+      const alert = game.locator('.drawer-foot [role="alert"]');
+      await expect(alert).toContainText(/review the odds and rewards/i);
       await expect(quote).toContainText('2 to motel · 2 to county freight');
+      assert.deepEqual(club.writes, []);
+      assert.deepEqual(club.event().crew.map(row => row.playerId), ['other']);
+      assert.equal(club.state().colony.supplies, 89);
+      assert.equal(club.state().colony.freight.sent, 11);
       await press(quote);
       await expect(game.locator('.raid-quote[open]')).toContainText('2 group raid wins');
       await snap('quote');
       await press(button('raid-pledge'));
       await expect(quote).toContainText('this crew');
+      await expect(alert).toHaveCount(0);
+      assert.deepEqual(club.writes, ['pledge']);
       await page.reload();
       await enter();
       await press(ticket);
@@ -164,7 +195,7 @@ async function exercise(width, height, site, path, choice) {
       assert.equal(club.state().colony.freight.sent, 13);
       assert.equal(club.state().colony.town.favors, 1);
       assert.deepEqual(errors, []);
-      console.log(width + '×' + height, 'crew freight, reload, receipt and letter passed');
+      console.log(width + '×' + height, 'stale pledge, refresh, crew freight, reload, receipt and letter passed');
       return;
     }
     if (defending) {

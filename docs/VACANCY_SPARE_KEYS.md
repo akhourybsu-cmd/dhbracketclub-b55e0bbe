@@ -145,6 +145,18 @@ The same 168 campaigns (9,408 colony days) ran after the change. All reported me
 
 More deliveries can mean more unused favors. Check favor balances and crew size alongside shared supplies before adjusting prices or rewards again.
 
+### Sensitivity to voluntary shipments
+
+Compare `node scripts/simulate-vacancy-campaign.mjs 8 56 1` with the same command plus `--no-trucks`. The second run skips only the morning shipment from stock. Mission and raid cargo still go to the county. These eight-seed means use favors when they can improve the roll.
+
+| Daily raiders | Supplies with shipments | Supplies without | Favors with shipments | Favors without |
+| --- | ---: | ---: | ---: | ---: |
+| One | 193.38 | 284.75 | 1.63 | 0.25 |
+| Two | 61.63 | 339.13 | 76.50 | 56.25 |
+| Four | 59.00 | 291.25 | 42.25 | 28.88 |
+
+All 96 campaigns across both shipment and favor strategies finished without shortages or displacement. The earlier projections depend heavily on voluntary freight. A stocked motel can still accumulate supplies, and solo crews in this simulation rarely have spare favors.
+
 ## Reading Motel status
 
 Tap **Motel status** on the colony or region map, or tap the shared supplies counter. The sign calls out the most urgent problem. Opening a shortcut just shows the relevant job or counter. You still choose whether to commit.
@@ -183,7 +195,9 @@ New frames send the reviewed assignment with ordinary signups, withdrawals and o
 
 Keep shared rules in public/vacancy and supabase/functions/_shared/vacancy-*.js identical. The release test compares the import order and bytes and verifies the 18 supplied WebP files. The original motel and ferry images are reused. The route map and button art use SVG.
 
-For a coordinated release, deploy vacancy-state to the existing project first, then publish the normal web build. Check the OPTIONS response for X-Vacancy-Register 1, X-Vacancy-Quotes 1 and X-Vacancy-Raids 2 before releasing the web bundle. A pre-update browser must refresh to confirm new crossing terms. An existing active trip finishes normally. A pending crossing without consent is released at departure. Preserve the deployed function when rolling back the browser bundle so scheduled jobs keep settling.
+Raid starts and pledges carry the terms shown when the player tapped. Each save attempt checks the survivor key, site, prior and proposed pledge, points, target and payout conditions before committing costs. A changed preview or a delay of an hour requires another look. Replaying a confirmed request returns the latest state without a second charge. Old clients without these terms still use authoritative server rules. After joining, the final crew and motel conditions at the roll continue to determine the haul.
+
+For a coordinated release, deploy vacancy-state to the existing project first, then publish the normal web build. Check the OPTIONS response for X-Vacancy-Register 1, X-Vacancy-Quotes 2 and X-Vacancy-Raids 2 before releasing the web bundle. A pre-update browser must refresh to confirm new crossing terms. An existing active trip finishes normally. A pending crossing without consent is released at departure. Preserve the deployed function when rolling back the browser bundle so scheduled jobs keep settling.
 
 ### Motel presentation
 
@@ -242,5 +256,7 @@ New accepted requests take their time from the database. Older undated receipts 
 Use the read-only instructions at the top of `scripts/vacancy-observation-report.sql` in a privileged operator session. Never publish club output or put database credentials in the client. The query requires one explicit club and covers two consecutive 21-day periods ending at midnight UTC. A player active in both periods counts once in the overlap. The desk and signup columns measure overlap within a period, not whether a puzzle caused a signup. Optional pairing compares actual travelers and excludes assistants and canceled departures. Pairing minutes are available for new field pairs. Supply change compares the first and last captured nightly balances, including intervening daytime activity. Project spend counts installments. Level summaries use the last nightly roster.
 
 Check the first observed times, missing coverage, late settlements and count of nights before drawing comparisons. Re-run after offline catch-up. Wait for two complete periods of continuous collection before using trends to change difficulty. No attempt to timestamp historical receipts or infer rejected requests is made.
+
+The recent row includes a separate `latest_saved_stock` snapshot as of the colony's last sync. Use its own timestamp, which can fall outside the reporting window. It shows total supplies, free favors, favors currently pledged across both the raid and gate watch, and lifetime crates. No individual crew data is returned. Keep dated snapshots to compare balances over time. Pledges can be withdrawn before a roll.
 
 Run `node scripts/test-vacancy-observations-db.mjs` for disposable database checks, `node --test tests/vacancy-*.test.mjs` for gameplay and `node scripts/check-vacancy-actions.mjs` for the browser checks. Add `webkit` to the last command to exercise mobile WebKit.

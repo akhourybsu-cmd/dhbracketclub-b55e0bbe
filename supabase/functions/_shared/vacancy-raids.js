@@ -172,18 +172,42 @@
     const need=event.target-points;
     return {points,need,odds:Math.max(0,Math.min(6,7-need))/6};
   }
+  // Confirm the terms shown on the button. Reading a report or adding more
+  // supplies above the reserve shouldn't invalidate another phone's preview.
+  function booking(s,site,p,proposal,issued=s.minute){
+    const live=!!site.mode;
+    const pledge=row=>row?[row.stat,row.points,row.gear,row.support,row.favor]:null;
+    const q=haul(s,site,p.id);
+    const split=q.regular&&(q.eligible||site.haulLimit)?[q.limit,q.eligible,q.crates,q.reserve]:null;
+    return issued+'/'+JSON.stringify([p.keyNo,site.id,site.target,site.loot,
+      live?site.endsAt:s.colony.town.raidedUntil?.[site.id],
+      pledge(live&&member(site,p.id)),pledge(proposal),live?forecast(site).points:null,
+      live?forecast(site,proposal).points:proposal.points,split]);
+  }
+  function checkBooking(s,site,p,proposal,a){
+    // Pre-update clients have no preview token. The server always calculates
+    // the real contribution and settlement, including on a revision retry.
+    if(a.booking===undefined)return;
+    const issued=Number(a.booking.split('/')[0]);
+    if(!Number.isSafeInteger(issued)||issued>s.minute||s.minute-issued>=raidMinutes||
+       a.booking!==booking(s,site,p,proposal,issued)){
+      throw Error('The plan changed or expired. Review the odds and rewards, then try again.');
+    }
+  }
   function act(s,a,free,record){
     const c=s.colony,t=c.town,p=s.survivors.find(v=>v.id===a.playerId);
     if(a.verb==='launch'){
       const base=sites(s).find(b=>b.id===a.target);
       const error=launchReason(s,p,base,free);
       if(error)throw Error(error);
+      const first=contribution(s,{...base,crew:[]},p,{stat:best(p,base)});
+      checkBooking(s,base,p,first,a);
       // Never divert a load promised in full on launch (including legacy trips).
       const quote=haul(s,base,p.id);
       c.supplies--;
       const event=t.raid={...base,id:'raid-'+(++s.seq),baseId:base.id,mode:'raid',endsAt:s.minute+raidMinutes,crew:[],trails:[]};
       if(quote.eligible)event.haulLimit=quote.limit;
-      event.crew.push(contribution(s,event,p,{stat:best(p,event)}));
+      event.crew.push(first);
       (t.raidedUntil??={})[base.id]=s.minute+cooldown;
       record(s,'raid','Raid · '+base.name,'Crew forming',p.name+' marked '+base.place+' on the county map.',
         ['−1 shared supply','1 hour to join'],'The base will stay on alert for 24 hours.',[p.name]);
@@ -204,6 +228,7 @@
       if(p.support&&old.support===p.support.id&&p.support.until<=W.period(s))W.release(s,p);
     }else if(a.verb==='pledge'){
       const row=contribution(s,event,p,a);
+      checkBooking(s,event,p,row,a);
       if(old?.support&&old.support!==row.support&&p.support?.id===old.support&&p.support.until<=W.period(s))W.release(s,p);
       t.favors+=Number(!!old?.favor)-Number(!!row.favor);
       if(old)event.crew[event.crew.indexOf(old)]=row;
@@ -367,5 +392,5 @@
       linkCrew(s,event);
     }
   }
-  globalThis.VacancyRaids={repeatDays,repeatWins,haul,threshold,watchMinutes,raidMinutes,bases,sites,archive,openFiles,atYard,yardId,home,events,member,busy,reserved,watch,reason,launchReason,helpers,gearOptions,gearLabel,effect,best,contribution,forecast,trail,activeTrails,extraMarks,sweep,challenge,act,resolve,cancel};
+  globalThis.VacancyRaids={repeatDays,repeatWins,haul,booking,threshold,watchMinutes,raidMinutes,bases,sites,archive,openFiles,atYard,yardId,home,events,member,busy,reserved,watch,reason,launchReason,helpers,gearOptions,gearLabel,effect,best,contribution,forecast,trail,activeTrails,extraMarks,sweep,challenge,act,resolve,cancel};
 })();

@@ -72,8 +72,20 @@ select p.period, p.starts_at, p.ends_at, e.first_accepted, e.first_occurred, e.f
   a.*, o.*, d.by_outcome,
   n.first_supplies, n.last_supplies,
   case when o.nights>1 then n.last_supplies-n.first_supplies end as observed_supply_change,
-  l.survivors_at_last_night, l.lowest_level, l.median_level, l.highest_level
+  l.survivors_at_last_night, l.lowest_level, l.median_level, l.highest_level,
+  -- One snapshot of the latest saved colony. Never attribute current balances
+  -- to a historical period or count an unspent pledge as a favor consumed.
+  case when p.period='recent' and c.state ? 'syncedAt' then jsonb_build_object(
+    'synced_at_ms', (c.state->>'syncedAt')::bigint,
+    'supplies', (c.state#>>'{colony,supplies}')::bigint,
+    'favors_free', (c.state#>>'{colony,town,favors}')::bigint,
+    'favors_pledged',
+      jsonb_array_length(jsonb_path_query_array(c.state, '$.colony.town.raid.crew[*] ? (@.favor == "yes")')) +
+      jsonb_array_length(jsonb_path_query_array(c.state, '$.colony.town.defense.crew[*] ? (@.favor == "yes")')),
+    'lifetime_crates', (c.state#>>'{colony,freight,sent}')::bigint
+  ) end as latest_saved_stock
 from periods p cross join evidence e
+join public.vacancy_colonies c on c.club_id=p.club_id
 -- Reduce each source separately to avoid multiplying receipts by resolutions or residents.
 cross join lateral (
   select count(*) as active_members, coalesce(sum(actions),0) as accepted_actions,

@@ -137,7 +137,8 @@
         guide('How to win',rule+' '+clockwork+' Withdraw before the roll to keep your energy.'+(yard?'':' '+finds))+
         (error?'<p class="notice">'+esc(error)+(wait>0?' Try again in '+esc(duration(wait))+'.':'')+'</p>':''),
         foot:(active?trigger('raids',active.mode==='defense'?'View watch':'View raid crew',{id:active.id,icon:'users'}):
-          !p?trigger('create','Create survivor'):trigger('raid-start',yard&&!base.loot?'Archive trip · 1 supply':'Start raid · 1 supply',{id:base.id,icon:'compass',disabled:!!error}))+back};
+          !p?trigger('create','Create survivor'):trigger('raid-start',yard&&!base.loot?'Archive trip · 1 supply':'Start raid · 1 supply',
+            {id:base.id,icon:'compass',disabled:!!error,booking:preview&&R.booking(s,base,p,preview)}))+back};
     }
     // Only the draft selection is local. Server state owns all reservations and scores.
     function selection(event){
@@ -219,7 +220,8 @@
           'Join for +'+(proposed.points-saved.points)+' pts · '+percent(saved)+' → '+percent(proposed)+' to win';
         const costs=[draft.gear==='kit'&&'1 kit use',draft.support&&draft.support===p.support?.id&&'escort',draft.favor&&'1 shared favor'].filter(Boolean);
         foot='<p class="foot-note pledge-status" role="status">'+note+(costs.length?'<small>'+(changed?'If saved · ':'')+'At the roll · '+costs.join(' + ')+'</small>':'')+'</p>'+
-          trigger('raid-pledge',row?(changed?'Update pledge':'Pledge saved'):defending?'Join the watch':'Join raid · 1 energy',{id,icon:'shield',disabled:!changed})+
+          trigger('raid-pledge',row?(changed?'Update pledge':'Pledge saved'):defending?'Join the watch':'Join raid · 1 energy',
+            {id,icon:'shield',disabled:!changed,booking:changed&&R.booking(s,event,p,plan)})+
           (row?trigger('raid-withdraw','Withdraw',{id,cls:'btn secondary'}):'');
       }else if(!p)foot=trigger('create','Create survivor');
       else{

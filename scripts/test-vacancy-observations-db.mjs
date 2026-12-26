@@ -55,6 +55,7 @@ async function verifyReport() {
     assert.equal(period.receipt_history, 'no receipts');
     assert.equal(period.event_history, 'no events');
     assert.equal(period.observed_supply_change, null);
+    assert.equal(period.latest_saved_stock, null);
     assert.equal(period.lowest_level, null);
   }
   const stop = blank[1].ends_at.getTime();
@@ -98,7 +99,21 @@ async function verifyReport() {
   await add(435, {kind:'expired', supplies:12});
   await add(426, {...night, supplies:11, levels:[3,9,10], due:3, paid:2, shortage:1});
   await add(0, {...night, supplies:29});
+  const snapshot = state(12);
+  Object.assign(snapshot.colony, { supplies: 57, freight: { sent: 71 }, town: {
+    favors: 4, raid: { crew: [{playerId: alice, favor: 'yes'}, {playerId: bob}] },
+    defense: { crew: [{playerId: outsider, favor: 'yes'}] },
+  } });
+  await rows('update vacancy_colonies set state=$1 where club_id=$2', [snapshot, sample]);
   const [prior, recent] = await read(sample);
+  assert.equal(prior.latest_saved_stock, null);
+  assert.deepEqual(recent.latest_saved_stock, {
+    synced_at_ms: snapshot.syncedAt, supplies: 57, favors_free: 4, favors_pledged: 2, lifetime_crates: 71,
+  });
+  await rows('update vacancy_colonies set state=$1 where club_id=$2', [state(13), sample]);
+  assert.deepEqual((await read(sample))[1].latest_saved_stock, {
+    synced_at_ms: state(13).syncedAt, supplies: 10, favors_free: null, favors_pledged: 0, lifetime_crates: null,
+  });
   assert.equal(prior.period, 'prior');
   assert.equal(recent.period, 'recent');
   assert.equal(recent.ends_at.getUTCHours(), 0);

@@ -51,6 +51,7 @@
   function trigger(a, label, options = {}) {
     const cls = options.cls ?? 'btn';
     return '<button type="button" class="' + esc(cls) + '" data-action="' + esc(a) + '"' + (options.id !== undefined ? attr(options.id) : '') +
+      (options.booking ? ' data-booking="' + esc(options.booking) + '"' : '') +
       (options.disabled ? ' disabled' : '') + (options.label ? ' aria-label="' + esc(options.label) + '"' : '') + '>' +
       (options.icon ? icon(options.icon) : '') + esc(label) + '</button>';
   }
@@ -1317,7 +1318,7 @@
         break;
       }
       case 'raid-start':
-        await mutate({type:'raid',verb:'launch',target:id,playerId:currentId},()=>{
+        await mutate({type:'raid',verb:'launch',target:id,playerId:currentId,booking:button.dataset.booking},()=>{
           const event=state.colony.town.raid;
           if(event)show('raids',event.id);
         });break;
@@ -1327,7 +1328,8 @@
         const panel=raids(),event=panel.eventById(id);
         if(!event||!actor())return;
         const pledge=a==='raid-pledge';
-        await mutate({type:'raid',verb:pledge?'pledge':'withdraw',target:id,playerId:currentId,...(pledge?panel.selection(event):{})},()=>{
+        const terms=pledge?{...panel.selection(event),booking:button.dataset.booking}:{};
+        await mutate({type:'raid',verb:pledge?'pledge':'withdraw',target:id,playerId:currentId,...terms},()=>{
           ui.raidPick=null;
           toast(pledge?'Pledge saved':'Pledge withdrawn');
         });break;

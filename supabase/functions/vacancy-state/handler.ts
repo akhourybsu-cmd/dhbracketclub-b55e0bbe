@@ -37,7 +37,7 @@ const cors = {
   'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression, X-Vacancy-Night-Line, X-Vacancy-Paths, X-Vacancy-Desk, X-Vacancy-Moments, X-Vacancy-Spare-Keys, X-Vacancy-Motel, X-Vacancy-Register, X-Vacancy-Observations, X-Vacancy-Quotes',
   'X-Vacancy-Observations': '1',
   'X-Vacancy-Register': '1',
-  'X-Vacancy-Quotes': '1',
+  'X-Vacancy-Quotes': '2',
   'X-Vacancy-Motel': '1',
   'X-Vacancy-Spare-Keys': '1',
   'X-Vacancy-Moments': '1',
@@ -83,11 +83,13 @@ function raidAction(value: Record<string, unknown>, playerId: string): Action {
     return inputError('Unknown raid action.');
   }
   const keys = ['type', 'playerId', 'verb', 'target'];
+  if (verb === 'launch' || verb === 'pledge') keys.push('booking');
   if (verb === 'pledge') keys.push('stat', 'gear', 'support', 'favor');
   if (verb === 'explore' || verb === 'solve') keys.push('route');
   if (verb === 'solve') keys.push('choice', 'answer');
   if (Object.keys(value).some(key => !keys.includes(key))) return inputError('Unexpected raid field.');
   const action: Action = { type: 'raid', playerId, verb, target: exactField(value, 'target', 80) };
+  if ('booking' in value) action.booking = exactField(value, 'booking', 384);
   if (verb === 'explore' || verb === 'solve') {
     action.route = exactField(value, 'route', 1, ['0', '1', '2']);
   }

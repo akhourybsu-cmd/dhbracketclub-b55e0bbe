@@ -1,12 +1,17 @@
-// node scripts/simulate-vacancy-campaign.mjs [seeds] [days] [raid interval in days, 0 to skip]
+// node scripts/simulate-vacancy-campaign.mjs [seeds] [days] [raid interval in days, 0 to skip] [--no-trucks]
 // A fixed series of check-ins in a developed motel. No club credentials,
 // direct inventory edits or synthetic roll outcomes after check-in.
+// --no-trucks skips only the optional morning shipment from motel stores.
+// Deliveries still include freight earned on missions and raids.
 import assert from 'node:assert/strict';
 import { E } from '../tests/vacancy-spare.mjs';
 const {ColonyCalendar:C,VacancyWorld:W,VacancyRaids:R,VacancyLoot:L}=globalThis;
-const samples=Number(process.argv[2]??4),days=Number(process.argv[3]??56);
+const args=process.argv.slice(2).filter(arg=>arg!=='--no-trucks');
+const manualTrucks=!process.argv.includes('--no-trucks');
+assert.ok(args.length<=3&&!args.some(arg=>arg.startsWith('--')),'Use [seeds] [days] [raid interval] [--no-trucks]');
+const samples=Number(args[0]??4),days=Number(args[1]??56);
 for(const n of [samples,days])assert.ok(Number.isInteger(n)&&n>0&&n<=90,'Use 1–90 seeds and days');
-const raidInterval=Number(process.argv[4]??1);
+const raidInterval=Number(args[2]??1);
 assert.ok(Number.isInteger(raidInterval)&&raidInterval>=0,'Use a nonnegative raid interval');
 const cast=[
   ['Sal','dispatcher','Strength'],['Jo','carpenter','Intelligence'],
@@ -91,8 +96,9 @@ function run(seedIndex,size,callFavors){
     }
     const first=party(d),second=party(d+2);
     const order=W.freightPlan(s,E.availableSupplies(s));
-    if(!order.reason){
+    if(manualTrucks&&!order.reason){
       act(first[0],'hub',{verb:'freight',target:order.target});
+      assert.equal(s.colony.freight.sent,order.sent+order.cost);
       report.trucks++;
     }
     shift(first,'ferry');
@@ -122,5 +128,5 @@ function run(seedIndex,size,callFavors){
 for(const members of [1,2,4])for(const callFavors of (raidInterval?[false,true]:[false])){
   const rows=Array.from({length:samples},(_,i)=>run(i,members,callFavors));
   const means=Object.fromEntries(Object.keys(rows[0]).map(k=>[k,+(rows.reduce((n,row)=>n+row[k],0)/samples).toFixed(2)]));
-  console.log(JSON.stringify({members,callFavors,days,samples,raidInterval,...means}));
+  console.log(JSON.stringify({members,callFavors,days,samples,raidInterval,...(manualTrucks?{}:{manualTrucks}),...means}));
 }
