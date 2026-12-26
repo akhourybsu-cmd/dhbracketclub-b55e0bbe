@@ -129,3 +129,82 @@ test('a private saved receipt survives 120 newer records and clears without touc
   assert.equal(g.state().survivors[0].reportRead.saved,undefined);
   assert.equal(g.state().colony.supplies,end.colony.supplies);
 });
+
+test('catch-up leads with the settled gate result and keeps the original call in the dated log',async t=>{
+  const initial=camp();
+  initial.colony.awareness=4;
+  const open=E.sync(initial,initial.syncedAt);
+  const watch=open.colony.town.defense;
+  const call=open.reports.find(r=>r.eventId===watch.id);
+  const g=await arrive(t,open,'dispatches');
+  assert.equal(g.find('.return-lead').dataset.id,call.id);
+  const end=runUntil(open,watch.endsAt);
+  const result=end.reports.find(r=>r.raidResult);
+  await g.refresh(JSON.stringify(end));
+  assert.equal(g.window.document.querySelector('.return-lead[data-id='+call.id+']'),null);
+  assert.match(g.find('.return-entry[data-id='+call.id+']').textContent,/Closed/);
+  await g.click('.return-sheet [data-action=dispatches]');
+  assert.equal(g.find('.return-lead').dataset.id,result.id);
+  assert.equal(g.window.document.querySelectorAll('.return-lead').length,1);
+  assert.equal(g.find('[data-action=read-reports]').textContent,'Mark 2 reports read');
+  const before=g.saved();
+  await g.click('.return-day summary');
+  await g.click('.return-day .return-entry[data-id='+call.id+']');
+  assert.equal(g.find(panel).dataset.item,call.id);
+  assert.equal(g.saved(),before);
+});
+
+test('a second tab clears the old batch but a newer shift still has a working catch-up link',async t=>{
+  const first=finish(join(camp(),'cistern'),'cistern');
+  const g=await arrive(t,first,'dispatches');
+  const read=act(first,'readReports',{reportId:first.reports[0].id});
+  const second=finish(join(read,'garden','b'),'garden');
+  await g.refresh(JSON.stringify(second));
+  assert.doesNotMatch(g.find('.return-sheet').textContent,/caught up/);
+  assert.equal(g.window.document.querySelector('[data-action=read-reports]'),null);
+  await g.click('.return-sheet [data-action=dispatches]');
+  assert.equal(g.find('.return-lead').dataset.id,second.reports[0].id);
+  await g.click('[data-action=read-reports]');
+  assert.equal(g.state().survivors[0].reportRead.through,Number(second.reports[0].id.slice(1)));
+});
+
+test('story catch-up finds a private receipt after the shared log rolls over without marking it read',async t=>{
+  const first=finish(join(camp(),'cistern'),'cistern');
+  first.colony.supplies=1000;
+  const end=runUntil(first,first.minute+125*1440);
+  const g=await arrive(t,end);
+  await g.click('.nav-item[data-id=journal]');
+  await g.click('.story-book');
+  const before=g.saved();
+  assert.match(g.find('.story-inbox').textContent,/121 unread/);
+  await g.click('.story-inbox');
+  assert.equal(g.find('.return-lead').dataset.id,first.reports[0].id);
+  assert.match(g.find('.return-lead').textContent,/Under your key/);
+  assert.equal(g.saved(),before);
+  const peer=await arrive(t,end,'enter','b');
+  await peer.click('.nav-item[data-id=journal]');
+  await peer.click('.story-book');
+  assert.match(peer.find('.story-inbox').textContent,/120 unread/);
+  assert.doesNotMatch(peer.find('.story-inbox').textContent,/Under your key/);
+});
+
+test('a concluded North Road vote leads the digest, with the original notice still in the timeline',async t=>{
+  let s=camp();
+  s.colony.supplies=120;
+  for(const [op,target] of [['route','9'],['inspect','marigold'],['answer','terms'],['vote','shelter']])
+    s=act(s,'north',{op,target});
+  const call=s.reports.find(r=>r.outcome==='Voting open');
+  const end=runUntil(s,s.north.deadline);
+  const g=await arrive(t,end,'dispatches');
+  const doc=g.window.document;
+  assert.match(g.find('.return-lead').textContent,/Voting closed/);
+  assert.equal(doc.querySelector('.return-lead[data-id='+call.id+']'),null);
+  await g.click('.drawer-close');
+  await g.click('.story-book');
+  await g.click('.story-tabs [data-id=timeline]');
+  assert.match(g.find('.story-event[data-id='+call.id+']').textContent,/Closed · Vote notice/);
+  const before=g.saved();
+  await g.click('.drawer [data-action=nav][data-id=journal]');
+  assert.equal(doc.querySelector('.drawer'),null);
+  assert.equal(g.saved(),before);
+});

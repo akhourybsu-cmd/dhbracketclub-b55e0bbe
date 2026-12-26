@@ -8,6 +8,25 @@
   const artwork={depot:'board',bar:'journal',housing:'home',water:'wave',food:'meal',armory:'tool',trade:'crate',news:'radio'};
   const locked=(s,key)=>W.broken(s,'depot')&&['parts','materials'].includes(key);
   const plural=n=>n+(n===1?' supply':' supplies');
+  // A paid project still occupies its slot until the next refill opens it.
+  // Count completed construction from installed levels, never the rolling log.
+  function works(s){
+    const t=s.colony.town;
+    const started=W.facilities.filter(v=>t.work[v.id]);
+    const built=W.facilities.reduce((n,v)=>n+t.levels[v.id]-1,0);
+    const total=W.facilities.reduce((n,v)=>n+v.stages.length-1,0);
+    const slots=t.levels.depot>=3&&W.open(s,'depot')?2:1;
+    return {started,built,total,slots};
+  }
+  function projectNote(s,id,time){
+    const t=s.colony.town;
+    if(!t.work[id])return '';
+    if(W.broken(s,'depot'))return 'Paused for repairs';
+    if(t.pending[id])return 'Opens '+time(t.pending[id]);
+    const cost=W.projectCost(s,id),v=W.place(id);
+    if(t.levels[id]===4&&!t.found[id]&&t.work[id]===cost-1)return 'Needs '+v.signature;
+    return t.work[id]+'/'+cost+' paid';
+  }
   // Reopening upgraded food or water storage can change the whole bill.
   // A new crate may also replace a later one without lowering the total.
   // Quote the actual delivery rules on a private copy of Bob’s shelves.
@@ -166,13 +185,16 @@
         receipt();
     }
     function town(){
+      const {started,built,total}=works(s);
       const places=W.facilities.map(v=>{
-        const id=v.id, level=t.levels[id], paid=t.work[id], cost=W.projectCost(s,id);
-        const state=c.displaced?'Closed':W.broken(s,id)?'Repair needed':!W.open(s,id)?'Needs '+v.supply:'Open';
-        const work=paid?' · '+(depotDown?'Paused':t.pending[id]?'Opens '+time(t.pending[id]):paid+'/'+cost+' funded'):'';
-        return link('hub-place',id,fieldArt(artwork[id]),v.name,'Lv '+level+' · '+state+work,W.open(s,id)?'':'warning');
+        const id=v.id,level=t.levels[id],work=projectNote(s,id,time);
+        const state=W.broken(s,id)?'Repair needed':!W.open(s,id)?'Needs '+v.supply:work||(!W.projectCost(s,id)?'Fully built':'Open');
+        return link('hub-place',id,fieldArt(artwork[id]),v.name,'Lv '+level+' · '+state,W.open(s,id)?'':'warning');
       }).join('');
-      return block('Town services','<div class="motel-places">'+places+'</div>')+
+      const count=built===total&&!depotDown?'Every building restored':built+' / '+total+' upgrades built';
+      const status=depotDown?'Repair Bob’s depot':started.length?started.length+' underway':'Building projects';
+      return block('Town services',(built||started.length?link('hub-place','depot',fieldArt('tool'),count,status):'')+
+        '<div class="motel-places">'+places+'</div>')+
         block('Around the motel',rows([['Pool garden',c.garden>=2?'+1 supply nightly':c.garden+'/2 shifts'],
           ['Supply van',c.van?'Shorter shifts':c.battery?(c.batteryDryAt>s.minute?'Dry at '+time(c.batteryDryAt):'Install battery'):'Needs battery'],
           ['Station filter',c.filter?(rescue?'Rescue before spillway':'Spillway open'):'At the pumps'],['Fatigue protection',c.wellFedUntil>s.minute?'Leave before '+time(c.wellFedUntil):'Inactive'],
@@ -195,5 +217,5 @@
     return {kicker:'Settlement '+c.settlement+' · Day '+E.day(s.minute,s),title:'Motel status',tabs,
       body:selected==='stores'?stores():selected==='town'?town():summary()};
   }
-  window.VacancyMotel={sign,panel,previewDelivery,shiftQuote};
+  window.VacancyMotel={sign,panel,previewDelivery,shiftQuote,works,projectNote};
 })();

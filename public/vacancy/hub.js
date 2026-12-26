@@ -16,6 +16,7 @@
     const icons={bar:'journal',housing:'home',water:'wave',food:'meal',armory:'tool',trade:'crate',news:'radio',depot:'board'};
     const shortNames={bar:'Bar',housing:'Rooms',water:'Water',food:'Food',armory:'Armory',trade:'Trade',news:'News',depot:'Depot'};
     const current=E.night(s),free=current.free;
+    const {started,built,total,slots}=window.VacancyMotel.works(s);
     const refill=clock(E.nextRefill(s.minute,s));
     const bookingEnds=until=>clock(until>W.period(s)+1
       ?E.nextRefill(E.nextRefill(s.minute,s),s):E.nextRefill(s.minute,s));
@@ -47,9 +48,9 @@
       const limited=!W.open(s,k.id);
       const rare=k.id==='trade'&&!limited&&t.shop&&!t.shop.buyer&&t.shop.stock.includes(shop.legendary);
       const choice=k.id==='bar'&&pending;
-      const funding=t.work[k.id]?(depotDown?'Paused':t.pending[k.id]?'Opens '+clock(t.pending[k.id]):t.work[k.id]+'/'+W.projectCost(s,k.id)+' paid'):'';
+      const funding=window.VacancyMotel.projectNote(s,k.id,clock);
       const status=W.broken(s,k.id)?'Repairs needed':s.colony.displaced?'Find shelter first':limited?'Needs '+k.supply:
-        choice?'Decision waiting':rare?'Legendary in stock':funding||'Level '+t.levels[k.id];
+        choice?'Decision waiting':rare?'Legendary in stock':funding||(!W.projectCost(s,k.id)?'Fully built':'Level '+t.levels[k.id]);
       const mark=limited||choice?'!':rare?'✦':funding?'↑':'';
       return `<button type="button" data-action="hub-place" data-id="${k.id}" aria-pressed="${k===b}" aria-label="${shortNames[k.id]} · ${esc(k.name)} · ${esc(status)}" class="${limited?'limited':rare?'rare-cart':''}"><span class="town-badge">${fieldArt(icons[k.id])}</span><span class="town-label">${esc(k.name)}<small>${esc(status)}</small></span><span class="town-short">${shortNames[k.id]}</span>${mark?'<b class="town-flag" aria-hidden="true">'+mark+'</b>':''}</button>`;
     }).join('');
@@ -80,20 +81,40 @@
     }
     function roadsidePanel(){
       const plan=W.roadSign(s,who,free);
-      if(!plan.visible)return '';
       const {payments,cost,done,reason,reserve,total,target,next}=plan;
       const map=window.VacancyMap,stage=map.signStage(s);
-      const tally=payments.length*cost+' / '+total;
-      const names=payments.map(entry=>'<li>'+esc(entry.choice)+' · '+esc(W.signedBy(entry,p))+'</li>').join('');
+      const c=s.colony;
+      const checks=[
+        [c.shelter>=5,'Shelter · '+c.shelter+'/5','clinic','Patch the roof'],
+        [c.garden>=2,'Pool garden · '+c.garden+'/2','garden','Tend the garden'],
+        [c.filter,'Station filter','pump','Recover the filter']
+      ];
+      const missing=checks.filter(([met])=>!met);
+      // Show the restoration as a goal once the crew has made headway.
+      if(!plan.visible&&!built&&missing.length===checks.length&&!c.garden)return '';
+      const ready=checks.length-missing.length;
+      const tally=payments.length*cost+' / '+total+' supplies';
+      const subtitle=done?'Lights on · '+tally:!plan.visible?ready+' of '+checks.length+' ready':tally+' · Next · '+esc(next);
+      const checklist=checks.map(([met,label,id,action])=>{
+        const stop=id==='pump'&&s.survivors.some(v=>v.condition==='Stranded');
+        const button=trigger('mission',stop?'Check rescue':s.runs[id]?'View shift':action,{id:stop?'rescue':id,cls:'btn secondary'});
+        return '<li><span>'+esc(label)+(id==='pump'&&!met&&!stop?'<small>2+ crew · Mortal risk</small>':'')+'</span>'+(met?'<b>'+icon('check')+' Ready</b>':button)+'</li>';
+      }).join('');
+      const names=payments.map(entry=>'<li><strong>'+esc(entry.choice)+'</strong> '+esc(W.signedBy(entry,p))+'</li>').join('');
       const pay=reason?extra(reason):unavailable?extra('Come back with a ready survivor to sign for the work.'):
         '<details data-project="sign-cost-'+target+'"><summary>Review · '+cost+' shared supplies</summary>'+
         extra('Payments are final. After crew reservations, '+(free-cost)+' supplies remain. Two nights need '+reserve+'.')+
         cmd('roadSign',target,'Spend '+cost+' shared supplies')+'</details>';
-      return '<details class="field-note road-sign" data-project="road-sign">'+
+      const needs=extra('Get all three ready before Bob takes '+(payments.length?'another':'the first')+' payment. The sign is optional.')+
+        '<ul class="sign-checks">'+checklist+'</ul>';
+      const steps=Array.from({length:total/cost},(_,i)=>'<i class="'+(i<payments.length?'paid':'')+'"></i>').join('');
+      return '<details class="field-note road-sign'+(done?' restored':'')+'" data-project="road-sign">'+
         '<summary><svg viewBox="0 0 270 100" aria-hidden="true">'+map.signFace(stage)+'</svg>'+
-        'Roadside sign<small>'+tally+' · '+(done?'Lights on':'Next · '+esc(next))+'</small></summary>'+
-        extra(done?'The sign will follow us if we move.':'Optional. Every two payments restore part of the sign on the map. No bonuses. Each member can spend up to '+cost+' shared supplies a day.')+
-        (done?'':pay)+(names?'<ol aria-label="Signed for at Bob’s depot">'+names+'</ol>':'')+'</details>';
+        'Roadside sign<small>'+subtitle+'</small>'+(plan.visible?'<span class="sign-steps" aria-hidden="true">'+steps+'</span>':'')+'</summary>'+
+        (done?extra('The sign will follow us if we move.')+trigger('keepsake','The night it lit up',{id:'lights',icon:'book'}):
+          missing.length?needs:
+          extra('Every two payments restore part of the sign on the map. No bonuses. Each member can sign for '+cost+' shared supplies once a day.')+pay)+
+        (names?'<ol aria-label="Signed for at Bob’s depot">'+names+'</ol>':'')+'</details>';
     }
     function repairPanel(){
       const {paid,cost}=t.damage.depot;
@@ -183,24 +204,58 @@
       if(p.condition==='Lost')return extra('The motel lost '+p.name+'. Choose a successor at '+clock(p.successorAt)+'.');
       return '';
     }
+    function finished(v){
+      const i=v.id;
+      const benefit={
+        depot:W.capacity(s,'parts')+' parts and '+W.capacity(s,'materials')+' materials fit on Bob’s shelves.',
+        bar:W.rumorLimit(s)+' conversations per refill with current services.',
+        housing:'Space for '+(t.levels.housing+1)+' motel residents.',
+        water:'Room for '+W.capacity(s,'water')+' water crates.',
+        food:'Room for '+W.capacity(s,'food')+' food crates.',
+        armory:(t.levels.armory+1)+' rack slots. Repair kits and fit extra uses.',
+        news:'New leads last 12 hours longer. The radio adds a conversation each refill.',
+        trade:W.tradeLimit(s)+' exchanges each refill at '+W.rate(s)+' scrap apiece.'
+      }[i];
+      return `<div class="town-finished">${fieldArt(icons[i])}<span><strong>${esc(v.stages.at(-1))} complete</strong>
+        <small>${esc(W.open(s,i)?benefit:'Restore '+v.supply+' delivery to resume service.')}</small></span>${icon('check')}</div>`;
+    }
+    // Compare the same new shift at both building levels. The server keeps
+    // existing departures frozen. Rounding and caps can absorb an upgrade.
+    function pacePreview(i){
+      const sample={
+        depot:s.colony.van?null:s.colony.battery?'install':'depot',bar:'meal',water:'cistern',
+        housing:'clinic',food:'pantry',armory:s.colony.filter?'spillway':'pump',trade:'ferry',
+        news:W.missions.find(m=>m.faction&&m.id!=='waterway'&&W.visible(s,m))?.id
+      }[i];
+      if(!sample||!W.open(s,i))return '';
+      const m=E.MISSIONS.find(m=>m.id===sample);
+      const quote=lv=>window.VacancyPace.plan({...s,runs:{},colony:{...s.colony,
+        town:{...t,levels:{...t.levels,[i]:lv}}}},m).duration;
+      const now=quote(t.levels[i]),then=quote(t.levels[i]+1);
+      const job=sample==='cistern'?'Cistern work':m.name;
+      if(now===then)return ' '+job+' · still '+now+' min of work.';
+      return ' '+(sample==='cistern'?'Faster cistern shifts':job)+' · '+now+' → '+then+' min of work.';
+    }
     function projects(selected,local=false){
-      const active=Object.values(t.work).filter(Boolean).length,limit=t.levels.depot>=3&&W.open(s,'depot')?2:1;
-      return W.facilities.filter(v=>!selected||v.id===selected).map(v=>{
+      const order=v=>t.work[v.id]?0:W.projectCost(s,v.id)?1:2;
+      return W.facilities.filter(v=>!selected||v.id===selected).sort((a,b)=>order(a)-order(b)).map(v=>{
         const i=v.id,lv=t.levels[i],need=W.projectCost(s,i),paid=t.work[i]||0;
-        if(!need)return `<p class="stock-row">${esc(v.name)} · ${esc(v.stages[4])} complete</p>`;
-        const blocked=!paid&&active>=limit,found=lv<4||t.found[i],waiting=t.pending[i];
+        if(!need)return finished(v);
+        const blocked=!paid&&started.length>=slots,found=lv<4||t.found[i],waiting=t.pending[i];
         const cost=`${paid}/${need} paid`;
         const benefit={
-          depot:'+3 parts and +3 materials storage.'+(lv===2?' Build two projects at once.':'')+' Faster battery runs and installation.',
-          bar:(lv===1?'One more lead per refill.':'New bar leads last 6 hours longer.'+(lv===4?' One more lead per refill.':''))+' Faster hot meals.',
-          housing:'Room for another motel resident.'+(lv<3?' Meets the Housing requirement for staff key '+(lv+1)+'.':'')+' Faster rescues and roof repairs.',
-          water:'+2 water storage. Faster cistern and ferry water runs.',
-          food:'+2 food storage. Faster pantry and garden shifts.',
-          armory:'One extra rack slot and one more use per fresh kit.'+(lv===1?' Unlock repairs.':lv===2?' Unlock custom fittings.':'')+' Faster pump and spillway trips.',
-          news:'New bar leads last 3 hours longer.'+(lv===3?' One more lead per refill.':'')+' Faster county and Night Line trips.',
-          trade:['','Unlock the hourly cart and tool locker. Exchange twice per refill at 3 scrap each.','Pay 2 scrap per shared supply.','+1 on ferry checks. Shares the gear bonus limit.','Exchange up to three times per refill.'][lv]+' Faster ferry trades and recovery shifts.'
-        }[i]+(['water','food'].includes(i)&&storageLevel===4&&W.open(s,i)?' Cuts nightly upkeep by 1, down to a minimum of 1.':'');
-        let actions=waiting?extra('Opens '+clock(waiting)):blocked?extra('An upgrade must open before you can start another.'):funding('pledge',i,!found&&paid===need-1);
+          depot:'+3 parts and +3 materials storage.'+(lv===2?' Build two projects at once.':''),
+          bar:lv===1?'One more lead per refill.':'New bar leads last 6 hours longer.'+(lv===4?' One more lead per refill.':''),
+          housing:'Room for another motel resident.'+(lv<3?' Meets the Housing requirement for staff key '+(lv+1)+'.':''),
+          water:'+2 water storage.',
+          food:'+2 food storage.',
+          armory:'One extra rack slot and one more use per fresh kit.'+(lv===1?' Unlock repairs.':lv===2?' Unlock custom fittings.':''),
+          news:'New bar leads last 3 hours longer.'+(lv===3?' One more lead per refill.':''),
+          trade:['','Unlock the hourly cart and tool locker. Exchange twice per refill at 3 scrap each.','Pay 2 scrap per shared supply.','+1 on ferry checks. Shares the gear bonus limit.','Exchange up to three times per refill.'][lv]
+        }[i]+(['water','food'].includes(i)&&storageLevel===4&&W.open(s,i)?' Cuts nightly upkeep by 1, down to a minimum of 1.':'')+pacePreview(i);
+        let actions=waiting?extra('Fully paid. Your current shifts keep their return times.'):
+          blocked?extra('Finish '+started.map(v=>v.name).join(' or ')+' before starting another project.'):funding('pledge',i,!found&&paid===need-1);
+        if(lv===4&&found&&!waiting)actions+=extra('Bob has the '+v.signature+'.');
         if(!found&&!waiting)actions+=extra('Bring Bob the '+v.signature+' before the last payment.')+missionRow(E.MISSIONS.find(m=>m.id==='fetch-'+i));
         const terms=local&&!waiting&&!blocked?extra('Payments are final. Opens at '+refill+' once fully funded.')+spendingNote():'';
         return `<details class="project town-blueprint" data-project="${i}" ${!local&&(paid||selected)?'open':''}>
@@ -280,16 +335,21 @@
             ${fieldArt('crate')}<span>Shared supplies<strong>${free} available</strong></span>
             <span>Due tonight<strong>${current.due} ${current.due===1?'supply':'supplies'}</strong></span>
             <span>${current.short?'Short by '+current.short:'Motel status'}${icon('chevron')}</span></button>`;
-          if(depotDown)body+=go('food','Deliver food to the pantry')+go('water','Deliver water to the tanks');
-          else {
-            const underway=W.facilities.filter(v=>t.work[v.id]);
-            const plans=W.facilities.filter(v=>W.projectCost(s,v.id)).length;
-            body+=`<details class="town-plans" data-project="building-list">
-              <summary>${fieldArt('tool')}<strong>Building projects</strong><span>${underway.length?underway.length+' active':plans?plans+(plans===1?' plan':' plans'):'All built'}</span>${icon('chevron')}</summary>
-              ${extra('One payment takes 1 scrap from you or 1 supply from the motel. Payments are final. Fully funded upgrades open at '+refill+'.')}
-              ${spendingNote()}${projects()}</details>`;
-            if(!unavailable&&!W.goods.some(k=>p.goods[k])&&p.waterDay!==E.day(s.minute,s))body+=go('water','Get water at the cistern');
+          if(depotDown){
+            if(started.length)body+=extra('Work paused on '+started.map(v=>v.name).join(' and ')+'. Your payments are safe.');
+            body+=roadsidePanel()+go('food','Deliver food to the pantry')+go('water','Deliver water to the tanks');
+          }else {
+            const complete=built===total;
+            const progress=started.map(v=>'<small>'+esc(v.name+' · '+window.VacancyMotel.projectNote(s,v.id,clock))+'</small>').join('');
+            const funding=started.some(v=>!t.pending[v.id])||(!complete&&started.length<slots);
+            body+=`<details class="town-plans${complete?' all-built':''}" data-project="building-list">
+              <summary>${fieldArt(complete?'home':'tool')}<strong>${complete?'Town restored':'Building projects'}</strong><span>${built}/${total} built</span>${icon('chevron')}${progress}</summary>
+              ${complete?extra('All eight buildings are at level 5. Deliveries and repairs keep them working.'):
+                extra(slots===2?'Bob can run two projects at once.':'One project at a time. An open level 3 depot can run two.')}
+              ${funding?extra('Each payment costs 1 personal scrap or 1 shared supply and is final. Fully funded upgrades open at '+refill+'.')+spendingNote():''}
+              ${projects()}</details>`;
             body+=roadsidePanel();
+            if(!unavailable&&!W.goods.some(k=>p.goods[k])&&p.waterDay!==E.day(s.minute,s))body+=go('water','Get water at the cistern');
             body+=title('Deliveries')+'<div class="deliveries">'+W.goods.map(deposit).join('')+'</div>';
             body+='<details class="field-note" data-project="packing-list"><summary>Where do I get crates?</summary>'+
               extra('Water from the cistern. Food from the pantry or garden. Parts from the county depot or the pumps. Materials from the clinic roof or a county visit.')+
@@ -380,7 +440,7 @@
           ${status?'<span class="counter-closed">'+esc(status)+'</span>':'<span class="town-rank" aria-hidden="true">'+b.stages.map((_,i)=>'<i class="'+(i<level?'lit':'')+'"></i>').join('')+'</span>'}
         </div><div class="counter-emblem" aria-hidden="true">${fieldArt(icons[b.id])}</div>
       </header>
-      ${p&&!s.colony.displaced&&guide[b.id]&&!W.broken(s,b.id)?extra(guide[b.id]):''}${canUpgrade?projects(b.id,true):''}${body}${p&&!s.colony.displaced&&b.id!=='depot'?go('depot',depotDown?'Repair Bob’s depot':'Bob’s ledger and upgrades'):''}</section></div></section>`;
+      ${p&&!s.colony.displaced&&guide[b.id]&&!W.broken(s,b.id)?extra(guide[b.id]):''}${canUpgrade?projects(b.id,true):p&&open&&b.id!=='depot'&&!W.projectCost(s,b.id)?finished(b):''}${body}${p&&!s.colony.displaced&&b.id!=='depot'?go('depot',depotDown?'Repair Bob’s depot':'Bob’s ledger and upgrades'):''}</section></div></section>`;
   }
   window.VacancyHub={view};
 })();

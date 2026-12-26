@@ -1,4 +1,4 @@
-// node scripts/check-vacancy-street.mjs [webkit]
+// node scripts/check-vacancy-street.mjs [webkit] [--watch] [width ...]
 // Render the actual club frame against one disposable, read-only colony.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -17,8 +17,27 @@ for (const [, name] of html.matchAll(/<script defer src="([a-z-]+)\.js"><\/scrip
 const now = Date.UTC(2026, 11, 12, 21);
 const playerId = 'member';
 const engine = globalThis.ColonyEngine;
-const state = engine.apply(engine.create({ now, seed: 1550 }),
+let state = engine.apply(engine.create({ now, seed: 1550 }),
   { type: 'createSurvivor', playerId, name: 'Sal', background: 'cook', strength: 'Intelligence' }, now);
+// Independent late-game route. Exercise the actual six entries, then age
+// the reports out. The host stays read-only for every subsequent screen.
+const watch = process.argv.includes('--watch');
+if (watch) {
+  const members = [playerId, 'b', 'c', 'd', 'e', 'f'];
+  const act = action => { state = engine.apply(state, action, now); };
+  for (const [i, name] of ['June', 'Rene', 'Bud', 'Kelly', 'Toby'].entries()) {
+    act({ type: 'createSurvivor', playerId: members[i + 1], name, strength: 'Intelligence', background: 'cook' });
+  }
+  Object.assign(state.colony, { filter: true, shelter: 5, garden: 2, supplies: 100 });
+  for (const id of members) {
+    const { target } = globalThis.VacancyWorld.roadSign(state, id, engine.availableSupplies(state));
+    act({ type: 'hub', playerId: id, verb: 'roadSign', target });
+  }
+  state.reports = [];
+  for (const id of members.slice(0, 4)) act({ type: 'join', playerId: id, missionId: 'cistern' });
+  state = engine.sync(state, now + 60000 * (state.runs.cistern.departsAt - state.minute));
+  assert.equal(state.runs.cistern.phase, 'active');
+}
 for (const field of ['rng', 'lootSeed', 'shopSeed', 'seed']) delete state[field];
 
 async function host(page, errors) {
@@ -75,6 +94,51 @@ async function check(width, height) {
   const place = street.locator('[data-action=place]');
   const press = el => touch ? el.tap() : el.press('Enter');
 
+  async function checkWatch() {
+    const hit = selector => press(game.locator(selector).first());
+    const scene = game.locator('.drawer [data-street-scene]');
+    async function ready() {
+      await expect(scene).not.toHaveClass(/preparing/, { timeout: 60000 });
+      const canvas = scene.locator('canvas');
+      if (fallback || (safari && !await canvas.isVisible())) {
+        await scene.locator('img').evaluate(img => img.decode());
+      } else {
+        await expect(canvas).toBeVisible();
+        assert.equal(await canvas.evaluate(c => c.getContext('webgl').getError()), 0);
+      }
+    }
+    async function capture(name) {
+      await game.locator('.drawer-body').evaluate(async el => {
+        await el.ownerDocument.fonts.ready;
+        await Promise.all([...el.querySelectorAll('img')].map(img => img.decode()));
+        if (el.scrollWidth > el.clientWidth + 1) throw Error('Drawer overflow');
+      });
+      assert.deepEqual(errors, []);
+      await page.screenshot({ path: join(dir, width + '-' + name + '.png'), animations: 'disabled' });
+    }
+    await hit('[data-action=mission][data-id=cistern]');
+    await hit('.inspect-site');
+    await ready();
+    await expect(game.locator('.watch-swatch')).toHaveCount(4);
+    if (fallback) await expect(scene.locator('.watch-cutouts > g')).toHaveCount(4);
+    await capture('crew');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await hit('.drawer-close');
+    await hit('[data-action=nav][data-id=journal]');
+    await hit('.keepsake-link');
+    await ready();
+    await capture('light');
+    for (const id of ['kitchen', 'counter', 'book']) {
+      await hit('.drawer-foot [data-id=' + id + ']');
+      await capture(id);
+    }
+    await expect(game.locator('.keepsake-ledger li')).toHaveCount(6);
+    await hit('.drawer-close');
+    await expect(game.locator('.keepsake-link')).toBeVisible();
+    assert.deepEqual(errors, []);
+    console.log(width, 'crew and ledger passed');
+  }
+
   async function snap(name) {
     await game.locator('html').evaluate(el => el.ownerDocument.fonts.ready);
     const screenshot = await page.screenshot({ path: join(dir, width + '-' + name + '.png'), animations: 'disabled' });
@@ -125,6 +189,10 @@ async function check(width, height) {
     await host(page, errors);
     await press(game.locator('[data-arrival=enter]'));
     await expect(button('open')).toBeVisible();
+    if (watch) {
+      await checkWatch();
+      return;
+    }
     await snap('map');
     await press(button('open'));
     await expect(street.locator('[data-street-scene]')).not.toHaveClass(/preparing/, { timeout: 60000 });

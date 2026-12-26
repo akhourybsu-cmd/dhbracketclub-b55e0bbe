@@ -202,8 +202,10 @@ test('rescue deadlines and successor eligibility are never described as a shift 
   const { find, advance, click }=await open(t,s);
   assert.match(find(card('b')).textContent,/Stranded.*Pumping station.*Rescue by 1:00 PM/);
   assert.match(find(card('c')).textContent,/Lost.*Successor from 9:01 AM/);
+  assert.match(find(card('b')).textContent,/Ava signed up/);
+  assert.match(find(card('a')).textContent,/Bring Bea home/);
   await advance(s.runs.rescue.departsAt);
-  assert.match(find(card('b')).textContent,/Rescue due/);
+  assert.match(find(card('b')).textContent,/Ava is on the way.*Rescue due/);
   assert.match(find(card('c')).textContent,/Successor available/);
   await click(card('b'));
   assert.equal(find('.drawer-foot [data-action=mission]').dataset.id,'rescue');

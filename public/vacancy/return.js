@@ -84,6 +84,15 @@
   function rank(rows,p){
     return [...rows].sort((a,b)=>priority(b,p)-priority(a,p));
   }
+  // An invitation and its result have different report IDs. Retain both for
+  // the day log, but never present a closed invitation as a fresh request.
+  function closedNotice(s,r){
+    if(r.missionId==='north'&&r.outcome==='Voting open'&&s.north?.ending)return 'Closed · Vote notice';
+    if(r.eventId&&['Incoming raid','Crew forming'].includes(r.outcome)&&
+      !window.VacancyRaids.events(s).some(event=>event.id===r.eventId))
+      return r.missionId==='defense'?'Closed · Gate watch':'Closed · Raid notice';
+    return '';
+  }
   // Duty slips are on a separate private register. Date the latest one
   // explicitly, without counting it as an unread shared report.
   function staff(s,p,{esc,clock,icon}){
@@ -97,21 +106,28 @@
     const unread=pending(s,p);
     const rows=unread.filter(r=>number(r.id)<=number(through));
     const fresh=unread.length-rows.length;
-    const ranked=rank(rows,p);
+    const ranked=rank(rows.filter(r=>!closedNotice(s,r)),p);
     const focus=ranked.filter(r=>priority(r,p)>1).slice(0,3);
-    if(!focus.length&&rows.length)focus.push(rows[0]);
-    const own=ranked.find(r=>mine(p,r));
+    if(!focus.length&&ranked.length)focus.push(ranked[0]);
+    const saved=p.reportRead?.saved;
+    // Reserve a headline for the last private copy, even when a larger
+    // number of recent events would normally fill every slot.
+    const own=ranked.find(r=>r.id===saved?.id)||ranked.find(r=>mine(p,r));
     if(own&&!focus.includes(own))focus[Math.min(focus.length,2)]=own;
     const details=r=>{
       const crossing=window.VacancyBriefing.crossing(r)==='Failure';
       if(r.missionId==='rescue'||r.missionId==='resettle'||crossing)return r.story;
+      if(r.missionId==='upkeep')return r.tokens?.filter(t=>/^(Upkeep |Garden |Short by |Shelter |Needed · )/.test(t)).join(' · ')||r.story;
       const people=r.crew?.slice(0,3).map((by,i)=>window.VacancyWorld.signedBy({by,keyNo:r.crewKeys?.[i]},p)).join(', ');
       const effect=r.tokens?.find(t=>/shared suppl|Shelter|Notoriety|Short by|Depot broken|Garden \d|Archive|Vote/.test(t));
       return [people,effect].filter(Boolean).join(' · ')||r.story;
     };
-    const entry=(r,lead)=>'<button type="button" class="return-entry'+(lead?' return-lead':'')+'" data-action="report" data-id="'+esc(r.id)+'">'+
-      '<span><small>'+esc(clock(r.minute))+(mine(p,r)?' · Your crew':'')+'</small><strong>'+esc(r.title)+' · '+esc(headline(r))+'</strong>'+
-      (lead?'<span>'+esc(details(r))+'</span>':'')+'</span>'+icon('chevron')+'</button>';
+    const entry=(r,lead)=>'<button type="button" class="return-entry'+(lead?' return-lead':'')+'" data-action="report" data-id="'+esc(r.id)+'" data-job="'+esc(r.missionId)+'">'+
+      '<span><small>'+esc(clock(r.minute))+(saved?.id===r.id?' · Under your key':mine(p,r)?' · Your crew':'')+'</small>'+
+      '<strong>'+esc(r.title)+' · '+esc(closedNotice(s,r)||headline(r))+'</strong>'+
+      (lead?'<span>'+esc(details(r))+'</span>':'')+
+      (saved?.id===r.id?'<span class="return-last-copy">Last copy. Marking it read removes this slip.</span>':'')+
+      '</span>'+icon('chevron')+'</button>';
     const byDay=new Map();
     for(const r of rows)if(!focus.includes(r)){
       const d=day(r.minute);
@@ -120,14 +136,17 @@
     }
     const log=Array.from(byDay,([d,group])=>
       '<details class="guide-chapter return-day" data-project="return-'+d+'"><summary>Day '+d+' · '+
-      group.length+(group.length===1?' other report':' other reports')+icon('chevron')+'</summary>'+
+      group.length+(focus.length?' other':'')+(group.length===1?' report':' reports')+icon('chevron')+'</summary>'+
       group.map(r=>entry(r,false)).join('')+'</details>').join('');
     const action=next?'<button type="button" data-action="'+esc(next.next.action)+'" data-id="'+esc(next.next.id)+'" class="return-next">'+
-      '<span><small>Right now</small><strong>'+esc(next.title)+'</strong>'+esc(next.next.label)+'</span>'+icon('chevron')+'</button>':'';
+      '<span><small>Right now</small><strong>'+esc(next.title)+'</strong>'+esc(next.why)+
+      '<b>'+esc(next.next.label)+'</b></span>'+icon('chevron')+'</button>':'';
+    const refresh=fresh?'<div class="return-refresh">'+trigger('dispatches','Refresh · '+fresh+' new',{id:unread[0].id,icon:'journal'})+'</div>':'';
+    const highlights=focus.map(r=>entry(r,true));
+    const first=highlights.shift()||(rows.length?'<p>These notices have closed. You can still read them below.</p>':
+      !fresh?'<p>You’re caught up.</p>':'');
     return {title:'While you were away',kicker:p.name+' · Day '+day(s.minute),body:
-      '<div class="return-sheet">'+(fresh?trigger('dispatches','Refresh · '+fresh+' new',{id:unread[0].id,icon:'journal'}):'')+
-      (rows.length?focus.map(r=>entry(r,true)).join(''):'<p>You’re caught up.</p>')+
-      action+staff(s,p,{esc,clock,icon})+
+      '<div class="return-sheet">'+refresh+first+action+highlights.join('')+staff(s,p,{esc,clock,icon})+
       (p.reportRead?.truncated?'<p>The Journal keeps the latest 120 reports. Some older pages are gone.</p>':'')+log+'</div>',
       foot:rows.length&&p.reportRead?trigger('read-reports','Mark '+rows.length+(rows.length===1?' report':' reports')+' read',{id:rows[0].id,icon:'check'}):
         trigger('story','The story so far',{id:'now',icon:'book'})};
@@ -158,5 +177,5 @@
         '<section class="'+(story?'story-events':'panel journal-list')+'">'+list.map(entry).join('')+'</section></details>';
     }).join('');
   }
-  window.MotelReturns={markup,attach,pending,rank,panel,result,priority,mine,grouped,staff};
+  window.MotelReturns={markup,attach,pending,rank,panel,result,priority,mine,grouped,staff,closedNotice};
 })();

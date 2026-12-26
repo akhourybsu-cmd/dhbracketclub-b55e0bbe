@@ -486,7 +486,7 @@
       trigger('nav','Find an assignment',{id:'board',icon:'board'})+'</div>';
     return '<section class="page-view journal-view"><div class="journal-spread"><div class="journal-desk">'+
       '<div class="journal-binding">'+heading+window.VacancyStoryUI.link(directions().now,{icon,esc})+'</div>'+
-      recap+mail+stories+(shelf?'<div class="journal-shelf">'+shelf+'</div>':'')+
+      recap+mail+stories+window.VacancyAlbum.link(state)+(shelf?'<div class="journal-shelf">'+shelf+'</div>':'')+
       '</div><div class="journal-log">'+log+'</div></div></section>';
   }
   function placeDetail(id) {
@@ -525,8 +525,9 @@
     const roleName=role=>role?.id==='worker'?m.name:role?.name||'Crew';
     const participants=cr.map(c=>[c.playerId,roleName(m.roles.find(r=>r.id===c.role))])
       .concat(helpers.map(id=>[id,'Camp assist']));
+    const watching=st.phase==='active'&&!state.colony.displaced;
     const crewMarkup=participants.map(([id,role])=>'<li><button type="button" data-action="character"'+attr(id)+'>'+avatar(person(id))+'<span><strong>'+esc(person(id)?.name||'Survivor')+
-      '</strong><small>'+esc(role)+'</small></span>'+icon('chevron')+'</button></li>').join('');
+      '</strong><small>'+(watching&&ui.drawer.inspect&&!helpers.includes(id)?window.VacancyShiftWatch.jacket(person(id)):'')+esc(role)+'</small></span>'+icon('chevron')+'</button></li>').join('');
     const rewardIcon=m.delivery?goodsArt(m.delivery):fieldArt(missionIcons[m.id]||'crate');
     const brief=briefings.brief(state,who,m,st,backAt,time);
     const atHome=helping||(!mine&&!!who&&!!joinReason&&!assistReason);
@@ -546,7 +547,13 @@
         return station.slip(state,who,m,roles,ui.drawer.crossing,partner,{esc,time,trigger});
       delete ui.drawer.crossing;
     }
-    const tip=st.phase==='active'?'Work continues while you’re away. Look in the Journal when it ends.'
+    const tip=st.phase==='active'?(m.id==='cistern'
+      ?who.goods.water>=window.VacancyNorth.packLimit(who,'water')
+        ?'Your pack is full of water. The motel still gets the supplies.'
+        :'The motel gets the supplies. Look in your pack for the water crate when the shift ends.'
+      :helping?'You’re on garage duty until the team returns. Their report goes in the Journal.'
+      :m.id==='rescue'?'You can leave the game. Check Crew when the rescue ends.'
+      :'Work continues while you’re away. Look in the Journal when it ends.')
       :cr.length<m.minCrew?'Needs '+(m.minCrew-cr.length)+' more to leave. If the crew falls short, everyone gets their pledge back.'
       :'You can withdraw until '+time(depart)+'. After that, work continues even if you close the game.';
     const artwork=m.id==='ferry'||m.faction==='town-0'?'shift-ferry':'shift-tier-'+m.tier;
@@ -555,7 +562,7 @@
     const inspect=!!(image&&ui.drawer.inspect);
     let body='<div class="shift-scene '+(call?'line-job-img':image?'job-site'+(inspect?' inspecting':''):artwork)+'">'+
       (call?nightLine().art(call.id):image||'')+
-      (image?street.ticket(site,inspect):'')+'<div class="mission-status">'+phaseBadge(st)+'</div>'+
+      (image?street.ticket(site,inspect,watching):'')+'<div class="mission-status">'+phaseBadge(st)+'</div>'+
       '<div class="shift-costs"><span>'+icon('lightning')+(atHome?1:m.energy)+' energy</span><span>'+icon('users')+seats+'</span>'+
       (m.supplyCost?'<span>'+icon('crate')+cost+' per trip</span>':'')+'</div></div>';
     if(!call&&!m.faction)body+='<p class="job-purpose">'+esc(brief.why)+'</p>';
@@ -577,7 +584,7 @@
         const duty=participants.find(([id])=>id===currentId)?.[1] || 'Crew';
         body+='<div class="shift-ticket"><div>'+occupation(who.background)+'<span><small>'+
           (active?'On shift':'Signed up')+'</small><strong>'+esc(duty)+'</strong></span>'+icon('check')+'</div>'+
-          shiftMeter(m)+'<p class="shift-tip">'+esc(tip)+'</p></div>'+frontDesk().link();
+          shiftMeter(m)+window.VacancyShiftWatch.signal(state,m,who,{esc,duration})+'<p class="shift-tip">'+esc(tip)+'</p></div>'+frontDesk().link();
       }
     }
     if(canPick&&roles.length>1&&!crossing){
@@ -753,7 +760,7 @@
     return {kicker:selected?'Your survivor':'Motel register',title:s.name,body:body+(selected?keyBook().link():''),foot};
   }
   function reportHeadline(r){
-    return briefings.crossing(r)==='Failure'?'Survivor stranded':r.outcome;
+    return returns.closedNotice(state,r)||(briefings.crossing(r)==='Failure'?'Survivor stranded':r.outcome);
   }
   function reportDetail(r) {
     if (!r) return null;
@@ -862,6 +869,10 @@
     }else if(!next&&r.finds?.some(f=>f.keyNo?f.keyNo===me?.keyNo:f.playerId===currentId)){
       next=trigger('my-character','Open pack',{id:'pack',icon:'bag'});
     }
+    if(r.missionId==='town'&&r.title==='The roadside sign'){
+      const lit=window.VacancyMap.signStage(state)===3;
+      next=trigger('keepsake',lit?'The night it lit up':'See the sign',{id:lit?'lights':'book',icon:'book'});
+    }
     if(!next&&r.site&&!state.colony.displaced)next=trigger('raids','County raids',{icon:'map'});
     return {
       kicker:clock(r.minute)+(m?.line||m?.faction?' · '+locationOf(m):''), title:r.title,
@@ -949,6 +960,7 @@
       }
       case 'raids': d=raids().detail(id);break;
       case 'place': d=placeDetail(id); break;
+      case 'keepsake': d=window.VacancyAlbum.panel(state,actor(),id,{esc,trigger,icon,clock});break;
       case 'mission': d=missionDetail(mission(id)); break;
       case 'register': d=keyBook().panel(id); break;
       case 'create': d=createDetail(); break;
@@ -1085,7 +1097,7 @@
     }
     render();
     const body=root.querySelector('.drawer-body');
-    if(body){body.scrollTop=0;if(kind==='spare')body.parentElement.scrollTop=0;}
+    if(body){body.scrollTop=0;if(kind==='spare'||kind==='keepsake')body.parentElement.scrollTop=0;}
     document.getElementById('drawer-title')?.focus({preventScroll:true});
   }
   function closeDrawer() {
@@ -1141,7 +1153,14 @@
     moments.settled(action,before,state,currentId);
     if (after) after(before);
     deliverResult(before);
+    const changedShift=ui.drawer?.kind==='mission'&&['join','assist','leave'].includes(action.type);
+    if(changedShift)delete ui.drawer.inspect;
     render();
+    if(changedShift){
+      const body=root.querySelector('.drawer-body');
+      if(body)body.scrollTop=body.parentElement.scrollTop=0;
+      document.getElementById('drawer-title')?.focus({preventScroll:true});
+    }
     fx.settled(action,before,state,currentId);
   }
   function openBook(id) {
@@ -1184,6 +1203,17 @@
       case 'replay': closeDrawer();updateArrival();arrival.replay();fx.frame('arrival');return;
       case 'home': ui.region=false;navigate('map');break;
       case 'nav': if(['map','town','board','survivors','journal'].includes(id))navigate(id);break;
+      case 'sign-project':{
+        ui.building='depot';
+        navigate('town');
+        const section=root.querySelector('details[data-project="road-sign"]');
+        if(section){
+          section.open=true;
+          section.querySelector('summary')?.focus({preventScroll:true});
+          section.scrollIntoView?.({block:'center'});
+        }
+        break;
+      }
       case 'hub-place':
         ui.building=id;
         navigate('town');
@@ -1299,7 +1329,7 @@
         show(a,id);
         if(state.reports.some(r=>r.id===id&&r.raidResult)){sound?.play('tumble');return;}
         break;
-      case 'place':case 'mission':show(a,id);break;
+      case 'keepsake':case 'place':case 'mission':show(a,id);break;
       case 'character':ui.packOpen=false;ui.find='';show(a,id);break;
       case 'crew-tab':ui.packOpen=id==='pack';ui.notice='';render();break;
       case 'inspect-find':ui.find=id;ui.notice='';render();break;

@@ -21,9 +21,9 @@
     const id=photograph(place,place==='Motel office'?{restored:window.VacancyMap.signStage(state)===3}:state.colony);
     return id?'<img class="site-photo" src="assets/sites/'+id+'.webp" alt="" decoding="sync">':'';
   }
-  function ticket(place,inspect){
+  function ticket(place,inspect,working){
     return (inspect?scene(place):'')+'<button type="button" class="inspect-site" data-action="inspect-site" aria-expanded="'+!!inspect+'">'+
-      cube+(inspect?'Close view':failed||!window.WebGLRenderingContext?'Enlarge':'Look around')+'</button>';
+      cube+(inspect?'Close view':failed||!window.WebGLRenderingContext?'Enlarge':working?'Watch crew':'Look around')+'</button>';
   }
   const cube='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></svg>';
   const arrow='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>';
@@ -39,14 +39,15 @@
     const route=county.includes(place)?county:stops;
     return route[(route.indexOf(place)+delta+route.length)%route.length];
   }
-  function snapshot(state,place,sky) {
+  function snapshot(state,place,sky,missionId) {
+    const staff=window.VacancyShiftWatch.roster(state,place,missionId);
     const c=state.colony, w=window.VacancyWorld, service=services[place];
-    if(!service)return {place,sky,filter:!!c.filter};
+    if(!service)return {place,sky,staff,filter:!!c.filter};
     const signStage=window.VacancyMap.signStage(state);
     const occupied=!c.displaced&&state.survivors.some(p=>p.condition==='Ready'&&
-      !Object.values(state.runs).some(run=>run.crew?.some(member=>member.playerId===p.id))&&
+      !Object.values(state.runs).some(run=>run.crew?.some(member=>member.playerId===p.id)||run.assistants?.includes(p.id))&&
       !window.VacancyRaids.busy(state,p.id));
-    return {place,sky,occupied,van:!!c.van,filter:!!c.filter,garden:c.garden,displaced:!!c.displaced,
+    return {place,sky,staff,occupied,van:!!c.van,filter:!!c.filter,garden:c.garden,displaced:!!c.displaced,
       signStage,restored:signStage===3,broken:w.broken(state,'depot'),
       level:c.town.levels[service],closed:!w.open(state,service)};
   }
@@ -104,6 +105,8 @@
     host.classList.remove('interactive');
     host.parentElement.querySelector('.inspect-site')?.removeAttribute('aria-keyshortcuts');
     host.replaceChildren(image);
+    const crew=window.VacancyShiftWatch.cutouts(model);
+    if(crew)host.insertAdjacentHTML('beforeend',crew);
   }
   function fail(){
     failed=true;
@@ -150,7 +153,7 @@
     warmup=0;
     if(!host?.isConnected)return;
     host.classList.remove('preparing');
-    const place=model.place;
+    const place=model.memory?'Sign memory':model.place;
     if(failed||!window.WebGLRenderingContext){fallback();return;}
     try{
       renderer??=window.VacancyStreetRenderer.create(canvas);
@@ -175,8 +178,12 @@
     host=root.querySelector('.drawer [data-street-scene]')||root.querySelector('[data-street-scene]');
     if(!host){lastPlace='';return;}
     cover.observe(root,{attributes:true,attributeFilter:['inert','hidden']});
-    paused=covered&&!host.closest('.shift-scene');
-    model=snapshot(state,host.dataset.streetScene,sky);
+    paused=covered&&!host.closest('.shift-scene,.keepsake-scene');
+    model=snapshot(state,host.dataset.streetScene,sky,host.closest('.drawer[data-panel=mission]')?.dataset.item);
+    // The photograph recalls the night the sign came on, even after a move.
+    if(host.closest('.keepsake-scene')&&model.restored){
+      model={...model,sky:'night',memory:true,displaced:false,staff:[],occupied:true,closed:false};
+    }
     // Give the first touch an immediate painted response. Shader compilation
     // can be expensive, particularly on software renderers. A quick exit
     // cancels both frames before allocating a graphics context.

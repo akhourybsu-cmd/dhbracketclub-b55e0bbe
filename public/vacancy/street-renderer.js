@@ -52,12 +52,24 @@
         } else if (joint<7.5){ // resident looking over the lot
           p.xz=pivot.xz+rotate(.42*sin(time*.78))*(p.xz-pivot.xz);
           p.y+=.024*sin(time*2.0);
-        } else { // the ferry rises and rolls about the waterline
+        } else if (joint<8.5) { // the ferry rises and rolls about the waterline
           mat2 roll=rotate(.022*sin(time*1.26));
           p.yz=pivot.yz+roll*(p.yz-pivot.yz);
           n.yz=roll*n.yz;
           p.y+=.063*sin(time*1.53);
           p.x+=.083*sin(time*.87);
+        } else if (joint>10.5){ // Bob waves as the headlights pass.
+          float wave=sin(time*5.3);
+          mat2 hinge=rotate(.37*wave);
+          p.xy=pivot.xy+hinge*(p.xy-pivot.xy);
+          n.xy=hinge*n.xy;
+          p.y+=.024*sin(time*2.);
+        } else { // Arms and their tools share a shoulder joint.
+          float swing=joint>9.5 ? .19+.47*sin(time*3.7+pivot.x) : .095*sin(time*1.93+pivot.x*2.);
+          mat2 effort=rotate(swing);
+          p.yz=pivot.yz+effort*(p.yz-pivot.yz);
+          n.yz=effort*n.yz;
+          p.y+=.024*sin(time*2.);
         }
       }
       if(surface>5.5) {

@@ -9,7 +9,7 @@
   const sub=(a,b)=>a.map((v,i)=>v-b[i]);
   const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 
-  function build({place,sky,garden,van,restored,signStage,displaced,broken,level,filter,occupied,closed}){
+  function build({place,sky,garden,van,restored,signStage,displaced,broken,level,filter,occupied,closed,memory,staff=[]}){
     const night=sky==='night'?1:sky==='day'?0:.48;
     const amber=sky==='dawn'||sky==='dusk'?1:0;
     const haze=rgb(night===1?0x526983:amber?0xffb584:0xefd5ac);
@@ -422,8 +422,29 @@
         tube([x,0,z],[x+.26,.18+rand()*.53,z],.15,0,i%2?0x64723b:0x415436,4,0,[4,x,0,z]);
       }
     }
+    // Bake a worker’s facing once. Only their arm and head joints move
+    // during playback. Deferred camera-facing lamps need the same rotation.
+    function pose(x,z,angle){
+      const start=mesh.length, c=Math.cos(angle), s=Math.sin(angle);
+      return {
+        lamp(u,y,w,...rest){
+          glow(x+c*(u-x)-s*(w-z),y,z+s*(u-x)+c*(w-z),...rest);
+        },
+        finish(){
+          for(let i=start;i<mesh.length;i+=16){
+            const u=mesh[i]-x, w=mesh[i+2]-z, a=mesh[i+3], b=mesh[i+5];
+            mesh[i]=x+c*u-s*w;
+            mesh[i+2]=z+s*u+c*w;
+            mesh[i+3]=c*a-s*b;
+            mesh[i+5]=s*a+c*b;
+          }
+        }
+      };
+    }
     // A grounded figure in a rain slicker, braced against the breeze.
-    if(!site&&occupied&&!displaced) {
+    if(staff.length&&!displaced) {
+      window.VacancyShiftWatch.build(place,staff,{box,tube,beam,pose,shade});
+    }else if(!site&&occupied&&!displaced) {
       const x=garage ? 1.22 : gardenView ? -2.34 : 1.93, z=gardenView?5.53:4.31;
       const body=[6,0,0,0],head=[7,x,1.54,z];
       shade(x,z,.9,.42,.93);
@@ -460,8 +481,11 @@
     const solids=mesh.length/16;
     for(const halo of halos)halo();
     while(lights.length<12)lights.push(0,-200,0);
+    // Swing around to the pier side so both volunteers fit on a phone.
+    const pier=staff.length>0&&place==='Ferry landing';
+    const angle=site?site.angle:office ? .14 : garage ? -.26 : clinic ? .25 : diner ? -.21 : .18;
     return {mesh:new Float32Array(mesh),painting,water,ground,solids,total:mesh.length/16,lights:lights.slice(0,12),
-      angle:site?site.angle:office ? .14 : garage ? -.26 : clinic ? .25 : diner ? -.21 : .18,night,amber,haze};
+      angle:pier ? .41 : angle,night,amber,haze};
   }
   window.VacancyStreetModels={build};
 })();

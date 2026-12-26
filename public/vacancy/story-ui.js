@@ -78,10 +78,11 @@
       art(row.art)+'<span><strong>'+esc(row.title)+'</strong><small>'+esc(row.status)+'</small></span>'+icon('chevron')+'</button>';
     const banner=(image,label,title,line)=>'<div class="story-cover">'+art(image)+'<div><small>'+esc(label)+'</small><h3>'+esc(title)+'</h3></div></div>'+
       '<p class="story-lead">'+esc(line)+'</p>';
-    const waiting=new Set(window.MotelReturns.pending(s,player).map(r=>r.id));
+    const pending=window.MotelReturns.pending(s,player);
+    const waiting=new Set(pending.map(r=>r.id));
     const report=(r,illustrated=false)=>{
       const section=byId[story.category(r)]||byId.motel;
-      const result=window.VacancyBriefing.crossing(r)==='Failure'?'Survivor stranded':r.outcome;
+      const result=window.MotelReturns.closedNotice(s,r)||(window.VacancyBriefing.crossing(r)==='Failure'?'Survivor stranded':r.outcome);
       return '<button type="button" class="story-event" data-action="report" data-id="'+esc(r.id)+'">'+
         (illustrated?art(section.art):'')+
         '<span><small>'+esc(clock(r.minute))+(waiting.has(r.id)?' · New':'')+
@@ -110,9 +111,15 @@
     }else if(tab==='timeline'){
       body='<p class="story-caption">Highlights from the last 120 reports, newest first. Routine shifts appear once. Earlier decisions stay in Stories.</p>'+
         (reports.length?window.MotelReturns.grouped(s,reports,r=>report(r),waiting,icon,true):
-          '<p class="story-blank">Your first shift will go here.</p>');
+          s.reports.length?'<p class="story-blank">No story entries in the latest reports. The Journal still has the shift records.</p>':
+          '<p class="story-blank">Your first shift will go here.</p>')+
+        (reports.length<s.reports.length?trigger('nav','All shift reports',{id:'journal',icon:'journal',cls:'btn secondary'}):'');
     }else{
-      const latest=reports[0];
+      // The story intentionally filters routine shifts. An unread handover
+      // can still contain those shifts or an older slip held under this key.
+      const latest=reports.find(r=>!window.MotelReturns.closedNotice(s,r));
+      const inbox=pending.length?trigger('dispatches','Review '+pending.length+' unread '+(pending.length===1?'report':'reports'),
+        {id:pending[0].id,icon:'journal',cls:'btn secondary story-inbox'}):'';
       const {now,also}=window.VacancyGuidance.plan(s,player);
       const focus=byId[now.topic];
       const start=byId.motel.entries[0];
@@ -125,8 +132,8 @@
         (first&&start.lines.length>1?'<button type="button" class="story-continue" data-action="story" data-id="motel">'+
           icon('book')+'Read the rest of “'+esc(start.title)+'”'+icon('chevron')+'</button>':'')+
         (first?'<div class="story-first"><small>First shift</small><h3>'+esc(now.title)+'</h3><p class="story-bridge">'+esc(now.why)+'</p></div>':'')+
-        context+
-        (latest?'<section class="story-recent"><h3>Last entry</h3>'+report(latest,true)+
+        inbox+context+
+        (latest?'<section class="story-recent"><h3>Latest story</h3>'+report(latest,true)+
           '<p class="story-bridge">'+esc(story.report(latest,s))+'</p></section>':'')+
         '<div class="story-folders">'+topic(focus)+(also&&also.topic!==now.topic?topic(byId[also.topic]):focus!==byId.motel?topic(byId.motel):'')+'</div>';
       foot=jump(now.next);

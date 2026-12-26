@@ -119,3 +119,49 @@ test('a reviewed cost opens a named receipt. No repeat spend from reloading the 
   assert.match(g.find('.road-sign').textContent,/already paid/);
   assert.equal(g.window.document.querySelector('[data-id=roadSign]'),null);
 });
+
+test('a developing motel can see the remaining work and inspect the station before spending anything',async t=>{
+  const s=camp();
+  s.colony.filter=false;
+  const g=await launch(t,{save:JSON.stringify(s)});
+  await g.click('[data-arrival=enter]');
+  await g.click('[data-action=nav][data-id=town]');
+  await g.click('.town-places [data-id=depot]');
+  await g.click('.road-sign>summary');
+  assert.match(g.find('.road-sign summary').textContent,/2 of 3 ready/);
+  assert.equal(g.window.document.querySelector('[data-id=roadSign]'),null);
+  await g.click('.sign-checks [data-id=pump]');
+  assert.match(g.find('.drawer').textContent,/flooded station/i);
+  assert.deepEqual(g.state().runs,{});
+  assert.equal(g.state().colony.supplies,100);
+});
+
+test('the last night shift counts once after opening and the finished register drops all payment prompts',async t=>{
+  let s=camp('abcdef');
+  for(const id of 'abcdef')s=pay(s,id);
+  const town=s.colony.town;
+  for(const v of W.facilities)town.levels[v.id]=5;
+  town.levels.water=4;
+  town.found.water=true;
+  town.work.water=W.projectCost(s,'water');
+  town.pending.water=E.nextRefill(s.minute,s);
+  const g=await launch(t,{save:JSON.stringify(s)});
+  await g.click('[data-arrival=enter]');
+  await g.click('[data-action=nav][data-id=town]');
+  await g.click('.town-places [data-id=depot]');
+  const plans=()=>g.find('[data-project=building-list]');
+  assert.match(plans().textContent,/31\/32/);
+  assert.match(plans().textContent,/Water tanks · Opens/);
+  assert.equal(plans().querySelector('[data-id=pledge]'),null);
+  await g.advance(town.pending.water);
+  assert.match(plans().textContent,/32\/32/);
+  assert.doesNotMatch(plans().textContent,/payment costs|[Pp]ay 1|[Ff]unded upgrades/);
+  assert.equal(plans().querySelectorAll('.town-finished').length,8);
+  const repaired=g.state();
+  W.damage(repaired,'depot');
+  await g.refresh(JSON.stringify(repaired));
+  assert.equal(g.window.document.querySelector('[data-id=roadSign]'),null);
+  assert.equal(g.find('.road-sign ol').children.length,6);
+  assert.ok(g.find('.road-sign [data-action=keepsake][data-id=lights]'));
+  assert.ok(g.find('.depot-repair'));
+});

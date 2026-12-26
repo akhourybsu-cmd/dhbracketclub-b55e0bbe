@@ -43,6 +43,13 @@
     const people = new Map(s.survivors.map(p=>[p.id,p]));
     const name = id => people.get(id)?.name || 'Survivor';
     const until = t => time(t)+' · '+duration(Math.max(0,t-now))+' left';
+    // The earliest deadline sets the destination at sign-up. The crew locks
+    // onto its actual target at departure, even if another crossing fails.
+    const rescue = s.runs.rescue;
+    const rescueJob = E.MISSIONS.find(m=>m.id==='rescue');
+    const rescueName = p => s.survivors.some(other=>other!==p && other.name===p.name) ? E.keyName(p) : p.name;
+    const target = people.get(rescue?.targetId) ||
+      s.survivors.filter(v=>v.condition==='Stranded').sort((a,b)=>a.rescueBy-b.rescueBy)[0];
     const itinerary = new Map();
     const jobs = [];
     for (const run of Object.values(s.runs)) {
@@ -57,7 +64,7 @@
         signup.open?'Sign by '+time(signup.last):'';
       const departure = 'Departs '+time(run.departsAt);
       const schedule = (signing ? departure+' · ' : '')+'Returns '+until(run.endsAt);
-      const job = {action:'mission', id:m.id, title:m.name, place, ends:run.endsAt, schedule,
+      const job = {action:'mission', id:m.id, title:m===rescueJob&&target?'Bring '+rescueName(target)+' home':m.name, place, ends:run.endsAt, schedule,
         next:signing?run.departsAt:run.endsAt, meter:shiftMeter(m), need,
         members:run.crew.map(c=>name(c.playerId)).concat(run.assistants.map(id=>name(id)+' (camp assist)'))};
       jobs.push(job);
@@ -89,11 +96,17 @@
     }
     function entry(p) {
       if (p.condition==='Stranded') {
-        const rescue = s.runs.rescue;
-        const pending = rescue?.phase==='recruiting' && p.id===s.survivors.filter(v=>v.condition==='Stranded').sort((a,b)=>a.rescueBy-b.rescueBy)[0]?.id;
-        const coming = rescue?.targetId===p.id || pending;
-        return {kind:'off', status:'Stranded', symbol:'plus', place:'Pumping station',
-          timing:'Rescue by '+until(p.rescueBy), note:coming?'Rescue due '+time(rescue.endsAt):window.VacancyGuidance.rescueTime(s)};
+        const volunteer = people.get(rescue?.crew[0]?.playerId);
+        let note;
+        if (target && target.id!==p.id) note = 'First rescue · '+rescueName(target);
+        else if (volunteer) note = rescueName(volunteer)+(rescue.phase==='recruiting'?' signed up':' is on the way')+' · Rescue due '+time(rescue.endsAt);
+        else {
+          const {last,open} = E.windowFor(s,'rescue');
+          note = open ? (p.id===currentId?'Ask another survivor':'One volunteer')+' · '+rescueJob.energy+' energy · Sign by '+time(last):
+            'Too late to reach the crossing and return in time.';
+        }
+        return {kind:'off', status:'Stranded', symbol:'plus', place:locationOf(rescueJob),
+          timing:'Rescue by '+until(p.rescueBy), note};
       }
       if (p.condition==='Lost') {
         return {kind:'off', status:'Lost', symbol:'book', place:'Motel register',

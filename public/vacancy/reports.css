@@ -321,7 +321,13 @@
 
 /* Front desk handover. Pin the meaningful returns above folded day slips. */
 .journal-view .return-link { width:100%; min-height:48px; margin-block:4px; }
-.return-sheet { display:grid; gap:10px; }
+.return-sheet { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+.return-refresh .btn { width:100%; }
+.return-last-copy {
+  font-weight:700; font-size:.87rem; padding-top:6px; border-top:1px dashed currentColor;
+  color:#ffe0a1;
+}
+.return-lead:first-of-type .return-last-copy { color:#743321; }
 .journal-view .return-staff { gap:8px; margin:6px 0; }
 .journal-view .return-staff>span { display:grid; gap:5px; min-width:0; }
 .journal-view .return-staff small { color:#f7c98a; }
@@ -352,10 +358,21 @@
   background:#2a4d41; border-radius:50%; box-shadow:0 2px 1px #d2a160;
 }
 @media(min-height:530px){
-  .return-lead:first-child { padding-top:calc(18px + clamp(68px,14dvh,148px)); }
-  .return-lead:first-child::before {
+  .return-lead[data-job=defense],.return-lead[data-job=rescue] { --slip-scene:url('assets/gate.jpg'); }
+  .return-lead[data-job=north] { --slip-scene:url('assets/spare/mile-nine.webp'); }
+  .return-lead[data-job=stays],.return-lead[data-job=meal] { --slip-scene:url('assets/sites/diner.webp'); }
+  .return-lead[data-job=raid] { --slip-scene:url('assets/county.webp'); }
+  .return-lead[data-job=cistern] { --slip-scene:url('assets/sites/cistern.webp'); }
+  .return-lead[data-job=garden] { --slip-scene:url('assets/sites/garden.webp'); }
+  .return-lead[data-job=clinic] { --slip-scene:url('assets/sites/clinic.webp'); }
+  .return-lead[data-job=install] { --slip-scene:url('assets/sites/garage.webp'); }
+  .return-lead[data-job=depot] { --slip-scene:url('assets/sites/depot.webp'); }
+  .return-lead[data-job=ferry] { --slip-scene:url('assets/sites/ferry.webp'); }
+  .return-lead[data-job=pump] { --slip-scene:url('assets/sites/pump.webp'); }
+  .return-lead:first-of-type { padding-top:calc(18px + clamp(68px,14dvh,148px)); }
+  .return-lead:first-of-type::before {
     content:""; position:absolute; inset:6px 6px auto 8px; height:clamp(68px,14dvh,148px);
-    background:url('assets/receiving.webp') center 48% / cover #85552a;
+    background:var(--slip-scene,url('assets/receiving.webp')) center 48% / cover #85552a;
     box-shadow:0 0 0 1px #a87a48,inset 0 0 18px #22181459;
   }
 }
@@ -364,6 +381,9 @@
   border:1px solid var(--brass); background:linear-gradient(120deg,#355447,#22392e);
   box-shadow:inset 0 1px #577060,0 3px #11221b;
 }
+.return-next b { color:#ffdd98; margin-top:4px; }
+.return-next>span { font-size:.91rem; text-wrap:pretty; }
+.return-next:focus-visible,.return-entry:focus-visible { outline:3px solid #ffd285; outline-offset:2px; }
 .return-sheet .return-day { margin:0; }
 .return-day .return-entry { border-radius:0; border-width:1px 0 0; }
 .return-sheet button:active { transform:translateY(1px); }

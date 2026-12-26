@@ -120,9 +120,11 @@ For a coordinated release, deploy vacancy-state to the existing project first, t
 
 ### Motel presentation
 
-The painted map remains the default. The canvas uses one WebGL context across the five locations, including their previews in the place drawer. It renders models built in `public/vacancy/street-buildings.js`. The street renderer owns the camera, lighting and animation. The location controller reads the current snapshot and reuses the map’s service links. It never sends a game command. Changing the view, panning, or losing the graphics context leaves assignments and rewards alone.
+The painted map remains the default. One WebGL canvas serves the five motel locations, county landmarks and assignment previews. The controller reads the saved colony clock, closures, weather, flooding and completed work. It never sends a game command. The camera stops behind overlays and when the document is hidden. Reduced motion keeps it still between manual gestures.
 
-The scene reflects the colony clock, service closures, personnel at home, flooding and completed work. The figure in the raincoat represents someone at home, without identifying an individual member. Without WebGL, players can tour details of the original painting and access the same jobs. Reduced motion keeps the camera still between manual gestures. The opening tag, reward key and report treatments also respect reduced motion.
+On departure the crew appears at its work site. The street shows workers from active shifts at that location. An assignment shows only its own crew. A battery assistant stays in the garage. The raincoat colors match the crew list and tools follow the assigned roles. The figure at an idle building represents someone at home. With WebGL unavailable, site photographs and illustrated workers preserve the view. The crew list and timers remain usable without graphics.
+
+After the sign project opens at Bob’s depot, the Journal links to its receipts. The sixth payment unlocks a three-page scene there and at the depot. The scene shows the office on the night the sign lit up. It reads the original signatures even when older reports are gone. Replaying it costs nothing, creates no game commands and gives no rewards.
 
 ## Reproduce the checks
 
@@ -142,6 +144,7 @@ node scripts/check-vacancy-actions.mjs
 node scripts/check-vacancy-actions.mjs webkit
 node --test tests/vacancy-street.test.mjs
 node scripts/check-vacancy-street.mjs
+node scripts/check-vacancy-street.mjs --watch
 node scripts/check-vacancy-street.mjs webkit
 ```
 

@@ -5,7 +5,7 @@
   window.VacancyTrail = ({root,ui,render,close,reading,locked}) => {
     const parents=[];
     const preview=new Set(['ledger','place','guide','recommendations','requests','story','clock','line',
-      'album','report','character','register','dispatches','spare','raids','raid-path','desk']);
+      'album','keepsake','report','character','register','dispatches','spare','raids','raid-path','desk']);
     let pending=false;
     const marker='vacancyPanel';
     const hasStop=()=>history.state?.[marker]===true;
