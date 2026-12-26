@@ -100,7 +100,7 @@
     varying vec3 vColor, world;
     varying vec2 vUV;
     varying float material, distanceZ;
-    uniform float mirror, time, night, amber, water;
+    uniform float mirror, time, night, amber, water, fogStart;
     uniform sampler2D atlas, grain;
     uniform vec3 haze;
     uniform vec3 lamps[4];
@@ -155,7 +155,7 @@
           c+=light*light*(.36+.75*night)*vec3(.42,.23,.06)*(c+.38);
         }
       }
-      float fog=smoothstep(12.,49.,distanceZ);
+      float fog=smoothstep(12.,49.,distanceZ-fogStart);
       c=mix(c,haze,fog*.96);
       if(mirror<0.) c=mix(c,vec3(.24,.32,.33),.28)+wet*.075;
       gl_FragColor=vec4(c,alpha);
@@ -186,6 +186,31 @@
     }`;
   const unit = v => {const l=Math.hypot(...v)||1;return v.map(x=>x/l);};
   const cross = (a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  // Keep the aerial lens steady so the hit targets never move under a thumb.
+  // World markers use exactly the same basis and perspective as the GPU.
+  function districtCamera(aspect) {
+    const eye=[0,19,18],forward=unit([0,-19,-18]);
+    const right=[1,0,0],up=cross(right,forward),f=Math.min(2.64,2.03*aspect);
+    function project(x,y,z){
+      const dy=y-eye[1],dz=z-eye[2];
+      const k=.5*f/(dy*forward[1]+dz*forward[2]);
+      return [.5+k*x/aspect,.5-k*(up[1]*dy+up[2]*dz)];
+    }
+    return {eye,forward,right,up,f,project};
+  }
+  function camera(model,aspect,time,pan,tilt,entry){
+    if(model.lens==='district')return districtCamera(aspect);
+    const room=model.lens==='indoor';
+    const orbit=(model.angle||0)+pan*(room?.39:.7)+Math.sin(time*.25)*.036+entry*.11;
+    const radius=(room?8.6:12.25)+entry*(room?.83:1.75);
+    const eye=[radius*Math.sin(orbit),(room?2.4:3.35)+tilt*(room?1.16:2.35)+entry*(room?.46:1.15),radius*Math.cos(orbit)];
+    const aim=room?[pan*.76,1.9+tilt*.52,0]:
+      [pan*1.3,2.22-Math.min(.44,Math.max(0,aspect-.92)*.68)+tilt*.6,-.25];
+    const forward=unit(aim.map((component,i)=>component-eye[i]));
+    const right=unit(cross(forward,[0,1,0])),up=cross(right,forward);
+    const f=room?Math.max(1.4,Math.min(2.4,1.85*aspect)):Math.min(2.31,1.61*aspect);
+    return {eye,forward,right,up,f};
+  }
 
   function create(canvas) {
     const gl=canvas.getContext('webgl',{alpha:false,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:false});
@@ -201,7 +226,7 @@
       gl.linkProgram(p);
       if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
       const u={};
-      ['water','eye','right','up','forward','lens','time','mirror','night','amber','haze','atlas','grain','lamps[0]'].forEach(key=>u[key]=gl.getUniformLocation(p,key));
+      ['water','eye','right','up','forward','lens','time','mirror','night','amber','haze','atlas','grain','lamps[0]','fogStart'].forEach(key=>u[key]=gl.getUniformLocation(p,key));
       gl.useProgram(p);
       gl.uniform1i(u.grain,1);
       return {p,u};
@@ -241,15 +266,9 @@
       gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
       const aspect=canvas.width/canvas.height;
       const {night,amber,lights,haze,ground,solids,total}=model;
-      const orbit=model.angle+pan*.7+Math.sin(time*.25)*.036+entry*.11;
-      const radius=12.25+entry*1.75;
-      const eye=[radius*Math.sin(orbit),3.35+tilt*2.35+entry*1.15,radius*Math.cos(orbit)];
-      const aim=[pan*1.3,2.22-Math.min(.44,Math.max(0,aspect-.92)*.68)+tilt*.6,-.25];
-      const forward=unit(aim.map((component,i)=>component-eye[i]));
-      const right=unit(cross(forward,[0,1,0])), up=cross(right,forward);
+      const {eye,forward,right,up,f}=camera(model,aspect,time,pan,tilt,entry);
       function uniforms({p,u}) {
         gl.useProgram(p);
-        const f=Math.min(2.31,1.61*aspect);
         gl.uniform2f(u.lens,f/aspect,f);
         gl.uniform3fv(u.forward,forward);gl.uniform3fv(u.right,right);gl.uniform3fv(u.up,up);
         gl.uniform1f(u.time,time);gl.uniform1f(u.night,night);
@@ -265,6 +284,7 @@
       gl.disableVertexAttribArray(coord);
       uniforms(scene);
       gl.uniform3fv(scene.u.eye,eye);
+      gl.uniform1f(scene.u.fogStart,model.lens==='district'?12:0);
       gl.uniform1f(scene.u.water,model.water);
       gl.uniform3fv(scene.u['lamps[0]'],lights);
       gl.bindBuffer(gl.ARRAY_BUFFER,vertices);
@@ -275,7 +295,7 @@
       gl.enable(gl.DEPTH_TEST);
       gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.uniform1f(scene.u.mirror,-1);
-      gl.drawArrays(gl.TRIANGLES,0,ground);
+      if(model.lens!=='indoor')gl.drawArrays(gl.TRIANGLES,0,ground);
       gl.uniform1f(scene.u.mirror,1);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
@@ -291,5 +311,5 @@
     }
     return {load,draw};
   }
-  window.VacancyStreetRenderer={create};
+  window.VacancyStreetRenderer={create,districtCamera};
 })();

@@ -29,7 +29,7 @@
   const arrow='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>';
   function open(){
     return '<button type="button" class="street-open" data-action="street" data-id="open" aria-label="Street view">'+cube+
-      (!failed&&window.WebGLRenderingContext?'3D<span> view</span>':'Tour')+'</button>';
+      (!failed&&window.WebGLRenderingContext?'Street<span> view</span>':'Tour')+'</button>';
   }
   function move(place,id) {
     if(id==='map')return '';
@@ -77,10 +77,11 @@
   // The shell replaces its markup on every authoritative snapshot. Move one
   // canvas between hosts and retain its GPU buffers, camera and motion clock.
   const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)')||{matches:true};
+  const vista=window.VacancyWorldView;
   const canvas=document.createElement('canvas');
   const clamp=n=>Math.max(-1,Math.min(1,n));
   let host,renderer,model,failed=false,signature='',lastPlace='',frame=0,drag;
-  let warmup=0,slowFrames=0,budget=620000;
+  let warmup=0,slowFrames=0,budget=620000,still=false;
   let visible=false,paused=false,previous=0,elapsed=0,entry=0,pan=0,tilt=0;
   const intersection=window.IntersectionObserver&&new IntersectionObserver(entries=>{
     for(const item of entries)if(item.target===host&&visible!==item.isIntersecting){visible=item.isIntersecting;refresh();}
@@ -99,6 +100,13 @@
   }
   function fallback(){
     if(!host)return;
+    if(host.dataset.worldScene){
+      // The original image and controls stay mounted under the GPU layer.
+      host.classList.remove('interactive');
+      host.replaceChildren();
+      host.parentElement.dispatchEvent(new Event('vacancy-pins'));
+      return;
+    }
     const image=document.createElement('img');
     image.alt='';
     image.src='assets/sites/'+photograph(model.place,model)+'.webp';
@@ -114,17 +122,22 @@
     fallback();
   }
   function draw(){
-    try{renderer.draw(motion.matches?0:elapsed,pan,tilt,motion.matches?0:entry**3);}
+    try{renderer.draw(motion.matches?0:elapsed,pan,tilt,motion.matches||still?0:entry**3);}
     catch{fail();}
   }
   function animate(now){
     if(!host?.isConnected||document.hidden||paused||failed||!visible||motion.matches)return;
     const delta=now-previous;
     // Ease the GPU load if the device cannot sustain the full-resolution view.
-    if(previous&&delta>85&&budget>160000){
-      if(++slowFrames>=4){budget=Math.floor(budget/2);slowFrames=0;refresh();return;}
+    if(previous&&delta>100&&!drag){
+      if(++slowFrames>=3){
+        if(budget>160000)budget=Math.floor(budget/2);
+        else still=true; // Keep direct camera controls, retire idle animation on struggling GPUs.
+        slowFrames=0;refresh();return;
+      }
     }else if(delta>=32)slowFrames=0;
-    if(!previous||delta>=32){
+    const step=drag?16:entry>0?32:host.dataset.worldScene?48:32;
+    if(!previous||delta>=step){
       const dt=previous?Math.min(.09,(now-previous)/1000):0;
       elapsed+=dt;
       entry=Math.max(0,entry-dt);
@@ -144,10 +157,11 @@
     const width=Math.round(w*scale),height=Math.round(h*scale);
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
     else if(resizing===true)return;
+    if(model.lens==='district')vista.pinMap(host,width/height);
     cancelAnimationFrame(frame);
     previous=performance.now();
     draw();
-    if(!motion.matches&&!paused&&!failed)frame=requestAnimationFrame(animate);
+    if(!motion.matches&&!still&&!paused&&!failed)frame=requestAnimationFrame(animate);
   }
   function mount(){
     warmup=0;
@@ -163,7 +177,10 @@
         renderer.load(model);
         signature=key;
       }
-      if(lastPlace!==place){entry=1;pan=tilt=0;lastPlace=place;}
+      if(lastPlace!==place){
+        entry=1;pan=tilt=0;lastPlace=place;
+        host.classList.add('camera-entry');
+      }
       host.replaceChildren(canvas);
       visible=true;
       host.classList.add('interactive');
@@ -173,13 +190,15 @@
       refresh();
     }catch{fail();}
   }
-  function attach(root,state,sky,covered){
+  function attach(root,state,sky,covered,ui,unread){
     stop();
-    host=root.querySelector('.drawer [data-street-scene]')||root.querySelector('[data-street-scene]');
+    const explicit=root.querySelector('.drawer [data-street-scene]')||(!covered&&root.querySelector('[data-street-scene]'));
+    host=explicit||(ui&&vista?.prepare(root,state,ui));
     if(!host){lastPlace='';return;}
     cover.observe(root,{attributes:true,attributeFilter:['inert','hidden']});
-    paused=covered&&!host.closest('.shift-scene,.keepsake-scene');
-    model=snapshot(state,host.dataset.streetScene,sky,host.closest('.drawer[data-panel=mission]')?.dataset.item);
+    paused=covered&&!host.dataset.worldScene&&!host.closest('.shift-scene,.keepsake-scene');
+    const place=host.dataset.streetScene||host.dataset.worldScene;
+    model=vista?.describe(state,place,sky,unread)||snapshot(state,place,sky,ui?.drawer?.kind==='mission'?ui.drawer.id:null);
     // The photograph recalls the night the sign came on, even after a move.
     if(host.closest('.keepsake-scene')&&model.restored){
       model={...model,sky:'night',memory:true,displaced:false,staff:[],occupied:true,closed:false};
@@ -198,11 +217,11 @@
     if(key==='ArrowLeft'||key==='ArrowRight')pan=clamp(pan+(key==='ArrowLeft'?-.24:.24));
     else tilt=clamp(tilt+(key==='ArrowDown'? .24 : -.24));
     entry=0;
-    if(motion.matches)draw();
+    if(motion.matches||still)draw();
     return true;
   }
   canvas.addEventListener('pointerdown',e=>{
-    if(!e.isPrimary||e.button!==0||paused||!host?.closest('.street-stage,.shift-scene'))return;
+    if(!e.isPrimary||e.button!==0||paused||model.lens==='district'||!host?.closest('.street-stage,.shift-scene,.world-room,.world-side'))return;
     canvas.setPointerCapture(e.pointerId);
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,pan,tilt};
   });
@@ -211,7 +230,7 @@
     pan=clamp(drag.pan+(e.clientX-drag.x)*2.2/canvas.clientWidth);
     tilt=clamp(drag.tilt+(e.clientY-drag.y)*2/canvas.clientHeight);
     entry=0;
-    if(motion.matches)draw();
+    if(motion.matches||still)draw();
   });
   canvas.addEventListener('lostpointercapture',()=>{drag=null;});
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail();});

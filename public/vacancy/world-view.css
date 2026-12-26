@@ -1,0 +1,165 @@
+/* One stage at a time. Keep the illustrated layouts intact until a frame
+   has a working graphics context, including during WebGL recovery. */
+.world-scene {position:absolute;inset:0;overflow:hidden}
+.world-scene:not(.interactive),.world-side:not(:has(.interactive)),.world-room:not(:has(.interactive)) {display:none}
+.world-scene canvas {display:block;width:100%;height:100%}
+.world-scene.interactive {background:#172727}
+.map-canvas>.world-scene {z-index:1;pointer-events:none}
+.map-canvas:has(.world-scene.interactive)>:is(.map-art,.motel-air,.county-ink,.porch-light) {opacity:0;animation:none}
+.map-canvas:has(.world-scene.interactive)>.map-pins .map-pin {
+  left:clamp(55px,var(--world-x,50%),calc(100% - 55px));
+  top:clamp(71px,var(--world-y,50%),calc(100% - 80px));
+  margin:0;padding:1px;flex-direction:column;gap:1px;
+}
+.map-canvas:has(.world-scene.interactive) .pin-label {
+  font-size:clamp(.7rem,1.9cqw,.92rem);
+  padding:3px 6px;box-shadow:0 2px 5px #111b17b0;
+}
+.map-canvas:has(.world-scene.interactive) .pin-dot {box-shadow:0 0 0 2px #17262288,0 3px 8px #151d1a80}
+.map-stage:has(.world-scene.interactive) .map-shade {
+  background:linear-gradient(#07131866,transparent 27%,transparent 67%,#081717cc);z-index:0;
+}
+@container(max-width:520px){
+  .map-canvas:has(.world-scene.interactive) .pin-label {max-width:90px;white-space:normal;line-height:1.08}
+  .map-canvas:has(.world-scene.interactive) .pin-dot {width:29px;height:29px}
+}
+@container(max-height:350px){
+  .map-canvas:has(.world-scene.interactive)>.map-pins .map-pin {
+    top:clamp(78px,var(--world-y),calc(100% - 64px));gap:0;
+  }
+  .map-canvas:has(.world-scene.interactive) .pin-label {font-size:.69rem;padding:2px 5px}
+  .map-canvas:has(.world-scene.interactive) .pin-dot {width:24px;height:24px}
+  .map-stage:has(.world-scene.interactive) .map-heading h1 {font-size:1.7rem}
+}
+.world-room,.world-side {
+  position:relative;isolation:isolate;overflow:hidden;min-width:0;background:#1c2a25;
+}
+.world-room::after,.world-side::after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,#09171c40,transparent 22%,transparent 57%,#081816df);
+  box-shadow:inset 0 0 0 1px #e5c58644,inset 0 -4px 20px #0d181b5f;
+}
+.world-room {
+  position:sticky;z-index:3;top:0;height:clamp(120px,23dvh,244px);
+  border-bottom:2px solid #ae8660;box-shadow:0 6px 22px #0c171a61;
+}
+.world-name {
+  position:absolute;bottom:17px;left:clamp(12px,2vw,28px);color:#fff0cc;pointer-events:none;
+  font:700 clamp(1.1rem,3.4vw,1.55rem)/1.1 var(--sign);
+  letter-spacing:.01em;text-shadow:0 2px 4px #0b120e;z-index:1;
+}
+.world-look {
+  position:absolute;display:inline-flex;justify-content:center;align-items:center;gap:6px;z-index:1;
+  bottom:9px;right:12px;padding:5px 12px;border:1px solid #e7c58d;
+  border-radius:7px;color:#ffe9be;background:#142722ed;min-height:44px;
+  box-shadow:0 3px 5px #0a1515a6,inset 0 0 0 2px #273c34;
+  font:600 .86rem var(--sign);
+}
+.world-look:active {transform:translateY(1px);background:#5b4230}
+.world-look svg {width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.world-room canvas,.scrim>.world-side canvas {touch-action:pan-y;cursor:grab}
+.world-room canvas:active,.scrim>.world-side canvas:active {cursor:grabbing}
+.world-room:has(.interactive) + .page-view {padding-block-start:clamp(12px,2vw,25px)}
+.main-view:has(.world-room .interactive) {scroll-padding-top:24dvh}
+.main-view:has(.world-room .interactive) .page-view :is(button,a,summary) {scroll-margin-top:25dvh}
+@media(min-width:1150px),(min-width:670px) and (max-height:480px) {
+  .main-view:has(.world-room .interactive) {display:grid;grid-template-columns:minmax(0,39fr) minmax(0,61fr);align-items:start}
+  .main-view .world-room {height:calc(100dvh - var(--mast));border:0;border-right:2px solid #977556;top:0}
+  .world-room:has(.interactive)+.page-view {padding-inline:clamp(14px,2vw,42px);min-width:0}
+  .main-view:has(.world-room .interactive) .page-view :is(button,a,summary) {scroll-margin-top:10px}
+  .world-name {bottom:68px;left:20px;font-size:1.8rem}
+  .world-look {bottom:16px;left:20px;right:auto}
+}
+.world-room:has(.interactive)+.page-view .page-heading {flex-wrap:wrap}
+.world-room:has(.interactive)+.page-view .journal-binding h1 {font-size:2.12rem}
+@media(min-width:1150px) {
+  .world-room:has(.interactive)+.survivors-view .crew-desk {
+    grid-template-columns:minmax(0,1fr);padding:14px 22px;
+    background-image:linear-gradient(90deg,#102520 6%,#142821cc 48%,transparent 85%),
+      linear-gradient(0deg,#0d1d14b5,transparent 48%),url(assets/crew.webp);
+  }
+  .world-room:has(.interactive)+.survivors-view .crew-call {
+    grid-area:auto;max-width:68%;margin-top:8px;background:#142821da;border-radius:6px;
+  }
+}
+@media(min-width:670px) and (max-height:480px) and (max-width:1149px) {
+  .world-room:has(.interactive)+.journal-view .journal-spread {grid-template-columns:minmax(0,1fr)}
+  .world-room:has(.interactive)+.board-view .board-layout {grid-template-columns:minmax(0,1fr)}
+  .world-room:has(.interactive)+.town .town-layout {grid-template-columns:minmax(0,1fr)}
+  .world-room:has(.interactive)+.town .town-places {grid-template-columns:repeat(4,minmax(0,1fr));position:static}
+}
+.world-room:has(.interactive)+.town .counter {overflow-wrap:anywhere}
+.main-view:has(.world-room .interactive):has(.world-look[aria-expanded=true]) {display:block}
+.world-room:has(.interactive):has(.world-look[aria-expanded=true]) {
+  height:calc(100dvh - var(--mast));border:0;
+}
+.world-room:has(.world-look[aria-expanded=true]) canvas {touch-action:none}
+.world-room .world-look[aria-expanded=true] {inset:12px auto auto 12px}
+.world-travel {bottom:clamp(12px,3dvh,30px);gap:8px}
+.world-travel strong {font-size:clamp(1.05rem,4.7vw,1.3rem)}
+.world-travel button:active {transform:translateY(2px)}
+.world-room:has(.interactive):has(.world-look[aria-expanded=true])+.page-view {display:none}
+.scrim > .world-side {flex:1 1 0%}
+.scrim > .world-side:has(.interactive)+.drawer {flex-shrink:0}
+.scrim>.world-side::after {background:linear-gradient(90deg,transparent 66%,#08191688)}
+.street-preview>.world-side {position:absolute;inset:0;pointer-events:none}
+.shift-scene.job-site>.world-side {position:absolute;inset:0;z-index:-2;pointer-events:none}
+.shift-scene.job-site:has(.interactive)>.site-photo {display:none}
+.street-preview:has(.interactive) .site-photo,
+.scrim>.world-side:has(.interactive)+.drawer .street-preview .site-photo {display:none}
+.scrim>.world-side:has(.interactive)+.drawer .street-preview {height:46px}
+.scrim>.world-side:has(.interactive)+.drawer .street-preview span {inset:0;justify-content:center;border:none}
+.drawer-head:has(.world-side .interactive) {
+  position:relative;isolation:isolate;overflow:hidden;background:#16241e;
+  text-shadow:0 2px 4px #071410;align-items:flex-end;
+}
+.drawer-head .world-side {position:absolute;inset:0;z-index:-1;pointer-events:none}
+.drawer-head .world-side::after {
+  background:linear-gradient(90deg,#071715e8,transparent 86%),linear-gradient(0deg,#081815d1,transparent 84%);
+}
+.drawer-head:has(.world-side .interactive) > div:not(.world-side) {max-width:calc(100% - 94px)}
+@media(min-height:640px){
+  .drawer:not([data-panel$="-task"],[data-panel="patch"],[data-panel="create"]) .drawer-head:has(.world-side .interactive) {
+    min-height:clamp(112px,17dvh,175px);
+  }
+}
+@media(max-width:800px) and (min-height:481px){
+  .world-room:has(.interactive):has(.world-look[aria-expanded=true]) {
+    height:calc(100dvh - var(--mast) - var(--dock) - env(safe-area-inset-bottom));
+  }
+}
+@media(max-width:360px),(max-height:480px){
+  .world-look {padding:5px 9px;right:7px}
+  .world-name {font-size:1.02rem}
+}
+@media(max-height:480px) and (max-width:669px){
+  .world-room {height:86px;position:relative}
+}
+.large-type .world-room {position:relative}
+.large-type .world-name {display:none}
+/* Keep the work itself above the bottom rail on shorter phones. The
+   dispatch room now carries the title; leave the clock next to the lead. */
+@media(max-width:800px) and (max-height:800px) {
+  .world-room:has(.interactive):has(+.board-view):has([aria-expanded=false]) {height:clamp(98px,17dvh,135px)}
+  .world-room:has(.interactive)+.board-view {
+    display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;
+    padding-top:7px;column-gap:7px;
+  }
+  .world-room:has(.interactive)+.board-view>* {grid-column:1/-1}
+  .world-room:has(.interactive)+.board-view>.page-heading:has(+.story-sign) {
+    grid-column:1;padding:0;margin-bottom:7px;border:none;align-items:start
+  }
+  .world-room:has(.interactive)+.board-view>.page-heading:has(+.story-sign)>div {
+    position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden
+  }
+  .world-room:has(.interactive)+.board-view>.story-sign {grid-column:2;margin:0 0 7px}
+  .world-room:has(.interactive)+.board-view>.story-sign strong {display:none}
+  .world-room:has(.interactive)+.board-view .board-panel .shift-scene {min-height:54px;padding:6px 10px}
+  .world-room:has(.interactive)+.board-view .board-panel .shift-scene h2 {font-size:1.35rem}
+  .world-room:has(.interactive)+.board-view .board-panel .shift-scene .eyebrow {padding-right:88px}
+  .world-room:has(.interactive)+.board-view .board-layout {gap:7px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .world-scene.camera-entry canvas {animation:room-in .24s ease-out}
+  @keyframes room-in {from{filter:brightness(.68)}to{filter:brightness(1)}}
+}

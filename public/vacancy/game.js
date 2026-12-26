@@ -157,6 +157,7 @@
     messageTimer = setTimeout(() => { ui.toast = ''; root.querySelector('.toast')?.remove(); }, 3600);
   }
   const street=window.VacancyStreet;
+  const vista=window.VacancyWorldView;
   let streetPlace='';
   const routes=window.VacancyMap, locationOf=routes.location;
   function time(t) { return day(t)===day(state.minute)?timeOfDay(t):clock(t); }
@@ -894,7 +895,7 @@
     const now=state.minute,next=E.nextEvent(state);
     return {kicker:'Club colony',title:'Colony clock',body:'<div class="clock-readout '+daylight()+'" role="status">'+fieldArt(daylight()==='night'?'moon':'sun')+'<span class="eyebrow">Day '+day(now)+'</span><h3>'+esc(timeOfDay(now))+'</h3></div>'+
       rows([['Next refill',clock(E.nextRefill(now,state))],['Next event',clock(next)]])+frontDesk().link()+desk().agenda()+
-      trigger('nav','See all crew',{id:'survivors',icon:'users',cls:'btn secondary'}) + (actor()?.condition==='Ready'&&!state.colony.displaced?trigger('patch','Play switchboard · No energy',{icon:'radio',cls:'btn secondary'}):'') + fx.controls()};
+      trigger('nav','See all crew',{id:'survivors',icon:'users',cls:'btn secondary'}) + (actor()?.condition==='Ready'&&!state.colony.displaced?trigger('patch','Play switchboard · No energy',{icon:'radio',cls:'btn secondary'}):'') + fx.controls()+vista.control()};
   }
   function fieldGuide(page) {
     const tabs=[['start','Start'],['work','Shifts'],['items','Items'],['town','Town'],['road','County']];
@@ -942,7 +943,7 @@
     return {kicker:'Motel office',title:'Field guide',
       tabs:'<div class="motel-tabs guide-tabs" role="group" aria-label="Field guide topics">'+tabs.map(([id,title])=>
         '<button type="button" data-action="guide"'+attr(id)+selection(section===id)+'>'+title+'</button>').join('')+'</div>',
-      body:(section==='start'?whereNext():'')+chapters+spare.guide(state,me,{trigger,icon},section)+(section==='start'?fx.controls():''),
+      body:(section==='start'?whereNext():'')+chapters+spare.guide(state,me,{trigger,icon},section)+(section==='start'?fx.controls()+vista.control():''),
       foot:trigger('nav','Board',{id:'board',icon:'board'}) + trigger('replay','Replay intro',{cls:'btn secondary'})};
   }
   function drawer(updating) {
@@ -997,6 +998,7 @@
       (kind==='create'?'':fx.switchMarkup())+trigger('close','',{label:'Close panel',icon:'close',cls:'drawer-close'})+'</header>'+(d.tabs||'')+'<div class="drawer-body">'+d.body+'</div><footer class="drawer-foot">'+(ui.notice?'<p class="notice" role="alert">'+esc(ui.notice)+'</p>':'')+(d.foot||'')+(kind==='create'?fx.switchMarkup():'')+'</footer></section></div>';
   }
   function sizeShell(){
+    vista?.position(root);
     const shell=root.querySelector('.game-shell');
     if(shell)shell.classList.toggle('large-type',parseFloat(getComputedStyle(document.documentElement).fontSize)>20);
   }
@@ -1037,7 +1039,7 @@
     trail.sync();
     root.innerHTML='<div class="game-shell" data-view="'+ui.view+'"'+(ui.drawer?' inert':'')+'>'+header()+nav()+'<main class="main-view">'+view+'</main></div>'+overlay+(ui.toast?'<div role="status" class="toast">'+esc(ui.toast)+'</div>':'');
     sizeShell();
-    street?.attach(root,state,daylight(),!!ui.drawer);
+    street?.attach(root,state,daylight(),!!ui.drawer,ui,unread.length);
     const scene = ui.drawer?.kind === 'report' ? 'away'
       : ui.view==='town' || ui.drawer?.kind==='create' ? 'town'
       : ui.view==='map' && ui.region ? 'away'
@@ -1133,6 +1135,7 @@
     root.querySelector(focus)?.focus({preventScroll:true});
   }
   function navigate(id,keepStreet=false) {
+    ui.look=false;
     if(!keepStreet)streetPlace='';
     receiptClosed();
     ui.drawer=null;ui.pendingMission='';ui.notice='';ui.draft=null;ui.view=id;ui.toast='';ui.delivery=null;ui.crewFilter='all';
@@ -1334,6 +1337,19 @@
           toast(pledge?'Pledge saved':'Pledge withdrawn');
         });break;
       }
+      case 'world-mode':
+        vista.toggle();ui.look=false;render();
+        root.querySelector('[data-action=world-mode]')?.focus({preventScroll:true});
+        break;
+      case 'world-step':
+      case 'world-look':{
+        const travel=a==='world-step';
+        ui.look=travel?vista.step(ui.look,id):ui.look?'':vista.destination(state,ui);
+        render();
+        if(ui.look)window.scrollTo(0,0);
+        root.querySelector(travel?'.world-travel [data-id="'+id+'"]':'.world-look')?.focus({preventScroll:true});
+        break;
+      }
       case 'street': lookAround(id);break;
       case 'map-layer': streetPlace='';ui.region=id==='1';render();break;
       case 'tier': ui.tier=Number(id);render();break;
@@ -1519,6 +1535,15 @@
   document.addEventListener('keydown',e=>{
     if(moments.active()||e.defaultPrevented)return;
     if(!ui.drawer){
+      if(ui.look&&e.key==='Escape'){
+        e.preventDefault();
+        root.querySelector('.world-look')?.click();
+        return;
+      }
+      if(e.target.closest?.('.world-room')&&!e.metaKey&&!e.altKey&&!e.ctrlKey&&street.turn(e.key)){
+        e.preventDefault();
+        return;
+      }
       if(streetPlace&&!ui.busy&&!e.metaKey&&!e.altKey&&!e.ctrlKey&&
         (e.key==='Escape'||e.target.closest?.('.street-stage'))){
         const to={ArrowLeft:'prev',ArrowRight:'next',Escape:'map'}[e.key];

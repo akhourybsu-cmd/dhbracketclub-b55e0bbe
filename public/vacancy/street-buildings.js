@@ -9,7 +9,9 @@
   const sub=(a,b)=>a.map((v,i)=>v-b[i]);
   const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 
-  function build({place,sky,garden,van,restored,signStage,displaced,broken,level,filter,occupied,closed,memory,staff=[]}){
+  function build(snapshot){
+    const {place,sky,garden,van,restored,signStage,displaced,broken,level,filter,occupied,closed,memory,staff=[],lens}=snapshot;
+    const custom=lens==='district'||lens==='indoor';
     const night=sky==='night'?1:sky==='day'?0:.48;
     const amber=sky==='dawn'||sky==='dusk'?1:0;
     const haze=rgb(night===1?0x526983:amber?0xffb584:0xefd5ac);
@@ -121,18 +123,18 @@
         for(let j=1;j<=count;j++)quad(tip(j),tip(j-1),top,top,tint);
       }
     }
-    for(let i=0;i<40;i++){
+    if(!custom)for(let i=0;i<40;i++){
       const x=i*1.65-32;
       const z=-20-rand()*9;
       const y=6+Math.sin(x*.37)*2+Math.cos(x*.18)*2;
       box(x,y/2-2,z,2.25,y+4,4,0x2d4d50);
       pine(x,y-2.4,z,4+rand()*3,0x26414a);
     }
-    for(let i=0;i<30;i++) {
+    if(!custom)for(let i=0;i<30;i++) {
       const x=i*1.35-19;
       pine(x,-1,-10-rand()*6,5+rand()*7,rand()<.5?0x243f3c:0x405a46);
     }
-    for(const side of [-1,1]){
+    if(!custom)for(const side of [-1,1]){
       for(let i=0;i<8;i++)pine(side*(8.9+rand()*6),-.55,1+rand()*7,5+rand()*6,0x24483d);
       const x=side*7;
       tube([x,0,-4],[x,7.3,-4],.15,.081,timber);
@@ -261,7 +263,10 @@
       if(level>1)for(let i=1;i<level;i++)planter(-5.6+i*.8,2.24,.28);
     }
     const field=window.VacancyFieldModels;
-    const site=field?.sites.includes(place)?field.build(place,{
+    const scenery=lens==='district'?window.VacancyDistrictModels:window.VacancyIndoorModels;
+    const site=custom?(scenery.build(place,{
+      box,quad,tube,beam,glow,lamp,shade,sign,crate,leaves,rand,lights,still,night,amber,pine,
+    },snapshot)||{angle:0,water:0}):field?.sites.includes(place)?field.build(place,{
       box,beam,tube,quad,crate,drum,glow,lamp,sign,shade,fan,rand,leaves,filter,
     }):null;
     if(!site)lodge();
@@ -442,7 +447,7 @@
       };
     }
     // A grounded figure in a rain slicker, braced against the breeze.
-    if(staff.length&&!displaced) {
+    if(!custom&&staff.length&&!displaced) {
       window.VacancyShiftWatch.build(place,staff,{box,tube,beam,pose,shade});
     }else if(!site&&occupied&&!displaced) {
       const x=garage ? 1.22 : gardenView ? -2.34 : 1.93, z=gardenView?5.53:4.31;
@@ -476,7 +481,7 @@
     }
     // Combine the static and rigged meshes so each pass uses one draw call.
     const ground=mesh.length/16;
-    const water=site?site.water:displaced ? .42 : 0;
+    const water=custom?(lens==='district'&&displaced&&place==='Motel grounds'?.34:0):site?site.water:displaced ? .42 : 0;
     quad([-25.6,water,25.6],[25.6,water,25.6],[25.6,water,-25.6],[-25.6,water,-25.6],water?0x375861:0x60554c,3,still,[0,0,.499,1]);
     const solids=mesh.length/16;
     for(const halo of halos)halo();
@@ -485,7 +490,7 @@
     const pier=staff.length>0&&place==='Ferry landing';
     const angle=site?site.angle:office ? .14 : garage ? -.26 : clinic ? .25 : diner ? -.21 : .18;
     return {mesh:new Float32Array(mesh),painting,water,ground,solids,total:mesh.length/16,lights:lights.slice(0,12),
-      angle:pier ? .41 : angle,night,amber,haze};
+      angle:pier ? .41 : angle,night,amber,haze,lens};
   }
   window.VacancyStreetModels={build};
 })();

@@ -1,4 +1,4 @@
-// node scripts/check-vacancy-street.mjs [webkit] [--watch] [width ...]
+// node scripts/check-vacancy-street.mjs [webkit] [--watch | --world] [width ...]
 // Render the actual club frame against one disposable, read-only colony.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -22,6 +22,7 @@ let state = engine.apply(engine.create({ now, seed: 1550 }),
 // Independent late-game route. Exercise the actual six entries, then age
 // the reports out. The host stays read-only for every subsequent screen.
 const watch = process.argv.includes('--watch');
+const world = process.argv.includes('--world');
 if (watch) {
   const members = [playerId, 'b', 'c', 'd', 'e', 'f'];
   const act = action => { state = engine.apply(state, action, now); };
@@ -74,10 +75,10 @@ const browser = await (safari ? webkit : chromium).launch({
 
 async function check(width, height) {
   const touch = width < 1000;
-  const fallback = width === 320;
+  const fallback = width === 320 && !world;
   const page = await browser.newPage({
     viewport: { width, height }, hasTouch: touch, isMobile: touch,
-    reducedMotion: width === 390 ? 'no-preference' : 'reduce',
+    reducedMotion: width === 390 && !world ? 'no-preference' : 'reduce',
   });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -139,6 +140,67 @@ async function check(width, height) {
     console.log(width, 'crew and ledger passed');
   }
 
+  async function checkWorld() {
+    const scene = game.locator('[data-world-scene] canvas');
+    await expect(scene).toBeVisible({timeout:30000});
+    const original = await scene.elementHandle();
+    const visit = async (name, place) => {
+      await expect(game.locator('.world-scene.interactive')).toHaveAttribute('data-world-scene', place);
+      assert.ok(await scene.evaluate((el, initial) => initial === el, original), 'World must retain one canvas');
+      assert.equal(await scene.evaluate(el => el.getContext('webgl').getError()), 0);
+      await snap('world-' + name);
+      assert.equal(await game.locator('html').evaluate(el => el.scrollWidth <= innerWidth + 1), true, name + ' overflow');
+      if (name === 'journal' || name === 'crew') {
+        const lines = await game.locator('.page-view h1').evaluate(el => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return range.getClientRects().length;
+        });
+        assert.equal(lines, 1, name + ' title should fit on one line');
+      }
+    };
+    const select = id => press(game.locator('.nav-item[data-id="' + id + '"]'));
+    await visit('motel','Motel grounds');
+    await press(game.locator('[data-action=map-layer][data-id="1"]'));
+    await visit('county','Bellwether county');
+    await press(game.locator('.map-pin[data-id="Ferry landing"]'));
+    await visit('dock','Ferry landing');
+    await press(game.locator('.drawer-close'));
+    await select('town');
+    await visit('town','Courtyard');
+    await select('board');
+    await visit('board','Dispatch room');
+    const look = game.locator('.world-look');
+    await press(look);
+    await expect(look).toHaveAttribute('aria-expanded','true');
+    await look.press('ArrowRight');
+    await visit('expanded','Dispatch room');
+    const previous = game.locator('.world-travel [data-id=prev]');
+    const work = game.locator('.world-enter');
+    await expect(work).toBeInViewport({ ratio: 1 });
+    await press(previous);
+    await visit('lobby','Front desk');
+    await press(work);
+    await expect(game.locator('.drawer[data-panel=desk]')).toBeVisible();
+    await visit('desk','Front desk');
+    await press(game.locator('.drawer-close'));
+    await press(game.locator('.world-travel [data-id=next]'));
+    await page.keyboard.press('Escape');
+    await expect(look).toHaveAttribute('aria-expanded','false');
+    await select('survivors');
+    await visit('crew','Bunkhouse');
+    await select('journal');
+    await visit('journal','Records room');
+    await select('map');
+    await press(game.locator('.topbar [data-action=clock]'));
+    await visit('clock','Motel office');
+    await press(game.locator('.drawer [data-action=world-mode]'));
+    await expect(scene).toHaveCount(0);
+    await press(game.locator('.drawer [data-action=world-mode]'));
+    await visit('return','Motel office');
+    console.log(width, 'world navigation, battery mode and WebGL passed');
+  }
+
   async function snap(name) {
     await game.locator('html').evaluate(el => el.ownerDocument.fonts.ready);
     const screenshot = await page.screenshot({ path: join(dir, width + '-' + name + '.png'), animations: 'disabled' });
@@ -165,7 +227,8 @@ async function check(width, height) {
       const failures = [];
       if (root.scrollWidth > innerWidth + 1) failures.push('Horizontal scroll');
       const seen = [];
-      for (const el of root.querySelectorAll('.map-switch, .map-switch button, .motel-sign, [data-action=street], .street-stage [data-action=place]')) {
+      for (const el of root.querySelectorAll('.map-switch, .map-switch button, .motel-sign, [data-action=street], .street-stage [data-action=place], .map-canvas:has(.interactive) .map-pin')) {
+        if (el.closest('[inert]')) continue;
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height) continue;
         const id = el.dataset.id || el.className;
@@ -189,6 +252,7 @@ async function check(width, height) {
     await host(page, errors);
     await press(game.locator('[data-arrival=enter]'));
     await expect(button('open')).toBeVisible();
+    if (world) return await checkWorld();
     if (watch) {
       await checkWatch();
       return;
@@ -290,7 +354,7 @@ async function check(width, height) {
 
 try {
   const widths = process.argv.slice(2).map(Number).filter(Boolean);
-  for (const [width, height] of [[320, 568], [844, 390], [390, 844], [1280, 800]]) {
+  for (const [width, height] of [[320, 568], [844, 390], [390, 844], [1280, 800], ...(world ? [[568, 320]] : [])]) {
     if (!widths.length || widths.includes(width)) await check(width, height);
   }
 } finally {

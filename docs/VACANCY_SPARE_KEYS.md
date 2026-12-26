@@ -201,7 +201,9 @@ For a coordinated release, deploy vacancy-state to the existing project first, t
 
 ### Motel presentation
 
-The painted map remains the default. One WebGL canvas serves the five motel locations, county landmarks and assignment previews. The controller reads the saved colony clock, closures, weather, flooding and completed work. It never sends a game command. The camera stops behind overlays and when the document is hidden. Reduced motion keeps it still between manual gestures.
+After check-in, the motel and county open in 3D on devices with WebGL. One canvas moves between the maps, street locations, work sites and rooms. The district camera projects the existing map targets onto the approaches to each building. It stays fixed for reliable taps. The clock and field guide offer a painted view that saves battery. That preference stays on the device. The illustrated layout also returns automatically on graphics failure.
+
+Choose **Look around** from Town, Board, Crew or Journal. Drag or use the arrow keys to move the camera. The previous and next buttons take you through eight locations. The central button opens the corresponding service, desk, crew, board or journal. Back or Escape closes the walkthrough. The display reads the current clock, closures, weather, flooding, work, bunk occupancy and unread report count. Camera movement never sends a game command. Rendering stops when hidden and slows on struggling devices. Reduced motion leaves the camera still between gestures.
 
 On departure the crew appears at its work site. The street shows workers from active shifts at that location. An assignment shows only its own crew. A battery assistant stays in the garage. The raincoat colors match the crew list and tools follow the assigned roles. The figure at an idle building represents someone at home. With WebGL unavailable, site photographs and illustrated workers preserve the view. The crew list and timers remain usable without graphics.
 
@@ -232,7 +234,9 @@ node scripts/check-vacancy-actions.mjs webkit
 node scripts/check-vacancy-raids.mjs
 node scripts/check-vacancy-raids.mjs webkit
 node --test tests/vacancy-street.test.mjs
+node --test tests/vacancy-world-view.test.mjs
 node scripts/check-vacancy-street.mjs
+node scripts/check-vacancy-street.mjs --world
 node scripts/check-vacancy-street.mjs --watch
 node scripts/check-vacancy-street.mjs webkit
 ```

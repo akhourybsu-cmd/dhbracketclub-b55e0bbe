@@ -43,14 +43,14 @@
   align-items:center;gap:clamp(6px,2.1cqw,15px);
 }
 .street-controls button {border-radius:50%;height:48px}
-.street-controls [data-action="place"] {
+.street-controls :is([data-action="place"],.world-enter) {
   display:grid;grid-template-columns:1fr auto;text-align:left;
   height:auto;min-height:64px;border-radius:10px;gap:2px 6px;
   background:linear-gradient(#ffe7af,#e1ae66);border-color:#fff0bc;padding:9px 12px;color:#142b26;
 }
 .street-controls small {color:#554121;font:700 .76rem/1.15 var(--sans);letter-spacing:0}
 .street-controls strong {font:700 1.4rem/1.05 var(--sign)}
-.street-controls :is([data-id=next],[data-action=place]) svg {grid-area:1/2/3;transform:rotate(180deg)}
+.street-controls :is([data-id=next],[data-action=place],.world-enter) svg {grid-area:1/2/3;transform:rotate(180deg)}
 .street-drag {
   display:none;position:absolute;bottom:calc(100% + 10px);justify-self:center;
   background:#11201ede;color:#ffefc9;font:600 .79rem/1 var(--sans);padding:6px 12px;border-radius:16px;
