@@ -1,0 +1,181 @@
+// A read-only view of the colony. All visits and assignments still go through
+// the same place drawer and the same command path as the painted map.
+(() => {
+  'use strict';
+  const services=window.VacancyMap.services;
+  const stops=Object.keys(services);
+  const cube='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></svg>';
+  const arrow='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>';
+  function open(){
+    return '<button type="button" class="street-open" data-action="street" data-id="open" aria-label="Street view">'+cube+
+      (!failed&&window.WebGLRenderingContext?'3D<span> view</span>':'Tour')+'</button>';
+  }
+  function move(place,id) {
+    if(id==='map')return '';
+    if(stops.includes(id))return id;
+    if(!place)return stops[0];
+    const delta=id==='next'?1:id==='prev'?-1:0;
+    return stops[(stops.indexOf(place)+delta+stops.length)%stops.length];
+  }
+  function snapshot(state,place,sky) {
+    const c=state.colony, w=window.VacancyWorld, service=services[place];
+    const signStage=window.VacancyMap.signStage(state);
+    const occupied=!c.displaced&&state.survivors.some(p=>p.condition==='Ready'&&
+      !Object.values(state.runs).some(run=>run.crew?.some(member=>member.playerId===p.id))&&
+      !window.VacancyRaids.busy(state,p.id));
+    return {place,sky,occupied,van:!!c.van,filter:!!c.filter,garden:c.garden,displaced:!!c.displaced,
+      signStage,restored:signStage===3,broken:w.broken(state,'depot'),
+      level:c.town.levels[service],closed:!w.open(state,service)};
+  }
+  function scene(place) {
+    return '<div data-street-scene="'+place+'" aria-hidden="true"></div>';
+  }
+  function preview(place){
+    if(!stops.includes(place))return '';
+    return '<button type="button" class="street-preview" data-action="street" data-id="'+place+'">'+
+      scene(place)+'<span>'+cube+' Street view</span></button>';
+  }
+  function view(place,state,sign) {
+    const service=window.VacancyWorld.place(services[place]);
+    const detail=state.colony.displaced?'Relocate at the office':
+      !window.VacancyWorld.open(state,service.id)?service.name+' closed':
+      window.VacancyMap.caption(state,place).short||service.stages[state.colony.town.levels[service.id]-1];
+    return '<section class="map-stage street-stage" aria-label="Motel street view">'+scene(place)+
+      '<button type="button" class="street-map" data-action="street" data-id="map">'+arrow+'Map</button>'+sign+
+      '<div class="street-controls"><span class="street-drag">Drag to look around</span>'+
+      '<button type="button" data-action="street" data-id="prev" aria-label="Previous location, '+move(place,'prev')+'">'+arrow+'</button>'+
+      '<button type="button" data-action="place" data-id="'+place+'" aria-label="Visit '+place+', '+detail+'">'+
+      '<small>'+detail+'</small><strong>'+place+'</strong>'+arrow+'</button>'+
+      '<button type="button" data-action="street" data-id="next" aria-label="Next location, '+move(place,'next')+'">'+arrow+'</button></div></section>';
+  }
+
+  // The shell replaces its markup on every authoritative snapshot. Move one
+  // canvas between hosts and retain its GPU buffers, camera and motion clock.
+  const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)')||{matches:true};
+  const canvas=document.createElement('canvas');
+  const clamp=n=>Math.max(-1,Math.min(1,n));
+  let host,renderer,model,failed=false,signature='',lastPlace='',frame=0,drag;
+  let slowFrames=0,budget=620000;
+  let visible=false,paused=false,previous=0,elapsed=0,entry=0,pan=0,tilt=0;
+  const intersection=window.IntersectionObserver&&new IntersectionObserver(entries=>{
+    for(const item of entries)if(item.target===host&&visible!==item.isIntersecting){visible=item.isIntersecting;refresh();}
+  });
+  const resize=window.ResizeObserver&&new ResizeObserver(()=>refresh(true));
+  // A promotion can take the foreground without rebuilding the game shell.
+  const cover=new MutationObserver(()=>refresh());
+  function stop(){
+    cancelAnimationFrame(frame);
+    frame=previous=0;
+    intersection?.disconnect();
+    resize?.disconnect();
+    cover.disconnect();
+    host=drag=null;
+  }
+  function fallback(){
+    if(!host)return;
+    const image=document.createElement('img');
+    image.alt='';
+    image.src='assets/motel.webp';
+    // Coordinates in the original 1086 × 1448 painting, independent of pin
+    // offsets on the interactive map. Keep the building under the lens.
+    const focus={'Motel office':[.18,.16],Clinic:[.77,.15],Garage:[.84,.47],Courtyard:[.52,.31],Diner:[.115,.42]};
+    const [x,y]=focus[host.dataset.streetScene];
+    image.style.setProperty('--aim-x',x);
+    image.style.setProperty('--aim-y',y);
+    host.classList.remove('interactive');
+    host.replaceChildren(image);
+  }
+  function fail(){
+    failed=true;
+    cancelAnimationFrame(frame);
+    fallback();
+  }
+  function draw(){
+    try{renderer.draw(motion.matches?0:elapsed,pan,tilt,motion.matches?0:entry**3);}
+    catch{fail();}
+  }
+  function animate(now){
+    if(!host?.isConnected||document.hidden||paused||failed||!visible||motion.matches)return;
+    const delta=now-previous;
+    // Ease the GPU load if the device cannot sustain the full-resolution view.
+    if(previous&&delta>85&&budget>160000){
+      if(++slowFrames>=4){budget=Math.floor(budget/2);slowFrames=0;refresh();return;}
+    }else if(delta>=32)slowFrames=0;
+    if(!previous||delta>=32){
+      const dt=previous?Math.min(.09,(now-previous)/1000):0;
+      elapsed+=dt;
+      entry=Math.max(0,entry-dt);
+      previous=now;
+      draw();
+    }
+    if(!failed)frame=requestAnimationFrame(animate);
+  }
+  function refresh(resizing=false){
+    if(!host?.isConnected||failed||!renderer||!visible||document.hidden||host.closest('#app[inert],#app[hidden]')){
+      cancelAnimationFrame(frame);
+      return;
+    }
+    const w=host.clientWidth,h=host.clientHeight;
+    if(!w||!h)return;
+    const scale=Math.min(window.devicePixelRatio||1,2,Math.sqrt(budget/(w*h)));
+    const width=Math.round(w*scale),height=Math.round(h*scale);
+    if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+    else if(resizing===true)return;
+    cancelAnimationFrame(frame);
+    previous=performance.now();
+    draw();
+    if(!motion.matches&&!paused&&!failed)frame=requestAnimationFrame(animate);
+  }
+  function mount(){
+    const place=model.place;
+    if(failed||!window.WebGLRenderingContext){fallback();return;}
+    try{
+      renderer??=window.VacancyStreetRenderer.create(canvas);
+      if(!renderer){fail();return;}
+      const key=JSON.stringify(model);
+      if(key!==signature){
+        renderer.load(model);
+        signature=key;
+      }
+      if(lastPlace!==place){entry=1;pan=tilt=0;lastPlace=place;}
+      host.replaceChildren(canvas);
+      visible=true;
+      host.classList.add('interactive');
+      intersection?.observe(host);
+      resize?.observe(host);
+      refresh();
+    }catch{fail();}
+  }
+  function attach(root,state,sky,covered){
+    stop();
+    host=root.querySelector('[data-street-scene]');
+    if(!host){lastPlace='';return;}
+    cover.observe(root,{attributes:true,attributeFilter:['inert','hidden']});
+    paused=covered&&!host.closest('.street-preview');
+    model=snapshot(state,host.dataset.streetScene,sky);
+    mount();
+  }
+  canvas.addEventListener('pointerdown',e=>{
+    if(!e.isPrimary||e.button!==0||paused||!host?.closest('.street-stage'))return;
+    canvas.setPointerCapture(e.pointerId);
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,pan,tilt};
+  });
+  canvas.addEventListener('pointermove',e=>{
+    if(drag?.id!==e.pointerId)return;
+    pan=clamp(drag.pan+(e.clientX-drag.x)*2.2/canvas.clientWidth);
+    tilt=clamp(drag.tilt+(e.clientY-drag.y)*2/canvas.clientHeight);
+    entry=0;
+    if(motion.matches)draw();
+  });
+  canvas.addEventListener('lostpointercapture',()=>{drag=null;});
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail();});
+  canvas.addEventListener('webglcontextrestored',()=>{
+    renderer=null;failed=false;signature='';
+    if(host?.isConnected)mount();
+  });
+  document.addEventListener('visibilitychange',refresh);
+  window.addEventListener('pagehide',()=>cancelAnimationFrame(frame));
+  window.addEventListener('pageshow',refresh);
+  motion.addEventListener?.('change',refresh);
+  window.VacancyStreet={open,move,preview,view,attach,stop,snapshot};
+})();

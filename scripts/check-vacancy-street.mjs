@@ -1,0 +1,190 @@
+// node scripts/check-vacancy-street.mjs [webkit]
+// Render the actual club frame against one disposable, read-only colony.
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium, webkit, expect } from '@playwright/test';
+
+const assets = new URL('../public/vacancy/', import.meta.url);
+const html = readFileSync(new URL('index.html', assets), 'utf8');
+for (const [, name] of html.matchAll(/<script defer src="([a-z-]+)\.js"><\/script>/g)) {
+  await import('../supabase/functions/_shared/vacancy-' + name + '.js');
+  if (name === 'engine') break;
+}
+const now = Date.UTC(2026, 11, 12, 21);
+const playerId = 'member';
+const engine = globalThis.ColonyEngine;
+const state = engine.apply(engine.create({ now, seed: 1550 }),
+  { type: 'createSurvivor', playerId, name: 'Sal', background: 'cook', strength: 'Intelligence' }, now);
+for (const field of ['rng', 'lootSeed', 'shopSeed', 'seed']) delete state[field];
+
+async function host(page, errors) {
+  await page.exposeFunction('loadClub', ({ id, op, action }) => {
+    if (op !== 'load' || action) errors.push('Unexpected write: ' + op);
+    return { source: 'vacancy-host', id, state, revision: 1, playerId };
+  });
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== 'https://vacancy.test') return route.abort();
+    if (url.pathname === '/') return route.fulfill({
+      contentType: 'text/html',
+      body: `<meta name="viewport" content="width=device-width, initial-scale=1">
+        <script>addEventListener("message", async e => {
+          if (e.data.source === "vacancy-client") e.source.postMessage(await loadClub(e.data), e.origin);
+        })</script>
+        <iframe style="position:fixed;inset:0;height:100%;width:100%;border:0"
+          src="/vacancy/index.html?mode=club#room=club.member"></iframe>`,
+    });
+    const file = new URL(url.pathname.slice('/vacancy/'.length), assets);
+    if (!url.pathname.startsWith('/vacancy/') || !file.href.startsWith(assets.href)) return route.abort();
+    return route.fulfill({ path: fileURLToPath(file) });
+  });
+  await page.goto('https://vacancy.test/');
+}
+
+const dir = await mkdtemp(join(tmpdir(), 'vacancy-street-'));
+console.log('Screens:', dir);
+const safari = process.argv.includes('webkit');
+const browser = await (safari ? webkit : chromium).launch({
+  executablePath: !safari && existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined,
+  args: safari ? [] : ['--enable-unsafe-swiftshader'],
+});
+
+async function check(width, height) {
+  const touch = width < 1000;
+  const fallback = width === 320;
+  const page = await browser.newPage({
+    viewport: { width, height }, hasTouch: touch, isMobile: touch,
+    reducedMotion: width === 390 ? 'no-preference' : 'reduce',
+  });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.setDefaultTimeout(60000);
+  if (fallback) await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+      return kind.includes('webgl') ? null : original.call(this, kind, ...args);
+    };
+  });
+  const game = page.frameLocator('iframe');
+  const street = game.locator('.street-stage');
+  const button = id => game.locator('[data-action=street][data-id=' + id + ']');
+  const place = street.locator('[data-action=place]');
+  const press = el => touch ? el.tap() : el.press('Enter');
+
+  async function snap(name) {
+    const screenshot = await page.screenshot({ path: join(dir, width + '-' + name + '.png'), animations: 'disabled' });
+    // Check the composited pixels. An invalid smoothstep on lower-precision
+    // WebKit GPUs painted solid primary-color bands without a WebGL error.
+    if (name === 'street' || name === 'next') {
+      const artifacts = await page.evaluate(async png => {
+        const img = new Image();
+        img.src = 'data:image/png;base64,' + png;
+        await img.decode();
+        const small = document.createElement('canvas');
+        const ctx = small.getContext('2d');
+        ctx.drawImage(img, 0, 0, 300, 150);
+        const { data } = ctx.getImageData(0, 0, 300, 150);
+        let saturated = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 1] < 12 && Math.max(data[i], data[i + 2]) > 240) saturated++;
+        }
+        return saturated;
+      }, screenshot.toString('base64'));
+      assert.ok(artifacts < 90, 'Unexpected color bands in ' + width + ' ' + name);
+    }
+    const issues = await game.locator('html').evaluate(root => {
+      const failures = [];
+      if (root.scrollWidth > innerWidth + 1) failures.push('Horizontal scroll');
+      const seen = [];
+      for (const el of root.querySelectorAll('.map-switch, .map-switch button, .motel-sign, [data-action=street], .street-stage [data-action=place]')) {
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        const id = el.dataset.id || el.className;
+        if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 ||
+            el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) failures.push('Clipped ' + id);
+        for (const other of seen) {
+          if (other.el.contains(el) || el.contains(other.el)) continue;
+          const b = other.rect;
+          if (r.left < b.right && r.right > b.left && r.bottom > b.top && r.top < b.bottom)
+            failures.push(id + ' overlaps ' + other.id);
+        }
+        seen.push({ el, rect: r, id });
+      }
+      return failures;
+    });
+    assert.deepEqual(issues, [], width + ' ' + name + ' ' + issues.join(', '));
+    assert.deepEqual(errors, []);
+  }
+
+  try {
+    await host(page, errors);
+    await press(game.locator('[data-arrival=enter]'));
+    await expect(button('open')).toBeVisible();
+    await snap('map');
+    await press(button('open'));
+    const canvas = street.locator('[data-street-scene] canvas');
+    const photo = street.locator('[data-street-scene] img');
+    if (fallback || (safari && !await canvas.isVisible())) {
+      await expect(photo).toBeVisible();
+      await expect.poll(() => photo.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    } else {
+      await expect(canvas).toBeVisible();
+      const { viewport, size, error } = await canvas.evaluate(el => {
+        const gl = el.getContext('webgl');
+        return {
+          viewport: Array.from(gl.getParameter(gl.VIEWPORT)),
+          size: [0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight],
+          error: gl.getError(),
+        };
+      });
+      assert.equal(error, 0, 'WebGL error');
+      assert.deepEqual(viewport, size, 'Camera must fill the resized canvas');
+      const { x, y, width: w, height: h } = await canvas.boundingBox();
+      await page.mouse.move(x + w * .38, y + h * .46);
+      await page.mouse.down();
+      await page.mouse.move(x + w * .67, y + h * .53, { steps: 2 });
+      await page.mouse.up();
+    }
+    await snap('street');
+    // Stop the idle camera while checking navigation on software renderers.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const first = await place.getAttribute('data-id');
+    await press(button('next'));
+    await expect(place).not.toHaveAttribute('data-id', first);
+    await expect(street.locator('[data-street-scene]')).toHaveAttribute('data-street-scene', await place.getAttribute('data-id'));
+    await snap('next');
+    await press(button('prev'));
+    await expect(place).toHaveAttribute('data-id', first);
+    await press(place);
+    const drawer = game.locator('.drawer[data-panel=place]');
+    await expect(drawer).toHaveAttribute('data-item', first);
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    await expect(street).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(button('open')).toBeVisible();
+    await press(button('open'));
+    await press(button('map'));
+    await expect(street).toBeHidden();
+    await expect(game.locator('.motel-sign')).toBeVisible();
+    await expect(game.locator('.motel-air')).toBeVisible();
+    await snap('restored');
+    await press(game.locator('[data-action=map-layer][data-id="1"]'));
+    await expect(game.locator('.county-ink')).toBeVisible();
+    await expect(button('open')).toBeHidden();
+    await snap('county');
+    console.log(width + '×' + height + ' street controls and map return passed');
+  } finally {
+    await page.close();
+  }
+}
+
+try {
+  for (const [width, height] of [[320, 568], [844, 390], [390, 844], [1280, 800]]) await check(width, height);
+} finally {
+  await browser.close();
+}

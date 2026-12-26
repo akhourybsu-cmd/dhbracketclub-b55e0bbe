@@ -6,6 +6,7 @@ The edition 4 field guide and interactive preview supply the story, rules, artwo
 
 The red motel tag marks the expansion in DH Games. The title offers illustrated shortcuts to North Road and My people when you reach level 2, hold staff keys, reach a North Road stop or have an active county call. A ready survivor can also open them early through Explore Spare Keys. Continue still goes straight to the colony. The shorter menu on later visits has an Explore Spare Keys button. This preference belongs to the current club, member and colony on this device. Opening either shortcut leaves the game save untouched. New players check in and create their survivor first.
 
+- **Colony → 3D** opens a street view of the motel. Drag to turn the camera. Use the arrows to move between buildings and press the building name to see its jobs and services. The same view opens from a building’s map pin. Choose Map or press Escape to return to the painted map. On a keyboard, the left and right arrow keys cycle locations while the street controls have focus.
 - **Crew → My people** opens the staff register. The first key is free at survivor level 2 with Housing I. Interviews rotate by club date. Pin one to keep it. Staff work separately from human crews and motel residents. The schedule shows your current duties. Read the slips under your key when they return.
 - **Journal → North Road** starts the story. The route book and hint cost nothing. Follow the stops with the illustrated pins or numbered buttons. You can finish the story without hiring, trading or raiding. Your reply to Della affects personal trust. The club votes separately on its response.
 - **Crew or Journal → Guestbook** holds three visiting parties. A qualifying mission return can count once per club date. Staff errands can also fill the two spaces. Anyone free at home can sign. The next letter opens on the next club Monday at noon.
@@ -117,6 +118,12 @@ Keep shared rules in public/vacancy and supabase/functions/_shared/vacancy-*.js 
 
 For a coordinated release, deploy vacancy-state to the existing project first, then publish the normal web build. Check the OPTIONS response for X-Vacancy-Register 1 before releasing the web bundle. A pre-update browser must refresh to confirm new crossing terms. An existing active trip finishes normally. A pending crossing without consent is released at departure. Preserve the deployed function when rolling back the browser bundle so scheduled jobs keep settling.
 
+### Motel presentation
+
+The painted map remains the default. The canvas uses one WebGL context across the five locations, including their previews in the place drawer. It renders models built in `public/vacancy/street-buildings.js`. The street renderer owns the camera, lighting and animation. The location controller reads the current snapshot and reuses the map’s service links. It never sends a game command. Changing the view, panning, or losing the graphics context leaves assignments and rewards alone.
+
+The scene reflects the colony clock, service closures, personnel at home, flooding and completed work. The figure in the raincoat represents someone at home, without identifying an individual member. Without WebGL, players can tour details of the original painting and access the same jobs. Reduced motion keeps the camera still between manual gestures. The opening tag, reward key and report treatments also respect reduced motion.
+
 ## Reproduce the checks
 
 Use the repository's Node environment, Deno and Playwright browsers. The browser script needs Node 22.18 or newer for the TypeScript handler. It uses disposable snapshots, a test identity and a simulated clock. It never connects to production.
@@ -133,6 +140,9 @@ node scripts/check-vacancy-spare.mjs
 node scripts/check-vacancy-spare.mjs webkit
 node scripts/check-vacancy-actions.mjs
 node scripts/check-vacancy-actions.mjs webkit
+node --test tests/vacancy-street.test.mjs
+node scripts/check-vacancy-street.mjs
+node scripts/check-vacancy-street.mjs webkit
 ```
 
 After release, verify a pre-existing colony, a second signed-in member, the kitchen reservation and a single accepted trade through the deployed host. Confirm the original survivor and current trip remain intact.

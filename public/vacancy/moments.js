@@ -10,6 +10,145 @@
   const pips = n => '<span class="moment-marks" aria-hidden="true">' +
     Array.from({length:6}, (_, i) => '<i' + (i<n ? ' class="lit"' : '') + '></i>').join('') + '</span>';
 
+  // The brass tag hangs from an eyelet. Project the actual shell, inlay and
+  // raised facets with one camera so the edges catch the light as it turns.
+  // This scene only renders during the reveal, with the printed art as fallback.
+  function turnKey(canvas) {
+    if (!window.CanvasRenderingContext2D || !window.matchMedia || !window.requestAnimationFrame) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(360 * dpr);
+    canvas.height = Math.round(166 * dpr);
+    ctx.scale(canvas.width / 360, canvas.height / 166);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const tau = Math.PI * 2;
+    const tag = [[0,0],[42,26],[42,82],[0,108],[-42,82],[-42,26]];
+    const blank = [[-8,0],[8,0],[14,6],[14,24],[7,30],[7,70],[13,73],[13,79],[6,83],
+      [11,87],[11,93],[6,98],[-5,98],[-5,30],[-14,24],[-14,6]];
+    const star = Array.from({length:10}, (_,i) => {
+      const a = i * tau / 10, r = i%2 ? 12 : 26;
+      return [Math.sin(a)*r,54-Math.cos(a)*r];
+    });
+    const curve = (y,r) => Array.from({length:28}, (_,i) =>
+      [Math.cos(i*tau/28)*r, y+Math.sin(i*tau/28)*r]);
+    const scale = (shape, k) => shape.map(([x,y]) => [x*k,54+(y-54)*k]);
+    const metal = (x,y,width,height,colors) => {
+      const g=ctx.createLinearGradient(x,y,x+width,y+height);
+      colors.forEach((c,i)=>g.addColorStop(i/(colors.length-1),c));
+      return g;
+    };
+    const brass=['#66331d','#daa059','#fff4b9','#dca158','#7b3b1a','#ffda83','#fff4bc','#ab592b'];
+    function paint(points,fill,stroke,width=1) {
+      ctx.beginPath();
+      points.forEach(([x,y])=>ctx.lineTo(x,y));
+      if (fill) {ctx.closePath();ctx.fillStyle=fill;ctx.fill();}
+      if (stroke) {ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();}
+    }
+
+    // Return a local camera for each separately swinging part. Positive Z
+    // points toward the viewer. The front face always stays visible.
+    function model(x,y,roll,yaw,pitch) {
+      const a=Math.cos(roll), b=Math.sin(roll), c=Math.cos(yaw), d=Math.sin(yaw);
+      const e=Math.cos(pitch), f=Math.sin(pitch);
+      function project([u,v],z) {
+        const i=c*u+d*z, j=e*v+f*(d*u-c*z);
+        const lens=420/(420-f*v-e*(c*z-d*u));
+        return [x+(a*i-b*j)*lens, y+(b*i+a*j)*lens];
+      }
+      const face=(shape,z,...style)=>paint(shape.map(p=>project(p,z)),...style);
+      function solid(shape,back,front,finish) {
+        const edge=shape.map(p=>project(p,back));
+        const top=shape.map(p=>project(p,front));
+        paint(edge,'#74401e','#2e1d15',2);
+        for(let n=0;n<shape.length;n++){
+          const m=(n+1)%shape.length;
+          const dx=edge[m][0]-edge[n][0], dy=edge[m][1]-edge[n][1];
+          if(dx*(top[n][1]-edge[n][1])>dy*(top[n][0]-edge[n][0])) {
+            const lit=(dx-dy)/Math.hypot(dx,dy);
+            paint([edge[n],edge[m],top[m],top[n]],lit>.4?'#d39145':lit>-.5?'#9f5928':'#673317','#482915',.65);
+          }
+        }
+        paint(top,finish,'#391d13',1.2);
+      }
+      return {face,solid,project};
+    }
+
+    const started=performance.now();
+    function draw(now) {
+      if (!canvas.isConnected) return;
+      const t = reduce.matches || document.hidden ? 1 : Math.min(1, Math.max(0,(now-started)/1230));
+      const settle = Math.cos(13*t)*(1-t)**3;
+      const yaw = -.34-1.04*settle;
+      const glint = 50*settle;
+      ctx.clearRect(0,0,360,166);
+      const light=ctx.createRadialGradient(177,84,12,177,84,124);
+      light.addColorStop(0,'#ffcf70ad');light.addColorStop(1,'#ef891800');
+      ctx.fillStyle=light;
+      ctx.fillRect(0,0,360,166);
+      // Dust suspended in the porch lamp. No continuing render loop.
+      for (let i=0;i<28;i++) {
+        const x=51+(i*79)%235+t*(i%4-2)*3, y=19+(i*41)%129-t*(i%6+8);
+        ctx.beginPath();
+        ctx.arc(x,y,.5+i%4*.27,0,tau);
+        ctx.fillStyle=i%3?'#ffe6aa82':'#ffb953a8';
+        ctx.fill();
+      }
+      const key=model(193,18,-.65-.27*Math.cos(t*16)*(1-t)**2,.36,-.02);
+      key.solid(blank,-5,0,metal(187,18,70,87,brass));
+      key.face([[0,30],[0,94]],1,null,'#8a481f',2.8);
+      key.face([[-2,30],[-2,94]],1,null,'#fff1ac',1.2);
+      key.face(curve(11,5),1,'#30231a','#fff2b8',1.3);
+      const fob=model(190,25,.25+.28*settle,yaw,.07);
+      fob.solid(tag,-9,0,metal(116-glint,34,116,88,brass));
+      fob.face(scale(tag,.94),.5,'#422315','#ffe998',1.3);
+      fob.face(scale(tag,.87),1,metal(133-glint,46,89,68,['#133735','#2d5d52','#142f29','#0e211e']),'#c18442',1.3);
+      fob.face(scale(tag,.78),1.1,null,'#c9a363',.75);
+      fob.face(curve(12,6),2,'#27190f','#f8d789',2.4);
+      for(const y of [31,77]) for(const x of [-29,29]) {
+        fob.face(curve(y,1.5).map(([u,v])=>[u+x,v]),2,'#edc178');
+      }
+      fob.face(curve(54,29),1.5,'#0e231ddd','#b88a48',1);
+      fob.face(curve(54,27),1.6,null,'#936738',.6);
+      for (let i=0;i<24;i++) {
+        const a=i*tau/24;
+        const tick=r=>[Math.sin(a)*r,54+Math.cos(a)*r];
+        fob.face([tick(23.5),tick(25.8)],1.8,null,'#ecc68496',.8);
+      }
+      fob.face(star,2,'#855023','#572913',3);
+      const apex = fob.project([0,54],14);
+      // Cut star facets pick up the lamp one at a time as the face rotates.
+      for(let i=0;i<10;i++){
+        const [x,v]=star[i], [u,w]=star[(i+1)%10];
+        const shine=Math.cos(Math.atan2(v+w-108,x+u)+2.1+yaw*2+(i%2 ? 1 : -1));
+        const index=Math.round((shine+1)*3);
+        paint([fob.project([x,v],4),fob.project([u,w],4),apex],brass[index],brass[index],.7);
+      }
+      fob.face(star,4,null,'#ffdc8b',.95);
+      const ring=metal(179,11,24,19,brass);
+      for(const [color,width] of [['#322019',6],[ring,4],['#fff3b8',.9]]){
+        ctx.beginPath();
+        ctx.ellipse(189,22,12,15,-.17,1.78,6.8);
+        ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
+      }
+      // A short reflection travels through the bevel as the tag settles.
+      const gleam=Math.max(0,1-Math.abs(t-.44)*5);
+      if(gleam>0) {
+        const [x,y]=fob.project(tag[5],1);
+        ctx.save();
+        ctx.translate(x,y);
+        ctx.scale(gleam,gleam);
+        paint([[0,-16],[2,-2],[19,0],[2,2],[0,16],[-2,2],[-19,0],[-2,-2]],'#fffcdb');
+        ctx.restore();
+      }
+      canvas.hidden=false;
+      if(t<1) requestAnimationFrame(draw);
+    }
+    draw(started);
+  }
+
   // Small celebrations only come from a newly confirmed change. Never replay the
   // colony journal on load or use a (possibly shared) name to identify a player.
   function change(action, before, after, playerId, mission) {
@@ -149,7 +288,8 @@
       document.body.classList.add('moment-open');
       stage.innerHTML = '<div class="moment-shade"><section class="level-ticket" role="dialog" aria-modal="true" ' +
         'aria-labelledby="moment-title" aria-describedby="moment-gains moment-choice" data-moment="promotion">' +
-        '<div class="moment-scene">' + picture('promotion') + '<span class="moment-glint"></span>' +
+        '<div class="moment-scene"><div class="moment-stage">' + picture('promotion') +
+        '<canvas hidden aria-hidden="true"></canvas><span class="moment-glint"></span></div>' +
         '<div class="moment-ribbon">Level up</div></div>' +
         '<div class="level-stub"><div class="moment-origin">' + esc(player.name) + (title ? ' · ' + esc(title) : '') + '</div>' +
         '<h2 id="moment-title" tabindex="-1"><span>Level ' + from + '</span>' + icon('chevron') + 'Level ' + level + '</h2>' +
@@ -160,6 +300,7 @@
         (ready ? '<button type="button" data-reward="upgrade" class="btn">Choose upgrade' + icon('chevron') + '</button>' : '') +
         '<button type="button" data-reward="dismiss" class="btn secondary">' + (ready ? 'Later' : 'Got it') + '</button></div></div>' +
         closeButton('Close level up') + '</section></div>';
+      turnKey(stage.querySelector('canvas'));
       stage.querySelector('h2').focus({preventScroll:true});
       if (first) window.VacancyAudio?.play('level');
     }

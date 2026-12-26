@@ -23,7 +23,20 @@ body.moment-open { overflow:hidden; }
 }
 .moment-scene { position:relative; isolation:isolate; }
 .moment-picture { display:block; height:auto; width:100%; aspect-ratio:360/166; }
-.moment-scene>.moment-picture { border-radius:16px 16px 2px 2px; background:#20302b; }
+.moment-stage {
+  position:relative; overflow:hidden; border-radius:16px 16px 2px 2px;
+  background:linear-gradient(100deg,#14232f3d,#0c221f77 49%,#1623205c),
+    url('assets/arrival.webp') 56% 31% / cover #20302b;
+}
+.moment-stage::before {
+  content:""; position:absolute; inset:0;
+  box-shadow:inset 0 -11px 18px #081714aa,inset 0 0 0 1px #ffe6a62b;
+}
+.moment-stage canvas {
+  position:absolute; inset:0; width:100%; height:100%;
+  filter:drop-shadow(0 5px 3px #170d07bf);
+}
+.moment-stage:has(canvas:not([hidden])) .moment-picture { visibility:hidden; }
 .moment-glint { position:absolute; inset:0; overflow:hidden; pointer-events:none; border-radius:inherit; }
 .moment-glint::after {
   content:""; position:absolute; width:20%; height:160%; top:-30%; left:125%;
@@ -40,7 +53,10 @@ body.moment-open { overflow:hidden; }
 .moment-ribbon::after { margin-inline:10px 4px; }
 .level-stub {
   min-width:0; padding:28px 18px 17px; text-align:center;
-  background:linear-gradient(148deg,#334f3e,#1b332c 60%,#162820);
+  background:
+    repeating-linear-gradient(108deg,#ffecbe03 0 2px,transparent 2px 5px),
+    radial-gradient(ellipse at top,#425d48,#253f34 49%,#132920);
+  box-shadow:inset 0 1px #fff4d227,inset 0 -5px 9px #091c1469;
   border:1px solid #ba985a80; border-radius:0 0 16px 16px;
 }
 .moment-origin {
@@ -79,9 +95,11 @@ body.moment-open { overflow:hidden; }
 .moment-actions .btn { min-height:49px; flex:1; padding:10px; font-size:.95rem; }
 .moment-actions .btn[data-reward=upgrade] {
   flex:2.4; gap:3px; color:var(--key-ink);
-  background:linear-gradient(#ffe6ab,#e3b264); box-shadow:inset 0 2px #fff3c5,0 3px #975d2e;
+  background:linear-gradient(110deg,#ffdfa8,#ffeab6 32%,#f5c578 78%,#eeb967);
+  box-shadow:inset 0 2px #fff3c5,inset 0 0 0 2px #b17c35,inset 0 -6px 10px #cb8c3f57,0 3px #975d2e;
 }
-.moment-actions .btn:active,.moment-close:active { transform:translateY(2px); }
+.moment-actions .btn { border-radius:7px; }
+.moment-actions .btn:active,.moment-close:active { transform:translateY(2px); filter:brightness(.94); }
 .moment-close {
   display:grid; place-items:center; color:#ffebbc;
   width:44px; height:44px; border-radius:50%; padding:0; flex:none;
@@ -117,6 +135,10 @@ body.moment-open { overflow:hidden; }
   position:absolute; bottom:4px; right:13%; width:42px; height:42px;
   background:#15211e; border:1px solid var(--key-edge); border-radius:50%; padding:4px;
 }
+.moment-slip[data-moment="rescue"],.moment-slip[data-moment="setback"] {
+  background:linear-gradient(122deg,#50372c,#332720); border-color:#c98f68;
+}
+.moment-slip[data-moment="rescue"] small,.moment-slip[data-moment="setback"] small { color:#ffba95; }
 .moment-slip [role=status] { padding:11px 0; flex:1; min-width:0; line-height:1.2; }
 .moment-slip small,.moment-slip b { display:block; font:600 .82rem/1.15 var(--sign); }
 .moment-slip small { color:#ffcf86; text-transform:uppercase; letter-spacing:.1em; }
@@ -150,7 +172,7 @@ body.moment-open { overflow:hidden; }
   .moment-shade { padding:6px 9px; }
   .level-ticket { width:min(100%,670px); display:grid; grid-template-columns:39% minmax(0,1fr); }
   .level-ticket .moment-scene { display:grid; align-content:center; background:radial-gradient(#3e5b48,#112622); border-radius:16px 0 0 16px; }
-  .level-ticket .moment-picture { border-radius:0; }
+  .level-ticket .moment-stage { border-radius:0; }
   .level-ticket .moment-ribbon { bottom:15%; }
   .level-stub { border-radius:0 16px 16px 0; padding:10px 12px; }
   .level-ticket .moment-close { left:9px; top:9px; }
@@ -166,6 +188,11 @@ body.moment-open { overflow:hidden; }
     transform-origin:left; animation:moment-fuse 4.4s linear forwards;
   }
   .level-ticket .moment-glint::after,.scrim:not(.updating) .fd-gold .moment-glint::after { animation:moment-glimmer .8s ease-out .2s backwards; }
+  .moment-thumb .find-art { transform-origin:bottom; animation:moment-item .39s .1s ease-out backwards; }
+  @keyframes moment-item {
+    from {opacity:.3; transform:perspective(300px) rotateY(-68deg) translateZ(12px)}
+    75% {transform:perspective(300px) rotateY(10deg)}
+  }
   .level-ticket .moment-ribbon,.scrim:not(.updating) .fd-gold .moment-ribbon { animation:moment-print .26s ease-out .18s backwards; }
   #moment-gains span { animation:moment-gain .24s ease-out .29s backwards; }
   #moment-gains span+span { animation-delay:.37s; }
@@ -175,7 +202,10 @@ body.moment-open { overflow:hidden; }
     0%,25% { background:#0e211c; }
     55%,74% { background:#ffc765; box-shadow:0 0 8px #efa84655; }
   }
-  @keyframes moment-open { from {opacity:0; transform:translateY(16px) scale(.92) rotate(-2deg)} }
+  @keyframes moment-open {
+    from {opacity:0; transform:perspective(780px) translate3d(0,20px,-65px) rotateX(11deg) rotateZ(-1deg)}
+    to {opacity:1; transform:none}
+  }
   @keyframes moment-dim { from {background-color:transparent; opacity:0} }
   @keyframes moment-drop { from {opacity:0; transform:translate(-50%,-20px)} }
   @keyframes moment-fuse { to {transform:scaleX(0)} }

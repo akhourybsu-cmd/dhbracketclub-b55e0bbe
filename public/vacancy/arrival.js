@@ -5,7 +5,6 @@
   const scene = document.getElementById('arrival');
   const app = document.getElementById('app');
   const stage = scene.querySelector('.arrival-stage');
-  const title = stage.innerHTML;
   const landscape = scene.querySelector('.arrival-landscape');
   const art = landscape.querySelector('img');
   const frames = ['arrival', 'check-in', 'motel'];
@@ -13,6 +12,60 @@
   let context;
   let enter;
   let pendingImage;
+
+  // The stamped plate and key share an actual split ring. Give every cut edge
+  // a wall, so the brass remains visible when the two pieces turn independently.
+  function stamping(name, points, face) {
+    const edges = points.map(([x,y], i) => {
+      const [u,v] = points[(i+1) % points.length];
+      const turn = Math.atan2(v-y, u-x);
+      const length = Math.hypot(u-x, v-y);
+      const shade = Math.round(45 + 19 * Math.cos(turn));
+      return '<i style="left:' + x + 'em;top:' + y + 'em;width:' + length + 'em;' +
+        'transform:rotateZ(' + turn + 'rad) rotateX(-90deg);background:hsl(34 61% ' + shade + '%)"></i>';
+    }).join('');
+    const shape = 'polygon(' + points.map(([x,y]) => x + 'em ' + y + 'em').join(',') + ')';
+    return '<span class="fob-' + name + '" style="--cut:' + shape + '">' + edges +
+      '<b class="fob-face">' + face + '</b></span>';
+  }
+
+  function prepareTitle() {
+    // Older browsers keep the illustrated flat key already on the title.
+    if (!window.CSS?.supports('width','1cqw') || !CSS.supports('transform-style','preserve-3d')) return;
+    const edition = stage.querySelector('.arrival-edition');
+    const plate = [[0,31],[46,0],[262,0],[308,31],[262,62],[46,62]];
+    const key = [[0,13],[5,8],[38,8],[38,5],[43,0],[58,0],[64,6],[64,21],[58,27],
+      [43,27],[38,22],[38,18],[25,18],[25,24],[20,24],[20,20],[14,20],[14,25],[9,25],[9,18],[5,18]];
+    const label = edition.textContent;
+    edition.classList.add('metalwork');
+    edition.innerHTML = '<span class="fob-rig" aria-hidden="true">' +
+      stamping('plate',plate,'<b class="fob-enamel"><b class="fob-type"></b><b class="fob-spark"></b></b>') +
+      stamping('key',key,'') + '<b class="fob-ring"></b></span>';
+    edition.querySelector('.fob-type').textContent = label;
+    edition.setAttribute('aria-label',label);
+    edition.setAttribute('role','img');
+  }
+
+  // The effects plate uses the same 1536 × 1024 crop as the roadside and
+  // desk paintings. Locations are fixed even when the phone turns sideways.
+  function prepareLights() {
+    const drips = [[828,255],[917,273],[971,277],[1051,289],[1149,307]];
+    const ripples = [[824,753],[1125,715],[1053,865],[1360,780],[837,921],[1225,659]];
+    const light = (name, [x,y], i=0) =>
+      '<i class="' + name + '" style="left:' + x/15.36 + '%;top:' + y/10.24 + '%;' +
+      'animation-delay:-' + (i*1.73) + 's"></i>';
+    landscape.insertAdjacentHTML('afterbegin', '<div class="arrival-lightbox">' +
+      '<div class="road-lights"><div class="motel-glow"></div><div class="reflection-glow"></div>' +
+      light('porch-lamp',[1062,107]) +
+      drips.map((point,i) => light('sign-drip',point,i)).join('') +
+      ripples.map((point,i) => light('road-ripple',point,i)).join('') +
+      '</div><div class="desk-lights">' + light('desk-lamp',[1480,254]) +
+      light('key-flare',[957,484]) + '</div></div>');
+  }
+
+  prepareTitle();
+  prepareLights();
+  const title = stage.innerHTML;
 
   function preload(frame) {
     if (document.querySelector('link[data-frame="' + frame + '"]')) return;
@@ -36,6 +89,7 @@
     next.onload = () => {
       if (pendingImage !== next || scene.hidden) return;
       art.src = file;
+      landscape.dataset.paint = frames[index];
       art.classList.remove('scene-reveal');
       void art.offsetWidth;
       art.classList.add('scene-reveal');

@@ -155,6 +155,8 @@
     ui.toast = message; clearTimeout(messageTimer);
     messageTimer = setTimeout(() => { ui.toast = ''; root.querySelector('.toast')?.remove(); }, 3600);
   }
+  const street=window.VacancyStreet;
+  let streetPlace='';
   const routes=window.VacancyMap, locationOf=routes.location;
   function time(t) { return day(t)===day(state.minute)?timeOfDay(t):clock(t); }
   function desk() {
@@ -219,8 +221,9 @@
   const directions=()=>guidance.plan(state,actor(),actions);
   const whereNext=()=>window.VacancyStoryUI.sign(directions().now,{esc,icon});
   function mapView() {
-    const locations = ui.region ? region : places;
     const active = ongoing();
+    if(streetPlace)return '<div class="map-layout">'+street.view(streetPlace,state,motel.sign(state,{esc,icon,fieldArt}))+operations(active)+'</div>';
+    const locations = ui.region ? region : places;
     const targetJob=actions[0].next;
     const suggested = targetJob.action==='mission'&&!state.runs[targetJob.id]?mission(targetJob.id):null;
     const duty = active.find(m => crew(state.runs[m.id]).some(c=>c.playerId===currentId)) || suggested;
@@ -248,14 +251,14 @@
     const stage = 'map-stage ' + daylight() + (ui.region?' regional':'') + (state.colony.van?' van-ready':'') + (state.colony.garden>=2?' garden-ready':'');
     return '<div class="map-layout"><section class="' + stage + '" aria-label="' + (ui.region?'County':'Colony') + ' map"><div class="map-canvas">' +
       photo(ui.region?'county':'motel','map-art',ui.region?'Painted county map with the motel, ferry, depot and pumping station.':'The motel courtyard, diner, clinic and garage after the rain.') +
-      (ui.region ? '' : routes.art(state)+'<div class="porch-light" aria-hidden="true"></div><div class="motel-weather" aria-hidden="true"></div>') +
+      (ui.region ? routes.regionArt(state) : routes.art(state)+'<div class="porch-light" aria-hidden="true"></div><div class="motel-weather" aria-hidden="true"></div>') +
       '<div class="map-pins">' + pins + (ui.region?raids().pin():'') + '</div></div><div class="map-shade" aria-hidden="true"></div><header class="map-heading">' +
       '<div><p class="eyebrow">' + (ui.region?'Bellwether':'Settlement ' + esc(state.colony.settlement)) + '</p><h1>' + (ui.region?'The county':'The motel') +
       '</h1></div><div class="map-switch" role="group" aria-label="Map area">' +
       ['Motel','Region'].map((v,i) => '<button type="button" data-action="map-layer"' + attr(i) + selection(Boolean(i)===ui.region) +
         (destination===i && Boolean(i)!==ui.region?' class="follow-crew" aria-label="'+v+(suggested?(actor()?.lastActive?' · Suggested shift':' · First shift'):' · Your crew')+'"':'') +
         '>' + icon(i?'compass':'home') + v + '</button>').join('') +
-      '</div>'+motel.sign(state,{esc,icon,fieldArt})+'</header>' + trigger('guide','Field guide',{cls:'map-key',icon:'book'}) + '</section>' + operations(active) + '</div>';
+      (!ui.region&&street?street.open():'')+'</div>'+motel.sign(state,{esc,icon,fieldArt})+'</header>' + trigger('guide','Field guide',{cls:'map-key',icon:'book'}) + '</section>' + operations(active) + '</div>';
   }
   // The meter follows the saved shift window.
   function shiftMeter(m) {
@@ -480,10 +483,10 @@
     const priority=items.find(m=>onShift(state.runs[m.id],currentId)) ||
       items.find(m=>m.id==='rescue'&&state.survivors.some(p=>p.condition==='Stranded')) || items.find(m=>m.id===first);
     if (priority) items.splice(items.indexOf(priority),1);
-    const service={'Motel office':'news','Diner':'bar','Garage':'armory','Courtyard':'depot','Clinic':'housing'}[id];
+    const service=routes.services[id];
     const shortcut=service?trigger('hub-place','Visit '+W.place(service).name,{id:service,cls:'btn secondary'}):'';
     const office = id === 'Motel office';
-    return {kicker:ui.region?'County location':'Colony location',title:id,body:'<p class="intro">' + esc(routes.note(state,id,point)) + '</p>' + (id==='Ferry landing'?photo('ferry','scene-art','The county ferry at blue hour.'):'') + (priority&&(priority.faction||priority.line)?'<p class="job-place">'+esc(locationOf(priority))+'</p>':'') + shortcut + listMissions(items,Boolean(region[id])) + (office ? trigger('ledger','Motel status',{icon:'home',cls:'btn secondary'})+nightLine().desk()+trigger('guide','Read the field guide',{icon:'book',cls:'btn secondary'})+'<h3>Field assignments</h3>' + listMissions(missions().filter(m=>m.tier===2&&(!m.line||state.runs[m.id]))):''),
+    return {kicker:ui.region?'County location':'Colony location',title:id,body:(!streetPlace&&street?street.preview(id):'')+'<p class="intro">' + esc(routes.note(state,id,point)) + '</p>' + (id==='Ferry landing'?photo('ferry','scene-art','The county ferry at blue hour.'):'') + (priority&&(priority.faction||priority.line)?'<p class="job-place">'+esc(locationOf(priority))+'</p>':'') + shortcut + listMissions(items,Boolean(region[id])) + (office ? trigger('ledger','Motel status',{icon:'home',cls:'btn secondary'})+nightLine().desk()+trigger('guide','Read the field guide',{icon:'book',cls:'btn secondary'})+'<h3>Field assignments</h3>' + listMissions(missions().filter(m=>m.tier===2&&(!m.line||state.runs[m.id]))):''),
       foot:priority ? trigger('mission',priority.name,{id:priority.id,icon:priority.id===first?'board':'users'}) : office?trigger('nav','Open assignment board',{id:'board',icon:'board'}):''};
   }
   function missionDetail(m) {
@@ -991,6 +994,7 @@
     trail.sync();
     root.innerHTML='<div class="game-shell" data-view="'+ui.view+'"'+(ui.drawer?' inert':'')+'>'+header()+nav()+'<main class="main-view">'+view+'</main></div>'+overlay+(ui.toast?'<div role="status" class="toast">'+esc(ui.toast)+'</div>':'');
     sizeShell();
+    street?.attach(root,state,daylight(),!!ui.drawer);
     const scene = ui.drawer?.kind === 'report' ? 'away'
       : ui.view==='town' || ui.drawer?.kind==='create' ? 'town'
       : ui.view==='map' && ui.region ? 'away'
@@ -1065,7 +1069,17 @@
     if(latestTrigger)Array.from(root.querySelectorAll('[data-action]')).find(el=>el.dataset.action===latestTrigger.action&&el.dataset.id===latestTrigger.id)?.focus({preventScroll:true});
     latestTrigger=null;
   }
-  function navigate(id) {
+  function lookAround(id){
+    if(!street)return;
+    streetPlace=street.move(streetPlace,id);
+    ui.region=false;
+    navigate('map',true);
+    const paging=id==='prev'||id==='next';
+    const focus=!streetPlace?'.street-open':paging?'[data-action=street][data-id="'+id+'"]':'.street-controls [data-action=place]';
+    root.querySelector(focus)?.focus({preventScroll:true});
+  }
+  function navigate(id,keepStreet=false) {
+    if(!keepStreet)streetPlace='';
     receiptClosed();
     ui.drawer=null;ui.pendingMission='';ui.notice='';ui.draft=null;ui.view=id;ui.toast='';ui.delivery=null;ui.crewFilter='all';
     render();window.scrollTo({top:0,behavior:'instant'});
@@ -1245,7 +1259,8 @@
           toast(pledge?'Pledge saved':'Pledge withdrawn');
         });break;
       }
-      case 'map-layer': ui.region=id==='1';render();break;
+      case 'street': lookAround(id);break;
+      case 'map-layer': streetPlace='';ui.region=id==='1';render();break;
       case 'tier': ui.tier=Number(id);render();break;
       case 'crew-layout':
         ui.compact=!ui.compact;
@@ -1402,7 +1417,7 @@
         const ops = root.querySelector('.operations');
         if (ops) ops.scrollTop = 0;
       }
-      if(!target){ui.view='map';ui.region=false;ui.tier=1;window.scrollTo(0,0);}
+      if(!target){ui.view='map';streetPlace='';ui.region=false;ui.tier=1;window.scrollTo(0,0);}
       requestAnimationFrame(() => {
         if(target) document.getElementById('drawer-title')?.focus({preventScroll:true});
         else {
@@ -1417,7 +1432,15 @@
     });
   });
   document.addEventListener('keydown',e=>{
-    if(!ui.drawer||moments.active()||e.defaultPrevented)return;
+    if(moments.active()||e.defaultPrevented)return;
+    if(!ui.drawer){
+      if(streetPlace&&!ui.busy&&!e.metaKey&&!e.altKey&&!e.ctrlKey&&
+        (e.key==='Escape'||e.target.closest?.('.street-stage'))){
+        const to={ArrowLeft:'prev',ArrowRight:'next',Escape:'map'}[e.key];
+        if(to){e.preventDefault();lookAround(to);fx.choice('street',to);}
+      }
+      return;
+    }
     if(e.key==='Enter' && !e.isComposing && e.target.closest?.('#survivor-form')) {
       // The browser's default Enter action on a radio can submit the entire register.
       e.preventDefault();
@@ -1453,6 +1476,7 @@
     });
   }
   function loadError(error) {
+    street?.stop();
     moments.clear();
     sound?.scene('quiet');
     if (arrival) arrival.hide();

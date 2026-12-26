@@ -1,0 +1,84 @@
+/* Street view lives in the same frame as the map. Keep the signs clear of
+   the roofline and leave the entire central part of the screen for orbiting. */
+.map-switch button.street-open {
+  gap:4px; padding-inline:10px; border:1px solid #d29a58;
+  box-shadow:inset 0 1px #ffe5ac40; color:#ffde98;
+  background:linear-gradient(#704029,#41261d);
+}
+@container (max-width:550px){
+  .map-switch button.street-open span,.map-switch button .icon {display:none}
+  .map-switch button {padding-inline:7px}
+  .map-switch button.street-open {padding-inline:5px}
+}
+@container (max-width:375px){
+  .map-switch button.street-open svg {display:none}
+  .map-switch button {padding-inline:3px;font-size:13px}
+}
+@container (max-width:460px){
+  .large-type .map-switch button.street-open svg {display:none}
+  .large-type .map-heading .map-switch button {font-size:14px;padding-inline:3px}
+  .large-type .map-heading .motel-sign {max-width:calc(100% - 180px);font-size:16px}
+}
+[data-street-scene] {position:absolute; inset:0; overflow:hidden; background:#17251f}
+[data-street-scene] :is(img,canvas){width:100%;height:100%;display:block}
+[data-street-scene] {container-type:size}
+[data-street-scene] img {
+  --portrait-w:max(235cqw,210cqh);
+  --portrait-h:calc(var(--portrait-w) * 4 / 3);
+  position:absolute;max-width:none;width:var(--portrait-w);height:var(--portrait-h);
+  left:clamp(calc(100% - var(--portrait-w)),calc(50% - var(--aim-x)*var(--portrait-w)),0px);
+  top:clamp(calc(100% - var(--portrait-h)),calc(50% - var(--aim-y)*var(--portrait-h)),0px);
+}
+.street-stage canvas {touch-action:none;cursor:grab}
+.street-stage canvas:active {cursor:grabbing}
+.street-stage::after {
+  content:""; position:absolute;inset:0; pointer-events:none;
+  background:linear-gradient(#0c191f65,transparent 24%,transparent 67%,#0d1b1bcb);
+}
+.street-map,.street-stage .motel-sign {z-index:1}
+.street-map,.street-controls button,.street-preview span {
+  min-height:46px;display:flex;gap:4px;align-items:center;justify-content:center;
+  font:600 1.08rem/1 var(--sign);color:#fff0cd;letter-spacing:.04em;
+  border:1px solid #d3b778;border-radius:10px;
+  background:linear-gradient(#294239fa,#12241ff5);
+  box-shadow:inset 0 1px #fff2b12b,0 3px #0b1715bd,0 5px 18px #0b141780;
+}
+.street-map {position:absolute;top:clamp(6px,3cqh,21px);left:clamp(8px,3cqw,22px);padding:0 14px 0 9px}
+.street-controls {
+  position:absolute;z-index:1;bottom:clamp(10px,4cqh,32px);width:min(92%,406px);left:50%;
+  transform:translateX(-50%);display:grid;grid-template-columns:48px minmax(0,1fr) 48px;
+  align-items:center;gap:clamp(6px,2.1cqw,15px);
+}
+.street-controls button {border-radius:50%;height:48px}
+.street-controls [data-action="place"] {
+  display:grid;grid-template-columns:1fr auto;text-align:left;
+  height:auto;min-height:64px;border-radius:10px;gap:2px 6px;
+  background:linear-gradient(#ffe7af,#e1ae66);border-color:#fff0bc;padding:9px 12px;color:#142b26;
+}
+.street-controls small {color:#554121;font:700 .76rem/1.15 var(--sans);letter-spacing:0}
+.street-controls strong {font:700 1.4rem/1.05 var(--sign)}
+.street-controls :is([data-id=next],[data-action=place]) svg {grid-area:1/2/3;transform:rotate(180deg)}
+.street-drag {
+  display:none;position:absolute;bottom:calc(100% + 10px);justify-self:center;
+  background:#11201ede;color:#ffefc9;font:600 .79rem/1 var(--sans);padding:6px 12px;border-radius:16px;
+}
+.interactive ~ .street-controls .street-drag {display:block}
+.street-stage button:hover,.street-preview:hover span {filter:brightness(1.14)}
+.street-stage button:active,.street-preview:active span {transform:translateY(2px)}
+.street-preview {display:block;position:relative;isolation:isolate;overflow:hidden;margin:0 0 14px;width:100%;height:clamp(112px,24dvh,204px);border-radius:11px;border:1px solid #ad935e}
+.street-preview span {position:absolute;bottom:8px;right:8px;min-height:34px;font-size:.93rem;padding:0 10px}
+.street-preview [data-street-scene]{pointer-events:none}
+@container (max-height:385px){
+  .interactive ~ .street-controls .street-drag,.street-controls small {display:none}
+  .street-controls [data-action="place"] {min-height:46px;padding-block:5px}
+  .street-controls strong {font-size:1.1rem}
+}
+@container (max-width:375px){
+  .street-controls strong {font-size:1.14rem}
+  .street-controls [data-action="place"] {padding-inline:8px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .street-drag {animation:street-hint 5s both}
+  .street-stage button,.street-preview span {transition:filter .15s,transform .13s}
+  @keyframes street-hint {0%,100%{opacity:0}12%,83%{opacity:1}}
+}

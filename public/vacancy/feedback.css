@@ -77,7 +77,7 @@
 .map-switch .follow-crew::after {
   content:'';
   position:absolute;
-  right:-5px;
+  right:0;
   top:-6px;
   width:10px;
   height:10px;
