@@ -249,8 +249,9 @@ In **Journal**, use **All**, **Unread**, **Mine** or **Raids** to find a report.
 
 Tap a station, or walk up to it and press **E**. The camera moves in and the three signs under the scene let you look along the same counter. Tap a sign, swipe the strip or use the arrow keys. **Walk** returns you to your spot in the room. Escape first backs out of a deeper page.
 
-- In the office, take a job off the noticeboard, pick up a front desk puzzle or open a report in the daybook. Browsing the daybook leaves reports unread.
-- Inspect the diner’s leads, the guest wing keys, the garage rack and cart, or the depot’s crates. The counter shows what you have and what the motel can use. Open Town to confirm an exchange. Selecting an object never spends scrap or transfers a crate.
+- In the office, take a job off the noticeboard, pick up a front desk puzzle or open a report in the daybook. Turn pages with the arrows, swipe a page or use the left and right arrow keys. Browsing the daybook leaves reports unread. **All jobs** brings a puzzle back to the counter.
+- Inspect the diner’s leads, the guest wing keys, the garage rack and cart, or the depot’s crates. Choose an object to see its use and price. When **Review** appears, you can donate a crate, buy a cart item, make or refill a kit, invite a guest or ask for a lead. The slip shows the cost before you commit. If the offer changes, return to the counter and check it again. Town still handles projects, repairs and decisions for the motel.
+- In the clinic, turn through the whole crew register and tap a portrait to check the survivor’s duty, energy or return time. Open the file for their full record.
 - Work orders show the payoff and shift times. Pick a post and sign up directly for routine work. Review the full briefing before taking a risky job or putting tonight’s bill at risk. **Watch crew** opens the existing field camera where available.
 - On the grounds, stop beside a survivor, guest, staff member or the person doing rounds to check in. Open their file or the overnight bill for the full details.
 

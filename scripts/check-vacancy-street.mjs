@@ -30,6 +30,10 @@ const world = process.argv.includes('--world');
 const rooms = process.argv.includes('--rooms');
 const life = process.argv.includes('--life');
 const walk = rooms || life || process.argv.includes('--walk');
+if(rooms){
+  state.survivors[0].salvage=21;
+  state.survivors[0].goods.parts=1;
+}
 if (life) {
   for (const [i,background] of ['mechanic','guide','cook','dispatcher','carpenter'].entries()) {
     state = engine.apply(state, {type:'createSurvivor',playerId:'friend'+i,
@@ -470,6 +474,21 @@ async function check(width, height) {
             for(let i=1;i<await inputs.count();i++)await page.keyboard.press('ArrowRight');
           }
           await expect(sheet.locator('.walk-service input').last()).toBeChecked();
+          if(room==='Garage'||room==='Courtyard'){
+            const target=room==='Garage'?'kit':'parts';
+            const prop=sheet.locator('input[id$="-'+target+'"]');
+            if(touch)await sheet.locator('label[for$="-'+target+'"]').tap();
+            else await prop.press('Space');
+            await expect(prop).toBeChecked();
+            await expect(sheet.locator('[data-action=walk-review]')).toBeVisible();
+            await press(sheet.locator('[data-action=walk-review]'));
+            await expect(sheet.locator('.walk-voucher')).toBeInViewport({ratio:.8});
+            await expect(sheet.locator('[data-action=walk-confirm]')).toBeInViewport({ratio:1});
+            assert.ok(await sheet.locator('canvas').evaluate((node,before)=>node===before,original));
+            await page.screenshot({path:join(dir,width+'-'+room+'-slip.png'),animations:'disabled'});
+            await press(sheet.locator('[data-action=walk-shelf]'));
+            await expect(prop).toBeChecked();
+          }
           await press(sheet.locator('[data-action=hub-place]'));
           await expect(game.locator('.game-shell[data-view=town]')).toBeVisible();
           await press(game.locator('.walk-return'));

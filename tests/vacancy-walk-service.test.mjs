@@ -90,3 +90,121 @@ test('a resident’s key reflects their actual availability, without assigning a
   await g.refresh(JSON.stringify(s));
   assert.match(g.note(),/June Mercer · With you/);
 });
+
+const review='.walk-sheet [data-action=walk-review]';
+const confirm='.walk-sheet [data-action=walk-confirm]';
+const cancel='.walk-sheet [data-action=walk-shelf]';
+
+test('a counter donation stays in the courtyard, only transfers once and keeps the selected crate',async t=>{
+  const g=await visit(t,'Courtyard','depot',(s,town,p)=>{p.goods.water=2;});
+  const saved=g.saved();
+  await g.click('#prop-depot-water');
+  await g.click(review);
+  assert.match(g.find('.walk-voucher').textContent,/Saves 1 supply/);
+  await g.click(cancel);
+  assert.equal(g.saved(),saved);
+  await g.click(review);
+  const submit=g.find(confirm);
+  submit.click();
+  submit.click();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(g.state().survivors[0].goods.water,1);
+  assert.equal(g.state().colony.town.stock.water,1);
+  assert.match(g.find('.walk-voucher.filed').textContent,/1 left/);
+  await g.refresh();
+  assert.equal(g.window.document.querySelector(confirm),null);
+  await g.click(cancel);
+  assert.ok(g.find('#prop-depot-water').checked);
+  await g.click('.drawer-close');
+  assert.equal(g.find('.walk-jobs').dataset.id,'Courtyard');
+});
+
+test('a cart refresh invalidates the old order even if the new cart carries the same item',async t=>{
+  const g=await visit(t,'Garage','trade',(s,town,p)=>{town.levels.trade=2;p.salvage=50;});
+  const key=g.state().colony.town.shop.stock[0];
+  await g.click('#prop-trade-'+key);
+  await g.click(review);
+  await g.advance(g.state().minute+60);
+  const fresh=g.state(),cart=fresh.colony.town.shop;
+  if(!cart.stock.includes(key))cart.stock[0]=key;
+  await g.refresh(JSON.stringify(fresh));
+  assert.equal(g.window.document.querySelector(confirm),null);
+  assert.match(g.find('#drawer-title').textContent,/Offer changed/);
+  assert.equal(g.state().survivors[0].salvage,50);
+  await g.click(cancel);
+  const current=g.state().colony.town.shop.stock[0];
+  await g.click('#prop-trade-'+current);
+  await g.click(review);
+  await g.click(confirm);
+  assert.equal(g.state().survivors[0].pack[current],1);
+  assert.equal(g.state().survivors[0].salvage,50-g.window.VacancyLoot.items[current].price);
+});
+
+test('the last lantern cannot be bought at the counter after somebody else buys it',async t=>{
+  const g=await visit(t,'Garage','trade',(s,town,p)=>{town.levels.trade=2;p.salvage=99;});
+  const s=g.state(),cart=s.colony.town.shop;
+  cart.stock=['lantern',...cart.stock.slice(-3)];
+  await g.refresh(JSON.stringify(s));
+  await g.click('#prop-trade-lantern');
+  await g.click(review);
+  assert.ok(g.find(confirm));
+  cart.buyer='friend';
+  await g.refresh(JSON.stringify(s));
+  assert.equal(g.window.document.querySelector(confirm),null);
+  assert.match(g.find('.walk-voucher').textContent,/changed/);
+  assert.equal(g.state().survivors[0].salvage,99);
+});
+
+test('the bench issues and refills a kit at the standard price and does not charge when full',async t=>{
+  const g=await visit(t,'Garage','armory',(s,town,p)=>{town.levels.armory=2;p.salvage=7;});
+  await g.click(review);
+  await g.click(confirm);
+  const s=g.state(),p=s.survivors[0],max=p.kitUses;
+  assert.equal(p.salvage,2);
+  assert.ok(p.items.includes(g.window.VacancyWorld.kit));
+  await g.click(cancel);
+  assert.ok(!g.find('#prop-armory-kit').hasAttribute('data-slip'));
+  p.kitUses=1;
+  await g.refresh(JSON.stringify(s));
+  await g.click(review);
+  await g.click(confirm);
+  assert.equal(g.state().survivors[0].salvage,1);
+  assert.equal(g.state().survivors[0].kitUses,max);
+});
+
+test('a guest can agree to travel and a visitor can share a real lead without leaving Walk',async t=>{
+  const g=await visit(t,'Clinic','housing',(s,town)=>{
+    town.guests.push({id:'guest-0',name:'June Mercer',background:'cook',strength:'Composure'});
+  });
+  await g.click(review);
+  await g.click(confirm);
+  assert.equal(g.state().survivors[0].support.name,'June Mercer');
+  const bar=await visit(t,'Diner','bar');
+  await bar.click('#prop-bar-visitors');
+  await bar.click(review);
+  await bar.click(confirm);
+  assert.equal(bar.state().colony.town.rumors,1);
+  assert.equal(bar.find('.walk-sheet [data-action=report]').dataset.id,bar.state().reports[0].id);
+});
+
+test('visiting a second town service preserves the walk back to the garage',async t=>{
+  const g=await visit(t,'Garage','trade');
+  await g.click('.walk-sheet [data-action=hub-place]');
+  await g.click('.town-places [data-action=hub-place][data-id=armory]');
+  await g.click('.walk-return');
+  assert.equal(g.find('.walk-jobs').dataset.id,'Garage');
+});
+
+test('an assignment booked on another device cancels the open kit quote, and Escape restores inspection',async t=>{
+  const g=await visit(t,'Garage','armory',(s,town,p)=>{p.salvage=8;});
+  await g.click(review);
+  assert.ok(g.find(confirm));
+  const signed=E.apply(g.state(),{type:'join',playerId:'jo',missionId:'cistern'},now);
+  await g.refresh(JSON.stringify(signed));
+  assert.equal(g.window.document.querySelector(confirm),null);
+  g.window.document.dispatchEvent(new g.window.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  assert.ok(g.find('#prop-armory-kit').checked);
+  assert.ok(!g.find('#prop-armory-kit').hasAttribute('data-slip'));
+  assert.match(g.note(),/off duty/);
+  assert.equal(g.state().survivors[0].salvage,8);
+});

@@ -1,0 +1,39 @@
+/* Thick card stock, reinforced binding and a brass thumb tab on each side. */
+.walk-leaf {touch-action:pan-y pinch-zoom;padding:0 2px 4px}
+.walk-leaf .walk-rack {gap:7px}
+.walk-leaf .walk-stub {
+  position:relative;isolation:isolate;gap:9px;padding:6px 9px;border-radius:4px 8px 8px 4px;
+  background:linear-gradient(90deg,#905031 4px,#5e2b1d 5px,transparent 5px),
+    radial-gradient(ellipse at 28% 6%,#fff0cc,transparent 65%),linear-gradient(115deg,#deb97e,#efce94 80%,#d9ad6d);
+  box-shadow:inset 0 1px 0 #ffefc4,0 1px #78422b,0 3px #cfa66a,0 4px 2px #0c1e18bf;
+}
+.walk-leaf .walk-stub>svg:first-child {
+  border:1px solid #a56d3f;box-shadow:0 1px 0 #fffae3,inset 0 2px 3px #17211c;
+}
+.walk-leaf .walk-stub>span {min-width:0}
+.walk-stub>.wc-print {width:37px;flex:none;margin:1px 4px 1px 1px;border-width:2px}
+.walk-stub>.wc-print::after {height:5px;top:-4px}
+.walk-stub>.wc-print>.job-mark {width:20px;height:18px;right:-5px;bottom:-3px}
+.walk-pager {
+  display:grid;grid-template-columns:46px minmax(0,1fr) 46px;gap:7px;width:100%;align-items:stretch;
+}
+.walk-window .walk-sheet>.drawer-foot .walk-pager>.btn {
+  min-width:0;overflow-wrap:anywhere;padding-inline:6px;gap:4px;
+}
+.walk-page-step {
+  display:grid;place-items:center;min-height:46px;border:1px solid #d4a262;
+  background:linear-gradient(#5a452c,#382916);color:#ffe1a1;
+  border-radius:9px 4px 4px 9px;box-shadow:inset 0 0 0 2px #372b1d,0 2px #101f18;
+}
+.walk-page-step .icon {width:23px;height:23px}
+.walk-page-step:first-child .icon {transform:rotate(180deg)}
+.walk-page-step:last-child {border-radius:4px 9px 9px 4px}
+.walk-page-step:disabled {background:#21332b;border-color:#8d8b66;box-shadow:none}
+.walk-page-step:enabled:is(:hover,:focus-visible) {background:#6c4c2d;color:#fff6d4}
+.walk-page-step:enabled:active {box-shadow:inset 0 2px 5px #291b0c}
+@media(max-width:360px),(max-height:450px) {
+  .walk-pager {grid-template-columns:44px minmax(0,1fr) 44px;gap:5px}
+  .walk-window .walk-sheet>.drawer-foot .walk-pager>.btn .icon {display:none}
+  .walk-leaf .walk-stub {gap:6px;padding:4px 6px 4px 9px;min-height:50px}
+  .walk-leaf .walk-stub>svg:first-child {width:36px;height:36px}
+}

@@ -36,7 +36,7 @@
   text-decoration:underline;text-underline-offset:2px;
 }
 .walk-service input:focus-visible+label {outline:3px solid #fff7b8;outline-offset:-2px}
-.walk-service .walk-key-tag {
+:is(.walk-service,.walk-voucher) .walk-key-tag {
   position:relative;display:grid;place-items:center;padding-top:4px;
   width:32px;height:35px;margin:6px 0 1px;
   color:#fff9c9;background:linear-gradient(140deg,#368277,#163a35);
@@ -44,7 +44,7 @@
   box-shadow:inset 0 0 0 1px #1b312c,0 4px 2px #1c0d07ab;
   font:600 .93rem/1 var(--sign);transform:rotate(-6deg);
 }
-.walk-service .walk-key-tag:before {
+:is(.walk-service,.walk-voucher) .walk-key-tag:before {
   content:"";position:absolute;top:-8px;left:50%;transform:translateX(-50%);
   width:8px;height:11px;border:2px solid #e1c487;border-radius:100%;
   box-shadow:0 1px 1px #241c17;
@@ -71,7 +71,7 @@
     flex:1 0 31%;min-height:44px;flex-direction:row;gap:3px;
     padding-block:2px;justify-content:center;
   }
-  .walk-service .walk-key-tag {flex:none;width:25px;height:27px;font-size:.78rem}
+  :is(.walk-service,.walk-voucher) .walk-key-tag {flex:none;width:25px;height:27px;font-size:.78rem}
   .walk-service[data-service=trade] label>span {font-size:.82rem;padding-inline:1px}
 }
 @media(hover:hover) {
@@ -86,4 +86,37 @@
 }
 @media(forced-colors:active) {
   .walk-service input:checked+label {border:2px solid Highlight}
+}
+
+/* A folded carbon copy under the lamp. Inspecting a prop never pays for it. */
+.walk-sheet .drawer-foot .walk-review {display:none}
+.walk-sheet:has(.walk-service input[data-slip]:checked) .drawer-foot .walk-review {display:inline-flex;flex:1 0 auto}
+.walk-sheet:has(.walk-service input[data-slip]:checked) .drawer-foot .walk-full {
+  flex:1 1 48%;min-width:0;background:#1e362f;color:#f3deb3;border-color:#887957;box-shadow:none
+}
+.walk-sheet:has(.walk-service input[data-slip]:checked) .drawer-foot .walk-full svg {display:none}
+.walk-voucher {
+  isolation:isolate;position:relative;display:flex;align-items:center;gap:12px;
+  padding:16px 13px;min-height:112px;border-radius:4px;border:1px solid #bd9467;
+  color:#34241b;background:
+    repeating-linear-gradient(0deg,transparent 0 19px,#91786524 19px 20px),#f5e3bc;
+  box-shadow:0 3px #a17850,inset 0 0 13px #9f71443d;
+}
+.walk-voucher::after {
+  content:"";width:12%;position:absolute;top:-2px;left:44%;height:8px;
+  background:#bb8b51;border:1px solid #492d19;border-radius:2px;box-shadow:0 2px #0002
+}
+.walk-voucher>svg,.walk-voucher>.walk-key-tag {
+  flex:0 0 21%;width:21%;height:64px;filter:drop-shadow(0 4px 2px #5f391644)
+}
+.walk-voucher div {display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}
+.walk-voucher strong {font:600 1.1rem/1.12 var(--serif)}
+.walk-voucher span {font-size:.92rem;line-height:1.25}
+.walk-voucher.filed {border-left:6px solid #418060}
+.walk-voucher.filed strong {color:#184a38}
+@media(prefers-reduced-motion:no-preference) {
+  .walk-voucher {animation:counter-ticket .18s ease-out}
+}
+@media(forced-colors:active) {
+  .walk-voucher,.walk-voucher.filed strong {color:CanvasText}
 }

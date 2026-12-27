@@ -1,5 +1,4 @@
-// The objects on a counter are for inspection. Only the service itself can
-// take a payment, accept a crate, issue a key or make a choice for the club.
+// Choosing a prop only inspects it. A separate slip handles confirmation.
 (() => {
   'use strict';
   const W=window.VacancyWorld,E=window.ColonyEngine;
@@ -14,7 +13,7 @@
   };
   const sources={water:'the cistern',food:'the pantry',parts:'the county depot',materials:'the clinic roof'};
   const capitalize=s=>s[0].toUpperCase()+s.slice(1);
-  function panel(s,p,id,{esc,trigger,fieldArt,goodsArt,time}){
+  function panel(s,p,id,{esc,trigger,fieldArt,goodsArt,time},drawer={}){
     if(!Object.hasOwn(services,id))return null;
     const t=s.colony.town,b=W.place(id),level=W.level(s,id);
     const pack=window.VacancyPack;
@@ -103,16 +102,23 @@
     }
     // Retain this inspection across a live snapshot, but never hold a stale
     // quote or keep a selection after a cart rotation removes the item.
-    const last=document.querySelector('.walk-service[data-service="'+id+'"] input:checked')?.value;
+    const orders=window.VacancyWalkOrder;
+    const slip=drawer.order||drawer.receipt;
+    if(slip)return orders.panel(s,p,drawer,{esc,trigger,fieldArt},tray.find(v=>v.key===slip.key)?.art);
+    const last=document.querySelector('.walk-service[data-service="'+id+'"] input:checked')?.value??drawer.pick;
     const selected=tray.find(v=>v.key===last)||tray.find(v=>v.key===preferred)||tray[0];
     const objects=tray.map(v=>{
       const key='prop-'+id+'-'+esc(v.key);
-      return '<input type="radio" name="walk-'+id+'-prop" id="'+key+'" value="'+esc(v.key)+'" aria-label="'+esc(v.title+' · '+v.label)+'" aria-describedby="'+key+'-note"'+(v===selected?' checked':'')+'>'+
+      const order=orders.offer(s,p,id,v.key);
+      const review=order&&!order.blocked?' data-slip':'';
+      const note=order?.blocked&&order.verb!=='give'?order.blocked:v.note;
+      return '<input type="radio" name="walk-'+id+'-prop" id="'+key+'" value="'+esc(v.key)+'" aria-label="'+esc(v.title+' · '+v.label)+'" aria-describedby="'+key+'-note"'+review+(v===selected?' checked':'')+'>'+
         '<label for="'+key+'">'+v.art+'<span>'+esc(v.label)+'</span></label>'+
-        '<div class="walk-slip"><strong>'+esc(v.title)+'</strong><span id="'+key+'-note">'+esc(v.note)+'</span></div>';
+        '<div class="walk-slip"><strong>'+esc(v.title)+'</strong><span id="'+key+'-note">'+esc(note)+'</span></div>';
     }).join('');
     return {kicker,title:b.name,body:'<div class="walk-service" data-service="'+id+'" role="radiogroup" aria-label="Inspect the counter">'+objects+'</div>',
-      foot:trigger('hub-place',visit,{id,icon})};
+      foot:trigger('hub-place',visit,{id,icon,cls:'btn walk-full'})+
+        trigger('walk-review','Review',{icon:'chevron',cls:'btn walk-review'})};
   }
   document.getElementById('app')?.addEventListener('change',e=>{
     if(e.target.matches('.walk-service input:checked'))window.VacancyAudio?.play('select');

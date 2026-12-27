@@ -47,8 +47,12 @@
         root.querySelector('.travel-full [data-id="back"]').click();
         return;
       }
-      if(ui.drawer.watchRun!=null){
-        root.querySelector('.field-watch .inspect-site').click();
+      if(ui.drawer.inspect&&root.querySelector('.inspect-site')){
+        root.querySelector('.inspect-site').click();
+        return;
+      }
+      if(ui.drawer.kind==='walk-service'&&(ui.drawer.order||ui.drawer.receipt)){
+        root.querySelector('[data-action="walk-shelf"]').click();
         return;
       }
       if(ui.drawer.expandedStation&&root.querySelector('[data-action="walk-collapse"]')){

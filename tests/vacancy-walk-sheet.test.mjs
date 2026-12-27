@@ -109,3 +109,61 @@ test('an object inspected on foot points to the live quote and never presses a t
   assert.equal(g.find('.walk-jobs').dataset.id,'Garage');
   assert.equal(g.saved(),before);
 });
+
+test('Board is reachable again after signing up and a tab change drops old navigation history',async t=>{
+  const g=await room(t);
+  await g.click('.walk-spot[data-id=board]');
+  await g.click('.walk-stub[data-id=cistern]');
+  const sign='.walk-switch [data-id="0"]';
+  assert.equal(g.find(sign).getAttribute('aria-pressed'),'false');
+  await g.click('.drawer-foot [data-action=join]');
+  assert.ok(g.state().runs.cistern);
+  await g.click(sign);
+  assert.ok(g.find('.walk-stub[data-id=cistern]'));
+  await g.click('.walk-stub[data-id=cistern]');
+  await g.click('.walk-switch [data-id="2"]');
+  g.key('Escape');
+  assert.ok(g.find('.walk-jobs'));
+});
+
+test('a ferry sign replacing the battery job is actionable without changing the old order',async t=>{
+  const g=await room(t,'Garage');
+  await g.click('.walk-spot[data-id=depot]');
+  const s=g.state();
+  s.colony.van=true;
+  await g.refresh(JSON.stringify(s));
+  const sign='.walk-switch [data-id="0"]';
+  assert.equal(g.find('.walk-sheet').dataset.item,'depot');
+  assert.equal(g.find(sign).getAttribute('aria-pressed'),'false');
+  await g.click(sign);
+  assert.equal(g.find('.walk-sheet').dataset.item,'ferry');
+  assert.equal(g.find(sign).getAttribute('aria-pressed'),'true');
+});
+
+test('phone Back folds the site inspection first, then the briefing, then resumes walking',async t=>{
+  const g=await room(t,'Garage');
+  const back=async()=>{
+    const event=new Promise(resolve=>g.window.addEventListener('popstate',resolve,{once:true}));
+    g.window.history.back();
+    await event;
+  };
+  await g.click('.walk-spot[data-id=depot]');
+  await g.click('[data-action=walk-details]');
+  await g.click('.drawer .inspect-site');
+  await back();
+  assert.ok(g.find('.drawer .inspect-site[aria-expanded=false]'));
+  await back();
+  assert.equal(g.find('.walk-sheet').dataset.item,'depot');
+  await back();
+  assert.equal(g.find('.walk-jobs').dataset.id,'Garage');
+});
+
+test('All jobs brings the three puzzles back to the office counter',async t=>{
+  const g=await room(t);
+  await g.click('.walk-spot[data-action=desk]');
+  await g.click('.walk-puzzles [data-id=water]');
+  await g.click('.drawer-foot [data-action=desk]');
+  assert.equal(g.find('.walk-sheet').dataset.panel,'desk');
+  g.key('Escape');
+  assert.ok(g.find('.walk-jobs'));
+});

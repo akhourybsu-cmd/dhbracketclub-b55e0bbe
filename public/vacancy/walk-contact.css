@@ -1,0 +1,32 @@
+/* A pocket print tucked into a folded motel register slip. */
+.wc-slip {
+  display:grid;grid-template-columns:clamp(64px,19vw,84px) minmax(0,1fr);align-items:center;
+  gap:7px 14px;margin:3px 1px;padding:9px 12px 10px;border:1px solid #f9deaa;border-radius:5px;
+  background:repeating-linear-gradient(92deg,#91622b05 1px 2px,transparent 3px 5px),
+    linear-gradient(110deg,#e4bc81,#ffe8b7 47%,#e6ca96);color:#21342d;
+  box-shadow:0 3px 2px #121e19, inset 0 0 0 3px #8454291c;
+}
+.wc-print {
+  position:relative;transform:rotate(-3deg);aspect-ratio:84/94;
+  background:#263932;border:3px solid #fff2cf;box-shadow:0 2px 3px #46251c91;
+}
+.wc-print>:first-child {display:block;position:absolute;width:100%;height:100%;object-fit:cover}
+.wc-print::after {
+  content:'';position:absolute;top:-6px;left:32%;width:36%;height:9px;background:#f5d280b8;
+  border-block:1px solid #eacc87ae;transform:rotate(5deg)
+}
+.wc-print>.job-mark {
+  position:absolute;bottom:-5px;right:-9px;width:31px;height:28px;padding:1px;transform:rotate(8deg);
+  background:#394839;border:1px solid #ebd398;border-radius:5px;box-shadow:0 1px 2px #1d180e99;
+}
+.wc-caption {display:grid;gap:4px;overflow-wrap:anywhere}
+.wc-caption strong {font:600 1.22rem/1.08 var(--sign)}
+.wc-caption span {font:650 .9rem/1.2 var(--sans);color:#64391e}
+.wc-note {
+  grid-column:1/-1;border-top:1px dashed #885b2e;padding-top:6px;
+  font:600 .92rem/1.24 var(--sans);overflow-wrap:anywhere;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .wc-light {animation:wc-lamp 3.6s ease-in-out infinite}
+  @keyframes wc-lamp {50% {filter:drop-shadow(0 0 4px #ffe896) brightness(1.2)}}
+}

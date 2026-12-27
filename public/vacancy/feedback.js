@@ -71,7 +71,7 @@
   }
   function choice(action, id) {
     const sounds = {
-      'walk-switch':'select','walk-details':'page','walk-collapse':'close',
+      'walk-switch':'select','walk-page':'page','walk-review':'page','walk-shelf':'close','walk-details':'page','walk-collapse':'close',
       'flip-shift':'page','panel-back':'close','journal-filter':'page','crew-tab':'page',
       // Spare Keys turns (skGo) already play their own scene-specific cues.
       'inspect-find':'select','skTab':'page','to-reports':'page',
@@ -132,7 +132,7 @@
         : verb==='listen' ? 'radio' : 'reward';
       const target = Array.from(root.querySelectorAll('[data-action="hub-command"]')).find(el=>
         el.dataset.id===verb && el.dataset.target===action.target);
-      pulse(target?.closest('.delivery,.project') || target || root.querySelector('.town-sign'),'stocked');
+      pulse(root.querySelector('.walk-voucher.filed') || target?.closest('.delivery,.project') || target || root.querySelector('.town-sign'),'stocked');
       if (verb === 'give') {
         const receipt = root.querySelector('.delivery-receipt');
         const nav = root.querySelector('.game-nav');

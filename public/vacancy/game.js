@@ -1188,6 +1188,7 @@
   const trail=window.VacancyTrail({root,ui,render,close:closeDrawer,reading:receiptClosed,
     locked:()=>ui.busy||moments.active()||accessLost});
   function show(kind,id,browse,station,replace=false) {
+    const deskStation=kind.startsWith('desk-')&&(ui.drawer?.kind==='desk'?ui.drawer.station:ui.drawer?.deskStation);
     if(!replace)trail.before(kind,id);
     receiptClosed();
     const digest=ui.drawer?.kind==='dispatches'?ui.drawer.id:null;
@@ -1200,6 +1201,7 @@
       latestTrigger=t?.dataset.action?{action:t.dataset.action,id:t.dataset.id}:null;
     }
     ui.drawer={kind,id};ui.notice='';ui.role='';ui.toast='';
+    if(deskStation)ui.drawer.deskStation=deskStation;
     if(station)ui.drawer.station=station;
     if(browse)ui.drawer.browse=browse;
     if(kind==='report'&&!ui.returnPage){
@@ -1234,7 +1236,8 @@
   }
   function navigate(id,keepStreet=false,fromRail=false) {
     const position=menus.bookmark(ui.view,id,fromRail&&!ui.drawer);
-    ui.returnWalk=ui.walk&&id!=='map'&&(ui.walk.room||id==='town')?ui.walk:null;
+    if(ui.view!=='town'||id!=='town'||ui.walk)
+      ui.returnWalk=ui.walk&&id!=='map'&&(ui.walk.room||id==='town')?ui.walk:null;
     ui.walk=null;
     ui.look=false;
     if(!keepStreet)streetPlace='';
@@ -1311,17 +1314,57 @@
     if(ui.walk&&!ui.drawer&&button.matches('.walk-spot,.walk-jobs,.walk-neighbor,.walk-enter[data-counter]')){
       const station={room:ui.walk.room,slot:Number(button.dataset.spot??button.dataset.counter??-1),
         contact:button.dataset.contact};
-      const kind=a==='nav'?'walk-nav':a==='hub-place'?'walk-service':a;
+      const kind=counter.kindFor(a);
       show(kind,id,undefined,station);
       fx.choice('walk-switch');
       return;
     }
     switch(a) {
+      case 'walk-review':case 'walk-shelf':case 'walk-confirm':{
+        const panel=ui.drawer,orders=window.VacancyWalkOrder;
+        if(panel?.kind!=='walk-service'||!panel.station||!button.closest('.walk-sheet'))return;
+        if(a==='walk-review'){
+          const key=root.querySelector('.walk-service input:checked')?.value;
+          const slip=orders.offer(state,actor(),panel.id,key);
+          if(!slip||slip.blocked)return;
+          panel.order=slip;
+          panel.pick=key;
+        }else if(a==='walk-shelf'){
+          delete panel.order;
+          delete panel.receipt;
+        }else{
+          if(!orders.valid(state,actor(),panel)){render();return;}
+          const order=panel.order;
+          await mutate({type:'hub',playerId:currentId,verb:order.verb,target:order.target},before=>{
+            delete panel.order;
+            panel.receipt=orders.result(state,actor(),order,before);
+          });
+          if(ui.notice||ui.drawer!==panel)return;
+        }
+        if(a!=='walk-confirm'){ui.notice='';render();}
+        const sheet=root.querySelector('.walk-sheet');
+        if(sheet){
+          sheet.querySelector('.drawer-body').scrollTop=0;
+          (sheet.querySelector('input:checked')||sheet.querySelector('#drawer-title')).focus({preventScroll:true});
+        }
+        break;
+      }
+      case 'walk-page':{
+        const panel=ui.drawer,step=Number(id);
+        if(!panel?.station||!button.closest('.walk-pager')||Math.abs(step)!==1)return;
+        panel.page=Math.max(0,(panel.page||0)+step);
+        render();
+        const body=root.querySelector('.walk-sheet .drawer-body');
+        if(body)body.scrollTop=0;
+        root.querySelector('.walk-sheet #drawer-title')?.focus({preventScroll:true});
+        break;
+      }
       case 'walk-switch':{
         if(!ui.walk?.room||!ui.drawer?.station||!button.closest('.walk-switch'))return;
         const item=rooms.actions(ui.walk.room,state)[Number(id)];
         if(!item||button.getAttribute('aria-pressed')==='true')return;
-        const kind=item.action==='nav'?'walk-nav':item.action==='hub-place'?'walk-service':item.action;
+        trail.clear();
+        const kind=counter.kindFor(item.action);
         show(kind,item.id,undefined,{room:ui.walk.room,slot:Number(id)},true);
         break;
       }
@@ -1408,7 +1451,11 @@
       case 'takeover':
         await mutate({type:'createSurvivor',playerId:currentId,residentId:id},()=>navigate('map'));
         break;
-      case 'desk':case 'desk-book':show(a);break;
+      case 'desk':
+        if(ui.drawer?.deskStation)trail.clear();
+        show(a,undefined,undefined,ui.drawer?.deskStation);
+        break;
+      case 'desk-book':show(a);break;
       case 'desk-open':show('desk-task',id);break;
       case 'desk-play':case 'desk-undo':case 'desk-hint':case 'desk-reset':
         ui.notice='';frontDesk().edit(ui.drawer.id,button);return;
@@ -1562,7 +1609,7 @@
         show('mission',next,panel.browse);
         break;
       }
-      case 'character':ui.packOpen=false;ui.find='';show(a,id);break;
+      case 'character':ui.packOpen=false;ui.find='';show(a,id,undefined,button.closest('.walk-sheet')?ui.drawer?.station:null);break;
       case 'crew-tab':ui.packOpen=id==='pack';ui.notice='';render();break;
       case 'inspect-find':ui.find=id;ui.notice='';render();break;
       case 'item':{
