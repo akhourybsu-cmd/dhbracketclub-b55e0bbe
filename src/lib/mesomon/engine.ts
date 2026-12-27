@@ -117,7 +117,8 @@ const QUEST_STEPS = [
   ['chapter_complete', 'I’m staying. Nia and I will ask the carters about Edda at first light.'],
 ] as const;
 export function getQuestSteps(save: MesomonSaveV1) {
-  const steps = flag(save, 'ending_seen') ? [...QUEST_STEPS, ...ROAD_STEPS] : QUEST_STEPS;
+  const steps: ReadonlyArray<readonly [string, string]> = flag(save, 'ending_seen')
+    ? [...QUEST_STEPS, ...ROAD_STEPS] : QUEST_STEPS;
   const first = steps.findIndex(([key]) => !flag(save, key));
   return steps.map(([id, label], index) => ({ id, label, complete: flag(save, id), active: index === first }));
 }
