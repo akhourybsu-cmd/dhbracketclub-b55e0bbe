@@ -34,7 +34,8 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression, X-Vacancy-Night-Line, X-Vacancy-Paths, X-Vacancy-Desk, X-Vacancy-Moments, X-Vacancy-Spare-Keys, X-Vacancy-Motel, X-Vacancy-Register, X-Vacancy-Observations, X-Vacancy-Quotes',
+  'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression, X-Vacancy-Night-Line, X-Vacancy-Paths, X-Vacancy-Desk, X-Vacancy-Moments, X-Vacancy-Spare-Keys, X-Vacancy-Motel, X-Vacancy-Register, X-Vacancy-Observations, X-Vacancy-Quotes, X-Vacancy-Lamp-Row',
+  'X-Vacancy-Lamp-Row': '1',
   'X-Vacancy-Observations': '1',
   'X-Vacancy-Register': '1',
   'X-Vacancy-Quotes': '2',
@@ -141,6 +142,14 @@ function ownedAction(value: unknown, playerId: string): Action {
         ...('booking' in value ? { booking: exactField(value, 'booking', 768) } : {}) };
     case 'raid':
       return raidAction(value, playerId);
+    case 'home': {
+      if (value.type !== type || Object.keys(value).some(key =>
+        !['type', 'playerId', 'op', 'target'].includes(key))) return inputError('Unexpected Lamp Row field.');
+      const op = exactField(value, 'op', 6, ['build','save','hearth','rest','star']);
+      const target = exactField(value, 'target', 200);
+      if (!/^[1-9][0-9]*\/[0-9]+\/[0-9]+(?:\/[a-z0-9]+)*$/.test(target)) return inputError('Invalid cabin details.');
+      return { type, playerId, op, target };
+    }
     case 'staff':
     case 'north':
     case 'market':
@@ -282,7 +291,17 @@ function publicState(state: ClubState, playerId: string) {
   delete view.lootSeed;
   // Dismissal is a personal preference. Never remove other members' notices from the save.
   if (Array.isArray(view.survivors)) {
+    const viewer = view.survivors.find(p => record(p) && p.id === playerId);
+    const lot = record(viewer) && record(viewer.home) ? viewer.home.lot : null;
     view.survivors = view.survivors.map(person => {
+      // A star is a public count, not a list of who visited whose house.
+      if (record(person) && record(person.home)) {
+        if (Array.isArray(person.home.stars)) person.home.stars = person.home.stars.filter(id => id === lot);
+        if (person.id !== playerId) {
+          delete person.home.owned;
+          delete person.home.restDay;
+        }
+      }
       if (!record(person) || person.id === playerId) return person;
       const visible = { ...person };
       delete visible.promotion;

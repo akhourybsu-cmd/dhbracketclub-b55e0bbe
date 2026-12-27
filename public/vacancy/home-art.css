@@ -1,0 +1,23 @@
+.lr-art {display:block;user-select:none;pointer-events:none}
+.lr-art .lr-smoke,
+.lr-art .lr-fire {transform-origin:50% 100%;transform-box:fill-box}
+@media (prefers-reduced-motion:no-preference) {
+  .lr-art .lr-pulse {animation:lr-warm-light 3.4s ease-in-out infinite alternate}
+  .lr-art .lr-smoke {animation:lr-wood-smoke 4s ease-in-out infinite alternate}
+  .lr-art .lr-fire {animation:lr-stove 1.2s ease-in-out infinite alternate}
+  .lr-sample .lr-smoke {animation:none}
+  .vhr-lot:not([aria-current=true]) .lr-art * {animation:none}
+}
+@keyframes lr-warm-light {
+  0%,100% {opacity:.95}
+  25% {opacity:.7}
+  70% {opacity:1}
+}
+@keyframes lr-wood-smoke {
+  0% {transform:skewX(-12deg) scaleX(.9);opacity:.35}
+  100% {transform:skewX(10deg) scaleX(1.1);opacity:.62}
+}
+@keyframes lr-stove {
+  0%,60% {transform:scale(.94,.86)}
+  30%,90% {transform:scale(1.05,1.07)}
+}

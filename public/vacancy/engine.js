@@ -67,6 +67,7 @@ const staff=globalThis.VacancyStaff, north=globalThis.VacancyNorth;
 const market=globalThis.VacancyMarket, stays=globalThis.VacancyStays;
 const extensions={staff,north,market,stays};
 function initializeKeys(s){
+  globalThis.VacancyHomes?.init(s);
   if(!staff||!north||!market||!stays)return s;
   s.spareKeys=1;
   for(const module of [stays,market,north,staff])module.init(s);
@@ -249,7 +250,7 @@ function addPerson(s,a){
   s.survivors.push({id,name,keyNo:++s.register.serial,lastVisit:s.minute,background:b.id,stats:Object.fromEntries(STATS.map(k=>[k,b.stats.includes(k)||a.strength===k?2:1])),energy:4,xp:0,level:1,points:0,condition:'Ready',rescueBy:0,items:[b.item],practiced:[],lastCampPractice:-1,lastAssistDay:0});
   // The register belongs to the member, even when a new survivor takes over.
   person(s,id).reportRead=former?.reportRead??{through:s.seq,seen:[]};
-  for(const key of ['desk','staff','north']){
+  for(const key of ['desk','staff','north','home']){
     if(former?.[key])person(s,id)[key]=former[key];
   }
   initializeKeys(L.init(W.init(s)));
@@ -920,6 +921,10 @@ function apply(input,a,now=Date.now(),events){
   switch(a.type){
     case 'roomKey':handKey(s,a);break;
     case 'createSurvivor':addPerson(s,a);break;
+    case 'home':
+      if(!globalThis.VacancyHomes||s.lampRow!==1)throw Error('Reopen Vacancy to visit Lamp Row.');
+      globalThis.VacancyHomes.act(s,person(s,a.playerId),a);
+      break;
     case 'staff':case 'north':case 'market':case 'stays':{
       const p=person(s,a.playerId);
       if(!p||s.spareKeys!==1||!extensions[a.type])throw Error('Open the register with your own survivor.');

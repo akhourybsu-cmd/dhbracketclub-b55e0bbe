@@ -525,7 +525,7 @@
     const status=s.colony.displaced?'Closed':W.broken(s,b.id)?'Repair needed':!open?'Needs '+b.supply:'';
     const index=W.facilities.indexOf(b);
     const arrow=direction=>`<button type="button" data-counter-step="${direction}" aria-label="${direction<0?'Previous':'Next'} counter · ${esc(W.facilities[wrap(index+direction)].name)}">${icon('chevron')}</button>`;
-    return `<section class="page-view town"><header class="page-heading"><div><p class="eyebrow">Settlement ${s.colony.settlement}</p><h1>Town</h1></div>${p?`<span class="town-purse">${icon('bag')}You · ${p.salvage} scrap</span>`:''}</header><div class="town-layout"><nav aria-label="Town services" class="town-places">${selection}</nav><section class="panel counter">
+    return `<section class="page-view town"><header class="page-heading"><div><p class="eyebrow">Settlement ${s.colony.settlement}</p><h1>Town</h1></div>${p?`<span class="town-purse">${icon('bag')}You · ${p.salvage} scrap</span>`:''}</header>${tools.lampLink?.('town')||''}<div class="town-layout"><nav aria-label="Town services" class="town-places">${selection}</nav><section class="panel counter">
       <header class="town-sign receiving" data-service="${b.id}">
         <div class="counter-scene" aria-hidden="true"></div>
         <div class="counter-name"><p class="eyebrow">Level ${level} · ${esc(b.stages[level-1])}</p><h2>${esc(b.name)}</h2>

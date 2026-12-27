@@ -124,6 +124,8 @@
       const gamble=action.verb==='solve'&&action.route==='0'&&action.choice==='1';
       cue = gamble?'coin':({explore:'radio',solve:'reward',launch:'depart',withdraw:'close',pledge:'repair'})[action.verb];
       pulse(root.querySelector('.raid-forecast'),'stamped');
+    } else if (action.type === 'home') {
+      cue = ({build:'checkin',save:'skKey',hearth:'repair',rest:'reward',star:'coin'})[action.op];
     } else if (action.type === 'hub') {
       const verb = action.verb;
       cue = verb === 'give' && action.target === 'water' ? 'water'

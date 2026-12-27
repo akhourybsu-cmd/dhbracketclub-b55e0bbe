@@ -6,6 +6,7 @@ The edition 4 field guide and interactive preview supply the story, rules, artwo
 
 The red motel tag marks the expansion in DH Games. The title offers illustrated shortcuts to North Road and My people when you reach level 2, hold staff keys, reach a North Road stop or have an active county call. A ready survivor can also open them early through Explore Spare Keys. Continue still goes straight to the colony. The shorter menu on later visits has an Explore Spare Keys button. This preference belongs to the current club, member and colony on this device. Opening either shortcut leaves the game save untouched. New players check in and create their survivor first.
 
+- **Town → Lamp Row** opens the residential street. The game menu also has a key to the row. Select a survivor in Crew to visit a specific cabin.
 - **Colony → Street** opens a street view of the motel. Drag to turn the camera. Use the arrows to move between buildings and press the building name to see its jobs and services. The same view opens from a building’s map pin. Choose Map or press Escape to return to the overhead map. On a keyboard, the left and right arrow keys cycle locations while the street controls have focus.
 - **Crew → My people** opens the staff register. The first key is free at survivor level 2 with Housing I. Interviews rotate by club date. Pin one to keep it. Staff work separately from human crews and motel residents. The schedule shows your current duties. Read the slips under your key when they return.
 - **Journal → North Road** starts the story. The route book and hint cost nothing. Follow the stops with the illustrated pins or numbered buttons. You can finish the story without hiring, trading or raiding. Your reply to Della affects personal trust. The club votes separately on its response.
@@ -185,6 +186,20 @@ On the Night Line, a missed call leaves a shared trail of up to +3. Each survivo
 
 Finish a raid puzzle and choose **Finish route** before the roll for crew credit. At Yard 17, the file itself comes home at the roll if your key stays on the crew. The roll call, a successful rescue and the motel gate use distinct sounds. All three have a written or visual counterpart for muted play.
 
+## Lamp Row
+
+Everyone with a motel key has a plot behind the motel. The illustrated invitation on Colony leads to a short introduction. Opening the guide from Lamp Row replays it. Only the introduction preference lives on the device, scoped to the member, club, colony and plot.
+
+- **Build** a cabin at no cost. Choose paint, roof, door, yard, walls, flooring, bed, table and shelf. Use the labels or tap a point on the picture. The first build shows only free finishes. The cabin is visible to neighbors after the server confirms the build.
+- **Decorate** to try any of 38 finishes. There are 26 free choices and 12 extras that cost 2 or 3 personal scrap apiece. A purchase review lists only new pieces. Switching back to anything already owned is free. Closing an unfinished design prompts before discarding it. The server never saves a preview.
+- **Visit** by swiping or using the arrows. Open a door to see both the outside and inside. Leave one free wooden star on each neighbor’s cabin. The public count and your own star are visible. Stars and finishes confer no stat, income or mission bonuses.
+- **Install a fireplace** for 6 personal scrap. When ready, off duty and missing at least 1 energy, rest for 1 energy once per motel calendar day. This is a deliberate action. It cannot raise maximum energy, stack across missed days or consume shared supplies. The day turns at local midnight. A stranded survivor or displaced colony must return first.
+- The cabin belongs to the member. Their successor inherits it, including purchases, stars and any rest already used that day. The plot stays in order by original key. Leaving a key at the desk takes its cabin off the street until the key returns. Relocation keeps the cabin. The motel’s shared Housing upgrade continues to govern staff separately.
+
+The additive `lampRow` version marker and per-member `home` record live in the existing save. No SQL migration is required. The server binds changes to the authenticated survivor, key, design revision, item identifiers and quoted cost. A visitor’s star is also bound to the recipient and a rest to the current day. Only a confirmed action spends scrap. The existing revision and receipt protocol handles simultaneous edits and retries. Older servers omit the marker and the new interface stays hidden.
+
+Run `node --import tsx scripts/check-vacancy-homes.mjs` for the two-member browser check. Append `webkit` for the battery-saving scenery test. These use the production handler with disposable in-memory services.
+
 ## Implementation and release
 
 The current club and member come from the DH session and the existing Vacancy access check. The authenticated function serializes actions against the saved colony revision and reuses existing request receipts on retry. Additive fields in the existing colony JSON store the staff books, story, guestbook, tool reservations and raid archive. No SQL migration, account reset, separate asset installation or new route is needed. A member's staff and North Road history follow their key through succession. Tool offers close on loss.
@@ -197,7 +212,7 @@ Keep shared rules in public/vacancy and supabase/functions/_shared/vacancy-*.js 
 
 Raid starts and pledges carry the terms shown when the player tapped. Each save attempt checks the survivor key, site, prior and proposed pledge, points, target and payout conditions before committing costs. A changed preview or a delay of an hour requires another look. Replaying a confirmed request returns the latest state without a second charge. Old clients without these terms still use authoritative server rules. After joining, the final crew and motel conditions at the roll continue to determine the haul.
 
-For a coordinated release, deploy vacancy-state to the existing project first, then publish the normal web build. Check the OPTIONS response for X-Vacancy-Register 1, X-Vacancy-Quotes 2 and X-Vacancy-Raids 2 before releasing the web bundle. A pre-update browser must refresh to confirm new crossing terms. An existing active trip finishes normally. A pending crossing without consent is released at departure. Preserve the deployed function when rolling back the browser bundle so scheduled jobs keep settling.
+For a coordinated release, deploy vacancy-state to the existing project first, then publish the normal web build. Check the OPTIONS response for X-Vacancy-Lamp-Row 1, X-Vacancy-Register 1, X-Vacancy-Quotes 2 and X-Vacancy-Raids 2 before releasing the web bundle. A pre-update browser must refresh to confirm new crossing terms. An existing active trip finishes normally. A pending crossing without consent is released at departure. Preserve the deployed function when rolling back the browser bundle so scheduled jobs keep settling.
 
 ### Motel presentation
 

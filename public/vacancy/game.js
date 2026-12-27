@@ -14,6 +14,8 @@
   const spare=window.VacancySpareUI;
   const registerLink=id=>spare.link(state,actor(),id,{esc,icon,time});
   const store = window.ColonyStore;
+  const lamp=window.VacancyHomeUI?.({esc,icon,room:store?.roomId});
+  const lampLink=(where,who)=>lamp?.link(state,actor(),where,who)||'';
   const arrival = window.VacancyArrival;
   const fx = window.VacancyFeedback;
   const sound = window.VacancyAudio;
@@ -384,7 +386,7 @@
     const m = active.find(item => !onShift(state.runs[item.id], currentId));
     const st = m && status(m);
     const road=ui.region?registerLink('north'):'';
-    return '<aside class="operations">'+intro+road+'<div class="lodge-assignments"><div class="section-heading"><h2>Assignments</h2></div>' + tierTabs(ui.tier) + (ui.tier===2?nightLine().desk():'') + listMissions(items) +
+    return '<aside class="operations">'+intro+road+(ui.region?'':lampLink('colony'))+'<div class="lodge-assignments"><div class="section-heading"><h2>Assignments</h2></div>' + tierTabs(ui.tier) + (ui.tier===2?nightLine().desk():'') + listMissions(items) +
       '<button type="button" class="all-link" data-action="nav" data-id="board">All assignments ' + icon('chevron') + '</button>' +
       (m ? '<section class="spotlight active-spotlight"><span class="eyebrow">' + esc(phaseText(st)) + '</span><h3>' + esc(m.name) + '</h3><p>' + esc(st.phase === 'active' ? 'Returns ' + clock(st.endsAt) : 'Departs ' + clock(st.departsAt)) + '</p>' + trigger('mission','View crew',{id:m.id,cls:'btn secondary'}) + '</section>' : '') +
       '</div></aside>';
@@ -812,7 +814,7 @@
           'These belong to '+esc(s.name)+'. Only the owner can donate or trade them.')+'</p></section>'+
         '<section class="crew-section-gear"><h3>Personal equipment</h3>'+handbook.equipment(s,{esc,icon,occupation})+'</section>'+
         trigger('guide','Item guide',{id:'items',icon:'book',cls:'btn secondary'}):
-        Pack.training(s,ready,{trigger,icon,state,esc}));
+        Pack.training(s,ready,{trigger,icon,state,esc})+lampLink('profile',s));
     let foot=selected?trigger('nav','Find an assignment',{id:'board',icon:'board'}):'';
     if(opened&&selected&&s.condition==='Ready')foot=trigger('hub-place','Trading post',{id:'trade',icon:'crate'})+trigger('nav','Board',{id:'board',cls:'btn secondary'});
     if(job)foot=trigger(job.action,job.action==='mission'?'View assignment':job.id===state.colony.town.defense?.id?'View watch':'View raid',{id:job.id,icon:duty.symbol});
@@ -959,7 +961,7 @@
       kicker:'Vacancy · Spare Keys',title:'Game menu',
       body:'<p>The motel stays open while you’re away.</p><div class="lodge-destinations">' +
         trigger('title','Title screen',{icon:'brand',cls:'btn secondary'}) + exitLink + '</div>' +
-        trigger('guide','Field guide',{icon:'book',cls:'btn secondary'}) + fx.controls() + vista.control(),
+        lampLink('menu') + trigger('guide','Field guide',{icon:'book',cls:'btn secondary'}) + fx.controls() + vista.control(),
       foot:trigger('close','Resume',{icon:'chevron'})
     };
   }
@@ -1035,6 +1037,9 @@
     }else switch(kind) {
       case 'desk':case 'desk-task':case 'desk-receipt':case 'desk-book':
         d=frontDesk().detail(kind,id);break;
+      case 'lamp':
+        if(!lamp.enabled(state,actor())){ui.drawer=null;return '';}
+        return lamp.panel(state,actor(),daylight()==='night',updating,ui.notice,trail.nested());
       case 'spare': d=spare.panel(state,actor(),id,ui.spare,{esc,icon,trigger,time,duration});break;
       case 'patch': d=patch.detail(state,actor(),{trigger,icon,channel:id});break;
       case 'line': d=nightLine().panel(Number(id));break;
@@ -1106,6 +1111,7 @@
     const prev=root.ownerDocument.activeElement;
     const oldDrawer=root.querySelector('.drawer');
     const previousPanel=oldDrawer?.dataset.panel;
+    if(previousPanel==='lamp'&&oldDrawer.dataset.page==='row')lamp.capture(oldDrawer);
     const samePanel=oldDrawer?.dataset.panel===ui.drawer?.kind && oldDrawer?.dataset.item===(ui.drawer?.id||'') &&
       oldDrawer?.classList.contains('walk-sheet')===!!(ui.drawer?.station&&!ui.drawer.expandedStation&&!ui.drawer.inspect&&!ui.drawer.crossing);
     const drawerScroll = samePanel ? oldDrawer.scrollTop : 0;
@@ -1126,7 +1132,7 @@
     unread=returns.pending(state,actor()).filter(r=>actor()?.reportRead||r.id!==readLast());
     actions=['map','board','journal'].includes(ui.view)||['recommendations','dispatches','guide'].includes(ui.drawer?.kind)
       ?window.VacancyRecommendations.list(state,actor()):undefined;
-    const view=ui.view==='map'?mapView():ui.view==='town'?window.VacancyHub.view(state,currentId,ui.building,{esc,trigger,icon,fieldArt,goodsArt,missionRow,clock,rows,registerLink,delivery:ui.delivery}):ui.view==='board'?boardView():ui.view==='survivors'?desk().roster(ui.crewFilter,ui.compact,spare.enabled(state,actor())?'<div class="sk-links">'+registerLink('staff')+registerLink('stays')+'</div>':''):journalView();
+    const view=ui.view==='map'?mapView():ui.view==='town'?window.VacancyHub.view(state,currentId,ui.building,{esc,trigger,icon,fieldArt,goodsArt,missionRow,clock,rows,registerLink,lampLink,delivery:ui.delivery}):ui.view==='board'?boardView():ui.view==='survivors'?desk().roster(ui.crewFilter,ui.compact,spare.enabled(state,actor())?'<div class="sk-links">'+registerLink('staff')+registerLink('stays')+'</div>':''):journalView();
     if(ui.walk&&(ui.view!=='map'||ui.region||streetPlace||state.colony.displaced))ui.walk=null;
     if(ui.drawer||ui.view!=='map'||ui.region||streetPlace||ui.walk?.room||ui.look||state.colony.displaced)ui.passage=null;
     // A different tab or file in the same drawer shouldn't fly in from
@@ -1135,6 +1141,7 @@
     trail.sync();
     root.innerHTML='<div class="game-shell" data-view="'+ui.view+'"'+(ui.drawer?' inert':'')+'>'+header()+nav()+'<main class="main-view">'+view+'</main></div>'+overlay+(ui.toast?'<div role="status" class="toast">'+esc(ui.toast)+'</div>':'');
     sizeShell();
+    if(ui.drawer?.kind==='lamp')lamp.attach(root.querySelector('.lr-panel'));
     const walker=ui.walk&&actor()?.condition==='Ready'&&!desk().entry(actor()).job?actor():null;
     street?.attach(root,state,daylight(),!!ui.drawer,ui,unread.length,walker,currentId,finishJourney);
     if(state.colony.displaced)ui.returnWalk=null;
@@ -1329,6 +1336,33 @@
       const kind=counter.kindFor(a);
       show(kind,id,undefined,station);
       fx.choice('walk-switch');
+      return;
+    }
+    if(a.startsWith('lamp-')){
+      if(a==='lamp-open'){
+        if(lamp.open(state,actor(),id)){show('lamp');sound?.play('skKey');}
+        return;
+      }
+      if(ui.drawer?.kind!=='lamp')return;
+      if(a==='lamp-pan'){lamp.pan(root.querySelector('.lr-panel'),id);return;}
+      const panel=root.querySelector('.lr-panel');
+      const page=panel.dataset.page;
+      ui.notice='';
+      const intent=lamp.choose(state,actor(),a.slice(5),id);
+      if(intent==='close'){closeDrawer();return;}
+      if(intent==='parent'){trail.back();return;}
+      if(intent)await mutate(intent,()=>lamp.settled(state,actor(),intent.op));
+      else {
+        if(['lamp-pin','lamp-slot','lamp-pick','lamp-face'].includes(a)){
+          lamp.preview(panel,state,actor(),daylight()==='night',button);
+        }else render();
+        sound?.play(['lamp-back','lamp-row'].includes(a)?'page':'select');
+      }
+      const next=root.querySelector('.lr-panel');
+      if(next&&(next.dataset.page!==page||['lamp-review','lamp-fire','lamp-back','lamp-close'].includes(a))){
+        next.scrollTop=next.querySelector('.drawer-body').scrollTop=0;
+        next.querySelector('#drawer-title').focus({preventScroll:true});
+      }
       return;
     }
     switch(a) {
@@ -1791,7 +1825,10 @@
         .finally(()=>btn.classList.remove('menu-waiting'));
       return;
     }
-    if(e.target.classList.contains('scrim')&&!ui.busy)closeDrawer();
+    if(e.target.classList.contains('scrim')&&!ui.busy){
+      if(ui.drawer?.kind==='lamp')root.querySelector('.lr-close').click();
+      else closeDrawer();
+    }
   });
   root.addEventListener('input',e=>{if(e.target.id==='survivor-name'&&ui.draft)ui.draft.name=e.target.value;});
   root.addEventListener('change',e=>{

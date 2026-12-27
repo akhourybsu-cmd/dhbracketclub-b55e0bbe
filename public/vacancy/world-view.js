@@ -107,7 +107,7 @@
     if(frame.parentElement!==target)target.prepend(frame);
   }
   function prepare(root,state,ui){
-    if(painted||!window.WebGLRenderingContext)return;
+    if(painted||ui.drawer?.kind==='lamp'||!window.WebGLRenderingContext)return;
     const scrim=root.querySelector('.scrim');
     let place=destination(state,ui);
     if(place==='County roads')place='Bellwether county';

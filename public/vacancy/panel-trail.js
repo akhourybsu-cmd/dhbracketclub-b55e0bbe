@@ -43,6 +43,10 @@
     }
     function back(){
       if(!ui.drawer||locked()){sync();return;}
+      if(ui.drawer.kind==='lamp'&&root.querySelector('.lr-panel:not([data-page="row"]) .lr-back')){
+        root.querySelector('.lr-back').click();
+        return;
+      }
       if(ui.drawer.reel?.wide){
         root.querySelector('.travel-full [data-id="back"]').click();
         return;

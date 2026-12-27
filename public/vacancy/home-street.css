@@ -1,0 +1,124 @@
+/* The ridge and road share the same clock as the motel. */
+.vhr-street {
+  --sky:#658f93; --haze:#ecc796; --rim:#ffe2ac; --sun:#fff2c6;
+  --far:#a99378; --near:#6b8274; --forest-edge:#44675a;
+  --pine:#2b5142; --needle:#758b56; --bloom:#f4c168; --shade:#192f2c;
+  --post:#4f3729; --beam:#b5804b;
+  --yard:#76804f; --dirt:#ae8655; --stone:#cfab75; --road:#926c4e;
+  --mist:#ffc37844;
+  position:relative; isolation:isolate; overflow:hidden; container-type:size;
+  height:var(--lamp-height,clamp(280px,44dvh,370px)); min-width:0;
+  background:var(--sky); border-radius:14px;
+  user-select:none; -webkit-user-select:none;
+}
+.vhr-dawn {
+  --sky:#718998; --haze:#f2ad8f; --rim:#ffe08f;
+  --far:#9c8078; --near:#6c726b; --forest-edge:#465d52; --pine:#314e41;
+  --yard:#746f48; --dirt:#af7c58; --road:#905e4d;
+}
+.vhr-dusk {
+  --sky:#46556d; --haze:#db7967; --rim:#f7bd77; --sun:#ffe69e;
+  --far:#8c5c5d; --near:#5c515b; --forest-edge:#394750;
+  --pine:#223d37; --needle:#62704f; --bloom:#ffbf77; --shade:#172b2b;
+  --post:#402b27; --beam:#9d6348;
+  --yard:#615f41; --dirt:#97684d; --stone:#bd8760; --road:#77493b;
+}
+.vhr-night {
+  --sky:#122b40; --haze:#375565; --rim:#98a696; --sun:#fff4cf;
+  --far:#3c5360; --near:#273e49; --forest-edge:#1b353c;
+  --pine:#122a2b; --needle:#34544c; --bloom:#e0b971; --shade:#0c1e21;
+  --post:#231d1a; --beam:#75563e;
+  --yard:#3d5040; --dirt:#665444; --stone:#8c7859; --road:#443f37;
+  --mist:#d2eaeb14;
+}
+.vhr-night .vhr-clouds {opacity:.16}
+.vhr-day .vhr-glow {opacity:0}
+.vhr-ridge, .vhr-scroll, .vhr-road, .vhr-lot > svg {
+  display:block; position:absolute; inset:0; width:100%; height:100%;
+}
+.vhr-road {
+  pointer-events:none;
+  background:linear-gradient(to bottom,
+    transparent 48%,var(--mist) 54%,transparent 59%,
+    var(--yard) 60% 71%, var(--dirt) 71.3% 72.4%,
+    var(--road) 73% 90%,var(--dirt) 90% 95%,var(--shade) 96%);
+}
+.vhr-scroll {
+  --pitch:min(90cqh,calc(100cqw - 4px));
+  display:flex; align-items:stretch; overflow-x:auto; overflow-y:hidden;
+  overscroll-behavior-x:contain; scroll-snap-type:x mandatory; scrollbar-width:none;
+  -webkit-tap-highlight-color:transparent; direction:ltr;
+}
+.vhr-position {
+  position:absolute; left:50%; top:8px; transform:translateX(-50%); pointer-events:none;
+  font:600 13px/1.3 var(--sans); font-variant-numeric:tabular-nums; letter-spacing:.06em;
+  padding:3px 12px; border:1px solid #f8cb87a6; border-radius:15px;
+  color:#ffebc9; background:#1a302ce8;
+}
+.vhr-scroll::-webkit-scrollbar {display:none}
+.vhr-scroll:focus-visible {outline:3px solid var(--gold); outline-offset:-3px}
+.vhr-end {flex:0 0 calc((100% - var(--pitch))/2); position:relative; overflow:hidden}
+.vhr-end > svg {position:absolute; right:0; height:100%; width:var(--pitch)}
+.vhr-end::after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(to bottom,transparent 90%,var(--pine) 91% 95%,var(--shade) 96%); z-index:-1;
+}
+.vhr-finish {transform:scaleX(-1)}
+.vhr-lot {position:relative; flex:0 0 var(--pitch); min-width:0; scroll-snap-align:center; content-visibility:auto}
+.vhr-lot > svg {width:calc(100% + 1px); pointer-events:none}
+.vhr-street .vhr-porch {
+  position:absolute; inset:11% 6.6667% 5%; padding:0; margin:0; width:86.6667%;
+  display:block; text-align:center; background:none; color:#fff4d7;
+  touch-action:manipulation;
+}
+.vhr-street .vhr-porch:focus-visible {outline:none}
+.vhr-facade {
+  position:absolute; bottom:21%; width:100%; left:0; display:block;
+  transform-origin:50% 100%;
+}
+.vhr-facade > svg {display:block; width:100%; height:auto}
+.vhr-plaque {
+  display:flex; align-items:center; gap:8px; max-width:94%; width:max-content;
+  position:absolute; left:50%; top:84%; transform:translate(-50%,-50%);
+  padding:5px 12px 5px 6px; min-height:49px; text-align:left;
+  color:#fff5dd; border:1px solid #caa577; border-radius:8px; background:#25382f;
+  box-shadow:inset 0 0 0 2px #1b2b26,0 3px 0 #14231f,0 6px 8px #18181573;
+}
+.vhr-reserved .vhr-plaque {background:#463d33; border-color:#a8926b; box-shadow:0 2px 0 #39291e}
+.vhr-number {
+  flex:none; min-width:31px; padding:2px 5px; text-align:center; font:21px/1.28 var(--sign);
+  border:1px solid #cdaa72; border-radius:4px; color:#fed18b;
+}
+.vhr-mine .vhr-number {color:#302b20; background:#f6c57b}
+.vhr-mine .vhr-plaque {background:#183e37; border:2px solid #f8c97c}
+.vhr-owner {min-width:0; display:block; line-height:1.18; font-size:15px; font-weight:700}
+.vhr-owner bdi {overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block}
+.vhr-owner small {white-space:nowrap; color:#f1d2a3; font:600 12px/1.35 var(--sans)}
+.vhr-stars {margin-left:6px; color:#ffd075}
+.vhr-street .vhr-pan {
+  position:absolute; top:calc(48% - 22px); left:5px;
+  display:grid; place-items:center; width:44px; height:44px; padding:0; border-radius:50%;
+  border:1px solid #f8cb87c4; color:#fff2cf; background:#1d302cdd;
+  box-shadow:inset 0 0 0 3px #0f221fd6,0 3px 6px #0c1e213b;
+}
+.vhr-street .vhr-pan[data-id="1"] {right:5px; left:auto}
+.vhr-street .vhr-pan:disabled {visibility:hidden}
+.vhr-street .vhr-pan span,.vhr-enter {
+  flex:none; display:block; width:12px; height:12px; transform:translateX(-2px) rotate(45deg);
+  border:solid currentColor; border-width:3px 3px 0 0;
+}
+.vhr-street .vhr-pan[data-id="-1"] span {transform:translateX(2px) rotate(225deg)}
+.vhr-enter {width:8px; height:8px; border-width:2px 2px 0 0; color:#f7ca81}
+.vhr-porch:focus-visible .vhr-plaque {outline:3px solid #fff8db; outline-offset:3px}
+@media (hover:hover) {
+  .vhr-street button.vhr-porch:hover .vhr-plaque, .vhr-street .vhr-pan:hover {background:#385243}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .vhr-clouds {animation:vhr-drift 42s linear infinite alternate}
+  .vhr-street:not(.vhr-day) .vhr-glow {animation:vhr-halo 3s ease-in-out infinite alternate}
+  .vhr-porch .vhr-facade,.vhr-porch .vhr-plaque {transition:transform .16s ease-out}
+  .vhr-street button.vhr-porch:active .vhr-facade {transform:scale(.98)}
+  .vhr-street button.vhr-porch:active .vhr-plaque {transform:translate(-50%,-46%)}
+}
+@keyframes vhr-drift {to {transform:translateX(54px)}}
+@keyframes vhr-halo {to {opacity:.73}}

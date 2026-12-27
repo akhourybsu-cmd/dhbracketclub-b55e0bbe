@@ -17,6 +17,7 @@ import '../_shared/vacancy-spare-stays.js';
 import '../_shared/vacancy-spare-market.js';
 import '../_shared/vacancy-north-road.js';
 import '../_shared/vacancy-spare-staff.js';
+import '../_shared/vacancy-homes.js';
 import '../_shared/vacancy-engine.js';
 import { handleVacancy, type VacancyServices } from './handler.ts';
 
@@ -596,6 +597,9 @@ Deno.test('returning members initialize shared calls and motel requests once wit
         delete survivor.lastVisit;
         delete survivor.staff;
         delete survivor.north;
+        const home = survivor.home as Record<string, unknown>;
+        delete home.owned;
+        delete home.restDay;
       }
       check(JSON.stringify(view.survivors), JSON.stringify(visible));
     }
@@ -1454,4 +1458,108 @@ Deno.test('only one member spends scrap at the same quoted depot repair step', a
   check(after.colony.town.damage.depot.paid, 7);
   check(after.colony.supplies, view.colony.supplies);
   check(after.survivors.map((p: KeyOwner) => p.salvage).sort((a: number, b: number) => a - b).join(), '9,10');
+});
+
+const homes = (globalThis as unknown as {
+  VacancyHomes: {
+    defaults: Record<string, string>;
+    quote(state: SharedState, owner: unknown, op: string, arg?: Record<string, string> | number):
+      { error: string; action: Record<string, string> };
+  };
+}).VacancyHomes;
+type RowMember = { id: string; salvage: number; energy: number; home: {
+  lot: number; built: boolean; owned: string[]; restDay: number | null; stars: number[]; starCount: number;
+  design: Record<string, string>;
+} };
+function rowMember(state: SharedState, id: string) {
+  const p = (state.survivors as RowMember[]).find(p => p.id === id);
+  if (!p) throw Error('Missing member on Lamp Row.');
+  return p;
+}
+function homeAction(state: SharedState, id: string, op: string, arg?: Record<string, string> | number) {
+  const quote = homes.quote(state, rowMember(state,id), op, arg);
+  check(quote.error, '');
+  return quote.action;
+}
+
+Deno.test('Lamp Row binds each cabin to its member and rejects arbitrary designs or prices', async () => {
+  const { send, request, second, current, revision } = await sharedFixture();
+  const saved = current();
+  if (!saved) throw Error('Missing saved state');
+  saved.syncedAt = Date.now();
+  delete saved.lampRow;
+  for (const p of saved.survivors as Record<string, unknown>[]) delete p.home;
+  const before = revision();
+  const [first, other] = await Promise.all([send(playerId), send(second)]);
+  check(revision(), before + 1);
+  check(first.lampRow, 1);
+  check(rowMember(first,playerId).home.lot, rowMember(other,playerId).home.lot);
+  const build = homeAction(first,playerId,'build',homes.defaults);
+  check((await request(second,build)).status,403);
+  check((await request(second,{...build,playerId:second})).status,409);
+  for (const extra of [
+    { op:'gift' }, { target:'<img>' }, { type:'home ' }, { lot:'1' },
+    { cost:'0' }, { target:'1'.repeat(201) }, { owner:second }, { stars:'999' },
+  ] as Record<string,string>[]) check((await request(playerId,{...build,...extra})).status,400);
+  for (const target of [
+    build.target.replace('pine','television'),build.target.replace('steps','swing'),build.target+'/free'
+  ]) check((await request(playerId,{...build,target})).status,409);
+  check(revision(),before + 1);
+  const response = await request(playerId,build,requestId);
+  check(response.status,200);
+  check(response.headers.get('X-Vacancy-Lamp-Row'),'1');
+  check(response.headers.get('Access-Control-Expose-Headers')?.includes('X-Vacancy-Lamp-Row'),true);
+  const result = await send(second);
+  check(rowMember(result,playerId).home.built,true);
+  check(rowMember(result,second).home.built,false);
+  check(rowMember(result,playerId).home.owned,undefined);
+  check(rowMember(result,playerId).home.restDay,undefined);
+  check((await request(playerId,{...build,target:build.target.replace('pine','brick')},requestId)).status,409);
+});
+
+Deno.test('Lamp Row visits survive concurrent purchases, private stars, stale tabs and receipt replay', async () => {
+  const { send, request, second, current } = await sharedFixture();
+  const saved = current();
+  if (!saved) throw Error('Missing saved state');
+  saved.syncedAt = Date.now();
+  const owner = rowMember(saved,playerId);
+  owner.salvage = 9;
+  owner.energy = 1;
+  await send(playerId,homeAction(saved,playerId,'build',homes.defaults));
+  const first = await send(playerId);
+  const purchase = homeAction(first,playerId,'save',{...homes.defaults,yard:'swing'});
+  const obsolete = homeAction(first,playerId,'save',{...homes.defaults,table:'books'});
+  const star = homeAction(await send(second),second,'star',owner.home.lot);
+  const forged = purchase.target.split('/');
+  forged[2]='0';
+  check((await request(playerId,{...purchase,target:forged.join('/')})).status,409);
+  const race = await Promise.all([
+    request(playerId,purchase,requestId), request(second,star,requestId), request(playerId,purchase,requestId),
+  ]);
+  for (const response of race) check(response.status,200);
+  check((await request(playerId,obsolete)).status,409);
+  check((await request(second,star)).status,409);
+  const after = await send(playerId);
+  const me = rowMember(after,playerId);
+  check(me.salvage,6);
+  check(me.home.design.yard,'swing');
+  check(me.home.owned.join(','),'yard:swing');
+  check(me.home.starCount,1);
+  check(me.home.stars.length,0);
+  const visitor = await send(second);
+  check(rowMember(visitor,playerId).home.stars.join(','),String(rowMember(visitor,second).home.lot));
+  const third = await send('00000000-0000-4000-8000-000000000005');
+  check(rowMember(third,playerId).home.starCount,1);
+  check(rowMember(third,playerId).home.stars.length,0);
+  const hearth = homeAction(after,playerId,'hearth');
+  const buy = await Promise.all([request(playerId,hearth),request(playerId,hearth)]);
+  check(buy.map(x => x.status).sort().join(','),'200,409');
+  const fire = await send(playerId);
+  check(rowMember(fire,playerId).salvage,0);
+  const rest = homeAction(fire,playerId,'rest');
+  const id = crypto.randomUUID();
+  const rests = await Promise.all([request(playerId,rest,id),request(playerId,rest,id)]);
+  for (const response of rests) check(response.status,200);
+  check((await request(playerId,rest)).status,409);
+  check(rowMember(await send(playerId),playerId).energy,2);
 });
