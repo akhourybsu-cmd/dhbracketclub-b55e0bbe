@@ -98,7 +98,7 @@ export function CrackList({ locks, weekId }: Props) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.04 }}
           >
-            <Link to={`/lockbox/${lock.id}`}>
+            <Link to={`/vaultbound/${lock.id}`}>
               <div className={`glass-card p-4 flex items-center gap-3 active:scale-[0.98] transition-transform ${
                 statusStyle === 'solved' ? 'border border-primary/10' : statusStyle === 'inprogress' ? 'border border-amber-400/10' : ''
               }`}>

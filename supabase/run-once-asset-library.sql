@@ -139,9 +139,9 @@ values
    'Members pick five stocks at the start of each weekly challenge. Returns are tracked in real time via live price snapshots. The member with the best-performing virtual portfolio wins the week.',
    'TrendingUp', 'games', true, false, 60),
 
-  ('Lockbox',        'lockbox',        'games',
-   'Daily lock — your most confident prediction',
-   'Once a day, members submit their single most confident prediction: a sports pick, a hot take, anything with a clear yes/no outcome. Accuracy is tracked over time on a personal record and a club leaderboard.',
+  ('Vaultbound',     'lockbox',        'games',
+   'Crack 60 vaults and collect the 12 relics inside.',
+   'Trace a path in gold, turn brass dials and light the lanterns. Open three locks for a daily treasure, or build a lock for friends to crack.',
    'Lock', 'games', false, false, 70),
 
   ('Chat',           'chat',           'social',

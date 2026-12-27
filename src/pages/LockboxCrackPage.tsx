@@ -1,4 +1,5 @@
 import '@/components/lockbox/adventure/adventure.css';
+import { VAULTBOUND } from '@/lib/lockbox/brand';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -21,8 +22,8 @@ import { LOCKBOX_COLORS, LOCKBOX_DIGITS, type CellType } from '@/lib/lockboxMaze
 import { logActivity } from '@/lib/activityLogger';
 import { getEfficiencyBonus, BASE_CRACK_POINTS } from '@/lib/lockboxScoring';
 
-const rivals = '/lockbox?mode=club&tab=crack';
-const board = '/lockbox?mode=club&tab=board';
+const rivals = '/vaultbound?mode=club&tab=crack';
+const board = '/vaultbound?mode=club&tab=board';
 const mechanisms = [
   { id: 'number', label: 'Digits' },
   { id: 'color', label: 'Colors' },
@@ -283,9 +284,15 @@ export default function LockboxCrackPage() {
   return (
     <div className="lb-club">
       <div className="mx-auto w-full max-w-[480px] space-y-4 px-3 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]">
-        <Link to={rivals} replace className="inline-flex min-h-11 items-center gap-2 text-sm font-bold">
-          <ArrowLeft size={18} /> Club vaults
-        </Link>
+        <div className="flex items-center justify-between gap-2">
+          <Link to={rivals} replace className="inline-flex min-h-11 items-center gap-2 text-sm font-bold">
+            <ArrowLeft size={18} /> Club vaults
+          </Link>
+          <span className="flex items-center gap-1.5 font-serif font-bold text-primary">
+            <img src={VAULTBOUND.artwork} width="26" height="26" className="rounded-full" alt="" />
+            {VAULTBOUND.name}
+          </span>
+        </div>
         {rival.isLoading ? (
           <p role="status">Loading vault…</p>
         ) : rival.error || !lock ? (

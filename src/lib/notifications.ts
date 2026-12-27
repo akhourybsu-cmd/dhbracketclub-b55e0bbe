@@ -25,7 +25,7 @@ const notificationRoots: Record<string, string> = {
   landfall: '/landfall', poll: '/polls', event: '/events', posts: '/posts',
   lore: '/lore', celebrations: '/celebrations', narrative: '/narrative',
   rankings: '/rankings', brackets: '/brackets', pickem: '/nfl',
-  portfolio_wars: '/portfolio-wars', lockbox: '/lockbox', nexus: '/nexus',
+  portfolio_wars: '/portfolio-wars', lockbox: '/vaultbound?mode=club', nexus: '/nexus',
   runedelve: '/rune-delve', readshift: '/readshift', forge: '/workouts',
   daily_find: '/finds', media_lists: '/media-lists',
 };

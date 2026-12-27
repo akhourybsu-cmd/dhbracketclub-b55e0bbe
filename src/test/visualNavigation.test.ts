@@ -103,7 +103,8 @@ describe("visual entry points stay connected", () => {
     expect(
       ALL_NAV_ITEMS.filter((item) => getRouteTitle(item.path) === "DH Club"),
     ).toEqual([]);
-    expect(getRouteTitle("/lockbox/a-lock")).toBe("Lockbox");
+    expect(getRouteTitle("/lockbox/a-lock")).toBe("Vaultbound");
+    expect(getRouteTitle("/vaultbound/a-lock")).toBe("Vaultbound");
     expect(getRouteTitle("/narrative/a-campaign")).toBe("Narrative RPG");
     expect(getRouteTitle("/clubs/my-club/settings")).toBe("Club Settings");
     expect(getRouteTitle("/posts/create")).toBe("Discussions");

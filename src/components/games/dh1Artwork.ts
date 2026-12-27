@@ -16,7 +16,7 @@ const labels = new Map<string, [position: string, accent: string, image?: string
   ['vacancy', ['100% 50%', '#ff7555']],
   ['landfall', ['40% 50%', '#6ce2b2']],
   ['dh-showdown', ['46% 50%', '#b79cff', prism]],
-  ['lockbox', ['50% 50%', '#ffca7c', '/games/dh1/lockbox.svg']],
+  ['lockbox', ['50% 50%', '#79f7cd']],
   ['readshift', ['50% 50%', '#ff78be', masks]],
   ['narrative-rpg', ['50% 50%', '#ffa670', die]],
   ['splendid-journey', ['48% 50%', '#ff9696', journey]],

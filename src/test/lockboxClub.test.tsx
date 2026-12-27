@@ -17,9 +17,9 @@ function openRival() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/lockbox/their-lock']}>
+      <MemoryRouter initialEntries={['/vaultbound/their-lock']}>
         <Routes>
-          <Route path="/lockbox/:lockId" element={<LockboxCrackPage />} />
+          <Route path="/vaultbound/:lockId" element={<LockboxCrackPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -83,7 +83,7 @@ describe('Club vaults', () => {
     expect(screen.queryByText('Submit guess')).toBeNull();
     expect(screen.getByRole('link', { name: 'Club vaults' })).toHaveAttribute(
       'href',
-      '/lockbox?mode=club&tab=crack',
+      '/vaultbound?mode=club&tab=crack',
     );
   });
 

@@ -34,7 +34,7 @@ const META: Record<string, RowMeta> = {
   'nfl-pickem':     { emblem: pickemEmblem,   tint: '0 80% 60%' },
   'portfolio-wars': { icon: TrendingUp,       tint: '152 80% 55%' },
   'brackets':       { icon: Trophy,           tint: '210 80% 60%' },
-  'lockbox':        { icon: Lock,             tint: '0 80% 60%' },
+  'lockbox':        { icon: Lock,             tint: '40 85% 51%' },
   'chat':           { icon: MessageSquareText, tint: '195 80% 65%' },
   'events':         { icon: CalendarDays,     tint: '38 100% 60%' },
   'lore':           { icon: ScrollText,       tint: '270 70% 65%' },

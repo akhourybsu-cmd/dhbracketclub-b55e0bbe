@@ -1,3 +1,4 @@
+import { VAULTBOUND } from '@/lib/lockbox/brand';
 // DH Club — Feature Onboarding Registry
 //
 // Single source of truth for "what does each feature teach the user".
@@ -315,8 +316,8 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
 
   'lockbox': {
     featureKey: 'lockbox',
-    displayName: 'Lockbox',
-    shortDescription: 'Unlock a trail of 60 vaults and collect the treasures inside.',
+    displayName: VAULTBOUND.name,
+    shortDescription: VAULTBOUND.tagline,
     featureType: 'game',
     importance: 'standard',
     version: 2,
@@ -328,7 +329,7 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
       { title: 'Follow the trail', body: 'Clear each lock to reach the next level. Every fifth vault holds a relic.', iconKey: 'Lock' },
       { title: 'Come back tomorrow', body: 'The daily vault has three new locks and one prize. In Club, you can build your own lock for friends.', iconKey: 'Trophy' },
     ],
-    primaryCta: { label: 'Open Lockbox', route: '/lockbox' },
+    primaryCta: { label: `Play ${VAULTBOUND.name}`, route: '/vaultbound' },
   },
 
   'chat': {

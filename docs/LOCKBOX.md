@@ -1,6 +1,6 @@
-# DH Lockbox • First edition
+# Vaultbound • First edition
 
-Launch from the DH1 library. The existing lockbox installation controls all four tabs. The game uses the current club and signed-in member. Switching clubs changes the journey and the daily collection.
+Launch from the DH1 library at /vaultbound. Old /lockbox bookmarks and club invites redirect with their lock, level and tab intact. The existing lockbox installation controls all four tabs. The game uses the current club and signed-in member. Switching clubs changes the journey and the daily collection.
 
 ## Player experience
 
@@ -22,8 +22,9 @@ The Club RPCs use the same active membership and installation check. Only the au
 ## Rollout
 
 1. Apply supabase/migrations/20261227100000_lockbox_club_rounds.sql followed by supabase/migrations/20261227110000_lockbox_adventure.sql through the managed migration workflow. The latter depends on lockbox_enabled_v1. Keep the embedded edition rows intact.
-2. Deploy the existing finalize-lockbox-day and lockbox-daily-reminder Edge Functions with their cron configuration preserved. Schedule the web release together with the migration. Old clients cannot make direct writes after the permission change and need to refresh.
-3. Verify 204 edition records (60 multi-plate levels and 144 single daily plates). Check the live deployment commit. Use a signed-in installed club to verify personal progress, a two-member lock, the score board and the midnight rollover. Do not create fake live rankings for smoke testing.
+2. Apply supabase/migrations/20261227120000_vaultbound_brand.sql for the listing and club feat. This changes no installation settings, game history or scores.
+3. Deploy the existing finalize-lockbox-day and lockbox-daily-reminder Edge Functions with their cron configuration preserved. Schedule the web release together with the migration. Old clients cannot make direct writes after the permission change and need to refresh.
+4. Verify 204 edition records (60 multi-plate levels and 144 single daily plates). Check the live deployment commit. Use a signed-in installed club to verify personal progress, a two-member lock, the score board and the midnight rollover. Do not create fake live rankings for smoke testing.
 
 Local checks use disposable data.
 

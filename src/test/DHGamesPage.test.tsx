@@ -32,7 +32,7 @@ function page() {
     <Routes>
       <Route path="/dh-games" element={<DHGamesPage />} />
       <Route path="/compete" element={<h1>Compete</h1>} />
-      <Route path="/lockbox" element={<h1>Lockbox game</h1>} />
+      <Route path="/vaultbound" element={<h1>Vaultbound game</h1>} />
     </Routes>
   </MemoryRouter>;
 }
@@ -57,15 +57,15 @@ describe('DH Games library', () => {
     render(page());
     const links = catalog().getAllByRole('link');
     expect(links).toHaveLength(1);
-    expect(links[0]).toHaveAccessibleName(/DH Lockbox/);
-    expect(links[0]).toHaveAttribute('href', '/lockbox');
+    expect(links[0]).toHaveAccessibleName(/Vaultbound/);
+    expect(links[0]).toHaveAttribute('href', '/vaultbound');
     vi.useFakeTimers();
     fireEvent.click(links[0]);
-    expect(screen.getByRole('dialog', {name:'Starting DH Lockbox'})).toBeVisible();
+    expect(screen.getByRole('dialog', {name:'Starting Vaultbound'})).toBeVisible();
     act(() => vi.advanceTimersByTime(900));
-    expect(screen.queryByText('Lockbox game')).toBeNull();
+    expect(screen.queryByText('Vaultbound game')).toBeNull();
     act(() => vi.advanceTimersByTime(900));
-    expect(screen.getByRole('heading', { name: 'Lockbox game' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Vaultbound game' })).toBeInTheDocument();
   });
 
   it('wraps the shelf, jumps to any disc, and remembers a selection only for its club', () => {
@@ -74,7 +74,7 @@ describe('DH Games library', () => {
     const selected = () => screen.getByRole('heading', {level:2}).textContent;
     expect(selected()).toBe('Nexus Defense');
     fireEvent.click(screen.getByRole('button', {name:'Previous game'}));
-    expect(selected()).toBe('DH Lockbox');
+    expect(selected()).toBe('Vaultbound');
     fireEvent.keyDown(window, {key:'ArrowRight'});
     expect(selected()).toBe('Nexus Defense');
     fireEvent.click(screen.getByRole('button',{name:'All games'}));
@@ -95,7 +95,7 @@ describe('DH Games library', () => {
     fireEvent.keyDown(window, {key:'Escape'});
     act(() => vi.advanceTimersByTime(2600));
     expect(screen.getByRole('button',{name:'Play game'})).toBeVisible();
-    fireEvent.click(screen.getByRole('button', {name:'Insert DH Lockbox disc'}));
+    fireEvent.click(screen.getByRole('button', {name:'Insert Vaultbound disc'}));
     state.visible = state.installed = new Set(['nexus-defense']);
     view.rerender(page());
     act(() => vi.advanceTimersByTime(2600));
@@ -107,12 +107,12 @@ describe('DH Games library', () => {
     const view = render(page());
     fireEvent.click(screen.getByRole('button',{name:'Play game'}));
     fireEvent.click(screen.getByRole('button',{name:'Skip'}));
-    expect(screen.getByText('Lockbox game')).toBeVisible();
+    expect(screen.getByText('Vaultbound game')).toBeVisible();
     view.unmount();
     vi.spyOn(window, 'matchMedia').mockReturnValue({matches:true} as MediaQueryList);
     render(page());
     fireEvent.click(screen.getByRole('button',{name:'Play game'}));
-    expect(screen.getByText('Lockbox game')).toBeVisible();
+    expect(screen.getByText('Vaultbound game')).toBeVisible();
   });
 
   it.each(MODERN_GAMES)('warms and launches only $title from its real disc', game => {
@@ -137,7 +137,7 @@ describe('DH Games library', () => {
   it('includes hidden installed games for admins while excluding uninstalled titles and other libraries', () => {
     state.admin = true;
     render(page());
-    expect(catalog().getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/deep-claim', '/lockbox']);
+    expect(catalog().getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/deep-claim', '/vaultbound']);
   });
 
   it('marks the Spare Keys edition only on the existing visible Vacancy game', () => {
@@ -174,12 +174,12 @@ describe('DH Games library', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Loading games');
     state.loading = false;
     view.rerender(page());
-    expect(catalog().getByRole('link', { name: /DH Lockbox/ })).toBeInTheDocument();
+    expect(catalog().getByRole('link', { name: /Vaultbound/ })).toBeInTheDocument();
   });
 
   it('replaces the previous club’s titles while switching clubs', () => {
     const view = render(page());
-    expect(catalog().getByRole('link', { name: /DH Lockbox/ })).toBeInTheDocument();
+    expect(catalog().getByRole('link', { name: /Vaultbound/ })).toBeInTheDocument();
     state.clubLoading = true;
     view.rerender(page());
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
@@ -189,6 +189,6 @@ describe('DH Games library', () => {
     state.visible = new Set(state.installed);
     view.rerender(page());
     expect(catalog().getByRole('link', { name: /Nexus Defense/ })).toHaveAttribute('href', '/nexus');
-    expect(screen.queryByRole('link', { name: /DH Lockbox/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Vaultbound/ })).not.toBeInTheDocument();
   });
 });

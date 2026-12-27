@@ -1,3 +1,4 @@
+import { VAULTBOUND } from '@/lib/lockbox/brand';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -44,8 +45,8 @@ const FEED_LABELS: Record<string, string> = {
   event_created: 'created an event',
   post_created: 'started a discussion',
   event_rsvp: 'RSVPed to an event',
-  lockbox_created: 'set their daily lock 🔒',
-  lockbox_cracked: 'cracked a lock 🔓',
+  lockbox_created: `set a club lock in ${VAULTBOUND.name}`,
+  lockbox_cracked: `cracked a club lock in ${VAULTBOUND.name}`,
   draft_pick: 'made a draft pick',
   lore_created: 'added to the club story',
   lore_added: 'added to the club story',

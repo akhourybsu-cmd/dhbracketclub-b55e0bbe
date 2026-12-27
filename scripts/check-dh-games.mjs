@@ -98,21 +98,22 @@ try {
         await expect(title).toBeVisible();
       }
       await press(button('All games'));
-      await press(list.getByRole('link',{name:'DH Lockbox'}));
-      await expect(title).toHaveText('DH Lockbox');
+      await press(list.getByRole('link',{name:'Vaultbound'}));
+      await expect(title).toHaveText('Vaultbound');
+      await snap('vaultbound');
       if(touch) await press(page.locator('.dh1-unit'));
       else await page.keyboard.press('Enter');
-      await expect(page).toHaveURL(base+'/lockbox',{timeout:12000});
+      await expect(page).toHaveURL(base+'/vaultbound',{timeout:12000});
       await press(page.getByRole('link',{name:'Back to DH Games'}).first());
-      await expect(title).toHaveText('DH Lockbox',{timeout:10000});
+      await expect(title).toHaveText('Vaultbound',{timeout:10000});
       await expect(button('Enable console sound')).toBeVisible();
       if(width===390 && !web) {
         await press(page.locator('.dh1-rack [aria-current=true]'));
         await expect(button('Skip')).toBeVisible();
         await press(button('Skip'));
-        await expect(page).toHaveURL(base+'/lockbox');
+        await expect(page).toHaveURL(base+'/vaultbound');
         await press(page.getByRole('link',{name:'Back to DH Games'}).first());
-        await expect(title).toHaveText('DH Lockbox');
+        await expect(title).toHaveText('Vaultbound');
         await press(page.getByRole('link',{name:'Compete',exact:true}));
         await expect(page.getByRole('link',{name:/DH Games.*11 games/})).toBeVisible();
         await snap('compete');

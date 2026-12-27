@@ -63,7 +63,7 @@ describe('shared app navigation', () => {
     ['/mesomon', '/dh-pocket'], ['/dh-pocket', '/dh-pocket'], ['/riftwatch/practice', '/dh-pocket'],
     ['/landfall', '/dh-games'], ['/nexus/battle/endless', '/dh-games'], ['/deep-claim', '/dh-games'], ['/showdown/duel', '/dh-games'],
     ['/readshift', '/dh-games'], ['/rune-delve', '/dh-games'], ['/narrative/campaign', '/dh-games'],
-    ['/journey', '/dh-games'], ['/lockbox/code', '/dh-games'], ['/dh-games', '/dh-games'],
+    ['/journey', '/dh-games'], ['/lockbox/code', '/dh-games'], ['/vaultbound/code', '/dh-games'], ['/dh-games', '/dh-games'],
   ])('groups %s under %s in usage, drawer and tab context', (route, collection) => {
     expect(navPathForRoute(route)).toBe(collection);
     expect(isRouteActive(route, collection)).toBe(true);
@@ -119,6 +119,8 @@ describe('shared app navigation', () => {
     expect(isHandheldRoute('/DH-POCKET/')).toBe(true);
     expect(isGameShellRoute('/dh-pocket')).toBe(true);
     expect(isGameShellRoute('/DH-GAMES/')).toBe(true);
+    expect(isGameShellRoute('/vaultbound/rival')).toBe(true);
+    expect(isGameShellRoute('/vaultbound-news')).toBe(false);
     expect(isGameShellRoute('/lockbox')).toBe(true);
     expect(isGameShellRoute('/lockbox/rival')).toBe(true);
     expect(isGameShellRoute('/lockbox-news')).toBe(false);

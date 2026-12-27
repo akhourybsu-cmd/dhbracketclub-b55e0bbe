@@ -1,3 +1,4 @@
+import { VAULTBOUND } from '@/lib/lockbox/brand';
 import { MEDIA_LIST_NAME } from '@/features/mediaLists/brand';
 import type { LucideIcon } from 'lucide-react';
 import { gameLibraryPathForRoute } from './gameLibraries';
@@ -157,7 +158,7 @@ const ROUTE_TITLES: Array<[RegExp, string]> = [
   [/^\/rune-delve/, 'Rune Delve'],
   [/^\/nexus/, 'Nexus Defense'],
   [/^\/portfolio-wars/, 'Portfolio Wars'],
-  [/^\/lockbox/, 'Lockbox'],
+  [/^\/(?:vaultbound|lockbox)(?:[/?#]|$)/, VAULTBOUND.name],
   [/^\/readshift/, 'READSHIFT'],
   [/^\/workouts/, 'FORGE'],
   [/^\/narrative/, 'Narrative RPG'],
@@ -214,6 +215,7 @@ export const GAME_SHELL_PREFIXES = [
   '/pickem',
   '/drafts',
   '/showdown',
+  '/vaultbound',
   '/lockbox',
   '/call-sheet',
   '/deep-claim',
@@ -239,7 +241,7 @@ export function isHandheldRoute(pathname: string): boolean {
 
 export function isGameShellRoute(pathname: string): boolean {
   return GAME_SHELL_PREFIXES.some(prefix => {
-    if (prefix === '/lockbox' || prefix === '/dh-games' || prefix === '/dh-pocket' || prefix === '/mesomon' || prefix === '/riftwatch' || prefix === '/landfall') {
+    if (prefix === '/vaultbound' || prefix === '/lockbox' || prefix === '/dh-games' || prefix === '/dh-pocket' || prefix === '/mesomon' || prefix === '/riftwatch' || prefix === '/landfall') {
       const path = pathname.toLowerCase();
       return path === prefix || path.startsWith(`${prefix}/`);
     }

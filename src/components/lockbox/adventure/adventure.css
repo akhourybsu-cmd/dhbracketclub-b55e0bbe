@@ -1,4 +1,4 @@
-/* Lockbox • dark walnut, brushed brass, enamel and warm glass. */
+/* Vaultbound • dark walnut, brushed brass, enamel and warm glass. */
 .lb-world,
 .lb-club {
   --lb-gold: #ffda94;
@@ -150,29 +150,22 @@
     0 9px 30px #0003;
 }
 .lb-bar h1 {
-  font-family: var(--lb-serif);
-  font-size: clamp(21px, 5.4vw, 26px);
-  font-weight: 900;
-  letter-spacing: 0.095em;
-  gap: 8px;
-  color: var(--lb-gold);
-  text-shadow:
-    0 2px #774222,
-    0 3px 3px #000;
+  width: min(60vw, 34dvh, 296px);
+  max-width: calc(100% - 104px);
 }
-.lb-bar h1 small {
-  font-family: var(--lb-type);
-  font-weight: 900;
-  font-size: 0.53em;
-  padding: 3px 4px;
-  line-height: 1.15;
-  letter-spacing: -0.04em;
-  color: #251608;
-  background: var(--lb-button);
-  text-shadow: none;
-  border-radius: 4px;
-  box-shadow: 0 2px #7c441a;
-  transform: skewX(-7deg);
+.lb-wordmark {
+  width: 100%;
+  display: block;
+}
+.lb-key {
+  border-radius: 50%;
+}
+.lb-compass {
+  transform-origin: 0 0;
+  animation: lb-engage 0.72s cubic-bezier(.2, .9, .24, 1.2) both;
+}
+@keyframes lb-engage {
+  from { transform: rotate(-75deg); }
 }
 .lb-world .lb-icon {
   width: 44px;
@@ -949,6 +942,9 @@
   }
 }
 @media (orientation: landscape) and (max-height: 505px) {
+  .lb-bar h1 {
+    width: min(38vw, 208px);
+  }
   .lb-bar {
     height: 46px;
   }

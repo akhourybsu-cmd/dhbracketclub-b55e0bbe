@@ -8,7 +8,7 @@ const entries: Record<string, () => Promise<unknown>> = {
   '/vacancy-colony': () => import('@/pages/VacancyPage'),
   '/landfall': () => import('@/pages/LandfallPage'),
   '/showdown': () => import('@/pages/ShowdownPage'),
-  '/lockbox': () => import('@/pages/LockboxPage'),
+  '/vaultbound': () => import('@/pages/LockboxPage'),
   '/readshift': () => Promise.all([import('@/components/readshift/ReadshiftLayout'), import('@/pages/ReadshiftListPage')]),
   '/narrative': () => import('@/pages/NarrativeCampaignsPage'),
   '/journey': () => import('@/pages/journey/JourneyHomePage'),

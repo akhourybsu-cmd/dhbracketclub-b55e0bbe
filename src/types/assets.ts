@@ -69,6 +69,7 @@ export const NAV_ASSET_SLUGS: Record<string, string> = {
   '/pickem':          'nfl-pickem',
   '/brackets':        'brackets',
   '/portfolio-wars':  'portfolio-wars',
+  '/vaultbound':      'lockbox',
   '/lockbox':         'lockbox',
   '/chat':            'chat',
   '/events':          'events',

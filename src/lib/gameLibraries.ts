@@ -1,3 +1,4 @@
+import { VAULTBOUND } from '@/lib/lockbox/brand';
 import { POCKET_CARTRIDGES } from '@/components/pocket/cartridges';
 import { NAV_ASSET_SLUGS } from '@/types/assets';
 
@@ -23,7 +24,7 @@ export const MODERN_GAMES: readonly LibraryGame[] = [
   { ...modernGame('/vacancy-colony', 'Vacancy', 'Cooperative colony survival'), art: '/vacancy/assets/arrival.webp' },
   { ...modernGame('/landfall', 'Landfall', 'Real estate strategy'), art: '/landfall/cover.svg' },
   modernGame('/showdown', 'DH Showdown', 'Head-to-head puzzles'),
-  modernGame('/lockbox', 'DH Lockbox', 'Puzzle adventure'),
+  { ...modernGame('/vaultbound', VAULTBOUND.name, 'Puzzle adventure'), art: VAULTBOUND.artwork },
   modernGame('/readshift', 'READSHIFT', 'Social deduction'),
   modernGame('/narrative', 'Narrative RPG', 'Collaborative storytelling'),
   modernGame('/journey', 'The Splendid Journey', 'Story adventure'),

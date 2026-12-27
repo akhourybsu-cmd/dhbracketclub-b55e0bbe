@@ -1,3 +1,4 @@
+import { VAULTBOUND } from '@/lib/lockbox/brand';
 import type { FeatBoard, FeatDefinition, FeatUnlock } from "./types";
 
 export const FEAT_TIERS = [
@@ -93,9 +94,9 @@ export const FEAT_CATEGORIES: Record<
     icon: "GitBranch",
   },
   lockbox: {
-    name: "Lockbox",
+    name: VAULTBOUND.name,
     asset: "lockbox",
-    path: "/lockbox",
+    path: "/vaultbound",
     icon: "KeyRound",
   },
   events: {
@@ -121,6 +122,8 @@ export const FEAT_CATEGORIES: Record<
 export function featActionPath(
   feat: Pick<FeatDefinition, "key" | "category">,
 ): string {
+  if (feat.key === "locks_created") return "/vaultbound?mode=club&tab=mylock";
+  if (feat.key === "locks_solved") return "/vaultbound?mode=club&tab=crack";
   if (feat.key.startsWith("showdown_cipher_")) return "/showdown?game=cipher_duel";
   if (
     feat.key.startsWith("rune_puzzle_") ||

@@ -29,7 +29,7 @@ describe('Compete game libraries and competition entries', () => {
     expect(libraries.getAllByRole('link')).toHaveLength(2);
     expect(libraries.getByRole('link', { name: /DH Pocket.*2 cartridges/ })).toHaveAttribute('href', '/dh-pocket');
     expect(libraries.getByRole('link', { name: /DH Games.*3 games/ })).toHaveAttribute('href', '/dh-games');
-    expect(screen.queryByRole('link', { name: /mesomon|nexus|rune delve|deep claim|riftwatch|lockbox/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /mesomon|nexus|rune delve|deep claim|riftwatch|vaultbound|lockbox/i })).toBeNull();
     const competitions = within(screen.getByRole('region', { name: 'Competitions' }));
     expect(competitions.getByRole('link', { name: /Draft Arena Playoffs · Complete Breakfast Enter/ })).toHaveAttribute('href', '/drafts');
     expect(competitions.getByRole('link', { name: /Brackets/ })).toHaveAttribute('href', '/brackets');

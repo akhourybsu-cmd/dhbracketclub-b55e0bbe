@@ -1,3 +1,4 @@
+import { VAULTBOUND } from '@/lib/lockbox/brand';
 import { useState } from 'react';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
@@ -51,7 +52,7 @@ const GROUPS: PrefGroup[] = [
   {
     title: 'Games',
     items: [
-      { key: 'lockbox', label: 'Lockbox', description: 'Lock created, cracked, and daily reminders', icon: Lock },
+      { key: 'lockbox', label: VAULTBOUND.name, description: 'Club challenges, solved locks and daily reminders', icon: Lock },
       { key: 'nexus', label: 'Nexus Defense', description: 'Operation phases and rewards', icon: Shield },
       { key: 'runedelve', label: 'Rune Delve', description: 'Daily challenge and mastery unlocks', icon: Swords },
       { key: 'call_sheet', label: 'Call Sheet Football', description: 'Plan reminders, playoff matchups and weekly coaching reports', icon: Trophy },

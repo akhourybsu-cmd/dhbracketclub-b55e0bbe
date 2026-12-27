@@ -1,3 +1,4 @@
+import { VAULTBOUND } from '@/lib/lockbox/brand';
 import { supabase } from '@/integrations/supabase/client';
 import { QUERY_TIMEOUT_MS, withTimeout } from '@/lib/asyncGuards';
 import { LEVELS, MAX_MOVES, solved, tap, type Plate, type RecordBook } from './adventure';
@@ -22,7 +23,7 @@ export async function readBook(
       ...(run ? { p_level: run.level, p_day: run.day, p_moves: run.moves } : {}),
     }),
     QUERY_TIMEOUT_MS,
-    'Opening Lockbox',
+    `Opening ${VAULTBOUND.name}`,
   );
   if (
     error ||

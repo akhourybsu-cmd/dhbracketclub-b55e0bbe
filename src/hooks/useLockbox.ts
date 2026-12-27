@@ -1,3 +1,4 @@
+import { VAULTBOUND } from '@/lib/lockbox/brand';
 import { useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -112,9 +113,9 @@ async function notify(clubId: string, userId: string, target?: string) {
       club_id: clubId,
       sender_user_id: userId,
       target_user_id: target,
-      title: target ? 'Your lock was cracked!' : 'New club vault',
+      title: target ? `${VAULTBOUND.name} · Your lock was cracked!` : `${VAULTBOUND.name} · New club lock`,
       message: target ? name + ' cracked your lock.' : name + ' sealed a new lock. Can you open it?',
-      url: '/lockbox?mode=club&tab=' + (target ? 'board' : 'crack'),
+      url: '/vaultbound?mode=club&tab=' + (target ? 'board' : 'crack'),
     },
   });
   if (error) throw error;

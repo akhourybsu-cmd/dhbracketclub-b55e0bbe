@@ -36,9 +36,9 @@ Deno.serve(async (req) => {
         headers: { "Content-Type": "application/json", "x-cron-secret": expected },
         body: JSON.stringify({
           type: "lockbox",
-          title: "Your club vault is waiting",
+          title: "Vaultbound · Your club round is open",
           message: "Set a lock for friends to crack before midnight Eastern.",
-          url: "/lockbox?mode=club&tab=mylock",
+          url: "/vaultbound?mode=club&tab=mylock",
           tag: "dh-lockbox-reminder",
           target_user_ids: group.members,
           club_id: group.club_id,

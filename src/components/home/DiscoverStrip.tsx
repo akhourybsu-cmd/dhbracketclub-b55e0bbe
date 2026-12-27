@@ -44,7 +44,7 @@ const TINT_BY_SLUG: Record<string, string> = {
   'nfl-pickem':     '0 80% 60%',
   'portfolio-wars': '152 80% 55%',
   'brackets':       '210 80% 60%',
-  'lockbox':        '0 80% 60%',
+  'lockbox':        '40 85% 51%',
   'chat':           '195 80% 65%',
   'events':         '38 100% 60%',
   'lore':           '270 70% 65%',

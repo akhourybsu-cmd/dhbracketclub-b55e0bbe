@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="-240 -240 480 480">
+  <defs>
+    <linearGradient id="rim" x1="0" x2=".84" y2="1">
+      <stop stop-color="#884720"/><stop offset=".12" stop-color="#ffc872"/>
+      <stop offset=".23" stop-color="#fff5ba"/><stop offset=".34" stop-color="#eeab46"/>
+      <stop offset=".48" stop-color="#813415"/><stop offset=".55" stop-color="#c46f2a"/>
+      <stop offset=".68" stop-color="#ffdf7c"/><stop offset=".91" stop-color="#98501e"/>
+      <stop offset="1" stop-color="#421c11"/>
+    </linearGradient>
+    <linearGradient id="bevel" x2="0" y2="1">
+      <stop stop-color="#fff6bd"/><stop offset=".35" stop-color="#ffca61"/>
+      <stop offset=".73" stop-color="#b85f19"/><stop offset=".90" stop-color="#63361d"/>
+      <stop offset="1" stop-color="#ffb545"/>
+    </linearGradient>
+    <linearGradient id="fillet">
+      <stop stop-color="#7e3814"/><stop offset=".15" stop-color="#efa547"/>
+      <stop offset=".35" stop-color="#fff8bd"/><stop offset=".55" stop-color="#f4be56"/>
+      <stop offset=".78" stop-color="#883c11"/><stop offset="1" stop-color="#e69042"/>
+    </linearGradient>
+    <radialGradient id="lacquer">
+      <stop offset=".3" stop-color="#123237"/><stop offset=".66" stop-color="#031618"/>
+      <stop offset=".84" stop-color="#0d6259"/><stop offset=".96" stop-color="#103c3f"/>
+      <stop offset="1" stop-color="#020d12"/>
+    </radialGradient>
+    <radialGradient id="shine">
+      <stop stop-color="#adffe8" stop-opacity=".9"/>
+      <stop offset=".33" stop-color="#20ffcb" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#00eab4" stop-opacity="0"/>
+    </radialGradient>
+    <g id="screw">
+      <circle r="10" fill="#040e11"/>
+      <circle r="7.8" fill="url(#bevel)"/>
+      <path d="M-4 4 4-4" stroke="#452313" stroke-width="3.4" stroke-linecap="round"/>
+    </g>
+    <g id="socket">
+      <path d="M-35-239-29-188-16-171H16L29-188 35-239" fill="#100f11" stroke="#100f11" stroke-width="8"/>
+      <path d="M-35-239-29-188-16-171H16L29-188 35-239" fill="url(#fillet)"/>
+      <path d="M-22-239-18-195-9-184H9L18-195 22-239" fill="#07232a" stroke="#754122" stroke-width="3"/>
+      <use href="#screw" y="-210"/>
+    </g>
+    <g id="leaf">
+      <path d="M-18-78Q-4-103 0-146Q4-103 18-78" fill="#05352f" stroke="#061413" stroke-width="7"/>
+      <path d="M-18-78Q-4-103 0-146Q4-103 18-78" stroke="url(#fillet)" stroke-width="4.5" fill="none"/>
+      <path d="M0-118-6-93 0-85 6-93Z" fill="#7ef8cb"/>
+    </g>
+    <g id="star">
+      <path d="M0-153 42-88 0-62-42-88Z" fill="#100f0e" stroke="#080e12" stroke-width="9"/>
+      <path d="M0-153 42-88 0-62-42-88Z" fill="url(#bevel)"/>
+      <path d="M0-153 42-88 0-102Z" fill="#bb5b20"/>
+      <path d="M0-153-42-88 0-102Z" fill="#ffe492"/>
+      <path d="M0-153-42-88-33-95Z" fill="#fffcd4"/>
+      <path d="M0-153 42-88 34-96Z" fill="#ffcd68"/>
+      <path d="M0-138 25-100 0-81-25-100Z" fill="#48240f" stroke="#ffd576" stroke-width="2.8"/>
+      <path d="M0-130 18-102 0-88-18-102Z" fill="#009d86" stroke="#001916" stroke-width="4"/>
+      <path d="M0-130-18-102 0-109Z" fill="#e5ffe7"/>
+      <path d="M0-130 18-102 0-109Z" fill="#4effcb"/>
+      <path d="M0-109 18-102 0-88Z" fill="#00dab1"/>
+      <circle r="35" cy="-108" fill="url(#shine)"/>
+    </g>
+    <g id="point">
+      <path d="M0-141 34-77 0-52-34-77Z" fill="url(#rim)" stroke="#070e10" stroke-width="7"/>
+      <path d="M0-136-30-79 0-89Z" fill="#ffe99a"/>
+      <path d="M0-136 30-79 0-89Z" fill="#b65919"/>
+      <path d="M0-120-14-86 0-81 14-86Z" fill="#04262a" stroke="#ffd97a" stroke-width="2"/>
+      <path d="M0-106-5-90 5-90Z" fill="#73eec5"/>
+    </g>
+    <g id="quadrant">
+      <use href="#socket" transform="rotate(45)"/>
+      <use href="#screw" y="-210" transform="rotate(22.5)"/>
+      <use href="#screw" y="-210" transform="rotate(67.5)"/>
+      <use href="#leaf" transform="rotate(22.5)"/>
+      <use href="#leaf" transform="rotate(67.5)"/>
+      <use href="#point" transform="rotate(45)"/>
+      <use href="#star"/>
+    </g>
+    <g id="spark">
+      <path d="M-16 0Q-1-1 0-20 1-1 16 0 1 1 0 20-1 1-16 0" fill="#ffffd4"/>
+    </g>
+  </defs>
+
+  <!-- Recessed enamel dial, with the north index below the DH1 stamp. -->
+  <rect x="-240" y="-240" width="480" height="480" fill="#041617"/>
+  <circle r="229" stroke="url(#rim)" stroke-width="9" fill="#092b31"/>
+  <circle r="221" stroke="#e49d44" stroke-width="2" fill="none"/>
+  <circle r="195" stroke="url(#rim)" stroke-width="7" fill="#131614"/>
+  <circle r="187" stroke="#b97430" stroke-width="2" fill="#081217"/>
+  <circle r="169" stroke="url(#rim)" stroke-width="13" fill="none"/>
+  <circle r="179" stroke="#ffdf8f" stroke-width="6" stroke-dasharray="2 9.716" fill="none"/>
+  <circle r="165" stroke="#ffde84" stroke-width="2" fill="none"/>
+  <circle r="154" stroke="#11a78b" stroke-width="3" fill="url(#lacquer)"/>
+  <circle r="143" stroke="#96ffdb" stroke-width="11" stroke-dasharray="2 7.36" fill="none"/>
+  <circle r="137" stroke="url(#bevel)" stroke-width="2" fill="none"/>
+  <circle r="121" stroke="#bedf99" stroke-width="2" fill="none" opacity=".45"/>
+
+  <use href="#quadrant"/><use href="#quadrant" transform="rotate(90)"/>
+  <use href="#quadrant" transform="rotate(180)"/><use href="#quadrant" transform="rotate(270)"/>
+
+  <!-- The central escutcheon sits behind the clear spindle on the disc. -->
+  <circle r="86" fill="url(#rim)" stroke="#110e0d" stroke-width="6"/>
+  <circle r="81" fill="none" stroke="#ffe3a1" stroke-width="2"/>
+  <circle r="72" fill="url(#lacquer)" stroke="#341910" stroke-width="7"/>
+  <circle r="68" fill="none" stroke="#8affd4" stroke-width="3"/>
+  <circle r="54" fill="#08232a" stroke="url(#bevel)" stroke-width="4"/>
+  <path d="M-9 6A21 21 0 1 1 9 6L18 32H-18Z" fill="#02090f" stroke="url(#bevel)" stroke-width="7"/>
+  <use href="#spark" x="-141" y="-94"/>
+  <use href="#spark" transform="translate(84 -92) scale(.6)"/>
+  <use href="#spark" transform="translate(69 32) scale(.5)"/>
+</svg>

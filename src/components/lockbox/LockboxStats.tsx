@@ -37,7 +37,7 @@ export function LockboxStats({ stats, isLoading }: Props) {
       <div className="glass-card p-8 text-center">
         <BarChart3 className="w-8 h-8 mx-auto mb-3 text-muted-foreground/30" />
         <h3 className="font-bold text-sm mb-1">No Stats Yet</h3>
-        <p className="text-[11px] text-muted-foreground">Complete a full day to start building your Lockbox stats</p>
+        <p className="text-[11px] text-muted-foreground">Your club stats appear after your first round ends.</p>
       </div>
     );
   }

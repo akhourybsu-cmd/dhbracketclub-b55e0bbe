@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Gem,
-  KeyRound,
   LockKeyhole,
   Map,
   Star,
@@ -15,6 +14,8 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { VAULTBOUND } from '@/lib/lockbox/brand';
+import { VaultboundMark } from '@/components/lockbox/adventure/VaultboundMark';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
 import { useDriveSound } from '@/components/games/useDriveSound';
@@ -38,7 +39,7 @@ const sum = (numbers: number[]) => numbers.reduce((s, n) => s + n, 0);
 function Loading() {
   return (
     <div className="lb-notice" role="status">
-      <KeyRound className="lb-key" size={40} />
+      <img className="lb-key" width={80} height={80} src={VAULTBOUND.artwork} alt="" />
       Opening the vault…
     </div>
   );
@@ -373,8 +374,8 @@ function Lockbox({ club, member }: { club: string; member: string }) {
               <ArrowLeft size={20} />
             </Link>
           )}
-          <h1 aria-label="DH Lockbox">
-            <small>DH</small>LOCKBOX
+          <h1 aria-label={VAULTBOUND.name}>
+            <VaultboundMark />
           </h1>
           <button className="lb-icon" aria-label={muted ? 'Unmute sound' : 'Mute sound'} onClick={toggle}>
             {muted ? <VolumeX size={19} /> : <Volume2 size={19} />}
@@ -421,7 +422,7 @@ function Lockbox({ club, member }: { club: string; member: string }) {
           )}
         </div>
         {!playing && (
-          <nav className="lb-nav" aria-label="Lockbox">
+          <nav className="lb-nav" aria-label={VAULTBOUND.name}>
             {modes.map(([id, label, Icon]) => (
               <button
                 key={id}

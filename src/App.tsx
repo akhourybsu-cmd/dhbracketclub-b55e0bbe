@@ -321,9 +321,14 @@ function AnimatedRoutes() {
         <Route path="/portfolio-wars/orders" element={<ProtectedPage assetSlug="portfolio-wars"><PwLayout><PwOrdersPage /></PwLayout></ProtectedPage>} />
         <Route path="/portfolio-wars/stock/:symbol" element={<ProtectedPage assetSlug="portfolio-wars"><PwLayout><PwStockPage /></PwLayout></ProtectedPage>} />
 
-        {/* Lockbox module */}
-        <Route path="/lockbox" element={<ProtectedPage assetSlug="lockbox"><LockboxPage /></ProtectedPage>} />
-        <Route path="/lockbox/:lockId" element={<ProtectedPage assetSlug="lockbox"><LockboxCrackPage /></ProtectedPage>} />
+        {/* Keep the lock ID, tab and level in old links and notification URLs. */}
+        <Route path="/lockbox/*" element={<Navigate replace state={location.state} to={{
+          pathname: location.pathname.replace(/^\/lockbox/i, '/vaultbound'),
+          search: location.search,
+          hash: location.hash,
+        }} />} />
+        <Route path="/vaultbound" element={<ProtectedPage assetSlug="lockbox"><LockboxPage /></ProtectedPage>} />
+        <Route path="/vaultbound/:lockId" element={<ProtectedPage assetSlug="lockbox"><LockboxCrackPage /></ProtectedPage>} />
 
         {/* DH Lore */}
         <Route path="/lore" element={<ProtectedPage assetSlug="lore"><LorePage /></ProtectedPage>} />

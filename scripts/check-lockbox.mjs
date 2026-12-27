@@ -109,7 +109,7 @@ try {
     : await chromium.launch({
         executablePath: existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined,
       });
-  console.log('Lockbox captures', output);
+  console.log('Vaultbound captures', output);
   for (const [width, height] of [
     [390, 844],
     [320, 568],
@@ -231,8 +231,11 @@ try {
     }
 
     try {
-      await page.goto(base + '/lockbox', { waitUntil: 'domcontentloaded', timeout: 60000 });
+      await page.goto(base + '/lockbox?mode=adventure#journey', { waitUntil: 'domcontentloaded', timeout: 60000 });
       await expect(map).toBeVisible({ timeout: 60000 });
+      await expect(page).toHaveURL(base + '/vaultbound?mode=adventure#journey');
+      await expect(page.getByRole('heading', { name: 'Vaultbound', exact: true })).toBeVisible();
+      await expect(page.locator('.lb-wordmark')).toBeVisible();
       await expect(page.locator('.app-desktop-sidebar')).not.toBeVisible();
       await inspect('map');
       await expect(map.locator('button:disabled')).toHaveCount(9);
@@ -277,7 +280,7 @@ try {
       await press(page.locator('[data-tab=daily]'));
       await expect(start).toContainText('Replay');
       await press(page.getByRole('link', { name: 'Back to DH Games' }));
-      await expect(page.locator('.dh1-info h2')).toHaveText('DH Lockbox', { timeout: 20000 });
+      await expect(page.locator('.dh1-info h2')).toHaveText('Vaultbound', { timeout: 20000 });
       assert.deepEqual(errors, []);
       console.log(
         width,
