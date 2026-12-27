@@ -156,7 +156,19 @@
 .cart-head .fine{flex:1 1 155px;font-size:.78rem;line-height:1.32}
 .cart-head .btn{min-height:44px;padding:7px 10px}
 .cart-shelf{display:grid;gap:8px;min-width:0}
-.cart-good{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;min-height:78px;padding:9px 10px 12px;background:linear-gradient(155deg,#253a31,#13241f);border:1px solid #52614e;border-bottom:3px solid #936d44;border-radius:7px;box-shadow:inset 0 -4px #503620,inset 0 -5px #ae8359,0 2px #13221c}
+.cart-good{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;min-height:78px;padding:9px 10px 12px;background:linear-gradient(155deg,#253a31,#13241f);border:1px solid #52614e;border-bottom:3px solid #936d44;border-radius:7px;box-shadow:inset 0 -4px #503620,inset 0 -5px #ae8359,0 2px #13221c}
+.cart-inspect summary{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:9px;cursor:pointer;user-select:none;-webkit-user-select:none}
+.cart-inspect summary::-webkit-details-marker{display:none}
+.cart-inspect strong .icon{display:inline-block;vertical-align:middle;height:15px;width:15px;color:#ffd787;margin-inline-start:4px}
+.cart-inspect[open] strong .icon{transform:rotate(90deg)}
+.cart-inspect[open] .cart-art{border-color:#f7cf86}
+.cart-good:has(details[open]){border-top-color:#c59950;align-items:start}
+.cart-inspect .cart-quote{
+  display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;padding:8px 10px;
+  color:#fff4d1;font-size:.84rem;line-height:1.35;font-variant-numeric:tabular-nums;
+  border-inline-start:3px solid #dfb46e;background:#091c18;border-radius:4px;
+}
+.cart-quote b{color:#ffce80;font:600 .96rem var(--sign)}
 .cart-art{display:grid;place-items:center;width:52px;height:52px;border-radius:8px;background:#0e1b16;border:1px solid #7f704d;box-shadow:inset 0 4px 6px #0a100db0}
 .cart-art svg{display:block;width:44px;height:44px;filter:drop-shadow(0 2px 2px #0e1411)}
 .cart-good strong{font:1.25rem/1.12 var(--sign);overflow-wrap:anywhere}
@@ -178,6 +190,8 @@
 @media (prefers-reduced-motion:no-preference) {
   .cart-good .cart-art{transition:transform .16s}
   .cart-good:focus-within .cart-art,.cart-good:active .cart-art{transform:translateY(-2px) rotate(-4deg)}
+  .cart-inspect strong .icon{transition:transform .15s}
+  .cart-inspect[open] .cart-quote{animation:desk-arrive .15s ease-out}
 }
 .counter .road-sign{background:#142720;border:1px solid var(--ledger-edge);border-radius:6px;padding:6px 12px;overflow-wrap:anywhere}
 .road-sign summary{min-height:44px}
@@ -357,3 +371,49 @@
   .town .road-sign[open].restored > summary svg { animation:town-neon .54s ease-out; }
 }
 @keyframes town-neon { 0%,42%{opacity:.55} 32%,75%,100%{opacity:1} }
+
+/* Turn the painted counter sign without returning to the service board. */
+.town .town-sign{touch-action:pan-y pinch-zoom;user-select:none}
+.town .counter-name :is(h2,.eyebrow){padding-right:66px}
+.town .counter-emblem{position:absolute;top:12px;right:13px}
+.town .counter-selector{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-top:10px}
+.town .counter-selector :is(.town-rank,.counter-closed){margin:0}
+.town .counter-selector .town-rank{flex:1;min-width:0}
+.town .counter-selector .town-rank i{flex:0 1 19px}
+.counter-selector [role=group]{
+  display:flex;flex:none;align-items:center;gap:4px;padding:2px;
+  border:1px solid #ab8e5f;border-radius:10px;
+  background:#102420ea;box-shadow:0 2px 0 #0a1816a6,inset 0 1px #fff4cc47;
+  color:#ffe7b8;font:600 1rem/1 var(--sign);font-variant-numeric:tabular-nums
+}
+.counter-selector button{
+  display:grid;place-items:center;width:44px;height:44px;
+  background:linear-gradient(#3a574c,#203a30);border-radius:7px;
+  box-shadow:inset 0 1px #ffdf9840,0 2px #0d1d19;color:#ffda91;
+}
+.counter-selector button .icon{width:19px;height:19px}
+.counter-selector [data-counter-step="-1"] .icon{transform:rotate(180deg)}
+.counter-selector button:hover{background:#405f4c}
+.counter-selector button:active{background:#0f2420;box-shadow:inset 0 2px 4px #081310}
+.town .counter-selector button:focus-visible{outline:2px solid #ffda91;outline-offset:-3px}
+@media (max-width:800px) {
+  .town .counter-name :is(h2,.eyebrow){padding-right:49px}
+  .town .counter-selector{margin-top:7px}
+}
+@media (max-width:480px) and (max-height:620px) {
+  .town.page-view{padding-top:7px}
+  .town .page-heading{margin-bottom:7px}
+  .town .page-heading .eyebrow{display:none}
+  .town .page-heading h1{font-size:1.7rem}
+  .town .town-places button{min-height:52px;padding-block:2px}
+  .town .town-layout{gap:8px}
+  .town .town-sign.receiving{padding-block:8px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .counter-selector button{transition:transform .1s ease-out}
+  .counter-selector button:active{transform:translateY(2px)}
+  .town .counter.unfold .counter-scene{animation:town-land .34s ease-out}
+  .town-places button[aria-pressed=true] .town-badge{animation:town-stamp .25s ease-out}
+}
+@keyframes town-land{from{transform:scale(1.05)}to{transform:scale(1)}}
+@keyframes town-stamp{from{transform:scale(.9) rotate(-6deg)}70%{transform:scale(1.06)}to{transform:none}}

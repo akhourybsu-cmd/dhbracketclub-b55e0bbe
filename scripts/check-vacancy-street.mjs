@@ -1,4 +1,4 @@
-// node scripts/check-vacancy-street.mjs [webkit] [--journey | --crossing | --watch | --world | --walk | --rooms | --life [--night | --dawn | --dusk]] [width ...]
+// node scripts/check-vacancy-street.mjs [webkit] [--menus | --journey | --crossing | --watch | --world | --walk | --rooms | --life [--night | --dawn | --dusk]] [width ...]
 // Render the actual club frame against one disposable, read-only colony.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -22,6 +22,7 @@ let state = engine.apply(engine.create({ now, seed: 1550 }),
 // Independent late-game route. Exercise the actual six entries, then age
 // the reports out. The host stays read-only for every subsequent screen.
 const watch = process.argv.includes('--watch');
+const menus = process.argv.includes('--menus');
 const crossing = process.argv.includes('--crossing');
 const journey = crossing || process.argv.includes('--journey');
 let recruiting, returned;
@@ -42,7 +43,7 @@ if (life) {
   state = engine.sync(state, start + 60000 * (state.runs.cistern.departsAt-state.minute));
   assert.equal(state.runs.cistern.phase,'active');
 }
-if (watch || journey) {
+if (watch || journey || menus) {
   const members = [playerId, 'b', 'c', 'd', 'e', 'f'];
   const act = action => { state = engine.apply(state, action, now); };
   for (const [i, name] of ['June', 'Rene', 'Bud', 'Kelly', 'Toby'].entries()) {
@@ -60,6 +61,12 @@ if (watch || journey) {
   returned = engine.sync(state, now + 60000 * (state.runs[missionId].endsAt-state.minute));
   state = engine.sync(state, now + 60000 * (state.runs[missionId].departsAt - state.minute));
   assert.equal(state.runs[missionId].phase, 'active');
+  if(menus){
+    state=returned;
+    state.colony.town.levels.trade=2;
+    state=engine.sync(state,state.syncedAt);
+    Object.assign(state.survivors[0],{salvage:40,energy:2,points:1,pack:{coffee:1,mint:1}});
+  }
 }
 for (const save of [state,recruiting,returned]) {
   if (save) for (const field of ['rng', 'lootSeed', 'shopSeed', 'seed']) delete save[field];
@@ -125,6 +132,71 @@ async function check(width, height) {
   const button = id => game.locator('[data-action=street][data-id=' + id + ']');
   const place = street.locator('[data-action=place]');
   const press = el => touch ? el.tap() : el.press('Enter');
+
+  async function checkMenus(){
+    const hit=selector=>press(game.locator(selector).first());
+    const capture=async name=>{
+      const issues=await game.locator('#app').evaluate(root=>{
+        const bad=[];
+        const doc=root.ownerDocument.documentElement;
+        if(doc.scrollWidth>doc.clientWidth+1)bad.push('page overflow');
+        for(const el of root.querySelectorAll('.file-turn button,.town-sign button,.crew-jump,.journal-index button,.reports-bookmark,.game-nav button')){
+          const b=el.getBoundingClientRect();
+          if(b.width&&(b.x < -1||b.right>doc.clientWidth+1||b.width<44||b.height<44))bad.push([el.outerHTML.slice(0,100),b.x,b.width,b.height]);
+        }
+        return bad;
+      });
+      assert.deepEqual(issues,[],name);
+      assert.deepEqual(errors,[]);
+      await page.screenshot({path:join(dir,width+'-'+name+'.png'),animations:'disabled'});
+    };
+    const bars=game.locator('.motel-tabs button');
+    await hit('.hud-item.resource');
+    if(touch&&!safari){
+      await bars.first().scrollIntoViewIfNeeded();
+      const box=await bars.first().boundingBox();
+      const session=await page.context().newCDPSession(page);
+      for(const [type,dx] of [['touchStart',0],['touchMove',-28],['touchMove',-55],['touchEnd',0]]){
+        await session.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:
+          [{x:box.x+box.width*.78+dx,y:box.y+box.height/2}]});
+      }
+      await session.detach();
+    }else await bars.first().press('ArrowRight');
+    await expect(game.locator('.motel-tabs [aria-pressed=true]')).toHaveAttribute('data-id','stores');
+    await hit('.drawer-close');
+    await hit('.nav-item[data-id=board]');
+    await hit('[data-action=board-tier][data-id="2"]');
+    const jobs=game.locator('.board-grid .mission-row');
+    const order=await jobs.evaluateAll(els=>els.map(e=>e.dataset.id));
+    assert.ok(order.length>1);
+    await press(jobs.first());
+    await hit('.file-turn button:last-child');
+    await expect(game.locator('.drawer')).toHaveAttribute('data-item',order[1]);
+    await capture('flip');
+    await game.locator('.file-turn button:last-child').press('ArrowLeft');
+    await expect(game.locator('.drawer')).toHaveAttribute('data-item',order[0]);
+    await page.keyboard.press('Escape');
+    await hit('.nav-item[data-id=survivors]');
+    await hit('.crew-jump[data-id=pack]');
+    await hit('.pack-tabs [data-id=train]');
+    await hit('.crew-stat summary');
+    await expect(game.locator('.crew-examples').first()).toBeInViewport({ratio:.95});
+    await capture('training');
+    await hit('.drawer-close');
+    await hit('.nav-item[data-id=town]');
+    await hit('.town-places [data-id=trade]');
+    await hit('.cart-inspect summary');
+    await capture('cart');
+    await hit('.nav-item[data-id=journal]');
+    if(width<820)await hit('.reports-bookmark');
+    await hit('.journal-index [data-id=mine]');
+    await expect(game.locator('#journal-stack .journal-row').first()).toBeVisible();
+    await capture('my-log');
+    await hit('.nav-item[data-id=board]');
+    await expect(game.locator('.board-view .tier-tabs [aria-pressed=true]')).toHaveAttribute('data-id','2');
+    assert.deepEqual(errors,[]);
+    console.log(width,'menu navigation, shift browsing, training, cart and journal passed without a write');
+  }
 
   async function checkCrossing(sync) {
     const canvas=game.locator('.map-stage canvas');
@@ -558,6 +630,7 @@ async function check(width, height) {
     const sync=await host(page, errors);
     await press(game.locator('[data-arrival=enter]'));
     await expect(button('open')).toBeVisible();
+    if (menus) return await checkMenus();
     if (crossing) return await checkCrossing(sync);
     if (journey) return await checkJourney(sync);
     if (walk) return await checkWalk();
@@ -663,7 +736,7 @@ async function check(width, height) {
 
 try {
   const widths = process.argv.slice(2).map(Number).filter(Boolean);
-  for (const [width, height] of [[320, 568], [844, 390], [390, 844], [1280, 800], ...(world||walk||watch||journey ? [[568, 320]] : [])]) {
+  for (const [width, height] of [[320, 568], [844, 390], [390, 844], [1280, 800], ...(world||walk||watch||journey||menus ? [[568, 320]] : [])]) {
     if (!widths.length || widths.includes(width)) await check(width, height);
   }
 } finally {

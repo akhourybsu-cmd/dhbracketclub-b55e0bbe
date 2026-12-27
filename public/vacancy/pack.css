@@ -40,7 +40,40 @@
   padding:7px 10px; margin:0 0 5px; color:#fbd491; line-height:1.3;
 }
 .training-award small,.find-label small { display:block; font-size:.84rem; color:#e6e4cd; line-height:1.35; }
-.stat-grid.crew-skills>div { grid-template-columns:18px minmax(78px,1fr) auto 34px 45px; gap:6px; padding:3px 0; min-height:41px; }
+.stat-grid.crew-skills>.crew-stat {
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:6px;
+  justify-items:stretch;
+  align-items:start;
+  padding:2px 0;
+  min-height:44px;
+}
+.crew-stat details { min-width:0; }
+.crew-stat summary {
+  display:grid;
+  grid-template-columns:18px minmax(0,1fr) auto 28px 14px;
+  align-items:center;
+  min-height:44px;
+  gap:5px;
+  cursor:pointer;
+  list-style:none;
+  overflow-wrap:anywhere;
+}
+.crew-stat summary::-webkit-details-marker {display:none;}
+.crew-stat summary .icon { width:100%;height:18px; }
+.crew-stat summary .icon:last-child {color:var(--gold);}
+.crew-stat details[open] summary .icon:last-child { transform:rotate(90deg); }
+.crew-stat summary:is(:hover,:focus-visible), .crew-stat details[open] { background:#14291e; border-radius:5px; }
+.crew-stat summary:focus-visible {outline:2px solid var(--gold);outline-offset:1px;}
+.crew-stat > small {align-self:center;}
+.crew-examples {
+  padding:5px 9px 10px;
+  border-left:2px solid #bd985a;
+  font:.85rem/1.4 var(--sans);
+  color:#e6e4cd;
+  overflow-wrap:anywhere;
+}
+.crew-examples b { display:block; color:var(--gold); margin-bottom:3px; }
 .crew-skills strong,.crew-skills small { color:#f6d796; text-align:center; font-variant-numeric:tabular-nums; }
 .crew-pips i,.energy-marks i.part {
   background:linear-gradient(90deg,#f2c879 var(--fill),#13281f var(--fill)); box-shadow:inset 0 -2px #59351e5c;
@@ -91,6 +124,16 @@
 .find-label>span { flex:1 1 12rem; min-width:0; overflow-wrap:anywhere; }
 .find-label strong { display:block; font:1.3rem/1.15 var(--sign); letter-spacing:.01em; color:#ffdb95; }
 .find-label .find-block { margin-top:3px; color:#f5b597; }
+.provision-preview {
+  display:inline-block;
+  border-radius:4px;
+  padding:3px 7px;
+  background:#0b2119;
+  color:#a5e7b8;
+  font:600 .9rem/1.24 var(--sans);
+  font-variant-numeric:tabular-nums;
+  margin-top:5px;
+}
 .find-label button.btn { flex:1 1 auto; min-height:44px; padding:6px 10px; }
 .shift-finds,.drawer-body p.shift-saving { font-size:.85rem; color:#f1d29c; line-height:1.32; }
 .drawer-body p.shift-saving { justify-content:flex-start; }
@@ -103,8 +146,8 @@
   .crew-id .crew-badge .job-mark { width:30px; }
   .crew-id strong { font-size:.94rem; overflow-wrap:anywhere; }
   .crew-vitals { font-size:.78rem; }
-  .stat-grid.crew-skills>div { grid-template-columns: minmax(74px,1fr) auto 31px 44px; gap:4px; }
-  .stat-grid.crew-skills>div>.icon { display:none; }
+  .crew-stat summary { grid-template-columns:minmax(0,1fr) auto 24px 12px;gap:3px; }
+  .crew-stat summary>.icon:first-child { display:none; }
   .pack-tabs button,.field-status span { gap:4px; font-size:.85rem; }
 
   .find-label>.find-art { width:50px; height:50px; }
@@ -112,6 +155,9 @@
 }
 @keyframes find-drop { from { opacity:.55; transform:translateY(-4px) rotate(-5deg) scale(.91); } }
 @media(prefers-reduced-motion:no-preference) {
+  .crew-stat summary .icon {transition:transform .14s ease-out;}
+  .crew-stat details[open] .crew-examples {animation:crew-open .17s ease-out;}
+  @keyframes crew-open {from{opacity:.25;transform:translateY(-3px)}}
   .training-award .find-art,.find-grid button[aria-pressed=true] .find-art { animation:find-drop .22s ease-out; }
   .find-grid button,.pack-tabs button,.find-grid .find-art { transition:transform .15s ease-out,border-color .15s; }
   .find-grid button:is(:hover,:focus-visible) { border-color:#f3d699; }

@@ -1,0 +1,49 @@
+/* File dividers sit behind the open pages of the motel register. */
+.reports-bookmark {display:none}
+@media(max-width:819px) {
+  .reports-bookmark {
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    width:100%;min-height:44px;margin-top:6px;border-radius:5px;
+    color:#ffe3a5;background:#142921de;border:1px solid #94774f;
+    box-shadow:inset 0 1px #fbf1de22;font:600 1.08rem/1.1 var(--sign);
+  }
+  .reports-bookmark svg {transform:rotate(90deg);width:16px}
+  .journal-log {scroll-margin-top:calc(var(--mast) + 10px)}
+}
+.journal-index {
+  display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;
+  align-items:end;gap:clamp(4px,1.2vw,9px);padding:3px 4px 0;
+  background:linear-gradient(transparent 55%,#0c1d18 55%);
+  border-bottom:3px solid #ebc684;
+}
+.journal-index button {
+  position:relative;min-width:0;min-height:52px;display:grid;place-content:center;justify-items:center;
+  padding:5px 1px;gap:4px;cursor:pointer;border-radius:8px 8px 0 0;
+  background:linear-gradient(#395548,#253b34);border:1px solid #8f865f;border-bottom:none;
+  box-shadow:inset 0 2px #fff1,0 -2px 4px #0517134a;
+  font:600 1rem/1 var(--sign);color:#fff0cb;
+}
+.journal-index b {
+  min-width:2em;border-radius:4px;background:#10281f;color:#ffe1a0;
+  font:700 .75rem/1 var(--sans);font-variant-numeric:tabular-nums;padding:3px 5px;
+}
+.journal-index button[aria-pressed=true] {
+  border-color:#ffdda0;background:linear-gradient(#ffedbb,#ebc684);
+  color:#172e27;box-shadow:inset 0 2px #fff6,0 -4px 0 #c38738;
+}
+.journal-index [aria-pressed=true] b {background:#274f3e;color:#fff4d2}
+.journal-index button:focus-visible {outline:3px solid #fff3c5;outline-offset:2px;z-index:1}
+.journal-log .journal-blank {
+  display:flex;gap:12px;align-items:center;padding:19px 14px;
+  color:#f8e7bc;background:#243f34;border:1px solid #796743;border-top:0;border-radius:0 0 7px 7px;
+  font:500 1.1rem/1.35 var(--serif);margin:0;
+}
+.journal-blank .icon {flex:none;color:#f1bc6c}
+@media(hover:hover) {
+  .journal-index button[aria-pressed=false]:hover {background:#416351;border-color:#cdb37b}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .journal-index button {transition:transform .12s ease}
+  .journal-index button:active {transform:translateY(2px)}
+  .journal-log .journal-day>summary .icon {transition:transform .17s ease-out}
+}

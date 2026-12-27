@@ -136,7 +136,7 @@
     function card({p,d}) {
       const me = p.id===currentId;
       const points = me && p.condition==='Ready' && p.points>0;
-      return '<button type="button" class="crew-pass '+d.kind+(me?' crew-current':'')+'" data-action="character"'+attr(p.id)+'>'+
+      const profile='<button type="button" class="crew-pass '+d.kind+(me?' crew-current':'')+'" data-action="character"'+attr(p.id)+'>'+
         '<span class="crew-face">'+kit(p)+
         '<span class="crew-name"><strong>'+esc(p.name)+(me?' <b>You</b>':'')+'</strong>'+
         '<small>'+esc(back(p.background)?.name||p.background)+' · Lv '+esc(p.level)+'</small></span>'+icon('chevron')+
@@ -144,6 +144,17 @@
         (p.condition==='Lost'?'':'<span>'+icon('lightning')+'<span class="sr-feedback">Energy </span>'+esc(chargeText(p))+'</span>'+
         '<span class="'+(L.weak(p)?'hurt':'')+'">'+icon('plus')+'<span class="sr-feedback">Health </span>'+esc(p.health)+'/'+L.healthCap+'</span>')+'</span></span>'+
         details(d)+(points?'<span class="crew-points">'+icon('plus')+esc(p.points)+' level point'+(p.points===1?'':'s')+'</span>':'')+'</button>';
+      // Independent buttons keep the whole profile easy to tap. These open
+      // existing sheets only, even when a volunteer is needed immediately.
+      const links=[];
+      if(me&&p.condition!=='Lost')links.push(trigger('my-character','My pack',{id:'pack',icon:'bag',cls:'crew-jump'}));
+      if(d.job){
+        const title=d.job.action==='mission'?'Assignment':d.status==='Raiding'?'Raid':'Watch';
+        links.push(trigger(d.job.action,title,{id:d.job.id,icon:d.symbol,cls:'crew-jump',label:title+' · '+d.job.title}));
+      }else if(p.condition==='Stranded'){
+        links.push(trigger('mission','Rescue',{id:'rescue',icon:'compass',cls:'crew-jump',label:rescueJob.name}));
+      }
+      return links.length?'<div class="crew-ticket">'+profile+'<div class="crew-stubs">'+links.join('')+'</div></div>':profile;
     }
     function row({p,d}) {
       const me=p.id===currentId;

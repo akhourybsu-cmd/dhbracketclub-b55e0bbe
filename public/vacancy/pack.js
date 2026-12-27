@@ -31,13 +31,34 @@
       (p.prepared.map?badge('map','Route notes · +1 to skill checks'):'')+
       (p.prepared.padding?badge('padding','Quilted lining · blocks 1 wound'):'')+'</div>';
   }
-  function training(p,ready,{trigger,icon}){
+  function training(p,ready,{trigger,icon,state,esc}){
     const icons={Energy:'lightning',Charisma:'users',Intelligence:'book',Strength:'tool',Dexterity:'compass',Composure:'shield'};
-    const rows=['Energy',...window.ColonyEngine.STATS].map(stat=>{
+    // Use visible dispatches only. Routine work grants practice but has no
+    // skill roll. On a crossing, the lookout only affects the journey home.
+    const engine=window.ColonyEngine;
+    const field=state?engine.MISSIONS.filter(m=>m.difficulty&&engine.status(state,m.id).phase!=='locked'):[];
+    function notes(stat){
+      if(stat==='Energy')return 'Each point adds ¼ to both current and maximum energy. Energy refills at noon and midnight.';
+      const jobs=[];
+      if(stat==='Composure'||stat==='Dexterity'){
+        if(field.some(m=>m.tier===3))jobs.push('On a crossing, two different survivors cover Dexterity and Composure for the trip home.');
+      }
+      for(const m of field){
+        const role=m.roles.find(r=>r.stat===stat&&!(m.tier===3&&r.id==='lookout'));
+        if(!role)continue;
+        jobs.push(esc(m.name)+' · '+esc(role.name));
+        if(jobs.length===2)break;
+      }
+      return jobs.join('<br>')||'Counts toward the crew’s roll when a risky assignment calls for '+stat+'.';
+    }
+    const rows=['Energy',...engine.STATS].map(stat=>{
       const energy=stat==='Energy',value=energy?p.maxEnergy:p.stats[stat],maxed=!energy&&value>=L.skillCap;
       const pips=Array.from({length:4},(_,n)=>'<i style="--fill:'+Math.min(100,Math.max(0,100*(value-n)))+'%"></i>').join('');
-      return '<div>'+icon(icons[stat])+'<span>'+(energy?'Max energy':stat)+'</span>'+
-        '<span class="crew-pips" aria-hidden="true">'+(energy?art('energy'):pips)+'</span><strong>'+amount(value)+'</strong>'+
+      const key=Number.isSafeInteger(p.keyNo)?p.keyNo:0;
+      return '<div class="crew-stat"><details name="training-notes" data-project="training-'+key+'-'+stat+'">'+
+        '<summary>'+icon(icons[stat])+'<span>'+(energy?'Max energy':stat)+'</span>'+
+        '<span class="crew-pips" aria-hidden="true">'+(energy?art('energy'):pips)+'</span><strong>'+amount(value)+'</strong>'+icon('chevron')+'</summary>'+
+        '<div class="crew-examples">'+(ready&&!maxed?'<b>Next · '+amount(value)+' → '+amount(value+.25)+'</b>':'')+notes(stat)+'</div></details>'+
         (ready&&!maxed?trigger('upgrade','+¼',{id:stat,cls:'btn crew-upgrade',label:'Increase '+stat+' to '+amount(value+.25)}):maxed?'<small>Max</small>':'')+'</div>';
     }).join('');
     return '<section class="crew-section-skills"><h3 tabindex="-1">Training<span class="crew-count">'+p.points+' point'+(p.points===1?'':'s')+'</span></h3>'+
@@ -87,7 +108,7 @@
     if(pick){
       const item=L.items[pick],why=L.useReason(s,p,pick);
       const verb=item.kind==='buff'?'Prepare 1':item.kind==='fixture'?'Install':'Use 1';
-      let act,desc=description(pick),note='';
+      let act,desc=description(pick),note='',preview='';
       if(item.kind==='gear'){
         const event=R.busy(s,p.id)||R.events(s)[0];
         const label=event?.mode==='defense'?'View watch':event?'View raid':'County raids';
@@ -96,11 +117,16 @@
       }else{
         if(selected&&why)note=lockNote(s,p,why);
         else if(selected&&item.kind==='buff')note='Prepare before signing up. Notes and lining work together.';
-        else if(selected&&(item.energy||item.kind==='heal'))desc=provision(p,item);
+        else if(selected&&(item.energy||item.kind==='heal')){
+          desc=provision(p,item);
+          const before=item.energy?p.energy:p.health,cap=item.energy?p.maxEnergy:L.healthCap;
+          const after=Math.min(cap,before+(item.energy||2));
+          preview='<span class="provision-preview">'+(item.energy?'Energy':'Health')+' '+amount(before)+' → '+amount(after)+' / '+amount(cap)+'</span>';
+        }
         act=trigger('item',verb,{id:pick,disabled:!!why,label:verb+' '+item.name});
       }
       detail='<div class="find-label" aria-live="polite">'+art(pick)+'<span><strong>'+esc(item.name)+'</strong><small>'+esc(desc)+'</small>'+
-        (note?'<small class="find-block">'+esc(note)+'</small>':'')+'</span>'+(selected?act:'')+'</div>';
+        preview+(note?'<small class="find-block">'+esc(note)+'</small>':'')+'</span>'+(selected?act:'')+'</div>';
     }
     const cells=ids.map(id=>'<button type="button" data-action="inspect-find" data-id="'+id+'" aria-label="'+esc(L.items[id].name)+' × '+p.pack[id]+'" aria-pressed="'+(pick===id)+'">'+
       art(id)+(p.pack[id]>1?'<b>×'+p.pack[id]+'</b>':'')+'</button>').join('');

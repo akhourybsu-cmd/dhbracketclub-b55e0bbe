@@ -18,6 +18,7 @@
   const fx = window.VacancyFeedback;
   const sound = window.VacancyAudio;
   const root = document.getElementById('app');
+  const menus=window.VacancyMenus(root);
   const tiers = [
     { id: 1, name: 'Camp needs', short: 'Camp', icon: 'home' },
     { id: 2, name: 'Scouting', short: 'Scouting', icon: 'compass' },
@@ -422,9 +423,11 @@
     const selected=ranked.find(m=>m.id===ui.boardSelection)||ranked[0];
     const live=(readyOnly?visible:ranked).filter(m=>state.runs[m.id]);
     const scenes=['','Cistern','Ferry landing','Pumping station'];
+    const files=[];
     const groups=tiers.filter(t=>ranked.some(m=>m.tier===t.id))
       .sort((a,b)=>Number(b.id===ranked[0]?.tier)-Number(a.id===ranked[0]?.tier)).map(t=>{
       const items=ranked.filter(m=>m.tier===t.id);
+      files.push(...items.map(m=>m.id));
       if(!items.length)return '';
       const mine=items.some(m=>onShift(state.runs[m.id],currentId));
       const ready=!mine && actor() && items.filter(joinable).length;
@@ -434,6 +437,7 @@
         (badge?'<span class="shift-tally">'+icon(mine?'check':'users')+esc(badge)+'</span>':'')+
         '<span class="eyebrow">'+icon(t.icon)+esc(banners[t.id])+'</span><h2>'+esc(t.name)+'</h2></header>'+listMissions(items,true)+'</section>';
     });
+    if(ui.drawer?.browse)ui.drawer.browse=files;
     const deskTools='<section class="board-tools"><h2>At the desk</h2>'+frontDesk().link()+nightLine().desk()+raids().banner()+'</section>';
     const liveLink=live.length?trigger('clock',live.length===1?live[0].name+' · '+time(state.runs[live[0].id].endsAt):
         live.length+' crews · View schedule',{cls:'board-live',icon:'users'}):'';
@@ -473,13 +477,21 @@
   }
   root.addEventListener('focusin',previewBoard);
   root.addEventListener('pointerover',previewBoard);
-  function journalView() {
-    const reports = state.reports || [];
-    const heading = pageHeading('Day '+day(state.minute)+' · Motel records','Journal',trigger('guide','Field guide',{icon:'book',cls:'btn secondary'}));
+  function journalView(stackOnly=false) {
+    const who=actor(), saved=who?.reportRead?.saved;
+    // An unread personal slip can outlive the motel's last 120 entries.
+    // Use the same dated record as the handover, never the survivor's name.
+    const recent=state.reports||[];
+    const reports=saved&&!recent.some(r=>r.id===saved.id)?[...recent,saved]:recent;
     const waiting=new Set(unread.map(r=>r.id));
-    const recap=unread.length?trigger('dispatches','While you were away · '+unread.length+' unread',
-      {id:unread[0].id,icon:'journal',cls:'btn return-link'}):returns.staff(state,actor(),{esc,clock,icon});
-    const entries = returns.grouped(state,reports,r => {
+    const files=[
+      {id:'all',label:'All',cards:reports},
+      {id:'new',label:'Unread',cards:reports.filter(r=>waiting.has(r.id)),empty:'You’re caught up.'},
+      {id:'mine',label:'Mine',cards:reports.filter(r=>returns.mine(who,r)),empty:'Your shifts and rescues go here when the crew gets back.'},
+      {id:'raids',label:'Raids',cards:reports.filter(r=>window.VacancyStory.category(r)==='watch'),empty:'Raids and gate defenses go here.'}
+    ].filter(file=>who||file.id==='all'||file.id==='raids');
+    const current=files.find(file=>file.id===ui.journalFilter)||files[0];
+    const entries = returns.grouped(state,current.cards,r => {
       const isNew = waiting.has(r.id) && ui.drawer?.id !== r.id;
       return '<button class="journal-row" type="button" data-action="report" data-section="'+window.VacancyStory.category(r)+'"' + attr(r.id) + '>' +
         '<span class="mission-icon">' + fieldArt(r.missionId==='ferry'?'ferry':missionIcons[r.missionId] || 'journal') + '</span>' +
@@ -487,17 +499,27 @@
         '<strong>' + esc(r.title) + '</strong><span class="log-outcome'+(fx.setback(r)?' warning':'')+'">' + esc(reportHeadline(r)) + '</span></span>' +
         icon('chevron') + '</button>';
     },waiting,icon);
+    const stack=entries||(current.empty?'<p class="journal-blank" role="status">'+icon('journal')+current.empty+'</p>':'');
+    if(stackOnly)return stack;
+    const heading = pageHeading('Day '+day(state.minute)+' · Motel records','Journal',trigger('guide','Field guide',{icon:'book',cls:'btn secondary'}));
+    const bookmark=reports.length?trigger('to-reports','Shift reports · '+reports.length,{icon:'chevron',cls:'reports-bookmark'}):'';
+    const index='<div class="journal-index" role="group" aria-label="Filter shift reports">'+files.map(file=>
+      '<button type="button" data-action="journal-filter"'+attr(file.id)+selection(file===current)+
+      ' aria-controls="journal-stack"><span>'+file.label+'</span><b>'+file.cards.length+'</b></button>'
+    ).join('')+'</div>';
+    const recap=unread.length?trigger('dispatches','While you were away · '+unread.length+' unread',
+      {id:unread[0].id,icon:'journal',cls:'btn return-link'}):returns.staff(state,who,{esc,clock,icon});
     const stories=spare.enabled(state,actor())?'<div class="sk-links">'+registerLink('north')+registerLink('stays')+'</div>':'';
     const mail=window.VacancyStoryUI.mailLink(state,actor(),icon);
     const scenes=window.VacancyLineUI.epilogues(state).length;
     const readings=scenes?trigger('album','After the calls · '+scenes+' / 8 scenes',{id:'scenes',icon:'radio',cls:'btn secondary album-link-scenes'}):'';
     const shelf=(state.register?keyBook().link():'')+
       (state.colony.line?trigger('album','Postcard album',{id:'0',icon:'book',cls:'btn secondary album-link'}):'')+readings;
-    const log=reports.length?'<h2>Shift reports</h2>'+entries:
+    const log=reports.length?'<h2>Shift reports</h2>'+index+'<div id="journal-stack">'+stack+'</div>':
       '<div class="empty-card panel">' + icon('journal') + '<h2>No reports yet</h2><p>Crews file a report when they return.</p>' +
       trigger('nav','Find an assignment',{id:'board',icon:'board'})+'</div>';
     return '<section class="page-view journal-view"><div class="journal-spread"><div class="journal-desk">'+
-      '<div class="journal-binding">'+heading+window.VacancyStoryUI.link(directions().now,{icon,esc})+'</div>'+
+      '<div class="journal-binding">'+heading+window.VacancyStoryUI.link(directions().now,{icon,esc})+bookmark+'</div>'+
       recap+mail+stories+window.VacancyAlbum.link(state)+window.VacancyFreightUI.link(state)+(shelf?'<div class="journal-shelf">'+shelf+'</div>':'')+
       '</div><div class="journal-log">'+log+'</div></div></section>';
   }
@@ -781,7 +803,7 @@
           'These belong to '+esc(s.name)+'. Only the owner can donate or trade them.')+'</p></section>'+
         '<section class="crew-section-gear"><h3>Personal equipment</h3>'+handbook.equipment(s,{esc,icon,occupation})+'</section>'+
         trigger('guide','Item guide',{id:'items',icon:'book',cls:'btn secondary'}):
-        Pack.training(s,ready,{trigger,icon}));
+        Pack.training(s,ready,{trigger,icon,state,esc}));
     let foot=selected?trigger('nav','Find an assignment',{id:'board',icon:'board'}):'';
     if(opened&&selected&&s.condition==='Ready')foot=trigger('hub-place','Trading post',{id:'trade',icon:'crate'})+trigger('nav','Board',{id:'board',cls:'btn secondary'});
     if(job)foot=trigger(job.action,job.action==='mission'?'View assignment':job.id===state.colony.town.defense?.id?'View watch':'View raid',{id:job.id,icon:duty.symbol});
@@ -1021,6 +1043,8 @@
     }
     if(!d){ui.drawer=null;return '';}
     if(d.film)return d.film;
+    if(kind==='mission'&&ui.drawer.browse&&!ui.drawer.crossing&&!ui.drawer.inspect)
+      d.body=menus.rail(ui.drawer.browse,id,{mission,status,icon,esc})+d.body;
     if(ui.returnPage&&kind==='story'&&id?.startsWith('letters/')){
       d.foot=trigger('story','Back to story log',{id:ui.returnPage.id,icon:'book',cls:'btn secondary story-back'});
     }else if(ui.returnPage&&['report','postcard'].includes(kind)){
@@ -1047,6 +1071,7 @@
     queueMicrotask(moments.refresh);
     const prev=root.ownerDocument.activeElement;
     const oldDrawer=root.querySelector('.drawer');
+    const previousPanel=oldDrawer?.dataset.panel;
     const samePanel=oldDrawer?.dataset.panel===ui.drawer?.kind && oldDrawer?.dataset.item===(ui.drawer?.id||'');
     const drawerScroll = samePanel ? oldDrawer.scrollTop : 0;
     const sc=samePanel?root.querySelector('.drawer-body').scrollTop:0;
@@ -1069,7 +1094,9 @@
     const view=ui.view==='map'?mapView():ui.view==='town'?window.VacancyHub.view(state,currentId,ui.building,{esc,trigger,icon,fieldArt,goodsArt,missionRow,clock,rows,registerLink,delivery:ui.delivery}):ui.view==='board'?boardView():ui.view==='survivors'?desk().roster(ui.crewFilter,ui.compact,spare.enabled(state,actor())?'<div class="sk-links">'+registerLink('staff')+registerLink('stays')+'</div>':''):journalView();
     if(ui.walk&&(ui.view!=='map'||ui.region||streetPlace||state.colony.displaced))ui.walk=null;
     if(ui.drawer||ui.view!=='map'||ui.region||streetPlace||ui.walk?.room||ui.look||state.colony.displaced)ui.passage=null;
-    const overlay=drawer(samePanel);
+    // A different tab or file in the same drawer shouldn't fly in from
+    // outside the screen. Preserve the panel, turn only the page.
+    const overlay=drawer(!!previousPanel&&previousPanel===ui.drawer?.kind);
     trail.sync();
     root.innerHTML='<div class="game-shell" data-view="'+ui.view+'"'+(ui.drawer?' inert':'')+'>'+header()+nav()+'<main class="main-view">'+view+'</main></div>'+overlay+(ui.toast?'<div role="status" class="toast">'+esc(ui.toast)+'</div>':'');
     sizeShell();
@@ -1086,6 +1113,7 @@
       : ui.view==='map' && ui.region ? 'away'
       : daylight()==='night' ? 'night':'day';
     fx.frame(scene);
+    menus.arrive(lastView,previousPanel);
     if(lastView!==ui.view){
       root.querySelector('.main-view').classList.add('enter-view');
       root.querySelector('.nav-item.active')?.classList.add('arriving');
@@ -1136,7 +1164,7 @@
   }
   const trail=window.VacancyTrail({root,ui,render,close:closeDrawer,reading:receiptClosed,
     locked:()=>ui.busy||moments.active()||accessLost});
-  function show(kind,id) {
+  function show(kind,id,browse) {
     trail.before(kind,id);
     receiptClosed();
     const digest=ui.drawer?.kind==='dispatches'?ui.drawer.id:null;
@@ -1149,6 +1177,7 @@
       latestTrigger=t?.dataset.action?{action:t.dataset.action,id:t.dataset.id}:null;
     }
     ui.drawer={kind,id};ui.notice='';ui.role='';ui.toast='';
+    if(browse)ui.drawer.browse=browse;
     if(kind==='report'&&!ui.returnPage){
       if(digest)ui.drawer.digest=digest;
       if(unread.some(r=>r.id===id))ui.drawer.delivered=id;
@@ -1164,7 +1193,8 @@
     ui.drawer=null;ui.draft=null;ui.pendingMission='';ui.replacing='';ui.notice='';render();
     if(latestTrigger){
       const candidates=[...root.querySelectorAll('.walk-cue button,.walk-jobs,.walk-spot:not(.in-reach)'),...root.querySelectorAll('[data-action]')];
-      candidates.find(el=>el.dataset.action===latestTrigger.action&&el.dataset.id===latestTrigger.id)?.focus({preventScroll:true});
+      const source=candidates.find(el=>el.dataset.action===latestTrigger.action&&el.dataset.id===latestTrigger.id);
+      (source||root.querySelector('.journal-index [aria-pressed=true]')||root.querySelector('.game-nav [aria-current]'))?.focus({preventScroll:true});
     }
     latestTrigger=null;
   }
@@ -1178,14 +1208,18 @@
     const focus=!streetPlace?(ui.region?'[data-action=map-layer][data-id="1"]':'.street-open'):paging?'[data-action=street][data-id="'+id+'"]':'.street-controls [data-action=place]';
     root.querySelector(focus)?.focus({preventScroll:true});
   }
-  function navigate(id,keepStreet=false) {
+  function navigate(id,keepStreet=false,fromRail=false) {
+    const position=menus.bookmark(ui.view,id,fromRail&&!ui.drawer);
     ui.returnWalk=ui.walk&&id!=='map'&&(ui.walk.room||id==='town')?ui.walk:null;
     ui.walk=null;
     ui.look=false;
     if(!keepStreet)streetPlace='';
     receiptClosed();
-    ui.drawer=null;ui.pendingMission='';ui.notice='';ui.draft=null;ui.view=id;ui.toast='';ui.delivery=null;ui.crewFilter='all';
-    render();window.scrollTo({top:0,behavior:'instant'});
+    ui.drawer=null;ui.pendingMission='';ui.notice='';ui.draft=null;ui.view=id;ui.toast='';ui.delivery=null;
+    if(!fromRail&&id==='survivors')ui.crewFilter='all';
+    if(!fromRail&&id==='journal')ui.journalFilter='all';
+    render();
+    menus.restore(position);
   }
   function openCreation(pending='', replacement='') {
     ui.replacing=replacement;
@@ -1281,7 +1315,7 @@
       }
       case 'replay': closeDrawer();updateArrival();arrival.replay();fx.frame('arrival');return;
       case 'home': ui.region=false;navigate('map');break;
-      case 'nav': if(['map','town','board','survivors','journal'].includes(id))navigate(id);break;
+      case 'nav': if(['map','town','board','survivors','journal'].includes(id))navigate(id,false,!!button.closest('.game-nav'));break;
       case 'sign-project':{
         ui.building='depot';
         navigate('town');
@@ -1441,12 +1475,41 @@
         try { localStorage.setItem(layoutKey,ui.compact?'list':'cards'); } catch { /* Use this layout for the session. */ }
         render();break;
       case 'crew-filter': ui.crewFilter=id;render();break;
+      case 'to-reports':{
+        const index=root.querySelector('.journal-log');
+        index?.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+        index?.scrollIntoView?.({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+        break;
+      }
+      case 'journal-filter':{
+        if(ui.view!=='journal'||ui.drawer||button.getAttribute('aria-pressed')==='true')return;
+        // Leave the Records room, scroll position and focused divider intact.
+        const stack=root.querySelector('#journal-stack');
+        if(!stack)return;
+        ui.journalFilter=id;
+        for(const tab of root.querySelectorAll('.journal-index button'))tab.setAttribute('aria-pressed',String(tab===button));
+        stack.innerHTML=journalView(true);
+        break;
+      }
       case 'board-tier': ui.boardTier=Number(id);render();break;
       case 'report':
         show(a,id);
         if(state.reports.some(r=>r.id===id&&r.raidResult)){sound?.play('tumble');return;}
         break;
-      case 'freight':case 'keepsake':case 'place':case 'mission':show(a,id);break;
+      case 'freight':case 'keepsake':case 'place':show(a,id);break;
+      case 'mission':{
+        const browse=button.closest('.board-panel,.board-preview')?menus.shifts():null;
+        show(a,id,browse);
+        break;
+      }
+      case 'flip-shift':{
+        const panel=ui.drawer;
+        if(panel?.kind!=='mission'||!panel.browse||panel.crossing||panel.inspect)return;
+        const next=menus.adjacent(panel.browse,panel.id,Number(id));
+        if(!next||!menus.shifts().includes(next))return;
+        show('mission',next,panel.browse);
+        break;
+      }
       case 'character':ui.packOpen=false;ui.find='';show(a,id);break;
       case 'crew-tab':ui.packOpen=id==='pack';ui.notice='';render();break;
       case 'inspect-find':ui.find=id;ui.notice='';render();break;
@@ -1602,7 +1665,16 @@
   }
   root.addEventListener('click',e=>{
     const btn=e.target.closest('[data-action]');
-    if(btn&&!btn.disabled){dispatch(btn).catch(error=>{toast(error?.message||'Unable to complete that action.');render();});return;}
+    if(btn&&!btn.disabled&&!ui.busy&&!moments.active()){
+      menus.select(btn);
+      const result=dispatch(btn);
+      // Mark only the button whose action is waiting on the host. The
+      // receipt and reward cues still wait for a confirmed write.
+      if(ui.busy&&btn.isConnected)btn.classList.add('menu-waiting');
+      result.catch(error=>{toast(error?.message||'Unable to complete that action.');render();})
+        .finally(()=>btn.classList.remove('menu-waiting'));
+      return;
+    }
     if(e.target.classList.contains('scrim')&&!ui.busy)closeDrawer();
   });
   root.addEventListener('input',e=>{if(e.target.id==='survivor-name'&&ui.draft)ui.draft.name=e.target.value;});

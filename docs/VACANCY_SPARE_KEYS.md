@@ -237,6 +237,14 @@ Open an active assignment on **Board** and choose **Watch crew** at a modeled si
 
 After the sign project opens at Bob’s depot, the Journal links to its receipts. The sixth payment unlocks a three-page scene there and at the depot. The scene shows the office on the night the sign lit up. It reads the original signatures even when older reports are gone. Replaying it costs nothing, creates no game commands and gives no rewards.
 
+## Moving around the motel
+
+Tap a tab or swipe across its strip. With the keyboard, use the arrow keys to move between tabs and Home or End to jump to either end. The main menu remembers where you were during this visit. Tap the current section again to return to the top.
+
+Open a shift from **Board** to leaf through the assignments in that view. In **Town**, the arrows on the sign switch counters. Open a cart item to check your scrap and how many you already carry. In **Crew**, jump to your pack or a survivor’s assignment. Open a training stat to see what the next point changes. Browsing never signs you up, buys an item or spends a point.
+
+In **Journal**, use **All**, **Unread**, **Mine** or **Raids** to find a report. On phones, the bookmark takes you straight to the reports.
+
 ## Reproduce the checks
 
 Use the repository's Node environment, Deno and Playwright browsers. The browser script needs Node 22.18 or newer for the TypeScript handler. It uses disposable snapshots, a test identity and a simulated clock. It never connects to production.
@@ -275,6 +283,7 @@ node scripts/check-vacancy-street.mjs --life --night
 node scripts/check-vacancy-street.mjs webkit --rooms 320
 node scripts/check-vacancy-street.mjs webkit --walk 320
 node scripts/check-vacancy-street.mjs --watch
+node scripts/check-vacancy-street.mjs --menus
 node scripts/check-vacancy-street.mjs --journey
 node scripts/check-vacancy-street.mjs --crossing 390
 node scripts/check-vacancy-street.mjs webkit

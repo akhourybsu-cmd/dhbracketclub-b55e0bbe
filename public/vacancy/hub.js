@@ -1,6 +1,64 @@
 (function townModule(){
   'use strict';
   const W=window.VacancyWorld, E=window.ColonyEngine, shop=window.VacancyShop;
+  // Route every change through the existing service buttons. No gesture
+  // reaches a transaction, even if the cart changes during a swipe.
+  const root=document.getElementById('app');
+  const wrap=i=>(i+W.facilities.length)%W.facilities.length;
+  function select(town,index,direction){
+    if(!town.isConnected||town.closest('[inert],[hidden]'))return;
+    const choices=town.querySelectorAll('.town-places [data-action="hub-place"]');
+    const target=choices[wrap(index)];
+    if(!target)return;
+    const top=window.scrollY;
+    target.click();
+    const active=root.querySelector('.town-places [aria-pressed=true]');
+    if(!active||active.dataset.id!==target.dataset.id)return;
+    if(direction){
+      // Keep the sign under the player's thumb when browsing lower down.
+      window.scrollTo({top,behavior:'instant'});
+      root.querySelector('.town-sign [data-counter-step="'+direction+'"]')?.focus({preventScroll:true});
+    }else{
+      active.focus({preventScroll:true});
+      active.scrollIntoView?.({block:'nearest',behavior:'instant'});
+    }
+  }
+  function step(sign,direction){
+    select(sign.closest('.town'),W.facilities.indexOf(W.place(sign.dataset.service))+direction,direction);
+  }
+  root.addEventListener('click',e=>{
+    const arrow=e.target.closest('.town-sign [data-counter-step]');
+    if(arrow)step(arrow.closest('.town-sign'),Number(arrow.dataset.counterStep));
+  });
+  root.addEventListener('keydown',e=>{
+    if(e.defaultPrevented||e.metaKey||e.altKey||e.ctrlKey||e.shiftKey||e.isComposing)return;
+    const button=e.target.closest('.town-places button,.town-sign [data-counter-step]');
+    if(!button)return;
+    const town=button.closest('.town');
+    const places=town.querySelector('.town-places');
+    const index=W.facilities.indexOf(W.place(button.dataset.id||town.querySelector('.town-sign').dataset.service));
+    const columns=getComputedStyle(places).gridTemplateColumns.trim().split(/\s+/).length;
+    const to={ArrowLeft:index-1,ArrowRight:index+1,ArrowUp:index-columns,ArrowDown:index+columns,Home:0,End:W.facilities.length-1};
+    if(!Object.hasOwn(to,e.key))return;
+    e.preventDefault();
+    if(!e.repeat)select(town,to[e.key],button.dataset.counterStep);
+  });
+  let swipe;
+  root.addEventListener('pointerdown',e=>{
+    const sign=e.target.closest('.town-sign');
+    swipe=null;
+    if(!sign||!e.isPrimary||e.button!==0||e.target.closest('button')||e.clientX<24||e.clientX>innerWidth-24)return;
+    swipe={sign,x:e.clientX,y:e.clientY,id:e.pointerId};
+    sign.setPointerCapture?.(e.pointerId);
+  });
+  root.addEventListener('pointercancel',()=>{swipe=null;});
+  root.addEventListener('pointerup',e=>{
+    if(!swipe||e.pointerId!==swipe.id)return;
+    const {sign,x,y}=swipe;
+    swipe=null;
+    const dx=e.clientX-x;
+    if(sign.isConnected&&Math.abs(dx)>Math.max(48,Math.abs(e.clientY-y)*1.8))step(sign,dx<0?1:-1);
+  });
   function view(s,who,id,tools){
     const {esc,trigger,icon,fieldArt,goodsArt,missionRow,clock,delivery}=tools;
     const t=s.colony.town,p=s.survivors.find(v=>v.id===who);
@@ -300,10 +358,19 @@
         const label=sold?'Sold':full?limit:item.price+' scrap';
         const verb=sold?'Sold':full?limit:!open?'Closed':unavailable?'Busy':p.salvage<item.price?'Need '+(item.price-p.salvage)+' more':'Buy';
         const action=canBuy?'Buy '+item.name+' for '+label+' from your purse':item.name+' · '+verb;
+        const wallet=canBuy?p.salvage+' → '+(p.salvage-item.price)+' scrap':p.salvage+' scrap';
+        const qty=canBuy?packed+' → '+(packed+1):packed;
         return `<article class="cart-good${rare?' legend':''}">
-          <span class="cart-art" aria-hidden="true">${globalThis.VacancyPack.art(itemId)}</span>
-          <div>${rare?'<span class="eyebrow">Legendary · One only</span>':''}<strong>${esc(item.name)}</strong>
-          <small>${esc(globalThis.VacancyPack.description(itemId))}</small>${packed?'<small class="cart-owned">'+packed+' packed</small>':''}</div>
+          <details class="cart-inspect" data-project="cart-${offer.rotation}-${esc(itemId)}">
+            <summary><span class="cart-art" aria-hidden="true">${globalThis.VacancyPack.art(itemId)}</span>
+              <span>${rare?'<span class="eyebrow">Legendary · One only</span>':''}<strong>${esc(item.name)}${icon('chevron')}</strong>
+              <small>${esc(globalThis.VacancyPack.description(itemId))}</small>${packed?'<small class="cart-owned">'+packed+' packed</small>':''}</span>
+            </summary>
+            <div class="cart-quote">
+              <b>${canBuy?'If you buy one':'Your inventory'}</b>
+              <span>${wallet}</span><span>In pack · ${qty}</span>
+            </div>
+          </details>
           <button type="button" class="btn" data-action="hub-command" data-id="buy" data-target="${esc(itemId+'/'+offer.rotation)}" aria-label="${esc(action)}" ${canBuy?'':'disabled'}>
             ${esc(label)}${sold||full?'':'<small>'+esc(verb)+'</small>'}
           </button></article>`;
@@ -456,11 +523,16 @@
     }
     const canUpgrade=p&&open&&!depotDown&&b.id!=='depot'&&level<5&&!(b.id==='trade'&&level<2);
     const status=s.colony.displaced?'Closed':W.broken(s,b.id)?'Repair needed':!open?'Needs '+b.supply:'';
+    const index=W.facilities.indexOf(b);
+    const arrow=direction=>`<button type="button" data-counter-step="${direction}" aria-label="${direction<0?'Previous':'Next'} counter · ${esc(W.facilities[wrap(index+direction)].name)}">${icon('chevron')}</button>`;
     return `<section class="page-view town"><header class="page-heading"><div><p class="eyebrow">Settlement ${s.colony.settlement}</p><h1>Town</h1></div>${p?`<span class="town-purse">${icon('bag')}You · ${p.salvage} scrap</span>`:''}</header><div class="town-layout"><nav aria-label="Town services" class="town-places">${selection}</nav><section class="panel counter">
       <header class="town-sign receiving" data-service="${b.id}">
         <div class="counter-scene" aria-hidden="true"></div>
         <div class="counter-name"><p class="eyebrow">Level ${level} · ${esc(b.stages[level-1])}</p><h2>${esc(b.name)}</h2>
+          <div class="counter-selector">
           ${status?'<span class="counter-closed">'+esc(status)+'</span>':'<span class="town-rank" aria-hidden="true">'+b.stages.map((_,i)=>'<i class="'+(i<level?'lit':'')+'"></i>').join('')+'</span>'}
+          <div role="group" aria-label="Browse counters">${arrow(-1)}<span>${index+1} / ${W.facilities.length}</span>${arrow(1)}</div>
+          </div>
         </div><div class="counter-emblem" aria-hidden="true">${fieldArt(icons[b.id])}</div>
       </header>
       ${p&&!s.colony.displaced&&guide[b.id]&&!W.broken(s,b.id)?extra(guide[b.id]):''}${canUpgrade?projects(b.id,true):p&&open&&b.id!=='depot'&&!W.projectCost(s,b.id)?finished(b):''}${body}${p&&!s.colony.displaced&&b.id!=='depot'?go('depot',depotDown?'Repair Bob’s depot':'Bob’s ledger and upgrades'):''}</section></div></section>`;

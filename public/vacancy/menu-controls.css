@@ -1,0 +1,110 @@
+/* Brass tabs on the motel's key rack. Only the backing travels, so each
+   button stays under its label and can be pressed again immediately. */
+.game-nav .nav-item {
+  isolation:isolate;
+  border-radius:8px;
+  color:#d9ddc8;
+  text-shadow:0 1px #041310;
+  background:linear-gradient(165deg,#3c51442b,#0d1c195e);
+  box-shadow:inset 0 1px #ddf6bf10,0 2px #09141266;
+}
+.game-nav .nav-item[aria-current] {
+  background:#13261f;
+  border-color:transparent;
+  color:#ffe5a7;
+  box-shadow:none;
+}
+.game-nav .nav-item[aria-current]::after {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:-1px;
+  border:1px solid #c49355;
+  border-radius:inherit;
+  background:
+    radial-gradient(circle at 6px 6px,#fcd793 1px,#5a3c21 1.5px,transparent 2.3px),
+    radial-gradient(circle at calc(100% - 6px) 6px,#fcd793 1px,#5a3c21 1.5px,transparent 2.3px),
+    radial-gradient(ellipse at 50% -15%,#ae753b8f,transparent 75%),
+    linear-gradient(#59452d,#3e3826 78%,#302b21);
+  box-shadow:inset 0 1px #f4cb7d,inset 0 0 0 3px #382d22,0 2px #0b1814;
+  pointer-events:none;
+}
+.game-nav .nav-item[aria-current]::before {
+  content:"";position:absolute;inset:-1px auto auto 50%;width:20px;height:3px;border-radius:3px;
+  transform:translateX(-50%);background:#fff5b9;box-shadow:0 1px 7px #ffb447;
+  pointer-events:none;
+}
+.game-nav .lodge-badge {z-index:1}
+.drawer :is(.motel-tabs,.pack-tabs,.sk-bindings)>button,
+.crew-filters button,.tier-tabs button {min-height:44px}
+.file-turn {
+  display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  align-items:stretch;gap:3px;padding:3px;border-radius:9px;
+  border:1px solid #786748;background:#11231e;
+  box-shadow:inset 0 2px 5px #0007,0 1px #ffe5a417;
+  margin-bottom:-4px;
+}
+.file-turn button {
+  min-height:44px;min-width:0;display:flex;align-items:center;gap:4px;
+  padding:4px 6px;color:#ffecc6;text-align:left;
+  font:600 1rem/1.06 var(--sign);
+  background:linear-gradient(#405747,#283f34);border-radius:6px;
+  border:1px solid #6b7656;box-shadow:inset 0 1px #d0dab524,0 2px #091c15;
+}
+.file-turn button span {min-width:0;overflow-wrap:anywhere}
+.file-turn small {display:block;font-size:.76rem;color:#ffd280;letter-spacing:.07em;text-transform:uppercase}
+.file-turn button:last-child {flex-direction:row-reverse;text-align:right}
+.file-turn .icon {width:17px;height:17px;color:#ffc576}
+.file-turn button:first-child .icon {transform:rotate(180deg)}
+.file-turn b {
+  align-self:center;padding:5px;
+  font:600 .94rem/1 var(--sign);color:#f5cb85;white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
+@media(max-width:365px){
+  .file-turn button {font-size:.91rem;padding-inline:3px}
+  .file-turn b {padding:2px}
+  .file-turn .icon {width:13px}
+}
+/* The horizontal gestures are limited to menu strips. Keep vertical
+   scroll and pinch zoom native, including on controls inside the strips. */
+:is(.game-nav,.tier-tabs,.crew-filters,.pack-tabs,.motel-tabs,.sk-bindings,.journal-index,.file-turn),
+:is(.game-nav,.tier-tabs,.crew-filters,.pack-tabs,.motel-tabs,.sk-bindings,.journal-index,.file-turn)>button {
+  touch-action:pan-y pinch-zoom;
+}
+:where(.motel-tabs,.tier-tabs,.pack-tabs,.crew-filters,.sk-bindings,.file-turn,.game-nav) > :is(button,span[tabindex]):focus-visible {
+  outline:3px solid #fbe1a6;outline-offset:-3px;
+}
+#app[aria-busy=true] button.menu-waiting {
+  cursor:progress;
+  box-shadow:inset 0 -3px #f5cc82,inset 0 2px 5px #050d0c44;
+}
+@media(hover:hover) and (pointer:fine){
+  :is(.game-nav,.tier-tabs,.motel-tabs,.pack-tabs,.crew-filters,.sk-bindings,.file-turn,.drawer,.operations) button[data-action]:not(:disabled):hover,
+  .drawer summary:hover {filter:brightness(1.12)}
+}
+:is(#app,#arrival) :where(button[data-action],button[data-arrival],summary):not(:disabled):active {
+  filter:brightness(.94) saturate(1.15);
+}
+@media(prefers-reduced-motion:no-preference) {
+  .key-turn::after {animation:key-rail .21s cubic-bezier(.18,.8,.22,1)}
+  .key-turn::before {animation:key-lit .26s ease-out}
+  .drawer details[open] > :where(p,ul,div,section):not(:has(canvas)) {animation:unfile .16s ease-out}
+  :is(.drawer,.operations,.page-view,#arrival-menu) :where(button[data-action],button[data-arrival],summary):not(:disabled):active {
+    scale:.978;
+  }
+  :is(.drawer,.operations,.game-nav,.page-view,#arrival-menu) :where(button:not(:disabled),summary):active>.field-art {
+    translate:0 1px;
+  }
+  #app[aria-busy=true] button.menu-waiting {animation:waiting-for-office 1s ease-in-out infinite alternate}
+  @keyframes key-rail {
+    from{transform:translate(var(--from-x),var(--from-y))}
+    to{transform:translate(0,0)}
+  }
+  @keyframes key-lit {0%,45%{opacity:0}to{opacity:1}}
+  @keyframes unfile {from{opacity:.55;translate:0 -4px}}
+  @keyframes waiting-for-office {from{filter:brightness(.85)}to{filter:brightness(1.09)}}
+}
+@media(forced-colors:active){
+  .game-nav .nav-item[aria-current],#app [aria-pressed=true] {border:2px solid Highlight}
+}

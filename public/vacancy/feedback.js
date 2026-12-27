@@ -71,6 +71,9 @@
   }
   function choice(action, id) {
     const sounds = {
+      'flip-shift':'page','panel-back':'close','journal-filter':'page','crew-tab':'page',
+      // Spare Keys turns (skGo) already play their own scene-specific cues.
+      'inspect-find':'select','skTab':'page','to-reports':'page',
       freight:'page',keepsake:id==='lights'?'horn':id==='kitchen'?'spoon':'page','sign-project':'open',
       story:'page',spare:'open',recommendations:'open','action-filter':'page',
       'inspect-site':'open','watch-focus':'select',
