@@ -33,7 +33,7 @@ export function ShiftPhase({ game, round, assignment, myAnswer, participants, pr
 
   const locked = myAnswer?.locked || round.phase !== 'shift';
   const hasSubmitted = !!myAnswer;
-  const deadline = game.phase_deadline ? new Date(game.phase_deadline) : null;
+  const deadline = round.shift_deadline ? new Date(round.shift_deadline) : null;
   const targetName = assignment?.frame_target_user_id
     ? participants.find((p) => p.user_id === assignment.frame_target_user_id)?.profiles?.display_name ?? 'your target'
     : null;
@@ -41,11 +41,11 @@ export function ShiftPhase({ game, round, assignment, myAnswer, participants, pr
   const nearLimit = body.length > ANSWER_MAX_CHARS * 0.85;
 
   const save = async () => {
-    if (!body.trim() || saving) return;
+    if (!body.trim()) return;
     setSaving(true);
     try {
-      await api.saveAnswer(round.id, clubId, userId, body, myAnswer?.body ?? null);
-      toast.success(hasSubmitted ? 'Answer updated' : 'Answer saved');
+      await api.saveAnswer(round.id, clubId, userId, body);
+      toast.success(hasSubmitted ? 'Answer updated' : 'Answer locked in');
       setEditing(false);
       onSaved();
       if (game.early_advance) void api.pokeAdvance(game.id);
@@ -56,6 +56,7 @@ export function ShiftPhase({ game, round, assignment, myAnswer, participants, pr
 
   return (
     <div className="space-y-5">
+      <CumulativeStandings game={game} participants={participants} refreshKey={round.id} variant="compact" />
 
       {/* Prompt hero */}
       <div className="rs-prompt-hero">
@@ -90,7 +91,7 @@ export function ShiftPhase({ game, round, assignment, myAnswer, participants, pr
         >
           <div className="flex items-center justify-between mb-2.5">
             <span className="rs-pill" style={{ background: 'hsl(152 66% 40% / 0.22)', borderColor: 'hsl(152 66% 54% / 0.45)', color: 'hsl(152 72% 76%)' }}>
-              <Check className="w-3 h-3" strokeWidth={3} /> Saved
+              <Check className="w-3 h-3" strokeWidth={3} /> Locked In
             </span>
             <span className="text-[10px] font-bold text-muted-foreground/70">Editable until phase ends</span>
           </div>
@@ -126,13 +127,13 @@ export function ShiftPhase({ game, round, assignment, myAnswer, participants, pr
       {/* Composer — first-write OR editing an existing answer */}
       {!locked && (!hasSubmitted || editing) && (
         <div className="glass-card p-4">
-          <label htmlFor="rs-answer" className="rs-eyebrow mb-3">Your answer</label>
-          <Textarea id="rs-answer"
+          <label className="rs-eyebrow mb-3">Your answer</label>
+          <Textarea
             value={body}
             onChange={(e) => setBody(e.target.value.slice(0, ANSWER_MAX_CHARS))}
             placeholder="Keep it plausible…"
             rows={4}
-            className="form-input resize-none text-base leading-snug"
+            className="form-input resize-none text-[14.5px] leading-snug"
             autoFocus={editing}
           />
           <div className="flex items-center justify-between mt-2 mb-3">
@@ -160,7 +161,7 @@ export function ShiftPhase({ game, round, assignment, myAnswer, participants, pr
               ? <><Loader2 className="w-4 h-4 animate-spin" /> Saving…</>
               : hasSubmitted
                 ? <><Send className="w-4 h-4" /> Update answer</>
-                : <><Send className="w-4 h-4" /> Save answer</>}
+                : <><Send className="w-4 h-4" /> Lock it in</>}
           </button>
         </div>
       )}
@@ -168,7 +169,6 @@ export function ShiftPhase({ game, round, assignment, myAnswer, participants, pr
       <p className="text-[11px] text-muted-foreground/65 flex items-center justify-center gap-1.5">
         <Users className="w-3 h-3" /> {progress.submitted} of {progress.total} players responded
       </p>
-      <CumulativeStandings game={game} participants={participants} refreshKey={round.id} variant="compact" />
     </div>
   );
 }

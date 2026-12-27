@@ -126,10 +126,7 @@ async function advanceGame(
     const add = Math.min(Math.max(hours ?? 12, 1), 168); // 1h..7d
     const base = g.phase_deadline && new Date(g.phase_deadline).getTime() > Date.now() ? new Date(g.phase_deadline) : new Date();
     const next = new Date(base.getTime() + add * 3600_000).toISOString();
-    const { data, error } = await admin.from('readshift_games')
-      .update({ phase_deadline: next, version: g.version + 1 })
-      .eq('id', gameId).eq('version', g.version).select('id').maybeSingle();
-    if (error || !data) return { changed: false, error: 'Table changed. Refresh and try again.' };
+    await admin.from('readshift_games').update({ phase_deadline: next }).eq('id', gameId);
     return { changed: true, phase: g.phase };
   }
 
@@ -149,26 +146,18 @@ async function advanceGame(
 
   // ── Compare-and-swap the phase (blocks duplicate/concurrent advances) ──
   const patch: Record<string, any> = { phase: target.to, version: g.version + 1 };
-  if (trigger !== 'resume' && ['shift', 'read', 'reveal'].includes(target.to)) {
-    patch.phase_deadline = hoursFromNow(g[target.to + '_hours']);
-  }
   if (trigger === 'pause') patch.paused_from_phase = g.phase;
   if (trigger === 'resume') patch.paused_from_phase = null;
   if (target.to === 'completed') patch.completed_at = new Date().toISOString();
 
-  const { data: swapped, error: swapError } = await admin
+  const { data: swapped } = await admin
     .from('readshift_games')
     .update(patch)
     .eq('id', gameId)
     .eq('version', g.version)          // CAS guard
     .select('id')
     .maybeSingle();
-  if (swapError) throw swapError;
-  if (!swapped) return trigger === 'advance'
-    ? { changed: false, phase: g.phase }
-    : { changed: false, error: 'Table changed. Refresh and try again.' };
-  // A resume keeps the existing round, prompt, signals and deadline.
-  if (trigger === 'resume') return { changed: true, phase: target.to };
+  if (!swapped) return { changed: false, phase: g.phase }; // someone else advanced first
 
   // ── Phase-specific side effects (each idempotent via on-conflict) ──
   try {
@@ -190,22 +179,32 @@ async function advanceGame(
 
 /** Whether the current active phase has met its advance condition. */
 async function transitionIsDue(admin: any, g: Record<string, any>): Promise<boolean> {
-  const round = await currentRound(admin, g.id, g.current_round);
-  // Another caller may have just claimed the transition and still be
-  // preparing the next round. Never reuse the preceding phase's deadline.
-  if (!round || round.phase !== g.phase || !g.phase_deadline) return false;
-  if (new Date(g.phase_deadline).getTime() <= Date.now()) return true;
+  const deadlinePassed = g.phase_deadline && new Date(g.phase_deadline).getTime() <= Date.now();
+  if (deadlinePassed) return true;
   if (!g.early_advance) return false;
+
+  const { data: parts } = await admin.from('readshift_participants').select('user_id').eq('game_id', g.id).eq('active', true);
+  const activeIds: string[] = (parts || []).map((p: any) => p.user_id);
+  const round = await currentRound(admin, g.id, g.current_round);
+  if (!round) return false;
+
   if (g.phase === 'shift') {
-    const { data: parts } = await admin.from('readshift_participants').select('user_id').eq('game_id', g.id).eq('active', true);
     const { data: answers } = await admin.from('readshift_answers').select('user_id').eq('round_id', round.id);
     const submitted = new Set((answers || []).map((a: any) => a.user_id));
-    return !!parts?.length && parts.every((part: any) => submitted.has(part.user_id));
+    return activeIds.every((id) => submitted.has(id));
   }
   if (g.phase === 'read') {
-    const { data, error } = await admin.rpc('readshift_read_progress', { _round_id: round.id });
-    const progress = data?.[0];
-    return !error && progress?.total > 0 && progress.submitted === progress.total;
+    // Everyone has a complete ballot (a guess for every eligible answer).
+    const { data: answers } = await admin.from('readshift_answers').select('id, user_id').eq('round_id', round.id).eq('locked', true);
+    const answerCount = (answers || []).length;
+    for (const id of activeIds) {
+      const eligible = (answers || []).filter((a: any) => a.user_id !== id).length;
+      if (eligible === 0) continue;
+      const { count } = await admin.from('readshift_guesses').select('id', { count: 'exact', head: true })
+        .eq('round_id', round.id).eq('reader_user_id', id).not('guessed_user_id', 'is', null);
+      if ((count || 0) < eligible) return false;
+    }
+    return answerCount > 0;
   }
   // reveal advances only on its deadline (handled above).
   return false;

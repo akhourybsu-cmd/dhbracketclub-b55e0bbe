@@ -2,7 +2,7 @@
 // private state. Private data (Signal, own answer, own guesses) comes from
 // own-row RLS; the anonymized read cards + author pool come from the
 // SECURITY DEFINER RPCs. Nothing here can see another player's secrets.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { withTimeout, QUERY_TIMEOUT_MS, HYDRATE_TIMEOUT_MS } from '@/lib/asyncGuards';
 import * as api from '@/lib/readshift/api';
 import type { RsGame, RsRound, RsSignalAssignment, RsAnswer, RsReadCard, RsGuess, RsRoundResult, RsRoundAward, RsComment } from '@/lib/readshift/dbTypes';
@@ -26,19 +26,16 @@ const EMPTY: RoundState = { round: null, assignment: null, myAnswer: null, readC
 export function useReadshiftRound(game: RsGame | null) {
   const [state, setState] = useState<RoundState>(EMPTY);
   const [loading, setLoading] = useState(true);
-  const request = useRef(0);
   const gameId = game?.id;
   const phase = game?.phase;
   const roundNo = game?.current_round;
 
   const refresh = useCallback(async () => {
-    const token = ++request.current;
     if (!game || !gameId || !roundNo || !['shift', 'read', 'reveal'].includes(game.phase)) {
       setState(EMPTY); setLoading(false); return;
     }
     try {
       const round = await withTimeout(api.getRound(gameId, roundNo), QUERY_TIMEOUT_MS, 'rs round');
-      if (request.current !== token) return;
       if (!round) { setState({ ...EMPTY, error: 'Round data is not available yet.' }); setLoading(false); return; }
       const assignment = await withTimeout(api.getMyAssignment(round.id), QUERY_TIMEOUT_MS, 'rs assignment');
       const next: RoundState = { ...EMPTY, round, assignment };
@@ -59,23 +56,15 @@ export function useReadshiftRound(game: RsGame | null) {
         ]), HYDRATE_TIMEOUT_MS, 'rs reveal');
         next.result = result; next.awards = awards; next.comments = comments;
       }
-      if (token === request.current) setState(next);
+      setState(next);
     } catch (err) {
-      if (token !== request.current) return;
       console.error('[useReadshiftRound] refresh failed', err);
       setState((prev) => ({ ...prev, error: err instanceof Error ? err.message : 'Failed to load this round.' }));
     } finally {
-      if (token === request.current) setLoading(false);
+      setLoading(false);
     }
-  }, [game, gameId, roundNo]);
+  }, [game, gameId, roundNo, phase]);
 
-  useEffect(() => {
-    setState(EMPTY);
-    setLoading(true);
-  }, [gameId, roundNo, phase]);
-  useEffect(() => {
-    void refresh();
-    return () => { request.current++; };
-  }, [refresh]);
+  useEffect(() => { setLoading(true); void refresh(); }, [refresh]);
   return { ...state, loading, refresh };
 }

@@ -25,7 +25,7 @@ export const MODERN_GAMES: readonly LibraryGame[] = [
   { ...modernGame('/landfall', 'Landfall', 'Real estate strategy'), art: '/landfall/cover.svg' },
   modernGame('/showdown', 'DH Showdown', 'Head-to-head puzzles'),
   { ...modernGame('/vaultbound', VAULTBOUND.name, 'Puzzle adventure'), art: VAULTBOUND.artwork },
-  { ...modernGame('/readshift', 'READSHIFT', 'Social deduction'), art: '/games/dh1/readshift.svg' },
+  modernGame('/readshift', 'READSHIFT', 'Social deduction'),
   modernGame('/narrative', 'Narrative RPG', 'Collaborative storytelling'),
   modernGame('/journey', 'The Splendid Journey', 'Story adventure'),
 ];

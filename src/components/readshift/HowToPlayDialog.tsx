@@ -80,8 +80,8 @@ export function HowToPlayDialog({ trigger, variant = 'button' }: Props) {
               step="Phase 1"
               title="Shift — write your answer"
             >
-              You get a secret <b>Signal</b>. Use it to write your anonymous answer.
-              You can edit until the reading starts.
+              Answer the prompt anonymously. Then choose a <b>Signal</b> for how you want to be
+              read. Answers stay hidden until every player submits (or the timer runs out).
             </PhaseCard>
 
             <PhaseCard
@@ -90,9 +90,9 @@ export function HowToPlayDialog({ trigger, variant = 'button' }: Props) {
               step="Phase 2"
               title="Read — guess the authors"
             >
-              Pick a writer for each anonymous answer. Tap the same name to clear it.
-              Star one <b>Strong Read</b> for 3 points if correct. With early advance on,
-              the last pick can start the reveal, so star it first. Review picks in <b>My reads</b>.
+              All answers appear in a shuffled list, no names attached. Match each answer to the
+              player you think wrote it. Pick <b>one Strong Read</b> — the answer you're most
+              confident about — for bonus points if you nail it.
             </PhaseCard>
 
             <PhaseCard
