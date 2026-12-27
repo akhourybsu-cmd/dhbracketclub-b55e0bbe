@@ -23,7 +23,7 @@
   }
   function ticket(place,inspect,working){
     return (inspect?scene(place):'')+'<button type="button" class="inspect-site" data-action="inspect-site" aria-expanded="'+!!inspect+'">'+
-      cube+(inspect?'Close view':failed||!window.WebGLRenderingContext?'Enlarge':working?'Watch crew':'Look around')+'</button>';
+      cube+(inspect?'Close view':working?'Watch crew':failed||!window.WebGLRenderingContext?'Enlarge':'Look around')+'</button>';
   }
   const cube='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></svg>';
   const arrow='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>';
@@ -42,7 +42,7 @@
   function snapshot(state,place,sky,missionId) {
     const staff=window.VacancyShiftWatch.roster(state,place,missionId);
     const c=state.colony, w=window.VacancyWorld, service=services[place];
-    if(!service)return {place,sky,staff,filter:!!c.filter};
+    if(!service)return {place,sky,staff,filter:!!c.filter,van:!!c.van,battery:!!c.battery,displaced:!!c.displaced};
     const signStage=window.VacancyMap.signStage(state);
     const occupied=!c.displaced&&state.survivors.some(p=>p.condition==='Ready'&&
       !Object.values(state.runs).some(run=>run.crew?.some(member=>member.playerId===p.id)||run.assistants?.includes(p.id))&&
@@ -81,6 +81,7 @@
   const walk=window.VacancyWalk;
   const flock=window.VacancyMotelWildlife?.flight();
   let person,controls,crowd,voice;
+  let shot,pick;
   const canvas=document.createElement('canvas');
   const clamp=n=>Math.max(-1,Math.min(1,n));
   let host,renderer,model,failed=false,signature='',lastPlace='',frame=0,drag;
@@ -95,6 +96,7 @@
   function stop(){
     controls?.dispose();
     controls=person=crowd=voice=null;
+    pick=null;
     cancelAnimationFrame(frame);
     cancelAnimationFrame(warmup);
     warmup=frame=previous=0;
@@ -120,6 +122,7 @@
     host.replaceChildren(image);
     const crew=window.VacancyShiftWatch.cutouts(model);
     if(crew)host.insertAdjacentHTML('beforeend',crew);
+    if(shot?.index>=0)host.querySelectorAll('.watch-cutouts > g')[shot.index]?.classList.add('tracked');
   }
   function fail(){
     failed=true;
@@ -130,11 +133,12 @@
   }
   function draw(step){
     try{
-      const time=motion.matches?0:elapsed;
+      const time=motion.matches||(still&&shot)?0:elapsed;
       const contact=crowd?.update(time,person,motion.matches);
       if(crowd&&model.sky!=='night'&&flock.update(time,person,motion.matches))window.VacancyAudio?.play('wings');
       const view=renderer.draw(time,pan,tilt,motion.matches||still?0:entry**3,person,crowd,flock?.positions,
-        !!step&&!motion.matches&&!still);
+        !!step&&!motion.matches&&!still,shot);
+      pick=view?.pick;
       if(crowd&&person)controls?.checkIn(contact,view);
       if(view&&person?.room)controls?.position(view);
     }
@@ -146,8 +150,11 @@
     const delta=now-previous;
     // Ease the GPU load if the device cannot sustain the full-resolution view.
     if(!still&&previous&&delta>100&&!drag){
-      if(++slowFrames>=3){
-        if(budget>160000)budget=Math.floor(budget/2);
+      // If whole touches can fit between frames, skip the intermediate
+      // resolution. A single slow shader warmup never changes the budget.
+      const stalled=delta>500;
+      if(++slowFrames>=(stalled?2:3)){
+        if(budget>160000)budget=stalled?155000:Math.floor(budget/2);
         else still=true; // Keep direct camera controls, retire idle animation on struggling GPUs.
         slowFrames=0;refresh();return;
       }
@@ -195,7 +202,7 @@
     if(!host?.isConnected)return;
     host.classList.remove('preparing');
     const place=person?.room||(person?'Motel walk':model.memory?'Sign memory':model.place);
-    if(failed||!window.WebGLRenderingContext){fallback();return;}
+    if(failed||!window.WebGLRenderingContext||(shot&&vista?.isPainted())){fallback();return;}
     try{
       renderer??=window.VacancyStreetRenderer.create(canvas);
       if(!renderer){fail();return;}
@@ -222,14 +229,21 @@
     stop();
     const walking=ui?.walk&&!covered;
     const location=walking?ui.walk.room||'Motel walk':!covered&&root.querySelector('.street-stage [data-street-scene]')?.dataset.streetScene;
-    window.VacancyAudio?.location?.(location||(ui&&vista?.destination(state,ui))||'');
+    const live=root.querySelector('.field-watch [data-street-scene]');
+    window.VacancyAudio?.location?.(live?.dataset.streetScene||location||(ui&&vista?.destination(state,ui))||'');
     const explicit=root.querySelector('.drawer [data-street-scene]')||(!covered&&root.querySelector('[data-street-scene]'));
     host=explicit||(ui&&vista?.prepare(root,state,ui));
-    if(!host){lastPlace='';return;}
+    if(!host){lastPlace='';shot=null;return;}
     cover.observe(root,{attributes:true,attributeFilter:['inert','hidden']});
-    paused=covered&&!host.dataset.worldScene&&!host.closest('.shift-scene,.keepsake-scene');
+    paused=covered&&!host.dataset.worldScene&&!host.closest('.shift-scene,.keepsake-scene,.field-watch');
     const place=host.dataset.streetScene||host.dataset.worldScene;
     model=vista?.describe(state,place,sky,unread)||snapshot(state,place,sky,ui?.drawer?.kind==='mission'?ui.drawer.id:null);
+    if(live){
+      model.staff=window.VacancyFieldWatch.lineup(place,model.staff);
+      const index=Number(live.dataset.frame);
+      if(shot?.place!==place||shot?.index!==index)pan=tilt=0;
+      shot=window.VacancyFieldWatch.lens(model,index,still||motion.matches?null:shot,elapsed);
+    }else shot=null;
     const room=walking?ui.walk.room:
       ui?.drawer?.kind==='place'||(ui?.view==='town'&&!covered&&!ui.look)?place:null;
     if(!state.colony.displaced&&stops.includes(room)){
@@ -269,16 +283,28 @@
     return true;
   }
   canvas.addEventListener('pointerdown',e=>{
-    if(!e.isPrimary||e.button!==0||paused||model.lens==='district'||!host?.closest('.street-stage,.shift-scene,.world-room,.world-side'))return;
+    if(!e.isPrimary||e.button!==0||paused||model.lens==='district'||!host?.closest('.street-stage,.shift-scene,.world-room,.world-side,.field-watch'))return;
     canvas.setPointerCapture(e.pointerId);
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,pan,tilt};
   });
   canvas.addEventListener('pointermove',e=>{
     if(drag?.id!==e.pointerId)return;
+    if(shot&&!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7)return;
+    drag.moved=true;
     pan=clamp(drag.pan+(e.clientX-drag.x)*2.2/canvas.clientWidth);
     tilt=clamp(drag.tilt+(e.clientY-drag.y)*2/canvas.clientHeight);
     entry=0;
     if(motion.matches||still)draw();
+  });
+  canvas.addEventListener('pointerup',e=>{
+    if(!pick||!shot||drag?.id!==e.pointerId||drag.moved)return;
+    const r=canvas.getBoundingClientRect();
+    const hit=pick((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);
+    const id=model.staff[hit]?.playerId||'';
+    if(!id&&shot.index<0)return;
+    const button=[...host.closest('.field-watch').querySelectorAll('[data-action=watch-focus]')].find(el=>el.dataset.id===id);
+    button?.focus({preventScroll:true});
+    button?.click();
   });
   canvas.addEventListener('lostpointercapture',()=>{drag=null;});
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail();});

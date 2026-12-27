@@ -531,9 +531,25 @@
     const roleName=role=>role?.id==='worker'?m.name:role?.name||'Crew';
     const participants=cr.map(c=>[c.playerId,roleName(m.roles.find(r=>r.id===c.role))])
       .concat(helpers.map(id=>[id,'Camp assist']));
+    const site=street?.siteFor(m);
+    const image=street?.print(state,site);
     const watching=st.phase==='active'&&!state.colony.displaced;
+    if(ui.drawer.watchRun!=null&&(!watching||ui.drawer.watchRun!==(st.dispatchId??st.departsAt))){
+      delete ui.drawer.watchRun;
+      delete ui.drawer.watching;
+      ui.drawer.inspect=false;
+    }
+    const inspect=!!(image&&ui.drawer.inspect);
+    if(watching&&inspect){
+      const film=window.VacancyFieldWatch.panel(state,m,site,st,ui.drawer,
+        {esc,icon,time,duration,trigger,sound:fx.switchMarkup(),updating:ui.drawer.watchRun!=null});
+      if(film){
+        ui.drawer.watchRun=st.dispatchId??st.departsAt;
+        return {film};
+      }
+    }
     const crewMarkup=participants.map(([id,role])=>'<li><button type="button" data-action="character"'+attr(id)+'>'+avatar(person(id))+'<span><strong>'+esc(person(id)?.name||'Survivor')+
-      '</strong><small>'+(watching&&ui.drawer.inspect&&!helpers.includes(id)?window.VacancyShiftWatch.jacket(person(id)):'')+esc(role)+'</small></span>'+icon('chevron')+'</button></li>').join('');
+      '</strong><small>'+esc(role)+'</small></span>'+icon('chevron')+'</button></li>').join('');
     const rewardIcon=m.delivery?goodsArt(m.delivery):fieldArt(missionIcons[m.id]||'crate');
     const brief=briefings.brief(state,who,m,st,backAt,time);
     const atHome=helping||(!mine&&!!who&&!!joinReason&&!assistReason);
@@ -563,9 +579,6 @@
       :cr.length<m.minCrew?'Needs '+(m.minCrew-cr.length)+' more to leave. If the crew falls short, everyone gets their pledge back.'
       :'You can withdraw until '+time(depart)+'. After that, work continues even if you close the game.';
     const artwork=m.id==='ferry'||m.faction==='town-0'?'shift-ferry':'shift-tier-'+m.tier;
-    const site=street?.siteFor(m);
-    const image=street?.print(state,site);
-    const inspect=!!(image&&ui.drawer.inspect);
     let body='<div class="shift-scene '+(call?'line-job-img':image?'job-site'+(inspect?' inspecting':''):artwork)+'">'+
       (call?nightLine().art(call.id):image||'')+
       (image?street.ticket(site,inspect,watching):'')+'<div class="mission-status">'+phaseBadge(st)+'</div>'+
@@ -993,6 +1006,7 @@
       }
     }
     if(!d){ui.drawer=null;return '';}
+    if(d.film)return d.film;
     if(ui.returnPage&&kind==='story'&&id?.startsWith('letters/')){
       d.foot=trigger('story','Back to story log',{id:ui.returnPage.id,icon:'book',cls:'btn secondary story-back'});
     }else if(ui.returnPage&&['report','postcard'].includes(kind)){
@@ -1505,8 +1519,18 @@
       case 'inspect-site':
         if(ui.drawer?.kind==='mission'){
           ui.drawer.inspect=!ui.drawer.inspect;
+          if(ui.drawer.inspect)ui.drawer.sheetScroll=root.querySelector('.drawer-body').scrollTop;
+          delete ui.drawer.watching;
+          delete ui.drawer.watchRun;
           render();
+          if(!ui.drawer.inspect)root.querySelector('.drawer-body').scrollTop=ui.drawer.sheetScroll||0;
           root.querySelector('.inspect-site')?.focus({preventScroll:true});
+        }
+        break;
+      case 'watch-focus':
+        if(ui.drawer?.watchRun!=null){
+          ui.drawer.watching=id&&id!==ui.drawer.watching?id:'';
+          render();
         }
         break;
       case 'role':ui.role=id;ui.notice='';render();break;
@@ -1590,7 +1614,7 @@
       }
       return;
     }
-    if(e.target.matches?.('.inspect-site[aria-expanded=true]')&&!e.metaKey&&!e.altKey&&!e.ctrlKey&&street?.turn(e.key)){
+    if((e.target.matches?.('.inspect-site[aria-expanded=true]')||e.target.closest?.('.field-watch'))&&!e.metaKey&&!e.altKey&&!e.ctrlKey&&street?.turn(e.key)){
       e.preventDefault();
       return;
     }

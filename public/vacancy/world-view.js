@@ -161,5 +161,5 @@
     }
     map.dispatchEvent(new Event('vacancy-pins'));
   }
-  window.VacancyWorldView={prepare,describe,destination,pinMap,position,control,toggle,step};
+  window.VacancyWorldView={prepare,describe,destination,pinMap,position,control,toggle,step,isPainted:()=>painted};
 })();

@@ -7,6 +7,29 @@
     const {box,beam,tube,quad,crate,drum,glow,lamp,sign,shade,fan,rand,leaves}=kit;
     const iron=0x243c42, timber=0x674333, oak=0xa57648, gold=0xf6b444, brass=0xc28143,
       enamel=0xe7d6ad, brick=0xbc4c2e, green=0x387f75, slate=0x49737b, black=0x172628;
+    // Raised painted details need only the outward face. A joint keeps the
+    // livery on a moving hull or hanging load, including its reflection.
+    function stripe(x,y,z,w,h,color,joint,lit=false){
+      const a=x-w/2,b=x+w/2;
+      quad([a,y-h/2,z],[b,y-h/2,z],[b,y+h/2,z],[a,y+h/2,z],color,lit?1:0,joint);
+    }
+    function chevrons(x,y,z,w,h,count,joint){
+      const d=w/(count+.5),l=x-w/2;
+      for(let i=0;i<count;i++){
+        const a=l+d*i,b=y-h/2;
+        quad([a,b,z],[a+d*.5,b,z],[a+d,b+h,z],[a+d*.5,b+h,z],iron,0,joint);
+      }
+    }
+    // A caged service light is clipped to the bench by a departed crew.
+    function taskLight(x,y,z){
+      if(!kit.working)return;
+      const hinge=[3,x,y+.48,z];
+      box(x,y+.22,z,.026,.47,.026,black,0,hinge);
+      box(x,y,z,.43,.26,.2,iron,0,hinge);
+      stripe(x,y,z+.104,.35,.17,0xffe8a2,hinge,true);
+      for(const k of [-1,0,1])stripe(x+k*.095,y,z+.112,.014,.18,timber,hinge);
+      glow(x,y,z+.14,.94,0xffad32,hinge);
+    }
     function ring(x,y,z,r,width,color,joint){
       const edge=a=>[x+Math.sin(a)*r,y+Math.cos(a)*r,z];
       for(let i=0;i<20;i++)beam(edge(i*Math.PI/10),edge((i+1)*Math.PI/10),width,color,joint);
@@ -57,6 +80,23 @@
       for(let i=0;i<40;i++)box(i*.25-4.88,1.7,-.29,.043,3.43,.054,0x773529);
       cap(0,3.51,-2.5,5.41,2.66,iron);
       box(1.18,1.51,-.17,4.45,3.04,.28,black);
+      // Oily shadows in the open bay, spare cells and a row of fuel cans.
+      for(const y of [.68,1.43]){
+        box(1.18,y,.063,4.06,.066,.25,oak);
+        for(let i=0;i<7;i++){
+          const x=-.48+i*.54;
+          if(i===1||i===5)continue;
+          const can=y<1;
+          const h=can?.49:.33;
+          box(x,y+h/2+.033,.047,.399,h,.164,can?brick:slate);
+          stripe(x,y+h/2+.033,.133,.23,.091,can?gold:enamel);
+          if(can)box(x+.114,y+h+.064,.047,.091,.063,.076,iron);
+          else for(const k of [-1,1])box(x+k*.123,y+h+.074,.047,.065,.098,.074,k<0?iron:brick);
+        }
+      }
+      box(1.18,.97,.075,.074,1.99,.18,iron);
+      stripe(1.18,2.171,.068,4.15,.06,0xffc570,undefined,true);
+      glow(1.18,2.1,.081,1.7,0xffa135,undefined,6);
       for(let i=0;i<7;i++)box(1.18,2.31+i*.119,.015,4.45,.112,.08,slate);
       for(const x of [-1.12,3.47])box(x,1.5,.04,.13,3.09,.2,gold);
       windowBox(-3.14,2,-.09,2.17,1.32);
@@ -73,9 +113,12 @@
       box(0,4.94,1.78,8.54,.33,.29,gold);
       box(0,4.74,1.78,8.64,.09,.42,iron);
       box(2.17,4.71,1.79,.74,.78,.6,brick);
+      stripe(2.17,4.71,2.099,.61,.36,gold);
+      chevrons(2.17,4.71,2.107,.61,.36,3);
       const chain=[3,2.17,4.38,1.82];
       for(const x of [2.08,2.26])beam([x,4.38,1.82],[x,2.54,1.82],.03,iron,chain);
       box(2.17,2.44,1.82,.62,.28,.5,gold,0,chain);
+      chevrons(2.17,2.44,2.075,.62,.28,3,chain);
       box(2.17,2.29,1.82,.72,.14,.58,iron,0,chain);
       ring(2.17,2.12,1.82,.14,.035,iron,chain);
       beacon(-3.92,5.12,1.78);
@@ -85,18 +128,34 @@
         crate(3.68+i*.8,3.68);
       }
       crate(3.94,3.68,.64);
-      // Battery terminals, clamps, battery leads and the cracked meter.
+      // Keep the meter and test leads here when the battery goes home.
       for(const x of [-2.47,-.24])for(const z of [2.42,3.36])box(x,.55,z,.14,1.1,.15,timber);
       box(-1.35,1.14,2.88,2.81,.16,1.26,oak);
-      box(-1.35,1.81,2.61,1.66,1.2,.89,iron);
-      box(-1.35,2.45,2.61,1.78,.16,.98,black);
-      for(const k of [-1,1]){
-        const x=-1.35+k*.56,c=k===1?brick:slate;
-        tube([x,2.48,2.61],[x,2.76,2.61],.133,.114,c,8);
-        beam([x,2.66,2.61],[x+k*.61,2.11,2.56],.05,c);
-        beam([x+k*.61,2.11,2.56],[x+k*.84,1.28,2.81],.05,c);
+      const loaded=!kit.battery&&!kit.van;
+      if(loaded){
+        box(-1.35,1.81,2.61,1.66,1.2,.89,iron);
+        box(-1.35,2.45,2.61,1.78,.16,.98,black);
+        for(const k of [-1,1]){
+          const x=-1.35+k*.56,c=k===1?brick:slate;
+          tube([x,2.48,2.61],[x,2.76,2.61],.133,.114,c,8);
+          beam([x,2.66,2.61],[x+k*.61,2.11,2.56],.05,c);
+          beam([x+k*.61,2.11,2.56],[x+k*.84,1.28,2.81],.05,c);
+          stripe(x,2.25,3.068,.18,.047,k===1?0xe76036:enamel);
+          if(k===1)stripe(x,2.25,3.068,.047,.18,0xe76036);
+        }
+        sign(-1.35,1.81,3.15,1.12,.62,'12 V',gold,iron);
+      }else{
+        for(const k of [-1,1]){
+          beam([-1.3,1.261,2.8],[-1.24+k*.72,1.261,2.35],.03,k===1?brick:iron);
+          box(-1.24+k*.72,1.27,2.35,.09,.069,.19,brass);
+        }
       }
-      sign(-1.35,1.81,3.15,1.12,.62,'12 V',gold,iron);
+      box(-.291,1.469,3.168,.431,.492,.22,brick);
+      stripe(-.291,1.555,3.285,.353,.222,enamel);
+      beam([-.291,1.464,3.291],[-.219,1.64,3.291],.014,black);
+      for(const k of [-1,1])box(-.291+k*.11,1.341,3.296,.088,.066,.048,black);
+      box(-.54,2.24,.107,.072,.071,.305,iron);
+      taskLight(-.54,1.78,.228);
       lamp(-2.78,3.32,1.93);
       shade(-1.35,2.88,2.61,1.7);
       return {angle:.32,water:0};
@@ -129,6 +188,12 @@
       deck(-.41,.69,2.36,6.03,.9,2.36,0x214659);
       deck(-.41,.85,2.36,6.09,.19,2.43,brick);
       deck(-.41,1.18,2.36,6.21,.12,2.52,enamel);
+      // Twin waterlines and recessed bronze-rimmed scuppers.
+      stripe(-.41,.731,3.586,6.072,.052,enamel,boat);
+      for(const x of [-2.39,-1.91,-1.43,-.95,.39,.87,1.35]){
+        tube([x,.937,3.54],[x,.937,3.6],.091,.096,brass,8,0,boat);
+        tube([x,.937,3.592],[x,.937,3.611],.068,.068,black,8,0,boat);
+      }
       for(const k of [-1,1]){
         const h=2.36+k*1.19;
         quad([-3.4,.26,h],[-3.4,1.21,h],[-4.35,1.42,2.36],[-3.91,.26,2.36],0x294a59,0,boat);
@@ -139,18 +204,63 @@
       deck(-1.13,2.73,2.36,2.76,.15,2,brick);
       for(let i=0;i<3;i++)deck(-1.85+i*.73,2.16,3.24,.59,.66,.08,0xffc35d,1);
       deck(-2.36,2.16,2.36,.12,.73,1.45,0xffdc83,1);
+      for(const x of [-2.228,-1.49,-.76,-.025])stripe(x,2.144,3.302,.061,.764,enamel,boat);
+      deck(-1.13,1.81,3.27,2.42,.074,.157,timber);
+      deck(-1.13,2.591,3.319,2.72,.076,.094,enamel);
+      for(const z of [1.65,2.356,3.07])deck(-2.433,2.16,z,.048,.81,.084,green);
       glow(-1.1,2.16,3.3,1.65,0xff9b33,boat);
-      deck(-1.24,3.54,2.36,.061,1.6,.067,timber);
-      deck(-1.24,4.32,2.36,.14,.15,.14,0xfff1ba,1);
-      glow(-1.24,4.32,2.36,.49,0xffcc65,boat);
-      for(let i=0;i<3;i++)deck(.49+i*.71,1.62,2.37,.67,.77,1.21,i%2?brass:oak);
+      // Set the mast astern, clear of both the cabin and the landing sign.
+      deck(.197,2.78,1.589,.08,3.137,.08,timber);
+      deck(.197,4.32,1.589,.14,.15,.14,0xfff1ba,1);
+      glow(.197,4.32,1.589,.49,0xffcc65,boat);
+      beam([.197,3.704,1.589],[2.573,1.239,1.401],.023,iron,boat);
+      // The enamel pilot stack and pennant rock with the hull.
+      tube([-.42,2.76,2.21],[-.42,3.48,2.21],.171,.143,iron,9,0,boat);
+      tube([-.42,3.247,2.21],[-.42,3.39,2.21],.174,.172,brick,9,0,boat);
+      tube([-.42,3.48,2.21],[-.42,3.538,2.21],.224,.22,enamel,9,0,boat);
+      quad([.197,4.195,1.593],[.197,3.785,1.593],[1.13,3.921,1.593],[.577,4.129,1.654],brick,0,boat);
+      stripe(.354,3.998,1.634,.074,.317,enamel,boat);
+      for(let i=0;i<3;i++){
+        const x=.49+i*.71;
+        deck(x,1.62,2.37,.67,.77,1.21,i%2?brass:oak);
+        for(const k of [-1,1]){
+          deck(x+k*.214,2.015,2.37,.069,.027,1.229,timber);
+          stripe(x+k*.214,1.623,2.993,.069,.782,timber,boat);
+        }
+        stripe(x,1.763,2.994,.257,.178,enamel,boat);
+        stripe(x,1.763,3.001,.149,.046,green,boat);
+      }
+      // Fixed dockside task light, clear of the loading positions.
+      taskLight(2.104,3.39,-.28);
       for(const x of [-2.85,-.16,1.95]){
         ring(x,.98,3.62,.31,.086,black,boat);
         beam([x,1.21,3.61],[x,1.52,3.26],.024,oak,boat);
       }
       ring(-1.39,1.63,3.33,.29,.08,brick,boat);
       for(const side of [-1,1])deck(-1.39+side*.29,1.63,3.37,.13,.15,.09,enamel);
+      for(const side of [-1,1])deck(-1.39,1.63+side*.29,3.37,.15,.13,.09,enamel);
       return {angle:-.25,water:.56};
+    }
+    function marshWake(){
+      // A pair of eyes and a scaly ridge ride the water beyond the catwalk.
+      // This is local scenery, independent of the expedition's return roll.
+      const beast=[8,0,.84,4.73];
+      for(let i=0;i<5;i++){
+        const x=.48+i*.391,z=4.88-i*.074,h=.32-.035*i;
+        tube([x,.615,z],[x,.865+h*.34,z],.315,.27-i*.026,0x254738,7,0,beast);
+        quad([x-.158,.914,z],[x+.173,.914,z],[x+.11,.96+h,z],[x+.11,.96+h,z],0x476249,0,beast);
+        for(const k of [-1,1]){
+          const a=z+k*(.36+i*.067);
+          quad([x,.874,a],[x+.31,.874,a-.08],[x+.42,.874,a-.055],[x,.874,a+.039],0x92ccbb,1,beast);
+        }
+      }
+      tube([.412,.907,4.916],[.21,.885,5.41],.357,.207,0x234438,9,0,beast);
+      for(const k of [-1,1]){
+        const x=.377+k*.198;
+        box(x,1.137,5.151,.172,.201,.224,0x244336,0,beast);
+        stripe(x,1.176,5.268,.104,.042,0xffbc45,beast,true);
+        glow(x,1.176,5.269,.226,0xff8a12,beast);
+      }
     }
     function intake(){
       const concrete=0x858376;
@@ -158,6 +268,12 @@
         const x=side*4.16;
         box(x,2.01,-1.62,3,4.03,3.12,concrete);
         for(let j=0;j<7;j++)box(x,.34+j*.57,-.02,2.93,.043,.056,iron);
+        // Alternating flood gauge bands on the masonry and a riveted
+        // number plate above each culvert.
+        const u=x-side*1.131;
+        stripe(u,1.912,.048,.192,3.811,enamel);
+        for(let j=0;j<12;j++)stripe(u,3.68-j*.234,.058,.19,.117,brick);
+        sign(x,3.281,.146,1.312,.608,side<0?'01':'02',iron,enamel);
         box(x,4.12,-1.65,3.44,.28,3.54,iron);
         rail(x,4.27,-.24,1.48);
         tube([x,4.19,-1.21],[x,5.95,-1.21],.58,.54,slate,12);
@@ -170,7 +286,18 @@
         beacon(x,5.99,-1.21);
       }
       box(0,2.26,-1.79,5.37,4.32,3.06,0x325561);
-      for(let i=0;i<17;i++)box(-2.44+i*.305,1.81,-.19,.082,3.46,.21,black);
+      if(kit.filter){
+        // The grille is pulled up after recovering the station filter.
+        box(0,2.264,-.173,4.82,2.57,.116,black);
+        for(let i=0;i<17;i++)box(-2.44+i*.305,3.312,-.107,.082,.456,.21,iron);
+        box(0,3.107,.004,4.969,.15,.136,gold);
+        chevrons(0,3.107,.082,4.935,.15,16);
+        for(const k of [-1,1]){
+          stripe(k*1.815,2.131,-.093,.173,1.664,slate);
+          stripe(k*1.815,2.674,-.084,.228,.114,0xf9bf62,undefined,true);
+          glow(k*1.815,2.674,-.076,.867,0xff8831,undefined,6);
+        }
+      }else for(let i=0;i<17;i++)box(-2.44+i*.305,1.81,-.19,.082,3.46,.21,black);
       box(0,3.84,.01,5.76,.71,.49,timber);
       sign(0,3.82,.33,4.02,.74,'INTAKE',gold,black);
       for(const x of [-2.36,2.36]){
@@ -191,6 +318,8 @@
         beam([.46-dx,2.41-dy,1.99],[.46+dx,2.41+dy,1.99],.052,brick);
       }
       beacon(.46,3.06,1.71);
+      taskLight(-1.594,3.013,.258);
+      marshWake();
       return {angle:-.15,water:.84};
     }
     function cistern(){
@@ -202,6 +331,31 @@
       for(let i=0;i<4;i++)tube([-1.15,.72+i*.94,.42],[-1.15,.8+i*.94,.42],1.74,1.74,iron,26);
       tube([-1.15,3.62,.42],[-1.15,4.36,.42],1.88,.14,iron,24);
       sign(-1.15,2.18,2.18,2.22,.84,'WATER',enamel,green);
+      // Riveted steel seams and a brass pressure dial on the feed pipe.
+      for(let i=-5;i<=5;i++){
+        const a=i*.259,x=-1.15+Math.sin(a)*1.718,z=.42+Math.cos(a)*1.718;
+        for(const y of [.796,1.728,2.671,3.601])box(x,y,z,.064,.065,.063,brass);
+      }
+      tube([.839,1.429,1.69],[.839,1.98,1.69],.072,.071,brass,8);
+      tube([.839,1.934,1.639],[.839,1.934,1.829],.284,.284,iron,12);
+      tube([.839,1.934,1.827],[.839,1.934,1.853],.224,.224,enamel,12);
+      beam([.839,1.906,1.869],[.919,2.099,1.869],.024,brick);
+      for(let i=0;i<8;i++){
+        const a=(i-3.5)*.5236;
+        stripe(.839+Math.sin(a)*.185,1.934+Math.cos(a)*.185,1.871,.024,.032,iron);
+      }
+      // The reclaimed filter is a physical change to the water station.
+      if(kit.filter){
+        box(-1.119,1.146,2.123,1.796,1.038,.183,iron);
+        tube([-.648,1.456,2.271],[-.095,1.336,1.69],.087,.084,brass,7);
+        for(let j=0;j<3;j++){
+          const x=-1.64+j*.536;
+          tube([x,.782,2.326],[x,1.546,2.326],.179,.178,j===1?green:slate,9);
+          for(const y of [.782,1.421])tube([x,y,2.326],[x,y+.089,2.326],.198,.198,enamel,9);
+          stripe(x,1.135,2.51,.077,.332,0x9fedcc,undefined,true);
+        }
+        glow(-1.11,1.135,2.523,.69,0x76eece);
+      }
       for(let i=0;i<2;i++)box(-3.17+i*.49,1.92,.94,.065,3.84,.067,iron);
       for(let i=0;i<11;i++)box(-2.92,.26+i*.33,1.02,.54,.052,.097,oak);
       for(let i=0;i<3;i++)drum(-4.57+i*.73,2.11+i*.63,1.21,green);
@@ -221,6 +375,19 @@
       tube([1.45,1.01,1.69],[1.45,1.41,1.69],.16,.16,brass,9);
       tube([1.45,0,1.69],[1.45,.65,1.69],.27,.38,slate,10);
       lamp(-1.14,2.94,2.16);
+      // Rig the wash line between brackets on the shed and the tower.
+      for(const x of [-5.29,-3.657]){
+        box(x,2.428,.054,.071,1.403,.089,timber);
+        beam([x,1.832,-.548],[x,2.729,.054],.043,oak);
+      }
+      beam([-5.29,2.981,.054],[-3.657,2.981,.054],.021,iron);
+      for(let i=0;i<3;i++){
+        const x=-4.995+i*.514,y=i===1?2.196:2.331,joint=[2,x,2.978,.067];
+        stripe(x,(y+2.978)/2,.067,.434,2.978-y,i===1?green:enamel,joint);
+        stripe(x,y+.074,.077,.434,.058,i===1?enamel:brick,joint);
+        for(const k of [-1,1])box(x+k*.15,2.968,.091,.047,.138,.055,oak);
+      }
+      taskLight(2.633,2.433,1.095);
       shade(-1,.6,4.02,2.96);
       shade(2.64,1,1.82,1.29);
       return {angle:-.18,water:0};

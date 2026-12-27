@@ -126,7 +126,13 @@
       const x=i*1.65-32;
       const z=-20-rand()*9;
       const y=6+Math.sin(x*.37)*2+Math.cos(x*.18)*2;
-      box(x,y/2-2,z,2.25,y+4,4,0x2d4d50);
+      // Overlapping slate faces meet at irregular peaks, so the hills
+      // stay continuous when the field camera turns away from the job.
+      const peak=[x,y-.47,z],shoulder=[x+1.6,y-1.3,z-.7];
+      const apron=[x+1.1,-3,z+4];
+      quad([x-4,-3,z+1.5],apron,peak,peak,0x35545a);
+      quad(apron,[x+4.4,-3,z+1],shoulder,peak,0x28434b);
+      quad([x-4,-3,z-3],[x+4.4,-3,z-4],shoulder,peak,0x344e5a);
       pine(x,y-2.4,z,4+rand()*3,0x26414a);
     }
     if(!custom)for(let i=0;i<30;i++) {
@@ -267,6 +273,7 @@
     const kit={box,quad,tube,beam,glow,lamp,shade,sign,crate,leaves,rand,lights,still,night,amber,pine};
     const site=custom?(scenery.build(place,kit,snapshot)||{angle:0,water:0}):field?.sites.includes(place)?field.build(place,{
       box,beam,tube,quad,crate,drum,glow,lamp,sign,shade,fan,rand,leaves,filter,
+      working:staff.length>0,van,battery:snapshot.battery,
     }):null;
     // Only the motel has animated travellers after its static scenery.
     const actors=mesh.length/16;
@@ -453,7 +460,7 @@
     }
     // A grounded figure in a rain slicker, braced against the breeze.
     if(!custom&&staff.length&&!displaced) {
-      window.VacancyShiftWatch.build(place,staff,{box,tube,beam,pose,shade});
+      window.VacancyShiftWatch.build(place,staff,{box,tube,beam,quad,pose,shade});
     }else if(!site&&occupied&&!displaced) {
       const x=garage ? 1.22 : gardenView ? -2.34 : 1.93, z=gardenView?5.53:4.31;
       const body=[6,0,0,0],head=[7,x,1.54,z];

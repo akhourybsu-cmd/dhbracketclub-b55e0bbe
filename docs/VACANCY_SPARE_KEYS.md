@@ -229,6 +229,8 @@ Choose **Look around** from Town, Board, Crew or Journal. Drag or use the arrow 
 
 On departure the crew appears at its work site. The street shows workers from active shifts at that location. An assignment shows only its own crew. A battery assistant stays in the garage. The raincoat colors match the crew list and tools follow the assigned roles. The figure at an idle building represents someone at home. With WebGL unavailable, site photographs and illustrated workers preserve the view. The crew list and timers remain usable without graphics.
 
+Open an active assignment on **Board** and choose **Watch crew** at a modeled site. Tap a worker in 3D or choose their coat below the scene for a closer look. Drag or use the arrow keys to turn the camera. Choose the group icon to return to the whole crew. Painted scenery highlights the selected worker. **Shift** and Escape return to the assignment. When the shift ends, the normal report takes over. Watching costs no energy and never changes the result.
+
 After the sign project opens at Bob’s depot, the Journal links to its receipts. The sixth payment unlocks a three-page scene there and at the depot. The scene shows the office on the night the sign lit up. It reads the original signatures even when older reports are gone. Replaying it costs nothing, creates no game commands and gives no rewards.
 
 ## Reproduce the checks

@@ -20,7 +20,7 @@
     uniform vec2 lens;
     uniform float time, mirror, water;
     uniform vec4 walker;
-    uniform float walking;
+    uniform float walking, workLight;
     uniform vec4 neighbor[5];
     uniform vec2 activity[5];
     uniform vec2 flight;
@@ -79,10 +79,7 @@
           n.xy=hinge*n.xy;
           p.y+=.024*sin(time*2.);
         } else { // Arms and their tools share a shoulder joint.
-          float swing=joint>9.5 ? .19+.47*sin(time*3.7+pivot.x) : .095*sin(time*1.93+pivot.x*2.);
-          mat2 effort=rotate(swing);
-          p.yz=pivot.yz+effort*(p.yz-pivot.yz);
-          n.yz=effort*n.yz;
+          ${window.VacancyShiftWatch?.shader||''}
           p.y+=.024*sin(time*2.);
         }
       }
@@ -116,6 +113,12 @@
         if(joint>12.5 && joint<119.5){
           float rim=1.-clamp(abs(dot(n,normalize(eye-p))),0.,1.);
           vColor+=vec3(.19,.15,.083)*rim*rim*max(.0,n.y+.45);
+        }
+        // Reflected lantern light on faces, tools and sleeves. Leave the
+        // far bank dark enough to keep each worker's silhouette legible.
+        if(workLight>0. && joint>=6. && joint<10.5){
+          float bounce=max(.0,dot(n,normalize(eye-p)));
+          vColor+=workLight*(.34+.66*bounce)*(vColor+.06)*vec3(1.32,.83,.51);
         }
       }
       vUV=uv;
@@ -408,7 +411,7 @@
       if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
       const u={};
       ['water','eye','right','up','forward','lens','time','mirror','night','amber','haze','atlas','grain','lamps[0]',
-        'sun','keyLight','setting','shadows','ripples[0]',
+        'sun','keyLight','setting','shadows','ripples[0]','workLight',
         'fogStart','walker','walking','onFoot','waypoint','neighbor[0]','activity[0]','flight'].forEach(key=>u[key]=gl.getUniformLocation(p,key));
       gl.useProgram(p);
       gl.uniform1i(u.grain,1);
@@ -452,7 +455,7 @@
       model.painting=null;
     }
 
-    function draw(time,pan,tilt,entry,person,crowd,flight,footfall) {
+    function draw(time,pan,tilt,entry,person,crowd,flight,footfall,shot) {
       const aspect=canvas.width/canvas.height;
       const {night,amber,lights,ground,solids,total}=model;
       function pose(u){
@@ -471,7 +474,8 @@
         shadow?.project(vertices,model.actors,ground-model.actors,rig.sun,pose);
       }
       gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
-      const view=camera(model,aspect,time,pan,tilt,entry,person);
+      const view=shot?window.VacancyFieldWatch.camera(shot,aspect,time,pan,tilt)
+        :camera(model,aspect,time,pan,tilt,entry,person);
       const {eye,forward,right,up,f}=view;
       function uniforms({p,u}) {
         gl.useProgram(p);
@@ -492,6 +496,7 @@
       gl.disableVertexAttribArray(coord);
       uniforms(scene);
       pose(scene.u);
+      gl.uniform1f(scene.u.workLight,shot ? .21+.79*night*night : 0);
       gl.uniform3fv(scene.u.keyLight,rig.key);
       gl.uniform4f(scene.u.setting,rig.windows?2:rig.room?1:0,rig.motel?1:0,shadow?.texel||0,Math.sign(rig.sun[0]));
       gl.uniform1f(scene.u.onFoot,model.walk?(model.interior?2:1):0);

@@ -43,6 +43,10 @@
     }
     function back(){
       if(!ui.drawer||locked()){sync();return;}
+      if(ui.drawer.watchRun!=null){
+        root.querySelector('.field-watch .inspect-site').click();
+        return;
+      }
       const previous=parents.pop();
       if(!previous){close();return;}
       reading();

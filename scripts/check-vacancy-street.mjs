@@ -138,8 +138,44 @@ async function check(width, height) {
     await ready();
     await expect(game.locator('.watch-swatch')).toHaveCount(4);
     if (fallback) await expect(scene.locator('.watch-cutouts > g')).toHaveCount(4);
+    const field = game.locator('.field-watch');
+    async function fits() {
+      const problems = await field.evaluate(el=>{
+        const errors=[];
+        const frame=el.querySelector('[data-street-scene]').getBoundingClientRect();
+        if(frame.width<innerWidth-1||frame.height<innerHeight-1)errors.push('Crew camera leaves part of the screen blank');
+        for(const button of el.querySelectorAll('button')){
+          const r=button.getBoundingClientRect();
+          if(r.height<44||r.width<44||r.left<0||r.top<0||r.right>innerWidth+1||r.bottom>innerHeight+1)
+            errors.push('Button out of reach: '+button.outerHTML.slice(0,96));
+        }
+        return errors;
+      });
+      assert.deepEqual(problems,[]);
+    }
+    await fits();
     await capture('crew');
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    const member=game.locator('.field-crew [data-id="member"]');
+    await press(member);
+    await ready();
+    await expect(member).toHaveAttribute('aria-pressed','true');
+    await expect(field.locator('.field-track strong')).toContainText('Sal');
+    await fits();
+    if(fallback)await expect(scene.locator('.tracked')).toHaveCount(1);
+    await capture('following');
+    const canvas=scene.locator('canvas');
+    if(await canvas.isVisible()){
+      const center=await canvas.evaluate(c=>({x:c.clientWidth/2,y:c.clientHeight/2}));
+      if(touch)await canvas.tap({position:center});
+      else await canvas.click({position:center});
+      await expect(member).toHaveAttribute('aria-pressed','false');
+    }
+    await page.keyboard.press('Escape');
+    await expect(field).toHaveCount(0);
+    await expect(game.locator('.inspect-site')).toBeFocused();
+    await hit('.inspect-site');
+    await ready();
     await hit('.drawer-close');
     await hit('[data-action=nav][data-id=journal]');
     await hit('.keepsake-link');
@@ -517,7 +553,7 @@ async function check(width, height) {
 
 try {
   const widths = process.argv.slice(2).map(Number).filter(Boolean);
-  for (const [width, height] of [[320, 568], [844, 390], [390, 844], [1280, 800], ...(world||walk ? [[568, 320]] : [])]) {
+  for (const [width, height] of [[320, 568], [844, 390], [390, 844], [1280, 800], ...(world||walk||watch ? [[568, 320]] : [])]) {
     if (!widths.length || widths.includes(width)) await check(width, height);
   }
 } finally {

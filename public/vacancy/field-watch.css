@@ -1,0 +1,116 @@
+/* In the field, keep the work site open between the two camera rails. */
+.scrim.watching {padding:0;align-items:stretch}
+.scrim.watching .drawer.field-watch {
+  width:100%;height:100%;max-width:none;max-height:none;position:relative;
+  border:0;border-radius:0;animation:none;background:#11221f;display:block;
+}
+.watching .drawer.field-watch .drawer-body {
+  --pad:clamp(10px,3vw,26px);
+  position:relative;isolation:isolate;display:flex;flex-direction:column;width:100%;height:100%;max-height:none;
+  justify-content:space-between;align-items:center;gap:4px;padding:0;overflow:auto;
+}
+.field-watch [data-street-scene] {z-index:-2}
+.field-watch canvas {cursor:grab;touch-action:none}
+.field-watch canvas:active {cursor:grabbing}
+.field-watch [data-street-scene]::after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 44%, transparent 43%, #06171573 98%);
+}
+.field-watch [data-street-scene] img {border-radius:0}
+.field-watch .watch-cutouts {bottom:33%;width:min(92%,840px);height:32%;max-width:96%}
+.field-watch .watch-cutouts:has(.tracked) g:not(.tracked) {opacity:.8}
+.field-watch .watch-cutouts .tracked {filter:drop-shadow(0 0 2px #ffebba) drop-shadow(0 0 5px #f6a648)}
+.field-watch .drawer-body > header {
+  display:flex;align-items:flex-start;gap:8px;width:100%;
+  padding:max(12px,env(safe-area-inset-top)) max(var(--pad),env(safe-area-inset-right)) 46px max(var(--pad),env(safe-area-inset-left));
+  background:linear-gradient(#081914ee,#0c1b1bb0 50%,transparent);pointer-events:none;
+}
+.field-watch header button,.field-crew button {
+  position:relative;display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  min-width:44px;min-height:44px;pointer-events:auto;
+  border:1px solid #dbbb81;border-radius:10px;background:#132822f5;
+  box-shadow:inset 0 1px #ebffeb2f,0 3px #071612ba,0 4px 9px #0814124d;color:#ffedc5;
+  padding:5px 10px;font:600 1.03rem/1.1 var(--sign);
+}
+.field-watch header button .icon,.field-crew button .icon {width:18px;height:18px;color:#ffc870}
+.field-watch .inspect-site {padding-left:6px}
+.field-watch .inspect-site .icon {transform:rotate(180deg)}
+.field-watch .sound-switch,.field-watch .drawer-close {border-radius:50%;height:44px;width:44px;padding:0}
+.field-watch .field-call {min-width:0;flex:1;text-shadow:0 2px 4px #040c09}
+.field-call small {
+  display:flex;align-items:center;gap:7px;color:#ffe09e;
+  font:700 .77rem/1.25 var(--sign);letter-spacing:.125em;text-transform:uppercase;
+}
+.field-call small::before {
+  content:"";width:7px;height:7px;border-radius:50%;flex:none;background:#aef3b9;box-shadow:0 0 9px #8dff7e;
+}
+.field-watch #drawer-title {
+  font:600 clamp(1.35rem,5.4vw,2.15rem)/1.04 var(--sign);
+  color:#fff2d6;overflow-wrap:anywhere;letter-spacing:0;margin-top:2px;
+}
+.field-strip {
+  width:100%;padding:52px max(var(--pad),env(safe-area-inset-right)) max(15px,env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left));
+  display:grid;justify-items:center;gap:9px;pointer-events:none;
+  background:linear-gradient(transparent,#0a1917df 32%,#091c18f5 88%,#0a1917);
+}
+.field-strip>div {width:min(100%,660px);min-width:0;display:flex;align-items:center;gap:8px}
+.field-timing {color:#ffdfa3;font:600 1rem/1.15 var(--sign);font-variant-numeric:tabular-nums}
+.field-timing .icon {width:16px;height:16px;flex:none}
+.field-timing progress {
+  width:0;flex:1;appearance:none;height:8px;border:1px solid #af9c70;
+  border-radius:5px;background:#0b1613;overflow:hidden;accent-color:#efb761;
+}
+.field-timing progress::-webkit-progress-bar {background:#0b1613}
+.field-timing progress::-webkit-progress-value {background:linear-gradient(90deg,#bd6c32,#ffdc89)}
+.field-timing progress::-moz-progress-bar {background:linear-gradient(90deg,#bd6c32,#ffdc89)}
+.field-track {justify-content:space-between}
+.field-track strong {font:600 1.14rem/1.15 var(--sign);color:#fff1d5;overflow-wrap:anywhere}
+.field-track small {font-size:.79rem;color:#cfdbd0;text-align:right;flex:none}
+.field-watch :not(.interactive)[data-street-scene]~.field-strip .field-track small {display:none}
+.field-strip .field-crew {gap:6px;pointer-events:auto}
+.field-crew button {flex:1;min-width:0;padding-inline:6px;max-width:100%;background:#20332d;border-color:#71866a}
+.field-crew button:first-child {flex:0 0 46px}
+.field-crew button[aria-pressed=true] {
+  background:linear-gradient(#ffe5aa,#edb763);border-color:#ffefba;color:#1d2824;
+  box-shadow:inset 0 1px #fff6c2,0 3px #81502b,0 0 15px #ffc36133;
+}
+.field-crew button[aria-pressed=true] .icon {color:inherit}
+.field-crew button span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.28}
+.field-crew .watch-swatch {
+  flex:none;display:block;width:18px;height:19px;margin:0;border:0;background:var(--coat);
+  clip-path:polygon(34% 0,50% 18%,66% 0,94% 15%,100% 68%,82% 74%,76% 51%,76% 100%,24% 100%,24% 51%,18% 74%,0 68%,6% 15%);
+  border-radius:0;box-shadow:inset 0 -5px #16262744,inset 0 -8px #fff3c797;
+}
+.field-watch button:focus-visible {outline:3px solid #fff5d6;outline-offset:3px}
+.field-watch button:active {transform:translateY(2px)}
+@media(max-width:490px) {
+  .field-watch .drawer-body>header {gap:6px}
+  .field-strip .field-crew:has(button:nth-child(4)) button:not(:first-child) {flex-direction:column;gap:1px;padding:6px 3px 4px;font-size:.91rem}
+  .field-crew button span {max-width:100%}
+  .field-crew button:not(:first-child) .icon {display:none}
+  .field-crew:has(button:nth-child(4)) button:first-child {align-self:stretch}
+  .field-call small {font-size:.7rem;letter-spacing:.08em}
+  .field-watch [data-frame]:not([data-frame="-1"])~.field-strip .field-track small {display:none}
+}
+@media(max-height:480px) {
+  .field-strip {gap:4px;padding-top:18px;padding-bottom:max(6px,env(safe-area-inset-bottom))}
+  .field-watch .drawer-body>header {padding-top:max(6px,env(safe-area-inset-top));padding-bottom:15px}
+  .field-watch #drawer-title {font-size:1.22rem}
+  .field-strip .field-crew {width:min(100%,560px)}
+  .field-strip .field-track {display:none}
+  .field-strip:has(.field-crew button:not(:first-child)[aria-pressed=true]) .field-track {
+    display:flex;position:absolute;left:max(var(--pad),env(safe-area-inset-left));top:max(57px,env(safe-area-inset-top) + 51px);
+    width:auto;max-width:84%;padding:3px 8px;border-radius:5px;color:#fff3cb;background:#0c1a19db;
+  }
+  .field-strip .field-track strong {font-size:.95rem}
+  .field-strip .field-track small {display:none}
+  .field-strip .field-timing {width:min(100%,560px)}
+  .field-watch .watch-cutouts {bottom:31%}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .field-watch button {transition:transform .13s,background-color .18s,box-shadow .16s}
+  .field-crew button[aria-pressed=true] .watch-swatch {animation:field-coat .22s ease-out}
+  @keyframes field-coat {from{transform:translateY(3px) rotate(-9deg)}to{transform:none}}
+  .watching:not(.updating) .field-strip {animation:field-rise .24s ease-out}
+  @keyframes field-rise {from{opacity:.25;transform:translateY(12px)}to{opacity:1;transform:none}}
+}
