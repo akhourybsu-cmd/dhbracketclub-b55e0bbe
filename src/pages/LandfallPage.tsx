@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
 import { useClubAssets } from '@/hooks/useClubAssets';
@@ -19,7 +19,7 @@ function LandfallFrame({
   onDenied,
 }: Identity & { source: string; onDenied: () => void }) {
   const ref = useRef<HTMLIFrameElement>(null);
-  const badge = useRef<HTMLElement>(null);
+  const navigate = useNavigate();
   useLayoutEffect(() => {
     const frame = ref.current;
     if (!frame) return;
@@ -27,21 +27,24 @@ function LandfallFrame({
       connected = false,
       healthy = false;
     const status = () => {
-      if (!active || !badge.current) return;
-      badge.current.textContent = !navigator.onLine
+      if (!active) return;
+      const label = !navigator.onLine
         ? 'Offline'
         : !healthy
           ? 'Connecting…'
           : connected
             ? 'Live'
             : 'Periodic sync';
-      badge.current.style.color = connected && healthy && navigator.onLine ? '#85efc1' : '#ffda88';
+      frame.contentWindow?.postMessage({ type: 'landfall-status', label }, location.origin);
     };
     const inform = (rev?: number) => {
       if (active)
         frame.contentWindow?.postMessage({ type: 'landfall-live', connected, rev }, location.origin);
     };
-    const loaded = () => inform();
+    const loaded = () => {
+      status();
+      inform();
+    };
     frame.addEventListener('load', loaded);
     window.addEventListener('online', status);
     window.addEventListener('offline', status);
@@ -62,13 +65,12 @@ function LandfallFrame({
       });
     async function receive(event: MessageEvent) {
       const target = frame?.contentWindow;
-      if (
-        !target ||
-        event.origin !== location.origin ||
-        event.source !== target ||
-        event.data?.type !== 'landfall'
-      )
+      if (!active || !target || event.origin !== location.origin || event.source !== target) return;
+      if (event.data?.type === 'landfall-exit') {
+        navigate('/dh-games', { replace: true });
         return;
+      }
+      if (event.data?.type !== 'landfall') return;
       const { order, rev, id, requestId } = event.data;
       if (!Number.isSafeInteger(id)) return;
       const send = (result: unknown) => {
@@ -108,23 +110,22 @@ function LandfallFrame({
       window.removeEventListener('offline', status);
       window.removeEventListener('message', receive);
     };
-  }, [club, member, onDenied]);
+  }, [club, member, navigate, onDenied]);
   return (
-    <>
-      <small
-        ref={badge}
-        role="status"
-        className="absolute right-[max(.75rem,env(safe-area-inset-right))] top-[calc(env(safe-area-inset-top)+10px)] inline-flex items-center gap-1.5 rounded-full bg-white/5 px-2.5 py-1 text-xs font-semibold text-white before:h-1.5 before:w-1.5 before:rounded-full before:bg-current"
-      >
-        Connecting…
-      </small>
-      <iframe
-        ref={ref}
-        title="Landfall"
-        className="block min-h-0 w-full flex-1 border-0 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
-        srcDoc={source}
-      />
-    </>
+    <iframe
+      ref={ref}
+      title="Landfall"
+      className="block min-h-0 w-full flex-1 border-0"
+      srcDoc={source}
+    />
+  );
+}
+
+function BackToGames() {
+  return (
+    <Link className="inline-flex min-h-11 items-center justify-center font-semibold text-[#fff1cc] hover:text-white" to="/dh-games" replace>
+      ← Back to DH Games
+    </Link>
   );
 }
 
@@ -164,18 +165,14 @@ function LandfallSession({ club, member }: Identity) {
     };
   }, [club, member, attempt]);
   return (
-    <main className="relative flex h-[100dvh] flex-col bg-[#102e40] text-white">
-      <header className="flex shrink-0 items-center bg-[#0a2332] pl-[max(.75rem,env(safe-area-inset-left))] pt-[env(safe-area-inset-top)] text-sm">
-        <Link className="inline-flex min-h-11 items-center font-semibold text-[#fff1cc] hover:text-white" to="/dh-games">
-          ← DH Games
-        </Link>
-      </header>
+    <main className="flex h-[100dvh] flex-col bg-[#102e40] text-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
       {access === 'denied' ? (
         <Navigate to="/dh-games" replace />
       ) : access === 'loading' ? (
         <div className="m-auto grid justify-items-center gap-3" role="status">
           <img className="size-16 motion-safe:animate-pulse" src="/landfall/crest.svg" alt="" />
           Opening Landfall…
+          <BackToGames />
         </div>
       ) : access === 'error' ? (
         <div className="m-auto p-4 text-center" role="alert">
@@ -183,6 +180,7 @@ function LandfallSession({ club, member }: Identity) {
           <button className="block min-h-11 w-full underline" onClick={() => retry((n) => n + 1)}>
             Try again
           </button>
+          <BackToGames />
         </div>
       ) : (
         <LandfallFrame club={club} member={member} source={source} onDenied={onDenied} />
@@ -197,8 +195,9 @@ export default function LandfallPage() {
   const { isInstalled, isVisible, loading, installedAssetsFailed, refresh } = useClubAssets();
   if (authLoading || clubLoading || loading)
     return (
-      <main role="status" className="grid h-[100dvh] place-items-center bg-[#102e40] text-white">
+      <main role="status" className="grid h-[100dvh] place-content-center gap-3 bg-[#102e40] text-center text-white">
         Opening Landfall…
+        <BackToGames />
       </main>
     );
   if (!club || !user) return <Navigate to="/dh-games" replace />;
@@ -206,7 +205,7 @@ export default function LandfallPage() {
     return (
       <main className="grid h-[100dvh] place-content-center gap-3 bg-[#102e40] text-center text-white">
         <button onClick={refresh}>Retry loading club games</button>
-        <Link to="/dh-games">← DH Games</Link>
+        <BackToGames />
       </main>
     );
   if (!isInstalled('landfall') || !isVisible('landfall')) return <Navigate to="/dh-games" replace />;

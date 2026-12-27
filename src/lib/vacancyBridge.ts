@@ -21,6 +21,7 @@ export function attachVacancyBridge(
   clubId: string,
   memberId: string,
   onFirstContact?: () => void,
+  onExit?: () => void,
 ): () => void {
   const origin = window.location.origin;
   let mounted = true;
@@ -30,6 +31,11 @@ export function attachVacancyBridge(
     if (event.origin !== origin || !frame || event.source !== frame) return;
     const message = event.data;
     if (!message || typeof message !== 'object' || message.source !== 'vacancy-client') return;
+    // Navigation has a fixed destination and never becomes a colony request.
+    if (message.op === 'exit') {
+      onExit?.();
+      return;
+    }
     if (typeof message.id !== 'string' || message.id.length > 80) return;
     if (message.op !== 'load' && message.op !== 'act') return;
     onFirstContact?.();

@@ -10,6 +10,7 @@ vi.mock('@/integrations/supabase/client', () => ({
 const origin = window.location.origin;
 const frame = document.createElement('iframe');
 const connected = vi.fn();
+const exit = vi.fn();
 let detach: () => void;
 
 function request(source: Window, from = origin) {
@@ -20,7 +21,7 @@ function request(source: Window, from = origin) {
 beforeEach(() => {
   vi.clearAllMocks();
   document.body.appendChild(frame);
-  detach = attachVacancyBridge(frame, 'club-a', 'member-a', connected);
+  detach = attachVacancyBridge(frame, 'club-a', 'member-a', connected, exit);
 });
 afterEach(() => {
   detach();
@@ -62,4 +63,18 @@ it('an expired gateway session requests sign-in even when the gateway omits the 
   request(frame.contentWindow!);
   await vi.waitFor(() => expect(reply).toHaveBeenCalled());
   expect(reply).toHaveBeenCalledWith(expect.objectContaining({ code: 'sign_in', error: expect.stringMatching(/Sign in/) }), origin);
+});
+
+it('only accepts navigation from the current same-origin Vacancy frame without touching colony state', () => {
+  const leave = (source: Window, from = origin, client = 'vacancy-client') =>
+    window.dispatchEvent(new MessageEvent('message', { source, origin: from, data: { source: client, op: 'exit' } }));
+  leave(window);
+  leave(frame.contentWindow!, 'https://outside.example');
+  leave(frame.contentWindow!, origin, 'other-client');
+  expect(exit).not.toHaveBeenCalled();
+  leave(frame.contentWindow!);
+  expect(exit).toHaveBeenCalledOnce();
+  expect(connected).not.toHaveBeenCalled();
+  expect(api.getSession).not.toHaveBeenCalled();
+  expect(api.invoke).not.toHaveBeenCalled();
 });

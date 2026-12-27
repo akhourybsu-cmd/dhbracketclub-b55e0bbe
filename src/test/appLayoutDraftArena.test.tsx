@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Link, MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MODERN_GAMES, discSelectionKey } from '@/lib/gameLibraries';
+import { isGameShellRoute } from '@/lib/appNavigation';
 import { AppLayout } from '@/components/AppLayout';
 import { useNavVisit } from '@/hooks/useMostUsedTabs';
 
@@ -102,5 +104,37 @@ describe('Draft Arena club frame', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Leave arena' }));
     expect(container.querySelector('.app-desktop-sidebar')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Club notifications' })).toBeVisible();
+  });
+});
+
+describe('standalone DH Games', () => {
+  it.each(MODERN_GAMES)('gives $title the full screen on entry and deep links', ({ path, slug }) => {
+    for (const desktop of [false, true]) {
+      device.desktop = desktop;
+      const url = desktop ? path.toUpperCase() + '/match' : path;
+      expect(isGameShellRoute(url)).toBe(true);
+      expect(isGameShellRoute(path + '-news')).toBe(false);
+      const { container, unmount } = mount(url);
+      expect(container.querySelector('.app-main-content, .app-desktop-sidebar')).toBeNull();
+      expect(screen.queryByTestId('club-drawer')).toBeNull();
+      expect(screen.queryByRole('navigation', { name: 'Club tabs' })).toBeNull();
+      expect(screen.queryByText('Club header')).toBeNull();
+      expect(screen.getByTestId('dh-score-sync')).toBeInTheDocument();
+      expect(localStorage.getItem(discSelectionKey('club', 'member'))).toBe(slug);
+      expect(localStorage.getItem(discSelectionKey('other', 'member'))).toBeNull();
+      expect(unreadRooms).not.toHaveBeenCalled();
+      unmount();
+      localStorage.clear();
+    }
+  });
+
+  it('keeps the last disc on the shelf and restores club navigation on leaving', () => {
+    localStorage.setItem(discSelectionKey('club', 'member'), 'vacancy');
+    const { container } = mount('/dh-games');
+    expect(container.querySelector('.app-main-content')).toBeNull();
+    expect(localStorage.getItem(discSelectionKey('club', 'member'))).toBe('vacancy');
+    fireEvent.click(screen.getByRole('link', { name: 'Leave arena' }));
+    expect(screen.getByText('Club header')).toBeVisible();
+    expect(screen.getByRole('navigation', { name: 'Club tabs' })).toBeVisible();
   });
 });

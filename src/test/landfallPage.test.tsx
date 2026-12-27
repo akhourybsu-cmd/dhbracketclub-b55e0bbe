@@ -89,7 +89,9 @@ describe('Landfall access and frame', () => {
   it('fails closed on an inactive catalog entry and lets a transport failure retry', async () => {
     sandbox.gate.mockRejectedValueOnce(Error('offline')).mockResolvedValueOnce({ data: false });
     render(screenForUser());
-    fireEvent.click(await screen.findByText('Try again'));
+    const retry = await screen.findByText('Try again');
+    expect(screen.getByRole('link', { name: /Back to DH Games/ })).toHaveAttribute('href', '/dh-games');
+    fireEvent.click(retry);
     expect(await screen.findByText('Games library')).toBeVisible();
     expect(sandbox.gate).toHaveBeenCalledWith('landfall_access_v1', { p_club: 'club-a' });
     expect(sandbox.channel).not.toHaveBeenCalled();
@@ -99,7 +101,9 @@ describe('Landfall access and frame', () => {
     const frame = await screen.findByTitle('Landfall');
     expect(frame).not.toHaveAttribute('data-slot');
     expect(screen.queryByRole('button')).toBeNull();
-    expect(screen.getByRole('link', { name: /DH Games/ })).toHaveAttribute('href', '/dh-games');
+    expect(screen.getByRole('main').children).toHaveLength(1);
+    expect(screen.queryByRole('banner')).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
     sandbox.member = 'member-b';
     sandbox.club = 'club-b';
     sandbox.gate.mockResolvedValueOnce({ data: false });
@@ -108,6 +112,29 @@ describe('Landfall access and frame', () => {
     expect(await screen.findByText('Games library')).toBeVisible();
     expect(sandbox.removeChannel).toHaveBeenCalledOnce();
     expect(sandbox.gate).toHaveBeenLastCalledWith('landfall_access_v1', { p_club: 'club-b' });
+  });
+  it('allows returning to the shelf before admission completes', async () => {
+    sandbox.gate.mockReturnValueOnce(new Promise(() => {}));
+    render(screenForUser());
+    fireEvent.click(screen.getByRole('link', { name: /Back to DH Games/ }));
+    expect(await screen.findByText('Games library')).toBeVisible();
+    expect(sandbox.channel).not.toHaveBeenCalled();
+  });
+  it('only lets the current same-origin game exit and tears down the subscription', async () => {
+    render(screenForUser());
+    const frame = (await screen.findByTitle('Landfall')) as HTMLIFrameElement;
+    const exit = (source: Window | null, origin = location.origin) => {
+      act(() => {
+        window.dispatchEvent(new MessageEvent('message', { source, origin, data: { type: 'landfall-exit' } }));
+      });
+    };
+    exit(window);
+    exit(frame.contentWindow, 'https://example.org');
+    expect(screen.getByTitle('Landfall')).toBe(frame);
+    exit(frame.contentWindow);
+    expect(await screen.findByText('Games library')).toBeVisible();
+    expect(sandbox.removeChannel).toHaveBeenCalledOnce();
+    expect(sandbox.invoke).not.toHaveBeenCalled();
   });
   it('accepts messages only from the mounted frame and supplies host identity to the function', async () => {
     render(screenForUser());
@@ -162,14 +189,19 @@ describe('Landfall access and frame', () => {
   it('keeps the map mounted during a server interruption and restores the sync indicator', async () => {
     render(screenForUser());
     const frame = (await screen.findByTitle('Landfall')) as HTMLIFrameElement;
+    const posted = vi.spyOn(frame.contentWindow!, 'postMessage');
+    const expectStatus = async (label: string) => {
+      await waitFor(() => expect(posted).toHaveBeenCalledWith({ type: 'landfall-status', label }, location.origin));
+      posted.mockClear();
+    };
     message(frame);
-    expect(await screen.findByText('Periodic sync')).toBeVisible();
+    await expectStatus('Periodic sync');
     sandbox.invoke.mockResolvedValueOnce({ data: { unavailable: true, error: 'Retry' } });
     message(frame);
-    expect(await screen.findByText('Connecting…')).toBeVisible();
+    await expectStatus('Connecting…');
     expect(screen.getByTitle('Landfall')).toBe(frame);
     message(frame);
-    expect(await screen.findByText('Periodic sync')).toBeVisible();
+    await expectStatus('Periodic sync');
     expect(sandbox.removeChannel).not.toHaveBeenCalled();
   });
   it('removes the previous map when the authenticated account changes before an order', async () => {

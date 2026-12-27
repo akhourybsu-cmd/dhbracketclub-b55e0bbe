@@ -12,6 +12,10 @@ export interface LibraryGame {
   art?: string;
 }
 
+export function discSelectionKey(clubId: string, memberId: string) {
+  return `dh-games:selection:${clubId}:${memberId}`;
+}
+
 function modernGame(path: string, title: string, genre: string): LibraryGame {
   return { path, slug: NAV_ASSET_SLUGS[path], title, genre };
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useLocation, useMatch, useNavigate } from "react-router-dom";
+import { Link, useMatch, useNavigate } from "react-router-dom";
 import { ArrowLeft, BookOpen, Star, Volume2, VolumeX } from "lucide-react";
 import { useRunePuzzleProgress } from "@/hooks/useRunePuzzles";
 import { useSoundSettings } from "@/hooks/useSoundSettings";
@@ -24,7 +24,6 @@ import "./runeDialogs.css";
 import "./runePuzzleFrame.css";
 
 export function RunePuzzleHUD() {
-  const { pathname } = useLocation();
   const atTitle = useMatch("/rune-delve");
   const navigate = useNavigate();
   const { data } = useRunePuzzleProgress();
@@ -33,20 +32,14 @@ export function RunePuzzleHUD() {
   const [soundOpen, setSoundOpen] = useState(false);
   const guideFocus = useRuneDialogFocus();
   const soundFocus = useRuneDialogFocus();
-  const playing = pathname.startsWith("/rune-delve/chamber/");
+  const playing = useMatch("/rune-delve/chamber/*");
   return (
     <>
       <header className="rd-puzzle-hud">
         <button
           type="button"
-          aria-label={
-            atTitle ? "Exit to DH Games" : "Back to journey"
-          }
-          onClick={() =>
-            navigate(
-              atTitle ? "/dh-games" : "/rune-delve/journey",
-            )
-          }
+          aria-label={atTitle ? "Exit to DH Games" : playing ? "Back to journey" : "Back to title"}
+          onClick={() => navigate(atTitle ? "/dh-games" : playing ? "/rune-delve/journey" : "/rune-delve")}
         >
           <ArrowLeft size={20} />
         </button>

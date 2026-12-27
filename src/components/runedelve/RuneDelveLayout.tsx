@@ -28,7 +28,7 @@ function LegacyQuestSync() { useActiveQuests(); return null; }
  */
 export function RuneDelveLayout({ children }: { children: ReactNode }) {
   const { play } = useRuneDelveSfx();
-  const { pathname } = useLocation();
+  const pathname = useLocation().pathname.toLowerCase().replace(/\/+$/, "");
   const puzzleRoute = isRunePuzzleRoute(pathname);
   const viewport = useRuneViewport();
   useEffect(() => {

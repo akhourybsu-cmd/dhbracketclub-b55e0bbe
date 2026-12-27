@@ -45,7 +45,7 @@ export default function ReadshiftGamePage() {
   const run = async (fn: () => Promise<unknown>, okMsg?: string) => {
     setBusy(true);
     try { await fn(); if (okMsg) toast.success(okMsg); await refresh(); }
-    catch (e: any) { toast.error(e?.message || 'Something went wrong'); }
+    catch (e) { toast.error((e as { message?: string } | null)?.message || 'Something went wrong'); }
     finally { setBusy(false); }
   };
 
@@ -57,6 +57,9 @@ export default function ReadshiftGamePage() {
   if (loading) {
     return (
       <div>
+        <Link to="/readshift" className="rs-back mb-4" aria-label="Back to READSHIFT">
+          <ArrowLeft size={18} />
+        </Link>
         <div className="glass-card p-6"><div className="h-5 w-1/2 rounded skeleton-shimmer mb-3" /><div className="h-3 w-2/3 rounded skeleton-shimmer" /></div>
         {error && (
           <button onClick={() => void refresh()} className="mt-4 mx-auto block text-[12px] font-bold text-primary">Retry</button>
@@ -104,7 +107,7 @@ export default function ReadshiftGamePage() {
   return (
     <div>
       <div className="flex items-center gap-2.5 mb-4">
-        <Link to="/readshift" className="rs-back" aria-label="Back">
+        <Link to="/readshift" className="rs-back" aria-label="Back to READSHIFT">
           <ArrowLeft className="w-4 h-4" />
         </Link>
         <div className="min-w-0 flex-1">
@@ -203,8 +206,8 @@ export default function ReadshiftGamePage() {
                           await api.deleteGame(game.id);
                           toast.success('Game deleted');
                           navigate('/readshift');
-                        } catch (e: any) {
-                          toast.error(e?.message || 'Could not delete game');
+                        } catch (e) {
+                          toast.error((e as { message?: string } | null)?.message || 'Could not delete game');
                           setBusy(false);
                         }
                       }}

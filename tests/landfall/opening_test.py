@@ -14,6 +14,13 @@ with club_server() as url:
     with sync_playwright() as pw:
         b=pw.chromium.launch(executable_path=os.getenv('CHROME') or None,args=['--no-sandbox'])
         errors=[]
+        p=b.new_page(viewport=dict(width=320,height=568),has_touch=True)
+        p.on('pageerror',lambda e:errors.append(str(e)))
+        pause_for_skip(p)
+        p.goto(url+'/one')
+        p.frame_locator('iframe').locator('#introExit').tap(timeout=8000)
+        p.get_by_text('Games library').wait_for(timeout=8000)
+        p.close()
         for path,w,h in [('one',390,844),('two',1280,760)]:
             p=b.new_page(viewport=dict(width=w,height=h))
             p.set_default_timeout(8000)

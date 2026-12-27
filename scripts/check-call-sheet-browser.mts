@@ -534,6 +534,8 @@ try {
     assert.equal(locked.locked, true, "phone lock must reach the actual database");
     await press(p.getByRole("button", { name: "Reopen", exact: true }));
     await expect(p.getByRole("button", { name: "Lock sheet", exact: true })).toBeVisible();
+    await expect(p.getByRole("link", { name: "Return to DH Games" })).toHaveCount(0);
+    await press(station("Game menu"));
     await p.getByRole("link", { name: "Return to DH Games" }).focus();
     await p.keyboard.press("Enter");
     await expect(p.getByRole("heading", { name: "DH Games" })).toBeVisible();

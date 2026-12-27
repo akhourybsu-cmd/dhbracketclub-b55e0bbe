@@ -19,10 +19,15 @@ try:
             return p,p.frames[1]
         pa,fa=player('one',390)
         pa.screenshot(path='/tmp/landfall-first.png')
-        # The game gets the space left after the DH Games return strip.
+        # The whole viewport belongs to Landfall, including before joining.
+        fa.click('#menuToggle')
+        assert not fa.locator('#menuGuide').is_visible()
+        assert fa.get_by_role('button',name='Back to DH Games').is_visible()
+        pa.keyboard.press('Escape')
+        fa.locator('#gameMenu').wait_for(state='hidden')
         # Rotation should leave the full welcome panel and the map usable.
         pa.set_viewport_size({'width':568,'height':320})
-        fa.wait_for_function("innerWidth===568 && innerHeight===276")
+        fa.wait_for_function("innerWidth===568 && innerHeight===320")
         assert fa.evaluate("""() => {
             const aside = document.querySelector('aside').getBoundingClientRect()
             return aside.bottom === innerHeight && aside.height >= 200
@@ -47,7 +52,9 @@ try:
         fb.locator('.orchardChoices button').first.click()
         fb.click('#approve')
         fb.wait_for_function('s.p[u] && rev===2')
-        pa.get_by_text('Live',exact=True).wait_for()
+        fa.click('#menuToggle')
+        fa.get_by_text('Live',exact=True).wait_for()
+        fa.get_by_role('button',name='Resume').click()
         fa.wait_for_function('rev===2')
         lot=fa.evaluate('s.p[u].home+1')
         for f in (fa,fb):f.evaluate('i=>focusLot(i)',lot)
@@ -85,7 +92,9 @@ try:
         fb.evaluate("send('list',0,true)")
         fa.wait_for_function('rev===9 && !document.getElementById("verify").open',timeout=2500)
         pa.evaluate('window.drop()')
-        pa.get_by_text('Periodic sync',exact=True).wait_for()
+        fa.click('#menuToggle')
+        fa.get_by_text('Periodic sync',exact=True).wait_for()
+        fa.get_by_role('button',name='Resume').click()
         fb.evaluate("send('shield',0,true)")
         fa.wait_for_function('rev===10',timeout=8500)
         fa.evaluate('show(3)')
@@ -109,8 +118,8 @@ try:
         fb.locator('button:has-text("Repay")').click()
         fa.wait_for_function('rev===14 && !s.lots[sel].debt',timeout=2500)
         for page in (pa,pb):
-            assert not page.locator('header button').count()
-            assert page.get_by_role('link',name='← DH Games').count()==1
+            assert not page.locator('header').count()
+            assert page.locator('iframe').bounding_box()==dict(x=0,y=0,**page.viewport_size)
             assert page.frames[1].evaluate("!document.body.innerText.match(/practice|switch player|[+] Day|[+] Week/i)")
         pa.reload()
         pa.frame_locator('iframe').get_by_text('Empire',exact=True).wait_for()
@@ -118,6 +127,16 @@ try:
         assert pa.frames[1].evaluate("serverEpoch>0 && clockText().includes('Close in')")
         # A bad local clock must not accelerate the close or the displayed countdown.
         assert pa.frames[1].evaluate("()=>{const before=clockText();Date.now=()=>9999999999999;return before===clockText()}")
+        for page in (pa,pb):
+            f=page.frames[1]
+            f.click('#expand')
+            f.click('#menuToggle')
+            f.click('#menuGuide')
+            assert f.evaluate("tab===5 && !document.body.classList.contains('expanded')")
+            f.click('#menuToggle')
+            f.get_by_role('button',name='Back to DH Games').click()
+            page.get_by_text('Games library').wait_for()
+            assert page.locator('iframe').count()==0
         assert not errors,errors
         print('PASS two browser contexts, React frame bridge, live join, purchase, build, listing, resale, draft, stale modal, fallback, league, reload, vote changes, mortgage and repayment')
 finally:

@@ -60,36 +60,38 @@ export default function NarrativeCampaignsPage() {
 
   return (
     <div
-      className="px-4 pt-3 pb-6"
-      style={{ paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))' }}
+      className="mx-auto min-h-[100dvh] max-w-3xl px-4 pt-3 pb-6"
+      style={{
+        paddingTop: 'calc(.75rem + env(safe-area-inset-top, 0px))',
+        paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))',
+        paddingLeft: 'calc(1rem + env(safe-area-inset-left, 0px))',
+        paddingRight: 'calc(1rem + env(safe-area-inset-right, 0px))',
+      }}
     >
-      <Link to="/dh-games" aria-label="Back to DH Games"
-        className="mb-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg text-xs font-bold text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary">
-        <ArrowLeft size={15} aria-hidden="true" /> DH Games
-      </Link>
       {/* Header */}
       <motion.div
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-        className="mb-4 flex items-start justify-between gap-2"
+        className="mb-4 flex items-center gap-2"
       >
-        <div className="min-w-0">
+        <Link to="/dh-games" aria-label="Back to DH Games" title="Back to DH Games"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-muted/40 transition hover:bg-muted active:scale-95 focus-visible:ring-2 focus-visible:ring-primary">
+          <ArrowLeft size={19} aria-hidden="true" />
+        </Link>
+        <div className="min-w-0 flex-1">
           <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-muted-foreground/70 inline-flex items-center gap-1.5">
             <ScrollText className="w-3 h-3" /> Narrative RPG
           </p>
-          <h1 className="text-[22px] font-extrabold tracking-tight mt-0.5">
+          <h1 className="text-lg sm:text-[22px] font-extrabold tracking-tight leading-tight mt-0.5 break-words">
             {club?.name ? `${club.name} Campaigns` : 'Campaigns'}
           </h1>
-          <p className="text-[11.5px] text-muted-foreground/75 mt-1 leading-snug">
-            Pitch a campaign, get club-owner approval, then run cinematic story scenes with the Chronicle Engine.
-          </p>
         </div>
         <button
           type="button"
           onClick={() => navigate('/narrative/new')}
           aria-label="Propose a campaign"
-          className="flex-shrink-0 inline-flex items-center gap-1 h-10 px-3 rounded-xl text-[11.5px] font-extrabold uppercase tracking-wider"
+          className="flex-shrink-0 inline-flex items-center gap-1 h-11 px-3 rounded-xl text-[11.5px] font-extrabold uppercase tracking-wider"
           style={{
             background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary) / 0.85))',
             color: 'hsl(var(--primary-foreground))',

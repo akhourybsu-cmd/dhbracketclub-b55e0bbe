@@ -78,10 +78,8 @@ export default function ReadshiftListPage() {
           Answer prompts in a secret voice. Then unmask who wrote what. Play at your own pace.
         </p>
         <div className="flex gap-2">
-          <Link to="/readshift/create" className="flex-1">
-            <button className="rs-cta w-full h-12 rounded-xl btn-press">
-              <Plus className="w-4 h-4" /> New Game
-            </button>
+          <Link to="/readshift/create" className="rs-cta flex-1 h-12 rounded-xl btn-press">
+            <Plus className="w-4 h-4" /> New Game
           </Link>
           <HowToPlayDialog variant="icon" />
         </div>

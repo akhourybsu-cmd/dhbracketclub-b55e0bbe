@@ -6,6 +6,12 @@
   // Older shells may still open a local frame. Never send its commands to a real colony.
   const room = new URLSearchParams(window.location.search).get('mode') === 'club'
     ? new URLSearchParams(window.location.hash.slice(1)).get('room') : null;
+  // The plain links still work when the game scripts cannot finish starting.
+  document.addEventListener('click', event => {
+    if (!room || window.parent === window || !event.target.closest?.('a[data-vacancy-exit]')) return;
+    event.preventDefault();
+    window.parent.postMessage({ source: 'vacancy-client', op: 'exit' }, window.location.origin);
+  });
   const memberId = room?.slice(room.indexOf('.') + 1);
   const receiptKey = 'vacancy:pending:'+room;
   let uncertain = null;

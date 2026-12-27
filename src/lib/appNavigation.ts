@@ -207,28 +207,15 @@ export function isMobilePrimaryActive(pathname: string, path: string): boolean {
   return isRouteActive(pathname, path);
 }
 
-export const GAME_SHELL_PREFIXES = [
-  '/feats',
-  '/rune-delve',
-  '/nexus',
-  '/nfl',
-  '/pickem',
-  '/drafts',
-  '/showdown',
-  '/vaultbound',
-  '/lockbox',
-  '/call-sheet',
-  '/deep-claim',
-  '/landfall',
-  '/vacancy-colony',
-  '/mesomon',
-  '/dh-pocket',
-  '/dh-games',
-  '/riftwatch',
-  '/portfolio-wars',
-  '/readshift',
-  '/workouts',
-  '/journey',
+// Games on the disc shelf register once in gameLibraries. Include nested
+// routes and aliases (e.g. /lockbox) without matching similarly named pages.
+export function isDHGamesRoute(pathname: string): boolean {
+  return gameLibraryPathForRoute(pathname) === '/dh-games';
+}
+
+const OTHER_SHELL_PREFIXES = [
+  '/feats', '/nfl', '/pickem', '/drafts', '/mesomon', '/dh-pocket',
+  '/riftwatch', '/portfolio-wars', '/workouts',
 ] as const;
 
 export function isMesomonConsole(pathname: string): boolean {
@@ -240,8 +227,8 @@ export function isHandheldRoute(pathname: string): boolean {
 }
 
 export function isGameShellRoute(pathname: string): boolean {
-  return GAME_SHELL_PREFIXES.some(prefix => {
-    if (prefix === '/vaultbound' || prefix === '/lockbox' || prefix === '/dh-games' || prefix === '/dh-pocket' || prefix === '/mesomon' || prefix === '/riftwatch' || prefix === '/landfall') {
+  return isDHGamesRoute(pathname) || OTHER_SHELL_PREFIXES.some(prefix => {
+    if (prefix === '/dh-pocket' || prefix === '/mesomon' || prefix === '/riftwatch') {
       const path = pathname.toLowerCase();
       return path === prefix || path.startsWith(`${prefix}/`);
     }

@@ -64,7 +64,9 @@ with club_server() as url, sync_playwright() as pw:
             assert not current.locator('.raceBar, .orchardChoices').count()
             assert current.evaluate("!$('panel').innerText.match(/Classic|Market Season|switch race/i)")
             assert current.evaluate("document.body.scrollWidth<=innerWidth && $('panel').scrollWidth<=$('panel').clientWidth+1")
-        assert page.get_by_text('← DH Games').is_visible()
+        current.tap('#menuToggle')
+        current.get_by_role('button',name='Back to DH Games').tap()
+        page.get_by_text('Games library').wait_for()
     assert not errors, errors
     browser.close()
     print('Landfall browser interaction, shared standings and single company persistence passed.')

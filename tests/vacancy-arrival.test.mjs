@@ -65,6 +65,33 @@ test('first shift, continue, report and water donation use the saved club colony
   assert.equal(state().colony.town.stock.water, 1);
 });
 
+test('the motel menu returns to the title and back to the same tab, with a host exit in both places', async t => {
+  const game = await launch(t);
+  const { find, click, saved, window } = game;
+  await click('[data-arrival=enter]');
+  await register(game);
+  await click('[data-action=nav][data-id=journal]');
+  const before = saved();
+  const exits = [];
+  window.parent.postMessage = ({ source, op }, origin) => exits.push([source, op, origin]);
+  await click('.lodge-menu');
+  assert.equal(find('#drawer-title').textContent, 'Game menu');
+  await click('[data-panel=game-menu] [data-action=guide]');
+  await click('[data-action=panel-back]');
+  await click('[data-panel=game-menu] .drawer-foot [data-action=close]');
+  assert.equal(window.document.activeElement, find('.lodge-menu'));
+  await click('.lodge-menu');
+  await click('[data-panel=game-menu] [data-vacancy-exit]');
+  await click('[data-action=title]');
+  assert.ok(find('#app').hidden);
+  assert.equal(find('#arrival').hidden, false);
+  await click('.arrival-exit');
+  assert.deepEqual(exits, Array(2).fill(['vacancy-client', 'exit', window.location.origin]));
+  await click('[data-arrival=enter]');
+  assert.equal(find('[data-action=nav][aria-current=page]').dataset.id, 'journal');
+  assert.equal(saved(), before);
+});
+
 test('replaying the intro from the Journal leaves the registered survivor untouched', async t => {
   const game = await launch(t);
   const { find, click, saved } = game;
@@ -86,6 +113,7 @@ for (const mode of ['club', 'local', '']) {
   test('a standalone Vacancy page cannot open a colony with mode=' + mode, async t => {
     const { find, saved, window } = await launch(t, { mode, hosted: false });
     assert.ok(find('#arrival').hidden);
+    assert.equal(find('#app [data-vacancy-exit]').getAttribute('href'), '/dh-games');
     assert.match(find('#app').textContent, /DH Games/);
     assert.equal(saved(), null);
     assert.equal(window.document.querySelector('[data-action=reset-broken]'), null);

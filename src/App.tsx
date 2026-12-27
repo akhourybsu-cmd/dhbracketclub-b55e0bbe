@@ -1,7 +1,7 @@
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes, Navigate, useLocation } from "react-router-dom";
+import { BrowserRouter, Route, Routes, Navigate, Link, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
@@ -16,7 +16,7 @@ import { useAppUpdate } from "@/hooks/useAppUpdate";
 import { useOfflineIndicator } from "@/hooks/useOfflineIndicator";
 import { useRoutePrefetch } from "@/hooks/useRoutePrefetch";
 import { useNavVisit } from "@/hooks/useMostUsedTabs";
-import { isHandheldRoute, isMesomonConsole } from "@/lib/appNavigation";
+import { isDHGamesRoute, isHandheldRoute, isMesomonConsole } from "@/lib/appNavigation";
 import { useThemeChrome } from "@/hooks/useThemeChrome";
 import { CallSheetEntry } from "@/components/callSheet/CallSheetEntry";
 import { MemberRouteErrorBoundary } from "@/components/member/MemberRouteErrorBoundary";
@@ -237,11 +237,27 @@ function RiftwatchEntry() {
   return <Navigate to={user ? '/dh-pocket?game=riftwatch' : '/riftwatch/practice'} replace />;
 }
 
-function DiscEntry() {
+function DiscEntry({ failed = false, shelf = false, boot = true }: { failed?: boolean; shelf?: boolean; boot?: boolean }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (failed) return;
+    const timer = window.setTimeout(() => setSlow(true), 8000);
+    return () => window.clearTimeout(timer);
+  }, [failed]);
+  if (failed) return <main className="grid h-[100dvh] place-content-center gap-3 bg-[#090e15] p-5 text-center text-white">
+    <p role="alert">{shelf ? 'The game library couldn’t open.' : 'This game couldn’t open.'}</p>
+    <button className="min-h-11 rounded-lg bg-white/10 font-bold" onClick={() => window.location.reload()}>Try again</button>
+    <Link className="grid min-h-11 place-items-center" to={shelf ? '/compete' : '/dh-games'} replace>
+      {shelf ? 'Back to Compete' : 'Back to DH Games'}
+    </Link>
+  </main>;
   return <div className="fixed inset-0 grid h-[100dvh] place-content-center gap-4 bg-[#080b10] text-center text-[#fffaf2]" role="status">
-    <span className="text-4xl italic tracking-tighter font-extrabold">DH<span className="text-[#ff8551]">1</span></span>
+    {boot && <span className="text-4xl italic tracking-tighter font-extrabold">DH<span className="text-[#ff8551]">1</span></span>}
     <span className="h-0.5 w-24 bg-[#ff8551] motion-safe:animate-pulse" />
     <span className="sr-only">Loading game…</span>
+    {slow && <Link className="grid min-h-11 place-items-center text-sm underline" to={shelf ? '/compete' : '/dh-games'} replace>
+      {shelf ? 'Back to Compete' : 'Back to DH Games'}
+    </Link>}
   </div>;
 }
 
@@ -255,8 +271,8 @@ const ProtectedPage = ({
 }) => {
   const location = useLocation();
   // Keep the drive lit through both the route split and club installation lookup.
-  const drive = assetSlug && location.state?.dh1 === assetSlug
-    ? <DiscEntry /> : undefined;
+  const drive = assetSlug && isDHGamesRoute(location.pathname)
+    ? <DiscEntry boot={location.state?.dh1 === assetSlug} /> : undefined;
   return <PageTransition>
     <Suspense fallback={drive ?? <PageFallback />}>
       {assetSlug ? <AssetGuard slug={assetSlug} fallback={drive}>{children}</AssetGuard> : children}
@@ -288,7 +304,7 @@ function AnimatedRoutes() {
         <Route path="/events/:eventId" element={<ProtectedPage assetSlug="events"><EventDetailPage /></ProtectedPage>} />
 
         {/* Compete hub */}
-        <Route path="/dh-games" element={<Suspense fallback={<DiscEntry />}><DHGamesPage /></Suspense>} />
+        <Route path="/dh-games" element={<Suspense fallback={<DiscEntry shelf />}><DHGamesPage /></Suspense>} />
         <Route path="/compete" element={<ProtectedPage><CompetePage /></ProtectedPage>} />
         <Route path="/call-sheet" element={
           <AssetGuard slug="call-sheet-football" fallback={<CallSheetEntry />}>
@@ -519,11 +535,15 @@ function AnimatedRoutes() {
   const consoleRoute = isHandheldRoute(location.pathname);
   const ConsoleEntry = isMesomonConsole(location.pathname) ? MesomonEntry : PocketEntry;
   const footballRoute = /^\/call-sheet\/?$/i.test(location.pathname);
-  const fallback = consoleRoute ? <ConsoleEntry /> : footballRoute ? <CallSheetEntry /> : undefined;
+  const discRoute = isDHGamesRoute(location.pathname);
+  const shelf = /^\/dh-games\/?$/i.test(location.pathname);
+  const fallback = consoleRoute ? <ConsoleEntry /> : footballRoute ? <CallSheetEntry /> : discRoute ? <DiscEntry shelf={shelf} /> : undefined;
+  const failed = consoleRoute ? <ConsoleEntry failed /> : footballRoute ? <CallSheetEntry failed />
+    : discRoute ? <DiscEntry failed shelf={shelf} /> : undefined;
   return (
     <ProtectedRoute fallback={fallback}>
       <ClubGate fallback={fallback}>
-        <MemberRouteErrorBoundary resetKey={location.pathname} fallback={consoleRoute ? <ConsoleEntry failed /> : footballRoute ? <CallSheetEntry failed /> : undefined}>
+        <MemberRouteErrorBoundary resetKey={location.pathname} fallback={failed}>
           {consoleRoute ? routes : <AppLayout>{routes}</AppLayout>}
         </MemberRouteErrorBoundary>
       </ClubGate>

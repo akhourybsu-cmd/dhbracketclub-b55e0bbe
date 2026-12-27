@@ -19,7 +19,7 @@ function Shell() {
   const { pathname } = useLocation();
   useThemeChrome(pathname);
   useAppUpdate();
-  return <><Link to="/mesomon">Play</Link><Link to="/compete">Exit</Link></>;
+  return <><Link to="/mesomon">Play</Link><Link to="/vacancy-colony">Play disc</Link><Link to="/compete">Exit</Link></>;
 }
 
 function openShell(path: string) {
@@ -87,6 +87,7 @@ describe('Mesomon console identity', () => {
     { entry: '/mesomon', gameMounted: true, recover: false },
     { entry: '/dh-pocket', gameMounted: true, recover: false },
     { entry: '/compete', gameMounted: true, recover: false },
+    { entry: '/readshift', gameMounted: true, recover: false },
   ])('handles a stale bootstrap response from $entry with gameMounted=$gameMounted', async ({ entry, gameMounted, recover }) => {
     const document = new DOMParser().parseFromString(read('index.html'), 'text/html');
     document.documentElement.toggleAttribute('data-mesomon-console', entry === '/mesomon');
@@ -102,7 +103,8 @@ describe('Mesomon console identity', () => {
     });
     if (gameMounted) {
       location.href = entry === '/dh-pocket' ? 'https://example.test/dh-pocket' : 'https://example.test/mesomon';
-      document.documentElement.toggleAttribute('data-mesomon-console', entry !== '/dh-pocket');
+      document.documentElement.toggleAttribute('data-mesomon-console', entry !== '/dh-pocket' && entry !== '/readshift');
+      document.documentElement.toggleAttribute('data-dh-games', entry === '/readshift');
       const consoleShell = document.createElement('main');
       consoleShell.className = 'mm-device';
       document.body.append(consoleShell);
@@ -111,6 +113,19 @@ describe('Mesomon console identity', () => {
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(location.replace).toHaveBeenCalledTimes(recover ? 1 : 0);
     expect(sessionStorage.getItem('__dh_nuked__')).toBe(recover ? '1' : null);
+  });
+
+  it('matches mobile browser color to the disc, then restores the club theme', async () => {
+    vi.mocked(fetchRemoteBuildId).mockResolvedValue('dev');
+    openShell('/readshift/new');
+    expect(document.documentElement).toHaveAttribute('data-dh-games');
+    const color = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!;
+    expect(color.content).toBe('#150b20');
+    expect(fetchRemoteBuildId).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(screen.getByText('Exit')); });
+    expect(document.documentElement).not.toHaveAttribute('data-dh-games');
+    expect(color.content).toBe('#e9eeea');
+    expect(fetchRemoteBuildId).toHaveBeenCalled();
   });
 
   it.each(['/mesomon', '/dh-pocket'])('keeps %s dark, defers updates and restores the club theme on exit', async (path) => {
@@ -129,13 +144,13 @@ describe('Mesomon console identity', () => {
     expect(fetchRemoteBuildId).toHaveBeenCalled();
   });
 
-  it('defers a previously scheduled club update across a game session and applies it once on exit', async () => {
+  it.each(['Play', 'Play disc'])('defers a scheduled club update for %s and applies it once on exit', async play => {
     vi.useFakeTimers();
     vi.stubGlobal('__BUILD_ID__', 'local');
     vi.mocked(fetchRemoteBuildId).mockResolvedValue('next');
     await act(async () => { openShell('/compete'); });
     expect(localStorage.getItem('dh_update_last_prompted_remote_v1')).toBe('next');
-    await act(async () => { fireEvent.click(screen.getByText('Play')); });
+    await act(async () => { fireEvent.click(screen.getByText(play)); });
     await act(async () => { await vi.advanceTimersByTimeAsync(11000); });
     expect(nukeAndReload).not.toHaveBeenCalled();
     await act(async () => { fireEvent.click(screen.getByText('Exit')); });

@@ -243,6 +243,7 @@
         stage.querySelector('[data-arrival="enter"] span').textContent = info.survivor ? 'Back to game' : 'Create survivor';
       }
     },
+    title() { show(0); },
     replay() { show(1); },
     hide
   };

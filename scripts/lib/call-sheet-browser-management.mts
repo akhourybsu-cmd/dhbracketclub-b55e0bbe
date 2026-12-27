@@ -86,7 +86,9 @@ export async function checkRosterDirectory(
   assert.ok(await veteran.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
   await page.keyboard.press("Escape");
   await expect(open(played)).toBeFocused();
+  await activate(page.getByRole("button", { name:"Game menu", exact:true }),width);
   await activate(page.getByRole("button", { name:"Hide results", exact:true }),width);
+  await page.keyboard.press("Escape");
 
   await search.fill(unused.name);
   await activate(open(unused), width);

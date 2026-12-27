@@ -60,7 +60,7 @@ export function FlamingoCampaignHeader({
       <button
         onClick={onBack}
         aria-label="Back to campaigns"
-        className="w-9 h-9 rounded-lg flex items-center justify-center active:scale-95 transition"
+        className="w-11 h-11 shrink-0 rounded-lg flex items-center justify-center active:scale-95 transition"
         style={{
           background: `hsl(${FLAMINGO.ink})`,
           border: `1px solid hsl(${FLAMINGO.pink} / 0.3)`,

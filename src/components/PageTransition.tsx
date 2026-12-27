@@ -1,5 +1,6 @@
 import { motion, useReducedMotion, type Variants } from 'framer-motion';
 import { ReactNode, forwardRef, useState } from 'react';
+import { isDHGamesRoute } from '@/lib/appNavigation';
 import { useLocation } from 'react-router-dom';
 
 // Direction-aware, native-feeling transitions:
@@ -39,7 +40,7 @@ export const PageTransition = forwardRef<HTMLDivElement, { children: ReactNode }
     const { pathname } = useLocation();
     const [dir] = useState(() => directionFor(pathname));
     return (
-      <motion.div ref={ref} initial="initial" animate="animate" exit="exit" variants={reduce ? REDUCED : VARIANTS[dir]}>
+      <motion.div ref={ref} initial="initial" animate="animate" exit="exit" variants={reduce || isDHGamesRoute(pathname) ? REDUCED : VARIANTS[dir]}>
         {children}
       </motion.div>
     );

@@ -1,7 +1,7 @@
 import { useDeepClaimAssay } from '@/hooks/useDeepClaimAssay';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Building2, Coins, List, Package, Pickaxe, RefreshCw, ShieldCheck, WifiOff } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Building2, Coins, List, Menu, Package, Pickaxe, RefreshCw, ShieldCheck, WifiOff } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
 import { useClubAssets } from '@/hooks/useClubAssets';
@@ -589,7 +589,10 @@ function DeepClaimCompany({ userId, clubId, clubName, publisherAvailable, onPubl
     ...(company ? { commentaryEnabled: training.progress.commentary_enabled, onCommentaryChange: (enabled: boolean) => training.update({ commentary_enabled: enabled }) } : {}),
     scopeKey: `${userId}:${clubId}:${company?.id ?? ''}:${training.progress.active_step_id ?? ''}` }}><ClaimDialogScope onOpenChange={setDialogOpen}><main ref={mainSurface} aria-hidden={publisherVisible || undefined} className="deep-claim" data-testid="deep-claim-shell" data-reduced-motion={visuals.reducedMotion}>
     {screen === 'game' ? <>
-    <header className="dcl-topbar"><Link to="/dh-games" className="dcl-icon-button" aria-label="Return to DH Games" data-dc-tutorial="game-exit"><ArrowLeft size={19} aria-hidden="true" /></Link>
+    <header className="dcl-topbar">
+      {company && !operation.readOnly
+        ? <button type="button" className="dcl-icon-button" aria-label="Deep Claim main menu" data-dc-tutorial="game-exit" title="Main menu" onClick={mainMenu}><Menu size={19} aria-hidden="true" /></button>
+        : <Link to="/dh-games" className="dcl-icon-button" aria-label="Return to DH Games" data-dc-tutorial="game-exit"><ArrowLeft size={19} aria-hidden="true" /></Link>}
       {rank && <RankEmblem rank={rank} lamp={assay.lamp} onOpen={() => { setProspect('rank'); audio.play('menu_select'); }} />}
       <div className="dcl-brand">{showBoard ? <button type="button" className="dcn-board-key" onClick={() => go(unreadShift ? 'recap' : 'board')} aria-label="Open shift board">
         <b>{unreadShift ? 'Report' : <>Shift<span> board</span></>}{(stories.hasNews || unreadShift) && <i />}</b>

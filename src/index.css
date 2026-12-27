@@ -1446,6 +1446,7 @@
    layout or component behavior — only visual atmosphere.
    ═══════════════════════════════════════════════════ */
 .rd-mode {
+  --gradient-card-shine: linear-gradient(135deg, hsl(173 61% 50% / .08), transparent 40%);
   /* Arcane accents — separate from app-wide tokens */
   --rd-arcane: 265 80% 68%;          /* violet glow */
   --rd-ember: 18 90% 58%;            /* torchlight */
@@ -4070,6 +4071,7 @@
    FRAME = deceiver magenta.
    ══════════════════════════════════════════════════════════ */
 .rs-mode {
+  --gradient-card-shine: linear-gradient(135deg, hsl(286 90% 76% / .09), transparent 40%);
   /* Force the violet masquerade palette regardless of app light/dark theme.
      Overriding the tokens re-skins every bg-card/bg-muted/border/text-muted
      surface automatically, so pre-existing utility classes render with
@@ -4145,14 +4147,6 @@
   50%     { transform: translate(-10px,-16px); opacity: 1; }
 }
 
-/* Persistent brand HUD bar */
-.rs-hud {
-  background: linear-gradient(180deg, hsl(268 45% 9% / 0.86), hsl(268 50% 6% / 0.72));
-  border-bottom: 1px solid hsl(278 55% 40% / 0.28);
-  backdrop-filter: blur(14px) saturate(150%);
-  -webkit-backdrop-filter: blur(14px) saturate(150%);
-}
-
 /* READSHIFT wordmark — tracked caps, violet→magenta gradient with glow */
 .rs-wordmark {
   font-weight: 900;
@@ -4201,8 +4195,9 @@
 
 /* Back / icon button */
 .rs-back {
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
   border-radius: 0.75rem;
   display: inline-flex;
   align-items: center;

@@ -28,7 +28,7 @@ import { franchiseReadiness, resolveFranchiseDesk } from "@/lib/callSheet/franch
 import { FilmArchive, FranchiseBanner } from "@/components/callSheet/Sideline";
 import { MatchdaySheet } from "@/components/callSheet/MatchdaySheet";
 import { CallSheetWordmark } from "@/components/callSheet/CallSheetTitle";
-import { GameMast } from "@/components/callSheet/GameMast";
+import { GameMenu } from "@/components/callSheet/GameMenu";
 import { CallSheetEntry } from "@/components/callSheet/CallSheetEntry";
 import { KickoffOpening } from "@/components/callSheet/KickoffOpening";
 import LeagueOffice from "@/components/callSheet/LeagueOffice";
@@ -112,10 +112,12 @@ export default function CallSheetPage() {
   if (!club || !user || (params.get("club") && club.id !== params.get("club"))) {
     return (
       <main className="csf-shell">
-        <Link to="/dh-games">
-          <ArrowLeft /> DH Games
-        </Link>
-        <p>This league belongs to another club.</p>
+        <div className="csf-shell-inner">
+          <p className="csf-shell-status" role="alert">This league belongs to another club.</p>
+          <Link className="csf-text-button" to="/dh-games">
+            <ArrowLeft /> Return to DH Games
+          </Link>
+        </div>
       </main>
     );
   }
@@ -254,21 +256,6 @@ function ClubSession({
   }
   return (
     <main className="csf-shell" data-room={view} ref={shell} tabIndex={-1} aria-label="Call Sheet Football">
-      <GameMast
-        clubName={clubName}
-        hideScores={spoilers}
-        onToggleScores={() => setHide(!spoilers)}
-        guideAvailable={!!state}
-        onGuide={() => {
-          go("office", { fixture: null, snap: null });
-          setGuideOpen(true);
-        }}
-        onReplay={() => {
-          go("office", { fixture: null, snap: null });
-          setGuideOpen(false);
-          setEntry("replay");
-        }}
-      />
       {view === "office" && (
         <section
           className="csf-pregame"
@@ -288,7 +275,7 @@ function ClubSession({
           aria-label="Football destinations"
           style={{
             "--csf-station": desks.findIndex((desk) => desk.id === view),
-            "--csf-station-count": desks.length,
+            "--csf-station-count": desks.length + 1,
           } as CSSProperties}
         >
           {desks.map(({ id, title, compact, icon: Icon }) => (
@@ -309,6 +296,21 @@ function ClubSession({
               </span>
             </button>
           ))}
+          <GameMenu
+            clubName={clubName}
+            hideScores={spoilers}
+            onToggleScores={() => setHide(!spoilers)}
+            guideAvailable={!!state}
+            onGuide={() => {
+              go("office", { fixture: null, snap: null });
+              setGuideOpen(true);
+            }}
+            onReplay={() => {
+              go("office", { fixture: null, snap: null });
+              setGuideOpen(false);
+              setEntry("replay");
+            }}
+          />
         </nav>
         {notice && (
           <div className="csf-shell-status" role="status">

@@ -677,3 +677,28 @@
 .drawer[data-panel="guide"] .guide-chapter .btn { margin:0 14px 14px; width:calc(100% - 28px); min-height:43px }
 .drawer .guide-tabs button { min-height:44px; letter-spacing:.02em }
 @media(max-width:360px){ .drawer .guide-tabs button { font-size:.84rem } }
+
+/* Exit sits beside the radio over the artwork, clear of the title and choices. */
+.arrival-exit {
+  position:absolute;
+  top:max(10px,env(safe-area-inset-top));
+  right:max(12px,env(safe-area-inset-right));
+  margin-right:52px;
+  display:flex;
+  gap:4px;
+  align-items:center;
+  min-height:44px;
+  padding:0 14px 0 9px;
+  border:1px solid #8f845f;
+  border-radius:22px;
+  color:#ffe1a1;
+  background:#14291fee;
+  font:700 .95rem var(--sign);
+  text-transform:uppercase;
+  letter-spacing:.06em;
+  text-decoration:none;
+}
+#arrival:not(:has(.sound-switch)) .arrival-exit { margin-right:0; }
+.arrival-exit .icon { width:18px; height:18px; transform:rotate(180deg); }
+.arrival-exit:focus-visible { outline:3px solid #fff6d3; }
+.arrival-exit:hover { background:#314139; }

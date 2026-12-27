@@ -107,12 +107,17 @@ export default function NarrativeCampaignCreatePage() {
 
   return (
     <div
-      className="px-4 pt-3 pb-6"
-      style={{ paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))' }}
+      className="mx-auto min-h-[100dvh] max-w-3xl px-4 pt-3 pb-6"
+      style={{
+        paddingTop: 'calc(.75rem + env(safe-area-inset-top, 0px))',
+        paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))',
+        paddingLeft: 'calc(1rem + env(safe-area-inset-left, 0px))',
+        paddingRight: 'calc(1rem + env(safe-area-inset-right, 0px))',
+      }}
     >
       {/* Header */}
       <div className="flex items-center gap-2 mb-4">
-        <button onClick={() => navigate('/narrative')} aria-label="Back" className="w-9 h-9 rounded-lg flex items-center justify-center bg-muted/30 active:scale-95 transition">
+        <button onClick={() => navigate('/narrative')} aria-label="Back to campaigns" className="w-11 h-11 shrink-0 rounded-lg flex items-center justify-center bg-muted/30 active:scale-95 transition">
           <ChevronLeft className="w-4 h-4" />
         </button>
         <div className="min-w-0 flex-1">

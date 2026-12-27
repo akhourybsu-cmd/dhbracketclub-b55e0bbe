@@ -360,6 +360,7 @@ export async function coachFirstSeason(
   await firstStop.press("Escape");
   await expect(guide).toHaveCount(0);
   await expect(office.getByRole("button", { name: "Game menu", exact: true })).toBeFocused();
+  await office.getByRole("button", { name: "Game menu", exact: true }).click();
   await office.getByRole("link", { name: "Return to DH Games" }).click();
   await expect(office.getByRole("heading", { name: "DH Games" })).toBeVisible();
   await office.context().close();

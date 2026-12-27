@@ -5,8 +5,8 @@
 // Pending/non-active campaigns render a status banner instead of
 // the play surface.
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   ChevronLeft, ScrollText, MessageSquareText, Users, Globe2, ListChecks,
@@ -119,9 +119,9 @@ export default function NarrativeCampaignDetailPage() {
 
   if (!data.campaign) {
     return (
-      <div className="px-4 py-6 text-center">
+      <div className="px-4 pt-[calc(1.5rem+env(safe-area-inset-top,0px))] text-center">
         <p className="text-[13px] font-extrabold">Campaign not found</p>
-        <button onClick={() => navigate('/narrative')} className="mt-3 text-[11px] font-bold text-primary">
+        <button onClick={() => navigate('/narrative')} className="mt-3 min-h-11 text-sm font-bold text-primary">
           Back to campaigns
         </button>
       </div>
@@ -136,13 +136,10 @@ export default function NarrativeCampaignDetailPage() {
 
   // Flamingo Protocol campaigns render inside the neon shell. Other
   // campaigns use a plain flex column (calm shell).
-  const PageWrap = (flamingo
-    ? FlamingoCampaignShell
-    : ({ children }: { children: ReactNode }) => <>{children}</>
-  ) as (props: { children: ReactNode }) => JSX.Element;
+  const PageWrap = flamingo ? FlamingoCampaignShell : Fragment;
 
   return (
-    <div className="flex flex-col h-[calc(100dvh-3rem-env(safe-area-inset-top,0px))]">
+    <div className="mx-auto flex h-[100dvh] max-w-5xl flex-col pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]">
       <PageWrap>
       {/* Compact header — Flamingo or calm depending on template. */}
       {flamingo ? (
@@ -163,8 +160,8 @@ export default function NarrativeCampaignDetailPage() {
       >
         <button
           onClick={() => navigate('/narrative')}
-          aria-label="Back"
-          className="w-9 h-9 rounded-lg bg-muted/30 flex items-center justify-center active:scale-95 transition"
+          aria-label="Back to campaigns"
+          className="w-11 h-11 shrink-0 rounded-lg bg-muted/30 flex items-center justify-center active:scale-95 transition"
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
@@ -264,7 +261,7 @@ export default function NarrativeCampaignDetailPage() {
       {/* Tab strip (only for active/paused campaigns) — Flamingo flavor
           on Flamingo Protocol campaigns, calm grid otherwise. */}
       {isActive && (flamingo ? (
-        <FlamingoTabs value={tab as any} onChange={(next) => setTab(next as Tab)} />
+        <FlamingoTabs value={tab} onChange={setTab} />
       ) : (
         <div className="px-3 py-2 border-b border-border/15 flex-shrink-0">
           <div className="grid grid-cols-4 gap-1 rounded-xl bg-muted/30 p-1">
@@ -357,8 +354,8 @@ export default function NarrativeCampaignDetailPage() {
           currentScene={data.currentScene}
           messages={data.messages}
           clocks={publicClocks}
-          onPost={data.postMessage as any}
-          onRoll={data.rollDice as any}
+          onPost={async input => { await data.postMessage(input); }}
+          onRoll={async input => { await data.rollDice(input); }}
           hasMoreMessages={data.hasMoreMessages}
           loadingMoreMessages={data.loadingMoreMessages}
           onLoadEarlier={data.loadEarlierMessages}
@@ -376,7 +373,7 @@ export default function NarrativeCampaignDetailPage() {
       )}
 
       {isActive && tab === 'characters' && (
-        <div className="flex-1 overflow-y-auto pb-3 space-y-3">
+        <div className="flex-1 overflow-y-auto pb-[calc(.75rem+env(safe-area-inset-bottom,0px))] space-y-3">
           <NarrativePageHeader
             label={flamingo ? 'Cast' : 'Characters'}
             subtitle={flamingo ? 'Players & NPCs in the crew.' : 'Player characters and active personalities.'}
@@ -671,7 +668,7 @@ export default function NarrativeCampaignDetailPage() {
           : [npcsSection, cluesSection, factionsSection, clocksSection, locationsSection];
         const anyRendered = publicNpcs.length + publicClues.length + publicClocks.length + publicFactions.length + data.locations.length > 0;
         return (
-          <div className="flex-1 overflow-y-auto pb-3">
+          <div className="flex-1 overflow-y-auto pb-[calc(.75rem+env(safe-area-inset-bottom,0px))]">
             <NarrativePageHeader
               label={flamingo ? 'City' : 'World'}
               subtitle={flamingo
@@ -708,7 +705,7 @@ export default function NarrativeCampaignDetailPage() {
       })()}
 
       {isActive && tab === 'log' && (
-        <div className="flex-1 overflow-y-auto pb-3">
+        <div className="flex-1 overflow-y-auto pb-[calc(.75rem+env(safe-area-inset-bottom,0px))]">
           <NarrativePageHeader
             label={flamingo ? 'Chronicle' : 'Log'}
             subtitle={flamingo
@@ -866,14 +863,14 @@ export default function NarrativeCampaignDetailPage() {
           clocks={data.clocks}
           locations={data.locations}
           aiSuggestions={data.aiSuggestions}
-          onCreateScene={data.createScene as any}
+          onCreateScene={data.createScene}
           onEndScene={data.endScene}
           onAdvanceClock={data.advanceClock}
-          onCreateClock={data.createClock as any}
-          onCreateNpc={data.createNpc as any}
-          onCreateClue={data.createClue as any}
-          onCreateFaction={data.createFaction as any}
-          onCreateItem={data.createItem as any}
+          onCreateClock={data.createClock}
+          onCreateNpc={data.createNpc}
+          onCreateClue={data.createClue}
+          onCreateFaction={data.createFaction}
+          onCreateItem={data.createItem}
           onChanged={data.refresh}
           initialTab={gmInitialTab}
         />
@@ -1176,16 +1173,16 @@ function buildDetailSheetProps(
       if (conditions.length > 0) {
         sections.push({
           label: 'Conditions',
-          content: conditions.map((cond: any, i: number) =>
-            <span key={i} className="inline-block mr-1.5 mb-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold" style={{ background: 'hsl(var(--danger) / 0.15)', color: 'hsl(var(--danger))', border: '1px solid hsl(var(--danger) / 0.4)' }}>{cond.label ?? String(cond)}</span>
+          content: conditions.map((cond, i) =>
+            <span key={i} className="inline-block mr-1.5 mb-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold" style={{ background: 'hsl(var(--danger) / 0.15)', color: 'hsl(var(--danger))', border: '1px solid hsl(var(--danger) / 0.4)' }}>{cond && typeof cond === 'object' && 'label' in cond ? String(cond.label ?? cond) : String(cond)}</span>
           ),
         });
       }
       if (inventory.length > 0) {
         sections.push({
           label: 'Inventory',
-          content: inventory.map((it: any, i: number) =>
-            <span key={i} className="inline-block mr-1.5 mb-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold" style={{ background: 'hsl(var(--gold) / 0.15)', color: 'hsl(var(--gold))', border: '1px solid hsl(var(--gold) / 0.4)' }}>{it.name ?? String(it)}</span>
+          content: inventory.map((it, i) =>
+            <span key={i} className="inline-block mr-1.5 mb-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold" style={{ background: 'hsl(var(--gold) / 0.15)', color: 'hsl(var(--gold))', border: '1px solid hsl(var(--gold) / 0.4)' }}>{it && typeof it === 'object' && 'name' in it ? String(it.name ?? it) : String(it)}</span>
           ),
         });
       }
@@ -1281,9 +1278,11 @@ function DetailSkeleton({ onRetry }: { onRetry: () => void | Promise<void> }) {
     return () => clearTimeout(t);
   }, []);
   return (
-    <div className="flex flex-col h-[calc(100dvh-3rem-env(safe-area-inset-top,0px))]">
+    <div className="mx-auto flex h-[100dvh] max-w-5xl flex-col pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]">
       <div className="flex-shrink-0 px-3 py-2.5 border-b border-border/15 flex items-center gap-2" style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top, 0px))' }}>
-        <div className="w-9 h-9 rounded-lg skeleton-shimmer" />
+        <Link to="/narrative" aria-label="Back to campaigns" className="grid h-11 w-11 place-items-center rounded-lg bg-muted/30">
+          <ChevronLeft size={18} />
+        </Link>
         <div className="flex-1 space-y-1.5">
           <div className="h-2.5 w-24 rounded-full skeleton-shimmer" />
           <div className="h-3.5 w-40 rounded-md skeleton-shimmer" />

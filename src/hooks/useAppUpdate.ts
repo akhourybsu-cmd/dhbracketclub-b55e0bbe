@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
-import { isHandheldRoute } from '@/lib/appNavigation';
+import { isDHGamesRoute, isHandheldRoute } from '@/lib/appNavigation';
 import { fetchRemoteBuildId, nukeAndReload } from '@/lib/forceUpdate';
 
 const CHECK_INTERVAL_MS = 30 * 1000;
@@ -9,6 +9,12 @@ const AUTO_NUKE_DELAY_MS = 10 * 1000;
 // If we've been open this long without seeing a build change, do a soft reload
 // on next focus to defeat aggressive Android Chrome caching of /version.json.
 const STALE_BUNDLE_FALLBACK_MS = 5 * 60 * 1000;
+
+// Keep a newly published build from interrupting a session. The existing
+// deferred-update path resumes once the member leaves the game.
+function deferDuringGame(path: string) {
+  return isHandheldRoute(path) || isDHGamesRoute(path);
+}
 
 // localStorage keys to break update loops across reloads. If we've already
 // nuke-and-reloaded for a particular remote build id and the freshly-loaded
@@ -39,7 +45,7 @@ export function useAppUpdate() {
   const softReloadedRef = useRef(false);
   const deferredUpdate = useRef<string | null>(null);
   const applyUpdate = useCallback((remote: string) => {
-    if (isHandheldRoute(window.location.pathname)) {
+    if (deferDuringGame(window.location.pathname)) {
       deferredUpdate.current = remote;
       return;
     }
@@ -57,11 +63,9 @@ export function useAppUpdate() {
       try { localStorage.setItem(k, v); } catch { /* noop */ }
     };
 
-    // Don't auto-nuke during an active game run, chat composition, or form entry —
+    // Don't auto-nuke during chat composition or form entry —
     // user would lose progress. Show toast but let them tap to update manually.
     const isBusyContext = (): boolean => {
-      const p = window.location.pathname;
-      if (p.startsWith('/nexus/battle') || p.startsWith('/rune-delve/play')) return true;
       const ae = document.activeElement as HTMLElement | null;
       if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable)) return true;
       return false;
@@ -126,9 +130,9 @@ export function useAppUpdate() {
     };
 
     const check = async () => {
-      if (cancelled || promptedRef.current || isHandheldRoute(window.location.pathname)) return;
+      if (cancelled || promptedRef.current || deferDuringGame(window.location.pathname)) return;
       const remote = await fetchRemoteBuildId();
-      if (cancelled || !remote || isHandheldRoute(window.location.pathname)) return;
+      if (cancelled || !remote || deferDuringGame(window.location.pathname)) return;
       lastSuccessfulProbeRef.current = Date.now();
       // If local now matches remote, clear any stale loop-guard marker so
       // future genuine deploys can prompt again.
@@ -148,7 +152,7 @@ export function useAppUpdate() {
     const interval = setInterval(check, CHECK_INTERVAL_MS);
 
     const onVisibility = () => {
-      if (document.visibilityState !== 'visible' || isHandheldRoute(window.location.pathname)) return;
+      if (document.visibilityState !== 'visible' || deferDuringGame(window.location.pathname)) return;
       void check();
       // Android fallback: if the JS bundle has been alive for >5min and we
       // haven't seen a build id update in that window, the cached bundle may
@@ -189,7 +193,7 @@ export function useAppUpdate() {
   // simply re-running check() through the visibility path is overkill;
   // inline a minimal version that respects the same localStorage guards.
   useEffect(() => {
-    if (isHandheldRoute(location.pathname)) return;
+    if (deferDuringGame(location.pathname)) return;
     if (deferredUpdate.current) {
       const remote = deferredUpdate.current;
       deferredUpdate.current = null;
@@ -200,7 +204,7 @@ export function useAppUpdate() {
     let cancelled = false;
     void (async () => {
       const remote = await fetchRemoteBuildId();
-      if (cancelled || !remote || isHandheldRoute(window.location.pathname)) return;
+      if (cancelled || !remote || deferDuringGame(window.location.pathname)) return;
       lastSuccessfulProbeRef.current = Date.now();
       if (remote === localBuildId) return;
       if (localBuildId === 'dev' || remote === 'dev') return;

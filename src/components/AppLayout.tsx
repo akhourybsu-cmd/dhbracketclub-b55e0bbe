@@ -11,7 +11,7 @@ import { useClub } from '@/contexts/ClubContext';
 import { AppDrawer } from '@/components/AppDrawer';
 import { NavDrawerProvider, useNavDrawer } from '@/contexts/NavDrawerContext';
 import { useClubAssets } from '@/hooks/useClubAssets';
-import { adminNavigation, APP_NAV_SECTIONS, getRouteTitle, isGameShellRoute, isRouteActive, type AppNavItem, type AppNavSection } from '@/lib/appNavigation';
+import { adminNavigation, APP_NAV_SECTIONS, getRouteTitle, isDHGamesRoute, isGameShellRoute, isRouteActive, type AppNavItem, type AppNavSection } from '@/lib/appNavigation';
 import { useMostUsedTabs } from '@/hooks/useMostUsedTabs';
 import { MobileAppHeader } from '@/components/mobile/MobileAppHeader';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -26,7 +26,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const mobileNavItems = useMostUsedTabs(isNavAvailable);
 
   // Standalone features own their viewport and navigation. Keep DH Score sync mounted.
-  const standalone = ['/drafts', '/nfl', '/pickem', '/call-sheet', '/media-lists'].some(path => isRouteActive(pathname.toLowerCase(), path));
+  const standalone = isDHGamesRoute(pathname) || ['/drafts', '/nfl', '/pickem', '/media-lists'].some(path => isRouteActive(pathname.toLowerCase(), path));
   return (
     <>
       <DHScoreSync />

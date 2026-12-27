@@ -122,6 +122,23 @@ describe("entering Call Sheet Football", () => {
     fireEvent.keyDown(guide, { key: "Escape" });
     await waitFor(() => expect(screen.getByRole("button", { name: "Game menu" })).toHaveFocus());
   });
+  it("keeps the football dock in play and puts the library exit inside the game menu", async () => {
+    enter("/call-sheet?view=film");
+    await screen.findByText("Your first league reel arrives after kickoff.");
+    const dock = within(screen.getByRole("navigation", office));
+    expect(screen.queryByText(/DH Games/)).toBeNull();
+    const menu = dock.getByRole("button", { name: "Game menu" });
+    fireEvent.click(menu);
+    const popup = screen.getByRole("dialog", { name: "Game menu" });
+    expect(within(popup).getByRole("link", { name: "Return to DH Games" })).toHaveAttribute("href", "/dh-games");
+    fireEvent.click(within(popup).getByRole("button", { name: "Show results" }));
+    expect(within(popup).getByRole("button", { name: "Hide results" })).toBeVisible();
+    fireEvent.keyDown(popup, { key: "Escape" });
+    await waitFor(() => expect(menu).toHaveFocus());
+    fireEvent.click(dock.getByRole("button", { name: "League office" }));
+    expect(await screen.findByRole("region", { name: "First season setup" })).toBeVisible();
+    expect(screen.queryByText(/DH Games/)).toBeNull();
+  });
   it("keeps an invitation scoped to the club that issued it", () => {
     enter("/call-sheet?club=elsewhere&season=fall");
     expect(screen.getByText("This league belongs to another club.")).toBeVisible();

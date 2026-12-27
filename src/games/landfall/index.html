@@ -232,8 +232,9 @@ header strong svg{height:24px;width:24px}header strong{font-size:21px;gap:4px}
 #opening .mast div{font:bold min(19vw,12dvh)/1.16 Georgia,serif;letter-spacing:-.06em;padding-right:.06em}
 #opening .mast span:before,#opening .mast span:after{content:"";display:inline-block;width:34px;height:1px;background:#ffdb838c;vertical-align:middle;margin:0 10px}
 #opening .mast em{display:block;font:600 clamp(12px,1.8dvh,18px) system-ui;letter-spacing:.07em}
-#skipIntro{position:absolute;bottom:max(20px,env(safe-area-inset-bottom));right:22px;color:white;background:#0f3548cf;border:1px solid #ffffff63;padding:12px 19px;border-radius:24px}
-#skipIntro:focus-visible{outline:2px solid #ffe199;outline-offset:3px}
+#skipIntro,#introExit{position:absolute;min-height:44px;bottom:max(20px,env(safe-area-inset-bottom));color:white;background:#0f3548cf;border:1px solid #ffffff63;padding:12px 19px;border-radius:24px}
+#introExit{left:22px}#skipIntro{right:22px}
+#skipIntro:focus-visible,#introExit:focus-visible{outline:2px solid #ffe199;outline-offset:3px}
 @media(min-aspect-ratio:6/5){
  #opening .vista{width:max(100vw,178dvh);height:auto;align-self:center}
  #opening .mast{top:12%;left:6%;width:auto;text-align:left}
@@ -283,11 +284,10 @@ nav button.on{box-shadow:inset 0 1px #77d4b24f,0 3px 8px #00382d30}
 .manual details[open] summary{color:#00675b}
 .manual .wide{margin-top:14px}
 aside{scroll-padding-top:68px} @media(max-width:760px){aside{scroll-padding-top:52px}}
-/* DH Games keeps a return strip above the frame. Share the remaining height
-   between the map and the ledger even before the first company joins. */
+/* Give the map and ledger independent space on short landscape screens. */
 @media (orientation:landscape) and (max-height:520px){
  main,.spectator main{grid-template-columns:minmax(0,1fr) clamp(284px,50vw,320px);grid-template-rows:100%}
- header{padding:4px 12px}header>div:first-child{display:flex;align-items:center;gap:10px}
+ header{padding:4px 12px}header .title{display:flex;align-items:center;gap:10px}
  header strong{font-size:20px}header strong svg{width:24px;height:24px}
  #summary{gap:10px}#summary>div{padding-left:10px}#summary>div b{font-size:13px}
  #news{display:flex;align-items:center;justify-content:space-between;padding:5px 12px;font-size:11px}
@@ -318,7 +318,7 @@ aside{scroll-padding-top:68px} @media(max-width:760px){aside{scroll-padding-top:
 }
 @media (max-width:555px) and (orientation:landscape){
  main,.spectator main{grid-template-columns:100%;grid-template-rows:230px max(240px,85%);overflow-y:auto}
- header>div:first-child{display:block}
+ header .title{display:block}
 }
 
 /* The district planner shares the map's miniature art and the deed palette. */
@@ -456,13 +456,43 @@ aside{scroll-padding-top:68px} @media(max-width:760px){aside{scroll-padding-top:
 .firstBlocks button strong{color:#115445;font-size:15px;margin-top:auto;font-variant-numeric:tabular-nums}
 .firstBlocks button span{font-weight:500;font-size:11px}
 .coach.openings .firstBlocks button:hover,.coach.openings .firstBlocks button:focus-visible{background:#ffd584;box-shadow:0 0 0 2px #fdca71}
+/* The registry and menu share a single HUD, including in the expanded atlas. */
+header .brand{display:flex;align-items:center;gap:10px}
+#menuToggle{display:grid;justify-items:center;align-content:center;gap:2px;min-width:44px;min-height:44px;padding:0;color:#fff1c3;background:#ffffff0f;border:1px solid #ffdf8d61;border-radius:11px;font:700 11px system-ui}
+#menuToggle:hover{background:#ffffff1e}
+#menuToggle:before{content:"";position:absolute;right:5px;top:5px;width:6px;height:6px;border-radius:50%;background:#ffda88;box-shadow:0 0 0 2px #173e4f}
+#menuToggle.live:before{background:#85efc1}
+#menuToggle.offline:before{background:#ff9d80}
+#gameMenu{max-height:94dvh;width:min(320px,92vw);background:var(--navy);color:#fff1c3;border:1px solid #ffde9480;padding:20px;border-radius:18px;text-align:center}
+#gameMenu::backdrop{background:#051b2dc2;backdrop-filter:blur(4px)}
+#gameMenu h2{font-size:28px}
+#connection{display:block;margin:4px 0 16px;color:#ffda88}
+#connection.live{color:#85efc1}
+#gameMenu button{display:block;width:100%;min-height:44px;margin-top:8px;background:#ffffff14;color:#fff4d6;border:1px solid #ffffff30}
+#gameMenu button[hidden]{display:none}
+#gameMenu button:first-of-type{background:#ffda88;color:var(--navy)}
+#gameMenu button:hover{filter:brightness(1.1)}
+@media(max-width:480px){header .brand{gap:6px}header strong svg{display:none}}
+@media(max-height:340px){#gameMenu{padding:12px}#connection{margin-bottom:6px}}
 </style>
 <dialog id="opening" aria-label="Landfall opening">
 <div class="horizon"><!--landfall-skyline--></div>
-<div class="mast"><span>DH Games</span><div>Landfall</div><em>24 regions &nbsp; · &nbsp; 27,039 parcels</em></div>
+<div class="mast"><span>Land registry</span><div>Landfall</div><em>24 regions &nbsp; · &nbsp; 27,039 parcels</em></div>
 <button id="skipIntro" autofocus>Skip intro &nbsp; ›</button>
+<button id="introExit" onclick="exitLandfall()" aria-label="Back to DH Games">‹ Games</button>
 </dialog>
-<header><div><strong><svg viewBox="0 0 112 112" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Landfall">
+<dialog id="gameMenu" aria-labelledby="menuTitle">
+<h2 id="menuTitle">Landfall</h2>
+<small id="connection" role="status">Connecting…</small>
+<button autofocus onclick="$('gameMenu').close()">Resume</button>
+<button id="menuGuide" onclick="$('gameMenu').close();show(5)">Field guide</button>
+<button onclick="exitLandfall()">Back to DH Games</button>
+</dialog>
+<header><div class="brand">
+<button id="menuToggle" aria-label="Landfall menu" aria-describedby="connection" aria-haspopup="dialog" aria-controls="gameMenu" onclick="openGameMenu()">
+<svg viewBox="0 0 20 16" width="18" height="15" aria-hidden="true"><path d="M1 2H16M1 8H19M1 14H16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+Menu</button>
+<div class="title"><strong><svg viewBox="0 0 112 112" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Landfall">
 <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#173b56"/><stop offset="1" stop-color="#10897c"/></linearGradient></defs>
 <path d="M56 4 102 29V82L56 108 10 82V29Z" fill="url(#sky)" stroke="#ffda87" stroke-width="4"/>
 <circle cx="68" cy="43" r="23" fill="#ffd578"/>
@@ -473,7 +503,7 @@ aside{scroll-padding-top:68px} @media(max-width:760px){aside{scroll-padding-top:
 <path d="M13 64Q39 60 74 82L56 105 13 80Z" fill="#32a589"/>
 <path d="M98 62Q72 64 32 91L56 105 99 80Z" fill="#10635e"/>
 <path d="M95 65Q70 69 37 93L49 101Q66 81 95 65" fill="#ffde92"/>
-</svg>Landfall</strong><small id=season></small></div><div id=summary></div></header><button id=news onclick="show(4)">The Landfall Gazette</button>
+</svg>Landfall</strong><small id=season></small></div></div><div id=summary></div></header><button id=news onclick="show(4)">The Landfall Gazette</button>
 <main><div id=atlas><canvas tabindex="0" aria-label="Landfall map. Use arrows to move and plus or minus to zoom."></canvas><canvas id=motion></canvas><canvas id=mini width=240 height=168 hidden aria-label="Country overview. Select a destination."></canvas><div id=lightbar><button id=light onclick="changeLight()"></button><button id=scene onclick="toggleScene()">Scenery</button></div><div id=target></div><div class=bar id=controls></div><button id=expand onclick="expandMap()" aria-label="Expand map"></button><div id=zoom><button hidden id=locate aria-label="Return to selected lot" onclick="recenter()">➤</button><button aria-label="Zoom in" onclick="scale(1.6)">＋</button><button aria-label="Zoom out" onclick="scale(.625)">−</button></div><button id=key onclick="choose(true)">Regions</button><div id=legend></div><div id=owners></div><dialog id=picker></dialog></div>
 <aside><nav id=tabs></nav><section id=panel>Connecting to the land registry…</section></aside></main><dialog id=verify></dialog><div id=toast role=status></div>
 <!-- Market styles -->
@@ -4276,6 +4306,13 @@ function openingCards(home){
 }
 let filmTimer
 const film=$('opening'),filmKey='landfall-opening-8-club'
+function exitLandfall(){
+ if(parent!==window)parent.postMessage({type:'landfall-exit'},window.origin)
+}
+function openGameMenu(){
+ $('menuGuide').hidden=!s?.p[u]
+ $('gameMenu').showModal()
+}
 function homeLot(){
  const h=s.p[u]?.home
  if(h==null)return sel??groups[7].mid.i
@@ -4476,6 +4513,15 @@ if(parent!==window){
  openFilm()
  addEventListener('message',e=>{
  if(e.origin!==window.origin||e.source!==parent)return
+ if(e.data?.type==='landfall-status'){
+  const label=e.data.label,online=label==='Live'
+  $('connection').textContent=label
+  $('connection').classList.toggle('live',online)
+  $('menuToggle').classList.toggle('live',online)
+  $('menuToggle').classList.toggle('offline',label==='Offline')
+  $('menuToggle').title='Landfall menu · '+label
+  return
+ }
  if(e.data?.type==='landfall-live'){
   live=e.data.connected
   if(Number.isSafeInteger(e.data.rev)){

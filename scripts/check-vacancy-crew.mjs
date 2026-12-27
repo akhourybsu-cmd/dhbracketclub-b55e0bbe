@@ -70,8 +70,9 @@ async function startHost(page) {
 }
 
 async function exercise(width, height) {
+  const touch = mobile || width <= 800;
   const page = await browser.newPage({
-    viewport: { width, height }, isMobile: mobile, hasTouch: mobile,
+    viewport: { width, height }, isMobile: touch, hasTouch: touch,
     reducedMotion: width === 320 ? 'reduce' : 'no-preference',
   });
   const errors = [];
@@ -80,7 +81,7 @@ async function exercise(width, height) {
   const game = page.frameLocator('iframe');
   async function press(selector) {
     const el = game.locator(selector);
-    if (mobile) await el.tap();
+    if (touch) await el.tap();
     else {
       await el.focus();
       await el.press('Enter');
@@ -95,6 +96,16 @@ async function exercise(width, height) {
   }
   try {
     const finishGarden = await startHost(page);
+    await expect(game.locator('.arrival-exit')).toBeInViewport();
+    await expect(game.locator('[data-arrival=enter]')).toBeVisible();
+    await snap('title');
+    await press('[data-arrival=enter]');
+    await expect(game.locator('.lodge-menu')).toBeInViewport();
+    await press('.lodge-menu');
+    await expect(game.locator('.drawer [data-vacancy-exit]')).toBeInViewport();
+    await snap('menu');
+    await press('[data-action=title]');
+    await expect(game.locator('#app')).toBeHidden();
     await press('[data-arrival=enter]');
     await press('.nav-item[data-id=survivors]');
     const cards = game.locator('.crew-pass');

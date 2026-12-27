@@ -48,10 +48,14 @@ export async function checkSeasonStatistics(
   await expect(log).toContainText(String(game.pointsAgainst));
 
   // Toggling spoilers after loading a report also conceals its cached results.
-  await page.getByRole("button", {name: "Hide results", exact:true}).click();
+  await page.getByRole("button", {name:"Game menu", exact:true}).click();
+  await page.getByRole("button", {name:"Hide results", exact:true}).click();
+  await page.keyboard.press("Escape");
   await expect(comparison).toBeHidden();
   await expect(log).toBeHidden();
+  await page.getByRole("button", {name:"Game menu", exact:true}).click();
   await page.getByRole("button", {name:"Show results", exact:true}).click();
+  await page.keyboard.press("Escape");
   await panel.getByRole("button", {name:"Players",exact:true}).click();
   const rosterRows = panel.getByRole("list").getByRole("button");
   await expect(rosterRows).toHaveCount(members.length);
@@ -130,8 +134,10 @@ export async function checkHistoricalSeason(
 ) {
   await page.goto(fixtureUrl + "?theme=dark&view=office");
   const panel = await openStats(page);
+  await page.getByRole("button", {name:"Game menu", exact:true}).click();
   const reveal = page.getByRole("button", {name:"Show results",exact:true});
   if (await reveal.count()) await reveal.click();
+  await page.keyboard.press("Escape");
   const season = panel.getByRole("combobox", {name:"Statistics season"});
   const team = panel.getByRole("combobox", {name:"Statistics franchise"});
   await expect(season).toHaveValue(current);

@@ -1,8 +1,9 @@
 export function isRunePuzzleRoute(pathname: string): boolean {
+  const path = pathname.toLowerCase().replace(/\/+$/, '');
   return (
-    pathname === "/rune-delve" ||
-    pathname === "/rune-delve/journey" ||
-    pathname === "/rune-delve/guide" ||
-    pathname.startsWith("/rune-delve/chamber/")
+    path === "/rune-delve" ||
+    path === "/rune-delve/journey" ||
+    path === "/rune-delve/guide" ||
+    path.startsWith("/rune-delve/chamber/")
   );
 }

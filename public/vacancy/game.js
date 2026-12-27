@@ -205,7 +205,7 @@
         '<span><strong>' + esc(who.name) + '</strong><small>'+(lost?'In memory':'Level '+esc(who.level))+'</small></span></button>'
       : trigger('create',keyBook().offer.saved?'My key':keyBook().offer.full?'Rooms':'Check in',{icon:'plus',cls:'lodge-id'});
     return '<header class="topbar">' +
-      '<button class="brand" type="button" data-action="home" aria-label="Vacancy colony map"><span class="brand-mark">' + icon('brand') + '</span><span class="brand-lockup"><span class="brand-word">VACANCY</span><span class="brand-sub">DH GAMES</span></span></button>' +
+      '<button class="brand" type="button" data-action="home" aria-label="Vacancy colony map"><span class="brand-mark">' + icon('brand') + '</span><span class="brand-lockup"><span class="brand-word">VACANCY</span><span class="brand-sub">Spare Keys</span></span></button>' +
       avatarButton + '<div class="hud">' +
       '<button type="button" class="hud-item resource" data-action="ledger" aria-label="Supplies '+esc(state.colony.supplies)+' · Motel status">' + fieldArt('crate') +
         '<span class="hud-text"><span class="hud-label">Supplies</span><strong>' + esc(state.colony.supplies) + '</strong></span></button>' +
@@ -214,7 +214,8 @@
         (who&&!lost ? energyMarks(who) + '<strong>' + chargeText(who) + '</strong>' : '—') + '</span></span></button></div>' +
       '<button type="button" class="lodge-clock" data-action="clock" aria-label="Colony clock, ' + esc(clock(now)) + '">' +
         fieldArt(daylight()==='night'?'moon':'sun') + '<span><small>Day ' + day(now) + '</small><strong>' + esc(timeOfDay(now)) +
-        '</strong></span>' + icon('clock') + '</button>' + fx.switchMarkup() + '</header>';
+        '</strong></span>' + icon('clock') + '</button>' +
+      trigger('game-menu','Menu',{icon:'menu',cls:'lodge-menu',label:'Game menu'}) + '</header>';
   }
   function nav() {
     const items = [['map','Colony'],['town','Town'],['board','Board'],['survivors','Crew'],['journal','Journal']];
@@ -952,6 +953,16 @@
       foot:(next||trigger('story','Where next?',{id:'now',icon:'book'})) + trigger('nav','All reports',{id:'journal',icon:'journal',cls:'btn secondary'})
     };
   }
+  const exitLink = '<a class="btn secondary lodge-exit" href="/dh-games" target="_top" data-vacancy-exit>' + icon('chevron') + 'Exit to DH Games</a>';
+  function gameMenu() {
+    return {
+      kicker:'Vacancy · Spare Keys',title:'Game menu',
+      body:'<p>The motel stays open while you’re away.</p><div class="lodge-destinations">' +
+        trigger('title','Title screen',{icon:'brand',cls:'btn secondary'}) + exitLink + '</div>' +
+        trigger('guide','Field guide',{icon:'book',cls:'btn secondary'}) + fx.controls() + vista.control(),
+      foot:trigger('close','Resume',{icon:'chevron'})
+    };
+  }
   function clockDetail() {
     const now=state.minute,next=E.nextEvent(state);
     return {kicker:'Club colony',title:'Colony clock',body:'<div class="clock-readout '+daylight()+'" role="status">'+fieldArt(daylight()==='night'?'moon':'sun')+'<span class="eyebrow">Day '+day(now)+'</span><h3>'+esc(timeOfDay(now))+'</h3></div>'+
@@ -1047,6 +1058,7 @@
       case 'recommendations': d=clipboard.panel(state,actor(),actions,id,{esc,icon,fieldArt,duration});break;
       case 'story': d=window.VacancyStoryUI.panel(state,id,currentId,{esc,trigger,icon,clock});break;
       case 'guide': d=fieldGuide(id); break;
+      case 'game-menu': d=gameMenu(); break;
       case 'clock': d=clockDetail(); break;
       case 'dispatches':
         if(actor())d=returns.panel(state,actor(),id,actions[0],{trigger,esc,clock,day,icon,headline:reportHeadline});
@@ -1404,7 +1416,12 @@
         }
         return;
       }
-      case 'replay': closeDrawer();updateArrival();arrival.replay();fx.frame('arrival');return;
+      case 'title': case 'replay':
+        closeDrawer();
+        updateArrival();
+        if(a==='title')arrival.title();else arrival.replay();
+        fx.frame('arrival');
+        return;
       case 'home': ui.region=false;navigate('map');break;
       case 'nav': if(['map','town','board','survivors','journal'].includes(id))navigate(id,false,!!button.closest('.game-nav'));break;
       case 'sign-project':{
@@ -1657,7 +1674,7 @@
         }else if(button.closest('.story-tabs'))root.querySelector('.story-tabs [aria-pressed=true]')?.focus({preventScroll:true});
         break;
       }
-      case 'clock':show(a);break;
+      case 'game-menu':case 'clock':show(a);break;
       case 'guide':{
         const switching=ui.drawer?.kind==='guide';
         show('guide',id||'start');
@@ -1886,7 +1903,7 @@
       document.getElementById('arrival').hidden = true;
       root.hidden = false;
     }
-    root.innerHTML='<main class="page-view"><section class="panel"><h1>Colony unavailable</h1><p>'+esc(error?.message||'Your colony could not be opened.')+'</p>'+trigger('retry','Try again',{icon:'clock'})+'</section></main>';
+    root.innerHTML='<main class="page-view"><section class="panel"><h1>Colony unavailable</h1><p>'+esc(error?.message||'Your colony could not be opened.')+'</p>'+trigger('retry','Try again',{icon:'clock'})+exitLink+'</section></main>';
   }
   async function boot() {
     try {

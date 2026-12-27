@@ -134,6 +134,14 @@ describe('Deep Claim publisher entry', () => {
       expect(wire.bootstrap).not.toHaveBeenCalled(); expect(wire.unlock).not.toHaveBeenCalled(); expect(wire.play).not.toHaveBeenCalled();
     } finally { vi.useRealTimers(); }
   });
+  it('opens the title straight from camp and keeps the exit and resume actions available', () => {
+    render(<Harness />); continueDeepClaimCompany();
+    fireEvent.click(screen.getByRole('button', { name: 'Deep Claim main menu' }));
+    expect(screen.getByRole('button', { name: 'Return to DH Games' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByRole('button', { name: 'Deep Claim main menu' })).toBeEnabled();
+    expect(wire.bootstrap).not.toHaveBeenCalled();
+  });
   it('does not replay when returning from the game to its main menu', () => {
     render(<Harness />); continueDeepClaimCompany();
     fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));

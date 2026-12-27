@@ -149,7 +149,7 @@
 
         function gameEntered() {
           var root = document.getElementById('root');
-          return handheldOpen() &&
+          return document.documentElement.hasAttribute('data-dh-games') || handheldOpen() &&
             (!gameLaunch || (root && root.hasChildNodes()) || document.querySelector('body > .mm-device'));
         }
 

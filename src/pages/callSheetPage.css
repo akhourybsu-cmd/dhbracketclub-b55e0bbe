@@ -27,19 +27,6 @@
   outline: 3px solid #cc8718;
   outline-offset: 3px;
 }
-.csf-mast {
-  background: #0f202c;
-  box-shadow: inset 0 2px #b18d50;
-  color: #f5f2e6;
-  min-height: 52px;
-  padding: calc(5px + env(safe-area-inset-top)) max(15px, calc((100% - 1180px) / 2)) 5px;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 10px;
-}
-.csf-mast > a,
-.csf-mast > button,
 .csf-text-button {
   display: inline-flex;
   align-items: center;
@@ -49,27 +36,6 @@
   font-weight: 650;
   white-space: nowrap;
 }
-.csf-wordmark {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: #f8f1df;
-  font: 800 .85rem/1 "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
-  letter-spacing: .035em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.csf-mast-emblem {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 28px;
-  border-inline: 1px solid #8e7d52;
-  color: var(--sf-brass);
-  transform: skewX(-10deg);
-}
-.csf-mast-emblem svg { width: 23px; }
-.csf-wordmark b { color: #d9c197; font-weight: 650; }
 .csf-pregame {
   isolation: isolate;
   position: relative;
@@ -100,6 +66,8 @@
   justify-items: start;
   gap: clamp(6px, 1vw, 12px);
   max-width: 62%;
+  padding-top: env(safe-area-inset-top);
+  padding-left: env(safe-area-inset-left);
 }
 .csf-hero-copy .csf-eyebrow {
   display: flex;
@@ -131,9 +99,11 @@
 .csf-shell-inner {
   max-width: 1220px;
   margin: auto;
-  padding: 0 clamp(12px, 2.5vw, 25px) 24px;
+  --gutter: clamp(12px, 2.5vw, 25px);
+  padding: env(safe-area-inset-top) max(var(--gutter), env(safe-area-inset-right)) 24px max(var(--gutter), env(safe-area-inset-left));
   min-width: 0;
 }
+.csf-pregame + .csf-shell-inner { padding-top: 0; }
 .csf-stations {
   --rail-inset: 5px;
   position: relative;
@@ -192,6 +162,18 @@
   border-radius: inherit;
 }
 .csf-station-label { max-width: 65%; text-shadow: 0 1px 3px #060e16; }
+.csf-stations #csf-game-menu {
+  justify-content: center;
+  gap: 6px;
+  color: #ffdc95;
+  background: linear-gradient(145deg, #284554, #0e2532);
+}
+.csf-stations #csf-game-menu::after { background: none; box-shadow: inset 0 0 0 1px #e4bc6945; }
+@media (max-width: 900px) {
+  .csf-station-label { max-width: 100%; text-align: center; }
+  .csf-station-label > span { display: none; }
+  .csf-station-label::before { content: attr(data-compact); }
+}
 .csf-stations button[aria-current] { color: #ffe196; }
 .csf-stations button:focus-visible { outline-offset: -4px; }
 .csf-station-equipment {
@@ -370,18 +352,6 @@
   margin: 3px 0 8px;
 }
 @media (max-width: 500px) {
-  .csf-mast {
-    gap: 5px;
-    padding-left: 12px;
-    padding-right: 12px;
-  }
-  .csf-wordmark {
-    font-size: 0.75rem;
-  }
-  .csf-mast button span,
-  .csf-wordmark b {
-    display: none;
-  }
   .csf-pregame { background-position: 62% 26%; }
   .csf-shell-status {
     flex-wrap: wrap;
@@ -425,19 +395,6 @@
 }
 .csf-shell :where(button:enabled, summary):active {
   translate: 0 1px;
-}
-.csf-mast {
-  border-bottom: 1px solid #354b3a;
-}
-.csf-mast > a,
-.csf-mast > button {
-  min-height: 44px;
-  border-radius: 4px;
-}
-.csf-mast > a { justify-self: start; }
-.csf-mast > button {
-  min-width: 44px;
-  justify-content: center;
 }
 .csf-pregame {
   overflow: hidden;
@@ -675,13 +632,12 @@
   .csf-shell :where(a, button, summary, input, select, textarea) {
     scroll-margin-bottom: calc(74px + env(safe-area-inset-bottom));
   }
-  .csf-shell-inner {
-    padding-top: 10px;
-  }
+  .csf-shell-inner { padding-top: calc(10px + env(safe-area-inset-top)); }
+  .csf-pregame + .csf-shell-inner { padding-top: 10px; }
   .csf-stations {
     position: fixed;
-    left: 0;
-    right: 0;
+    left: env(safe-area-inset-left);
+    right: env(safe-area-inset-right);
     bottom: 0;
     z-index: 25;
     margin: 0;
@@ -701,12 +657,10 @@
     justify-content: flex-end;
     min-height: 63px;
   }
+  .csf-stations #csf-game-menu { justify-content: flex-end; gap: 7px; }
   .csf-stations button::after {
     background: linear-gradient(0deg,#0c1823 8%,#091522ef 29%,#0915221c 66%);
   }
-  .csf-station-label { max-width: 100%; text-align: center; }
-  .csf-station-label > span { display: none; }
-  .csf-station-label::before { content: attr(data-compact); }
   .csf-station-equipment { top: 0; width: 100%; min-width: 95px; right: auto; }
   .csf-station-equipment[data-equipment="stats"] {
     min-width: 0;
@@ -736,31 +690,6 @@
   min-height: 100dvh;
   background: #0f202c;
 }
-.csf-mast-controls {
-  justify-self: end;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.csf-mast-controls button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 7px;
-  border-radius: 4px;
-  font-size: 0.79rem;
-  font-weight: 650;
-  white-space: nowrap;
-}
-.csf-mast-controls #csf-game-menu {
-  border: 1px solid #716c4c;
-  padding-inline: 12px;
-  background: #223744;
-  box-shadow: inset 0 1px #dae4bd24, 0 2px #070f0a;
-}
 .csf-pregame[data-setup="true"] {
   min-height: clamp(148px, 16vw, 230px);
   padding-block: clamp(16px, 2vw, 30px);
@@ -769,7 +698,10 @@ html .csf-game-menu[role="dialog"] {
   width: min(92vw, 395px);
   padding: 0;
   gap: 0;
-  overflow: hidden;
+  max-height: calc(100dvh - 2 * max(12px, env(safe-area-inset-top), env(safe-area-inset-bottom)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
   border-radius: 12px;
   background: #14271d;
   border: 1px solid #807a53;
@@ -824,6 +756,15 @@ html .csf-game-menu[role="dialog"] {
 .csf-game-menu-list > :is(button, a):is(:hover, :focus-visible) {
   background: #344e3b;
 }
+.csf-game-menu-list [data-csf-sound]::after {
+  content: "Off";
+  margin-left: auto;
+  color: #c5d5c9;
+}
+.csf-game-menu-list [data-csf-sound][aria-pressed=true]::after {
+  content: "On";
+  color: #ffda8a;
+}
 .csf-game-menu-list > button:disabled {
   opacity: 0.55;
 }
@@ -835,15 +776,17 @@ html .csf-game-menu[role="dialog"] {
   width: 15px;
   margin-left: auto;
 }
-.csf-game-menu-list > :is(button:enabled, a):active,
-.csf-mast-controls #csf-game-menu:active {
+.csf-game-menu-list > :is(button:enabled, a):active {
   translate: 0 1px;
   box-shadow: inset 0 2px 3px #07150c60;
 }
 .csf-game-menu > button:last-child {
   color: #fff4df;
   opacity: 1;
-  padding: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
   background: #14251ccd;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -854,15 +797,15 @@ html .csf-game-menu[role="dialog"] {
   outline: 3px solid #e7c37a;
   outline-offset: 2px;
 }
-@media (max-width: 500px) {
-  .csf-mast-controls {
-    gap: 2px;
+@media (min-width: 500px) and (max-height: 480px) {
+  html .csf-game-menu[role="dialog"] {
+    width: min(550px, calc(100vw - 2 * max(12px, env(safe-area-inset-left), env(safe-area-inset-right))));
   }
-  .csf-mast > a {
-    min-width: 44px;
-  }
+  .csf-game-menu-heading { min-height: 68px; padding-block: 8px; }
+  .csf-game-menu-list { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 10px; }
+  .csf-game-menu-list > :is(button, a) { gap: 8px; min-height: 44px; font-size: .9rem; }
+  .csf-game-menu-list > a { grid-column: 1 / -1; }
 }
-
 html .csf-lock-review[role="dialog"] {
   width: min(93vw, 25rem);
   gap: 12px;
@@ -929,7 +872,6 @@ html .csf-lock-review[role="dialog"] {
 }
 
 /* Field office. The brass edge always belongs to the current stop. */
-.csf-mast-controls [data-csf-sound][aria-pressed=true] { color: #ffda8a; }
 .csf-shell .csf-match-ticket {
   border-color: #53625c;
   background: linear-gradient(111deg, #132937, #19443e);
@@ -952,26 +894,16 @@ html .csf-lock-review[role="dialog"] {
 .csf-shell .csf-room-title, .csf-shell .csf-match-ticket, .csf-shell .csf-match-marquee {
   border-radius: 10px 10px 4px 4px;
 }
-@media (max-width: 850px) {
-  .csf-mast-controls button span { display: none; }
-}
 @media (max-width: 640px) {
-  .csf-mast { grid-template-columns: auto 1fr auto; }
-  .csf-wordmark { justify-self: center; }
-  .csf-mast > a { justify-content: center; min-width: 44px; }
-  .csf-mast > a span { display: none; }
   .csf-stations { border-top-color: #a4834c; }
   .csf-shell { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
   .csf-shell :where(a, button, summary, input, select, textarea) {
     scroll-margin-bottom: calc(90px + env(safe-area-inset-bottom));
   }
 }
-@media (max-width: 370px) {
-  .csf-wordmark .csf-mast-emblem { display: none; }
-  .csf-mast { padding-inline: 6px; }
-}
 @media (max-width: 640px) and (max-height: 480px) {
   .csf-stations button { min-height: 44px; }
+  .csf-stations #csf-game-menu { gap: 2px; padding-block: 4px; }
   .csf-station-equipment[data-equipment="stats"] { background-size: auto 54%, cover, cover; }
 }
 

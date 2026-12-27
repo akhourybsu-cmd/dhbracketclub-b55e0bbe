@@ -27,7 +27,8 @@ export function CoreShell({ children }: { children: ReactNode }) {
   const reduced = useReducedMotion();
   const [careerOpen, setCareerOpen] = useState(false);
   const rank = defenderRank(profile?.totalWaves || 0);
-  const { pathname, key: menuKey } = useLocation();
+  const { pathname: route, key: menuKey } = useLocation();
+  const pathname = route.toLowerCase().replace(/\/+$/, "");
   const content = useRef<HTMLElement>(null);
   const battle = pathname.startsWith("/nexus/battle/");
   const home = /^\/nexus\/?$/i.test(pathname);

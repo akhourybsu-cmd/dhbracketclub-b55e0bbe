@@ -10,7 +10,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
 import { canDiscoverAsset } from '@/types/assets';
 import { useClubAssets } from '@/hooks/useClubAssets';
-import { MODERN_GAMES, visibleLibraryGames, type LibraryGame } from '@/lib/gameLibraries';
+import { discSelectionKey, MODERN_GAMES, visibleLibraryGames, type LibraryGame } from '@/lib/gameLibraries';
 import '@fontsource/sora/latin-800.css';
 import './dhGamesPage.css';
 
@@ -270,6 +270,6 @@ export default function DHGamesPage() {
   const { club, loading: clubLoading, isClubAdmin } = useClub();
   if (authLoading || clubLoading) return <LoadingLibrary />;
   if (!club || !user) return <section className="dh1"><Header /><p className="dhg-empty">Select a club to open its library.</p></section>;
-  const key = `dh-games:selection:${club.id}:${user.id}`;
+  const key = discSelectionKey(club.id, user.id);
   return <ClubGames key={key} storageKey={key} isClubAdmin={isClubAdmin} />;
 }

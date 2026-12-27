@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { AlertTriangle, BookOpen, CheckCircle2, Download, FlaskConical, ImagePlus, Upload } from 'lucide-react';
 import { JourneyLayout, JourneyError } from '@/components/journey/JourneyLayout';
 import { JourneyIllustrateSheet } from '@/components/journey/JourneyIllustrateSheet';
@@ -105,6 +105,7 @@ export default function JourneyStudioPage() {
     <JourneyLayout chrome={false}>
       <div className="py-4">
         <header>
+          <Link className="jy-btn jy-btn-ghost mb-3" to="/journey">← Campaign hall</Link>
           <div className="jy-eyebrow">Campaign Studio</div>
           <h1 className="jy-display mt-1 text-2xl">Author's Workshop</h1>
           <p className="jy-secondary mt-1 text-sm">
@@ -252,16 +253,16 @@ function imageStats(pkg: CampaignPackage) {
   let portraits = 0;
   let endings = 0;
   let cover = 0;
-  if (isUrl((pkg.campaign as any)?.cover_image)) cover += 1;
-  if (isUrl((pkg.campaign as any)?.hero_image)) cover += 1;
-  for (const s of (pkg.scenes ?? []) as any[]) {
+  if (isUrl(pkg.campaign?.cover_image)) cover += 1;
+  if (isUrl(pkg.campaign?.hero_image)) cover += 1;
+  for (const s of (pkg.scenes ?? [])) {
     if (isUrl(s.background_asset)) scenes += 1;
-    for (const b of (s.blocks ?? []) as any[]) {
+    for (const b of (s.blocks ?? [])) {
       if (b.block_type === 'image' && isUrl(b.metadata?.src)) inline += 1;
     }
   }
-  for (const n of (pkg.npcs ?? []) as any[]) if (isUrl(n.portrait)) portraits += 1;
-  for (const e of (pkg.endings ?? []) as any[]) if (isUrl(e.artwork)) endings += 1;
+  for (const n of (pkg.npcs ?? [])) if (isUrl(n.portrait)) portraits += 1;
+  for (const e of (pkg.endings ?? [])) if (isUrl(e.artwork)) endings += 1;
   return { scenes, inline, portraits, endings, cover, total: scenes + inline + portraits + endings + cover };
 }
 

@@ -50,8 +50,8 @@ export default function CreateReadshiftPage() {
       });
       toast.success('Game created — invite your crew!');
       navigate(`/readshift/${game.id}`);
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to create game');
+    } catch (err) {
+      toast.error((err as { message?: string } | null)?.message || 'Failed to create game');
     } finally {
       setLoading(false);
     }
@@ -72,7 +72,7 @@ export default function CreateReadshiftPage() {
   return (
     <div>
       <div className="flex items-center gap-2.5 mb-4">
-        <Link to="/readshift" className="rs-back" aria-label="Back">
+        <Link to="/readshift" className="rs-back" aria-label="Back to READSHIFT">
           <ArrowLeft className="w-4 h-4" />
         </Link>
         <div className="min-w-0">

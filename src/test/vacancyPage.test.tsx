@@ -49,10 +49,11 @@ describe('Vacancy club access', () => {
     const view = render(page());
     const first = screen.getByTitle('Vacancy club colony');
     expect(first).toHaveAttribute('src', '/vacancy/index.html?mode=club#room=club-a.member-a');
-    expect(screen.getByRole('link', { name: 'DH Games' })).toHaveAttribute('href', '/dh-games');
-    expect(screen.getByText('Dry Horse')).toBeVisible();
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByText('Dry Horse')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
-    expect(session.attach).toHaveBeenCalledWith(first, 'club-a', 'member-a', expect.any(Function));
+    expect(session.attach).toHaveBeenCalledWith(first, 'club-a', 'member-a', expect.any(Function), expect.any(Function));
 
     session.member = 'member-b';
     session.club = 'club-b';
@@ -60,7 +61,14 @@ describe('Vacancy club access', () => {
     const second = screen.getByTitle('Vacancy club colony');
     expect(second).not.toBe(first);
     expect(session.detach).toHaveBeenCalledOnce();
-    expect(session.attach).toHaveBeenLastCalledWith(second, 'club-b', 'member-b', expect.any(Function));
+    expect(session.attach).toHaveBeenLastCalledWith(second, 'club-b', 'member-b', expect.any(Function), expect.any(Function));
+  });
+
+  it('returns to the games library when the motel requests an exit', () => {
+    render(page());
+    act(() => session.attach.mock.calls[0][4]());
+    expect(screen.getByText('Games library')).toBeVisible();
+    expect(session.detach).toHaveBeenCalledOnce();
   });
 
   it('offers a fresh frame if the opening scripts never connect, and clears the timer after contact', () => {
@@ -68,6 +76,7 @@ describe('Vacancy club access', () => {
     render(page());
     const first = screen.getByTitle('Vacancy club colony');
     act(() => { vi.advanceTimersByTime(HYDRATE_TIMEOUT_MS); });
+    expect(screen.getByRole('link', { name: 'Exit to DH Games' })).toHaveAttribute('href', '/dh-games');
     fireEvent.click(screen.getByRole('button', { name: 'Reload game' }));
     const retry = screen.getByTitle('Vacancy club colony');
     expect(retry).not.toBe(first);

@@ -13,9 +13,14 @@ const result = await esbuild.build({
     contents: `
  import React from 'react'
  import {createRoot} from 'react-dom/client'
- import {MemoryRouter} from 'react-router-dom'
+ import {MemoryRouter, Routes, Route} from 'react-router-dom'
  import Page from './src/pages/LandfallPage'
- createRoot(document.getElementById('app')).render(<MemoryRouter><Page/></MemoryRouter>)
+ createRoot(document.getElementById('app')).render(<MemoryRouter>
+   <Routes>
+     <Route path="/" element={<Page/>}/>
+     <Route path="/dh-games" element={<h1>Games library</h1>}/>
+   </Routes>
+ </MemoryRouter>)
  `,
     loader: 'tsx',
     resolveDir: repo,
@@ -123,7 +128,7 @@ const server = createServer(async (request, response) => {
     } else if (path === '/one' || path === '/two') {
       response.setHeader('Content-Type', 'text/html');
       response.end(
-        '<!doctype html><meta name="viewport" content="width=device-width"><style>body{margin:0}main{display:flex;flex-direction:column;height:100dvh}header{height:44px;display:flex;align-items:center}main small{position:absolute;right:12px;top:12px}iframe{flex:1;border:0;min-height:0;width:100%}</style><div id="app"></div><script src="/fixture.js"></script>',
+        '<!doctype html><meta name="viewport" content="width=device-width"><style>body{margin:0}main{display:flex;flex-direction:column;height:100dvh}iframe{flex:1;border:0;min-height:0;width:100%}</style><div id="app"></div><script src="/fixture.js"></script>',
       );
     } else if (path === '/fixture.js') {
       response.setHeader('Content-Type', 'text/javascript');

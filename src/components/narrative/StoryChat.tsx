@@ -6,7 +6,7 @@
 // button that opens DiceRollSheet, and GM extras (Post as GM,
 // Post as NPC, Private GM note).
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Send, Dices, Megaphone, MessageCircle, Sparkles, Lock, ChevronDown, ChevronUp, EyeOff, Wand2, Loader2 as Loader2Icon } from 'lucide-react';
 import { toast } from 'sonner';
@@ -36,7 +36,7 @@ interface Props {
   messages: Message[];
   clocks: Clock[];
   onPost: (input: { body: string; message_type: MessageType; character_id?: string | null; visibility?: 'public' | 'gm_only' | 'private' }) => Promise<void>;
-  onRoll: (input: { stat: string; statValue: number; modifier: number; difficulty: number; advantage: 'none' | 'advantage' | 'disadvantage'; reason: string; visibility: 'public' | 'gm_only' }) => Promise<void>;
+  onRoll: ComponentProps<typeof DiceRollSheet>['onRoll'];
   /** Pagination — pass through from useNarrativeCampaign. */
   hasMoreMessages?: boolean;
   loadingMoreMessages?: boolean;
@@ -366,8 +366,9 @@ export function StoryChat({
           return (
             <motion.div
               key={m.id}
-              initial={fresh ? (STAGGER_CHILD.initial as any) : false}
-              animate={STAGGER_CHILD.animate as any}
+              variants={STAGGER_CHILD}
+              initial={fresh ? 'initial' : false}
+              animate="animate"
             >
               <SceneMessage
                 message={m}
@@ -664,7 +665,7 @@ export function StoryChat({
         onClose={() => setRollOpen(false)}
         character={myCharacter}
         isGm={isGm}
-        onRoll={async input => { await onRoll(input as any); }}
+        onRoll={onRoll}
       />
       <PlayerAiAssistMenu
         open={aiAssistOpen}

@@ -464,3 +464,36 @@
   .delivery .field-art { width:25px; height:25px; }
   .delivery strong { font-size:.85rem; }
 }
+
+/* The enamel menu key uses the former radio footprint, even on small phones. */
+.lodge-menu {
+  display:grid;
+  place-items:center;
+  flex:none;
+  min-width:44px;
+  min-height:44px;
+  padding:4px;
+  border:1px solid var(--rim);
+  border-radius:8px;
+  box-shadow:var(--press);
+  background:var(--lacquer);
+  color:var(--lamp);
+  font:700 .71rem/1 var(--sign);
+  text-transform:uppercase;
+  letter-spacing:.04em;
+}
+.lodge-menu:hover { border-color:var(--brim); }
+.lodge-menu .icon { width:21px; height:21px; }
+.drawer[data-panel="game-menu"] .drawer-body { gap:12px; }
+.drawer[data-panel="game-menu"] .btn { min-height:44px; }
+.lodge-destinations {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));
+  gap:12px;
+}
+.lodge-exit { text-decoration:none; }
+.lodge-exit .icon { transform:rotate(180deg); }
+@media (max-height:480px) {
+  body:not(:has(.large-type)) .drawer[data-panel="game-menu"] .drawer-foot { position:sticky; bottom:0; }
+}
+.lodge-exit:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }

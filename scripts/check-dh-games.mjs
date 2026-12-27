@@ -107,6 +107,35 @@ try {
       await press(page.getByRole('link',{name:'Back to DH Games'}).first());
       await expect(title).toHaveText('Vaultbound',{timeout:10000});
       await expect(button('Enable console sound')).toBeVisible();
+      if (width===320 || width===1280) {
+        for (const [name, path, open, back] of [
+          ['Narrative RPG', '/narrative', button('Propose a campaign').first(), button('Back to campaigns')],
+          ['READSHIFT', '/readshift', page.getByRole('link',{name:'New Game'}), page.getByRole('link',{name:'Back to READSHIFT'})],
+        ]) {
+          await press(button('All games'));
+          await press(list.getByRole('link',{name,exact:true}));
+          await expect(title).toHaveText(name);
+          await press(page.locator('.dh1-unit'));
+          await expect(page).toHaveURL(base+path,{timeout:12000});
+          await expect(open).toBeVisible({timeout:15000});
+          const leave=page.getByRole('link',{name:/^(Exit|Back) to DH Games$/});
+          await expect(leave).toBeVisible();
+          await expect(page.getByText('DH Games',{exact:true})).toHaveCount(0);
+          await expect(page.locator('.app-main-content, .app-desktop-sidebar')).toHaveCount(0);
+          await snap(name+'-home');
+          await press(open);
+          await expect(back).toBeVisible({timeout:12000});
+          await expect(leave).toHaveCount(0);
+          await expect(page.locator('.app-main-content, .app-desktop-sidebar')).toHaveCount(0);
+          assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+          const bounds=await back.boundingBox();
+          assert.ok(bounds.width>=44 && bounds.height>=44 && bounds.y>=0 && bounds.y+44<=height);
+          await snap(name+'-setup');
+          await press(back);
+          await press(leave);
+          await expect(title).toHaveText(name);
+        }
+      }
       if(width===390 && !web) {
         await press(page.locator('.dh1-rack [aria-current=true]'));
         await expect(button('Skip')).toBeVisible();
