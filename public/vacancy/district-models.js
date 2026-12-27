@@ -31,22 +31,33 @@
     function smoke(x,y,z){
       for(let i=0;i<7;i++)glow(x,y,z,.33+i*.025,[i/7,.7,.5],[5,i/7,i,0],5);
     }
-    // Low polygon firs with three interleaved skirts and an uneven tree line.
+    // Leave a notch in the pass behind the motel sign. From the courtyard
+    // this frames the rising moon between two taller stands of pine.
+    const slope=x=>Math.min(1,Math.max(0,(Math.abs(x)-3)/7));
+    const needles=[
+      [0x123933,0x20493c,0x345943],[0x193d3d,0x27534b,0x386858],
+      [0x1c4043,0x2a5857,0x45766b],[0x233e32,0x355342,0x527150],
+      [0x173439,0x254648,0x36574c],
+    ];
     function fir(x,z,h){
-      const color=[0x204439,0x355543,0x35645b,0x486448,0x354d3a][Math.floor(rand()*5)];
+      if(!county&&z<-7)h*=.58+.42*slope(x);
+      const color=needles[Math.floor(rand()*5)];
       shade(x,z,h*.46,h*.41,.84);
       box(x,h*.16,z,h*.065,h*.32,h*.065,timber);
       for(let i=0;i<3;i++){
-        const y=h*(.12+i*.236),r=h*(.29-i*.056);
-        const top=[x,y+h*.442,z];
-        const tip=j=>{
-          const a=Math.PI*j/3+i*.62;
-          return [x+r*Math.sin(a),y+h*(j%2)*.077,z+r*Math.cos(a)];
+        const y=h*(.12+i*.209),r=h*(.28-i*.072);
+        const top=[x+.019*i*r,y+h*.46,z];
+        const tip=(j,fold)=>{
+          const a=Math.PI*j/3+i*.62+x;
+          const w=r*(fold?.59:1+.12*Math.cos(a*3.));
+          return [x+w*Math.sin(a),y+h*(fold?.086:(j%2)*.039),z+w*Math.cos(a)];
         };
-        for(let j=0;j<6;j++)quad(tip(j),tip(j+1),top,top,color);
+        // Fold each skirt between two tips using both triangles of the face.
+        for(let j=0;j<6;j++)quad(top,tip(j),tip(j+.5,true),tip(j+1),color[i]);
       }
     }
     function ridge(x,z,w,d,h,col){
+      if(!county&&z<-13)h*=.44+.56*slope(x*.8);
       const top=[x+w*.13,h,z-d*.08];
       const tip=i=>[x+Math.sin(i*Math.PI/4)*w,0,z+Math.cos(i*Math.PI/4)*d];
       for(let i=0;i<8;i++)quad(tip(i),tip(i+1),top,top,col);
@@ -130,6 +141,20 @@
       box(x,y-h*.5-.05,z,w+.21,.092,.21,cream);
       if(lit)glow(x,y,z+.1,w*.85,0xfa792c);
     }
+    // Shallow window boxes stay behind the edge of the stone step. Small
+    // patches of marigolds come back as the pool garden takes hold.
+    function flowerBox(x,y,z,w,flowers){
+      box(x,y-.09,z+.085,w,.16,.16,0x86432b);
+      front(x,y-.047,z+.17,w+.025,.054,0xdd8851);
+      for(let j=-2;j<=2;j++){
+        const u=x+j*w*.18,v=y+(j%2?.12:.076),s=j*.042;
+        const turn=[4,u,y,z+.1];
+        quad([u-.076,y-.015,z+.11],[u+.076,y-.015,z+.11],[u+s+.04,v,z+.07],[u+s-.05,v+.03,z+.13],j%2?0x5f8f52:0x89a74b,0,turn);
+        if(flowers&&j%2){
+          quad([u,v-.04,z+.15],[u+.068,v+.027,z+.15],[u+s,v+.103,z+.14],[u-.072,v+.033,z+.14],flowers,0,turn);
+        }
+      }
+    }
     function lodge(x,z,name,showSign=true){
       const diner=name==='Diner',clinic=name==='Clinic',garage=name==='Garage';
       const lit=open(name),tint=diner?red:garage?steel:green;
@@ -140,12 +165,36 @@
       box(x,.1,frontZ+.34,5.98,.2,.95,oak);
       for(const k of sides){
         box(x+2.76*k,.9,frontZ,.13,1.8,.15,timber);
-        box(x+2.79*k,1,z,.055,.83,1.07,iron);
-        box(x+2.83*k,1,z,.055,.67,.91,lit?glass:steel,lit?1:0);
+        // Project the sill and glazing beyond the overlapping clapboards.
+        box(x+2.846*k,1,z,.076,.83,1.07,iron);
+        box(x+2.89*k,1,z,.026,.67,.91,lit?glass:steel,lit?1:0);
+        if(walk){
+          const u=x+k*2.916;
+          const sash=(y,v,h,d,c)=>quad([u,y,v+k*d],[u,y,v-k*d],[u,y+h,v-k*d],[u,y+h,v+k*d],c);
+          sash(.655,z,.69,.027,timber);
+          sash(1.052,z,.052,.46,timber);
+          sash(.66,z-.39,.67,.069,tint);
+          sash(.66,z+.39,.67,.069,tint);
+          if(lit)glow(u+k*.03,1.02,z,1.28,0xff972d);
+        }
       }
       if(garage){
         const bay=x+(walk?1.04:-.84);
         front(bay,.99,frontZ,3.17,1.66,black);
+        if(walk&&lit){
+          // The shutter sits above a pegboard, workbench and tool chest.
+          front(bay,1,frontZ+.008,2.79,.58,0x624329);
+          front(bay,.72,frontZ+.018,2.91,.11,oak);
+          front(bay-.85,.45,frontZ+.02,.88,.45,red);
+          for(let i=0;i<3;i++)front(bay-.85,.355+i*.12,frontZ+.03,.76,.033,iron);
+          for(let i=0;i<6;i++){
+            const u=bay+.08+i*.2;
+            front(u,1.058,frontZ+.016,.059,.29-i*.025,steel);
+            front(u,1.193,frontZ+.021,.12,.082,cream);
+          }
+          front(bay-.85,1.277,frontZ+.022,.81,.043,0xffe6a6,true);
+          glow(bay-.85,1.19,frontZ+.08,.95,0xff963b);
+        }
         for(let j=0;j<4;j++)front(bay,1.69-j*.108,frontZ+.03,3.05,.082,steel);
         pane(x+(walk?-1.61:1.65),1.06,frontZ,.95,.7,lit);
       }else{
@@ -169,6 +218,7 @@
             const u=x+i*1.71;
             for(let j=0;j<3;j++)front(u,1.23+j*.09,frontZ+.051,1.4,.033,timber);
             for(const k of sides)front(u+k*.55,1.07,frontZ+.044,.22,.79,red);
+            if(clinic)flowerBox(u,.609,frontZ,1.34,lit&&garden?0xff9d69:0);
           }
         }
         if(!lit){
@@ -180,9 +230,19 @@
       for(let i=0;i<18;i++){
         const a=x-2.79+i*.31;
         quad([a,1.81,frontZ],[a,1.59,frontZ+.85],[a+.31,1.59,frontZ+.85],[a+.31,1.81,frontZ],diner&&i%2?cream:tint);
+        if(walk&&diner){
+          const p=frontZ+.905;
+          quad([a+.049,1.42,p],[a+.261,1.42,p],[a+.31,1.55,p],[a,1.55,p],i%2?cream:red);
+        }
       }
       for(const side of sides)box(x+side*2.68,.82,frontZ+.72,.096,1.61,.096,tint);
       box(x,1.58,frontZ+.84,5.64,.09,.12,cream);
+      if(walk)for(const side of sides){
+        const u=x+side*2.68,v=frontZ+.77;
+        const end=u-side*.39,normal=[0,0,1];
+        quad([u,1.09,v],[end,1.51,v],[end,1.635,v],[u,1.215,v],tint,0,still,undefined,normal);
+        front(u,1.083,v+.01,.147,.074,cream);
+      }
       if(clinic){
         box(x,2.59,z+1.35,1.5,1.34,.16,cream);
         for(const turn of [0,1])box(x,2.59,z+1.45+turn*.016,turn?.36:1.09,turn?1.08:.36,.05,red);
@@ -300,13 +360,6 @@
         for(let i=0;i<3;i++)brush(side*2.9,-1.26+i*.87,.23);
         for(let i=0;i<5;i++)box(side*2.79,.523,-1.56+i*.78,.135,.219,.14,cream);
       }
-      // Registration notices pinned to the guest-room doors.
-      for(let i=0;i<4;i++){
-        const a=-3.74+i*2.19;
-        box(a+.205,.622,-4.935,.072,.083,.095,ochre);
-        for(let n=0;n<=i;n++)front(a+(n-i*.5)*.072,1,-4.96,.035,.144,iron);
-        box(a,.086,-4.916,.76,.177,.204,timber);
-      }
       // The filter stand, rain barrels and depot stack keep a stable
       // footprint even when volunteers complete work while walking.
       box(-2.56,.39,-2.45,.55,.78,.64,oak);
@@ -314,17 +367,74 @@
       box(1.54,.12,2.74,1.82,.24,.105,timber);
       for(const x of [.65,2.38])box(x,.26,2.74,.097,.55,.11,oak);
     }
+    // The old roadside key fob survives as a winged enamel crest. Its
+    // inlay lights with the restored neon. Keep the ridge free for birds.
+    function crest(){
+      const lit=restored&&!displaced;
+      for(const k of sides){
+        box(k*.244,1.835,-4.81,.074,.63,.127,iron);
+        for(let i=0;i<3;i++){
+          const u=k*.3,v=k*(1.42-i*.236),y=2.31-i*.162,z=-4.754;
+          const left=[u,y,z],right=[v,y+.105,z],a=k===1?left:right,b=k===1?right:left;
+          quad(a,b,[b[0],b[1]+.111,z],[a[0],a[1]+.111,z],i===1?0xe17838:cream,lit?1:0);
+        }
+      }
+      const tag=(w,z,c,glowing=false)=>{
+        const y=2.164;
+        for(const k of sides){
+          const edge=y+k*.52*w,tip=[0,y+k*1.28*w,z];
+          quad([-k*w,edge,z],[k*w,edge,z],tip,tip,c,glowing?1:0);
+        }
+        front(0,y,z,2*w,1.04*w,c,glowing);
+      };
+      tag(.561,-4.74,iron);
+      tag(.509,-4.72,0xf4b94f,lit);
+      const z=-4.7;
+      front(0,2.529,z,.098,.098,iron);
+      quad([-.071,1.827,z],[.065,1.827,z],[-.172,2.31,z],[-.328,2.31,z],iron);
+      quad([-.065,1.827,z],[.071,1.827,z],[.328,2.31,z],[.172,2.31,z],iron);
+      if(lit)glow(0,2.22,-4.685,1.9,0xf59029);
+    }
+    function guestWing(){
+      const lit=occupied&&!displaced;
+      box(0,.79,-6.12,8.8,1.57,2.2,0xc99a6a);
+      roof(0,1.58,-6.12,4.46,1.29,.58,0x396d69);
+      // Mismatched sheets of tin with their seams intact.
+      for(const i of [-5,-4,-2,1,4]){
+        const a=i*4.46/6.3,b=a+4.46/6.3;
+        quad([a,1.594,-4.83],[b,1.594,-4.83],[b,2.174,-6.12],[a,2.174,-6.12],i%2?0x52817c:0x715c4d);
+      }
+      front(0,.17,-5.013,8.78,.34,0x884729);
+      front(0,.355,-5.011,8.78,.055,cream);
+      front(0,1.444,-5.009,8.78,.16,timber);
+      if(walk)for(let j=0;j<5;j++)front(0,.488+j*.185,-5.012,8.78,.021,0xb27c51);
+      for(let i=0;i<=4;i++)box(-4.33+i*2.165,.758,-4.981,.114,1.516,.124,timber);
+      for(let i=0;i<4;i++){
+        const x=-3.74+i*2.19,u=x+.98;
+        front(x,.69,-5.003,.791,1.38,iron);
+        front(x,.67,-4.993,.65,1.3,i%2?green:red);
+        pane(u,.85,-5,.71,.61,lit);
+        front(x,1,-4.97,.44,.29,cream);
+        if(!walk)continue;
+        front(x,.438,-4.98,.477,.35,i%2?0x195650:0x933922);
+        box(x+.205,.622,-4.935,.072,.083,.095,ochre);
+        for(let n=0;n<=i;n++)front(x+(n-i*.5)*.072,1,-4.96,.035,.144,iron);
+        box(x,.086,-4.916,.76,.177,.204,timber);
+        const lamp=x+.462;
+        box(lamp,1.285,-4.937,.153,.207,.182,iron);
+        front(lamp,1.283,-4.84,.109,.132,lit?0xffeb96:steel,lit);
+        if(lit)glow(lamp,1.282,-4.823,.81,0xff9826);
+        for(const k of sides){
+          const e=u+.35*k;
+          quad([e-.044,.56,-4.954],[e+.044,.56,-4.954],[e-.102*k+.103,1.156,-4.954],[e-.102*k-.103,1.156,-4.954],i%2?0x984b39:green);
+        }
+        flowerBox(u,.479,-5,.866,lit&&garden?(i%2?0xff9171:0xffba3a):0);
+      }
+      crest();
+    }
     function motel(){
       road([[-24,11.7],[-11,10.3],[-4,10.1],[3,10.38],[11,10],[23,11.2]],2.75);
-      // Rows of guest rooms connect the two wings behind the old pool.
-      box(0,.79,-6.12,8.8,1.57,2.2,0xc99a6a);
-      roof(0,1.58,-6.12,4.46,1.29,.58,0x695551);
-      for(let i=0;i<4;i++){
-        const x=-3.74+i*2.19;
-        front(x,.67,-4.996,.65,1.3,i%2?green:red);
-        pane(x+.98,.85,-5,.71,.61,occupied&&!displaced);
-        front(x,1,-4.97,.44,.29,cream);
-      }
+      guestWing();
       for(const k of sides){
         for(let i=0;i<4;i++)paint((5.1+i*1.57)*k,.068,.02,.079,2.48,0xb69f72);
         if(!walk)for(let i=0;i<5;i++)brush(k*(3.34+rand()*.41),i*.86-1.3,.32+rand()*.38);
@@ -395,15 +505,16 @@
       }
       if(walk)bulbs(-2.7,2.7,-1.7,4.33,11,open('Courtyard'));
       else bulbs(-3.1,3.1,-1.98,2.48,11,open('Courtyard'));
-      // Laundry from the clinic porch to the trees catches the wind.
+      // Drying linens catch the wind, clear of the clinic door and lamp.
       const line=walk?-2.88:-2.03;
-      beam([6.8,1.6,walk?line:-2.77],[10.33,1.6,line],.021,iron);
+      beam([walk?8.18:6.8,1.6,walk?line:-2.77],[10.33,1.6,line],.021,iron);
       box(10.33,.79,line,.08,1.6,.08,timber);
       for(let i=0;i<4;i++){
-        const x=7+i*.75,z=walk?line:-2.73+i*.16;
-        const end=walk?z:z+.114;
-        quad([x,.83,z],[x+.54,.83,end],[x+.54,1.6,end],[x,1.6,z],
-          i===2?0x92b59e:0xebe7ce,0,[2,x,1.6,z]);
+        const x=walk?8.26+i*.511:7+i*.75,z=walk?line:-2.73+i*.16;
+        const end=walk?z:z+.114,b=x+(walk?.402:.54),hem=i%2?1.032:.83;
+        const wind=[2,x,1.6,z];
+        quad([x,hem,z],[b,hem,end],[b,1.6,end],[x,1.6,z],i===2?0x92b59e:0xebe7ce,0,wind);
+        if(walk)quad([x,hem+.067,z+.008],[b,hem+.067,end+.008],[b,hem+.108,end+.008],[x,hem+.108,z+.008],green,0,wind);
       }
     }
     function ferry(){

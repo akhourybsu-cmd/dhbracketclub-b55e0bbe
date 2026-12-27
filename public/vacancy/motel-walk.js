@@ -351,6 +351,7 @@
         const step=advance(p,x,z,dt,reduced);
         if(step)window.VacancyAudio?.step?.(step);
         show();
+        return step;
       },
       pause:stopInput,
       dispose(){stopInput();abort.abort();}

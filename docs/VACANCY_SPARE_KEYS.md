@@ -201,6 +201,10 @@ For a coordinated release, deploy vacancy-state to the existing project first, t
 
 ### Motel presentation
 
+The courtyard follows the colony clock. Early light comes across the lot from the left, evening light from the right. At night the guest lamps, lanterns and restored sign light the court. The motel office hangs photographs above the register, the garage emblem reflects the van repair, and the courtyard baskets bloom with the garden. The diner and clinic have their own signs. Use the labeled stations for actions.
+
+The street renderer bakes outdoor building shadows once per scene load. It projects the posed residents, birds and walker into a separate channel of the same texture, so movement never rebuilds the town. Puddles remember two recent footfalls for half a second. Reduced motion disables footfall ripples and keeps the sky still. The painted map remains available without WebGL. These effects do not write to the colony or advance the game clock.
+
 Choose **Colony → Walk** on the 3D motel map. Tap a building or a patch of pavement, drag the stick, or use WASD or the arrow keys. **Walk to…** lists five destinations. Tap a name to follow the gold trail, or **Enter** to go straight inside. Steer to take over or press Stop walking. From the map, open a pin and choose **Step inside** to skip the walk. The outdoor pace is 3.55 metres per second. Indoors it slows to 2.65 for close turns.
 
 At the door choose **Enter** or press E. Inside, tap a station or walk up and use its action button or E. Choose **Jobs** to see the location's full list. Closing a panel brings you back to the same spot. A return button leads back from Town, Board, Crew or Journal when you visit through a station. **Outside** returns to the door. Escape leaves the room, then returns to the map.
@@ -252,12 +256,15 @@ node scripts/check-vacancy-actions.mjs webkit
 node scripts/check-vacancy-raids.mjs
 node scripts/check-vacancy-raids.mjs webkit
 node --test tests/vacancy-street.test.mjs
+node --test tests/vacancy-street-lighting.test.mjs
 node --test tests/vacancy-world-view.test.mjs
 node scripts/check-vacancy-street.mjs
 node scripts/check-vacancy-street.mjs --world
 node scripts/check-vacancy-street.mjs --walk
 node scripts/check-vacancy-street.mjs --rooms
 node scripts/check-vacancy-street.mjs --life
+node scripts/check-vacancy-street.mjs --life --dawn
+node scripts/check-vacancy-street.mjs --life --dusk
 node scripts/check-vacancy-street.mjs --life --night
 node scripts/check-vacancy-street.mjs webkit --rooms 320
 node scripts/check-vacancy-street.mjs webkit --walk 320

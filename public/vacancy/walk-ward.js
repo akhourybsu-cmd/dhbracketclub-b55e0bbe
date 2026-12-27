@@ -7,7 +7,7 @@
   const ruby=0xad3629, tomato=0xdf5330, oak=0xa55d37, walnut=0x633524;
   const sides=[-1,1];
   function build(place,kit,snapshot){
-    const {box,tube,beam,glow,sign,shade,leaves,lights}=kit;
+    const {box,quad,tube,beam,glow,sign,shade,leaves,lights}=kit;
     const {occupied,closed,level=1}=snapshot;
     const diner=place==='Diner', accent=diner?ruby:teal;
     const left=-2.25,right=2.25;
@@ -153,6 +153,35 @@
         }
       }
     }
+    function coffeeSign(){
+      // Salvaged diner neon. The same cup is pressed into the counter.
+      // The tubing survives a shutdown but the kitchen loses its glow.
+      const z=-3.148,lit=open?1:0;
+      box(0,3.204,-3.445,8.59,.654,.092,ruby);
+      for(const s of sides){
+        box(0,3.204+s*.314,-3.382,8.59,.043,.044,white);
+        for(let j=0;j<3;j++){
+          const w=3.08-.394*j;
+          box(s*(.49+w/2),3.348-j*.149,-3.36,w,.066,.032,j===1?cream:tomato,lit);
+        }
+      }
+      tube([0,3.185,-3.401],[0,3.185,-3.288],.596,.596,chrome,20);
+      tube([0,3.185,-3.283],[0,3.185,-3.24],.557,.557,teal,20);
+      tube([0,3.185,-3.234],[0,3.185,-3.21],.507,.507,ink,20);
+      function neon(path,tint){
+        for(let i=1;i<path.length;i++){
+          tube([...path[i-1],z],[...path[i],z],.027,.027,open?tint:chrome,6,lit);
+        }
+      }
+      neon([[-.36,2.981],[.358,2.981]],0xff7b44);
+      neon([[.19,3.222],[.304,3.222],[.339,3.171],[.298,3.106],[.166,3.106]],white);
+      neon([[-.292,3.249],[-.239,3.08],[-.137,3.026],[.083,3.026],[.158,3.08],[.203,3.249],[-.292,3.249]],white);
+      for(let j=-1;j<=1;j++){
+        const x=-.046+j*.131;
+        neon([[x,3.315],[x-.051,3.401],[x+.011,3.488]],0xff9c51);
+      }
+      if(open)glow(0,3.19,z+.042,.866,0xf87d31);
+    }
     function bar(){
       box(0,1.134,-3.092,2.119,2.142,.667,chrome);
       box(0,1.278,-2.72,1.91,1.636,.094,0x71332a);
@@ -212,6 +241,29 @@
       box(x,.792,.237,1.005,.03,.864,cream);
       coffee(x-.252*side,.814,.202);
       supply(x+.244*side,.814,.254,ruby,false);
+    }
+    function mural(){
+      // Long painted transom over the bunks. The hills repeat the silhouette
+      // of the pines outside, with individual copper strips between panels.
+      const base=2.721;
+      box(0,3.217,-3.451,8.39,1.104,.082,teal);
+      box(0,3.216,-3.402,8.28,.985,.024,0x5c9f9c);
+      box(0,2.967,-3.38,8.28,.485,.022,0xe8a465);
+      tube([0,3.182,-3.37],[0,3.182,-3.34],.383,.383,0xffdf91,20);
+      for(const side of sides){
+        for(let j=0;j<6;j++){
+          const x=side*(.697*j+.147),h=3.099+.327*Math.sin(j*1.324);
+          const ridge=-3.322+.004*(j+side*.31),peak=[x,h,ridge];
+          quad([Math.max(-4.151,x-1.021),base,ridge],[Math.min(4.151,x+1.021),base,ridge],peak,peak,teal);
+        }
+        for(let j=0;j<13;j++){
+          const x=side*(.546+.282*j),h=.145+.531*Math.abs(Math.sin(j*1.635+side))*(.5+j/20);
+          const z=-3.271+.003*j,tip=[x,base+h,z];
+          quad([x-.173,base,z],[x+.173,base,z],tip,tip,j%2?0x175152:0x113d40);
+        }
+        box(0,3.217+side*.509,-3.202,8.404,.063,.112,cream);
+      }
+      for(let j=0;j<10;j++)box((j-4.5)*.926,3.217,-3.209,.039,1.043,.074,oak);
     }
     function repairs(){
       drawers(left,-1.745,1.728,teal);
@@ -301,11 +353,13 @@
     pendant(-1.394,2.474,-1.386);
     pendant(1.336,2.475,-1.424);
     if(diner){
+      coffeeSign();
       pantry();
       bar();
       range();
       sides.forEach(booth);
     }else{
+      mural();
       repairs();
       housing();
       bunks();

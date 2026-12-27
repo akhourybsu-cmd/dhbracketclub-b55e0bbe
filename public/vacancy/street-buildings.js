@@ -14,7 +14,6 @@
     const custom=lens==='district'||lens==='indoor';
     const night=sky==='night'?1:sky==='day'?0:.48;
     const amber=sky==='dawn'||sky==='dusk'?1:0;
-    const haze=rgb(night===1?0x526983:amber?0xffb584:0xefd5ac);
     let seed=31;
     const rand=()=>{seed=seed*16807%2147483647;return seed/2147483647;};
     const mesh=[],lights=[],halos=[];
@@ -269,6 +268,8 @@
     const site=custom?(scenery.build(place,kit,snapshot)||{angle:0,water:0}):field?.sites.includes(place)?field.build(place,{
       box,beam,tube,quad,crate,drum,glow,lamp,sign,shade,fan,rand,leaves,filter,
     }):null;
+    // Only the motel has animated travellers after its static scenery.
+    const actors=mesh.length/16;
     if(snapshot.people&&place==='Motel grounds'&&!displaced){
       window.VacancyMotelWildlife.build(kit,snapshot);
       window.VacancyNeighborsModel.build(kit,snapshot.people);
@@ -495,7 +496,7 @@
     const pier=staff.length>0&&place==='Ferry landing';
     const angle=site?site.angle:office ? .14 : garage ? -.26 : clinic ? .25 : diner ? -.21 : .18;
     return {mesh:new Float32Array(mesh),painting,water,ground,solids,total:mesh.length/16,lights:lights.slice(0,12),
-      angle:pier ? .41 : angle,night,amber,haze,lens,walk:snapshot.walk,interior:snapshot.interior};
+      angle:pier ? .41 : angle,night,amber,lens,actors,walk:snapshot.walk,interior:snapshot.interior};
   }
   window.VacancyStreetModels={build};
 })();

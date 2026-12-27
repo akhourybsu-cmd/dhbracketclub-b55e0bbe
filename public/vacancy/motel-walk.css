@@ -8,12 +8,57 @@
   box-shadow:var(--press),0 5px 16px #09130f60;font:600 1.05rem/1.1 var(--sign);
   color:#ffebbc;letter-spacing:.015em;
 }
-.walk-open {position:absolute;z-index:4;bottom:clamp(7px,3cqh,24px);left:50%;translate:-50% 0}
+/* One baseline for the location, boots and field guide. Let the title
+   and both buttons reserve their own space, even beside the desktop rail.
+   The overhead switches, scene and map pins keep their absolute anchors. */
+.map-stage:has(.walk-open):has(.interactive) {
+  display:flex;align-items:flex-end;gap:6px;
+}
+.map-stage:has(.walk-open):has(.interactive) .map-heading {display:contents}
+.map-stage:has(.walk-open):has(.interactive) .map-heading :is(.map-switch,.motel-sign) {z-index:3}
+.map-stage:has(.walk-open):has(.interactive) :is(.map-heading>div:first-child,.walk-open,.map-key) {
+  position:relative;inset:auto;z-index:3;margin-bottom:clamp(7px,3cqh,24px);
+}
+.map-stage:has(.walk-open):has(.interactive) .map-heading>div:first-child {
+  margin-left:clamp(10px,3.4cqw,30px);
+}
+.map-stage:has(.walk-open):has(.interactive) .map-heading h1 {
+  font-size:clamp(1.35rem,min(8cqw,9cqh),4rem);line-height:1.14;
+  text-shadow:0 2px 2px #071613,0 3px 13px #0b180d;
+}
+.map-stage:has(.walk-open):has(.interactive) .map-heading .eyebrow {
+  color:#ffda94;margin-bottom:3px;
+}
+.map-stage:has(.walk-open):has(.interactive) .map-heading .eyebrow::after {
+  content:"";display:inline-block;vertical-align:middle;width:clamp(14px,5cqw,50px);
+  margin-left:6px;height:1px;background:#efc482b5;
+}
+.map-stage:has(.walk-open):has(.interactive) .map-key {
+  order:1;margin-right:clamp(10px,3.4cqw,30px);font:600 .95rem/1.12 var(--sign);
+  background:var(--lacquer);box-shadow:var(--press),0 3px 8px #08191780;
+}
+.walk-open {margin-inline:auto}
 .walk-open .icon,.walk-stage .icon {width:20px;height:20px;flex:none}
 .map-stage:has(.world-scene.interactive) .walk-open,
-.map-stage:has(.world-scene.interactive) .walk-enter {
-  color:#1a2a22;background:linear-gradient(#ffe5ad,#dda255);border-color:#ffe8b5;
-  box-shadow:0 3px 0 #70401e,0 5px 16px #111812a1,inset 0 0 0 2px #c19768;
+.map-stage:has(.world-scene.interactive) .walk-stage .walk-enter {
+  color:#1a2a22;background:linear-gradient(#ffeabe,#f3c57c 62%,#dda255);border-color:#ffe8b5;
+  box-shadow:0 3px 0 #70401e,0 5px 16px #111812a1,inset 0 0 0 2px #b87f45,inset 0 4px 1px #fff5d7;
+  text-shadow:0 1px #fff0b8;
+}
+.map-stage:has(.world-scene.interactive) .walk-open {
+  font-size:1.16rem;gap:8px;padding:5px clamp(13px,3cqw,24px) 5px clamp(8px,2cqw,18px);
+}
+.walk-open .icon {
+  width:29px;height:29px;border-radius:50%;padding:5px;
+  background:#1e3830;color:#ffe4a7;
+  box-shadow:inset 0 2px 3px #051b16,0 1px #fff7d3,0 -1px #70401e;
+}
+@container (max-width:370px) and (min-height:269px){
+  .map-stage:has(.walk-open):has(.interactive) .map-key {display:flex;gap:4px;padding-inline:7px;font-size:.87rem}
+  .map-stage:has(.walk-open):has(.interactive) .map-heading h1 {font-size:6.9cqw}
+  .map-stage:has(.walk-open):has(.interactive) .map-heading .eyebrow {font-size:.64rem}
+  .map-stage:has(.walk-open):has(.interactive) .map-heading .eyebrow::after {display:none}
+  .map-stage:has(.world-scene.interactive) .walk-open {gap:5px;padding-inline:6px 10px}
 }
 .map-layout:has(.walk-stage):has(.interactive) {
   display:block;height:calc(100dvh - var(--mast));min-height:225px;
@@ -30,12 +75,19 @@
 .map-stage:has(.world-scene.interactive) .walk-stage {
   display:block;position:absolute;inset:0;z-index:4;isolation:isolate;pointer-events:none;
   --edge:clamp(10px,3cqw,26px);
-  background:linear-gradient(180deg,#07180d69,transparent 20%,transparent 65%,#0e1d198c);
+  --stick-size:clamp(78px,21cqw,105px);
+  --cue-space:calc(100% - var(--edge)*2 - var(--stick-size) - 12px);
+  background:linear-gradient(180deg,#07180d21,transparent 13%,transparent 65%,#0e1d198c);
   outline:0;
 }
 .walk-stage :is(button,#walk-list) {pointer-events:auto;touch-action:manipulation}
 .walk-map,.walk-routes {position:absolute;top:var(--edge)}
 .walk-map {left:var(--edge)}
+.walk-stage :is(.walk-map,.walk-routes,.walk-jobs) .icon {color:#ffcb78}
+.map-stage:has(.interactive) .walk-stage .walk-routes[aria-expanded=true] {
+  color:#ffdfa4;background:#132820;
+  box-shadow:inset 0 0 0 3px #305044,inset 0 4px 6px #081810,0 2px 5px #06151182;
+}
 .walk-stage .walk-tour {
   position:absolute;left:var(--edge);top:calc(var(--edge) + 50px);
   padding:4px 7px;background:#10241edf;color:#ffedbd;border-radius:5px;
@@ -45,8 +97,8 @@
   position:absolute;top:calc(var(--edge) + 54px);right:var(--edge);z-index:2;
   display:grid;gap:4px;width:min(300px,100% - var(--edge)*2);
   max-height:calc(100% - var(--edge)*2 - 54px);overflow-y:auto;overscroll-behavior:contain;
-  background:#172b23f7;border:1px solid #d4a969;padding:7px;border-radius:11px;
-  box-shadow:0 8px 22px #0c1611ad;
+  background:#10251efc;border:1px solid #d4a969;padding:8px;border-radius:11px;
+  box-shadow:inset 0 0 0 3px #30483d,0 8px 22px #0c1611ad;
 }
 .walk-stage #walk-list button {
   justify-content:flex-start;text-align:left;padding:8px 10px;gap:12px;border-color:#ddca8b47;
@@ -55,19 +107,37 @@
 .walk-stage small {display:block;font:500 .79rem/1.3 var(--sans)}
 .walk-stage .walk-stick {
   position:absolute;left:var(--edge);bottom:var(--edge);
-  width:clamp(78px,21cqw,105px);aspect-ratio:1;pointer-events:auto;touch-action:none;user-select:none;cursor:grab;
-  border-radius:50%;background:radial-gradient(#183127bf,#091915a6);border:1px solid #ffedbdb5;
-  box-shadow:0 2px 8px #071812ab,inset 0 0 0 4px #11251e7a;
+  width:var(--stick-size);aspect-ratio:1;pointer-events:auto;touch-action:none;user-select:none;cursor:grab;
+  border-radius:50%;background:radial-gradient(#0c1d18dc 36%,#162f26ca 58%,#32463df2 70%);border:1px solid #ffdb9c;
+  box-shadow:0 3px 0 #0b211d,0 4px 9px #071812ab,inset 0 0 0 2px #11251e,inset 0 0 0 3px #caa67575;
+}
+/* Index marks and four inset diamonds ring the travel of the thumb. */
+.walk-stick::before,.walk-stick::after {
+  content:"";position:absolute;border-radius:50%;pointer-events:none;
+}
+.walk-stick::before {
+  inset:10%;background:repeating-conic-gradient(#ffe3a090 0deg 2deg,transparent 2deg 15deg);
+  mask:radial-gradient(closest-side,transparent 89%,#000 91%);
+}
+.walk-stick::after {
+  inset:22%;rotate:45deg;border-radius:0;
+  --marker:linear-gradient(#ffda91 0 0);
+  background:var(--marker) top left,var(--marker) top right,var(--marker) bottom left,var(--marker) bottom right;
+  background-size:13% 13%;background-repeat:no-repeat;
 }
 .walk-stick i {
-  display:block;position:absolute;left:50%;top:50%;width:48%;aspect-ratio:1;
+  display:block;position:absolute;z-index:1;left:50%;top:50%;width:48%;aspect-ratio:1;
   transform:translate(calc(-50% + var(--dx,0px)),calc(-50% + var(--dz,0px)));
-  border-radius:50%;background:radial-gradient(circle at 43% 28%,#fae2ae,#c59a61 71%,#74472c);
-  box-shadow:0 3px 5px #0b1914,inset 0 0 0 2px #efcc95,inset 0 0 0 5px #72593b;
+  border-radius:50%;background:radial-gradient(circle at 39% 24%,#ffedb9,#e7b472 51%,#975431 73%);
+  box-shadow:0 4px 6px #06150e,inset 0 0 0 2px #efcc95,inset 0 0 0 4px #72593b;
 }
-.walk-stick.held {border-color:#ffeabd;cursor:grabbing}
+.walk-stick i::before {
+  content:"";position:absolute;inset:28%;border-radius:50%;background:#d39854;
+  box-shadow:inset 0 2px 4px #6b361f94,inset 0 -4px 5px #ffdf93ba,0 1px 1px #fff2c0;
+}
+.walk-stick.held {border-color:#ffeabd;cursor:grabbing;background:#26473be8}
 .walk-cue, #walk-guide {
-  position:absolute;right:var(--edge);bottom:var(--edge);max-width:calc(100% - 128px);
+  position:absolute;right:var(--edge);bottom:var(--edge);max-width:var(--cue-space);
   font:600 .91rem/1.23 var(--sign);text-align:center;color:#fce6bd;
 }
 #walk-guide,.walk-cue:not(:has(button)):not(:empty) {
@@ -82,8 +152,9 @@
   #walk-guide span+span {display:none}
 }
 @container (max-height:380px){
-  .walk-stage {--edge:10px}
-  .walk-stage .walk-stick {width:74px}
+  .map-stage:has(.world-scene.interactive) .walk-stage {--edge:10px;--stick-size:74px}
+}
+@container (max-height:380px) and (min-width:440px){
   .walk-stage #walk-list:not([hidden]) {grid-template-columns:1fr 1fr;width:min(448px,95%)}
   .walk-stage #walk-list button {gap:7px}
   .walk-stage #walk-list small,.walk-stage #walk-list .icon:last-child {display:none}
@@ -95,10 +166,14 @@
 
 /* Walking, or going straight to the counter, are equally valid routes. */
 .walk-option {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px}
-.walk-stage #walk-list .walk-direct {gap:2px;padding-inline:9px;color:#ffda91}
+.walk-stage #walk-list .walk-direct {
+  gap:2px;padding-inline:9px;color:#ffda91;border-color:#ad824c;
+  background:linear-gradient(155deg,#76462e,#41291f);
+}
 .walk-stage #walk-list .walk-direct .icon {width:13px}
 .walk-stage #walk-list [data-walk-to] {gap:8px;font-size:1rem}
-.walk-stage #walk-list [data-walk-to] small {font-size:.74rem}
+.walk-stage #walk-list [data-walk-to] .icon {color:#ffcb78}
+.walk-stage #walk-list [data-walk-to] small {font-size:.74rem;color:#c1d9ce}
 .walk-stage #walk-list [data-walk-to] span {min-width:0}
 .walk-jobs {position:absolute;top:var(--edge);right:var(--edge)}
 .walk-stage:has(.walk-jobs) .walk-map .icon,.walk-return .icon {rotate:180deg}
@@ -112,6 +187,7 @@
 }
 .walk-return .icon {width:15px;height:15px}
 .world-room:has(.walk-return) .world-name {display:none}
+.world-room:has(.walk-return) .world-look {inset:auto 9px 9px auto}
 .map-stage:has(.world-scene.interactive) .walk-stage .walk-spot {
   --inset:48px;position:absolute;translate:-50% -100%;gap:4px;
   padding:5px 8px;min-height:44px;min-width:44px;
@@ -120,13 +196,17 @@
   white-space:nowrap;border-radius:10px;border:1px solid #ebcd8f;
 }
 .map-stage:has(.world-scene.interactive) .walk-stage .walk-spot[hidden] {display:none}
-.walk-spot .icon {height:17px;width:17px}
+.walk-spot .icon {height:17px;width:17px;color:#ffcb78}
+.walk-spot::after {
+  content:"";position:absolute;bottom:3px;width:9px;height:5px;
+  background:#ebcd8f;clip-path:polygon(0 0,100% 0,50% 100%);
+}
 /* Leave the clerk and counter visible once their action moves to the thumb. */
 .walk-stage .walk-spot.in-reach,
 .walk-stage:has(#walk-list:not([hidden])) :is(.walk-stick,.walk-cue,#walk-guide,.walk-tour) {visibility:hidden}
 .walk-stage button:focus-visible {outline:3px solid #ffedaa;outline-offset:3px}
 .walk-stage .walk-spot:active {filter:brightness(1.3)}
-@container (max-height:380px){
+@container (max-height:380px) and (min-width:440px){
   .walk-stage #walk-list .walk-option button {padding:4px 6px}
   .walk-stage #walk-list .walk-option .walk-direct {font-size:.9rem}
   .walk-stage #walk-list:not([hidden]) {width:min(476px,100% - 20px)}
@@ -145,7 +225,7 @@
 
 /* The subtitle shares the guide's space, never the station hit area. */
 #walk-guide:has(.walk-line) {
-  width:min(345px,100% - 115px);max-width:none;text-align:left;
+  width:min(345px,var(--cue-space));text-align:left;
   font:500 .92rem/1.34 var(--sans);background:#10251ef5;
   border-left:3px solid #f7c573;box-shadow:0 3px 14px #0d17168a;
 }
@@ -172,4 +252,10 @@
 @media(prefers-reduced-motion:no-preference){
   .walk-line,.walk-neighbor {animation:walk-hello .19s ease-out}
   @keyframes walk-hello {from{opacity:0;translate:0 4px}}
+  .walk-stick:not(.held) i {transition:transform .15s cubic-bezier(.2,.95,.6,1.4)}
+  .walk-open,.walk-stage button,.walk-return {transition:filter .14s,transform .14s}
+  :is(.walk-open,.walk-stage button,.walk-return):active {transform:translateY(2px)}
+}
+@media(hover:hover){
+  :is(.walk-open,.walk-stage button,.walk-return):hover {filter:brightness(1.16)}
 }

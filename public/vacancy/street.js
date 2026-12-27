@@ -128,12 +128,13 @@
     cancelAnimationFrame(frame);
     fallback();
   }
-  function draw(){
+  function draw(step){
     try{
       const time=motion.matches?0:elapsed;
       const contact=crowd?.update(time,person,motion.matches);
       if(crowd&&model.sky!=='night'&&flock.update(time,person,motion.matches))window.VacancyAudio?.play('wings');
-      const view=renderer.draw(time,pan,tilt,motion.matches||still?0:entry**3,person,crowd,flock?.positions);
+      const view=renderer.draw(time,pan,tilt,motion.matches||still?0:entry**3,person,crowd,flock?.positions,
+        !!step&&!motion.matches&&!still);
       if(crowd&&person)controls?.checkIn(contact,view);
       if(view&&person?.room)controls?.position(view);
     }
@@ -156,11 +157,11 @@
     // when battery saving or reduced motion has stopped idle rendering.
     if(!previous||delta>=step||(controls&&!controls.moving()&&(motion.matches||still))){
       const dt=previous?Math.min(person ? .16 : .09,(now-previous)/1000):0;
-      controls?.update(dt,motion.matches);
+      const footfall=controls?.update(dt,motion.matches);
       elapsed+=dt;
       entry=Math.max(0,entry-dt);
       previous=now;
-      draw();
+      draw(footfall);
     }
     if(!failed&&((!motion.matches&&!still)||controls?.moving()))frame=requestAnimationFrame(animate);
   }

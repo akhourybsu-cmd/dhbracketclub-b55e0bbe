@@ -24,7 +24,9 @@
     uniform vec4 neighbor[5];
     uniform vec2 activity[5];
     uniform vec2 flight;
+    uniform vec2 sun;
     varying vec3 vColor, world;
+    varying vec3 lightCoord;
     varying vec2 vUV;
     varying float material, distanceZ, cutaway;
     mat2 rotate(float angle) {
@@ -84,6 +86,11 @@
           p.y+=.024*sin(time*2.);
         }
       }
+      #ifdef SILHOUETTE
+      // Reuse the exact posed limbs, packs and props on the wet ground.
+      gl_Position=vec4((p.xz-p.y*sun)/16.,0.,1.);
+      return;
+      #endif
       if(surface>5.5) {
         p.xy+=normal.xy; // lighting on a fixed pane of glass
       } else if(surface>3.5) {
@@ -91,6 +98,7 @@
         p+=right*normal.x+up*normal.y;
       }
       world=p;
+      lightCoord=vec3(.5+(p.xz-p.y*sun)/32.,.07);
       p.y=water+(p.y-water)*mirror;
       if(water>0.&&mirror<0.){
         p.x+=.052*sin(7.*p.y+time*2.+p.z)*sin(p.y*5.7+p.x*.77);
@@ -100,8 +108,15 @@
       gl_Position=vec4(dot(right,d)*lens.x,dot(up,d)*lens.y,z*1.002-.20,z);
       vColor=paint;
       if(surface<.5) {
-        float direct=max(0., dot(n,normalize(vec3(-.66,.85,.45))));
-        vColor*=.71+n.y*.16+direct*vec3(.48,.38,.24);
+        vec3 light=normalize(vec3(sun.x,1.,sun.y));
+        float direct=clamp(dot(n,light),0.,1.);
+        lightCoord.z+=.1*(1.-direct);
+        vColor*=vec3(.65,.705,.76)+n.y*.15+direct*vec3(.52,.405,.255);
+        // Pick out the edges of coats and packs against dark siding.
+        if(joint>12.5 && joint<119.5){
+          float rim=1.-clamp(abs(dot(n,normalize(eye-p))),0.,1.);
+          vColor+=vec3(.19,.15,.083)*rim*rim*max(.0,n.y+.45);
+        }
       }
       vUV=uv;
       distanceZ=z;
@@ -110,16 +125,51 @@
   const fragment = `
     precision highp float;
     varying vec3 vColor, world;
+    varying vec3 lightCoord;
     varying vec2 vUV;
     varying float material, distanceZ, cutaway;
     uniform float mirror, time, night, amber, water, fogStart;
     uniform vec4 walker;
     uniform float onFoot;
     uniform vec3 waypoint;
-    uniform sampler2D atlas, grain;
+    uniform vec4 ripples[2];
+    uniform sampler2D atlas, grain, shadows;
+    uniform vec3 keyLight;
+    uniform vec4 setting;
     uniform vec3 haze;
     uniform vec3 lamps[4];
     float noise(vec2 p){ return texture2D(grain, p).r-.5; }
+    float splash(vec4 print){
+      float age=clamp((time-print.z)*2.,0.,1.);
+      float radius=length(world.xz-print.xy);
+      float wave=abs(radius-.072-.43*age);
+      return print.w*(1.-age)*(1.-smoothstep(.008,.039,wave));
+    }
+    vec2 occluded(vec2 offset){
+      // Fetch the static height and the moving silhouette together.
+      vec3 h=texture2D(shadows,lightCoord.xy+offset*setting.z).rgb;
+      float gap=dot(h.rg,vec2(255.,1.))/16.-world.y-lightCoord.z;
+      return vec2(smoothstep(.0,.22,gap),h.b);
+    }
+    vec2 castShade(){
+      vec2 edge=abs(lightCoord.xy-.5);
+      float limit=max(edge.x,edge.y);
+      if(setting.z<=0. || limit>=.5)return vec2(0.);
+      vec2 shade=occluded(vec2(-.7,.34))+occluded(vec2(.7,-.34))+
+        occluded(vec2(.34,.7))+occluded(vec2(-.34,-.7));
+      return .25*shade*(1.-smoothstep(.43,.5,limit));
+    }
+    // Intersect the ray to the nearest side window with the glazing. Its
+    // casing, bars and sill leave softened bands on the actual room geometry.
+    float windowLight(){
+      float wall=(4.2-world.x*setting.w);
+      float z=mod(world.z+wall*.36+1.29+1.77,3.54)-1.77;
+      float h=world.y+wall*(.74-.25*amber);
+      float edge=min(1.24-abs(z),1.34-abs(h-2.11));
+      float muntin=min(abs(mod(z+.311,.622)-.311),abs(h-2.26));
+      return smoothstep(-.12,.09,edge)*(.28+.72*smoothstep(.0,.095,muntin))*
+        (1.-smoothstep(2.8,5.85,wall));
+    }
     void main(){
       vec3 c=vColor;
       float alpha=1.;
@@ -155,6 +205,9 @@
         float radius=length(fract(lot)-.5);
         float ring=1.-smoothstep(.0,.024,abs(radius-.38*cycle));
         c+=vec3(.22,.24,.25)*ring*(1.-cycle)*(water>0.?1.:1.-dry);
+        if(onFoot==1. && time>0.){
+          c+=vec3(.42,.55,.6)*(1.-dry)*(splash(ripples[0])+splash(ripples[1]));
+        }
       }else if(material>1.5){
         c=texture2D(atlas,vUV).rgb;
       }
@@ -177,18 +230,35 @@
         vec2 surfaceUV=vec2(world.x+world.z,world.y+world.z*.12);
         float fleck=noise(surfaceUV*.31);
         c*=1.+.14*fleck+.14*noise(surfaceUV*.034);
-        vec3 tint=mix(vec3(1.,1.,1.),vec3(.35,.49,.68),night);
-        c*=tint+amber*vec3(.12,.012,-.12);
+        if(setting.x>.5){
+          c*=mix(vec3(.94,.91,.89),vec3(.59,.62,.71),night);
+          if(setting.x>1.5){
+            vec3 shaft=mix(vec3(1.,.71,.32),vec3(.29,.5,.79),night);
+            c+=shaft*windowLight()*(.41+.16*amber)*(c+.22);
+          }
+        }else{
+          vec2 cover=castShade();
+          float shadow=cover.x;
+          vec3 cool=mix(vec3(.59,.72,.84),vec3(.45,.53,.79),amber);
+          if(material>2.5 && setting.y>.5){
+            shadow=max(shadow,cover.y);
+            c*=1.-.22*cover.y;
+          }
+          c*=mix(keyLight,mix(cool,vec3(.27,.41,.55),night*(1.-amber)),shadow);
+          if(world.y<.1 && setting.y>.5){
+            // Warm pooled light below the hanging strand and guest room windows.
+            float cord=max(0.,1.-dot(world.xz*vec2(.25,.55),world.xz*vec2(.25,.55)));
+            c+=night*vec3(.16,.11,.043)*cord;
+          }
+        }
         // Shade the strip of siding under the long eaves.
         if(material<.5){
-          c*=.65+.35*smoothstep(0.,.48,world.y);
-          c*=1.-.37*smoothstep(1.1,2.92,world.y)*(1.-smoothstep(2.95,3.42,world.y))*
-            (1.-smoothstep(.2,1.45,abs(world.z)));
+          c*=.75+.25*smoothstep(0.,.45,world.y);
         }
         for (int i=0; i<4; i++){
           vec3 diff=world-lamps[i];
           float light=max(0.,1.-dot(diff,diff)*.10);
-          c+=light*light*(.36+.75*night)*vec3(.42,.23,.06)*(c+.38);
+          c+=light*light*(.34+.85*night)*vec3(.48,.262,.079)*(c+.39);
         }
       }
       if(onFoot>.5 && material<3.5){
@@ -196,7 +266,13 @@
         c+=vec3(.51,.31,.12)*night*max(0.,1.-.13*dot(lamp,lamp))*(c+.34);
       }
       float fog=smoothstep(12.,49.,distanceZ-fogStart);
-      c=mix(c,haze,fog*.96);
+      if(setting.x<.5){
+        // Cool mist stays low over the hills, behind the motel.
+        float depth=max(-world.z,abs(world.x)*.77);
+        float veil=smoothstep(8.,24.,depth)*(.57-.25*smoothstep(.8,7.,world.y));
+        fog=max(fog,veil);
+      }
+      c=mix(c,haze,fog*.93);
       if(mirror<0.) c=mix(c,vec3(.24,.32,.33),.28)+wet*.075;
       gl_FragColor=vec4(c,alpha);
     }`;
@@ -209,18 +285,32 @@
     ${precision}
     varying vec2 screen;
     uniform vec3 haze, forward, up, right;
-    uniform vec2 lens;
+    uniform vec2 lens, sun;
     uniform float night, amber, time;
     uniform sampler2D grain;
     void main(){
       vec3 d=normalize(forward+right*screen.x/lens.x+up*screen.y/lens.y);
       vec2 uv=vec2(d.x,abs(d.y));
-      vec3 light=normalize(vec3(-.39,.36,-1.));
-      float sun=clamp(dot(vec3(d.x,abs(d.y),d.z),light),0.,1.);
-      float clouds=texture2D(grain,uv*vec2(.11,.29)+vec2(time*.0005,0.)).r;
-      vec3 c=mix(haze,mix(vec3(.135,.34,.41),vec3(.022,.066,.15),night),smoothstep(.0,.54,uv.y));
-      c+=vec3(.09,.085,.067)*(clouds-.45)*(1.-.67*night);
-      c+=mix(vec3(1.,.64,.28),vec3(.39,.65,.88),night)*(.61*pow(sun,19.)+.33*pow(sun,195.)+.78*smoothstep(.9989,.9999,sun));
+      float height=mix(.31,.115,max(night,amber));
+      // Keep both disks within the gap between the two walking controls.
+      vec3 light=normalize(vec3(.044*sign(sun.x),height,-1.));
+      vec3 arc=vec3(d.x,abs(d.y),d.z)-light;
+      float r=length(arc*vec3(1.,1.16,1.));
+      vec2 wind=vec2(time*.00056,0.);
+      float clouds=texture2D(grain,uv*vec2(.06,.29)+wind).r;
+      clouds+=.47*texture2D(grain,uv*vec2(.11,.7)+wind*1.72).r;
+      vec3 zenith=mix(vec3(.15,.47,.62),vec3(.033,.085,.21),night);
+      vec3 c=mix(haze,zenith,smoothstep(.01,.27-.1*max(night,amber),uv.y));
+      float cirrus=smoothstep(.82,1.24,clouds)*smoothstep(.014,.08,uv.y);
+      c+=vec3(.16,.11,.09)*(clouds-.59)*(1.-.72*night);
+      c+=vec3(.15,.095,.067)*cirrus*(1.-night);
+      vec2 star=uv*93.;
+      float glint=texture2D(grain,(floor(star)+.5)/256.).r;
+      c+=vec3(.85,.91,1.)*night*step(.964,glint)*(1.-smoothstep(.0,.24,length(fract(star)-.5)));
+      c+=mix(vec3(1.,.59,.22),vec3(.37,.6,.87),night*(1.-amber))*(.48*exp(-8.*r)+.51*exp(-25.*r));
+      float maria=smoothstep(.68,1.1,clouds)*night*(1.-amber);
+      vec3 disc=vec3(1.,.976,.84)-maria*vec3(.12,.095,.025);
+      c=mix(c,disc,1.-smoothstep(.028,.032,r));
       c*=1.-dot(screen,screen)*.075;
       gl_FragColor=vec4(c,1.);
     }`;
@@ -269,9 +359,12 @@
     // wings readable. North always stays up on the stick and keyboard.
     const rise=Math.min(1,Math.max(0,(Math.abs(x)-2.7)*.95))*Math.min(1,Math.max(0,z+1.1),Math.max(0,3.6-z));
     const eye=[x,3.24+rise*2.3,z+3.94-rise*1.6];
-    const forward=unit([0,1.03-eye[1],z-eye[2]-.46]);
+    // Open up the skyline on wider phones and desktops. Keep the steeper
+    // view along the wings, where looking over the roof matters more.
+    const wide=Math.min(1,Math.max(0,(aspect-.55)/.9));
+    const forward=unit([0,1.03+.53*wide*(1-rise)-eye[1],z-eye[2]-.46]);
     const right=[1,0,0],up=cross(right,forward);
-    const f=Math.min(1.88,1.04+.55*aspect);
+    const f=Math.min(1.34+.39*wide+.15*rise,1.04+.55*aspect);
     // Inverse perspective for tapping the ground in a portrait or wide lens.
     function target(u,v){
       const offset=(1-2*v)/f;
@@ -315,9 +408,11 @@
       if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
       const u={};
       ['water','eye','right','up','forward','lens','time','mirror','night','amber','haze','atlas','grain','lamps[0]',
+        'sun','keyLight','setting','shadows','ripples[0]',
         'fogStart','walker','walking','onFoot','waypoint','neighbor[0]','activity[0]','flight'].forEach(key=>u[key]=gl.getUniformLocation(p,key));
       gl.useProgram(p);
       gl.uniform1i(u.grain,1);
+      gl.uniform1i(u.shadows,2);
       return {p,u};
     }
     const sky=program(skyVS,skyFS), scene=program(vertex,fragment);
@@ -340,50 +435,71 @@
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D,atlas);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
-    let model;
+    const lighting=window.VacancyStreetLighting;
+    const shadow=lighting.shadowMap(gl,program,vertex);
+    const trail=new Float32Array(8);
+    let model,rig;
     function load(snapshot) {
+      trail.fill(0);
       model=window.VacancyStreetModels.build(snapshot);
+      rig=lighting.rig(snapshot);
       gl.bindBuffer(gl.ARRAY_BUFFER,vertices);
       gl.bufferData(gl.ARRAY_BUFFER,model.mesh,gl.STATIC_DRAW);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,model.painting);
       gl.generateMipmap(gl.TEXTURE_2D);
+      if(!rig.room)shadow?.project(vertices,0,model.ground,rig.sun);
       model.mesh=null;
       model.painting=null;
     }
 
-    function draw(time,pan,tilt,entry,person,crowd,flight) {
-      gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
+    function draw(time,pan,tilt,entry,person,crowd,flight,footfall) {
       const aspect=canvas.width/canvas.height;
-      const {night,amber,lights,haze,ground,solids,total}=model;
+      const {night,amber,lights,ground,solids,total}=model;
+      function pose(u){
+        gl.uniform1f(u.time,time);
+        if(model.walk){
+          gl.uniform4f(u.walker,person.x,person.z,person.yaw,person.stride);
+          gl.uniform1f(u.walking,person.pace);
+        }else gl.uniform4f(u.walker,0,0,0,0);
+        if(crowd){
+          gl.uniform4fv(u['neighbor[0]'],crowd.poses);
+          gl.uniform2fv(u['activity[0]'],crowd.motion);
+          gl.uniform2fv(u.flight,flight);
+        }
+      }
+      if(rig.motel && ground>model.actors){
+        shadow?.project(vertices,model.actors,ground-model.actors,rig.sun,pose);
+      }
+      gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
       const view=camera(model,aspect,time,pan,tilt,entry,person);
       const {eye,forward,right,up,f}=view;
       function uniforms({p,u}) {
         gl.useProgram(p);
         gl.uniform2f(u.lens,f/aspect,f);
         gl.uniform3fv(u.forward,forward);gl.uniform3fv(u.right,right);gl.uniform3fv(u.up,up);
-        gl.uniform1f(u.time,time);gl.uniform1f(u.night,night);
-        gl.uniform1f(u.amber,amber);gl.uniform3fv(u.haze,haze);
+        gl.uniform1f(u.night,night);
+        gl.uniform1f(u.amber,amber);gl.uniform3fv(u.haze,rig.haze);
+        gl.uniform2fv(u.sun,rig.sun);
       }
       gl.disable(gl.DEPTH_TEST);
       gl.disable(gl.BLEND);
       uniforms(sky);
+      gl.uniform1f(sky.u.time,time);
       gl.bindBuffer(gl.ARRAY_BUFFER,quad);
       gl.enableVertexAttribArray(coord);
       gl.vertexAttribPointer(coord,2,gl.FLOAT,false,0,0);
       gl.drawArrays(gl.TRIANGLES,0,3);
       gl.disableVertexAttribArray(coord);
       uniforms(scene);
+      pose(scene.u);
+      gl.uniform3fv(scene.u.keyLight,rig.key);
+      gl.uniform4f(scene.u.setting,rig.windows?2:rig.room?1:0,rig.motel?1:0,shadow?.texel||0,Math.sign(rig.sun[0]));
       gl.uniform1f(scene.u.onFoot,model.walk?(model.interior?2:1):0);
       if(model.walk){
-        gl.uniform4f(scene.u.walker,person.x,person.z,person.yaw,person.stride);
-        gl.uniform1f(scene.u.walking,person.pace);
+        if(footfall&&!model.interior)lighting.footprint(trail,person,time);
+        gl.uniform4fv(scene.u['ripples[0]'],trail);
         const next=person.route[0];
         gl.uniform3f(scene.u.waypoint,next?.x||0,next?.z||0,next?1:0);
-      }else gl.uniform4f(scene.u.walker,0,0,0,0);
-      if(crowd){
-        gl.uniform4fv(scene.u['neighbor[0]'],crowd.poses);
-        gl.uniform2fv(scene.u['activity[0]'],crowd.motion);
-        gl.uniform2fv(scene.u.flight,flight);
       }
       gl.uniform3fv(scene.u.eye,eye);
       gl.uniform1f(scene.u.fogStart,model.lens==='district'?12:0);

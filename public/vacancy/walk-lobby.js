@@ -333,6 +333,42 @@
         glow(x+.8,1.302,-1.536,.315,0xff8f2e);
       }
     }
+    function keepsakes(){
+      // A wire across the back wall holds hand-coloured county postcards.
+      // Pin the card and all layers of its miniature landscape at one clip.
+      const wire=x=>3.65+.042*x*x,z=-2.993;
+      for(const s of sides)beam([s*3.654,4.46,-3.27],[s*3.654,wire(3.654),z],.028,brass);
+      for(let i=-6;i<6;i++){
+        const a=i*.609,b=a+.609;
+        beam([a,wire(a),z],[b,wire(b),z],.016,ink);
+      }
+      for(let i=-6;i<=6;i++){
+        const x=i*.609-(Math.abs(i)<3?Math.sign(i)*.178:0),y=wire(x),clip=[3,x,y,z];
+        if(!i||Math.abs(i)>=3){
+          box(x,y-.044,z,.066,.105,.061,iron,0,clip);
+          disc(x,y-.14,z+.052,.076,gold,7,1,clip);
+          glow(x,y-.14,z+.091,.384,0xff9b3c,clip);
+          continue;
+        }
+        const coast=i%2===0;
+        face(x,y-.194,z+.019,.477,.334,ivory,0,clip);
+        face(x,y-.175,z+.024,.422,.246,coast?0xf2934a:0x66aba8,0,clip);
+        disc(x+Math.sign(i)*.094,y-.133,z+.036,.055,cream,9,1,clip);
+        for(const side of sides){
+          const l=x+.048*side,t=z+.045+.004*side,peak=[l+.037*side,y-(side===1?.111:.146),t];
+          quad([l-.163,y-.269,t],[l+.163,y-.269,t],peak,peak,side<0?teal:pine,0,clip);
+        }
+        face(x,y-.268,z+.053,.424,.069,coast?teal:cedar,0,clip);
+        box(x,y-.032,z+.048,.054,.122,.045,brass,0,clip);
+      }
+      // The seal above the mail slots turns red with the counter flag.
+      const x=2.273,y=3.403,w=.338,h=.174;
+      for(const s of sides)for(let i=0;i<3;i++)face(x+s*(.489-.024*i),y+.074-.079*i,-3.207,.253-i*.07,.043,brass);
+      box(x,y,-3.356,.777,.424,.288,wine);
+      face(x,y,-3.203,2*w,2*h,ivory);
+      quad([x-w,y+h,-3.193],[x,y-.06,-3.193],[x+w,y+h,-3.193],[x+w,y+h,-3.193],honey);
+      disc(x,y-.039,-3.155,.068,snapshot.unread?ruby:brass);
+    }
     function fittings(){
       // Keep the hanging shades above the signs even at the side kiosks.
       for(const side of sides){
@@ -375,6 +411,7 @@
       switchboard();
       guest();
       fittings();
+      keepsakes();
     }
   }
   window.VacancyWalkLobby={build};

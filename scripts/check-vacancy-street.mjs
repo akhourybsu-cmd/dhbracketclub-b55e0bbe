@@ -1,4 +1,4 @@
-// node scripts/check-vacancy-street.mjs [webkit] [--watch | --world | --walk | --rooms | --life [--night]] [width ...]
+// node scripts/check-vacancy-street.mjs [webkit] [--watch | --world | --walk | --rooms | --life [--night | --dawn | --dusk]] [width ...]
 // Render the actual club frame against one disposable, read-only colony.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -31,7 +31,9 @@ if (life) {
     state = engine.apply(state, {type:'createSurvivor',playerId:'friend'+i,
       name:['Kay','Rene','Kit','June','Bud'][i],background,strength:i?'Intelligence':'Strength'}, now);
   }
-  const start = now + (process.argv.includes('--night') ? 12 * 3600000 : 0);
+  const hours = process.argv.includes('--night') ? 12 : process.argv.includes('--dusk') ? 9 :
+    process.argv.includes('--dawn') ? 21 : 0;
+  const start = now + hours * 3600000;
   state = engine.sync(state, start);
   state = engine.apply(state, {type:'join',playerId:'friend4',missionId:'cistern'}, start);
   state = engine.sync(state, start + 60000 * (state.runs.cistern.departsAt-state.minute));
@@ -222,9 +224,10 @@ async function check(width, height) {
       console.log(width,'all modeled rooms, real counters, return and fast entry passed');
       return;
     }
-    // Hit the 3D pool itself. Reaching the rim must not open a service.
+    // The near wall of the pool sits just above 40% of the opening frame
+    // across the walking lenses. Reaching it must not open a service.
     const box = await canvas.boundingBox();
-    const point = {x:box.width * .5, y:box.height * .34};
+    const point = {x:box.width * .5, y:box.height * .395};
     if (touch) await canvas.tap({position:point});
     else await canvas.click({position:point});
     const enter = stage.locator('.walk-enter');
@@ -365,7 +368,7 @@ async function check(width, height) {
     const screenshot = await page.screenshot({ path: join(dir, width + '-' + name + '.png'), animations: 'disabled' });
     // Check the composited pixels. An invalid smoothstep on lower-precision
     // WebKit GPUs painted solid primary-color bands without a WebGL error.
-    if (name === 'street' || name === 'next') {
+    if (name === 'street' || name === 'next' || name === 'walk-start') {
       const artifacts = await page.evaluate(async png => {
         const img = new Image();
         img.src = 'data:image/png;base64,' + png;
@@ -386,11 +389,11 @@ async function check(width, height) {
       const failures = [];
       if (root.scrollWidth > innerWidth + 1) failures.push('Horizontal scroll');
       const seen = [];
-      for (const el of root.querySelectorAll('.map-switch, .map-switch button, .motel-sign, [data-action=street], .street-stage [data-action=place], .map-canvas:has(.interactive) .map-pin, .walk-open, .walk-map, .walk-routes, .walk-stick, .walk-cue button, .walk-jobs, .walk-spot')) {
-        if (el.closest('[inert]')) continue;
+      for (const el of root.querySelectorAll('.map-switch, .map-switch button, .motel-sign, .map-stage:has(.walk-open):has(.interactive) :is(.map-heading>div:first-child,.map-key), [data-action=street], .street-stage [data-action=place], .map-canvas:has(.interactive) .map-pin, .walk-open, .walk-map, .walk-routes, .walk-stick, .walk-cue button, .walk-jobs, .walk-spot')) {
+        if (el.closest('[inert]') || getComputedStyle(el).visibility === 'hidden') continue;
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height) continue;
-        const id = el.dataset.id || el.className;
+        const id = el.dataset.id || el.className || 'map title';
         if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 ||
             el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) failures.push('Clipped ' + id);
         for (const other of seen) {

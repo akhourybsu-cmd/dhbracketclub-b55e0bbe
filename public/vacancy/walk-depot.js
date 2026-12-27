@@ -57,6 +57,41 @@
       disk(x,y,z+.068,.175,iron);
       disk(x,y,z+.104,.087,chrome);
     }
+    function motorWorks(){
+      // Old pit lane colours and an enamel winged hub. Only the van's
+      // actual repair turns the small brake lights to running lights.
+      const y=3.259;
+      box(0,y,-3.446,8.64,.734,.099,ink);
+      for(const side of sides){
+        box(0,y+side*.331,-3.379,8.628,.073,.062,gold);
+        for(let i=0;i<17;i++){
+          const x=-4.122+.485*i+(side>0?.243:0),h=y+(side>0?0:-.256);
+          quad([x,h,-3.379],[x+.244,h,-3.379],[x+.244,h+.256,-3.379],[x,h+.256,-3.379],tin);
+        }
+        for(let j=0;j<3;j++){
+          const l=side*.298,r=side*(1.429-.228*j),h=y+.271-.184*j;
+          quad([l,h-.149,-3.29],[r-side*.094,h-.075,-3.29],[r,h+.074,-3.29],[l,h,-3.29],j===0?canvas:gold);
+        }
+        disk(side*1.733,y,-3.248,.171,iron);
+        disk(side*1.733,y,-3.209,.118,working?(van?0x95efd5:0xff6634):ink,working);
+        if(working)glow(side*1.733,y,-3.143,.479,van?0x49c7bf:0xfb4812);
+      }
+      disk(0,y,-3.27,.517,ink);
+      disk(0,y,-3.225,.433,chrome);
+      disk(0,y,-3.18,.345,iron);
+      tube([0,y,-3.137],[0,y,-3.052],.203,.203,gold,6);
+      disk(0,y,-3.048,.117,ink);
+      // Paired worn tracks lead into the bay, short of the bench.
+      for(const side of sides)for(let i=0;i<31;i++){
+        const x=.843*side,z=i*.209-.913;
+        for(const k of sides){
+          const end=x+k*.13,c=i%5===1?0x68675b:0x55554c;
+          const a=[x,.014,z],b=[end,.014,z-.061],d=[end,.014,z-.131],e=[x,.014,z-.089];
+          if(k>0)quad(a,b,d,e,c);
+          else quad(e,d,b,a,c);
+        }
+      }
+    }
     function vanBay(){
       // The van itself stays out on the apron. Its profile on the shop
       // board matches the cream cab, green belt and lift-up bonnet outside.
@@ -239,6 +274,37 @@
         box(.649,1.111,-1.546,.098,.044,.095,light);
       }
     }
+    function baskets(){
+      // Suspended above the work surface, well clear of the lamps.
+      // As the nursery expands, flowers open on the trailing vines.
+      for(const x of [-3.152,-1.209,1.209,3.152]){
+        const y=Math.abs(x)>2?2.849:3.124,z=-3.022;
+        const hook=[3,x,4.273,z];
+        beam([x,4.435,-3.27],[x,4.273,z],.024,iron);
+        for(const side of sides)beam([x,4.273,z],[x+side*.264,y+.26,z],.021,dark,hook);
+        tube([x,y,z],[x,y+.226,z],.175,.282,red,9,0,hook);
+        tube([x,y+.226,z],[x,y+.303,z],.309,.309,maple,9,0,hook);
+        for(let i=0;i<7;i++){
+          const a=i*2*Math.PI/7,h=y+.294;
+          const tip=[x+.418*Math.cos(a),h+.058+.184*(i%2),z+.377*Math.sin(a)];
+          tube([x,h,z],tip,.135,0,i%2?0x8ca745:0x397951,4,0,hook);
+        }
+        for(const s of sides){
+          const u=x+.292*s;
+          const n=x*s>0?6:4;
+          beam([u,y+.354,z+.142],[u,y+.349-n*.103,z+.142],.017,pine,hook);
+          for(let j=0;j<n;j++){
+            const v=y+.342-j*.103,p=u+(j%2?.157:-.157);
+            const tip=[p,v-.142,z+.265];
+            quad([u,v,z+.142],[p,v-.015,z+.195],tip,[u,v-.098,z+.197],j%2?0x7d9e44:0x529451,0,hook);
+          }
+          if(garden>=(x*s>0?1:2)){
+            tube([u,y+.289,z+.211],[u,y+.289,z+.322],.062,.109,s>0?gold:0xf5784b,6,0,hook);
+            tube([u,y+.289,z+.322],[u,y+.289,z+.35],.047,.044,canvas,6,0,hook);
+          }
+        }
+      }
+    }
     function nursery(){
       const x=-2.435;
       // Trays mirror the two garden beds planted in the drained pool.
@@ -294,7 +360,7 @@
       }
     }
     if(garage){
-      vanBay();armory();tradingStall();
+      motorWorks();vanBay();armory();tradingStall();
       shelving(3.907,1.372);
       for(let j=0;j<3;j++){
         const z=-.433+j*.985;
@@ -302,7 +368,7 @@
         for(const y of [.157,.763,.958])tube([-3.922,y,z],[-3.922,y+.046,z],.387,.387,tin,10);
       }
     }else{
-      nursery();depot();cistern();
+      baskets();nursery();depot();cistern();
       shelving(3.888,1.378);
       for(let j=0;j<3;j++){
         const z=-.565+j*1.337;
