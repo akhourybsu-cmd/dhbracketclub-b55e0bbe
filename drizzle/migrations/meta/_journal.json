@@ -127,6 +127,20 @@
       "when": 1797886854794,
       "tag": "0017_media_lists_videos",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798397933233,
+      "tag": "0018_lockbox_club_rounds",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798397952497,
+      "tag": "0019_lockbox_adventure",
+      "breakpoints": true
     }
   ]
 }

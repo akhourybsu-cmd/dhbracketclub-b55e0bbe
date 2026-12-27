@@ -7933,6 +7933,48 @@ export type Database = {
           },
         ]
       }
+      lockbox_adventure_books: {
+        Row: {
+          best: number[]
+          club_id: string
+          daily_count: number
+          daily_stars: number
+          last_daily: string | null
+          member_id: string
+          relics: number[]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          best?: number[]
+          club_id: string
+          daily_count?: number
+          daily_stars?: number
+          last_daily?: string | null
+          member_id: string
+          relics?: number[]
+          updated_at?: string
+        }
+        Update: {
+          best?: number[]
+          club_id?: string
+          daily_count?: number
+          daily_stars?: number
+          last_daily?: string | null
+          member_id?: string
+          relics?: number[]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lockbox_adventure_books_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lockbox_attempts: {
         Row: {
           attacker_id: string
@@ -7995,6 +8037,22 @@ export type Database = {
           },
         ]
       }
+      lockbox_edition_one: {
+        Row: {
+          id: number
+          plates: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          id: number
+          plates: NonNullable<Json>
+        }
+        Update: {
+          id?: number
+          plates?: NonNullable<Json>
+        }
+        Relationships: []
+      }
       lockbox_guesses: {
         Row: {
           attempt_id: string
@@ -8005,7 +8063,9 @@ export type Database = {
           guess_value: string
           id: string
           is_correct: boolean
+          mine_index: number | null
           phase: string
+          turn_no: number | null
         }
         ComputedFields: never
         Insert: {
@@ -8017,7 +8077,9 @@ export type Database = {
           guess_value: string
           id?: string
           is_correct?: boolean
+          mine_index?: number | null
           phase: string
+          turn_no?: number | null
         }
         Update: {
           attempt_id?: string
@@ -8028,7 +8090,9 @@ export type Database = {
           guess_value?: string
           id?: string
           is_correct?: boolean
+          mine_index?: number | null
           phase?: string
+          turn_no?: number | null
         }
         Relationships: [
           {
@@ -19140,6 +19204,52 @@ export type Database = {
           p_status?: string
         }
         Returns: Json
+      }
+      lockbox_adventure_v1: {
+        Args: {
+          p_club: string
+          p_day?: string
+          p_level?: number
+          p_member: string
+          p_moves?: Json
+        }
+        Returns: Json
+      }
+      lockbox_check_plate: { Args: { moves: Json; p: Json }; Returns: number }
+      lockbox_day_v1: { Args: { p_club: string }; Returns: Json }
+      lockbox_enabled_v1: { Args: { p_club: string }; Returns: boolean }
+      lockbox_finalize_v1: { Args: { p_club?: string }; Returns: number }
+      lockbox_guess_v1: {
+        Args: {
+          p_club: string
+          p_guess: string
+          p_lock: string
+          p_phase: string
+          p_turn: number
+        }
+        Returns: Json
+      }
+      lockbox_own_v1: { Args: { p_club: string; p_day: string }; Returns: Json }
+      lockbox_reminders_v1: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          club_id: string
+          members: string[]
+        }[]
+      }
+      lockbox_rival_v1: {
+        Args: { p_club: string; p_lock: string }
+        Returns: Json
+      }
+      lockbox_seal_v1: {
+        Args: {
+          p_club: string
+          p_colors: string
+          p_day: string
+          p_digits: string
+          p_grid: Json
+        }
+        Returns: boolean
       }
       log_admin_action: {
         Args: {
