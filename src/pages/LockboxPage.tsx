@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Gem,
+  KeyRound,
   LockKeyhole,
   Map,
   Star,
