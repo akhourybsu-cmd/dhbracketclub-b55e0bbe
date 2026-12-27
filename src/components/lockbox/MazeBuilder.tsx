@@ -47,6 +47,19 @@ export function MazeBuilder({ onSave, isPending }: Props) {
   const [activeTool, setActiveTool] = useState<CellType>(3); // Start with start tool
   const [validation, setValidation] = useState<ReturnType<typeof validateMaze> | null>(null);
 
+  // A new player can start with a valid board, move a mine or rebuild it.
+  function showExample() {
+    setGrid([
+      [3,0,2,0,0],
+      [1,0,0,1,0],
+      [0,2,0,0,0],
+      [0,1,2,1,0],
+      [0,0,0,1,4],
+    ]);
+    setActiveTool(1);
+    setValidation(null);
+  }
+
   const handleCellTap = useCallback((r: number, c: number) => {
     setGrid(prev => {
       const next = prev.map(row => [...row]);
@@ -79,10 +92,12 @@ export function MazeBuilder({ onSave, isPending }: Props) {
   const hasGoal = !!findCell(grid, 4);
   let mineCount = 0;
   let wallCount = 0;
+
   for (const row of grid) {
     for (const cell of row) {
       if (cell === 2) mineCount++;
       if (cell === 1) wallCount++;
+
     }
   }
 
@@ -91,14 +106,19 @@ export function MazeBuilder({ onSave, isPending }: Props) {
       <div className="glass-card p-5">
         <h3 className="font-bold text-sm mb-1">Build Your Maze</h3>
         <p className="text-[10px] text-muted-foreground mb-4">
-          Tap a tool, then tap cells. Must have exactly <strong>one safe path</strong> from Start to Goal. Mines are hidden from attackers! Max <strong>{MAX_BOMBS} mines</strong>.
+          Leave <strong>one safe path</strong> from Start to Goal. Place up to {MAX_BOMBS} hidden mines on other paths.
         </p>
+
+        {grid.every(row=>row.every(cell=>cell===0)) &&
+          <Button variant="outline" onClick={showExample} className="mb-3 w-full">Start with an editable maze</Button>}
 
         {/* Tool palette */}
         <div className="flex gap-1.5 mb-4">
           {TOOLS.map(tool => (
             <button
               key={tool.type}
+              aria-pressed={tool.type===activeTool}
+              disabled={isPending}
               onClick={() => setActiveTool(tool.type)}
               className={`flex-1 py-2 rounded-xl text-center transition-all active:scale-95 border-2 ${
                 activeTool === tool.type
@@ -127,6 +147,8 @@ export function MazeBuilder({ onSave, isPending }: Props) {
                 <button
                   key={`${r}-${c}`}
                   onClick={() => handleCellTap(r, c)}
+                  aria-label={`Row ${r+1}, column ${c+1}, ${CELL_LABELS[cell]}`}
+                  disabled={isPending}
                   className="rounded-lg flex items-center justify-center transition-all active:scale-90 border"
                   style={{
                     background: getCellBg(cell),
@@ -184,7 +206,7 @@ export function MazeBuilder({ onSave, isPending }: Props) {
           {isPending ? 'Creating…' : (
             <>
               <Check className="w-4 h-4 mr-1.5" />
-              Validate & Set Lock
+              Seal club vault
             </>
           )}
         </Button>
@@ -194,7 +216,7 @@ export function MazeBuilder({ onSave, isPending }: Props) {
       <div className="glass-card p-3.5">
         <div className="text-[10px] text-muted-foreground">
           <span className="font-bold text-foreground">💡 Tips:</span>{' '}
-          Place mines along tempting paths to trap attackers. They see walls but <em>not</em> mines. 
+          A rival sees the walls. The exit checks their route for mines.
           The maze must have exactly one mine-free path.
         </div>
       </div>

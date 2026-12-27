@@ -23,7 +23,7 @@ export const MODERN_GAMES: readonly LibraryGame[] = [
   { ...modernGame('/vacancy-colony', 'Vacancy', 'Cooperative colony survival'), art: '/vacancy/assets/arrival.webp' },
   { ...modernGame('/landfall', 'Landfall', 'Real estate strategy'), art: '/landfall/cover.svg' },
   modernGame('/showdown', 'DH Showdown', 'Head-to-head puzzles'),
-  modernGame('/lockbox', 'DH Lockbox', 'Daily codebreaking'),
+  modernGame('/lockbox', 'DH Lockbox', 'Puzzle adventure'),
   modernGame('/readshift', 'READSHIFT', 'Social deduction'),
   modernGame('/narrative', 'Narrative RPG', 'Collaborative storytelling'),
   modernGame('/journey', 'The Splendid Journey', 'Story adventure'),

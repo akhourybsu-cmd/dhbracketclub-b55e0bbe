@@ -85,7 +85,7 @@ export function LockboxScoringInfo({ onClose }: Props) {
           </div>
           <div>
             <div className="text-[12px] font-bold">What Counts as an Attempt?</div>
-            <div className="text-[10px] text-muted-foreground">Each number guess, color guess, or failed maze run = 1 attempt. Total across all phases.</div>
+            <div className="text-[10px] text-muted-foreground">Each code guess and each route submitted at the exit costs one try, including successful attempts.</div>
           </div>
         </div>
 
@@ -95,7 +95,7 @@ export function LockboxScoringInfo({ onClose }: Props) {
           </div>
           <div>
             <div className="text-[12px] font-bold">Daily Winner</div>
-            <div className="text-[10px] text-muted-foreground">Most total points at end of day wins. New locks reset every day.</div>
+            <div className="text-[10px] text-muted-foreground">Most total points at end of day wins. New round at midnight Eastern.</div>
           </div>
         </div>
       </div>

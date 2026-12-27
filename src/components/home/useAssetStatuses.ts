@@ -64,8 +64,8 @@ export function useAssetStatuses(installedSlugs: string[]): { statuses: AssetSta
     if (installedSlugs.includes('portfolio-wars')) {
       tasks.push(loadPortfolioWarsStatus().then(s => ['portfolio-wars', s] as const));
     }
-    if (installedSlugs.includes('lockbox')) {
-      tasks.push(loadLockboxStatus(user.id).then(s => ['lockbox', s] as const));
+    if (club && installedSlugs.includes('lockbox')) {
+      tasks.push(loadLockboxStatus(user.id, club.id).then(s => ['lockbox', s] as const));
     }
     if (installedSlugs.includes('brackets')) {
       tasks.push(loadBracketsStatus(user.id).then(s => ['brackets', s] as const));
@@ -106,15 +106,15 @@ async function loadDraftArenaStatus(userId: string): Promise<AssetStatus | null>
       supabase.from('draft_participants').select('draft_id, user_id, pick_order').in('draft_id', ids),
       supabase.from('draft_picks').select('draft_id').in('draft_id', ids),
     ]);
-    const partsByDraft = new Map<string, any[]>();
-    (parts ?? []).forEach((p: any) => {
+    const partsByDraft = new Map<string, NonNullable<typeof parts>>();
+    (parts ?? []).forEach((p) => {
       const arr = partsByDraft.get(p.draft_id) ?? [];
       arr.push(p); partsByDraft.set(p.draft_id, arr);
     });
     const pickCounts = new Map<string, number>();
-    (picks ?? []).forEach((p: any) => pickCounts.set(p.draft_id, (pickCounts.get(p.draft_id) ?? 0) + 1));
+    (picks ?? []).forEach((p) => pickCounts.set(p.draft_id, (pickCounts.get(p.draft_id) ?? 0) + 1));
     const yourTurn = liveDrafts!.some(d => {
-      const derived = getDerivedDraftTurn(d as any, partsByDraft.get(d.id) ?? [], pickCounts.get(d.id) ?? 0);
+      const derived = getDerivedDraftTurn(d, partsByDraft.get(d.id) ?? [], pickCounts.get(d.id) ?? 0);
       return derived.current_pick_user_id === userId;
     });
     if (yourTurn) return { text: 'Your turn', tone: 'urgent' };
@@ -172,18 +172,12 @@ async function loadPortfolioWarsStatus(): Promise<AssetStatus | null> {
   } catch { return null; }
 }
 
-async function loadLockboxStatus(userId: string): Promise<AssetStatus | null> {
+async function loadLockboxStatus(userId: string, clubId: string): Promise<AssetStatus | null> {
   try {
-    const { data: day } = await (supabase as any)
-      .from('lockbox_days').select('id, starts_at')
-      .gte('starts_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
-      .order('starts_at', { ascending: false }).limit(1).maybeSingle();
-    if (!day) return null;
-    const { count: mine } = await (supabase as any)
-      .from('lockbox_locks').select('id', { count: 'exact', head: true })
-      .eq('day_id', day.id).eq('user_id', userId);
-    if ((mine ?? 0) === 0) return { text: 'No lock', tone: 'urgent' };
-    return { text: 'Locked', tone: 'info' };
+    const { readBook } = await import('@/lib/lockbox/service');
+    const book = await readBook(clubId, userId);
+    if (book.today) return { text: 'Daily opened', tone: 'info' };
+    return { text: 'Daily vault', tone: 'live' };
   } catch { return null; }
 }
 

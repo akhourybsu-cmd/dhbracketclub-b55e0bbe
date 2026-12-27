@@ -1,0 +1,752 @@
+/* The faceplate scales with its own mount, including beside the controls in landscape. */
+.lb-mechanism {
+  --lbm-brass: linear-gradient(
+    130deg,
+    #703415,
+    #f2ac4e 12%,
+    #fff4c1 21%,
+    #e5a153 31%,
+    #633519 54%,
+    #e7a85c 76%,
+    #ffd48c 84%,
+    #683715
+  );
+  --lbm-jet: linear-gradient(155deg, #304c4c, #162c31 45%, #0c171f);
+  --lbm-copper: #ffce7c;
+  --lbm-mint: #78ffd3;
+  container-type: inline-size;
+  width: 100%;
+  aspect-ratio: 1;
+  position: relative;
+  isolation: isolate;
+  color: #ffe6b8;
+  user-select: none;
+  -webkit-user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+.lbm-panel,
+.lbm-engraving {
+  position: absolute;
+  inset: 0;
+  border-radius: 6.5cqi;
+  background: var(--lbm-brass);
+  box-shadow:
+    inset 0 0.45cqi 0.35cqi #fff8bbab,
+    inset 0 -0.8cqi 0.4cqi #170800ba,
+    0 0.7cqi 0 #522c14,
+    0 2cqi 4cqi #0009;
+}
+.lbm-engraving {
+  inset: 1.1cqi;
+  border-radius: 5.5cqi;
+  border: 0.6cqi solid #251a10;
+  background:
+    repeating-linear-gradient(108deg, #06392c0d 0 0.34cqi, #fff6c903 0.34cqi 0.68cqi),
+    radial-gradient(ellipse at 48% 25%, #2c6058, #13383a 56%, #061218);
+  box-shadow:
+    inset 0 0 0 0.25cqi #e5aa58b5,
+    inset 0 0 0 1.15cqi #0411157a,
+    inset 0 0 0 1.4cqi #efe1a938,
+    inset 0 0 6cqi 2cqi #020d1099;
+  pointer-events: none;
+}
+.lbm-engraving i {
+  position: absolute;
+  left: 2.1cqi;
+  top: 2.1cqi;
+  width: 3.8cqi;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    linear-gradient(38deg, transparent 41%, #351905 44% 54%, #ffe4a5 56% 59%, transparent 61%),
+    var(--lbm-brass);
+  box-shadow:
+    0 0 0 0.42cqi #041116,
+    0 0.4cqi 0.25cqi 0.34cqi #ffeba346;
+}
+.lbm-engraving i:nth-child(n + 3) {
+  top: auto;
+  bottom: 2.1cqi;
+}
+.lbm-engraving i:nth-child(even) {
+  left: auto;
+  right: 2.1cqi;
+  transform: rotate(95deg);
+}
+.lb-mechanism button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform 0.11s,
+    filter 0.15s;
+}
+.lb-mechanism button[aria-disabled='true'] {
+  cursor: default;
+}
+.lb-mechanism button[aria-disabled='false']:active {
+  transform: translateY(0.5cqi) scale(0.965);
+}
+.lb-mechanism button:focus-visible,
+.lb-mechanism button[data-hint='true'] {
+  z-index: 5;
+  border-radius: 2cqi;
+  outline: 0.8cqi solid #fff;
+  outline-offset: -0.35cqi;
+  box-shadow:
+    0 0 0 0.55cqi #0c2424,
+    0 0 3.5cqi #b1fdea;
+}
+.lb-mechanism button[data-hint='true'] {
+  outline-color: #fff6a0;
+  box-shadow:
+    inset 0 0 3cqi #ffab26,
+    0 0 0 0.6cqi #ff8f08,
+    0 0 4cqi 1cqi #ffb833b3;
+  animation: lbm-beacon 1.35s ease-in-out infinite alternate;
+}
+@media (hover: hover) {
+  .lb-mechanism button[aria-disabled='false']:hover {
+    filter: brightness(1.22);
+  }
+}
+.lbm-grid {
+  position: absolute;
+  inset: 8.2cqi;
+  display: grid;
+  grid-template-columns: repeat(var(--lbm-cols), minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  border-radius: 2.4cqi;
+  background: #030e11;
+  box-shadow:
+    0 0 0 0.5cqi #020708,
+    0 0 0 0.9cqi #916634,
+    0 0.6cqi 0.2cqi 0.8cqi #ffeba953,
+    0 -1cqi 1cqi #040b0e99;
+}
+
+/* Vertical odometer drums, each with a backlit engraved reference window. */
+.lbm-legend,
+.lbm-sample > span,
+.lbm-meter span > span {
+  font-size: 3.4cqi;
+  line-height: 1;
+  text-transform: uppercase;
+  font-weight: 800;
+  letter-spacing: 0.21em;
+  text-shadow: 0 0.45cqi 0.3cqi #000;
+}
+.lbm-legend {
+  position: absolute;
+  inset: 8cqi 0 auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 3.5cqi;
+}
+.lbm-legend::before,
+.lbm-legend::after {
+  content: '';
+  width: 20cqi;
+  height: 1.5cqi;
+  border-block: 0.32cqi solid #eac180;
+  mask-image: linear-gradient(90deg, transparent, #000);
+}
+.lbm-legend::after {
+  transform: rotate(180deg);
+}
+.lbm-dials {
+  position: absolute;
+  inset: 15cqi 7.5cqi 8cqi;
+  display: grid;
+  grid-template-columns: repeat(var(--lbm-cols), 1fr);
+  gap: 1cqi;
+}
+.lb-mechanism .lbm-wheel {
+  grid-template-rows: 14cqi 46cqi 11cqi;
+  align-content: space-between;
+  border-radius: 3cqi;
+}
+.lbm-goal {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(155deg, #ffeec0, #efc376 55%, #bc6e31);
+  width: 13.8cqi;
+  height: 13cqi;
+  color: #402315;
+  border-radius: 2cqi;
+  font:
+    900 9.25cqi/1 Georgia,
+    serif;
+  text-shadow: 0 0.3cqi #fff9d3;
+  box-shadow:
+    0 0 0 0.7cqi #080d0e,
+    0 0.6cqi 0 0.7cqi #f8d19755,
+    inset 0 -0.65cqi 0 #894019,
+    inset 0 0.6cqi 0.45cqi #fffcdd;
+}
+.lbm-reel {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  border-radius: 2.5cqi;
+  background:
+    linear-gradient(
+      180deg,
+      #000 0%,
+      #110d08d1 5%,
+      #080d106e 22%,
+      #ffe08e3d 33%,
+      #0000 46%,
+      #0000 56%,
+      #ffc06317 66%,
+      #080d10c2 89%,
+      #000
+    ),
+    linear-gradient(
+      90deg,
+      #2e170f,
+      #ce8f41 4%,
+      #ffe5a4 7%,
+      #914c20 10%,
+      #061919 12%,
+      #193331 19%,
+      #0b2022 85%,
+      #021012 88%,
+      #a1642c 90%,
+      #ffdb89 95%,
+      #472610
+    );
+  box-shadow:
+    0 0.35cqi 0 #ffe4a078,
+    inset 0 0 0 0.38cqi #040707,
+    0 1.2cqi 2cqi #0008;
+  overflow: hidden;
+}
+.lbm-reel::before {
+  content: '';
+  position: absolute;
+  inset: 27% 0;
+  background: linear-gradient(#0d1711af, transparent 25%), #070e10b5;
+  box-shadow:
+    0 0.35cqi 0.45cqi #030403,
+    0 -0.32cqi 0.5cqi #0008;
+  border-block: 0.65cqi solid #dfad68;
+}
+.lbm-reel::after {
+  content: '';
+  position: absolute;
+  inset: 42% 0;
+  background: #f6ce84;
+  clip-path: polygon(0 0, 14% 50%, 0 100%, 0 0, 100% 0, 86% 50%, 100% 100%, 100% 0);
+}
+.lbm-numbers {
+  position: absolute;
+  inset: -8% 0;
+  display: grid;
+  grid-template-rows: 1fr 1.4fr 1fr;
+  align-items: center;
+  font:
+    bold 10.2cqi/1 Georgia,
+    serif;
+  text-shadow: 0 0.65cqi 0.2cqi #030302;
+  animation: lbm-turn 0.2s ease-out;
+}
+.lbm-numbers span {
+  transform: scaleY(0.79);
+  opacity: 0.42;
+}
+.lbm-numbers b {
+  font-size: 15.5cqi;
+  color: #fff9e0;
+}
+.lbm-step,
+.lbm-coupler {
+  display: grid;
+  place-items: center;
+  width: 10.5cqi;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--lbm-brass);
+  color: #331f12;
+  box-shadow:
+    inset 0 0 0.4cqi 0.22cqi #ffdeb7a3,
+    0 0.55cqi 0.2cqi #432214,
+    0 0.6cqi 1.1cqi 0.24cqi #000b;
+}
+.lbm-step svg,
+.lbm-coupler svg {
+  width: 73%;
+  height: 73%;
+  stroke-width: 3;
+}
+.lbm-wheel.is-lit .lbm-step {
+  color: #003429;
+  background: radial-gradient(ellipse at 30% 20%, #f5fff1, #50ffcd 38%, #209785);
+  box-shadow: 0 0 2cqi #70ffc29e;
+}
+.lbm-wheel.is-lit .lbm-numbers b {
+  color: var(--lbm-mint);
+  text-shadow: 0 0 2cqi #1ec49c8a;
+}
+.lbm-wheel.is-lit .lbm-reel::before {
+  border-color: var(--lbm-mint);
+}
+.lbm-wheel.is-lit .lbm-reel::after {
+  background: var(--lbm-mint);
+}
+.lbm-wheel .lbm-coupler {
+  pointer-events: none;
+  position: absolute;
+  top: 5%;
+  right: -3.65cqi;
+  width: 6.4cqi;
+  z-index: 1;
+}
+
+/* Path, pipe and light grids use edge-to-edge hit areas. */
+.lbm-tile::before,
+.lbm-blank,
+.lbm-lens::before,
+.lbm-inlay,
+.lbm-weight::before {
+  content: '';
+  position: absolute;
+  inset: 0.36cqi;
+  background: var(--lbm-jet);
+  border-radius: 1.8cqi;
+  box-shadow:
+    inset 0 0.45cqi 0.35cqi #caffe92e,
+    inset 0 -0.6cqi 0.5cqi #020709;
+}
+.lbm-blank,
+.lbm-inlay {
+  position: relative;
+  margin: 0.36cqi;
+  inset: auto;
+}
+.lbm-blank {
+  background: repeating-linear-gradient(45deg, #1d292b 0 1cqi, #091315 1cqi 2cqi);
+  box-shadow:
+    inset 0 0.9cqi 2cqi #000,
+    inset 0 -0.5cqi 0.35cqi #7ca99f45;
+}
+.lbm-trace {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 0 0.65cqi #40ffbcb0);
+}
+.lbm-marker {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 27%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #08171b;
+  box-shadow:
+    0 0.45cqi 0.15cqi #edffdc49,
+    inset 0 0.6cqi 0.35cqi #000b;
+}
+.lbm-marker svg {
+  width: 68%;
+  height: 68%;
+  stroke-width: 2.6;
+}
+.lbm-open .lbm-marker {
+  width: 37%;
+  background: radial-gradient(circle at 32% 22%, #fffbee, #f5c779 37%, #8a451c);
+  box-shadow: 0 0 1.6cqi #f5ca73a6;
+}
+.lbm-visited::before,
+.lbm-back::before,
+.lbm-current::before {
+  background: radial-gradient(#27655b, #0a2e33);
+}
+.lbm-visited .lbm-marker {
+  background: #b9fff0;
+  box-shadow: 0 0 1.2cqi #1affb4;
+}
+.lbm-marker:has(svg) {
+  width: 65%;
+  color: #3c2010;
+  background: var(--lbm-brass);
+  box-shadow:
+    inset 0 0.38cqi 0.4cqi #fffdb5,
+    0 0 0 0.65cqi #150e0c,
+    0 0.75cqi 0.5cqi #14090494;
+}
+.lbm-back .lbm-marker {
+  width: 53%;
+  color: var(--lbm-mint);
+  background: #0b3432;
+  box-shadow: 0 0 0 0.48cqi #56baaa;
+}
+.lb-mechanism button.lbm-current[aria-disabled='true']:enabled {
+  cursor: grab;
+  touch-action: none;
+}
+.lbm-current .lbm-marker {
+  background: radial-gradient(ellipse at 32% 22%, #dbfff5, #6fffd6 46%, #22a18d);
+  color: #062c29;
+  box-shadow:
+    0 0 2.4cqi #79ffd6,
+    inset 0 0.38cqi 0.35cqi #fff;
+  animation: lbm-seat 0.2s ease-out;
+}
+.lbm-open .lbm-marker:has(svg) {
+  box-shadow:
+    0 0 2.6cqi #ecb04d,
+    0 0 0 0.56cqi #fff6cc;
+}
+.lbm-lens {
+  --glow: #112928;
+}
+.lbm-lens.linked::before {
+  box-shadow: inset 0 0 0 0.72cqi #ffe6a7;
+}
+.lbm-mount,
+.lbm-glass {
+  display: grid;
+  position: relative;
+  place-items: center;
+  aspect-ratio: 1;
+  width: 79%;
+  background: var(--lbm-brass);
+  border-radius: 50%;
+  box-shadow:
+    0 0.9cqi 0.6cqi #0009,
+    inset 0 0.35cqi 0.25cqi #fff3c2ab;
+}
+.lbm-glass {
+  color: #96b4b5;
+  background: radial-gradient(circle at 38% 10%, #507383, #173038 43%, #040a0c 73%, #2a4548);
+  box-shadow:
+    0 0 0 0.5cqi #381b0e,
+    inset 0 0.7cqi 0.55cqi #0009;
+}
+.lbm-glass::before {
+  content: '';
+  position: absolute;
+  top: 10%;
+  left: 16%;
+  width: 37%;
+  height: 22%;
+  border-radius: 50%;
+  background: linear-gradient(#ffffffc4, #ffffff13);
+  transform: rotate(-31deg);
+}
+.lbm-glass svg {
+  width: 87%;
+  height: 87%;
+  fill: currentColor;
+}
+.lbm-lens[aria-pressed='true'] .lbm-glass {
+  color: #fffde1;
+  background: radial-gradient(#fffbc1, #77ffdc 28%, #13c5a0 58%, #075f63 76%, #0e3d42);
+  box-shadow:
+    0 0 0 0.5cqi #4a280e,
+    0 0 2.6cqi 0.5cqi #30e89a94;
+  animation: lbm-seat 0.22s ease-out;
+}
+
+/* Rotating hydraulic conduits and the edge couplers. */
+.lbm-pipes .lbm-tile {
+  overflow: hidden;
+}
+.lbm-pipe {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  animation: lbm-rotate 0.2s ease-out;
+}
+.lbm-port {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  transform: translateY(-50%);
+  width: 9%;
+  color: #382110;
+  background: var(--lbm-brass);
+  border-radius: 0.9cqi;
+  box-shadow: 0 0.5cqi 0.5cqi #000b;
+}
+.lbm-port.in {
+  right: 100%;
+}
+.lbm-port.out {
+  left: 100%;
+}
+.lbm-port.lit {
+  color: #003225;
+  background: var(--lbm-mint);
+  box-shadow: 0 0 1.7cqi #2effba;
+}
+.lbm-port svg {
+  width: 95%;
+  height: auto;
+  stroke-width: 4;
+}
+
+/* Polished measurement weights, with a two-part engraved readout. */
+.lbm-meter {
+  position: absolute;
+  display: grid;
+  inset: 5.25cqi 11cqi auto;
+  grid-template-columns: 1fr 1fr;
+  height: 19.5cqi;
+  place-content: center;
+  background: #06161a;
+  border-radius: 2.1cqi;
+  box-shadow:
+    inset 0 0.95cqi 2cqi #000b,
+    0 0 0 0.5cqi #b48445,
+    0 0.85cqi 0.3cqi #e8d3a056;
+  color: #fff4d7;
+  text-align: center;
+  font-weight: 800;
+  font-size: 6.3cqi;
+  line-height: 1.25;
+}
+.lbm-meter span + span {
+  border-left: 0.3cqi solid #9c774b;
+}
+.lbm-meter span > span {
+  display: block;
+  margin-bottom: 0.7cqi;
+  font-size: 3cqi;
+}
+.lbm-meter b {
+  font-size: 7.8cqi;
+  color: var(--lbm-copper);
+}
+.lbm-meter .balanced b {
+  color: var(--lbm-mint);
+}
+.lbm-meter .over b {
+  color: #ff9a78;
+}
+.lbm-scales {
+  top: 28.6cqi;
+}
+.lbm-scales[data-rows='2'] {
+  bottom: 11.5cqi;
+  top: 31.5cqi;
+}
+.lbm-weight[aria-pressed='true']::before {
+  background: radial-gradient(ellipse at 50% 100%, #22a686, #12514a 60%, #0d3034);
+  box-shadow:
+    inset 0 0 0 0.45cqi #66ffcc,
+    inset 0 0 2cqi #76ffc133;
+}
+.lbm-mass {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin-top: 4.3cqi;
+  height: 54%;
+  width: 65%;
+  background: linear-gradient(90deg, #602d11, #c5792d 12%, #ffe5a6 26%, #ffc462 56%, #e1974a 79%, #7d411d);
+  border-radius: 11% 11% 4% 4%;
+  box-shadow:
+    inset 0 1.1cqi 0 #fffaab99,
+    inset 0 -1.3cqi 0.3cqi #6c2e0e7d,
+    0 0.66cqi 0.66cqi #0009;
+  color: #4a2616;
+  font:
+    900 7cqi/1 Georgia,
+    serif;
+  text-shadow: 0 0.45cqi #ffec9c;
+}
+.lbm-mass::before {
+  position: absolute;
+  content: '';
+  bottom: 100%;
+  height: 4cqi;
+  width: 50%;
+  border: 0.95cqi solid #d99440;
+  border-radius: 3cqi 3cqi 0 0;
+  box-shadow:
+    inset 0 0.6cqi 0.45cqi #10060491,
+    0 -0.32cqi 0.1cqi #ffe7ba;
+}
+.lbm-weight[aria-pressed='true'] .lbm-mass {
+  animation: lbm-seat 0.2s ease-out;
+}
+.lbm-weight svg {
+  position: absolute;
+  top: 1.15cqi;
+  right: 1.15cqi;
+  color: var(--lbm-mint);
+  width: 5.8cqi;
+  height: 5.8cqi;
+  stroke-width: 3;
+}
+
+/* A jewelled sliding plate, with a miniature finished pattern above it. */
+.lbm-sample {
+  position: absolute;
+  inset: 3.5cqi 0 auto;
+  height: 21cqi;
+  display: grid;
+  place-items: center;
+}
+.lbm-sample > span {
+  position: absolute;
+  right: 65cqi;
+  font-size: 3.25cqi;
+}
+.lbm-sample::after {
+  content: '';
+  position: absolute;
+  left: 65cqi;
+  width: 16.4cqi;
+  height: 3.5cqi;
+  background: var(--lbm-brass);
+  clip-path: polygon(0 50%, 38% 40%, 50% 0, 62% 40%, 100% 50%, 62% 60%, 50% 100%, 38% 60%);
+}
+.lbm-sample .lbm-grid {
+  position: relative;
+  inset: auto;
+  width: 21cqi;
+  height: 21cqi;
+  padding: 0.9cqi;
+  border-radius: 1.6cqi;
+}
+.lbm-gem {
+  position: relative;
+  width: 85%;
+  aspect-ratio: 1;
+  margin: auto;
+}
+.lbm-gem.gem-0 {
+  color: #3cfbd3;
+}
+.lbm-gem.gem-1 {
+  color: #ffd378;
+}
+.lbm-gem.gem-2 {
+  color: #ff736a;
+}
+.lbm-gem.gem-3 {
+  color: #a7b0ff;
+}
+.lbm-design {
+  inset: 27.5cqi auto auto 13.5cqi;
+  width: 55.5cqi;
+  height: 55.5cqi;
+}
+.lbm-inlay {
+  display: grid;
+  place-items: center;
+}
+.lbm-inlay.placed {
+  box-shadow:
+    inset 0 0 0 0.48cqi #6aecc78c,
+    inset 0 0 2cqi #48f9c144;
+}
+.lbm-inlay span {
+  width: 85%;
+  display: grid;
+  place-items: center;
+}
+.lbm-inlay .lbm-gem {
+  filter: drop-shadow(0 0.54cqi 0.12cqi #01100c);
+}
+.lb-mechanism .lbm-shift {
+  position: absolute;
+  color: #40220f;
+}
+.lbm-shift::before {
+  position: absolute;
+  inset: 0.5cqi;
+  content: '';
+  border-radius: 1.6cqi;
+  background: linear-gradient(#ffe8af, #f4b55b 40%, #cd7737 85%, #994e20 86%);
+  box-shadow:
+    inset 0 0.44cqi 0.1cqi #fffbdf,
+    0 0.26cqi 0.6cqi #1c0d0ad6;
+}
+.lbm-shift svg {
+  position: relative;
+  width: 8.5cqi;
+  height: 8.5cqi;
+  stroke-width: 3;
+}
+.lbm-shift.row {
+  left: 104%;
+  height: calc(100% / var(--lbm-cols));
+  width: 17.8cqi;
+  top: calc(100% * var(--lbm-index) / var(--lbm-cols));
+}
+.lbm-shift.col::before {
+  bottom: 1.2cqi;
+}
+.lbm-shift.col {
+  top: 101.25%;
+  height: 14cqi;
+  width: calc(100% / var(--lbm-cols));
+  left: calc(100% * var(--lbm-index) / var(--lbm-cols));
+}
+
+@keyframes lbm-turn {
+  from {
+    transform: translateY(30%);
+  }
+}
+@keyframes lbm-beacon {
+  to {
+    filter: brightness(1.38);
+  }
+}
+@keyframes lbm-seat {
+  from {
+    transform: scale(0.8);
+  }
+  70% {
+    transform: scale(1.06);
+  }
+}
+@keyframes lbm-rotate {
+  from {
+    transform: rotate(-90deg);
+  }
+}
+@keyframes lbm-slide-row {
+  from {
+    opacity: 0.45;
+    transform: translateX(-78%);
+  }
+}
+@keyframes lbm-slide-col {
+  from {
+    opacity: 0.45;
+    transform: translateY(-78%);
+  }
+}
+.lbm-slide-row {
+  animation: lbm-slide-row 0.18s ease-out;
+}
+.lbm-slide-col {
+  animation: lbm-slide-col 0.18s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lb-mechanism *,
+  .lb-mechanism button[data-hint='true'] {
+    animation: none !important;
+    transition: none !important;
+  }
+}

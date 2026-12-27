@@ -1,226 +1,464 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Lock, Shield, Swords, Trophy, History, BarChart3, Info } from 'lucide-react';
-import { useCurrentDay, useMyLock, useDayLocks, useComputedLeaderboard, usePlayerStats } from '@/hooks/useLockbox';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  ArrowLeft,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Gem,
+  KeyRound,
+  LockKeyhole,
+  Map,
+  Star,
+  Users,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { LockCreator } from '@/components/lockbox/LockCreator';
-import { CrackList } from '@/components/lockbox/CrackList';
-import { LockboxLeaderboard } from '@/components/lockbox/LockboxLeaderboard';
-import { LockboxStats } from '@/components/lockbox/LockboxStats';
-import { LockboxHistory } from '@/components/lockbox/LockboxHistory';
-import { LockboxScoringInfo } from '@/components/lockbox/LockboxScoringInfo';
-import { LockboxOnboarding } from '@/components/lockbox/LockboxOnboarding';
-import { format } from 'date-fns';
+import { useClub } from '@/contexts/ClubContext';
+import { useDriveSound } from '@/components/games/useDriveSound';
+import { chapters, frontier, LEVELS, layers, type RecordBook } from '@/lib/lockbox/adventure';
+import { edition } from '@/lib/lockbox/edition';
+import { readBook, resume, slotKey, type Receipt } from '@/lib/lockbox/service';
+import { RelicArt, RELIC_NAMES, VaultArt } from '@/components/lockbox/adventure/VaultArt';
+import { AdventureRun, Stars } from '@/components/lockbox/adventure/AdventureRun';
+import '@/components/lockbox/adventure/adventure.css';
 
-const ONBOARDING_KEY = 'dh-lockbox-onboarding-dismissed';
+const ClubVaultPage = lazy(() => import('@/components/lockbox/adventure/ClubVaultPage'));
+const modes = [
+  ['adventure', 'Journey', Map],
+  ['daily', 'Daily', CalendarDays],
+  ['collection', 'Treasures', Gem],
+  ['club', 'Club', Users],
+] as const;
+const themes = ['#186557', '#244b82', '#872934', '#623880', '#12697f', '#78511d'];
+const sum = (numbers: number[]) => numbers.reduce((s, n) => s + n, 0);
 
-function GamesLink() {
+function Loading() {
   return (
-    <Link to="/dh-games" aria-label="Back to DH Games"
-      className="mb-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg text-xs font-bold text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary">
-      <ArrowLeft size={15} aria-hidden="true" /> DH Games
-    </Link>
+    <div className="lb-notice" role="status">
+      <KeyRound className="lb-key" size={40} />
+      Opening the vault…
+    </div>
+  );
+}
+function Clock({ book }: { book: Receipt }) {
+  const [now, setNow] = useState(() => performance.now());
+  useEffect(() => {
+    const interval = setInterval(() => setNow(performance.now()), 1000);
+    return () => clearInterval(interval);
+  }, []);
+  const s = Math.max(0, book.remaining - Math.floor((now - book.synced) / 1000));
+  return (
+    <span className="lb-time">
+      New vault in{' '}
+      {[Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60]
+        .map((n) => String(n).padStart(2, '0'))
+        .join(':')}
+    </span>
+  );
+}
+
+function RouteMap({
+  book,
+  chapter,
+  chosen,
+  choose,
+}: {
+  book: RecordBook;
+  chapter: number;
+  chosen: number;
+  choose: (level: number) => void;
+}) {
+  const limit = frontier(book);
+  return (
+    <div className="lb-map" aria-label="Chapter levels" key={chapter}>
+      <svg viewBox="0 0 500 200" preserveAspectRatio="none" aria-hidden="true">
+        {[
+          ['#0c1316', 22],
+          ['#a06a37', 13],
+          ['#f9ce82', 7],
+          ['#724827', 3],
+        ].map(([stroke, width]) => (
+          <path
+            key={stroke}
+            d="M50 52 Q100 26 150 48 T250 51 T350 51 T450 50 V147 Q400 175 350 149 T250 151 T150 150 T50 151"
+            fill="none"
+            stroke={String(stroke)}
+            strokeWidth={width}
+            strokeLinejoin="round"
+          />
+        ))}
+      </svg>
+      {Array.from({ length: 10 }, (_, i) => {
+        const level = chapter * 10 + i + 1,
+          rating = book.best[level - 1] || 0,
+          locked = level > limit;
+        return (
+          <button
+            key={level}
+            disabled={locked}
+            onClick={() => choose(level)}
+            aria-pressed={level === chosen}
+            style={{ gridArea: `${i < 5 ? 1 : 2}/${i < 5 ? i + 1 : 10 - i}` }}
+            aria-label={`Level ${level}${level % 5 === 0 ? ', relic vault' : ''}, ${locked ? 'locked' : rating ? rating + ' stars' : 'ready'}`}
+            className={level % 5 === 0 ? 'lb-jewel-node' : ''}
+          >
+            <span>{locked ? <LockKeyhole size={16} /> : level}</span>
+            {level % 5 === 0 && <Gem className="lb-map-gem" size={16} />}
+            {rating > 0 && <Stars count={rating} />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function TreasureRoom({ book, open }: { book: Receipt; open: (level: number) => void }) {
+  const [selected, select] = useState<number | null>(null);
+  const earned = selected !== null && book.relics[selected] > 0;
+  return (
+    <div className="lb-cabinet">
+      <div className="lb-title">
+        <small>
+          {book.relics.filter(Boolean).length} / 12 FOUND · {book.dailyCount} DAILY{' '}
+          {book.dailyCount === 1 ? 'VAULT' : 'VAULTS'}
+        </small>
+        <h2>Treasure room</h2>
+      </div>
+      <div className="lb-shelves">
+        {RELIC_NAMES.map((name, i) => (
+          <button
+            key={name}
+            data-empty={!book.relics[i]}
+            aria-label={`${name}, ${book.relics[i]} collected, level ${(i + 1) * 5}`}
+            aria-pressed={selected === i}
+            onClick={() => select(selected === i ? null : i)}
+          >
+            <RelicArt kind={i} />
+            <span>{book.relics[i] ? '× ' + book.relics[i] : 'Lv ' + (i + 1) * 5}</span>
+          </button>
+        ))}
+      </div>
+      <div className="lb-relic-info" aria-live="polite">
+        {selected === null ? (
+          <p>Open every fifth vault or beat the daily to collect a relic. Tap a treasure to inspect it.</p>
+        ) : (
+          <>
+            <RelicArt kind={selected} />
+            <div>
+              <h3>{RELIC_NAMES[selected]}</h3>
+              <p>
+                {earned ? `${book.relics[selected]} collected` : chapters[Math.floor(selected / 2)]} · Level{' '}
+                {(selected + 1) * 5}
+              </p>
+            </div>
+            {frontier(book) >= (selected + 1) * 5 && (
+              <button
+                className="lb-icon"
+                aria-label="Play relic level"
+                onClick={() => open((selected + 1) * 5)}
+              >
+                <ChevronRight />
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function VaultHub({
+  book,
+  daily,
+  member,
+  club,
+  open,
+  selected,
+  setSelected,
+  play,
+}: {
+  book: Receipt;
+  daily: boolean;
+  member: string;
+  club: string;
+  open: (level: number) => void;
+  selected: number | null;
+  setSelected: (n: number | null) => void;
+  play: () => void;
+}) {
+  const limit = frontier(book),
+    level = daily ? 0 : Math.min(selected ?? limit, LEVELS);
+  const chapter = daily ? Math.floor((Date.parse(book.day) / 86400000) % 6) : Math.floor((level - 1) / 10);
+  const unlocked = level <= limit;
+  const score = daily ? book.today : book.best[level - 1];
+  const draft = resume(slotKey(club, member, level), daily ? book.day : 'campaign', edition(level, book.day));
+  const continuing = !!draft.flat().length;
+  const change = (n: number) => {
+    play();
+    setSelected(n);
+  };
+  const buttonText = continuing ? 'Continue' : score ? 'Replay' : 'Open';
+  const action = daily ? `${buttonText} daily vault` : `${buttonText} level ${level}`;
+  const lockCount = layers(level);
+  return (
+    <section
+      className={'lb-hub' + (daily ? ' lb-daily' : '')}
+      aria-label={daily ? 'Daily vault' : 'Adventure map'}
+    >
+      <div className="lb-display" key={chapter}>
+        <div className="lb-title">
+          <small>{daily ? 'TODAY’S CHALLENGE' : `CHAPTER 0${chapter + 1}   /   06`}</small>
+          <h2>{daily ? 'The daily vault' : chapters[chapter]}</h2>
+        </div>
+        <div className="lb-showpiece">
+          {!daily && (
+            <button
+              className="lb-icon"
+              disabled={chapter === 0}
+              onClick={() => change(Math.max(1 + (chapter - 1) * 10, Math.min(chapter * 10, limit)))}
+              aria-label="Previous chapter"
+            >
+              <ChevronLeft />
+            </button>
+          )}
+          <button
+            className="lb-chest"
+            aria-label={unlocked ? action + ' from vault' : 'Chapter locked'}
+            disabled={!unlocked}
+            onClick={() => open(level)}
+          >
+            <VaultArt chapter={chapter} />
+          </button>
+          {!daily && (
+            <button
+              className="lb-icon"
+              disabled={chapter === 5}
+              onClick={() => change(Math.max((chapter + 1) * 10 + 1, Math.min(limit, (chapter + 2) * 10)))}
+              aria-label="Next chapter"
+            >
+              <ChevronRight />
+            </button>
+          )}
+        </div>
+        <div className="lb-engraving">
+          {daily ? (
+            <Clock book={book} />
+          ) : (
+            <>
+              <Gem size={15} />
+              {RELIC_NAMES[2 * chapter + Number(level % 10 > 5 || level % 10 === 0)]} · Lv{' '}
+              {chapter * 10 + (level % 10 > 5 || level % 10 === 0 ? 10 : 5)}
+            </>
+          )}
+        </div>
+      </div>
+      <div className="lb-select">
+        {daily ? (
+          <div className="lb-daily-note">
+            {score ? (
+              <>
+                <Stars count={score} />
+                <h3>Today’s prize collected</h3>
+                <p>Replay to improve your stars. A new treasure arrives at midnight Eastern.</p>
+              </>
+            ) : (
+              <>
+                <div className="lb-seals">
+                  {[0, 1, 2].map((i) => (
+                    <span key={i}>{i < draft.length - 1 ? '✓' : i + 1}</span>
+                  ))}
+                </div>
+                <h3>Three locks. One treasure.</h3>
+                <p>Everyone gets the same vault. Find the relic inside before midnight Eastern.</p>
+              </>
+            )}
+          </div>
+        ) : (
+          <RouteMap book={book} chapter={chapter} chosen={level} choose={change} />
+        )}
+        <div className="lb-bottom-action">
+          <p>
+            {!unlocked
+              ? `Finish level ${chapter * 10} to open this chapter`
+              : score === 3
+                ? 'All three stars earned'
+                : continuing
+                  ? `Lock ${draft.length} of ${lockCount} · Saved on this device`
+                  : daily
+                    ? 'One prize per day'
+                    : level === 1
+                      ? 'Match three dials to open your first lock'
+                      : `${lockCount} ${lockCount === 1 ? 'lock' : 'locks'} · ${level % 5 === 0 ? 'Relic vault' : 'Relic at level ' + (level + 5 - (level % 5))}`}
+          </p>
+          <button data-start className="lb-primary" onClick={() => (unlocked ? open(level) : change(limit))}>
+            <KeyRound size={21} />
+            {unlocked ? action : `Back to level ${limit}`}
+            <ChevronRight size={19} />
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Lockbox({ club, member }: { club: string; member: string }) {
+  const [params, set] = useSearchParams();
+  const [selected, setSelected] = useState<number | null>(null);
+  const mode = modes.find(([id]) => params.get('mode') === id)?.[0] ?? 'adventure';
+  const key = ['lockbox-adventure-v1', club, member];
+  const cache = useQueryClient();
+  const query = useQuery({
+    queryKey: key,
+    queryFn: () => readBook(club, member),
+    retry: 1,
+    staleTime: 15000,
+    refetchOnWindowFocus: 'always',
+  });
+  const book = query.data;
+  const { refetch } = query;
+  useEffect(() => {
+    if (!book) return;
+    const timer = setTimeout(
+      () => void refetch(),
+      Math.max(1200, book.remaining * 1000 + book.synced - performance.now() + 300),
+    );
+    return () => clearTimeout(timer);
+  }, [book, refetch]);
+  const { play, muted, toggle } = useDriveSound();
+  const daily = mode === 'daily';
+  const raw = params.get('level');
+  const level = raw === null ? -1 : Number(raw);
+  const playing =
+    book &&
+    Number.isInteger(level) &&
+    ((daily && level === 0) || (mode === 'adventure' && level > 0 && level <= frontier(book)));
+  const open = (n: number, replace = false) => {
+    play('step');
+    set({ mode: n ? 'adventure' : 'daily', level: String(n) }, { replace });
+  };
+  const close = (completed: boolean) => {
+    if (!daily) setSelected(completed && book ? frontier(book) : level);
+    set({ mode }, { replace: true });
+  };
+  const position = playing ? level : (selected ?? (book ? frontier(book) : 1));
+  const chapter =
+    daily && book
+      ? Math.floor(Date.parse(book.day) / 86400000) % 6
+      : Math.floor((Math.max(1, position) - 1) / 10);
+  return (
+    <div
+      className="lb-world"
+      data-screen={playing ? 'play' : mode}
+      style={{ '--lb-aura': themes[chapter] } as React.CSSProperties}
+    >
+      <div className="lb-workshop" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+        <i />
+        <i />
+        <i />
+      </div>
+      <div className="lb-shell">
+        <header className="lb-bar">
+          {playing ? (
+            <button className="lb-icon lb-home" aria-label="Back to map" onClick={() => close(false)}>
+              <ArrowLeft size={20} />
+            </button>
+          ) : (
+            <Link className="lb-icon" to="/dh-games" aria-label="Back to DH Games">
+              <ArrowLeft size={20} />
+            </Link>
+          )}
+          <h1 aria-label="DH Lockbox">
+            <small>DH</small>LOCKBOX
+          </h1>
+          <button className="lb-icon" aria-label={muted ? 'Unmute sound' : 'Mute sound'} onClick={toggle}>
+            {muted ? <VolumeX size={19} /> : <Volume2 size={19} />}
+          </button>
+        </header>
+        <div className="lb-main" key={mode}>
+          {mode === 'club' ? (
+            <div className="lb-club">
+              <Suspense fallback={<Loading />}>
+                <ClubVaultPage />
+              </Suspense>
+            </div>
+          ) : !book ? (
+            query.isError ? (
+              <div className="lb-notice" role="alert">
+                Couldn’t load your vault.
+                <button className="lb-primary" onClick={() => void refetch()}>
+                  Retry
+                </button>
+              </div>
+            ) : (
+              <Loading />
+            )
+          ) : playing ? (
+            <AdventureRun
+              key={level}
+              level={level}
+              book={book}
+              member={member}
+              club={club}
+              play={play}
+              onSave={(value) => cache.setQueryData(key, value)}
+              home={() => close(true)}
+              next={() => open(level + 1, true)}
+            />
+          ) : mode === 'collection' ? (
+            <TreasureRoom book={book} open={open} />
+          ) : (
+            <VaultHub
+              key={mode}
+              {...{ book, member, club, daily, open, selected, setSelected }}
+              play={() => play('step')}
+            />
+          )}
+        </div>
+        {!playing && (
+          <nav className="lb-nav" aria-label="Lockbox">
+            {modes.map(([id, label, Icon]) => (
+              <button
+                key={id}
+                data-tab={id}
+                aria-current={mode === id ? 'page' : undefined}
+                onClick={() => {
+                  play('step');
+                  if (id === 'adventure') setSelected(null);
+                  set({ mode: id }, { replace: true });
+                }}
+              >
+                <Icon size={20} />
+                {label}
+                {id === 'daily' && book && !book.today && <i />}
+              </button>
+            ))}
+          </nav>
+        )}
+        {book && !playing && mode === 'adventure' && (
+          <div className="lb-totals" aria-label="Campaign progress">
+            <span>
+              <Star size={14} />
+              {sum(book.best)} / {LEVELS * 3}
+            </span>
+            <span>
+              <Gem size={14} />
+              {sum(book.relics)}
+            </span>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
 export default function LockboxPage() {
+  const { club } = useClub();
   const { user } = useAuth();
-  const { data: day, isLoading: dayLoading } = useCurrentDay();
-  const { data: myLock, isLoading: lockLoading } = useMyLock(day?.id);
-  const { data: locks } = useDayLocks(day?.id);
-  const computed = useComputedLeaderboard(day?.id);
-  const playerStats = usePlayerStats(user?.id);
-  const [tab, setTab] = useState('mylock');
-  const [showScoringInfo, setShowScoringInfo] = useState(false);
-  const [showOnboarding, setShowOnboarding] = useState(
-    () => !localStorage.getItem(ONBOARDING_KEY)
-  );
-
-  const dismissOnboarding = () => {
-    setShowOnboarding(false);
-    localStorage.setItem(ONBOARDING_KEY, '1');
-  };
-
-  if (dayLoading || lockLoading) {
-    return (
-      <div className="pb-6">
-        <GamesLink />
-        <div className="page-header">
-          <div className="page-header-icon"><Lock /></div>
-          <div>
-            <h1 className="page-header-title">DH Lockbox</h1>
-            <p className="page-header-subtitle">Loading today…</p>
-          </div>
-        </div>
-        <div className="space-y-3">
-          {[1, 2, 3].map(i => (
-            <div key={i} className="glass-card p-4 animate-pulse">
-              <div className="h-12 bg-muted/30 rounded-lg" />
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  const dayLabel = day ? format(new Date(day.starts_at), 'MMM d') : 'Today';
-  const crackedCount = (locks || []).filter(l => l.myAttempt?.is_solved).length;
-  const totalLocks = (locks || []).length;
-  const inProgressCount = (locks || []).filter(l => l.myAttempt && !l.myAttempt.is_solved).length;
-
-  const myRank = computed.data?.findIndex(p => p.userId === user?.id);
-  const myPoints = computed.data?.find(p => p.userId === user?.id)?.totalPts || 0;
-
-  const getSubtitle = () => {
-    if (!myLock) return 'Create your lock to get started';
-    if (totalLocks === 0) return 'Waiting for other players';
-    if (inProgressCount > 0) return `${inProgressCount} lock${inProgressCount > 1 ? 's' : ''} in progress`;
-    return `${crackedCount}/${totalLocks} cracked`;
-  };
-
-  return (
-    <div className="pb-6">
-      <GamesLink />
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-        {/* Header */}
-        <div className="page-header">
-          <div
-            className="page-header-icon"
-            style={{ background: 'linear-gradient(135deg, hsl(var(--destructive) / 0.2), hsl(var(--destructive) / 0.05))' }}
-          >
-            <Lock className="w-5 h-5" style={{ color: 'hsl(var(--destructive))' }} />
-          </div>
-          <div className="flex-1">
-            <h1 className="page-header-title">DH Lockbox</h1>
-            <p className="page-header-subtitle">{dayLabel} • {getSubtitle()}</p>
-          </div>
-          <button
-            onClick={() => setShowScoringInfo(!showScoringInfo)}
-            className="p-2 rounded-lg hover:bg-muted/30 transition-colors"
-            aria-label="How scoring works"
-          >
-            <Info className="w-4 h-4 text-muted-foreground" />
-          </button>
-        </div>
-
-        {/* Scoring info panel */}
-        <AnimatePresence>
-          {showScoringInfo && <LockboxScoringInfo onClose={() => setShowScoringInfo(false)} />}
-        </AnimatePresence>
-
-        {/* Onboarding for new players */}
-        <AnimatePresence>
-          {showOnboarding && !myLock && (
-            <LockboxOnboarding
-              onDismiss={dismissOnboarding}
-              onCreateLock={() => {
-                dismissOnboarding();
-                setTab('mylock');
-              }}
-            />
-          )}
-        </AnimatePresence>
-
-        {/* Quick Stats */}
-        <div className="grid grid-cols-4 gap-2 mb-4">
-          <div className="glass-card p-2.5 text-center">
-            <Shield className="w-3.5 h-3.5 mx-auto mb-0.5 text-primary" />
-            <div className="text-base font-bold">
-              {myLock ? (myLock.is_cracked ? '💔' : '🔒') : '—'}
-            </div>
-            <div className="text-[9px] text-muted-foreground">
-              {myLock ? (myLock.is_cracked ? 'Cracked' : 'Active') : 'No Lock'}
-            </div>
-          </div>
-          <div className="glass-card p-2.5 text-center">
-            <Swords className="w-3.5 h-3.5 mx-auto mb-0.5 text-amber-400" />
-            <div className="text-base font-bold">{crackedCount}/{totalLocks}</div>
-            <div className="text-[9px] text-muted-foreground">Cracked</div>
-          </div>
-          <div className="glass-card p-2.5 text-center">
-            <Trophy className="w-3.5 h-3.5 mx-auto mb-0.5 text-amber-400" />
-            <div className="text-base font-bold">{myPoints}</div>
-            <div className="text-[9px] text-muted-foreground">Points</div>
-          </div>
-          <div className="glass-card p-2.5 text-center">
-            <BarChart3 className="w-3.5 h-3.5 mx-auto mb-0.5 text-primary" />
-            <div className="text-base font-bold">
-              {myRank !== undefined && myRank >= 0 ? `#${myRank + 1}` : '—'}
-            </div>
-            <div className="text-[9px] text-muted-foreground">Rank</div>
-          </div>
-        </div>
-
-        {/* CTA if no lock yet */}
-        {!myLock && tab !== 'mylock' && (
-          <motion.button
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            onClick={() => setTab('mylock')}
-            className="w-full glass-card p-3.5 mb-4 border border-primary/15 flex items-center gap-3 active:scale-[0.98] transition-transform"
-          >
-            <div className="w-9 h-9 rounded-xl bg-primary/12 flex items-center justify-center">
-              <Lock className="w-4 h-4 text-primary" />
-            </div>
-            <div className="flex-1 text-left">
-              <div className="font-bold text-[12px]">Create Your Lock</div>
-              <div className="text-[10px] text-muted-foreground">Set up today's defense</div>
-            </div>
-            <span className="text-[10px] px-2 py-1 rounded-full bg-primary/15 text-primary font-bold">
-              START
-            </span>
-          </motion.button>
-        )}
-
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="w-full mb-4">
-            <TabsTrigger value="mylock" className="flex-1 text-[11px]">
-              <Shield className="w-3 h-3 mr-1" /> Lock
-            </TabsTrigger>
-            <TabsTrigger value="crack" className="flex-1 text-[11px]">
-              <Swords className="w-3 h-3 mr-1" /> Crack
-            </TabsTrigger>
-            <TabsTrigger value="board" className="flex-1 text-[11px]">
-              <Trophy className="w-3 h-3 mr-1" /> Board
-            </TabsTrigger>
-            <TabsTrigger value="stats" className="flex-1 text-[11px]">
-              <BarChart3 className="w-3 h-3 mr-1" /> Stats
-            </TabsTrigger>
-            <TabsTrigger value="history" className="flex-1 text-[11px]">
-              <History className="w-3 h-3 mr-1" /> Past
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="mylock">
-            <LockCreator weekId={day?.id} myLock={myLock} />
-          </TabsContent>
-
-          <TabsContent value="crack">
-            <CrackList locks={locks || []} weekId={day?.id} />
-          </TabsContent>
-
-          <TabsContent value="board">
-            <LockboxLeaderboard
-              computed={computed.data || []}
-              formalScores={computed.formalScores || []}
-              locks={computed.locks || []}
-              attempts={computed.attempts || []}
-              weekLabel={dayLabel}
-              weekId={day?.id}
-            />
-          </TabsContent>
-
-          <TabsContent value="stats">
-            <LockboxStats stats={playerStats.data} isLoading={playerStats.isLoading} />
-          </TabsContent>
-
-          <TabsContent value="history">
-            <LockboxHistory />
-          </TabsContent>
-        </Tabs>
-      </motion.div>
-    </div>
-  );
+  return club && user ? <Lockbox club={club.id} member={user.id} key={club.id + user.id} /> : <Loading />;
 }

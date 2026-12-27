@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { Lock, ChevronRight, Shield, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
-import { useCreateLock } from '@/hooks/useLockbox';
+import { useCreateLock, type ClubLock } from '@/hooks/useLockbox';
 import { LOCKBOX_COLORS, LOCKBOX_DIGITS, CellType } from '@/lib/lockboxMazes';
 import { logActivity } from '@/lib/activityLogger';
 import { MazePreview } from './MazePreview';
@@ -12,11 +12,11 @@ import { toast } from 'sonner';
 
 interface Props {
   weekId: string | undefined;
-  myLock: any;
+  myLock?: ClubLock | null;
 }
 
 // ── Lock Status Card ──
-function LockStatusCard({ myLock }: { myLock: any }) {
+function LockStatusCard({ myLock }: { myLock: ClubLock }) {
   const colors = myLock.color_code.split(',');
   const isCracked = myLock.is_cracked;
   const mazeGrid = myLock.maze_grid as CellType[][] | null;
@@ -30,7 +30,7 @@ function LockStatusCard({ myLock }: { myLock: any }) {
         <div>
           <h3 className="font-bold text-sm">{isCracked ? 'Lock Cracked 💔' : 'Lock Active 🔒'}</h3>
           <p className="text-[10px] text-muted-foreground">
-            {isCracked ? 'Someone broke through your defenses' : 'Your lock is defending — earn 5 pts if uncracked!'}
+            {isCracked ? 'Someone broke through your defenses' : 'Your lock is defending — earn 8 pts if uncracked!'}
           </p>
         </div>
         <div className={`ml-auto px-2.5 py-1 rounded-full text-[9px] font-bold ${
@@ -40,7 +40,7 @@ function LockStatusCard({ myLock }: { myLock: any }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div>
           <div className="text-[9px] font-bold text-muted-foreground/60 mb-1.5 tracking-wider">NUMBERS</div>
           <div className="flex gap-1.5">
@@ -54,7 +54,7 @@ function LockStatusCard({ myLock }: { myLock: any }) {
           <div className="flex gap-1.5">
             {colors.map((c: string, i: number) => {
               const color = LOCKBOX_COLORS.find(lc => lc.name === c);
-              return <div key={i} className="w-9 h-9 rounded-lg border border-border/20" style={{ background: color?.value || 'gray' }} />;
+              return <div key={i} className="grid w-9 h-9 place-items-center rounded-lg border border-border/20" style={{ background: color?.value }} aria-label={c}><span className="rounded bg-black/60 px-1 font-bold text-white">{c[0]}</span></div>;
             })}
           </div>
         </div>
@@ -94,21 +94,20 @@ export function LockCreator({ weekId, myLock }: Props) {
   const handleMazeSave = async (mazeGrid: CellType[][]) => {
     if (!weekId || !user || numberCode.length !== 3 || colorCode.length !== 3) return;
     try {
-      await createLock.mutateAsync({
+      const created = await createLock.mutateAsync({
         week_id: weekId,
-        user_id: user.id,
         number_code: numberCode.join(','),
         color_code: colorCode.join(','),
         maze_grid: mazeGrid,
       });
       toast.success('Lock created! 🔒');
-      logActivity(user.id, {
+      if (created) logActivity(user.id, {
         event_type: 'lockbox_created',
         target_type: 'lockbox_day',
         target_id: weekId,
       });
-    } catch (e: any) {
-      toast.error(e.message || 'Failed to create lock');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not seal your lock. Try again.');
     }
   };
 
@@ -117,11 +116,9 @@ export function LockCreator({ weekId, myLock }: Props) {
       {/* Progress */}
       <div className="flex gap-1">
         {['Numbers', 'Colors', 'Maze'].map((label, i) => (
-          <button key={i} onClick={() => {
-            if (i === 1 && numberCode.length !== 3) return;
-            if (i === 2 && colorCode.length !== 3) return;
-            setStep(i);
-          }} className="flex-1">
+          <button key={i} onClick={()=>setStep(i)} disabled={createLock.isPending ||
+            (i>0 && numberCode.length!==3) || (i===2 && colorCode.length!==3)}
+            aria-current={i===step?'step':undefined} className="min-h-11 flex-1">
             <div className={`h-1.5 rounded-full transition-colors ${i <= step ? 'bg-primary' : 'bg-muted/20'}`} />
             <div className={`text-[10px] mt-1 font-bold ${i === step ? 'text-primary' : 'text-muted-foreground/40'}`}>{label}</div>
           </button>
@@ -145,9 +142,9 @@ export function LockCreator({ weekId, myLock }: Props) {
               </div>
             ))}
           </div>
-          <div className="grid grid-cols-6 gap-2 mb-4">
+          <div className="grid grid-cols-6 gap-1 mb-4">
             {LOCKBOX_DIGITS.map(d => (
-              <button key={d} onClick={() => handleSelectDigit(d)}
+              <button key={d} aria-pressed={numberCode.includes(d)} onClick={() => handleSelectDigit(d)}
                 className={`h-12 rounded-xl font-mono font-bold text-lg transition-all active:scale-90 ${
                   numberCode.includes(d) ? 'bg-primary text-primary-foreground shadow-lg shadow-primary/20' : 'bg-muted/30 hover:bg-muted/50'
                 }`}>
@@ -170,16 +167,16 @@ export function LockCreator({ weekId, myLock }: Props) {
               const color = LOCKBOX_COLORS.find(lc => lc.name === c);
               return (
                 <motion.div key={i} initial={{ scale: 0.5 }} animate={{ scale: 1 }}
-                  className="w-14 h-14 rounded-xl border-2 border-primary/40 shadow-lg" style={{ background: color?.value }} />
+                  className="grid w-14 h-14 place-items-center rounded-xl border-2 border-primary/40 shadow-lg" style={{ background: color?.value }} aria-label={c}><span className="rounded bg-black/60 px-1 font-bold text-white">{c[0]}</span></motion.div>
               );
             })}
             {Array.from({ length: 3 - colorCode.length }).map((_, i) => (
               <div key={`e-${i}`} className="w-14 h-14 rounded-xl border-2 border-dashed border-muted-foreground/15" />
             ))}
           </div>
-          <div className="grid grid-cols-5 gap-2 mb-4">
+          <div className="grid grid-cols-5 gap-1 mb-4">
             {LOCKBOX_COLORS.map(c => (
-              <button key={c.name} onClick={() => handleSelectColor(c.name)}
+              <button key={c.name} aria-pressed={colorCode.includes(c.name)} onClick={() => handleSelectColor(c.name)}
                 className={`h-14 rounded-xl transition-all active:scale-90 border-2 ${
                   colorCode.includes(c.name) ? 'border-primary ring-2 ring-primary/30 scale-95' : 'border-transparent hover:scale-105'
                 }`}

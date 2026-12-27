@@ -1,12 +1,19 @@
+import type { Tables } from '@/integrations/supabase/types';
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { History, ChevronRight, Calendar, Shield, Swords } from 'lucide-react';
-import { usePastDays, useDayScores, useAllDayLocks } from '@/hooks/useLockbox';
-import { format } from 'date-fns';
+import { usePastDays, useDayScores, useAllDayLocks, formatLockDay } from '@/hooks/useLockbox';
 
-function DayDetail({ day }: { day: any }) {
-  const { data: scores } = useDayScores(day.id);
-  const { data: locks } = useAllDayLocks(day.id);
+function DayDetail({ day }: { day: Tables<'lockbox_weeks'> }) {
+  const stats = useDayScores(day.id);
+  const vaults = useAllDayLocks(day.id);
+  const scores = stats.data;
+  const locks = vaults.data;
+  if (stats.isLoading || vaults.isLoading) return <p role="status">Reading results…</p>;
+  if (stats.error || vaults.error) return <button type="button" className="py-3" onClick={()=>{
+    void stats.refetch();
+    void vaults.refetch();
+  }}>Results unavailable. Retry</button>;
   const medals = ['🥇', '🥈', '🥉'];
 
   return (
@@ -14,7 +21,7 @@ function DayDetail({ day }: { day: any }) {
       {scores && scores.length > 0 && (
         <div className="glass-card p-3.5">
           <div className="text-[10px] font-bold text-muted-foreground/60 mb-2 tracking-wider">FINAL STANDINGS</div>
-          {scores.slice(0, 5).map((s: any, i: number) => (
+          {scores.slice(0, 5).map((s, i) => (
             <div key={s.id} className={`flex items-center gap-2.5 py-1.5 ${i < Math.min(scores.length, 5) - 1 ? 'border-b border-border/5' : ''}`}>
               <span className="w-6 text-center text-sm">{i < 3 ? medals[i] : `#${i + 1}`}</span>
               <span className="text-[12px] font-bold flex-1 truncate">{s.profiles?.display_name || 'Player'}</span>
@@ -33,8 +40,8 @@ function DayDetail({ day }: { day: any }) {
           <div className="text-[10px] font-bold text-muted-foreground/60 mb-2 tracking-wider">LOCKS</div>
           <div className="flex gap-3 text-[11px]">
             <span className="text-muted-foreground">{locks.length} total</span>
-            <span className="text-destructive">{locks.filter((l: any) => l.is_cracked).length} cracked</span>
-            <span className="text-primary">{locks.filter((l: any) => !l.is_cracked).length} defended</span>
+            <span className="text-destructive">{locks.filter(l => l.is_cracked).length} cracked</span>
+            <span className="text-primary">{locks.filter(l => !l.is_cracked).length} defended</span>
           </div>
         </div>
       )}
@@ -47,7 +54,7 @@ function DayDetail({ day }: { day: any }) {
 }
 
 export function LockboxHistory() {
-  const { data: days, isLoading } = usePastDays();
+  const { data: days, isLoading, error, refetch } = usePastDays();
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
 
   if (isLoading) {
@@ -59,6 +66,8 @@ export function LockboxHistory() {
       </div>
     );
   }
+
+  if (error) return <button type="button" className="py-3" onClick={()=>void refetch()}>History unavailable. Retry</button>;
 
   if (!days || days.length === 0) {
     return (
@@ -73,10 +82,9 @@ export function LockboxHistory() {
   return (
     <div className="space-y-2">
       <div className="text-[10px] font-bold text-muted-foreground/60 tracking-wider mb-2">DAILY ARCHIVE</div>
-      {days.map((day: any) => {
+      {days.map((day: Tables<'lockbox_weeks'>) => {
         const isExpanded = expandedDay === day.id;
-        const startDate = new Date(day.starts_at);
-        const dateStr = format(startDate, 'EEE, MMM d');
+        const dateStr = formatLockDay(day);
 
         return (
           <div key={day.id}>

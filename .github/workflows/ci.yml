@@ -38,6 +38,11 @@ jobs:
       - name: App requests and admin permissions
         run: node scripts/test-app-requests-db.mjs
 
+      - name: Lockbox club security and adventure replays
+        run: |
+          node scripts/test-lockbox-club-db.mjs
+          node --import tsx scripts/test-lockbox-adventure-db.mjs
+
       - name: Production build
         run: npm run build
 

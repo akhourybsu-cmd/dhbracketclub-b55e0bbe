@@ -214,6 +214,7 @@ export const GAME_SHELL_PREFIXES = [
   '/pickem',
   '/drafts',
   '/showdown',
+  '/lockbox',
   '/call-sheet',
   '/deep-claim',
   '/landfall',
@@ -238,7 +239,7 @@ export function isHandheldRoute(pathname: string): boolean {
 
 export function isGameShellRoute(pathname: string): boolean {
   return GAME_SHELL_PREFIXES.some(prefix => {
-    if (prefix === '/dh-games' || prefix === '/dh-pocket' || prefix === '/mesomon' || prefix === '/riftwatch' || prefix === '/landfall') {
+    if (prefix === '/lockbox' || prefix === '/dh-games' || prefix === '/dh-pocket' || prefix === '/mesomon' || prefix === '/riftwatch' || prefix === '/landfall') {
       const path = pathname.toLowerCase();
       return path === prefix || path.startsWith(`${prefix}/`);
     }

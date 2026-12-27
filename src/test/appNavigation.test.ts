@@ -119,6 +119,9 @@ describe('shared app navigation', () => {
     expect(isHandheldRoute('/DH-POCKET/')).toBe(true);
     expect(isGameShellRoute('/dh-pocket')).toBe(true);
     expect(isGameShellRoute('/DH-GAMES/')).toBe(true);
+    expect(isGameShellRoute('/lockbox')).toBe(true);
+    expect(isGameShellRoute('/lockbox/rival')).toBe(true);
+    expect(isGameShellRoute('/lockbox-news')).toBe(false);
     expect(isGameShellRoute('/dh-games-club')).toBe(false);
     expect(getRouteTitle('/dh-pocket')).toBe('DH Pocket');
     expect(isHandheldRoute('/dh-pocket-news')).toBe(false);

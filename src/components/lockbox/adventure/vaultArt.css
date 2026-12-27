@@ -1,0 +1,45 @@
+.lb-vault-art, .lb-relic-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.lb-vault-art .lb-vault-door {
+  transform-box: view-box;
+  transform-origin: 25px 155px;
+  transition: transform .46s cubic-bezier(.2, .75, .34, 1);
+}
+
+.lb-vault-art[data-open="true"] .lb-vault-door {
+  transform: perspective(1720px) rotateY(-84deg);
+  transition-duration: .69s;
+  transition-delay: .24s;
+}
+
+.lb-vault-disc {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  transform: rotate(47deg);
+  transition: transform .4s ease-out .25s;
+}
+
+.lb-vault-art[data-open="true"] .lb-vault-disc {
+  transform: rotate(-360deg);
+  transition: transform .37s cubic-bezier(.5, .05, .29, 1);
+}
+
+.lb-vault-art .lb-vault-cache {visibility: hidden;}
+.lb-vault-art[data-open="true"] .lb-vault-cache {visibility: visible;}
+.lb-art-twinkle { animation: lb-gold-flash 5.6s ease-in-out infinite; }
+.lb-art-delay { animation-delay: -2.9s; }
+@keyframes lb-gold-flash {
+  0%, 34%, 52%, 100% {opacity: .12;}
+  42% {opacity: 1;}
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lb-vault-art .lb-vault-door, .lb-vault-art .lb-vault-disc { transition: none !important; }
+  .lb-art-twinkle {animation: none; opacity: .65;}
+}
