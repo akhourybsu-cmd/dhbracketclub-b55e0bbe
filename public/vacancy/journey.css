@@ -1,0 +1,94 @@
+/* A short travel shot inside the work order or receipt. Keep the ink and
+   playback controls off the walking surface, especially on narrow phones. */
+.travel {
+  --paper:#fff0c8; --gold:#f3bf70; --ink:#0b1c1a;
+  isolation:isolate; position:relative; flex:none; overflow:hidden;
+  background:var(--ink); color:var(--paper); border:1px solid #aa8655;
+  border-radius:9px; box-shadow:0 3px 0 #080f0ecc; min-width:0;
+}
+.travel .travel-window {
+  position:relative; display:block; width:100%; height:clamp(173px,29dvh,300px);
+  background:var(--ink); overflow:hidden; pointer-events:none;
+}
+.travel-window .watch-cutouts {bottom:19%;width:100%;height:40%;max-width:min(94%,800px);filter:drop-shadow(1px 4px 1px #0007)}
+.travel-top,.travel-controls,.travel-result {
+  display:flex; position:relative; align-items:center; justify-content:space-between;
+  gap:6px; min-width:0;
+}
+.travel .travel-top {
+  position:absolute; top:0; left:0; right:0; padding:7px 8px 34px;
+  background:linear-gradient(#051612cf,#08171583 52%,transparent);pointer-events:none;
+}
+.travel button {
+  pointer-events:auto; display:inline-flex; align-items:center; justify-content:center; flex:none; gap:6px;
+  min-height:44px; min-width:44px; border:1px solid #a78b5d; border-radius:10px;
+  box-shadow:inset 0 1px #fff2,0 2px 0 #040d0d90; background:#142523e8;
+  font:600 1rem/1.12 var(--sign); padding:4px 10px; color:var(--paper);
+}
+.travel .icon,.travel button svg {width:18px;height:18px;color:var(--gold);flex:none}
+.travel button:active {transform:translateY(2px);box-shadow:inset 0 1px 3px #050c0a}
+.travel button:focus-visible {outline:3px solid white;outline-offset:2px}
+.travel .inspect-site {background:#ffd689; border-color:#ffeaba; color:#182822}
+.travel .inspect-site svg {color:inherit}
+.travel-mark {display:grid;gap:2px;font:600 1.06rem/1.1 var(--sign);color:#fff1d3;text-shadow:0 1px 3px #020706}
+.travel-mark small {font:600 .75rem/1.15 var(--sign);color:#ffce87;letter-spacing:.05em;text-transform:uppercase}
+.travel-mark small::before {content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:#ffd573;margin-right:6px}
+.travel-controls {padding:6px 7px;background:#112924}
+.travel-controls strong,.travel-full #drawer-title {
+  display:flex;align-items:center;justify-content:center;gap:4px;text-align:center;
+  margin:0;font:600 1.12rem/1.06 var(--sign);overflow-wrap:anywhere;color:var(--paper);
+}
+.travel .travel-wide,.travel .travel-play,.travel .sound-switch {border-radius:50%;width:44px;height:44px;padding:0}
+.travel :is(.travel-wide,.travel-play) svg {stroke:currentColor;fill:none;stroke-width:2.35;stroke-linecap:round;stroke-linejoin:round}
+.travel-line {height:3px;position:relative;background:#45534a;overflow:hidden}
+.travel-line i {display:block;width:100%;height:100%;background:var(--gold);transform-origin:left}
+.travel-result {padding:8px 9px;flex-wrap:wrap}
+.travel .report-seal {
+  transform:none;position:static;max-width:100%;font-size:1rem;
+  line-height:1.22;padding:4px 7px;animation:none;overflow-wrap:anywhere;
+}
+.travel-haul {color:#ffdda1;display:flex;gap:6px;align-items:center;font:600 1.12rem/1.2 var(--sign);overflow-wrap:anywhere}
+.en-route.scrim {padding:0;align-items:stretch}
+.en-route .drawer.travel-full,.en-route .travel-full .drawer-body {
+  display:block;width:100%;height:100%;max-height:none;max-width:none;border:none;
+  border-radius:0;box-shadow:none;padding:0;animation:none;
+}
+.travel-full .travel-window {position:absolute;inset:0;height:100%}
+.travel-full .travel {
+  --left:max(12px,env(safe-area-inset-left));--right:max(12px,env(safe-area-inset-right));
+}
+.travel-full .travel-top {
+  padding:max(12px,env(safe-area-inset-top)) var(--right) 58px var(--left);
+  background:linear-gradient(#041411ec,#06120f92 55%,transparent);
+}
+.travel-full #drawer-title {flex:1;font-size:clamp(1.18rem,4.3vw,2rem);text-shadow:0 2px 4px black}
+.travel-full .travel-top button:first-child .icon {transform:rotate(180deg)}
+.travel-full .travel footer {
+  position:absolute;bottom:0;left:0;right:0;display:grid;justify-items:center;gap:7px;
+  padding:48px var(--right) max(12px,env(safe-area-inset-bottom)) var(--left);
+  background:linear-gradient(transparent,#061513db 28%,#071915fb 86%);text-shadow:0 2px 3px #03140f;
+}
+.travel-full footer>* {width:min(100%,650px)}
+.travel-full .travel-mark {display:flex;align-items:baseline;gap:10px;font-size:1.47rem}
+.travel-full .travel-mark small {font-size:.92rem}
+.travel-full .travel p {color:#f7f1de;line-height:1.2;margin:0;overflow-wrap:anywhere}
+.travel-full .travel-controls {padding:0;background:none}
+.travel-full [data-id="skip"] {background:#ffda91;border-color:#ffe4ac;color:#182923;font-size:1.1rem;padding-inline:18px}
+.travel-full [data-id="skip"] .icon {color:inherit}
+@media(max-height:480px){
+  .travel-full .travel-top {padding-top:max(5px,env(safe-area-inset-top));padding-bottom:16px}
+  .travel-full .travel footer {padding-top:18px;padding-bottom:max(5px,env(safe-area-inset-bottom));gap:4px}
+  .travel-full .travel p {display:none}
+  .travel-full footer .travel-mark {position:absolute;top:6px;font-size:1rem;justify-content:center}
+  .travel-full footer .travel-mark small {display:none}
+  .travel-full .travel-line {display:none}
+  .travel-full .travel-haul {position:absolute;bottom:10px;justify-content:center;max-width:calc(100% - 320px);font-size:.97rem}
+  .travel-full .travel-controls {margin-top:5px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .travel-window.interactive canvas {animation:journey-fade .27s ease-out}
+  .travel-window[data-leg=road] canvas {animation-name:journey-road}
+  .travel button {transition:transform .12s,background-color .18s}
+  @keyframes journey-fade {from{opacity:.55}to{opacity:1}}
+  @keyframes journey-road {from{opacity:.52}to{opacity:1}}
+}

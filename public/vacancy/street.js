@@ -81,7 +81,7 @@
   const walk=window.VacancyWalk;
   const flock=window.VacancyMotelWildlife?.flight();
   let person,controls,crowd,voice;
-  let shot,pick;
+  let shot,pick,projector,transit;
   const canvas=document.createElement('canvas');
   const clamp=n=>Math.max(-1,Math.min(1,n));
   let host,renderer,model,failed=false,signature='',lastPlace='',frame=0,drag;
@@ -96,7 +96,7 @@
   function stop(){
     controls?.dispose();
     controls=person=crowd=voice=null;
-    pick=null;
+    pick=projector=transit=null;
     cancelAnimationFrame(frame);
     cancelAnimationFrame(warmup);
     warmup=frame=previous=0;
@@ -107,6 +107,7 @@
   }
   function fallback(){
     if(!host)return;
+    if(projector){projector.paint();return;}
     if(host.dataset.worldScene){
       // The original image and controls stay mounted under the GPU layer.
       host.classList.remove('interactive');
@@ -131,9 +132,27 @@
     cancelAnimationFrame(frame);
     fallback();
   }
-  function draw(step){
+  function load(snapshot){
+    const key=JSON.stringify(snapshot);
+    if(key===signature)return;
+    renderer.load(snapshot);
+    signature=key;
+  }
+  function draw(step,dt=0,travelTime=dt){
     try{
+      if(projector){
+        projector.draw(renderer,load,canvas.width/canvas.height,dt,motion.matches,flock.positions);
+        return;
+      }
       const time=motion.matches||(still&&shot)?0:elapsed;
+      if(transit){
+        const {passage,restore}=transit;
+        passage.seconds+=travelTime;
+        if(motion.matches||passage.seconds>=passage.duration){
+          transit=null;
+          restore();
+        }
+      }
       const contact=crowd?.update(time,person,motion.matches);
       if(crowd&&model.sky!=='night'&&flock.update(time,person,motion.matches))window.VacancyAudio?.play('wings');
       const view=renderer.draw(time,pan,tilt,motion.matches||still?0:entry**3,person,crowd,flock?.positions,
@@ -159,18 +178,23 @@
         slowFrames=0;refresh();return;
       }
     }else if(delta>=32)slowFrames=0;
-    const step=drag||controls?.moving()?16:entry>0?32:host.dataset.worldScene?48:32;
+    // On slow hardware sample the short trip at a lower rate. Don't leave
+    // the crew frozen halfway to the site when idle animation switches off.
+    const step=drag||controls?.moving()?16:(projector||transit)&&still?250:entry>0?32:host.dataset.worldScene?48:32;
     // A cancelled path needs one last frame to clear its ground marks even
     // when battery saving or reduced motion has stopped idle rendering.
     if(!previous||delta>=step||(controls&&!controls.moving()&&(motion.matches||still))){
-      const dt=previous?Math.min(person ? .16 : .09,(now-previous)/1000):0;
+      const dt=previous?Math.min(projector?1:person ? .16 : .09,(now-previous)/1000):0;
       const footfall=controls?.update(dt,motion.matches);
       elapsed+=dt;
       entry=Math.max(0,entry-dt);
       previous=now;
-      draw(footfall);
+      draw(footfall,dt,Math.min(1,delta/1000));
     }
-    if(!failed&&((!motion.matches&&!still)||controls?.moving()))frame=requestAnimationFrame(animate);
+    if(!failed&&moving())frame=requestAnimationFrame(animate);
+  }
+  function moving(){
+    return projector?projector.playing():(!motion.matches&&(!still||!!transit))||controls?.moving();
   }
   function wake(){
     if(frame||failed||!visible||document.hidden||!host?.isConnected||host.closest('#app[inert],#app[hidden]'))return;
@@ -190,28 +214,25 @@
     const width=Math.round(w*scale),height=Math.round(h*scale);
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
     else if(resizing===true)return;
-    if(model.lens==='district'&&!person)vista.pinMap(host,width/height);
+    if(!projector&&model.lens==='district'&&!person)vista.pinMap(host,width/height);
     cancelAnimationFrame(frame);
     frame=0;
     previous=performance.now();
     draw();
-    if(!paused&&((!motion.matches&&!still)||controls?.moving()))wake();
+    if(!paused&&moving())wake();
   }
   function mount(){
     warmup=0;
     if(!host?.isConnected)return;
     host.classList.remove('preparing');
     const place=person?.room||(person?'Motel walk':model.memory?'Sign memory':model.place);
-    if(failed||!window.WebGLRenderingContext||(shot&&vista?.isPainted())){fallback();return;}
+    if(failed||!window.WebGLRenderingContext||((shot||projector)&&vista?.isPainted())){fallback();return;}
     try{
       renderer??=window.VacancyStreetRenderer.create(canvas);
       if(!renderer){fail();return;}
-      const key=JSON.stringify(model);
-      if(key!==signature){
-        renderer.load(model);
-        signature=key;
-      }
-      if(lastPlace!==place){
+      if(!projector)load(model);
+      if(projector)lastPlace='';
+      else if(lastPlace!==place){
         entry=1;pan=tilt=0;lastPlace=place;
         host.classList.add('camera-entry');
       }
@@ -225,7 +246,7 @@
       refresh();
     }catch{fail();}
   }
-  function attach(root,state,sky,covered,ui,unread,actor,memberId){
+  function attach(root,state,sky,covered,ui,unread,actor,memberId,finishJourney){
     stop();
     const walking=ui?.walk&&!covered;
     const location=walking?ui.walk.room||'Motel walk':!covered&&root.querySelector('.street-stage [data-street-scene]')?.dataset.streetScene;
@@ -235,7 +256,8 @@
     host=explicit||(ui&&vista?.prepare(root,state,ui));
     if(!host){lastPlace='';shot=null;return;}
     cover.observe(root,{attributes:true,attributeFilter:['inert','hidden']});
-    paused=covered&&!host.dataset.worldScene&&!host.closest('.shift-scene,.keepsake-scene,.field-watch');
+    if(host.matches('.travel-window'))projector=window.VacancyJourney.projector(host,ui.drawer.reel,state,finishJourney,sky);
+    paused=covered&&!projector&&!host.dataset.worldScene&&!host.closest('.shift-scene,.keepsake-scene,.field-watch');
     const place=host.dataset.streetScene||host.dataset.worldScene;
     model=vista?.describe(state,place,sky,unread)||snapshot(state,place,sky,ui?.drawer?.kind==='mission'?ui.drawer.id:null);
     if(live){
@@ -256,8 +278,22 @@
       }
       if(person?.room)voice=window.VacancyCounterVoices.line(state,person.room,memberId,sky);
       else{
-        crowd=window.VacancyMotelLife.create(state,memberId,sky,person);
+        const passage=ui.passage;
+        if(passage&&(motion.matches||failed||!window.WebGLRenderingContext))ui.passage=null;
+        crowd=window.VacancyMotelLife.create(state,memberId,sky,person,ui.passage);
         model={...model,people:crowd.models};
+        if(ui.passage){
+          const coat=model.coat;
+          if(actor&&passage.trip.people.some(p=>p.keyNo===actor.keyNo))model.coat=0x80979c;
+          host.dataset.crossing=passage.trip.home?'return':'departure';
+          transit={passage,restore(){
+            ui.passage=null;
+            delete host.dataset.crossing;
+            crowd=window.VacancyMotelLife.create(state,memberId,sky,person);
+            model={...model,coat,people:crowd.models};
+            load(model);
+          }};
+        }
       }
       walk.prepare(host,person,!!actor,state);
     }
@@ -268,7 +304,7 @@
     // Give the first touch an immediate painted response. Shader compilation
     // can be expensive, particularly on software renderers. A quick exit
     // cancels both frames before allocating a graphics context.
-    if(!renderer&&!failed&&intersection&&window.WebGLRenderingContext){
+    if(!renderer&&!failed&&intersection&&window.WebGLRenderingContext&&!(projector&&vista.isPainted())){
       fallback();
       host.classList.add('preparing');
       warmup=requestAnimationFrame(()=>{warmup=requestAnimationFrame(mount);});

@@ -158,6 +158,7 @@
   function cutouts({place,staff,displaced}){
     if(!staff.length||displaced)return '';
     const hands={
+      battery:'<path d="M-6 1h3v4h-3zm9 0h3v4H3z" fill="#dae3dd"/><rect x="-8" y="3" width="16" height="11" rx="1" fill="#223338"/><path d="M-8 4H8" stroke="#af4631" stroke-width="2"/><path d="M-6 9h4m-2-2v4m6-2h4" stroke="#ffde8f"/>',
       meter:'<path d="m6 4 3 11 9-3" fill="none" stroke="#b34622"/><rect x="5" y="-4" width="10" height="13" rx="1" fill="#233738"/><path d="M7-2h6v5H7z" fill="#acc675"/><circle cx="10" cy="6" r="2" fill="#efb04b"/>',
       tool:'<path stroke="#945627" stroke-width="3" d="m10 3-3-10"/><path stroke="#b9d4d0" stroke-width="4" d="m3-6 8-2"/>',
       lamp:'<rect x="6" y="3" width="8" height="11" rx="2" fill="#ffcd77"/><path d="M6 11h8M10 3v8" fill="none"/>',
@@ -166,7 +167,7 @@
       notes:'<path d="m4-7 10-2 2 12-10 2z" fill="#ffedb4"/><path d="m7-4 5-1m-4 4 4-1"/>',
       pail:'<path d="M5 9Q10-6 15 9L13 18H7z" fill="#568793"/><path d="M5 9h10" stroke="#f0dcaa"/>'
     };
-    const group=staff.slice(0,marks[place]?.length||0);
+    const group=staff.slice(0,place==='Road'?4:marks[place]?.length||0);
     const art=group.map(({coat,tool},i)=>{
       const x=(i-(group.length-1)/2)*34;
       return '<g transform="translate('+x+' '+(i%2?2:-2)+')" fill="#'+coat.toString(16)+'" stroke="#282c26" stroke-width="1.5">'+
@@ -175,7 +176,7 @@
         '<path d="M-7-7h13l5 9-3 7H-9l1-6-5-1z"/><path d="M-8 5H8" stroke="#ffe4a5"/>'+
         '<path d="M-5-16H5v9H-5z" fill="#925334"/><path d="M-9-13q9-16 18 0z"/>'+
         '<rect x="-8" y="-5" width="11" height="11" rx="2" fill="#855430"/>'+
-        '<rect x="-9" y="-6" width="13" height="4" rx="1" fill="#ffe6ad"/>'+hands[place==='County depot'&&tool==='tool'?'meter':tool]+'</g>';
+        '<rect x="-9" y="-6" width="13" height="4" rx="1" fill="#ffe6ad"/>'+(hands[place==='County depot'&&tool==='tool'?'meter':tool]||'')+'</g>';
     }).join('');
     return '<svg aria-hidden="true" class="watch-cutouts" viewBox="-74 -25 148 50">'+art+'</svg>';
   }

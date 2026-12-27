@@ -227,7 +227,11 @@ After check-in, the motel and county open in 3D on devices with WebGL. One canva
 
 Choose **Look around** from Town, Board, Crew or Journal. Drag or use the arrow keys to move the camera. The previous and next buttons take you through eight locations. The central button opens the corresponding service, desk, crew, board or journal. Back or Escape closes the walkthrough. The display reads the current clock, closures, weather, flooding, work, bunk occupancy and unread report count. Camera movement never sends a game command. Rendering stops when hidden and slows on struggling devices. Reduced motion leaves the camera still between gestures.
 
-On departure the crew appears at its work site. The street shows workers from active shifts at that location. An assignment shows only its own crew. A battery assistant stays in the garage. The raincoat colors match the crew list and tools follow the assigned roles. The figure at an idle building represents someone at home. With WebGL unavailable, site photographs and illustrated workers preserve the view. The crew list and timers remain usable without graphics.
+When a shift leaves or comes back, you can see the crew cross the grounds on the motel map or on foot. You keep control of the camera. A simultaneous crossing favors your crew. A cancelled trip stays home. The cistern crew walks from the diner to the pool. County crews take the road. A battery assistant stays at the garage.
+
+Open your shift on **Colony** or an active assignment on **Board** to follow the departure. Use the corner arrows to fill the screen, pause along the way or skip to the job. The street shows all active crews at that site. A shift shows just its own workers. Coats match the crew list and tools follow the assigned roles. After the trip, open the **Journal** report to replay the homecoming. Cargo comes from the filed result after freight. Someone stranded stays behind until a rescue brings them home. Older reports without reliable room keys keep their original artwork.
+
+These short scenes play back confirmed events. Watching and replaying never submit a command or alter travel time, rewards or rescue deadlines. With reduced motion or painted scenery, use replay and **Next view** to step through stills. The crew list and timers remain usable without graphics.
 
 Open an active assignment on **Board** and choose **Watch crew** at a modeled site. Tap a worker in 3D or choose their coat below the scene for a closer look. Drag or use the arrow keys to turn the camera. Choose the group icon to return to the whole crew. Painted scenery highlights the selected worker. **Shift** and Escape return to the assignment. When the shift ends, the normal report takes over. Watching costs no energy and never changes the result.
 
@@ -271,6 +275,8 @@ node scripts/check-vacancy-street.mjs --life --night
 node scripts/check-vacancy-street.mjs webkit --rooms 320
 node scripts/check-vacancy-street.mjs webkit --walk 320
 node scripts/check-vacancy-street.mjs --watch
+node scripts/check-vacancy-street.mjs --journey
+node scripts/check-vacancy-street.mjs --crossing 390
 node scripts/check-vacancy-street.mjs webkit
 ```
 

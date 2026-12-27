@@ -1,4 +1,4 @@
-// node scripts/check-vacancy-street.mjs [webkit] [--watch | --world | --walk | --rooms | --life [--night | --dawn | --dusk]] [width ...]
+// node scripts/check-vacancy-street.mjs [webkit] [--journey | --crossing | --watch | --world | --walk | --rooms | --life [--night | --dawn | --dusk]] [width ...]
 // Render the actual club frame against one disposable, read-only colony.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -22,6 +22,9 @@ let state = engine.apply(engine.create({ now, seed: 1550 }),
 // Independent late-game route. Exercise the actual six entries, then age
 // the reports out. The host stays read-only for every subsequent screen.
 const watch = process.argv.includes('--watch');
+const crossing = process.argv.includes('--crossing');
+const journey = crossing || process.argv.includes('--journey');
+let recruiting, returned;
 const world = process.argv.includes('--world');
 const rooms = process.argv.includes('--rooms');
 const life = process.argv.includes('--life');
@@ -39,7 +42,7 @@ if (life) {
   state = engine.sync(state, start + 60000 * (state.runs.cistern.departsAt-state.minute));
   assert.equal(state.runs.cistern.phase,'active');
 }
-if (watch) {
+if (watch || journey) {
   const members = [playerId, 'b', 'c', 'd', 'e', 'f'];
   const act = action => { state = engine.apply(state, action, now); };
   for (const [i, name] of ['June', 'Rene', 'Bud', 'Kelly', 'Toby'].entries()) {
@@ -51,16 +54,23 @@ if (watch) {
     act({ type: 'hub', playerId: id, verb: 'roadSign', target });
   }
   state.reports = [];
-  for (const id of members.slice(0, 4)) act({ type: 'join', playerId: id, missionId: 'cistern' });
-  state = engine.sync(state, now + 60000 * (state.runs.cistern.departsAt - state.minute));
-  assert.equal(state.runs.cistern.phase, 'active');
+  const missionId=journey?'ferry':'cistern';
+  for (const id of members.slice(0, journey?2:4)) act({ type: 'join', playerId: id, missionId });
+  recruiting = state;
+  returned = engine.sync(state, now + 60000 * (state.runs[missionId].endsAt-state.minute));
+  state = engine.sync(state, now + 60000 * (state.runs[missionId].departsAt - state.minute));
+  assert.equal(state.runs[missionId].phase, 'active');
 }
-for (const field of ['rng', 'lootSeed', 'shopSeed', 'seed']) delete state[field];
+for (const save of [state,recruiting,returned]) {
+  if (save) for (const field of ['rng', 'lootSeed', 'shopSeed', 'seed']) delete save[field];
+}
 
 async function host(page, errors) {
+  let snapshot=journey?recruiting:state;
+  let revision=1;
   await page.exposeFunction('loadClub', ({ id, op, action }) => {
     if (op !== 'load' || action) errors.push('Unexpected write: ' + op);
-    return { source: 'vacancy-host', id, state, revision: 1, playerId };
+    return { source: 'vacancy-host', id, state:snapshot, revision, playerId };
   });
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
@@ -79,6 +89,11 @@ async function host(page, errors) {
     return route.fulfill({ path: fileURLToPath(file) });
   });
   await page.goto('https://vacancy.test/');
+  return async next=>{
+    snapshot=next;
+    revision++;
+    await page.frameLocator('iframe').locator('#app').evaluate(el=>el.ownerDocument.defaultView.dispatchEvent(new Event('online')));
+  };
 }
 
 const dir = await mkdtemp(join(tmpdir(), 'vacancy-street-'));
@@ -91,10 +106,10 @@ const browser = await (safari ? webkit : chromium).launch({
 
 async function check(width, height) {
   const touch = width < 1000;
-  const fallback = width === 320 && !world && !walk;
+  const fallback = width === 320 && !world && !walk && !crossing;
   const page = await browser.newPage({
     viewport: { width, height }, hasTouch: touch, isMobile: touch,
-    reducedMotion: width === 390 && !world && !life ? 'no-preference' : 'reduce',
+    reducedMotion: crossing || (width === 390 && !world && !life) ? 'no-preference' : 'reduce',
   });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -110,6 +125,99 @@ async function check(width, height) {
   const button = id => game.locator('[data-action=street][data-id=' + id + ']');
   const place = street.locator('[data-action=place]');
   const press = el => touch ? el.tap() : el.press('Enter');
+
+  async function checkCrossing(sync) {
+    const canvas=game.locator('.map-stage canvas');
+    await expect(canvas).toBeVisible({timeout:30000});
+    const original=await canvas.elementHandle();
+    for(const [phase,save] of [['departure',state],['return',returned]]){
+      if(phase==='return')await press(game.locator('.walk-open'));
+      await sync(save);
+      const scene=game.locator('[data-crossing='+phase+']');
+      await expect(scene).toHaveCount(1,{timeout:30000});
+      await page.screenshot({path:join(dir,width+'-yard-'+phase+'.png')});
+      await expect(scene).toHaveCount(0,{timeout:30000});
+      await expect(game.locator('.drawer')).toHaveCount(0);
+      assert.equal(await canvas.evaluate((el,original)=>el===original&&el.getContext('webgl').getError()===0,original),true);
+      assert.deepEqual(errors,[]);
+    }
+    await expect(game.locator('.walk-stage')).toBeVisible();
+    await expect(game.locator('.walk-stick')).toBeInViewport();
+    console.log(width,'courtyard departure and on-foot homecoming passed');
+  }
+
+  async function checkJourney(sync) {
+    const hit = selector => press(game.locator(selector).first());
+    const scene = game.locator('.travel-window');
+    const act = id => hit('[data-action=journey][data-id='+id+']');
+    // Hold each moving shot with the real pause button. Software WebGL
+    // screenshots can take longer than the journey itself.
+    async function pauseAt(stage){
+      if(width!==390)return;
+      await game.locator('#app').evaluate((root,stage)=>{
+        const observer=new MutationObserver(()=>{
+          const btn=root.querySelector('.travel-play[aria-label="Pause journey"]');
+          if(!btn||!root.querySelector('[data-leg="'+stage+'"]'))return;
+          observer.disconnect();
+          btn.click();
+        });
+        observer.observe(root,{attributes:true,attributeFilter:['data-leg','aria-label'],childList:true,subtree:true});
+      },stage);
+    }
+    async function shot(name){
+      await expect(scene).not.toHaveClass(/preparing/, {timeout:30000});
+      assert.deepEqual(await game.locator('.travel').evaluate(el=>{
+        const issues=[];
+        if(el.scrollWidth>el.clientWidth+1)issues.push('Horizontal overflow');
+        for(const btn of el.querySelectorAll('button')){
+          const b=btn.getBoundingClientRect();
+          if(b.height<44||b.width<44||b.x<0||b.right>innerWidth+1||
+            (el.closest('.travel-full')&&(b.y<0||b.bottom>innerHeight+1)))issues.push(btn.outerHTML.slice(0,100));
+        }
+        const canvas=el.querySelector('canvas');
+        if(canvas && canvas.getContext('webgl').getError()!==0)issues.push('WebGL error');
+        return issues;
+      }),[]);
+      assert.deepEqual(errors,[]);
+      await page.screenshot({ path:join(dir,width+'-'+name+'.png'), animations:'disabled' });
+    }
+    await hit('[data-action=nav][data-id=board]');
+    await hit('[data-action=mission][data-id=ferry]');
+    await expect(scene).toHaveCount(0);
+    await pauseAt('grounds');
+    await sync(state);
+    await expect(scene).toBeVisible({timeout:30000});
+    await shot('departure');
+    if(fallback)await expect(scene.locator('.watch-cutouts>g')).toHaveCount(2);
+    else if(!safari)await expect(scene.locator('canvas')).toBeVisible();
+    await act('wide');
+    await expect(game.locator('.travel-full')).toBeVisible();
+    const auto = width===390 && await scene.locator('canvas').isVisible();
+    await pauseAt('road');
+    await act('play');
+    await expect(scene).toHaveAttribute('data-leg','road',{timeout:30000});
+    await shot('road');
+    if(auto)await act('play');
+    else await act('skip');
+    await expect(game.locator('.field-watch')).toBeVisible({timeout:45000});
+    await pauseAt('road');
+    await sync(returned);
+    await expect(game.locator('[data-panel=report] .travel')).toBeVisible({timeout:30000});
+    if(!auto)await act('wide');
+    await shot('homebound');
+    await pauseAt('grounds');
+    await act('play');
+    await expect(scene).toHaveAttribute('data-leg','grounds',{timeout:30000});
+    await shot('arrival');
+    await act(auto?'play':'skip');
+    await expect(game.locator('.travel-result')).toContainText('supplies',{timeout:30000});
+    await act('wide');
+    await page.keyboard.press('Escape');
+    await expect(game.locator('.travel-full')).toHaveCount(0);
+    await shot('receipt');
+    assert.deepEqual(errors,[]);
+    console.log(width,'departure, road, site, return, report and replay passed');
+  }
 
   async function checkWatch() {
     const hit = selector => press(game.locator(selector).first());
@@ -447,9 +555,11 @@ async function check(width, height) {
   }
 
   try {
-    await host(page, errors);
+    const sync=await host(page, errors);
     await press(game.locator('[data-arrival=enter]'));
     await expect(button('open')).toBeVisible();
+    if (crossing) return await checkCrossing(sync);
+    if (journey) return await checkJourney(sync);
     if (walk) return await checkWalk();
     if (world) return await checkWorld();
     if (watch) {
@@ -553,7 +663,7 @@ async function check(width, height) {
 
 try {
   const widths = process.argv.slice(2).map(Number).filter(Boolean);
-  for (const [width, height] of [[320, 568], [844, 390], [390, 844], [1280, 800], ...(world||walk||watch ? [[568, 320]] : [])]) {
+  for (const [width, height] of [[320, 568], [844, 390], [390, 844], [1280, 800], ...(world||walk||watch||journey ? [[568, 320]] : [])]) {
     if (!widths.length || widths.includes(width)) await check(width, height);
   }
 } finally {

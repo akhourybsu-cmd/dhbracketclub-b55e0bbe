@@ -82,10 +82,39 @@
     return {x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f,yaw:heading,pace,speed};
   }
 
-  function create(s,memberId,sky,person){
-    const people=roster(s,memberId,sky);
+  function create(s,memberId,sky,person,passage){
+    const party=passage&&window.VacancyJourneyMotion.create(passage.trip);
+    const crossing=new Set(passage?.trip.people.map(p=>p.keyNo));
+    const people=roster(s,memberId,sky).filter(p=>!party||p.action!=='character'||
+      !crossing.has(s.survivors.find(w=>w.id===p.id)?.keyNo)).slice(0,5-(party?.models.length||0));
     const models=people.map(({coat,tool})=>({coat,tool}));
+    if(party)models.push(...party.models);
     const poses=new Float32Array(20),motion=new Float32Array(10);
+    // Keep the formation together when it passes the player. Choose a
+    // shoulder once per crossing, so walking never makes a crew snap sides.
+    let side=0;
+    const shoulders=[];
+    function cross(walker){
+      const p=Math.min(1,passage.seconds/passage.duration);
+      party.update('grounds',p);
+      let left=Infinity,right=-Infinity,z=0;
+      for(let i=0;i<party.models.length;i++){
+        left=Math.min(left,party.poses[4*i]);
+        right=Math.max(right,party.poses[4*i]);
+        z+=party.poses[4*i+1]/party.models.length;
+      }
+      let shift=0;
+      if(walker&&passage.trip.missionId!=='cistern'){
+        const near=smooth((2.22-Math.abs(walker.z-z))/1.48);
+        if(near&&!side)side=walker.x>=(left+right)*.5?-1:1;
+        shift=near*(side<0?Math.min(0,Math.max(-3.55-left,walker.x-right-.83)):
+          Math.max(0,Math.min(3.55-right,walker.x-left+.83)));
+      }
+      for(let i=0;i<party.models.length;i++)party.poses[4*i]+=shift;
+      poses.set(party.poses.subarray(0,4*party.models.length),4*people.length);
+      motion.set(party.motion.subarray(0,2*party.models.length),2*people.length);
+      return {left:left+shift,right:right+shift,z};
+    }
     // Replacing the DOM on a host refresh must not interrupt a greeting.
     const existing=visits.get(person)||[];
     const tracks=people.map(({key})=>existing.find(row=>row.key===key));
@@ -98,6 +127,7 @@
     if(person)visits.set(person,tracks);
     function update(time,walker,reduced=false){
       let closest=1.8,contact;
+      const pass=party&&cross(walker);
       for(const [i,row] of tracks.entries()){
         const dt=row.last===null?0:Math.max(0,Math.min(.16,time-row.last));
         row.last=time;
@@ -124,13 +154,24 @@
           feet={x:at.x+(row.aside.x-at.x)*amount,z:at.z+(row.aside.z-at.z)*amount};
           people[i].x=feet.x;people[i].z=feet.z;
         }
+        let greeting=0;
+        if(pass&&!near&&!reduced){
+          const dz=Math.abs(pass.z-at.z);
+          const dx=Math.max(0,pass.left-at.x,at.x-pass.right);
+          greeting=smooth((2.1-dz)/1.4)*smooth((1.8-dx)/1.46);
+          if(greeting){
+            shoulders[i]??=at.x<(pass.left+pass.right)/2?-1:1;
+            const to=shoulders[i]<0?Math.min(0,pass.left-.8-at.x):Math.max(0,pass.right+.8-at.x);
+            feet=paths.move(at,to*greeting,0);
+          }
+        }
         const yaw=near?Math.atan2(walker.x-feet.x,feet.z-walker.z):at.yaw;
         row.yaw=reduced||row.yaw===undefined?yaw:row.yaw+turn(row.yaw,yaw)*Math.min(1,dt*10);
         const pace=near||reduced?0:at.pace;
         row.phase=(row.phase+dt*at.speed*pace*tau/1.02)%tau;
         poses[4*i]=feet.x;poses[4*i+1]=feet.z;poses[4*i+2]=row.yaw;poses[4*i+3]=row.phase;
         motion[2*i]=pace;
-        motion[2*i+1]=reduced?0:smooth(row.hello/.26)*smooth((1.66-row.hello)/.36);
+        motion[2*i+1]=reduced?0:Math.max(greeting,smooth(row.hello/.26)*smooth((1.66-row.hello)/.36));
       }
       return contact;
     }

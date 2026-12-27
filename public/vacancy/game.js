@@ -76,6 +76,7 @@
   try {ui.compact=localStorage.getItem(layoutKey)==='list';} catch { /* Local preferences are optional. */ }
   function readLast(){try{return localStorage.getItem(lastKey);}catch{return null;}}
   const returns=window.MotelReturns;
+  const journeys=window.VacancyJourney;
   let unread=[];
   function reportById(id){
     const saved=actor()?.reportRead?.saved;
@@ -93,13 +94,19 @@
   }
   function deliverResult(before){
     const panel=ui.drawer;
-    if(!panel)return;
+    if(!panel){
+      if(ui.view==='map'&&!ui.region&&!streetPlace&&!ui.walk?.room&&!ui.look&&
+        !root.hidden&&!document.hidden&&!vista.isPainted()&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+        ui.passage=journeys.transition(before,state,currentId)||ui.passage;
+      return;
+    }
     let report;
     if(panel.kind==='mission')report=returns.result(before,state,panel,actor());
     if(['raids','raid-path','raid-task'].includes(panel.kind)&&R.events(before).some(e=>e.id===panel.id)&&!raids().eventById(panel.id))
       report=state.reports.find(r=>r.eventId===panel.id);
     if(report){
-      ui.drawer={kind:'report',id:report.id,delivered:report.id,receipt:report};
+      ui.drawer={kind:'report',id:report.id,delivered:report.id,receipt:report,
+        follow:panel.watchRun!=null||panel.reel?.wide};
       ui.notice='';ui.role='';ui.returnPage=null;
     }
   }
@@ -181,8 +188,8 @@
   function goodsArt(key) {
     return fieldArt(({food:'meal',water:'wave',parts:'tool',materials:'crate'})[key] || 'crate');
   }
-  function daylight() {
-    const hour = Math.floor(window.ColonyCalendar.civil(state.minute,state)/60) % 24;
+  function daylight(minute=state.minute) {
+    const hour = Math.floor(window.ColonyCalendar.civil(minute,state)/60) % 24;
     if (hour < 6 || hour >= 20) return 'night';
     if (hour < 8) return 'dawn';
     if (hour >= 17) return 'dusk';
@@ -343,7 +350,8 @@
       const helping=assistants(run).includes(who.id);
       const onsite=helping||shift.tier===1;
       const when=(working?'':(onsite?'Starts ':'Leaves ')+time(run.departsAt)+' · ')+(onsite?'Ends ':'Back ')+time(run.endsAt);
-      return cue('clock', helping?'Camp assist':(working?'On shift':'Signed up')+' · '+locationOf(shift), shift.name, when,
+      const follow=working&&!helping&&journeys.departure(state,run);
+      return cue('clock', helping?'Camp assist':(working?'On shift':'Signed up')+' · '+locationOf(shift), shift.name, when+(follow?' · Follow crew':''),
         'mission', shift.id, shiftMeter(shift)) + frontDesk().link();
     }
     if(label==='First shift'){
@@ -540,6 +548,7 @@
       ui.drawer.inspect=false;
     }
     const inspect=!!(image&&ui.drawer.inspect);
+    const reel=journeys.prepare(ui.drawer,journeys.departure(state,st),depart,daylight(depart));
     if(watching&&inspect){
       const film=window.VacancyFieldWatch.panel(state,m,site,st,ui.drawer,
         {esc,icon,time,duration,trigger,sound:fx.switchMarkup(),updating:ui.drawer.watchRun!=null});
@@ -579,7 +588,9 @@
       :cr.length<m.minCrew?'Needs '+(m.minCrew-cr.length)+' more to leave. If the crew falls short, everyone gets their pledge back.'
       :'You can withdraw until '+time(depart)+'. After that, work continues even if you close the game.';
     const artwork=m.id==='ferry'||m.faction==='town-0'?'shift-ferry':'shift-tier-'+m.tier;
-    let body='<div class="shift-scene '+(call?'line-job-img':image?'job-site'+(inspect?' inspecting':''):artwork)+'">'+
+    const journey=reel&&journeys.markup(reel,{esc,icon,time,watch:image&&street.ticket(site,false,true),sound:fx.switchMarkup()});
+    if(reel?.wide)return {film:journey};
+    let body=journey||'<div class="shift-scene '+(call?'line-job-img':image?'job-site'+(inspect?' inspecting':''):artwork)+'">'+
       (call?nightLine().art(call.id):image||'')+
       (image?street.ticket(site,inspect,watching):'')+'<div class="mission-status">'+phaseBadge(st)+'</div>'+
       '<div class="shift-costs"><span>'+icon('lightning')+(atHome?1:m.energy)+' energy</span><span>'+icon('users')+seats+'</span>'+
@@ -800,7 +811,10 @@
     const leg=(label,outcome)=>'<div class="'+(outcome==='Failure'?'missed':'')+'"><b>'+esc(label)+'</b>'+esc(outcome)+'</div>';
     const legs=trip?'<div class="report-legs">'+leg(m.id==='pump'?'Get filter':'Get crates',r.outcome)+leg('Get home',trip)+'</div>':'';
     const explanation=m?.tier===1&&r.outcome==='Complete'?'Camp shifts finish automatically once work starts. No roll needed.':r.why;
-    const scene = raidScene?'<div class="report-scene">'+raidScene+seal+'</div>':m?.line?'<div class="report-scene line-job-img">'+nightLine().art(m.line)+seal+'</div>':playback ? '<div class="report-scene with-return">' + playback + seal + '</div>'
+    const reel=journeys.prepare(ui.drawer,journeys.homecoming(state,r),r.minute,daylight(r.minute));
+    const journey=reel&&journeys.markup(reel,{esc,icon,time,seal,sound:fx.switchMarkup()});
+    if(reel?.wide)return {film:journey};
+    const scene = journey?journey:raidScene?'<div class="report-scene">'+raidScene+seal+'</div>':m?.line?'<div class="report-scene line-job-img">'+nightLine().art(m.line)+seal+'</div>':playback ? '<div class="report-scene with-return">' + playback + seal + '</div>'
       : '<div class="report-scene">' + photo(art,'report-painting','') + seal + '</div>';
 
     // These emblems decorate the saved receipt. Never infer amounts, totals or ownership.
@@ -1054,12 +1068,13 @@
       ?window.VacancyRecommendations.list(state,actor()):undefined;
     const view=ui.view==='map'?mapView():ui.view==='town'?window.VacancyHub.view(state,currentId,ui.building,{esc,trigger,icon,fieldArt,goodsArt,missionRow,clock,rows,registerLink,delivery:ui.delivery}):ui.view==='board'?boardView():ui.view==='survivors'?desk().roster(ui.crewFilter,ui.compact,spare.enabled(state,actor())?'<div class="sk-links">'+registerLink('staff')+registerLink('stays')+'</div>':''):journalView();
     if(ui.walk&&(ui.view!=='map'||ui.region||streetPlace||state.colony.displaced))ui.walk=null;
+    if(ui.drawer||ui.view!=='map'||ui.region||streetPlace||ui.walk?.room||ui.look||state.colony.displaced)ui.passage=null;
     const overlay=drawer(samePanel);
     trail.sync();
     root.innerHTML='<div class="game-shell" data-view="'+ui.view+'"'+(ui.drawer?' inert':'')+'>'+header()+nav()+'<main class="main-view">'+view+'</main></div>'+overlay+(ui.toast?'<div role="status" class="toast">'+esc(ui.toast)+'</div>':'');
     sizeShell();
     const walker=ui.walk&&actor()?.condition==='Ready'&&!desk().entry(actor()).job?actor():null;
-    street?.attach(root,state,daylight(),!!ui.drawer,ui,unread.length,walker,currentId);
+    street?.attach(root,state,daylight(),!!ui.drawer,ui,unread.length,walker,currentId,finishJourney);
     if(state.colony.displaced)ui.returnWalk=null;
     if(ui.returnWalk&&!ui.look&&!ui.drawer){
       const frame=root.querySelector('.world-room');
@@ -1216,6 +1231,21 @@
     if(!spare.valid(id)||!spare.enabled(state,actor()))return;
     ui.spare=spare.open(id,store.roomId);
     show('spare',id);
+  }
+  function finishJourney(reel,skip=true){
+    const panel=ui.drawer;
+    if(!reel?.wide||panel?.reel!==reel)return;
+    reel.wide=false;
+    if(skip){
+      reel.seconds=reel.length;
+      reel.paused=false;
+      if(panel.kind==='mission'&&street.print(state,street.siteFor(mission(panel.id))))panel.inspect=true;
+    }
+    render();
+    const body=root.querySelector('.drawer-body');
+    body.scrollTop=reel.scroll||0;
+    body.parentElement.scrollTop=reel.outer||0;
+    root.querySelector(panel.inspect?'.inspect-site':'.travel-wide')?.focus({preventScroll:true});
   }
   async function dispatch(button) {
     if(ui.busy||moments.active())return;
@@ -1516,9 +1546,28 @@
         await mutate(quote.action);
         break;
       }
+      case 'journey':{
+        const reel=ui.drawer?.reel;
+        if(!reel)return;
+        if(id==='play'){
+          journeys.toggle(reel);
+          render();
+          root.querySelector('.travel-play')?.focus({preventScroll:true});
+        }else if(id==='wide'){
+          const body=root.querySelector('.drawer-body');
+          reel.scroll=body.scrollTop;
+          reel.outer=body.parentElement.scrollTop;
+          reel.wide=true;
+          if(reel.seconds>=reel.length)journeys.toggle(reel);
+          render();
+          document.getElementById('drawer-title')?.focus({preventScroll:true});
+        }else finishJourney(reel,id==='skip');
+        break;
+      }
       case 'inspect-site':
         if(ui.drawer?.kind==='mission'){
           ui.drawer.inspect=!ui.drawer.inspect;
+          if(ui.drawer.reel)ui.drawer.reel.seconds=ui.drawer.reel.length;
           if(ui.drawer.inspect)ui.drawer.sheetScroll=root.querySelector('.drawer-body').scrollTop;
           delete ui.drawer.watching;
           delete ui.drawer.watchRun;

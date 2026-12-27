@@ -16,7 +16,7 @@
     const {horizon,sun,key}=hours[snapshot.sky]||hours.day;
     return {sun,key,room,windows:!!snapshot.interior,
       haze:[16,8,0].map(shift=>((horizon>>shift)&255)/255),
-      motel:snapshot.place==='Motel grounds'};
+      motel:snapshot.place==='Motel grounds'||!!snapshot.journey};
   }
 
   // Cache the highest occluder along each sun ray. A sheared orthographic

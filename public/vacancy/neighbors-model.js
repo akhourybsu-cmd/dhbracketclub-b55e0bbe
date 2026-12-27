@@ -105,7 +105,7 @@
     const torso=joint(25),head=joint(26,0,.824,0),shadow=joint(21);
     const style=(coat>>>16)%skins.length,skin=skins[style],scarf=scarves[style];
     const hair=[0x35251f,0x5c3726,0x7a6352][style%3];
-    const packing=tool==='crate'||tool==='cloth';
+    const packing=tool==='crate'||tool==='cloth'||tool==='battery';
     const raised=tool==='notes'||tool==='tool';
     // Small markings are single faces, keeping even the fully equipped
     // figures inexpensive enough to share one mesh with the buildings.
@@ -187,7 +187,19 @@
   }
 
   function load({box,tube,beam,glow,patch,quad},tool,[x,y,z],bone){
-    if(tool==='crate'){
+    if(tool==='rest')return;
+    if(tool==='battery'){
+      // Both hands carry the same dark case and coloured terminals as the
+      // county workbench. Flat lettering keeps this inside the crate budget.
+      box(0,y,-.267,.31,.203,.181,iron,0,bone);
+      box(0,y+.093,-.267,.32,.037,.19,boot,0,bone);
+      box(-.103,y+.122,-.267,.038,.043,.052,0x51798c,0,bone);
+      box(.103,y+.122,-.267,.038,.043,.052,0xc74425,0,bone);
+      patch(0,y,-.36,.174,.09,amber,bone);
+      patch(-.044,y,-.362,.046,.012,iron,bone);
+      patch(.044,y,-.362,.046,.012,iron,bone);
+      patch(.044,y,-.363,.012,.046,iron,bone);
+    }else if(tool==='crate'){
       box(0,y,-.267,.31,.219,.18,0xc78343,0,bone);
       for(const side of sides){
         box(.106*side,y,-.267,.033,.23,.19,hide,0,bone);

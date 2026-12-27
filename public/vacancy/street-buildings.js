@@ -269,16 +269,16 @@
       if(level>1)for(let i=1;i<level;i++)planter(-5.6+i*.8,2.24,.28);
     }
     const field=window.VacancyFieldModels;
-    const scenery=snapshot.interior?window.VacancyWalkRooms:lens==='district'?window.VacancyDistrictModels:window.VacancyIndoorModels;
+    const scenery=snapshot.journey?window.VacancyJourneyRoad:snapshot.interior?window.VacancyWalkRooms:lens==='district'?window.VacancyDistrictModels:window.VacancyIndoorModels;
     const kit={box,quad,tube,beam,glow,lamp,shade,sign,crate,leaves,rand,lights,still,night,amber,pine};
     const site=custom?(scenery.build(place,kit,snapshot)||{angle:0,water:0}):field?.sites.includes(place)?field.build(place,{
       box,beam,tube,quad,crate,drum,glow,lamp,sign,shade,fan,rand,leaves,filter,
       working:staff.length>0,van,battery:snapshot.battery,
     }):null;
-    // Only the motel has animated travellers after its static scenery.
+    // Moving silhouettes occupy a separate range in the shadow atlas.
     const actors=mesh.length/16;
-    if(snapshot.people&&place==='Motel grounds'&&!displaced){
-      window.VacancyMotelWildlife.build(kit,snapshot);
+    if(snapshot.people&&(place==='Motel grounds'||snapshot.journey)&&!displaced){
+      if(!snapshot.journey&&!snapshot.convoy)window.VacancyMotelWildlife.build(kit,snapshot);
       window.VacancyNeighborsModel.build(kit,snapshot.people);
     }
     if(!site)lodge();

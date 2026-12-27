@@ -455,7 +455,7 @@
       model.painting=null;
     }
 
-    function draw(time,pan,tilt,entry,person,crowd,flight,footfall,shot) {
+    function draw(time,pan,tilt,entry,person,crowd,flight,footfall,shot,tracking) {
       const aspect=canvas.width/canvas.height;
       const {night,amber,lights,ground,solids,total}=model;
       function pose(u){
@@ -474,8 +474,8 @@
         shadow?.project(vertices,model.actors,ground-model.actors,rig.sun,pose);
       }
       gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
-      const view=shot?window.VacancyFieldWatch.camera(shot,aspect,time,pan,tilt)
-        :camera(model,aspect,time,pan,tilt,entry,person);
+      const view=tracking||(shot?window.VacancyFieldWatch.camera(shot,aspect,time,pan,tilt)
+        :camera(model,aspect,time,pan,tilt,entry,person));
       const {eye,forward,right,up,f}=view;
       function uniforms({p,u}) {
         gl.useProgram(p);

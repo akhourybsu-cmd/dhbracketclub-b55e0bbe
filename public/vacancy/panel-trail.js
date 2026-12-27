@@ -43,6 +43,10 @@
     }
     function back(){
       if(!ui.drawer||locked()){sync();return;}
+      if(ui.drawer.reel?.wide){
+        root.querySelector('.travel-full [data-id="back"]').click();
+        return;
+      }
       if(ui.drawer.watchRun!=null){
         root.querySelector('.field-watch .inspect-site').click();
         return;

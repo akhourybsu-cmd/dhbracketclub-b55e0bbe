@@ -285,6 +285,17 @@
       const on=restored&&!displaced;
       for(const k of sides)box(x+.94*k,.98,z,.13,1.95,.16,timber);
       sign(x,2,z+.07,3.08,1.16,'MOTEL',on?0x471d1b:signStage>=2?0xf1ce8d:0xb99468,on?0xff7541:0x802824,on);
+      // On the way home the camera sees the inside face of the marquee.
+      // The same winged V as the guest wing lights up after the repair.
+      if(snapshot.convoy)for(const k of sides){
+        const p=(u,v)=>[x+k*u,2+v,z-.092];
+        const stripe=(a,b,c,d,color)=>k>0?quad(b,a,d,c,color,on?1:0):quad(a,b,c,d,color,on?1:0);
+        stripe(p(-.062,-.4),p(.089,-.4),p(.412,.4),p(.244,.4),0xff9041);
+        for(let i=0;i<3;i++){
+          const y=.155-i*.172,u=.433-i*.066,v=1.408-i*.208;
+          stripe(p(u,y),p(v,y+.114),p(v,y+.21),p(u,y+.105),i===1?ochre:cream);
+        }
+      }
       if(signStage)for(const y of [1.4,2.6])box(x,y,z,3.2,.09,.21,cream);
       if(on){
         glow(x,2,z+.23,2.4,0xff391d);
@@ -447,7 +458,7 @@
       lodge(7,4.5,'Garage');
       mast(-3.89,-5.83,open('Motel office'));
       if(walk)paths();
-      neon(walk?-11.2:-3.32,8.13);
+      neon(walk||(snapshot.convoy&&snapshot.cistern)?-11.2:-3.32,8.13);
       if(occupied&&!displaced&&!snapshot.people)resident(walk?-4.77:-1.47,walk?2.11:3.46,ochre);
       for(const x of [-10.13,8.85])roadside(x,8.53);
       // Van at the loading bay, old picnic tables outside the diner.
@@ -492,6 +503,28 @@
         box(x,.49,1.88,.057,1,.057,iron);
         box(x,1,1.72,.057,.057,.44,iron);
       }
+      if(snapshot.convoy&&snapshot.cistern){
+        // Set out the rain drum and straining cloth by the ladder for a
+        // water detail. It is usable before the colony installs a filter.
+        const x=-.41,z=2.16;
+        box(x,.14,z,.7,.28,.63,timber);
+        tube([x,.28,z],[x,1.34,z],.34,.361,green,12);
+        for(const y of [.33,.655,1.29])tube([x,y,z],[x,y+.048,z],.373,.373,steel,12);
+        tube([x,1.337,z],[x,1.348,z],.341,.34,0x49a2b5,12);
+        const tip=[x,1.191,z+.365],base=[x,.75,z+.365];
+        for(const k of sides){
+          const a=[x+k*.134,.944,z+.365],b=[x+k*.105,.804,z+.365];
+          if(k>0)quad(base,b,a,tip,cream);
+          else quad(base,tip,a,b,cream);
+        }
+        tube([x,.53,z+.298],[x,.53,z+.52],.043,.043,ochre,6);
+        box(x,.478,z+.52,.084,.126,.084,ochre);
+        box(x,.603,z+.48,.195,.047,.083,red);
+        tube([x,.018,z+.56],[x,.314,z+.56],.125,.168,steel,8);
+        box(x,.319,z+.56,.344,.027,.31,cream);
+        box(x,.234,z+.715,.347,.18,.027,cream);
+        front(x,.189,z+.733,.346,.024,red);
+      }
       bundle(1.87,2.35);bundle(1.19,2.23);bundle(1.57,2.33,.65);
       if(broken)for(const i of sides)beam([.57,.76+i*.55,2.76],[2.48,.76-i*.55,2.76],.11,red);
       for(const x of [-2.22,-1.47,-.72]){
@@ -516,6 +549,23 @@
         quad([x,hem,z],[b,hem,end],[b,1.6,end],[x,1.6,z],i===2?0x92b59e:0xebe7ce,0,wind);
         if(walk)quad([x,hem+.067,z+.008],[b,hem+.067,end+.008],[b,hem+.108,end+.008],[x,hem+.108,z+.008],green,0,wind);
       }
+    }
+    // Only the reverse tracking shot looks across Route 54. End the gravel
+    // in a guardrail and two tiers of pines before the far ridge.
+    function southPass(){
+      for(let i=-6;i<=6;i++){
+        ridge(i*5,24,7,8,5+rand()*6,i%2?0x41565b:0x37504f);
+        ridge(i*3.4,18,5,5,1.6+rand()*3.1,i%2?0x526a43:0x455b46);
+      }
+      for(let i=-13;i<=13;i++)fir(i*1.43,16+rand()*3,3+rand()*4);
+      for(let i=-9;i<=9;i++){
+        fir(i*1.82+.53,13.59+rand()*1.16,1.19+rand()*2.57);
+        brush(i*1.78,12.89,.36+rand()*.48);
+        box(i*1.78,.295,12.57,.124,.59,.11,timber);
+        front(i*1.78,.55,12.5,-.09,.084,ochre);
+      }
+      box(0,.372,12.48,32.12,.171,.08,steel);
+      box(0,.453,12.48,32.12,.034,.11,0xc5b893);
     }
     function ferry(){
       // Fixed, timber wharf with a separate hull sharing one rolling joint.
@@ -648,7 +698,10 @@
       sign(-.95,1.04,6.99,1.51,.67,'54',green,cream);
     }
     if(county)region();
-    else motel();
+    else {
+      motel();
+      if(snapshot.convoy&&!snapshot.cistern)southPass();
+    }
   }
   window.VacancyDistrictModels={build};
 })();
