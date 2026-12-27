@@ -11,7 +11,7 @@ import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { STAGGER_CHILD, STAGGER_PARENT, TAP_PRESS } from '@/lib/narrative/motion';
-import { ScrollText, Plus, ChevronRight, Users, Sparkles } from 'lucide-react';
+import { ArrowLeft, ScrollText, Plus, ChevronRight, Users, Sparkles } from 'lucide-react';
 import { useNarrativeCampaigns } from '@/hooks/useNarrativeCampaigns';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
@@ -63,6 +63,10 @@ export default function NarrativeCampaignsPage() {
       className="px-4 pt-3 pb-6"
       style={{ paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))' }}
     >
+      <Link to="/dh-games" aria-label="Back to DH Games"
+        className="mb-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg text-xs font-bold text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary">
+        <ArrowLeft size={15} aria-hidden="true" /> DH Games
+      </Link>
       {/* Header */}
       <motion.div
         initial={{ opacity: 0, y: 6 }}

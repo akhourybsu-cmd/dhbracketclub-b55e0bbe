@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-240 -240 480 480" width="480" height="480">
+  <defs>
+    <radialGradient id="cold"><stop stop-color="#c9ffff"/><stop offset=".27" stop-color="#0075eb"/><stop offset=".57" stop-color="#133f99"/><stop offset="1" stop-color="#080e30"/></radialGradient>
+    <linearGradient id="shield" x1=".28" y1="0" x2=".61" y2=".9"><stop stop-color="#7fffff"/><stop offset=".45" stop-color="#1c93ff"/><stop offset=".7" stop-color="#2368ff"/><stop offset="1" stop-color="#93ffff"/></linearGradient>
+    <radialGradient id="flare"><stop stop-color="white"/><stop offset=".2" stop-color="#71ffff" stop-opacity=".91"/><stop offset="1" stop-color="#05aeff" stop-opacity="0"/></radialGradient>
+    <pattern id="stars" width="88" height="108" patternUnits="userSpaceOnUse">
+      <path d="M44 10v4m31 70v2M3 36v2m18 26v2m15 22v1" stroke="white" stroke-width="2" opacity=".82"/>
+      <path d="M0 21h24l12 21H60l12-21h16M24 21l12-21m24 0 12 21M0 63h24l12-21m24 0 12 21h16M24 63l12 21h24l12-21M36 84l-12 24m36-24 12 24" stroke="#70e5ff" opacity=".16" fill="none"/>
+    </pattern>
+    <g id="enemy">
+      <path d="M-21-38 0-158 23-38 0-6Z" fill="#ff3b69" opacity=".22"/>
+      <path d="m-14-31 4-109 2 109m15 0 5-93 3 93" fill="#ff4d70"/>
+      <path d="m0 7-19-54 16 9 3-23 5 23 15-9Z" fill="#420a42" stroke="#ff829d" stroke-width="2"/>
+      <path d="m0 3-16-45 14 18 2-23 3 21 13-16Z" fill="#ff285c"/>
+      <path d="m0-4-5-13 5-13 5 13Z" fill="#ffdf83"/>
+    </g>
+    <g id="burst">
+      <circle r="52" fill="url(#flare)"/>
+      <path d="M0-37 4-4 39 0 4 4 0 37-4 4-39 0-4-4Z" fill="#fff"/>
+      <path d="m-15-17 15 13 16-12L2 0l12 14L0 3l-15 13L-3 0Z" fill="#e9ffff"/>
+    </g>
+    <g id="wall">
+      <path d="m-46-82 46-27 46 27v14L0-94l-46 26Z" fill="url(#shield)" stroke="#92ffff" stroke-width="1.5"/>
+      <path d="m-40-84 40-23 40 23" stroke="white" stroke-width="3" fill="none"/>
+      <path d="m0-91-24 14 24 18 24-18Z" fill="#71e9ff"/>
+      <path d="m0-91-24 14h24Z" fill="#e0ffff"/><path d="M0-59v-18h24Z" fill="#0073e9"/>
+    </g>
+  </defs>
+  <path fill="url(#cold)" d="M-240-240H240V240H-240Z"/>
+  <path fill="url(#stars)" d="M-240-240H240V240H-240Z"/>
+  <g fill="none">
+    <circle r="216" stroke="#527cf2" stroke-dasharray="38 22 7 8" stroke-width="2"/>
+    <circle r="143" stroke="#63aaff" stroke-dasharray="17 41 4 7" stroke-width="4"/>
+    <circle r="134" stroke="#67d7ff" stroke-dasharray="1 7" stroke-width="5"/>
+    <circle r="121" stroke="#bbfbff" stroke-dasharray="23 5 3 7" stroke-width="2"/>
+    <circle r="115" fill="#001f50" stroke="#5cf3ff" stroke-width="3"/>
+    <circle r="64" stroke="#0f9aea" stroke-width="9"/>
+  </g>
+  <use href="#wall"/><use href="#wall" transform="rotate(60)"/><use href="#wall" transform="rotate(120)"/>
+  <use href="#wall" transform="rotate(180)"/><use href="#wall" transform="rotate(240)"/><use href="#wall" transform="rotate(300)"/>
+  <path d="M-87-61-231-158M74-75 146-140M44 91 115 226M-84 52-218 103M88 28 175 48" stroke="#23dfff" stroke-width="12" opacity=".34"/>
+  <path d="M-87-61-231-158M74-75 146-140M44 91 115 226M-84 52-218 103M88 28 175 48" stroke="#eaffff" stroke-width="3"/>
+  <use href="#enemy" transform="rotate(-37) translate(0 -135) scale(1.25)"/>
+  <use href="#enemy" transform="rotate(-17) translate(0 -171) scale(.65)"/>
+  <use href="#enemy" transform="rotate(16) translate(0 -158) scale(.88)"/>
+  <use href="#enemy" transform="rotate(44) translate(0 -162) scale(.68)"/>
+  <use href="#enemy" transform="rotate(67) translate(0 -128) scale(1.16)"/>
+  <use href="#enemy" transform="rotate(113) translate(0 -150) scale(1.35)"/>
+  <use href="#enemy" transform="rotate(129) translate(0 -182) scale(.7)"/>
+  <use href="#enemy" transform="rotate(194) translate(0 -138) scale(.88)"/>
+  <use href="#enemy" transform="rotate(230) translate(0 -156) scale(.62)"/>
+  <use href="#enemy" transform="rotate(-95) translate(0 -137) scale(1.14)"/>
+  <use href="#enemy" transform="rotate(-76) translate(0 -169) scale(.61)"/>
+  <use href="#burst" transform="translate(96 -98)"/>
+  <use href="#burst" transform="translate(-131 69) scale(.75)"/>
+  <use href="#burst" transform="translate(-16 -105) scale(.41)"/>
+  <use href="#burst" transform="translate(98 28) scale(.4)"/>
+</svg>

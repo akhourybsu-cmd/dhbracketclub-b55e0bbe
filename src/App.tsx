@@ -237,6 +237,14 @@ function RiftwatchEntry() {
   return <Navigate to={user ? '/dh-pocket?game=riftwatch' : '/riftwatch/practice'} replace />;
 }
 
+function DiscEntry() {
+  return <div className="fixed inset-0 grid h-[100dvh] place-content-center gap-4 bg-[#080b10] text-center text-[#fffaf2]" role="status">
+    <span className="text-4xl italic tracking-tighter font-extrabold">DH<span className="text-[#ff8551]">1</span></span>
+    <span className="h-0.5 w-24 bg-[#ff8551] motion-safe:animate-pulse" />
+    <span className="sr-only">Loading game…</span>
+  </div>;
+}
+
 const ProtectedPage = ({
   children,
   assetSlug,
@@ -244,13 +252,17 @@ const ProtectedPage = ({
   children: React.ReactNode;
   /** When set, also requires the named asset to be installed for the active club. App admins bypass. */
   assetSlug?: string;
-}) => (
-  <PageTransition>
-    <Suspense fallback={<PageFallback />}>
-      {assetSlug ? <AssetGuard slug={assetSlug}>{children}</AssetGuard> : children}
+}) => {
+  const location = useLocation();
+  // Keep the drive lit through both the route split and club installation lookup.
+  const drive = assetSlug && location.state?.dh1 === assetSlug
+    ? <DiscEntry /> : undefined;
+  return <PageTransition>
+    <Suspense fallback={drive ?? <PageFallback />}>
+      {assetSlug ? <AssetGuard slug={assetSlug} fallback={drive}>{children}</AssetGuard> : children}
     </Suspense>
-  </PageTransition>
-);
+  </PageTransition>;
+};
 
 function AnimatedRoutes() {
   const location = useLocation();
@@ -276,7 +288,7 @@ function AnimatedRoutes() {
         <Route path="/events/:eventId" element={<ProtectedPage assetSlug="events"><EventDetailPage /></ProtectedPage>} />
 
         {/* Compete hub */}
-        <Route path="/dh-games" element={<ProtectedPage><DHGamesPage /></ProtectedPage>} />
+        <Route path="/dh-games" element={<Suspense fallback={<DiscEntry />}><DHGamesPage /></Suspense>} />
         <Route path="/compete" element={<ProtectedPage><CompetePage /></ProtectedPage>} />
         <Route path="/call-sheet" element={
           <AssetGuard slug="call-sheet-football" fallback={<CallSheetEntry />}>
@@ -519,9 +531,12 @@ function AppWithUpdate() {
   useAppUpdate();
   useOfflineIndicator();
   useRoutePrefetch();
-  const { pathname } = useLocation();
+  const { pathname, state, key } = useLocation();
   useThemeChrome(pathname);
-  return <AnimatedRoutes />;
+  return <>
+    <AnimatedRoutes />
+    {typeof state?.dh1 === 'string' && <div key={key} aria-hidden="true" className="dh1-handoff" />}
+  </>;
 }
 
 const App = () => (

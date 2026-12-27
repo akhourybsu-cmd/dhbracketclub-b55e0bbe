@@ -1,7 +1,11 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DHGamesPage from '@/pages/DHGamesPage';
+import { MODERN_GAMES } from '@/lib/gameLibraries';
+import { warmGame } from '@/components/games/dh1Load';
+
+vi.mock('@/components/games/dh1Load', () => ({ warmGame: vi.fn() }));
 
 const state = vi.hoisted(() => ({
   clubId: 'club-a' as string | null,
@@ -35,6 +39,7 @@ function page() {
 const catalog = () => within(screen.getByRole('list', { name: 'Games' }));
 
 beforeEach(() => {
+  localStorage.clear();
   state.clubId = 'club-a';
   state.admin = false;
   state.clubLoading = false;
@@ -43,8 +48,9 @@ beforeEach(() => {
   state.installed = new Set(['lockbox', 'deep-claim', 'dead-air', 'draft-arena']);
   state.visible = new Set(['lockbox', 'dead-air', 'draft-arena']);
   state.refresh.mockReset();
+  vi.mocked(warmGame).mockClear();
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
 describe('DH Games library', () => {
   it('opens an installed, member-visible game at its canonical route', () => {
@@ -53,8 +59,79 @@ describe('DH Games library', () => {
     expect(links).toHaveLength(1);
     expect(links[0]).toHaveAccessibleName(/DH Lockbox/);
     expect(links[0]).toHaveAttribute('href', '/lockbox');
+    vi.useFakeTimers();
     fireEvent.click(links[0]);
+    expect(screen.getByRole('dialog', {name:'Starting DH Lockbox'})).toBeVisible();
+    act(() => vi.advanceTimersByTime(900));
+    expect(screen.queryByText('Lockbox game')).toBeNull();
+    act(() => vi.advanceTimersByTime(900));
     expect(screen.getByRole('heading', { name: 'Lockbox game' })).toBeInTheDocument();
+  });
+
+  it('wraps the shelf, jumps to any disc, and remembers a selection only for its club', () => {
+    state.visible = state.installed = new Set(['nexus-defense','vacancy','deep-claim','lockbox']);
+    const view = render(page());
+    const selected = () => screen.getByRole('heading', {level:2}).textContent;
+    expect(selected()).toBe('Nexus Defense');
+    fireEvent.click(screen.getByRole('button', {name:'Previous game'}));
+    expect(selected()).toBe('DH Lockbox');
+    fireEvent.keyDown(window, {key:'ArrowRight'});
+    expect(selected()).toBe('Nexus Defense');
+    fireEvent.click(screen.getByRole('button',{name:'All games'}));
+    fireEvent.click(catalog().getByRole('link',{name:/Vacancy/}));
+    expect(selected()).toBe('Vacancy');
+    view.unmount();
+    const restored = render(page());
+    expect(selected()).toBe('Vacancy');
+    state.clubId = 'other';
+    restored.rerender(page());
+    expect(selected()).toBe('Nexus Defense');
+  });
+
+  it('cancels on Escape and never launches a withdrawn disc or its replacement', () => {
+    vi.useFakeTimers();
+    const view = render(page());
+    fireEvent.click(screen.getByRole('button', {name:'Play game'}));
+    fireEvent.keyDown(window, {key:'Escape'});
+    act(() => vi.advanceTimersByTime(2600));
+    expect(screen.getByRole('button',{name:'Play game'})).toBeVisible();
+    fireEvent.click(screen.getByRole('button', {name:'Insert DH Lockbox disc'}));
+    state.visible = state.installed = new Set(['nexus-defense']);
+    view.rerender(page());
+    act(() => vi.advanceTimersByTime(2600));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('heading',{name:'Nexus Defense'})).toBeVisible();
+  });
+
+  it('supports skipping insertion and an instant reduced motion launch', () => {
+    const view = render(page());
+    fireEvent.click(screen.getByRole('button',{name:'Play game'}));
+    fireEvent.click(screen.getByRole('button',{name:'Skip'}));
+    expect(screen.getByText('Lockbox game')).toBeVisible();
+    view.unmount();
+    vi.spyOn(window, 'matchMedia').mockReturnValue({matches:true} as MediaQueryList);
+    render(page());
+    fireEvent.click(screen.getByRole('button',{name:'Play game'}));
+    expect(screen.getByText('Lockbox game')).toBeVisible();
+  });
+
+  it.each(MODERN_GAMES)('warms and launches only $title from its real disc', game => {
+    state.visible = state.installed = new Set([game.slug]);
+    render(<MemoryRouter initialEntries={['/dh-games']}>
+      <Routes>
+        <Route path="/dh-games" element={<DHGamesPage />} />
+        <Route path={game.path} element={<h1>Playing {game.title}</h1>} />
+      </Routes>
+    </MemoryRouter>);
+    expect(screen.queryByRole('button', { name: 'Next game' })).toBeNull();
+    expect(warmGame).not.toHaveBeenCalled();
+    const disc = catalog().getByRole('link');
+    expect(disc).toHaveAttribute('href', game.path);
+    fireEvent.click(disc);
+    expect(warmGame).toHaveBeenCalledTimes(1);
+    expect(warmGame).toHaveBeenCalledWith(game.path);
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(screen.getByText('Playing ' + game.title)).toBeVisible();
   });
 
   it('includes hidden installed games for admins while excluding uninstalled titles and other libraries', () => {

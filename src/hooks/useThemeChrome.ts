@@ -14,8 +14,9 @@ export function useThemeChrome(pathname: string) {
   useLayoutEffect(() => {
     document.dispatchEvent(new Event('dh:route-changed'));
     const handheld = isHandheldRoute(pathname);
-    const active = !handheld && (resolvedTheme ?? theme) === 'light' ? 'light' : 'dark';
-    const color = handheld ? '#102224' : COLORS[active];
+    const consoleLibrary = /^\/dh-games\/?$/i.test(pathname);
+    const active = !consoleLibrary && !handheld && (resolvedTheme ?? theme) === 'light' ? 'light' : 'dark';
+    const color = consoleLibrary ? '#090e15' : handheld ? '#102224' : COLORS[active];
 
     let themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (!themeColor) {

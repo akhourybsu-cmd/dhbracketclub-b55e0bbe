@@ -26,7 +26,7 @@ Auth → Club → Installed Assets → Plugin UI surfaces (Home / Settings / Pro
 | Home screen orchestrator | [`src/pages/DashboardPage.tsx`](src/pages/DashboardPage.tsx) — slim composer of `home/` modules |
 | Home modules | [`src/components/home/`](src/components/home/) — `HomeHero`, `QuickBar`, `RightNowCard`, `AssetLauncher`, `LeagueSnapshot`, `EventsStrip`, `ClubPulse`, `Highlights`, `MembersOnline`, `DiscoverStrip`, `EmptyClubState` |
 | Shared app navigation | [`src/lib/appNavigation.ts`](src/lib/appNavigation.ts) — canonical route labels, icons, sections, active matching, mobile tabs, and game-shell detection |
-| Game discovery | [DH Pocket cartridges](src/components/pocket/cartridges.ts) open on the handheld shelf. [DH Games](src/lib/gameLibraries.ts) lists standalone games. The menu, Home and Compete surface each library when a club has an available title. Draft Arena and club competitions retain direct entries. |
+| Game discovery | [DH Pocket cartridges](src/components/pocket/cartridges.ts) open on the handheld shelf. [DH Games](src/pages/DHGamesPage.tsx) shuffles installed [modern games](src/lib/gameLibraries.ts) as DH1 discs and launches their guarded routes. The menu, Home and Compete surface each library when a club has an available title. Draft Arena and club competitions retain direct entries. |
 | Shared mobile shell primitives | [`src/components/mobile/`](src/components/mobile/) — accessible 44px icon buttons, screen headers, and token-driven surfaces |
 
 ## Asset/plugin system — how to add a new one
@@ -127,6 +127,7 @@ Auth + club guards live in [`src/App.tsx`](src/App.tsx):
 | `dh:deep-claim:visuals:v1:` | Reduced motion/graphics preference per user; no company state |
 | `landfall-opening-8-club` | Once-per-browser film playback flag. All holdings, orders and seasons live on the server. |
 | `landfall-blueprint-1:<club>:<member>:<season start>` | Optional Landfall map pin for this browser. Stores the design, origin and rotation. Completion comes from the current server deeds. |
+| `dh-games:selection:`, `dh-games:mute` | DH1 disc selection per club and member, with a device-wide drive sound preference. No saved gameplay. |
 | `dh-pocket:selection:` | Last selected cartridge per club and account on this device. The selector falls back to an available cartridge if the saved title leaves the club's library. |
 | `dh:arcade:pending:` | Finished ranked input recording waiting for a receipt, scoped by cartridge, rules, account and club. Cleared on sign-out. |
 | `dh:arcade:practice:`, `dh:riftwatch:settings:v1` | Device-local Practice best per cartridge and rules version, and device-wide audio and display preferences. |

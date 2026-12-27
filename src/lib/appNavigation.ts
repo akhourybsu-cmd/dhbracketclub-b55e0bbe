@@ -220,6 +220,7 @@ export const GAME_SHELL_PREFIXES = [
   '/vacancy-colony',
   '/mesomon',
   '/dh-pocket',
+  '/dh-games',
   '/riftwatch',
   '/portfolio-wars',
   '/readshift',
@@ -237,7 +238,7 @@ export function isHandheldRoute(pathname: string): boolean {
 
 export function isGameShellRoute(pathname: string): boolean {
   return GAME_SHELL_PREFIXES.some(prefix => {
-    if (prefix === '/dh-pocket' || prefix === '/mesomon' || prefix === '/riftwatch' || prefix === '/landfall') {
+    if (prefix === '/dh-games' || prefix === '/dh-pocket' || prefix === '/mesomon' || prefix === '/riftwatch' || prefix === '/landfall') {
       const path = pathname.toLowerCase();
       return path === prefix || path.startsWith(`${prefix}/`);
     }

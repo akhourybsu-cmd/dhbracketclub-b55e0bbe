@@ -118,6 +118,8 @@ describe('shared app navigation', () => {
   it('recognizes the Pocket console on direct launch and leaves unrelated paths alone', () => {
     expect(isHandheldRoute('/DH-POCKET/')).toBe(true);
     expect(isGameShellRoute('/dh-pocket')).toBe(true);
+    expect(isGameShellRoute('/DH-GAMES/')).toBe(true);
+    expect(isGameShellRoute('/dh-games-club')).toBe(false);
     expect(getRouteTitle('/dh-pocket')).toBe('DH Pocket');
     expect(isHandheldRoute('/dh-pocket-news')).toBe(false);
     expect(isGameShellRoute('/dh-pocket-news')).toBe(false);

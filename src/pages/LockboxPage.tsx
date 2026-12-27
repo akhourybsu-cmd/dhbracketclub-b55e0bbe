@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Lock, Shield, Swords, Trophy, History, BarChart3, Info } from 'lucide-react';
+import { ArrowLeft, Lock, Shield, Swords, Trophy, History, BarChart3, Info } from 'lucide-react';
 import { useCurrentDay, useMyLock, useDayLocks, useComputedLeaderboard, usePlayerStats } from '@/hooks/useLockbox';
 import { useAuth } from '@/contexts/AuthContext';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -14,6 +15,15 @@ import { LockboxOnboarding } from '@/components/lockbox/LockboxOnboarding';
 import { format } from 'date-fns';
 
 const ONBOARDING_KEY = 'dh-lockbox-onboarding-dismissed';
+
+function GamesLink() {
+  return (
+    <Link to="/dh-games" aria-label="Back to DH Games"
+      className="mb-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg text-xs font-bold text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary">
+      <ArrowLeft size={15} aria-hidden="true" /> DH Games
+    </Link>
+  );
+}
 
 export default function LockboxPage() {
   const { user } = useAuth();
@@ -36,6 +46,7 @@ export default function LockboxPage() {
   if (dayLoading || lockLoading) {
     return (
       <div className="pb-6">
+        <GamesLink />
         <div className="page-header">
           <div className="page-header-icon"><Lock /></div>
           <div>
@@ -55,9 +66,9 @@ export default function LockboxPage() {
   }
 
   const dayLabel = day ? format(new Date(day.starts_at), 'MMM d') : 'Today';
-  const crackedCount = (locks || []).filter((l: any) => l.myAttempt?.is_solved).length;
+  const crackedCount = (locks || []).filter(l => l.myAttempt?.is_solved).length;
   const totalLocks = (locks || []).length;
-  const inProgressCount = (locks || []).filter((l: any) => l.myAttempt && !l.myAttempt.is_solved).length;
+  const inProgressCount = (locks || []).filter(l => l.myAttempt && !l.myAttempt.is_solved).length;
 
   const myRank = computed.data?.findIndex(p => p.userId === user?.id);
   const myPoints = computed.data?.find(p => p.userId === user?.id)?.totalPts || 0;
@@ -71,6 +82,7 @@ export default function LockboxPage() {
 
   return (
     <div className="pb-6">
+      <GamesLink />
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
         {/* Header */}
         <div className="page-header">

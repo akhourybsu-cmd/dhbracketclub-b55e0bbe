@@ -1,0 +1,21 @@
+.dh1-console {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.dh1-console__light { opacity: 0; }
+.dh1-console[data-loading="true"] .dh1-console__light { opacity: 1; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .dh1-console__light { transition: opacity 140ms ease-in; }
+  .dh1-console[data-loading="true"] .dh1-console__read {
+    animation: dh1-console-read .68s ease-in-out alternate infinite;
+  }
+}
+
+@keyframes dh1-console-read {
+  from { transform: translateX(-134px); }
+  to { transform: translateX(134px); }
+}

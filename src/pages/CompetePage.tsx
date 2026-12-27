@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import draftEmblem from '@/assets/draft-emblem.webp';
 import pickemEmblem from '@/assets/pickem-emblem-small.webp';
-import { DHGamesLogo } from '@/components/games/DHGamesLogo';
+import { DH1Console } from '@/components/games/DH1Console';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
 import { canDiscoverAsset } from '@/types/assets';
@@ -27,7 +27,7 @@ function LibraryEntrance({ pocket = false, count }: { pocket?: boolean; count: n
     <span className="compete-library-art" aria-hidden="true">
       {pocket
         ? <span className="compete-handheld"><i className="compete-lcd" /><i className="compete-dpad" /><i className="compete-keys" /></span>
-        : <DHGamesLogo decorative />}
+        : <><i className="compete-disc" /><DH1Console loading={false} /></>}
     </span>
     <span className="compete-library-caption"><strong>{title}</strong><span>{count} {format}{count === 1 ? '' : 's'}</span></span>
     <ArrowUpRight className="compete-library-arrow" size={17} aria-hidden="true" />
