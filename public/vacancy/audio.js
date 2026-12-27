@@ -12,8 +12,8 @@
   const samples = new Map();
   let ctx, requested = 'full', global = {}, place = 'arrival';
   let away = false, failed = false, themePlayed = false;
-  let bed, pending, resuming = false;
-  let last = '', lastAt = 0;
+  let bed, localBed, tail, pending, resuming = false;
+  let last = '', lastAt = 0, site = '', lastStep = -Infinity, leftFoot = false;
 
   // Same-origin iframe. Follow the DH sound switches without writing to them.
   function readSettings() {
@@ -82,11 +82,19 @@
   const spareCues=window.VacancySpareData?.sound.cues;
   for(const [key,cue] of Object.entries(spareCues||{}))sounds[key]=cue.notes;
 
+  // Leather heel, grit under the toe or a splash followed by smaller drops.
+  const footfalls = {
+    gravel: [[0, -340, .115, .16], [.023, -1450, .071, .10], [.048, -1800, .055, .064],
+             [.079, -2400, .04, .043], [.096, -880, .06, .05]],
+    puddle: [[0, -290, .14, .19], [.02, -1020, .17, .13], [.048, -3100, .109, .084],
+             [.09, 410, .063, .027, 805], [.118, -2600, .055, .068], [.146, 620, .04, .017, 990]],
+  };
+
   // Render once per sound and reuse the mono buffer. A whole chord takes one
   // voice, so stopping a sound also cancels every future note in it.
   function render(name) {
     if (samples.has(name)) return samples.get(name);
-    const notes = sounds[name];
+    const notes = footfalls[name] || sounds[name];
     const length = Math.ceil(Math.max(...notes.map(([start,,duration]) => start + duration)) * rate);
     const buffer = ctx.createBuffer(1, length, rate);
     const data = buffer.getChannelData(0);
@@ -138,6 +146,108 @@
     return buffer;
   }
 
+  // Texture, weather penetration, local gain and playback rate. A distant
+  // machine in the diner shares its buffer with the closer garage exhaust.
+  const rooms = {
+    'Motel grounds':   ['pines', 1, .032, .85],
+    Motel:             ['pines', 1, .032, .85],
+    'Motel walk':      ['pines', 1, .043, .95],
+    Courtyard:         ['pines', 1, .046, 1],
+    'Bellwether county': ['pines', 1, .04, .72],
+    'County roads':    ['pines', 1, .04, .72],
+    'Ferry landing':   ['shore', 1, .049, .88],
+    Cistern:           ['shore', .75, .028, 1.3],
+    'Pumping station': ['motor', .95, .04, .73],
+    'County depot':    ['motor', 1, .022, .9],
+    Garage:            ['motor', .82, .035, 1],
+    Diner:             ['motor', .7, .018, 1.27],
+    'Motel office':    ['radio', .82, .019, .94],
+    'Front desk':      ['radio', .38, .025, .86],
+    'Dispatch room':   ['radio', .32, .032, 1],
+    'Records room':    ['clock', .32, .032, 1],
+    Clinic:            ['clock', .68, .022, 1],
+    Bunkhouse:         ['pines', .38, .019, .67],
+  };
+
+  // Only the five shared textures need storage. Generate short seamless
+  // loops once, avoiding an extra timer, node graph or per-frame work.
+  function texture(name) {
+    const key = 'room/' + name;
+    if (samples.has(key)) return samples.get(key);
+    const hz = 12000, frames = hz * 10, overlap = 600;
+    const buffer = ctx.createBuffer(1, frames, hz);
+    const data = buffer.getChannelData(0);
+    let seed = 937, low = 0, mid = 0;
+    for (let i = 0; i < frames + overlap; i++) {
+      seed = Math.imul(seed, 1664525) + 1013904223 | 0;
+      const raw = seed / 2147483648, t = i / hz;
+      mid += .44 * (raw - mid);
+      low += .078 * (mid - low);
+      let sample;
+      if (name === 'pines') {
+        const gust = .6 + .23 * Math.sin(1.3 * t) + .14 * Math.sin(3.7 * t);
+        sample = gust * (1.7 * low + .24 * mid);
+      } else if (name === 'shore') {
+        const wash = .5 + .5 * Math.sin(2.5 * t + .6 * Math.sin(1.3 * t));
+        sample = (.44 + wash) * low + wash ** 3 * .47 * mid;
+      } else if (name === 'motor') {
+        const blade = 112 * t + .4 * Math.sin(2 * t);
+        sample = (.88 + .37 * Math.sin(blade)) * low + .055 * Math.sin(4 * blade);
+      } else if (name === 'radio') {
+        // Intermittent squelch from the unattended receiver.
+        const opening = Math.max(0, Math.sin(1.9 * t) + .28 * Math.sin(4.4 * t) - .63);
+        sample = .64 * low + (mid - low) * (.12 + opening * (.64 + .22 * raw));
+      } else {
+        const tick = t % 1;
+        sample = .33 * low + mid * Math.exp(-tick * 86) * (Math.floor(t) % 2 ? .7 : 1);
+      }
+      if (i < frames) data[i] = sample;
+      else data[i - frames] += (sample - data[i - frames]) * (1 - (i - frames) / overlap);
+    }
+    samples.set(key, buffer);
+    return buffer;
+  }
+
+  function stopLoop(track) {
+    if (!track) return;
+    track.source.onended = null;
+    track.source.disconnect();
+    track.source.stop();
+    track.gain.disconnect();
+  }
+  function surroundings(room) {
+    const [name,,volume,speed] = room || [];
+    const at = ctx.currentTime;
+    if (localBed && localBed.name !== name) {
+      // Bound rapid tab changes to one fading tail plus the current room.
+      stopLoop(tail);
+      const fading = localBed;
+      tail = fading;
+      localBed = null;
+      fading.gain.gain.setTargetAtTime(0, at, .065);
+      fading.source.onended = () => {
+        fading.source.disconnect();
+        fading.gain.disconnect();
+        if (tail === fading) tail = null;
+      };
+      fading.source.stop(at + .4);
+    }
+    if (!name) return;
+    if (!localBed) {
+      const source = ctx.createBufferSource(), gain = ctx.createGain();
+      source.buffer = texture(name);
+      source.loop = true;
+      source.playbackRate.value = speed;
+      gain.gain.value = 0;
+      source.connect(gain);
+      gain.connect(ctx.destination);
+      localBed = { name, source, gain };
+      source.start();
+    }
+    localBed.gain.gain.setTargetAtTime(volume, at, .14);
+    localBed.source.playbackRate.setTargetAtTime(speed, at, .32);
+  }
+
   function stop(source) {
     voices.delete(source);
     source.onended = null;
@@ -146,13 +256,12 @@
   }
   function silence() {
     pending = null;
+    lastStep = -Infinity;
     for (const source of voices) stop(source);
-    if (bed) {
-      bed.source.disconnect();
-      bed.source.stop();
-      bed.gain.disconnect();
-      bed = null;
-    }
+    stopLoop(bed);
+    stopLoop(localBed);
+    stopLoop(tail);
+    bed = localBed = tail = null;
   }
   function unavailable() {
     failed = true;
@@ -161,10 +270,11 @@
     ctx = null;
     notify();
   }
-  function playSample(name) {
+  function playSample(name, speed = 1) {
     if (voices.size >= 6) stop(voices.values().next().value);
     const source = ctx.createBufferSource();
     source.buffer = render(name);
+    if (speed !== 1) source.playbackRate.value = speed;
     source.connect(ctx.destination);
     source.onended = () => { voices.delete(source); source.disconnect(); };
     voices.add(source);
@@ -183,6 +293,7 @@
       }
       if (!allowed('ambient')) return;
       const [volume, speed] = weather[place] || [0, .6];
+      const room = place !== 'arrival' && volume && rooms[site];
       if (!bed && volume) {
         const source = ctx.createBufferSource(), gain = ctx.createGain();
         source.buffer = rain();
@@ -195,9 +306,10 @@
         source.start();
       }
       if (bed) {
-        bed.gain.gain.setTargetAtTime(volume, ctx.currentTime, .16);
+        bed.gain.gain.setTargetAtTime(volume * (room ? room[1] : 1), ctx.currentTime, .16);
         bed.source.playbackRate.setTargetAtTime(speed, ctx.currentTime, .4);
       }
+      surroundings(room);
       if (place === 'arrival' && !themePlayed) {
         themePlayed = true;
         playSample('arrival');
@@ -237,6 +349,19 @@
     place = next;
     mix();
   }
+  function location(next) {
+    const room = Object.hasOwn(rooms, next) ? next : '';
+    if (room === site) return;
+    site = room;
+    mix();
+  }
+  function step(surface) {
+    if (!Object.hasOwn(footfalls, surface) || !allowed('ui') || place === 'quiet' ||
+        ctx?.state !== 'running' || voices.size >= 6 || ctx.currentTime - lastStep < .18) return;
+    lastStep = ctx.currentTime;
+    leftFoot = !leftFoot;
+    try { playSample(surface, leftFoot ? .965 : 1.035); } catch { unavailable(); }
+  }
   function refresh() {
     if (!ctx) return;
     silence();
@@ -261,5 +386,5 @@
   document.addEventListener('visibilitychange', refresh);
   window.addEventListener('pagehide', () => { away = true; refresh(); });
   window.addEventListener('pageshow', () => { away = false; refresh(); });
-  window.VacancyAudio = Object.freeze({ unlock, mode: () => requested, supported, blocked, setMode, scene, play });
+  window.VacancyAudio = Object.freeze({ unlock, mode: () => requested, supported, blocked, setMode, scene, play, location, step });
 })();

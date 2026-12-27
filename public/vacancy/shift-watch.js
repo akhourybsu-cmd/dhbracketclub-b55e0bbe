@@ -162,5 +162,5 @@
     return '<section class="watch-steps" aria-label="Shift stages">'+steps+'</section>'+
       (q.saved?'<p class="watch-time">Front desk · '+esc(duration(q.saved))+' saved on this shift</p>':'');
   }
-  window.VacancyShiftWatch={roster,build,jacket,signal,cutouts};
+  window.VacancyShiftWatch={roster,build,jacket,signal,cutouts,colourFor};
 })();

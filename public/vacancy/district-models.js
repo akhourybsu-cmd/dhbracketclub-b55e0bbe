@@ -6,6 +6,7 @@
     const {box,quad,beam,tube,shade,sign,glow,rand,lights,still}=kit;
     const {van,garden,filter,signStage,restored,displaced,broken,occupied,closedSites=[]}=snapshot;
     const county=place==='Bellwether county';
+    const walk=snapshot.walk&&!county&&window.VacancyMotelPaths?.layout;
     const iron=0x20383e,steel=0x517179,green=0x25716c,red=0xb64c31,ochre=0xe39738;
     const timber=0x5b3724,oak=0xb87847,cream=0xf3d498,glass=0xffb44c,black=0x152726;
     const open=name=>!displaced&&!closedSites.includes(name);
@@ -143,14 +144,36 @@
         box(x+2.83*k,1,z,.055,.67,.91,lit?glass:steel,lit?1:0);
       }
       if(garage){
-        front(x-.84,.99,frontZ,3.17,1.66,black);
-        for(let j=0;j<4;j++)front(x-.84,1.69-j*.108,frontZ+.03,3.05,.082,steel);
-        pane(x+1.65,1.06,frontZ,.95,.7,lit);
+        const bay=x+(walk?1.04:-.84);
+        front(bay,.99,frontZ,3.17,1.66,black);
+        for(let j=0;j<4;j++)front(bay,1.69-j*.108,frontZ+.03,3.05,.082,steel);
+        pane(x+(walk?-1.61:1.65),1.06,frontZ,.95,.7,lit);
       }else{
         for(const side of sides)pane(x+side*1.71,1.07,frontZ,1.42,.83,lit);
         box(x,.87,frontZ,.88,1.4,.13,iron);
         front(x,.89,frontZ+.08,.73,1.26,tint);
         front(x,1.17,frontZ+.089,.47,.49,lit?glass:steel,lit);
+      }
+      if(walk){
+        // A porch that reads from eye level. Let the van sit under the
+        // right-hand bay and leave the counter and step open to its left.
+        for(let j=0;j<17;j++)paint(x-2.56+j*.32,.204,frontZ+.34,.301,.89,j%3?0xbc8b55:0xcb9e61);
+        for(const i of sides){
+          box(x+2.65*i,.36,frontZ+.47,.26,.64,.33,timber);
+          box(x+2.65*i,.72,frontZ+.47,.32,.12,.37,green);
+          for(let j=0;j<4;j++)box(x+i*2.83,.6+j*.235,z,.05,.043,2.61,timber);
+        }
+        if(!garage){
+          box(x+.27,.72,frontZ+.124,.084,.077,.069,ochre);
+          for(const i of sides){
+            const u=x+i*1.71;
+            for(let j=0;j<3;j++)front(u,1.23+j*.09,frontZ+.051,1.4,.033,timber);
+            for(const k of sides)front(u+k*.55,1.07,frontZ+.044,.22,.79,red);
+          }
+        }
+        if(!lit){
+          for(const i of sides)beam([x-.54,.9+i*.48,frontZ+.15],[x+.54,.9-i*.48,frontZ+.15],.054,oak);
+        }
       }
       roof(x,1.97,z,3.02,1.61,.68,tint);
       // Front awnings, diner candy stripes and painted porch posts.
@@ -254,6 +277,43 @@
         if(lit)glow(a[0],a[1]-.09,z+.09,.52,0xff9e37);
       }
     }
+    function paths(){
+      // Short retaining walls carry the parking stops and mark where the
+      // player can turn onto the narrow paths on each side of the garden.
+      for(const side of sides){
+        const x=side*(walk.wing+3);
+        box(x,.125,walk.planter+.97,6,.29,1.94,timber);
+        box(x,.23,walk.planter+.07,6,.46,.14,oak);
+        box(x,.463,walk.planter+.07,6,.055,.177,cream);
+        box(side*(walk.wing+.08),.224,walk.planter+1.12,.16,.448,2.24,green);
+        for(let j=0;j<8;j++)brush(side*(walk.wing+.36+j*.69),walk.planter+.61,.38+rand()*.29);
+        // A low rail against the pines and the jump from gravel to road.
+        const a=side*walk.lot;
+        for(let j=0;j<=6;j++)box(a,.3,j*.56-2.5,.116,.6,.116,timber);
+        for(const y of [.22,.49])box(a,y,-.86,.103,.105,3.68,oak);
+        for(let j=0;j<12;j++){
+          const u=(j+.5)*.817*side;
+          box(u,.078,walk.highway,.81,.156,.147,j%2?0xb08a5f:0xd3b283);
+        }
+        // Leave a visible gap between the planters and the pool wall.
+        paint(side*3.43,.025,-.1,.093,3.57,0xd3ab75);
+        for(let i=0;i<3;i++)brush(side*2.9,-1.26+i*.87,.23);
+        for(let i=0;i<5;i++)box(side*2.79,.523,-1.56+i*.78,.135,.219,.14,cream);
+      }
+      // Registration notices pinned to the guest-room doors.
+      for(let i=0;i<4;i++){
+        const a=-3.74+i*2.19;
+        box(a+.205,.622,-4.935,.072,.083,.095,ochre);
+        for(let n=0;n<=i;n++)front(a+(n-i*.5)*.072,1,-4.96,.035,.144,iron);
+        box(a,.086,-4.916,.76,.177,.204,timber);
+      }
+      // The filter stand, rain barrels and depot stack keep a stable
+      // footprint even when volunteers complete work while walking.
+      box(-2.56,.39,-2.45,.55,.78,.64,oak);
+      box(-2.56,.82,-2.45,.61,.09,.74,cream);
+      box(1.54,.12,2.74,1.82,.24,.105,timber);
+      for(const x of [.65,2.38])box(x,.26,2.74,.097,.55,.11,oak);
+    }
     function motel(){
       road([[-24,11.7],[-11,10.3],[-4,10.1],[3,10.38],[11,10],[23,11.2]],2.75);
       // Rows of guest rooms connect the two wings behind the old pool.
@@ -267,7 +327,7 @@
       }
       for(const k of sides){
         for(let i=0;i<4;i++)paint((5.1+i*1.57)*k,.068,.02,.079,2.48,0xb69f72);
-        for(let i=0;i<5;i++)brush(k*(3.34+rand()*.41),i*.86-1.3,.32+rand()*.38);
+        if(!walk)for(let i=0;i<5;i++)brush(k*(3.34+rand()*.41),i*.86-1.3,.32+rand()*.38);
         for(let i=0;i<7;i++)brush(k*(3.5+i*1.24),8.69,.27+rand()*.38);
         for(let i=0;i<7;i++)paint(k*2.16,.049,4+i*.73,.1,.34,cream);
       }
@@ -276,23 +336,26 @@
       lodge(-7,4.5,'Diner');
       lodge(7,4.5,'Garage');
       mast(-3.89,-5.83,open('Motel office'));
-      neon(-3.32,8.13);
-      if(occupied&&!displaced)resident(-1.47,3.46,ochre);
+      if(walk)paths();
+      neon(walk?-11.2:-3.32,8.13);
+      if(occupied&&!displaced)resident(walk?-4.77:-1.47,walk?2.11:3.46,ochre);
       for(const x of [-10.13,8.85])roadside(x,8.53);
       // Van at the loading bay, old picnic tables outside the diner.
-      truck(5.93,6.45,van&&!displaced);
+      truck(walk?walk.vanX:5.93,walk?walk.vanZ:6.45,van&&!displaced);
+      const picnic=walk?8.99:7.49;
       for(const x of [-8.45,-5.44]){
-        shade(x,7.49,1.38,.82);
-        box(x,.39,7.49,1.16,.12,.53,oak);
+        shade(x,picnic,1.38,.82);
+        box(x,.39,picnic,1.16,.12,.53,oak);
         for(const i of sides){
-          box(x+i*.39,.19,7.49,.11,.38,.79,timber);
-          box(x,.23,7.49+i*.42,1.23,.1,.19,red);
+          box(x+i*.39,.19,picnic,.11,.38,.79,timber);
+          box(x,.23,picnic+i*.42,1.23,.1,.19,red);
         }
       }
-      for(const x of [3.65,4.37]){
-        box(x,.48,7.14,.42,.96,.44,red);
-        box(x,.79,7.14,.44,.24,.46,cream);
-        box(x,.54,7.14,.44,.12,.46,iron);
+      const pump=walk?walk.pumpX:4.37,az=walk?walk.pumpZ:7.14;
+      for(const x of [pump-.72,pump]){
+        box(x,.48,az,.42,.96,.44,red);
+        box(x,.79,az,.44,.24,.46,cream);
+        box(x,.54,az,.44,.12,.46,iron);
       }
       // A dry turquoise basin gains one distinct planter per garden upgrade.
       shade(0,0,4.61,3.4);
@@ -326,16 +389,20 @@
         tube([x,.79,-2.46],[x,.87,-2.46],.36,.36,cream,8);
       }
       if(filter){
-        tube([-2.56,.1,-2.79],[-2.56,2.24,-2.79],.24,.25,cream,8);
-        beam([-2.56,1.98,-2.79],[-2.26,.97,-2.52],.075,iron);
+        const oz=walk?-2.45:-2.79;
+        tube([-2.56,.1,oz],[-2.56,walk?1.31:2.24,oz],.24,.25,cream,8);
+        beam([-2.56,walk?1.23:1.98,oz],[-2.26,.97,-2.52],.075,iron);
       }
-      bulbs(-3.1,3.1,-1.98,2.48,11,open('Courtyard'));
+      if(walk)bulbs(-2.7,2.7,-1.7,4.33,11,open('Courtyard'));
+      else bulbs(-3.1,3.1,-1.98,2.48,11,open('Courtyard'));
       // Laundry from the clinic porch to the trees catches the wind.
-      beam([6.8,1.6,-2.77],[10.33,1.6,-2.03],.021,iron);
-      box(10.33,.79,-2.03,.08,1.6,.08,timber);
+      const line=walk?-2.88:-2.03;
+      beam([6.8,1.6,walk?line:-2.77],[10.33,1.6,line],.021,iron);
+      box(10.33,.79,line,.08,1.6,.08,timber);
       for(let i=0;i<4;i++){
-        const x=7+i*.75,z=-2.73+i*.16;
-        quad([x,.83,z],[x+.54,.83,z+.114],[x+.54,1.6,z+.114],[x,1.6,z],
+        const x=7+i*.75,z=walk?line:-2.73+i*.16;
+        const end=walk?z:z+.114;
+        quad([x,.83,z],[x+.54,.83,end],[x+.54,1.6,end],[x,1.6,z],
           i===2?0x92b59e:0xebe7ce,0,[2,x,1.6,z]);
       }
     }

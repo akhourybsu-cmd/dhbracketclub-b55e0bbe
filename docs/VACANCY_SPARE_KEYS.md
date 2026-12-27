@@ -201,6 +201,10 @@ For a coordinated release, deploy vacancy-state to the existing project first, t
 
 ### Motel presentation
 
+Choose **Colony → Walk** on the 3D motel map. Tap a building or a patch of pavement, drag the stick, or use WASD or the arrow keys. **Walk to…** routes around the pool, planters and equipment to any of five stops. The gold trail marks the next turn. Steer to take over or press Stop walking. At the door choose **Visit** or press E. Closing a visit returns you to the same spot. Choose **Map** or press Escape for the overhead view.
+
+The walk costs no energy and never assigns a shift. An available survivor wears their crew coat. A motel guide stands in during an assignment or absence. Position lasts for this visit to the grounds and stays off the club save. A displaced colony uses the evacuation map. Footsteps follow distance and the sound of each room fades in at its porch. All sound follows the existing audio settings.
+
 After check-in, the motel and county open in 3D on devices with WebGL. One canvas moves between the maps, street locations, work sites and rooms. The district camera projects the existing map targets onto the approaches to each building. It stays fixed for reliable taps. The clock and field guide offer a painted view that saves battery. That preference stays on the device. The illustrated layout also returns automatically on graphics failure.
 
 Choose **Look around** from Town, Board, Crew or Journal. Drag or use the arrow keys to move the camera. The previous and next buttons take you through eight locations. The central button opens the corresponding service, desk, crew, board or journal. Back or Escape closes the walkthrough. The display reads the current clock, closures, weather, flooding, work, bunk occupancy and unread report count. Camera movement never sends a game command. Rendering stops when hidden and slows on struggling devices. Reduced motion leaves the camera still between gestures.
@@ -237,6 +241,8 @@ node --test tests/vacancy-street.test.mjs
 node --test tests/vacancy-world-view.test.mjs
 node scripts/check-vacancy-street.mjs
 node scripts/check-vacancy-street.mjs --world
+node scripts/check-vacancy-street.mjs --walk
+node scripts/check-vacancy-street.mjs webkit --walk 320
 node scripts/check-vacancy-street.mjs --watch
 node scripts/check-vacancy-street.mjs webkit
 ```

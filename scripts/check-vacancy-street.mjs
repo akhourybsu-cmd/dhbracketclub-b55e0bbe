@@ -1,4 +1,4 @@
-// node scripts/check-vacancy-street.mjs [webkit] [--watch | --world] [width ...]
+// node scripts/check-vacancy-street.mjs [webkit] [--watch | --world | --walk] [width ...]
 // Render the actual club frame against one disposable, read-only colony.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -23,6 +23,7 @@ let state = engine.apply(engine.create({ now, seed: 1550 }),
 // the reports out. The host stays read-only for every subsequent screen.
 const watch = process.argv.includes('--watch');
 const world = process.argv.includes('--world');
+const walk = process.argv.includes('--walk');
 if (watch) {
   const members = [playerId, 'b', 'c', 'd', 'e', 'f'];
   const act = action => { state = engine.apply(state, action, now); };
@@ -75,7 +76,7 @@ const browser = await (safari ? webkit : chromium).launch({
 
 async function check(width, height) {
   const touch = width < 1000;
-  const fallback = width === 320 && !world;
+  const fallback = width === 320 && !world && !walk;
   const page = await browser.newPage({
     viewport: { width, height }, hasTouch: touch, isMobile: touch,
     reducedMotion: width === 390 && !world ? 'no-preference' : 'reduce',
@@ -138,6 +139,79 @@ async function check(width, height) {
     await expect(game.locator('.keepsake-link')).toBeVisible();
     assert.deepEqual(errors, []);
     console.log(width, 'crew and ledger passed');
+  }
+
+  async function checkWalk() {
+    const stage = game.locator('.walk-stage');
+    const canvas = game.locator('.map-stage canvas');
+    const onMap = game.locator('.walk-open');
+    await expect(onMap).toBeVisible({timeout:30000});
+    const original = await canvas.elementHandle();
+    await snap('walk-map');
+    await press(onMap);
+    await expect(stage).toBeVisible();
+    await expect(game.locator('.walk-stick')).toBeInViewport({ratio:1});
+    await expect(game.locator('.walk-stick')).toHaveCSS('touch-action','none');
+    await expect(canvas).toHaveCSS('touch-action','none');
+    await expect(game.locator('.operations')).toBeHidden();
+    await snap('walk-start');
+    // Hit the 3D pool itself. Reaching the rim must not open a service.
+    const box = await canvas.boundingBox();
+    const point = {x:box.width * .5, y:box.height * .34};
+    if (touch) await canvas.tap({position:point});
+    else await canvas.click({position:point});
+    const enter = stage.locator('.walk-enter');
+    await expect(enter).toHaveAttribute('data-id','Courtyard',{timeout:90000});
+    await expect(game.locator('.drawer')).toHaveCount(0);
+    await snap('walk-pool');
+    const routes = stage.locator('.walk-routes');
+    await press(routes);
+    await expect(stage.locator('[data-walk-to]')).toHaveCount(5);
+    await snap('walk-routes');
+    const goal = ({320:'Diner',844:'Garage',568:'Clinic'})[width] || 'Motel office';
+    await press(stage.locator('[data-walk-to="' + goal + '"]'));
+    await expect(stage.locator('.walk-stop')).toBeVisible();
+    await snap('walk-trail');
+    await expect(enter).toHaveAttribute('data-id', goal, { timeout: 90000 });
+    await expect(enter).toBeInViewport({ratio:1});
+    assert.equal(await canvas.evaluate(el => el.getContext('webgl').getError()), 0);
+    await snap('walk-arrival');
+    if (touch) await press(enter);
+    else await page.keyboard.press('e');
+    await expect(game.locator('.drawer')).toHaveAttribute('data-item',goal);
+    await press(game.locator('.drawer-close'));
+    await expect(enter).toHaveAttribute('data-id',goal);
+    await expect(stage).toBeVisible();
+    assert.ok(await canvas.evaluate((el,initial)=>el===initial,original));
+    if (touch) {
+      const stick=stage.locator('.walk-stick');
+      const rect=await stick.boundingBox();
+      const x=rect.x+rect.width/2,y=rect.y+rect.height/2,bottom=rect.y+rect.height-5;
+      if (safari) {
+        await page.mouse.move(x,y);
+        await page.mouse.down();
+        await page.mouse.move(x,bottom);
+        await expect(enter).toBeHidden({timeout:30000});
+        await page.mouse.up();
+      } else {
+        const input=await page.context().newCDPSession(page);
+        await input.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+        await input.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:bottom}]});
+        await expect(enter).toBeHidden({timeout:30000});
+        await input.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        await input.detach();
+      }
+      await press(stage.locator('.walk-map'));
+    } else {
+      await page.keyboard.down('s');
+      await expect(enter).toBeHidden({timeout:30000});
+      await page.keyboard.up('s');
+      await page.keyboard.press('Escape');
+    }
+    await expect(onMap).toBeVisible();
+    await expect(game.locator('.operations')).toBeVisible();
+    assert.deepEqual(errors, []);
+    console.log(width,'walk, real place visit, return and manual movement passed');
   }
 
   async function checkWorld() {
@@ -227,7 +301,7 @@ async function check(width, height) {
       const failures = [];
       if (root.scrollWidth > innerWidth + 1) failures.push('Horizontal scroll');
       const seen = [];
-      for (const el of root.querySelectorAll('.map-switch, .map-switch button, .motel-sign, [data-action=street], .street-stage [data-action=place], .map-canvas:has(.interactive) .map-pin')) {
+      for (const el of root.querySelectorAll('.map-switch, .map-switch button, .motel-sign, [data-action=street], .street-stage [data-action=place], .map-canvas:has(.interactive) .map-pin, .walk-open, .walk-map, .walk-routes, .walk-stick, .walk-cue button')) {
         if (el.closest('[inert]')) continue;
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height) continue;
@@ -252,6 +326,7 @@ async function check(width, height) {
     await host(page, errors);
     await press(game.locator('[data-arrival=enter]'));
     await expect(button('open')).toBeVisible();
+    if (walk) return await checkWalk();
     if (world) return await checkWorld();
     if (watch) {
       await checkWatch();
@@ -354,7 +429,7 @@ async function check(width, height) {
 
 try {
   const widths = process.argv.slice(2).map(Number).filter(Boolean);
-  for (const [width, height] of [[320, 568], [844, 390], [390, 844], [1280, 800], ...(world ? [[568, 320]] : [])]) {
+  for (const [width, height] of [[320, 568], [844, 390], [390, 844], [1280, 800], ...(world||walk ? [[568, 320]] : [])]) {
     if (!widths.length || widths.includes(width)) await check(width, height);
   }
 } finally {

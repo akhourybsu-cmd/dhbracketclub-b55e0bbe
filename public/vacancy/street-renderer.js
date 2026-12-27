@@ -19,6 +19,8 @@
     uniform vec3 eye, right, up, forward;
     uniform vec2 lens;
     uniform float time, mirror, water;
+    uniform vec4 walker;
+    uniform float walking;
     varying vec3 vColor, world;
     varying vec2 vUV;
     varying float material, distanceZ;
@@ -29,7 +31,9 @@
     void main(){
       vec3 p = position, n = normal, pivot = moving.yzw;
       float joint=moving.x;
-      if(joint>0.5){
+      if(joint>11.5){
+        ${window.VacancyWalkerModel?.shader||''}
+      } else if(joint>0.5){
         if(joint<1.5){ // extraction fan
           mat2 r=rotate(time*2.);
           p.xy=pivot.xy+r*(p.xy-pivot.xy);
@@ -101,6 +105,9 @@
     varying vec2 vUV;
     varying float material, distanceZ;
     uniform float mirror, time, night, amber, water, fogStart;
+    uniform vec4 walker;
+    uniform float onFoot;
+    uniform vec3 waypoint;
     uniform sampler2D atlas, grain;
     uniform vec3 haze;
     uniform vec3 lamps[4];
@@ -108,6 +115,12 @@
     void main(){
       vec3 c=vColor;
       float alpha=1.;
+      // Cut away only the foreground between the player and the lens.
+      // Keep the road surface and the traveller's own pack visible.
+      if(onFoot>.5 && world.y>.1 && world.z>walker.y+.42){
+        float behind=world.z-walker.y;
+        if(abs(world.x-walker.x)<.57+.28*behind && world.y>behind*.46-.31)discard;
+      }
       float wet=noise(world.xz*vec2(.006,.014));
       if (material>3.5) {
         float v=max(0.,1.-length(vUV));
@@ -134,6 +147,20 @@
         float radius=length(fract(lot)-.5);
         float ring=1.-smoothstep(.0,.024,abs(radius-.38*cycle));
         c+=vec3(.22,.24,.25)*ring*(1.-cycle)*(water>0.?1.:1.-dry);
+        // A short trail on the actual pavement points around the next bend.
+        if(onFoot>.5 && waypoint.z>.5){
+          vec2 leg=waypoint.xy-walker.xy;
+          float remaining=length(leg);
+          vec2 along=leg/max(.001,remaining);
+          vec2 delta=world.xz-walker.xy;
+          float ahead=dot(delta,along);
+          float across=dot(delta,vec2(-along.y,along.x));
+          float tread=abs(fract((remaining-ahead)/.44)-.5);
+          float marks=(1.-smoothstep(.09,.18,tread))*(1.-smoothstep(.042,.075,abs(across)));
+          marks*=smoothstep(.19,.45,ahead)*(1.-smoothstep(2.3,3.9,ahead))*step(ahead,remaining);
+          float aim=1.-smoothstep(.02,.048,abs(length(delta-leg)-.2));
+          c+=vec3(1.,.69,.31)*(.87*marks+.73*aim);
+        }
       }else if(material>1.5){
         c=texture2D(atlas,vUV).rgb;
       }
@@ -154,6 +181,10 @@
           float light=max(0.,1.-dot(diff,diff)*.10);
           c+=light*light*(.36+.75*night)*vec3(.42,.23,.06)*(c+.38);
         }
+      }
+      if(onFoot>.5 && material<3.5){
+        vec3 lamp=vec3(walker.x,.86,walker.y)-world;
+        c+=vec3(.51,.31,.12)*night*max(0.,1.-.13*dot(lamp,lamp))*(c+.34);
       }
       float fog=smoothstep(12.,49.,distanceZ-fogStart);
       c=mix(c,haze,fog*.96);
@@ -198,7 +229,29 @@
     }
     return {eye,forward,right,up,f,project};
   }
-  function camera(model,aspect,time,pan,tilt,entry){
+  function trailCamera(aspect,person){
+    const {x,z}=person;
+    // A higher angle near roofs keeps the paths along the back of both
+    // wings readable. North always stays up on the stick and keyboard.
+    const rise=Math.min(1,Math.max(0,(Math.abs(x)-2.7)*.95))*Math.min(1,Math.max(0,z+1.1),Math.max(0,3.6-z));
+    const eye=[x,3.24+rise*2.3,z+3.94-rise*1.6];
+    const forward=unit([0,1.03-eye[1],z-eye[2]-.46]);
+    const right=[1,0,0],up=cross(right,forward);
+    const f=Math.min(1.88,1.04+.55*aspect);
+    // Inverse perspective for tapping the ground in a portrait or wide lens.
+    function target(u,v){
+      const offset=(1-2*v)/f;
+      const ray=[(2*u-1)*aspect/f,forward[1]+up[1]*offset,forward[2]+up[2]*offset];
+      const stop=window.VacancyMotelPaths.pick(eye,ray);
+      if(stop)return stop;
+      if(ray[1]>=-.04)return null;
+      const t=-eye[1]/ray[1];
+      return {x:x+t*ray[0],z:eye[2]+t*ray[2]};
+    }
+    return {eye,forward,right,up,f,target};
+  }
+  function camera(model,aspect,time,pan,tilt,entry,person){
+    if(model.walk)return trailCamera(aspect,person);
     if(model.lens==='district')return districtCamera(aspect);
     const room=model.lens==='indoor';
     const orbit=(model.angle||0)+pan*(room?.39:.7)+Math.sin(time*.25)*.036+entry*.11;
@@ -226,7 +279,7 @@
       gl.linkProgram(p);
       if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
       const u={};
-      ['water','eye','right','up','forward','lens','time','mirror','night','amber','haze','atlas','grain','lamps[0]','fogStart'].forEach(key=>u[key]=gl.getUniformLocation(p,key));
+      ['water','eye','right','up','forward','lens','time','mirror','night','amber','haze','atlas','grain','lamps[0]','fogStart','walker','walking','onFoot','waypoint'].forEach(key=>u[key]=gl.getUniformLocation(p,key));
       gl.useProgram(p);
       gl.uniform1i(u.grain,1);
       return {p,u};
@@ -262,11 +315,11 @@
       model.painting=null;
     }
 
-    function draw(time,pan,tilt,entry) {
+    function draw(time,pan,tilt,entry,person) {
       gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
       const aspect=canvas.width/canvas.height;
       const {night,amber,lights,haze,ground,solids,total}=model;
-      const {eye,forward,right,up,f}=camera(model,aspect,time,pan,tilt,entry);
+      const {eye,forward,right,up,f}=camera(model,aspect,time,pan,tilt,entry,person);
       function uniforms({p,u}) {
         gl.useProgram(p);
         gl.uniform2f(u.lens,f/aspect,f);
@@ -283,6 +336,13 @@
       gl.drawArrays(gl.TRIANGLES,0,3);
       gl.disableVertexAttribArray(coord);
       uniforms(scene);
+      gl.uniform1f(scene.u.onFoot,model.walk?1:0);
+      if(model.walk){
+        gl.uniform4f(scene.u.walker,person.x,person.z,person.yaw,person.stride);
+        gl.uniform1f(scene.u.walking,person.pace);
+        const next=person.route[0];
+        gl.uniform3f(scene.u.waypoint,next?.x||0,next?.z||0,next?1:0);
+      }
       gl.uniform3fv(scene.u.eye,eye);
       gl.uniform1f(scene.u.fogStart,model.lens==='district'?12:0);
       gl.uniform1f(scene.u.water,model.water);
@@ -311,5 +371,5 @@
     }
     return {load,draw};
   }
-  window.VacancyStreetRenderer={create,districtCamera};
+  window.VacancyStreetRenderer={create,districtCamera,trailCamera};
 })();

@@ -158,6 +158,7 @@
   }
   const street=window.VacancyStreet;
   const vista=window.VacancyWorldView;
+  const walk=window.VacancyWalk;
   let streetPlace='';
   const routes=window.VacancyMap, locationOf=routes.location;
   function time(t) { return day(t)===day(state.minute)?timeOfDay(t):clock(t); }
@@ -1035,11 +1036,13 @@
     actions=['map','board','journal'].includes(ui.view)||['recommendations','dispatches','guide'].includes(ui.drawer?.kind)
       ?window.VacancyRecommendations.list(state,actor()):undefined;
     const view=ui.view==='map'?mapView():ui.view==='town'?window.VacancyHub.view(state,currentId,ui.building,{esc,trigger,icon,fieldArt,goodsArt,missionRow,clock,rows,registerLink,delivery:ui.delivery}):ui.view==='board'?boardView():ui.view==='survivors'?desk().roster(ui.crewFilter,ui.compact,spare.enabled(state,actor())?'<div class="sk-links">'+registerLink('staff')+registerLink('stays')+'</div>':''):journalView();
+    if(ui.walk&&(ui.view!=='map'||ui.region||streetPlace||state.colony.displaced))ui.walk=null;
     const overlay=drawer(samePanel);
     trail.sync();
     root.innerHTML='<div class="game-shell" data-view="'+ui.view+'"'+(ui.drawer?' inert':'')+'>'+header()+nav()+'<main class="main-view">'+view+'</main></div>'+overlay+(ui.toast?'<div role="status" class="toast">'+esc(ui.toast)+'</div>':'');
     sizeShell();
-    street?.attach(root,state,daylight(),!!ui.drawer,ui,unread.length);
+    const walker=ui.walk&&actor()?.condition==='Ready'&&!desk().entry(actor()).job?actor():null;
+    street?.attach(root,state,daylight(),!!ui.drawer,ui,unread.length,walker);
     const scene = ui.drawer?.kind === 'report' ? 'away'
       : ui.view==='town' || ui.drawer?.kind==='create' ? 'town'
       : ui.view==='map' && ui.region ? 'away'
@@ -1135,6 +1138,7 @@
     root.querySelector(focus)?.focus({preventScroll:true});
   }
   function navigate(id,keepStreet=false) {
+    ui.walk=null;
     ui.look=false;
     if(!keepStreet)streetPlace='';
     receiptClosed();
@@ -1337,7 +1341,16 @@
           toast(pledge?'Pledge saved':'Pledge withdrawn');
         });break;
       }
+      case 'walk':{
+        if(ui.drawer||ui.view!=='map'||ui.region||streetPlace||state.colony.displaced)return;
+        ui.walk=ui.walk?null:walk.start();
+        render();
+        window.scrollTo(0,0);
+        root.querySelector(ui.walk?'.walk-stage':'.walk-open')?.focus({preventScroll:true});
+        break;
+      }
       case 'world-mode':
+        ui.walk=null;
         vista.toggle();ui.look=false;render();
         root.querySelector('[data-action=world-mode]')?.focus({preventScroll:true});
         break;

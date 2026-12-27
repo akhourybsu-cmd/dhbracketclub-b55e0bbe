@@ -479,6 +479,7 @@
       if(night)glow(x-.286,.93,z+.36,.48,0xff8e28,body);
 
     }
+    if(snapshot.walk)window.VacancyWalkerModel.build({box,beam,tube,quad,still},snapshot);
     // Combine the static and rigged meshes so each pass uses one draw call.
     const ground=mesh.length/16;
     const water=custom?(lens==='district'&&displaced&&place==='Motel grounds'?.34:0):site?site.water:displaced ? .42 : 0;
@@ -490,7 +491,7 @@
     const pier=staff.length>0&&place==='Ferry landing';
     const angle=site?site.angle:office ? .14 : garage ? -.26 : clinic ? .25 : diner ? -.21 : .18;
     return {mesh:new Float32Array(mesh),painting,water,ground,solids,total:mesh.length/16,lights:lights.slice(0,12),
-      angle:pier ? .41 : angle,night,amber,haze,lens};
+      angle:pier ? .41 : angle,night,amber,haze,lens,walk:snapshot.walk};
   }
   window.VacancyStreetModels={build};
 })();

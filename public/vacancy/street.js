@@ -78,6 +78,8 @@
   // canvas between hosts and retain its GPU buffers, camera and motion clock.
   const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)')||{matches:true};
   const vista=window.VacancyWorldView;
+  const walk=window.VacancyWalk;
+  let person,controls;
   const canvas=document.createElement('canvas');
   const clamp=n=>Math.max(-1,Math.min(1,n));
   let host,renderer,model,failed=false,signature='',lastPlace='',frame=0,drag;
@@ -90,6 +92,8 @@
   // A promotion can take the foreground without rebuilding the game shell.
   const cover=new MutationObserver(()=>refresh());
   function stop(){
+    controls?.dispose();
+    controls=person=null;
     cancelAnimationFrame(frame);
     cancelAnimationFrame(warmup);
     warmup=frame=previous=0;
@@ -118,37 +122,50 @@
   }
   function fail(){
     failed=true;
+    controls?.dispose();
+    controls=null;
     cancelAnimationFrame(frame);
     fallback();
   }
   function draw(){
-    try{renderer.draw(motion.matches?0:elapsed,pan,tilt,motion.matches||still?0:entry**3);}
+    try{renderer.draw(motion.matches?0:elapsed,pan,tilt,motion.matches||still?0:entry**3,person);}
     catch{fail();}
   }
   function animate(now){
-    if(!host?.isConnected||document.hidden||paused||failed||!visible||motion.matches)return;
+    frame=0;
+    if(!host?.isConnected||document.hidden||paused||failed||!visible)return;
     const delta=now-previous;
     // Ease the GPU load if the device cannot sustain the full-resolution view.
-    if(previous&&delta>100&&!drag){
+    if(!still&&previous&&delta>100&&!drag){
       if(++slowFrames>=3){
         if(budget>160000)budget=Math.floor(budget/2);
         else still=true; // Keep direct camera controls, retire idle animation on struggling GPUs.
         slowFrames=0;refresh();return;
       }
     }else if(delta>=32)slowFrames=0;
-    const step=drag?16:entry>0?32:host.dataset.worldScene?48:32;
-    if(!previous||delta>=step){
-      const dt=previous?Math.min(.09,(now-previous)/1000):0;
+    const step=drag||controls?.moving()?16:entry>0?32:host.dataset.worldScene?48:32;
+    // A cancelled path needs one last frame to clear its ground marks even
+    // when battery saving or reduced motion has stopped idle rendering.
+    if(!previous||delta>=step||(controls&&!controls.moving()&&(motion.matches||still))){
+      const dt=previous?Math.min(person ? .16 : .09,(now-previous)/1000):0;
+      controls?.update(dt,motion.matches);
       elapsed+=dt;
       entry=Math.max(0,entry-dt);
       previous=now;
       draw();
     }
-    if(!failed)frame=requestAnimationFrame(animate);
+    if(!failed&&((!motion.matches&&!still)||controls?.moving()))frame=requestAnimationFrame(animate);
+  }
+  function wake(){
+    if(frame||failed||!visible||document.hidden||!host?.isConnected||host.closest('#app[inert],#app[hidden]'))return;
+    previous=performance.now();
+    frame=requestAnimationFrame(animate);
   }
   function refresh(resizing=false){
     if(!host?.isConnected||failed||!renderer||!visible||document.hidden||host.closest('#app[inert],#app[hidden]')){
       cancelAnimationFrame(frame);
+      frame=0;
+      controls?.pause();
       return;
     }
     const w=host.clientWidth,h=host.clientHeight;
@@ -157,17 +174,18 @@
     const width=Math.round(w*scale),height=Math.round(h*scale);
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
     else if(resizing===true)return;
-    if(model.lens==='district')vista.pinMap(host,width/height);
+    if(model.lens==='district'&&!person)vista.pinMap(host,width/height);
     cancelAnimationFrame(frame);
+    frame=0;
     previous=performance.now();
     draw();
-    if(!motion.matches&&!still&&!paused&&!failed)frame=requestAnimationFrame(animate);
+    if(!paused&&((!motion.matches&&!still)||controls?.moving()))wake();
   }
   function mount(){
     warmup=0;
     if(!host?.isConnected)return;
     host.classList.remove('preparing');
-    const place=model.memory?'Sign memory':model.place;
+    const place=person?'Motel walk':model.memory?'Sign memory':model.place;
     if(failed||!window.WebGLRenderingContext){fallback();return;}
     try{
       renderer??=window.VacancyStreetRenderer.create(canvas);
@@ -184,14 +202,18 @@
       host.replaceChildren(canvas);
       visible=true;
       host.classList.add('interactive');
+      if(person)controls=walk.bind(host,canvas,person,wake);
       host.parentElement.querySelector('.inspect-site')?.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight ArrowUp ArrowDown');
       intersection?.observe(host);
       resize?.observe(host);
       refresh();
     }catch{fail();}
   }
-  function attach(root,state,sky,covered,ui,unread){
+  function attach(root,state,sky,covered,ui,unread,actor){
     stop();
+    const walking=ui?.walk&&!covered;
+    const location=walking?'Motel walk':!covered&&root.querySelector('.street-stage [data-street-scene]')?.dataset.streetScene;
+    window.VacancyAudio?.location?.(location||(ui&&vista?.destination(state,ui))||'');
     const explicit=root.querySelector('.drawer [data-street-scene]')||(!covered&&root.querySelector('[data-street-scene]'));
     host=explicit||(ui&&vista?.prepare(root,state,ui));
     if(!host){lastPlace='';return;}
@@ -199,6 +221,13 @@
     paused=covered&&!host.dataset.worldScene&&!host.closest('.shift-scene,.keepsake-scene');
     const place=host.dataset.streetScene||host.dataset.worldScene;
     model=vista?.describe(state,place,sky,unread)||snapshot(state,place,sky,ui?.drawer?.kind==='mission'?ui.drawer.id:null);
+    if(place==='Motel grounds'&&!state.colony.displaced&&host.closest('.map-stage')){
+      if(walking){
+        person=ui.walk;
+        model={...model,walk:true,coat:actor?window.VacancyShiftWatch.colourFor(actor):0x80979c};
+      }
+      walk.prepare(host,person,!!actor);
+    }
     // The photograph recalls the night the sign came on, even after a move.
     if(host.closest('.keepsake-scene')&&model.restored){
       model={...model,sky:'night',memory:true,displaced:false,staff:[],occupied:true,closed:false};
