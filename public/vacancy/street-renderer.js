@@ -334,12 +334,25 @@
     const project=projection(eye,forward,up,f,aspect);
     return {eye,forward,right,up,f,project};
   }
-  function roomCamera(aspect,person,tilt=0){
+  function roomCamera(aspect,person,tilt=0,from=null,progress=1){
     const {x,z}=person;
     const eye=[Math.max(-1.85,Math.min(1.85,x*.78)),2.57,z+3.95];
-    const forward=unit([0,-1.63+tilt*.42,-5.3]);
+    let aim=-1.63+tilt*.42;
+    let f=Math.min(2.23,Math.max(1.12,1.98*aspect));
+    if(from){
+      // Follow the aisle in towards the selected bay.
+      // The office has higher signs. In the other rooms keep both the
+      // clerk and the low CLOSED / REPAIRS signs in frame.
+      const office=person.room==='Motel office';
+      const blend=(a,b)=>a+(b-a)*progress;
+      eye[0]=blend(from.eye[0],(person.counter-1)*2.25);
+      eye[1]=blend(from.eye[1],office?2.2:2.06);
+      eye[2]=blend(from.eye[2],1.12);
+      aim=blend(-5.3*from.forward[1]/from.forward[2],office?-1.02:-1.39);
+      f=blend(from.f,Math.min(2,2.03*aspect));
+    }
+    const forward=unit([0,aim,-5.3]);
     const right=[1,0,0],up=cross(right,forward);
-    const f=Math.min(2.23,Math.max(1.12,1.98*aspect));
     const project=projection(eye,forward,up,f,aspect);
     function target(u,v){
       const offset=(1-2*v)/f;
@@ -354,6 +367,30 @@
       return {x:eye[0]+t*ray[0],z:eye[2]+t*ray[2]};
     }
     return {eye,forward,right,up,f,target,project};
+  }
+  // One per renderer, not per panel. A snapshot can remount the same room
+  // while the lens moves. A new selection starts at the last displayed view.
+  function counterLens(){
+    let room,counter,start,from,current,settledAspect;
+    return (aspect,p,time,freeze)=>{
+      if(!p?.room||!Number.isInteger(p.counter)||p.counter<0||p.counter>2){
+        // Restore the ordinary camera and its floor hit tests immediately.
+        current=from=null;
+        return null;
+      }
+      if(!current||room!==p.room||counter!==p.counter){
+        from=current&&room===p.room?current:roomCamera(aspect,p);
+        room=p.room;
+        counter=p.counter;
+        start=time;
+        settledAspect=null;
+      }
+      if(settledAspect===aspect)return current;
+      const t=freeze||settledAspect?1:Math.min(1,Math.max(0,(time-start)/.32));
+      if(t===1)settledAspect=aspect;
+      current=roomCamera(aspect,p,0,from,t*t*(3-2*t));
+      return current;
+    };
   }
   function trailCamera(aspect,person){
     if(person.room)return roomCamera(aspect,person);
@@ -455,7 +492,8 @@
       model.painting=null;
     }
 
-    function draw(time,pan,tilt,entry,person,crowd,flight,footfall,shot,tracking) {
+    const focus=counterLens();
+    function draw(time,pan,tilt,entry,person,crowd,flight,footfall,shot,tracking,freeze) {
       const aspect=canvas.width/canvas.height;
       const {night,amber,lights,ground,solids,total}=model;
       function pose(u){
@@ -474,7 +512,8 @@
         shadow?.project(vertices,model.actors,ground-model.actors,rig.sun,pose);
       }
       gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
-      const view=tracking||(shot?window.VacancyFieldWatch.camera(shot,aspect,time,pan,tilt)
+      const counter=focus(aspect,model.walk?person:null,time,freeze);
+      const view=tracking||counter||(shot?window.VacancyFieldWatch.camera(shot,aspect,time,pan,tilt)
         :camera(model,aspect,time,pan,tilt,entry,person));
       const {eye,forward,right,up,f}=view;
       function uniforms({p,u}) {
@@ -535,5 +574,5 @@
     }
     return {load,draw};
   }
-  window.VacancyStreetRenderer={create,districtCamera,trailCamera};
+  window.VacancyStreetRenderer={create,districtCamera,trailCamera,counterLens};
 })();

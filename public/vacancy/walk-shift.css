@@ -1,0 +1,47 @@
+/* A work order in two parts. The lower stub carries the shift clock. */
+.walk-order {display:grid;gap:7px;min-width:0}
+.order-paper {
+  display:grid;grid-template-columns:60px minmax(0,1fr);align-items:center;
+  color:#173c34;background:linear-gradient(115deg,#e5cca0,#f6e6be 48%,#efd8ad);
+  padding:9px 11px 7px;gap:8px 11px;border-radius:4px;
+  box-shadow:inset 0 0 0 1px #f9eccc,inset 0 0 0 4px #997a4e40,0 3px 0 #0a1a15;
+}
+.order-sketch {
+  width:100%;aspect-ratio:1;display:grid;place-items:center;transform:rotate(-4deg);
+  background:radial-gradient(ellipse at 40% 70%,#527b6b,#1b4238);
+  border:2px solid #fff4d4;box-shadow:0 2px 3px #39240752;
+}
+.order-sketch>svg {width:94%;height:auto;filter:drop-shadow(0 2px 1px #0b191876)}
+.order-copy {font:600 1.05rem/1.12 var(--sign);overflow-wrap:anywhere}
+.order-copy small {display:block;margin-top:5px;color:#7e3422;font:600 .87rem/1.13 var(--sign)}
+.order-times {
+  grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-top:6px;
+  border-top:1px dashed #785e45;text-align:center;font:600 1rem/1.1 var(--sign);font-variant-numeric:tabular-nums;
+}
+.order-times span+span {border-left:1px solid #99674565}
+.order-times small {display:block;color:#62422e;text-transform:uppercase;letter-spacing:.1em;font-size:.74rem}
+.order-roles {display:grid;gap:4px;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column}
+.order-roles button {
+  min-height:46px;line-height:1.1;display:flex;align-items:center;justify-content:center;gap:2px;
+  border:1px solid #758267;background:#283b32;color:#fff2cf;border-radius:6px;padding:3px;
+  font:600 .88rem/1.04 var(--sign);overflow-wrap:anywhere;
+}
+.order-roles [aria-pressed=true] {color:#152f25;background:#ffda92;border-color:#fff0c5}
+.order-roles .icon {width:13px;height:13px}
+.walk-sheet .drawer-foot .btn.order-more {flex:0 1 auto}
+.walk-sheet .drawer-foot .btn.order-more+.btn {flex:1}
+@media(max-width:370px),(orientation:landscape) and (max-width:750px){
+  .walk-window .walk-sheet>.drawer-foot :is(.order-more,.order-more+.btn){
+    padding-inline:6px;gap:4px;font:600 1rem/1.1 var(--sign);
+  }
+}
+@media(orientation:landscape) and (max-width:640px){
+  .order-paper {grid-template-columns:50px minmax(0,1fr);gap:6px 8px;padding:6px 8px}
+  .order-copy small {font-size:.84rem}
+  .walk-sheet .drawer-foot .order-more .icon {display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+  .order-sketch {animation:pin-work-order .17s ease-out}
+  @keyframes pin-work-order {from{transform:rotate(3deg) translateY(-4px)}}
+}
+@media(forced-colors:active){.order-roles [aria-pressed=true]{outline:2px solid Highlight;outline-offset:-4px}}

@@ -181,6 +181,7 @@
         if(index<0)cue.replaceChildren();
         else {
           const action=spots[index].cloneNode(true);
+          action.dataset.counter=String(index);
           action.removeAttribute('data-spot');
           action.removeAttribute('style');
           action.hidden=false;
@@ -215,6 +216,7 @@
         b.className='walk-enter walk-neighbor';
         b.dataset.action=neighbor.action;
         b.dataset.id=neighbor.id;
+        b.dataset.contact=neighbor.key;
         b.setAttribute('aria-keyshortcuts','E');
         b.innerHTML='<i></i><span><small></small></span>'+icon('chevron');
         b.querySelector('i').style.backgroundColor='#'+neighbor.coat.toString(16).padStart(6,'0');

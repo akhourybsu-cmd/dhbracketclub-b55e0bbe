@@ -71,6 +71,7 @@
   }
   function choice(action, id) {
     const sounds = {
+      'walk-switch':'select','walk-details':'page','walk-collapse':'close',
       'flip-shift':'page','panel-back':'close','journal-filter':'page','crew-tab':'page',
       // Spare Keys turns (skGo) already play their own scene-specific cues.
       'inspect-find':'select','skTab':'page','to-reports':'page',

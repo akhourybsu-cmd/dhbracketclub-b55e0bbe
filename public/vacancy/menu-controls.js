@@ -3,9 +3,9 @@
 (() => {
   'use strict';
   const selectors=['.game-nav','.tier-tabs','.crew-filters','.pack-tabs','.motel-tabs',
-    '.sk-bindings','.journal-index','.file-turn'];
+    '.sk-bindings','.journal-index','.file-turn','.walk-switch'];
   const allowed=new Set(['nav','board-tier','tier','crew-filter','crew-tab','ledger','guide',
-    'action-filter','story','skTab','journal-filter','flip-shift']);
+    'action-filter','story','skTab','journal-filter','flip-shift','walk-switch']);
   const active='[aria-current="page"],[aria-pressed="true"]';
   const parts=bar=>Array.from(bar.children).filter(el=>
     el.matches('span[aria-current]')||el.matches('button:enabled')&&allowed.has(el.dataset.action));
@@ -75,7 +75,8 @@
         const page=root.querySelector('.drawer-body')||root.querySelector('.board-grid,.survivor-grid,#journal-stack,.lodge-assignments .mission-list');
         page?.animate?.([{opacity:.66,translate:(12*direction)+'px 0'},{opacity:1,translate:'0 0'}],
           {duration:170,easing:'cubic-bezier(.18,.7,.24,1)'});
-        choice.animate?.([{scale:'.95',filter:'brightness(1.18)'},{scale:'1.015'},{scale:'1'}],190);
+        if(selector!=='.walk-switch')
+          choice.animate?.([{scale:'.95',filter:'brightness(1.18)'},{scale:'1.015'},{scale:'1'}],190);
       });
     }
     function move(bar,step,relative){

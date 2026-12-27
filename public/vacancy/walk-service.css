@@ -1,0 +1,89 @@
+/* A small wooden counter under the station lamp. Keep each prop a real
+   radio target and its receipt in normal flow for large type and zoom. */
+.walk-service {
+  --shelf:#794027;container:walk-tray / inline-size;
+  position:relative;isolation:isolate;width:100%;display:flex;flex-wrap:wrap;
+  padding:4px 4px 7px;border-radius:6px;border:1px solid #241812;
+  background:
+    linear-gradient(90deg,#2714095e,transparent 8%,transparent 92%,#2714095e),
+    repeating-linear-gradient(178deg,#45240f38 0 1px,transparent 2px 6px,#e5b07010 7px 8px),
+    linear-gradient(#2d221b,#42281e 38px,#b4713c 40px,var(--shelf) 48px,#3d291f 82px);
+  box-shadow:inset 0 1px #d7a767,inset 0 -4px #1b120d66,0 2px #0e1613;
+}
+.walk-service input {
+  position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;left:50%;top:20px;
+}
+.walk-service label {
+  flex:1 0 44px;min-width:0;display:flex;flex-direction:column;align-items:center;
+  justify-content:space-between;padding:3px 1px 6px;gap:4px;
+  cursor:pointer;user-select:none;touch-action:manipulation;border-radius:5px;
+  background:radial-gradient(ellipse at center 63%,#231815 0,transparent 54%);
+}
+.walk-service label>svg {
+  width:42px;height:42px;filter:drop-shadow(0 3px 1px #1a100cc9);
+}
+.walk-service label>span {
+  color:#ffe3ac;background:#241c17;box-shadow:inset 0 0 0 1px #996545;
+  border-radius:3px;padding:4px 3px;max-width:100%;text-align:center;
+  font:600 .87rem/1.05 var(--sign);overflow-wrap:anywhere;
+}
+.walk-service input:checked+label {
+  background:radial-gradient(ellipse at 50% 70%,#ffc57280,transparent 72%),linear-gradient(#ffc66b3d,transparent);
+}
+.walk-service input:checked+label>span {
+  color:#2a150e;background:linear-gradient(#ffe6a1,#e7b35e);
+  box-shadow:inset 0 1px #fff5b9,0 1px #4d2512,0 6px 0 -4px #fff3be;
+  text-decoration:underline;text-underline-offset:2px;
+}
+.walk-service input:focus-visible+label {outline:3px solid #fff7b8;outline-offset:-2px}
+.walk-service .walk-key-tag {
+  position:relative;display:grid;place-items:center;padding-top:4px;
+  width:32px;height:35px;margin:6px 0 1px;
+  color:#fff9c9;background:linear-gradient(140deg,#368277,#163a35);
+  border-radius:46% 46% 6px 6px;border:2px solid #edc57c;
+  box-shadow:inset 0 0 0 1px #1b312c,0 4px 2px #1c0d07ab;
+  font:600 .93rem/1 var(--sign);transform:rotate(-6deg);
+}
+.walk-service .walk-key-tag:before {
+  content:"";position:absolute;top:-8px;left:50%;transform:translateX(-50%);
+  width:8px;height:11px;border:2px solid #e1c487;border-radius:100%;
+  box-shadow:0 1px 1px #241c17;
+}
+.walk-service .walk-slip {
+  display:none;order:1;flex-basis:100%;position:relative;
+  margin:4px 3px 1px;border-radius:1px;padding:9px 9px 10px 18px;
+  background:linear-gradient(90deg,transparent 11px,#ab513e69 11px 12px,transparent 12px),
+    linear-gradient(158deg,#f6e6be 40%,#e5cca0);
+  color:#173c34;font:500 .94rem/1.24 var(--sans);overflow-wrap:anywhere;
+  box-shadow:0 2px 3px #170e0caa;
+}
+.walk-service .walk-slip:before {
+  content:"";position:absolute;inset:0 auto 0 3px;width:5px;
+  background:radial-gradient(circle,#533221 1.5px,transparent 2px) center/5px 12px;
+}
+.walk-service .walk-slip strong {
+  display:block;font:600 1.12rem/1.1 var(--sign);margin-bottom:3px;color:#7e3422;
+}
+.walk-service input:checked+label+.walk-slip {display:block}
+/* At six residents a short landscape phone needs two rows of keys. */
+@container walk-tray (max-width:263px) {
+  .walk-service[data-service=housing] label:has(.walk-key-tag) {
+    flex:1 0 31%;min-height:44px;flex-direction:row;gap:3px;
+    padding-block:2px;justify-content:center;
+  }
+  .walk-service .walk-key-tag {flex:none;width:25px;height:27px;font-size:.78rem}
+  .walk-service[data-service=trade] label>span {font-size:.82rem;padding-inline:1px}
+}
+@media(hover:hover) {
+  .walk-service label:hover {filter:brightness(1.19)}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .walk-service label>* {transition:translate .14s ease}
+  .walk-service input:checked+label>:first-child {translate:0 -3px}
+  .walk-service label:active>:first-child {translate:0 2px}
+  .walk-service input:checked+label+.walk-slip {animation:counter-ticket .16s ease-out}
+  @keyframes counter-ticket {from{opacity:.67;transform:translateY(-4px) rotate(-.65deg)}}
+}
+@media(forced-colors:active) {
+  .walk-service input:checked+label {border:2px solid Highlight}
+}

@@ -425,10 +425,52 @@ async function check(width, height) {
         await snap('inside-'+room.split(' ')[0]);
         const station=stage.locator('[data-spot="1"]');
         await press(station);
+        const sheet=game.locator('.walk-sheet');
+        const checkSheet=async slot=>{
+          const lens=sheet.locator('[data-counter-view="'+slot+'"] canvas');
+          await expect(lens).toBeVisible();
+          assert.ok(await lens.evaluate((node,before)=>node===before,original),'Expected the same walking canvas');
+          await expect(sheet.locator('.walk-switch [aria-pressed=true]')).toHaveAttribute('data-id',String(slot));
+          await expect(sheet.locator('.drawer-close')).toBeInViewport({ratio:1});
+          const body=sheet.locator('.drawer-body');
+          const height=await body.evaluate(b=>({visible:b.clientHeight,needed:b.scrollHeight}));
+          assert.ok(height.visible>=Math.min(118,height.needed),room+' reading area collapsed to '+height.visible);
+          await expect(body.locator('>*').first()).toBeInViewport({ratio:.45});
+          await expect(sheet.locator('.drawer-foot')).toBeInViewport({ratio:.99});
+          const faults=await sheet.evaluate(el=>{
+            const buttons=el.querySelectorAll('button,.walk-service label');
+            return [...buttons].filter(b=>{
+              const box=b.getBoundingClientRect();
+              return box.width&&(box.width<43.9||box.height<43.9||box.left<0||box.right>el.clientWidth+1);
+            }).map(b=>[b.outerHTML.slice(0,90),b.offsetWidth,b.offsetHeight]);
+          });
+          assert.deepEqual(faults,[],room+' '+slot);
+          await page.screenshot({path:join(dir,width+'-'+room.split(' ')[0]+'-'+slot+'.png'),animations:'disabled'});
+        };
+        await checkSheet(1);
+        for(const slot of [2,0,1]){
+          const control=sheet.locator('.walk-switch [data-id="'+slot+'"]');
+          if(touch)await press(control);
+          else await sheet.locator('.walk-switch [aria-pressed=true]').press('ArrowRight');
+          await checkSheet(slot);
+        }
         if(room==='Motel office'){
           await expect(game.locator('.drawer[data-panel=desk]')).toBeVisible();
+          await press(sheet.locator('[data-action=desk-open]').first());
+          await expect(game.locator('.fd-work')).toBeVisible();
+          await page.keyboard.press('Escape');
+          await expect(sheet).toBeVisible();
           await press(game.locator('.drawer-close'));
         }else{
+          const props=sheet.locator('.walk-service label');
+          if(touch)await press(props.last());
+          else{
+            const inputs=sheet.locator('.walk-service input');
+            await inputs.first().press('Space');
+            for(let i=1;i<await inputs.count();i++)await page.keyboard.press('ArrowRight');
+          }
+          await expect(sheet.locator('.walk-service input').last()).toBeChecked();
+          await press(sheet.locator('[data-action=hub-place]'));
           await expect(game.locator('.game-shell[data-view=town]')).toBeVisible();
           await press(game.locator('.walk-return'));
         }

@@ -168,7 +168,9 @@ test('a guest, rested staff member and the night watch open the matching panels 
     assert.equal(cue.dataset.action,action);
     if(i===2)assert.match(cue.textContent,/Night watch/);
     await click('.walk-neighbor');
+    assert.ok(find('.walk-sheet [data-counter-view]'));
     if(i===1){
+      await click('.walk-sheet [data-action=hub-place]');
       assert.equal(find('.game-shell').dataset.view,'town');
       assert.match(find('.walk-return').textContent,/Motel grounds/);
       await click('.walk-return');

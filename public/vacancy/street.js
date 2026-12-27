@@ -156,7 +156,7 @@
       const contact=crowd?.update(time,person,motion.matches);
       if(crowd&&model.sky!=='night'&&flock.update(time,person,motion.matches))window.VacancyAudio?.play('wings');
       const view=renderer.draw(time,pan,tilt,motion.matches||still?0:entry**3,person,crowd,flock?.positions,
-        !!step&&!motion.matches&&!still,shot);
+        !!step&&!motion.matches&&!still,shot,undefined,motion.matches||still);
       pick=view?.pick;
       if(crowd&&person)controls?.checkIn(contact,view);
       if(view&&person?.room)controls?.position(view);
@@ -239,7 +239,7 @@
       host.replaceChildren(canvas);
       visible=true;
       host.classList.add('interactive');
-      if(person)controls=walk.bind(host,canvas,person,wake,voice);
+      if(person&&!host.hasAttribute('data-counter-view'))controls=walk.bind(host,canvas,person,wake,voice);
       host.parentElement.querySelector('.inspect-site')?.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight ArrowUp ArrowDown');
       intersection?.observe(host);
       resize?.observe(host);
@@ -248,7 +248,10 @@
   }
   function attach(root,state,sky,covered,ui,unread,actor,memberId,finishJourney){
     stop();
-    const walking=ui?.walk&&!covered;
+    // Reuse the actual walking scene and its clock while reading a station.
+    // The controls stay detached so arrow keys and taps only operate the sheet.
+    const counter=ui?.walk&&root.querySelector('[data-counter-view]');
+    const walking=ui?.walk&&(!covered||counter);
     const location=walking?ui.walk.room||'Motel walk':!covered&&root.querySelector('.street-stage [data-street-scene]')?.dataset.streetScene;
     const live=root.querySelector('.field-watch [data-street-scene]');
     window.VacancyAudio?.location?.(live?.dataset.streetScene||location||(ui&&vista?.destination(state,ui))||'');
@@ -257,7 +260,7 @@
     if(!host){lastPlace='';shot=null;return;}
     cover.observe(root,{attributes:true,attributeFilter:['inert','hidden']});
     if(host.matches('.travel-window'))projector=window.VacancyJourney.projector(host,ui.drawer.reel,state,finishJourney,sky);
-    paused=covered&&!projector&&!host.dataset.worldScene&&!host.closest('.shift-scene,.keepsake-scene,.field-watch');
+    paused=covered&&!counter&&!projector&&!host.dataset.worldScene&&!host.closest('.shift-scene,.keepsake-scene,.field-watch');
     const place=host.dataset.streetScene||host.dataset.worldScene;
     model=vista?.describe(state,place,sky,unread)||snapshot(state,place,sky,ui?.drawer?.kind==='mission'?ui.drawer.id:null);
     if(live){
@@ -271,9 +274,9 @@
     if(!state.colony.displaced&&stops.includes(room)){
       model={...snapshot(state,room,sky),interior:true,lens:'indoor',unread,dispatches:Object.keys(state.runs).length};
     }
-    if(place==='Motel grounds'&&!state.colony.displaced&&host.closest('.map-stage')){
+    if(place==='Motel grounds'&&!state.colony.displaced&&(counter||host.closest('.map-stage'))){
       if(walking){
-        person=ui.walk;
+        person=counter&&ui.walk.room?{...ui.walk,counter:Number(counter.dataset.counterView)}:ui.walk;
         model={...model,walk:true,coat:actor?window.VacancyShiftWatch.colourFor(actor):0x80979c};
       }
       if(person?.room)voice=window.VacancyCounterVoices.line(state,person.room,memberId,sky);
@@ -295,7 +298,7 @@
           }};
         }
       }
-      walk.prepare(host,person,!!actor,state);
+      if(!counter)walk.prepare(host,person,!!actor,state);
     }
     // The photograph recalls the night the sign came on, even after a move.
     if(host.closest('.keepsake-scene')&&model.restored){

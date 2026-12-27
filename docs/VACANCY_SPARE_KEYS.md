@@ -245,6 +245,17 @@ Open a shift from **Board** to leaf through the assignments in that view. In **T
 
 In **Journal**, use **All**, **Unread**, **Mine** or **Raids** to find a report. On phones, the bookmark takes you straight to the reports.
 
+### At a counter in Walk
+
+Tap a station, or walk up to it and press **E**. The camera moves in and the three signs under the scene let you look along the same counter. Tap a sign, swipe the strip or use the arrow keys. **Walk** returns you to your spot in the room. Escape first backs out of a deeper page.
+
+- In the office, take a job off the noticeboard, pick up a front desk puzzle or open a report in the daybook. Browsing the daybook leaves reports unread.
+- Inspect the diner’s leads, the guest wing keys, the garage rack and cart, or the depot’s crates. The counter shows what you have and what the motel can use. Open Town to confirm an exchange. Selecting an object never spends scrap or transfers a crate.
+- Work orders show the payoff and shift times. Pick a post and sign up directly for routine work. Review the full briefing before taking a risky job or putting tonight’s bill at risk. **Watch crew** opens the existing field camera where available.
+- On the grounds, stop beside a survivor, guest, staff member or the person doing rounds to check in. Open their file or the overnight bill for the full details.
+
+Snapshots refresh the displayed information. The in-room camera and tab choices stay local, and reduced motion skips the camera glide. The usual Board, Town, Crew and Journal screens remain available outside Walk.
+
 ## Reproduce the checks
 
 Use the repository's Node environment, Deno and Playwright browsers. The browser script needs Node 22.18 or newer for the TypeScript handler. It uses disposable snapshots, a test identity and a simulated clock. It never connects to production.

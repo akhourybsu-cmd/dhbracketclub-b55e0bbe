@@ -39,7 +39,11 @@ test('all fifteen modeled stations open the existing service and can return with
       assert.equal(find(button).dataset.action,action);
       assert.equal(find(button).dataset.id,id);
       await click(button);
+      assert.equal(find('.walk-sheet [data-counter-view]').dataset.counterView,String(index));
+      assert.equal(find('.walk-switch [aria-pressed=true]').dataset.id,String(index));
+      assert.equal(saved(),before);
       if(action==='nav'||action==='hub-place'){
+        await click('.walk-sheet .drawer-foot [data-action="'+action+'"][data-id="'+id+'"]');
         assert.equal(find('.game-shell').dataset.view,action==='nav'?id:'town');
         await click('.walk-return');
       }else{

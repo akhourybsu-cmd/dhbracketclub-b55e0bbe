@@ -4,7 +4,7 @@
   'use strict';
   window.VacancyTrail = ({root,ui,render,close,reading,locked}) => {
     const parents=[];
-    const preview=new Set(['ledger','place','guide','recommendations','requests','story','clock','line',
+    const preview=new Set(['walk-nav','walk-service','ledger','place','guide','recommendations','requests','story','clock','line',
       'album','keepsake','freight','report','character','register','dispatches','spare','raids','raid-path','desk']);
     let pending=false;
     const marker='vacancyPanel';
@@ -49,6 +49,10 @@
       }
       if(ui.drawer.watchRun!=null){
         root.querySelector('.field-watch .inspect-site').click();
+        return;
+      }
+      if(ui.drawer.expandedStation&&root.querySelector('[data-action="walk-collapse"]')){
+        root.querySelector('[data-action="walk-collapse"]').click();
         return;
       }
       const previous=parents.pop();

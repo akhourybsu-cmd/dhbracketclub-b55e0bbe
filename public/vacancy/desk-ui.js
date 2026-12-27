@@ -222,7 +222,19 @@
       if (id !== work.ticket || !P.verify(work.board,work.moves)) return null;
       return {type:'desk',playerId:p.id,kind,ticket:id,shift:q.shift,moves:work.moves};
     }
-    return {link,detail,edit,submission};
+    function counter(){
+      const shelf=D.kinds.map(k=>{
+        const work=draft(s,p,k);
+        const status=P.verify(work.board,work.moves)?'Ready to file':work.moves?'Resume':ticket(k);
+        return '<button type="button" data-action="desk-open" data-id="'+k+'">'+art(k)+'<strong>'+jobs[k][0]+
+          '</strong><span>'+status+'</span></button>';
+      }).join('');
+      return {kicker:'0 energy · '+stamps.length+'/3 stamps',title:'Front desk',
+        body:'<div class="walk-puzzles">'+shelf+'</div><p class="walk-forecast">'+
+          (save?save+' for the crew.':stamps.length===2?'Finish the third job to fill your card.':'Solve and file one of each job to fill your card.')+'</p>',
+        foot:trigger('walk-details','Shift card & rewards',{icon:'journal',cls:'btn secondary'})};
+    }
+    return {link,detail,edit,submission,counter};
   }
   // The story log reads the same pages, including when the desk is closed.
   ui.pages = p => register.slice(0, p?.desk?.cards || 0);

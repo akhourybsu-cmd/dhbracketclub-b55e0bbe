@@ -167,6 +167,7 @@
   const street=window.VacancyStreet;
   const vista=window.VacancyWorldView;
   const walk=window.VacancyWalk;
+  const counter=window.VacancyWalkSheet;
   const rooms=window.VacancyWalkRooms;
   let streetPlace='';
   const routes=window.VacancyMap, locationOf=routes.location;
@@ -570,7 +571,9 @@
       ui.drawer.inspect=false;
     }
     const inspect=!!(image&&ui.drawer.inspect);
-    const reel=journeys.prepare(ui.drawer,journeys.departure(state,st),depart,daylight(depart));
+    // Looking at a work ticket must not mark an unseen journey as played.
+    const ticket=ui.drawer.station&&!ui.drawer.expandedStation&&!inspect&&!ui.drawer.crossing&&!ui.drawer.reel?.wide;
+    const reel=ticket?null:journeys.prepare(ui.drawer,journeys.departure(state,st),depart,daylight(depart));
     if(watching&&inspect){
       const film=window.VacancyFieldWatch.panel(state,m,site,st,ui.drawer,
         {esc,icon,time,duration,trigger,sound:fx.switchMarkup(),updating:ui.drawer.watchRun!=null});
@@ -600,7 +603,7 @@
         return station.slip(state,who,m,roles,ui.drawer.crossing,partner,{esc,time,trigger});
       delete ui.drawer.crossing;
     }
-    const tip=st.phase==='active'?(m.id==='cistern'
+    const tip=st.phase==='active'?(m.id==='cistern'&&who
       ?who.goods.water>=window.VacancyNorth.packLimit(who,'water')
         ?'Your pack is full of water. The motel still gets the supplies.'
         :'The motel gets the supplies. Look in your pack for the water crate when the shift ends.'
@@ -750,6 +753,11 @@
       if(!assistReason)foot+=trigger('assist','Assist from camp · 1 energy',{id:m.id,cls:joinReason?'btn':'btn secondary',icon:'bag'});
     } else {
       foot='<p class="foot-note">'+(m.tier===1?'Working until ':'Crew away until ')+esc(clock(st.endsAt))+'.</p>';
+    }
+    if(ticket){
+      return window.VacancyWalkShift.panel(m,{state,who,st,role:ui.role,esc,icon,trigger,fieldArt,goodsArt,
+        time,duration,depart,backAt,brief,joinReason,mine,helping,cr,roles,
+        original:{kicker:tierName(m.tier)+' · '+locationOf(m),title:m.name,body,foot}});
     }
     if(call){
       const link=trigger('line',st.phase==='locked'?'Back to calls':'Night Line',{id:m.channel,icon:'radio',cls:'btn secondary'});
@@ -1002,8 +1010,18 @@
   function drawer(updating) {
     if(!ui.drawer)return '';
     const {kind,id}=ui.drawer;
+    const station=ui.drawer.station;
+    if(station&&(!ui.walk||ui.walk.room!==station.room)){
+      ui.drawer=null;
+      return '';
+    }
+    const compact=station&&!ui.drawer.expandedStation&&!ui.drawer.inspect&&!ui.drawer.crossing;
     let d;
-    switch(kind) {
+    if(compact&&kind!=='mission'){
+      d=counter.panel(state,actor(),ui.drawer,{esc,trigger,icon,fieldArt,goodsArt,avatar,occupation,attr,selection,
+        clock,time,duration,phaseText,chargeText,shiftTime,locationOf,missionIcons,unread,missions:missions(),
+        pin:routes.pin,priority:actions?.[0]?.next,duty:desk(),front:frontDesk,currentId,directions});
+    }else switch(kind) {
       case 'desk':case 'desk-task':case 'desk-receipt':case 'desk-book':
         d=frontDesk().detail(kind,id);break;
       case 'spare': d=spare.panel(state,actor(),id,ui.spare,{esc,icon,trigger,time,duration});break;
@@ -1043,6 +1061,10 @@
     }
     if(!d){ui.drawer=null;return '';}
     if(d.film)return d.film;
+    if(compact)return counter.shell(state,ui.drawer,d,{esc,icon,trigger,selection,updating,
+      notice:ui.notice,nested:trail.nested(),sound:fx.switchMarkup()});
+    if(station&&ui.drawer.expandedStation&&!ui.drawer.inspect&&!ui.drawer.crossing)
+      d.tabs=trigger('walk-collapse','Back to '+(rooms.titles[station.room]||'the grounds'),{icon:'chevron',cls:'btn walk-fold'})+(d.tabs||'');
     if(kind==='mission'&&ui.drawer.browse&&!ui.drawer.crossing&&!ui.drawer.inspect)
       d.body=menus.rail(ui.drawer.browse,id,{mission,status,icon,esc})+d.body;
     if(ui.returnPage&&kind==='story'&&id?.startsWith('letters/')){
@@ -1072,7 +1094,8 @@
     const prev=root.ownerDocument.activeElement;
     const oldDrawer=root.querySelector('.drawer');
     const previousPanel=oldDrawer?.dataset.panel;
-    const samePanel=oldDrawer?.dataset.panel===ui.drawer?.kind && oldDrawer?.dataset.item===(ui.drawer?.id||'');
+    const samePanel=oldDrawer?.dataset.panel===ui.drawer?.kind && oldDrawer?.dataset.item===(ui.drawer?.id||'') &&
+      oldDrawer?.classList.contains('walk-sheet')===!!(ui.drawer?.station&&!ui.drawer.expandedStation&&!ui.drawer.inspect&&!ui.drawer.crossing);
     const drawerScroll = samePanel ? oldDrawer.scrollTop : 0;
     const sc=samePanel?root.querySelector('.drawer-body').scrollTop:0;
     const savedInput = prev?.matches('input,select') && prev.id ? {id:prev.id,start:prev.selectionStart,end:prev.selectionEnd} : null;
@@ -1145,7 +1168,7 @@
       const target=lastButton&&unchanged&&order?.open?order.querySelector('button'):order?.querySelector('summary');
       (target||order)?.focus({preventScroll:unchanged});
     } else if (savedInput && samePanel) {
-      const el = document.getElementById(savedInput.id);
+      const el = document.getElementById(savedInput.id)||root.querySelector('.walk-sheet input[type=radio]:checked')||root.querySelector('.walk-sheet #drawer-title');
       if (el) {
         el.focus({preventScroll:true});
         if (el.type === 'text') el.setSelectionRange(savedInput.start,savedInput.end);
@@ -1164,8 +1187,8 @@
   }
   const trail=window.VacancyTrail({root,ui,render,close:closeDrawer,reading:receiptClosed,
     locked:()=>ui.busy||moments.active()||accessLost});
-  function show(kind,id,browse) {
-    trail.before(kind,id);
+  function show(kind,id,browse,station,replace=false) {
+    if(!replace)trail.before(kind,id);
     receiptClosed();
     const digest=ui.drawer?.kind==='dispatches'?ui.drawer.id:null;
     if(ui.drawer?.kind==='story'&&(['report','postcard'].includes(kind)||(kind==='story'&&id?.startsWith('letters/')))){
@@ -1177,6 +1200,7 @@
       latestTrigger=t?.dataset.action?{action:t.dataset.action,id:t.dataset.id}:null;
     }
     ui.drawer={kind,id};ui.notice='';ui.role='';ui.toast='';
+    if(station)ui.drawer.station=station;
     if(browse)ui.drawer.browse=browse;
     if(kind==='report'&&!ui.returnPage){
       if(digest)ui.drawer.digest=digest;
@@ -1284,7 +1308,31 @@
   async function dispatch(button) {
     if(ui.busy||moments.active())return;
     const a=button.dataset.action,id=button.dataset.id;
+    if(ui.walk&&!ui.drawer&&button.matches('.walk-spot,.walk-jobs,.walk-neighbor,.walk-enter[data-counter]')){
+      const station={room:ui.walk.room,slot:Number(button.dataset.spot??button.dataset.counter??-1),
+        contact:button.dataset.contact};
+      const kind=a==='nav'?'walk-nav':a==='hub-place'?'walk-service':a;
+      show(kind,id,undefined,station);
+      fx.choice('walk-switch');
+      return;
+    }
     switch(a) {
+      case 'walk-switch':{
+        if(!ui.walk?.room||!ui.drawer?.station||!button.closest('.walk-switch'))return;
+        const item=rooms.actions(ui.walk.room,state)[Number(id)];
+        if(!item||button.getAttribute('aria-pressed')==='true')return;
+        const kind=item.action==='nav'?'walk-nav':item.action==='hub-place'?'walk-service':item.action;
+        show(kind,item.id,undefined,{room:ui.walk.room,slot:Number(id)},true);
+        break;
+      }
+      case 'walk-details':case 'walk-collapse':{
+        if(!ui.drawer?.station)return;
+        if(a==='walk-details'&&ui.drawer.kind==='spare')ui.spare=spare.open(ui.drawer.id,store.roomId);
+        ui.drawer.expandedStation=a==='walk-details';
+        ui.notice='';
+        render();
+        break;
+      }
       case 'skTab':case 'spare': openBook(id);break;
       case 'road-page':{
         if(!spare.enabled(state,actor()))return;
@@ -1327,10 +1375,13 @@
         }
         break;
       }
-      case 'hub-place':
+      case 'hub-place':{
+        const pick=button.closest('.walk-sheet')?.querySelector('.walk-service input:checked')?.value;
         ui.building=id;
         navigate('town');
+        if(pick)window.VacancyWalkService.locate(root,id,pick);
         break;
+      }
       case 'hub-command':
         if(!actor()){openCreation();return;}
         await mutate({type:'hub',playerId:currentId,verb:id,target:button.dataset.target||'',
@@ -1499,7 +1550,8 @@
       case 'freight':case 'keepsake':case 'place':show(a,id);break;
       case 'mission':{
         const browse=button.closest('.board-panel,.board-preview')?menus.shifts():null;
-        show(a,id,browse);
+        const station=button.closest('.walk-sheet')?ui.drawer?.station:null;
+        show(a,id,browse,station);
         break;
       }
       case 'flip-shift':{
