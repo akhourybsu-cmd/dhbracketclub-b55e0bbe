@@ -141,6 +141,13 @@
       "when": 1798397952497,
       "tag": "0019_lockbox_adventure",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798399330202,
+      "tag": "0020_vaultbound_brand",
+      "breakpoints": true
     }
   ]
 }
