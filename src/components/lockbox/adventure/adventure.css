@@ -67,32 +67,28 @@
   height: 4px;
   background: #ffde92;
   box-shadow: 0 0 10px 2px #ffb54591;
-  animation: lb-drift 7s ease-in-out infinite alternate;
+  /* Static highlights avoid costly full-workshop repaints in WebKit. */
+  opacity: 0.32;
 }
 .lb-workshop i:nth-child(2) {
   left: 86%;
   top: 26%;
-  animation-delay: -5s;
 }
 .lb-workshop i:nth-child(3) {
   left: 27%;
   top: 61%;
-  animation-delay: -2s;
 }
 .lb-workshop i:nth-child(4) {
   left: 74%;
   top: 50%;
-  animation-delay: -4s;
 }
 .lb-workshop i:nth-child(5) {
   left: 9%;
   top: 80%;
-  animation-delay: -7s;
 }
 .lb-workshop i:nth-child(6) {
   left: 91%;
   top: 73%;
-  animation-delay: -1s;
 }
 .lb-shell {
   position: relative;
@@ -796,16 +792,6 @@
   from {
     opacity: 0;
     transform: translateY(7px);
-  }
-}
-@keyframes lb-drift {
-  from {
-    opacity: 0.1;
-    transform: translate(0, 20px) scale(0.4);
-  }
-  to {
-    opacity: 0.65;
-    transform: translate(18px, -55px);
   }
 }
 @keyframes lb-unpack {
