@@ -1,4 +1,4 @@
-// node scripts/check-vacancy-street.mjs [webkit] [--watch | --world | --walk] [width ...]
+// node scripts/check-vacancy-street.mjs [webkit] [--watch | --world | --walk | --rooms] [width ...]
 // Render the actual club frame against one disposable, read-only colony.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -23,7 +23,8 @@ let state = engine.apply(engine.create({ now, seed: 1550 }),
 // the reports out. The host stays read-only for every subsequent screen.
 const watch = process.argv.includes('--watch');
 const world = process.argv.includes('--world');
-const walk = process.argv.includes('--walk');
+const rooms = process.argv.includes('--rooms');
+const walk = rooms || process.argv.includes('--walk');
 if (watch) {
   const members = [playerId, 'b', 'c', 'd', 'e', 'f'];
   const act = action => { state = engine.apply(state, action, now); };
@@ -155,6 +156,30 @@ async function check(width, height) {
     await expect(canvas).toHaveCSS('touch-action','none');
     await expect(game.locator('.operations')).toBeHidden();
     await snap('walk-start');
+    if (rooms) {
+      for (const room of ['Motel office','Diner','Garage','Courtyard','Clinic']) {
+        await press(stage.locator('.walk-routes'));
+        await press(stage.locator('.walk-direct[data-id="'+room+'"]'));
+        await expect(stage.locator('.walk-jobs')).toHaveAttribute('data-id',room);
+        await expect(stage.locator('.walk-spot:visible')).toHaveCount(3);
+        await snap('inside-'+room.split(' ')[0]);
+        const station=stage.locator('[data-spot="1"]');
+        await press(station);
+        if(room==='Motel office'){
+          await expect(game.locator('.drawer[data-panel=desk]')).toBeVisible();
+          await press(game.locator('.drawer-close'));
+        }else{
+          await expect(game.locator('.game-shell[data-view=town]')).toBeVisible();
+          await press(game.locator('.walk-return'));
+        }
+        await expect(stage.locator('.walk-jobs')).toHaveAttribute('data-id',room);
+        await press(stage.locator('.walk-map'));
+        await expect(stage.locator('.walk-enter')).toHaveAttribute('data-id',room);
+      }
+      assert.deepEqual(errors, []);
+      console.log(width,'all modeled rooms, real counters, return and fast entry passed');
+      return;
+    }
     // Hit the 3D pool itself. Reaching the rim must not open a service.
     const box = await canvas.boundingBox();
     const point = {x:box.width * .5, y:box.height * .34};
@@ -178,8 +203,26 @@ async function check(width, height) {
     await snap('walk-arrival');
     if (touch) await press(enter);
     else await page.keyboard.press('e');
+    const jobs=stage.locator('.walk-jobs');
+    await expect(jobs).toHaveAttribute('data-id',goal);
+    await expect(stage.locator('.walk-spot:visible')).toHaveCount(3);
+    await snap('walk-interior');
+    await page.keyboard.down('ArrowUp');
+    await expect(enter).toBeVisible({ timeout:30000 });
+    await page.keyboard.up('ArrowUp');
+    await snap('walk-counter');
+    if (goal==='Motel office'){
+      await page.keyboard.press('e');
+      await expect(game.locator('.drawer[data-panel=desk]')).toBeVisible();
+      await press(game.locator('.drawer-close'));
+      await expect(enter).toBeVisible();
+    }
+    await press(jobs);
     await expect(game.locator('.drawer')).toHaveAttribute('data-item',goal);
     await press(game.locator('.drawer-close'));
+    await expect(jobs).toHaveAttribute('data-id',goal);
+    if (touch) await press(stage.locator('.walk-map'));
+    else await page.keyboard.press('Escape');
     await expect(enter).toHaveAttribute('data-id',goal);
     await expect(stage).toBeVisible();
     assert.ok(await canvas.evaluate((el,initial)=>el===initial,original));
@@ -301,7 +344,7 @@ async function check(width, height) {
       const failures = [];
       if (root.scrollWidth > innerWidth + 1) failures.push('Horizontal scroll');
       const seen = [];
-      for (const el of root.querySelectorAll('.map-switch, .map-switch button, .motel-sign, [data-action=street], .street-stage [data-action=place], .map-canvas:has(.interactive) .map-pin, .walk-open, .walk-map, .walk-routes, .walk-stick, .walk-cue button')) {
+      for (const el of root.querySelectorAll('.map-switch, .map-switch button, .motel-sign, [data-action=street], .street-stage [data-action=place], .map-canvas:has(.interactive) .map-pin, .walk-open, .walk-map, .walk-routes, .walk-stick, .walk-cue button, .walk-jobs, .walk-spot')) {
         if (el.closest('[inert]')) continue;
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height) continue;

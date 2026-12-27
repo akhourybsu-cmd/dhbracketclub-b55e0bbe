@@ -76,6 +76,7 @@
       'raid-open':'map','raid-back':'close','raid-choice':'select','raid-stat':'select','raid-support':'select','raid-favor':'radio','raid-gear':'select',
       nav:id==='journal'?'page':'tap', home:'map', street:'map', 'map-layer':'map', place:'map',
       'world-step':'map','world-look':'open','world-mode':'tap',walk:'map',
+      'walk-door':'open','walk-out':'close','walk-return':'map',
       'desk':'open','desk-book':'page','desk-open':'select','patch':'radio','line':'radio','album':'page','requests':'open','request-board':'tap','postcard':'page','raids':'open','hub-place':'open', mission:'open', ledger:'open', guide:'page', report:'page',
       character:'open', 'my-character':'open', clock:'tick', role:'select',
       create:'open', 'create-for':'open', successor:'open',

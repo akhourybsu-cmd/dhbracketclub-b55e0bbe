@@ -159,6 +159,7 @@
   const street=window.VacancyStreet;
   const vista=window.VacancyWorldView;
   const walk=window.VacancyWalk;
+  const rooms=window.VacancyWalkRooms;
   let streetPlace='';
   const routes=window.VacancyMap, locationOf=routes.location;
   function time(t) { return day(t)===day(state.minute)?timeOfDay(t):clock(t); }
@@ -502,7 +503,9 @@
       items.find(m=>m.id==='rescue'&&state.survivors.some(p=>p.condition==='Stranded')) || items.find(m=>m.id===first);
     if (priority) items.splice(items.indexOf(priority),1);
     const service=routes.services[id];
-    const shortcut=service?trigger('hub-place','Visit '+W.place(service).name,{id:service,cls:'btn secondary'}):'';
+    const enter=service&&!state.colony.displaced&&!ui.walk?.room?
+      trigger('walk-door','Step inside '+rooms.titles[id],{id,icon:'pin',cls:'btn walk-inside'}):'';
+    const shortcut=service?enter+trigger('hub-place','Visit '+W.place(service).name,{id:service,cls:'btn secondary'}):'';
     const office = id === 'Motel office';
     return {kicker:ui.region?'County location':'Colony location',title:id,body:(!streetPlace&&street?street.preview(id,state):'')+'<p class="intro">' + esc(routes.note(state,id,point)) + '</p>' + (priority&&(priority.faction||priority.line)?'<p class="job-place">'+esc(locationOf(priority))+'</p>':'') + shortcut + listMissions(items,Boolean(region[id])) + (office ? trigger('ledger','Motel status',{icon:'home',cls:'btn secondary'})+nightLine().desk()+trigger('guide','Read the field guide',{icon:'book',cls:'btn secondary'})+'<h3>Field assignments</h3>' + listMissions(missions().filter(m=>m.tier===2&&(!m.line||state.runs[m.id]))):''),
       foot:priority ? trigger('mission',priority.name,{id:priority.id,icon:priority.id===first?'board':'users'}) : office?trigger('nav','Open assignment board',{id:'board',icon:'board'}):''};
@@ -1043,6 +1046,12 @@
     sizeShell();
     const walker=ui.walk&&actor()?.condition==='Ready'&&!desk().entry(actor()).job?actor():null;
     street?.attach(root,state,daylight(),!!ui.drawer,ui,unread.length,walker);
+    if(state.colony.displaced)ui.returnWalk=null;
+    if(ui.returnWalk&&!ui.look&&!ui.drawer){
+      const frame=root.querySelector('.world-room');
+      const back=trigger('walk-return',rooms.titles[ui.returnWalk.room],{icon:'chevron',cls:'walk-return'});
+      frame?.insertAdjacentHTML('beforeend',back);
+    }
     const scene = ui.drawer?.kind === 'report' ? 'away'
       : ui.view==='town' || ui.drawer?.kind==='create' ? 'town'
       : ui.view==='map' && ui.region ? 'away'
@@ -1124,7 +1133,10 @@
     receiptClosed();
     sound?.play('close');
     ui.drawer=null;ui.draft=null;ui.pendingMission='';ui.replacing='';ui.notice='';render();
-    if(latestTrigger)Array.from(root.querySelectorAll('[data-action]')).find(el=>el.dataset.action===latestTrigger.action&&el.dataset.id===latestTrigger.id)?.focus({preventScroll:true});
+    if(latestTrigger){
+      const candidates=[...root.querySelectorAll('.walk-cue button,.walk-jobs,.walk-spot:not(.in-reach)'),...root.querySelectorAll('[data-action]')];
+      candidates.find(el=>el.dataset.action===latestTrigger.action&&el.dataset.id===latestTrigger.id)?.focus({preventScroll:true});
+    }
     latestTrigger=null;
   }
   function lookAround(id){
@@ -1138,6 +1150,7 @@
     root.querySelector(focus)?.focus({preventScroll:true});
   }
   function navigate(id,keepStreet=false) {
+    ui.returnWalk=ui.walk?.room&&id!=='map'?ui.walk:null;
     ui.walk=null;
     ui.look=false;
     if(!keepStreet)streetPlace='';
@@ -1340,6 +1353,19 @@
           ui.raidPick=null;
           toast(pledge?'Pledge saved':'Pledge withdrawn');
         });break;
+      }
+      case 'walk-door':case 'walk-out':case 'walk-return':{
+        if(state.colony.displaced)return;
+        const next=a==='walk-door'?rooms.enter(ui.walk,id):a==='walk-out'?ui.walk?.outside:ui.returnWalk;
+        if(!next)return;
+        receiptClosed();
+        ui.view='map';ui.walk=next;ui.region=false;
+        ui.look=false;ui.drawer=ui.returnWalk=null;streetPlace='';
+        ui.notice=ui.pendingMission=ui.toast='';
+        render();
+        window.scrollTo(0,0);
+        root.querySelector('.walk-stage')?.focus({preventScroll:true});
+        break;
       }
       case 'walk':{
         if(ui.drawer||ui.view!=='map'||ui.region||streetPlace||state.colony.displaced)return;

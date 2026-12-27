@@ -92,3 +92,53 @@
   .walk-cue button,.walk-stage #walk-list:not([hidden]) {animation:walk-arrive .18s ease-out}
   @keyframes walk-arrive {from {opacity:.3;transform:translateY(6px)}}
 }
+
+/* Walking, or going straight to the counter, are equally valid routes. */
+.walk-option {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px}
+.walk-stage #walk-list .walk-direct {gap:2px;padding-inline:9px;color:#ffda91}
+.walk-stage #walk-list .walk-direct .icon {width:13px}
+.walk-stage #walk-list [data-walk-to] {gap:8px;font-size:1rem}
+.walk-stage #walk-list [data-walk-to] small {font-size:.74rem}
+.walk-stage #walk-list [data-walk-to] span {min-width:0}
+.walk-jobs {position:absolute;top:var(--edge);right:var(--edge)}
+.walk-stage:has(.walk-jobs) .walk-map .icon,.walk-return .icon {rotate:180deg}
+.walk-inside {display:none}
+.scrim:has(.world-side .interactive) .walk-inside {display:flex;margin-block:8px}
+.walk-return {
+  position:absolute;bottom:9px;left:12px;z-index:1;
+  display:flex;align-items:center;min-height:44px;gap:4px;padding:5px 10px;
+  border-radius:7px;border:1px solid #ffdf99;
+  font:600 1rem var(--sign);color:#1d2e22;background:linear-gradient(#ffebba,#e3a954);
+}
+.walk-return .icon {width:15px;height:15px}
+.world-room:has(.walk-return) .world-name {display:none}
+.map-stage:has(.world-scene.interactive) .walk-stage .walk-spot {
+  --inset:48px;position:absolute;translate:-50% -100%;gap:4px;
+  padding:5px 8px;min-height:44px;min-width:44px;
+  background:#152f29ed;font:600 .92rem var(--sign);
+  box-shadow:0 3px 6px #0f1b1c65,inset 0 0 0 2px #2e4338;
+  white-space:nowrap;border-radius:10px;border:1px solid #ebcd8f;
+}
+.map-stage:has(.world-scene.interactive) .walk-stage .walk-spot[hidden] {display:none}
+.walk-spot .icon {height:17px;width:17px}
+/* Leave the clerk and counter visible once their action moves to the thumb. */
+.walk-stage .walk-spot.in-reach,
+.walk-stage:has(#walk-list:not([hidden])) :is(.walk-stick,.walk-cue,#walk-guide,.walk-tour) {visibility:hidden}
+.walk-stage button:focus-visible {outline:3px solid #ffedaa;outline-offset:3px}
+.walk-stage .walk-spot:active {filter:brightness(1.3)}
+@container (max-height:380px){
+  .walk-stage #walk-list .walk-option button {padding:4px 6px}
+  .walk-stage #walk-list .walk-option .walk-direct {font-size:.9rem}
+  .walk-stage #walk-list:not([hidden]) {width:min(476px,100% - 20px)}
+  .walk-stage #walk-list [data-walk-to] {font-size:.95rem;gap:5px}
+  .walk-stage #walk-list [data-walk-to] .icon {width:17px}
+}
+@container (max-width:365px) {
+  .map-stage:has(.world-scene.interactive) .walk-stage .walk-jobs {padding-inline:8px;font-size:1rem;gap:4px}
+  .walk-stage .walk-spot .icon {display:none}
+}
+@container (max-height:340px) {
+  .map-stage:has(.world-scene.interactive) .walk-stage .walk-spot {--inset:25px;border-radius:50%}
+  .walk-stage .walk-spot span {display:none}
+  .walk-stage .walk-spot .icon {display:block}
+}

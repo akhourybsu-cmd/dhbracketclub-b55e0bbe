@@ -128,7 +128,10 @@
     fallback();
   }
   function draw(){
-    try{renderer.draw(motion.matches?0:elapsed,pan,tilt,motion.matches||still?0:entry**3,person);}
+    try{
+      const view=renderer.draw(motion.matches?0:elapsed,pan,tilt,motion.matches||still?0:entry**3,person);
+      if(view&&person?.room)controls?.position(view);
+    }
     catch{fail();}
   }
   function animate(now){
@@ -185,7 +188,7 @@
     warmup=0;
     if(!host?.isConnected)return;
     host.classList.remove('preparing');
-    const place=person?'Motel walk':model.memory?'Sign memory':model.place;
+    const place=person?.room||(person?'Motel walk':model.memory?'Sign memory':model.place);
     if(failed||!window.WebGLRenderingContext){fallback();return;}
     try{
       renderer??=window.VacancyStreetRenderer.create(canvas);
@@ -212,7 +215,7 @@
   function attach(root,state,sky,covered,ui,unread,actor){
     stop();
     const walking=ui?.walk&&!covered;
-    const location=walking?'Motel walk':!covered&&root.querySelector('.street-stage [data-street-scene]')?.dataset.streetScene;
+    const location=walking?ui.walk.room||'Motel walk':!covered&&root.querySelector('.street-stage [data-street-scene]')?.dataset.streetScene;
     window.VacancyAudio?.location?.(location||(ui&&vista?.destination(state,ui))||'');
     const explicit=root.querySelector('.drawer [data-street-scene]')||(!covered&&root.querySelector('[data-street-scene]'));
     host=explicit||(ui&&vista?.prepare(root,state,ui));
@@ -221,12 +224,17 @@
     paused=covered&&!host.dataset.worldScene&&!host.closest('.shift-scene,.keepsake-scene');
     const place=host.dataset.streetScene||host.dataset.worldScene;
     model=vista?.describe(state,place,sky,unread)||snapshot(state,place,sky,ui?.drawer?.kind==='mission'?ui.drawer.id:null);
+    const room=walking?ui.walk.room:
+      ui?.drawer?.kind==='place'||(ui?.view==='town'&&!covered&&!ui.look)?place:null;
+    if(!state.colony.displaced&&stops.includes(room)){
+      model={...snapshot(state,room,sky),interior:true,lens:'indoor',unread,dispatches:Object.keys(state.runs).length};
+    }
     if(place==='Motel grounds'&&!state.colony.displaced&&host.closest('.map-stage')){
       if(walking){
         person=ui.walk;
         model={...model,walk:true,coat:actor?window.VacancyShiftWatch.colourFor(actor):0x80979c};
       }
-      walk.prepare(host,person,!!actor);
+      walk.prepare(host,person,!!actor,state);
     }
     // The photograph recalls the night the sign came on, even after a move.
     if(host.closest('.keepsake-scene')&&model.restored){

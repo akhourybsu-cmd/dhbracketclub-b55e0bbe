@@ -216,8 +216,9 @@
       for(const i of [-1,1])box(x+i*.245,.65,.32,.38,.82,.02,iron);
       box(x+.43,1.06,.37,.095,.1,.1,0xffcf68);
     }
-    const office=place==='Motel office',clinic=place==='Clinic',gardenView=place==='Courtyard';
-    const garage=place==='Garage',diner=place==='Diner';
+    const facade=snapshot.interior?'':place;
+    const office=facade==='Motel office',clinic=facade==='Clinic',gardenView=facade==='Courtyard';
+    const garage=facade==='Garage',diner=facade==='Diner';
     const mainColor=diner?brick:garage?0x863e2f:clinic?0xc3b896:0xa2815e;
     const paint=diner?0xaf4130:clinic?0x39756d:0x306362;
     function lodge() {
@@ -263,7 +264,7 @@
       if(level>1)for(let i=1;i<level;i++)planter(-5.6+i*.8,2.24,.28);
     }
     const field=window.VacancyFieldModels;
-    const scenery=lens==='district'?window.VacancyDistrictModels:window.VacancyIndoorModels;
+    const scenery=snapshot.interior?window.VacancyWalkRooms:lens==='district'?window.VacancyDistrictModels:window.VacancyIndoorModels;
     const site=custom?(scenery.build(place,{
       box,quad,tube,beam,glow,lamp,shade,sign,crate,leaves,rand,lights,still,night,amber,pine,
     },snapshot)||{angle:0,water:0}):field?.sites.includes(place)?field.build(place,{
@@ -491,7 +492,7 @@
     const pier=staff.length>0&&place==='Ferry landing';
     const angle=site?site.angle:office ? .14 : garage ? -.26 : clinic ? .25 : diner ? -.21 : .18;
     return {mesh:new Float32Array(mesh),painting,water,ground,solids,total:mesh.length/16,lights:lights.slice(0,12),
-      angle:pier ? .41 : angle,night,amber,haze,lens,walk:snapshot.walk};
+      angle:pier ? .41 : angle,night,amber,haze,lens,walk:snapshot.walk,interior:snapshot.interior};
   }
   window.VacancyStreetModels={build};
 })();

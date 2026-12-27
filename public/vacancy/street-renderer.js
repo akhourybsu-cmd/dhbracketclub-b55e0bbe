@@ -117,7 +117,7 @@
       float alpha=1.;
       // Cut away only the foreground between the player and the lens.
       // Keep the road surface and the traveller's own pack visible.
-      if(onFoot>.5 && world.y>.1 && world.z>walker.y+.42){
+      if(onFoot==1. && world.y>.1 && world.z>walker.y+.42){
         float behind=world.z-walker.y;
         if(abs(world.x-walker.x)<.57+.28*behind && world.y>behind*.46-.31)discard;
       }
@@ -147,8 +147,12 @@
         float radius=length(fract(lot)-.5);
         float ring=1.-smoothstep(.0,.024,abs(radius-.38*cycle));
         c+=vec3(.22,.24,.25)*ring*(1.-cycle)*(water>0.?1.:1.-dry);
-        // A short trail on the actual pavement points around the next bend.
-        if(onFoot>.5 && waypoint.z>.5){
+      }else if(material>1.5){
+        c=texture2D(atlas,vUV).rgb;
+      }
+      // Project the trail onto wet asphalt outside and dry floors indoors.
+      if(waypoint.z>.5 && ((onFoot==1. && material>2.5 && material<3.5) ||
+         (onFoot==2. && material<.5 && world.y<.04))){
           vec2 leg=waypoint.xy-walker.xy;
           float remaining=length(leg);
           vec2 along=leg/max(.001,remaining);
@@ -160,9 +164,6 @@
           marks*=smoothstep(.19,.45,ahead)*(1.-smoothstep(2.3,3.9,ahead))*step(ahead,remaining);
           float aim=1.-smoothstep(.02,.048,abs(length(delta-leg)-.2));
           c+=vec3(1.,.69,.31)*(.87*marks+.73*aim);
-        }
-      }else if(material>1.5){
-        c=texture2D(atlas,vUV).rgb;
       }
       if(material<.5 || (material>2.5 && material<3.5)){
         vec2 surfaceUV=vec2(world.x+world.z,world.y+world.z*.12);
@@ -229,7 +230,33 @@
     }
     return {eye,forward,right,up,f,project};
   }
+  function roomCamera(aspect,person,tilt=0){
+    const {x,z}=person;
+    const eye=[Math.max(-1.85,Math.min(1.85,x*.78)),2.57,z+3.95];
+    const forward=unit([0,-1.63+tilt*.42,-5.3]);
+    const right=[1,0,0],up=cross(right,forward);
+    const f=Math.min(2.23,Math.max(1.12,1.98*aspect));
+    function project(x,y,z){
+      const dy=y-eye[1],dz=z-eye[2];
+      const k=.5*f/(dy*forward[1]+dz*forward[2]);
+      return [.5+k*(x-eye[0])/aspect,.5-k*(up[1]*dy+up[2]*dz)];
+    }
+    function target(u,v){
+      const offset=(1-2*v)/f;
+      const ray=[(2*u-1)*aspect/f,forward[1]+up[1]*offset,forward[2]+up[2]*offset];
+      const desk=(-1.1-eye[2])/ray[2];
+      const across=eye[0]+desk*ray[0],height=eye[1]+desk*ray[1];
+      if(height>.08&&height<2.6&&Math.abs(across)<3.38){
+        return {station:Math.max(0,Math.min(2,Math.round(across/2.25)+1))};
+      }
+      if(ray[1]>=-.04||height>0)return null;
+      const t=-eye[1]/ray[1];
+      return {x:eye[0]+t*ray[0],z:eye[2]+t*ray[2]};
+    }
+    return {eye,forward,right,up,f,target,project};
+  }
   function trailCamera(aspect,person){
+    if(person.room)return roomCamera(aspect,person);
     const {x,z}=person;
     // A higher angle near roofs keeps the paths along the back of both
     // wings readable. North always stays up on the stick and keyboard.
@@ -252,6 +279,7 @@
   }
   function camera(model,aspect,time,pan,tilt,entry,person){
     if(model.walk)return trailCamera(aspect,person);
+    if(model.interior)return roomCamera(aspect,{x:pan*2.35,z:1.6},tilt);
     if(model.lens==='district')return districtCamera(aspect);
     const room=model.lens==='indoor';
     const orbit=(model.angle||0)+pan*(room?.39:.7)+Math.sin(time*.25)*.036+entry*.11;
@@ -319,7 +347,8 @@
       gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
       const aspect=canvas.width/canvas.height;
       const {night,amber,lights,haze,ground,solids,total}=model;
-      const {eye,forward,right,up,f}=camera(model,aspect,time,pan,tilt,entry,person);
+      const view=camera(model,aspect,time,pan,tilt,entry,person);
+      const {eye,forward,right,up,f}=view;
       function uniforms({p,u}) {
         gl.useProgram(p);
         gl.uniform2f(u.lens,f/aspect,f);
@@ -336,7 +365,7 @@
       gl.drawArrays(gl.TRIANGLES,0,3);
       gl.disableVertexAttribArray(coord);
       uniforms(scene);
-      gl.uniform1f(scene.u.onFoot,model.walk?1:0);
+      gl.uniform1f(scene.u.onFoot,model.walk?(model.interior?2:1):0);
       if(model.walk){
         gl.uniform4f(scene.u.walker,person.x,person.z,person.yaw,person.stride);
         gl.uniform1f(scene.u.walking,person.pace);
@@ -368,6 +397,7 @@
       gl.drawArrays(gl.TRIANGLES,solids,total-solids);
       gl.depthMask(true);
       attributes.forEach(a=>gl.disableVertexAttribArray(a.loc));
+      return view;
     }
     return {load,draw};
   }

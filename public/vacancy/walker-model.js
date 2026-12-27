@@ -1,6 +1,6 @@
 // A single district-scale traveller, rigged in the shared street vertex buffer.
 // The camera controller supplies ground distance as a phase in radians. One
-// cycle moves .576 metres, including a .288 metre stance for each boot.
+// cycle covers 1.32 metres with a short supporting phase and a running lift.
 (() => {
   'use strict';
 
@@ -8,7 +8,7 @@
     float pace=clamp(walking,0.,1.);
     float stride=walker.w;
     float stepCos=cos(stride);
-    float drop=pace*(.005+.028*stepCos*stepCos);
+    float drop=pace*(.009+.088*stepCos*stepCos);
     float sway=.012*pace*sin(stride);
     float breathe=.004*(1.-pace)*sin(time*2.);
     float side=pivot.x<0.?-1.:1.;
@@ -16,14 +16,14 @@
       // Shadow follows the root rather than bobbing with the coat.
       p.x+=sway;
     }else if(joint<15.5){
-      // Plant the boot in world space for half a cycle. Lift it on the
+      // Plant the boot in world space for part of a cycle. Lift it on the
       // return stroke. Equal thigh and shin lengths give a closed-form
       // two-link solution whose knee always folds toward the forward axis.
-      float cycle=fract(stride*.159154943+step(0.,side)*.5+.5)*2.;
-      float air=max(0.,cycle-1.);
+      float cycle=fract(stride*.159154943+step(0.,side)*.5+.5);
+      float air=max(0.,(cycle-.4)/.6);
       float lift=sin(air*3.14159265)*pace;
-      float reach=cycle<1.?cycle:1.-air*air*(3.-2.*air);
-      vec2 foot=vec2(.12+.079*lift,(reach-.5)*.288*pace);
+      float reach=cycle<.4?cycle/.4:1.-air*air*(3.-2.*air);
+      vec2 foot=vec2(.12+.137*lift,(reach-.5)*.528*pace);
       vec2 hip=vec2(.52-drop,0.);
       vec2 halfLeg=(foot-hip)*.5;
       float d2=dot(halfLeg,halfLeg);
@@ -51,7 +51,7 @@
           p.yz=elbow+hinge*(p.yz-elbow);
           n.yz=hinge*n.yz;
         }
-        mat2 shoulder=rotate(-.43*swing+.021*sin(time*2.3+side)*(1.-pace));
+        mat2 shoulder=rotate(-.62*swing+.021*sin(time*2.3+side)*(1.-pace));
         p.yz=pivot.yz+shoulder*(p.yz-pivot.yz);
         n.yz=shoulder*n.yz;
       }else if(joint>19.5){

@@ -3,11 +3,11 @@
 (() => {
   'use strict';
   const paths=window.VacancyMotelPaths;
+  const rooms=window.VacancyWalkRooms;
   const distance=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z);
   const start=()=>({...paths.start,yaw:0,stride:0,pace:0,route:[],goal:'',steps:0,facingDoor:false});
-  const speed=1.55;
-  const stride=.576;
-  const near=p=>paths.stops.find(stop=>distance(stop,p)<1.26&&paths.clear(p,stop));
+  const stride=1.32;
+  const near=p=>!p.room&&paths.stops.find(stop=>distance(stop,p)<1.26&&paths.clear(p,stop));
   // Shortest visible route through the corners of the expanded collision
   // shapes. Reuse the fixed edges for successive trips and arbitrary taps.
   let edges;
@@ -42,7 +42,7 @@
   }
   function cancel(p){p.route=[];p.goal='';p.facingDoor=false;}
   function travel(p,target){
-    const route=plan(p,target);
+    const route=p.room?[rooms.move(p,target.x-p.x,target.z-p.z)]:plan(p,target);
     p.facingDoor=false;
     p.route=route;
     p.goal=route.length?target.place||'':'';
@@ -51,11 +51,13 @@
   function advance(p,dx,dz,dt,reduced){
     let next=p;
     const strength=Math.hypot(dx,dz);
-    const limit=Math.min(.16,dt)*speed;
+    const speed=p.room?2.65:3.55;
+    const move=p.room?rooms.move:paths.move;
+    const limit=(dt>.5 ? .04 : Math.min(.16,dt))*speed;
     if(strength){
       cancel(p);
       const amount=limit/Math.max(1,strength);
-      next=paths.move(p,dx*amount,dz*amount);
+      next=move(p,dx*amount,dz*amount);
     }else if(p.route.length){
       const target=p.route[0],left=distance(p,target);
       if(left<=limit){
@@ -66,7 +68,7 @@
           p.goal='';
         }
       }else{
-        next=paths.move(p,(target.x-p.x)*limit/left,(target.z-p.z)*limit/left);
+        next=move(p,(target.x-p.x)*limit/left,(target.z-p.z)*limit/left);
         if(dt&&distance(next,p)<.00001)cancel(p);
       }
     }
@@ -89,6 +91,7 @@
     p.steps+=d;
     if(p.steps>=stride/2){
       p.steps%=stride/2;
+      if(p.room)return ['Motel office','Courtyard'].includes(p.room)?'boards':'tile';
       return Math.abs(p.x)<2.5&&p.z<4?'puddle':'gravel';
     }
   }
@@ -96,23 +99,33 @@
   const icon=id=>'<svg aria-hidden="true" class="icon"><use href="#i-'+id+'"></use></svg>';
   const boots='<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none" transform="rotate(-18 12 12)"><path d="M4 13C.8 7 2.1 1 5.6 1c3.4 0 4.7 6.4 3.6 12zM4.4 15h5v1.4a2.5 2.5 0 0 1-5 0zM14 17c-1.2-5.8.4-12 3.7-12 3.4 0 4.3 6.4 1.5 12zM14 19h5v1.4a2.5 2.5 0 0 1-5 0z"/></g></svg>';
   const signs={'Motel office':['radio','Radio & Night Line'],Clinic:['plus','Shelter & recovery'],Courtyard:['leaf','Water & garden'],Diner:['meal','Food & supplies'],Garage:['tool','Van & equipment']};
-  function prepare(host,person,ownCoat){
+  function prepare(host,person,ownCoat,state){
     const stage=host.closest('.map-stage');
     if(!person){
       stage.insertAdjacentHTML('beforeend','<button class="walk-open" type="button" data-action="walk">'+boots+' Walk</button>');
       return;
     }
-    const stops=paths.stops.map(({place})=>{
+    const room=person.room;
+    const stops=room?'':paths.stops.map(({place})=>{
       const [art,hint]=signs[place];
-      return '<button type="button" data-walk-to="'+place+'">'+icon(art)+'<span>'+place+'<small>'+hint+'</small></span>'+icon('chevron')+'</button>';
+      return '<div class="walk-option"><button type="button" data-walk-to="'+place+'">'+icon(art)+'<span>'+place+'<small>'+hint+'</small></span></button>'+
+        '<button type="button" class="walk-direct" data-action="walk-door" data-id="'+place+'" aria-label="Enter '+place+' now">Enter '+icon('chevron')+'</button></div>';
     }).join('');
-    stage.insertAdjacentHTML('beforeend','<section class="walk-stage" tabindex="-1" aria-label="Walk the motel grounds" aria-describedby="walk-guide">'+
+    const places=room?rooms.actions(room,state).map(({label,name,icon:art,action,id},i)=>
+      '<button class="walk-spot" type="button" aria-label="'+(name||label)+'" data-spot="'+i+'" data-action="'+action+'"'+(id?' data-id="'+id+'"':'')+'>'+
+      icon(art)+'<span>'+label+'</span></button>').join(''):'';
+    const head=room?
+      '<button class="walk-map" type="button" data-action="walk-out">'+icon('chevron')+' Outside</button>'+
+      '<button class="walk-jobs" type="button" data-action="place" data-id="'+room+'">'+icon('board')+rooms.titles[room]+' · Jobs</button>'+places:
       '<button class="walk-map" type="button" data-action="walk">'+icon('map')+' Map</button>'+
-      (ownCoat?'':'<small class="walk-tour">With the motel guide</small>')+
       '<button class="walk-routes" aria-controls="walk-list" aria-expanded="false" type="button">'+icon('pin')+' Walk to…</button>'+
-      '<div id="walk-list" hidden>'+stops+'</div>'+
+      '<div id="walk-list" hidden>'+stops+'</div>';
+    const guide=room?'<span>Tap a station or walk up to it</span><span>Select a station · E up close</span>':
+      '<span>Drag to walk or tap a building</span><span>WASD · Arrows · Click to walk</span>';
+    stage.insertAdjacentHTML('beforeend','<section class="walk-stage" tabindex="-1" aria-label="'+(room?rooms.titles[room]:'Walk the motel grounds')+'" aria-describedby="walk-guide">'+head+
+      (ownCoat?'':'<small class="walk-tour">With the motel guide</small>')+
       '<div class="walk-stick" aria-hidden="true"><i></i></div>'+
-      '<p id="walk-guide"><span>Drag to walk or tap a building</span><span>WASD · Arrows · Click to walk</span></p>'+
+      '<p id="walk-guide">'+guide+'</p>'+
       '<div class="walk-cue" aria-live="polite"></div></section>');
   }
   function bind(host,canvas,p,wake){
@@ -120,10 +133,12 @@
     const el=q=>stage.querySelector(q);
     const stick=el('.walk-stick'),cue=el('.walk-cue'),guide=el('#walk-guide');
     const menu=el('#walk-list'),routes=el('.walk-routes');
+    const spots=Array.from(stage.querySelectorAll('.walk-spot'));
+    const menuOpen=()=>menu&&!menu.hidden;
     const abort=new AbortController();
-    const on=(node,type,fn)=>node.addEventListener(type,fn,{signal:abort.signal});
+    const on=(node,type,fn)=>node?.addEventListener(type,fn,{signal:abort.signal});
     const pressed=new Set();
-    let finger,axisX=0,axisZ=0,shown,dismissed=false,porch;
+    let finger,axisX=0,axisZ=0,shown,dismissed=false,porch,previousX,previousZ,previousLens;
     function stopInput(){
       pressed.clear();
       finger=null;
@@ -132,6 +147,25 @@
       stick.style.removeProperty('--dx');stick.style.removeProperty('--dz');
     }
     function show(){
+      if(p.room){
+        const index=p.z<.88?Math.max(0,Math.min(2,Math.round(p.x/2.25)+1)):-1;
+        guide.hidden=index>=0||dismissed;
+        if(shown===index)return;
+        shown=index;
+        spots.forEach((spot,i)=>spot.classList.toggle('in-reach',i===index));
+        if(index<0)cue.replaceChildren();
+        else {
+          const action=spots[index].cloneNode(true);
+          action.removeAttribute('data-spot');
+          action.removeAttribute('style');
+          action.hidden=false;
+          action.className='walk-enter';
+          action.setAttribute('aria-keyshortcuts','E');
+          action.querySelector('span').textContent=action.getAttribute('aria-label');
+          cue.replaceChildren(action);
+        }
+        return;
+      }
       // Keep the sound at the doorway until we have stepped well away.
       // A small margin avoids restarting the same room fade at its edge.
       const close=near(p);
@@ -146,8 +180,8 @@
       if(shown===next)return;
       shown=next;
       if(door){
-        cue.innerHTML='<button class="walk-enter" type="button" data-action="place" data-id="'+door.place+'">'+
-          icon(signs[door.place][0])+'<span><small>Visit</small>'+door.place+'</span>'+icon('chevron')+'</button>';
+        cue.innerHTML='<button class="walk-enter" type="button" data-action="walk-door" data-id="'+door.place+'">'+
+          icon(signs[door.place][0])+'<span><small>Enter</small>'+door.place+'</span>'+icon('chevron')+'</button>';
       }else if(p.route.length){
         cue.innerHTML='<button type="button" class="walk-stop">'+boots+'<span><small>Stop walking</small>'+(p.goal||'On foot')+'</span>'+icon('close')+'</button>';
       }else cue.replaceChildren();
@@ -189,11 +223,11 @@
       const k=key(e);
       if(k==='Escape'){
         e.preventDefault();
-        if(!menu.hidden)setMenu(false);
+        if(menuOpen())setMenu(false);
         else el('.walk-map').click();
         return;
       }
-      if(!menu.hidden)return;
+      if(menuOpen())return;
       if(k==='e'&&!e.repeat&&el('.walk-enter')){
         e.preventDefault();el('.walk-enter').click();return;
       }
@@ -216,7 +250,7 @@
     }
     for(const target of [canvas,stick]){
       on(target,'pointerdown',e=>{
-        if(!menu.hidden){setMenu(false);return;}
+        if(menuOpen()){setMenu(false);return;}
         if(!e.isPrimary||e.button!==0||finger)return;
         const rect=stick.getBoundingClientRect(),pad=target===stick;
         finger={id:e.pointerId,stick:pad,x:pad?rect.x+rect.width/2:e.clientX,y:pad?rect.y+rect.height/2:e.clientY};
@@ -230,7 +264,9 @@
           const r=canvas.getBoundingClientRect();
           const hit=window.VacancyStreetRenderer.trailCamera(canvas.width/canvas.height,p)
             .target((e.clientX-r.x)/r.width,(e.clientY-r.y)/r.height);
-          if(hit){
+          if(p.room&&hit?.station!==undefined)spots[hit.station].click();
+          else if(p.room)go(hit);
+          else if(hit){
             const door=paths.stops.find(s=>distance(s,hit)<1.4);
             go(door||hit);
           }
@@ -241,6 +277,19 @@
     }
     show();
     return {
+      position(camera){
+        if(!camera.project)return;
+        const ratio=canvas.width/canvas.height;
+        if(previousX===p.x&&previousZ===p.z&&previousLens===ratio)return;
+        previousX=p.x;previousZ=p.z;previousLens=ratio;
+        const height=.16+Math.max(0,2.5-p.z)*.4;
+        for(const [i,spot] of spots.entries()){
+          const [x,y]=camera.project((i-1)*2.25,height,-1.1);
+          spot.hidden=x<.03||x>.97;
+          spot.style.left='clamp(var(--inset),'+(100*x)+'%,100% - var(--inset))';
+          spot.style.top=(100*y)+'%';
+        }
+      },
       moving:()=>!!(pressed.size||axisX||axisZ||p.route.length||p.pace||p.facingDoor),
       update(dt,reduced){
         let x=axisX,z=axisZ;

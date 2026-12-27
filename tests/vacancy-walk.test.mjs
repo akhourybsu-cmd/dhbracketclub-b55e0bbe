@@ -106,8 +106,14 @@ test('return from a visit or club refresh preserves position with no change to a
   await refresh();
   assert.equal(find('.walk-enter').dataset.id,'Clinic');
   await click('.walk-enter');
+  assert.equal(loads.at(-1).place,'Clinic');
+  assert.equal(loads.at(-1).interior,true);
+  assert.equal(window.document.querySelector('.drawer'),null);
+  await click('.walk-jobs');
   assert.equal(find('.drawer').dataset.item,'Clinic');
   await click('.drawer-close');
+  assert.equal(find('.walk-jobs').dataset.id,'Clinic');
+  await click('[data-action=walk-out]');
   assert.equal(find('.walk-enter').dataset.id,'Clinic');
   await click('.walk-map');
   assert.equal(window.document.querySelector('.walk-stage'),null);

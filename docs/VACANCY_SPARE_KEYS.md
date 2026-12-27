@@ -6,7 +6,7 @@ The edition 4 field guide and interactive preview supply the story, rules, artwo
 
 The red motel tag marks the expansion in DH Games. The title offers illustrated shortcuts to North Road and My people when you reach level 2, hold staff keys, reach a North Road stop or have an active county call. A ready survivor can also open them early through Explore Spare Keys. Continue still goes straight to the colony. The shorter menu on later visits has an Explore Spare Keys button. This preference belongs to the current club, member and colony on this device. Opening either shortcut leaves the game save untouched. New players check in and create their survivor first.
 
-- **Colony → 3D** opens a street view of the motel. Drag to turn the camera. Use the arrows to move between buildings and press the building name to see its jobs and services. The same view opens from a building’s map pin. Choose Map or press Escape to return to the painted map. On a keyboard, the left and right arrow keys cycle locations while the street controls have focus.
+- **Colony → Street** opens a street view of the motel. Drag to turn the camera. Use the arrows to move between buildings and press the building name to see its jobs and services. The same view opens from a building’s map pin. Choose Map or press Escape to return to the overhead map. On a keyboard, the left and right arrow keys cycle locations while the street controls have focus.
 - **Crew → My people** opens the staff register. The first key is free at survivor level 2 with Housing I. Interviews rotate by club date. Pin one to keep it. Staff work separately from human crews and motel residents. The schedule shows your current duties. Read the slips under your key when they return.
 - **Journal → North Road** starts the story. The route book and hint cost nothing. Follow the stops with the illustrated pins or numbered buttons. You can finish the story without hiring, trading or raiding. Your reply to Della affects personal trust. The club votes separately on its response.
 - **Crew or Journal → Guestbook** holds three visiting parties. A qualifying mission return can count once per club date. Staff errands can also fill the two spaces. Anyone free at home can sign. The next letter opens on the next club Monday at noon.
@@ -201,7 +201,17 @@ For a coordinated release, deploy vacancy-state to the existing project first, t
 
 ### Motel presentation
 
-Choose **Colony → Walk** on the 3D motel map. Tap a building or a patch of pavement, drag the stick, or use WASD or the arrow keys. **Walk to…** routes around the pool, planters and equipment to any of five stops. The gold trail marks the next turn. Steer to take over or press Stop walking. At the door choose **Visit** or press E. Closing a visit returns you to the same spot. Choose **Map** or press Escape for the overhead view.
+Choose **Colony → Walk** on the 3D motel map. Tap a building or a patch of pavement, drag the stick, or use WASD or the arrow keys. **Walk to…** lists five destinations. Tap a name to follow the gold trail, or **Enter** to go straight inside. Steer to take over or press Stop walking. From the map, open a pin and choose **Step inside** to skip the walk. The outdoor pace is 3.55 metres per second. Indoors it slows to 2.65 for close turns.
+
+At the door choose **Enter** or press E. Inside, tap a station or walk up and use its action button or E. Choose **Jobs** to see the location's full list. Closing a panel brings you back to the same spot. A return button leads back from Town, Board, Crew or Journal when you visit through a station. **Outside** returns to the door. Escape leaves the room, then returns to the map.
+
+| Room | Left | Center | Right |
+| --- | --- | --- | --- |
+| Motel office | Board | Front desk | Journal |
+| Diner | Seal the pantry | The Ice Machine | Cook a hot meal |
+| Clinic | Patch the roof | Housing | Crew |
+| Garage | Find the battery, install it, then run ferry freight | Armory | Trading post |
+| Courtyard | Tend the garden, then check stores | Bob’s depot | Work the cistern |
 
 The walk costs no energy and never assigns a shift. An available survivor wears their crew coat. A motel guide stands in during an assignment or absence. Position lasts for this visit to the grounds and stays off the club save. A displaced colony uses the evacuation map. Footsteps follow distance and the sound of each room fades in at its porch. All sound follows the existing audio settings.
 
@@ -242,6 +252,8 @@ node --test tests/vacancy-world-view.test.mjs
 node scripts/check-vacancy-street.mjs
 node scripts/check-vacancy-street.mjs --world
 node scripts/check-vacancy-street.mjs --walk
+node scripts/check-vacancy-street.mjs --rooms
+node scripts/check-vacancy-street.mjs webkit --rooms 320
 node scripts/check-vacancy-street.mjs webkit --walk 320
 node scripts/check-vacancy-street.mjs --watch
 node scripts/check-vacancy-street.mjs webkit
