@@ -301,6 +301,23 @@ describe('Mesomon game shell', () => {
     expect(fieldcase.queryByText(/Wretch|sealed rift|upper channel/i)).toBeNull();
     expect(fieldcase.queryByRole('heading', { name: 'On the quay' })).toBeNull();
   });
+  it('resumes a Mile One file with the new title, road chart and both journal sections', async () => {
+    const save = createNewSave();
+    save.player = { ...save.player, mapId: 'inland', x: 16, y: 25 };
+    save.questFlags = { captain_met: true, chapter_complete: true, ending_seen: true, road_arrived: true };
+    fixture.save = save;
+    mount();
+    expect(await screen.findByText('INLAND ROAD')).toBeVisible();
+    await begin();
+    const menu = openStart();
+    fireEvent.click(menu.getByRole('button', { name: 'Map' }));
+    expect(menu.getByRole('img', { name: /Mile One walking chart/ })).toHaveAccessibleDescription(/mill crossing is flooded/);
+    fireEvent.click(menu.getByRole('button', { name: 'Back' }));
+    fireEvent.click(menu.getByRole('button', { name: 'Journal' }));
+    expect(menu.getByRole('heading', { name: 'Mile One · Inland road' })).toBeVisible();
+    expect(menu.getByRole('heading', { name: 'The Harbor in Two Voices' })).toBeVisible();
+    expect(menu.getByText(getObjective(save))).toBeVisible();
+  });
   it('shows the individual companion’s combat stats in the fieldcase', async () => {
     fixture.save = createNewSave();
     const member = makeCompanion('rillik');

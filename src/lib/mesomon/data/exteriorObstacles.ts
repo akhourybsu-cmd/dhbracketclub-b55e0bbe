@@ -7,6 +7,9 @@ export const exteriorObstacles = {
     { id: 'mail-locker', x: 7, y: 7, width: 3, height: 1 },
     { id: 'raised-hatch', x: 4, y: 8, width: 2, height: 1 },
   ],
+  inland: [
+    { id: 'apple-cart', x: 8, y: 19, width: 2, height: 1 },
+  ],
   harbor: [
     { id: 'workshop-west-jamb', x: 8, y: 14, width: 1, height: 1 },
     { id: 'workshop-east-jamb', x: 10, y: 14, width: 1, height: 1 },

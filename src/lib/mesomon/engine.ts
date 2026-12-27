@@ -1,6 +1,7 @@
 import { bondFighter, createBattle, makeCompanion, startBattleTurn, tinctureRecovery } from './battle';
 import { advanceBattleBeat } from './battlePlayback';
 import { SEAL_PASS } from './seal';
+import { firstLight, ROAD_STEPS, roadEncounter, roadObjective, roadSense, turnWheel } from './inland';
 import { CLOSING_CHOICES } from './data/dialogue';
 import { beginNarrativeBeat } from './narrative';
 import { MAPS, WALKABLE_TILES } from './data/maps';
@@ -38,7 +39,8 @@ export function getVisibleObjects(save: MesomonSaveV1): MapObject[] {
   return getMap(save).objects.filter(object => {
     if (object.id === 'nia') return !flag(save, 'workshop_entered');
     if (object.id === 'nia-stairs') return flag(save, 'bram_met') && !flag(save, 'page_found');
-    if (object.id === 'closing') return flag(save, 'page_found') || (flag(save, 'workshop_entered') && !flag(save, 'bram_met'));
+    if (object.id === 'road-nia') return flag(save, 'road_arrived');
+    if (object.id === 'closing') return !flag(save, 'road_arrived') && (flag(save, 'page_found') || (flag(save, 'workshop_entered') && !flag(save, 'bram_met')));
     if (object.id === 'whistle-reeds') return flag(save, 'whistle_accepted') && !flag(save, 'whistle_found');
     if (object.id === 'gate-brace') return !flag(save, 'brace_found');
     if (object.id === 'rillik-bond') return !flag(save, 'rillik_bonded');
@@ -49,6 +51,9 @@ export function getVisibleObjects(save: MesomonSaveV1): MapObject[] {
     if (object.id === 'muddren-catch') return !flag(save, 'wrong_catch');
     return !object.hidden;
   }).map(object => {
+    if (object.id === 'inland-gate' && flag(save, 'ending_seen')) {
+      return { ...object, label: 'Take the inland road', kind: 'door' as const, sprite: 'stairs' };
+    }
     const position = object.id === 'nia' || object.id === 'bram' ? save.quayResidents?.[object.id] : undefined;
     return position ? { ...object, x: position.x, y: position.y, direction: position.facing } : object;
   });
@@ -59,6 +64,7 @@ export function canWalk(save: MesomonSaveV1, x: number, y: number, occupants?: r
   if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= map.width || y >= map.height || !WALKABLE_TILES.has(map.tiles[y][x])) return false;
   if (map.id === 'tide-stairs' && !flag(save, 'gate_opened') && x === rillikGangway.x && y === rillikGangway.y) return false;
   if (map.id === 'passage' && !flag(save, 'sluice_open') && x >= 10 && x <= 11 && y >= 11 && y <= 14) return false;
+  if (map.id === 'inland' && y === 7 && !flag(save, 'road_wheel_open')) return false;
   if (fieldObstacleAt(map.id, x, y)) return false;
   return !(occupants ?? getVisibleObjects(save)).some(object => object.solid && object.x === x && object.y === y);
 }
@@ -74,6 +80,9 @@ export function nearbyInteractions(save: MesomonSaveV1): MapObject[] {
 
 export function interactionLabel(save: MesomonSaveV1, object: MapObject): string {
   switch (object.id) {
+    case 'road-wheel': return flag(save, 'road_wheel_open') ? 'Bridge locked in place' : object.label;
+    case 'road-basket': return flag(save, 'road_basket') ? 'Empty picnic basket' : object.label;
+    case 'road-page': return flag(save, 'road_page') ? 'Read the rubbing' : object.label;
     case 'rift': return flag(save, 'rift_sealed') ? 'Sealed basin' : flag(save, 'boss_introduced') ? object.label : 'Chamber basin';
     case 'gate-wheel': return flag(save, 'gate_opened') ? 'Braced tide wheel' : object.label;
     case 'sluice': return flag(save, 'sluice_open') ? 'Lowered sluice lever' : object.label;
@@ -108,8 +117,9 @@ const QUEST_STEPS = [
   ['chapter_complete', 'I’m staying. Nia and I will ask the carters about Edda at first light.'],
 ] as const;
 export function getQuestSteps(save: MesomonSaveV1) {
-  const first = QUEST_STEPS.findIndex(([key]) => !flag(save, key));
-  return QUEST_STEPS.map(([id, label], index) => ({ id, label, complete: flag(save, id), active: index === first }));
+  const steps = flag(save, 'ending_seen') ? [...QUEST_STEPS, ...ROAD_STEPS] : QUEST_STEPS;
+  const first = steps.findIndex(([key]) => !flag(save, key));
+  return steps.map(([id, label], index) => ({ id, label, complete: flag(save, id), active: index === first }));
 }
 export function getHarborNotes(save: MesomonSaveV1): string[] {
   const notes: string[] = [];
@@ -121,13 +131,15 @@ export function getHarborNotes(save: MesomonSaveV1): string[] {
   else if (flag(save, 'visited:fisher')) notes.push('A Muddren has its foot caught in the fisher’s net.');
   if (flag(save, 'heard:bram-lamp')) notes.push('Bram remembers Edda striking a match on the stairs.');
   else if (flag(save, 'heard:edda-lamp-oil')) notes.push('Seli sold Edda a whole bottle of lamp oil yesterday.');
-  if (flag(save, 'heard:flour-carter')) notes.push('Ask the flour carter about Edda when the wagons load in the morning.');
+  if (flag(save, 'road_bell')) notes.push(flag(save, 'road_complete') ? 'We heard Edda’s knock through the bell wire.' : 'The bell wire runs north past the mill.');
+  if (flag(save, 'heard:flour-carter') && !flag(save, 'road_carter')) notes.push('Ask the flour carter about Edda when the wagons load in the morning.');
   return notes;
 }
 export function needsGateBrace(save: MesomonSaveV1): boolean {
   return !flag(save, 'brace_found') && (flag(save, 'visited:gate-wheel') || flag(save, 'visited:nia-stairs'));
 }
 export function getObjective(save: MesomonSaveV1): string {
+  if (flag(save, 'chapter_complete') && flag(save, 'ending_seen')) return roadObjective(save);
   if (!flag(save, 'captain_met')) return 'Ask the captain at the front of the ship if he can see Edda.';
   if (!flag(save, 'disembarked')) return 'Go ashore. The gangplank is at the back of the deck.';
   if (!flag(save, 'nia_met')) return 'Nia is waiting at the arrival pier.';
@@ -154,7 +166,7 @@ export function getObjective(save: MesomonSaveV1): string {
   if (!flag(save, 'rift_sealed')) return 'The demon is gone. Align three pulses to seal the rift.';
   if (!flag(save, 'page_found')) return 'Inspect the stone beside the sealed rift.';
   if (!flag(save, 'chapter_complete')) return 'Show Edda’s page to Nia at the workshop.';
-  return 'The inland road is closed. You can still explore Port Marche.';
+  return 'Spend the evening with Nia at the workshop.';
 }
 
 function open(session: GameSession, id: string, lines: DialogueLine[], onFinish?: StoryEvent, choices?: DialogueState['choices']): GameSession {
@@ -268,7 +280,8 @@ function restoreFieldPositions(save: MesomonSaveV1) {
   const acrossRaisedGangway = player.mapId === 'tide-stairs' && !flag(save, 'gate_opened')
     && player.x === rillikLanding.x && player.y === rillikLanding.y;
   const acrossFlood = player.mapId === 'passage' && !flag(save, 'sluice_open') && player.x >= 12;
-  if (!legal(player.x, player.y) || acrossRaisedGangway || acrossFlood) {
+  const acrossMill = player.mapId === 'inland' && !flag(save, 'road_wheel_open') && player.y < 7;
+  if (!legal(player.x, player.y) || acrossRaisedGangway || acrossFlood || acrossMill) {
     Object.assign(player, nearestReachable(getMap(save), player, legal));
   }
 
@@ -335,6 +348,18 @@ function event(session: GameSession, name?: StoryEvent): GameSession {
     case 'boss-introduced': save.questFlags.boss_introduced = true; save.rifts['port-marche'] = 'found'; save.battle = createBattle(save.party, 'rift-wretch', 'chamber-boss', habitatSeed(save, 'chamber-boss')); break;
     case 'sealed': save.questFlags.rift_sealed = true; save.rifts['port-marche'] = 'sealed'; save.seal.active = false; break;
     case 'page-found': save.questFlags.page_found = true; break;
+    case 'road-arrived':
+      save.questFlags.road_arrived = true;
+      save.activeQuestId = 'mile-one';
+      save.questFlags.companion_released = true;
+      return teleport(session, 'inland', MAPS.inland.spawn.x, MAPS.inland.spawn.y);
+    case 'road-complete':
+      if (!flag(save, 'road_complete')) {
+        save.questFlags.road_complete = true;
+        healParty(save);
+        session.notice = 'Mile One complete · Party rested';
+      }
+      break;
     case 'chapter-complete': save.questFlags.chapter_complete = true; healParty(save); break;
     case 'whistle-accepted': save.questFlags.whistle_accepted = true; break;
     case 'whistle-returned': if (!flag(save, 'whistle_returned')) { save.questFlags.whistle_returned = true; save.inventory.tincture = (save.inventory.tincture ?? 0) + 1; save.inventory['tin-whistle'] = 0; session.notice = 'Tin Whistle complete · +1 tincture'; } break;
@@ -389,7 +414,7 @@ function advance(session: GameSession): GameSession {
     return session;
   }
   if (battle) return finishBattle(session);
-  if (getPhase(session) === 'ending') { session.save.questFlags.ending_seen = true; session.notice = 'Chapter I complete. You can visit the quay again.'; }
+  if (getPhase(session) === 'ending') { session.save.questFlags.ending_seen = true; session.notice = 'Chapter I complete · The inland road is open.'; }
   return session;
 }
 
@@ -405,6 +430,21 @@ function interact(session: GameSession, requestedId?: string): GameSession {
 
 function interactWithObject(session: GameSession, id: string): GameSession {
   const save = session.save;
+  if (id === 'inland-gate' && flag(save, 'chapter_complete') && flag(save, 'ending_seen')) {
+    if (!flag(save, 'road_arrived')) return open(session, 'road-dawn', firstLight(save), 'road-arrived');
+    return teleport(session, 'inland', MAPS.inland.spawn.x, MAPS.inland.spawn.y);
+  }
+  if (save.player.mapId === 'inland') {
+    if (id === 'road-exit') return teleport(session, 'harbor', 18, 5, 'down');
+    if (id === 'road-rest') {
+      healParty(save);
+      session.notice = 'Your companions are rested.';
+      return session;
+    }
+    const encounter = roadEncounter(save, id);
+    if (!encounter) return session;
+    return open(session, encounter.id ?? id, encounter.lines, encounter.onFinish, encounter.choices);
+  }
   if (id === 'captain') return flag(save, 'captain_met') ? short(session, 'Captain', 'Your bunk’s booked. Gangplank’s aft. Mind the third board.') : scene(session, 'captain', 'captain-met');
   if (id === 'gangplank') {
     if (!flag(save, 'captain_met')) return short(session, 'Captain', 'Tavian. A word before you go ashore.');
@@ -562,6 +602,15 @@ export function reduceGame(previous: GameSession, action: GameAction): GameSessi
     const dialogue = session.dialogue;
     const choice = dialogue?.index === (dialogue?.lines.length ?? 0) - 1 ? dialogue?.choices?.find(value => value.id === action.id) : undefined;
     if (!choice) return previous;
+    if (choice.id === 'fill' || choice.id === 'drain' || choice.id === 'leave') {
+      if (save.player.mapId !== 'inland' || !dialogue?.id.startsWith('road-wheel-')) return previous;
+      const next = turnWheel(save, choice.id);
+      save.dialogue = null;
+      session.dialogue = null;
+      if (!next) return session;
+      return open(session, next.id ?? 'road-wheel', next.lines, next.onFinish, next.choices);
+    }
+    if (dialogue?.id !== 'closing') return previous;
     save.questFlags.response_tone = choice.id;
     save.questFlags.companion_released = true;
     save.dialogueHistory = [...save.dialogueHistory, dialogue!.lines[dialogue!.index]].slice(-100);
@@ -607,6 +656,10 @@ export function reduceGame(previous: GameSession, action: GameAction): GameSessi
     const sense = nearbyInteractions(save).find(object => object.kind === 'sense');
     if (sense) return interact(session, sense.id);
     save.questFlags.sense_pulse = Number(save.questFlags.sense_pulse ?? 0) + 1;
+    if (save.player.mapId === 'inland') {
+      session.notice = roadSense(save, nearbyInteractions(save).some(obj => obj.id === 'road-wheel'));
+      return session;
+    }
     session.notice = save.player.mapId === 'passage' && !flag(save, 'currents_followed') ? 'Rillik listens. Try the swirling water by the channel.' : 'Rillik’s tail ring glows, then settles. No nearby disturbance.';
     return session;
   }

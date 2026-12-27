@@ -36,6 +36,7 @@ export function LocationChart({ save }: { save: MesomonSaveV1 }) {
   const id = useId();
   const map = MAPS[save.player.mapId];
   const obstacles = fieldObstaclesForMap(map.id);
+  const wheelClosed = map.id === 'inland' && save.questFlags.road_wheel_open !== true;
   const route = useMemo(() => getChartRoute(save), [save]);
   const exits = getChartExits(save);
   const otherExits = exits.filter(door => door.id !== route?.target.id);
@@ -69,6 +70,7 @@ export function LocationChart({ save }: { save: MesomonSaveV1 }) {
         <desc id={id + '-description'}>
           {[`You are facing ${bearings[facing]}.`, route && `Next stop: ${route.label}.`,
             exits.length > 0 && `Open exits: ${exits.map(door => door.label).join(', ')}.`,
+            map.id === 'inland' && (wheelClosed ? 'The mill crossing is flooded.' : 'The mill crossing is open.'),
             obstacles.length > 0 && 'Hatched footprints mark solid scenery.'].filter(Boolean).join(' ')}
         </desc>
         <defs>
@@ -100,7 +102,7 @@ export function LocationChart({ save }: { save: MesomonSaveV1 }) {
         {map.id === 'tide-stairs' && save.questFlags.gate_opened !== true && <rect
           x={rillikGangway.x} y={rillikGangway.y} width="1" height="1" fill={inks['dark-water']}
           stroke="#554f3f" strokeWidth=".12" data-crossing="raised-gangway" />}
-        <ChartLandmarks zone={map.id} flooded={save.questFlags.sluice_open !== true} />
+        <ChartLandmarks zone={map.id} flooded={map.id === 'inland' ? wheelClosed : save.questFlags.sluice_open !== true} />
         {otherExits.map(door => <path key={door.id} aria-hidden="true" data-exit={door.id} d={exit}
           transform={`translate(${door.x + .5} ${door.y + .5}) scale(${scale})`} className="meso-chart-exit"><title>{door.label}</title></path>)}
         {line && <g fill="none" strokeLinejoin="round" strokeLinecap="round">
@@ -128,6 +130,6 @@ export function LocationChart({ save }: { save: MesomonSaveV1 }) {
         {route.legs.map(({ direction, steps }, i) => <li key={i}><span aria-hidden="true">{arrows[direction]}</span> {steps} {steps === 1 ? 'step' : 'steps'} {bearings[direction]}</li>)}
         <li>{route.facing ? `Face ${bearings[route.facing]} and press A.` : 'Press A here.'}</li>
       </ol>
-    </> : <p>{save.questFlags.chapter_complete ? 'The chapter is complete. You can explore the harbor at your own pace.' : 'There is no walking route from this spot.'}</p>}
+    </> : <p>{save.questFlags.road_complete ? 'Mile One complete. You can travel freely between the mill and Port Marche.' : 'There is no walking route from this spot.'}</p>}
   </section>;
 }

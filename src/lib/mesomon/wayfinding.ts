@@ -11,6 +11,8 @@ const crossings: Crossing[] = [
   { from: 'ship', to: 'harbor', door: 'gangplank', requires: ['captain_met'] },
   { from: 'harbor', to: 'workshop', door: 'workshop-door', requires: ['nia_met'] },
   { from: 'workshop', to: 'harbor', door: 'workshop-exit' },
+  { from: 'harbor', to: 'inland', door: 'inland-gate', requires: ['chapter_complete', 'ending_seen'] },
+  { from: 'inland', to: 'harbor', door: 'road-exit' },
   { from: 'harbor', to: 'tide-stairs', door: 'tide-door', requires: ['bram_met'] },
   { from: 'tide-stairs', to: 'harbor', door: 'stairs-exit' },
   { from: 'tide-stairs', to: 'passage', door: 'passage-door' },
@@ -22,6 +24,17 @@ const crossings: Crossing[] = [
 function chapterDestination(save: MesomonSaveV1): Destination | undefined {
   const has = (key: string) => save.questFlags[key] === true;
   const at = (map: MapId, ...targets: string[]) => ({ map, targets });
+  // A finished file may be anywhere on the coast. Route through real exits
+  // on every visit, even when one of the mill marks was already surveyed.
+  if (has('chapter_complete')) {
+    if (!has('ending_seen') || has('road_complete')) return;
+    if (!has('road_carter')) return at('inland', 'road-carter');
+    if (!has('road_stone')) return at('inland', 'road-stone');
+    if (!has('road_rail')) return at('inland', 'road-rail');
+    if (!has('road_wheel_open')) return at('inland', 'road-wheel');
+    if (!has('road_page')) return at('inland', 'road-page');
+    return at('inland', 'road-nia');
+  }
   if (!has('captain_met')) return at('ship', 'captain');
   if (!has('disembarked')) return at('ship', 'gangplank');
   if (!has('nia_met')) return at('harbor', 'nia');
@@ -39,7 +52,7 @@ function chapterDestination(save: MesomonSaveV1): Destination | undefined {
   if (!has('currents_followed')) return at('passage', 'sense-channel');
   if (!has('rift_sealed')) return at('chamber', 'rift');
   if (!has('page_found')) return at('chamber', 'page');
-  if (!has('chapter_complete')) return at('workshop', 'closing');
+  return at('workshop', 'closing');
 }
 
 function openCrossings(save: MesomonSaveV1, from: MapId) {

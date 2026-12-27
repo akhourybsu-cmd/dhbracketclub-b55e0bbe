@@ -1,16 +1,16 @@
 import { z } from 'zod';
 import { SPECIES } from './data/species';
-import { BOND_SHOTS, type MesomonSaveV1 } from './types';
+import { BOND_SHOTS, type MapId, type MesomonSaveV1 } from './types';
 
 const move = z.enum(['brine-snap', 'reedstep', 'resonant-cry', 'tidal-veil', 'bank-break', 'mud-wrap', 'lantern-dust', 'quick-tackle', 'splinter-swipe', 'rift-lash']);
 const species = z.enum(['rillik', 'muddren', 'gleamwing', 'tressel']);
 const integer = (maximum: number) => z.number().int().min(0).max(maximum);
 const line = z.object({ speaker: z.string().max(64), text: z.string().max(700), bondShot: z.enum(BOND_SHOTS).optional() });
-const events = z.enum(['captain-met', 'nia-met', 'workshop-entered', 'clues-complete', 'bram-met', 'gate-opened', 'first-bond', 'boss-introduced', 'sealed', 'page-found', 'chapter-complete', 'whistle-accepted', 'whistle-returned', 'wrong-catch', 'tutorial-complete', 'wild-complete']);
+const events = z.enum(['captain-met', 'nia-met', 'workshop-entered', 'clues-complete', 'bram-met', 'gate-opened', 'first-bond', 'boss-introduced', 'sealed', 'page-found', 'chapter-complete', 'whistle-accepted', 'whistle-returned', 'wrong-catch', 'tutorial-complete', 'wild-complete', 'road-arrived', 'road-complete']);
 const direction = z.enum(['up', 'down', 'left', 'right']);
 const npcPosition = z.object({ x: integer(39), y: integer(35), facing: direction });
 const approach = z.object({ actor: z.enum(['nia', 'bram']), steps: z.array(direction).min(1).max(4) });
-const dialogue = z.object({ approach: approach.optional(), id: z.string().min(1).max(80), lines: z.array(line).min(1).max(60), index: integer(59), onFinish: events.optional(), choices: z.array(z.object({ id: z.enum(['warm', 'wry', 'direct']), label: z.string().max(80), text: z.string().max(300) })).max(3).optional() }).refine(value => value.index < value.lines.length, 'Dialogue position is outside its conversation');
+const dialogue = z.object({ approach: approach.optional(), id: z.string().min(1).max(80), lines: z.array(line).min(1).max(60), index: integer(59), onFinish: events.optional(), choices: z.array(z.object({ id: z.enum(['warm', 'wry', 'direct', 'fill', 'drain', 'leave']), label: z.string().max(80), text: z.string().max(300) })).max(3).optional() }).refine(value => value.index < value.lines.length, 'Dialogue position is outside its conversation');
 const bonded = z.object({
   id: z.string().min(1).max(80), speciesId: species, level: z.number().int().min(1).max(100),
   vitality: integer(999), maxVitality: z.number().int().min(1).max(999),
@@ -47,10 +47,10 @@ const battle = z.object({ id: z.enum(['passage-encounter', 'gleamwing-encounter'
   .refine(value => new Set(value.allies.map(member => member.id)).size === value.allies.length && value.allies.every(member => member.speciesId !== 'rift-wretch'), 'Invalid battle companions')
   .refine(value => value.phase !== 'choosing' || (value.allies[value.activeIndex]?.vitality ?? 0) > 0, 'An active battle needs a conscious companion');
 const dictionary = <T extends z.ZodTypeAny>(item: T, count: number) => z.record(item).refine(value => Object.keys(value).length <= count && Object.keys(value).every(key => key.length <= 100 && !['__proto__', 'constructor', 'prototype'].includes(key)), 'Invalid save dictionary');
-const dimensions = { ship: [16, 14], harbor: [40, 36], workshop: [16, 14], 'tide-stairs': [20, 18], passage: [24, 22], chamber: [18, 16] } as const;
+const dimensions = { ship: [16, 14], harbor: [40, 36], workshop: [16, 14], 'tide-stairs': [20, 18], passage: [24, 22], chamber: [18, 16], inland: [32, 28] } as const satisfies Record<MapId, readonly [number, number]>;
 const schema = z.object({
   schemaVersion: z.literal(1), journeySeed: integer(4294967295).optional(), slot: z.union([z.literal(1), z.literal(2), z.literal(3)]),
-  player: z.object({ name: z.literal('Tavian'), mapId: z.enum(['ship', 'harbor', 'workshop', 'tide-stairs', 'passage', 'chamber']), x: integer(127), y: integer(127), facing: z.enum(['up', 'down', 'left', 'right']) }),
+  player: z.object({ name: z.literal('Tavian'), mapId: z.enum(['ship', 'harbor', 'workshop', 'tide-stairs', 'passage', 'chamber', 'inland']), x: integer(127), y: integer(127), facing: z.enum(['up', 'down', 'left', 'right']) }),
   party: z.array(bonded).max(3), collection: dictionary(bonded, 30), inventory: dictionary(integer(9999), 80),
   questFlags: dictionary(z.union([z.boolean(), z.number().finite().min(-1000000).max(1000000), z.string().max(500)]), 150),
   activeQuestId: z.string().min(1).max(100), rifts: dictionary(z.enum(['unseen', 'found', 'sealed']), 20),

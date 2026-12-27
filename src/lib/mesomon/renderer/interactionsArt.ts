@@ -15,6 +15,7 @@ export const INTERACTION_ART = { width: 16, height: 24, originX: 0.5, originY: 1
 export function interactionArtKey(data: Pick<MapObject, 'id'>, state: InteractionArtState): InteractionArtKey | null {
   switch (data.id) {
     case 'rift': return state.sealed ? 'rift-scar' : 'rift-open';
+    case 'road-page':
     case 'page': return 'survey-page';
     case 'sense-eddy': return state.sluiceOpen ? 'eddy-drained' : 'eddy-flow';
     case 'sense-channel': return state.sealed ? 'channel-calm' : 'channel-pull';
@@ -25,11 +26,13 @@ export function interactionArtKey(data: Pick<MapObject, 'id'>, state: Interactio
     case 'maintenance-plaque': return 'wayboard';
     case 'chamber-markings': return 'survey-cuts';
     case 'whistle-reeds': return 'reed-tuft';
+    case 'road-exit':
     case 'stairs-exit':
     case 'passage-exit':
     case 'chamber-exit': return 'stone-steps';
     case 'ship-rail':
     case 'departure-pier': return 'rope-coil';
+    case 'road-rest':
     case 'save-lamp': return 'rest-lantern';
     default: return null;
   }

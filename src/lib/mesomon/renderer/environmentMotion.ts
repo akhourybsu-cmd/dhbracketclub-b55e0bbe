@@ -16,6 +16,7 @@ export interface EnvironmentMotionView {
   readonly bottom: number;
 }
 export interface EnvironmentMotionState {
+  readonly roadOpen?: boolean;
   readonly pageFound?: boolean;
   readonly gateOpened: boolean;
   readonly sluiceOpen: boolean;
@@ -40,7 +41,8 @@ const amber = 0xd4b37a;
 function authoredFrame(id: MapId, phase: number, state: EnvironmentMotionState): readonly PixelRect[] {
   // Only rules that alter this map enter its key, so changing a distant gate
   // does not allocate another workshop/ship frame.
-  const variant = id === 'tide-stairs' ? Number(state.gateOpened)
+  const variant = id === 'inland' ? Number(Boolean(state.roadOpen))
+    : id === 'tide-stairs' ? Number(state.gateOpened)
     : id === 'passage' ? Number(state.sluiceOpen) + Number(state.riftSealed) * 2
       : id === 'chamber' ? Number(state.riftSealed) : id === 'workshop' ? Number(Boolean(state.pageFound)) : 0;
   const key = `${id}:${variant}:${phase}`;
@@ -55,7 +57,31 @@ function authoredFrame(id: MapId, phase: number, state: EnvironmentMotionState):
     rect(color, alpha * 0.6, x + 3, y + shift + 2, Math.max(2, width - 6), 1);
   };
 
-  if (id === 'ship') {
+  if (id === 'inland') {
+    for (const [x, y] of [[234, 59], [252, 141], [237, 194], [250, 215], [255, 277], [355, 383], [366, 412]]) {
+      ripple(x, y + phase, 8, 0, foam, shimmer[(phase + x) % 8] + .15);
+    }
+    for (const [x, y] of [[191, 367], [220, 403], [270, 348], [110, 287], [130, 197], [390, 166], [421, 62]]) {
+      // Windfalls and copper leaves spiral down over the track.
+      const step = (phase + y) % 8;
+      rect(0x614130, .5, x + sway[step], y + step * 2 + 1, 3);
+      rect(step % 3 ? 0xf5bb63 : 0xe5814b, .94, x + sway[step], y + step * 2, 2);
+    }
+    if (state.roadOpen) {
+      // Spray at the paddles and a travelling glint on the bronze rim.
+      for (let i = 0; i < 5; i++) {
+        const offset = (phase * 3 + i * 5) % 11;
+        rect(0xa7e1c8, .7, 280 + i * 5, 126 - offset, 2, 2);
+        rect(0xd9f2d7, .64, 281 + i * 5, 124 - offset);
+      }
+      for (let i = 0; i < 4; i++) {
+        const angle = (phase + i * 8) * Math.PI / 16;
+        rect(0xffdc8f, .9, 289 + Math.round(16 * Math.cos(angle)), 106 + Math.round(16 * Math.sin(angle)), 2, 2);
+      }
+    } else {
+      ripple(326, 119, 16);
+    }
+  } else if (id === 'ship') {
     // The authored stern reaches y213. Leave the hull and its gangplank alone;
     // these short wakes sit below it and beside its water-facing flanks.
     ripple(81, 218, 18);

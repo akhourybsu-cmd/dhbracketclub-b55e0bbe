@@ -114,7 +114,7 @@ export function ChapterClose({ revisit }: { revisit(): void }) {
       <div className="mm-coda">
         <small>Port Marche ◆ Chapter I complete</small>
         <h2>The harbor has one voice.</h2>
-        <p>At dawn, Tavian and Nia will ask the carters about Edda.</p>
+        <p>The inland road opens at dawn. Take the north gate.</p>
         <button className="mm-primary" onClick={revisit}>Revisit the harbor</button>
       </div>
     </div>

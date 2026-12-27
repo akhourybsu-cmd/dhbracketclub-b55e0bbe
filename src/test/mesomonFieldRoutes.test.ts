@@ -53,14 +53,16 @@ const storyVisits: Record<MapId, string[][]> = {
   'tide-stairs': [['bram_met'], ['bram_met', 'gate_opened', 'brace_found'], returnJourney],
   passage: [['rillik_bonded'], ['rillik_bonded', 'current_eddy', 'sluice_open'], returnJourney],
   chamber: [[], returnJourney],
+  inland: [['chapter_complete', 'road_arrived'], ['chapter_complete', 'road_arrived', 'road_wheel_open']],
 };
 const landings: Record<MapId, Point[]> = {
   ship: [MAPS.ship.spawn],
-  harbor: [MAPS.harbor.spawn, { x: 9, y: 16 }, { x: 34, y: 22 }],
+  harbor: [MAPS.harbor.spawn, { x: 9, y: 16 }, { x: 34, y: 22 }, { x: 18, y: 5 }],
   workshop: [MAPS.workshop.spawn],
   'tide-stairs': [MAPS['tide-stairs'].spawn, { x: 15, y: 6 }],
   passage: [MAPS.passage.spawn, { x: 18, y: 4 }],
   chamber: [MAPS.chamber.spawn],
+  inland: [MAPS.inland.spawn],
 };
 
 describe('Port Marche field barriers', () => {
@@ -69,7 +71,8 @@ describe('Port Marche field barriers', () => {
       const save = saveAt(map.id, flags);
       const seen = reachableFrom(save);
       const behindGate = ({ x, y }: Point) =>
-        (map.id === 'passage' && !save.questFlags.sluice_open && x >= 12)
+        (map.id === 'inland' && !save.questFlags.road_wheel_open && y < 7)
+        || (map.id === 'passage' && !save.questFlags.sluice_open && x >= 12)
         || (map.id === 'tide-stairs' && !save.questFlags.gate_opened &&
           ((x === rillikLanding.x && y === rillikLanding.y) || (x === 13 && y === 11)));
       const disconnected: string[] = [];

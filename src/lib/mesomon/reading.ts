@@ -8,7 +8,7 @@ const WRITTEN_SOURCES = new Set([
 ]);
 
 export function readingVoice(speaker: string) {
-  if (speaker === 'Port Marche') return { kind: 'scene', credit: 'Narration', portrait: null } as const;
+  if (speaker === 'Port Marche' || speaker === 'Mile One') return { kind: 'scene', credit: 'Narration', portrait: null } as const;
   if (speaker === 'Field note') return { kind: 'guide', credit: speaker, portrait: null } as const;
   if (WRITTEN_SOURCES.has(speaker)) return { kind: 'document', credit: speaker, portrait: null } as const;
   return { kind: 'speech', credit: speaker, portrait: dialoguePortrait(speaker) } as const;

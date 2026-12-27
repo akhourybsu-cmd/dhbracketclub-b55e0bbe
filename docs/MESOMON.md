@@ -1,10 +1,16 @@
-# Mesomon — Port Marche
+# Mesomon — Port Marche and Mile One
 
 Mesomon is an independent, explicitly non-canon Mesoplasia story. The authored lead is Tavian Merrow, a 20-year-old returning coastal-survey apprentice. Chapter I, **The Harbor in Two Voices**, follows the [approved build brief](mesomon/PORT_MARCHE_BRIEF.md). It does not modify any shared Mesoplasia canon.
 
 ## Playable scope
 
-Six connected maps cover the ship, working harbor, Edda’s workshop, tide stairs, maintenance passage and tide chamber. The harbor spans 40 × 36 tiles. The camera shows ten tiles across and nine down on a 160 × 144 logical screen. Each tile, overworld character and companion fits a 16 × 16 pixel cell. Human dialogue uses 48 × 48 portraits. Battles render articulated 192 × 192 creature poses, and the Field Guide shows full-body 512 × 512 plates. Landmarks, collision, named interactions and two environmental gates connect the full arrival/investigation/first-bond/battle/seal/return chapter. The inland road intentionally remains closed after this chapter.
+Six connected maps cover the ship, working harbor, Edda’s workshop, tide stairs, maintenance passage and tide chamber. The harbor spans 40 × 36 tiles. The camera shows ten tiles across and nine down on a 160 × 144 logical screen. Each tile, overworld character and companion fits a 16 × 16 pixel cell. Human dialogue uses 48 × 48 portraits. Battles render articulated 192 × 192 creature poses, and the Field Guide shows full-body 512 × 512 plates. Landmarks, collision, named interactions and two environmental gates connect the full arrival/investigation/first-bond/battle/seal/return chapter. After supper, select **Revisit the harbor** and use the north gate above the market. Existing Chapter I saves can take the same route. A prior visit to the closed gate still counts as a conversation, never as a trip inland.
+
+## Mile One
+
+The next stretch opens at first light on a seventh, 32 × 28 tile map. Tavian and Nia follow the flour cart to an orchard mill. Find the carter, read the two survey marks in either order with Rillik and float the bridge. The gauge holds six notches. Each full turn admits two or drains three. A blocked turn leaves the level alone. Choose **Step away** and use Current Sense at the wheel for a nudge. Four deterministic starting tides use the file's journey seed. The water level, open crossing and conversation are saved with the file.
+
+Search the lookout for Edda’s page, take the rubbing to Nia, then revisit either side of the bridge or return south to the harbor. The picnic supplies one tincture per file. The north station remains beyond this episode. The original ending, party, inventory, optional harbor errands and three club/member-scoped save slots carry forward without a database migration.
 
 The first Rillik bond follows opening its gate without demanding a reward. Optional Tin Whistle and Wrong Catch interactions preserve that distinction: Mesomon are living participants. Wild Tressel and Gleamwing can willingly resonate after calming. There are three party positions and two additional crystal buds. A Rift Wretch is a distinct, non-bondable demon. It must lose Stability before the separate three-pulse seal can begin.
 

@@ -45,6 +45,37 @@ fill(chamber, 7, 5, 5, 1, 'dark-water');
 fill(chamber, 8, 6, 1, 1, 'dark-water');
 fill(chamber, 10, 6, 1, 1, 'dark-water');
 
+// A steep orchard, with a lower ford and the mill's separate race to the
+// north. Only the moving bridge reaches the lookout across the race.
+const inland = grid(32, 28, 'wall');
+fill(inland, 4, 12, 10, 11, 'grass');
+fill(inland, 7, 10, 6, 3, 'grass');
+fill(inland, 11, 21, 10, 4, 'grass');
+fill(inland, 14, 24, 5, 3, 'grass');
+fill(inland, 17, 8, 11, 10, 'grass');
+fill(inland, 19, 2, 9, 4, 'grass');
+fill(inland, 17, 2, 3, 4, 'roof');
+fill(inland, 22, 3, 5, 2, 'wood');
+fill(inland, 20, 4, 3, 2, 'sand');
+fill(inland, 26, 14, 2, 4, 'wall');
+fill(inland, 17, 8, 2, 4, 'wall');
+fill(inland, 5, 17, 4, 2, 'wall');
+fill(inland, 11, 17, 3, 2, 'wall');
+fill(inland, 4, 12, 2, 2, 'wall');
+fill(inland, 14, 0, 3, 22, 'water');
+fill(inland, 17, 6, 15, 2, 'water');
+fill(inland, 14, 19, 10, 3, 'water');
+fill(inland, 21, 22, 3, 6, 'water');
+fill(inland, 15, 23, 3, 4, 'sand');
+fill(inland, 10, 21, 7, 3, 'sand');
+fill(inland, 9, 15, 2, 7, 'sand');
+fill(inland, 6, 15, 7, 2, 'sand');
+fill(inland, 13, 15, 5, 2, 'wood');
+fill(inland, 18, 15, 5, 2, 'sand');
+fill(inland, 21, 10, 2, 6, 'sand');
+fill(inland, 20, 8, 2, 4, 'sand');
+fill(inland, 20, 6, 2, 2, 'wood');
+
 export const MAPS: Record<MapId, MapDefinition> = {
   ship: { id: 'ship', name: 'The Wayfarer · arrival deck', width: 16, height: 14, tiles: ship, spawn: { x: 8, y: 9 }, ambience: 'harbor', objects: [
     object('captain', 8, 5, 'Captain', 'npc'), object('gangplank', 8, 11, 'Go ashore', 'door', 'gangplank', false), object('ship-rail', 11, 8, 'Watch the harbor', 'sign', 'rope'),
@@ -80,6 +111,18 @@ export const MAPS: Record<MapId, MapDefinition> = {
   chamber: { id: 'chamber', name: 'The chamber in two voices', width: 18, height: 16, tiles: chamber, spawn: { x: 8, y: 12 }, ambience: 'underwharf', objects: [
     object('chamber-exit', 8, 14, 'Return to the passage', 'door', 'door', false), object('rift', 9, 5, 'The first rift', 'rift', 'rift'), object('page', 12, 4, 'A dry page beneath the stone', 'clue', 'note'),
     object('chamber-markings', 4, 9, 'Old survey cuts', 'sign', 'sign'),
+  ] },
+  inland: { id: 'inland', name: 'Mile One', width: 32, height: 28, tiles: inland, spawn: { x: 16, y: 25 }, ambience: 'harbor', objects: [
+    object('road-exit', 16, 26, 'Back to Port Marche', 'door', 'stairs', false),
+    object('road-nia', 15, 24, 'Nia', 'npc', 'nia'),
+    object('road-carter', 10, 20, 'Carter', 'npc', 'porter'),
+    object('road-rest', 11, 13, 'Orchard lantern · rest', 'crystal', 'lantern'),
+    object('road-stone', 7, 15, 'West survey stone', 'sense', 'rock'),
+    object('road-rail', 22, 13, 'East survey rail', 'sense', 'rail'),
+    object('road-wheel', 19, 8, 'Mill wheel', 'gate', 'wheel'),
+    object('road-page', 24, 3, 'Edda’s lookout', 'clue', 'note'),
+    object('road-basket', 7, 21, 'Windfalls', 'search', 'crate'),
+    object('road-bell', 26, 11, 'Mill bell', 'sign', 'lamp'),
   ] },
 };
 

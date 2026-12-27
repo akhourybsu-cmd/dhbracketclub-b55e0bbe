@@ -56,6 +56,37 @@ describe('Port Marche location chart', () => {
       'chamber-exit', 'passage-exit', 'stairs-exit', 'workshop-door', 'closing',
     ]);
     expect(getChartRoute(session.save)).toBeUndefined();
+    session = reduceGame(session, {type: 'advance'});
+    expect(getChartRoute(session.save)?.target.id).toBe('workshop-exit');
+    session = followChart(session).session;
+    expect(getChartRoute(session.save)?.target.id).toBe('inland-gate');
+    const gate = followChart(session);
+    session = gate.session;
+    for (let i = 0; session.dialogue && i < 40; i++) session = reduceGame(session, {type: 'advance'});
+    expect(session.save.player.mapId).toBe('inland');
+    expect(getChartRoute(session.save)?.target.id).toBe('road-carter');
+  });
+
+  it('routes through both survey marks in either order, then the mill, lookout and Nia', () => {
+    const save = createNewSave();
+    save.player = { ...save.player, mapId: 'inland', x: 16, y: 25 };
+    save.questFlags = { chapter_complete: true, ending_seen: true, road_arrived: true, road_carter: true };
+    const destination = () => getChartRoute(save)?.target.id;
+    expect(destination()).toBe('road-stone');
+    save.questFlags.road_stone = true;
+    expect(destination()).toBe('road-rail');
+    save.questFlags.road_rail = true;
+    delete save.questFlags.road_stone;
+    expect(destination()).toBe('road-stone');
+    save.questFlags.road_stone = true;
+    expect(destination()).toBe('road-wheel');
+    save.questFlags.road_wheel_open = true;
+    expect(destination()).toBe('road-page');
+    save.questFlags.road_page = true;
+    expect(destination()).toBe('road-nia');
+    save.questFlags.road_complete = true;
+    expect(destination()).toBeUndefined();
+    expect(getChartExits(save).map(door => door.id)).toContain('road-exit');
   });
 
   function passageProgress(): MesomonSaveV1 {

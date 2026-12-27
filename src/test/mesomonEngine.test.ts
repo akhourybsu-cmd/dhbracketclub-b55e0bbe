@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createBattle, makeCompanion, resonanceEligibility, resolveBattleTurn } from '@/lib/mesomon/battle';
 import { canWalk, createNewSave, createSession, DELTAS, getHarborNotes, getMap, getObjective, getPhase, getQuestSteps, getVisibleObjects, nearbyInteractions, reduceGame } from '@/lib/mesomon/engine';
 import { keyboardAction, pointerAction } from '@/lib/mesomon/input';
+import { MAX_LEVEL, millHint, millState, nextLevel } from '@/lib/mesomon/mill';
 import { MAPS } from '@/lib/mesomon/data/maps';
 import { migrateSave } from '@/lib/mesomon/save';
 import type { BattleAction, Direction, GameSession, MapObject } from '@/lib/mesomon/types';
@@ -634,8 +635,81 @@ describe('Mesomon Port Marche chapter', () => {
     expect(reduceGame(session, { type: 'input', action: 'left' }).save.player).toEqual(reduceGame(session, { type: 'move', direction: 'left' }).save.player);
   });
 
-  it('ships six bounded maps with matching tile dimensions and reachable default spawns', () => {
-    expect(Object.keys(MAPS)).toHaveLength(6);
+  it('can always reach the pins, including from both extremes', () => {
+    for (let target = 2; target <= 4; target++) {
+      for (let start = 0; start <= MAX_LEVEL; start++) {
+        let level = start;
+        for (let i = 0; i < 7 && level !== target; i++) {
+          const move = millHint(level, target);
+          expect(move).toBeDefined();
+          level = nextLevel(level, move!);
+        }
+        expect(level).toBe(target);
+      }
+    }
+    expect(nextLevel(6, 'fill')).toBe(6);
+    expect(nextLevel(2, 'drain')).toBe(2);
+  });
+
+  it.each([0, 1, 2, 3])('walks Mile One on tide %i and preserves a half-solved mill', seed => {
+    const file = createNewSave(1, 100 + seed);
+    file.questFlags = {
+      captain_met:true, disembarked:true, nia_met:true, workshop_entered:true, clues_complete:true,
+      bram_met:true, rillik_bonded:true, page_found:true, chapter_complete:true, ending_seen:true,
+      'visited:inland-gate':true, response_tone:'direct',
+    };
+    const rillik = makeCompanion('rillik','rillik-first',61);
+    file.party = [rillik];
+    file.collection = { [rillik.id]: rillik };
+    file.player = { ...file.player, mapId:'harbor', x:18, y:5 };
+    let s = beginInteraction(createSession(file), 'inland-gate');
+    expect(s.dialogue?.lines.some(line => line.text.includes('boots'))).toBe(true);
+    s = finishDialogue(createSession(migrateSave(s.save)!));
+    expect(s.save.player.mapId).toBe('inland');
+    expect(s.save.questFlags.road_arrived).toBe(true);
+    expect(() => beginInteraction(s, 'road-page')).toThrow(/Unreachable/);
+    s = interactWith(s, 'road-carter');
+    s = interactWith(s, 'road-basket');
+    s = interactWith(s, 'road-basket');
+    expect(s.save.inventory.tincture).toBe(3);
+    const [a,b] = seed % 2 ? ['road-rail','road-stone'] : ['road-stone','road-rail'];
+    s = interactWith(s, a);
+    s = interactWith(s, 'road-wheel');
+    expect(s.save.questFlags.road_wheel_open).toBeUndefined();
+    s = interactWith(s, b);
+    s = beginInteraction(s, 'road-wheel');
+    const choose = () => {
+      const {level, target} = millState(s.save);
+      s = reduceGame(s, {type:'choice',id:millHint(level,target)!});
+    };
+    choose();
+    expect(s.dialogue?.id).toMatch(/^road-wheel-/);
+    const checkpoint = createSession(migrateSave(s.save)!);
+    expect(checkpoint.dialogue).toEqual(s.dialogue);
+    s = reduceGame(checkpoint, {type:'choice',id:'leave'});
+    expect(s.dialogue).toBeNull();
+    s = interactWith(s,'road-exit');
+    expect(s.save.player.mapId).toBe('harbor');
+    s = interactWith(s, 'inland-gate');
+    expect(millState(s.save)).toEqual(millState(checkpoint.save));
+    s = beginInteraction(s, 'road-wheel');
+    for (let i = 0; i < 6 && !s.save.questFlags.road_wheel_open; i++) choose();
+    expect(s.save.questFlags.road_wheel_open).toBe(true);
+    s = finishDialogue(s);
+    s = interactWith(s, 'road-page');
+    expect(s.save.questFlags.road_page).toBe(true);
+    s = interactWith(s, 'road-nia');
+    expect(s.save.questFlags).toMatchObject({ road_complete:true, response_tone:'direct' });
+    expect(getPhase(s)).toBe('explore');
+    s = interactWith(s,'road-exit');
+    s = interactWith(createSession(migrateSave(s.save)!), 'inland-gate');
+    expect(s.save.questFlags.road_wheel_open).toBe(true);
+    expect(s.save.party[0].id).toBe(rillik.id);
+    expect(beginInteraction(s,'road-nia').dialogue?.onFinish).toBeUndefined();
+  });
+
+  it('ships seven bounded maps with matching tile dimensions and reachable default spawns', () => {
+    expect(Object.keys(MAPS)).toHaveLength(7);
     for (const map of Object.values(MAPS)) {
       expect(map.tiles).toHaveLength(map.height); expect(map.tiles.every(row => row.length === map.width)).toBe(true);
       expect(new Set(map.objects.map(object => object.id)).size).toBe(map.objects.length);

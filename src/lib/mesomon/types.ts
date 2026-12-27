@@ -1,6 +1,6 @@
 export type Direction = 'up' | 'down' | 'left' | 'right';
 export type InputAction = Direction | 'confirm' | 'cancel' | 'menu';
-export type MapId = 'ship' | 'harbor' | 'workshop' | 'tide-stairs' | 'passage' | 'chamber';
+export type MapId = 'ship' | 'harbor' | 'workshop' | 'tide-stairs' | 'passage' | 'chamber' | 'inland';
 /** The ground occupied by a fixed piece of scenery, measured in tiles. */
 export interface FieldObstacle {
   readonly id: string;
@@ -50,9 +50,11 @@ export type BattleAction = { type: 'move'; moveId: MoveId } | { type: 'guard' }
 export const BOND_SHOTS = ['return', 'glow', 'offer', 'touch', 'bond'] as const;
 export type BondShot = typeof BOND_SHOTS[number];
 export interface DialogueLine { speaker: string; text: string; bondShot?: BondShot; }
-export interface DialogueChoice { id: 'warm' | 'wry' | 'direct'; label: string; text: string; }
+export type ReplyTone = 'warm' | 'wry' | 'direct';
+export type MillAction = 'fill' | 'drain' | 'leave';
+export interface DialogueChoice { id: ReplyTone | MillAction; label: string; text: string; }
 export interface NarrativeVariant {
-  when?: { all?: string[]; none?: string[]; tone?: DialogueChoice['id'] };
+  when?: { all?: string[]; none?: string[]; tone?: ReplyTone };
   once?: string;
   lines: DialogueLine[];
 }
@@ -60,7 +62,7 @@ export type ApproachingNpc = 'nia' | 'bram';
 export interface NpcPosition { x: number; y: number; facing: Direction }
 export interface NpcApproach { actor: ApproachingNpc; steps: Direction[] }
 export interface DialogueState { approach?: NpcApproach; id: string; lines: DialogueLine[]; index: number; onFinish?: StoryEvent; choices?: DialogueChoice[]; }
-export type StoryEvent = 'captain-met' | 'nia-met' | 'workshop-entered' | 'clues-complete' | 'bram-met' | 'gate-opened' | 'first-bond' | 'boss-introduced' | 'sealed' | 'page-found' | 'chapter-complete' | 'whistle-accepted' | 'whistle-returned' | 'wrong-catch' | 'tutorial-complete' | 'wild-complete';
+export type StoryEvent = 'captain-met' | 'nia-met' | 'workshop-entered' | 'clues-complete' | 'bram-met' | 'gate-opened' | 'first-bond' | 'boss-introduced' | 'sealed' | 'page-found' | 'chapter-complete' | 'whistle-accepted' | 'whistle-returned' | 'wrong-catch' | 'tutorial-complete' | 'wild-complete' | 'road-arrived' | 'road-complete';
 export interface MesomonSettings {
   manualBattle?: boolean;
   textSpeed: 'slow' | 'normal' | 'fast'; battleSpeed: 'normal' | 'fast';
@@ -81,7 +83,7 @@ export interface MesomonSaveV1 {
 export interface GameSession { save: MesomonSaveV1; dialogue: DialogueState | null; notice: string; }
 export type GameAction = { type: 'input'; action: InputAction }
   | { type: 'move' | 'face'; direction: Direction } | { type: 'interact'; id?: string }
-  | { type: 'advance' } | { type: 'choice'; id: 'warm' | 'wry' | 'direct' }
+  | { type: 'advance' } | { type: 'choice'; id: DialogueChoice['id'] }
   | { type: 'battle-beat'; turn: number; index: number }
   | { type: 'battle'; action: BattleAction } | { type: 'seal'; accuracy: number }
   | { type: 'approach-step'; actor: ApproachingNpc; remaining: number }

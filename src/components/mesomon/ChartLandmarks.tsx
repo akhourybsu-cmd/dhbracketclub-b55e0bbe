@@ -19,6 +19,18 @@ export function ChartLandmarks({ zone, flooded }: { zone: MapId; flooded: boolea
         <path d="M3.6 26.4v4.8h3.8v-4.8m2.2.05v2.15H24.4v5h4.2v-7.15m-17.65.6h3.2m2 .9h3.8m5.3 3.6h2.5M32.4 20h4.1m-4.1 1.1h4.1m-4.1 1.1h4.1" />
         <path d="M5.2 18.3h2.6v2.1H5.2zm8 1.1h2.6v1h-2.6zm12.2 0H28v1h-2.6z" />
       </g>;
+    case 'inland':
+      return <g className="meso-chart-engraving" data-survey="inland">
+        {/* Millhouse, spoked wheel and lookout. */}
+        <path d="M17.15 2.2h2.7v3.55h-2.7zM17.15 2.2l1.35 1.15 1.35-1.15M18.5 3.35v2.4M23.25 2.3h2.45v1.55h-2.45z" />
+        <circle cx="18.5" cy="6.8" r="1.1" />
+        <path d="M17.4 6.8h2.2M18.5 5.7v2.2M17.72 6.02l1.56 1.56m0-1.56-1.56 1.56" />
+        {/* Survey cuts on both banks and the timber crossing. */}
+        <path d="M6.88 15.9l.62-1 .62 1zM21.88 13.9l.62-1 .62 1zM13 15.1h5M13 16.9h5m-4-.12v-1.6m1 0v1.6m1 0v-1.6m1 0v1.6" />
+        {flooded
+          ? <g data-crossing="mill-closed"><path d="M20 7h2v1h-2z" fill="#477279" /><path d="M20.1 7.5h1.8" stroke="#e8e0b7" /></g>
+          : <path data-crossing="mill-open" d="M20.1 7h1.8m-1.8.48h1.8m-1.8.48h1.8" />}
+      </g>;
     case 'workshop':
       return <g className="meso-chart-engraving" data-survey="workshop">
         {/* Benches with rolled charts and the indigo rug in the reading corner. */}

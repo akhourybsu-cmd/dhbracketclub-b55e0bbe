@@ -137,5 +137,31 @@ await check('an unsynced first chapter can be deleted even while its first uploa
   assert.equal((await save(B,state(3),0)).conflict, true);
   assert.equal((await save(B,state(3),1)).save.revision, 2);
 });
+await check('inland checkpoints survive retries and a stale harbor device without changing slots', async () => {
+  const harbor = state(2, 1200);
+  harbor.player = { ...harbor.player, mapId: 'workshop', x: 8, y: 11 };
+  harbor.questFlags = { chapter_complete: true, ending_seen: true, response_tone: 'wry' };
+  const before = await save(B, harbor);
+  const road = {
+    ...harbor, player: { ...harbor.player, mapId: 'inland', x: 16, y: 25, facing: 'up' },
+    playtimeSeconds: 1240,
+    dialogue: { id: 'road-arrived', onFinish: 'road-arrived', index: 1, lines: [
+      { speaker: 'Nia', text: 'There.' }, { speaker: 'Tavian', text: 'I see it.' },
+    ] },
+  };
+  const request = id(++sequence);
+  const next = await save(B, road, before.save.revision, request);
+  assert.equal(next.conflict, false);
+  assert.equal(next.save.revision, 2);
+  assert.deepEqual(next.save.state, road);
+  assert.equal((await save(B, road, before.save.revision, request)).replayed, true);
+  const conflict = await save(B, harbor, before.save.revision);
+  assert.equal(conflict.conflict, true);
+  assert.deepEqual(conflict.save.state, road);
+  const reload = await actor(B, 'select state from mesomon_save_slots where slot=2');
+  assert.deepEqual(reload.rows.map(row => row.state), [road]);
+  const other = await actor(A, 'select state from mesomon_save_slots where slot=2');
+  assert.deepEqual(other.rows.map(row => row.state), [state(2)]);
+});
 console.log(`PASS Mesomon database: ${count} groups (PGlite serializes connections; not a native multi-session benchmark)`);
 await db.close();

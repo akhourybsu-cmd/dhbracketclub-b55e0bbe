@@ -64,7 +64,7 @@ export function dialoguePortrait(speaker: string): string | null {
   const aliases: Record<string, string> = {
     'dock worker': 'worker', 'crane rigger': 'worker',
     'lamp keeper': 'lanternkeeper', 'rope maker': 'porter',
-    merchant: 'vendor', 'road keeper': 'worker', 'quay runner': 'porter',
+    carter: 'porter', merchant: 'vendor', 'road keeper': 'worker', 'quay runner': 'porter',
   };
   const first = label.split(/\s+/)[0].replace(/['’]s$/, '');
   const id = aliases[label] ?? (PEOPLE.some(person => person === first) ? first : null);

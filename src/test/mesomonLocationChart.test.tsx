@@ -50,6 +50,27 @@ describe('Port Marche pocket charts', () => {
     expect(screen.getByText('Open exit')).toBeVisible();
   });
 
+  it('opens the inland gate only after the supper, then redraws the mill crossing', () => {
+    const save = at('harbor');
+    const view = render(<LocationChart save={save} />);
+    const chart = screen.getByRole('img');
+    expect(chart).not.toHaveAccessibleDescription(/Inland road gate/);
+    const flags = { chapter_complete: true, ending_seen: true };
+    view.rerender(<LocationChart save={{ ...save, questFlags: flags }} />);
+    expect(chart.querySelector('.meso-chart-stop')).toBeInTheDocument();
+    expect(chart).toHaveAccessibleDescription(/Open exits: .*inland/i);
+
+    const road = at('inland');
+    road.questFlags = { ...flags, road_arrived: true, road_carter: true, road_stone: true, road_rail: true };
+    view.rerender(<LocationChart save={road} />);
+    expect(chart).toHaveAccessibleDescription(/mill crossing is flooded/);
+    expect(chart.querySelector('[data-crossing="mill-closed"]')).toBeInTheDocument();
+    view.rerender(<LocationChart save={{ ...road, questFlags: { ...road.questFlags, road_wheel_open: true } }} />);
+    expect(chart).toHaveAccessibleDescription(/mill crossing is open/);
+    expect(chart.querySelector('[data-crossing="mill-open"]')).toBeInTheDocument();
+    expect(chart.querySelector('[data-crossing="mill-closed"]')).not.toBeInTheDocument();
+  });
+
   it('prints the same flooded or drained crossing that the walking route uses', () => {
     const save = at('passage');
     const view = render(<LocationChart save={save} />);

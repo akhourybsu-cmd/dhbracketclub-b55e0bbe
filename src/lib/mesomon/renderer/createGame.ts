@@ -7,6 +7,7 @@ import { BATTLE_CELL, BATTLE_LANDING, BATTLE_POSES, BATTLE_RENDER_SCALE, FIELD_S
 import { impactDefense, paintBattleEffect } from './battleEffects';
 import { getBattleBeat, getBattleHitSide } from '../battlePlayback';
 import { paintInterior, paintInteriorFloor } from './interiors';
+import { paintMileOne } from './inland';
 import { paintTerrainDepth } from './terrain';
 import { paintFieldLighting } from './fieldLighting';
 import { paintTidalWater } from './tidalWater';
@@ -24,6 +25,8 @@ import { canWalk, DELTAS, getMap, getPhase, getVisibleObjects, nearbyInteraction
 // Native pixels relative to the interaction tile. Raised desks and recessed doors
 // can be tapped on their visible faces, even where they project into the next tile.
 const paintedHits: Record<string, [number, number, number, number]> = {
+  'road-wheel': [-30, -42, 46, 58], 'road-basket': [0, 0, 16, 16],
+  'road-stone': [0, -3, 16, 19], 'road-rail': [0, -2, 16, 18], 'road-bell': [0, -5, 16, 21],
   chart: [-5, -10, 27, 27], 'field-map': [-2, -9, 21, 25], 'satchel-hook': [-2, -19, 21, 35],
   'workshop-note': [-2, -11, 22, 27], kettle: [-2, -13, 19, 29], 'rest-rope': [-2, -4, 20, 20],
   'workshop-exit': [-2, 0, 21, 24], gangplank: [-4, 0, 24, 40],
@@ -215,10 +218,11 @@ export async function createMesomonView(parent: HTMLElement, options: MesomonVie
       const map = getMap(session.save);
       const tide: TideworksState = { gateOpen: session.save.questFlags.gate_opened === true, sluiceOpen: session.save.questFlags.sluice_open === true, sealed: session.save.rifts['port-marche'] === 'sealed' };
       const pageFound = session.save.questFlags.page_found === true;
-      const mapState = ((map.id === 'workshop' || map.id === 'harbor') && pageFound) || (map.id === 'tide-stairs' && tide.gateOpen) || (map.id === 'passage' && tide.sluiceOpen) || (map.id === 'chamber' && tide.sealed);
+      const roadOpen = session.save.questFlags.road_wheel_open === true;
+      const mapState = (map.id === 'inland' && roadOpen) || ((map.id === 'workshop' || map.id === 'harbor') && pageFound) || (map.id === 'tide-stairs' && tide.gateOpen) || (map.id === 'passage' && tide.sluiceOpen) || (map.id === 'chamber' && tide.sealed);
       if (this.mapId !== map.id || this.mapState !== mapState) {
         this.mapState = mapState;
-        this.rebuildMap(map, tide, pageFound);
+        this.rebuildMap(map, tide, pageFound, roadOpen);
       }
       this.nearbyTarget = getPhase(session) === 'explore' ? nearbyInteractions(session.save)[0]?.id : undefined;
       if (awaitingFirstFrame) {
@@ -271,7 +275,7 @@ export async function createMesomonView(parent: HTMLElement, options: MesomonVie
       if (hasBattle !== this.battleMode) { this.battleMode = hasBattle; this.setupBattle(session); }
       if (hasBattle) this.updateBattle(session);
     }
-    private rebuildMap(map: MapDefinition, tide: TideworksState, pageFound: boolean): void {
+    private rebuildMap(map: MapDefinition, tide: TideworksState, pageFound: boolean, roadOpen: boolean): void {
       const entering = this.mapId !== map.id;
       this.background?.destroy(); this.background = null;
       if (this.mapTexture) this.textures.remove(this.mapTexture);
@@ -286,39 +290,43 @@ export async function createMesomonView(parent: HTMLElement, options: MesomonVie
       const texture = this.textures.createCanvas(this.mapTexture, map.width * 16, map.height * 16);
       if (texture) {
         const context = texture.context;
-        const atlas = this.textures.get('ms:tiles').getSourceImage() as CanvasImageSource;
-        context.imageSmoothingEnabled = false;
-        for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) {
-          const kind = map.tiles[y][x];
-          if (kind === 'water' || kind === 'dark-water') continue;
-          let tile = TILE[kind];
-          if (map.ambience === 'underwharf' && kind === 'wall') tile = 'rock';
-          if (map.ambience === 'underwharf' && kind === 'floor') tile = 'stone';
-          if (map.id === 'ship') {
-            if (kind === 'wall') tile = x === 3 ? 'port' : x === 12 ? 'starboard' : 'bow';
-            if (kind === 'roof') tile = `cabin-${x - (x < 9 ? 4 : 9)}-${y - 3}`;
+        if (map.id === 'inland') {
+          paintMileOne(context, map, roadOpen);
+        } else {
+          const atlas = this.textures.get('ms:tiles').getSourceImage() as CanvasImageSource;
+          context.imageSmoothingEnabled = false;
+          for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) {
+            const kind = map.tiles[y][x];
+            if (kind === 'water' || kind === 'dark-water') continue;
+            let tile = TILE[kind];
+            if (map.ambience === 'underwharf' && kind === 'wall') tile = 'rock';
+            if (map.ambience === 'underwharf' && kind === 'floor') tile = 'stone';
+            if (map.id === 'ship') {
+              if (kind === 'wall') tile = x === 3 ? 'port' : x === 12 ? 'starboard' : 'bow';
+              if (kind === 'roof') tile = `cabin-${x - (x < 9 ? 4 : 9)}-${y - 3}`;
+            }
+            context.drawImage(atlas, Math.max(0, TILES.indexOf(tile as typeof TILES[number])) * 16, 0, 16, 16, x * 16, y * 16, 16, 16);
+            // Wall footings, window rhythm and reeds are painted into the cached layer.
+            if (kind === 'wall' && map.id !== 'ship' && map.ambience !== 'underwharf' && (x + y) % 4 === 0) context.drawImage(atlas, TILES.indexOf('window') * 16, 0, 16, 16, x * 16, y * 16, 16, 16);
+            if (kind === 'stone' && (x * 7 + y * 13) % 29 === 0) { context.fillStyle = '#657D55'; context.fillRect(x * 16 + 2, y * 16 + 12, 3, 1); }
+            if (kind === 'wood' && (x * 3 + y) % 17 === 0 && map.tiles[y + 1]?.[x] === 'water') context.drawImage(atlas, TILES.indexOf('rope') * 16, 0, 16, 16, x * 16, y * 16, 16, 16);
           }
-          context.drawImage(atlas, Math.max(0, TILES.indexOf(tile as typeof TILES[number])) * 16, 0, 16, 16, x * 16, y * 16, 16, 16);
-          // Wall footings, window rhythm and reeds are painted into the cached layer.
-          if (kind === 'wall' && map.id !== 'ship' && map.ambience !== 'underwharf' && (x + y) % 4 === 0) context.drawImage(atlas, TILES.indexOf('window') * 16, 0, 16, 16, x * 16, y * 16, 16, 16);
-          if (kind === 'stone' && (x * 7 + y * 13) % 29 === 0) { context.fillStyle = '#657D55'; context.fillRect(x * 16 + 2, y * 16 + 12, 3, 1); }
-          if (kind === 'wood' && (x * 3 + y) % 17 === 0 && map.tiles[y + 1]?.[x] === 'water') context.drawImage(atlas, TILES.indexOf('rope') * 16, 0, 16, 16, x * 16, y * 16, 16, 16);
-        }
-        if (map.id === 'workshop') {
-          for (const [x, y] of [[3, 3], [4, 3], [11, 3], [12, 3]]) context.drawImage(atlas, TILES.indexOf('shelf') * 16, 0, 16, 16, x * 16, y * 16, 16, 16);
-        }
-        paintTidalWater(context, map);
-        paintInteriorFloor(context, map);
-        paintTerrainDepth(context, map);
-        paintInterior(context, map.id, { pageFound, sluiceOpen: tide.sluiceOpen });
-        paintExteriors(context, map, pageFound);
-        paintQuaySquare(context, map);
-        paintTideworks(context, map, tide);
-        if (map.id === 'chamber') paintChamberInstrument(context, tide.sealed);
-        if (map.id === 'harbor') {
-          const skiff = SCENERY.skiff;
-          // Moored in the water directly alongside the west edge of the arrival pier.
-          context.drawImage(images[sheets.length], skiff.x, skiff.y, skiff.width, skiff.height, 21 * 16, 31 * 16, skiff.width, skiff.height);
+          if (map.id === 'workshop') {
+            for (const [x, y] of [[3, 3], [4, 3], [11, 3], [12, 3]]) context.drawImage(atlas, TILES.indexOf('shelf') * 16, 0, 16, 16, x * 16, y * 16, 16, 16);
+          }
+          paintTidalWater(context, map);
+          paintInteriorFloor(context, map);
+          paintTerrainDepth(context, map);
+          paintInterior(context, map.id, { pageFound, sluiceOpen: tide.sluiceOpen });
+          paintExteriors(context, map, pageFound);
+          paintQuaySquare(context, map);
+          paintTideworks(context, map, tide);
+          if (map.id === 'chamber') paintChamberInstrument(context, tide.sealed);
+          if (map.id === 'harbor') {
+            const skiff = SCENERY.skiff;
+            // Moored in the water directly alongside the west edge of the arrival pier.
+            context.drawImage(images[sheets.length], skiff.x, skiff.y, skiff.width, skiff.height, 21 * 16, 31 * 16, skiff.width, skiff.height);
+          }
         }
         // The same map data remains the collision source; these marks never add invisible blockers.
         this.background = this.add.image(0, 0, this.mapTexture).setOrigin(0).setDepth(-100);
@@ -538,6 +546,7 @@ export async function createMesomonView(parent: HTMLElement, options: MesomonVie
       this.effects.clear();
       const view = this.cameras.main.worldView;
       paintEnvironmentMotion(this.decorations, map, view, time, {
+        roadOpen: session.save.questFlags.road_wheel_open === true,
         pageFound: session.save.questFlags.page_found === true,
         gateOpened: session.save.questFlags.gate_opened === true,
         sluiceOpen: session.save.questFlags.sluice_open === true,
@@ -594,7 +603,9 @@ export async function createMesomonView(parent: HTMLElement, options: MesomonVie
           this.effects.fillStyle(0x263638, 1).fillTriangle(x - 4, y, x + 4, y, x, y + 5);
           this.effects.fillStyle(0xf0cc81, 1).fillTriangle(x - 2, y + 1, x + 2, y + 1, x, y + 3);
         }
-        const sensed = o.data.id === 'sense-eddy' ? session.save.questFlags.current_eddy : session.save.questFlags.current_channel;
+        const sensed = o.data.id === 'road-stone' ? session.save.questFlags.road_stone
+          : o.data.id === 'road-rail' ? session.save.questFlags.road_rail
+          : o.data.id === 'sense-eddy' ? session.save.questFlags.current_eddy : session.save.questFlags.current_channel;
         if (o.data.kind === 'sense' && !sensed && session.save.party.length > 0) {
           this.effects.lineStyle(1, 0x9FD6B1, 0.7);
           const radius = reduced ? 9 : 6 + Math.floor(time / 180) % 5;

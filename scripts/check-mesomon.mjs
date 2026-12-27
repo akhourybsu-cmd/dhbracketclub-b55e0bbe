@@ -1359,6 +1359,45 @@ async function chapter() {
     await audit(p, engine + '-chapter-complete-fit');
     await p.screenshot({path:join(output,engine+'-chapter-complete.png')});
     await noShellCommands(p);
+    await p.getByRole('button',{name:'Revisit the harbor'}).click();
+    await expect.poll(async () => (await save(p)).questFlags.ending_seen).toBe(true);
+    for (const id of ['workshop-exit','inland-gate','road-carter','road-stone','road-rail']) await interact(p,id);
+    await expect(p.locator('.mesomon')).toHaveAttribute('data-map-id', 'inland');
+    await interact(p,'road-wheel',false);
+    const gauge=p.locator('.mm-mill');
+    await expect(gauge).toBeVisible();
+    const viewport=p.viewportSize();
+    await p.setViewportSize({width:320,height:568});
+    await settleLayout(p);
+    await audit(p,engine+'-mill-wheel-fit');
+    await p.screenshot({path:join(output,engine+'-mill-wheel.png')});
+    const water=Number(await gauge.getAttribute('data-level'));
+    const goal=Number(await gauge.getAttribute('data-target'));
+    const turns = new Map([
+      ['2/3','FFD'], ['4/2','FDFD'], ['1/4','FFDF'], ['5/3','DFFD'],
+    ]).get(water+'/'+goal);
+    assert.ok(turns,'Every starting tide has a known solution');
+    await p.locator('.mm-tone-choices button').filter({hasText:'Step away'}).tap();
+    await expect(gauge).toHaveCount(0);
+    await interact(p,'road-wheel',false);
+    let level=water;
+    for (const turn of turns) {
+      const fill = turn==='F';
+      await p.locator('.mm-tone-choices button').filter({hasText:fill?'Fill':'Drain'}).tap();
+      level += fill?2:-3;
+      if (level!==goal) await expect(gauge).toHaveAttribute('data-level',String(level));
+    }
+    await expect(gauge).toHaveCount(0);
+    await expect.poll(async () => (await save(p)).questFlags.road_wheel_open).toBe(true);
+    await p.setViewportSize(viewport);
+    await drain(p,{expectedId:'bridge-afloat'});
+    await p.screenshot({path:join(output,engine+'-mill-open.png')});
+    for (const id of ['road-page','road-nia','road-exit']) await interact(p,id);
+    await expect(p.locator('.mesomon')).toHaveAttribute('data-map-id', 'harbor');
+    const returned=await save(p);
+    assert.equal(returned.questFlags.road_complete,true);
+    assert.equal(returned.questFlags.response_tone,'wry');
+    check(engine+'-mile-one-complete-and-return');
     await openStart(p);
     await checkFieldGuide(p, fieldcase, ['Rillik','Muddren','Gleamwing','Tressel','Rift Wretch'], 'field-guide-chapter');
     await fieldcase.getByRole('link', { name: 'Exit game', exact: true }).click();

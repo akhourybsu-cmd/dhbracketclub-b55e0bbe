@@ -97,6 +97,7 @@ export const REMARKS: Record<string, NarrativeVariant[]> = {
     { when: { tone: 'direct' }, lines: [...say('Nia', 'I’ll have my boots on. I know where the first cart loads.'), ...DIALOGUES['closing-after']] },
   ],
   'closing-repeat': [
+    after('ending_seen', 'Nia', 'I’ve packed breakfast. Meet you at the north gate.'),
     after('heard:flour-carter', 'Nia', 'Flour cart loads at six. We’ve got time for another bowl.'),
     line('Nia', 'Sit. Tell me about the places on all those envelopes.'),
   ],
@@ -183,6 +184,7 @@ export const REMARKS: Record<string, NarrativeVariant[]> = {
   ],
   'harbor-crane': [line('Nia’s repair tag', 'New bearing. Took the old one for a pie weight? Wash it. — Nia')],
   'departure-pier': [
+    after('road_arrived', 'Tavian', 'Somebody else has my bunk by now. Hope they like the top one.'),
     after('chapter_complete', 'Tavian', 'My bag can stay at Edda’s tonight. I don’t have a ship to catch.'),
     after('page_found', 'Tavian', 'I need to show Nia the route on Edda’s page.'),
     line('Tavian', 'I sat here waiting for Nia. Never even told her when I sailed.'),

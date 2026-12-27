@@ -29,6 +29,7 @@ interface WallFixture {
 export type ForegroundPiece = WallFixture | QuayFixture | FieldRelief;
 
 const pieces: Record<MapId, readonly (WallFixture | QuayFixture)[]> = {
+  inland: [],
   // Rigged to the starboard chainplate; only the tackle reaches over the deck.
   ship: [{ id: 'sheet-block', x: 181, y: 144, width: 17, height: 28, footY: 171 }],
   // The upright stands in water immediately outside the arrival pier.
@@ -41,7 +42,26 @@ const pieces: Record<MapId, readonly (WallFixture | QuayFixture)[]> = {
   chamber: [{ id: 'pool-sight', x: 183, y: 140, width: 18, height: 25, footY: 164 }],
 };
 
-const raisedFixtures: readonly FieldRelief[] = [...exteriorRelief, ...workshopRelief, ...chamberRelief, ...tideRelief];
+// The cart's awning is in front of a walker crossing the upper aisle.
+const carterAwning: FieldRelief = {
+  mapId: 'inland', id: 'carter-awning', x: 127, y: 289, width: 34, height: 23, footY: 311,
+  paint(ctx) {
+    ctx.fillStyle = '#243637';
+    for (const x of [1, 30]) ctx.fillRect(x, 2, 3, 21);
+    ctx.fillRect(0, 0, 34, 8);
+    ctx.fillStyle = '#bc8650';
+    for (const x of [2, 31]) ctx.fillRect(x, 7, 1, 15);
+    for (let i = 0; i < 8; i++) {
+      ctx.fillStyle = i % 2 ? '#e5ce99' : '#bf503b';
+      ctx.fillRect(1 + i * 4, 1, 4, 5);
+      ctx.fillStyle = i % 2 ? '#ba956d' : '#803b35';
+      ctx.fillRect(1 + i * 4, 6, 4, 2);
+      ctx.fillRect(2 + i * 4, 8, 2, 1);
+    }
+  },
+};
+
+const raisedFixtures: readonly FieldRelief[] = [carterAwning, ...exteriorRelief, ...workshopRelief, ...chamberRelief, ...tideRelief];
 
 export function foregroundForMap(id: MapId): readonly ForegroundPiece[] {
   return [...pieces[id], ...raisedFixtures.filter(fixture => fixture.mapId === id)];

@@ -26,6 +26,12 @@ export function paintFieldLighting(
     ctx.fillRect(0, 0, width, height);
   }
   switch (map.id) {
+    case 'inland':
+      pool(240, 254, 78, 180, '49,123,149', .39);
+      pool(175, 342, 183, 124, '255,198,128', .38);
+      pool(393, 62, 117, 93, '255,218,143', .44);
+      pool(184, 218, 37, 34, '250,183,100', .65);
+      break;
     case 'ship':
       // Low morning sun grazes the port rail. The deckhouses throw their
       // shared cool lee across the starboard scuppers.

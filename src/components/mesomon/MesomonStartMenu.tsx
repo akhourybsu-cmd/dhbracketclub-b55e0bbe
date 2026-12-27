@@ -106,6 +106,9 @@ export function MesomonStartMenu({
   }, [tab, onClose, onTab, playing]);
 
   const s = session.save.settings;
+  const journal = tab === "journal" ? getQuestSteps(session.save).filter(step => step.complete) : [];
+  const inland = session.save.questFlags.chapter_complete === true && session.save.questFlags.ending_seen === true;
+  const mileNotes = journal.filter(step => step.id.startsWith("road_"));
   const harborNotes = tab === "journal" ? getHarborNotes(session.save) : [];
   const battle = session.save.battle;
   const beat = battle && getBattleBeat(battle);
@@ -214,16 +217,28 @@ export function MesomonStartMenu({
           )}
           {tab === "journal" && (
             <>
-              <h3>{CHAPTER_TITLE}</h3>
+              <h3>{inland ? "Mile One · Inland road" : CHAPTER_TITLE}</h3>
               <p className="mm-journal-objective">
                 {getObjective(session.save)}
               </p>
+              {inland && (
+                <>
+                  {mileNotes.length > 0 && (
+                    <ol className="mm-quest-steps">
+                      {mileNotes.map(step => (
+                        <li key={step.id}><span aria-hidden="true">◆</span>{step.label}</li>
+                      ))}
+                    </ol>
+                  )}
+                  <h3>{CHAPTER_TITLE}</h3>
+                </>
+              )}
               <ol className="mm-quest-steps">
                 {!session.save.questFlags.captain_met && (
                   <li><span aria-hidden="true">◆</span>Edda’s letter reached me on the survey ship. She wants me home with the stone in my cuff.</li>
                 )}
-                {getQuestSteps(session.save)
-                  .filter((step) => step.complete)
+                {journal
+                  .filter(step => !step.id.startsWith("road_"))
                   .map((step) => (
                     <li key={step.id}>
                       <span aria-hidden="true">◆</span>

@@ -32,6 +32,7 @@ import {
 } from "@/lib/mesomon/engine";
 import { isDirection, keyboardAction, WALK_STEP_MS } from "@/lib/mesomon/input";
 import { BattlePanel } from "@/components/mesomon/BattlePanel";
+import { MillGauge } from "@/components/mesomon/MillGauge";
 import { ChartPrompt, ChapterClose, RiftDial } from "@/components/mesomon/ChapterPanels";
 import { pulseAccuracy, sealPhase, SEAL_PASS } from "@/lib/mesomon/seal";
 import { MESOMON_ASSETS } from "@/lib/mesomon/assets";
@@ -453,6 +454,7 @@ function Chapter({
   // Show the complete question alongside its replies, including on a resumed choice.
   const choicePrompt = session?.dialogue && session.dialogue.index === session.dialogue.lines.length - 1
     ? session.dialogue.choices : undefined;
+  const atWheel = session?.dialogue?.id.startsWith("road-wheel-");
   const [reply, setReply] = useState<number | null>(null);
   const textComplete = !!choicePrompt?.length || reducedMotion || revealed || textSpeed === "fast" || textCount >= textLength;
   useLayoutEffect(() => {
@@ -730,6 +732,7 @@ function Chapter({
     </button>
   );
 
+  const inlandTitle = sync.save?.questFlags.ending_seen === true && sync.save.questFlags.chapter_complete === true;
   const pocketTitle = !!onExitPocketGame && !playing;
   const browseFiles = useCallback((direction: Direction) => {
     const step = direction === "left" || direction === "up" ? -1 : 1;
@@ -814,7 +817,7 @@ function Chapter({
                   className="mm-pixels"
                   aria-hidden={showBondScene || phase === "ending" || undefined}
                   role="img"
-                  aria-label={`Port Marche game view. Tavian at ${session.save.player.x}, ${session.save.player.y} in ${getMap(session.save).name}.`}
+                  aria-label={`${session.save.player.mapId === "inland" ? "Mile One" : "Port Marche"} game view. Tavian at ${session.save.player.x}, ${session.save.player.y} in ${getMap(session.save).name}.`}
                 />
                 {playing && bondShot && (
                   <FirstBondScene shot={bondShot} reducedMotion={reducedMotion} paused={scenePaused} />
@@ -837,13 +840,13 @@ function Chapter({
                   <div className="mm-title">
                     <HarborTitleArt />
                     <div className="mm-title-copy">
-                      <small>CHAPTER I</small>
+                      <small>{inlandTitle ? "INLAND ROAD" : "CHAPTER I"}</small>
                       <h2>
-                        PORT
+                        {inlandTitle ? "MILE" : "PORT"}
                         <br />
-                        <em>MARCHE</em>
+                        <em>{inlandTitle ? "ONE" : "MARCHE"}</em>
                       </h2>
-                      <p>{CHAPTER_TITLE}</p>
+                      <p>{inlandTitle ? "Beyond Port Marche" : CHAPTER_TITLE}</p>
                       <div className="mm-slot-tabs" role="group" aria-label="Save slots">
                         {([1, 2, 3] as const).map((value) => (
                           <button
@@ -901,6 +904,7 @@ function Chapter({
                     </div>
                   </div>
                 )}
+                {playing && atWheel && artReady && !viewError && <MillGauge save={session.save} />}
                 {playing && phase === "seal" && (
                   <RiftDial seal={session.save.seal} assisted={reducedMotion || session.save.settings.sealAssist}
                     paused={scenePaused} clock={sealClock.current} onPulse={hitSeal} />
@@ -1069,7 +1073,7 @@ function Chapter({
               </div>
               <PocketActionKeys onConfirm={() => press("confirm")} onBack={() => press("cancel")}
                 confirmLabel="Confirm" backLabel="Cancel"
-                confirmCaption={choicePrompt?.length ? "REPLY" : phase === "seal" ? "PULSE" :
+                confirmCaption={choicePrompt?.length ? (atWheel ? "TURN" : "REPLY") : phase === "seal" ? "PULSE" :
                   line ? (textComplete ? "NEXT" : "READ") : "LOOK / TALK"} />
             </div>
           )}

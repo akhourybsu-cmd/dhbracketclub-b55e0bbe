@@ -1,0 +1,21 @@
+.mesomon .mm-mill {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+  top: 4%;
+  left: 3%;
+  width: clamp(64px, 23%, 98px);
+  color: #a1fbec;
+  background: #201c2b;
+  border: 2px solid #31212a;
+  border-radius: 5px;
+  box-shadow: 0 3px 0 #170e24aa;
+  font: bold clamp(11px, 3.2vw, 15px)/1.35 monospace;
+}
+.mesomon .mm-mill svg { width: 100%; display: block; }
+.mesomon .mm-mill span { display: flex; justify-content: space-between; padding: 0 4px; }
+.mesomon .mm-mill span:last-child { color: #ffe687; padding-bottom: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .mesomon .mm-reservoir { transition: transform .28s ease-in-out; }
+  .mesomon .mm-mill[data-motion="reduced"] .mm-reservoir { transition: none; }
+}
