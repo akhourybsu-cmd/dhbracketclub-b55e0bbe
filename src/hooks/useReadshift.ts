@@ -15,21 +15,32 @@ export function useReadshiftGames(clubId: string | null | undefined) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const request = useRef(0);
   const refresh = useCallback(async () => {
+    const token = ++request.current;
     if (!clubId) { setGames([]); setLoading(false); return; }
     try {
       const rows = await withTimeout(api.listClubGames(clubId), QUERY_TIMEOUT_MS, 'readshift games');
+      if (token !== request.current) return;
       setGames(rows);
       setError(null);
     } catch (e) {
+      if (token !== request.current) return;
       setError(e instanceof Error ? e.message : 'Failed to load games');
     } finally {
-      setLoading(false);
+      if (token === request.current) setLoading(false);
     }
   }, [clubId]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
-  return { games, loading, error, refresh };
+  useEffect(() => {
+    setLoading(true);
+    setError(null);
+    void refresh();
+    const focus = () => void refresh();
+    window.addEventListener('focus', focus);
+    return () => { request.current++; window.removeEventListener('focus', focus); };
+  }, [refresh]);
+  return { games: games.filter(g => g.club_id === clubId), loading, error, refresh };
 }
 
 export function useReadshiftGame(gameId: string | undefined) {
@@ -39,7 +50,9 @@ export function useReadshiftGame(gameId: string | undefined) {
   const [error, setError] = useState<string | null>(null);
   const pokedRef = useRef(false);
 
+  const request = useRef(0);
   const refresh = useCallback(async () => {
+    const token = ++request.current;
     if (!gameId) { setLoading(false); return; }
     try {
       const [g, p] = await withTimeout(
@@ -50,6 +63,7 @@ export function useReadshiftGame(gameId: string | undefined) {
         HYDRATE_TIMEOUT_MS,
         'rs game hydrate',
       );
+      if (token !== request.current) return;
       setGame(g);
       setParticipants(p);
       setError(null);
@@ -59,13 +73,21 @@ export function useReadshiftGame(gameId: string | undefined) {
         void api.pokeAdvance(gameId);
       }
     } catch (e) {
+      if (token !== request.current) return;
       setError(e instanceof Error ? e.message : 'Failed to load game');
     } finally {
-      setLoading(false);
+      if (token === request.current) setLoading(false);
     }
   }, [gameId]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    setLoading(true);
+    setError(null);
+    void refresh();
+    const focus = () => void refresh();
+    window.addEventListener('focus', focus);
+    return () => { request.current++; window.removeEventListener('focus', focus); };
+  }, [refresh]);
 
   // Realtime: refetch on any change to this game or its participant list.
   useEffect(() => {
@@ -79,5 +101,5 @@ export function useReadshiftGame(gameId: string | undefined) {
     return () => { void supabase.removeChannel(channel); };
   }, [gameId, refresh]);
 
-  return { game, participants, loading, error, refresh };
+  return { game: game?.id === gameId ? game : null, participants, loading, error, refresh };
 }

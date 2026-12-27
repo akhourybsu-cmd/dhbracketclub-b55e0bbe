@@ -60,7 +60,12 @@ export function RevealPhase({ game, round, result, awards, comments, participant
   }, [result]);
   const topScore = scoreboard[0]?.total ?? 0;
 
-  if (round.voided || answers.length === 0) {
+  if (!round.voided && (!result || !answers.length)) {
+    return <div className="rs-save-error" role="status">
+      <span>Waiting for round scores.</span><button onClick={onChanged}>Refresh</button>
+    </div>;
+  }
+  if (round.voided) {
     return (
       <div className="glass-card p-6 text-center">
         <p className="text-sm font-bold mb-1">Round {round.round_number} was voided</p>
@@ -82,9 +87,21 @@ export function RevealPhase({ game, round, result, awards, comments, participant
     catch { toast.error('Could not comment'); }
   };
 
+  const eligible = answers.filter(answer => answer.authorUserId !== userId);
+  const correct = eligible.filter(answer => answer.guesses.some(g => g.reader === userId && g.guessed === answer.authorUserId));
+  const strong = correct.some(answer => answer.guesses.some(g => g.reader === userId && g.strong));
   return (
     <div className="space-y-4">
-      {/* Cumulative standings first — most players want to see the running totals */}
+      {participants.some(p => p.user_id === userId) && eligible.length > 0 && (
+        <section className="rs-receipt">
+          <small>Your round · {result?.total_points?.[userId] ?? 0} points</small>
+          <h2>{correct.length} of {eligible.length} writers recognized</h2>
+          <p>Reads +{result?.reading_points?.[userId] ?? 0} · Signal +{result?.signal_points?.[userId] ?? 0}</p>
+          {(strong || correct.length === eligible.length) && <p>
+            Bonuses included · {[strong && 'Strong Read +2', correct.length === eligible.length && 'Perfect +3'].filter(Boolean).join(' · ')}
+          </p>}
+        </section>
+      )}
       <CumulativeStandings game={game} participants={participants} refreshKey={round.id} variant="full" />
 
 

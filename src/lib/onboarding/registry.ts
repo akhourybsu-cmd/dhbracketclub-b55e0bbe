@@ -545,7 +545,7 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
     iconKey: 'VenetianMask',
     tags: ['Async', 'Multiplayer', 'Deduction'],
     onboardingTitle: 'Welcome to READSHIFT',
-    onboardingSummary: 'Answer a prompt in a secret style, then read who wrote what. Play at your own pace across a few rounds.',
+    onboardingSummary: 'Can your friends recognize you in disguise? Try a solo rehearsal or gather 4–12 club members.',
     onboardingSteps: [
       { title: 'Shift your voice', body: 'Each round you get a secret Signal — Tell (be yourself), Blur (be unreadable), or Frame (write like a specific player). Answer the prompt to match it.', iconKey: 'VenetianMask' },
       { title: 'Read the room', body: 'Everyone\'s answers appear anonymously. Guess who wrote each one — mark your most confident call as a Strong Read for bonus points.', iconKey: 'Eye' },

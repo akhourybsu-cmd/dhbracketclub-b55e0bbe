@@ -1,3 +1,4 @@
+import './readTable.css';
 import { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { VenetianMask, X } from 'lucide-react';
@@ -21,8 +22,8 @@ export function ReadshiftLayout({ children }: { children: ReactNode }) {
 
       {/* Persistent brand HUD */}
       <header
-        className="rs-hud sticky top-0 z-40 flex items-center gap-2.5 h-14 px-3.5"
-        style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+        className="rs-hud sticky top-0 z-40 flex items-center gap-2.5 min-h-14 px-3.5"
+        style={{ minHeight: 'calc(56px + env(safe-area-inset-top, 0px))', paddingTop: 'env(safe-area-inset-top, 0px)' }}
       >
         <div className="rs-page-icon !w-9 !h-9 !rounded-xl">
           <VenetianMask className="w-[18px] h-[18px]" />
@@ -43,7 +44,7 @@ export function ReadshiftLayout({ children }: { children: ReactNode }) {
       </header>
 
       <main
-        className="relative z-10 max-w-[560px] mx-auto px-3.5 pt-4"
+        className="relative z-10 max-w-[660px] mx-auto px-3.5 pt-4"
         style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}
       >
         {children}

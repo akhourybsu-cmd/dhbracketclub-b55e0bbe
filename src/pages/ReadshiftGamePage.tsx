@@ -84,10 +84,10 @@ export default function ReadshiftGamePage() {
         <>
           <p className="text-sm font-bold">Round data did not load.</p>
           <p className="text-[12px] text-muted-foreground/70 leading-snug">
-            {rs.error || 'This game may be waiting on the backend to create or advance the round.'}
+            {rs.error || 'The next turn is being prepared. Check again in a moment.'}
           </p>
           <div className="flex gap-2">
-            <button onClick={() => void rs.refresh()} className="flex-1 h-10 rounded-lg bg-muted/50 hover:bg-muted transition-colors text-[12px] font-bold btn-press">
+            <button onClick={refreshAll} className="flex-1 h-10 rounded-lg bg-muted/50 hover:bg-muted transition-colors text-[12px] font-bold btn-press">
               Retry
             </button>
             {canManage && (
@@ -116,43 +116,46 @@ export default function ReadshiftGamePage() {
       </div>
 
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
-        {/* Player list */}
-        <div className="glass-card overflow-hidden">
-          <div className="px-4 py-3 border-b border-border/20 flex items-center gap-2">
-            <Users className="w-4 h-4" style={{ color: 'hsl(var(--primary))' }} />
-            <h2 className="font-bold text-[13px]">Players</h2>
-            <span className="ml-auto text-[11px] font-bold tabular-nums text-muted-foreground/70">
-              {activeParts.length}{isLobby ? ` / ${HARD_MAX_PLAYERS}` : ''}
-            </span>
-          </div>
-          <div className="divide-y divide-border/10">
-            {activeParts.map((p) => {
-              const host = p.user_id === game.created_by;
-              const me = p.user_id === user?.id;
-              return (
-                <div key={p.id} className="flex items-center gap-3 px-4 py-2.5">
-                  <div className="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-extrabold flex-shrink-0"
-                    style={{ background: 'hsl(var(--primary) / 0.16)', color: 'hsl(var(--primary))' }}>
-                    {initials(p.profiles?.display_name)}
-                  </div>
-                  <span className="text-[13px] font-semibold truncate flex-1">
-                    {p.profiles?.display_name || 'Player'}{me && <span className="text-muted-foreground/60 font-normal"> (you)</span>}
-                  </span>
-                  {host && <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded" style={{ background: 'hsl(var(--gold) / 0.14)', color: 'hsl(var(--gold))' }}><Crown className="w-2.5 h-2.5" /> Host</span>}
-                  {isLobby && canManage && !host && (
-                    <button onClick={() => run(() => api.removeParticipant(game.id, p.user_id), 'Removed')} disabled={busy}
-                      className="p-1.5 rounded-md text-muted-foreground/50 hover:text-destructive transition-colors" aria-label="Remove player">
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
+        {(error || (rs.error && rs.round)) && <div className="rs-save-error" role="alert">
+          <span>Couldn’t refresh the table.</span><button onClick={refreshAll}>Retry</button>
+        </div>}
         {isLobby ? (
           <>
+            <div className="glass-card overflow-hidden">
+              <div className="px-4 py-3 border-b border-border/20 flex items-center gap-2">
+                <Users className="w-4 h-4" style={{ color: 'hsl(var(--primary))' }} />
+                <h2 className="font-bold text-[13px]">Players</h2>
+                <span className="ml-auto text-[11px] font-bold tabular-nums text-muted-foreground/70">
+                  {activeParts.length}{isLobby ? ` / ${HARD_MAX_PLAYERS}` : ''}
+                </span>
+              </div>
+              <div className="divide-y divide-border/10">
+                {activeParts.map((p) => {
+                  const host = p.user_id === game.created_by;
+                  const me = p.user_id === user?.id;
+                  return (
+                    <div key={p.id} className="flex items-center gap-3 px-4 py-2.5">
+                      <div className="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-extrabold flex-shrink-0"
+                        style={{ background: 'hsl(var(--primary) / 0.16)', color: 'hsl(var(--primary))' }}>
+                        {initials(p.profiles?.display_name)}
+                      </div>
+                      <span className="text-[13px] font-semibold truncate flex-1">
+                        {p.profiles?.display_name || 'Player'}{me && <span className="text-muted-foreground/60 font-normal"> (you)</span>}
+                      </span>
+                      {host && <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded" style={{ background: 'hsl(var(--gold) / 0.14)', color: 'hsl(var(--gold))' }}><Crown className="w-2.5 h-2.5" /> Host</span>}
+                      {isLobby && canManage && !host && (
+                        <button onClick={() => run(() => api.removeParticipant(game.id, p.user_id), 'Removed')} disabled={busy}
+                          className="p-1.5 rounded-md text-muted-foreground/50 hover:text-destructive transition-colors" aria-label="Remove player">
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+
             {/* Min-player requirement + invite */}
             <div className="glass-card p-4 space-y-3">
               <p className="text-[12px] text-muted-foreground/85 leading-snug">
@@ -234,19 +237,21 @@ export default function ReadshiftGamePage() {
               )}
             </div>
           </>
+        ) : !isParticipant && ['shift', 'read'].includes(game.phase) ? (
+          <div className="glass-card p-5 text-center">This table is already playing. Join a new game to take part.</div>
         ) : game.phase === 'shift' && user && club ? (
-          rs.round ? (
-            <ShiftPhase game={game} round={rs.round} assignment={rs.assignment} myAnswer={rs.myAnswer}
+          rs.round && rs.round.phase === game.phase && rs.round.round_number === game.current_round ? (
+            <ShiftPhase key={rs.round.id} game={game} round={rs.round} assignment={rs.assignment} myAnswer={rs.myAnswer}
               participants={activeParts} progress={rs.progress} userId={user.id} clubId={club.id} onSaved={refreshAll} />
           ) : roundFallback
         ) : game.phase === 'read' && user && club ? (
-          rs.round ? (
-            <ReadPhase game={game} round={rs.round} readCards={rs.readCards} authorPool={rs.authorPool}
+          rs.round && rs.round.phase === game.phase && rs.round.round_number === game.current_round ? (
+            <ReadPhase key={rs.round.id} game={game} round={rs.round} readCards={rs.readCards} authorPool={rs.authorPool}
               myGuesses={rs.myGuesses} myAnswer={rs.myAnswer} participants={activeParts} progress={rs.progress}
-              userId={user.id} clubId={club.id} onSaved={refreshAll} />
+              userId={user.id} onSaved={refreshAll} />
           ) : roundFallback
         ) : game.phase === 'reveal' && user && club ? (
-          rs.round ? (
+          rs.round && rs.round.phase === game.phase && rs.round.round_number === game.current_round ? (
             <>
               <div className="glass-card px-4 py-2.5 flex items-center justify-center gap-2">
                 <StatusPill variant="success" size="sm">Reveal · Round {game.current_round}</StatusPill>
@@ -290,19 +295,20 @@ export default function ReadshiftGamePage() {
         )}
 
         {/* Settings summary */}
-        <div className="glass-card p-4">
-          <div className="flex items-center gap-2 mb-2">
+        <details className="glass-card px-4">
+          <summary className="flex items-center gap-2 min-h-12 cursor-pointer">
             <Settings2 className="w-3.5 h-3.5 text-muted-foreground/60" />
-            <h3 className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted-foreground/60">Settings</h3>
-          </div>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[12px]">
+            <h3 className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted-foreground/60">Table settings</h3>
+            <span aria-hidden className="ml-auto">⌄</span>
+          </summary>
+          <div className="grid pb-4 grid-cols-2 gap-x-4 gap-y-1.5 text-[12px]">
             <span className="text-muted-foreground/70">Rounds</span><span className="font-semibold text-right">{game.total_rounds}</span>
             <span className="text-muted-foreground/70">Shift window</span><span className="font-semibold text-right">{game.shift_hours}h</span>
             <span className="text-muted-foreground/70">Read window</span><span className="font-semibold text-right">{game.read_hours}h</span>
             <span className="text-muted-foreground/70">Prompt mode</span><span className="font-semibold text-right capitalize">{game.prompt_mode}</span>
             <span className="text-muted-foreground/70">Early advance</span><span className="font-semibold text-right">{game.early_advance ? 'On' : 'Off'}</span>
           </div>
-        </div>
+        </details>
       </motion.div>
     </div>
   );

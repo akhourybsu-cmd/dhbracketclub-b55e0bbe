@@ -8,6 +8,7 @@
 // readshift-advance edge function) — these are just the calls.
 // ═══════════════════════════════════════════════════════════════════
 import { supabase } from '@/integrations/supabase/client';
+import { pickArgs, type ReadBallot } from './ballot';
 import { logActivity } from '@/lib/activityLogger';
 import { ANSWER_MAX_CHARS, DEFAULT_ROUNDS, DEFAULT_SHIFT_HOURS, DEFAULT_READ_HOURS, DEFAULT_REVEAL_HOURS } from './constants';
 import type {
@@ -76,9 +77,13 @@ export async function createGame(input: CreateGameInput): Promise<RsGame> {
     .single();
   if (error) throw error;
 
-  await sb.from('readshift_participants').insert({
+  const { error: joinError } = await sb.from('readshift_participants').insert({
     club_id: input.clubId, game_id: game.id, user_id: input.createdBy,
   });
+  if (joinError) {
+    await sb.from('readshift_games').delete().eq('id', game.id).eq('phase', 'lobby');
+    throw joinError;
+  }
   await logActivity(input.createdBy, {
     event_type: 'readshift_created', target_type: 'readshift', target_id: game.id,
     metadata: { name: input.name.trim() },
@@ -97,7 +102,8 @@ export async function listClubGames(clubId: string): Promise<RsGame[]> {
 }
 
 export async function getGame(gameId: string): Promise<RsGame | null> {
-  const { data } = await sb.from('readshift_games').select('*').eq('id', gameId).maybeSingle();
+  const { data, error } = await sb.from('readshift_games').select('*').eq('id', gameId).maybeSingle();
+  if (error) throw error;
   return (data as RsGame) ?? null;
 }
 
@@ -118,23 +124,26 @@ export async function getParticipants(gameId: string): Promise<RsParticipant[]> 
 
 export async function joinGame(gameId: string, clubId: string, userId: string): Promise<void> {
   // Re-activate if a soft-removed row exists, else insert.
-  const { data: existing } = await sb.from('readshift_participants').select('id').eq('game_id', gameId).eq('user_id', userId).maybeSingle();
-  if (existing) {
-    await sb.from('readshift_participants').update({ active: true }).eq('id', existing.id);
-  } else {
-    await sb.from('readshift_participants').insert({ club_id: clubId, game_id: gameId, user_id: userId });
-  }
+  const { data: existing, error: fetchError } = await sb.from('readshift_participants').select('id').eq('game_id', gameId).eq('user_id', userId).maybeSingle();
+  if (fetchError) throw fetchError;
+  const join = existing
+    ? sb.from('readshift_participants').update({ active: true }).eq('id', existing.id)
+    : sb.from('readshift_participants').insert({ club_id: clubId, game_id: gameId, user_id: userId });
+  const { error } = await join.select('id').single();
+  if (error) throw error;
   await logActivity(userId, { event_type: 'readshift_joined', target_type: 'readshift', target_id: gameId });
 }
 
 export async function leaveGame(gameId: string, userId: string): Promise<void> {
   // Soft-inactive so historical rounds stay intact.
-  await sb.from('readshift_participants').update({ active: false }).eq('game_id', gameId).eq('user_id', userId);
+  const { error } = await sb.from('readshift_participants').update({ active: false }).eq('game_id', gameId).eq('user_id', userId).select('id').single();
+  if (error) throw error;
 }
 
 /** Commissioner removes a participant before the game starts. */
 export async function removeParticipant(gameId: string, userId: string): Promise<void> {
-  await sb.from('readshift_participants').update({ active: false }).eq('game_id', gameId).eq('user_id', userId);
+  const { error } = await sb.from('readshift_participants').update({ active: false }).eq('game_id', gameId).eq('user_id', userId).select('id').single();
+  if (error) throw error;
 }
 
 /** Permanently delete a game while it is still in the lobby phase. RLS enforces creator/admin. */
@@ -147,6 +156,7 @@ export async function deleteGame(gameId: string): Promise<void> {
 export async function triggerPhase(gameId: string, trigger: PhaseTrigger): Promise<{ phase?: string; error?: string }> {
   const { data, error } = await supabase.functions.invoke('readshift-advance', { body: { game_id: gameId, trigger } });
   if (error) throw error;
+  if (data?.error) throw new Error(data.error);
   return data as { phase?: string; error?: string };
 }
 /** Fallback "advance if due" call — safe to fire whenever the game screen loads. */
@@ -161,48 +171,55 @@ export async function extendPhase(gameId: string, hours: number): Promise<void> 
 
 // ── Rounds & the player's private state ──
 export async function getRound(gameId: string, roundNumber: number): Promise<RsRound | null> {
-  const { data } = await sb.from('readshift_rounds').select('*').eq('game_id', gameId).eq('round_number', roundNumber).maybeSingle();
+  const { data, error } = await sb.from('readshift_rounds').select('*').eq('game_id', gameId).eq('round_number', roundNumber).maybeSingle();
+  if (error) throw error;
   return (data as RsRound) ?? null;
 }
 export async function getRounds(gameId: string): Promise<RsRound[]> {
-  const { data } = await sb.from('readshift_rounds').select('*').eq('game_id', gameId).order('round_number');
+  const { data, error } = await sb.from('readshift_rounds').select('*').eq('game_id', gameId).order('round_number');
+  if (error) throw error;
   return (data ?? []) as RsRound[];
 }
 /** Own Signal assignment for a round (RLS returns only the caller's row). */
 export async function getMyAssignment(roundId: string): Promise<RsSignalAssignment | null> {
-  const { data } = await sb.from('readshift_signal_assignments').select('*').eq('round_id', roundId).maybeSingle();
+  const { data, error } = await sb.from('readshift_signal_assignments').select('*').eq('round_id', roundId).maybeSingle();
+  if (error) throw error;
   return (data as RsSignalAssignment) ?? null;
 }
 export async function getMyAnswer(roundId: string): Promise<RsAnswer | null> {
-  const { data } = await sb.from('readshift_answers').select('*').eq('round_id', roundId).maybeSingle();
+  const { data, error } = await sb.from('readshift_answers').select('*').eq('round_id', roundId).maybeSingle();
+  if (error) throw error;
   return (data as RsAnswer) ?? null;
 }
 
 /** Save (or update) the caller's answer for the round. Sanitized + length-capped. */
-export async function saveAnswer(roundId: string, clubId: string, userId: string, body: string): Promise<void> {
+export async function saveAnswer(roundId: string, clubId: string, userId: string, body: string, previous: string | null): Promise<void> {
   const clean = body.replace(/\s+/g, ' ').trim().slice(0, ANSWER_MAX_CHARS);
-  const { data: existing } = await sb.from('readshift_answers').select('id, locked').eq('round_id', roundId).maybeSingle();
-  if (existing) {
-    if (existing.locked) throw new Error('This answer is locked.');
-    await sb.from('readshift_answers').update({ body: clean }).eq('id', existing.id);
-  } else {
-    await sb.from('readshift_answers').insert({ round_id: roundId, club_id: clubId, user_id: userId, body: clean });
-  }
+  if (!clean) throw new Error('Write an answer before saving.');
+  const { data, error } = await sb.rpc('readshift_write_answer', {
+    _round_id: roundId, _club: clubId, _writer: userId, _body: clean, _previous: previous,
+  });
+  if (error?.message?.includes('another device')) throw new Error('Your answer changed on another device. Reload to see it.');
+  if (error?.message?.includes('closed')) throw new Error('Writing has closed. Reload to see the next phase.');
+  if (error || data !== true) throw new Error('Could not confirm your answer. Reload and try again.');
 }
 
 export async function getShiftProgress(roundId: string): Promise<{ submitted: number; total: number }> {
-  const { data } = await sb.rpc('readshift_shift_progress', { _round_id: roundId });
+  const { data, error } = await sb.rpc('readshift_shift_progress', { _round_id: roundId });
+  if (error) throw error;
   const row = Array.isArray(data) ? data[0] : data;
   return { submitted: row?.submitted ?? 0, total: row?.total ?? 0 };
 }
 export async function getReadProgress(roundId: string): Promise<{ submitted: number; total: number }> {
-  const { data } = await sb.rpc('readshift_read_progress', { _round_id: roundId });
+  const { data, error } = await sb.rpc('readshift_read_progress', { _round_id: roundId });
+  if (error) throw error;
   const row = Array.isArray(data) ? data[0] : data;
   return { submitted: row?.submitted ?? 0, total: row?.total ?? 0 };
 }
 /** The guess pool — user_ids who authored an answer this round (read/reveal only). */
 export async function getRoundAuthors(roundId: string): Promise<string[]> {
-  const { data } = await sb.rpc('readshift_round_authors', { _round_id: roundId });
+  const { data, error } = await sb.rpc('readshift_round_authors', { _round_id: roundId });
+  if (error) throw error;
   return ((data ?? []) as { user_id: string }[]).map((r) => r.user_id);
 }
 
@@ -213,31 +230,23 @@ export async function getReadCards(roundId: string): Promise<RsReadCard[]> {
   return (data ?? []) as RsReadCard[];
 }
 export async function getMyGuesses(roundId: string): Promise<RsGuess[]> {
-  const { data } = await sb.from('readshift_guesses').select('*').eq('round_id', roundId);
+  const { data, error } = await sb.from('readshift_guesses').select('*').eq('round_id', roundId);
+  if (error) throw error;
   return (data ?? []) as RsGuess[];
 }
-export async function saveGuess(roundId: string, clubId: string, readerUserId: string, answerId: string, guessedUserId: string | null): Promise<void> {
-  const { data: existing } = await sb.from('readshift_guesses').select('id').eq('round_id', roundId).eq('reader_user_id', readerUserId).eq('answer_id', answerId).maybeSingle();
-  if (existing) {
-    await sb.from('readshift_guesses').update({ guessed_user_id: guessedUserId }).eq('id', existing.id);
-  } else {
-    await sb.from('readshift_guesses').insert({ round_id: roundId, club_id: clubId, reader_user_id: readerUserId, answer_id: answerId, guessed_user_id: guessedUserId });
-  }
-}
-/** Mark exactly one answer as the reader's Strong Read (clears any prior). */
-export async function setStrongRead(roundId: string, clubId: string, readerUserId: string, answerId: string, explanation?: string): Promise<void> {
-  await sb.from('readshift_guesses').update({ is_strong_read: false }).eq('round_id', roundId).eq('reader_user_id', readerUserId);
-  const { data: existing } = await sb.from('readshift_guesses').select('id').eq('round_id', roundId).eq('reader_user_id', readerUserId).eq('answer_id', answerId).maybeSingle();
-  if (existing) {
-    await sb.from('readshift_guesses').update({ is_strong_read: true, explanation: explanation ?? null }).eq('id', existing.id);
-  } else {
-    await sb.from('readshift_guesses').insert({ round_id: roundId, club_id: clubId, reader_user_id: readerUserId, answer_id: answerId, is_strong_read: true, explanation: explanation ?? null });
+export async function savePick(round: string, reader: string, previous: ReadBallot, next: ReadBallot) {
+  const { data, error } = await sb.rpc('readshift_edit_pick', pickArgs(round, reader, previous, next));
+  if (error || data !== true) {
+    if (error?.message?.includes('another device')) throw new Error('Your picks changed elsewhere. Reload to see the latest ballot.');
+    if (error?.message?.includes('Voting has closed')) throw new Error('Voting has closed. Reload to see the next phase.');
+    throw new Error('Save not confirmed. Retry or reload your ballot.');
   }
 }
 
 // ── Reveal / results / awards / stats ──
 export async function getRoundResult(roundId: string): Promise<RsRoundResult | null> {
-  const { data } = await sb.from('readshift_round_results').select('*').eq('round_id', roundId).maybeSingle();
+  const { data, error } = await sb.from('readshift_round_results').select('*').eq('round_id', roundId).maybeSingle();
+  if (error) throw error;
   return (data as RsRoundResult) ?? null;
 }
 export async function getGameResults(gameId: string): Promise<RsRoundResult[]> {

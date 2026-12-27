@@ -1,7 +1,8 @@
-import { Link } from 'react-router-dom';
+import Rehearsal from '@/components/readshift/Rehearsal';
+import { Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Stagger, StaggerItem } from '@/components/motion/Stagger';
-import { VenetianMask, Plus, ChevronRight, Users, Fingerprint, Waves } from 'lucide-react';
+import { VenetianMask, Plus, ChevronRight, Users, Drama } from 'lucide-react';
 import { useClub } from '@/contexts/ClubContext';
 import { useReadshiftGames } from '@/hooks/useReadshift';
 import { HowToPlayDialog } from '@/components/readshift/HowToPlayDialog';
@@ -55,51 +56,44 @@ function GameRow({ g }: { g: RsGame }) {
 
 export default function ReadshiftListPage() {
   const { club } = useClub();
-  const { games, loading } = useReadshiftGames(club?.id);
+  const { games, loading, error, refresh } = useReadshiftGames(club?.id);
+  const [search, setSearch] = useSearchParams();
+  if (search.get('practice') === '1') {
+    return <Rehearsal onExit={() => setSearch({}, { replace: true })} />;
+  }
 
   const active = games.filter((g) => ['lobby', 'shift', 'read', 'reveal', 'paused'].includes(g.phase));
   const past = games.filter((g) => ['completed', 'cancelled'].includes(g.phase));
 
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
-      {/* Hero start panel */}
-      <div className="glass-card p-5 relative overflow-hidden text-center"
-        style={{ background: 'radial-gradient(120% 90% at 50% 0%, hsl(285 85% 40% / 0.18), transparent 62%), linear-gradient(180deg, hsl(268 40% 11% / 0.9), hsl(270 46% 6% / 0.94))' }}>
-        {/* twin signal-mask motif */}
-        <div className="flex items-center justify-center gap-2 mb-3">
-          {[{ i: Fingerprint, c: '152 66% 54%' }, { i: VenetianMask, c: '305 82% 66%' }, { i: Waves, c: '200 80% 60%' }].map(({ i: Icon, c }, k) => (
-            <div key={k} className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: `hsl(${c} / 0.14)`, border: `1px solid hsl(${c} / 0.32)` }}>
-              <Icon className="w-4 h-4" style={{ color: `hsl(${c})` }} />
-            </div>
-          ))}
+      <section className="rs-bill">
+        <img src="/games/dh1/readshift.svg" alt="" width="900" height="470" />
+        <div>
+          <h1>Who gave it away?</h1>
+          <p>Answer in a secret voice. See if your friends can tell it’s you.</p>
+          <nav aria-label="Play READSHIFT">
+            <Link to="/readshift/create" className="rs-cta"><Plus size={17} />New game</Link>
+            <Link to="?practice=1"><Drama size={17} />Solo practice</Link>
+            <HowToPlayDialog variant="icon" />
+          </nav>
         </div>
-        <h1 className="text-[19px] font-black tracking-tight mb-1">Can they read you?</h1>
-        <p className="text-[12px] text-muted-foreground/75 leading-snug max-w-[300px] mx-auto mb-4">
-          Answer prompts in a secret voice. Then unmask who wrote what. Play at your own pace.
-        </p>
-        <div className="flex gap-2">
-          <Link to="/readshift/create" className="flex-1">
-            <button className="rs-cta w-full h-12 rounded-xl btn-press">
-              <Plus className="w-4 h-4" /> New Game
-            </button>
-          </Link>
-          <HowToPlayDialog variant="icon" />
-        </div>
-      </div>
+      </section>
 
-      {loading ? (
+      {error ? (
+        <div className="rs-save-error" role="alert">
+          <span>Couldn’t load your club games.</span><button onClick={() => void refresh()}>Retry</button>
+        </div>
+      ) : loading ? (
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
             <div key={i} className="glass-card p-4"><div className="h-4 w-1/3 rounded skeleton-shimmer mb-2" /><div className="h-3 w-1/2 rounded skeleton-shimmer" /></div>
           ))}
         </div>
       ) : games.length === 0 ? (
-        <div className="glass-card p-8 text-center">
-          <div className="w-12 h-12 rounded-2xl mx-auto mb-3 flex items-center justify-center" style={{ background: 'hsl(280 85% 66% / 0.14)', border: '1px solid hsl(280 85% 66% / 0.3)' }}>
-            <Users className="w-6 h-6" style={{ color: 'hsl(285 92% 78%)' }} />
-          </div>
-          <p className="text-sm font-bold mb-1">No games yet</p>
-          <p className="text-[12px] text-muted-foreground/70">Start a game and gather 4+ players to begin reading each other.</p>
+        <div className="rs-empty">
+          <Users size={20} />
+          <p>Play with 4–12 club members on your own time. Here alone? Try three scenes in solo practice.</p>
         </div>
       ) : (
         <div className="space-y-4">

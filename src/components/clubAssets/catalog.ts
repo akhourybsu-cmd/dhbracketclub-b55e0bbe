@@ -60,7 +60,7 @@ const guides: Record<string, [string, string]> = {
   landfall: ['Build on a shared property map.', 'Run your own company alongside the club. Buy plots, match businesses to demand and compete on net worth over a season.'],
   'dh-showdown': ['Challenge a friend on your schedule.', 'Choose a mini-game and invite one club member. Play at different times, compare the result and offer a rematch.'],
   lockbox: [VAULTBOUND.tagline, VAULTBOUND.description],
-  readshift: ['Guess who wrote each answer.', 'Everyone answers a prompt with a secret instruction. Read the anonymous answers and decide who sounds like themselves and who’s bluffing.'],
+  readshift: ['Guess who wrote each answer.', 'Play three solo practice scenes or start a game with 4–12 members. Write in a secret voice and unmask the other writers before they spot you.'],
   'narrative-rpg': ['Tell a story as a party.', 'Members propose campaigns for approval. A game master guides the party as players make choices through Story Chat.'],
   'splendid-journey': ['Guide a hero through a story.', 'Take up a hero, make choices and follow their consequences. The journey keeps a record of what happened.'],
   mesomon: ['Explore Port Marche with Rillick.', 'Explore a harbor town, meet its residents and bond with a Mesomon. Take your companion into turn-based battles.'],
