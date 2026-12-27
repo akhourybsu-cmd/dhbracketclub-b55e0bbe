@@ -9,7 +9,8 @@
 .map-canvas:has(.world-scene.interactive)>.map-pins .map-pin {
   left:clamp(55px,var(--world-x,50%),calc(100% - 55px));
   top:clamp(71px,var(--world-y,50%),calc(100% - 80px));
-  margin:0;padding:1px;flex-direction:column;gap:1px;
+  /* Include the shift badge even on short names like Diner. */
+  margin:0;padding:1px;min-width:60px;flex-direction:column;gap:1px;
 }
 .map-canvas:has(.world-scene.interactive) .pin-label {
   font-size:clamp(.7rem,1.9cqw,.92rem);
@@ -20,6 +21,7 @@
   background:linear-gradient(#07131866,transparent 27%,transparent 67%,#081717cc);z-index:0;
 }
 @container(max-width:520px){
+  .map-canvas:has(.world-scene.interactive)>.map-pins .map-pin {min-width:48px}
   .map-canvas:has(.world-scene.interactive) .pin-label {max-width:90px;white-space:normal;line-height:1.08}
   .map-canvas:has(.world-scene.interactive) .pin-dot {width:29px;height:29px}
 }

@@ -182,3 +182,24 @@ test('missing or blocked Web Audio never prevents gameplay', t => {
     assert.equal(nodes.length, 0);
   }
 });
+
+test('startled birds respect the ambient setting, mobile mute and the hidden tab',t=>{
+  const {sound,contexts,nodes,window}=setup(t);
+  sound.unlock();
+  sound.scene('day');
+  const count=nodes.length;
+  sound.play('wings');
+  assert.equal(nodes.length,count+1);
+  assert.ok(nodes.at(-1).buffer.output[0].some(n=>Math.abs(n)>.001));
+  contexts[0].currentTime=1;
+  window.dispatchEvent(new window.Event('pagehide'));
+  sound.play('wings');
+  assert.equal(nodes.length,count+1);
+  window.dispatchEvent(new window.Event('pageshow'));
+  for(const mode of ['effects','off']){
+    sound.setMode(mode);
+    const at=nodes.length;
+    sound.play('wings');
+    assert.equal(nodes.length,at);
+  }
+});

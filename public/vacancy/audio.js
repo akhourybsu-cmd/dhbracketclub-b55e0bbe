@@ -36,6 +36,9 @@
   // Seconds from impact, fundamental Hz, seconds to ring out, peak, end Hz.
   // A negative Hz value is a filtered noise stroke (paper, gravel, radio).
   const sounds = {
+    // Two staggered wingbeats close to the water. No loop on a distant pass.
+    wings: [[0,-490,.26,.062],[.047,-1310,.22,.066],[.14,-570,.24,.054],
+            [.264,-610,.22,.061],[.306,-1670,.18,.048],[.437,-510,.26,.046],[.58,-880,.31,.034]],
     tap:     [[0, 480, .055, .079, 215], [0, -1400, .032, .082]],
     open:    [[0, -640, .12, .19], [.018, 196, .13, .09], [.053, 392, .17, .052]],
     close:   [[0, -920, .09, .13], [.009, 195, .09, .083, 118]],
@@ -335,7 +338,7 @@
   function play(name) {
     if (!ctx || !Object.hasOwn(sounds, name) || name === 'arrival') return;
     const group = spareCues?.[name]?.group ?? (['reward','level','trouble','water','trade','repair','tumble','coin','rescue','gate'].includes(name) ? 'rewards' : 'ui');
-    if (!allowed(group)) return;
+    if (!allowed(group) || (name==='wings' && (!allowed('ambient') || place==='quiet'))) return;
     if (ctx.state !== 'running') {
       if (resuming) pending = { name, time: performance.now() };
       return;

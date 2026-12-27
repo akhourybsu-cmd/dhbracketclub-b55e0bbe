@@ -79,7 +79,8 @@
   const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)')||{matches:true};
   const vista=window.VacancyWorldView;
   const walk=window.VacancyWalk;
-  let person,controls;
+  const flock=window.VacancyMotelWildlife?.flight();
+  let person,controls,crowd,voice;
   const canvas=document.createElement('canvas');
   const clamp=n=>Math.max(-1,Math.min(1,n));
   let host,renderer,model,failed=false,signature='',lastPlace='',frame=0,drag;
@@ -93,7 +94,7 @@
   const cover=new MutationObserver(()=>refresh());
   function stop(){
     controls?.dispose();
-    controls=person=null;
+    controls=person=crowd=voice=null;
     cancelAnimationFrame(frame);
     cancelAnimationFrame(warmup);
     warmup=frame=previous=0;
@@ -129,7 +130,11 @@
   }
   function draw(){
     try{
-      const view=renderer.draw(motion.matches?0:elapsed,pan,tilt,motion.matches||still?0:entry**3,person);
+      const time=motion.matches?0:elapsed;
+      const contact=crowd?.update(time,person,motion.matches);
+      if(crowd&&model.sky!=='night'&&flock.update(time,person,motion.matches))window.VacancyAudio?.play('wings');
+      const view=renderer.draw(time,pan,tilt,motion.matches||still?0:entry**3,person,crowd,flock?.positions);
+      if(crowd&&person)controls?.checkIn(contact,view);
       if(view&&person?.room)controls?.position(view);
     }
     catch{fail();}
@@ -205,14 +210,14 @@
       host.replaceChildren(canvas);
       visible=true;
       host.classList.add('interactive');
-      if(person)controls=walk.bind(host,canvas,person,wake);
+      if(person)controls=walk.bind(host,canvas,person,wake,voice);
       host.parentElement.querySelector('.inspect-site')?.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight ArrowUp ArrowDown');
       intersection?.observe(host);
       resize?.observe(host);
       refresh();
     }catch{fail();}
   }
-  function attach(root,state,sky,covered,ui,unread,actor){
+  function attach(root,state,sky,covered,ui,unread,actor,memberId){
     stop();
     const walking=ui?.walk&&!covered;
     const location=walking?ui.walk.room||'Motel walk':!covered&&root.querySelector('.street-stage [data-street-scene]')?.dataset.streetScene;
@@ -233,6 +238,11 @@
       if(walking){
         person=ui.walk;
         model={...model,walk:true,coat:actor?window.VacancyShiftWatch.colourFor(actor):0x80979c};
+      }
+      if(person?.room)voice=window.VacancyCounterVoices.line(state,person.room,memberId,sky);
+      else{
+        crowd=window.VacancyMotelLife.create(state,memberId,sky,person);
+        model={...model,people:crowd.models};
       }
       walk.prepare(host,person,!!actor,state);
     }

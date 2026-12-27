@@ -1,4 +1,4 @@
-// node scripts/check-vacancy-street.mjs [webkit] [--watch | --world | --walk | --rooms] [width ...]
+// node scripts/check-vacancy-street.mjs [webkit] [--watch | --world | --walk | --rooms | --life [--night]] [width ...]
 // Render the actual club frame against one disposable, read-only colony.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -24,7 +24,19 @@ let state = engine.apply(engine.create({ now, seed: 1550 }),
 const watch = process.argv.includes('--watch');
 const world = process.argv.includes('--world');
 const rooms = process.argv.includes('--rooms');
-const walk = rooms || process.argv.includes('--walk');
+const life = process.argv.includes('--life');
+const walk = rooms || life || process.argv.includes('--walk');
+if (life) {
+  for (const [i,background] of ['mechanic','guide','cook','dispatcher','carpenter'].entries()) {
+    state = engine.apply(state, {type:'createSurvivor',playerId:'friend'+i,
+      name:['Kay','Rene','Kit','June','Bud'][i],background,strength:i?'Intelligence':'Strength'}, now);
+  }
+  const start = now + (process.argv.includes('--night') ? 12 * 3600000 : 0);
+  state = engine.sync(state, start);
+  state = engine.apply(state, {type:'join',playerId:'friend4',missionId:'cistern'}, start);
+  state = engine.sync(state, start + 60000 * (state.runs.cistern.departsAt-state.minute));
+  assert.equal(state.runs.cistern.phase,'active');
+}
 if (watch) {
   const members = [playerId, 'b', 'c', 'd', 'e', 'f'];
   const act = action => { state = engine.apply(state, action, now); };
@@ -80,7 +92,7 @@ async function check(width, height) {
   const fallback = width === 320 && !world && !walk;
   const page = await browser.newPage({
     viewport: { width, height }, hasTouch: touch, isMobile: touch,
-    reducedMotion: width === 390 && !world ? 'no-preference' : 'reduce',
+    reducedMotion: width === 390 && !world && !life ? 'no-preference' : 'reduce',
   });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -156,6 +168,36 @@ async function check(width, height) {
     await expect(canvas).toHaveCSS('touch-action','none');
     await expect(game.locator('.operations')).toBeHidden();
     await snap('walk-start');
+    if (life) {
+      const point = await canvas.evaluate(el=>{
+        const w=el.ownerDocument.defaultView;
+        const camera=w.VacancyStreetRenderer.trailCamera(el.width/el.height,w.VacancyWalk.start());
+        const [x,y]=camera.project(-.83,0,4.97);
+        return {x:x*el.clientWidth,y:y*el.clientHeight};
+      });
+      if (touch) await canvas.tap({position:point});
+      else await canvas.click({position:point});
+      const cue=stage.locator('.walk-neighbor');
+      await expect(cue).toHaveText('SurvivorKay',{timeout:60000});
+      await expect(stage.locator('.walk-mark')).toBeVisible();
+      await expect(cue).toBeInViewport({ratio:1});
+      await snap('neighbor');
+      if(touch)await press(cue);
+      else await page.keyboard.press('e');
+      await expect(game.locator('.drawer[data-panel=character]')).toHaveAttribute('data-item','friend0');
+      await press(game.locator('.drawer-close'));
+      await expect(cue).toHaveText('SurvivorKay');
+      await press(stage.locator('.walk-routes'));
+      await press(stage.locator('.walk-direct[data-id="Motel office"]'));
+      await expect(stage.locator('.walk-line')).toContainText('cistern');
+      await snap('life-desk');
+      await press(stage.locator('.walk-map'));
+      await expect(stage.locator('.walk-enter')).toHaveAttribute('data-id','Motel office');
+      assert.equal(await canvas.evaluate(el=>el.getContext('webgl').getError()),0);
+      assert.deepEqual(errors,[]);
+      console.log(width,'courtyard, greetings, survivor card and active dispatch passed');
+      return;
+    }
     if (rooms) {
       for (const room of ['Motel office','Diner','Garage','Courtyard','Clinic']) {
         await press(stage.locator('.walk-routes'));

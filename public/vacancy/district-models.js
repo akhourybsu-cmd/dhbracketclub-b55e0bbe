@@ -338,7 +338,7 @@
       mast(-3.89,-5.83,open('Motel office'));
       if(walk)paths();
       neon(walk?-11.2:-3.32,8.13);
-      if(occupied&&!displaced)resident(walk?-4.77:-1.47,walk?2.11:3.46,ochre);
+      if(occupied&&!displaced&&!snapshot.people)resident(walk?-4.77:-1.47,walk?2.11:3.46,ochre);
       for(const x of [-10.13,8.85])roadside(x,8.53);
       // Van at the loading bay, old picnic tables outside the diner.
       truck(walk?walk.vanX:5.93,walk?walk.vanZ:6.45,van&&!displaced);

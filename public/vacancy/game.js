@@ -1045,11 +1045,11 @@
     root.innerHTML='<div class="game-shell" data-view="'+ui.view+'"'+(ui.drawer?' inert':'')+'>'+header()+nav()+'<main class="main-view">'+view+'</main></div>'+overlay+(ui.toast?'<div role="status" class="toast">'+esc(ui.toast)+'</div>':'');
     sizeShell();
     const walker=ui.walk&&actor()?.condition==='Ready'&&!desk().entry(actor()).job?actor():null;
-    street?.attach(root,state,daylight(),!!ui.drawer,ui,unread.length,walker);
+    street?.attach(root,state,daylight(),!!ui.drawer,ui,unread.length,walker,currentId);
     if(state.colony.displaced)ui.returnWalk=null;
     if(ui.returnWalk&&!ui.look&&!ui.drawer){
       const frame=root.querySelector('.world-room');
-      const back=trigger('walk-return',rooms.titles[ui.returnWalk.room],{icon:'chevron',cls:'walk-return'});
+      const back=trigger('walk-return',rooms.titles[ui.returnWalk.room]||'Motel grounds',{icon:'chevron',cls:'walk-return'});
       frame?.insertAdjacentHTML('beforeend',back);
     }
     const scene = ui.drawer?.kind === 'report' ? 'away'
@@ -1150,7 +1150,7 @@
     root.querySelector(focus)?.focus({preventScroll:true});
   }
   function navigate(id,keepStreet=false) {
-    ui.returnWalk=ui.walk?.room&&id!=='map'?ui.walk:null;
+    ui.returnWalk=ui.walk&&id!=='map'&&(ui.walk.room||id==='town')?ui.walk:null;
     ui.walk=null;
     ui.look=false;
     if(!keepStreet)streetPlace='';

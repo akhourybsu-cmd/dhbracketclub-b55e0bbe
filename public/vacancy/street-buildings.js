@@ -265,11 +265,14 @@
     }
     const field=window.VacancyFieldModels;
     const scenery=snapshot.interior?window.VacancyWalkRooms:lens==='district'?window.VacancyDistrictModels:window.VacancyIndoorModels;
-    const site=custom?(scenery.build(place,{
-      box,quad,tube,beam,glow,lamp,shade,sign,crate,leaves,rand,lights,still,night,amber,pine,
-    },snapshot)||{angle:0,water:0}):field?.sites.includes(place)?field.build(place,{
+    const kit={box,quad,tube,beam,glow,lamp,shade,sign,crate,leaves,rand,lights,still,night,amber,pine};
+    const site=custom?(scenery.build(place,kit,snapshot)||{angle:0,water:0}):field?.sites.includes(place)?field.build(place,{
       box,beam,tube,quad,crate,drum,glow,lamp,sign,shade,fan,rand,leaves,filter,
     }):null;
+    if(snapshot.people&&place==='Motel grounds'&&!displaced){
+      window.VacancyMotelWildlife.build(kit,snapshot);
+      window.VacancyNeighborsModel.build(kit,snapshot.people);
+    }
     if(!site)lodge();
     if(office){
       door(.18,teal);panes(-3.4,1.67,2.35,1.43,4);panes(3.54,1.69,2.5,1.45,4);

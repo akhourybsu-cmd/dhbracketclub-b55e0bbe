@@ -119,26 +119,51 @@
       '<button class="walk-jobs" type="button" data-action="place" data-id="'+room+'">'+icon('board')+rooms.titles[room]+' · Jobs</button>'+places:
       '<button class="walk-map" type="button" data-action="walk">'+icon('map')+' Map</button>'+
       '<button class="walk-routes" aria-controls="walk-list" aria-expanded="false" type="button">'+icon('pin')+' Walk to…</button>'+
+      '<i class="walk-mark" aria-hidden="true" hidden></i>'+
       '<div id="walk-list" hidden>'+stops+'</div>';
     const guide=room?'<span>Tap a station or walk up to it</span><span>Select a station · E up close</span>':
       '<span>Drag to walk or tap a building</span><span>WASD · Arrows · Click to walk</span>';
     stage.insertAdjacentHTML('beforeend','<section class="walk-stage" tabindex="-1" aria-label="'+(room?rooms.titles[room]:'Walk the motel grounds')+'" aria-describedby="walk-guide">'+head+
       (ownCoat?'':'<small class="walk-tour">With the motel guide</small>')+
       '<div class="walk-stick" aria-hidden="true"><i></i></div>'+
-      '<p id="walk-guide">'+guide+'</p>'+
+      '<div id="walk-guide">'+guide+'</div>'+
       '<div class="walk-cue" aria-live="polite"></div></section>');
   }
-  function bind(host,canvas,p,wake){
+  // One passing remark per arrival. An incoming club snapshot may replace
+  // the entire DOM, but must never restart an old subtitle or its timer.
+  const arrivals=new WeakMap(),lastLine=new Map();
+  function remark(p,line,guide,signal){
+    if(!line)return;
+    const now=performance.now();
+    if(!arrivals.has(p)){
+      const fresh=lastLine.get(p.room)!==line.text;
+      arrivals.set(p,fresh?{line,until:now+6400}:null);
+      lastLine.set(p.room,line.text);
+    }
+    const visit=arrivals.get(p);
+    if(!visit||now>=visit.until)return;
+    const speaker=document.createElement('strong');
+    speaker.textContent=visit.line.speaker;
+    const note=document.createElement('div');
+    note.className='walk-line';
+    note.setAttribute('role','status');
+    note.append(speaker,visit.line.text);
+    guide.append(note);
+    const timer=setTimeout(()=>note.remove(),visit.until-now);
+    signal.addEventListener('abort',()=>clearTimeout(timer),{once:true});
+  }
+  function bind(host,canvas,p,wake,voice){
     const stage=host.closest('.map-stage').querySelector('.walk-stage');
     const el=q=>stage.querySelector(q);
     const stick=el('.walk-stick'),cue=el('.walk-cue'),guide=el('#walk-guide');
-    const menu=el('#walk-list'),routes=el('.walk-routes');
+    const menu=el('#walk-list'),routes=el('.walk-routes'),mark=el('.walk-mark');
     const spots=Array.from(stage.querySelectorAll('.walk-spot'));
     const menuOpen=()=>menu&&!menu.hidden;
     const abort=new AbortController();
+    if(p.room)remark(p,voice,guide,abort.signal);
     const on=(node,type,fn)=>node?.addEventListener(type,fn,{signal:abort.signal});
     const pressed=new Set();
-    let finger,axisX=0,axisZ=0,shown,dismissed=false,porch,previousX,previousZ,previousLens;
+    let finger,axisX=0,axisZ=0,shown,dismissed=false,porch,previousX,previousZ,previousLens,neighbor;
     function stopInput(){
       pressed.clear();
       finger=null;
@@ -175,7 +200,7 @@
         window.VacancyAudio?.location?.(porch?.place||'Motel walk');
       }
       const door=!p.route.length&&close;
-      const next=p.route.length?'to '+p.goal:door?.place||'';
+      const next=p.route.length?'to '+p.goal:door?.place||neighbor||'';
       guide.hidden=!!next||dismissed;
       if(shown===next)return;
       shown=next;
@@ -184,6 +209,18 @@
           icon(signs[door.place][0])+'<span><small>Enter</small>'+door.place+'</span>'+icon('chevron')+'</button>';
       }else if(p.route.length){
         cue.innerHTML='<button type="button" class="walk-stop">'+boots+'<span><small>Stop walking</small>'+(p.goal||'On foot')+'</span>'+icon('close')+'</button>';
+      }else if(neighbor){
+        const b=document.createElement('button');
+        b.type='button';
+        b.className='walk-enter walk-neighbor';
+        b.dataset.action=neighbor.action;
+        b.dataset.id=neighbor.id;
+        b.setAttribute('aria-keyshortcuts','E');
+        b.innerHTML='<i></i><span><small></small></span>'+icon('chevron');
+        b.querySelector('i').style.backgroundColor='#'+neighbor.coat.toString(16).padStart(6,'0');
+        b.querySelector('small').textContent=neighbor.label;
+        b.querySelector('span').append(neighbor.name);
+        cue.replaceChildren(b);
       }else cue.replaceChildren();
     }
     function setMenu(open){
@@ -277,17 +314,34 @@
     }
     show();
     return {
+      checkIn(next,camera){
+        if(neighbor!==next){
+          neighbor=next;
+          show();
+        }
+        if(!next||shown!==next||!camera?.project){
+          if(!mark.hidden)mark.hidden=true;
+          return;
+        }
+        const [x,y]=camera.project(next.x,1.35,next.z);
+        const hidden=x<.03||x>.97||y<.06||y>.91;
+        if(mark.hidden!==hidden)mark.hidden=hidden;
+        mark.style.left=(100*x)+'%';
+        mark.style.top=(100*y)+'%';
+      },
       position(camera){
         if(!camera.project)return;
         const ratio=canvas.width/canvas.height;
         if(previousX===p.x&&previousZ===p.z&&previousLens===ratio)return;
         previousX=p.x;previousZ=p.z;previousLens=ratio;
-        const height=.16+Math.max(0,2.5-p.z)*.4;
+        // Keep staff faces visible beneath their station signs.
+        const height=1.94;
         for(const [i,spot] of spots.entries()){
           const [x,y]=camera.project((i-1)*2.25,height,-1.1);
           spot.hidden=x<.03||x>.97;
           spot.style.left='clamp(var(--inset),'+(100*x)+'%,100% - var(--inset))';
-          spot.style.top=(100*y)+'%';
+          const centerGap=ratio>1.8&&x>.4&&x<.6;
+          spot.style.top='max(calc(var(--edge) + '+(centerGap?48:95)+'px), '+(100*y)+'%)';
         }
       },
       moving:()=>!!(pressed.size||axisX||axisZ||p.route.length||p.pace||p.facingDoor),

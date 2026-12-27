@@ -205,6 +205,10 @@ Choose **Colony → Walk** on the 3D motel map. Tap a building or a patch of pav
 
 At the door choose **Enter** or press E. Inside, tap a station or walk up and use its action button or E. Choose **Jobs** to see the location's full list. Closing a panel brings you back to the same spot. A return button leads back from Town, Board, Crew or Journal when you visit through a station. **Outside** returns to the door. Escape leaves the room, then returns to the map.
 
+Walk up to a neighbor on the motel grounds. A gold marker identifies the nearest person. Tap the name or press **E** to inspect their survivor card, open your staff book, visit Housing or check tonight's bill with the desk runner. At dusk the runner carries a lantern. Doorways and active routes have priority. Short remarks at the five counters reflect current work, open services, repairs and the time of day. They clear on their own without holding up movement.
+
+The courtyard has room for five figures. It draws from unassigned survivors, your rested staff and available guests, with a local making rounds when space permits. These are local scenic paths. They do not show who's online, reveal another member's staff or change a shift. Crew still lists the complete roster. The birds on the pool rim scatter on approach and wait on the roof until the path clears. Fireflies appear at dusk and night. Reduced motion keeps passers-by and birds in place, and the ambient sound setting controls the rustle of wings.
+
 | Room | Left | Center | Right |
 | --- | --- | --- | --- |
 | Motel office | Board | Front desk | Journal |
@@ -253,6 +257,8 @@ node scripts/check-vacancy-street.mjs
 node scripts/check-vacancy-street.mjs --world
 node scripts/check-vacancy-street.mjs --walk
 node scripts/check-vacancy-street.mjs --rooms
+node scripts/check-vacancy-street.mjs --life
+node scripts/check-vacancy-street.mjs --life --night
 node scripts/check-vacancy-street.mjs webkit --rooms 320
 node scripts/check-vacancy-street.mjs webkit --walk 320
 node scripts/check-vacancy-street.mjs --watch

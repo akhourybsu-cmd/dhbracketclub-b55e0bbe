@@ -21,9 +21,12 @@
     uniform float time, mirror, water;
     uniform vec4 walker;
     uniform float walking;
+    uniform vec4 neighbor[5];
+    uniform vec2 activity[5];
+    uniform vec2 flight;
     varying vec3 vColor, world;
     varying vec2 vUV;
-    varying float material, distanceZ;
+    varying float material, distanceZ, cutaway;
     mat2 rotate(float angle) {
       float c=cos(angle), s=sin(angle);
       return mat2(c,s,-s,c);
@@ -31,7 +34,12 @@
     void main(){
       vec3 p = position, n = normal, pivot = moving.yzw;
       float joint=moving.x;
-      if(joint>11.5){
+      cutaway=1.-step(20.5,joint);
+      if(joint>=119.5){
+        ${window.VacancyMotelWildlife?.shader||''}
+      }else if(joint>=20.5){
+        ${window.VacancyNeighborsModel?.shader||''}
+      }else if(joint>11.5){
         ${window.VacancyWalkerModel?.shader||''}
       } else if(joint>0.5){
         if(joint<1.5){ // extraction fan
@@ -103,7 +111,7 @@
     precision highp float;
     varying vec3 vColor, world;
     varying vec2 vUV;
-    varying float material, distanceZ;
+    varying float material, distanceZ, cutaway;
     uniform float mirror, time, night, amber, water, fogStart;
     uniform vec4 walker;
     uniform float onFoot;
@@ -116,8 +124,8 @@
       vec3 c=vColor;
       float alpha=1.;
       // Cut away only the foreground between the player and the lens.
-      // Keep the road surface and the traveller's own pack visible.
-      if(onFoot==1. && world.y>.1 && world.z>walker.y+.42){
+      // Keep the pavement, passing people and their handheld props intact.
+      if(onFoot==1. && cutaway>.5 && world.y>.1 && world.z>walker.y+.42){
         float behind=world.z-walker.y;
         if(abs(world.x-walker.x)<.57+.28*behind && world.y>behind*.46-.31)discard;
       }
@@ -218,16 +226,19 @@
     }`;
   const unit = v => {const l=Math.hypot(...v)||1;return v.map(x=>x/l);};
   const cross = (a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  // The three fixed-heading lenses use the GPU's basis for world markers.
+  function projection(eye,forward,up,f,aspect){
+    return (x,y,z)=>{
+      const dy=y-eye[1],dz=z-eye[2];
+      const k=.5*f/(dy*forward[1]+dz*forward[2]);
+      return [.5+k*(x-eye[0])/aspect,.5-k*(up[1]*dy+up[2]*dz)];
+    };
+  }
   // Keep the aerial lens steady so the hit targets never move under a thumb.
-  // World markers use exactly the same basis and perspective as the GPU.
   function districtCamera(aspect) {
     const eye=[0,19,18],forward=unit([0,-19,-18]);
     const right=[1,0,0],up=cross(right,forward),f=Math.min(2.64,2.03*aspect);
-    function project(x,y,z){
-      const dy=y-eye[1],dz=z-eye[2];
-      const k=.5*f/(dy*forward[1]+dz*forward[2]);
-      return [.5+k*x/aspect,.5-k*(up[1]*dy+up[2]*dz)];
-    }
+    const project=projection(eye,forward,up,f,aspect);
     return {eye,forward,right,up,f,project};
   }
   function roomCamera(aspect,person,tilt=0){
@@ -236,11 +247,7 @@
     const forward=unit([0,-1.63+tilt*.42,-5.3]);
     const right=[1,0,0],up=cross(right,forward);
     const f=Math.min(2.23,Math.max(1.12,1.98*aspect));
-    function project(x,y,z){
-      const dy=y-eye[1],dz=z-eye[2];
-      const k=.5*f/(dy*forward[1]+dz*forward[2]);
-      return [.5+k*(x-eye[0])/aspect,.5-k*(up[1]*dy+up[2]*dz)];
-    }
+    const project=projection(eye,forward,up,f,aspect);
     function target(u,v){
       const offset=(1-2*v)/f;
       const ray=[(2*u-1)*aspect/f,forward[1]+up[1]*offset,forward[2]+up[2]*offset];
@@ -275,7 +282,7 @@
       const t=-eye[1]/ray[1];
       return {x:x+t*ray[0],z:eye[2]+t*ray[2]};
     }
-    return {eye,forward,right,up,f,target};
+    return {eye,forward,right,up,f,target,project:projection(eye,forward,up,f,aspect)};
   }
   function camera(model,aspect,time,pan,tilt,entry,person){
     if(model.walk)return trailCamera(aspect,person);
@@ -307,7 +314,8 @@
       gl.linkProgram(p);
       if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
       const u={};
-      ['water','eye','right','up','forward','lens','time','mirror','night','amber','haze','atlas','grain','lamps[0]','fogStart','walker','walking','onFoot','waypoint'].forEach(key=>u[key]=gl.getUniformLocation(p,key));
+      ['water','eye','right','up','forward','lens','time','mirror','night','amber','haze','atlas','grain','lamps[0]',
+        'fogStart','walker','walking','onFoot','waypoint','neighbor[0]','activity[0]','flight'].forEach(key=>u[key]=gl.getUniformLocation(p,key));
       gl.useProgram(p);
       gl.uniform1i(u.grain,1);
       return {p,u};
@@ -343,7 +351,7 @@
       model.painting=null;
     }
 
-    function draw(time,pan,tilt,entry,person) {
+    function draw(time,pan,tilt,entry,person,crowd,flight) {
       gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
       const aspect=canvas.width/canvas.height;
       const {night,amber,lights,haze,ground,solids,total}=model;
@@ -371,6 +379,11 @@
         gl.uniform1f(scene.u.walking,person.pace);
         const next=person.route[0];
         gl.uniform3f(scene.u.waypoint,next?.x||0,next?.z||0,next?1:0);
+      }else gl.uniform4f(scene.u.walker,0,0,0,0);
+      if(crowd){
+        gl.uniform4fv(scene.u['neighbor[0]'],crowd.poses);
+        gl.uniform2fv(scene.u['activity[0]'],crowd.motion);
+        gl.uniform2fv(scene.u.flight,flight);
       }
       gl.uniform3fv(scene.u.eye,eye);
       gl.uniform1f(scene.u.fogStart,model.lens==='district'?12:0);
