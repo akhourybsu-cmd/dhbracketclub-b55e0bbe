@@ -4612,6 +4612,90 @@ export type Database = {
         }
         Relationships: []
       }
+      dh_feat_chat_messages: {
+        Row: {
+          appreciated: boolean
+          club_id: string
+          message_id: string
+          sent_on: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          appreciated?: boolean
+          club_id: string
+          message_id: string
+          sent_on: string
+          user_id: string
+        }
+        Update: {
+          appreciated?: boolean
+          club_id?: string
+          message_id?: string
+          sent_on?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dh_feat_chat_messages_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dh_feat_chat_messages_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: true
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dh_feat_chat_messages_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dh_feat_coaching: {
+        Row: {
+          fixture_id: string
+          locked_at: string | null
+          team_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          fixture_id: string
+          locked_at?: string | null
+          team_id: string
+          user_id: string
+        }
+        Update: {
+          fixture_id?: string
+          locked_at?: string | null
+          team_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dh_feat_coaching_fixture_id_team_id_fkey"
+            columns: ["fixture_id", "team_id"]
+            isOneToOne: true
+            referencedRelation: "csf_plans"
+            referencedColumns: ["fixture_id", "team_id"]
+          },
+          {
+            foreignKeyName: "dh_feat_coaching_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dh_feat_progress: {
         Row: {
           feat_key: string
@@ -18749,8 +18833,63 @@ export type Database = {
         Args: { p_draft_id: string }
         Returns: undefined
       }
+      dh_feat_arcade_days: { Args: { p_user: string }; Returns: string[] }
+      dh_feat_arcade_metrics: { Args: { p_user: string }; Returns: Json }
+      dh_feat_arcade_runs: {
+        Args: { p_user: string }
+        Returns: {
+          aces: number
+          clear: boolean
+          daily: string
+          game: string
+          kills: number
+          played: string
+          score: number
+          seconds: number
+          wave: number
+        }[]
+      }
+      dh_feat_competition_metrics: { Args: { p_user: string }; Returns: Json }
+      dh_feat_draft_finishes: {
+        Args: { p_user: string }
+        Returns: {
+          draft_format: string
+          finished_at: string
+          id: string
+          is_live: boolean
+          num_rounds: number
+          players: number
+          rank: number
+          ratings: Json
+        }[]
+      }
+      dh_feat_flag_member: { Args: { p_user: string }; Returns: undefined }
       dh_feat_metrics: { Args: { uid: string }; Returns: Json }
       dh_feat_number: { Args: { v: string }; Returns: number }
+      dh_feat_public_source: {
+        Args: { p_club: string; p_user: string }
+        Returns: boolean
+      }
+      dh_feat_social_clubs: { Args: { p_user: string }; Returns: string[] }
+      dh_feat_social_days: { Args: { p_user: string }; Returns: string[] }
+      dh_feat_social_metrics: { Args: { p_user: string }; Returns: Json }
+      dh_feat_world_action: {
+        Args: { a: Json; source_table: string }
+        Returns: string
+      }
+      dh_feat_world_activity: {
+        Args: { p_user: string }
+        Returns: {
+          detail: string
+          kind: string
+          played_at: string
+          playoff: boolean
+          points: number
+          won: boolean
+        }[]
+      }
+      dh_feat_world_days: { Args: { p_user: string }; Returns: string[] }
+      dh_feat_world_metrics: { Args: { p_user: string }; Returns: Json }
       dh_feats_board: { Args: { p_club_id: string }; Returns: Json }
       dh_feats_pin: { Args: { p_keys: string[] }; Returns: string[] }
       dh_feats_refresh_club: { Args: { cid: string }; Returns: undefined }

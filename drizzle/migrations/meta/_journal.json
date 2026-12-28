@@ -148,6 +148,48 @@
       "when": 1798399330202,
       "tag": "0020_vaultbound_brand",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798434802552,
+      "tag": "0021_dh_feat_member_flag",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798434820682,
+      "tag": "0022_dh_feat_world_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798434836948,
+      "tag": "0023_dh_feat_arcade_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798434887681,
+      "tag": "0024_dh_feat_social_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798434906732,
+      "tag": "0025_dh_feat_competition_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798434923689,
+      "tag": "0026_dh_score_coverage",
+      "breakpoints": true
     }
   ]
 }
