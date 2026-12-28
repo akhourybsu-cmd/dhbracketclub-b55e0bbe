@@ -2,7 +2,30 @@
 
 DH Score is an account's permanent achievement total. A club's board compares its current members' lifetime totals; monthly standings compare new, nonhistorical awards earned during the current UTC month. Scores are not spendable and do not replace game currencies, competition points or FORGE fuel.
 
-The launch collection has **63 families, 314 tier unlocks and 18 areas**. Each family has up to five tiers: Bronze +10, Silver +20, Gold +40, Platinum +80 and Mythic +150. These are individual awards, so a full five-tier family contributes 300 DH. The four-weapon Nexus family stops at Platinum. All thresholds, copy and points are versioned in `src/lib/feats/catalog.json`; the app displays the deployed server catalog, including for older clients.
+## Current coverage
+
+The December 28 expansion brings the catalog to **125 families, 591 unlocks and 28 areas**. A family is one goal with one to five milestones. Each tier pays once. The board reads targets and values from the server. Area totals use the actual receipts, including historical points.
+
+| Area | Added families | What earns credit |
+|---|---:|---|
+| Vacancy | 6 | Survivor development, solved puzzles, donations, raid routes, Lamp Row homes and staff training |
+| Landfall | 4 | Construction, industries, reserves and offices |
+| Call Sheet Football | 4 | Games coached, wins, team scoring and playoff wins |
+| Riftwatch, Bellwake, Chain Rattle | 3 each | Verified arcade runs, wave and score records, survival, dawns, baskets, aces and play days |
+| Vaultbound | 3 | Adventure clears, three-star levels and Daily play alongside the original club locks |
+| Everlist | 3 | Distinct rated titles, reviews of at least 40 characters and shelf breadth |
+| Chat | 2 | Distinct UTC days contributing in General or event channels and days whose messages another member recognized |
+| Draft Arena | 2 | Completed lineups and Live podiums |
+| Showdown | 3 | Correct placements, perfect scenes and best Afterimage match |
+| Nexus Defense | 0 | Existing family extended to Mythic for all nine auxiliary weapons |
+
+Draft Arena recognizes both `complete` and `completed`. Showdown includes eligible completed opponents across clubs with distinct rivals counted once. Each source keeps its own eligibility rules. A recorded coaching assignment follows the human who locked the plan, excluding automatic, caretaker and ambiguous assignments. Old Chat rows lack reliable authorship and server dates, so only future qualifying messages count. Private metadata stores no message body or reactor identity. A missing source date never supplies an invented active day.
+
+Dead Air keeps its checkpoints locally and Mesomon accepts player-provided saves. Each needs a trustworthy completion record before awards. Feed and Shared Media display other activity that can earn its own awards. Birthdays and Milestones handles personal and administrative information. These five explicit exceptions are reviewed in `src/test/dhScoreCoverage.test.ts`.
+
+## Earlier releases
+
+The launch collection had **63 families, 314 tier unlocks and 18 areas**. Each family has up to five tiers: Bronze +10, Silver +20, Gold +40, Platinum +80 and Mythic +150. These are individual awards, so a full five-tier family contributes 300 DH. The original four-weapon Nexus family stopped at Platinum. Launch definitions are versioned in `src/lib/feats/catalog.json`; the app displays the deployed server catalog, including for older clients.
 
 Rune extensions increased the collection to **70 families and 347 tier unlocks**. Three Expedition families and the original two puzzle families retain their deployed targets and point values. Two additional connected-adventure families, Beyond the Seal and Secrets of the Hollow, count distinct completed adventures 19–36 and their best mastery stars. Area visits and repeated clears do not add volume. Each of the original and expansion puzzle collections awards at most 135 DH; all existing award receipts remain unchanged. Extension catalogs live beside `catalog.json` and may use smaller point values appropriate to their targets.
 
@@ -71,13 +94,29 @@ The evaluator locks account rows in a consistent order and skips busy account ro
 
 ## Adding a feature or feat
 
-1. Add a stable metric key, thresholds and points to `catalog.json`. Do not reuse an existing key for a different condition.
-2. Extend `dh_feat_metrics` from the feature's saved source records, and add source invalidation/peak capture where needed. Register the category's asset and route in `progression.ts`.
-3. Generate the catalog seed with `node scripts/generate-dh-feats-catalog.mjs`. For future deployed changes, create a new migration rather than modifying an already deployed migration; preserve existing award receipts.
-4. Extend the isolated schema fixture and PostgreSQL source/permissions/idempotency checks. Update collection and mobile QA for a new interaction.
+1. During design identify a member accomplishment, why it matters, how the server can prove it and whether a current family already covers it. Review every mode and expansion. For a deferred feature, give the reason and the evidence that would allow future scoring. Document the decision in the change summary.
+2. Prefer an attainable first goal and a longer skill or sustained contribution goal. Two to four families usually fit a game, with extra families for independent systems. Typical five-tier budgets are 95 DH (5/10/15/25/40) for volume and 115 DH (5/10/20/30/50) for harder mastery. Check real caps and solo paths before choosing targets. Use fewer tiers for finite content. Keep game currencies independent.
+3. Add stable keys to a new extension catalog alongside `catalog.json`. Append a forward migration with matching definitions. Leave shipped seeds and receipt snapshots intact. Check the actual status strings, ownership at the time of play, private sessions, historical records and UTC dates. Never trust client totals. Scope source helpers to the backend and mark the affected accounts dirty.
+4. Update the metric collector, qualifying active days and feature variety. Count a feature only once across its modes. Import proven prior outcomes as historical so neither the monthly race nor new-unlock celebrations change. Exercise retries and existing tracked goals.
+5. Wire art, installed asset and the exact playable destination in the Feats components and `progression.ts`. Add or review the automated contract in `src/test/dhScoreCoverage.test.ts`. It discovers asset routes, navigation, onboarding, game libraries, cartridges and Showdown games. Changes inside an existing feature also need a human review of source semantics.
+6. Extend database fixtures and test eligibility, thresholds, idempotency, private activity, cross-club credit, profile/board agreement and the real destination. Run `npm run check:score` before shipping. CI runs this check on pull requests and main pushes.
+
+## December 28 database sequence
+
+Apply these source migrations in order through the project's tracked database workflow. The last step activates the new definitions and imports only affected goals. A collector mismatch must stop the release for review. Keep previous migrations in place and never apply both the source files and a managed copy to the same database.
+
+1. `20261228085000_dh_feat_member_flag.sql` — public eligibility and dirty-account helper.
+2. `20261228090000_dh_feat_world_sources.sql` — world receipts and frozen coaching attribution.
+3. `20261228091000_dh_feat_arcade_sources.sql` — arcade and Vaultbound records.
+4. `20261228092000_dh_feat_social_sources.sql` — Everlist and verified Chat metadata.
+5. `20261228093000_dh_feat_competition_sources.sql` — completed Draft and Showdown results.
+6. `20261228094000_dh_score_coverage.sql` — append 36 families, extend Nexus and reconcile lifetime awards.
+
+Verify catalog counts, existing receipts and monthly totals before and after deployment. Check for missing qualifying tiers, and compare Home, Profile and both standings with the same member cohort. Never log private source rows.
 
 ## Validation
 
+- `npm run check:score` runs the release contract and four isolated PostgreSQL tests. `node scripts/check-dh-score-coverage.mjs` exercises the updated board in Chromium at desktop, phone and landscape sizes.
 - `npx tsc -p tsconfig.app.json --noEmit`, scoped ESLint, `npm run test:unit`, `npm run build`.
 - `node scripts/test-dh-feats-db.mjs` uses optional `@electric-sql/pglite` and the real migration against isolated source-table shapes captured from the deployed schema. Set `PGLITE_MODULE` to an installed module path if installing outside the repo. It covers repeatable deployment, all source metrics, RLS/RPC privileges, duplicate awards, thresholds, market gaps/peaks, historical import, monthly totals, tracking and receipt persistence.
 - `node scripts/test-dh-private-scores-db.mjs` applies the current forward migrations and verifies reversible private isolation, broad-policy/anonymous privacy, private/public writes, child activity, presence, exact ledger totals, shared Home/board ranks, missed invalidation repair, UTC month boundaries and canonical activity dates.

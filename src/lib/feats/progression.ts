@@ -45,6 +45,54 @@ export const FEAT_CATEGORIES: Record<
     path: "/showdown",
     icon: "Swords",
   },
+  call_sheet: {
+    name: "Call Sheet Football",
+    asset: "call-sheet-football",
+    path: "/call-sheet",
+    icon: "Goal",
+  },
+  vacancy: {
+    name: "Vacancy",
+    asset: "vacancy",
+    path: "/vacancy-colony",
+    icon: "Hotel",
+  },
+  landfall: {
+    name: "Landfall",
+    asset: "landfall",
+    path: "/landfall",
+    icon: "LandPlot",
+  },
+  everlist: {
+    name: "Everlist",
+    asset: "media-lists",
+    path: "/media-lists",
+    icon: "Clapperboard",
+  },
+  chat: {
+    name: "Chat",
+    asset: "chat",
+    path: "/chat",
+    icon: "MessagesSquare",
+  },
+  bellwake: {
+    name: "Bellwake",
+    asset: "bellwake",
+    path: "/dh-pocket?game=bellwake",
+    icon: "Bell",
+  },
+  riftwatch: {
+    name: "Riftwatch",
+    asset: "riftwatch",
+    path: "/dh-pocket?game=riftwatch",
+    icon: "Rocket",
+  },
+  chain_rattle: {
+    name: "Chain Rattle",
+    asset: "chain-rattle",
+    path: "/dh-pocket?game=chain-rattle",
+    icon: "Disc3",
+  },
   deep_claim: {
     name: "Deep Claim",
     asset: "deep-claim",
@@ -122,6 +170,11 @@ export const FEAT_CATEGORIES: Record<
 export function featActionPath(
   feat: Pick<FeatDefinition, "key" | "category">,
 ): string {
+  if (feat.key === "draft_lineups") return "/drafts/lineup";
+  if (feat.key === "draft_live_podiums") return "/drafts/live";
+  if (feat.key === "vaultbound_daily") return "/vaultbound?mode=daily";
+  if (feat.key.startsWith("showdown_afterimage_")) return "/showdown?game=afterimage";
+  if (feat.key.startsWith("showdown_prism_")) return "/showdown?game=prism_break";
   if (feat.key === "locks_created") return "/vaultbound?mode=club&tab=mylock";
   if (feat.key === "locks_solved") return "/vaultbound?mode=club&tab=crack";
   if (feat.key.startsWith("showdown_cipher_")) return "/showdown?game=cipher_duel";
@@ -228,4 +281,24 @@ export function unseenFeats(board: FeatBoard) {
   return board.unlocks.filter(
     (u) => !u.historical && Date.parse(u.earned_at) > Date.parse(board.seen_at),
   );
+}
+
+
+/** Never assume a universal price for a tier. Some feats have only one. */
+export function featTierRange(feats: FeatDefinition[], index: number) {
+  const points = feats.map((f) => f.points[index]).filter((n) => n > 0);
+  if (!points.length) return null;
+  const min = Math.min(...points), max = Math.max(...points);
+  return min === max ? `+${min} DH` : `+${min}–${max} DH`;
+}
+
+export function areaProgress(board: Pick<FeatBoard, "catalog" | "unlocks">, category: string) {
+  const feats = board.catalog.filter(f => f.category === category);
+  const keys = new Set(feats.map(f => f.key));
+  const earned = board.unlocks.filter(u => keys.has(u.feat_key));
+  return {
+    earned: earned.length,
+    total: feats.reduce((sum, f) => sum + f.thresholds.length, 0),
+    points: earned.reduce((sum, u) => sum + u.points, 0),
+  };
 }

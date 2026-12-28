@@ -15,6 +15,8 @@
     "test:landfall": "node --test --test-concurrency=1 tests/landfall/test.mjs tests/landfall/*.test.mjs",
     "test:unit": "vitest run --exclude src/test/journey/engineAccess.test.ts --exclude src/test/rls/anonymous-access.test.ts",
     "test:live": "vitest run src/test/journey/engineAccess.test.ts src/test/rls/anonymous-access.test.ts",
+    "check:score": "vitest run src/test/dhScoreCoverage.test.ts && npm run test:score-db",
+    "test:score-db": "node scripts/test-dh-score-coverage-db.mjs && node scripts/test-dh-world-feats-db.mjs && node scripts/test-dh-arcade-feats-db.mjs && node scripts/test-dh-social-feats-db.mjs",
     "test:member": "vitest run src/test/appNavigation.test.ts src/test/memberData.test.ts src/test/memberWorkflows.test.ts src/test/memberRouteErrorBoundary.test.tsx",
     "check:member": "npm run typecheck && npm run lint:member && npm run test:member && npm run build",
     "test:watch": "vitest"

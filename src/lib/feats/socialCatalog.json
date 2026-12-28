@@ -1,0 +1,7 @@
+[
+  {"key":"everlist_titles","category":"everlist","title":"On the Shelf","description":"Rate different titles on Everlist. A title counts once, even if you edit its score or rate it in another club.","thresholds":[1,10,40,100,300],"points":[5,10,15,25,40],"kind":"volume","unit":"count","sort_order":170},
+  {"key":"everlist_reviews","category":"everlist","title":"In Your Own Words","description":"Write reviews of different titles. Each needs 40 characters excluding spaces. Repeated text counts once.","thresholds":[1,5,15,40,100],"points":[5,10,15,25,40],"kind":"volume","unit":"count","sort_order":171},
+  {"key":"everlist_shelves","category":"everlist","title":"Mixed Media","description":"Build lists of at least five different titles. Each Everlist category counts once.","thresholds":[2,4,6,8],"points":[5,10,20,35],"kind":"variety","unit":"count","sort_order":172},
+  {"key":"chat_days","category":"chat","title":"Regular at the Table","description":"Post in a general or event channel on different UTC days. Counting starts when Chat Feats launch.","thresholds":[1,7,30,90,180],"points":[5,10,15,25,40],"kind":"volume","unit":"count","sort_order":173},
+  {"key":"chat_appreciated_days","category":"chat","title":"Struck a Chord","description":"Get a reaction from another member on a new general or event message. Each UTC day you posted counts once, even if the reactions come later.","thresholds":[1,5,15,40,100],"points":[5,10,15,25,40],"kind":"mastery","unit":"count","sort_order":174}
+]

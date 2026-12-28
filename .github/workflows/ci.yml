@@ -27,6 +27,9 @@ jobs:
       - name: Member experience lint
         run: npm run lint:member
 
+      - name: DH Score coverage and source verification
+        run: npm run check:score
+
       - name: Deterministic unit tests
         run: npm run test:unit -- --maxWorkers=1
 

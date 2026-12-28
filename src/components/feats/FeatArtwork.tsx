@@ -1,4 +1,11 @@
 import {
+  Bell,
+  Clapperboard,
+  Disc3,
+  Hotel,
+  LandPlot,
+  MessagesSquare,
+  Rocket,
   Bookmark,
   BookOpen,
   CalendarDays,
@@ -20,6 +27,13 @@ import {
   Vote,
 } from "lucide-react";
 const icons = {
+  Bell,
+  Clapperboard,
+  Disc3,
+  Hotel,
+  LandPlot,
+  MessagesSquare,
+  Rocket,
   Bookmark,
   BookOpen,
   CalendarDays,

@@ -1,0 +1,7 @@
+[
+  {"key":"showdown_afterimage_placed","category":"showdown","title":"A Place for Everything","description":"Put objects back in their correct spots in Afterimage. Both players must finish the match.","thresholds":[1,25,100,400,1200],"points":[5,10,15,25,40],"kind":"volume","unit":"count","sort_order":89},
+  {"key":"showdown_afterimage_perfect","category":"showdown","title":"Picture Perfect","description":"Restore every object in an Afterimage scene. Each perfect scene in a completed match counts once.","thresholds":[1,5,20,60,150],"points":[5,10,20,30,50],"kind":"mastery","unit":"count","sort_order":90},
+  {"key":"showdown_afterimage_best","category":"showdown","title":"From Memory","description":"Reach this score in a single completed Afterimage match. Three perfect scenes earn 375.","thresholds":[150,225,275,325,375],"points":[5,10,15,25,40],"kind":"mastery","unit":"count","sort_order":91},
+  {"key":"draft_lineups","category":"draft","title":"Every Slot Filled","description":"Fill every slot in a completed Lineup draft with at least three scored players.","thresholds":[1,3,10,25,50],"points":[5,10,15,25,40],"kind":"volume","unit":"count","sort_order":92},
+  {"key":"draft_live_podiums","category":"draft","title":"Under the Lights","description":"Finish in the top three in a completed Live draft with at least four scored players.","thresholds":[1,3,8,15,30],"points":[5,10,20,30,50],"kind":"mastery","unit":"count","sort_order":93}
+]

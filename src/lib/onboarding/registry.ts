@@ -638,6 +638,8 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
 
 /* ─── Selectors ─────────────────────────────────────────────────────── */
 
+export const onboardingAssetKeys = Object.keys(REGISTRY);
+
 export function getOnboarding(featureKey: string): FeatureOnboarding | undefined {
   return REGISTRY[featureKey];
 }

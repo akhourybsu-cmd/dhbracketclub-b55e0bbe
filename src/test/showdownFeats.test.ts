@@ -24,7 +24,7 @@ describe('Showdown source-backed DH Feats', () => {
         expect(feat.points[index]).toBeGreaterThan(0);
         expect(feat.points[index]).toBeLessThanOrEqual(50);
       });
-      expect(featActionPath(feat)).toBe('/showdown');
+      expect(featActionPath(feat)).toBe(feat.key.startsWith('showdown_prism_') ? '/showdown?game=prism_break' : '/showdown');
     }
     expect(FEAT_CATEGORIES.showdown).toEqual({ name: 'DH Showdown', asset: 'dh-showdown', path: '/showdown', icon: 'Swords' });
   });

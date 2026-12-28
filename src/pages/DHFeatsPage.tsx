@@ -25,6 +25,8 @@ import { useClubAssets } from "@/hooks/useClubAssets";
 import { useDHFeats } from "@/hooks/useDHFeats";
 import { leaderboardMembers } from "@/lib/feats/leaderboard";
 import {
+  areaProgress,
+  featTierRange,
   dhRank,
   FEAT_CATEGORIES,
   FEAT_TIERS,
@@ -362,7 +364,11 @@ export default function DHFeatsPage() {
   const categoryOptions = Object.entries(FEAT_CATEGORIES).filter(([key]) =>
     available.some((f) => f.category === key),
   );
-  const recommendations = board ? nextFeats(board, available) : [];
+  const area = board && category !== "all" ? areaProgress(board, category) : null;
+  const recommendations = board ? nextFeats(board, available.filter(f => {
+    const asset = FEAT_CATEGORIES[f.category]?.asset;
+    return !asset || isInstalled(asset);
+  })) : [];
   const tracked =
     board?.pinned
       .map((key) => available.find((f) => f.key === key))
@@ -549,9 +555,11 @@ export default function DHFeatsPage() {
               {tab === "collection" && (
                 <section className="dh-panel dh-collection-panel">
                   <div className="dh-panel-heading">
-                    <h2>The feat collection</h2>
+                    <h2>{area ? FEAT_CATEGORIES[category]?.name : "The feat collection"}</h2>
                     <small>
-                      {list.length} {list.length === 1 ? "family" : "families"}
+                      {area
+                        ? `${area.earned}/${area.total} unlocked · ${area.points.toLocaleString()} DH`
+                        : `${list.length} ${list.length === 1 ? "family" : "families"}`}
                     </small>
                   </div>
                   <div className="dh-feat-filters">
@@ -739,25 +747,28 @@ export default function DHFeatsPage() {
         <DialogContent className="dh-feats dh-feat-dialog">
           <DialogTitle>Your DH legacy</DialogTitle>
           <DialogDescription>
-            Every feature can move your story forward.
+            Earn points across games, workouts and club life.
           </DialogDescription>
           <div className="dh-dialog-scroll dh-help">
             <FeatCrest level={rank.level} />
             <p>
-              Complete feats across games, workouts and club life. Every earned
-              tier adds to your permanent DH Score.
+              Each tier pays once. The points vary by feat. Open any feat to
+              see its exact targets and rewards.
             </p>
             <div className="dh-help-tiers">
-              {FEAT_TIERS.map((t, i) => (
-                <span key={t} data-tier={i}>
-                  {t}
-                  <strong>+{[10, 20, 40, 80, 150][i]} DH</strong>
-                </span>
-              ))}
+              {FEAT_TIERS.map((t, i) => {
+                const range = featTierRange(available, i);
+                return range && (
+                  <span key={t} data-tier={i}>
+                    {t}
+                    <strong>{range}</strong>
+                  </span>
+                );
+              })}
             </div>
             <p>
-              Track up to three goals. Existing saved history counts toward your
-              lifetime score; monthly standings count new unlocks.
+              Track up to three goals. Saved history counts toward your lifetime
+              score. Only new unlocks count in the current month (UTC).
             </p>
             <p>
               DH Score is a shared achievement total. Game credits, workout fuel
