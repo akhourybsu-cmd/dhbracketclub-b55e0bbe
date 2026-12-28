@@ -73,6 +73,10 @@ The clerk reads the same records as the story log, so past decisions count immed
 
 Open **Journal → Field guide → Items** to see the difference between motel supplies, personal crates and scrap. The guide reads the current register. It shows which counters need a delivery, which items are ready for departure and which fixtures are already in use. In a survivor’s pack, select an item to read its effect before using it. Job equipment works automatically in the roles listed.
 
+At the **Trading post**, tap an item name to preview your scrap and pack count after purchase. The price button buys one. **Open pack** on the receipt takes you to the item. A shared mission report links only to your own finds that you still carry. Select a crate in your pack to review its Town counter. Only **Donate 1 crate** transfers it to the motel.
+
+If you’re short on energy, the assignment can point you to a drink, meal or other recovery item in your pack. Check its effect, then decide whether to use it. **Back to assignment** returns to the shift with current availability. Signing up holds your energy until departure. Withdrawing before then releases it. For a risky job with one roll, the percentage on the sign-up button includes costly successes. Crossings have a separate risk review.
+
 The assignment slip separates the motel’s haul from the survivor’s pay. If the guest at the desk needs that job, the slip explains the daily limit. Only the first successful qualifying return each club day counts for the motel. Staff errands count separately. A report with a guestbook credit links back to the letter. The count on that receipt records the day of the job, while the guestbook shows the current visit.
 
 ## Provisioning and the last shift of the day

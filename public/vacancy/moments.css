@@ -213,3 +213,23 @@ body.moment-open { overflow:hidden; }
   @keyframes moment-print { from {opacity:0; transform:translate(-50%,52%) rotate(-11deg) scale(1.4)} }
   @keyframes moment-gain { from {opacity:0; transform:translateY(6px)} }
 }
+
+/* The stamped slip is a shortcut to the item that actually arrived. */
+.moment-slip .moment-pack,.receipt-link {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;
+  padding:6px 12px;font:700 .87rem var(--sans);border:1px solid #ba9d67;border-radius:7px;
+  color:#ffe1a9;background:#142a23;margin:7px 0 1px;
+}
+.moment-slip .moment-pack {background:#ebc582;color:#162b24;box-shadow:inset 0 1px #fff4d582}
+.moment-slip .moment-pack .icon,.receipt-link .icon {height:16px;width:16px}
+.moment-slip .moment-pack:active,.receipt-link:active {transform:translateY(1px)}
+.moment-slip .moment-balance {display:block;color:#c5dbc8;margin-top:3px}
+.moment-slip .moment-close {width:44px;height:44px;align-self:flex-start;margin:6px 5px 0 0;flex:none}
+.moment-slip:has(.moment-pack) .moment-thumb {width:24%}
+.moment-slip:has(.moment-pack) [role=status] {padding-block:10px}
+.moment-slip:has(.moment-pack) {background:linear-gradient(108deg,#365749,#1c372f 51%,#162b25)}
+@media(max-width:359px) {
+  .moment-slip:has(.moment-pack) .moment-thumb {width:22%}
+  .moment-slip:has(.moment-pack) b {font-size:1.15rem}
+  .moment-slip:has(.moment-pack) [role=status]>span {font-size:.8rem}
+}

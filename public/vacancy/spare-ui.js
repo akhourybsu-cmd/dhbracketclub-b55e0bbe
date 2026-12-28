@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const data=window.VacancySpareData;
-  const titles={staff:'My people',north:'North Road',market:'Trading post',stays:'Guestbook'};
+  const titles={staff:'My people',north:'North Road',market:'Tool market',stays:'Guestbook'};
   const modules={staff:'Staff',north:'North',market:'Market',stays:'Stays'};
   const valid=id=>Object.hasOwn(titles,id);
   const enabled=(s,p)=>s?.spareKeys===1 && !!p && p.condition!=='Lost';
@@ -77,7 +77,7 @@
     }else{
       photo='ferry';
       const inbox=s.market.offers.filter(o=>o.to===p.id).length;
-      label=inbox?inbox+' incoming':window.VacancyWorld.level(s,'trade')>=2?'Tools & offers':'Unlock at level 2';
+      label=inbox?inbox+' incoming':window.VacancyWorld.level(s,'trade')>=2?'Trade with survivors':'Unlock at level 2';
     }
     return '<button class="sk-link sk-link-'+id+'" data-action="spare" data-id="'+id+'" type="button">'+
       image(photo,'sk-link-art',esc)+'<span><strong>'+titles[id]+'</strong><small>'+esc(label)+'</small></span>'+icon('chevron')+'</button>';

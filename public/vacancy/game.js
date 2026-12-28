@@ -58,7 +58,30 @@
       (options.disabled ? ' disabled' : '') + (options.label ? ' aria-label="' + esc(options.label) + '"' : '') + '>' +
       (options.icon ? icon(options.icon) : '') + esc(label) + '</button>';
   }
+  function revealFind(selector){
+    const body=root.querySelector('.drawer-body'), target=body?.querySelector(selector);
+    if(!target)return;
+    const panel=body.scrollHeight>body.clientHeight?body:body.closest('.drawer');
+    const rect=target.getBoundingClientRect(), view=panel.getBoundingClientRect();
+    if(selector==='.finds'||rect.top<view.top||rect.bottom>view.bottom)
+      panel.scrollTop+=rect.top-view.top-10;
+  }
+  // Open the specific pocket that received the item, even if other stacks
+  // precede it. An old receipt never grants another item or implies a new find.
+  function openPack(id,added=false){
+    const p=actor();
+    if(!p)return openCreation();
+    const report=ui.drawer?.kind==='report'&&(ui.drawer.receipt||reportById(ui.drawer.id));
+    const owned=report&&report.finds?.find(f=>
+      (f.keyNo?f.keyNo===p.keyNo:f.playerId===currentId)&&p.pack?.[f.id]);
+    ui.packOpen=true;
+    ui.find=id||owned?.id||'';
+    ui.packAdded=added&&p.pack?.[id]?id:'';
+    show('character',currentId);
+    if(id||owned)revealFind('.finds');
+  }
   function openTraining(){
+    ui.packAdded='';
     ui.packOpen=false;
     ui.find='';
     show('character',currentId);
@@ -72,7 +95,7 @@
     esc, icon, mission, store,
     openReport:id=>show('report',id),
     snapshot: () => ({state,player:state && actor(),drawer:ui.drawer,busy:ui.busy}),
-    train:openTraining
+    train:openTraining, openFind:id=>openPack(id,true)
   });
   const lastKey='vacancy:last-report:club:'+store?.roomId;
   const layoutKey='vacancy:crew-layout:'+store?.roomId;
@@ -613,8 +636,8 @@
       :helping?'You’re on garage duty until the team returns. Their report goes in the Journal.'
       :m.id==='rescue'?'You can leave the game. Check Crew when the rescue ends.'
       :'Work continues while you’re away. Look in the Journal when it ends.')
-      :cr.length<m.minCrew?'Needs '+(m.minCrew-cr.length)+' more to leave. If the crew falls short, everyone gets their pledge back.'
-      :'You can withdraw until '+time(depart)+'. After that, work continues even if you close the game.';
+      :cr.length<m.minCrew?'Needs '+(m.minCrew-cr.length)+' more by '+time(depart)+'. If the crew falls short, everyone gets their pledge back.'
+      :'Withdraw before '+time(depart)+' to release your energy. The shift runs even if you close the game.';
     const artwork=m.id==='ferry'||m.faction==='town-0'?'shift-ferry':'shift-tier-'+m.tier;
     const journey=reel&&journeys.markup(reel,{esc,icon,time,watch:image&&street.ticket(site,false,true),sound:fx.switchMarkup()});
     if(reel?.wide)return {film:journey};
@@ -625,8 +648,8 @@
       (m.supplyCost?'<span>'+icon('crate')+cost+' per trip</span>':'')+'</div></div>';
     // A player on a short screen should see the division of supplies above
     // the role picker and the fixed sign-up button, even with a full crew.
-    if(brief.freight)body+='<div class="shift-stakes">'+reward+'</div>';
-    else if(!call&&!m.faction)body+='<p class="job-purpose">'+esc(brief.why)+'</p>';
+    const routine=!m.difficulty&&m.tier===1&&!m.delivery&&!m.signature&&m.id!=='resettle';
+    if(!call&&!m.faction&&!brief.freight&&!routine)body+='<p class="job-purpose">'+esc(brief.why)+'</p>';
     if(partner)body+='<p class="shift-tip">'+esc(partner.text)+'</p>';
     if(m.id==='rescue'){
       const {due,last,open}=E.windowFor(state,m.id);
@@ -644,10 +667,17 @@
       if(mine||helping) {
         const duty=participants.find(([id])=>id===currentId)?.[1] || 'Crew';
         body+='<div class="shift-ticket"><div>'+occupation(who.background)+'<span><small>'+
-          (active?'On shift':'Signed up')+'</small><strong>'+esc(duty)+'</strong></span>'+icon('check')+'</div>'+
+          (active?'On shift':'Signed up')+'</small><strong>'+esc(duty)+'</strong></span>'+
+          (active?'':'<b class="held-energy">'+(helping?1:m.energy)+' energy held</b>')+icon('check')+'</div>'+
           shiftMeter(m)+window.VacancyShiftWatch.signal(state,m,who,{esc,duration})+'<p class="shift-tip">'+esc(tip)+'</p></div>'+frontDesk().link();
       }
     }
+    // Put the payoff ahead of non-risky role choices. Show the dangerous
+    // crossing and irreversible moves before any of the elective details.
+    const earlyReward=brief.freight||routine||atHome;
+    if(earlyReward)body+='<div class="shift-stakes">'+reward+'</div>';
+    const stakes=atHome?'':brief.risk;
+    if(stakes)body+='<div class="shift-stakes"><p class="shift-risk">'+icon('shield')+'<span>'+esc(stakes)+'</span></p></div>';
     if(canPick&&roles.length>1&&!crossing){
       const symbols={Charisma:'radio',Intelligence:'tool',Strength:'crate',Dexterity:'compass',Composure:'clock'};
       body+='<fieldset class="form-field shift-roles"><legend>'+(m.difficulty?'Choose a role · crew odds':'Choose a job · same rewards')+'</legend><div class="role-options">'+
@@ -673,10 +703,10 @@
     if(m.faction)body+='<p class="intro">'+esc(W.brief(state,m))+'</p>';
     if(st.deskMinutes)body+='<p class="shift-saving">'+icon('clock')+'Front desk · '+st.deskMinutes+' min saved</p>';
     if(pace.reason)body+='<p class="shift-saving">'+icon('clock')+esc(pace.reason)+'</p>';
-    const stakes=atHome?'':brief.risk;
-    if(stakes||!brief.freight)body+='<div class="shift-stakes">'+(brief.freight?'':reward)+
-      (stakes?'<p class="shift-risk">'+icon('shield')+'<span>'+esc(stakes)+'</span></p>':'')+'</div>';
-    if(canPick)body+=motel.shiftQuote(state,who,m,ui.role,esc);
+    if(!earlyReward)body+='<div class="shift-stakes">'+reward+'</div>';
+    const night=canPick?motel.shiftQuote(state,who,m,ui.role,esc):'';
+    const urgent=night.includes('shift-forecast notice');
+    if(urgent)body+=night;
     if(brief.guest&&st.phase!=='locked')body+='<p class="shift-saving shift-guest">'+icon('book')+'<span>'+esc(brief.guest)+'</span></p>';
     if(m.difficulty&&who&&(mine||canPick)){
       body+=st.phase==='active'?((mine.notes||mine.padded)?'<p class="shift-saving">'+[mine.notes&&'Route notes +1',mine.padded&&'Wound cover'].filter(Boolean).join(' · ')+'</p>':''):Pack.prepared(who);
@@ -733,8 +763,9 @@
         esc(prior.from)+' · An earlier visit</summary><p>'+esc(prior.about)+'</p><p>“'+esc(prior.lines[0])+'”</p><p>'+
         (m.id==='lead-town-0'?'The next list brings a fresh decision at the bar.':'The motel’s choice stands. A successful visit still earns supplies and standing.')+'</p></details>';
     }
-    if(notes.length)body+='<details class="project shift-breakdown" data-project="forecast-'+esc(m.id)+'"><summary>'+(m.difficulty&&!atHome?'How the odds work':'Shift notes')+'</summary>'+
-      notes.map(n=>'<p>'+esc(n)+'</p>').join('')+'</details>';
+    const context=routine?'<p class="job-purpose">'+esc(brief.why)+'</p>':'';
+    if(notes.length||context||night&&!urgent)body+='<details class="project shift-breakdown" data-project="forecast-'+esc(m.id)+'"><summary>'+(m.difficulty&&!atHome?'How the odds work':'Shift notes')+'</summary>'+
+      context+(urgent?'':night)+[...new Set(notes)].map(n=>'<p>'+esc(n)+'</p>').join('')+'</details>';
     let foot='';
     if(st.phase==='locked') {
       if(m.id==='install'&&!state.colony.battery&&!state.colony.van) foot=trigger('mission','View depot run',{id:'depot',icon:'compass',cls:'btn secondary'});
@@ -752,10 +783,33 @@
       if(joinReason)foot='<p class="foot-note">'+esc(joinReason)+'</p>';
       else if(partner?.available===false)foot=trigger('nav','Check crew availability',{id:'survivors',icon:'users'});
       else if(crossing)foot=trigger('cross-review','Review risk & choose role',{id:m.id,icon:'shield'});
-      else foot=trigger('join',(m.maxCrew===1?'Take shift':cr.length?'Join crew':'Start a crew')+' · '+m.energy+' energy',{id:m.id,icon:'users'});
+      else{
+        const action=m.maxCrew===1?'Take shift':cr.length?'Join crew':'Start a crew';
+        const odds=fc.checks.length===1?' · '+Math.round(fc.checks[0].odds*100)+'%':'';
+        foot=trigger('join',action+' · '+m.energy+' energy'+odds,{id:m.id,icon:'users'});
+      }
       if(!assistReason)foot+=trigger('assist','Assist from camp · 1 energy',{id:m.id,cls:joinReason?'btn':'btn secondary',icon:'bag'});
     } else {
       foot='<p class="foot-note">'+(m.tier===1?'Working until ':'Crew away until ')+esc(clock(st.endsAt))+'.</p>';
+    }
+    // The sticky handoff shows the real reservation, even when the art
+    // and forecast have scrolled away. The crew holds the supply cost once.
+    if(!ticket&&canPick&&partner?.available!==false){
+      const risk=crossing?'Crossing risk':m.difficulty?'Injury risk':'Safe shift';
+      const held=m.supplyCost?(cr.length?'Motel already holds '+cost:'Motel holds '+cost):'';
+      const start=(m.tier===1?'Starts ':'Leaves ')+time(depart);
+      const terms=held||(!cr.length&&m.minCrew===1?'Solo OK':needed>0?'Needs a partner':'');
+      foot='<div class="shift-terms'+(m.difficulty?' risky':'')+'">'+
+        '<span>'+icon(m.difficulty?'shield':'check')+risk+'</span>'+
+        (terms?'<span>'+esc(terms)+'</span>':'')+'<span>'+esc(start)+'</span></div>'+foot;
+    }else if(!ticket&&signing&&joinReason&&who?.condition==='Ready'&&!mine&&!helping&&!otherDuty&&
+      available(who)<m.energy&&joinReason==='Requires '+m.energy+' available energy.'){
+      const gap=m.energy-available(who);
+      const usable=Object.keys(L.items).filter(k=>L.items[k].kind==='energy'&&!L.useReason(state,who,k))
+        .sort((a,b)=>L.items[a].energy-L.items[b].energy);
+      const best=usable.find(k=>L.items[k].energy>=gap)||usable.at(-1);
+      if(best)foot+=trigger('my-character','Check pack · '+L.items[best].name,{id:'pack:'+best,icon:'bag',cls:'btn secondary'});
+      else foot+='<span class="foot-note">Next refill · '+esc(clock(E.nextRefill(state.minute,state)))+'</span>';
     }
     if(ticket){
       return window.VacancyWalkShift.panel(m,{state,who,st,role:ui.role,esc,icon,trigger,fieldArt,goodsArt,
@@ -802,7 +856,17 @@
     const points=s.points||0;
     const ready=control&&s.condition==='Ready'&&points>0;
     const opened=!!ui.packOpen;
-    const pack=W.goods.map(k=>'<li>'+goodsArt(k)+'<strong>'+esc(s.goods[k])+'</strong><small>'+esc(k[0].toUpperCase()+k.slice(1))+'</small></li>').join('');
+    let canDeliver=false;
+    const pack=W.goods.map(k=>{
+      const label=k[0].toUpperCase()+k.slice(1),count=s.goods[k];
+      const tile=goodsArt(k)+'<strong>'+esc(count)+'</strong><small>'+esc(label)+'</small>';
+      const local=k==='water'||k==='food';
+      if(!count||!selected||state.colony.displaced||(!local&&W.broken(state,'depot')))return '<li>'+tile+'</li>';
+      canDeliver=true;
+      const place=local?k:'depot';
+      return '<li class="crate-link"><button type="button" data-action="hub-place"'+attr(place)+
+        ' data-crate="'+k+'" aria-label="'+esc(label+' × '+count+' · Review delivery at '+W.place(place).name)+'">'+tile+icon('chevron')+'</button></li>';
+    }).join('');
     const body='<div class="character-head crew-id">'+register.kit(s)+'<span><strong>'+esc(b?.name||s.background)+'</strong><small>Level '+esc(s.level)+' · '+esc(duty.status)+'</small></span>'+
       '<span class="crew-vitals">'+icon('lightning')+'Energy '+chargeText(s)+energyMarks(s)+'</span>'+
       '<span class="crew-xp"><span>'+esc(s.xp)+'/6 XP</span><progress value="'+esc(s.xp)+'" max="6" aria-label="Experience toward next level"></progress>Lv. '+esc(s.level+1)+'</span>'+
@@ -810,9 +874,9 @@
       Pack.status(s)+Pack.prepared(s)+Pack.tabs(s,opened)+
       (opened?Pack.bag(state,s,selected,ui,{trigger,esc})+
         '<section class="crew-section-pack"><h3>'+(selected?'Crates in your pack':'Personal crates')+'</h3><ul class="crew-goods">'+pack+'</ul>'+
-        '<p class="crew-delivery">'+(selected?esc(handbook.deliveries(state)):
+        '<p class="crew-delivery">'+(selected?(canDeliver?'Tap a crate to review a delivery. ':'')+esc(handbook.deliveries(state)):
           'These belong to '+esc(s.name)+'. Only the owner can donate or trade them.')+'</p></section>'+
-        '<section class="crew-section-gear"><h3>Personal equipment</h3>'+handbook.equipment(s,{esc,icon,occupation})+'</section>'+
+        '<section class="crew-section-gear"><h3>Personal equipment</h3>'+(s.items?.length?'<p class="gear-note">Carried gear works automatically on matching assignments.</p>':'')+handbook.equipment(s,{esc,icon,occupation})+'</section>'+
         trigger('guide','Item guide',{id:'items',icon:'book',cls:'btn secondary'}):
         Pack.training(s,ready,{trigger,icon,state,esc})+lampLink('profile',s));
     let foot=selected?trigger('nav','Find an assignment',{id:'board',icon:'board'}):'';
@@ -820,6 +884,10 @@
     if(job)foot=trigger(job.action,job.action==='mission'?'View assignment':job.id===state.colony.town.defense?.id?'View watch':'View raid',{id:job.id,icon:duty.symbol});
     else if(selected&&state.colony.displaced)foot=trigger('mission','View relocation',{id:'resettle',icon:'home'});
     else if(selected&&!opened&&duty.kind==='off'&&s.condition==='Ready')foot=trigger('crew-tab','Check pack',{id:'pack',icon:'bag'})+trigger('patch','Switchboard',{icon:'radio',cls:'btn secondary'});
+    const parent=trail.parent();
+    if(parent?.kind==='mission'&&opened&&selected&&!job&&s.condition==='Ready'){
+      foot=trigger('panel-back','Back to assignment',{icon:'board'});
+    }
     if(s.condition==='Stranded') {
       foot=trigger('mission','View rescue assignment',{id:'rescue',icon:'compass'});
     }
@@ -882,13 +950,16 @@
       }
       const equipment=W.equipment.find(name=>item.endsWith(' · '+name));
       const effect=itemFind?Pack.description(itemFind.id):equipment?handbook.gear(equipment):'';
+      const inPack=itemFind&&(itemFind.keyNo?itemFind.keyNo===actor()?.keyNo:itemFind.playerId===currentId)
+        &&actor()?.pack?.[itemFind.id];
       const visual = itemFind?Pack.art(itemFind.id):artKey==='scrap'?Pack.art('scrap'):artKey ? '<svg class="report-emblem" viewBox="0 0 40 40" aria-hidden="true">' + emblems[artKey] + '</svg>'
         : icon(warning ? 'shield' : missionIcons[r.missionId] || 'journal');
       const caption = match && match.index > 0
         ? '<small>' + esc(item.slice(0,match.index)) + '</small><strong>' + esc(match[0].slice(3).replace(/(\w+) practice$/, 'XP · $1').replace(/^\+1 (parts|materials)$/, '+1 $1 crate')) + '</strong>'
         : '<strong>' + esc(item) + '</strong>';
       return '<li class="token ' + (promotion ? 'promotion' : warning ? 'warning' : '') + '" style="--reveal:' + Math.min(index, 6) * 45 + 'ms">' +
-        visual + '<span>' + caption + (effect?'<small class="find-effect">'+esc(effect)+'</small>':'') + '</span></li>';
+        visual + '<span>' + caption + (effect?'<small class="find-effect">'+esc(effect)+'</small>':'')+
+        (inPack?trigger('my-character','View in pack',{id:'pack:'+itemFind.id,cls:'receipt-link',icon:'bag'}):'')+'</span></li>';
     }
 
     let next = '';
@@ -1282,7 +1353,9 @@
       const result=await store.act(action);
       if (turn!==busySequence || accessLost) return;
       state=result;
-      trail.clear();
+      // The pack may have been opened to restore energy for a specific job.
+      // Back reconstructs that job from the fresh save, never an old quote.
+      if(action.type!=='item'||trail.parent()?.kind!=='mission')trail.clear();
     } catch(error) {
       if (accessLost) return;
       const msg=error?.message||'The action could not be saved.';
@@ -1296,6 +1369,9 @@
     }
     moments.settled(action,before,state,currentId);
     if (after) after(before);
+    if(action.type==='leave'&&ui.drawer?.kind==='mission'&&!state.runs[action.missionId]?.crew.some(c=>c.playerId===currentId)){
+      toast('Withdrawn · '+chargeText(actor())+' energy available');
+    }
     deliverResult(before);
     const changedShift=ui.drawer?.kind==='mission'&&['join','assist','leave'].includes(action.type);
     if(changedShift)delete ui.drawer.inspect;
@@ -1470,10 +1546,11 @@
         break;
       }
       case 'hub-place':{
-        const pick=button.closest('.walk-sheet')?.querySelector('.walk-service input:checked')?.value;
+        const pick=button.dataset.crate||button.closest('.walk-sheet')?.querySelector('.walk-service input:checked')?.value;
         ui.building=id;
         navigate('town');
         if(pick)window.VacancyWalkService.locate(root,id,pick);
+        else if(id==='trade')window.VacancyHub.revealCart(root,button);
         break;
       }
       case 'hub-command':
@@ -1660,12 +1737,13 @@
         show('mission',next,panel.browse);
         break;
       }
-      case 'character':ui.packOpen=false;ui.find='';show(a,id,undefined,button.closest('.walk-sheet')?ui.drawer?.station:null);break;
-      case 'crew-tab':ui.packOpen=id==='pack';ui.notice='';render();break;
-      case 'inspect-find':ui.find=id;ui.notice='';render();break;
+      case 'character':ui.packAdded='';ui.packOpen=false;ui.find='';show(a,id,undefined,button.closest('.walk-sheet')?ui.drawer?.station:null);break;
+      case 'crew-tab':ui.packAdded='';ui.packOpen=id==='pack';ui.notice='';render();break;
+      case 'inspect-find':ui.packAdded='';ui.find=id;ui.notice='';render();revealFind('.find-label');break;
       case 'item':{
         if(ui.drawer?.kind!=='character'||ui.drawer.id!==currentId||!actor())return;
         await mutate({type:'item',playerId:currentId,target:id},before=>{
+          ui.packAdded='';
           const item=L.items[id];
           const previous=before.survivors.find(row=>row.id===currentId);
           const current=actor();
@@ -1718,13 +1796,12 @@
       case 'my-character':{
         if(id==='training'&&actor()){openTraining();break;}
         const item=id?.startsWith('pack:')?id.slice(5):'';
-        ui.packOpen=id==='pack'||!!item;
-        const source=ui.packOpen&&ui.drawer?.kind==='report'?ui.drawer.receipt:null;
-        ui.find=item||source?.finds?.find(f=>(f.keyNo?f.keyNo===actor()?.keyNo:f.playerId===currentId)&&actor()?.pack?.[f.id])?.id||'';
-        if(actor())show('character',currentId);else openCreation();
-        if(item){
-          const panel=root.querySelector('.drawer-body'),finds=panel?.querySelector('.finds');
-          if(finds)panel.scrollTop+=finds.getBoundingClientRect().top-panel.getBoundingClientRect().top-12;
+        if(id==='pack'||item){
+          const receipt=ui.drawer?.kind==='walk-service'&&ui.drawer.id==='trade'&&ui.drawer.receipt;
+          openPack(item,receipt?.key===item);
+        }else{
+          ui.find=ui.packAdded='';ui.packOpen=false;
+          if(actor())show('character',currentId);else openCreation();
         }
         break;
       }

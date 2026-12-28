@@ -81,7 +81,7 @@
 .crew-pips .find-art { width:23px; height:23px; }
 .crew-pips i { width:clamp(12px,4vw,22px); }
 .crew-section-skills .guide-chapter { margin-top:12px; }
-.finds { display:grid; gap:9px; }
+.finds { display:grid; grid-template-columns:minmax(0,1fr); gap:9px; }
 /* Canvas pockets with a raised brass edge on the item being inspected. */
 .find-grid {
   display:grid;
@@ -94,14 +94,22 @@
   box-shadow:inset 0 0 0 3px #211c18,0 2px 0 #101815;
 }
 .find-grid button {
-  display:grid; position:relative; place-items:center; padding:4px; min-height:60px;
+  display:grid; position:relative; place-items:center; padding:4px; min-height:62px; gap:1px;
   border:1px solid #827657; border-radius:6px; min-width:0;
   background:linear-gradient(180deg,#0000 72%,#0a18154d 72%),radial-gradient(ellipse at 48% 20%,#475945,#14221c);
   box-shadow:inset 0 3px 5px #091210b5,0 1px #d6b47462;
 }
 .find-grid button[aria-pressed=true] { border-color:#f3cf83; background:radial-gradient(ellipse at center,#b98141,#47351d); box-shadow:inset 0 0 0 2px #d7ae68; }
-.find-grid b { position:absolute; right:1px; bottom:1px; padding:0 4px; font-size:.78rem; line-height:1.35; background:#16231d; border-radius:4px; color:#fff2c4; }
-.find-grid button .find-art { width:min(100%,48px); height:auto; aspect-ratio:1; }
+.find-grid:has(button:only-child[aria-pressed=true]) { display:none; }
+.find-grid:has(button:nth-child(2):last-child) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.find-grid:has(button:is(:nth-child(3),:nth-child(5),:nth-child(6),:nth-child(9)):last-child) {
+  grid-template-columns:repeat(3,minmax(0,1fr));
+}
+.find-grid button span {
+  font-size:.75rem; line-height:1.18; font-weight:600; color:#faf2d8; overflow-wrap:anywhere;
+}
+.find-grid b { position:absolute; right:1px; top:1px; padding:0 4px; font-size:.78rem; line-height:1.35; background:#16231d; border-radius:4px; color:#fff2c4; }
+.find-grid button .find-art { width:min(100%,43px); height:auto; aspect-ratio:1; }
 .find-grid button[data-id=lantern]:not([aria-pressed=true]) { border-color:#ffe896; box-shadow:inset 0 0 13px #ffc86299; }
 .find-label {
   padding:9px;
@@ -120,10 +128,19 @@
   box-shadow:inset 0 2px 3px #0c1c18;
 }
 .no-finds { border:1px dashed #a69260; padding:13px; border-radius:7px; background:#182a24; }
+.no-finds strong {display:block; color:#ffdb95}
+.find-label .find-type {
+  display:flex; flex-wrap:wrap; align-items:center; gap:3px 6px;
+  font-size:.75rem; font-weight:600; color:#bad4c4;
+}
+.find-type b { background:#c5deac; color:#173326; border-radius:4px; padding:1px 5px; }
+.finds .pack-locker { min-height:44px; }
+.finds .pack-locker .icon { width:18px; height:18px; }
 .find-label>.find-art { width:64px; height:64px; filter:drop-shadow(0 4px 3px #0a100bbd); }
 .find-label>span { flex:1 1 12rem; min-width:0; overflow-wrap:anywhere; }
 .find-label strong { display:block; font:1.3rem/1.15 var(--sign); letter-spacing:.01em; color:#ffdb95; }
-.find-label .find-block { margin-top:3px; color:#f5b597; }
+.find-label .find-block { margin-top:3px; color:#b7d9c2; }
+.find-label .find-block.is-locked { color:#ffcaab; }
 .provision-preview {
   display:inline-block;
   border-radius:4px;
@@ -173,5 +190,9 @@
 @media(max-width:370px) {
   .crew-id .crew-badge.crew-kit {width:47px;}
   .crew-id .crew-badge.crew-kit .job-mark {bottom:18%;}
-  .find-grid button {min-height:52px; padding:3px;}
+  .find-grid button {min-height:54px; padding:3px;}
+  .find-grid button .find-art {width:min(100%,36px);}
+  .find-grid button span {font-size:.72rem;}
+  .find-label strong {font-size:1.16rem;}
+  .find-label .find-type {font-size:.71rem;}
 }

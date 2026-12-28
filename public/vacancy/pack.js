@@ -73,8 +73,8 @@
     switch(why){
       case 'Energy full':return 'Energy is full. Save this for later.';
       case 'Health full':return 'Health is full. Save the roll for later.';
-      case 'Already packed':return 'Already prepared. Save the spare for another trip.';
-      case 'Already installed':return 'The motel already has one. Keep the spare.';
+      case 'Already packed':return 'Already prepared. Keep this spare for another trip.';
+      case 'Already installed':return 'Already installed. The motel only needs one.';
       case 'Reopen the depot first.':return W.broken(s,'depot')?'Repair Bob’s depot in Town first.':'Restore the materials delivery first.';
       case 'Finish or leave your assignment first.':{
         if(R.busy(s,p.id))return 'Use the pack once your pledge ends.';
@@ -93,18 +93,28 @@
   function emptyPack(s,p,selected){
     if(!selected||p.condition==='Lost')return 'No finds in this pack.';
     if(s.colony.displaced)return 'No finds yet. Your pack travels with you to the next motel.';
-    return 'Look for finds on trips outside the motel. '+
+    return 'Find items on trips outside the motel. '+
       (W.level(s,'trade')<2?'Upgrade the trading post to level 2 to buy provisions.':
-        W.open(s,'trade')?'The trading post sells provisions for scrap.':'Restore the materials delivery to reopen the trading post.');
+        W.open(s,'trade')?'Buy provisions with your scrap at the trading post.':'Restore the materials delivery to reopen the trading post.');
   }
+  // Short labels let a player find a specific object without inspecting
+  // every pocket. Keep the full name in the live detail and accessible label.
+  const short={mint:'Mints',coffee:'Coffee',meal:'Lunch',tonic:'Tonic',bandage:'First aid',map:'Notes',
+    padding:'Lining',sling:'Sling',lantern:'Lantern',winch:'Winch',bell:'Bell'};
+  const purpose={energy:'Energy',heal:'Health',buff:'Trip prep',gear:'Pledge gear',fixture:'Motel upgrade'};
   function bag(s,p,selected,ui,{trigger,esc}){
     const ids=Object.keys(L.items).filter(id=>p.pack[id]);
     // Pin the initial choice. A spent stack or a remote update must never
     // put a different item under the same Use button on the next tap.
     if(!ui.find&&ids.length)ui.find=ids[0];
     const pick=ids.includes(ui.find)?ui.find:null;
-    let detail=ids.length?'<p class="find-label" role="status">Choose another item to inspect.</p>':
-      '<p class="no-finds">'+emptyPack(s,p,selected)+'</p>';
+    const added=selected&&pick&&ui.packAdded===pick;
+    const missing=!pick&&Object.hasOwn(L.items,ui.find)?L.items[ui.find]:null;
+    const destination=missing?.kind==='fixture'&&s.colony.town.fixtures[ui.find]?'Installed at the motel':
+      missing?.kind==='buff'&&p.prepared[ui.find]?'Prepared for the next risky trip':'None left';
+    let detail='<p class="no-finds" role="status">'+
+      (missing?'<strong>'+esc(missing.name)+' · '+destination+'</strong> ':'')+
+      (ids.length?'Choose another item to inspect.':emptyPack(s,p,selected))+'</p>';
     if(pick){
       const item=L.items[pick],why=L.useReason(s,p,pick);
       const verb=item.kind==='buff'?'Prepare 1':item.kind==='fixture'?'Install':'Use 1';
@@ -117,6 +127,7 @@
       }else{
         if(selected&&why)note=lockNote(s,p,why);
         else if(selected&&item.kind==='buff')note='Prepare before signing up. Notes and lining work together.';
+        else if(selected&&item.kind==='fixture')note='Moves from your pack to the motel.';
         else if(selected&&(item.energy||item.kind==='heal')){
           desc=provision(p,item);
           const before=item.energy?p.energy:p.health,cap=item.energy?p.maxEnergy:L.healthCap;
@@ -125,12 +136,22 @@
         }
         act=trigger('item',verb,{id:pick,disabled:!!why,label:verb+' '+item.name});
       }
-      detail='<div class="find-label" aria-live="polite">'+art(pick)+'<span><strong>'+esc(item.name)+'</strong><small>'+esc(desc)+'</small>'+
-        preview+(note?'<small class="find-block">'+esc(note)+'</small>':'')+'</span>'+(selected?act:'')+'</div>';
+      const type=purpose[item.kind]||'Personal item';
+      const stack=p.pack[pick]>1&&!L.canGive(p,pick)?' · Full stack':'';
+      const typeLine='<span class="find-type">'+(added?'<b>Just added</b>':'')+esc(type)+' · '+p.pack[pick]+' in pack'+stack+'</span>';
+      detail='<div class="find-label" aria-live="polite" aria-atomic="true">'+art(pick)+'<span>'+typeLine+
+        '<strong>'+esc(item.name)+'</strong><small>'+esc(desc)+'</small>'+preview+
+        (note?'<small class="find-block'+(selected&&why&&item.kind!=='gear'?' is-locked':'')+'">'+esc(note)+'</small>':'')+
+        '</span>'+(selected?act:'')+'</div>';
     }
     const cells=ids.map(id=>'<button type="button" data-action="inspect-find" data-id="'+id+'" aria-label="'+esc(L.items[id].name)+' × '+p.pack[id]+'" aria-pressed="'+(pick===id)+'">'+
-      art(id)+(p.pack[id]>1?'<b>×'+p.pack[id]+'</b>':'')+'</button>').join('');
-    return '<section class="finds">'+detail+(cells?'<div class="find-grid">'+cells+'</div>':'')+'</section>';
+      art(id)+'<span>'+esc(short[id]||L.items[id].name)+'</span>'+(p.pack[id]>1?'<b>×'+p.pack[id]+'</b>':'')+'</button>').join('');
+    const lockerCount=selected&&window.VacancySpareUI?.enabled(s,p)?window.VacancyMarket?.locker(p).length:0;
+    const lockerLink=lockerCount?trigger('spare','Tool locker · '+lockerCount+(lockerCount===1?' tool':' tools'),{
+      id:'market',cls:'btn secondary pack-locker',icon:'tool'
+    }):'';
+    return '<section class="finds" aria-label="Pack items">'+detail+
+      (cells?'<div class="find-grid" role="group" aria-label="Inspect an item">'+cells+'</div>':'')+lockerLink+'</section>';
   }
   function fixtures(s){
     const f=s.colony.town.fixtures;

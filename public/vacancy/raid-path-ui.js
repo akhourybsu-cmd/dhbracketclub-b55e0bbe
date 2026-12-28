@@ -162,11 +162,12 @@
       if(!event.trails||!R.member(event,p?.id))return '';
       const trip=R.trail(event,p.id);
       const name=trip&&stories[site(event)].routes[trip.route].name;
+      const bonus=trip&&trip.route!==0?'+1 crew point':'+2 crew points or a coin toss';
       return '<button type="button" class="trail-ticket" data-action="raid-open" data-id="'+esc(event.id)+'">'+
         icon(trip?.points?'check':trip?marks[trip.route]:'map')+'<span><strong>'+
         (!trip?'Choose a side route':trip.points?name+' complete':'Continue · '+name)+'</strong><small>'+
         (R.atYard(event)?trip?(trip.points?'Crew +2 · ':'')+fileStatus(event,trip):'Check the yard records · Solve one puzzle for +2 crew points':
-          !trip?'Optional puzzle · Boost your crew for free':trip.points?reward(trip):'Pick a puzzle to earn a bonus')+'</small></span>'+icon('chevron')+'</button>';
+          !trip?'Free puzzle · Add 1 to 3 crew points':trip.points?reward(trip):'Solve one puzzle · '+bonus)+'</small></span>'+icon('chevron')+'</button>';
     }
     const card=(action,i,mark,title,sub,tag)=>'<button type="button" class="trail-card" data-action="'+action+'" data-id="'+i+'"><i>'+icon(mark)+'</i><span><small>'+esc(tag)+'</small><strong>'+esc(title)+'</strong>'+esc(sub)+'</span>'+icon('chevron')+'</button>';
     function detail(event,playing){
@@ -201,9 +202,10 @@
             '<div class="trail-stack">'+cards.join('')+'</div>'+archive(),foot:back};
         }
         return {title:'Pick one route',kicker,body:lead+
-          '<p class="trail-copy">Your route is final. Each has two puzzles. Finish one before the roll to help the crew.</p>'+stakes()+
+          '<p class="trail-copy">Pick carefully. Your first tap locks the route. Finish either puzzle before the roll to earn its bonus.</p>'+stakes()+
           '<div class="trail-stack">'+place.routes.map((r,i)=>card('raid-explore',i,marks[i],r.name,
-            ['Take +2 or flip for +1 or +3.','Shared supplies on a win or personal scrap either way.','Clear a notoriety mark or earn a shared favor on a win.'][i],
+            ['Take +2 points or flip for +1 or +3.',p.salvage>=99?'Your scrap is full. Choose the shared supply for a bonus on a win.':'Earn 1 shared supply on a win or 1 personal scrap either way.',
+            'Clear 1 extra notoriety mark, if any, or earn 1 shared favor on a win.'][i],
             labels[i]+' · '+(i===0?preview(2)+' with +2':preview(1)+' with +1'))).join('')+'</div>'+bonus(event),foot:back};
       }
       if(trip.points){

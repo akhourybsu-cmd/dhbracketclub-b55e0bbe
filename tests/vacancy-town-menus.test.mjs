@@ -60,3 +60,62 @@ test('inspecting an item previews the actual personal price and quantity without
   assert.equal(g.state().survivors[0].pack[id],1);
   assert.match(g.find('.cart-quote').textContent,/In pack · 1 → 2/);
 });
+
+test('the cart balances queued refunds, distinguishes pack limits from a short purse and links to owned items',async t=>{
+  const g=await town(t);
+  const s=g.state(),p=s.survivors[0],id=s.colony.town.shop.stock.at(-1);
+  const item=g.window.VacancyLoot.items[id];
+  const buy='.cart-good [data-target^="'+id+'/"]';
+  const card=()=>g.find(buy).closest('.cart-good');
+  p.salvage=0;
+  await g.refresh(JSON.stringify(s));
+  assert.ok(g.find(buy).disabled);
+  assert.ok(g.find(buy).textContent.includes('Need '+item.price+' more'));
+  assert.ok(card().querySelector('summary').textContent.includes(g.window.VacancyPack.description(id)));
+  p.salvage=99;
+  p.pack[id]=9;
+  await g.refresh(JSON.stringify(s));
+  assert.ok(g.find(buy).disabled);
+  assert.ok(g.find(buy).textContent.includes('Limit 9'));
+  p.pack[id]=2;
+  p.escortRefund=1;
+  await g.refresh(JSON.stringify(s));
+  const quote=card().querySelector('.cart-quote').textContent;
+  assert.ok(quote.includes('99 → '+(100-item.price)+' scrap'));
+  assert.ok(quote.includes('In pack · 2 → 3'));
+  await g.click(buy);
+  const paid=g.state().survivors[0];
+  assert.equal(paid.salvage,100-item.price);
+  assert.equal(paid.pack[id],3);
+  assert.equal(card().querySelector('.cart-owned').dataset.id,'pack:'+id);
+  assert.ok(card().querySelector('.cart-owned').textContent.includes('3 in pack'));
+});
+
+test('the 3D garage leaves the cart heading and first price visible on a short phone',async t=>{
+  const g=await town(t);
+  const root=g.find('#app');
+  const counter=g.find('.town-sign');
+  const layout=g.find('.town-layout');
+  const button=g.find('.town-places [data-id=trade]');
+  const room=g.window.document.createElement('div');
+  room.className='world-room';
+  room.style.position='sticky';
+  room.getBoundingClientRect=()=>({right:390});
+  Object.defineProperty(room,'offsetHeight',{value:170});
+  root.prepend(room);
+  g.find('.game-nav').getBoundingClientRect=()=>({width:390,top:670});
+  Object.defineProperty(g.window,'innerWidth',{value:390});
+  const calls=[];
+  for(const [node,top] of [[layout,320],[counter,475]]){
+    node.getBoundingClientRect=()=>({top,left:16});
+    node.scrollIntoView=()=>calls.push([top,node.style.scrollMarginTop]);
+  }
+  g.find('.cart-good').getBoundingClientRect=()=>({bottom:850});
+  g.window.VacancyHub.revealCart(root,button);
+  // With the pinned scene, keeping the picker would hide the price.
+  assert.deepEqual(calls,[[475,'176px']]);
+  assert.equal(counter.style.scrollMarginTop,'');
+  room.remove();
+  g.window.VacancyHub.revealCart(root,button);
+  assert.equal(calls[1][0],320);
+});

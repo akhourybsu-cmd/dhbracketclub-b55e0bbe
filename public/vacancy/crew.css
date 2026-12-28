@@ -476,3 +476,14 @@
   .crew-pass:active .crew-kit {transform:translateY(1px) scale(.94);}
   .crew-filters button:active, .clock-shift button:active {transform:translateY(2px);}
 }
+
+/* A crate opens its delivery counter. Only that counter can donate it. */
+.drawer .crew-section-pack .crew-goods .crate-link {padding:0;border-color:#b89b67}
+.crew-goods .crate-link button {
+  position:relative;width:100%;min-height:55px;height:100%;display:flex;flex-wrap:wrap;
+  align-items:center;align-content:center;justify-content:center;gap:4px;padding:9px 0;
+  background:#e4b4580d;color:#f5d799;border-radius:6px
+}
+.drawer .crew-goods .crate-link .icon {position:absolute;right:1px;top:1px;width:13px;height:13px;color:#ffcb76}
+.crew-goods .crate-link button:active {background:#e4b45826}
+.drawer .crew-section-gear .gear-note {color:#c1d1c4;font-size:.86rem;line-height:1.3;margin:6px 0}

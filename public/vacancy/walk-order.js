@@ -22,10 +22,9 @@
         !p.goods[key]?'No '+key+' crates in your pack.':!plan?'No space in the depot.':'');
     }
     if(id==='trade'&&W.level(s,id)>=2&&t.shop?.stock.includes(key)){
-      const item=window.VacancyLoot.items[key];
-      const sold=key===window.VacancyShop.legendary&&t.shop.buyer;
-      return slip('buy',key+'/'+t.shop.rotation,item.name,item.price,'Buy · '+item.price+' scrap',
-        'For your pack · '+item.price+' scrap',sold?'The last one sold.':!window.VacancyLoot.canGive(p,key)?'Your pack holds the limit.':'');
+      const {item,reason,qty,wallet,effect,refund}=window.VacancyHub.cartOffer(s,p,key);
+      return {...slip('buy',key+'/'+t.shop.rotation,item.name,item.price,'Buy · '+item.price+' scrap',effect,reason),
+        wallet,qty,refund};
     }
     if(id==='armory'&&key==='kit'){
       const owns=p.items.includes(W.kit),max=W.maxUses(s,p);
@@ -60,24 +59,31 @@
       listen:()=>'New lead on the Board'
     }[verb]();
     const report=verb==='listen'&&s.reports.find(r=>r.outcome==='Overheard'&&!before.reports.some(v=>v.id===r.id));
-    return {key,title:report?.title||title,detail:line,report:report?.id,
-      note:order.price?p.salvage+' scrap left':verb==='give'?p.goods[key]+' left in your pack':''};
+    const bought=verb==='buy';
+    return {verb,key,title:report?.title||title,detail:line,report:report?.id,
+      note:bought?p.pack[key]+' in pack · '+p.salvage+' scrap left':
+        order.price?p.salvage+' scrap left':verb==='give'?p.goods[key]+' left in your pack':''};
   }
   function panel(s,p,drawer,{esc,trigger,fieldArt},art){
     const {order,receipt,id}=drawer,item=receipt||order;
     const stale=!receipt&&!valid(s,p,drawer);
     const pay=!receipt&&!stale;
     const note=receipt?receipt.note:stale?'The counter changed. Check it again.':
-      (order.price?'Your purse · '+order.balance+' → '+(order.balance-order.price)+' scrap':'');
+      (order.wallet|| (order.price?'Your purse · '+order.balance+' → '+(order.balance-order.price)+' scrap':''));
+    const bought=receipt?.verb==='buy';
+    const extra=pay&&order.qty?
+      '<span class="walk-in-pack">'+esc(order.qty)+'</span>'+
+      (order.refund?'<span>Includes '+order.refund+' scrap back from your escort refund.</span>':''):'';
     const back=trigger('walk-shelf',receipt?'Back to counter':'Cancel',{cls:'btn secondary'});
     const act=pay?trigger('walk-confirm',order.label,{icon:'check'}):
+      bought?trigger('my-character','Open pack',{id:'pack:'+receipt.key,icon:'bag'}):
       receipt?.report?trigger('report','Read lead',{id:receipt.report,icon:'journal'}):'';
     const question={give:'Leave a crate?',buy:'Buy this item?',kit:'Check the work order',invite:'Travel together?',listen:'Pick up a lead?'};
     return {title:receipt?receipt.detail:stale?'Offer changed':question[order.verb],
-      kicker:W.place(id).name+' · '+(receipt?'Filed':'At the counter'),
+      kicker:W.place(id).name+' · '+(bought?'Purchased':receipt?'Filed':'At the counter'),
       body:'<div class="walk-voucher'+(receipt?' filed':'')+'" role="status">'+(art||fieldArt('journal'))+
         '<div><strong>'+esc(item.title)+'</strong>'+(pay?'<span>'+esc(order.detail)+'</span>':'')+
-        (note?'<span>'+esc(note)+'</span>':'')+'</div></div>',
+        (note?'<span>'+esc(note)+'</span>':'')+extra+'</div></div>',
       // Confirm opposite Review so a quick second tap can only cancel.
       foot:receipt?back+act:act+back};
   }

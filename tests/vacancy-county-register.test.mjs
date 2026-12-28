@@ -99,6 +99,15 @@ test('two identical finds by namesakes retain their actual key and viewer across
     assert.equal(labels.length,2);
     assert.ok(labels[i].includes('Lin · Key '+(i+1)+' · You · Found Route notes'));
     assert.ok(!labels[1-i].includes('You'));
+    const links=g.window.document.querySelectorAll('.report-receipt .receipt-link');
+    assert.equal(links.length,1);
+    assert.ok(links[0].closest('li').textContent.includes('You'));
+    await g.click('.report-receipt .receipt-link');
+    assert.match(g.find('.find-label').textContent,/Route notes/);
+    assert.doesNotMatch(g.find('.find-label').textContent,/Just added/);
+    await g.click('[data-action=panel-back]');
+    assert.ok(g.find('.report-receipt'));
+
   }
 });
 

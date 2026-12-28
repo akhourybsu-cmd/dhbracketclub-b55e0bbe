@@ -112,6 +112,10 @@
 .walk-voucher div {display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}
 .walk-voucher strong {font:600 1.1rem/1.12 var(--serif)}
 .walk-voucher span {font-size:.92rem;line-height:1.25}
+.walk-voucher .walk-in-pack {
+  padding-top:4px;border-top:1px dashed #986c3d88;
+  font-weight:700;color:#16492e;font-variant-numeric:tabular-nums
+}
 .walk-voucher.filed {border-left:6px solid #418060}
 .walk-voucher.filed strong {color:#184a38}
 @media(prefers-reduced-motion:no-preference) {

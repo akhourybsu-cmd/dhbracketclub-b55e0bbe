@@ -9,7 +9,7 @@
     '<path d="M11 23h6v8h-6zm20 0h6v8h-6z" fill="#f7d78e"/><path d="M8 37h32" stroke="#663c28"/></svg>';
   const services={
     bar:['Visit the bar','meal'],housing:['Visit the guest wing','home'],
-    armory:['Open the armory','shield'],trade:['Visit the trader','crate'],depot:['Open Bob’s ledger','board']
+    armory:['Open the armory','shield'],trade:['Full shop','crate'],depot:['Open Bob’s ledger','board']
   };
   const sources={water:'the cistern',food:'the pantry',parts:'the county depot',materials:'the clinic roof'};
   const capitalize=s=>s[0].toUpperCase()+s.slice(1);
@@ -85,17 +85,16 @@
       add('rack',fieldArt('crate'),'Shared rack',t.rack.length+'/'+(level+1)+' on the rack',t.rack.length?t.rack.map(x=>x.name).join(' · '):'Leave gear here for another survivor to take.');
       add('parts',goodsArt('parts'),'Parts',p.goods.parts+' in your pack',W.broken(s,'depot')?'Repair Bob’s depot to unlock parts storage.':t.stock.parts+'/'+W.capacity(s,'parts')+' in shared storage.');
     }else if(id==='trade'){
-      kicker='Your purse · '+p.salvage+' scrap';
+      kicker=p.salvage+' scrap'+(t.shop&&level>=2?' · Next cart in '+(60-s.minute%60)+' min':'');
       if(level<2){
         const work=window.VacancyMotel.projectNote(s,'trade',time);
         add('yard',fieldArt('tool'),'Cart yard','Trading post · Level 2',W.broken(s,'depot')?'Repairs at Bob’s depot come first.':(work||W.projectCost(s,'trade')+' payments')+' · Opens the hourly cart.');
       }else if(!t.shop)add('cart',fieldArt('crate'),'Cart','On the road','The trader is on her way.');
       else for(const key of t.shop.stock){
-        const item=window.VacancyLoot.items[key];
-        const sold=key===window.VacancyShop.legendary&&t.shop.buyer;
+        const {item,sold,packed,effect,rare}=window.VacancyHub.cartOffer(s,p,key);
         const price=sold?'Sold':item.price+' scrap';
-        const limit=sold?'Someone bought the only one on this cart.':!window.VacancyLoot.canGive(p,key)?'Your pack already holds the limit.':'';
-        add(key,pack.art(key),price,item.name,limit||pack.description(key));
+        const count=packed?' · '+packed+' in pack':rare?' · One only':'';
+        add(key,pack.art(key),price,item.name+count,effect);
       }
       const left=W.tradeLimit(s)-(t.tradeAt===W.period(s)?t.tradeCount:0);
       add('exchange',pack.art('scrap'),'Trade',W.rate(s)+' scrap for 1 shared supply',left?left+' left for the motel until '+refill()+'.':'Reopens at '+refill()+'.');
@@ -111,14 +110,15 @@
       const key='prop-'+id+'-'+esc(v.key);
       const order=orders.offer(s,p,id,v.key);
       const review=order&&!order.blocked?' data-slip':'';
-      const note=order?.blocked&&order.verb!=='give'?order.blocked:v.note;
+      const note=order?.blocked&&order.verb!=='give'?
+        (order.verb==='buy'?v.note+' ':'')+order.blocked:v.note;
       return '<input type="radio" name="walk-'+id+'-prop" id="'+key+'" value="'+esc(v.key)+'" aria-label="'+esc(v.title+' · '+v.label)+'" aria-describedby="'+key+'-note"'+review+(v===selected?' checked':'')+'>'+
         '<label for="'+key+'">'+v.art+'<span>'+esc(v.label)+'</span></label>'+
         '<div class="walk-slip"><strong>'+esc(v.title)+'</strong><span id="'+key+'-note">'+esc(note)+'</span></div>';
     }).join('');
     return {kicker,title:b.name,body:'<div class="walk-service" data-service="'+id+'" role="radiogroup" aria-label="Inspect the counter">'+objects+'</div>',
       foot:trigger('hub-place',visit,{id,icon,cls:'btn walk-full'})+
-        trigger('walk-review','Review',{icon:'chevron',cls:'btn walk-review'})};
+        trigger('walk-review',id==='trade'?'Review item':'Review',{icon:'chevron',cls:'btn walk-review'})};
   }
   document.getElementById('app')?.addEventListener('change',e=>{
     if(e.target.matches('.walk-service input:checked'))window.VacancyAudio?.play('select');
@@ -132,9 +132,10 @@
     let card;
     if(id==='trade'){
       const item=buttons.find(b=>b.dataset.id==='buy'&&b.dataset.target.split('/')[0]===key);
-      card=item?.closest('.cart-good');
-      if(card)card.querySelector('details').open=true;
-    }else if(id==='depot')card=command('give',key)?.closest('.delivery');
+      card=key==='yard'?root.querySelector('.cart-project'):key==='exchange'?
+        buttons.find(b=>b.dataset.id==='trade')?.closest('.cart-exchange'):item?.closest('.cart-good');
+      if(card?.matches('.cart-good'))card.querySelector('details').open=true;
+    }else if(['depot','water','food'].includes(id))card=command('give',key)?.closest('.delivery');
     else if(id==='housing')card=command('invite',key)?.closest('.stock-row');
     if(!card)return;
     card.classList.add('walk-found');

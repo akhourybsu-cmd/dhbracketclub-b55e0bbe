@@ -166,7 +166,8 @@
     }
     if (action?.type === 'hub' && action.verb === 'buy') {
       const item = items[action.target.split('/')[0]];
-      if (item) return {kind:'shop', scene:'haul', label:'Trading post', title:item.name, line:'In your pack · −' + item.price + ' scrap', item:item.art};
+      if (item) return {kind:'shop', scene:'haul', label:'Trading post', title:item.name, line:'In your pack · −' + item.price + ' scrap', item:item.art,
+        quantity:to.pack[item.art], balance:to.salvage};
     }
     if (action?.type === 'patch' && to.patch?.solved > (from.patch?.solved || 0)) {
       return {kind:'switchboard', scene:'postcard', label:'Switchboard', title:'Lines connected',
@@ -232,7 +233,7 @@
     if (xp > 0) return {kind:'practice',scene:'upgrade',label:'Practice',title:job?.name || 'Shift complete',line:track,xp:to.xp};
   }
 
-  function mount({ snapshot, train, icon, esc, mission, store, openReport }) {
+  function mount({ snapshot, train, icon, esc, mission, store, openReport, openFind }) {
     let open, pending, timeout, returnFocus, dismissed;
     let presented;
     const key = s => 'vacancy:level-seen:' + store.roomId + ':' + s.colony.established;
@@ -308,12 +309,17 @@
     function flash(note) {
       if (open) return;
       clearTimeout(timeout);
+      const link=note.item&&openFind&&['shop','find'].includes(note.kind)&&
+        snapshot().player?.pack?.[note.item]&&!snapshot().drawer;
+      const detail=note.kind==='shop'?'<span class="moment-balance">'+note.quantity+' packed · '+note.balance+' scrap left</span>':'';
       stage.innerHTML = '<div class="moment-slip" data-moment="' + note.kind + '">' +
         '<div class="moment-thumb">' + picture(note.scene) + (note.item ? art(note.item) : '') + '</div>' +
         '<div role="status" aria-atomic="true"><small>' + esc(note.label) + '</small><b>' + esc(note.title) + '</b>' +
-        '<span>' + esc(note.line) + '</span>' + (note.xp ? pips(note.xp) : '') + '</div>' +
+        '<span>' + esc(note.line) + '</span>'+detail+(note.xp ? pips(note.xp) : '')+
+        (link?'<button type="button" class="moment-pack" data-reward="pack" data-item="'+esc(note.item)+'">'+
+          icon('bag')+'Open pack'+icon('chevron')+'</button>':'')+'</div>'+
         closeButton('Dismiss reward') + '</div>';
-      timeout = setTimeout(hide, 4400);
+      timeout = setTimeout(hide, link?6500:4400);
     }
 
     function refresh() {
@@ -322,6 +328,9 @@
         pending = null;
         return hide();
       }
+      // A pack shortcut must never cover a newer panel or outlive the stack.
+      const link=stage.querySelector('.moment-pack');
+      if(link&&(drawer||!player.pack?.[link.dataset.item]))hide();
       const notice = player.promotion;
       const earned = notice && notice.level === player.level && player.points > 0 && !alreadySeen(state,notice.reportId);
       if (open && (!earned || notice.reportId !== open.id)) hide();
@@ -354,8 +363,14 @@
     }
 
     stage.addEventListener('click', event => {
-      if (!open && event.target.closest('.moment-slip')) return hide();
       const btn = event.target.closest('[data-reward]');
+      if(!open&&btn?.dataset.reward==='pack'){
+        const id=btn.dataset.item;
+        hide();
+        if(!snapshot().busy&&!snapshot().drawer&&snapshot().player)openFind(id);
+        return;
+      }
+      if (!open && event.target.closest('.moment-slip')) return hide();
       if (!btn) return;
       if (open) close(btn.dataset.reward === 'upgrade');
       else hide();
@@ -395,6 +410,9 @@
       active: () => !!open,
       clear() { pending = null; hide(); },
       settled(action, before, after, id) {
+        // The walking counter has its own filed receipt and pack button.
+        // Do not replay that purchase as a second reward after leaving it.
+        if(action?.type==='hub'&&action.verb==='buy'&&snapshot().drawer?.kind==='walk-service')return;
         const note = change(action,before,after,id,mission);
         if (note) pending = note;
       }

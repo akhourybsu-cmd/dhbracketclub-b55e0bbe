@@ -59,6 +59,47 @@
     const dx=e.clientX-x;
     if(sign.isConnected&&Math.abs(dx)>Math.max(48,Math.abs(e.clientY-y)*1.8))step(sign,dx<0?1:-1);
   });
+  // Show the cart on arrival when the Town heading and service picker
+  // would push the first item under the dock. Keep the picker on screen
+  // when switching services, unless even that would hide the first price.
+  function revealCart(root,button){
+    const counter=root.querySelector('.town-sign[data-service=trade]');
+    const first=counter?.parentElement.querySelector('.cart-good,.cart-project');
+    if(!first)return;
+    const edge=root.querySelector('.game-nav')?.getBoundingClientRect();
+    const bottom=edge?.width>window.innerWidth/2?edge.top:window.innerHeight;
+    const price=first.getBoundingClientRect().bottom;
+    // The live garage pins above the counter on phones, beside it on
+    // desktop. The document can be the scroller instead of .main-view.
+    const room=root.querySelector('.world-room');
+    const cover=room&&getComputedStyle(room).position==='sticky'&&
+      room.getBoundingClientRect().right>counter.getBoundingClientRect().left?room.offsetHeight:0;
+    if(price<=bottom&&counter.getBoundingClientRect().top>=cover)return;
+    const picker=button.closest('.town-places')&&root.querySelector('.town-layout');
+    const showPicker=picker&&price-picker.getBoundingClientRect().top+cover+12<=bottom;
+    const target=showPicker?picker:counter;
+    target.style.scrollMarginTop=(cover+6)+'px';
+    target.scrollIntoView?.({block:'start',behavior:'instant'});
+    target.style.removeProperty('scroll-margin-top');
+  }
+
+  // Both counters show the same pack limits and prices. The host credits
+  // queued escort refunds as soon as spending frees up purse space.
+  function cartOffer(s,p,key){
+    const item=window.VacancyLoot.items[key],offer=s.colony.town.shop;
+    const rare=key===shop.legendary, sold=rare&&!!offer.buyer;
+    const packed=p.pack[key]||0,full=!window.VacancyLoot.canGive(p,key);
+    const short=Math.max(0,item.price-p.salvage);
+    const after=p.salvage-item.price;
+    const refund=Math.min(p.escortRefund||0,99-after);
+    const wallet=p.salvage+' → '+(after+refund)+' scrap';
+    const reason=sold?'The only lantern on this cart has sold.':full?
+      (rare?'You already own this lantern.':'Your pack holds up to 9 of these.'):
+      short?'You need '+short+' more scrap.':'';
+    return {item,packed,sold,rare,full,short,reason,wallet,refund,
+      qty:'In pack · '+packed+' → '+(packed+1),effect:window.VacancyPack.description(key)};
+  }
+
   function view(s,who,id,tools){
     const {esc,trigger,icon,fieldArt,goodsArt,missionRow,clock,delivery}=tools;
     const t=s.colony.town,p=s.survivors.find(v=>v.id===who);
@@ -349,38 +390,43 @@
           extra('Payments are final. Fully funded upgrades open at '+refill+'.')+projects('trade'))+'</section>';
       const offer=t.shop;
       if(!offer)return extra('The trader is on her way.');
-      const loot=globalThis.VacancyLoot;
+      const pack=window.VacancyPack;
       const goods=offer.stock.map(itemId=>{
-        const item=loot.items[itemId],rare=itemId===shop.legendary;
-        const sold=rare&&!!offer.buyer,packed=p.pack[itemId]||0,full=!loot.canGive(p,itemId);
-        const canBuy=open&&!unavailable&&!sold&&!full&&p.salvage>=item.price;
-        const limit=rare?'Owned':'Limit 9';
-        const label=sold?'Sold':full?limit:item.price+' scrap';
-        const verb=sold?'Sold':full?limit:!open?'Closed':unavailable?'Busy':p.salvage<item.price?'Need '+(item.price-p.salvage)+' more':'Buy';
-        const action=canBuy?'Buy '+item.name+' for '+label+' from your purse':item.name+' · '+verb;
-        const wallet=canBuy?p.salvage+' → '+(p.salvage-item.price)+' scrap':p.salvage+' scrap';
-        const qty=canBuy?packed+' → '+(packed+1):packed;
+        const {item,rare,sold,packed,full,short,reason,wallet,qty,effect,refund}=cartOffer(s,p,itemId);
+        const canBuy=open&&!unavailable&&!reason;
+        const verb=sold?'Sold':full?(rare?'Owned':'Limit 9'):!open?'Closed':unavailable?'Off duty only':short?'Need '+short+' more':'Buy';
+        const price=item.price+' scrap';
+        const label=canBuy?'Buy '+item.name+' for '+price+' from your purse':item.name+' · '+verb;
+        const owned=packed?trigger('my-character',packed+' in pack',{id:'pack:'+itemId,icon:'bag',cls:'cart-owned',label:'Open '+item.name+' in your pack · '+packed}):'';
+        const preview=canBuy?
+          '<b>If you buy one</b><span>'+wallet+'</span><span>'+qty+'</span>'+
+          (refund?'<span>Includes '+refund+' scrap back from your escort refund.</span>':''):
+          '<span>'+p.salvage+' scrap</span><span>In pack · '+packed+'</span><span>'+
+          esc(reason||(!open?'Restore materials first.':'Buy when you’re back and off duty.'))+'</span>';
         return `<article class="cart-good${rare?' legend':''}">
           <details class="cart-inspect" data-project="cart-${offer.rotation}-${esc(itemId)}">
-            <summary><span class="cart-art" aria-hidden="true">${globalThis.VacancyPack.art(itemId)}</span>
+            <summary><span class="cart-art" aria-hidden="true">${pack.art(itemId)}</span>
               <span>${rare?'<span class="eyebrow">Legendary · One only</span>':''}<strong>${esc(item.name)}${icon('chevron')}</strong>
-              <small>${esc(globalThis.VacancyPack.description(itemId))}</small>${packed?'<small class="cart-owned">'+packed+' packed</small>':''}</span>
+              <small>${esc(effect)}</small></span>
             </summary>
-            <div class="cart-quote">
-              <b>${canBuy?'If you buy one':'Your inventory'}</b>
-              <span>${wallet}</span><span>In pack · ${qty}</span>
-            </div>
+            <div class="cart-quote">${preview}</div>
           </details>
-          <button type="button" class="btn" data-action="hub-command" data-id="buy" data-target="${esc(itemId+'/'+offer.rotation)}" aria-label="${esc(action)}" ${canBuy?'':'disabled'}>
-            ${esc(label)}${sold||full?'':'<small>'+esc(verb)+'</small>'}
-          </button></article>`;
+          <div class="cart-price">
+            <button type="button" class="btn" data-action="hub-command" data-id="buy" data-target="${esc(itemId+'/'+offer.rotation)}" aria-label="${esc(label)}" ${canBuy?'':'disabled'}>
+              ${esc(verb)}<small>${esc(price)}</small>
+            </button>${owned}
+          </div></article>`;
       }).join('');
-      return `<section class="cart-stock" aria-label="Trading depot">
-        <div class="cart-head"><h3>Trader’s cart · Your pack</h3><span>${icon('clock')} ${60-s.minute%60} min left</span></div>
+      const chance=100/shop.oneIn;
+      return `<section class="cart-stock" aria-label="Trader’s cart">
+        <div class="cart-head">
+          <h3>Trader’s cart</h3>${trigger('my-character','Open pack',{id:'pack',icon:'bag',cls:'btn secondary'})}
+        </div>
+        <div class="cart-ledger"><strong>${pack.art('scrap')}${p.salvage} scrap</strong><span>${icon('clock')}Next cart in ${60-s.minute%60} min</span></div>
         <div class="cart-shelf">${goods}</div>
-        <div class="cart-head">${extra('Each cart has a 0.05% chance to carry one legendary item. Only one person can buy it.')}
-          ${trigger('my-character','Open pack',{id:'pack',icon:'bag',cls:'btn secondary'})}</div>
-        </section>`;
+        <p class="cart-caption">Bought items go straight into your pack.</p>
+        <p class="cart-chance">Keeper’s lantern · ${chance}% of carts · One per cart</p>
+      </section>`;
     }
     const guide={
       housing:'Guests can come along for free on a risky trip. Your hired staff take their own shifts under My people.',
@@ -389,6 +435,8 @@
       armory:'A field kit adds 1 to checks you take part in. It spends one use per risky trip, even if another bonus fills the +1 gear limit.',
       depot:'Bob takes up to one of each kind of crate at midnight. He pays the rest from the motel’s shared supplies.'
     };
+    const canUpgrade=p&&open&&!depotDown&&b.id!=='depot'&&level<5&&!(b.id==='trade'&&level<2);
+    const upgrade=canUpgrade?projects(b.id,true):p&&open&&b.id!=='depot'&&!W.projectCost(s,b.id)?finished(b):'';
     let body='';
     if(!p){
       const offer=E.roomOffer(s,who);
@@ -477,15 +525,16 @@
           body+=deposit(b.id)+missionRow(E.MISSIONS.find(m=>m.id===(b.id==='water'?'cistern':'pantry')));
           body+=extra('Food + water levels · '+storageLevel+(storageLevel>=5?' · Nightly upkeep −1, minimum 1.':'/5 · Reach 5 to cut nightly upkeep by 1.')+(['food','water'].some(k=>t.short.includes(k))?' A service with a shortage counts as level 1.':''));break;
         case 'trade':{
-          body+=tools.registerLink?.('market')||'';
           const remaining=W.tradeLimit(s)-(t.tradeAt===W.period(s)?t.tradeCount:0);
-          body+=cart()+title('Supply exchange');
+          body+=cart();
+          body+=tools.registerLink?.('market')||'';
+          body+='<section class="cart-exchange" aria-label="Shared supplies">'+title('Supply exchange');
           if(open){
             const price=W.rate(s);
             body+=cmd('trade','','Trade '+price+' scrap for 1 shared supply',p.salvage<price||remaining<=0)+
               (remaining>0&&needScrap(price)?extra(needScrap(price)+' for this exchange.'):'')+remainingText(remaining,'exchange');
           }else body+=extra('Restore materials to trade scrap. You can still work the ferry.');
-          body+=missionRow(E.MISSIONS.find(m=>m.id==='ferry'));
+          body+='</section>'+upgrade+missionRow(E.MISSIONS.find(m=>m.id==='ferry'));
           break;
         }
         case 'armory':{
@@ -521,7 +570,6 @@
         }
       }
     }
-    const canUpgrade=p&&open&&!depotDown&&b.id!=='depot'&&level<5&&!(b.id==='trade'&&level<2);
     const status=s.colony.displaced?'Closed':W.broken(s,b.id)?'Repair needed':!open?'Needs '+b.supply:'';
     const index=W.facilities.indexOf(b);
     const arrow=direction=>`<button type="button" data-counter-step="${direction}" aria-label="${direction<0?'Previous':'Next'} counter · ${esc(W.facilities[wrap(index+direction)].name)}">${icon('chevron')}</button>`;
@@ -535,7 +583,7 @@
           </div>
         </div><div class="counter-emblem" aria-hidden="true">${fieldArt(icons[b.id])}</div>
       </header>
-      ${p&&!s.colony.displaced&&guide[b.id]&&!W.broken(s,b.id)?extra(guide[b.id]):''}${canUpgrade?projects(b.id,true):p&&open&&b.id!=='depot'&&!W.projectCost(s,b.id)?finished(b):''}${body}${p&&!s.colony.displaced&&b.id!=='depot'?go('depot',depotDown?'Repair Bob’s depot':'Bob’s ledger and upgrades'):''}</section></div></section>`;
+      ${p&&!s.colony.displaced&&guide[b.id]&&!W.broken(s,b.id)?extra(guide[b.id]):''}${b.id==='trade'?'':upgrade}${body}${p&&!s.colony.displaced&&b.id!=='depot'?go('depot',depotDown?'Repair Bob’s depot':'Bob’s ledger and upgrades'):''}</section></div></section>`;
   }
-  window.VacancyHub={view};
+  window.VacancyHub={view,cartOffer,revealCart};
 })();

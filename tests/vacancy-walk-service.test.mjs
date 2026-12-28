@@ -208,3 +208,46 @@ test('an assignment booked on another device cancels the open kit quote, and Esc
   assert.match(g.note(),/off duty/);
   assert.equal(g.state().survivors[0].salvage,8);
 });
+
+test('a walk-up purchase reviews the personal cost and leads straight to the purchased item',async t=>{
+  const g=await visit(t,'Garage','trade',(s,town,p)=>{town.levels.trade=2;p.salvage=40;});
+  const id=g.state().colony.town.shop.stock.at(-1);
+  const item=g.window.VacancyLoot.items[id];
+  const before=g.saved();
+  await g.click('#prop-trade-'+id);
+  await g.click(review);
+  const quote=g.find('.walk-voucher').textContent;
+  assert.ok(quote.includes(g.window.VacancyPack.description(id)));
+  assert.ok(quote.includes('40 → '+(40-item.price)+' scrap'));
+  assert.ok(quote.includes('In pack · 0 → 1'));
+  assert.equal(g.saved(),before);
+  await g.click(confirm);
+  assert.ok(g.find('.walk-voucher.filed').textContent.includes('1 in pack · '+(40-item.price)+' scrap left'));
+  const after=g.saved();
+  await g.click('.walk-sheet [data-id="pack:'+id+'"]');
+  assert.equal(g.find('[data-action=inspect-find][aria-pressed=true]').dataset.id,id);
+  assert.equal(g.saved(),after);
+});
+
+test('a quantity change on another device invalidates the walk-up purchase preview',async t=>{
+  const g=await visit(t,'Garage','trade',(s,town,p)=>{town.levels.trade=2;p.salvage=40;});
+  const s=g.state(),id=s.colony.town.shop.stock.at(-1);
+  await g.click('#prop-trade-'+id);
+  await g.click(review);
+  assert.ok(g.find(confirm));
+  s.survivors[0].pack[id]=1;
+  await g.refresh(JSON.stringify(s));
+  assert.equal(g.window.document.querySelector(confirm),null);
+  assert.match(g.find('.walk-voucher').textContent,/changed/);
+  assert.equal(g.state().survivors[0].salvage,40);
+});
+
+test('Full shop takes the trade token to the shared exchange without spending scrap',async t=>{
+  const g=await visit(t,'Garage','trade',(s,town,p)=>{town.levels.trade=2;p.salvage=10;});
+  const before=g.saved();
+  await g.click('#prop-trade-exchange');
+  await g.click('.walk-sheet [data-action=hub-place]');
+  assert.equal(g.window.document.activeElement,g.find('.cart-exchange'));
+  assert.match(g.find('.cart-exchange [data-action=hub-command]').textContent,/3 scrap for 1 shared supply/);
+  assert.equal(g.saved(),before);
+});
