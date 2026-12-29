@@ -54,6 +54,15 @@
     let chapter=0,frame=0,timer,waitForArt,started=0,remaining=0,version=0,paused=false,ready=false;
     const showing=()=>list.hidden&&end.hidden;
     const live=()=>current?.doc===doc;
+    // Change the elements themselves. In a top-layer dialog WebKit can
+    // leave the underlying caption painted after an ancestor class change.
+    function showOverlay(panel){
+      list.hidden=panel!==list;
+      end.hidden=panel!==end;
+      get('.vf-stage').hidden=!!panel;
+      get('footer').hidden=!!panel;
+      get('.vf-haze').classList.toggle('vf-dim',!!panel);
+    }
     const close=()=>{
       if(!live())return;
       current=null;
@@ -70,8 +79,8 @@
       if(direction>0&&frame===count(chapter)-1){
         if(chapter===reel.length-1){
           clearTimeout(waitForArt);clearTimeout(timer);version++;
-          end.hidden=false;
-          doc.classList.add('vf-finished');
+          showOverlay(end);
+          sync();
           focus(btn('done'));
         }else draw(chapter+1,0);
       }else if(direction<0&&frame===0){
@@ -143,8 +152,7 @@
       img.src=src(art);
     }
     function chapters(){
-      list.hidden=false;
-      doc.classList.add('vf-browsing');
+      showOverlay(list);
       sync();
       const nav=get('.vf-index nav');
       if(!nav.childElementCount){
@@ -154,7 +162,9 @@
           entry.innerHTML='<img loading="lazy" alt=""><span><small></small><b></b></span>'+icon('play');
           entry.querySelector('small').textContent=stamp(row)+' · '+row.place;
           entry.querySelector('b').textContent=row.title;
-          entry.querySelector('img').src=src(row.frames[0].art);
+          const thumbnail=entry.querySelector('img');
+          if(Math.abs(i-chapter)<6)thumbnail.loading='eager';
+          thumbnail.src=src(row.frames[0].art);
           nav.append(entry);
         }
       }
@@ -165,8 +175,7 @@
       active.scrollIntoView?.({block:'center'});
     }
     function back(index){
-      list.hidden=true;
-      doc.classList.remove('vf-browsing');
+      showOverlay();
       if(index!==undefined)draw(index,0);
       else sync();
       focus(btn('list'));
@@ -187,8 +196,7 @@
         case 'next':move(1);break;
         case 'toggle':toggle();break;
         case 'again':
-          end.hidden=true;
-          doc.classList.remove('vf-finished');
+          showOverlay();
           paused=false;draw(0,0);focus(btn('toggle'));break;
       }
     });

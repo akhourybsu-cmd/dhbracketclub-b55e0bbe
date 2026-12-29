@@ -85,6 +85,8 @@ test('three routes earn only four supplies once and steadily fill all nine perma
   }
   const saved = R.archive(s);
   assert.equal(saved.won, true);
+  assert.equal(saved.wonAt, saved.filedAt[0]);
+  assert.equal(saved.filedAt[8], saved.wonAt + 2880);
   assert.deepEqual(Object.values(saved.files), [0, 1, 0, 1, 0, 1, 0, 1, 0]);
   s.reports = [];
   assert.deepEqual(R.archive(elapse(s, 1)), saved);
@@ -105,7 +107,7 @@ test('withdrawal keeps the launch cost, drops unattended accounts and never coun
 test('relocating the motel keeps the first Yard win, permanent files and county alert clock', () => {
   const first = settle(solve(all(camp()), 'b', 2, 1));
   const alertEnds = first.colony.town.raidedUntil['yard-17'];
-  assert.deepEqual(R.archive(first), { won: true, files: { 6: 1 } });
+  assert.deepEqual(R.archive(first), { won: true, wonAt: first.minute, files: { 6: 1 }, filedAt: { 6: first.minute } });
 
   // The second shortage closes the last room at midnight, before the county alert ends.
   Object.assign(first.colony, { shelter: 1, shortageStreak: 1, supplies: 0 });
@@ -136,9 +138,12 @@ test('a failed raid keeps the solved account, adds a mark and leaves the first w
   assert.equal(s.colony.awareness, 1);
   assert.equal(s.colony.supplies, 49);
   assert.equal(s.survivors[0].energy, 3);
-  assert.deepEqual(R.archive(s), { won: false, files: { 6: 0 } });
+  assert.deepEqual(R.archive(s), { won: false, files: { 6: 0 }, filedAt: { 6: s.minute } });
   const retry = all(elapse(s, 1380));
-  assert.equal(settle(retry).colony.supplies, retry.colony.supplies + 4);
+  const won = settle(retry);
+  assert.equal(won.colony.supplies, retry.colony.supplies + 4);
+  assert.equal(R.archive(won).wonAt, won.minute);
+  assert.equal(R.archive(won).filedAt[6], s.minute);
 });
 
 test('Yard gear uses the one pledge slot and requires ownership at this site', () => {

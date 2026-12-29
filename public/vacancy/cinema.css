@@ -93,13 +93,12 @@ button.film-ticket:active {transform:scale(.975);}
 .vf-here::after {content:"";display:block;width:100%;height:100%;animation:vf-read var(--read) linear forwards paused;transform-origin:left;}
 .vf-playing .vf-here::after {animation-play-state:running;}
 @keyframes vf-read {from{transform:scaleX(0)}to{transform:scaleX(1)}}
-.vac-film:is(.vf-browsing,.vf-finished) :is(.vf-stage,footer) {visibility:hidden;pointer-events:none;}
 .vf-index,.vf-end {
   position:absolute;inset:calc(56px + max(12px,env(safe-area-inset-top))) 0 0;
   margin:0 auto;width:min(100%,800px);padding:0 var(--right) max(12px,env(safe-area-inset-bottom)) var(--left);
   display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;
 }
-.vac-film:is(.vf-browsing,.vf-finished) .vf-haze {background:#061315de;}
+.vac-film .vf-haze.vf-dim {background:#061315de;}
 .vf-index>div {justify-content:space-between;flex:none;}
 .vf-index h2 {font-size:2rem;margin:0;}
 .vf-index nav {overflow:auto;overscroll-behavior:contain;padding:7px;scroll-padding:7px;}

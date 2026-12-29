@@ -8,6 +8,11 @@ const {frame,a,b,browser,dir,errors,receipts}=await vacancyBrowser('vacancy-reel
 const film=key=>'[data-film="'+key+'"]';
 async function shot({page,query},name){
   await page.waitForTimeout(850);
+  if(await query('.vf-index,.vf-end').evaluateAll(els=>els.some(el=>!el.hidden))){
+    await expect(query('.vf-stage')).toBeHidden();
+    await expect(query('.vac-film footer')).toBeHidden();
+    await expect(query('.vf-haze')).toHaveCSS('background-color',/rgba?\(6, 19, 21/);
+  }
   await page.screenshot({path:join(dir,name+'.png')});
   const overflow=await query('html,.vac-film,.vf-stage,.vf-controls,.vac-film button,button.film-ticket').evaluateAll(els=>
     els.filter(el=>el.clientWidth&&(el.scrollWidth>el.clientWidth+1||el.matches('.vf-stage')&&el.scrollHeight>el.clientHeight+2))
