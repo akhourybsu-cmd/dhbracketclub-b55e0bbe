@@ -78,6 +78,8 @@ async function verifyReport() {
   await receipt(alice, 'hub', 60, undefined, 'freight');
   await receipt(bob, 'hub', 48, undefined, 'roadSign');
   await receipt(bob, 'desk', 1);
+  await receipt(bob, 'fronts', 2, 'move');
+  await receipt(alice, 'fronts', 2, 'hire');
   await receipt(bob, 'join', 0); // Outside both complete periods
   let seq = 0;
   const add = (hours, fields, delay = 1) => rows(`
@@ -136,9 +138,9 @@ async function verifyReport() {
   };
   check(prior, {accepted_actions:2, desk_and_signup_members:0, active_members:2, observations:1,
     recorded_after_window:1, mean_lag_minutes:300});
-  check(recent, {accepted_actions:12, freight_trucks:2, freight_contributors:1, desk_and_signup_members:1, active_members:2,
+  check(recent, {accepted_actions:14, avatar_updates:1, settlement_orders:1, freight_trucks:2, freight_contributors:1, desk_and_signup_members:1, active_members:2,
     desk_without_signup_members:1, signup_without_desk_members:0, desk_submissions:2,
-    report_acknowledgments:2, promotion_dismissals:1, other_actions:9, withdrawals:1,
+    report_acknowledgments:2, promotion_dismissals:1, other_actions:10, withdrawals:1,
     market_offers:1, market_accepts:1, market_expirations:1, observations:9,
     recorded_after_window:0, mean_lag_minutes:60, no_departures:1, departures:4,
     optional_departures:2, optional_paired:1, mean_pairing_minutes:8, projects:1, project_spend:4,

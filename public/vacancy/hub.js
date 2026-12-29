@@ -115,7 +115,7 @@
     const go=(id,label)=>trigger('hub-place',label,{id,cls:'btn secondary'});
     const extra=(text)=>`<p class="fine">${esc(text)}</p>`;
     const title=(text)=>`<h3>${esc(text)}</h3>`;
-    const icons={bar:'journal',housing:'home',water:'wave',food:'meal',armory:'tool',trade:'crate',news:'radio',depot:'board'};
+    const icons={perimeter:'tool',bar:'journal',housing:'home',water:'wave',food:'meal',armory:'tool',trade:'crate',news:'radio',depot:'board'};
     const shortNames={bar:'Bar',housing:'Rooms',water:'Water',food:'Food',armory:'Armory',trade:'Trade',news:'News',depot:'Depot'};
     const current=E.night(s),free=current.free;
     const midnight=current.short?'Short by '+current.short:current.plate?'Covered by supper':current.left?current.left+' left':'Covered exactly';
@@ -137,7 +137,7 @@
       const copy={...s,survivors:s.survivors.map(member=>({...member})),
         colony:{...s.colony,town:{...t,ledger:[],work:{...t.work},pending:{...t.pending},
           stock:{...t.stock},overflow:{...t.overflow},damage:depotDown?{depot:{...t.damage.depot}}:{}}}};
-      W.act(copy,{type:'hub',playerId:who,verb,target:building+'/shared'},free,()=>{});
+      W.act(copy,{type:'hub',playerId:who,verb,target:building+'/shared',project:W.projectKey(s,building)},free,()=>{});
       const after=E.night(copy);
       if(!final)partialBill=after;
       return after;
@@ -328,6 +328,7 @@
     function finished(v){
       const i=v.id;
       const benefit={
+        perimeter:'Staffed watches gain 1 defense. Staffed invasions gain 3 per wave.',
         depot:W.capacity(s,'parts')+' parts and '+W.capacity(s,'materials')+' materials fit on Bob’s shelves.',
         bar:W.rumorLimit(s)+' conversations per refill with current services.',
         housing:'Space for '+(t.levels.housing+1)+' motel residents.',
@@ -338,11 +339,12 @@
         trade:W.tradeLimit(s)+' exchanges each refill at '+W.rate(s)+' scrap apiece.'
       }[i];
       return `<div class="town-finished">${fieldArt(icons[i])}<span><strong>${esc(v.stages.at(-1))} complete</strong>
-        <small>${esc(W.open(s,i)?benefit:'Restore '+v.supply+' delivery to resume service.')}</small></span>${icon('check')}</div>`;
+        <small>${esc(i==='perimeter'||W.open(s,i)?benefit:'Restore '+v.supply+' delivery to resume service.')}</small></span>${icon('check')}</div>`;
     }
     // Compare the same new shift at both building levels. The server keeps
     // existing departures frozen. Rounding and caps can absorb an upgrade.
     function pacePreview(i){
+      if(i==='perimeter')return ' Adds 1 to staffed Six Fronts waves.';
       const sample={
         depot:s.colony.van?null:s.colony.battery?'install':'depot',bar:'meal',water:'cistern',
         housing:'clinic',food:'pantry',armory:s.colony.filter?'spillway':'pump',trade:'ferry',
@@ -359,12 +361,14 @@
     }
     function projects(selected,local=false){
       const order=v=>t.work[v.id]?0:W.projectCost(s,v.id)?1:2;
-      return W.facilities.filter(v=>!selected||v.id===selected).sort((a,b)=>order(a)-order(b)).map(v=>{
+      const sites=s.fronts?[...W.facilities,W.place('perimeter')]:W.facilities;
+      return sites.filter(v=>!selected||v.id===selected).sort((a,b)=>order(a)-order(b)).map(v=>{
         const i=v.id,lv=t.levels[i],need=W.projectCost(s,i),paid=t.work[i]||0;
         if(!need)return finished(v);
         const blocked=!paid&&started.length>=slots,found=lv<4||t.found[i],waiting=t.pending[i];
         const cost=`${paid}/${need} paid`;
         const benefit={
+          perimeter:['','Lose a quarter of free supplies instead of a third on a failed gate watch.','Depot damage falls from 3 in 6 to 2 in 6 on a failed watch.','A staffed gate watch gains 1 defense.'][lv],
           depot:'+3 parts and +3 materials storage.'+(lv===2?' Build two projects at once.':''),
           bar:lv===1?'One more lead per refill.':'New bar leads last 6 hours longer.'+(lv===4?' One more lead per refill.':''),
           housing:'Room for another motel resident.'+(lv<3?' Meets the Housing requirement for staff key '+(lv+1)+'.':''),
@@ -481,7 +485,7 @@
             const funding=started.some(v=>!t.pending[v.id])||(!complete&&started.length<slots);
             body+=`<details class="town-plans${complete?' all-built':''}" data-project="building-list">
               <summary>${fieldArt(complete?'home':'tool')}<strong>${complete?'Town restored':'Building projects'}</strong><span>${built}/${total} built</span>${icon('chevron')}${progress}</summary>
-              ${complete?extra('All eight buildings are at level 5. Deliveries and repairs keep them working.'):
+              ${complete?extra('All building projects are complete. Deliveries and repairs keep them working.'):
                 extra(slots===2?'Bob can run two projects at once.':'One project at a time. An open level 3 depot can run two.')}
               ${funding?extra('Each payment costs 1 personal scrap or 1 shared supply and is final. Fully funded upgrades open at '+refill+'.'):''}
               ${projects()}</details>`;
@@ -573,7 +577,7 @@
     const status=s.colony.displaced?'Closed':W.broken(s,b.id)?'Repair needed':!open?'Needs '+b.supply:'';
     const index=W.facilities.indexOf(b);
     const arrow=direction=>`<button type="button" data-counter-step="${direction}" aria-label="${direction<0?'Previous':'Next'} counter · ${esc(W.facilities[wrap(index+direction)].name)}">${icon('chevron')}</button>`;
-    return `<section class="page-view town"><header class="page-heading"><div><p class="eyebrow">Settlement ${s.colony.settlement}</p><h1>Town</h1></div>${p?`<span class="town-purse">${icon('bag')}You · ${p.salvage} scrap</span>`:''}</header>${tools.lampLink?.('town')||''}<div class="town-layout"><nav aria-label="Town services" class="town-places">${selection}</nav><section class="panel counter">
+    return `<section class="page-view town"><header class="page-heading"><div><p class="eyebrow">Settlement ${s.colony.settlement}</p><h1>Town</h1></div>${p?`<span class="town-purse">${icon('bag')}You · ${p.salvage} scrap</span>`:''}</header>${tools.yardLink?.('town')||''}${tools.lampLink?.('town')||''}<div class="town-layout"><nav aria-label="Town services" class="town-places">${selection}</nav><section class="panel counter">
       <header class="town-sign receiving" data-service="${b.id}">
         <div class="counter-scene" aria-hidden="true"></div>
         <div class="counter-name"><p class="eyebrow">Level ${level} · ${esc(b.stages[level-1])}</p><h2>${esc(b.name)}</h2>

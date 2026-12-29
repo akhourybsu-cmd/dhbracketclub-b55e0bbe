@@ -34,7 +34,8 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression, X-Vacancy-Night-Line, X-Vacancy-Paths, X-Vacancy-Desk, X-Vacancy-Moments, X-Vacancy-Spare-Keys, X-Vacancy-Motel, X-Vacancy-Register, X-Vacancy-Observations, X-Vacancy-Quotes, X-Vacancy-Lamp-Row',
+  'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression, X-Vacancy-Night-Line, X-Vacancy-Paths, X-Vacancy-Desk, X-Vacancy-Moments, X-Vacancy-Spare-Keys, X-Vacancy-Motel, X-Vacancy-Register, X-Vacancy-Observations, X-Vacancy-Quotes, X-Vacancy-Lamp-Row, X-Vacancy-Six-Fronts',
+  'X-Vacancy-Six-Fronts': '1',
   'X-Vacancy-Lamp-Row': '1',
   'X-Vacancy-Observations': '1',
   'X-Vacancy-Register': '1',
@@ -148,6 +149,19 @@ function ownedAction(value: unknown, playerId: string): Action {
       const op = exactField(value, 'op', 6, ['build','save','hearth','rest','star']);
       const target = exactField(value, 'target', 200);
       if (!/^[1-9][0-9]*\/[0-9]+\/[0-9]+(?:\/[a-z0-9]+)*$/.test(target)) return inputError('Invalid cabin details.');
+      return { type, playerId, op, target };
+    }
+    case 'fronts': {
+      if (value.type !== type || Object.keys(value).some(key =>
+        !['type', 'playerId', 'op', 'target'].includes(key))) return inputError('Unexpected settlement field.');
+      const op = exactField(value, 'op', 10, [
+        'start', 'lot', 'post', 'build', 'move', 'job', 'hire', 'work', 'give', 'meal',
+        'rumor', 'trade', 'scout', 'ease', 'take', 'force', 'station', 'leave', 'boost',
+      ]);
+      // Settlement, order version, survivor key and refill period. Only the
+      // rules know whether the quoted order is still legal at commit time.
+      const target = exactField(value, 'target', 120);
+      if (!/^\d+\/\d+\/\d+\/\d+\/[A-Za-z0-9_-]{0,64}$/.test(target)) return inputError('Invalid settlement order.');
       return { type, playerId, op, target };
     }
     case 'staff':

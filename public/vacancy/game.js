@@ -94,7 +94,7 @@
   const moments = window.VacancyMoments.mount({
     esc, icon, mission, store,
     openReport:id=>show('report',id),
-    snapshot: () => ({state,player:state && actor(),drawer:ui.drawer,busy:ui.busy}),
+    snapshot: () => ({state,player:state && actor(),drawer:ui.drawer,busy:ui.busy||!!yard?.active()}),
     train:openTraining, openFind:id=>openPack(id,true)
   });
   const lastKey='vacancy:last-report:club:'+store?.roomId;
@@ -371,6 +371,10 @@
       '<span class="cue-emblem">' + (action==='mission'&&street?street.print(state,street.siteFor(mission(id))):'') + fieldArt(symbol) + '</span><span><small>' + esc(label) + '</small>' +
       '<strong>' + esc(title) + '</strong><span>' + esc(detail) + '</span>' + meter + '</span>' + icon('chevron') + '</button>';
     const {label,title,hint,next}=directions().now;
+    if(next.action==='fronts'){
+      if(next.id==='crew')return cue('meal',label,title,hint,'fronts','crew');
+      return yardLink('map');
+    }
     const shift = active.find(m => onShift(state.runs[m.id], who.id));
     if (shift&&next.action==='mission'&&next.id===shift.id) {
       const run = state.runs[shift.id];
@@ -396,6 +400,53 @@
       unread.length>1?'While you were away · '+unread.length+' reports':'New report · '+last.title,
       {id:unread.length>1?unread[0].id:last.id,icon:'journal',cls:'dispatch-link'});
   }
+  // The yard is another view of this club save. It never owns a second
+  // clock, player identity or local campaign.
+  const yard=window.VacancyFrontUI;
+  function yardLink(where){
+    const p=actor(),f=state.fronts,a=f?.attack;
+    if(!yard||!p||p.condition==='Lost'||(!f&&(state.colony.displaced||where==='journal')))return '';
+    const story=where==='journal',lost=state.colony.displaced;
+    const label=story?'Six Fronts · Story so far':lost?'Six Fronts · Find shelter':
+      a?window.VacancyFronts.factions[a.who].name+' · Wave '+(a.wave+1)+' in '+duration(a.at-state.minute):
+      f?'Six Fronts · Motel yard':'Six Fronts · Claim the yard';
+    const note=story?f.evidence.length+' of 6 clues':lost?'Review the evacuation':
+      a?a.breaches?'One breach left. Check defense':'Take a post · '+a.crew.length+' defending':
+      f?(f.trip?'Caravan back in '+duration(f.trip.at-state.minute):f.stock.food+' food · '+f.npcs.length+' residents · '+f.explored.length+'/12 sites'):
+      'Build, trade and defend the motel together';
+    return '<button type="button" class="front-link'+(a&&!story?' front-alarm':'')+'" data-action="fronts"'+
+      attr(story?'log':a?'watch':'')+'>'+fieldArt(a?'tool':'home')+'<span><strong>'+esc(label)+'</strong><small>'+
+      esc(note)+'</small></span>'+icon('chevron')+'</button>';
+  }
+  function openYard(initial){
+    if(!actor()||!yard||yard.active())return;
+    street?.stop();
+    sound?.play('open');
+    yard.open({
+      play:cue=>sound?.play(cue),
+      initial,load:()=>state,member:()=>currentId,
+      act:order=>store.act(order),subscribe:fn=>store.subscribe(fn),
+      done:where=>{
+        if(accessLost||!state)return;
+        sound?.play('close');
+        if(where==='perimeter'){
+          ui.building='depot';navigate('town');
+          const plan=root.querySelector('[data-project="perimeter"]');
+          if(plan){
+            plan.open=true;
+            plan.closest('.town-plans').open=true;
+            plan.scrollIntoView({block:'center'});
+            plan.querySelector('summary').focus({preventScroll:true});
+          }
+        }else if(where==='crew')show('character',currentId);
+        else if(where==='story')show('story','now');
+        else if(where==='resettle')show('mission','resettle');
+        else if(where==='board')navigate('board');
+        else render();
+      }
+    });
+  }
+
   function operations(active) {
     const alert=raids().banner(), next=nextStep(active)+newsLink();
     const urgent=R.events(state).length||W.broken(state,'depot');
@@ -409,7 +460,7 @@
     const m = active.find(item => !onShift(state.runs[item.id], currentId));
     const st = m && status(m);
     const road=ui.region?registerLink('north'):'';
-    return '<aside class="operations">'+intro+road+(ui.region?'':lampLink('colony'))+'<div class="lodge-assignments"><div class="section-heading"><h2>Assignments</h2></div>' + tierTabs(ui.tier) + (ui.tier===2?nightLine().desk():'') + listMissions(items) +
+    return '<aside class="operations">'+(directions().now.next.action==='fronts'&&directions().now.next.id==='watch'?intro:state.fronts?.attack?yardLink('map')+intro:intro+yardLink('map'))+road+(ui.region?'':lampLink('colony'))+'<div class="lodge-assignments"><div class="section-heading"><h2>Assignments</h2></div>' + tierTabs(ui.tier) + (ui.tier===2?nightLine().desk():'') + listMissions(items) +
       '<button type="button" class="all-link" data-action="nav" data-id="board">All assignments ' + icon('chevron') + '</button>' +
       (m ? '<section class="spotlight active-spotlight"><span class="eyebrow">' + esc(phaseText(st)) + '</span><h3>' + esc(m.name) + '</h3><p>' + esc(st.phase === 'active' ? 'Returns ' + clock(st.endsAt) : 'Departs ' + clock(st.departsAt)) + '</p>' + trigger('mission','View crew',{id:m.id,cls:'btn secondary'}) + '</section>' : '') +
       '</div></aside>';
@@ -465,7 +516,7 @@
         '<span class="eyebrow">'+icon(t.icon)+esc(banners[t.id])+'</span><h2>'+esc(t.name)+'</h2></header>'+listMissions(items,true)+'</section>';
     });
     if(ui.drawer?.browse)ui.drawer.browse=files;
-    const deskTools='<section class="board-tools"><h2>At the desk</h2>'+frontDesk().link()+nightLine().desk()+raids().banner()+'</section>';
+    const deskTools=(state.fronts?.attack&&actions[0].next.action!=='fronts'?yardLink('board'):'')+'<section class="board-tools"><h2>At the desk</h2>'+frontDesk().link()+nightLine().desk()+raids().banner()+'</section>';
     const liveLink=live.length?trigger('clock',live.length===1?live[0].name+' · '+time(state.runs[live[0].id].endsAt):
         live.length+' crews · View schedule',{cls:'board-live',icon:'users'}):'';
     const empty=readyOnly&&!ranked.length?'<div class="board-break">'+fieldArt('clock')+
@@ -547,7 +598,7 @@
       trigger('nav','Find an assignment',{id:'board',icon:'board'})+'</div>';
     return '<section class="page-view journal-view"><div class="journal-spread"><div class="journal-desk">'+
       '<div class="journal-binding">'+heading+window.VacancyStoryUI.link(directions().now,{icon,esc})+bookmark+'</div>'+
-      recap+mail+stories+window.VacancyAlbum.link(state)+window.VacancyFreightUI.link(state)+(shelf?'<div class="journal-shelf">'+shelf+'</div>':'')+
+      recap+yardLink('journal')+mail+stories+window.VacancyAlbum.link(state)+window.VacancyFreightUI.link(state)+(shelf?'<div class="journal-shelf">'+shelf+'</div>':'')+
       '</div><div class="journal-log">'+log+'</div></div></section>';
   }
   function placeDetail(id) {
@@ -1029,10 +1080,10 @@
   const exitLink = '<a class="btn secondary lodge-exit" href="/dh-games" target="_top" data-vacancy-exit>' + icon('chevron') + 'Exit to DH Games</a>';
   function gameMenu() {
     return {
-      kicker:'Vacancy · Spare Keys',title:'Game menu',
+      kicker:state.fronts?'Vacancy · Six Fronts':'Vacancy · Spare Keys',title:'Game menu',
       body:'<p>The motel stays open while you’re away.</p><div class="lodge-destinations">' +
         trigger('title','Title screen',{icon:'brand',cls:'btn secondary'}) + exitLink + '</div>' +
-        lampLink('menu') + trigger('guide','Field guide',{icon:'book',cls:'btn secondary'}) + fx.controls() + vista.control(),
+        yardLink('menu') + lampLink('menu') + trigger('guide','Field guide',{icon:'book',cls:'btn secondary'}) + fx.controls() + vista.control(),
       foot:trigger('close','Resume',{icon:'chevron'})
     };
   }
@@ -1078,7 +1129,8 @@
         ['map','What does a raid cost?','Starting a raid costs 1 shared supply and signs you up. Each raider spends 1 energy when the hour ends. Your crew’s points plus one die must meet the target. Lose and notoriety rises by 1.','raids','See county raids'],
         ['crate','Where does a raid haul go?','Solo? The whole load comes home. That goes for a crew, too, if anyone has fewer than '+R.repeatWins+' group raid wins in the last '+R.repeatDays+' days. When stores are high, regular crews share a win with the county. Check the split before joining. Side route bonuses stay here.','raids','Check raid loads'],
         ['compass','Are side routes worth it?','Once pledged, pick a route and solve one encounter puzzle. Cover all three routes with teammates for 2 extra shared supplies on a win. '+(state.north?.yard?'Yard 17 awards records instead. ':'')+'Leaving removes your bonus until you rejoin.'],
-        ['shield','Who might attack us?','Failed trips and some costly wins draw attention. Below 4 notoriety, one mark fades each midnight. At 4 you have six hours to defend the motel. Joining is free. A loss costs a third of each unreserved store, rounded up, and can break the depot.']
+        ['shield','Who might attack us?','Failed trips and some costly wins draw attention. Below 4 notoriety, one mark fades each midnight. At 4 a six-hour gate watch opens once any invasion ends. A breach costs stock and may break the depot. Check the watch for exact losses.'],
+        ['home','What’s different about Six Fronts?','The yard shares the motel’s supplies. Residents eat from a separate food store. A faction at −3 sends three waves. Staff a post before contact to defend offline. Two breaches force everyone to relocate. Personal packs, ranks and discoveries travel with you.','fronts','Visit the yard','info']
       ]
     };
     const chapters=section==='items'?handbook.guide(state,me,{esc,icon,occupation,fieldArt,goodsArt,trigger}):pages[section].map(([symbol,title,copy,action,label,id],i)=>
@@ -1176,7 +1228,7 @@
     new ResizeObserver(sizeShell).observe(measure);
   }
   function render() {
-    if(!state||accessLost)return;
+    if(!state||accessLost||yard?.active())return;
     // show(), navigate() and arrival finish restoring focus in this same turn.
     queueMicrotask(moments.refresh);
     const prev=root.ownerDocument.activeElement;
@@ -1203,7 +1255,7 @@
     unread=returns.pending(state,actor()).filter(r=>actor()?.reportRead||r.id!==readLast());
     actions=['map','board','journal'].includes(ui.view)||['recommendations','dispatches','guide'].includes(ui.drawer?.kind)
       ?window.VacancyRecommendations.list(state,actor()):undefined;
-    const view=ui.view==='map'?mapView():ui.view==='town'?window.VacancyHub.view(state,currentId,ui.building,{esc,trigger,icon,fieldArt,goodsArt,missionRow,clock,rows,registerLink,lampLink,delivery:ui.delivery}):ui.view==='board'?boardView():ui.view==='survivors'?desk().roster(ui.crewFilter,ui.compact,spare.enabled(state,actor())?'<div class="sk-links">'+registerLink('staff')+registerLink('stays')+'</div>':''):journalView();
+    const view=ui.view==='map'?mapView():ui.view==='town'?window.VacancyHub.view(state,currentId,ui.building,{esc,trigger,icon,fieldArt,goodsArt,missionRow,clock,rows,registerLink,lampLink,yardLink,delivery:ui.delivery}):ui.view==='board'?boardView():ui.view==='survivors'?desk().roster(ui.crewFilter,ui.compact,spare.enabled(state,actor())?'<div class="sk-links">'+registerLink('staff')+registerLink('stays')+'</div>':''):journalView();
     if(ui.walk&&(ui.view!=='map'||ui.region||streetPlace||state.colony.displaced))ui.walk=null;
     if(ui.drawer||ui.view!=='map'||ui.region||streetPlace||ui.walk?.room||ui.look||state.colony.displaced)ui.passage=null;
     // A different tab or file in the same drawer shouldn't fly in from
@@ -1545,6 +1597,7 @@
         }
         break;
       }
+      case 'fronts':openYard(id);break;
       case 'hub-place':{
         const pick=button.dataset.crate||button.closest('.walk-sheet')?.querySelector('.walk-service input:checked')?.value;
         ui.building=id;
@@ -1947,7 +2000,7 @@
     });
   });
   document.addEventListener('keydown',e=>{
-    if(moments.active()||e.defaultPrevented)return;
+    if(yard?.active()||moments.active()||e.defaultPrevented)return;
     if(!ui.drawer){
       if(ui.look&&e.key==='Escape'){
         e.preventDefault();
@@ -1992,9 +2045,13 @@
   function updateArrival() {
     const invites=spare.invitations(state,actor(),store.roomId,time);
     arrival.update({rooms:keyBook().offer,survivor:actor()?.name, day:day(state.minute), invites,unread:returns.pending(state,actor()).length,
+      yard:state.fronts&&actor()?.condition==='Ready'?(state.fronts.attack?'Defend the motel':state.colony.displaced?'Rebuild the motel':'Six Fronts'):'',
       flooded:state.colony.displaced, established:state.survivors.length>0, called:!!state.north?.deadline}, destination => {
       if (!actor()) openCreation();
-      else if(destination==='dispatches'&&returns.pending(state,actor()).length){
+      else if(destination==='fronts'&&state.fronts){
+        render();
+        openYard(state.fronts.attack?'watch':'');
+      }else if(destination==='dispatches'&&returns.pending(state,actor()).length){
         ui.view='journal';
         show('dispatches',returns.pending(state,actor())[0].id);
       }else if (invites && (destination==='north'||destination==='staff')) {
@@ -2031,6 +2088,7 @@
         const before=state;
         state=next;ui.delivery=null;
         moments.settled(null,before,state,currentId);
+        if(yard?.active())return;
         deliverResult(before);
         updateArrival();
         if(root.hidden)return;
@@ -2054,6 +2112,7 @@
   window.addEventListener('vacancy-access-lost',event=>{
     document.getElementById('connection').hidden=true;
     accessLost=true;
+    yard?.close();
     state=null;
     document.body.classList.remove('drawer-open');
     loadError(new Error(event.detail||'Reopen Vacancy from DH Games.'));

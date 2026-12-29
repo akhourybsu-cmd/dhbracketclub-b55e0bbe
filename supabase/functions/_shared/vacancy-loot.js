@@ -50,7 +50,12 @@
     if(!Object.hasOwn(items,id)||!p?.pack?.[id])return 'This item is no longer in your pack.';
     if(p.condition!=='Ready')return 'Return to the motel first.';
     if(item.kind==='gear')return 'Choose this gear when you pledge.';
-    if(globalThis.VacancyRaids.busy(s,p.id)||Object.values(s.runs).some(r=>r.crew.some(row=>row.playerId===p.id)||r.assistants.includes(p.id)))return 'Finish or leave your assignment first.';
+    // Six Fronts lets a crew use portable supplies on the road. Fixtures
+    // still need a free installer. Keep the old rules for unopened colonies.
+    if(!s.fronts||item.kind==='fixture'){
+      if(globalThis.VacancyFronts?.onWatch(s,p))return 'Leave your defensive post before installing a fixture.';
+      if(globalThis.VacancyRaids.busy(s,p.id)||Object.values(s.runs).some(r=>r.crew.some(row=>row.playerId===p.id)||r.assistants.includes(p.id)))return 'Finish or leave your assignment first.';
+    }
     if(item.kind==='energy'&&p.energy>=p.maxEnergy)return 'Energy full';
     if(item.kind==='heal'&&p.health>=healthCap)return 'Health full';
     if(item.kind==='buff'&&p.prepared[id])return 'Already packed';

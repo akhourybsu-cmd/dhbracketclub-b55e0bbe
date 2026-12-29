@@ -112,6 +112,9 @@
         return {kind:'off', status:'Lost', symbol:'book', place:'Motel register',
           timing:E.roomOffer(s,p.id).full?'Waiting for a room':E.canReplace(s,p.id)?'Successor available':'Successor from '+time(p.successorAt)};
       }
+      const attack=s.fronts?.attack,post=attack?.crew.find(v=>v.key===p.keyNo);
+      if(post)return {kind:'busy',status:'Defending',symbol:'users',place:window.VacancyFronts.posts[post.post][0],
+        timing:'Wave '+(attack.wave+1)+' · '+until(attack.at),note:'On watch through '+time(attack.at+10*(2-attack.wave))+'. Leave at Six Fronts.'};
       const duty = itinerary.get(p.id);
       const empty = E.availableEnergy(s,p.id)<1;
       if (duty) {

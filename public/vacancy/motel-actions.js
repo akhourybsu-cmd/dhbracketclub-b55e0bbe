@@ -81,7 +81,8 @@
       return;
     }
     if(b.short)return;
-    const active=W.facilities.filter(v=>t.work[v.id]&&!t.pending[v.id]);
+    const sites=s.fronts?[...W.facilities,W.place('perimeter')]:W.facilities;
+    const active=sites.filter(v=>t.work[v.id]&&!t.pending[v.id]);
     const missing=active.find(v=>t.levels[v.id]===4&&!t.found[v.id]&&can(s,p,'fetch-'+v.id));
     if(missing)return shift(65,'fetch-'+missing.id,'Bob needs this for the last upgrade at '+missing.name+'.');
     if(!source)return;

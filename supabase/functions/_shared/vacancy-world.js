@@ -13,12 +13,16 @@
     ['trade','Trading post','materials',['Hitching rail','Cart yard','Covered stalls','Market square','County bazaar'],'market scale'],
     ['news','News center','parts',['Wooden notice board','Sheltered board','Newsroom','Radio shack','Radio tower'],'mast section']
   ].map(([id,name,supply,stages,signature])=>({id,name,supply,stages,signature}));
-  const place=id=>facilities.find(b=>b.id===id);
+  // A defense project shares Bob's construction slots but is not a service,
+  // a signature mission, or a source of faster shifts or long-haul pressure.
+  const perimeter={id:'perimeter',name:'Perimeter',supply:'materials',
+    stages:['Open driveway','Fenced yard','Steel shutters','Gatehouse']};
+  const place=id=>id==='perimeter'?perimeter:facilities.find(b=>b.id===id);
   const period=s=>Math.floor(calendar.civil(s.minute,s)/720);
   const date=s=>Math.floor(period(s)/2)+1;
   const empty=()=>Object.fromEntries(goods.map(k=>[k,0]));
   function blankTown(){
-    return {stock:empty(),overflow:empty(),short:[],levels:Object.fromEntries(facilities.map(b=>[b.id,1])),
+    return {stock:empty(),overflow:empty(),short:[],levels:{...Object.fromEntries(facilities.map(b=>[b.id,1])),perimeter:1},
       decisions:{},work:{},pending:{},damage:{},fixtures:{},found:{},rack:[],guests:[],taken:[],heard:[],visits:0,leads:{},standing:{},favors:0,
       rumors:0,heardAt:-1,offer:null,offersAt:-1,tradeAt:-1,tradeCount:0,ledger:[]};
   }
@@ -42,7 +46,7 @@
   const depotStock=k=>k==='parts'||k==='materials';
   const capacity=(s,k)=>depotStock(k)?6+3*level(s,'depot'):4+2*level(s,k);
   const buildCosts=[0,4,7,10,13,0];
-  const projectCost=(s,id)=>buildCosts[level(s,id)];
+  const projectCost=(s,id)=>id==='perimeter'&&level(s,id)>=4?0:buildCosts[level(s,id)];
   // Even an identical overnight bill can refer to the next stage after noon.
   function projectKey(s,id){
     if(!place(id))throw Error('Choose a building.');
@@ -89,6 +93,7 @@
   function init(s){
     const c=s.colony;
     c.town ||= blankTown();
+    c.town.levels.perimeter??=1;
     c.freight ??= {sent:0,traded:!!c.ferryFilled};
     c.established ??= Math.floor(s.syncedAt/60000);
     c.town.decisions ||= {};
@@ -110,6 +115,15 @@
       if(at>s.minute||broken(s,'depot'))continue;
       delete t.pending[id];delete t.work[id];
       const next=++t.levels[id],b=place(id);
+      if(id==='perimeter'){
+        const scenes=[
+          ['Bob walks the new fence twice. On the second lap he finds a gap wide enough for a crate. By supper it’s gone.','Lose a quarter of free supplies on a breach, rounded up.'],
+          ['The first time the shutters come down, the cups rattle on the diner shelf. Bob stays inside the depot a minute, listening.','Depot damage risk on a breach falls from 3 in 6 to 2 in 6.'],
+          ['Someone has carried Bob’s chair up to the gatehouse. From there you can see headlights a full bend before they reach the motel.','One extra point with at least one volunteer.']
+        ][next-2];
+        record(s,'town',b.stages[next-1]+' finished','Perimeter upgrade',scenes[0],[scenes[1]],'Applies to watches that start after construction.');
+        continue;
+      }
       record(s,'town',b.stages[next-1]+' opens','Town upgrade','Bob signs off on the work at '+b.name+'. His red folding chair has survived another move.',['Level '+next+' of 5'],'The depot received the final contribution before this refill.');
     }
     if(t.offersAt===h)return;
@@ -587,6 +601,7 @@
         requireDepot();
         const [id,source]=key.split('/');
         const b=place(id);if(!b||key!==id+'/'+source||!['personal','shared'].includes(source))throw Error('Choose a building and a funding source.');
+        if(id==='perimeter'&&(!s.fronts||!a.project))throw Error('Review the perimeter payment first.');
         const need=projectCost(s,id);
         if(!need||t.pending[id])throw Error('This project is already funded.');
         const slots=staffed(s,'depot')>=3?2:1;

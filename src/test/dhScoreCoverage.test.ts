@@ -96,6 +96,10 @@ describe("DH Score release contract", () => {
   it("keeps the new source-backed awards in sync with the SQL seed", () => {
     const additions = [...competition,...world,...arcade,...social];
     const deployed = JSON.parse(release.split("$coverage$")[1]);
+    const crates = file("supabase/migrations/20261230090000_vacancy_fronts_dh_score.sql").split("$crates$")[1];
+    const original = deployed.find((feat: {key: string}) => feat.key === "vacancy_crates");
+    expect(original.thresholds).toEqual([1,5,20,50,120]);
+    original.description = crates;
     expect(deployed).toEqual(additions);
     const sources = ["090000_dh_feat_world_sources","091000_dh_feat_arcade_sources","092000_dh_feat_social_sources","093000_dh_feat_competition_sources"]
       .map(name => file("supabase/migrations/20261228"+name+".sql")).join("\n");

@@ -1,0 +1,507 @@
+// The map is a client of the same ColonyStore as the register.
+(()=>{
+'use strict';
+const F=globalThis.VacancyFronts,E=globalThis.ColonyEngine,A=globalThis.FrontArt,W=globalThis.VacancyWorld;
+const esc=x=>String(x??'').replace(/[&<>"']/g,z=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[z]));
+const sign=n=>n>0?'+'+n:String(n),cap=(n,a,b)=>Math.min(b,Math.max(a,n));
+const energy=v=>Number.isInteger(v.maxEnergy)&&Number.isInteger(v.energy)?
+ v.energy+' / '+v.maxEnergy+' energy':v.energy*4+' / '+v.maxEnergy*4+' segments';
+const clock=(s,m)=>E.clock(m,s),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const duration=m=>m>=60?Math.floor(m/60)+'h '+(m%60?m%60+'m':''):m+'m';
+const paths={
+ base:'M3 11 12 3l9 8v10h-7v-7h-4v7H3Z',crew:'M12 13a5 5 0 1 0 0-10 5 5 0 1 0 0 10M3 22a9 8 0 0 1 18 0',
+ build:'M3 19 14 8 11 5l3-3 8 8-3 3-3-3L5 21Z',roads:'m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17',
+ watch:'M12 2 3 5v6q0 7 9 11 9-4 9-11V5ZM12 7v10m-4-6h8',
+ log:'M5 3h15v18H5Zm4 0v18m3-12h5m-5 5h5',exit:'M10 4 2 12l8 8M2 12h19',
+ time:'M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20M12 6v6l4 3',
+ food:'M2 13c0-10 8-7 10-6 2-1 10-4 10 6q-3 11-10 7-7 4-10-7Zm10-6q1-6 7-5',
+ wood:'M12 2 4 11h4l-6 7h20l-6-7h4ZM12 18v5',steel:'M2 17 6 8h12l4 9ZM4 13h16M9 8l-1 9',
+ cells:'M14 2 4 14h7l-1 8 10-13h-8Z',supplies:'M3 7h18v14H3Zm5-1V3h8v3m-4 4v8m-4-4h8',
+ zoom:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',close:'M5 5l14 14M19 5 5 19'
+};
+const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>';
+const btn=(id,name,detail='',cls='',blocked=false)=>'<button type="button" data-do="'+esc(id)+'" class="'+cls+'"'+(blocked?' disabled':'')+'><span>'+esc(name)+'</span>'+(detail?'<small>'+esc(detail)+'</small>':'')+'</button>';
+const nav=(id,k,name,cls='')=>'<button type="button" data-do="'+esc(id)+'" class="fx-key '+cls+'">'+icon(k)+'<span>'+esc(name)+'</span></button>';
+const para=(text,cls='')=>'<p class="'+cls+'">'+esc(text)+'</p>';
+const sub=t=>'<h3>'+esc(t)+'</h3>';
+const metric=(name,t,warning=false)=>'<div class="fx-row'+(warning?' fx-risk':'')+'"><span>'+esc(name)+'</span><b>'+esc(t)+'</b></div>';
+const cmd=(op,arg,label,info,ok=true,cls='')=>btn('do/'+op+'/'+arg,label,info,cls,!ok);
+const openPanel=(id,label,note='')=>btn('see/'+id,label,note);
+const onMap=(id,label,detail)=>btn('go/'+id,label,detail);
+const track=(pct,caption)=>'<div class="fx-track"><i style="width:'+cap(Math.floor(pct*100),0,100)+'%"></i></div>'+para(caption,'fx-tiny');
+const tabs=[['base','Base'],['crew','Crew'],['build','Build'],['roads','Roads'],['watch','Defense'],['log','Story']];
+function panel(s,p,key){
+ const f=s.fronts,a=f?.attack,i=Number(key.replace(/[^0-9]/g,'')),u=E.night(s);
+ const free=F.ready(s,p)&&!F.onWatch(s,p);
+ const page=(title,body,kicker='Six Fronts')=>({title,body,kicker});
+ if(!f&&!s.colony.displaced)return page('Claim the yard',
+  para('Bob pulls the last two room keys off the rack and hands them to Ruth and Cal. “You see a pool,” Ruth says. “I see a greenhouse.”')+
+  para('The whole club shares this settlement. Each resident eats 1 food at midnight. Build and trade with the crew. Pushing one faction to −3 starts a siege. Two breaches cost everyone the base.','fx-warning')+
+  cmd('start','','Start the shared settlement','Keeps existing keys, gear, missions and story.',p.condition==='Ready','fx-main'),'A second life for the motel');
+ if(key==='log'){
+  const latest=f?.log||[],attack=a?F.factions[a.who]:null;
+  let recap=f?.over?'We lost the motel. '+f.over+'. The crew made it out with their packs.':
+    attack?attack.name+' followed us home. '+(a.breaches?'One more breach will cost us the motel.':'We have to hold two waves.')+' '+(a.crew.length?a.crew.map(q=>q.name).join(', ')+' on watch.':'No one is on watch.'):
+    f?.last?.won?'We held the motel against '+F.factions[f.last.who].name+'. We hung the '+F.factions[f.last.who].relic.toLowerCase()+' over the gate after the last wave.':
+    f?.season>1?'We salvaged the register and found rooms on higher ground. The old routes still lead somewhere.':'Ruth planted the empty pool. Cal took the saw. At dawn we found six different sets of tracks outside the gate.';
+  if(f&&!f.over){
+   const n=f.partners.filter(Boolean).length,net=F.yields(f).net;
+   recap+=' '+(f.trip?'The caravan is out at '+F.routes[f.trip.id].name+'. ':n?'We trade with '+n+' settlement'+(n===1?'':'s')+'. ':'');
+   if(net<0)recap+='The kitchen is drawing '+(-net)+' food a night from stores.';
+   else if(!a)recap+=f.explored.length?'We’ve scouted '+f.explored.length+' of the twelve sites.':'The radio can pick up leads on the roads out.';
+  }
+  const chapter=f?F.chapter(f):null;
+  const clues=f?.evidence||[];
+  return page('The story so far',para(recap,'fx-quote')+
+    (chapter?sub(chapter[0])+para(chapter[1])+track(clues.length/6,clues.length===6?'Broadcast silenced · +2 to every staffed wave.':clues.length+' / 6 clues · Scout one site in each territory to silence the broadcast.')+
+     (clues.length?openPanel('clues','Read the field notes',clues.map(i=>F.evidence[i][0]).join(' · ')):''):'')+
+    (btn('exit/story','Open the full story register','Mile 9, unlocked chapters and decisions.'))+
+    (f?metric('Bases lost · Invasions held',f.falls+' · '+f.wins)+metric('Trophies',f.badges.map(x=>F.factions[x].relic).join(', ')||'None yet'):'')+
+    sub('Settlement journal')+latest.map(r=>'<article><small>'+esc(clock(s,r.minute))+' · BASE '+r.season+'</small><b>'+esc(r.head)+'</b>'+para(r.text)+'</article>').join(''),'From the night register');
+ }
+ if(key==='clues')return page('The field notes',(f.evidence||[]).map(j=>sub(F.evidence[j][0]+' · '+F.factions[j].name)+para(F.evidence[j][1])).join('')+openPanel('log','Story so far'),'The motel switchboard');
+ if(s.colony.displaced){
+  const r=s.runs.resettle;
+  return page('Find a new foothold',para(f?.over||'The motel is gone.','fx-warning')+para('Keep your skills, gear, clues and map. Find shelter, then scout new routes to the sites you know. The new settlement starts with basic posts, Ruth, Cal and one farm.')+
+   (r?para('New camp expected '+clock(s,r.endsAt)+'.'):btn('exit/resettle','Look for shelter','Review the route and join the search.','fx-main'))+
+   (btn('exit/board','See remaining expeditions'))+openPanel('log','Read the journal'),'Base lost');
+ }
+ const forecast=row=>Array.from({length:3-a.wave},(_,j)=>{
+  const d=F.defense(s,row,j);
+  return metric((a.wave+j+1)+' · '+F.posts[d.post][0],d.power+' / '+d.target+(d.held?' · Hold':' · Breach'),!d.held);
+ }).join('');
+ const food=F.yields(f),build=(kind,id)=>{
+  const plan=F.blueprint(f,kind,String(id));
+  if(!plan)return '';
+  const cost=F.list(plan.cost),full=F.ready(s,p)&&!F.onWatch(s,p)&&p.energy===p.maxEnergy;
+  const reason=F.level(f)<plan.lv?'Base level '+plan.lv+' required':!full?'Needs a free survivor at full energy':!F.roomFor(s,plan.cost)?'Gather more materials':'';
+  return cmd(kind,id,plan.name+'  ·  '+cost,plan.desc+' '+(reason||'Spend your entire energy bar.'),!reason,'fx-plan');
+ };
+ const buildInfo=para('Each project spends the builder’s full energy bar and shared materials. Level 3 unlocks the final upgrades.');
+ const supply=metric('Residents · nightly food',f.npcs.length+' · '+sign(food.net)+' net')+
+  metric('Club upkeep · tonight',u.due+' supplies')+metric('Shelter',s.colony.shelter+' / 5')+
+  (u.short?para('Short '+u.short+' supplies tonight. Consecutive shortages damage shelter.','fx-warning'):'');
+ if(key==='info')return page('Your first shift',para('Tap a building, a resident or the ground to walk. Use the corner control to zoom. On a keyboard, move with the arrow keys or WASD and press E to interact.')+
+   para('Four segments make one energy. Try spending a full bar on the caravan. Let a friend scout Carbon Copy. Leave Ruth on the farm until you have enough food to cover her shift.')+
+   supply+openPanel('garage','Build the caravan')+openPanel('crew','Meet the residents')+openPanel('depot','Gather supplies'),
+   'Vacancy  /  Field guide');
+ if(key==='crew'||key==='lodge')return page(key==='crew'?'The work roster':'Bunkhouse',
+  (p.points?openPanel('member'+s.survivors.indexOf(p),'Train '+p.name+'   ·   +1 rank',p.points+(p.points===1?' upgrade point ready':' upgrade points ready')):'')+supply+para('Farmhands grow '+food.gain.food+'. Each resident eats one. '+(food.short?'Short '+food.short+' tonight. Two missed nights cost a resident.':'Residents work at midnight.'))+
+  (food.short?openPanel('depot','Gather food','Forage for 3 food or donate a crate from your pack.'):'')+
+  f.npcs.map((n,j)=>openPanel('npc'+j,n.name+'  ·  '+F.jobs[n.job][0],F.jobs[n.job][1])).join('')+
+  openPanel('hire','Offer a bed',f.npcs.length+' / '+F.beds(f)+' occupied')+build('build','lodge')+
+  (btn('exit/board','Open the assignment board','Dispatch a crew on a county mission.'))+
+  sub('Club survivors')+s.survivors.map((v,j)=>openPanel('member'+j,v.name+'  ·  Key '+v.keyNo,(v.condition!=='Ready'?v.condition:F.onWatch(s,v)?'Defending':!F.ready(s,v)?'On assignment':v.background)+' · '+energy(v))).join('')+openPanel('stats','Compare contributions','Construction, donations, chores, scouting, trade and defense'),'Who’s keeping us alive');
+ if(key==='hire'){
+  const row=(name,line,id)=>cmd('hire',id,name,line+'  ·  2 food + 1 energy',f.npcs.length<F.beds(f)&&free&&f.stock.food>=2&&p.energy>=1);
+  return page('Offer a bed',para('Every new resident needs 1 food a night. Assign a job after they arrive.')+
+   W.availableResidents(s).map(g=>row(g.name,'Moves here from the guest register',g.id)).join('')+
+   F.recruits.map(([name,line],j)=>f.npcs.some(n=>n.name===name)?'':row(name,line,j)).join('')+build('build','lodge'),f.npcs.length+' / '+F.beds(f)+' beds full');
+ }
+ if(key.startsWith('npc')&&f.npcs[i]){
+  const n=f.npcs[i];
+  return page(n.name,para('“'+(F.recruits.find(([name])=>name===n.name)?.[1]||'I can take a shift. What needs doing?')+'”','fx-quote')+metric('Working now',F.jobs[n.job][0])+
+   Object.entries(F.jobs).map(([id,[title,text]])=>{
+    const full=F.workers(f,id)>=F.hands(f,id),same=n.job===id;
+    return cmd('job',i+'-'+id,title+(same?'  •  Assigned':full?'  •  No open slots':''),text,!full&&!same,same?'fx-chosen':'');
+   }).join(''),'Change daily assignment');
+ }
+ if(key==='stats')return page('Who did the work?',para('Counts from Six Fronts. Ties share the lead. A wave counts when a defender is present at contact.')+
+   Object.entries({chores:'Supply runs',donations:'Crates donated',builds:'Projects built',scouts:'Sites mapped',sorties:'Salvage missions',trades:'Deliveries',recruits:'New residents',waves:'Waves defended',holds:'Sieges survived'}).map(([id,title])=>{
+    const members=s.survivors.map(w=>[w.name+' #'+w.keyNo,w.frontWork?.[id]||0]).sort((a,b)=>b[1]-a[1]);
+    return sub(title)+members.map(([name,n])=>metric(name,n&&n===members[0][1]?'★ '+n:n)).join('');
+   }).join(''),'Crew ledger');
+ if(key.startsWith('member')&&s.survivors[i]){
+  const q=s.survivors[i];
+  const own=q.id===p.id;
+  return page(q.name,metric('Stamina',energy(q))+
+   metric('Level '+q.level,q.points+' unspent points')+track(q.xp/6,q.xp+' / 6 practice · First shift of each half-day earns 1. A level refills energy.')+
+   (F.onWatch(s,q)?para('Retake your post to use a new rank. Your current assignment keeps the saved value.'):'')+
+   para('One rank here adds ¼ to the same skill on your motel sheet. Each whole skill is four ranks.')+
+   (own&&q.condition==='Ready'&&q.points>0?btn('upgrade/Energy','+1 energy segment   ·   '+(4*q.maxEnergy)+' → '+(4*q.maxEnergy+1),'Spend one point for ¼ extra energy each refill.','fx-plan'):'')+
+   E.STATS.map(k=>{
+    const rank=4*q.stats[k];
+    return metric(k,rank+' / 16')+'<div class="fx-ranks" aria-hidden="true">'+Array.from({length:16},(_,r)=>'<i class="'+(r<rank?'on':'')+'"></i>').join('')+'</div>'+
+     (own&&q.condition==='Ready'&&q.points>0&&rank<16?btn('upgrade/'+k,'+1 '+k+'   ·   '+rank+' → '+(rank+1),'Spend one point now.','fx-plan'):'');
+   }).join('')+
+  sub('Motel service')+para('Past seven days / total since the ledger opened.')+
+  Object.entries({camp:'Camp shifts',field:'Field missions',assist:'Assists',raid:'Raids',watch:'Gate watches',crates:'Crates given',scrap:'Personal payments'}).map(([k,name])=>{
+    const recent=(q.service?.days||[]).reduce((n,v)=>n+(v.date>F.day(s)-7?v[k]||0:0),0);
+    return metric(name,recent+' / '+(q.service?.total?.[k]||0));
+  }).join('')+
+  (q===p?btn('exit/crew','Open pack and training'):'')+openPanel('stats','Contribution board'),'Key '+q.keyNo+'  /  '+q.background);
+ }
+ if(key==='depot')return page('Shared stockpile',supply+metric('Capacity per material',F.cap(f))+build('build','depot')+sub('Spend 1 energy')+
+  (!free?para('Finish your shift or leave your defensive post to gather supplies.'):'')+
+  Object.entries({chop:'Cut fallen trees',scrap:'Strip a wreck',gather:'Forage',wire:'Recover a battery',haul:'Haul water'}).map(([id,title])=>{
+    const room=F.fits(f,F.errands[id]);
+    return cmd('work',id,title,'+'+F.list(F.errands[id])+(room?'':' · Storage full'),p.energy>=1&&free&&room);
+  }).join('')+
+  sub('Share provisions')+cmd('meal','','Pack mess tins','3 food becomes 2 supplies for club upkeep.',f.stock.food>=3)+
+  Object.entries(F.crates).map(([id,pay])=>{
+    const room=F.fits(f,pay);
+    return p.goods[id]?cmd('give',id,'Donate 1 '+id+' crate','+'+F.list(pay)+' · '+p.goods[id]+' in pack'+(room?'':' · Storage full'),room&&F.ready(s,p)):'';
+  }).join('')+openPanel('stats','See who contributed'),'Food and materials');
+ if(key==='build')return page('Improve the base',
+  track(F.level(f)===5?1:(f.progress%3)/3,'Base level '+F.level(f)+' / 5  ·  '+f.progress+' experience')+
+  buildInfo+para('Build or repel an invasion for 2 experience. Scouting and recruiting earn 1 each.')+
+  sub('Grounds')+f.plots.map((v,j)=>openPanel('plot'+j,'Plot '+(j+1)+'  ·  '+(v?F.lots[v][0]:'Open ground'),v?F.lots[v][2]:'Choose what goes here.')).join('')+
+  sub('Buildings')+Object.entries(F.buildings).map(([id,[name,desc]])=>openPanel(id,name+'  ·  '+f.build[id]+' / 3',desc)).join('')+
+  sub('Defenses')+btn('exit/perimeter','Perimeter · '+W.place('perimeter').stages[s.colony.town.levels.perimeter-1],'Visit Bob at the depot to improve the gate.')+F.posts.map((post,j)=>openPanel('post'+j,post[0]+'  ·  '+f.posts[j]+' / 3',post[f.posts[j]+1])).join('')+openPanel('depot','Gather building materials'),'Shared construction');
+ if(key.startsWith('plot')){
+  const type=f.plots[i];
+  return page(type?F.lots[type][0]:'Build on plot '+(i+1),type?para(F.lots[type][2])+openPanel('crew','Manage workers')+openPanel('build','Other plots'):
+   buildInfo+para('Choose carefully. This site stays built until the next settlement.')+Object.keys(F.lots).map(k=>build('lot',i+'-'+k)).join('')+openPanel('depot','Get materials'),'Grounds  /  '+(i+1)+' of 5');
+ }
+ if(key==='garage')return page('Caravan',para(f.build.garage?'The crew runs one convoy at a time. Each neighbor accepts one order a day. Returning partners add up to two extra supplies.':'Build a handcart to trade with the four survivor settlements.')+
+  (f.trip?para('Returning from '+F.routes[f.trip.id].name+' in '+duration(f.trip.at-s.minute)+'. '+F.list(f.trip.pay),'fx-quote'):'')+
+  build('build','garage')+sub('Today’s requests')+F.routes.map(r=>openPanel('trade'+r.id,r.name+(f.sent.includes(r.id)?'  ·  Sent':''),F.list(r.cost)+'  →  '+F.list(F.tradePay(f,r.id)))).join('')+
+  openPanel('depot','Gather supplies'),'Fleet  /  '+['No vehicle','Handcart','Freight truck','Armored convoy'][f.build.garage]);
+ if(key.startsWith('trade')){
+  const r=F.routes[i],blocked=!free?'Finish your shift or leave your post':!f.build.garage?'Build the caravan first':f.trip?'Caravan away':f.sent.includes(i)?'Filled today':!F.roomFor(s,r.cost)?'Need more cargo':p.energy<1?'Need 1 energy':'';
+  return page(r.name,para(r.need,'fx-quote')+metric('Send',F.list(r.cost))+metric('Receive',F.list(F.tradePay(f,i)))+
+   cmd('trade',i,blocked||'Send caravan','1 energy · '+duration((4-f.build.garage)*60)+' round trip. Excess cargo above capacity is lost.',!blocked,'fx-main')+openPanel('garage','See the garage'),f.partners[i]+' deliveries completed');
+ }
+ if(key==='radio'||key==='atlas')return page(key==='radio'?'Radio room':'The county',
+  para('Tune in to mark a site. Scout it to find the second and pick up another trail. At −3 the faction attacks the motel.')+
+  metric('Leads left today',f.build.radio-f.heard)+F.factions.map(g=>{
+   const n=g.sites.filter((_,j)=>f.known.includes(2*g.id+j)).length;
+   return openPanel('threat'+g.id,g.name+'  ·  '+sign(f.scores[g.id]),n+' / 2 sites located');
+  }).join('')+build('build','radio')+openPanel('garage','Survivor settlements'),'Six threats  /  Twelve sites');
+ if(key.startsWith('threat')){
+  const g=F.factions[i],ids=[i*2,i*2+1],more=ids.some(j=>!f.known.includes(j));
+  return page(g.name,para(g.hook,'fx-quote')+metric('Relations',sign(f.scores[i]))+
+   ids.map(j=>f.known.includes(j)?onMap('site'+j,'Travel to '+g.sites[j%2],f.explored.includes(j)?'Mapped · Choose a mission':'Scout to open mission choices.'):para('Unmarked site · Listen for a lead.')).join('')+
+   (more?cmd('rumor',i,'Tune in for a lead',f.heard<f.build.radio?'Use one radio lead.':'More at midnight.',f.heard<f.build.radio):'')+openPanel('atlas','All threats'),'County intelligence');
+ }
+ if(key.startsWith('mission')){
+  const g=F.factions[i>>1],q=f.scores[g.id],mapped=f.explored.includes(i);
+  return page(g.sites[i%2],para(g.hook,'fx-quote')+
+   (i===2?para('Scout the road outside the fence. The raid inside Yard 17 follows the North Road investigation.'):'')+metric('Relations',sign(q))+
+   (!mapped?cmd('scout',i,'Scout this site','1 energy · +1 timber, +1 steel and fresh routes.',free&&p.energy>=1,'fx-main'):
+   a?.who===g.id?openPanel('watch','The invasion has started'):
+   cmd('ease',i,g.ease,'+1 relations · 1 energy and '+F.list({[g.offer]:1}),free&&q<3&&f.stock[g.offer]>0&&p.energy>=1)+
+   (q===-2?btn('see/risk'+i,g.raid+'  ·  Invasion risk','Review the consequences first.','fx-danger'):
+   cmd('take',i,g.raid,'−1 relations · 2 energy for '+(i%2?5:4)+' '+F.labels[g.yieldKey]+' and '+(i%2?2:3)+' supplies.',free&&p.energy>=2)))+
+   openPanel('threat'+g.id,'Other sites')+onMap('roads','Return to the county'),g.name+'  /  Road '+(i+1));
+ }
+ if(key.startsWith('risk')){
+  const g=F.factions[i>>1];
+  return page('Risk the whole base?',para(g.raid+' will put '+g.name+' at −3. In six hours they attack. If two waves break through, the club loses the motel, structures and stockpile. Everyone will need to rebuild.','fx-warning')+
+   cmd('force',i,'Start the invasion','Spend 2 energy. The warning will appear in the shared game.',free&&p.energy>=2&&!a&&!s.colony.town.defense&&f.scores[g.id]===-2,'fx-danger')+
+   openPanel('mission'+i,'Back out safely'),g.name+'  /  Final warning');
+ }
+ if(key.startsWith('post')){
+  const row=F.posts[i],lv=f.posts[i],assigned=a?.crew.find(r=>r.key===p.keyNo)?.post===i;
+  const current=assigned&&a.crew.some(r=>r.key===p.keyNo&&r.rank===p.stats[row[1]]*4);
+  return page(row[0],para(row[lv+1]+'  ·  '+row[1]+' rank '+p.stats[row[1]]*4+'. Each upgrade adds 2 while staffed.')+
+   (a?sub('If you take this post')+forecast(F.pledge(p,i))+cmd('station',i,current?'On duty here':assigned?'Refresh my station':'Take this post',F.ready(s,p)?'0 energy. Your rank stays on duty even when you close the game.':'Finish your other assignment first.',!current&&F.ready(s,p),'fx-main')+
+   (assigned?cmd('leave','','Leave this post','The crew will lose your strength.'):''):para('You can take a station when a faction reaches −3.'))+
+   build('post',i)+openPanel('watch','Review defenses'),'Defense  /  Level '+lv);
+ }
+ if(key==='watch'){
+  const d=F.defense(s),g=a&&F.factions[a.who],last=f.last;
+  return page(a?g.name+' inbound':'Hold the perimeter',
+   (f.evidence?.length===6?para('Switchboard silenced · +2 with at least one defender.','fx-quote'):'')+
+   (a?para('Wave '+(a.wave+1)+' of 3 · '+clock(s,a.at)+' · '+F.posts[d.post][0]+'. '+a.breaches+' of 2 breaches.','fx-warning')+
+    metric('Projected line',d.power+' / '+d.target+(d.held?'  ·  Hold':'  ·  Breach'),!d.held)+track(d.power/d.target,'Waves arrive ten minutes apart. At least one player must defend.')+
+    sub('If nobody moves')+forecast()+
+    cmd('boost','',a.boost?'Braced for this wave':'Brace this wave  +4','2 timber and 1 steel. Expires at contact.',!a.boost&&F.roomFor(s,{wood:2,steel:1})):
+    para('Take a station during the six-hour warning. You can close the app after your assignment saves. Hold two waves to win supplies and a trophy. Two breaches force relocation. Keep your ranks, gear and discoveries.'))+
+    F.posts.map(([name,stat],j)=>{
+     const who=a?.crew.filter(r=>r.post===j).map(r=>r.name).join(', ');
+     return openPanel('post'+j,name+'  ·  Lv '+f.posts[j],(who||'Unstaffed')+'  ·  '+stat+' '+p.stats[stat]*4+(d?.post===j?'  ·  +4 here':''));
+    }).join('')+para('Each post uses its strongest defender plus 2 for each helper. The targeted post adds 4 when staffed. Each guard adds 1. A blockhouse adds 2. With a defender, each finished perimeter upgrade and the night bell add 1 apiece.')+
+    (last?sub('Last siege · '+F.factions[last.who].name)+last.lines.map(l=>metric(F.posts[l.post][0],l.power+' / '+l.target+(l.held?' held':' breach'),!l.held)).join(''):'')+
+    openPanel('build','Improve the base'),'Night watch');
+ }
+ return page('The yard',openPanel('crew','See who’s here')+openPanel('build','See buildings'));
+}
+// Find a short walk to the nearest open tile. The map also has keyboard-accessible menus.
+function course(s,zone,start,end){
+ const W=60,H=40,cell=16,blocks=A.features(s,zone).filter(o=>!['npc','fog'].includes(o.tone)&&!['roads','base'].includes(o.id));
+ const solid=(x,y)=>blocks.some(o=>{
+  const w=o.id==='lodge'?134:o.id.startsWith('post')?27:o.id.startsWith('plot')?47:53;
+  return Math.abs(x-o.x)<w&&y<o.y-3&&y>o.y-(o.id==='lodge'?74:51);
+ });
+ const grid=(x,y)=>cap(Math.floor(x/cell),1,W-2)+W*cap(Math.floor(y/cell),1,H-2);
+ const xy=n=>({x:n%W*cell+8,y:Math.floor(n/W)*cell+8});
+ const n=grid(start.x,start.y),q=[n],prev=new Map([[n,null]]);
+ let best=n;
+ for(let j=0;j<q.length;j++){
+  const here=q[j],point=xy(here);
+  if(distance(point,end)<distance(xy(best),end))best=here;
+  if(best===grid(end.x,end.y))break;
+  for(const d of [1,-1,W,-W,W+1,W-1,-W+1,-W-1]){
+   const k=here+d,{x,y}=xy(k);
+   if(x<16||x>944||y<24||y>628||prev.has(k)||solid(x,y))continue;
+   q.push(k);prev.set(k,here);
+  }
+ }
+ const route=[];for(let j=best;j!==n;j=prev.get(j))route.unshift(xy(j));
+ return route;
+}
+let dispose;
+function open(api){
+ if(dispose)return;
+ const modal=document.createElement('dialog');
+ modal.className='sf-world';modal.setAttribute('aria-label','Vacancy · Six Fronts');
+ modal.innerHTML='<div class="fx-shell"><header></header><div class="fx-stage"><canvas aria-label="Motel and county map. Tap to walk, or use the menus below."></canvas><div class="fx-top"></div><div class="fx-shift"></div><div class="fx-hint" role="status"></div></div><nav></nav></div><div class="fx-scrim" hidden><section role="region" aria-label="Interaction"><div class="fx-head"></div><div class="fx-body"></div></section></div><div role="status" class="fx-toast" hidden></div>';
+ document.body.append(modal);modal.showModal();
+ const $=selector=>modal.querySelector(selector),canvas=$('canvas'),ctx=canvas.getContext('2d'),stage=$('.fx-stage'),sheet=$('.fx-scrim'),body=$('.fx-body'),toast=$('.fx-toast');
+ const layer=document.createElement('canvas');layer.width=960;layer.height=640;
+ let s=api.load(),id=api.member(),key=api.initial||'',lock=false,stopped=false,raf,toastTimer,shareTimer,prior='',spots=[],last=0,offsetX=0,offsetY=0,scale=1;
+ let stride=209,walkTime=0;
+ let view={zone:'base',id,x:413,y:340},route=[],goal='',focus=false,tip=true,held=new Set(),lastTap=0;
+  const calm=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+ const me=()=>s.survivors.find(p=>p.id===id);
+ const post=()=>s.fronts?.attack?.crew.find(r=>r.key===me()?.keyNo);
+ function restore(){
+  const pos=me()?.frontStop;
+  if(pos&&s.fronts?.season===pos.season)Object.assign(view,{zone:pos.zone,x:pos.x,y:pos.y});
+  else Object.assign(view,{zone:'base',x:413,y:340});
+  if(post()){const [x,y]=A.wall[post().post];Object.assign(view,{zone:'base',x:x+18,y:y+25});}
+  view.id=id;route=[];goal='';prior='';view.dest=null;
+ }
+ restore();
+ function notify(message){
+  toast.textContent=message;toast.hidden=false;clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>{toast.hidden=true;},3400);
+ }
+ function quit(where){
+  if(stopped)return;stopped=true;dispose=null;unsubscribe?.();cancelAnimationFrame(raf);
+  clearTimeout(toastTimer);clearTimeout(shareTimer);modal.close();modal.remove();api.done?.(where);
+ }
+ const unsubscribe=api.subscribe?.(next=>{
+  if(stopped||!next||lock)return;
+  const before=s;
+  s=next;
+  if(!me()){quit();return;}
+  if(before.fronts?.attack&&before.fronts.attack.wave!==s.fronts?.attack?.wave){
+   api.play?.(s.fronts.attack?'gate':s.colony.displaced?'trouble':'reward');
+   if(!key)notify(s.fronts.log[0].head+' · '+s.fronts.log[0].text);
+  }
+  if(before.fronts?.season!==s.fronts?.season||before.survivors.find(v=>v.id===id)?.keyNo!==me().keyNo){
+   key='';sheet.hidden=true;restore();
+  }
+  render(true);
+ });
+ dispose=()=>quit();
+ function see(name,same=false){
+  const old=key;key=name;
+  if(!same)toast.hidden=true;
+  if(!s.fronts&&!s.colony.displaced)key='start';
+  if(s.colony.displaced&&!['log','clues'].includes(key))key='lost';
+  sheet.hidden=!key;$('.fx-shell').inert=!!key;held.clear();
+  if(!key){modal.querySelector('.fx-top button')?.focus({preventScroll:true});return;}
+  route=[];view.dest=null;goal='';
+  const page=panel(s,me(),key);
+  const scroll=body.scrollTop;
+  $('.fx-head').innerHTML='<div><small>'+esc(page.kicker)+'</small><h2>'+esc(page.title)+'</h2></div>'+
+   (key==='start'||key==='lost'?nav('exit/','exit','Exit'):nav('close','close','Close'));
+  const previousFocus=same&&old===key?document.activeElement?.dataset.do:'';
+  const blocked=!F.ready(s,me())||F.onWatch(s,me());
+  const shift=blocked&&/^(mission|risk|hire)/.test(key)?para('Finish your shift or leave your post before setting out.','fx-warning'):'';
+  body.innerHTML=shift+page.body;
+  if(previousFocus){
+    const found=[...sheet.querySelectorAll('[data-do]')].find(el=>el.dataset.do===previousFocus&&!el.disabled);
+    (found||$('.fx-head button')).focus({preventScroll:true});
+  }
+  body.scrollTop=(same&&old===key)?scroll:0;
+  if(old!==key||!sheet.contains(document.activeElement))$('.fx-head button').focus({preventScroll:true});
+ }
+ function render(same=false){
+  const f=s.fronts,p=me(),a=f?.attack,zone=view.zone;
+  modal.classList.toggle('fx-unclaimed',!f);
+  $('.fx-shell').inert=!!key;
+  const region=zone==='base'?'Motel yard':zone==='roads'?'The county':F.factions[(+zone.slice(4))>>1].sites[+zone.slice(4)%2];
+  $('header').innerHTML='<div class="fx-brand"><b>VACANCY</b><small>SIX FRONTS</small></div>'+
+   '<button data-do="see/crew" class="fx-face"><strong>'+esc(p.name)+'</strong><span>'+energy(p)+'</span></button>'+
+   '<button class="fx-time" data-do="see/info">'+icon('time')+'<span>'+esc(clock(s,s.minute))+'</span></button>'+
+   '<button data-do="see/depot" class="fx-stock">'+(f?[...F.keys,'supplies'].map(k=>'<span>'+icon(k)+'<b>'+(k==='supplies'?s.colony.supplies:f.stock[k])+'</b><small>'+F.labels[k]+'</small></span>').join(''):'')+'</button>';
+  $('.fx-top').innerHTML='<div>'+nav('exit/','exit','Motel')+
+   '<span>'+esc(region)+(zone==='base'&&f?'  ·  Lv '+F.level(f):'')+'</span></div><div>'+
+   (zone==='base'?nav('see/depot','supplies','Stores'):nav(zone==='roads'?'see/atlas':'go/roads','roads',zone==='roads'?'Sites':'Back'))+
+   nav('zoom','zoom',focus?'Fit':'Follow')+'</div>';
+  $('nav').innerHTML=tabs.map(([k,label])=>nav(k==='base'?'go/base':k==='roads'?(zone==='roads'?'see/atlas':'go/roads'):'see/'+k,k,label,(k===zone?'is-here ':'')+(k==='watch'&&a?'fx-alarm':''))).join('');
+  const hint=$('.fx-hint'),q=post();
+  const shift=$('.fx-shift');
+  const line=a&&F.defense(s),bill=f&&!s.colony.displaced&&E.night(s),meals=f&&!s.colony.displaced&&F.yields(f);
+  shift.hidden=!f||focus||s.colony.displaced;
+  if(!shift.hidden){
+   shift.innerHTML=a?btn('see/watch','Defense',line.power+' / '+line.target)+btn('see/watch','Breaches',a.breaches+' / 2')+btn('see/watch','Staffed',a.crew.length+' crew'):
+     btn('see/crew','Food tonight',sign(meals.net)+' net')+btn('see/depot','Upkeep',bill.due+' supplies')+btn('see/atlas','Scouted',f.explored.length+' / 12');
+  }
+  const shortage=bill?.short;
+  const plates=meals?.short;
+  hint.innerHTML=a&&!zone.startsWith('site')?btn('see/watch',F.factions[a.who].name+'  ·  Wave '+(a.wave+1)+' in '+duration(a.at-s.minute),(q?'On duty · '+F.posts[q.post][0]:'Choose a post')+'  /  '+line.power+' of '+line.target+' defense','fx-danger'):
+   zone.startsWith('site')?btn('see/mission'+zone.slice(4),'Choose a mission',region):
+   plates?btn('see/crew','Short '+plates+' food tonight','Assign a farmhand or gather food at Stores.','fx-danger'):
+   shortage?btn('see/depot','Short '+shortage+' supplies tonight','Haul water or pack mess tins.','fx-danger'):
+   tip?btn('see/info','Tap a place to walk there','New here? Open your first shift.') :
+   f?.trip?btn('see/garage','Caravan returns in '+duration(f.trip.at-s.minute),''): '';
+  if(key||!f||s.colony.displaced)see(key,same);
+  prior='';
+ }
+ function go(zone){
+  clearTimeout(shareTimer);view.zone=zone;view.x=zone==='base'?464:478;view.y=zone==='base'?497:zone==='roads'?373:485;
+  goal='';view.dest=null;route=[];tip=false;see('');render();share();
+ }
+ async function commit(action,after){
+  if(lock)return;lock=true;modal.setAttribute('aria-busy','true');
+  try{
+   s=await api.act(action);
+   if(stopped)return;
+   if(!me()){quit();return;}
+   id=api.member();view.id=id;after?.();render(true);
+  }catch(err){
+   if(stopped)return;
+   api.play?.('error');
+   s=api.load();
+   if(!me()){quit();return;}
+   render(true);notify(err.message||'Check the connection and try again.');
+  }finally{lock=false;modal.removeAttribute('aria-busy');}
+ }
+ function share(){
+  clearTimeout(shareTimer);
+  if(!['base','roads'].includes(view.zone)||!s.fronts||s.colony.displaced||me()?.condition!=='Ready'||post())return;
+  const pos=view.zone+'-'+cap(Math.round(view.x),16,944)+'-'+cap(Math.round(view.y),24,628);
+  shareTimer=setTimeout(()=>{
+   if(!lock&&!stopped&&!view.dest&&me()&&!post()&&!s.colony.displaced){
+    const a=F.quote(s,me(),'move',pos);
+    const prev=me().frontStop;
+    if(prev?.season===s.fronts?.season&&pos===prev.zone+'-'+prev.x+'-'+prev.y)return;
+    api.act(a).catch(()=>{if(!stopped)notify('Couldn’t share your last stop. Walk again to retry.');});
+   }
+  },1100);
+ }
+ function visit(item){
+  if(!item)return;
+  if(['base','roads'].includes(item.id))go(item.id);
+  else see(item.id);
+ }
+ function walk(dest,name=''){
+  if(!s.fronts||key)return;
+  if(tip){tip=false;render();}
+  if(post()&&view.zone==='base'){
+   if(name)visit({id:name});else see('post'+post().post);return;
+  }
+  route=course(s,view.zone,view,dest);goal=name;
+  // Keep a selected stop within a second, even when WebKit skips frames.
+  const length=route.reduce((sum,v,i)=>sum+distance(i?route[i-1]:view,v),0);
+  stride=name?Math.max(300,length):209;
+  walkTime=performance.now();
+  view.dest=route.at(-1)||{x:view.x,y:view.y};
+ }
+ canvas.addEventListener('pointerup',e=>{
+  if(key||!scale||lock||!s.fronts)return;
+  const b=canvas.getBoundingClientRect();
+  const x=(e.clientX-b.left-offsetX)/scale,y=(e.clientY-b.top-offsetY)/scale;
+  if(x<0||y<0||x>960||y>640)return;
+  const obj=spots.find(o=>o.box&&Math.abs(o.box.x-x)<=o.box.w/2+5&&Math.abs(o.box.y-y)<=o.box.h/2+6)||
+   spots.filter(o=>Math.abs(o.x-x)<(o.tone==='npc'?23:o.id==='lodge'?133:50)&&y<o.y+20&&y>o.y-(o.tone==='npc'?47:78)).sort((l,r)=>distance(l,{x,y})-distance(r,{x,y}))[0];
+  walk(obj?{x:obj.x,y:obj.y+(obj.tone==='npc'?20:27)}:{x,y},obj?.id);
+ });
+ modal.addEventListener('cancel',e=>{
+  e.preventDefault();if(lock)return;
+  if(key==='start'||key==='lost'){quit();}
+  else if(key)see('');else quit();
+ });
+ modal.addEventListener('keydown',e=>{
+  e.stopPropagation();const k=e.key.toLowerCase();
+  if(key||lock||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(k==='e'){e.preventDefault();const nearest=spots.filter(o=>distance(o,view)<88).sort((a,b)=>distance(a,view)-distance(b,view))[0];if(nearest)visit(nearest);else notify('Walk closer to a sign or a resident.');}
+  if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){
+   e.preventDefault();held.add(k);
+  }
+ });
+ modal.addEventListener('keyup',e=>held.delete(e.key.toLowerCase()));
+ modal.addEventListener('focusout',()=>held.clear());
+ modal.addEventListener('click',async e=>{
+  if(lock)return;
+  if(e.target===sheet){see('');return;}
+  const element=e.target.closest('button[data-do]');
+  if(!element||element.disabled)return;
+  const [type,opt,arg]=element.dataset.do.split('/');
+  if(type==='go'||type==='zoom'||type==='see')api.play?.(type==='go'?'map':'select');
+  if(type==='close'){api.play?.('close');see('');}
+  if(type==='see')see(opt);
+  if(type==='exit')quit(opt);
+  if(type==='go')go(opt);
+  if(type==='zoom'){focus=!focus;render();}
+  if(type==='upgrade'){
+   clearTimeout(shareTimer);
+   const energyRank=opt==='Energy';
+   const n=4*(energyRank?me().maxEnergy:me().stats[opt]);
+   await commit({type:'upgrade',playerId:id,stat:opt},()=>{api.play?.('reward');notify((energyRank?'Energy segments':opt)+'  +1   ·   '+n+' → '+(n+1)+(energyRank?'':' / 16'));});
+  }
+  if(type==='do'){
+   clearTimeout(shareTimer);
+   const before=s.fronts?.log[0],level=me().level;
+   await commit(F.quote(s,me(),opt,arg),()=>{
+    if(['start','force','leave','station'].includes(opt)){
+     restore();if(opt==='force'||opt==='station')view.zone='base';
+    }
+    if(['start','force','station','leave','boost'].includes(opt)){key='';sheet.hidden=true;tip=opt==='start';}
+    if(opt==='hire')key='npc'+(s.fronts.npcs.length-1);
+    if(['lot','post','build'].includes(opt)){key='';sheet.hidden=true;go('base');}
+    if(opt==='job')key='crew';
+    if(opt==='work'||opt==='give'||opt==='meal')tip=false;
+    if(opt==='trade')key='garage';
+    if(opt==='scout'){tip=false;key='log';}
+    const row=s.fronts.log[0];
+    const cue={start:'checkin',trade:'depart',station:'gate',force:'horn',job:'tap',rumor:'radio',hire:'knock',build:'repair',lot:'boards',post:'repair',leave:'leave',give:'crate',meal:'spoon',boost:'repair'};
+    api.play?.(me().level>level?'level':cue[opt]||'reward');
+    if(opt==='start')return;
+    notify(opt==='leave'?'Left the watch. Your station is free.':opt==='station'?'Station saved. You’ll defend even while offline.':before?.text!==row.text?row.head+' · '+row.text:'Order saved');
+   });
+  }
+ });
+ function frame(now){
+  if(stopped)return;
+  raf=requestAnimationFrame(frame);
+  if(!ctx||!s.fronts||document.hidden||now-last<(key?125:30))return;
+  const dt=Math.min(.1,(now-last)/1000);last=now;
+  if(!key){
+   if(held.size&&now-lastTap>55&&!post()){
+    lastTap=now;
+    const axis=(a,b)=>Number(held.has(a)||held.has(b));
+    const dx=axis('d','arrowright')-axis('a','arrowleft'),dy=axis('s','arrowdown')-axis('w','arrowup');
+    if(dx||dy)walk({x:view.x+dx*24,y:view.y+dy*24});
+   }
+   const elapsed=goal?Math.max(0,now-walkTime)/1000:dt;
+   walkTime=Math.max(walkTime,now);
+   let budget=calm?Infinity:elapsed*stride;
+   while(route.length&&budget>0){
+    const a=route[0],d=distance(view,a);
+    if(d<=budget){budget-=d;Object.assign(view,route.shift());}
+    else{view.x+=(a.x-view.x)*budget/d;view.y+=(a.y-view.y)*budget/d;budget=0;}
+   }
+   if(view.dest&&!route.length){
+    view.dest=null;const which=goal;goal='';share();
+    if(which)visit({id:which});
+   }
+  }
+  const width=stage.clientWidth,height=stage.clientHeight,ratio=Math.min(2,window.devicePixelRatio||1);
+  if(!width||!height)return;
+  if(canvas.width!==Math.round(width*ratio)||canvas.height!==Math.round(height*ratio)){
+   canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
+  }
+  const fit=Math.min(width/960,height/640);
+  stage.classList.toggle('fx-tall',height-width*2/3>=263);
+  scale=focus?Math.max(.93,Math.min(1.7,fit*1.5),height/640):fit;
+  const center=(size,span,n)=>size>=span*scale?(size-span*scale)/2:cap(size/2-n*scale,size-span*scale,0);
+  offsetX=center(width,960,view.x);offsetY=center(height,640,view.y);
+  ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,width,height);
+  ctx.translate(offsetX,offsetY);ctx.scale(scale,scale);ctx.imageSmoothingEnabled=false;
+  ctx.save();ctx.beginPath();ctx.rect(0,0,960,640);ctx.clip();
+  view.label=cap(Math.round(12.5/scale),12,25);view.t=calm?0:now;
+  if(prior!==view.zone){
+   A.draw(layer.getContext('2d'),s,{zone:view.zone,terrain:true});prior=view.zone;
+  }
+  view.layer=layer;spots=A.draw(ctx,s,view);ctx.restore();
+ }
+ render();raf=requestAnimationFrame(frame);
+}
+globalThis.VacancyFrontUI={open,active:()=>!!dispose,close:()=>dispose?.(),panel,course};
+})();

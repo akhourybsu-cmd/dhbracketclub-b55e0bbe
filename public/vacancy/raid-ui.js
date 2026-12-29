@@ -10,11 +10,15 @@
     const c=s.colony,t=c.town,events=R.events(s);
     const eventById=id=>events.find(e=>e.id===id);
     const broken=W.broken(s,'depot');
-    const danger='If the patrol gets in, it takes a third of each free stockpile, rounded up.'+(broken?' Repairs already paid for are safe.':' There’s a 50% chance Bob’s depot breaks, too.');
+    const perimeter=t.defense?.perimeter??(t.defense?1:t.levels.perimeter||1);
+    const danger=(perimeter>=2?'A breach takes a quarter of free supplies and a third of each Town pile, rounded up.':
+      'If the patrol gets in, it takes a third of each free stockpile, rounded up.')+
+      (broken?' Repairs already paid for are safe.':perimeter>=3?' Bob’s depot has a 1 in 3 chance of breaking.':' There’s a 50% chance Bob’s depot breaks, too.')+
+      (perimeter>=4?' Gatehouse · +1 with a volunteer.':'');
     function stakes(){
       // Loss is rounded separately for every supply, storage and overflow pile.
       // This is a current estimate. The host uses the balances at the deadline.
-      const free=E.availableSupplies(s),taken=Math.ceil(free/3);
+      const free=E.availableSupplies(s),taken=Math.ceil(free/(perimeter>=2?4:3));
       const losses=W.goods.map(k=>[k,Math.ceil(t.stock[k]/3)+Math.ceil(t.overflow[k]/3)]);
       const stock=[taken&&taken+' shared '+(taken===1?'supply':'supplies'),
         ...losses.map(([k,n])=>n&&n+' '+k)].filter(Boolean);

@@ -65,8 +65,8 @@
     const c=s.colony,t=c.town;
     // An existing watch or crew can take a route without resetting its clock.
     for(const event of events(s))event.trails??=[];
-    if(c.displaced||t.defense||c.awareness<threshold)return;
-    t.defense={...home,bell:!!t.fixtures.bell,id:'watch-'+(++s.seq),mode:'defense',endsAt:s.minute+watchMinutes,crew:[],trails:[]};
+    if(s.fronts?.attack||c.displaced||t.defense||c.awareness<threshold)return;
+    t.defense={...home,perimeter:t.levels.perimeter||1,bell:!!t.fixtures.bell,id:'watch-'+(++s.seq),mode:'defense',endsAt:s.minute+watchMinutes,crew:[],trails:[]};
     record(s,'defense','Tracks at the motel','Incoming raid',
       'Someone followed the last crew home. The night clerk needs volunteers at the gate.',
       ['6 hours to defend','No energy needed'],'Four marks of notoriety drew the patrol.');
@@ -74,6 +74,7 @@
     s.reports[0].site='defense';
   }
   function reason(s,p,event){
+    if(globalThis.VacancyFronts?.onWatch(s,p))return 'Leave your defensive post first.';
     if(s.colony.displaced)return 'Rebuild the camp first.';
     if(!p||p.condition!=='Ready')return 'Choose a ready survivor.';
     if(Object.values(s.runs).some(r=>r.crew.some(row=>row.playerId===p.id)||r.assistants.includes(p.id)))return 'Finish or leave your assignment first.';
@@ -168,7 +169,7 @@
   function forecast(event,preview){
     const crew=preview?[...event.crew.filter(row=>preview.playerId!==row.playerId),preview]:event.crew;
     const paths=new Map((event.trails||[]).map(t=>[t.playerId,t.points||0]));
-    const points=crew.reduce((n,row)=>n+row.points+(paths.get(row.playerId)||0),Number(!!event.bell&&!!crew.length));
+    const points=crew.reduce((n,row)=>n+row.points+(paths.get(row.playerId)||0),crew.length?Number(!!event.bell)+Number(event.mode==='defense'&&event.perimeter>=4):0);
     const need=event.target-points;
     return {points,need,odds:Math.max(0,Math.min(6,7-need))/6};
   }
@@ -245,11 +246,11 @@
       tokens.push(row.name+' · '+details.join(' + ')+' · '+row.points+' pts');
     }
   }
-  function lootLoss(c,free){
+  function lootLoss(c,free,level){
     const losses=[];
     const lose=(pile,k,n,label)=>{
       if(n<=0)return;
-      const taken=Math.ceil(n/3);
+      const taken=Math.ceil(n/(k==='supplies'&&level>=2?4:3));
       pile[k]-=taken;losses.push('−'+taken+' '+label);
     };
     lose(c,'supplies',free,'shared supplies');
@@ -324,6 +325,7 @@
     }
     const {points}=forecast(event),{roll,rounding,credit,total}=L.checkedRoll(s,points,die),won=total>=event.target;
     const tokens=event.bell&&event.crew.length?['Night bell +1']:[];
+    if(defending&&event.perimeter>=4&&event.crew.length)tokens.push('Gatehouse +1');
     const finds=[];
     consume(s,event,tokens);
     const trips=activeTrails(event);
@@ -333,9 +335,9 @@
       story=won?'The truck turns back at the gate. Every crate is accounted for.':'The truck gets past the gate. The crew takes stock at first light.';
       if(won)tokens.unshift('All stores safe');
       else{
-        const losses=lootLoss(c,free);
+        const losses=lootLoss(c,free,event.perimeter);
         tokens.unshift(...(losses.length?losses:['No unreserved stores left']));
-        if(!W.broken(s,'depot')&&die(s)<=3&&W.damage(s,'depot')){
+        if(!W.broken(s,'depot')&&die(s)<=(event.perimeter>=3?2:3)&&W.damage(s,'depot')){
           tokens.unshift('Depot broken · repair for '+W.repairCost(s,'depot'));
           story+=' Bob finds the loading doors torn off their hinges.';
         }

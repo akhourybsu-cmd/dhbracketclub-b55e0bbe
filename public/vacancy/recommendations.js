@@ -193,6 +193,18 @@
     if(!p||p.condition==='Lost')return [fromSlip(duty,75,'survivor','users')];
     const rows=[];
     urgent(s,p,rows);
+    const f=s.fronts,a=f?.attack;
+    if(f&&!s.colony.displaced&&p.condition==='Ready'){
+      const yard=window.VacancyFronts;
+      if(a){
+        const d=yard.defense(s);
+        rows.push(motel(d.held?80:96,'users',yard.factions[a.who].name+' · Wave '+(a.wave+1),
+          yard.posts[d.post][0]+' needs '+d.target+' defense. We have '+d.power+'. Two breaches cost the motel.',
+          'fronts','watch',yard.onWatch(s,p)?'Review your post':'Check the line'));
+      }
+      if(yard.yields(f).short)rows.push(motel(81,'meal','Residents need food',
+        'Reassign a farmhand or bring in food before midnight. Two short nights can cost us a resident.','fronts','crew','Review duties'));
+    }
     if(duty)rows.push({...fromSlip(duty,85,'survivor','clock'),kind:'On duty'});
     if(p.condition==='Stranded'){
       if(!s.runs.rescue&&E.status(s,'rescue').phase!=='locked')
@@ -228,6 +240,9 @@
     const first=G.firstJob(s,p);
     for(const item of rows){
       const {action,id}=item.next;
+      if(action==='fronts'){
+        item.kind=id==='watch'?'Six Fronts · '+E.clock(a.at,s):'Six Fronts';
+      }
       if(action==='mission'&&id===first&&item.priority===81){
         item.kind='First shift';
         item.hint='You can go alone';
@@ -251,6 +266,7 @@
       seen.add(key);
       // A fifth worker's camp XP can cost the motel its last room. Leave
       // the choice on the Board with its quote, never recommend it blindly.
+      if(next.action==='mission'&&window.VacancyFronts?.onWatch(s,p))return false;
       if(next.action==='mission'&&!E.canJoin(s,p.id,next.id)&&!['rescue','resettle'].includes(next.id)){
         const m=jobs.get(next.id);
         const role=m.tier===3?m.roles.find(v=>!E.canJoin(s,p.id,m.id,v.id))?.id:undefined;

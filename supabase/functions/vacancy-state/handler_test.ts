@@ -18,6 +18,7 @@ import '../_shared/vacancy-spare-market.js';
 import '../_shared/vacancy-north-road.js';
 import '../_shared/vacancy-spare-staff.js';
 import '../_shared/vacancy-homes.js';
+import '../_shared/vacancy-fronts.js';
 import '../_shared/vacancy-engine.js';
 import { handleVacancy, type VacancyServices } from './handler.ts';
 
@@ -1562,4 +1563,98 @@ Deno.test('Lamp Row visits survive concurrent purchases, private stars, stale ta
   for (const response of rests) check(response.status,200);
   check((await request(playerId,rest)).status,409);
   check(rowMember(await send(playerId),playerId).energy,2);
+});
+
+type Yard = {
+  serial: number;
+  stock: {wood:number;steel:number;food:number};
+  plots: string[];
+  attack: null | {crew:{key:number;post:number}[];wave:number};
+  last?: {won:boolean;lines:unknown[]};
+  wins:number;
+};
+const yardOf=(s:SharedState)=>s.fronts as Yard;
+const campaign=(globalThis as unknown as {
+  VacancyFronts:{quote(s:SharedState,member:RowMember,op:string,arg:string):Record<string,string>};
+}).VacancyFronts;
+function order(s:SharedState,id:string,op:string,arg=''){
+  return campaign.quote(s,rowMember(s,id),op,arg);
+}
+
+Deno.test('Six Fronts requires the signed-in key, validates orders and only spends once across tabs', async()=>{
+  const {send,request,current,second,revision}=await sharedFixture();
+  registerFixture(current()!);
+  const baseline=await send(playerId);
+  check(baseline.fronts,undefined);
+  const start=order(baseline,playerId,'start');
+  check((await request(second,start)).status,403);
+  check((await request(second,{...start,playerId:second})).status,409);
+  for(const bad of [{op:'lab'},{op:'skip'},{op:'reset'},{target:'1/0/1/0/../../private'},
+      {clock:'5000'},{price:'1'},{wins:'9'},{stock:'99'},{type:'fronts '}] as Record<string,string>[]){
+    check((await request(playerId,{...start,...bad})).status,400);
+  }
+  const first=await request(playerId,start,requestId);
+  check(first.status,200);
+  check(first.headers.get('X-Vacancy-Six-Fronts'),'1');
+  const before=revision();
+  check((await request(playerId,start,requestId)).status,200);
+  check(revision(),before);
+  const view=await send(second);
+  const build=order(view,second,'lot','1-bastion');
+  const conflict=order(current()!,playerId,'build','garage');
+  const id=crypto.randomUUID();
+  const results=await Promise.all([request(second,build,id),request(second,build,id)]);
+  for(const result of results)check(result.status,200);
+  check(revision(),before+1);
+  check((await request(playerId,conflict)).status,409);
+  check((await request(second,build)).status,409);
+  const after=await send(playerId);
+  check(yardOf(after).plots[1],'bastion');
+  check(yardOf(after).stock.wood,5);
+  check(yardOf(after).stock.steel,3);
+  check(rowMember(after,second).energy,0);
+  check(rowMember(after,playerId).energy,4);
+  const crate=order(after,playerId,'give','food');
+  const key=crypto.randomUUID();
+  check((await request(playerId,crate,key)).status,200);
+  check((await request(playerId,crate,key)).status,200);
+  check(yardOf(current()!).stock.food,11);
+  check((await request(playerId,order(current()!,playerId,'give','wood'))).status,409);
+});
+
+Deno.test('Six Fronts shares positions, keeps both posts offline and settles the final wave once', async()=>{
+  const {send,request,current,second,revision}=await sharedFixture();
+  registerFixture(current()!);
+  const act=async (id:string,op:string,arg='')=>send(id,order(current()!,id,op,arg));
+  await act(playerId,'start');
+  const first=await act(second,'move','roads-452-288');
+  check(yardOf(first).serial,1);
+  const visitor=await send(playerId);
+  const other=rowMember(visitor,second) as RowMember & {frontStop:{x:number};lastVisit?:number};
+  check(other.frontStop.x,452);
+  check(other.lastVisit,undefined);
+  check((await request(second,order(visitor,second,'move','roads-200-999'))).status,409);
+  await act(second,'scout','0');
+  await act(playerId,'take','0');
+  await act(second,'take','0');
+  check((await request(playerId,order(current()!,playerId,'take','0'))).status,409);
+  await act(playerId,'force','0');
+  await act(second,'station','0');
+  await act(playerId,'station','1');
+  check(yardOf(await send(second)).attack?.crew.length,2);
+  check((await request(second,{type:'join',missionId:'cistern'})).status,409);
+  const old=order(current()!,second,'leave');
+  current()!.syncedAt=Date.now()-380*60_000;
+  const before=revision();
+  const [left,right]=await Promise.all([send(playerId),send(second)]);
+  check(revision(),before+1);
+  for(const view of [left,right]){
+    check(yardOf(view).attack,null);
+    check(yardOf(view).last?.won,true);
+    check(yardOf(view).last?.lines.length,3);
+    check(yardOf(view).wins,1);
+    check(yardOf(view).stock.wood,15);
+  }
+  check((await request(second,old)).status,409);
+  check(yardOf(current()!).wins,1);
 });

@@ -3,6 +3,7 @@
   if(root)root.ColonyEngine=api;
 })(typeof globalThis==='object'?globalThis:this,function(){
 'use strict';
+const F=globalThis.VacancyFronts;
 const Line=globalThis.VacancyLine, Requests=globalThis.VacancyRequests;
 const L=globalThis.VacancyLoot, P=globalThis.VacancyPace, Shop=globalThis.VacancyShop;
 const W=globalThis.VacancyWorld, R=globalThis.VacancyRaids, calendar=globalThis.ColonyCalendar;
@@ -162,6 +163,7 @@ function rememberLoss(s,p,minute){
 function resting(s,id){return s.resting?.find(p=>p.id===id);}
 function living(s){return s.survivors.filter(p=>p.condition!=='Lost');}
 function tied(s,p){
+  if(F?.onWatch(s,p))return 'Leave your defensive post first.';
   if(p.condition!=='Ready'||R.busy(s,p.id)||Object.values(s.runs).some(r=>r.crew.some(c=>c.playerId===p.id)||r.assistants.includes(p.id)))return 'Finish your assignment first.';
   if(p.staff?.jobs?.length)return 'Wait for your staff to get back.';
   if(p.support)return 'Release your escort first.';
@@ -250,7 +252,7 @@ function addPerson(s,a){
   s.survivors.push({id,name,keyNo:++s.register.serial,lastVisit:s.minute,background:b.id,stats:Object.fromEntries(STATS.map(k=>[k,b.stats.includes(k)||a.strength===k?2:1])),energy:4,xp:0,level:1,points:0,condition:'Ready',rescueBy:0,items:[b.item],practiced:[],lastCampPractice:-1,lastAssistDay:0});
   // The register belongs to the member, even when a new survivor takes over.
   person(s,id).reportRead=former?.reportRead??{through:s.seq,seen:[]};
-  for(const key of ['desk','staff','north','home']){
+  for(const key of ['desk','staff','north','home','service','frontWork']){
     if(former?.[key])person(s,id)[key]=former[key];
   }
   initializeKeys(L.init(W.init(s)));
@@ -316,7 +318,7 @@ function status(s,id){
   if(r)return {...copy(r),reason:r.phase==='recruiting'?'Sign-up is open.':'Returns at '+clock(r.endsAt,s)+'.'};
   return {phase:why?'locked':'open',reason:why,crew:[],assistants:[],departsAt:null,endsAt:null};
 }
-const busy=(s,id)=>!!R.busy(s,id)||Object.values(s.runs).some(r=>r.crew.some(c=>c.playerId===id)||r.assistants.includes(id));
+const busy=(s,id)=>F?.onWatch(s,person(s,id))||!!R.busy(s,id)||Object.values(s.runs).some(r=>r.crew.some(c=>c.playerId===id)||r.assistants.includes(id));
 const unused=(m,crew)=>m.roles.find(r=>!crew.some(c=>c.role===r.id));
 const refillEnergy=p=>p.maxEnergy-Number(!!p.tired);
 function canJoin(s,id,mid,roleId){
@@ -327,6 +329,7 @@ function canJoin(s,id,mid,roleId){
   if(mid==='cistern'&&p.waterDay===day(s.minute,s))return 'You have already hauled water today.';
   if(m.faction&&s.colony.town.leads[mid]<=s.minute)return 'The lead expired. The signed crew keeps its places.';
   if(r?.phase==='active')return 'The crew has departed.';
+  if(F?.onWatch(s,person(s,id)))return 'Leave your defensive post in Six Fronts first.';
   if(busy(s,id))return 'You already have an assignment. Withdraw before departure or wait for your return.';
   if(r?.assistants.includes(id))return 'Withdraw your assist before taking a seat.';
   if(availableEnergy(s,id)<m.energy)return 'Requires '+m.energy+' available energy.';
@@ -349,6 +352,7 @@ function canAssist(s,id,mid){
   if(mid!=='depot')return 'This assignment has no camp assist.';
   if(!r||r.phase!=='recruiting')return 'The depot crew must be recruiting.';
   if(r.assistants.length)return 'The battery wrap is already pledged.';
+  if(F?.onWatch(s,person(s,id)))return 'Leave your defensive post in Six Fronts first.';
   if(busy(s,id))return 'You already have an assignment.';
   if(p.lastAssistDay===day(s.minute,s))return 'You used your specialty assist today.';
   if(availableEnergy(s,id)<1)return 'Requires 1 energy.';
@@ -588,6 +592,10 @@ function finishCamp(s,r,m,tokens){
     case 'resettle':
       W.relocate(s);
       Object.assign(c,{settlement:c.settlement+1,displaced:false,shelter:3,shortageStreak:0,garden:0,filter:false,wellFedUntil:0,pantryDay:0,awareness:0});
+      if(s.fronts&&F){
+        Object.assign(c,{van:false,battery:false,batteryDryAt:0});
+        F.init(s,s.fronts);
+      }
       c.supplies+=3;story='The survivors find another stretch of dry rooms beside the county road. Bob sets up his folding chair.';
       tokens.push('Settlement '+c.settlement,'+3 supplies','Shelter 3/5');break;
     case 'pantry':{
@@ -617,6 +625,19 @@ function finishCamp(s,r,m,tokens){
   }
   campPractice(s,p,getRole(m,r.crew[0].role).stat,tokens);
   return {story,outcome:'Complete',why:'The pledged shift met the project requirement.'};
+}
+// Count settled actions once, on the authoritative copy. Presentation
+// forecasts call W.act on shallow copies and must never award credit.
+function credit(s,id,key){
+  if(!s.fronts)return;
+  const p=person(s,id);
+  if(!p)return;
+  const book=p.service??={total:{},days:[]};
+  const today=day(s.minute,s);
+  book.days=book.days.filter(b=>b.date>today-7);
+  let bucket=book.days.find(b=>b.date===today);
+  if(!bucket)book.days.push(bucket={date:today});
+  for(const row of [book.total,bucket])row[key]=(row[key]||0)+1;
 }
 function finishRun(s,r,events){
   const m=mission(r.missionId),c=s.colony,prior=c.awareness,team=names(s,r),tokens=[];
@@ -712,10 +733,15 @@ function finishRun(s,r,events){
   }
   if(r.deskMinutes)tokens.push('Front desk · '+r.deskMinutes+' min saved');
   W.finish(s,r,m,result,tokens);
+  if(!returnFailed)F?.lead(s,m,result,tokens);
   Requests.credit(s,r,m,result,tokens);
   stays?.human(s,r,m,result,tokens);
   const finds=L.finish(s,r,m,result,returnFailed,tokens);
   record(s,m.id,m.name,result.outcome,result.story,tokens,result.why,team.concat(r.assistants.map(id=>person(s,id).name+' (camp assist)')));
+  if(result.outcome!=='Closed'){
+    for(const row of r.crew)credit(s,row.playerId,m.tier===1?'camp':'field');
+    for(const id of r.assistants)credit(s,id,'assist');
+  }
   stampDispatch(s,r,events,returnFailed);
   for(const [id,before] of levels){
     const p=person(s,id);
@@ -744,6 +770,11 @@ function payment(s,bill,kitchen){
 // Public forecast through the next midnight. Replay the same join, departure,
 // camp return, request, project and bill rules on disposable data. Private
 // dice, loot and outcomes from unsigned helpers never enter a quote.
+function sixDue(s,at){
+  if(!F||!s.fronts||s.colony.displaced)return 0;
+  const {trip}=s.fronts;
+  return F.yields(s.fronts).gain.supplies+(trip?.at<=at?trip.pay.supplies:0);
+}
 function quoteNight(input,offer){
   const midnight=calendar.next(input.minute,input,1440),noon=nextRefill(input.minute,input);
   const current=day(input.minute,input),t=input.colony.town,k=input.staff?.kitchen;
@@ -751,7 +782,8 @@ function quoteNight(input,offer){
   const pending=noon<midnight&&Object.values(t.pending).some(at=>at<=noon);
   const losses=input.survivors.filter(p=>p.condition==='Stranded'&&p.rescueBy<midnight);
   // Avoid copying a long Journal or running the projection for idle colonies.
-  const project=offer||pending||losses.length||Object.keys(input.runs).length;
+  const frontDue=sixDue(input,midnight);
+  const project=frontDue||offer||pending||losses.length||Object.keys(input.runs).length;
   const s=project?{...input,reports:[],register:{serial:input.register?.serial,pages:[]},runs:copy(input.runs),survivors:input.survivors.map(p=>({
     ...p,practiced:[...p.practiced],pack:{...p.pack},support:p.support&&{...p.support}
   })),colony:{...input.colony,freight:{...input.colony.freight},frontDesk:{...input.colony.frontDesk},
@@ -759,7 +791,7 @@ function quoteNight(input,offer){
       stock:{...t.stock},overflow:{...t.overflow},found:{...t.found},short:[...t.short],
       work:{...t.work},pending:{...t.pending},levels:{...t.levels}
     }}}:input;
-  let start,end,understaffed=false,uncertain=R.events(input).some(event=>event.endsAt<=midnight);
+  let start,end,understaffed=false,uncertain=input.fronts?.attack?.at<=midnight||R.events(input).some(event=>event.endsAt<=midnight);
   if(offer){
     const {playerId,missionId:id,role}=offer,m=mission(id);
     if(!m||canJoin(s,playerId,id,role))return null;
@@ -806,6 +838,7 @@ function quoteNight(input,offer){
     }
     delete s.runs[m.id];
   }
+  if(frontDue)s.colony.supplies+=frontDue;
   const bill=W.bill(s,current),result=payment(s,bill,kitchen);
   const pantry=s.colony.pantryDay===current;
   const beforePantry=pantry?W.bill({...s,colony:{...s.colony,pantryDay:0}},current):bill;
@@ -853,7 +886,7 @@ function settle(s,events){
   }
 }
 function nextEvent(s,refill=nextRefill(s.minute,s)){
-  const times=[refill,...R.events(s).map(e=>e.endsAt)];
+  const times=[refill,F?.next(s)??Infinity,...R.events(s).map(e=>e.endsAt)];
   for(const module of Object.values(extensions))if(module?.next)times.push(module.next(s));
   for(const r of Object.values(s.runs))times.push(r.phase==='recruiting'?r.departsAt:r.endsAt);
   for(const p of s.survivors){
@@ -864,7 +897,10 @@ function nextEvent(s,refill=nextRefill(s.minute,s)){
   return Math.min(...times.filter(t=>t>s.minute));
 }
 function resolveEvents(s){
-  for(const e of R.events(s))if(e.endsAt<=s.minute)R.resolve(s,e,availableSupplies(s),dieRoll,record);
+  for(const e of R.events(s))if(e.endsAt<=s.minute){
+    R.resolve(s,e,availableSupplies(s),dieRoll,record);
+    for(const row of e.crew)credit(s,row.playerId,e.mode==='defense'?'watch':'raid');
+  }
 }
 function refillCrew(s,events){
   for(const p of s.survivors)if(p.condition!=='Lost'){
@@ -881,12 +917,25 @@ function progress(s,target,events){
     const refill=nextRefill(s.minute,s),t=nextEvent(s,refill);if(t>target){s.minute=target;break;}s.minute=t;
     for(const r of Object.values(s.runs))if(r.phase==='active'&&r.endsAt<=t)finishRun(s,r,events);
     resolveEvents(s);
+    if(s.fronts&&F&&!s.colony.displaced){
+      F.tick(s,record);
+      if(s.colony.displaced){
+        for(const r of Object.values(s.runs))if(r.phase==='recruiting'&&r.missionId!=='rescue'){
+          cancelDeparture(s,r,events,'The invasion forced us to evacuate.');
+        }
+        s.colony.supplies=0;
+      }
+    }
     // Process work first, including a plate which finishes exactly at midnight.
     staff?.tick(s,record);
     north?.tick(s,record);
     stays?.tick?.(s,record);
     if(t===refill){
-      if(W.period(s)%2===0)settle(s,events);
+      if(W.period(s)%2===0){
+        F?.midnight(s);
+        settle(s,events);
+        if(s.fronts&&s.colony.displaced&&!s.fronts.over)F?.lose(s,record,'The river reached the last room');
+      }
       W.refill(s,record);
       refillCrew(s,events);
     }
@@ -925,6 +974,10 @@ function apply(input,a,now=Date.now(),events){
       if(!globalThis.VacancyHomes||s.lampRow!==1)throw Error('Reopen Vacancy to visit Lamp Row.');
       globalThis.VacancyHomes.act(s,person(s,a.playerId),a);
       break;
+    case 'fronts':
+      if(!F)throw Error('Reopen the motel to enter the yard.');
+      F.act(s,person(s,a.playerId),a,campPractice);
+      break;
     case 'staff':case 'north':case 'market':case 'stays':{
       const p=person(s,a.playerId);
       if(!p||s.spareKeys!==1||!extensions[a.type])throw Error('Open the register with your own survivor.');
@@ -941,9 +994,12 @@ function apply(input,a,now=Date.now(),events){
     case 'raid':R.act(s,a,availableSupplies(s),record);break;
     case 'hub':{
       const before=s.colony.supplies;
+      if(a.verb==='pledge'&&a.target==='perimeter/shared'&&!a.budget)throw Error('Review tonight’s bill before using shared supplies.');
       W.act(s,a,availableSupplies(s),record);
       if(a.budget!==undefined&&a.budget!==budgetKey(night(s)))
         throw Error('The midnight forecast changed. Refresh and check the cost again. No payment was taken.');
+      if(a.verb==='give')credit(s,a.playerId,'crates');
+      if(['pledge','repair'].includes(a.verb)&&a.target.endsWith('/personal'))credit(s,a.playerId,'scrap');
       if(events&&a.verb==='roadSign')events.push({kind:'project',minute:s.minute,
         supplies:s.colony.supplies,spent:before-s.colony.supplies});
       break;

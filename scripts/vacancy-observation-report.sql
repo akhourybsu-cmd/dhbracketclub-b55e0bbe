@@ -28,7 +28,7 @@ with selected as (
 ), timed as (
   select p.period, r.member_id, r.action->>'op' as op, r.action->>'verb' as verb,
     case when r.action->>'type' in ('roomKey','createSurvivor','join','leave','assist','raid','staff',
-      'north','market','stays','desk','patch','hub','item','readReceipt','readReports','dismissPromotion','upgrade')
+      'north','market','stays','fronts','desk','patch','hub','item','readReceipt','readReports','dismissPromotion','upgrade')
       then r.action->>'type' else 'other' end as kind
   from periods p join public.vacancy_action_receipts r on r.club_id=p.club_id
     and r.accepted_at>=p.starts_at and r.accepted_at<p.ends_at
@@ -37,6 +37,8 @@ with selected as (
     count(*) as actions,
     count(*) filter(where kind in ('readReceipt','readReports')) as reads,
     count(*) filter(where kind='dismissPromotion') as dismissals,
+    count(*) filter(where kind='fronts' and op='move') as positions,
+    count(*) filter(where kind='fronts' and op<>'move') as yard,
     count(*) filter(where kind='desk') as desk,
     count(*) filter(where kind='join') as signups,
     count(*) filter(where kind='leave') as withdrawals,
@@ -90,7 +92,9 @@ join public.vacancy_colonies c on c.club_id=p.club_id
 cross join lateral (
   select count(*) as active_members, coalesce(sum(actions),0) as accepted_actions,
     coalesce(sum(reads),0) as report_acknowledgments, coalesce(sum(dismissals),0) as promotion_dismissals,
-    coalesce(sum(actions-reads-dismissals),0) as other_actions,
+    -- A last stop is persisted for the avatar. Separate it from decisions.
+    coalesce(sum(positions),0) as avatar_updates, coalesce(sum(yard),0) as settlement_orders,
+    coalesce(sum(actions-reads-dismissals-positions),0) as other_actions,
     coalesce(sum(desk),0) as desk_submissions, coalesce(sum(signups),0) as mission_signups,
     count(*) filter(where desk>0 and signups>0) as desk_and_signup_members,
     count(*) filter(where desk>0 and signups=0) as desk_without_signup_members,

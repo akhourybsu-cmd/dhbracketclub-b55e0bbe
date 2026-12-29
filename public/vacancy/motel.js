@@ -12,9 +12,10 @@
   // Count completed construction from installed levels, never the rolling log.
   function works(s){
     const t=s.colony.town;
-    const started=W.facilities.filter(v=>t.work[v.id]);
-    const built=W.facilities.reduce((n,v)=>n+t.levels[v.id]-1,0);
-    const total=W.facilities.reduce((n,v)=>n+v.stages.length-1,0);
+    const sites=s.fronts?[...W.facilities,W.place('perimeter')]:W.facilities;
+    const started=sites.filter(v=>t.work[v.id]);
+    const built=sites.reduce((n,v)=>n+t.levels[v.id]-1,0);
+    const total=sites.reduce((n,v)=>n+v.stages.length-1,0);
     const slots=t.levels.depot>=3&&W.open(s,'depot')?2:1;
     return {started,built,total,slots};
   }

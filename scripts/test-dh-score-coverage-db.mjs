@@ -103,6 +103,9 @@ try {
   const tilt = await readFile('supabase/migrations/20261229090000_tiltworks_club_scores.sql','utf8');
   await exec(tilt);
   await exec(tilt);
+  const yard = await readFile('supabase/migrations/20261230090000_vacancy_fronts_dh_score.sql','utf8');
+  await exec(yard);
+  await exec(yard);
   const board=await readBoard();
   // A navigation entry and some JSON are insufficient. Each new family
   // must also be on the actual RPC board and have an evaluated metric.
@@ -172,6 +175,26 @@ try {
   assert.equal(achieved.progress.tiltworks_super,1);
   assert.equal(achieved.unlocks.filter(u=>u.feat_key.startsWith('tiltworks_') && !u.historical).length,6);
   assert.equal((await readBoard()).score,achieved.score);
+  // One Town donation is already in the imported player history. Only
+  // accepted pack transfers in a scoring club can complete the next tier.
+  const yardOrder=(op,arg,c=club,u=member)=>query(
+    'insert into vacancy_action_receipts values($1,$2,gen_random_uuid(),$3,now())',
+    [c,u,{type:'fronts',op,target:'1/9/2/0/'+arg}]);
+  for(const op of ['start','work','move','scout','force','station','leave','boost'])await yardOrder(op,'food');
+  await yardOrder('give','timber');
+  await yardOrder('give','food',club,id(7));
+  assert.equal((await readBoard()).progress.vacancy_crates,1);
+  for(const key of ['food','materials','water'])await yardOrder('give',key);
+  const partial=await readBoard();
+  assert.equal(partial.progress.vacancy_crates,4);
+  assert.equal(partial.unlocks.filter(u=>u.feat_key==='vacancy_crates').length,1);
+  await yardOrder('give','parts');
+  const stocked=await readBoard();
+  assert.equal(stocked.progress.vacancy_crates,5);
+  assert.equal(stocked.score-partial.score,10);
+  assert.equal((await readBoard()).score,stocked.score);
+  assert.equal(stocked.unlocks.filter(u=>u.feat_key==='vacancy_crates'&&!u.historical).length,1);
+  console.log('PASS Six Fronts uses the existing crate thresholds. Travel and station orders have no DH Score.');
   console.log('PASS DH Score source integration, multi-club totals, Draft repair, historical import, retries, member permissions and monthly awards');
 } catch (error) {
   console.error(error.message,error.detail||'',error.where||'',error.stack.split('\n').slice(0,3));

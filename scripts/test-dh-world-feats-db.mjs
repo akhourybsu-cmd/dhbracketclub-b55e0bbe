@@ -60,6 +60,8 @@ try {
   await lock(old,away,bob);
   await final(old);
   await install('20261228090000_dh_feat_world_sources');
+  await db.exec('create table dh_feat_catalog(key text primary key,description text)');
+  await install('20261230090000_vacancy_fronts_dh_score');
   const catalog = JSON.parse(await read('src/lib/feats/worldCatalog.json'));
   const empty = Object.fromEntries(catalog.map(f=>[f.key,0]));
   assert.deepEqual(await metrics(),{...empty,vacancy_growth:1,call_sheet_games:1,call_sheet_wins:1,call_sheet_score:28});
@@ -84,10 +86,19 @@ try {
   assert.equal(await dirty(hidden),false);
   assert.equal(await dirty(alice),false);
   assert.deepEqual(await metrics(hidden),empty);
+  const donation={type:'fronts',op:'give',target:'1/15/4/3/materials'};
+  for(const c of [workspace,sandbox])await add(donation,c);
+  await add(donation,club,hidden);
+  assert.equal(await dirty(alice),false);
+  assert.equal(await dirty(hidden),false);
+  const transfer=[club,alice,randomUUID(),donation];
+  const deliver=()=>scalar("select vacancy_commit_v2($1,$2,2,'{}',$3,$4,'[]')",transfer);
+  assert.equal(await deliver(),'saved');
+  assert.equal(await deliver(),'replayed');
   for (const action of [{type:'patch'},{type:'hub',verb:'give'},{type:'raid',verb:'solve'},
     {type:'home',op:'build'},{type:'home',op:'build'},{type:'home',op:'hearth'},{type:'staff',op:'train'}]) await add(action);
   const expected = {...empty,call_sheet_games:1,call_sheet_wins:1,call_sheet_score:28,
-    vacancy_growth:1,vacancy_puzzles:2,vacancy_crates:1,vacancy_routes:1,vacancy_lamp_row:2,vacancy_apprentices:1};
+    vacancy_growth:1,vacancy_puzzles:2,vacancy_crates:2,vacancy_routes:1,vacancy_lamp_row:2,vacancy_apprentices:1};
   assert.deepEqual(await metrics(),expected);
   const today=await scalar("select (now() at time zone 'UTC')::date::text");
   assert.deepEqual(await days(),['2025-01-02',today].sort());

@@ -19,6 +19,7 @@ import '../_shared/vacancy-north-road.js';
 import '../_shared/vacancy-spare-staff.js';
 import '../_shared/vacancy-homes.js';
 import { createClient } from 'npm:@supabase/supabase-js@2.103.3';
+import '../_shared/vacancy-fronts.js';
 import '../_shared/vacancy-engine.js';
 import { handleVacancy, VacancyError, type VacancyServices } from './handler.ts';
 

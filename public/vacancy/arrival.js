@@ -125,13 +125,14 @@
     const menu = stage.querySelector('#arrival-menu');
     preload(survivor ? 'motel' : 'check-in');
     syncInvitation(invites);
-    const {rooms, unread}=context;
+    const {rooms, unread, yard}=context;
     const waiting=!survivor&&(rooms?.full||rooms?.saved);
     const mode = waiting?'waiting':!survivor ? 'new' : !invites ? 'saved' : expanded ? 'invited' : 'return';
     // Refresh the captions in place so the minute clock can't steal focus,
     // replay an animation or replace the button underneath a finger.
-    if (menu.dataset.mode !== mode || menu.dataset.unread!==String(!!unread)) {
+    if (menu.dataset.mode !== mode || menu.dataset.unread!==String(!!unread) || menu.dataset.yard!==String(!!yard)) {
       menu.dataset.unread=String(!!unread);
+      menu.dataset.yard=String(!!yard);
       menu.dataset.mode = mode;
       const cards = mode === 'invited' ? '<div class="arrival-posts">' +
         notice('north','North Road') + notice('staff','My people') + '</div>' : '';
@@ -139,7 +140,7 @@
       const help = waiting?'':survivor ? action('intro','How to play') : action('enter','Skip intro');
       const discover = mode === 'return' ? action('explore','Explore Spare Keys') : '';
       menu.innerHTML = cards + '<p class="arrival-save"></p>' + play +
-        '<div class="arrival-options">' + (unread?action('dispatches','Catch up'):'') + discover + help + '</div>';
+        '<div class="arrival-options">' + (yard?action('fronts','Six Fronts'):'') + (unread?action('dispatches','Catch up'):'') + discover + help + '</div>';
     }
     if (mode === 'invited') {
       for (const id of ['north','staff']) {
@@ -150,6 +151,8 @@
         card.querySelector('small').textContent = invites[id].label;
       }
     }
+    const settlement=menu.querySelector('[data-arrival=fronts] span');
+    if(settlement)settlement.textContent=yard;
     const catchUp=menu.querySelector('[data-arrival=dispatches] span');
     if(catchUp)catchUp.textContent='Catch up · '+unread+(unread===1?' report':' reports');
     menu.querySelector('.arrival-save').textContent = waiting
@@ -162,7 +165,8 @@
   }
 
   function checkIn(destination) {
-    if (destination && destination!=='dispatches' && !context.invites) return;
+    if (destination==='fronts'&&!context.yard)return;
+    if (destination && !['fronts','dispatches'].includes(destination) && !context.invites) return;
     if (inviteKey && expanded) {
       expanded = false;
       try { localStorage.setItem(inviteKey, 'seen'); } catch { /* Check-in works without storage. */ }
@@ -225,7 +229,7 @@
         home();
         stage.querySelector('[data-arrival="north"]')?.focus({preventScroll:true});
         break;
-      case 'dispatches': case 'north': case 'staff': checkIn(button.dataset.arrival); break;
+      case 'fronts': case 'dispatches': case 'north': case 'staff': checkIn(button.dataset.arrival); break;
       case 'enter': checkIn(); break;
     }
   });
