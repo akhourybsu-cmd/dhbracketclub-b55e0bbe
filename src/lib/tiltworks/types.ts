@@ -155,6 +155,7 @@ export type Cue =
   | "return"
   | "station"
   | "kick"
+  | "plate"
   | "lit"
   | "multiball"
   | "jackpot"
@@ -212,6 +213,7 @@ export interface Game extends World {
   forkBall: number;
   nextAt: number;
   charge: number;
+  serveReason: "new" | "short" | "saved" | "recovery";
   firstExit: boolean;
   skillOpen: boolean;
   routes: number;

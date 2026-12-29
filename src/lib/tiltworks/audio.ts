@@ -282,7 +282,7 @@ export function createAudio() {
       // Events stay in the simulation for a second for effects and debugging.
       // Consume each once, even if several ticks happen between paints.
       for (const e of next.events) {
-        if (e.seq <= cursor) continue;
+        if (e.seq <= cursor || (e.type==='bonus' && e.value===0)) continue;
         const ms = vibrations[e.type];
         if (ms) buzz(ms);
         if (active) {

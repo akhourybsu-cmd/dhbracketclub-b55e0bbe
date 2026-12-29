@@ -8,12 +8,12 @@ The catalog migration `supabase/migrations/20261228100000_tiltworks_asset.sql` i
 
 ## First game
 
-- Hold or drag the spring down and release. Try half power for right, three quarters for middle, full for left. A short plunge can roll back. The first shooter exit starts one eight-second save.
+- Hold or drag the spring down and release. Try half power for right, three quarters for middle, full for left. A short plunge can roll back. The display then gives a target percentage for the same ball. The first shooter exit starts one eight-second save.
 - Hold the lower right edge to catch a right feed. Release and flip again just before the ball reaches the tip. Look for the left Trestle and plate **1**. At the brass fork, tap either side within 0.7 s. Left is the default. Right feeds a repeat ramp attempt.
-- Cradle left, release and shoot the right Express orbit for **3**. The opposite route within five seconds of the last return earns a combo. Either digit can come first. They stay lit across ordinary drains.
+- Cradle left, release and shoot the right Express orbit for **3**. The opposite route within five seconds of the last return earns a combo. Watch for the payout below the central 13, even with sound off. Either digit can come first. They stay lit across ordinary drains.
 - With both plates on, make a slightly earlier flip for the center station. In Midnight Multiball, collect each route once, then Station 13 for Super. Both routes relight. One rescue is available during the first five seconds.
 - Two quick nudges give warnings. The third can tilt away the whole ball's bonus. The side pads can move or hide. Settings also cover thumb reach, zone height and outlines, contrast, flashes, motion, sound and supported haptics.
-- On a keyboard, use left/right Shift or Z and /, hold Space to charge, A and D to nudge, P or Escape to pause. Resume gives 800 ms to re-hold before the ball moves. Practice offers repeatable left, right, plunge and multiball drills. Each drill ends after its own bonus.
+- On a keyboard, use left/right Shift or Z and /, hold Space to charge, A and D to nudge, P or Escape to pause. Resume gives 800 ms to re-hold before the ball moves. Practice offers repeatable left, right, plunge and multiball drills. Each drill ends after its own bonus. Repeat the drill or choose Play standard game to start a fresh three-ball game.
 
 ## Design and version 1 tuning
 
@@ -55,7 +55,7 @@ To reproduce, start Right feed. Hold right from tick 0, release at 1200, press a
 - The 10,000-seed contact suite exercises posts, seams, gate direction, switches, bat tips, faces, heels, ball pairs and pinches. Separate cases cover weak entries, switch queues, the trough, center and outlane drains, drop catch, dead bounce, ten-second cradles, simultaneous drains, save deadlines, failed deliveries, tilt, jackpots, bonuses and replay at 30/60/90/120 Hz with dropped frames.
 - A 100-game run with seed 128548 originally found 15 stalls. Extending the two shoulder guides to the wall and matching the gate and backstop radii eliminated all 15. The repeated run completed 1,376,049 ticks, 300 bonuses, 100 results, 6 multiballs and zero searches or forced re-serves. These synthetic inputs measure stability. They do not estimate human difficulty.
 - Chromium emulation at 390 × 844, with the TypeScript compiler also active, gave 46 input samples. Handler to tick p50/p95 was 10.1/13.4 ms. Handler to first changed draw was 12.8/20.1 ms. Both bats cradling in multiball gave 361 frame intervals with p50/p95 16.5/23.4 ms. Heavy concurrent test load produced much worse tails. The software target is 33.3 ms p95 at 60 Hz. Physical device latency remains unmeasured.
-- The real-time fixture checks touch ownership, holds, cancellation, mixed input, background, rotation, safe-area simulation, ten StrictMode exits and settings. Viewports include 320×568, 360×800, 390×844, 412×915, 768×1024, 568×320, 844×390 and 1440×900. The muted browser replay uses a controlled display clock and ordinary controls. Its video shows the practice feed through multiball. A separate three-ball standard game checks persistence and Play Again.
+- The real-time fixture checks touch ownership, holds, cancellation, mixed input, background, rotation, safe-area simulation, releasing both bats after drain, practice-to-standard restart, ten StrictMode exits and settings. Viewports include 320×568, 360×800, 390×844, 412×915, 768×1024, 568×320, 844×390 and 1440×900. The muted browser replay uses a controlled display clock and ordinary controls. Its video shows the practice feed through multiball. A separate three-ball standard game checks short-pull recovery, persistence and Play Again.
 - Before release, play on portrait Android then iPhone Safari. Start muted, read the lamps, try both cradles and both return choices, make the combo, verify both balls remain readable with thumbs resting low, pause across an app switch, complete three balls, restart and exit. Repeat with audio on. Check notch, home gestures, installed PWA, sustained frame pacing and whether shots feel learnable. External equipment is needed for touch-to-photon latency.
 
 ## Reproduction
@@ -69,7 +69,7 @@ node scripts/check-tiltworks-disc.mjs
 node scripts/check-tiltworks.mjs
 node scripts/check-tiltworks-sequence.mjs
 npm run test:unit -- --maxWorkers=3 --testTimeout=60000 --hookTimeout=60000
-npm run test:unit -- src/test/tiltworks*.test.ts src/test/gameLibraryNavigation.test.tsx src/test/{dhScoreCoverage,gameLibraries,appNavigation}.test.ts
+npm run test:unit -- src/test/tiltworks*.test.ts src/test/gameLibraryNavigation.test.tsx src/test/{dhScoreCoverage,gameLibraries,appNavigation}.test.ts src/test/mesomonHostShell.test.tsx
 npm run check:score
 npm run typecheck
 npx --no-install eslint $(git diff --cached --name-only -- '*.ts' '*.tsx' '*.mjs')

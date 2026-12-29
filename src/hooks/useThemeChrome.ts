@@ -10,7 +10,7 @@ const COLORS = {
 // Match the edges of fixed-palette games even when the club uses light mode.
 // Narrative and Showdown follow the member's theme.
 const GAME_COLORS: Record<string, string> = {
-  'dh-games': '#090e15', vaultbound: '#090e15', lockbox: '#090e15',
+  'dh-games': '#090e15', pinball: '#081725', vaultbound: '#090e15', lockbox: '#090e15',
   'call-sheet': '#080f17', 'deep-claim': '#100f0e', landfall: '#102e40',
   nexus: '#070b12', readshift: '#150b20', 'rune-delve': '#091315',
   'vacancy-colony': '#101e1c', journey: '#141210',

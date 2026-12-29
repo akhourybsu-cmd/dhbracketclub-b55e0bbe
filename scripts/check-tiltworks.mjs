@@ -192,6 +192,37 @@ try {
   await cancel();
   console.log("PASS hidden-page event, deliberate resume and re-hold");
 
+  // Force the drain boundary in this isolated diagnostic fixture. Only the
+  // cabinet handoff is under test here. Real play is checked separately.
+  const drainFixture = () => page.evaluate(() => {
+    const { game } = window.tiltworks;
+    game.phase = "play";
+    game.saveUntil = 0;
+    for (const ball of game.balls) ball.where="trough";
+  });
+  await page.evaluate(() => window.tiltworks.start("standard"));
+  await ready();
+  await down(L);
+  await page.keyboard.down("ShiftRight");
+  await held(true,true);
+  await drainFixture();
+  await waitFor(() => window.tiltworks.game.phase === "bonus");
+  assert.deepEqual(await owner(), []);
+  await page.keyboard.press("Space");
+  await ready();
+  await held(false,false);
+  assert.equal(await page.evaluate(() => window.tiltworks.game.turn),2);
+  await cancel();
+  await page.keyboard.up("ShiftRight");
+  await page.evaluate(() => window.tiltworks.start("multi"));
+  await drainFixture();
+  await waitFor(() => window.tiltworks.game.phase === "bonus");
+  await page.keyboard.press("Space");
+  await button("Play standard game").click();
+  await ready();
+  assert.equal(await page.evaluate(() => window.tiltworks.game.mode),"standard");
+  console.log("PASS held inputs cleared on bonus and practice results to fresh standard game");
+
   async function listeners() {
     const { result } = await cdp.send("Runtime.evaluate",{ expression:"window" });
     const { listeners } = await cdp.send("DOMDebugger.getEventListeners",{ objectId:result.objectId });
@@ -262,7 +293,13 @@ try {
   await expect(page.locator(".tw-root")).toHaveAttribute("data-reduced","true");
   await expect(page.locator(".tw-grips")).toHaveAttribute("data-outlines","true");
   await expect(page.locator(".tw-grips")).toHaveAttribute("data-nudge","off");
-  console.log("PASS settings, key focus after pause, reload");
+  await button("Settings").click();
+  await page.getByRole("slider",{name:"Volume"}).press("Home");
+  await page.getByRole("switch",{name:"Mute sounds"}).click();
+  assert(Number(await page.getByRole("slider",{name:"Volume"}).inputValue()) > 0);
+  await button("Close").click();
+  await expect(button("Mute sound")).toBeVisible();
+  console.log("PASS settings, key focus after pause, reload and unmute at zero volume");
   assert.deepEqual(errors, []);
 } catch (error) {
   console.error(error);

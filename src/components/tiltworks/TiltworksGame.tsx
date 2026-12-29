@@ -4,7 +4,7 @@ import { ArrowLeft, MoveLeft, MoveRight, ChevronDown, CircleHelp, Crosshair,
 import { cabinet, createGame, rules } from "@/lib/tiltworks/game";
 import type { Drill, Mode } from "@/lib/tiltworks/types";
 import { attachTable, debugMode, readPanel, type Session } from "./session";
-import { bestKey, bestOnDevice, loadPreferences, savePreferences, type Preferences } from "./records";
+import { bestKey, bestOnDevice, initialPreferences, loadPreferences, savePreferences, type Preferences } from "./records";
 import "@fontsource/sora/latin-800.css";
 import "@fontsource/dm-sans/latin-500.css";
 import "@fontsource/dm-sans/latin-700.css";
@@ -33,15 +33,21 @@ function Ticket({ title, onClose, children }: { title: string; onClose?: () => v
   </dialog>;
 }
 
+const toggleMute = (prefs: Preferences) => prefs.muted
+  ? { muted: false, volume: prefs.volume || initialPreferences.volume }
+  : { muted: true };
+
 function ControlsPanel({ prefs, update }: { prefs: Preferences; update: (changes: Partial<Preferences>) => void }) {
   function toggle(key: "haptics" | "contrast" | "reduced" | "subdued" | "guides" | "muted", name: string) {
-    return <button role="switch" aria-checked={prefs[key]} className="tw-toggle" onClick={() => update({ [key]: !prefs[key] })}>
+    return <button role="switch" aria-checked={prefs[key]} className="tw-toggle" onClick={() => key === "muted"
+      ? update(toggleMute(prefs))
+      : update({ [key]: !prefs[key] })}>
       {name}<i aria-hidden="true" /></button>;
   }
   return <>
     {toggle("muted", "Mute sounds")}
     <label>Volume <input type="range" min={0} max={100} value={Math.round(prefs.volume * 100)} onChange={e =>
-      update({ volume: Number(e.target.value) / 100, muted: false })} /></label>
+      update({ volume: Number(e.target.value) / 100, muted: Number(e.target.value) === 0 })} /></label>
     {"vibrate" in navigator && toggle("haptics", "Vibration")}
     {toggle("contrast", "Strong contrast")}
     {toggle("reduced", "Reduce motion")}
@@ -146,8 +152,8 @@ export function TiltworksGame({ member, club, onExit }: { member: string; club: 
   }, [available, menu]);
   const set = (changes: Partial<Preferences>) => {
     const next = { ...prefs, ...changes };
-    if (changes.muted === false || changes.volume !== undefined) machine.current?.unlock();
     machine.current?.configure(next);
+    if (changes.muted === false || changes.volume !== undefined) machine.current?.unlock();
     setPrefs(next);
     savePreferences(next);
   };
@@ -178,7 +184,7 @@ export function TiltworksGame({ member, club, onExit }: { member: string; club: 
           <div className="tw-brand">{leave}
             <h1>Tiltworks</h1>
             <button className="tw-sound" aria-label={prefs.muted ? "Enable sound" : "Mute sound"}
-              onClick={() => set({ muted: !prefs.muted })}>
+              onClick={() => set(toggleMute(prefs))}>
               {prefs.muted ? <VolumeX /> : <Volume2 />}
             </button>
           </div>
@@ -203,7 +209,7 @@ export function TiltworksGame({ member, club, onExit }: { member: string; club: 
             <button className="tw-round" aria-label="Pause" onClick={() => machine.current?.pause()}><Pause fill="currentColor" /></button>
           </div>
           <div className="tw-message" role="status" aria-live="polite">
-            {panel.resuming ? "Ready · Hold your flippers" : panel.phase === "ready" ? "Pull or hold · " + panel.objective : panel.objective}
+            {panel.resuming ? "Ready · Hold your flippers" : panel.objective}
           </div>
         </div>
         <footer className="tw-apron">
@@ -232,7 +238,7 @@ export function TiltworksGame({ member, club, onExit }: { member: string; club: 
     {menu === "rules" && <Ticket title="How to Play" onClose={() => setMenu(null)}><Guide /></Ticket>}
     {menu === "settings" && <Ticket title="Settings" onClose={() => setMenu(null)}><ControlsPanel prefs={prefs} update={set} /></Ticket>}
     {menu === "practice" && <Ticket title="Practice" onClose={() => setMenu(null)}>
-      <p>Repeat any shot. Practice scores stay off the record.</p>
+      <p>{panel.paused && !practice ? "Starting a drill ends this game without saving its score." : "Repeat any shot. Practice scores stay off the record."}</p>
       <div className="tw-drills">{drills.map(d => <button key={d.mode} onClick={() => begin(d.mode)}>
         <strong>{d.name}</strong><small>{d.goal}</small></button>)}</div>
     </Ticket>}
@@ -251,7 +257,7 @@ export function TiltworksGame({ member, club, onExit }: { member: string; club: 
         <small>Skip</small>
       </button>
     </div>}
-    {!menu && panel.phase === "results" && <Ticket title={practice ? "Practice" : "Last stop"}>
+    {!menu && panel.phase === "results" && <Ticket title={practice ? "Practice" : "Last stop"} onClose={() => begin("attract")}>
       <div className="tw-final">
         <b>{fmt(panel.score)}</b>
         <p>Best on this device · {fmt(record.best)}</p>
@@ -262,6 +268,7 @@ export function TiltworksGame({ member, club, onExit }: { member: string; club: 
         <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       <p className="tw-remark">{["Light 1 and 3 to open the station.", "One Express loop away from 13.", "One Trestle away from 13.", "13 lit. Next shot was the station."][panel.digits]}</p>
       <button className="tw-play" onClick={() => begin(panel.mode)}>{practice ? "Repeat drill" : "Play Again"}</button>
+      {practice && <button className="tw-again" onClick={() => begin("standard")}>Play standard game</button>}
       {options}
       {leave}
     </Ticket>}

@@ -21,6 +21,8 @@ export class TickClock {
     this.rate = rate;
   }
 
+  beforeStart(ms: number) { return ms < this.epoch; }
+
   tickAt(ms: number) {
     return this.base + Math.floor(Math.max(0, ms - this.epoch) * this.rate * HZ / 1000 + 1e-8);
   }
@@ -58,6 +60,12 @@ export class Inputs {
   constructor(private readonly clock: TickClock) {}
 
   private enqueue(at: number, action: Action, kind: Edge["kind"], power = 0) {
+    // During the frozen resume cue, only the final hold matters. Replaying
+    // canceled taps on the first live ticks could flip away a cradled ball.
+    if ((action === "left" || action === "right") && this.clock.beforeStart(at)) {
+      this.state[action] = kind === "press";
+      return;
+    }
     const previous = this.last[action] ?? -1;
     // Preserve even a sub-tick tap as a single tick of coil power. Pulses on
     // the other side remain independent, including simultaneous fork choices.
@@ -99,6 +107,15 @@ export class Inputs {
     const action = this.owners.get(id);
     if (!action) return;
     this.owners.delete(id);
+    if (cancelled && action === "plunger") {
+      // Discard even an unconsumed press. Another finger may immediately
+      // begin a fresh pull before the next simulation tick.
+      this.events = this.events.filter(event => event.action !== "plunger");
+      delete this.last.plunger;
+      this.drag = -1;
+      this.chargingAt = this.state.charge = 0;
+      return;
+    }
     if (!this.held(action) && action !== "nudgeLeft" && action !== "nudgeRight") {
       this.enqueue(at, action, cancelled ? "cancel" : "release");
     }

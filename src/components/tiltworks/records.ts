@@ -25,10 +25,11 @@ const clamp = (n: unknown, lo: number, hi: number, fallback: number) =>
 export function loadPreferences(): Preferences {
   try {
     const prefs = JSON.parse(localStorage.getItem(settingsKey) ?? "{}");
+    const volume = clamp(prefs.volume, 0, 1, initialPreferences.volume);
     return {
-      muted: prefs.muted === true, haptics: prefs.haptics === true, reduced: prefs.reduced === true,
+      muted: prefs.muted === true || volume === 0, haptics: prefs.haptics === true, reduced: prefs.reduced === true,
       contrast: prefs.contrast === true, subdued: prefs.subdued === true, guides: prefs.guides === true,
-      volume: clamp(prefs.volume, 0, 1, initialPreferences.volume),
+      volume,
       height: clamp(prefs.height, 45, 70, initialPreferences.height),
       reach: clamp(prefs.reach, -12, 12, initialPreferences.reach),
       nudge: prefs.nudge === "off" || prefs.nudge === "lower" ? prefs.nudge : "above",

@@ -83,8 +83,8 @@ function chrome(c: Brush, b: Ball, sprite: HTMLCanvasElement, radius: number, co
   c.drawImage(sprite,b.x-r,b.y-r,2*r,2*r);
 }
 function lead(c: Brush, color: string, on: boolean, intensity: number, contrast: boolean) {
-  c.fillStyle = on ? color : contrast ? '#a3aca4' : '#767d70';
   if (on) halo(c,0,0,23,color,.6*intensity);
+  c.fillStyle = on ? color : contrast ? '#a3aca4' : '#767d70';
   c.fill(arrows());
 }
 function legend(c: Brush, point: Point, id: 1 | 3, lit: boolean, intensity: number, contrast: boolean, jackpot: boolean) {
@@ -126,7 +126,8 @@ function station(c: Brush, g: Game, digits: number, active: boolean, t: number, 
   const reduced = opts.reduced;
   const {x,y} = g.table.station;
   const glow = opts.subdued ? .28 : .76;
-  const lift = active ? reduced ? 1 : limit(age(g,g.multiball ? 'jackpot' : 'lit')*3.5) : 0;
+  const sinceLit = opts.attract ? t % 6 - 4 : age(g,g.multiball ? 'jackpot' : 'lit');
+  const lift = active ? reduced ? 1 : limit(sinceLit*3.5) : 0;
   c.save(); c.translate(x,y);
   for (let i=0;i<2;i++) {
     const sign = i ? 1 : -1;
@@ -134,7 +135,10 @@ function station(c: Brush, g: Game, digits: number, active: boolean, t: number, 
     c.save();
     c.translate(sign*16,-24);
     if (on && !reduced) {
-      const flip = limit(age(g,i ? 'orbit' : 'ramp') * 5);
+      // A repeated route still scores, but an already lit plate stays put.
+      const sinceFlip = opts.attract ? t % 6 - (i ? 4 : 2)
+        : age(g,g.multiball ? 'jackpot' : 'plate',i ? 'orbit' : 'ramp');
+      const flip = limit(sinceFlip * 5);
       c.scale(1, Math.max(.08,Math.abs(Math.cos(flip * Math.PI))));
     }
     panel(c,-14,-13,28,26,3,on ? i?green:amber : '#263c4d',on ? cream : '#937758',1.5);
@@ -158,6 +162,21 @@ function station(c: Brush, g: Game, digits: number, active: boolean, t: number, 
     c.restore();
   }
   c.restore();
+}
+// The printed name under the herald doubles as a rolling-stock indicator.
+// Paint it before either ball, away from the approach lights and sensors.
+function awardSign(c: Brush, g: Game) {
+  if (g.phase!=='play' || g.tilted) return;
+  for (let i=g.events.length-1;i>=0;i--) {
+    const e=g.events[i];
+    if (g.tick-e.tick >= HZ) return;
+    if (e.type!=='combo' && e.type!=='super') continue;
+    const color=e.type==='super' ? amber : green;
+    const points=e.value%1000===0 ? e.value/1000+'K' : String(e.value);
+    panel(c,146,674,208,31,5,navy,color,2);
+    print(c,e.type.toUpperCase()+'  +'+points,250,691,23,color,189);
+    return;
+  }
 }
 function wireLights(c: Brush, w: Wire, level: number, color: string, position: number) {
   if (level <= 0) return;
@@ -252,6 +271,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   let disposed = false;
   let last: Game | undefined;
   let options: View = {};
+  let attractStart = 0;
 
   function fit() {
     // Fit by height in landscape, width in portrait. Never resize physics.
@@ -273,9 +293,11 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   }
   function draw(g: Game, opts: View={}) {
     if (disposed) return;
+    // Each visit starts with Trestle, no matter how long DH1 has been open.
+    if (opts.attract && (last!==g || !options.attract)) attractStart=opts.time ?? 0;
     last=g; options=opts;
     if (!scale) return;
-    const t = opts.attract ? (opts.time || 0)*.001 : g.tick/HZ;
+    const t = opts.attract ? Math.max(0,(opts.time ?? 0)-attractStart)*.001 : g.tick/HZ;
     const wave = opts.reduced || opts.subdued ? .85 : .7 + .3*Math.sin(t * 4);
     const chase = t % 6;
     const attract = !!opts.attract;
@@ -365,6 +387,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     legend(c,tracks.ramp.points[0],1,!!route1,wave,!!opts.contrast,g.multiball && !!route1);
     legend(c,tracks.orbit.points[0],3,!!route3,wave,!!opts.contrast,g.multiball && !!route3);
     station(c,g,digits,lit,t,opts);
+    awardSign(c,g);
     switchPoints(c,g,choose,opts);
     gateAndShooter(c,g,opts.charge || 0);
     for (const batState of g.bats) bat(c,batState,import.meta.env.DEV && !!opts.debug);

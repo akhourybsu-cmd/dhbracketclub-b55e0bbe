@@ -49,11 +49,14 @@ function shoot(g: Game, b: Ball, power: number, auto: boolean) {
   g.phase = "play";
   log(g, b, "plunge", power);
 }
-function serve(g: Game, b: Ball, auto = false) {
+function serve(g: Game, b: Ball, reason: Game["serveReason"] | "auto") {
   Object.assign(b, newBall(b.id), g.table.shooter);
   place(g, b, "shooter");
-  if (auto) shoot(g, b, 0.92, true);
-  else g.phase = "ready";
+  if (reason === "auto") shoot(g, b, 0.92, true);
+  else {
+    g.serveReason = reason;
+    g.phase = "ready";
+  }
 }
 function next(g: Game) {
   g.turn++;
@@ -71,7 +74,7 @@ function next(g: Game) {
   g.endBonus = 0;
   g.spinnerSpeed = 0;
   g.spinnerCredit = 0;
-  serve(g, g.balls[0]);
+  serve(g, g.balls[0], "new");
 }
 export function createGame(mode: Mode = "standard"): Game {
   const g: Game = {
@@ -105,6 +108,7 @@ export function createGame(mode: Mode = "standard"): Game {
     forkBall: -1,
     nextAt: 0,
     charge: 0,
+    serveReason: "new",
     firstExit: false,
     skillOpen: false,
     routes: 0,
@@ -157,6 +161,7 @@ function route(g: Game, b: Ball, name: "ramp" | "orbit") {
   } else if (!g.starting) {
     const old = g.digits;
     g.digits |= flag;
+    if (old !== g.digits) log(g, b, "plate", 0, name);
     if (old !== 3 && g.digits === 3) log(g, b, "lit");
   }
 }
@@ -177,7 +182,7 @@ function hit(g: Game, b: Ball, kind: Surface, c: Contact) {
       b.vy += c.ny * impulse;
     }
   } else if (c.id === "plunger" && !b.launched && !b.auto && !g.tilted) {
-    serve(g, b);
+    serve(g, b, "short");
   } else if (c.speed > 140) log(g, b, "hit", c.speed, c.id);
 }
 function rearm(g: Game, b: Ball) {
@@ -365,7 +370,7 @@ function recover(g: Game, b: Ball) {
     place(g, b, "trough");
     return;
   }
-  serve(g, b, g.multiball);
+  serve(g, b, g.multiball ? "auto" : "recovery");
 }
 function search(g: Game, b: Ball) {
   const moved = Math.hypot(b.x - b.lastX, b.y - b.lastY) > 12;
@@ -470,7 +475,7 @@ export function tickGame(g: Game, c: Controls) {
     }
   }
   for (const b of g.balls) {
-    if (b.where === "pending" && g.tick >= b.until) serve(g, b, g.starting || g.multiball);
+    if (b.where === "pending" && g.tick >= b.until) serve(g, b, g.starting || g.multiball ? "auto" : "saved");
     if (b.where === "station" && g.tick >= b.until) {
       if (g.starting) {
         g.starting = false;

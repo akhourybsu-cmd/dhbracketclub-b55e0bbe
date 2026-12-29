@@ -99,6 +99,7 @@ try {
     [1580, "fork"],
     [1870, "wire"],
     [3060, "express"],
+    [3240, "combo"],
     [3410, "lit"],
     [4650, "station"],
     [4880, "midnight"],
@@ -161,7 +162,18 @@ try {
       n -= h;
     }
   };
-  let turns = [];
+  // A short first pull must re-arm the same ball with a usable hint.
+  await page.keyboard.down("Space");
+  await run(34);
+  await page.keyboard.up("Space");
+  await run(32);
+  assert.equal(await page.getAttribute(".tw-root", "data-phase"), "play");
+  while (tick < 1200 && (await page.getAttribute(".tw-root", "data-phase")) !== "ready") await run(32);
+  assert.match(await page.locator(".tw-message").textContent(), /Too soft.*50%/);
+  assert.equal(await page.locator(".tw-counters b").textContent(), "Ball 1 / 3");
+  await capture("short-pull");
+  console.log("PASS short pull, power guidance and same-ball retry.");
+  const turns = [];
   while (tick < 240 * 240) {
     const phase = await page.getAttribute(".tw-root", "data-phase");
     if (phase === "results") break;
@@ -172,10 +184,17 @@ try {
       if (!launches) await capture("plunger");
       await page.keyboard.up("Space");
       launches++;
-    }
-    await run(32);
+      await run(32);
+      // The clock is synthetic, but the HUD is still committed by React.
+      // Wait for the plunge to paint before deciding if we can serve again.
+      await page.waitForFunction(() => document.querySelector(".tw-root").dataset.phase === "play", null, {
+        polling: 20, timeout: 5000,
+      });
+    } else await run(32);
   }
-  assert.deepEqual([...new Set(turns)], ["Ball 1 / 3", "Ball 2 / 3", "Ball 3 / 3"]);
+  // A hands-off full pull drains inside the save on this cabinet. Each
+  // numbered ball receives exactly one replacement, never another save.
+  assert.deepEqual(turns, [1, 2, 3].flatMap(n => Array(2).fill("Ball " + n + " / 3")));
   assert.equal(await page.getAttribute(".tw-root", "data-phase"), "results");
   await page.waitForTimeout(400);
   await capture("results");
@@ -183,6 +202,7 @@ try {
     Object.keys(localStorage).filter((k) => k.startsWith("dh:tiltworks:best:")),
   );
   assert.equal(stored.length, 1);
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), stored[0]), "31000");
   await click(".tw-play");
   await run(16);
   assert.equal(await page.getAttribute(".tw-root", "data-phase"), "ready");

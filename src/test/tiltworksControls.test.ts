@@ -66,6 +66,35 @@ describe("Tiltworks · monotonic clock and ownership", () => {
     expect(input.consume(254)).toEqual(blankControls());
   });
 
+  it("allows a replacement pull on the same frame as a canceled one", () => {
+    const input = new Inputs(new TickClock());
+    input.press("old", "plunger", 0);
+    input.move("old", 1, 80, 90);
+    input.press("bat", "left", 1);
+    input.release("old", 2, true);
+    expect(input.press("new","plunger",3)).toBe(true);
+    expect(input.consume(1)).toEqual({ ...blankControls(), left:true });
+    input.move("new",5,20,80);
+    input.release("new",6);
+    expect(input.consume(2).charge).toBe(.25);
+    expect(input.consume(3).launch).toBe(.25);
+  });
+
+  it("restores only final holds from the frozen cue without replaying a released tap", () => {
+    const clock = new TickClock();
+    clock.reset(800, 100);
+    const input = new Inputs(clock);
+    input.press("other","left",100);
+    input.press("touch","right",250);
+    input.release("touch",320);
+    input.release("other",430);
+    input.press("key","left",750);
+    expect(input.consume(101)).toEqual({ ...blankControls(), left:true });
+    expect(input.consume(102)).toEqual({ ...blankControls(), left:true });
+    input.release("key",810);
+    expect(input.consume(103)).toEqual(blankControls());
+  });
+
   it("suspends long gaps and starts the new timeline at a deliberate resume", () => {
     const clock = new TickClock();
     clock.reset(500, 23);

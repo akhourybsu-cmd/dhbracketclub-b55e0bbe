@@ -115,12 +115,17 @@ describe('Mesomon console identity', () => {
     expect(sessionStorage.getItem('__dh_nuked__')).toBe(recover ? '1' : null);
   });
 
-  it('matches mobile browser color to the disc, then restores the club theme', async () => {
+  it.each([
+    ['/readshift/new', '#150b20'],
+    ['/pinball', '#081725'],
+    ['/pinball/switchyard-13', '#081725'],
+  ])('matches mobile browser color for %s, then restores the club theme', async (path, edge) => {
     vi.mocked(fetchRemoteBuildId).mockResolvedValue('dev');
-    openShell('/readshift/new');
+    openShell(path);
     expect(document.documentElement).toHaveAttribute('data-dh-games');
     const color = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!;
-    expect(color.content).toBe('#150b20');
+    expect(color.content).toBe(edge);
+    expect(document.querySelector('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
     expect(fetchRemoteBuildId).not.toHaveBeenCalled();
     await act(async () => { fireEvent.click(screen.getByText('Exit')); });
     expect(document.documentElement).not.toHaveAttribute('data-dh-games');

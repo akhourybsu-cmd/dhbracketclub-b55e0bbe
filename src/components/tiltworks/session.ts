@@ -12,7 +12,7 @@ export const debugMode = () => import.meta.env.DEV &&
 export function readPanel(g: Game, paused = false, resuming = false) {
   return {
     mode: g.mode, phase: g.phase, paused, resuming, turn: g.turn, score: g.score,
-    tilt: g.tilted ? 3 : Math.min(2, Math.ceil(g.tilt)), digits: g.digits,
+    tilt: g.tilted ? 3 : Math.min(2, Math.ceil(g.tilt)), digits: g.starting ? 3 : g.digits,
     multiball: g.multiball, jackpots: g.jackpots, recovered: g.recovered, skill: g.skill,
     save: Math.max(0, Math.ceil((g.saveUntil - g.tick) / HZ)),
     objective: objective(g), ramps: g.ramps, orbits: g.orbits, combos: g.combos,
@@ -86,7 +86,11 @@ export function attachTable(
   function step() {
     const state = debug?.replayFrame(game) ?? inputs.consume(game.tick + 1, debug?.consumed);
     debug?.beforeTick(game, state);
+    const previousPhase = game.phase;
     tickGame(game, state);
+    // The bonus hides the grips. A pointer released while those elements are
+    // hidden might no longer deliver its up event to the original control.
+    if (game.phase === "bonus" && previousPhase !== "bonus") release();
     debug?.afterTick(game);
   }
 

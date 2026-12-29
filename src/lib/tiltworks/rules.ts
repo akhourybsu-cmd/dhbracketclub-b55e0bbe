@@ -58,10 +58,15 @@ export const rules = [
 export function objective(g: Game) {
   if (g.tilted) return "Tilt · flippers off";
   if (g.phase === "bonus") return "Ball " + g.turn + " bonus";
-  if (g.phase === "ready")
-    return g.firstExit
-      ? "Saved · launch again"
-      : ["Full for left lane", "¾ for middle lane", "½ for right lane"][g.skill];
+  if (g.phase === "ready") {
+    if (g.serveReason === "recovery") return "Ball recovered · launch again";
+    if (g.serveReason === "saved") return "Ball saved · launch again";
+    if (g.serveReason === "short") {
+      const power = g.skillOpen ? ["100%", "75%", "50%"][g.skill] : "50% or more";
+      return "Too soft · hold to " + power;
+    }
+    return "Pull or hold · " + ["Full for left lane", "¾ for middle lane", "½ for right lane"][g.skill];
+  }
   if (g.balls.some((b) => b.search)) return "Ball search · stand by";
   if (g.forkBall >= 0 && g.tick < g.forkUntil) return "Tap left or right to choose return";
   if (g.starting) return "Midnight · second ball launching";
@@ -72,7 +77,8 @@ export function objective(g: Game) {
       "Left ramp for Jackpot",
       "Shoot 13 for Super",
     ][g.jackpots];
-  if (g.skillOpen && g.firstExit) return "Aim for the " + ["left", "middle", "right"][g.skill] + " lane";
+  if (!g.multiball && g.balls.some((b) => b.where === "pending")) return "Ball saved · returning to plunger";
+  if (g.skillOpen) return "Aim for the " + ["left", "middle", "right"][g.skill] + " lane";
   return [
     "Light 1 or 3 · ramp or orbit",
     "Shoot the right orbit",

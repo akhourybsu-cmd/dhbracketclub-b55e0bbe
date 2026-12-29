@@ -94,6 +94,7 @@ describe("Switchyard 13 · legal shots and timing", () => {
         )
         .map((e) => e.type),
     ).toEqual(["ramp", "return", "orbit", "combo", "return", "station", "gate", "multiball"]);
+    expect(r.events.filter((e) => e.type === "plate").map((e) => e.id)).toEqual(["ramp", "orbit"]);
     expect(r.combos).toBe(1);
     expect(r.multi).toBe(true);
     expect(r.turn).toBe(1);
@@ -179,7 +180,9 @@ describe("Switchyard 13 · legal shots and timing", () => {
     expect(g.score).toBe(25000);
     drain(g.balls[0]);
     step(g);
+    expect(objective(g)).toMatch(/Ball saved/);
     until(g, () => g.phase === "ready");
+    expect(objective(g)).toBe("Ball saved · launch again");
     step(g, 1, { launch: power });
     until(g, () => g.balls[0].launched);
     expect(g.saveUntil).toBe(0);
@@ -215,6 +218,11 @@ describe("Switchyard 13 · legal shots and timing", () => {
     step(g, 1, { launch: 0.15 });
     until(g, () => g.phase === "ready");
     expect([g.turn, g.score, g.firstExit, g.saveUntil]).toEqual([1, 0, false, 0]);
+    expect(objective(g)).toBe("Too soft · hold to 50%");
+    step(g, 1, { launch: 0.5 });
+    expect(objective(g)).toBe("Aim for the right lane");
+    until(g, () => !g.skillOpen);
+    expect(g.score).toBe(awards.skill);
     for (const shot of ["ramp", "orbit"] as const) {
       const w = createGame("left"),
         b = w.balls[0];
@@ -294,6 +302,8 @@ describe("Switchyard 13 · device and award boundaries", () => {
     expect(g.targets).toBe(0);
     crest("orbit");
     expect(g.digits).toBe(2);
+    crest("orbit");
+    expect(g.events.filter((e) => e.type === "plate")).toHaveLength(1);
     crest("ramp");
     expect(g.digits).toBe(3);
     g.multiball = true;
@@ -333,6 +343,7 @@ describe("Switchyard 13 · device and award boundaries", () => {
     }
     expect(g.events.filter((e) => e.type === "search")).toHaveLength(3);
     expect([g.turn, g.score, g.recovered, g.phase]).toEqual([1, 0, true, "ready"]);
+    expect(objective(g)).toMatch(/recovered/);
   });
   it("saves once up to the exclusive deadline, including simultaneous multiball drains", () => {
     for (const n of [1, 2]) {
