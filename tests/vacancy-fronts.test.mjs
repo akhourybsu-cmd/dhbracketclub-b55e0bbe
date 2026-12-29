@@ -118,6 +118,20 @@ test('two breaches release posts and the official shelter shift keeps clues, ran
   assert.throws(()=>play(s,stale));
 });
 
+test('an offline defender comes back to the yard, not the last county road',()=>{
+  let s=invasion(0,2,true);
+  s=act(s,'move','roads-478-373',1);
+  const before=order(s,'move','roads-500-375',1);
+  s=act(s,'station',1,1);
+  assert.throws(()=>play(s,before),/base changed/);
+  assert.throws(()=>act(s,'move','roads-500-375',1),/post/);
+  s=act(s,'station',0,0);
+  s=wait(s,381);
+  assert.equal(s.fronts.last.won,true);
+  assert.equal(s.survivors[1].frontStop.zone,'base');
+  assert.equal(act(s,'move','roads-500-375',1).survivors[1].frontStop.zone,'roads');
+});
+
 test('station locks assignments and brace expires after exactly one wave',()=>{
   let s=invasion(0,2);
   s=act(s,'station',1,1);

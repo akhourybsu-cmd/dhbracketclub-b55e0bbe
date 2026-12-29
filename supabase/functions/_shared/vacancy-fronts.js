@@ -17,6 +17,8 @@ const posts=[
  ['Relay tower','Intelligence','Wire alarm','Searchlight','Signal jammer'],
  ['Aid station','Composure','First aid cot','Field clinic','Trauma ward']
 ];
+// Walkable ground inside each post, in the map's 960 × 640 coordinates.
+const landings=[[141,240],[468,438],[811,211],[149,391]];
 const factions=[
  ['Raiders','Carbon Copy','Pennyhook','bandit','Standing',[1,0,1],'The toll crews pass the same brass token from truck to truck. Take their load and they’ll follow its tracks.','Seize a truckload','Return a toll token','wood','steel','An axle chain and a crate of steel','Axle chain'],
  ['Sweepers','Yard 17','Switch House','machine','Signal',[2,1,2],'County machines still collect unclaimed property. The scanner on the nearest one is reading the doors of the motel.','Strip a salvage rig','Plant a false beacon','cells','steel','A working induction coil','Induction coil'],
@@ -294,6 +296,7 @@ function act(s,p,a,train){
   report(s,plan.name+' built',who+' spent a full shift and '+list(plan.cost)+'. '+plan.desc);
  }else switch(a.op){
   case 'move':{
+   requireThat(!onWatch(s,p),'Leave your post before sharing a new stop.');
    // Public last stop, cosmetic only. Do not invalidate other people's orders.
    const [zone,x,y]=arg.split('-');
    requireThat(['base','roads'].includes(zone)&&Number.isInteger(+x)&&Number.isInteger(+y)&&
@@ -383,6 +386,9 @@ function act(s,p,a,train){
    const row=pledge(p,id);
    requireThat(!a.crew.some(r=>r.key===row.key&&r.post===row.post&&r.rank===row.rank),'You already hold this post.');
    a.crew=a.crew.filter(r=>r.key!==row.key);a.crew.push(row);
+   // Supersede a county stop even if the defender closes the game before contact.
+   const [x,y]=landings[id];
+   p.frontStop={season:f.season,zone:'base',x,y};
    report(s,who+' took the '+posts[id][0].toLowerCase(),row.rank+' ranks locked in. The post stays staffed while offline.');break;
   }
   case 'leave':{

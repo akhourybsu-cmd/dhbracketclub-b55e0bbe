@@ -4,7 +4,7 @@
 
 Open Vacancy with a room key, choose **Colony → Six Fronts · Claim the yard**, read the cost of a breach and choose **Start the shared settlement**. Any ready club survivor can do this once for that colony. Existing clubs begin with the yard closed. Their saves need no reset. After activation, the title screen offers a shortcut. Colony, Town, the game menu, the assignment board and the Journal continue to use the same save.
 
-Tap the ground, a person or a building. On a keyboard use the arrows or WASD and E. Follow changes the zoom. The bottom tabs also reach the interactions. **Motel** returns to the existing game. The club sees saved last stops, assignments and guard posts. Intermediate walking animation runs on the local device.
+Tap the ground, a person or a building. On a keyboard use the arrows or WASD and E. The bottom tabs also reach the interactions. **Motel** returns to the existing game. The club sees saved last stops, assignments and guard posts. Intermediate walking animation runs on the local device. The sky, windows and yard lights follow the club clock. Follow zooms in on the survivor. The Crew and Build lists use the same portraits and structures as the map.
 
 ## Run a shift
 
@@ -19,9 +19,9 @@ Tap the ground, a person or a building. On a keyboard use the arrows or WASD and
 
 Each territory has its own relationship from −3 to +3. At −2, taking another load needs an explicit risk confirmation. A regular gate watch and a new invasion cannot start on top of one another. The first wave lands six hours after confirmation. The next two follow at ten-minute intervals. The game clock settles missed waves in order on the next sync.
 
-A player can staff one post, change posts or withdraw. No energy is required. The post saves the survivor’s rank at signup. Refresh the station after training. A defender cannot simultaneously join an ordinary assignment or raid. The strongest rank at each post counts, plus two for each helper, two per post upgrade and four at the targeted post. Guards and a blockhouse help. Bracing costs two timber and one steel for four points for one wave. At least one player must be present on the roster. Defense shows the projected result before signup.
+A player can staff one post, change posts or withdraw. No energy is required. The post saves the survivor’s rank at signup. Refresh the station after training. A defender cannot simultaneously join an ordinary assignment or raid. The strongest rank at each post counts, plus two for each helper, two per post upgrade and four at the targeted post. Guards and a blockhouse help. Bracing costs two timber and one steel for four points for one wave. At least one player must be present on the roster. Defense compares crew strength with the required defense for each wave before signup. Finished waves display their actual result. Taking a post saves a spot in the yard, even if you last walked on the county road.
 
-Hold twice to keep the motel. After the last wave, a win awards supplies, materials and a faction trophy. A second breach immediately forces evacuation and clears the stockpile. Use the existing shelter assignment to resettle. Personal progression, gear, discovered locations, clues and trophies carry over. New buildings, routes from the new camp and relationships start fresh. The opening and invasion confirmations describe the shared risk.
+Hold twice to keep the motel. After the last wave, a win awards supplies, materials and a faction trophy. The latest trophy hangs on the south gate. Story shows who stood watch and which keepsakes the club has collected. A second breach immediately forces evacuation and clears the stockpile. Use the existing shelter assignment to resettle. Personal progression, gear, discovered locations, clues and trophies carry over. New buildings, routes from the new camp and relationships start fresh. The opening and invasion confirmations describe the shared risk.
 
 ## Persistence and DH Score
 

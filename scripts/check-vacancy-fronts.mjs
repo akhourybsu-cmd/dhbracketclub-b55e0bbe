@@ -36,7 +36,9 @@ try{
   await page.setViewportSize({width:320,height:568});
   await shot(phone,'small');
   await tap('see/build');
+  await shot(phone,'build');
   await choose('see/plot1');
+  await shot(phone,'plans');
   await choose('do/lot/1-bastion');
   assert.equal(state().fronts.plots[1],'bastion');
   assert.equal(member(a).energy,0);
@@ -59,6 +61,9 @@ try{
   const select=k=>friend.press(sheet(k));
   await friend.press(yard);
   await shot(friend,'desktop');
+  await friend.press('.sf-world nav [data-do="see/crew"]');
+  await shot(friend,'roster');
+  await key('close');
   await friend.page.keyboard.press('ArrowRight');
   await friend.press('.sf-world nav [data-do="go/roads"]');
   await key('see/atlas');
@@ -100,6 +105,8 @@ try{
   await expect(query('.fx-body')).toContainText('Robin');
   await shot(phone,'invasion');
   await choose('see/post1');
+  await expect(query('.fx-waves div')).toHaveCount(3);
+  await shot(phone,'south-gate');
   await choose('do/station/1');
   assert.equal(state().fronts.attack.crew.length,2);
   await shot(phone,'defenders');
@@ -124,9 +131,16 @@ try{
   assert.equal(state().fronts.wins,1);
   assert.equal(member(a).frontWork.waves,3);
   assert.equal(member(b).frontWork.waves,3);
+  await expect(query('.fx-hint')).toContainText('Motel held');
+  await expect(query('.sf-world')).toHaveAttribute('data-light','night');
+  await shot(phone,'night');
   await press('.sf-world nav [data-do="see/log"]');
   await expect(query('.fx-body')).toContainText('Motel held');
   await expect(query('.fx-body')).toContainText('We hung the axle chain over the gate');
+  await expect(query('.fx-relic')).toContainText('Axle chain');
+  await expect(query('.fx-relic')).toContainText('Mina');
+  await expect(query('.fx-relic')).toContainText('Robin');
+  await expect(query('.fx-trophies figure')).toHaveCount(1);
   await shot(phone,'homecoming');
   assert.deepEqual(errors,[]);
   console.log('Six Fronts · two club members, crew, construction, defense, journal and perimeter passed.');

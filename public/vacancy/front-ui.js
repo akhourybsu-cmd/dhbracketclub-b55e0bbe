@@ -30,19 +30,71 @@ const openPanel=(id,label,note='')=>btn('see/'+id,label,note);
 const onMap=(id,label,detail)=>btn('go/'+id,label,detail);
 const track=(pct,caption)=>'<div class="fx-track"><i style="width:'+cap(Math.floor(pct*100),0,100)+'%"></i></div>'+para(caption,'fx-tiny');
 const tabs=[['base','Base'],['crew','Crew'],['build','Build'],['roads','Roads'],['watch','Defense'],['log','Story']];
+// Draw the small illustrations once per variation. These use the same building,
+// faction and survivor sprites as the walkable map.
+const stamps=new Map();
+function stamp(tile,index=0,level=1){
+ const code=[tile,index,level].join('-');
+ if(!stamps.has(code)){
+  const c=document.createElement('canvas');
+  c.width=c.height=96;
+  const ctx=c.getContext('2d');
+  if(!ctx)return '';
+  A.draw(ctx,null,{tile,index,level,zone:'base'});
+  if(stamps.size>=80)stamps.clear();
+  stamps.set(code,c.toDataURL());
+ }
+ return '<img class="fx-stamp" alt="" width="48" height="48" src="'+stamps.get(code)+'">';
+}
+function menuArt(s,action){
+ const [kind,target='',arg='']=action.split('/');
+ const id=kind==='do'&&['build','post'].includes(target)?(target==='post'?'post'+arg:arg):target;
+ const number=Number(id.replace(/\D/g,'')),f=s.fronts;
+ if(['lodge','garage','depot','radio'].includes(id))return stamp(id,0,Math.min(3,(f?.build[id]||0)+Number(kind==='do')));
+ if(id==='lot')return stamp('plot',arg.split('-')[1]);
+ if(id==='hire'&&kind==='do')return stamp('npc',Number(arg.split('-').at(-1)));
+ if(id.startsWith('member')&&s.survivors[number])return stamp('person',s.survivors[number].keyNo);
+ if(id.startsWith('npc'))return stamp('npc',number);
+ if(id.startsWith('plot'))return stamp('plot',f?.plots[number]);
+ if(id.startsWith('post'))return stamp('post',number,(f?.posts[number]||1)+Number(kind==='do'));
+ if(id.startsWith('threat'))return stamp('site',number);
+ if(/^(site|risk|mission)/.test(id))return stamp('site',number>>1);
+ if(id.startsWith('trade'))return stamp('town',0,1+Number(!!f.partners[kind==='do'?Number(arg):number]));
+ return '';
+}
+const grid=body=>'<div class="fx-grid">'+body+'</div>';
+function waveStrip(s,row){
+ const a=s.fronts.attack;
+ return '<div class="fx-waves">'+Array.from({length:3},(_,j)=>{
+  const done=j<a.wave, d=done?a.lines[j]:F.defense(s,row,j-a.wave);
+  const caption=done?(d.held?'Held':'Breached'):(d.held?'Hold':'Breach');
+  return '<div class="'+(d.held?'fx-hold':'fx-break')+(done?' fx-past':'')+'">'+
+   '<small>Wave '+(j+1)+'</small><strong>'+esc(F.posts[d.post][0])+'</strong>'+
+   '<span><span class="fx-sr">Defense </span>'+d.power+' / '+d.target+'<span class="fx-sr"> required</span></span><b>'+(d.held?'✓ ':'! ')+caption+'</b></div>';
+ }).join('')+'</div>';
+}
+function briefing(s,p){
+ const f=s.fronts;
+ if(f.attack)return '';
+ if(f.last?.won&&s.minute-f.last.ended<720)return btn('see/log','Motel held','Read the night register');
+ if(f.trip)return btn('see/garage','Caravan returns in '+duration(f.trip.at-s.minute),F.routes[f.trip.id].name);
+ if(p.points)return btn('see/member'+s.survivors.indexOf(p),'Train your survivor',p.points+' ready to spend');
+ if(f.evidence.length===6)return btn('see/log','The switchboard is quiet','Read the final chapter');
+ return btn('see/log','Find the broadcast',f.evidence.length+' of 6 clues   ·   Scout a site in each territory.');
+}
 function panel(s,p,key){
  const f=s.fronts,a=f?.attack,i=Number(key.replace(/[^0-9]/g,'')),u=E.night(s);
  const free=F.ready(s,p)&&!F.onWatch(s,p);
  const page=(title,body,kicker='Six Fronts')=>({title,body,kicker});
  if(!f&&!s.colony.displaced)return page('Claim the yard',
-  para('Bob pulls the last two room keys off the rack and hands them to Ruth and Cal. “You see a pool,” Ruth says. “I see a greenhouse.”')+
-  para('The whole club shares this settlement. Each resident eats 1 food at midnight. Build and trade with the crew. Pushing one faction to −3 starts a siege. Two breaches cost everyone the base.','fx-warning')+
-  cmd('start','','Start the shared settlement','Keeps existing keys, gear, missions and story.',p.condition==='Ready','fx-main'),'A second life for the motel');
+  para('Ruth looks out over the empty pool. “Give me a shovel and a week,” she says. “We’ll have tomatoes.”')+
+  para('Start for the whole club. Each resident eats 1 food at midnight. At −3 relations a faction attacks. Two breaches cost everyone the base.','fx-warning')+
+  cmd('start','','Start the shared settlement','Keeps existing keys, gear, missions and story.',p.condition==='Ready','fx-main'),'Vacancy   /   Six Fronts');
  if(key==='log'){
   const latest=f?.log||[],attack=a?F.factions[a.who]:null;
   let recap=f?.over?'We lost the motel. '+f.over+'. The crew made it out with their packs.':
     attack?attack.name+' followed us home. '+(a.breaches?'One more breach will cost us the motel.':'We have to hold two waves.')+' '+(a.crew.length?a.crew.map(q=>q.name).join(', ')+' on watch.':'No one is on watch.'):
-    f?.last?.won?'We held the motel against '+F.factions[f.last.who].name+'. We hung the '+F.factions[f.last.who].relic.toLowerCase()+' over the gate after the last wave.':
+    f?.last?.won?F.factions[f.last.who].name+' broke off the attack. We hung the '+F.factions[f.last.who].relic.toLowerCase()+' over the gate after the last wave.':
     f?.season>1?'We salvaged the register and found rooms on higher ground. The old routes still lead somewhere.':'Ruth planted the empty pool. Cal took the saw. At dawn we found six different sets of tracks outside the gate.';
   if(f&&!f.over){
    const n=f.partners.filter(Boolean).length,net=F.yields(f).net;
@@ -50,13 +102,19 @@ function panel(s,p,key){
    if(net<0)recap+='The kitchen is drawing '+(-net)+' food a night from stores.';
    else if(!a)recap+=f.explored.length?'We’ve scouted '+f.explored.length+' of the twelve sites.':'The radio can pick up leads on the roads out.';
   }
+  const win=!a&&!f?.over&&f?.last?.won?f.last:null;
+  const banner=win?'<div class="fx-relic">'+stamp('relic',win.who)+
+   '<div><small>Motel held · '+win.lines.filter(line=>line.held).length+' of 3 waves</small><strong>'+
+   esc(F.factions[win.who].relic)+'</strong><span>On watch · '+
+   esc([...new Set(win.lines.flatMap(line=>line.names))].join(', '))+'</span></div></div>':'';
   const chapter=f?F.chapter(f):null;
   const clues=f?.evidence||[];
-  return page('The story so far',para(recap,'fx-quote')+
+  return page('The story so far',banner+para(recap,'fx-quote')+
     (chapter?sub(chapter[0])+para(chapter[1])+track(clues.length/6,clues.length===6?'Broadcast silenced · +2 to every staffed wave.':clues.length+' / 6 clues · Scout one site in each territory to silence the broadcast.')+
      (clues.length?openPanel('clues','Read the field notes',clues.map(i=>F.evidence[i][0]).join(' · ')):''):'')+
     (btn('exit/story','Open the full story register','Mile 9, unlocked chapters and decisions.'))+
-    (f?metric('Bases lost · Invasions held',f.falls+' · '+f.wins)+metric('Trophies',f.badges.map(x=>F.factions[x].relic).join(', ')||'None yet'):'')+
+    (f?metric('Bases lost · Invasions held',f.falls+' · '+f.wins)+(f.badges.length?sub('Trophies · '+f.badges.length+' of 6')+
+      '<div class="fx-trophies">'+f.badges.map(x=>'<figure>'+stamp('relic',x)+'<figcaption>'+esc(F.factions[x].relic)+'</figcaption></figure>').join('')+'</div>':metric('Trophies','None yet')):'')+
     sub('Settlement journal')+latest.map(r=>'<article><small>'+esc(clock(s,r.minute))+' · BASE '+r.season+'</small><b>'+esc(r.head)+'</b>'+para(r.text)+'</article>').join(''),'From the night register');
  }
  if(key==='clues')return page('The field notes',(f.evidence||[]).map(j=>sub(F.evidence[j][0]+' · '+F.factions[j].name)+para(F.evidence[j][1])).join('')+openPanel('log','Story so far'),'The motel switchboard');
@@ -66,10 +124,7 @@ function panel(s,p,key){
    (r?para('New camp expected '+clock(s,r.endsAt)+'.'):btn('exit/resettle','Look for shelter','Review the route and join the search.','fx-main'))+
    (btn('exit/board','See remaining expeditions'))+openPanel('log','Read the journal'),'Base lost');
  }
- const forecast=row=>Array.from({length:3-a.wave},(_,j)=>{
-  const d=F.defense(s,row,j);
-  return metric((a.wave+j+1)+' · '+F.posts[d.post][0],d.power+' / '+d.target+(d.held?' · Hold':' · Breach'),!d.held);
- }).join('');
+ const forecast=row=>waveStrip(s,row)+para('Defense / strength needed to hold','fx-legend');
  const food=F.yields(f),build=(kind,id)=>{
   const plan=F.blueprint(f,kind,String(id));
   if(!plan)return '';
@@ -144,9 +199,9 @@ function panel(s,p,key){
   }).join('')+openPanel('stats','See who contributed'),'Food and materials');
  if(key==='build')return page('Improve the base',
   track(F.level(f)===5?1:(f.progress%3)/3,'Base level '+F.level(f)+' / 5  ·  '+f.progress+' experience')+
-  buildInfo+para('Build or repel an invasion for 2 experience. Scouting and recruiting earn 1 each.')+
-  sub('Grounds')+f.plots.map((v,j)=>openPanel('plot'+j,'Plot '+(j+1)+'  ·  '+(v?F.lots[v][0]:'Open ground'),v?F.lots[v][2]:'Choose what goes here.')).join('')+
-  sub('Buildings')+Object.entries(F.buildings).map(([id,[name,desc]])=>openPanel(id,name+'  ·  '+f.build[id]+' / 3',desc)).join('')+
+  para('Build or hold the gate for 2 XP. Scout or recruit for 1. Each project takes a full energy bar.')+
+  sub('Grounds')+grid(f.plots.map((v,j)=>openPanel('plot'+j,v?F.lots[v][0]:'Open plot','Lot '+(j+1)+(v?' · Built':' · Choose'))).join(''))+
+  sub('Buildings')+grid(Object.entries(F.buildings).map(([id,[name]])=>openPanel(id,name,'Level '+f.build[id]+' / 3')).join(''))+
   sub('Defenses')+btn('exit/perimeter','Perimeter · '+W.place('perimeter').stages[s.colony.town.levels.perimeter-1],'Visit Bob at the depot to improve the gate.')+F.posts.map((post,j)=>openPanel('post'+j,post[0]+'  ·  '+f.posts[j]+' / 3',post[f.posts[j]+1])).join('')+openPanel('depot','Gather building materials'),'Shared construction');
  if(key.startsWith('plot')){
   const type=f.plots[i];
@@ -204,14 +259,13 @@ function panel(s,p,key){
   return page(a?g.name+' inbound':'Hold the perimeter',
    (f.evidence?.length===6?para('Switchboard silenced · +2 with at least one defender.','fx-quote'):'')+
    (a?para('Wave '+(a.wave+1)+' of 3 · '+clock(s,a.at)+' · '+F.posts[d.post][0]+'. '+a.breaches+' of 2 breaches.','fx-warning')+
-    metric('Projected line',d.power+' / '+d.target+(d.held?'  ·  Hold':'  ·  Breach'),!d.held)+track(d.power/d.target,'Waves arrive ten minutes apart. At least one player must defend.')+
-    sub('If nobody moves')+forecast()+
+    sub('If nobody moves')+forecast()+para('Hold two waves. Each lands 10 minutes apart. Posts stay staffed offline.','fx-tiny')+
     cmd('boost','',a.boost?'Braced for this wave':'Brace this wave  +4','2 timber and 1 steel. Expires at contact.',!a.boost&&F.roomFor(s,{wood:2,steel:1})):
     para('Take a station during the six-hour warning. You can close the app after your assignment saves. Hold two waves to win supplies and a trophy. Two breaches force relocation. Keep your ranks, gear and discoveries.'))+
-    F.posts.map(([name,stat],j)=>{
+    grid(F.posts.map(([name,stat],j)=>{
      const who=a?.crew.filter(r=>r.post===j).map(r=>r.name).join(', ');
-     return openPanel('post'+j,name+'  ·  Lv '+f.posts[j],(who||'Unstaffed')+'  ·  '+stat+' '+p.stats[stat]*4+(d?.post===j?'  ·  +4 here':''));
-    }).join('')+para('Each post uses its strongest defender plus 2 for each helper. The targeted post adds 4 when staffed. Each guard adds 1. A blockhouse adds 2. With a defender, each finished perimeter upgrade and the night bell add 1 apiece.')+
+     return openPanel('post'+j,name,(who||'Open')+' · Lv '+f.posts[j]+' · '+stat+' '+p.stats[stat]*4+(d?.post===j?' · +4 here':''));
+    }).join(''))+para('Each post uses its strongest defender plus 2 for each helper. The targeted post adds 4 when staffed. Each guard adds 1. A blockhouse adds 2. With a defender, each finished perimeter upgrade and the night bell add 1 apiece.')+
     (last?sub('Last siege · '+F.factions[last.who].name)+last.lines.map(l=>metric(F.posts[l.post][0],l.power+' / '+l.target+(l.held?' held':' breach'),!l.held)).join(''):'')+
     openPanel('build','Improve the base'),'Night watch');
  }
@@ -250,9 +304,11 @@ function open(api){
  document.body.append(modal);modal.showModal();
  const $=selector=>modal.querySelector(selector),canvas=$('canvas'),ctx=canvas.getContext('2d'),stage=$('.fx-stage'),sheet=$('.fx-scrim'),body=$('.fx-body'),toast=$('.fx-toast');
  const layer=document.createElement('canvas');layer.width=960;layer.height=640;
+ const fringe=document.createElement('canvas');
+ let painted='',light='day';
  let s=api.load(),id=api.member(),key=api.initial||'',lock=false,stopped=false,raf,toastTimer,shareTimer,prior='',spots=[],last=0,offsetX=0,offsetY=0,scale=1;
  let stride=209,walkTime=0;
- let view={zone:'base',id,x:413,y:340},route=[],goal='',focus=false,tip=true,held=new Set(),lastTap=0;
+ let view={zone:'base',id,x:413,y:340},route=[],goal='',focus=false,tip=!s.fronts?.last&&!s.survivors.find(p=>p.id===id)?.frontStop,held=new Set(),lastTap=0;
   const calm=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const me=()=>s.survivors.find(p=>p.id===id);
  const post=()=>s.fronts?.attack?.crew.find(r=>r.key===me()?.keyNo);
@@ -297,12 +353,21 @@ function open(api){
   route=[];view.dest=null;goal='';
   const page=panel(s,me(),key);
   const scroll=body.scrollTop;
-  $('.fx-head').innerHTML='<div><small>'+esc(page.kicker)+'</small><h2>'+esc(page.title)+'</h2></div>'+
+  sheet.dataset.page=key;
+  const headingArt=key==='watch'&&s.fronts?.attack?stamp('site',s.fronts.attack.who):menuArt(s,'see/'+key);
+  $('.fx-head').innerHTML=headingArt+'<div><small>'+esc(page.kicker)+'</small><h2>'+esc(page.title)+'</h2></div>'+
    (key==='start'||key==='lost'?nav('exit/','exit','Exit'):nav('close','close','Close'));
   const previousFocus=same&&old===key?document.activeElement?.dataset.do:'';
   const blocked=!F.ready(s,me())||F.onWatch(s,me());
   const shift=blocked&&/^(mission|risk|hire)/.test(key)?para('Finish your shift or leave your post before setting out.','fx-warning'):'';
   body.innerHTML=shift+page.body;
+  for(const button of body.querySelectorAll('button[data-do]')){
+   const art=menuArt(s,button.dataset.do);
+   if(art){
+    button.classList.add('fx-illustrated');
+    button.insertAdjacentHTML('afterbegin',art);
+   }
+  }
   if(previousFocus){
     const found=[...sheet.querySelectorAll('[data-do]')].find(el=>el.dataset.do===previousFocus&&!el.disabled);
     (found||$('.fx-head button')).focus({preventScroll:true});
@@ -312,18 +377,21 @@ function open(api){
  }
  function render(same=false){
   const f=s.fronts,p=me(),a=f?.attack,zone=view.zone;
+  light=A.daylight(s);
   modal.classList.toggle('fx-unclaimed',!f);
+  modal.dataset.light=light;
   $('.fx-shell').inert=!!key;
+  const [day,time]=clock(s,s.minute).split(' · ');
   const region=zone==='base'?'Motel yard':zone==='roads'?'The county':F.factions[(+zone.slice(4))>>1].sites[+zone.slice(4)%2];
   $('header').innerHTML='<div class="fx-brand"><b>VACANCY</b><small>SIX FRONTS</small></div>'+
-   '<button data-do="see/crew" class="fx-face"><strong>'+esc(p.name)+'</strong><span>'+energy(p)+'</span></button>'+
-   '<button class="fx-time" data-do="see/info">'+icon('time')+'<span>'+esc(clock(s,s.minute))+'</span></button>'+
+   '<button data-do="see/crew" class="fx-face">'+stamp('person',p.keyNo)+'<strong>'+esc(p.name)+'</strong><span>'+energy(p)+'</span><i aria-hidden="true" style="--left:'+100*p.energy/p.maxEnergy+'%"></i></button>'+
+   '<button class="fx-time" data-do="see/info">'+icon('time')+'<span><small>'+esc(day)+'</small>'+esc(time)+'</span></button>'+
    '<button data-do="see/depot" class="fx-stock">'+(f?[...F.keys,'supplies'].map(k=>'<span>'+icon(k)+'<b>'+(k==='supplies'?s.colony.supplies:f.stock[k])+'</b><small>'+F.labels[k]+'</small></span>').join(''):'')+'</button>';
   $('.fx-top').innerHTML='<div>'+nav('exit/','exit','Motel')+
-   '<span>'+esc(region)+(zone==='base'&&f?'  ·  Lv '+F.level(f):'')+'</span></div><div>'+
+   '<span>'+esc(region)+(zone==='base'&&f?' · Lv '+F.level(f):'')+'</span></div><div>'+
    (zone==='base'?nav('see/depot','supplies','Stores'):nav(zone==='roads'?'see/atlas':'go/roads','roads',zone==='roads'?'Sites':'Back'))+
    nav('zoom','zoom',focus?'Fit':'Follow')+'</div>';
-  $('nav').innerHTML=tabs.map(([k,label])=>nav(k==='base'?'go/base':k==='roads'?(zone==='roads'?'see/atlas':'go/roads'):'see/'+k,k,label,(k===zone?'is-here ':'')+(k==='watch'&&a?'fx-alarm':''))).join('');
+  $('nav').innerHTML=tabs.map(([k,label])=>nav(k==='base'?'go/base':k==='roads'?(zone==='roads'?'see/atlas':'go/roads'):'see/'+k,k,label,((k===zone||k==='roads'&&zone.startsWith('site'))?'is-here ':'')+(k==='watch'&&a?'fx-alarm':''))).join('');
   const hint=$('.fx-hint'),q=post();
   const shift=$('.fx-shift');
   const line=a&&F.defense(s),bill=f&&!s.colony.displaced&&E.night(s),meals=f&&!s.colony.displaced&&F.yields(f);
@@ -339,7 +407,8 @@ function open(api){
    plates?btn('see/crew','Short '+plates+' food tonight','Assign a farmhand or gather food at Stores.','fx-danger'):
    shortage?btn('see/depot','Short '+shortage+' supplies tonight','Haul water or pack mess tins.','fx-danger'):
    tip?btn('see/info','Tap a place to walk there','New here? Open your first shift.') :
-   f?.trip?btn('see/garage','Caravan returns in '+duration(f.trip.at-s.minute),''): '';
+   zone==='roads'?btn('see/atlas','County atlas',f.known.length+' of 12 sites located  ·  '+(f.build.radio-f.heard)+(f.build.radio-f.heard===1?' lead':' leads')+' left today'):
+   f&&!s.colony.displaced?briefing(s,p):'';
   if(key||!f||s.colony.displaced)see(key,same);
   prior='';
  }
@@ -453,14 +522,21 @@ function open(api){
     const cue={start:'checkin',trade:'depart',station:'gate',force:'horn',job:'tap',rumor:'radio',hire:'knock',build:'repair',lot:'boards',post:'repair',leave:'leave',give:'crate',meal:'spoon',boost:'repair'};
     api.play?.(me().level>level?'level':cue[opt]||'reward');
     if(opt==='start')return;
-    notify(opt==='leave'?'Left the watch. Your station is free.':opt==='station'?'Station saved. You’ll defend even while offline.':before?.text!==row.text?row.head+' · '+row.text:'Order saved');
+    const summary={leave:'Post released',station:'Post saved · You’ll defend offline',force:'Invasion incoming · Choose a post',job:'Duty assigned',boost:'Wave braced · +4 defense'};
+    if(opt==='scout')return notify(row.head+' · Open the field notes');
+    notify(summary[opt]||(before!==row?row.head:'Order saved'));
    });
   }
  });
  function frame(now){
   if(stopped)return;
   raf=requestAnimationFrame(frame);
-  if(!ctx||!s.fronts||document.hidden||now-last<(key?125:30))return;
+  if(!ctx||!s.fronts||document.hidden||now-last<(key?180:32))return;
+  // A stationary reduced-motion scene only needs a new frame on a state,
+  // viewport, command or keyboard change.
+  if(calm&&prior===view.zone&&!held.size&&!view.dest&&
+    canvas.width===Math.round(stage.clientWidth*Math.min(2,window.devicePixelRatio||1))&&
+    canvas.height===Math.round(stage.clientHeight*Math.min(2,window.devicePixelRatio||1)))return;
   const dt=Math.min(.1,(now-last)/1000);last=now;
   if(!key){
    if(held.size&&now-lastTap>55&&!post()){
@@ -493,9 +569,20 @@ function open(api){
   const center=(size,span,n)=>size>=span*scale?(size-span*scale)/2:cap(size/2-n*scale,size-span*scale,0);
   offsetX=center(width,960,view.x);offsetY=center(height,640,view.y);
   ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,width,height);
-  ctx.translate(offsetX,offsetY);ctx.scale(scale,scale);ctx.imageSmoothingEnabled=false;
+  ctx.imageSmoothingEnabled=false;
+  if(!focus){
+   const boundary=[view.zone,width,height,light].join('/');
+   if(painted!==boundary){
+    const density=Math.min(1.5,ratio,1900/Math.max(width,height));
+    fringe.width=Math.round(width*density);fringe.height=Math.round(height*density);
+    A.horizon(fringe.getContext('2d'),fringe.width,fringe.height,fit*density,light,view.zone);
+    painted=boundary;
+   }
+   ctx.drawImage(fringe,0,0,width,height);
+  }
+  ctx.translate(offsetX,offsetY);ctx.scale(scale,scale);
   ctx.save();ctx.beginPath();ctx.rect(0,0,960,640);ctx.clip();
-  view.label=cap(Math.round(12.5/scale),12,25);view.t=calm?0:now;
+  view.light=light;view.label=cap(Math.round(12.5/scale),12,29);view.t=calm?0:now;
   if(prior!==view.zone){
    A.draw(layer.getContext('2d'),s,{zone:view.zone,terrain:true});prior=view.zone;
   }
