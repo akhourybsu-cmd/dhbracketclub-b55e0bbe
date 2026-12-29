@@ -329,8 +329,11 @@
   }
   // Keep the aerial lens steady so the hit targets never move under a thumb.
   function districtCamera(aspect) {
-    const eye=[0,19,18],forward=unit([0,-19,-18]);
-    const right=[1,0,0],up=cross(right,forward),f=Math.min(2.64,2.03*aspect);
+    // A steeper view on narrow phones spreads the streets vertically.
+    // The signs and renderer both use this projection, including after rotation.
+    const portrait=Math.min(1,Math.max(0,(1.16-aspect)/.64));
+    const eye=[0,19+3*portrait,18-6*portrait],forward=unit([0,-eye[1],-eye[2]]);
+    const right=[1,0,0],up=cross(right,forward),f=Math.min(2.72,(2.18+.29*portrait)*aspect);
     const project=projection(eye,forward,up,f,aspect);
     return {eye,forward,right,up,f,project};
   }

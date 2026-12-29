@@ -42,16 +42,21 @@
       return event.crew.length+(event.crew.length===1?' volunteer':' volunteers');
     }
     const watch=()=>'<span class="watch-meter" aria-hidden="true">'+Array.from({length:R.threshold},(_,i)=>'<i class="'+(c.awareness>i?'lit':'')+'"></i>').join('')+'</span>';
-    function banner(directoryOnly=false){
-      if(c.displaced)return '';
+    function tickets(directoryOnly=false){
+      if(c.displaced)return [];
       const action=(id,symbol,title,sub,cls='',end='')=>'<button type="button" class="watch-ticket '+cls+'" data-action="raids" data-id="'+esc(id)+'">'+
         fieldArt(symbol)+'<span><strong>'+esc(title)+'</strong><small>'+esc(sub)+'</small></span>'+end+icon('chevron')+'</button>';
-      return '<div class="watch-board">'+events.map(e=>{
+      const items=events.map(e=>{
         const defending=e.mode==='defense',joined=R.member(e,p?.id);
         return action(e.id,defending?'home':'map',defending?(joined?'On watch':'Defend the motel'):'Raid · '+e.name,
           duration(e.endsAt-s.minute)+' left · '+crewStatus(e),defending?'alarm':'outbound','<b class="watch-odds">'+percent(R.forecast(e))+'<small>to win</small></b>');
-      }).join('')+(broken?trigger('hub-place','Depot closed · Repair '+t.damage.depot.paid+'/'+t.damage.depot.cost,{id:'depot',icon:'tool',cls:'btn depot-warning'}):'')+
-        (!events.length&&!directoryOnly?action('','map','County raids','Notoriety '+c.awareness+'/'+R.threshold+' · '+t.favors+(t.favors===1?' favor':' favors'),c.awareness>=3?'high':'',watch()):'')+'</div>';
+      });
+      if(broken)items.push(trigger('hub-place','Depot closed · Repair '+t.damage.depot.paid+'/'+t.damage.depot.cost,{id:'depot',icon:'tool',cls:'btn depot-warning'}));
+      if(!events.length&&!directoryOnly)items.push(action('','map','County raids','Notoriety '+c.awareness+'/'+R.threshold+' · '+t.favors+(t.favors===1?' favor':' favors'),c.awareness>=3?'high':'',watch()));
+      return items;
+    }
+    function banner(directoryOnly=false){
+      return c.displaced?'':'<div class="watch-board">'+tickets(directoryOnly).join('')+'</div>';
     }
     function pin(){
       return '<button type="button" class="map-pin raid-pin" data-action="raids" style="--px:.26;--py:.35"><span class="pin-dot">'+icon('shield')+'</span><span class="pin-label">County bases</span></button>';
@@ -317,6 +322,6 @@
           (defending?' The watch clears four marks, win or lose.':' If nobody stays, the crew stands down. The supply is spent and the base stays on alert.'+(R.atYard(event)?'':' '+finds)))+
         trigger('raids','County bases',{cls:'btn secondary',icon:'compass'}),foot};
     }
-    return {banner,pin,detail,toggle,selection,eventById};
+    return {banner,tickets,pin,detail,toggle,selection,eventById};
   };
 })();

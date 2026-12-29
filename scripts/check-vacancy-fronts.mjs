@@ -19,6 +19,7 @@ async function shot(client,name){
 try{
   const phone=await frame(a,375,740,true);
   const {page,query,press}=phone;
+  page.setDefaultTimeout(60000);
   const tap=k=>press(action(k));
   const choose=k=>press(sheet(k));
   await press('.fold-places > summary');
@@ -29,11 +30,30 @@ try{
   await shot(phone,'yard');
   const scene=query('.sf-world canvas');
   const box=await scene.boundingBox();
-  // Tap the stockpile on the real painted map, then walk away with the keyboard.
-  const scale=Math.min(box.width/960,box.height/640);
-  await scene.tap({position:{x:box.width/2+(202-480)*scale,y:box.height/2+(170-320)*scale}});
+  assert.ok(box.height>=735&&box.width>=374,'Yard fills the display');
+  await expect(query('.fx-hint')).toContainText('0/6 clues');
+  await expect(query('.fx-beacon')).toBeVisible();
+  const before=member(a).frontStop;
+  await expect(query('.fx-beacon')).toHaveAccessibleName('Locate County road on the map');
+  await press('.fx-beacon');
+  await shot(phone,'located');
+  await page.mouse.move(box.x+57,box.y+300);
+  await page.mouse.down();
+  await page.mouse.move(box.x+220,box.y+270,{steps:6});
+  await page.mouse.up();
+  await page.waitForTimeout(1250);
+  assert.deepEqual(member(a).frontStop,before,'Panning must not walk the survivor');
+  await expect(query('.fx-scrim')).toBeHidden();
+  await tap('zoom');
+  await shot(phone,'fit');
+  // Fit keeps the entire work area between the two floating overlays.
+  const top=await query('.fx-top').boundingBox(),hint=await query('.fx-hint').boundingBox();
+  const lo=top.y+top.height+10,hi=hint.y-9;
+  const scale=Math.min(box.width/960,(hi-lo)/640);
+  await scene.tap({position:{x:box.width/2+(202-480)*scale,y:(lo+hi)/2-box.y+(170-320)*scale}});
   await expect(query('.fx-head')).toContainText(/stockpile/i);
   await tap('close');
+  await tap('zoom');
   await page.setViewportSize({width:320,height:568});
   await shot(phone,'small');
   await tap('see/build');
@@ -58,6 +78,7 @@ try{
   await tap('exit/');
   await expect(query('.sf-world')).toHaveCount(0);
   const friend=await frame(b,1280,800,false);
+  friend.page.setDefaultTimeout(60000);
   const key=k=>friend.press(action(k));
   const select=k=>friend.press(sheet(k));
   await friend.press('.fold-places > summary');
@@ -67,15 +88,20 @@ try{
   await shot(friend,'roster');
   await key('close');
   await friend.page.keyboard.press('ArrowRight');
-  await friend.press('.sf-world nav [data-do="go/roads"]');
-  await key('see/atlas');
-  await select('see/threat0');
+  // Follow the live objective from the yard to a real preview, without
+  // spending energy or granting the clue until the scout is confirmed.
+  const follow=()=>friend.press('.fx-hint button');
+  await follow();
+  await follow();
   await select('go/site0');
-  await key('see/mission0');
+  await follow();
+  assert.deepEqual(state().fronts.evidence,[]);
   await select('do/scout/0');
   await expect(friend.query('.fx-body')).toContainText('Toll book');
   await shot(friend,'first-clue');
   await key('close');
+  await expect(friend.query('.fx-hint')).toContainText('1/6 clues');
+  await expect(friend.query('.fx-trail .found')).toHaveCount(1);
   await key('see/mission0');
   await select('do/take/0');
   assert.equal(state().fronts.scores[0],-1);

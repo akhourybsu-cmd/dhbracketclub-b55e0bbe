@@ -9,8 +9,11 @@
       '<path fill="#d19b4e" d="M16 13V7h4a5 5 0 0 1 10 0h4v6z"/>'+
       '<path fill="none" stroke="#435c48" stroke-linecap="round" d="m15 20 2 2 4-5m-6 11 2 2 4-5m4-5h8m-8 8h8m-17 8h11"/>'+
       '<circle cx="25" cy="7" r="1" fill="#362c1e"/></g></svg>';
-  function link(items,{icon}){
+  function link(items,{icon,compact=false}){
     const urgent=items[0].priority>=87;
+    if(compact)return '<button type="button" class="recommendations-link'+(urgent?' urgent':'')+
+      '" data-action="recommendations" aria-haspopup="dialog" aria-label="Goals · '+items.length+' recommended actions">'+
+      clipboard+'<strong>Goals</strong><b>'+items.length+'</b></button>';
     return '<button type="button" class="recommendations-link'+(urgent?' urgent':'')+
       '" data-action="recommendations" aria-haspopup="dialog">'+clipboard+
       '<span><strong>Recommended actions</strong><small>'+(urgent?'Needs attention':'From the front desk')+

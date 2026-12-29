@@ -59,18 +59,21 @@
     return '<button type="button" class="street-preview" data-action="street" data-id="'+place+'">'+
       print(state,place)+'<span>'+cube+(county.includes(place)?' Explore site':' Street view')+'</span></button>';
   }
-  function view(place,state,sign) {
+  function view(place,state,sign,target) {
     const field=county.includes(place);
     const service=!field&&window.VacancyWorld.place(services[place]);
     const detail=field?(place==='Pumping station'?'Flooded intake':'Scouting'):state.colony.displaced?'Relocate at the office':
       !window.VacancyWorld.open(state,service.id)?service.name+' closed':
       window.VacancyMap.caption(state,place).short||service.stages[state.colony.town.levels[service.id]-1];
+    const guide=target!==place&&(stops.includes(target)||county.includes(target))
+      ?'<button type="button" data-action="street" class="street-goal" data-id="'+target+'">Goal · '+target+arrow+'</button>'
+      :'<span class="street-drag">Drag to look around</span>';
     return '<section class="map-stage street-stage" aria-label="'+(field?'County':'Motel')+' street view">'+scene(place)+
       '<button type="button" class="street-map" data-action="street" data-id="map">'+arrow+'Map</button>'+(field?'':sign)+
-      '<div class="street-controls"><span class="street-drag">Drag to look around</span>'+
+      '<div class="street-controls">'+guide+
       '<button type="button" data-action="street" data-id="prev" aria-label="Previous location, '+move(place,'prev')+'">'+arrow+'</button>'+
       '<button type="button" data-action="place" data-id="'+place+'" aria-label="Visit '+place+', '+detail+'">'+
-      '<small>'+detail+'</small><strong>'+place+'</strong>'+arrow+'</button>'+
+      '<small>'+(target===place?'Current goal · ':'')+detail+'</small><strong>'+place+'</strong>'+arrow+'</button>'+
       '<button type="button" data-action="street" data-id="next" aria-label="Next location, '+move(place,'next')+'">'+arrow+'</button></div></section>';
   }
 
@@ -246,7 +249,37 @@
       refresh();
     }catch{fail();}
   }
+  // The GL canvas moves into the preview. Hold one small, still frame of
+  // the actual district behind it instead of switching maps or running a
+  // second renderer. The regular painting remains the fallback.
+  let backdrop;
+  function holdDistrict(root,ui,covered){
+    const map=covered&&ui?.view==='map'&&root.querySelector('.map-stage');
+    if(!map||!map.querySelector('.map-canvas')||ui.walk||vista?.isPainted()){
+      backdrop=null;
+      return;
+    }
+    if(!backdrop&&renderer&&!failed&&window.CanvasRenderingContext2D&&
+        host?.matches('.map-canvas > .world-scene.interactive')&&model?.lens==='district'&&!person){
+      const buffer=document.createElement('canvas');
+      const ratio=Math.min(1,540/Math.max(canvas.width,canvas.height));
+      buffer.width=Math.max(1,Math.round(canvas.width*ratio));
+      buffer.height=Math.max(1,Math.round(canvas.height*ratio));
+      const ctx=buffer.getContext('2d');
+      if(ctx){
+        try{
+          renderer.draw(elapsed,pan,tilt,0,null,crowd,flock?.positions,false,undefined,undefined,true);
+          ctx.drawImage(canvas,0,0,buffer.width,buffer.height);
+          backdrop=buffer;
+          buffer.setAttribute('aria-hidden','true');
+          buffer.className='district-still';
+        }catch{backdrop=null;}
+      }
+    }
+    if(backdrop)map.append(backdrop);
+  }
   function attach(root,state,sky,covered,ui,unread,actor,memberId,finishJourney){
+    holdDistrict(root,ui,covered);
     stop();
     // Reuse the actual walking scene and its clock while reading a station.
     // The controls stay detached so arrow keys and taps only operate the sheet.

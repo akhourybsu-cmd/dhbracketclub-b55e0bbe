@@ -15,6 +15,33 @@ async function shot({page,query},name){
   }));
   assert.deepEqual(issues,[],name+' overflow');
 }
+async function checkMap(client,name){
+  const {query}=client;
+  const failures=await query('.map-stage').evaluate(stage=>{
+    const doc=stage.ownerDocument,win=doc.defaultView;
+    const issues=[];
+    const viewport=stage.getBoundingClientRect();
+    if(Math.abs(viewport.width-win.innerWidth)>1||Math.abs(viewport.height-win.innerHeight)>1)issues.push('World does not fill viewport');
+    const active=doc.querySelector('.game-shell[inert]');
+    if(active)issues.push('The map is still covered by a dialog');
+    for(const button of doc.querySelectorAll('.map-pin,.map-switch button,.shift-cue,.map-tools>button,.fold-places>summary,.motel-sign,.nav-item,.map-signals button')){
+      const r=button.getBoundingClientRect();
+      if(!r.width){
+        if(button.matches('.nav-item'))issues.push('Hidden '+button.dataset.id);
+        continue;
+      }
+      const label=button.querySelector('.pin-label')?.getBoundingClientRect();
+      if(label&&label.width){
+        const over=doc.elementFromPoint(label.left+label.width/2,label.top+label.height/2);
+        if(!button.contains(over))issues.push('Hidden sign '+button.dataset.id);
+      }
+      const hit=doc.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+      if(!button.contains(hit))issues.push((button.dataset.id||button.className)+' covered by '+hit?.className);
+    }
+    return issues;
+  });
+  assert.deepEqual(failures,[],name+' blocked controls');
+}
 const rail=id=>'.nav-item[data-id='+id+']';
 const open=id=>'.fold-'+id+'>summary';
 const fx=id=>'.fx-body [data-do="'+id+'"]';
@@ -28,6 +55,21 @@ try {
   await expect(query('.shift-cue')).toBeVisible();
   await expect(query('.operations .front-link')).toBeHidden();
   await shot(mobile,'colony');
+  await checkMap(mobile,'motel');
+  await expect(query('.map-pin.objective')).toHaveAttribute('data-id','Courtyard');
+  await press('.map-pin.objective');
+  await expect(query('.drawer-foot [data-id=cistern]')).toBeVisible();
+  await press('.drawer-foot [data-id=cistern]');
+  await expect(query('.drawer [data-action=join]')).toBeInViewport();
+  await shot(mobile,'preview');
+  await press('.drawer-close');
+  await press('.map-tools .recommendations-link');
+  await expect(query('.drawer[data-panel=recommendations]')).toBeVisible();
+  await press('.drawer-close');
+  await page.setViewportSize({width:667,height:375});
+  await shot(mobile,'motel-wide');
+  await checkMap(mobile,'wide');
+  await page.setViewportSize({width:375,height:740});
   await press(open('places'));
   await expect(query('.lr-colony')).toBeInViewport({ratio:0.92});
   await shot(mobile,'explore');
@@ -60,11 +102,30 @@ try {
   await press('[data-action=join][data-id=cistern]');
   assert.equal(state().runs.cistern.crew[0].role,'water2');
   await press('.drawer-close');
+  await press(rail('map'));
+  await expect(query('.shift-cue .shift-meter')).toBeVisible();
+  await shot(mobile,'working');
+  await checkMap(mobile,'working');
+  await page.setViewportSize({width:667,height:375});
+  await shot(mobile,'working-wide');
+  await checkMap(mobile,'working-wide');
+  await page.setViewportSize({width:320,height:568});
+  await shot(mobile,'working-small');
+  await checkMap(mobile,'working-small');
   // The fixture starts at 09:00 on a legacy clock. Advance relative to the
   // handler's wall clock after its one-time change to club time.
   state().syncedAt=Date.now()-(state().runs.cistern.endsAt-state().minute+1)*60_000;
   await page.reload();
   await press('[data-arrival=enter]');
+  await expect(query('.shift-cue')).toHaveAttribute('data-id','water');
+  await expect(query('.pack-arrived')).toContainText('+1 water crate');
+  await page.setViewportSize({width:320,height:568});
+  await shot(mobile,'paid');
+  await checkMap(mobile,'paid');
+  await page.setViewportSize({width:667,height:375});
+  await shot(mobile,'paid-wide');
+  await checkMap(mobile,'paid-wide');
+  await page.setViewportSize({width:375,height:740});
   await press(rail('journal'));
   await shot(mobile,'returned');
   assert.equal(state().reports[0]?.missionId,'cistern');
@@ -106,6 +167,7 @@ try {
   await keys.press('[data-arrival=enter]');
   const count=receipts.size;
   await shot(keys,'desktop');
+  await checkMap(keys,'desktop');
   await keys.press(rail('town'));
   await keys.press(open('town'));
   await keys.query(open('town')).focus();

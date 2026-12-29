@@ -4,9 +4,15 @@
 
 Open Vacancy with a room key, choose **Colony → Explore → Six Fronts · Claim the yard**, read the cost of a breach and choose **Start the shared settlement**. Any ready club survivor can do this once for that colony. Existing clubs begin with the yard closed. Their saves need no reset. After activation, the title screen offers a shortcut. Colony, Town, the game menu, the assignment board and the Journal continue to use the same save.
 
-Tap the ground, a person or a building. On a keyboard use the arrows or WASD and E. The bottom tabs also reach the interactions. **Motel** returns to the existing game. The club sees saved last stops, assignments and guard posts. Intermediate walking animation runs on the local device. The sky, windows and yard lights follow the club clock. Follow zooms in on the survivor. The Crew and Build lists use the same portraits and structures as the map.
+Tap the ground, a person or a building. On a keyboard use the arrows or WASD and E. The bottom tabs also reach the interactions. **Motel** returns to the existing game. The club sees saved last stops, assignments and guard posts. Intermediate walking animation runs on the local device. The sky, windows and yard lights follow the club clock. The camera starts close to your survivor. Drag to look around, use **Fit** to see all the routes, then **Follow** to return to your survivor. The Crew and Build lists use the same portraits and structures as the map.
 
 The active invasion or relocation stays in sight when the directory is closed. In the yard, **Back** returns to the last open list and **Close** goes straight to the map. Use **Stores** to gather supplies, share provisions or check storage. Scout and salvage previews show what fits right now. The settlement journal keeps the actual load.
+
+## Follow the broadcast
+
+Use **Locate** to find the gold sign on the map. Dragging and locating only move your camera. Tap the sign to walk there, or use the objective beside the compass to take the road or check a destination. Scout one site in each territory for a clue. A second scout in the same territory maps a route without awarding another clue. The six marks track the colony’s shared evidence.
+
+A shortage or an invasion takes priority over scouting. During an attack the tracker identifies the threatened post, your assignment if you have one, and the strength needed to hold the wave. Review **Defense** before committing. Once a staffed defense has all six clues, it gets two extra points of strength per wave.
 
 ## Run a shift
 
@@ -37,6 +43,7 @@ Run these commands from the repository root with the project dependencies and Pl
 
 ```sh
 node tests/vacancy-fronts.test.mjs
+node tests/vacancy-field-map.test.mjs
 node tests/vacancy-wayfinding.test.mjs
 node --import tsx scripts/check-vacancy-wayfinding.mjs
 node --test --test-concurrency=4 tests/vacancy-*.test.mjs

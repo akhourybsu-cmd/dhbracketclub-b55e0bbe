@@ -568,7 +568,7 @@ function draw(c,s,v){
  // Give interactive places priority over player nameplates. Every label uses
  // the same measured rectangle for painting and hit testing.
  function chip(title,x,y,tone,soft=false){
-  const color=({gold,red:'#ffa481',watch:'#c5e1ee',npc:mint,fog:'#c5d4c6',friendly:mint})[tone]||ivory;
+  const color=({goal:'#1f241b',gold,red:'#ffa481',watch:'#c5e1ee',npc:mint,fog:'#c5d4c6',friendly:mint})[tone]||ivory;
   const size=v.label||13;c.font='bold '+size+'px sans-serif';
   let label=title;
   if(soft&&label.length>12)label=label.slice(0,11)+'…';
@@ -588,7 +588,7 @@ function draw(c,s,v){
   }
   if(!found&&soft)return;
   chips.push({x,y,w,h});
-  rect(x-w/2-1,y-h/2-1,w+2,h+2,'#0b171af0');rect(x-w/2,y-h/2,w,h,tone==='gold'?'#443823':tone==='red'?'#492828':'#162724ec');
+  rect(x-w/2-1,y-h/2-1,w+2,h+2,'#0b171af0');rect(x-w/2,y-h/2,w,h,tone==='goal'?'#ffda74':tone==='gold'?'#443823':tone==='red'?'#492828':'#162724ec');
   rect(x-w/2,y-h/2,Math.max(3,size*.16),h,color);txt(label,x+1,y+.5,color,size,'sans-serif');
   return {x,y,w,h};
  }
@@ -607,19 +607,25 @@ function draw(c,s,v){
   people.push({x,y:y-19,w:24,h:38});
   if(q||alive.length<=5)names.push([p.name,x,y-nameGap,q?'gold':'watch']);
  }
+ const aim=spots.find(o=>o.id===v.target);
  for(const obj of spots){
-  const {x,y,id,title,tone}=obj;
+  const {x,y,title,tone}=obj;
   if(tone==='npc'){
    people.push({x,y:y-19,w:24,h:38});
-   const k=+id.slice(3);person(x,y,colors[(k+3)%8],k+2,Math.sin(t/420+k)>0,false);
+   const k=+obj.id.slice(3);person(x,y,colors[(k+3)%8],k+2,Math.sin(t/420+k)>0,false);
    continue;
   }
-  obj.box=chip(title,x,y+Math.max(15,v.label*.85),tone);
+  obj.box=chip(title,x,y+Math.max(15,v.label*.85),obj===aim?'goal':tone);
  }
  people.push({x:v.x,y:v.y-19,w:24,h:38});
  for(const o of spots)if(o.tone==='npc')o.box=chip(o.title,o.x,o.y-nameGap,'npc',true);
  for(const args of names)chip(...args,true);
  const p=s.survivors.find(q=>q.id===v.id);
+ if(aim?.box){
+  const {x,y,w,h}=aim.box;
+  c.strokeStyle='#ffe296';c.lineWidth=2;
+  c.strokeRect(x-w/2-1,y-h/2-1,w+2,h+2);
+ }
  if(v.dest){
   c.strokeStyle=gold;c.lineWidth=2;c.beginPath();c.ellipse(v.dest.x,v.dest.y,12,6,0,0,Math.PI*2);c.stroke();
  }

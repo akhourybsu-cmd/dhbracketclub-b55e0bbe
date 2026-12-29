@@ -19,7 +19,7 @@ With Tiltworks added to the December 28 expansion, the catalog contains **127 fa
 | Showdown | 3 | Correct placements, perfect scenes and best Afterimage match |
 | Nexus Defense | 0 | Existing family extended to Mythic for all nine auxiliary weapons |
 
-Vacancy’s directories, shift previews, cargo estimates and report labels are read-only. Only the underlying confirmed outcomes count toward the six existing Feat families.
+Vacancy’s objective markers, Six Fronts compass, map views, directories, shift previews, cargo estimates and report labels are read-only. Only the underlying confirmed outcomes count toward the six existing Feat families.
 
 Six Fronts shares Vacancy’s existing families. **Stock the Motel** counts one crate consumed by either a Town donation or a confirmed stockpile donation (`fronts/give`). **Learn by Doing** uses the existing level-point receipt for ranks and energy. The private server validates each transfer and saves a unique request. The same retry cannot earn credit twice. Walking, taking a post and triggering an invasion earn nothing. Group wins stay in the colony journal until there is durable individual evidence for each contributor beyond the rolling reports. See [Six Fronts](VACANCY_SIX_FRONTS.md).
 

@@ -86,14 +86,50 @@ function waveStrip(s,row){
    '<span><span class="fx-sr">Defense </span>'+d.power+' / '+d.target+'<span class="fx-sr"> required</span></span><b>'+(d.held?'✓ ':'! ')+caption+'</b></div>';
  }).join('')+'</div>';
 }
-function briefing(s,p){
+// The pointer and objective always agree. Its only actions are travel or
+// opening a preview. Energy, goods and assignments still need confirmation.
+function fieldGoal(s,p,zone){
  const f=s.fronts;
- if(f.attack)return '';
- if(f.last?.won&&s.minute-f.last.ended<720)return btn('see/log','Motel held','Read the night register');
- if(f.trip)return btn('see/garage','Caravan returns in '+duration(f.trip.at-s.minute),F.routes[f.trip.id].name);
- if(p.points)return btn('see/member'+s.survivors.indexOf(p),'Train your survivor',p.points+' ready to spend');
- if(f.evidence.length===6)return btn('see/log','The switchboard is quiet','Read the final chapter');
- return btn('see/log','Find the broadcast',f.evidence.length+' of 6 clues   ·   Scout a site in each territory.');
+ if(!f||s.colony.displaced)return null;
+ const base=zone==='base',roads=zone==='roads',clues=f.evidence.length;
+ const goal=(to,title,hint,target='',danger=false)=>({to,title,hint,target,danger,clues});
+ const a=f.attack;
+ if(a){
+  const line=F.defense(s),q=a.crew.find(r=>r.key===p.keyNo);
+  const name=F.posts[line.post][0];
+  return goal('see/watch',F.factions[a.who].name+' · Wave '+(a.wave+1)+' in '+duration(a.at-s.minute),
+   (q?'On duty at '+F.posts[q.post][0]:'Cover '+name)+' · '+line.power+'/'+line.target+' defense',base?'post'+line.post:roads?'base':'roads',true);
+ }
+ const plates=F.yields(f).short,bill=E.night(s).short;
+ const home=place=>base?place:roads?'base':'roads';
+ if(plates)return goal('see/crew','Short '+plates+' food tonight','Assign a farmhand or gather food at Stores.',home('lodge'),true);
+ if(bill)return goal('see/depot','Short '+bill+' supplies tonight','Haul water or pack mess tins.',home('depot'),true);
+ const ready=F.ready(s,p)&&!F.onWatch(s,p);
+ const scoutCost=!ready?'Finish your shift to scout':p.energy<1?'Scouting needs 1 energy':'Scout for 1 energy';
+ if(zone.startsWith('site')){
+  const i=+zone.slice(4),g=F.factions[i>>1],site=g.sites[i%2],mapped=f.explored.includes(i);
+  return goal('see/mission'+i,mapped?'Choose a mission':site,mapped?site+' · Review the risks':scoutCost+(f.evidence.includes(g.id)?' · Map the route':' · Find a clue'),'mission'+i);
+ }
+ if(base&&f.last?.won&&s.minute-f.last.ended<720)return goal('see/log','Motel held','Read the night register');
+ if(base&&p.points)return goal('see/member'+s.survivors.indexOf(p),'Train your survivor',p.points+' ready to spend');
+ if(base&&f.trip)return goal('see/garage','Caravan returns in '+duration(f.trip.at-s.minute),F.routes[f.trip.id].name,'garage');
+ if(clues===6)return base?goal('see/log','Broadcast silenced','+2 defense on staffed waves · Read the ending'):
+  goal('see/atlas','Return to the county',f.explored.length+' of 12 sites scouted');
+ const i=f.known.find(n=>!f.evidence.includes(n>>1)&&!f.explored.includes(n));
+ if(i==null)return goal(base?'see/radio':'see/atlas','Find the next signal',f.heard<f.build.radio?'Tune in for a new lead':'New leads at midnight',home('radio'));
+ const g=F.factions[i>>1],site=g.sites[i%2];
+ if(roads)return goal('see/threat'+g.id,'Follow the signal',g.name+' · Travel to '+site,'threat'+g.id);
+ return goal('go/roads','Find the broadcast','Take the county road to '+site,'roads');
+}
+function yardCamera(width,height,top,bottom,follow,point){
+ // Fit shows every stop. Close view fills the display and can pan past
+ // the HUD on both ends, even at the gate on the last row of the yard.
+ const h=Math.max(1,bottom-top);
+ const fit=Math.min(width/960,h/640);
+ const scale=follow?Math.max(.96,Math.min(1.6,fit*1.33),width/960,height/640):fit;
+ const x=follow?cap(width/2-point.x*scale,width-960*scale,0):(width-960*scale)/2;
+ const y=follow?cap(top+h/2-point.y*scale,bottom-640*scale,top):top+(h-640*scale)/2;
+ return {x,y,scale};
 }
 function panel(s,p,key){
  const f=s.fronts,a=f?.attack,i=Number(key.replace(/[^0-9]/g,'')),u=E.night(s);
@@ -149,7 +185,7 @@ function panel(s,p,key){
  const supply=metric('Food after midnight',f.stock.food+' → '+cap(f.stock.food+food.net,0,F.cap(f))+' food',!!food.short)+
   metric('Club upkeep · tonight',u.due+' supplies')+metric('Shelter',s.colony.shelter+' / 5')+
   (u.short?para('Short '+u.short+' supplies tonight. Consecutive shortages damage shelter.','fx-warning'):'');
- if(key==='info')return page('Your first shift',para('Tap a building, a resident or the ground to walk. Use the corner control to zoom. On a keyboard, move with the arrow keys or WASD and press E to interact.')+
+ if(key==='info')return page('Your first shift',para('Tap a building, a resident or the ground to walk. Drag to look around. Fit shows the whole map. The gold arrow points to your objective. On a keyboard, move with the arrow keys or WASD and press E to interact.')+
    para('The yard belongs to the club. Food feeds the residents. Supplies pay for the motel. Yard work uses your own energy, just like a shift on the Board.')+
    para('Spend a full bar on a building or keep energy for a shift. Scouting costs 1 energy and reveals roads.')+
    supply+openPanel('garage','Build the caravan')+openPanel('crew','Meet the residents')+openPanel('depot','Gather supplies'),
@@ -330,15 +366,27 @@ function open(api){
  if(dispose)return;
  const modal=document.createElement('dialog');
  modal.className='sf-world';modal.setAttribute('aria-label','Vacancy · Six Fronts');
- modal.innerHTML='<div class="fx-shell"><header></header><div class="fx-stage"><canvas aria-label="Motel and county map. Tap to walk, or use the menus below."></canvas><div class="fx-top"></div><div class="fx-shift"></div><div class="fx-hint" role="status"></div></div><nav></nav></div><div class="fx-scrim" hidden><section role="region" aria-label="Interaction"><div class="fx-head"></div><div class="fx-body"></div></section></div><div role="status" class="fx-toast" hidden></div>';
+ modal.innerHTML='<div class="fx-shell"><header></header><div class="fx-stage"><canvas aria-label="Motel and county map. Tap to walk. Drag to look around or use the menus below."></canvas><div class="fx-top"></div><div class="fx-tracker"><button class="fx-beacon" type="button" hidden><i></i>Locate</button><div class="fx-hint" role="status"></div></div></div><nav></nav></div><div class="fx-scrim" hidden><section role="region" aria-label="Interaction"><div class="fx-head"></div><div class="fx-body"></div></section></div><div role="status" class="fx-toast" hidden></div>';
  document.body.append(modal);modal.showModal();
  const $=selector=>modal.querySelector(selector),canvas=$('canvas'),ctx=canvas.getContext('2d'),stage=$('.fx-stage'),sheet=$('.fx-scrim'),body=$('.fx-body'),toast=$('.fx-toast');
+ const tracker=$('.fx-tracker'),beacon=$('.fx-beacon'),topBar=$('.fx-top'),hint=$('.fx-hint'),header=$('header'),navBar=$('nav');
+ let top=0,bottom=0,hintMarkup='',dirty=true,pan=null,drag=null,marker=null;
+ function instruments(){
+  const head=header.offsetHeight,foot=navBar.offsetHeight;
+  stage.style.setProperty('--fx-head',head+'px');
+  stage.style.setProperty('--fx-foot',foot+'px');
+  top=head+topBar.offsetHeight+18;
+  bottom=stage.clientHeight-foot-tracker.offsetHeight-18;
+  dirty=true;
+ }
+ const observer=typeof ResizeObserver==='function'?new ResizeObserver(instruments):null;
+ for(const el of [header,navBar,topBar,tracker,stage])observer?.observe(el);
  const layer=document.createElement('canvas');layer.width=960;layer.height=640;
  const fringe=document.createElement('canvas');
  let painted='',light='day';
  let s=api.load(),id=api.member(),key=api.initial||'',lock=false,stopped=false,raf,toastTimer,shareTimer,prior='',spots=[],last=0,offsetX=0,offsetY=0,scale=1;
  let stride=209,walkTime=0;
- let view={zone:'base',id,x:413,y:340},route=[],goal='',focus=false,tip=!s.fronts?.last&&!s.survivors.find(p=>p.id===id)?.frontStop,held=new Set(),lastTap=0;
+ let view={zone:'base',id,x:413,y:340},route=[],goal='',focus=true,held=new Set(),lastTap=0;
   const calm=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const me=()=>s.survivors.find(p=>p.id===id);
  const post=()=>s.fronts?.attack?.crew.find(r=>r.key===me()?.keyNo);
@@ -371,7 +419,7 @@ function open(api){
   if(pos&&s.fronts?.season===pos.season)Object.assign(view,{zone:pos.zone,x:pos.x,y:pos.y});
   else Object.assign(view,{zone:'base',x:413,y:340});
   if(post()){const [x,y]=A.wall[post().post];Object.assign(view,{zone:'base',x:x+18,y:y+25});}
-  view.id=id;route=[];goal='';prior='';view.dest=null;
+  view.id=id;route=[];goal='';prior='';view.dest=null;pan=drag=null;
  }
  restore();
  function notify(message){
@@ -380,7 +428,7 @@ function open(api){
  }
  function quit(where){
   if(stopped)return;stopped=true;dispose=null;unsubscribe?.();cancelAnimationFrame(raf);
-  clearTimeout(toastTimer);clearTimeout(shareTimer);modal.close();modal.remove();api.done?.(where);
+  observer?.disconnect();clearTimeout(toastTimer);clearTimeout(shareTimer);modal.close();modal.remove();api.done?.(where);
  }
  const unsubscribe=api.subscribe?.(next=>{
   if(stopped||!next||lock)return;
@@ -400,6 +448,7 @@ function open(api){
  function see(name,same=false,resume){
   key=name;
   if(!same)toast.hidden=true;
+  if(name)drag=null;
   if(!s.fronts&&!s.colony.displaced)key='start';
   if(s.colony.displaced&&!['log','clues'].includes(key))key='lost';
   sheet.hidden=!key;$('.fx-shell').inert=!!key;held.clear();
@@ -451,30 +500,26 @@ function open(api){
    (zone==='base'?nav('see/depot','supplies','Stores'):nav(zone==='roads'?'see/atlas':'go/roads','roads',zone==='roads'?'Sites':'Back'))+
    nav('zoom','zoom',focus?'Fit':'Follow')+'</div>';
   $('nav').innerHTML=tabs.map(([k,label])=>nav(k==='base'?'go/base':k==='roads'?(zone==='roads'?'see/atlas':'go/roads'):'see/'+k,k,label,((k===zone||k==='roads'&&zone.startsWith('site'))?'is-here ':'')+(k==='watch'&&a?'fx-alarm':''))).join('');
-  const hint=$('.fx-hint'),q=post();
-  const shift=$('.fx-shift');
-  const line=a&&F.defense(s),bill=f&&!s.colony.displaced&&E.night(s),meals=f&&!s.colony.displaced&&F.yields(f);
-  shift.hidden=!f||focus||s.colony.displaced;
-  if(!shift.hidden){
-   const read=(title,value)=>'<span>'+esc(title)+'<small>'+esc(value)+'</small></span>';
-   shift.innerHTML=a?read('Defense',line.power+' / '+line.target)+read('Breaches',a.breaches+' / 2')+read('Staffed',a.crew.length+' crew'):
-     read('Food tonight',sign(meals.net)+' net')+read('Upkeep',bill.due+' supplies')+read('Scouted',f.explored.length+' / 12');
-  }
-  const shortage=bill?.short;
-  const plates=meals?.short;
-  hint.innerHTML=a&&!zone.startsWith('site')?btn('see/watch',F.factions[a.who].name+'  ·  Wave '+(a.wave+1)+' in '+duration(a.at-s.minute),(q?'On duty · '+F.posts[q.post][0]:'Choose a post')+'  /  '+line.power+' of '+line.target+' defense','fx-danger'):
-   zone.startsWith('site')?btn('see/mission'+zone.slice(4),'Choose a mission',region):
-   plates?btn('see/crew','Short '+plates+' food tonight','Assign a farmhand or gather food at Stores.','fx-danger'):
-   shortage?btn('see/depot','Short '+shortage+' supplies tonight','Haul water or pack mess tins.','fx-danger'):
-   tip&&zone==='base'?btn('see/info','Your first shift in the yard','Walk to a building or tap here to get started') :
-   zone==='roads'?btn('see/atlas','County atlas',f.known.length+' of 12 sites located  ·  '+(f.build.radio-f.heard)+(f.build.radio-f.heard===1?' lead':' leads')+' left today'):
-   f&&!s.colony.displaced?briefing(s,p):'';
+  const current=fieldGoal(s,p,zone);
+  view.target=current?.target;
+  marker=view.target?A.features(s,zone).find(x=>x.id===view.target):null;
+  beacon.hidden=!marker;
+  if(marker)beacon.setAttribute('aria-label','Locate '+marker.title+' on the map');
+  if(current){
+   const n=current.clues;
+   const count=current.danger?(a?'On watch':'Tonight'):n+'/6 clues';
+   const ticks='<span class="fx-trail" aria-hidden="true">'+Array.from({length:6},(_,i)=>'<i'+(n>i?' class="found"':'')+'></i>').join('')+'</span>';
+   const badge='<span class="fx-progress">'+(current.danger?icon('watch'):ticks)+'<b>'+count+'</b></span>';
+   const ticket='<button type="button" data-do="'+esc(current.to)+'" class="'+(current.danger?'fx-danger':'')+'">'+badge+'<span class="fx-next">'+esc(current.title)+'<small>'+esc(current.hint)+'</small></span><span aria-hidden="true">›</span></button>';
+   if(hintMarkup!==ticket){hint.innerHTML=ticket;hintMarkup=ticket;}
+  }else hintMarkup=hint.innerHTML='';
+  instruments();
   if(key||!f||s.colony.displaced)see(key,same);
   prior='';
  }
  function go(zone){
   clearTimeout(shareTimer);view.zone=zone;view.x=zone==='base'?464:478;view.y=zone==='base'?497:zone==='roads'?373:485;
-  goal='';view.dest=null;route=[];tip=false;see('');render();share();
+  goal='';view.dest=null;route=[];pan=drag=null;see('');render();share();
  }
  async function commit(action,after){
   if(lock)return;lock=true;modal.setAttribute('aria-busy','true');
@@ -511,7 +556,7 @@ function open(api){
  }
  function walk(dest,name=''){
   if(!s.fronts||key)return;
-  if(tip){tip=false;render();}
+  pan=null;dirty=true;
   if(post()&&view.zone==='base'){
    if(name)visit({id:name});else see('post'+post().post);return;
   }
@@ -522,8 +567,46 @@ function open(api){
   walkTime=performance.now();
   view.dest=route.at(-1)||{x:view.x,y:view.y};
  }
+ // Dragging scouts the landscape locally. Only a deliberate tap walks the
+ // survivor and shares a new stop. Base, roads and sites use the same camera.
+ canvas.addEventListener('pointerdown',e=>{
+  if(key||!scale||lock||!s.fronts||e.button!==0||!e.isPrimary)return;
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:offsetX,top:offsetY};
+  canvas.setPointerCapture?.(e.pointerId);
+ });
+ canvas.addEventListener('pointermove',e=>{
+  if(!drag||drag.id!==e.pointerId)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(!drag.moved&&Math.hypot(dx,dy)<7)return;
+  drag.moved=true;
+  if(!focus)return;
+  pan={x:cap((stage.clientWidth/2-drag.left-dx)/scale,0,960),
+       y:cap(((top+bottom)/2-drag.top-dy)/scale,0,640)};
+  dirty=true;
+ });
+ const cancelDrag=e=>{if(drag?.id===e.pointerId)drag=null;};
+ canvas.addEventListener('pointercancel',cancelDrag);
+ canvas.addEventListener('lostpointercapture',cancelDrag);
+ function aimCompass(width){
+  if(!marker)return;
+  const dx=offsetX+marker.x*scale-width/2,dy=offsetY+marker.y*scale-(top+bottom)/2;
+  const bearing=Math.round(Math.atan2(dy,dx)*180/Math.PI+90)+'deg';
+  if(beacon.style.getPropertyValue('--bearing')!==bearing)beacon.style.setProperty('--bearing',bearing);
+ }
+ // The compass only centers the camera. Even the gate uses a separate,
+ // deliberate tap to travel to another part of the world.
+ beacon.addEventListener('click',()=>{
+  if(!marker||lock||key)return;
+  if(!focus){focus=true;render();}
+  pan={x:marker.x,y:marker.y};
+  dirty=true;
+  api.play?.('map');
+ });
  canvas.addEventListener('pointerup',e=>{
-  if(key||!scale||lock||!s.fronts)return;
+  if(!drag||e.pointerId!==drag.id)return;
+  const start=drag;
+  drag=null;
+  if(start.moved||Math.hypot(e.clientX-start.x,e.clientY-start.y)>=7||key||lock||!s.fronts)return;
   const b=canvas.getBoundingClientRect();
   const x=(e.clientX-b.left-offsetX)/scale,y=(e.clientY-b.top-offsetY)/scale;
   if(x<0||y<0||x>960||y>640)return;
@@ -559,7 +642,7 @@ function open(api){
   if(type==='see')visitPanel(opt,element.dataset.do);
   if(type==='exit')quit(opt);
   if(type==='go')go(opt);
-  if(type==='zoom'){focus=!focus;render();}
+  if(type==='zoom'){focus=!focus;pan=drag=null;render();topBar.querySelector('[data-do=zoom]').focus({preventScroll:true});}
   if(type==='upgrade'){
    clearTimeout(shareTimer);
    const energyRank=opt==='Energy';
@@ -574,13 +657,12 @@ function open(api){
     if(['start','force','leave','station'].includes(opt)){
      restore();if(opt==='force'||opt==='station')view.zone='base';
     }
-    if(['start','force','station','leave','boost'].includes(opt)){key='';sheet.hidden=true;tip=opt==='start';}
+    if(['start','force','station','leave','boost'].includes(opt)){key='';sheet.hidden=true;}
     if(opt==='hire')key='npc'+(s.fronts.npcs.length-1);
     if(['lot','post','build'].includes(opt)){key='';sheet.hidden=true;go('base');}
     if(opt==='job')key='crew';
-    if(opt==='work'||opt==='give'||opt==='meal')tip=false;
     if(opt==='trade')key='garage';
-    if(opt==='scout'){tip=false;key='log';}
+    if(opt==='scout')key='log';
     const row=s.fronts.log[0];
     const cue={start:'checkin',trade:'depart',station:'gate',force:'horn',job:'tap',rumor:'radio',hire:'knock',build:'repair',lot:'boards',post:'repair',leave:'leave',give:'crate',meal:'spoon',boost:'repair'};
     api.play?.(me().level>level?'level':cue[opt]||'reward');
@@ -590,9 +672,9 @@ function open(api){
     // the club's settled text so full stores and partial loads are accurate.
     const advanced=me().level>level;
     const result=advanced?s.fronts.log[1]:row;
-    const extra=advanced?'Level '+me().level+' · Energy refilled':
-     opt==='scout'&&s.fronts.evidence.length>clues?'New clue · See field notes':
-     s.fronts.progress>progress?'+'+(s.fronts.progress-progress)+' base XP':'';
+    const extra=[advanced?'Level '+me().level+' · Energy refilled':'',
+     opt==='scout'&&s.fronts.evidence.length>clues?'Clue '+s.fronts.evidence.length+'/6 · '+F.evidence[+arg>>1][0]:'',
+     s.fronts.progress>progress?'+'+(s.fronts.progress-progress)+' base XP':''].filter(Boolean).join(' · ');
     const caption=summary[opt]||(['work','give','take','trade','scout','meal'].includes(opt)?result?.text:result?.head);
     notify([caption||'Saved in the settlement journal',extra].filter(Boolean).join(' · '));   });
   }
@@ -603,9 +685,10 @@ function open(api){
   if(!ctx||!s.fronts||document.hidden||window.VacancyCinema?.active()||now-last<(key?180:32))return;
   // A stationary reduced-motion scene only needs a new frame on a state,
   // viewport, command or keyboard change.
-  if(calm&&prior===view.zone&&!held.size&&!view.dest&&
+  if(calm&&!dirty&&prior===view.zone&&!held.size&&!view.dest&&
     canvas.width===Math.round(stage.clientWidth*Math.min(2,window.devicePixelRatio||1))&&
     canvas.height===Math.round(stage.clientHeight*Math.min(2,window.devicePixelRatio||1)))return;
+  dirty=false;
   const dt=Math.min(.1,(now-last)/1000);last=now;
   if(!key){
    if(held.size&&now-lastTap>55&&!post()){
@@ -632,19 +715,17 @@ function open(api){
   if(canvas.width!==Math.round(width*ratio)||canvas.height!==Math.round(height*ratio)){
    canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
   }
-  const fit=Math.min(width/960,height/640);
-  stage.classList.toggle('fx-tall',height-width*2/3>=263);
-  scale=focus?Math.max(.93,Math.min(1.7,fit*1.5),height/640):fit;
-  const center=(size,span,n)=>size>=span*scale?(size-span*scale)/2:cap(size/2-n*scale,size-span*scale,0);
-  offsetX=center(width,960,view.x);offsetY=center(height,640,view.y);
+  const camera=yardCamera(width,height,top,bottom,focus,pan||view);
+  scale=camera.scale;
+  offsetX=camera.x;offsetY=camera.y;
   ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,width,height);
   ctx.imageSmoothingEnabled=false;
-  if(!focus){
-   const boundary=[view.zone,width,height,light].join('/');
+  if(!focus||offsetY>0||offsetY+640*scale<height){
+   const boundary=[view.zone,width,height,light,scale].join('/');
    if(painted!==boundary){
     const density=Math.min(1.5,ratio,1900/Math.max(width,height));
     fringe.width=Math.round(width*density);fringe.height=Math.round(height*density);
-    A.horizon(fringe.getContext('2d'),fringe.width,fringe.height,fit*density,light,view.zone);
+    A.horizon(fringe.getContext('2d'),fringe.width,fringe.height,scale*density,light,view.zone);
     painted=boundary;
    }
    ctx.drawImage(fringe,0,0,width,height);
@@ -656,8 +737,9 @@ function open(api){
    A.draw(layer.getContext('2d'),s,{zone:view.zone,terrain:true});prior=view.zone;
   }
   view.layer=layer;spots=A.draw(ctx,s,view);ctx.restore();
+  aimCompass(width);
  }
  render();raf=requestAnimationFrame(frame);
 }
-globalThis.VacancyFrontUI={open,active:()=>!!dispose,close:()=>dispose?.(),panel,course};
+globalThis.VacancyFrontUI={open,active:()=>!!dispose,close:()=>dispose?.(),panel,course,fieldGoal,yardCamera};
 })();

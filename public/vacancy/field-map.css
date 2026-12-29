@@ -1,0 +1,256 @@
+/* The world stays under the instruments. Only the map is a fixed scene.
+   Rosters, reports and other long pages keep their usual scrolling. */
+.game-shell[data-view=map]:not(.large-type) {
+  --lip:clamp(9px,2.4vmin,20px);
+  --sky:calc(var(--mast) + env(safe-area-inset-top,0px));
+  --foot:var(--dock,0px);
+  --sill:calc(var(--foot) + env(safe-area-inset-bottom,0px) + var(--lip));
+  display:block;position:relative;height:100dvh;min-height:0;isolation:isolate;padding:0;
+}
+.game-shell[data-view=map]:not(.large-type) .main-view {
+  position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;
+}
+.game-shell[data-view=map]:not(.large-type) .map-layout {
+  display:block;position:relative;height:100%;min-height:0;width:100%;isolation:isolate;
+  --port:calc(var(--rail,0px) + env(safe-area-inset-left,0px));
+  --starboard:env(safe-area-inset-right,0px);
+}
+.game-shell[data-view=map]:not(.large-type) .map-layout .map-stage {
+  position:absolute;inset:0;width:100%;height:100%;min-height:0;
+}
+.game-shell[data-view=map]:not(.large-type) .topbar {
+  z-index:7;position:absolute;inset:0 0 auto;min-height:var(--sky);width:auto;height:var(--sky);
+  padding-top:env(safe-area-inset-top);padding-bottom:0;
+  background:linear-gradient(#081916f5,#10251fe6 65%,#10251fb5);border-color:#eac88763;
+}
+.game-shell[data-view=map]:not(.large-type) .game-nav {
+  z-index:6;background:linear-gradient(#13271fe6,#0c1919f7);border-color:#ddbc765c;
+}
+@media(min-width:801px),(orientation:landscape) and (max-height:510px) {
+  .game-shell[data-view=map]:not(.large-type) .game-nav {
+    position:absolute;inset:var(--sky) auto 0 env(safe-area-inset-left);width:var(--rail);height:calc(100dvh - var(--sky));align-self:stretch;
+    min-height:0;padding-block:max(5px,env(safe-area-inset-bottom));
+    justify-content:center;overflow:auto;border-right:1px solid #bcaa7044;
+  }
+}
+.game-shell[data-view=map] .map-tools {display:flex;gap:6px;align-items:stretch;position:relative}
+.map-tools>* {flex:1 1 auto;min-width:0}
+.map-tools .recommendations-link, .map-tools .fold-places>summary, .map-tools .walk-open {
+  justify-content:center;gap:6px;padding:5px 9px;min-height:45px;height:100%;width:auto;
+  background:linear-gradient(160deg,#334b40fa,#0b201cf7);border:1px solid #c9ac72;
+  box-shadow:var(--press),0 2px 12px #04130ca1;border-radius:8px;
+  color:#ffedc6;font:600 1.08rem/1.1 var(--sign);margin:0;text-align:center;
+}
+.map-tools .recommendations-link {display:flex;align-items:center}
+.map-tools .recommendations-link strong,.map-tools .fold-places>summary strong {font:inherit;color:inherit}
+.map-tools .fold-places>summary>span {flex:none}
+.map-tools .fold-places>summary small {display:none}
+.map-tools .fold-places>summary>svg:first-child,.map-tools .recommendations-link .action-clip {width:24px;height:25px}
+.map-tools .fold-places>summary .icon {width:16px;height:16px}
+.map-tools .recommendations-link b {height:19px;min-width:19px;padding:1px 4px;font-size:.81rem;line-height:17px}
+.map-tools .fold-places {flex:1 1 auto;width:auto;position:static;border:none;background:none}
+.map-tools .fold-places[open]>summary {background:#573d22;border-color:#ffd88d}
+.map-tools .fold-places>.fold-inner {
+  position:absolute;z-index:8;inset:auto 0 calc(100% + 7px);
+  max-height:calc(100dvh - var(--sky,76px) - var(--sill,76px) - 75px);
+  padding:12px;border-radius:12px;overflow-y:auto;overscroll-behavior:contain;
+  background:#10251dfc;border:1px solid #f5d69b;
+  box-shadow:0 18px 48px #071613c9,0 0 0 3px #19251caa;
+}
+.map-layout:has(.world-scene.interactive) .map-tools .walk-open {
+  display:flex;align-items:center;color:#1e281f;background:linear-gradient(#fff2c5,#e5ae58);
+  border-color:#ffe8b5;box-shadow:0 3px #724216,inset 0 0 0 2px #aa763e;
+}
+.map-tools .walk-open .icon {width:25px;height:25px}
+.map-tools .fold-places .lodge-assignments:has(.fold-assignments) {margin:0}
+.map-tools .fold-places .fold-assignments {margin:0}
+.map-layout .operations .shift-cue small .icon {height:.89em;width:.89em;vertical-align:baseline;margin-right:4px}
+.map-layout .operations .shift-cue small {letter-spacing:.08em}
+.game-shell[data-view=map]:not(.large-type) .operations {
+  position:absolute;z-index:4;bottom:var(--sill);
+  left:calc(var(--port) + var(--lip));right:calc(var(--starboard) + var(--lip));
+  max-width:432px;margin:0 auto;display:flex;flex-direction:column;gap:8px;
+  overflow:visible;min-height:0;height:auto;background:none;padding:0;border:0;box-shadow:none;
+}
+.game-shell[data-view=map]:not(.large-type) .operations>* {margin:0;flex:none}
+.game-shell[data-view=map]:not(.large-type) .operations .shift-cue {
+  display:flex;align-items:center;flex-direction:row;justify-content:flex-start;
+  text-align:left;gap:10px;padding:9px 12px;background:linear-gradient(110deg,#fff0c7,#f0c277);
+  box-shadow:inset 0 0 0 2px #fce8ab,inset 0 0 0 3px #a87331,0 3px #754220,0 5px 17px #07160dbd;
+}
+.map-layout .operations .shift-cue>span:nth-child(2) {flex:1}
+.map-layout .shift-cue .cue-emblem {width:42px;height:42px;display:grid}
+.map-layout .operations .shift-cue strong {display:block;font-size:1.2rem;line-height:1.12}
+.map-layout .operations .shift-cue>span:nth-child(2)>span {line-height:1.24;font-size:.83rem}
+.map-layout .map-signals {display:flex;align-items:stretch;gap:6px;flex-wrap:wrap}
+.map-tools .map-notices {display:grid;gap:7px;margin-bottom:12px}
+.map-tools .map-notices h3 {font:600 1.12rem/1 var(--sign);color:#ffe0a2;margin:0}
+.map-tools .map-notices button {width:100%;margin:0}
+.map-tools .fold-places:has(.map-notices):not([open])>summary {position:relative}
+.map-tools .fold-places:has(.map-notices):not([open])>summary::after {
+  content:"";position:absolute;right:2px;top:-3px;width:11px;height:11px;
+  background:#e75938;border:2px solid #ffe7b5;border-radius:50%;
+}
+.map-layout .map-signals :is(button,.fd-link,.front-link,.dispatch-link,.watch-ticket) {
+  flex:1 1 42%;min-width:0;min-height:44px;padding:6px 9px;margin:0;
+  gap:6px;font-size:.92rem;line-height:1.12;box-shadow:0 2px 8px #09140e8f;
+}
+.map-signals :is(.watch-ticket,.front-link) strong,.map-layout .map-signals .fd-link b {font-size:.98rem}
+.map-signals .fd-link small,.map-signals .front-link small,.map-signals .watch-odds {display:none}
+.map-signals :is(.field-art,.fd-link>svg) {width:24px;height:24px}
+.map-layout .map-signals .fd-link {display:flex}
+.game-shell[data-view=map]:not(.large-type) .map-heading>div:first-child {display:none}
+.game-shell[data-view=map]:not(.large-type) .map-stage :is(.map-switch,.motel-sign,.street-map) {
+  top:calc(var(--sky) + var(--lip));z-index:3;
+}
+.game-shell[data-view=map]:not(.large-type) .map-stage :is(.map-switch,.street-map) {left:calc(var(--port) + var(--lip))}
+.game-shell[data-view=map]:not(.large-type) .map-stage .motel-sign {right:calc(var(--starboard) + var(--lip))}
+.game-shell[data-view=map]:not(.large-type) .map-stage .map-switch button {min-height:37px}
+.game-shell[data-view=map]:not(.large-type) .map-stage .map-switch .follow-crew {box-shadow:inset 0 -3px #ffce68;color:#ffdc88}
+.game-shell[data-view=map]:not(.large-type) .map-stage .map-canvas {
+  --pin-left:calc(var(--port) + 56px);
+  --pin-top:calc(var(--sky) + 94px);
+  --pin-bottom:calc(var(--sill) + var(--ticket-height,144px) + 44px);
+}
+.game-shell[data-view=map]:not(.large-type) .map-canvas .map-pins .map-pin {
+  --inset-x:52px;flex-direction:column;margin:0;gap:2px;
+  left:clamp(var(--pin-left),var(--world-x,calc(50% + var(--scene-w) * (var(--px) - .5))),calc(100% - 56px - var(--starboard)));
+  top:clamp(var(--pin-top),var(--world-y,calc(100% * var(--anchor) + var(--scene-h) * (var(--py) - var(--anchor)))),calc(100% - var(--pin-bottom) - var(--reserve,0px)));
+}
+/* Two landmarks can project into the same column once a shift receipt
+   is on screen. Leave the nearer sign clear of the one behind it. */
+.map-stage .map-pin:is([data-id="Motel office"],[data-id="Clinic"],[data-id="Pumping station"],.raid-pin),
+.regional:has([data-id="County roads"]) .map-pin[data-id="County depot"] {--reserve:81px}
+@media(max-height:659px) {
+  .map-stage .map-pin:is([data-id="Motel office"],[data-id="Clinic"],[data-id="Pumping station"],.raid-pin),
+  .regional:has([data-id="County roads"]) .map-pin[data-id="County depot"] {--reserve:66px}
+}
+.map-stage .map-pins .map-pin .pin-label {
+  color:#fff2d2;background:#0d211ef0;border:1px solid #ebd49e80;border-radius:5px;
+  line-height:1.1;box-shadow:0 2px 6px #06100eba;font:600 .88rem/1.12 var(--sign);max-width:102px;white-space:normal;
+}
+.map-stage .map-pins .map-pin:is(.my-crew,.objective) .pin-label {
+  color:#241d0b;background:#ffda84;border-color:#fff2c2;text-shadow:none;
+}
+.map-pin.objective .pin-dot::before,.walk-stage .goal-spot::after {
+  content:"";position:absolute;left:50%;top:-20px;transform:translateX(-50%);
+  width:22px;height:16px;background:#ffdf80;clip-path:polygon(0 0,50% 35%,100% 0,100% 47%,50% 100%,0 47%);
+}
+.map-pin.objective .pin-dot {outline:2px solid #fff0ae;outline-offset:2px}
+@media(prefers-reduced-motion:no-preference) {
+  .map-pin.objective .pin-dot::before,.walk-stage .goal-spot::after {animation:vacancy-pointer 1.45s ease-in-out 4}
+}
+@keyframes vacancy-pointer {50% {translate:0 -5px}}
+@media(max-width:370px) {
+  .map-tools .recommendations-link,.map-tools .fold-places>summary,.map-tools .walk-open {gap:4px;padding-inline:6px;font-size:1rem}
+  .map-tools .fold-places>summary>svg:first-child,.map-tools .recommendations-link .action-clip {width:19px}
+  .game-shell[data-view=map]:not(.large-type) .operations .shift-cue {padding:8px 10px}
+  .map-layout .operations .shift-cue strong {font-size:1.08rem}
+  .game-shell[data-view=map]:not(.large-type) .map-stage .motel-sign {padding-inline:6px;max-width:calc(100% - 181px)}
+}
+@media (min-width:935px) and (min-height:630px) {
+  .game-shell[data-view=map]:not(.large-type) .operations {max-width:385px;margin-left:0}
+  .game-shell[data-view=map]:not(.large-type) .map-stage:not(.regional) .map-heading>div:first-child {
+    display:block;left:auto;right:24px;bottom:22px;text-align:right
+  }
+  .game-shell[data-view=map] .map-stage .map-heading h1 {font-size:clamp(2rem,3.6vw,3.6rem)}
+}
+/* Walking and street views keep the same lens beneath the HUD. */
+.game-shell[data-view=map]:not(.large-type) .map-layout:has(.walk-stage):has(.interactive) .operations {display:none}
+.game-shell[data-view=map]:not(.large-type) .walk-stage {
+  inset:var(--sky) var(--starboard) calc(var(--sill) - var(--lip)) var(--port)
+}
+.map-stage .walk-stage .walk-goal {
+  position:absolute;top:var(--edge);left:50%;transform:translateX(-50%);
+  max-width:calc(100% - 242px);padding:5px 9px;color:#fff1c2;background:#42361bee;border-color:#ffda84;
+}
+.walk-stage .walk-goal .icon {color:#ffda84}
+.map-stage .walk-stage .goal-spot {box-shadow:0 0 0 2px #ffdc80}
+@media(max-width:459px) {
+  .map-stage .walk-stage .walk-goal {top:calc(var(--edge) + 51px);max-width:72%}
+}
+.walk-stage:has(#walk-list:not([hidden])) .walk-goal {display:none}
+.game-shell[data-view=map]:not(.large-type) .map-layout:has(.street-stage) .operations {display:none}
+.game-shell[data-view=map]:not(.large-type) .street-stage .street-controls {
+  bottom:var(--sill);left:calc(var(--port) + (100% - var(--port) - var(--starboard)) / 2);
+}
+
+@media (orientation:landscape) and (max-height:545px) {
+  .game-shell[data-view=map]:not(.large-type) .operations {
+    display:flex;flex-direction:row;max-width:850px;
+    gap:7px;align-items:center;
+  }
+  .game-shell[data-view=map]:not(.large-type) .operations>:not(.map-signals,.map-tools) {flex:1;min-width:0;padding:6px 9px;gap:6px}
+  .game-shell[data-view=map]:not(.large-type) .operations .map-tools {width:37%;min-width:180px}
+  .game-shell[data-view=map]:not(.large-type) .operations .map-tools>* {min-width:0;flex:auto}
+  .game-shell[data-view=map]:not(.large-type) .operations .map-tools :is(.action-clip,.field-art,.walk-open svg,.recommendations-link b) {display:none}
+  .map-layout .operations .shift-cue strong {font-size:1.04rem}
+  .map-layout .operations .shift-cue>span:nth-child(2)>span {font-size:.75rem}
+  .game-shell[data-view=map]:not(.large-type) .operations .map-signals {flex:0 1 25%;min-width:0}
+  .map-layout .map-signals :is(button,.fd-link,.front-link,.dispatch-link,.watch-ticket) {padding:5px;line-height:1.13}
+  .map-layout .map-signals :is(.icon,.field-art,.fd-link>svg,.watch-odds) {display:none}
+  .map-layout .map-signals .fd-link b {font-size:.96rem}
+  .map-layout .map-signals .pack-arrived small {font-size:.68rem}
+  .map-layout .operations:has(.map-signals) .cue-emblem {display:none}
+  .map-layout .map-tools {gap:4px}
+  .map-tools .recommendations-link,.map-tools .fold-places>summary,.map-tools .walk-open {padding:5px;gap:5px;font-size:.98rem}
+  .map-tools .fold-places>summary>svg:first-child,.map-tools .recommendations-link .action-clip,.map-tools .walk-open svg {display:none}
+  .map-tools .fold-places>.fold-inner {left:auto;width:min(336px,75vw)}
+  .game-shell[data-view=map]:not(.large-type) .map-stage .map-canvas,
+  .game-shell[data-view=map]:not(.large-type) .map-layout:has(.map-signals) .map-canvas {
+    --pin-top:calc(var(--sky) + 86px);--pin-bottom:calc(var(--sill) + var(--ticket-height,74px) + 32px)
+  }
+  .map-stage .map-pins .map-pin .pin-dot {width:26px;height:26px}
+  .map-stage .pin-dot .field-art {width:20px;height:20px}
+  .map-stage .map-pins .map-pin .pin-label {padding:2px 4px}
+  .map-layout .operations .map-signals .fd-link small {display:none}
+}
+
+/* Keep the edge of the world in sight around routine previews. The footer is
+   outside the scrolling area so the cost and confirmation stay together. */
+.game-shell[data-view=map]:not(.large-type)+.scrim:not(.en-route)>.drawer:is([data-panel=place],[data-panel=mission],[data-panel=report],[data-panel=ledger],[data-panel=recommendations],[data-panel=dispatches],[data-panel=guide]) {
+  border:1px solid #c7ac77;border-radius:14px;
+  margin:clamp(6px,2.5dvh,28px) clamp(6px,1.3vw,26px);
+  box-shadow:0 8px 32px #07151394,0 0 0 3px #0c181778;
+}
+@media(max-width:759px) and (min-height:660px) {
+  .game-shell[data-view=map]:not(.large-type)+.scrim:not(.en-route)>.drawer:is([data-panel=place],[data-panel=mission],[data-panel=ledger],[data-panel=recommendations],[data-panel=dispatches],[data-panel=guide]) {
+    align-self:flex-end;margin:0 6px 6px;max-height:calc(92dvh - env(safe-area-inset-top,0px));
+  }
+}
+.game-shell.large-type .map-tools {flex-wrap:wrap}
+.game-shell.large-type .map-tools .fold-places {flex-basis:100%}
+.game-shell.large-type .map-tools .fold-places>.fold-inner {position:static;max-height:none}
+@media(max-height:659px){
+  .map-stage .map-pins .map-pin .pin-label {font-size:.81rem;padding:2px 4px}
+  .map-stage .map-pins .map-pin .pin-dot {width:26px;height:26px}
+  .map-stage .pin-dot .field-art {width:20px;height:20px}
+  .map-layout .map-signals .dispatch-link {font-size:.8rem}
+}
+.map-stage .street-controls .street-goal {
+  position:absolute;bottom:calc(100% + 8px);justify-self:center;
+  border-radius:8px;height:auto;min-height:44px;padding:6px 11px;color:#ffe1a1;
+  font:600 1.06rem/1 var(--sign);background:#152820f5;border-color:#ffd081;
+}
+.street-goal svg {transform:rotate(180deg)}
+.walk-stage .walk-jobs.goal-spot::after {top:auto;bottom:-16px;rotate:180deg;transform-origin:left}
+.map-layout .map-signals .pack-arrived {
+  background:#133a2dfc;border:1px solid #a7deb1;color:#edffde;
+  justify-content:flex-start;gap:8px;
+}
+.map-signals .pack-arrived strong {font-size:.92rem;line-height:1.1;display:block;margin-top:2px}
+.map-signals .pack-arrived small {display:block;font-size:.74rem;color:#b5ecd3;margin-top:2px}
+.map-signals .pack-arrived .icon {margin-left:auto}
+.map-signals .pack-arrived .field-art {width:29px;height:29px;flex:none}
+.map-stage .district-still {
+  position:absolute;inset:0;display:block;z-index:2;width:100%;height:100%;object-fit:cover;pointer-events:none;
+}
+@media(max-width:420px),(max-height:520px) {
+  .game-shell[data-view=map]:not(.large-type) .regional .map-pins .map-pin:is([data-id="County depot"],[data-id="County roads"]) {
+    left:calc((100% + var(--port) - var(--starboard)) / 2);
+  }
+}
+@media(orientation:landscape) and (max-height:545px) {
+  .map-layout .map-signals .pack-arrived .field-art {display:none}
+  .game-shell[data-view=map]:not(.large-type) .map-stage .map-switch button {min-height:35px}
+}

@@ -102,10 +102,13 @@
   function prepare(host,person,ownCoat,state){
     const stage=host.closest('.map-stage');
     if(!person){
-      stage.insertAdjacentHTML('beforeend','<button class="walk-open" type="button" data-action="walk">'+boots+' Walk</button>');
+      const tools=stage.closest('.map-layout')?.querySelector('.map-tools')||stage;
+      tools.insertAdjacentHTML('afterbegin','<button class="walk-open" type="button" data-action="walk">'+boots+' Walk</button>');
       return;
     }
     const room=person.room;
+    const target=stage.dataset.targetPlace;
+    const routed=!room&&paths.stops.some(s=>s.place===target);
     const stops=room?'':paths.stops.map(({place})=>{
       const [art,hint]=signs[place];
       return '<div class="walk-option"><button type="button" data-walk-to="'+place+'">'+icon(art)+'<span>'+place+'<small>'+hint+'</small></span></button>'+
@@ -128,6 +131,26 @@
       '<div class="walk-stick" aria-hidden="true"><i></i></div>'+
       '<div id="walk-guide">'+guide+'</div>'+
       '<div class="walk-cue" aria-live="polite"></div></section>');
+    if(routed){
+      const goal=document.createElement('button');
+      goal.className='walk-goal';
+      goal.type='button';
+      goal.innerHTML=icon('pin')+'<span></span>';
+      goal.querySelector('span').textContent=target;
+      goal.setAttribute('aria-label','Walk to '+target+' · '+stage.dataset.targetName);
+      stage.querySelector('.walk-stage').append(goal);
+    }else if(room){
+      const station=[...stage.querySelectorAll('.walk-spot')].find(x=>
+        x.dataset.action===stage.dataset.targetAction&&(x.dataset.id||'')===stage.dataset.targetId);
+      if(station){
+        station.classList.add('goal-spot');
+        station.setAttribute('aria-label',station.getAttribute('aria-label')+' · Current objective');
+      }else if(room===target){
+        const jobs=stage.querySelector('.walk-jobs');
+        jobs.classList.add('goal-spot');
+        jobs.setAttribute('aria-label','Jobs · '+stage.dataset.targetName);
+      }
+    }
   }
   // One passing remark per arrival. An incoming club snapshot may replace
   // the entire DOM, but must never restart an old subtitle or its timer.
@@ -246,6 +269,12 @@
       dismissed=true;
       show();wake();
     }
+    on(el('.walk-goal'),'click',()=>{
+      if(menuOpen())setMenu(false);
+      const dest=stage.closest('.map-stage').dataset.targetPlace;
+      go(paths.stops.find(s=>s.place===dest));
+      stage.focus({preventScroll:true});
+    });
     on(routes,'click',()=>setMenu(menu.hidden));
     on(menu,'click',e=>{
       const place=e.target.closest('button')?.dataset.walkTo;
