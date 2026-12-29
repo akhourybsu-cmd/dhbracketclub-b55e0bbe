@@ -97,6 +97,7 @@ function init(s,previous){
   plots:['farm','','','',''],posts:[1,1,1,1],progress:0,
   npcs:recruits.slice(0,2).map(([name],i)=>({name,job:i?'timber':'farm'})),
   scores:[0,0,0,0,0,0],known:previous?.known?.slice()||[0,6],evidence:previous?.evidence?.slice()||[],explored:[],heard:0,
+  film:previous?(previous.film||{}):{opened:s.minute},
   trip:null,partners:[0,0,0,0],sent:[],attack:null,last:null,missed:0,
   log:previous?.log.slice(0,35)||[],wins:previous?.wins||0,falls:previous?.falls||0,
   badges:previous?.badges?.slice()||[],history:previous?.history?.slice(0,8)||[]
@@ -239,6 +240,7 @@ function tick(s,record){
  const f=s.fronts;if(!f||s.colony.displaced)return;
  if(f.trip&&f.trip.at<=s.minute){
   const r=routes[f.trip.id],gross=earn(s,f.trip.pay);
+  if(!f.partners[r.id])(f.film??={})['trip'+r.id]??=s.minute;
   f.partners[r.id]++;
   const driver=s.survivors.find(p=>p.keyNo===f.trip.key);
   if(driver)activity(s,driver,'trades');
@@ -258,7 +260,10 @@ function tick(s,record){
   if(!won){lose(s,record,g.name+' broke through twice');return;}
   const receipt=earn(s,{steel:5,cells:3,wood:5,food:4,supplies:6});
   f.wins++;f.attack=null;f.progress+=2;f.scores[g.id]=0;
-  if(!f.badges.includes(g.id))f.badges.push(g.id);
+  if(!f.badges.includes(g.id)){
+   f.badges.push(g.id);
+   (f.film??={})['win'+g.id]=s.minute;
+  }
   for(const row of d.active)activity(s,s.survivors.find(p=>p.keyNo===row.key),'holds');
   report(s,'Motel held · '+g.name,g.loot+' hangs over the gate. Salvaged '+receipt+'.');
   record(s,'defense','Invasion · '+g.name,'Held the gate',f.log[0].text,[receipt,g.relic],'The crew held at least two waves.',line.names);
@@ -359,6 +364,7 @@ function act(s,p,a,train){
     f.evidence??=[];
     if(!f.evidence.includes(g.id)){
      f.evidence.push(g.id);
+     (f.film??={})['clue'+g.id]=s.minute;
      const [head,text]=evidence[g.id];
      report(s,head,text);
      if(f.evidence.length===3||f.evidence.length===6)report(s,...chapter(f));

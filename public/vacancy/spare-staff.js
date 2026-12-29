@@ -447,6 +447,7 @@
       for(const id of party(job)){
         const worker=person(b,id);
         worker.history++;b.duties++;
+        if([3,6,10].includes(worker.history))(worker.memoriesAt??={})[worker.history]=s.minute;
         if(worker.history===3)text+=' '+worker.name+' has a memory to share.';
         if(worker.history===6)text+=' '+worker.name+' can learn a second trade.';
         if(worker.history===10)text+=' '+worker.name+' earned a service patch.';

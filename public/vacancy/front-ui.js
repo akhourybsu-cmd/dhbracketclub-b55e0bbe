@@ -109,7 +109,7 @@ function panel(s,p,key){
    esc([...new Set(win.lines.flatMap(line=>line.names))].join(', '))+'</span></div></div>':'';
   const chapter=f?F.chapter(f):null;
   const clues=f?.evidence||[];
-  return page('The story so far',banner+para(recap,'fx-quote')+
+  return page('The story so far',banner+window.VacancyCinema.button('yard')+para(recap,'fx-quote')+
     (chapter?sub(chapter[0])+para(chapter[1])+track(clues.length/6,clues.length===6?'Broadcast silenced · +2 to every staffed wave.':clues.length+' / 6 clues · Scout one site in each territory to silence the broadcast.')+
      (clues.length?openPanel('clues','Read the field notes',clues.map(i=>F.evidence[i][0]).join(' · ')):''):'')+
     (btn('exit/story','Open the full story register','Mile 9, unlocked chapters and decisions.'))+
@@ -494,6 +494,7 @@ function open(api){
   const [type,opt,arg]=element.dataset.do.split('/');
   if(type==='go'||type==='zoom'||type==='see')api.play?.(type==='go'?'map':'select');
   if(type==='close'){api.play?.('close');see('');}
+  if(type==='film')api.watch?.();
   if(type==='see')see(opt);
   if(type==='exit')quit(opt);
   if(type==='go')go(opt);
@@ -531,7 +532,7 @@ function open(api){
  function frame(now){
   if(stopped)return;
   raf=requestAnimationFrame(frame);
-  if(!ctx||!s.fronts||document.hidden||now-last<(key?180:32))return;
+  if(!ctx||!s.fronts||document.hidden||window.VacancyCinema?.active()||now-last<(key?180:32))return;
   // A stationary reduced-motion scene only needs a new frame on a state,
   // viewport, command or keyboard change.
   if(calm&&prior===view.zone&&!held.size&&!view.dest&&

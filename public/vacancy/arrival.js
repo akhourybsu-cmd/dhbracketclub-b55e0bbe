@@ -139,7 +139,7 @@
       const play = waiting?action('enter','Motel register',true):survivor ? action('enter','Continue',true) : action('intro','Check in',true);
       const help = waiting?'':survivor ? action('intro','How to play') : action('enter','Skip intro');
       const discover = mode === 'return' ? action('explore','Explore Spare Keys') : '';
-      menu.innerHTML = cards + '<p class="arrival-save"></p>' + play +
+      menu.innerHTML = cards + '<p class="arrival-save"></p>' + play + window.VacancyCinema.button('title') +
         '<div class="arrival-options">' + (yard?action('fronts','Six Fronts'):'') + (unread?action('dispatches','Catch up'):'') + discover + help + '</div>';
     }
     if (mode === 'invited') {
@@ -230,6 +230,7 @@
         stage.querySelector('[data-arrival="north"]')?.focus({preventScroll:true});
         break;
       case 'fronts': case 'dispatches': case 'north': case 'staff': checkIn(button.dataset.arrival); break;
+      case 'film': enter('film'); break;
       case 'enter': checkIn(); break;
     }
   });

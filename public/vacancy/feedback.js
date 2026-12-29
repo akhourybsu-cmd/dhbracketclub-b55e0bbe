@@ -203,5 +203,5 @@
     syncControls();
     trail();
   }
-  window.VacancyFeedback = { choice, settled, frame, pulse, switchMarkup, controls, setback };
+  window.VacancyFeedback = { choice, settled, frame, pulse, syncControls, switchMarkup, controls, setback };
 })();

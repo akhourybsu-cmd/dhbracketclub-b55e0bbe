@@ -27,7 +27,7 @@ export async function vacancyBrowser(prefix){
   }
   const member=id=>state.survivors.find(p=>p.id===id);
 
-  async function frame(memberId,width,height,touch){
+  async function frame(memberId,width,height,touch,{atTitle=false}={}){
     const page=await browser.newPage({hasTouch:touch,isMobile:touch,viewport:{width,height},reducedMotion:touch?'no-preference':'reduce'});
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
     page.setDefaultTimeout(20000);
@@ -73,7 +73,7 @@ export async function vacancyBrowser(prefix){
       await expect(query('.sf-world[aria-busy=true]')).toHaveCount(0);
     };
     await page.goto('https://vacancy.test/');
-    await press('[data-arrival=enter]');
+    if(!atTitle)await press('[data-arrival=enter]');
     return {page,query,press};
   }
   return {frame,a,b,member,browser,dir,receipts,errors,state:()=>state};

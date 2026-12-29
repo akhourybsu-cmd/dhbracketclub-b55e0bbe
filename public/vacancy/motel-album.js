@@ -59,5 +59,5 @@
         (q.done?'':'<p><b>Next · '+esc(q.next)+'</b> · '+q.cost+' shared supplies</p>'+
           (q.reason?'<p>'+esc(q.reason)+'</p>':''))+'</section>',foot:review};
   }
-  window.VacancyAlbum={link,panel};
+  window.VacancyAlbum={link,panel,scenes:(s,p)=>plan(s,p).done?pages:[]};
 })();

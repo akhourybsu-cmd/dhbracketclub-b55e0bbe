@@ -90,10 +90,35 @@ function create(opts={}){
 }
 const person=(s,id)=>s.survivors.find(p=>p.id===id);
 const getRole=(m,id)=>m.roles.find(r=>r.id===id);
+// The live Journal keeps 120 reports. As they roll off, preserve the first
+// telling of each finite story beat, never loot, player IDs or private replies.
+// Use the actual receipt id for same-minute ordering, without consuming seq.
+function fileChapter(s,r){
+  const m=mission(r.missionId);
+  let beat;
+  if(m&&(r.outcome==='Complete'||r.outcome?.endsWith('success'))){
+    beat=m.id;
+    if(m.id==='garden')beat+=r.tokens?.includes('Garden 2/2')?'-2':'-1';
+    if(m.id==='cistern'&&!r.firstPail)return;
+  }else if(r.missionId==='north'&&['Voting open','Voting closed','Yard 17'].includes(r.outcome)){
+    beat='north-'+r.outcome;
+  }else if(r.missionId==='stays'&&r.outcome==='Answered'){
+    const stay=globalThis.VacancySpareData.inn.stays.find(x=>x.title===r.title);
+    if(stay)beat='guest-'+stay.id;
+  }
+  if(!beat)return;
+  const cuts=s.register.film??={};
+  if(Object.hasOwn(cuts,beat))return;
+  const {id,minute,missionId,title,outcome,story}=r;
+  cuts[beat]={id,minute,missionId,title,outcome,story};
+  if(r.firstPail)cuts[beat].firstPail=true;
+  if(m?.id==='garden')cuts[beat].tokens=r.tokens?.filter(t=>t.startsWith('Garden '));
+}
 function record(s,missionId,title,outcome,story,tokens,why,crew=[]){
   s.reports.unshift({id:'r'+(++s.seq),minute:s.minute,missionId,title,outcome,story,tokens,why,crew});
   if(s.reports.length>120){
     const old=s.reports.pop();
+    fileChapter(s,old);
     for(const p of s.survivors.concat(s.resting||[])){
       const read=p.reportRead;
       if(!read)continue;
@@ -251,6 +276,7 @@ function addPerson(s,a){
   takeRoom(s);
   s.survivors.push({id,name,keyNo:++s.register.serial,lastVisit:s.minute,background:b.id,stats:Object.fromEntries(STATS.map(k=>[k,b.stats.includes(k)||a.strength===k?2:1])),energy:4,xp:0,level:1,points:0,condition:'Ready',rescueBy:0,items:[b.item],practiced:[],lastCampPractice:-1,lastAssistDay:0});
   // The register belongs to the member, even when a new survivor takes over.
+  if(!former||former.firstKeyAt!=null)person(s,id).firstKeyAt=former?former.firstKeyAt:s.minute;
   person(s,id).reportRead=former?.reportRead??{through:s.seq,seen:[]};
   for(const key of ['desk','staff','north','home','service','frontWork']){
     if(former?.[key])person(s,id)[key]=former[key];

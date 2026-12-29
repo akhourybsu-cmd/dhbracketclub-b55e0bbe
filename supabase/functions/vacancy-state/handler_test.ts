@@ -595,6 +595,7 @@ Deno.test('returning members initialize shared calls and motel requests once wit
       const visible=structuredClone(saved.survivors) as Record<string,unknown>[];
       for(const survivor of visible)if(survivor.id!==readers[i]){
         delete survivor.reportRead;
+        delete survivor.firstKeyAt;
         delete survivor.lastVisit;
         delete survivor.staff;
         delete survivor.north;
@@ -799,6 +800,13 @@ Deno.test('a racing desk solution cuts a shared shift once and a receipt retry c
   check(reload.colony.supplies,state.colony.supplies+1);
   const owner = reload.survivors.find((p: Survivor) => p.id === playerId);
   check(owner.desk.cards,1);
+  // Only the key holder can place personal pages on the film timeline.
+  check(owner.desk.pageTimes,undefined);
+  check(owner.firstKeyAt,undefined);
+  const ownView = await send(playerId);
+  const self = ownView.survivors.find((p: Survivor) => p.id === playerId);
+  check(Number.isFinite(self.firstKeyAt),true);
+  check(self.desk.pageTimes[1],reload.minute);
   check(owner.salvage,player.salvage+1);
   check(owner.energy,player.energy);
   check(reload.survivors.find((p: Survivor) => p.id === second).desk,undefined);

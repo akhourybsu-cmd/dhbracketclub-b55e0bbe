@@ -61,6 +61,7 @@
     const scrap = full && earned.scrap, supply = full && earned.supply;
     if (full) {
       desk.cards++;
+      if (desk.cards <= 12) (desk.pageTimes ??= {})[desk.cards] = s.minute;
       desk.stamps = [];
       if (scrap) { p.salvage++; desk.paid = earned.period; }
       if (supply) {

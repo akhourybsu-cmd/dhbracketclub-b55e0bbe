@@ -117,11 +117,13 @@
       case 'route':
         valid(!personal.stop && target === '9' && !n.ending, 'Check the number on the shelter.');
         personal.stop = true;
+        personal.routeAt = s.minute;
         return;
       case 'inspect':
         valid(!personal.ticket && !n.ending && (personal.stop || p.staff?.ticket || p.staff?.radio)
           && target === 'marigold', 'Follow the call to Mile 9 first.');
         personal.stop = personal.ticket = true;
+        personal.routeAt ??= s.minute;
         return;
       case 'answer': {
         canMove();
@@ -131,6 +133,7 @@
         if (!n.deadline) open(s, record);
         valid(isOpen(s), 'Voting has ended.');
         personal.answer = choice.id;
+        personal.answerAt = s.minute;
         changeTrust(personal, choice.bond);
         return;
       }
@@ -208,6 +211,7 @@
         valid(n.ending && !personal.matched && target === String(homecoming.outcome[n.ending].right),
           'Read the witness note again. Hints are free.');
         personal.matched = true;
+        personal.matchAt = s.minute;
         if (!n.yard) {
           n.yard = true;
           record(s, 'north', 'A new stop on North Road', 'Yard 17', homecoming.closing.witness,

@@ -34,7 +34,8 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression, X-Vacancy-Night-Line, X-Vacancy-Paths, X-Vacancy-Desk, X-Vacancy-Moments, X-Vacancy-Spare-Keys, X-Vacancy-Motel, X-Vacancy-Register, X-Vacancy-Observations, X-Vacancy-Quotes, X-Vacancy-Lamp-Row, X-Vacancy-Six-Fronts',
+  'Access-Control-Expose-Headers': 'X-Vacancy-Raids, X-Vacancy-Progression, X-Vacancy-Night-Line, X-Vacancy-Paths, X-Vacancy-Desk, X-Vacancy-Moments, X-Vacancy-Spare-Keys, X-Vacancy-Motel, X-Vacancy-Register, X-Vacancy-Observations, X-Vacancy-Quotes, X-Vacancy-Lamp-Row, X-Vacancy-Six-Fronts, X-Vacancy-Story-Reel',
+  'X-Vacancy-Story-Reel': '1',
   'X-Vacancy-Six-Fronts': '1',
   'X-Vacancy-Lamp-Row': '1',
   'X-Vacancy-Observations': '1',
@@ -320,6 +321,8 @@ function publicState(state: ClubState, playerId: string) {
       const visible = { ...person };
       delete visible.promotion;
       delete visible.reportRead;
+      delete visible.firstKeyAt;
+      if (record(visible.desk)) delete visible.desk.pageTimes;
       delete visible.lastVisit;
       delete visible.staff;
       delete visible.north;

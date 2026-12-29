@@ -296,7 +296,7 @@
   function fileAccounts(s,event,trips,won,tokens){
     const t=s.colony.town,book=t.yard??={won:false,files:{}};
     if(won&&!book.won){
-      book.won=true;
+      book.won=true;book.wonAt=s.minute;
       s.colony.supplies+=event.loot;
       tokens.unshift('+'+event.loot+' shared supplies · First win');
     }else if(!won){
@@ -309,6 +309,7 @@
       const index=trip.route*3+trip.variant;
       if(Object.hasOwn(book.files,index))continue;
       book.files[index]=trip.choice;
+      (book.filedAt??={})[index]=s.minute;
       tokens.push('Filed · '+globalThis.VacancySpareData.yard.routes[trip.route].encounters[trip.variant].title);
     }
     tokens.push('1 energy per raider','Archive · '+Object.keys(book.files).length+'/9');

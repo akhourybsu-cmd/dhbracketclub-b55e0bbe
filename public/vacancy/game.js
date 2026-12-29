@@ -17,6 +17,7 @@
   const lamp=window.VacancyHomeUI?.({esc,icon,room:store?.roomId});
   const lampLink=(where,who)=>lamp?.link(state,actor(),where,who)||'';
   const arrival = window.VacancyArrival;
+  const cinema = window.VacancyCinema;
   const fx = window.VacancyFeedback;
   const sound = window.VacancyAudio;
   const root = document.getElementById('app');
@@ -94,7 +95,7 @@
   const moments = window.VacancyMoments.mount({
     esc, icon, mission, store,
     openReport:id=>show('report',id),
-    snapshot: () => ({state,player:state && actor(),drawer:ui.drawer,busy:ui.busy||!!yard?.active()}),
+    snapshot: () => ({state,player:state && actor(),drawer:ui.drawer,busy:ui.busy||!!yard?.active()||cinema.active()}),
     train:openTraining, openFind:id=>openPack(id,true)
   });
   const lastKey='vacancy:last-report:club:'+store?.roomId;
@@ -418,11 +419,21 @@
       attr(story?'log':a?'watch':'')+'>'+fieldArt(a?'tool':'home')+'<span><strong>'+esc(label)+'</strong><small>'+
       esc(note)+'</small></span>'+icon('chevron')+'</button>';
   }
+  function openFilm(){
+    if(!state||accessLost||ui.busy)return;
+    const snapshot=state;
+    cinema.open(snapshot,currentId,()=>{
+      if(!state||accessLost||yard?.active())return;
+      if(root.hidden)fx.frame('arrival');
+      else if(snapshot!==state)render();
+    });
+  }
   function openYard(initial){
     if(!actor()||!yard||yard.active())return;
     street?.stop();
     sound?.play('open');
     yard.open({
+      watch:openFilm,
       play:cue=>sound?.play(cue),
       initial,load:()=>state,member:()=>currentId,
       act:order=>store.act(order),subscribe:fn=>store.subscribe(fn),
@@ -598,7 +609,7 @@
       trigger('nav','Find an assignment',{id:'board',icon:'board'})+'</div>';
     return '<section class="page-view journal-view"><div class="journal-spread"><div class="journal-desk">'+
       '<div class="journal-binding">'+heading+window.VacancyStoryUI.link(directions().now,{icon,esc})+bookmark+'</div>'+
-      recap+yardLink('journal')+mail+stories+window.VacancyAlbum.link(state)+window.VacancyFreightUI.link(state)+(shelf?'<div class="journal-shelf">'+shelf+'</div>':'')+
+      cinema.button('journal')+recap+yardLink('journal')+mail+stories+window.VacancyAlbum.link(state)+window.VacancyFreightUI.link(state)+(shelf?'<div class="journal-shelf">'+shelf+'</div>':'')+
       '</div><div class="journal-log">'+log+'</div></div></section>';
   }
   function placeDetail(id) {
@@ -1083,7 +1094,7 @@
       kicker:state.fronts?'Vacancy · Six Fronts':'Vacancy · Spare Keys',title:'Game menu',
       body:'<p>The motel stays open while you’re away.</p><div class="lodge-destinations">' +
         trigger('title','Title screen',{icon:'brand',cls:'btn secondary'}) + exitLink + '</div>' +
-        yardLink('menu') + lampLink('menu') + trigger('guide','Field guide',{icon:'book',cls:'btn secondary'}) + fx.controls() + vista.control(),
+        cinema.button('menu') + yardLink('menu') + lampLink('menu') + trigger('guide','Field guide',{icon:'book',cls:'btn secondary'}) + fx.controls() + vista.control(),
       foot:trigger('close','Resume',{icon:'chevron'})
     };
   }
@@ -1228,7 +1239,7 @@
     new ResizeObserver(sizeShell).observe(measure);
   }
   function render() {
-    if(!state||accessLost||yard?.active())return;
+    if(!state||accessLost||yard?.active()||cinema.active())return;
     // show(), navigate() and arrival finish restoring focus in this same turn.
     queueMicrotask(moments.refresh);
     const prev=root.ownerDocument.activeElement;
@@ -1597,6 +1608,7 @@
         }
         break;
       }
+      case 'film':openFilm();break;
       case 'fronts':openYard(id);break;
       case 'hub-place':{
         const pick=button.dataset.crate||button.closest('.walk-sheet')?.querySelector('.walk-service input:checked')?.value;
@@ -2000,7 +2012,7 @@
     });
   });
   document.addEventListener('keydown',e=>{
-    if(yard?.active()||moments.active()||e.defaultPrevented)return;
+    if(cinema.active()||yard?.active()||moments.active()||e.defaultPrevented)return;
     if(!ui.drawer){
       if(ui.look&&e.key==='Escape'){
         e.preventDefault();
@@ -2047,6 +2059,7 @@
     arrival.update({rooms:keyBook().offer,survivor:actor()?.name, day:day(state.minute), invites,unread:returns.pending(state,actor()).length,
       yard:state.fronts&&actor()?.condition==='Ready'?(state.fronts.attack?'Defend the motel':state.colony.displaced?'Rebuild the motel':'Six Fronts'):'',
       flooded:state.colony.displaced, established:state.survivors.length>0, called:!!state.north?.deadline}, destination => {
+      if(destination==='film'){openFilm();return;}
       if (!actor()) openCreation();
       else if(destination==='fronts'&&state.fronts){
         render();
@@ -2091,7 +2104,7 @@
         if(yard?.active())return;
         deliverResult(before);
         updateArrival();
-        if(root.hidden)return;
+        if(root.hidden||cinema.active())return;
         if(ui.drawer?.kind==='create'){
           if(actor()&&actor()?.condition!=='Lost'){show('character',currentId);return;}
           const {offer}=keyBook();
@@ -2112,6 +2125,7 @@
   window.addEventListener('vacancy-access-lost',event=>{
     document.getElementById('connection').hidden=true;
     accessLost=true;
+    cinema.close();
     yard?.close();
     state=null;
     document.body.classList.remove('drawer-open');
