@@ -57,6 +57,7 @@ try{
   await expect(query('.ticket-journal')).toBeVisible();
   assert.equal(receipts.size,initial);
   await press('.nav-item[data-id=map]');
+  await press('.fold-places > summary');
   await press('.operations .front-link');
   await press('.fx-body [data-do="do/start/"]');
   await press('.sf-world nav [data-do="see/log"]');

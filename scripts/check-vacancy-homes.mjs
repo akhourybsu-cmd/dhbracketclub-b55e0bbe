@@ -21,6 +21,7 @@ async function frame(...args){
 try{
   const {page,query,press,pick,shot}=await frame(a,375,740,true);
   await press('.nav-item[data-id=town]');
+  await press('.fold-town > summary');
   await press('.lr-town');
   await expect(query('.lr-panel')).toHaveAttribute('data-page','intro');
   await shot('welcome');
@@ -75,6 +76,7 @@ try{
   await pick('discard');
   assert.equal(member(a).home.design.shelf,'telescope');
   const visitor=await frame(b,1360,840,false);
+  await visitor.press('.fold-places > summary');
   await visitor.press('.lr-colony');
   await visitor.pick('row');
   await visitor.shot('desktop-row');
@@ -94,6 +96,7 @@ try{
   await page.setViewportSize({width:320,height:568});
   await query('body').evaluate(()=>window.dispatchEvent(new Event('online')));
   await press('.nav-item[data-id=town]');
+  await press('.fold-town > summary');
   await press('.lr-town');
   await expect(query('button.vhr-porch')).toHaveCount(2);
   await shot('small-row');

@@ -29,15 +29,34 @@
     return '<nav class="file-turn" aria-label="Browse shifts">'+turn(-1)+
       '<b aria-live="polite">'+(at+1)+' / '+ids.length+'</b>'+turn(1)+'</nav>';
   }
+  // Reveal the choices, including the last row above the fixed navigation.
+  // Never scroll just because the club refreshed an already open section.
+  document.addEventListener('click',event=>{
+    const sign=event.target.closest?.(':is(.vac-fold,.shift-fold,.fx-fold)>summary');
+    if(!sign||sign.parentElement.open)return;
+    const group=sign.parentElement;
+    requestAnimationFrame(()=>{
+      if(!group.open||!group.isConnected)return;
+      const viewport=group.closest('.fx-body,.drawer-body,.operations');
+      const space=viewport&&viewport.scrollHeight>viewport.clientHeight
+        ?viewport.clientHeight:innerHeight-(document.querySelector('.game-nav')?.offsetHeight||0);
+      group.scrollIntoView?.({block:group.offsetHeight>space-20?'start':'nearest',behavior:'instant'});
+    });
+  });
   window.VacancyMenus=root=>{
     const places=new Map();
     const shifts=()=>[...root.querySelectorAll('.board-grid .mission-row[data-action=mission]')].map(el=>el.dataset.id);
     function bookmark(view,next,rail){
       const pos=rail&&view!==next?places.get(next):null;
-      places.set(view,{top:window.scrollY,ops:root.querySelector('.operations')?.scrollTop||0});
+      places.set(view,{top:window.scrollY,
+        opened:[...root.querySelectorAll('.main-view :is(.vac-fold,.shift-fold)[open]')].map(el=>el.dataset.project),
+        ops:root.querySelector('.operations')?.scrollTop||0});
       return pos;
     }
     function restore(pos){
+      if(pos?.opened?.length)for(const el of root.querySelectorAll('.main-view :is(.vac-fold,.shift-fold)')){
+        if(pos.opened.includes(el.dataset.project))el.open=true;
+      }
       window.scrollTo({top:pos?.top||0,behavior:'instant'});
       const ops=root.querySelector('.operations');
       if(ops&&pos)ops.scrollTop=pos.ops;

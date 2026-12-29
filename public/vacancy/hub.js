@@ -19,6 +19,8 @@
       window.scrollTo({top,behavior:'instant'});
       root.querySelector('.town-sign [data-counter-step="'+direction+'"]')?.focus({preventScroll:true});
     }else{
+      const directory=active.closest('.fold-town');
+      if(directory)directory.open=true;
       active.focus({preventScroll:true});
       active.scrollIntoView?.({block:'nearest',behavior:'instant'});
     }
@@ -166,6 +168,7 @@
       const balance=after.plate?'Staff supper covers the gap.':after.left?after.left+' left at midnight.':'Tonight’s bill covered exactly.';
       return buttons+supply+'</div><p class="town-forecast">After 1 shared supply · '+change+balance+'</p>';
     }
+    const flags=[];
     const selection=W.facilities.map(k=>{
       const limited=!W.open(s,k.id);
       const rare=k.id==='trade'&&!limited&&t.shop&&!t.shop.buyer&&t.shop.stock.includes(shop.legendary);
@@ -173,6 +176,7 @@
       const funding=window.VacancyMotel.projectNote(s,k.id,clock);
       const status=W.broken(s,k.id)?'Repairs needed':s.colony.displaced?'Find shelter first':limited?'Needs '+k.supply:
         choice?'Decision waiting':rare?'Legendary in stock':funding||(!W.projectCost(s,k.id)?'Fully built':'Level '+t.levels[k.id]);
+      if(limited||choice||rare)flags.push(shortNames[k.id]+' · '+status);
       const mark=limited||choice?'!':rare?'✦':funding?'↑':'';
       return `<button type="button" data-action="hub-place" data-id="${k.id}" aria-pressed="${k===b}" aria-label="${shortNames[k.id]} · ${esc(k.name)} · ${esc(status)}" class="${limited?'limited':rare?'rare-cart':''}"><span class="town-badge">${fieldArt(icons[k.id])}</span><span class="town-label">${esc(k.name)}<small>${esc(status)}</small></span><span class="town-short">${shortNames[k.id]}</span>${mark?'<b class="town-flag" aria-hidden="true">'+mark+'</b>':''}</button>`;
     }).join('');
@@ -577,7 +581,14 @@
     const status=s.colony.displaced?'Closed':W.broken(s,b.id)?'Repair needed':!open?'Needs '+b.supply:'';
     const index=W.facilities.indexOf(b);
     const arrow=direction=>`<button type="button" data-counter-step="${direction}" aria-label="${direction<0?'Previous':'Next'} counter · ${esc(W.facilities[wrap(index+direction)].name)}">${icon('chevron')}</button>`;
-    return `<section class="page-view town"><header class="page-heading"><div><p class="eyebrow">Settlement ${s.colony.settlement}</p><h1>Town</h1></div>${p?`<span class="town-purse">${icon('bag')}You · ${p.salvage} scrap</span>`:''}</header>${tools.yardLink?.('town')||''}${tools.lampLink?.('town')||''}<div class="town-layout"><nav aria-label="Town services" class="town-places">${selection}</nav><section class="panel counter">
+    const links='<nav aria-label="Town services" class="town-places">'+selection+'</nav>';
+    const outside=tools.yardLink('town'), homes=tools.lampLink('town');
+    const alarm=s.fronts?.attack||s.colony.displaced;
+    const urgent=flags.length>2?flags[0]+' · '+(flags.length-1)+' more notices':flags.join(' • ');
+    const info=s.colony.displaced?'Find shelter to reopen the counters':urgent||
+      [W.facilities.length+' counters',outside&&!alarm&&'Six Fronts',homes&&'Lamp Row'].filter(Boolean).join(' · ');
+    const places=tools.folder('town','Town directory',info,links+(alarm?'':outside)+homes,'town');
+    return `<section class="page-view town"><header class="page-heading"><div><p class="eyebrow">Settlement ${s.colony.settlement}</p><h1>Town</h1></div>${p?`<span class="town-purse">${icon('bag')}You · ${p.salvage} scrap</span>`:''}</header>${alarm?outside:''}<div class="town-layout">${places}<section class="panel counter">
       <header class="town-sign receiving" data-service="${b.id}">
         <div class="counter-scene" aria-hidden="true"></div>
         <div class="counter-name"><p class="eyebrow">Level ${level} · ${esc(b.stages[level-1])}</p><h2>${esc(b.name)}</h2>

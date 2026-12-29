@@ -39,6 +39,9 @@ for (const [id, page] of [['north', 'journal'], ['staff', 'survivors']]) {
     await click('.drawer-close');
     assert.equal(window.document.querySelector('.drawer'), null);
     assert.equal(find('[data-action=nav][aria-current=page]').dataset.id, page);
+    const destination=find('.sk-link-'+id);
+    assert.ok(destination.closest('.vac-fold').open);
+    assert.equal(window.document.activeElement,destination);
     assert.equal(saved(), save);
   });
 }

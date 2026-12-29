@@ -13,7 +13,7 @@ const paths={
  build:'M3 19 14 8 11 5l3-3 8 8-3 3-3-3L5 21Z',roads:'m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17',
  watch:'M12 2 3 5v6q0 7 9 11 9-4 9-11V5ZM12 7v10m-4-6h8',
  log:'M5 3h15v18H5Zm4 0v18m3-12h5m-5 5h5',exit:'M10 4 2 12l8 8M2 12h19',
- time:'M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20M12 6v6l4 3',
+ chevron:'m9 6 6 6-6 6',time:'M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20M12 6v6l4 3',
  food:'M2 13c0-10 8-7 10-6 2-1 10-4 10 6q-3 11-10 7-7 4-10-7Zm10-6q1-6 7-5',
  wood:'M12 2 4 11h4l-6 7h20l-6-7h4ZM12 18v5',steel:'M2 17 6 8h12l4 9ZM4 13h16M9 8l-1 9',
  cells:'M14 2 4 14h7l-1 8 10-13h-8Z',supplies:'M3 7h18v14H3Zm5-1V3h8v3m-4 4v8m-4-4h8',
@@ -61,6 +61,19 @@ function menuArt(s,action){
  if(/^(site|risk|mission)/.test(id))return stamp('site',number>>1);
  if(id.startsWith('trade'))return stamp('town',0,1+Number(!!f.partners[kind==='do'?Number(arg):number]));
  return '';
+}
+const fold=(id,title,detail,body)=>'<details class="fx-fold" data-section="'+esc(id)+'"><summary><span><strong>'+
+ esc(title)+'</strong><small>'+esc(detail)+'</small></span>'+icon('chevron')+'</summary><div class="fold-inner">'+body+'</div></details>';
+// Scouting and salvage allow partial loads. Unlike yard materials the motel's
+// general supplies have no storage limit. Trading settles later on arrival.
+function proceeds(f,load){
+ const received={},lost={};
+ for(const [k,n] of Object.entries(load)){
+  received[k]=k==='supplies'?n:Math.min(n,Math.max(0,F.cap(f)-f.stock[k]));
+  lost[k]=n-received[k];
+ }
+ const take=F.list(received),leave=F.list(lost);
+ return (take?'Motel gets '+take+'.':'')+(leave?(take?' ':'')+'No room for '+leave+'.':'');
 }
 const grid=body=>'<div class="fx-grid">'+body+'</div>';
 function waveStrip(s,row){
@@ -115,7 +128,7 @@ function panel(s,p,key){
     (btn('exit/story','Open the full story register','Mile 9, unlocked chapters and decisions.'))+
     (f?metric('Bases lost · Invasions held',f.falls+' · '+f.wins)+(f.badges.length?sub('Trophies · '+f.badges.length+' of 6')+
       '<div class="fx-trophies">'+f.badges.map(x=>'<figure>'+stamp('relic',x)+'<figcaption>'+esc(F.factions[x].relic)+'</figcaption></figure>').join('')+'</div>':metric('Trophies','None yet')):'')+
-    sub('Settlement journal')+latest.map(r=>'<article><small>'+esc(clock(s,r.minute))+' · BASE '+r.season+'</small><b>'+esc(r.head)+'</b>'+para(r.text)+'</article>').join(''),'From the night register');
+    fold('records','Settlement journal',latest.length+' recent entries',latest.map(r=>'<article><small>'+esc(clock(s,r.minute))+' · BASE '+r.season+'</small><b>'+esc(r.head)+'</b>'+para(r.text)+'</article>').join('')),'From the night register');
  }
  if(key==='clues')return page('The field notes',(f.evidence||[]).map(j=>sub(F.evidence[j][0]+' · '+F.factions[j].name)+para(F.evidence[j][1])).join('')+openPanel('log','Story so far'),'The motel switchboard');
  if(s.colony.displaced){
@@ -133,23 +146,26 @@ function panel(s,p,key){
   return cmd(kind,id,plan.name+'  ·  '+cost,plan.desc+' '+(reason||'Spend your entire energy bar.'),!reason,'fx-plan');
  };
  const buildInfo=para('Each project spends the builder’s full energy bar and shared materials. Level 3 unlocks the final upgrades.');
- const supply=metric('Residents · nightly food',f.npcs.length+' · '+sign(food.net)+' net')+
+ const supply=metric('Food after midnight',f.stock.food+' → '+cap(f.stock.food+food.net,0,F.cap(f))+' food',!!food.short)+
   metric('Club upkeep · tonight',u.due+' supplies')+metric('Shelter',s.colony.shelter+' / 5')+
   (u.short?para('Short '+u.short+' supplies tonight. Consecutive shortages damage shelter.','fx-warning'):'');
  if(key==='info')return page('Your first shift',para('Tap a building, a resident or the ground to walk. Use the corner control to zoom. On a keyboard, move with the arrow keys or WASD and press E to interact.')+
-   para('Four segments make one energy. Try spending a full bar on the caravan. Let a friend scout Carbon Copy. Leave Ruth on the farm until you have enough food to cover her shift.')+
+   para('The yard belongs to the club. Food feeds the residents. Supplies pay for the motel. Yard work uses your own energy, just like a shift on the Board.')+
+   para('Spend a full bar on a building or keep energy for a shift. Scouting costs 1 energy and reveals roads.')+
    supply+openPanel('garage','Build the caravan')+openPanel('crew','Meet the residents')+openPanel('depot','Gather supplies'),
    'Vacancy  /  Field guide');
  if(key==='crew'||key==='lodge')return page(key==='crew'?'The work roster':'Bunkhouse',
   (p.points?openPanel('member'+s.survivors.indexOf(p),'Train '+p.name+'   ·   +1 rank',p.points+(p.points===1?' upgrade point ready':' upgrade points ready')):'')+supply+para('Farmhands grow '+food.gain.food+'. Each resident eats one. '+(food.short?'Short '+food.short+' tonight. Two missed nights cost a resident.':'Residents work at midnight.'))+
   (food.short?openPanel('depot','Gather food','Forage for 3 food or donate a crate from your pack.'):'')+
-  f.npcs.map((n,j)=>openPanel('npc'+j,n.name+'  ·  '+F.jobs[n.job][0],F.jobs[n.job][1])).join('')+
-  openPanel('hire','Offer a bed',f.npcs.length+' / '+F.beds(f)+' occupied')+build('build','lodge')+
+  sub('Residents · daily jobs')+f.npcs.map((n,j)=>openPanel('npc'+j,n.name+'  ·  '+F.jobs[n.job][0],F.jobs[n.job][1])).join('')+
+  fold('beds','Housing',f.npcs.length+' / '+F.beds(f)+' beds full',openPanel('hire','Offer a bed','2 food and 1 energy to recruit')+build('build','lodge'))+
+  fold('survivors','Club survivors',s.survivors.length+' players · Shifts and contributions',
   (btn('exit/board','Open the assignment board','Dispatch a crew on a county mission.'))+
-  sub('Club survivors')+s.survivors.map((v,j)=>openPanel('member'+j,v.name+'  ·  Key '+v.keyNo,(v.condition!=='Ready'?v.condition:F.onWatch(s,v)?'Defending':!F.ready(s,v)?'On assignment':v.background)+' · '+energy(v))).join('')+openPanel('stats','Compare contributions','Construction, donations, chores, scouting, trade and defense'),'Who’s keeping us alive');
+  s.survivors.map((v,j)=>openPanel('member'+j,v.name+'  ·  Key '+v.keyNo,(v.condition!=='Ready'?v.condition:F.onWatch(s,v)?'Defending':!F.ready(s,v)?'On assignment':v.background)+' · '+energy(v))).join('')+openPanel('stats','Compare contributions','Construction, donations, chores, scouting, trade and defense')),'Who’s keeping us alive');
  if(key==='hire'){
-  const row=(name,line,id)=>cmd('hire',id,name,line+'  ·  2 food + 1 energy',f.npcs.length<F.beds(f)&&free&&f.stock.food>=2&&p.energy>=1);
-  return page('Offer a bed',para('Every new resident needs 1 food a night. Assign a job after they arrive.')+
+  const reason=f.npcs.length>=F.beds(f)?'No free beds. Improve the bunkhouse.':f.stock.food<2?'Gather 2 food at Stores.':p.energy<1?'You need 1 energy.':'';
+  const row=(name,line,id)=>cmd('hire',id,name,line+'  ·  2 food + 1 energy',!reason&&free);
+  return page('Offer a bed',(reason?para(reason,'fx-warning'):'')+para('Every new resident needs 1 food a night. Assign a job after they arrive.')+
    W.availableResidents(s).map(g=>row(g.name,'Moves here from the guest register',g.id)).join('')+
    F.recruits.map(([name,line],j)=>f.npcs.some(n=>n.name===name)?'':row(name,line,j)).join('')+build('build','lodge'),f.npcs.length+' / '+F.beds(f)+' beds full');
  }
@@ -179,30 +195,41 @@ function panel(s,p,key){
     return metric(k,rank+' / 16')+'<div class="fx-ranks" aria-hidden="true">'+Array.from({length:16},(_,r)=>'<i class="'+(r<rank?'on':'')+'"></i>').join('')+'</div>'+
      (own&&q.condition==='Ready'&&q.points>0&&rank<16?btn('upgrade/'+k,'+1 '+k+'   ·   '+rank+' → '+(rank+1),'Spend one point now.','fx-plan'):'');
    }).join('')+
-  sub('Motel service')+para('Past seven days / total since the ledger opened.')+
+  fold('service','Motel service','Past seven days / total since the ledger opened',
   Object.entries({camp:'Camp shifts',field:'Field missions',assist:'Assists',raid:'Raids',watch:'Gate watches',crates:'Crates given',scrap:'Personal payments'}).map(([k,name])=>{
     const recent=(q.service?.days||[]).reduce((n,v)=>n+(v.date>F.day(s)-7?v[k]||0:0),0);
     return metric(name,recent+' / '+(q.service?.total?.[k]||0));
   }).join('')+
-  (q===p?btn('exit/crew','Open pack and training'):'')+openPanel('stats','Contribution board'),'Key '+q.keyNo+'  /  '+q.background);
+  openPanel('stats','Contribution board'))+(q===p?btn('exit/crew','Open pack and training'):''),'Key '+q.keyNo+'  /  '+q.background);
  }
- if(key==='depot')return page('Shared stockpile',supply+metric('Capacity per material',F.cap(f))+build('build','depot')+sub('Spend 1 energy')+
-  (!free?para('Finish your shift or leave your defensive post to gather supplies.'):'')+
-  Object.entries({chop:'Cut fallen trees',scrap:'Strip a wreck',gather:'Forage',wire:'Recover a battery',haul:'Haul water'}).map(([id,title])=>{
-    const room=F.fits(f,F.errands[id]);
-    return cmd('work',id,title,'+'+F.list(F.errands[id])+(room?'':' · Storage full'),p.energy>=1&&free&&room);
-  }).join('')+
-  sub('Share provisions')+cmd('meal','','Pack mess tins','3 food becomes 2 supplies for club upkeep.',f.stock.food>=3)+
-  Object.entries(F.crates).map(([id,pay])=>{
-    const room=F.fits(f,pay);
-    return p.goods[id]?cmd('give',id,'Donate 1 '+id+' crate','+'+F.list(pay)+' · '+p.goods[id]+' in pack'+(room?'':' · Storage full'),room&&F.ready(s,p)):'';
-  }).join('')+openPanel('stats','See who contributed'),'Food and materials');
+ if(key==='depot'){
+  const runs=Object.entries({chop:'Cut fallen trees',scrap:'Strip a wreck',gather:'Forage',wire:'Recover a battery',haul:'Haul water'}).map(([id,title])=>{
+   const room=F.fits(f,F.errands[id]);
+   return cmd('work',id,title,'1 energy → '+F.list(F.errands[id])+(room?'':' · Storage full'),p.energy>=1&&free&&room);
+  }).join('');
+  const donated=Object.entries(F.crates).map(([id,pay])=>{
+   const room=F.fits(f,pay);
+   return p.goods[id]?cmd('give',id,'Donate 1 '+id+' crate',p.goods[id]+' in your pack → '+F.list(pay)+' for the motel'+(room?'':' · Storage full'),room&&F.ready(s,p)):'';
+  }).join('');
+  const shortAfter=Math.max(0,food.due-food.gain.food-f.stock.food+3);
+  return page('Shared stockpile',supply+
+   para('Yard materials are shared. Food feeds residents. Supplies cover motel upkeep.','fx-tiny')+
+   (!free?para('Finish your shift or leave your defensive post before a supply run.'):
+    p.energy<1?para('Supply runs need 1 energy. Next refill at '+clock(s,E.nextRefill(s.minute,s))+'.'):'')+
+   (food.short||u.short?sub('Needed tonight')+runs:fold('runs','Supply runs','Spend 1 energy · Gather for the motel',runs))+
+   fold('gifts','Share provisions',donated?'Donate a crate or pack mess tins':'Turn food into motel supplies',
+    (donated&&!F.ready(s,p)?para('Finish your assignment before donating.'):'')+donated+
+    cmd('meal','','Pack mess tins','3 shared food → 2 motel supplies'+(f.stock.food>=3&&shortAfter?' · Leaves us short '+shortAfter+' food tonight.':''),f.stock.food>=3,shortAfter?'fx-danger':''))+
+   fold('storage','Storage',F.cap(f)+' per material · Motel supplies have no limit',
+    F.keys.map(k=>metric(F.labels[k],f.stock[k]+' / '+F.cap(f))).join('')+build('build','depot')+openPanel('stats','See who contributed')),
+   'Food and materials');
+ }
  if(key==='build')return page('Improve the base',
   track(F.level(f)===5?1:(f.progress%3)/3,'Base level '+F.level(f)+' / 5  ·  '+f.progress+' experience')+
   para('Build or hold the gate for 2 XP. Scout or recruit for 1. Each project takes a full energy bar.')+
   sub('Grounds')+grid(f.plots.map((v,j)=>openPanel('plot'+j,v?F.lots[v][0]:'Open plot','Lot '+(j+1)+(v?' · Built':' · Choose'))).join(''))+
-  sub('Buildings')+grid(Object.entries(F.buildings).map(([id,[name]])=>openPanel(id,name,'Level '+f.build[id]+' / 3')).join(''))+
-  sub('Defenses')+btn('exit/perimeter','Perimeter · '+W.place('perimeter').stages[s.colony.town.levels.perimeter-1],'Visit Bob at the depot to improve the gate.')+F.posts.map((post,j)=>openPanel('post'+j,post[0]+'  ·  '+f.posts[j]+' / 3',post[f.posts[j]+1])).join('')+openPanel('depot','Gather building materials'),'Shared construction');
+  fold('buildings','Buildings','Beds · Transport · Storage · Radio',grid(Object.entries(F.buildings).map(([id,[name]])=>openPanel(id,name,'Level '+f.build[id]+' / 3')).join('')))+
+  fold('defenses','Defenses','Perimeter and four stations',btn('exit/perimeter','Perimeter · '+W.place('perimeter').stages[s.colony.town.levels.perimeter-1],'Visit Bob at the depot to improve the gate.')+F.posts.map((post,j)=>openPanel('post'+j,post[0]+'  ·  '+f.posts[j]+' / 3',post[f.posts[j]+1])).join(''))+openPanel('depot','Gather building materials'),'Shared construction');
  if(key.startsWith('plot')){
   const type=f.plots[i];
   return page(type?F.lots[type][0]:'Build on plot '+(i+1),type?para(F.lots[type][2])+openPanel('crew','Manage workers')+openPanel('build','Other plots'):
@@ -231,19 +258,22 @@ function panel(s,p,key){
  }
  if(key.startsWith('mission')){
   const g=F.factions[i>>1],q=f.scores[g.id],mapped=f.explored.includes(i);
+  const goods=proceeds(f,{[g.yieldKey]:i%2?5:4,supplies:i%2?2:3});
+  const energyNote=free&&p.energy<1?'You need 1 energy.':free&&mapped&&p.energy<2?'Salvage needs 2 energy.':'';
   return page(g.sites[i%2],para(g.hook,'fx-quote')+
    (i===2?para('Scout the road outside the fence. The raid inside Yard 17 follows the North Road investigation.'):'')+metric('Relations',sign(q))+
-   (!mapped?cmd('scout',i,'Scout this site','1 energy · +1 timber, +1 steel and fresh routes.',free&&p.energy>=1,'fx-main'):
+   (energyNote?para(energyNote,'fx-tiny'):'')+
+   (!mapped?cmd('scout',i,'Scout this site','1 energy · Reveal routes. '+proceeds(f,{wood:1,steel:1})+(f.evidence.includes(g.id)?'':' Find a broadcast clue.'),free&&p.energy>=1,'fx-main'):
    a?.who===g.id?openPanel('watch','The invasion has started'):
-   cmd('ease',i,g.ease,'+1 relations · 1 energy and '+F.list({[g.offer]:1}),free&&q<3&&f.stock[g.offer]>0&&p.energy>=1)+
-   (q===-2?btn('see/risk'+i,g.raid+'  ·  Invasion risk','Review the consequences first.','fx-danger'):
-   cmd('take',i,g.raid,'−1 relations · 2 energy for '+(i%2?5:4)+' '+F.labels[g.yieldKey]+' and '+(i%2?2:3)+' supplies.',free&&p.energy>=2)))+
+   cmd('ease',i,g.ease,(q>=3?'Relations at maximum':'+1 relations')+' · 1 energy and '+F.list({[g.offer]:1})+(f.stock[g.offer]?'':' · Out of stock'),free&&q<3&&f.stock[g.offer]>0&&p.energy>=1)+
+   (q===-2?btn('see/risk'+i,g.raid+'  ·  Invasion risk','Review before spending 2 energy. '+goods,'fx-danger'):
+   cmd('take',i,g.raid,'2 energy · Relations '+sign(q)+' → '+sign(q-1)+'. '+goods+(q===-1?' One more raid after this triggers an invasion.':''),free&&p.energy>=2)))+
    openPanel('threat'+g.id,'Other sites')+onMap('roads','Return to the county'),g.name+'  /  Road '+(i+1));
  }
  if(key.startsWith('risk')){
   const g=F.factions[i>>1];
   return page('Risk the whole base?',para(g.raid+' will put '+g.name+' at −3. In six hours they attack. If two waves break through, the club loses the motel, structures and stockpile. Everyone will need to rebuild.','fx-warning')+
-   cmd('force',i,'Start the invasion','Spend 2 energy. The warning will appear in the shared game.',free&&p.energy>=2&&!a&&!s.colony.town.defense&&f.scores[g.id]===-2,'fx-danger')+
+   cmd('force',i,'Start the invasion','Spend 2 energy. '+proceeds(f,{[g.yieldKey]:i%2?5:4,supplies:i%2?2:3}),free&&p.energy>=2&&!a&&!s.colony.town.defense&&f.scores[g.id]===-2,'fx-danger')+
    openPanel('mission'+i,'Back out safely'),g.name+'  /  Final warning');
  }
  if(key.startsWith('post')){
@@ -265,7 +295,7 @@ function panel(s,p,key){
     grid(F.posts.map(([name,stat],j)=>{
      const who=a?.crew.filter(r=>r.post===j).map(r=>r.name).join(', ');
      return openPanel('post'+j,name,(who||'Open')+' · Lv '+f.posts[j]+' · '+stat+' '+p.stats[stat]*4+(d?.post===j?' · +4 here':''));
-    }).join(''))+para('Each post uses its strongest defender plus 2 for each helper. The targeted post adds 4 when staffed. Each guard adds 1. A blockhouse adds 2. With a defender, each finished perimeter upgrade and the night bell add 1 apiece.')+
+    }).join(''))+fold('math','How defense works','Posts · Residents · Buildings',para('Each post uses its strongest defender plus 2 for each helper. The targeted post adds 4 when staffed. Each guard adds 1. A blockhouse adds 2. With a defender, each finished perimeter upgrade and the night bell add 1 apiece.'))+
     (last?sub('Last siege · '+F.factions[last.who].name)+last.lines.map(l=>metric(F.posts[l.post][0],l.power+' / '+l.target+(l.held?' held':' breach'),!l.held)).join(''):'')+
     openPanel('build','Improve the base'),'Night watch');
  }
@@ -312,7 +342,31 @@ function open(api){
   const calm=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const me=()=>s.survivors.find(p=>p.id===id);
  const post=()=>s.fronts?.attack?.crew.find(r=>r.key===me()?.keyNo);
+ // History is local to this visit. Retain directories and reading position,
+ // never a saved price, action or previous member's copy of the yard.
+ const trail=[];
+ const remember=()=>({
+  page:sheet.dataset.page,scroll:body.scrollTop,
+  sections:Array.from(body.querySelectorAll('.fx-fold[open]'),el=>el.dataset.section),
+  summary:document.activeElement?.closest('.fx-fold>summary')?.parentElement.dataset.section,
+  button:document.activeElement?.dataset.do
+ });
+ function visitPanel(name,from){
+  if(!sheet.hidden&&key&&key!==name){
+   const past=trail.findIndex(entry=>entry.page===name);
+   if(past>=0){const [target]=trail.splice(past);see(name,false,target);return;}
+   trail.push({...remember(),button:from});
+   if(trail.length>8)trail.shift();
+  }
+  see(name);
+ }
+ function goBack(){
+  const target=trail.pop();
+  if(target)see(target.page,false,target);
+  else see('');
+ }
  function restore(){
+  trail.length=0;
   const pos=me()?.frontStop;
   if(pos&&s.fronts?.season===pos.season)Object.assign(view,{zone:pos.zone,x:pos.x,y:pos.y});
   else Object.assign(view,{zone:'base',x:413,y:340});
@@ -343,21 +397,21 @@ function open(api){
   render(true);
  });
  dispose=()=>quit();
- function see(name,same=false){
-  const old=key;key=name;
+ function see(name,same=false,resume){
+  key=name;
   if(!same)toast.hidden=true;
   if(!s.fronts&&!s.colony.displaced)key='start';
   if(s.colony.displaced&&!['log','clues'].includes(key))key='lost';
   sheet.hidden=!key;$('.fx-shell').inert=!!key;held.clear();
-  if(!key){modal.querySelector('.fx-top button')?.focus({preventScroll:true});return;}
+  if(!key){trail.length=0;modal.querySelector('.fx-top button')?.focus({preventScroll:true});return;}
   route=[];view.dest=null;goal='';
   const page=panel(s,me(),key);
-  const scroll=body.scrollTop;
+  const saved=resume||(same&&sheet.dataset.page===key?remember():null);
   sheet.dataset.page=key;
   const headingArt=key==='watch'&&s.fronts?.attack?stamp('site',s.fronts.attack.who):menuArt(s,'see/'+key);
-  $('.fx-head').innerHTML=headingArt+'<div><small>'+esc(page.kicker)+'</small><h2>'+esc(page.title)+'</h2></div>'+
+  const back=trail.length?nav('back','exit','Back'):'';
+  $('.fx-head').innerHTML=(back||headingArt)+'<div><small>'+esc(page.kicker)+'</small><h2>'+esc(page.title)+'</h2></div>'+
    (key==='start'||key==='lost'?nav('exit/','exit','Exit'):nav('close','close','Close'));
-  const previousFocus=same&&old===key?document.activeElement?.dataset.do:'';
   const blocked=!F.ready(s,me())||F.onWatch(s,me());
   const shift=blocked&&/^(mission|risk|hire)/.test(key)?para('Finish your shift or leave your post before setting out.','fx-warning'):'';
   body.innerHTML=shift+page.body;
@@ -368,12 +422,17 @@ function open(api){
     button.insertAdjacentHTML('afterbegin',art);
    }
   }
-  if(previousFocus){
-    const found=[...sheet.querySelectorAll('[data-do]')].find(el=>el.dataset.do===previousFocus&&!el.disabled);
-    (found||$('.fx-head button')).focus({preventScroll:true});
+  let focus;
+  if(saved){
+   for(const panel of body.querySelectorAll('.fx-fold')){
+    panel.open=saved.sections.includes(panel.dataset.section);
+    if(saved.summary===panel.dataset.section)focus=panel.querySelector('summary');
+   }
+   if(saved.button)focus=[...sheet.querySelectorAll('button[data-do]')].find(el=>
+     el.dataset.do===saved.button&&!el.disabled&&!el.closest('details:not([open])'));
   }
-  body.scrollTop=(same&&old===key)?scroll:0;
-  if(old!==key||!sheet.contains(document.activeElement))$('.fx-head button').focus({preventScroll:true});
+  body.scrollTop=saved?.scroll||0;
+  (focus||$('.fx-head button')).focus({preventScroll:true});
  }
  function render(same=false){
   const f=s.fronts,p=me(),a=f?.attack,zone=view.zone;
@@ -397,8 +456,9 @@ function open(api){
   const line=a&&F.defense(s),bill=f&&!s.colony.displaced&&E.night(s),meals=f&&!s.colony.displaced&&F.yields(f);
   shift.hidden=!f||focus||s.colony.displaced;
   if(!shift.hidden){
-   shift.innerHTML=a?btn('see/watch','Defense',line.power+' / '+line.target)+btn('see/watch','Breaches',a.breaches+' / 2')+btn('see/watch','Staffed',a.crew.length+' crew'):
-     btn('see/crew','Food tonight',sign(meals.net)+' net')+btn('see/depot','Upkeep',bill.due+' supplies')+btn('see/atlas','Scouted',f.explored.length+' / 12');
+   const read=(title,value)=>'<span>'+esc(title)+'<small>'+esc(value)+'</small></span>';
+   shift.innerHTML=a?read('Defense',line.power+' / '+line.target)+read('Breaches',a.breaches+' / 2')+read('Staffed',a.crew.length+' crew'):
+     read('Food tonight',sign(meals.net)+' net')+read('Upkeep',bill.due+' supplies')+read('Scouted',f.explored.length+' / 12');
   }
   const shortage=bill?.short;
   const plates=meals?.short;
@@ -406,7 +466,7 @@ function open(api){
    zone.startsWith('site')?btn('see/mission'+zone.slice(4),'Choose a mission',region):
    plates?btn('see/crew','Short '+plates+' food tonight','Assign a farmhand or gather food at Stores.','fx-danger'):
    shortage?btn('see/depot','Short '+shortage+' supplies tonight','Haul water or pack mess tins.','fx-danger'):
-   tip?btn('see/info','Tap a place to walk there','New here? Open your first shift.') :
+   tip&&zone==='base'?btn('see/info','Your first shift in the yard','Walk to a building or tap here to get started') :
    zone==='roads'?btn('see/atlas','County atlas',f.known.length+' of 12 sites located  ·  '+(f.build.radio-f.heard)+(f.build.radio-f.heard===1?' lead':' leads')+' left today'):
    f&&!s.colony.displaced?briefing(s,p):'';
   if(key||!f||s.colony.displaced)see(key,same);
@@ -474,7 +534,7 @@ function open(api){
  modal.addEventListener('cancel',e=>{
   e.preventDefault();if(lock)return;
   if(key==='start'||key==='lost'){quit();}
-  else if(key)see('');else quit();
+  else if(key)goBack();else quit();
  });
  modal.addEventListener('keydown',e=>{
   e.stopPropagation();const k=e.key.toLowerCase();
@@ -495,7 +555,8 @@ function open(api){
   if(type==='go'||type==='zoom'||type==='see')api.play?.(type==='go'?'map':'select');
   if(type==='close'){api.play?.('close');see('');}
   if(type==='film')api.watch?.();
-  if(type==='see')see(opt);
+  if(type==='back')goBack();
+  if(type==='see')visitPanel(opt,element.dataset.do);
   if(type==='exit')quit(opt);
   if(type==='go')go(opt);
   if(type==='zoom'){focus=!focus;render();}
@@ -507,8 +568,9 @@ function open(api){
   }
   if(type==='do'){
    clearTimeout(shareTimer);
-   const before=s.fronts?.log[0],level=me().level;
+   const level=me().level,progress=s.fronts?.progress,clues=s.fronts?.evidence.length;
    await commit(F.quote(s,me(),opt,arg),()=>{
+    if(['hire','trade','job','scout'].includes(opt))trail.length=0;
     if(['start','force','leave','station'].includes(opt)){
      restore();if(opt==='force'||opt==='station')view.zone='base';
     }
@@ -524,9 +586,15 @@ function open(api){
     api.play?.(me().level>level?'level':cue[opt]||'reward');
     if(opt==='start')return;
     const summary={leave:'Post released',station:'Post saved · You’ll defend offline',force:'Invasion incoming · Choose a post',job:'Duty assigned',boost:'Wave braced · +4 defense'};
-    if(opt==='scout')return notify(row.head+' · Open the field notes');
-    notify(summary[opt]||(before!==row?row.head:'Order saved'));
-   });
+    // A level-up can write its own entry after the work receipt. Use
+    // the club's settled text so full stores and partial loads are accurate.
+    const advanced=me().level>level;
+    const result=advanced?s.fronts.log[1]:row;
+    const extra=advanced?'Level '+me().level+' · Energy refilled':
+     opt==='scout'&&s.fronts.evidence.length>clues?'New clue · See field notes':
+     s.fronts.progress>progress?'+'+(s.fronts.progress-progress)+' base XP':'';
+    const caption=summary[opt]||(['work','give','take','trade','scout','meal'].includes(opt)?result?.text:result?.head);
+    notify([caption||'Saved in the settlement journal',extra].filter(Boolean).join(' · '));   });
   }
  });
  function frame(now){

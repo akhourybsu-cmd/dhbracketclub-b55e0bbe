@@ -1,0 +1,89 @@
+/* Reusable hinged directory signs. Keep the radio, services, archives and
+   the yard recognizable when the long lists are put away. */
+.vac-fold,.shift-fold,.fx-fold {
+  --rim:#806f4f;
+  min-width:0;
+  border:1px solid var(--rim);
+  border-radius:9px;
+  background:#12241f;
+  color:#fff0cc;
+  overflow-wrap:anywhere;
+  scroll-margin-block:12px calc(var(--dock,0px) + 16px);
+}
+:is(.vac-fold,.fx-fold,.shift-fold)>summary {
+  list-style:none;cursor:pointer;touch-action:manipulation;
+}
+:is(.vac-fold,.fx-fold,.shift-fold)>summary::-webkit-details-marker { display:none }
+:is(.vac-fold,.fx-fold)>summary {
+  display:flex;align-items:center;gap:10px;min-height:53px;padding:8px 12px;text-align:left;
+  background:linear-gradient(105deg,#314941,#233a32 52%,#20342e);
+  border-radius:8px;box-shadow:inset 0 1px #fff2cb2b,0 2px 1px #08110e73;
+}
+:is(.vac-fold,.fx-fold)>summary>span {flex:1;min-width:0}
+:is(.vac-fold,.fx-fold)>summary strong {display:block;color:#ffedc6;font:600 1.17rem/1.06 var(--sign,sans-serif)}
+:is(.vac-fold,.fx-fold)>summary small {display:block;font:500 .8rem/1.3 var(--body,system-ui);color:#c7ded2;margin:3px 0 0}
+.vac-fold>summary>svg:first-child {width:33px;height:33px;flex:none;filter:drop-shadow(0 2px 2px #0f1f1b)}
+.vac-fold>summary>.icon,.shift-fold>summary>.icon,.fx-fold>summary>svg {
+  flex:none;color:#efcd89;width:21px;height:21px;transform:rotate(90deg)
+}
+:is(.vac-fold,.shift-fold,.fx-fold)[open]>summary>:is(.icon,svg:last-child) {transform:rotate(-90deg)}
+:is(.vac-fold,.fx-fold)[open] {border-color:#cda96b}
+:is(.vac-fold,.fx-fold)[open]>summary {border-radius:8px 8px 0 0;border-bottom:1px solid var(--rim)}
+:is(.vac-fold,.fx-fold,.shift-fold)>summary:focus-visible {outline:3px solid #ffe6aa;outline-offset:-3px;border-radius:8px}
+:is(.vac-fold,.fx-fold,.shift-fold)>summary:active {filter:brightness(1.17)}
+.fold-inner{padding:10px;display:grid;gap:8px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.fold-inner>* {margin-block:0}
+.fold-inner :is(.lr-link,button.front-link,.sk-links,.watch-board,.journal-shelf) {margin-block:0;width:100%}
+.vac-fold .town-places {position:static}
+.fold-town {min-width:0}
+.fold-town:has(.limited,.rare-cart,.town-flag)>summary small {color:#ffcf92}
+.fold-town>.fold-inner {padding:7px}
+.fold-staff,.fold-archive {margin:0 0 10px}
+.fold-archive>.fold-inner {padding:8px}
+.operations>.recommendations-link {min-height:48px;padding:7px 12px;margin:8px 0}
+.operations>.recommendations-link .action-clip {width:30px;height:31px}
+.operations>.recommendations-link:not(.urgent) small {display:none}
+.operations>.recommendations-link strong {font-size:1.12rem}
+.operations .vac-fold {flex:none;width:100%}
+.operations .fold-assignments {margin-top:10px}
+.operations .shift-cue {margin-bottom:0}
+.operations>.watch-board:empty {display:none}
+.operations>.watch-board {margin:0 0 8px}
+.operations .fold-places .watch-ticket {width:100%}
+.shift-fold>summary>.icon {position:absolute;right:12px;bottom:10px;z-index:2}
+.shift-fold>summary h2 {padding-right:29px}
+.shift-fold:not([open])>summary {margin-bottom:0}
+.board-view .desk-links {min-width:0}
+.board-view .desk-links>.watch-board {margin:0 0 8px}
+.board-view .desk-links>.front-link {margin-top:0}
+@media(max-width:939px) {
+  .board-view .desk-links {grid-row:1}
+  .board-view .desk-links .board-tools {grid-template-columns:repeat(auto-fit,minmax(105px,1fr))}
+  .board-view .desk-links .board-tools :is(.fd-link,.line-desk button,.watch-ticket) small {
+    position:static;clip-path:none;width:auto;height:auto;font-size:.76rem;line-height:1.3;
+    white-space:normal;overflow:visible;color:#d8e6d8;
+  }
+  .board-view .desk-links summary {min-height:48px;padding-block:6px}
+  .board-view .desk-links summary small {font-size:.77rem}
+}
+@media(max-width:800px) and (min-height:481px) {
+  .map-layout:has(.fold-places[open]) {height:auto}
+}
+@media(prefers-reduced-motion:no-preference){
+  :is(.vac-fold,.fx-fold,.shift-fold)>summary>:is(.icon,svg:last-child){transition:transform .17s ease-out}
+  :is(.vac-fold,.fx-fold)[open]>.fold-inner,.shift-fold[open]>.mission-list {animation:unfold-sign .16s ease-out}
+}
+@keyframes unfold-sign {from{opacity:.55;translate:0 -4px}to{opacity:1;translate:0 0}}
+.fold-role .shift-roles {margin:0;min-width:0}
+.fold-role .shift-roles legend {position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+.drawer .vac-fold,.sf-world .fx-fold {scroll-margin-block:10px}
+.sf-world .fx-fold {margin:10px 0;--rim:#64796a}
+.sf-world .fx-fold>summary {padding:10px 13px}
+.sf-world .fx-fold>summary strong {font:700 1rem/1.26 system-ui}
+.sf-world .fx-fold>summary small {font:500 .82rem/1.38 system-ui;color:#c7ded2}
+.sf-world .fx-body .fold-inner {padding:8px;gap:7px}
+.sf-world .fx-body .fold-inner>:is(button,p,.fx-grid) {margin:0}
+.sf-world .fx-fold[open]>summary {border-color:#927857}
+.sf-world .fx-head {overflow-wrap:anywhere}
+.sf-world .fx-head .fx-key {flex:none}
+.sf-world .fx-body .fx-danger:disabled small {color:#fcceac}

@@ -176,7 +176,13 @@
       extra='On repeat trips, the first booking sets the split. Keep '+quote.reserve+
         ' supplies free for county freight. See the Journal. '+extra;
     }
-    return {why,result,risk,extra,freight,personal,key,practiceText,guest:guestbook(s,p,m,back)};
+    // A successful return can also stock Six Fronts. The common yard
+    // has a capacity per material, separate from the survivor's pack.
+    const fronts=window.VacancyFronts, f=s.fronts;
+    const material=m.tier>=2?'steel':m.id==='pantry'?'food':m.id==='garden'?'wood':null;
+    const yard=f&&fronts&&material&&!c.displaced?fronts.labels[material]+
+      (f.stock[material]>=fronts.cap(f)?' storage full':' +1 if there’s room'):'';
+    return {why,result,risk,extra,freight,personal,key,practiceText,yard,guest:guestbook(s,p,m,back)};
   }
   // Keep the saved objective result intact. The return is a separate roll.
   function crossing(r){

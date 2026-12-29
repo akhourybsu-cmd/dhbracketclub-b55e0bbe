@@ -143,5 +143,5 @@
       '<p>'+body+'</p>'+(id==='staff'?'<p>The marked road is safe. A red posting gives you five minutes to withdraw. Once it leaves, the lead can be injured, or lost if sent alone.</p>':'')+
       trigger('spare',titles[id],{id,cls:'btn secondary'})+'</details>').join('');
   }
-  window.VacancySpareUI={panel,link,invitations,valid,enabled,welcome,open,turn,after,guide};
+  window.VacancySpareUI={panel,link,invitation,invitations,valid,enabled,welcome,open,turn,after,guide};
 })();

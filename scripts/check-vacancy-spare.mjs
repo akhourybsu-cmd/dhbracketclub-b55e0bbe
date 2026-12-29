@@ -146,8 +146,10 @@ async function verify(width,height,touch){
     await press('.drawer-close');
     if(!touch)await expect(g.locator('.motel-sign')).toBeFocused();
     await press('.nav-item[data-id=town]');
+    await press('.fold-town>summary');
     await press('[data-action=hub-place][data-id=depot][aria-pressed]');
     await snap('depot');
+    await press('.fold-town>summary');
     await press('[data-action=hub-place][data-id=trade][aria-pressed]');
     await snap('trading-post');
     await press('.nav-item[data-id=board]');
@@ -163,6 +165,7 @@ async function verify(width,height,touch){
     if(!touch)await expect(g.locator('.board-view .story-sign')).toBeFocused();
     await press('.nav-item[data-id=survivors]');
     await snap('crew');
+    await press('.fold-staff>summary');
     await press('.sk-link-staff');
     await snap('register');
     await choose(/first staff key/i);
@@ -201,6 +204,7 @@ async function verify(width,height,touch){
     await snap('road-story');
     await press('.drawer-close');
     await press('.nav-item[data-id=journal]');
+    await press('.fold-archive>summary');
     await press('.sk-link-north');
     await act('route');
     await go('map');
@@ -240,6 +244,7 @@ async function verify(width,height,touch){
     await page.reload();
     await press('[data-arrival=enter]');
     await press('.nav-item[data-id=journal]');
+    await press('.fold-archive>summary');
     await press('.sk-link-north');
     await go('bus');
     await expect(g.locator('.sk-caption')).toContainText('Two bells');

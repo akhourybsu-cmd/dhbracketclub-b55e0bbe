@@ -113,9 +113,9 @@ dialog.sf-world {--ink:#101e21;--m:#9be0c2;--f:#ffbd66;--p:#f8eed4;--rule:#39494
 }
 .sf-world .fx-shift{display:none}
 .sf-world .fx-tall .fx-shift{display:flex;position:absolute;left:12px;right:12px;top:calc(25% - 16.6667vw + 10px);border:1px solid #466053;border-radius:8px;overflow:hidden;background:#182a29}
-.sf-world .fx-shift button{flex:1;font:700 12px system-ui;text-align:center;padding:8px 4px;border-radius:0}
-.sf-world .fx-shift button+button{border-left:1px solid #405149}
-.sf-world .fx-shift small{font:600 12px var(--mono);color:var(--m);margin-top:4px}
+.sf-world .fx-shift>span{flex:1;min-width:0;font:700 12px system-ui;text-align:center;padding:8px 4px;border-radius:0}
+.sf-world .fx-shift>span+span{border-left:1px solid #405149}
+.sf-world .fx-shift small{display:block;font:600 12px var(--mono);color:var(--m);margin-top:4px}
 .sf-world .fx-tall .fx-hint{bottom:calc(25% - 16.6667vw - 24px)}
 .sf-world .fx-ranks{display:grid;grid-template-columns:repeat(16,1fr);gap:3px;margin:5px 0 9px}
 .sf-world .fx-ranks i{height:8px;background:#3d4e49;border-radius:1px}
@@ -179,7 +179,7 @@ dialog.sf-world{--face:"Colony Sans",system-ui,sans-serif;--display:"Road Sign",
 .sf-world .fx-hint button{border:1px solid #a58556;border-left:4px solid var(--f);color:#ffdc9f;padding:9px 12px;border-radius:7px;font-size:15px;line-height:1.2}
 .sf-world .fx-hint small{font-family:var(--face);margin-top:3px;font-size:13px;color:#e3e8d6}
 .sf-world .fx-tall .fx-shift{background:#112624ee;top:auto;bottom:calc(25% - 16.6667vw + 1px);border-color:#978460}
-.sf-world .fx-tall .fx-shift button{padding:7px 2px}
+.sf-world .fx-tall .fx-shift>span{padding:7px 2px}
 .sf-world .fx-tall .fx-shift small{color:var(--m)}
 .sf-world .fx-tall .fx-hint{bottom:10px}
 .sf-world .fx-hint .fx-danger{background:#52231efa}

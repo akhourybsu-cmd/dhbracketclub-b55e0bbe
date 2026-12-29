@@ -21,6 +21,7 @@ try{
   const {page,query,press}=phone;
   const tap=k=>press(action(k));
   const choose=k=>press(sheet(k));
+  await press('.fold-places > summary');
   await press(yard);
   await shot(phone,'intro');
   await choose('do/start/');
@@ -59,6 +60,7 @@ try{
   const friend=await frame(b,1280,800,false);
   const key=k=>friend.press(action(k));
   const select=k=>friend.press(sheet(k));
+  await friend.press('.fold-places > summary');
   await friend.press(yard);
   await shot(friend,'desktop');
   await friend.press('.sf-world nav [data-do="see/crew"]');
@@ -116,6 +118,7 @@ try{
   await expect(query('.fx-body')).toContainText('Toll book');
   await tap('close');
   await tap('see/build');
+  await press('.fx-fold[data-section=defenses]>summary');
   await choose('exit/perimeter');
   await expect(query('[data-project=perimeter]')).toBeVisible();
   await shot(phone,'perimeter');

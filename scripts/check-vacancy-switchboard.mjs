@@ -110,6 +110,7 @@ try {
     async function enter() {
       await press(game.locator('[data-arrival=enter]'));
       await press(button('nav', 'board'));
+      await press(game.locator('.fold-desk > summary'));
       await press(game.locator('.line-desk [data-action=line]').first());
       await press(game.locator('.line-dial [data-id="2"]'));
       await press(button('patch'));

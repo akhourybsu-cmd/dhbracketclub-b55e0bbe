@@ -188,6 +188,7 @@ async function check(width, height) {
     await capture('training');
     await hit('.drawer-close');
     await hit('.nav-item[data-id=town]');
+    await hit('.fold-town > summary');
     await hit('.town-places [data-id=trade]');
     await hit('.cart-inspect summary');
     await capture('cart');
@@ -258,6 +259,7 @@ async function check(width, height) {
       await page.screenshot({ path:join(dir,width+'-'+name+'.png'), animations:'disabled' });
     }
     await hit('[data-action=nav][data-id=board]');
+    await hit('[data-action=board-tier][data-id="2"]');
     await hit('[data-action=mission][data-id=ferry]');
     await expect(scene).toHaveCount(0);
     await pauseAt('grounds');
