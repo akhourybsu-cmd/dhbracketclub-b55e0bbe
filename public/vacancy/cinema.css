@@ -155,8 +155,12 @@ button.film-ticket:active {transform:scale(.975);}
   .vf-stage:has(+ footer .vf-here:first-child) h2 {animation:vf-open .7s ease-out;}
 }
 @media(prefers-reduced-motion:reduce){
-  .vf-here::after {animation:none;}
-  .vac-film button,button.film-ticket {transition:none;}
+  /* WebKit can leave an all-properties transition at frame zero in a
+     reduced-motion iframe. Cancel the shared short transition entirely. */
+  .vac-film,.vac-film *,.vac-film *::before,.vac-film *::after,button.film-ticket {
+    animation:none!important;
+    transition:none!important;
+  }
 }
 @keyframes vf-rain {to{background-position:0 360px;}}
 @keyframes vf-pan {from{transform:scale(1.01)}to{transform:scale(1.09)}}
