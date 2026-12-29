@@ -190,6 +190,13 @@
       "when": 1798434923689,
       "tag": "0026_dh_score_coverage",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798512625196,
+      "tag": "0027_vacancy_fronts_dh_score",
+      "breakpoints": true
     }
   ]
 }
