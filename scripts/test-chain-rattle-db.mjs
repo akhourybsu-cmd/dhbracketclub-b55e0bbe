@@ -111,6 +111,7 @@ try {
         'bellwake-1.0.0',
         'chain-rattle-1.0.0',
         'riftwatch-1.0.0',
+        'switchyard-13-v2',
       ]);
     },
   );

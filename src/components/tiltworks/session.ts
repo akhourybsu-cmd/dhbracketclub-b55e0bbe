@@ -98,6 +98,7 @@ export function attachTable(
     debug?.beforeTick(game, state);
     const previousPhase = game.phase;
     tickGame(game, state);
+    renderer.sample(game);
     // The bonus hides the grips. A pointer released while those elements are
     // hidden might no longer deliver its up event to the original control.
     if (game.phase === "bonus" && previousPhase !== "bonus") release();

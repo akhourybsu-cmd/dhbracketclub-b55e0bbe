@@ -111,7 +111,64 @@ function Diagnostics({ session }: { session: Session }) {
   </aside>;
 }
 
-const backglass = <img className="tw-backglass" src="/tiltworks/backglass.svg" alt="Switchyard 13" draggable={false} />;
+// Use the original print's viewBox for every lamp, including on a short
+// landscape screen. The train's headlight and the signal lenses stay aligned.
+const backglass = <svg className="tw-backglass" viewBox="0 0 1000 400" role="img" aria-label="Switchyard 13">
+  <image href="/tiltworks/backglass.svg" width="1000" height="400" />
+  <defs>
+    <radialGradient id="tw-headlight">
+      <stop stopColor="#ffffdf" />
+      <stop offset=".28" stopColor="#ffcd68" stopOpacity=".7" />
+      <stop offset="1" stopColor="#ffab2b" stopOpacity="0" />
+    </radialGradient>
+    <linearGradient id="tw-beam">
+      <stop stopColor="#fff9ce" stopOpacity=".95" />
+      <stop offset="1" stopColor="#ffdb75" stopOpacity="0" />
+    </linearGradient>
+  </defs>
+  <g className="tw-headlight">
+    <path fill="url(#tw-beam)" d="M643 131L978 34V204L643 151Z" />
+    <circle cx="643" cy="141" r="121" fill="url(#tw-headlight)" />
+    <path fill="#ffffee" d="M643 76L650 133L728 141L650 148L643 205L636 148L561 141L636 134Z" />
+  </g>
+  <g fill="none" strokeLinecap="round">
+    <path className="tw-cinders" stroke="#ffe4a1" strokeWidth="5" d="M494 62l-21-6M440 72l-16-1M386 44l-11 1M336 66l-12 2M259 80l-22 7" />
+    <circle className="tw-signal" cx="73" cy="105" r="14" stroke="#ffcb63" strokeWidth="10" />
+    <circle className="tw-signal tw-clear" cx="913" cy="146" r="14" stroke="#65ffdc" strokeWidth="10" />
+    <rect className="tw-bulbs" x="13" y="13" width="974" height="374" rx="16" stroke="#fff1ae" strokeDasharray="1 26" strokeWidth="7" />
+    <circle className="tw-dial" cx="850" cy="305" r="63" stroke="#fffbcd" strokeDasharray="2 20" strokeWidth="8" />
+  </g>
+</svg>;
+
+// Seven-segment gas display. Keep each place mounted across hits so only
+// digits that actually change ignite. A full text score remains available.
+const bars = [
+  "M1 1L2 0H9L10 1L9 2H2Z", "M10 1.5L11 2.5V8L10 9L9 8V2.5Z",
+  "M10 10L11 11V16.5L10 17.5L9 16.5V11Z", "M1 18L2 17H9L10 18L9 19H2Z",
+  "M1 10L2 11V16.5L1 17.5L0 16.5V11Z", "M1 1.5L2 2.5V8L1 9L0 8V2.5Z",
+  "M1 9.5L2 8.5H9L10 9.5L9 10.5H2Z",
+];
+const numerals = ["012345", "12", "01643", "01623", "5612", "05623", "056423", "012", "0123456", "012356"]
+  .map(pattern => [...pattern].map(i => bars[Number(i)]).join(""));
+function Score({ value }: { value: number }) {
+  const digits = String(value).padStart(7);
+  const width = digits.length * 14 + Math.floor((digits.length - 1) / 3) * 4;
+  return <div className="tw-points" aria-label={"Score " + fmt(value)}>
+    <span>{fmt(value)}</span>
+    <svg viewBox={`0 0 ${width} 21`} aria-hidden="true">
+      {[...digits].map((digit, i) => {
+        const place = digits.length - i - 1;
+        const x = width - (place + 1) * 14 - Math.floor(place / 3) * 4;
+        return <g key={place} transform={`translate(${x + 1} 1)`}>
+          <path d={numerals[8]} fill="currentColor" opacity=".115" />
+          {digit !== " " && <path key={digit} className="tw-digit" fill="currentColor" d={numerals[Number(digit)]} />}
+          {place > 0 && place % 3 === 0 &&
+            <path fill="currentColor" opacity={digit === " " ? .115 : undefined} d="M13 16h3v2l-2 2h-1l1-2h-1Z" />}
+        </g>;
+      })}
+    </svg>
+  </div>;
+}
 
 function StationGuide({ panel }: { panel: ReturnType<typeof readPanel> }) {
   const lit = panel.multiball ? panel.jackpots : panel.digits;
@@ -212,6 +269,8 @@ export function TiltworksGame({ member, club, onExit, ranking }: {
   const lab = import.meta.env.DEV && deving && diagnostics;
   return <section className="tw-root" aria-label="Tiltworks" ref={host} tabIndex={-1}
     data-view={attract ? "attract" : "live"} data-phase={panel.phase}
+    data-midnight={(panel.starting || panel.multiball) && panel.tilt < 3}
+    data-frozen={panel.paused || !!menu || panel.phase === "results"}
     data-reduced={prefs.reduced} data-contrast={prefs.contrast} data-subdued={prefs.subdued}
     style={{ "--height": prefs.height + "%", "--split": (50 + prefs.reach) + "%" } as CSSProperties}>
     <div className="tw-stage">
@@ -241,7 +300,7 @@ export function TiltworksGame({ member, club, onExit, ranking }: {
       {live && <>
         <div className="tw-hud">
           <div className="tw-meters">
-            <div className="tw-points" key={panel.score} aria-label={"Score " + fmt(panel.score)}>{fmt(panel.score)}</div>
+            <Score value={panel.score} />
             <div className="tw-counters">
               <b>{practice ? "Practice" : "Ball " + panel.turn + " / 3"}</b>
               {panel.save > 0 && <span className="tw-save">{panel.multiball ? "Rescue" : "Save"} {panel.save}s</span>}
@@ -251,7 +310,9 @@ export function TiltworksGame({ member, club, onExit, ranking }: {
             <button className="tw-round" aria-label="Pause" onClick={() => machine.current?.pause()}><Pause fill="currentColor" /></button>
           </div>
           <div className="tw-message" role="status" aria-live="polite">
-            {panel.resuming ? "Ready · Hold your flippers" : panel.objective}
+            <span key={panel.resuming ? "resume" : panel.objective}>
+              {panel.resuming ? "Ready · Hold your flippers" : panel.objective}
+            </span>
           </div>
         </div>
         <StationGuide panel={panel} />

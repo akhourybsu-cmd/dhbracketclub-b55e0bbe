@@ -20,6 +20,12 @@ on:
       - 'scripts/fixtures/chain-rattle-*.mjs'
       - 'scripts/fixtures/arcade-db.mjs'
       - 'src/**/arcade/**'
+      - 'src/**/tiltworks/**'
+      - 'src/**/*[Tt]iltworks*'
+      - 'public/tiltworks/**'
+      - 'scripts/*tiltworks*'
+      - 'supabase/functions/_shared/tiltworks/**'
+      - 'supabase/migrations/*tiltworks*'
       - 'src/components/pocket/**'
       - 'src/pages/DHPocketPage.tsx'
       - 'src/App.tsx'
@@ -70,6 +76,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.engine }}
       - run: npm run build
+      - run: node scripts/check-tiltworks-lights.mjs --${{ matrix.engine }}
       - run: node scripts/check-riftwatch-release.mjs ${{ matrix.engine }}
       - run: node scripts/check-chain-rattle.mjs
         env:

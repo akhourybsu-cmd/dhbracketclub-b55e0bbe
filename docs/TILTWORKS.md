@@ -62,17 +62,24 @@ All three shots exceed the 17 ms target from a settled cradle. First-time shots 
 
 To reproduce, start Right feed. Hold right from tick 0, release at 1200, press at 1408. Press left at 1540 to set the switch. Release left at 2755 and press at 2963, release at 4303 and press at 4463. The regression uses only flippers after the initial feed. It lights both plates, pays the combo and starts Midnight. A second browser pass releases the right bat after the ramp and repeats with one touch at a time.
 
+## Cabinet lighting
+
+The center engine, plunger arrows, signal lamps, pop caps, and Midnight palette read the playfield clock and scoring switches. Releasing a weak shot lets the runway lights follow it back down the lane. The destination sign displays the amount from each award event. Super sends two spark fountains up the signal masts. The camera, bat pivots and hit regions stay fixed. The cabinet score uses seven-segment numerals with a separate text value.
+
+The canvas stores at most 16 simulation samples per ball for the short wake. A new game, discontinuous position, held ball or skipped sample breaks the line. The wake, spark effects and chases turn off for reduced motion or subdued flashes. High contrast also removes the wake. The simulation, version 2 verifier, recorded controls, DH Score thresholds and existing saves are unchanged. No DH Score credit comes from the light show itself.
+
 ## Verification and limits
 
 - The 10,000-seed contact suite exercises posts, seams, gate direction, switches, bat tips, faces, heels, ball pairs and pinches. Separate cases cover weak entries, switch queues, the trough, center and outlane drains, drop catch, dead bounce, ten-second cradles, simultaneous drains, save deadlines, failed deliveries, tilt, jackpots, bonuses and replay at 30/60/90/120 Hz with dropped frames.
 - A 100-game run with seed 128548 originally found 15 stalls. Extending the two shoulder guides to the wall and matching the gate and backstop radii eliminated all 15. The repeated run completed 1,493,881 ticks, 300 bonuses, 100 results, 8 multiballs and zero searches or forced re-serves. These synthetic inputs measure stability. They do not estimate human difficulty.
-- Chromium emulation at 390 × 844 captured all 46 inputs on the first available simulation tick. Handler to tick p50/p95 was 9.0/12.3 ms. Handler to first changed draw was 12.6/17.0 ms, within the software target of 33.3 ms p95 at 60 Hz. Including the emulated browser’s event delivery, event to draw was 44.4/56.8 ms. Both bats cradling in multiball gave 315 frame intervals with p50/p95 16.7/27.7 ms. One run under heavy concurrent test load missed the multiball timing check. The isolated rerun passed. Physical device latency remains unmeasured.
+- With the locomotive and arcade lighting enabled, Chromium emulation at 390 × 844 captured all 46 inputs on the first available tick. Handler to tick p50/p95 was 6.1/16.1 ms. Handler to changed draw was 10.6/22.7 ms, within the software target of 33.3 ms p95 at 60 Hz. Including browser event delivery, event to draw was 45.4/56.9 ms. Both bats cradling in multiball gave 318 frame intervals with p50/p95 16.8/29.1 ms. One earlier run paused during a long frame gap with both balls still held. The rerun passed. These figures describe the test environment. Physical device latency remains unmeasured.
+- The light fixture exercised the same normal and reduced-motion controls in Chromium and WebKit. It captured the launch, impacts, both route jackpots and Super. Paired runs produced identical checked positions, velocities, awards and scores. The reduced title held the same image across the departure sequence.
 - The real-time fixture checks touch ownership, holds, cancellation, mixed input, background, rotation, safe-area simulation, releasing both bats after drain, practice-to-standard restart, ten StrictMode exits and settings. Viewports include 320×568, 360×800, 390×844, 412×915, 768×1024, 568×320, 844×390 and 1440×900. The muted browser replay uses a controlled display clock and ordinary controls. Its video shows the practice feed through multiball. A separate three-ball standard game checks short-pull recovery, persistence and Play Again.
 - Before release, play on portrait Android then iPhone Safari. Start muted, read the lamps, try both cradles and both return choices, make the combo, verify both balls remain readable with thumbs resting low, pause across an app switch, complete three balls, restart and exit. Repeat with audio on. Check notch, home gestures, installed PWA, sustained frame pacing and whether shots feel learnable. External equipment is needed for touch-to-photon latency.
 
 ## Reproduction
 
-Run from the repository root with Node, installed project dependencies and Chromium available. Each browser script starts and closes its own local Vite server.
+Run from the repository root with Node, installed project dependencies and Playwright Chromium and WebKit. The lamp checks render the cabinet directly with legal controls, comparing normal and reduced motion. The full app fixtures use local Vite servers.
 
 ```sh
 node --import tsx scripts/map-tiltworks.ts --csv > /tmp/tiltworks.csv
@@ -83,6 +90,8 @@ node scripts/test-game-standings-db.mjs
 node scripts/check-tiltworks-disc.mjs
 node scripts/check-tiltworks.mjs
 node scripts/check-tiltworks-sequence.mjs
+node scripts/check-tiltworks-lights.mjs
+node scripts/check-tiltworks-lights.mjs --webkit
 npm run test:unit -- --maxWorkers=3 --testTimeout=60000 --hookTimeout=60000
 npm run test:unit -- src/test/tiltworks*.test.ts src/test/gameLibraryNavigation.test.tsx src/test/{dhScoreCoverage,gameLibraries,appNavigation}.test.ts src/test/mesomonHostShell.test.tsx
 npm run check:score

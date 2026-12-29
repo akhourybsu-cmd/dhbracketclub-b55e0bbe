@@ -1,3 +1,5 @@
+import { boilerPlate, locomotive, lampAtlas, ice, gold, pink, type Lamp } from './locomotive';
+import { BallTrace, borderLights, finale, impacts, kickArc, lightProgram, popRing, runway, wavefront } from './lightShow';
 import type { Ball, Bat, Cue, Game, Point } from './types';
 import { HZ } from './types';
 import { timing } from './rules';
@@ -235,21 +237,36 @@ function station(c: Brush, g: Game, digits: number, active: boolean, t: number, 
   }
   c.restore();
 }
-// The printed name under the herald doubles as a rolling-stock indicator.
-// Paint it before either ball, away from the approach lights and sensors.
+// The destination board rolls down from the engine. All amounts come
+// directly from scored events. Ball, flipper and sensor art stay on top.
 function awardSign(c: Brush, g: Game, quiet: boolean) {
-  if (g.phase!=='play' || g.tilted) return;
+  if ((g.phase!=='play' && !(g.phase==='ready' && g.serveReason==='saved')) || g.tilted) return;
   for (let i=g.events.length-1;i>=0;i--) {
     const e=g.events[i];
     const elapsed=(g.tick-e.tick)/HZ;
     if (elapsed>=1) break;
-    if (e.type!=='combo' && e.type!=='super' && e.type!=='skill' && e.type!=='jackpot' && e.type!=='station') continue;
-    const color=e.type==='super' || e.type==='jackpot' ? amber : green;
+    const extra = e.type==='super' || e.type==='jackpot';
+    const mode = e.type==='multiball' || e.type==='save';
+    if (!extra && !mode && e.type!=='combo' && e.type!=='skill' && e.type!=='station' &&
+        e.type!=='ramp' && e.type!=='orbit') continue;
+    const color=extra ? amber : mode ? ice : green;
     const points=e.value%1000===0 ? e.value/1000+'K' : String(e.value);
+    const label=e.type==='super' ? 'SUPER JACKPOT' : e.type==='multiball' ? 'MIDNIGHT MULTIBALL' :
+      e.type==='save' ? 'BALL SAVED' : e.type==='ramp' ? 'TRESTLE' :
+      e.type==='orbit' ? 'EXPRESS' : e.type.toUpperCase();
     c.save(); c.translate(250,690);
-    if (!quiet) c.scale(1,.2+.8*Math.sin(limit(elapsed*9)*Math.PI*.5));
-    panel(c,-107,-16,214,32,5,navy,color,2);
-    print(c,e.type.toUpperCase()+'  +'+points,0,2,23,color,193);
+    if (!quiet) c.scale(1,.15+.85*Math.sin(limit(elapsed*10)*Math.PI*.5));
+    const wide = extra || mode;
+    const half = wide ? 124 : 105;
+    panel(c,-half,-21,2*half,42,7,extra?'#310f21':navy,color,2.6);
+    // Two rows of festoon lamps run out from the center as the sign drops.
+    for (const sign of [-1,1]) {
+      for(let j=-9;j<=9;j++) {
+        const lit = quiet || (Math.floor(elapsed*16)-Math.abs(j)+12)%4===0;
+        circle(c,half*j*.102,sign*16,1.7,lit?cream:extra?'#b86327':'#306267');
+      }
+    }
+    print(c,mode?label:label+'  +'+points,0,1,23,extra?cream:color,2*half-12);
     c.restore();
     return;
   }
@@ -272,14 +289,19 @@ function awardSign(c: Brush, g: Game, quiet: boolean) {
   c.strokeStyle=color;
   c.stroke();
 }
-function wireLights(c: Brush, w: Wire, level: number, color: string, position: number) {
+function wireLights(c: Brush, w: Wire, level: number, color: string, position: number, lamp: Lamp) {
   if (level <= 0) return;
-  c.globalAlpha = .39*level;
+  c.globalAlpha = .23*level;
+  trace(c,w.edges,color,14);
+  c.globalAlpha = .58*level;
   trace(c,w.edges,color,7);
   c.globalAlpha = level;
-  for (const p of w.lamps) {
-    const focus = position >= 0 && Math.abs(p.s - position) < 44;
-    circle(c,p.x,p.y,focus ? 3.1 : 2.5,focus ? cream : color);
+  c.fillStyle=color;
+  c.fill(w.bulbs);
+  if (position >= 0) for (const p of w.lamps) {
+    if (Math.abs(p.s-position) >= 44) continue;
+    lamp(c,p.x,p.y,26,color,.94);
+    circle(c,p.x,p.y,4.2,'#fff8b4');
   }
   c.globalAlpha = 1;
 }
@@ -359,6 +381,12 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const base = document.createElement('canvas');
   const sprite = ballSprite();
   const engine = engineSprite();
+  const lamp = lampAtlas();
+  const plate = boilerPlate();
+  const wakes = [new BallTrace(),new BallTrace()];
+  function sample(g: Game) {
+    for (const ball of g.balls) wakes[ball.id].sample(g,ball);
+  }
   const tracks = cabinet.tracks;
   const clearance = cabinet.physics.radius * 2;
   const ramp = makeWire(tracks.ramp,clearance), orbit = makeWire(tracks.orbit,clearance);
@@ -384,11 +412,14 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     scale = Math.min(pixelsX/width,pixelsY/height);
     const layer = base.getContext('2d',{alpha:false})!;
     base.width = Math.ceil(width*scale); base.height = Math.ceil(height*scale);
+    layer.fillStyle=navy; layer.fillRect(0,0,base.width,base.height);
     layer.scale(scale,scale);
     layTable(layer,cabinet,wires);
     c.setTransform(1,0,0,1,Math.floor((pixelsX-base.width)/2),Math.floor((pixelsY-base.height)/2));
     c.fillStyle=navy; c.fillRect(-pixelsX,-pixelsY,pixelsX*2,pixelsY*2);
-    c.scale(scale,scale);
+    // Never accumulate light beyond the cached wood on a letterboxed screen.
+    // Resizing the canvas above clears both this clip and the transform.
+    c.beginPath(); c.rect(0,0,base.width,base.height); c.clip();
     c.lineCap = 'round'; c.lineJoin = 'round';
   }
   function draw(g: Game, opts: View={}) {
@@ -398,24 +429,34 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     if (opts.attract && (last!==g || !options.attract)) attractStart=opts.time ?? 0;
     last=g; options=opts;
     if (!scale) return;
-    const t = opts.attract ? Math.max(0,(opts.time ?? 0)-attractStart)*.001 : g.tick/HZ;
+    const quiet = !!(opts.subdued || opts.reduced);
+    const demoTime = quiet ? 0 : Math.max(0,(opts.time ?? 0)-attractStart)*.001;
+    const t = opts.attract ? demoTime : g.tick/HZ;
     const wave = opts.reduced || opts.subdued ? .85 : .7 + .3*Math.sin(t * 4);
     const chase = t % 6;
     const attract = !!opts.attract;
-    const digits = attract ? opts.reduced ? 3 : chase<2 ? 0 : chase<4 ? 1 : 3
+    const digits = attract ? quiet ? 3 : chase<2 ? 0 : chase<4 ? 1 : 3
       : g.starting ? 3 : g.multiball ? g.jackpots : g.digits;
     const lit = digits===3 && !g.tilted;
-    const quiet = opts.subdued || opts.reduced;
+    const show = lightProgram(g,t,quiet,opts.charge ?? 0);
     const choose = g.forkBall>=0 && g.tick<g.forkUntil;
-    c.drawImage(base,0,0,base.width/scale,base.height/scale);
+    // Exact pixels avoid accumulating a fractional last scanline on WebKit.
+    c.drawImage(base,0,0);
+    c.save();
+    c.scale(scale,scale);
+    borderLights(c,g,lamp,show);
+    wavefront(c,g,show);
+    if (!quiet && !g.tilted && age(g,'super')<1) finale(c,lamp,age(g,'super'));
+    locomotive(c,plate,lamp,show);
+    runway(c,g,lamp,show,opts.charge ?? 0);
     const whistle = Math.min(age(g,'multiball'),age(g,'super'));
     const departedAt=t-whistle;
     if (whistle<1 && departedAt-lastDeparture>=crossingSeconds) lastDeparture=departedAt;
     // In attract mode the last two seconds of the lamp chase show Midnight.
     const trainAge=attract ? (chase-4)*crossingSeconds/2 : t-lastDeparture;
     departure(c,engine,trainAge,t,lit || g.multiball,!!quiet);
-    const route1 = !g.tilted && (attract ? opts.reduced || chase<2 : !(digits&1));
-    const route3 = !g.tilted && (attract ? opts.reduced || (chase>=2 && chase<4) : !(digits&2));
+    const route1 = !g.tilted && (attract ? quiet || chase<2 : !(digits&1));
+    const route3 = !g.tilted && (attract ? quiet || (chase>=2 && chase<4) : !(digits&2));
     const second = limit(1-age(g,'multiball'));
     const run = !g.tilted && (g.starting || !!second);
     for (const x of [111,389]) {
@@ -449,12 +490,13 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       if (g.tilted || (!riding && !run && !next && !passing && !(rail&&choose))) continue;
       const power = passing || riding ? 1 : choose && rail ? .48 : run ? .8 : wave;
       const progress = attract ? (chase%2)/2 : second ? 1-second : (t*.69)%1;
-      wireLights(c,w,power,w===orbit || (rail && !select) ? green : amber,
-        quiet ? -1 : riding ? riding.distance : w.length*progress);
+      const cool = w===orbit || (rail && !select);
+      wireLights(c,w,power,show.midnight ? cool?ice:pink : cool?green:gold,
+        quiet ? -1 : riding ? riding.distance : w.length*progress,lamp);
     }
     for (let i=0;i<g.table.lanes.length;i++) {
       const p=g.table.lanes[i];
-      const on = !g.tilted && (attract ? opts.reduced || Math.floor(chase)%3===i : g.skill===i && g.skillOpen);
+      const on = !g.tilted && (attract ? quiet || Math.floor(chase)%3===i : g.skill===i && g.skillOpen);
       c.save(); c.translate(p.x,p.y-7);
       circle(c,0,0,16,on ? '#ffc456' : '#0c1d30',on ? cream : '#6e7975',2);
       if (on) halo(c,0,0,33,amber,wave*.74);
@@ -469,7 +511,9 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       }
     }
     for (const p of g.table.posts) if (p.kind==='pop') {
-      const impact = limit(1-age(g,'pop',p.id)*5);
+      const since = age(g,'pop',p.id);
+      if (!g.tilted) popRing(c,p.x,p.y,p.r,since,lamp,show);
+      const impact = limit(1-since*5);
       if (impact && !quiet) {
         halo(c,p.x,p.y,p.r*1.8,amber,.85*impact);
         // Spring-loaded skirt drops then settles back inside the fixed cap.
@@ -510,7 +554,11 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     awardSign(c,g,!!quiet);
     switchPoints(c,g,choose,opts);
     gateAndShooter(c,g,opts.charge || 0);
-    for (const batState of g.bats) bat(c,batState,import.meta.env.DEV && !!opts.debug,!!quiet);
+    impacts(c,g,lamp,show);
+    for (let i=0;i<g.bats.length;i++) {
+      kickArc(c,g,i,lamp,show);
+      bat(c,g.bats[i],import.meta.env.DEV && !!opts.debug,quiet);
+    }
     if (g.multiplier>1) {
       panel(c,224,720,52,27,10,navy,amber,2);
       print(c,g.multiplier+'×',250,735,21,cream,46);
@@ -518,6 +566,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     drainSignal(c,g);
     // The cabinet has two balls. Draw the higher one last without sorting
     // the physics inventory. Only full-clearance wireforms cross a low ball.
+    if (!opts.contrast) for (const ball of g.balls) wakes[ball.id].draw(c,g,ball,lamp,show);
     const reverse = g.balls[0].z > g.balls[1].z;
     for (let i=0;i<2;i++) {
       const ball = g.balls[reverse ? 1-i : i];
@@ -531,6 +580,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       }
     }
     if (import.meta.env.DEV && opts.debug) overlays(c,g);
+    c.restore();
   }
   function resize() {
     if (disposed) return;
@@ -541,11 +591,11 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   observer?.observe(canvas);
   fit();
   return {
-    draw,
+    draw, sample,
     dispose() {
       disposed=true;
       observer?.disconnect();
-      base.width=base.height=sprite.width=sprite.height=engine.width=engine.height=0;
+      base.width=base.height=sprite.width=sprite.height=engine.width=engine.height=plate.width=plate.height=0;
       last=undefined;
     },
   };

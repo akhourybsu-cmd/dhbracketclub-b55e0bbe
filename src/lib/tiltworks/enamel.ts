@@ -190,22 +190,7 @@ function silkScreen(c: Brush, table: Cabinet) {
     }
     c.restore();
   }
-  // A small railway herald painted into the playfield. No raised rim or light
-  // in the ball's aiming area, where both chrome and its shadow need contrast.
-  c.save();
-  c.globalAlpha = .71;
-  sign(c, 'M165 605L250 573 335 605 312 638 250 670 188 638Z','#11283e','#cd9c62',3);
-  sign(c, 'M119 600 228 613 250 642 272 613 381 600 369 617 290 626 278 645 222 645 210 626 131 617Z','#cf9d60');
-  for (let i=0;i<2;i++) {
-    line(c,134+i*9,608+i*18,220,619+i*15, i ? '#cf9d60' : '#11283e',5);
-    line(c,366-i*9,608+i*18,280,619+i*15, i ? '#cf9d60' : '#11283e',5);
-  }
-  circle(c,250,618,44,'#112a40','#ddaf68',3);
-  circle(c,250,618,38,'#7b3832','#cd9c62',1.5);
-  print(c,'13',249,621,54,'#e8bd74',63);
-  print(c,'S W I T C H Y A R D',250,690,20,'#e9be79',218);
-  line(c,202,708,298,708,'#b6b597',2);
-  c.restore();
+  // The moving locomotive and its trim are drawn beneath the ball.
   // Signal masts and the three horizontal flutes of the boiler.
   for (const x of [23, 477]) {
     panel(c,x-11,483,22,187,8,'#101e2f','#865130',2);
@@ -341,6 +326,7 @@ export interface Wire {
   edges: Path2D;
   bridge: Path2D;
   ties: Path2D;
+  bulbs: Path2D;
   lamps: Array<Point & { s: number }>;
 }
 export function makeWire(track: Track, clearance: number): Wire {
@@ -375,7 +361,12 @@ export function makeWire(track: Track, clearance: number): Wire {
       }
     }
   }
-  return {id:track.id,length:track.length,path,edges,ties,lamps,bridge};
+  const bulbs = new Path2D();
+  for (const p of lamps) {
+    bulbs.moveTo(p.x+2.7,p.y);
+    bulbs.arc(p.x,p.y,2.7,0,TAU);
+  }
+  return {id:track.id,length:track.length,path,edges,ties,lamps,bridge,bulbs};
 }
 function wireform(c: Brush, wire: Wire) {
   const trestle = wire.id === 'ramp';
