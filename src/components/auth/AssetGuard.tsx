@@ -1,6 +1,7 @@
 import { Link, Navigate } from "react-router-dom";
 import { useClubAssets } from "@/hooks/useClubAssets";
 import { useClub } from "@/contexts/ClubContext";
+import { canDiscoverAsset } from "@/types/assets";
 
 /**
  * Frontend defense-in-depth guard for asset-gated pages.
@@ -20,7 +21,7 @@ export function AssetGuard({
   fallback?: React.ReactNode;
 }) {
   const { isInstalled, isVisible, loading, installedAssetsFailed, refresh } = useClubAssets();
-  const { isAppAdmin } = useClub();
+  const { isAppAdmin, isClubAdmin } = useClub();
 
   // Wait for asset list to load before deciding — avoids flicker-redirects
   if (loading) return fallback ?? (slug === "landfall" ? (
@@ -41,7 +42,7 @@ export function AssetGuard({
   }
   if (isAppAdmin) return <>{children}</>;
   // Keep the protected game unmounted until the club lookup succeeds.
-  if (slug === "landfall" && installedAssetsFailed) {
+  if ((slug === "landfall" || slug === "dh-pinball") && installedAssetsFailed) {
     return (
       <main className="grid h-[100dvh] place-content-center gap-3 bg-[#102e40] text-center text-white">
         <p role="alert">Couldn’t load your club’s games.</p>
@@ -51,6 +52,10 @@ export function AssetGuard({
         <Link className="inline-flex min-h-11 items-center justify-center" to="/dh-games">← DH Games</Link>
       </main>
     );
+  }
+  // A direct cabinet link follows the disc shelf's hidden-game rule too.
+  if (slug === "dh-pinball" && !canDiscoverAsset(slug, isVisible(slug), isClubAdmin)) {
+    return <Navigate to="/dashboard" replace />;
   }
   if (!isInstalled(slug)) return <Navigate to="/dashboard" replace />;
 

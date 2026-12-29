@@ -127,6 +127,19 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
     primaryCta: { label: 'Enter Call Sheet Football', route: '/call-sheet' },
   },
 
+  'dh-pinball': {
+    featureKey: 'dh-pinball', displayName: 'Tiltworks', shortDescription: 'Midnight pinball at Switchyard 13.',
+    featureType: 'game', importance: 'standard', version: 1, iconKey: 'Orbit', tags: ['Pinball', 'Solo', 'Switchyard 13'],
+    onboardingTitle: 'Last train out',
+    onboardingSummary: 'You get three balls. Beat your best on this device or practice a shot as often as you like.',
+    onboardingSteps: [
+      { title: 'Launch the ball', body: 'Pull the plunger down and let go. Tap the left or right side to flip. On a keyboard, hold and release Space to launch. Flip with the left or right Shift key.', iconKey: 'Play' },
+      { title: 'Light 1 and 3', body: 'Shoot the left ramp for 1 and the right orbit for 3. At the brass fork, tap a side to choose where the ball comes back.', iconKey: 'MoveHorizontal' },
+      { title: 'Start Midnight Multiball', body: 'With both numbers lit, shoot the center tunnel. Hit both routes again for jackpots, then aim for Station 13 for the Super Jackpot.', iconKey: 'Zap' },
+    ],
+    primaryCta: { label: 'Play Tiltworks', route: '/pinball' },
+  },
+
   'deep-claim': {
     featureKey: 'deep-claim',
     displayName: 'Deep Claim',

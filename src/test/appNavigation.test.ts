@@ -62,6 +62,7 @@ describe('shared app navigation', () => {
   it.each([
     ['/mesomon', '/dh-pocket'], ['/dh-pocket', '/dh-pocket'], ['/riftwatch/practice', '/dh-pocket'],
     ['/landfall', '/dh-games'], ['/nexus/battle/endless', '/dh-games'], ['/deep-claim', '/dh-games'], ['/showdown/duel', '/dh-games'],
+    ['/pinball', '/dh-games'], ['/pinball/switchyard-13', '/dh-games'],
     ['/readshift', '/dh-games'], ['/rune-delve', '/dh-games'], ['/narrative/campaign', '/dh-games'],
     ['/journey', '/dh-games'], ['/lockbox/code', '/dh-games'], ['/vaultbound/code', '/dh-games'], ['/dh-games', '/dh-games'],
   ])('groups %s under %s in usage, drawer and tab context', (route, collection) => {
@@ -78,6 +79,16 @@ describe('shared app navigation', () => {
     expect(pickMostUsedTabs(usage, available).map(item => item.path)).toEqual(['/dashboard', '/chat', '/dh-games', '/drafts']);
     expect(navPathForRoute('/riftwatch/practice', available)).toBeNull();
     expect(navPathForRoute('/dh-games-club')).toBeNull();
+  });
+
+  it('keeps Tiltworks inside DH Games without adding a separate tab', () => {
+    expect(ALL_NAV_ITEMS.some(item => item.path === '/pinball')).toBe(false);
+    for (const path of ['/pinball', '/pinball/switchyard-13']) {
+      expect(isGameShellRoute(path)).toBe(true);
+      expect(isHandheldRoute(path)).toBe(false);
+      expect(getRouteTitle(path)).toBe('Tiltworks');
+    }
+    expect(getRouteTitle('/pinball-review')).toBe('DH Club');
   });
 
   it('lights only the exact tab, not its hub', () => {

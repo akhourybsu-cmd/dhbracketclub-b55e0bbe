@@ -1,10 +1,11 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
-import { Link, MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useClubAssets } from '@/hooks/useClubAssets';
 import { useClubOnboarding, useNewFeatures } from '@/hooks/useOnboarding';
 import { readRecord, updateIntroStatus } from '@/lib/onboarding/storage';
+import { AssetGuard } from '@/components/auth/AssetGuard';
 import DHGamesPage from '@/pages/DHGamesPage';
 import { useMostUsedTabs, useNavVisit } from '@/hooks/useMostUsedTabs';
 import { QUERY_TIMEOUT_MS } from '@/lib/asyncGuards';
@@ -100,6 +101,66 @@ describe('game collection access in the shared navigation', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(visible()).toEqual(['/dashboard', '/dh-games']);
     expect(result.current.installedAssets.map(row => row.asset.slug)).toEqual(['dh-showdown']);
+  });
+});
+
+describe('Tiltworks access', () => {
+  const installation = {
+    club_id: 'club-a', enabled: true, visible_to_members: true, asset: { slug: 'dh-pinball', is_active: true },
+  };
+  function directLink() {
+    return <MemoryRouter initialEntries={['/pinball/switchyard-13']}>
+      <Routes>
+        <Route path="/pinball/:cabinetId" element={<AssetGuard slug="dh-pinball"><h1>Switchyard 13</h1></AssetGuard>} />
+        <Route path="/dashboard" element={<h1>Club Home</h1>} />
+      </Routes>
+    </MemoryRouter>;
+  }
+
+  it.each([
+    ['other club', { club_id: 'club-b' }], ['disabled', { enabled: false }],
+    ['inactive', { asset: { slug: 'dh-pinball', is_active: false } }], ['hidden', { visible_to_members: false }],
+    ['missing', { asset: null }],
+  ] as const)('keeps the shelf and deep link closed for a member (%s)', async (_, override) => {
+    source.rows = [{ ...installation, ...override }];
+    render(<MemoryRouter><DHGamesPage /></MemoryRouter>);
+    render(directLink());
+    expect(await screen.findByText('No games available')).toBeVisible();
+    expect(await screen.findByText('Club Home')).toBeVisible();
+    expect(screen.queryByText('Switchyard 13')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Tiltworks' })).toBeNull();
+  });
+
+  it('allows a club admin to inspect a hidden, enabled installation', async () => {
+    source.admin = true;
+    source.rows = [{ ...installation, visible_to_members: false }];
+    render(<MemoryRouter><DHGamesPage /></MemoryRouter>);
+    render(directLink());
+    expect(await screen.findByRole('link', { name: 'Tiltworks' })).toHaveAttribute('href', '/pinball');
+    expect(await screen.findByText('Switchyard 13')).toBeVisible();
+  });
+
+  it('advertises the new disc once, loads it after a retry and clears access on club change', async () => {
+    source.rows = [installation];
+    updateIntroStatus('member', 'club-a', 'completed');
+    const { result, unmount } = renderHook(() => useNewFeatures(useClubAssets()));
+    await waitFor(() => expect(result.current.newFeatures).toHaveLength(1));
+    const [feature] = result.current.newFeatures;
+    expect(feature).toMatchObject({ featureKey: 'dh-pinball', displayName: 'Tiltworks', primaryCta: { route: '/pinball' } });
+    expect(feature.onboardingSteps).toHaveLength(3);
+    unmount();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    source.failure = 'club_installed_assets';
+    const { rerender } = render(directLink());
+    const retry = await screen.findByRole('button', { name: 'Retry loading club games' });
+    expect(screen.queryByText('Switchyard 13')).toBeNull();
+    source.failure = null;
+    fireEvent.click(retry);
+    expect(await screen.findByText('Switchyard 13')).toBeVisible();
+    source.club = 'club-b';
+    rerender(directLink());
+    expect(screen.queryByText('Switchyard 13')).toBeNull();
+    expect(await screen.findByText('Club Home')).toBeVisible();
   });
 });
 

@@ -20,6 +20,7 @@ const labels = new Map<string, [position: string, accent: string, image?: string
   ['readshift', ['50% 50%', '#ff78be', masks]],
   ['narrative-rpg', ['50% 50%', '#ffa670', die]],
   ['splendid-journey', ['48% 50%', '#ff9696', journey]],
+  ['dh-pinball', ['50% 50%', '#ffd583']],
 ]);
 
 export function discArtwork(slug: string): { image: string; position: string; accent: string } {

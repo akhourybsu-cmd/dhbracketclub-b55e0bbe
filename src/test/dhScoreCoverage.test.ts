@@ -26,6 +26,7 @@ const routes = file("src/App.tsx");
 // Exceptions are deliberately narrow. State the missing evidence or why a
 // second award would be wrong. Remove an exception when its first feat ships.
 const exceptions = {
+  "dh-pinball": "Tiltworks saves device bests only. Needs server replay of a completed 240 Hz cabinet run.",
   "dead-air": "On-device checkpoints only. Requires a verified chapter completion.",
   mesomon: "The member supplies the save contents. Needs a server-verified milestone.",
   feed: "Reading other members’ activity is passive. The source actions earn credit.",

@@ -27,6 +27,7 @@ describe('game catalog destinations', () => {
     ['/riftwatch/practice', '/dh-pocket'], ['/dh-pocket?game=dead-air', '/dh-pocket'],
     ['/mesomon/', '/dh-pocket'], ['/NEXUS/battle/endless', '/dh-games'],
     ['/rune-delve/archive?run=1', '/dh-games'], ['/dh-games#top', '/dh-games'],
+    ['/pinball/switchyard-13', '/dh-games'], ['/pinball-review', undefined],
     ['/nexus-report', undefined], ['/drafts/live', undefined], ['/compete', undefined],
   ])('resolves %s without matching unrelated route prefixes', (path, expected) => {
     expect(gameLibraryPathForRoute(path)).toBe(expected);

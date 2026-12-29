@@ -67,6 +67,7 @@ const ChatPage = lazyWithRetry(() => import("./pages/ChatPage"));
 const EventsPage = lazyWithRetry(() => import("./pages/EventsPage"));
 const EventDetailPage = lazyWithRetry(() => import("./pages/EventDetailPage"));
 const DHGamesPage = lazyWithRetry(() => import("./pages/DHGamesPage"));
+const TiltworksPage = lazyWithRetry(() => import("./pages/TiltworksPage"));
 const CompetePage = lazyWithRetry(() => import("./pages/CompetePage"));
 const CallSheetPage = lazyWithRetry(() => import("./pages/CallSheetPage"));
 const DeepClaimPage = lazyWithRetry(() => import("./pages/DeepClaimPage"));
@@ -311,6 +312,8 @@ function AnimatedRoutes() {
             <Suspense fallback={<CallSheetEntry />}><CallSheetPage /></Suspense>
           </AssetGuard>
         } />
+        <Route path="/pinball" element={<ProtectedPage assetSlug="dh-pinball"><TiltworksPage /></ProtectedPage>} />
+        <Route path="/pinball/:cabinetId" element={<ProtectedPage assetSlug="dh-pinball"><TiltworksPage /></ProtectedPage>} />
         <Route path="/deep-claim" element={<ProtectedPage assetSlug="deep-claim"><DeepClaimPage /></ProtectedPage>} />
         <Route path="/landfall" element={<ProtectedPage assetSlug="landfall"><LandfallPage /></ProtectedPage>} />
         <Route path="/vacancy-colony" element={<ProtectedPage assetSlug="vacancy"><VacancyPage /></ProtectedPage>} />

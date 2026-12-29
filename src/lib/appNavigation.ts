@@ -148,6 +148,7 @@ const ROUTE_TITLES: Array<[RegExp, string]> = [
   [/^\/showdown/, 'DH Showdown'],
   [/^\/call-sheet/, 'Call Sheet Football'],
   [/^\/deep-claim/, 'Deep Claim'],
+  [/^\/pinball(?:[/?#]|$)/i, 'Tiltworks'],
   [/^\/landfall(?:\/|$)/i, 'Landfall'],
   [/^\/vacancy-colony(?:\/|$)/i, 'Vacancy'],
   [/^\/mesomon(?:\/|$)/, 'Mesomon'],

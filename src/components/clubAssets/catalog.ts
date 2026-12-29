@@ -53,6 +53,7 @@ const guides: Record<string, [string, string]> = {
   'portfolio-wars': ['Compete with a virtual portfolio.', 'Trade stocks with a simulated account. Compare the value of your holdings with the rest of the club.'],
   'workout-competition': ['Turn workouts into weekly contests.', 'Launch a weekly fitness challenge. Members log workouts, build streaks and compete on the club leaderboard.'],
   'call-sheet-football': ['Coach a team through a season.', 'Build a roster and design your own plays. Lock in a weekly game plan against another coach, then watch the simulation and review the film.'],
+  'dh-pinball': ['Play Switchyard 13 pinball.', 'Light both numbers and shoot Station 13 for multiball. Learn the shots in Practice. Each member’s best score stays on their device.'],
   'deep-claim': ['Run a mining company.', 'Hire workers and dispatch crews into a persistent mine. Expeditions continue while you’re away. Sell the haul or invest it in your operation.'],
   'nexus-defense': ['Hold the line against endless waves.', 'Each player defends a central core. Choose upgrades between waves and spend earned credits on weapons for the next run.'],
   'rune-delve': ['Solve a dungeon room by room.', 'Move runestones onto sigils, unlock passages and carry clues between rooms as the puzzles grow more complex.'],

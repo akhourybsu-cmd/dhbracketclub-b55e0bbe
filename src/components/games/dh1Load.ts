@@ -12,6 +12,7 @@ const entries: Record<string, () => Promise<unknown>> = {
   '/readshift': () => Promise.all([import('@/components/readshift/ReadshiftLayout'), import('@/pages/ReadshiftListPage')]),
   '/narrative': () => import('@/pages/NarrativeCampaignsPage'),
   '/journey': () => import('@/pages/journey/JourneyHomePage'),
+  '/pinball': () => import('@/pages/TiltworksPage'),
 };
 
 export function warmGame(path: string) {

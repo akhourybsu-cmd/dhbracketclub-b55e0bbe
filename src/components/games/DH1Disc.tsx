@@ -23,6 +23,7 @@ export function DiscFace({ game, number }: { game: LibraryGame; number: number }
               <text x="153" y="236" fontSize="15" letterSpacing="5" fill={accent}>FOOTBALL</text>
             </> : <>
               <text x="150" y="220" fontSize={title.length < 10 ? 33 : 27} textLength={Math.min(208, title.length * 23)} lengthAdjust="spacingAndGlyphs">{title}</text>
+              {game.slug === 'dh-pinball' && <text x="151" y="238" fontSize="11" letterSpacing="2.5" fill={accent}>SWITCHYARD 13</text>}
               {game.slug === 'vacancy' && <text x="152" y="239" fontSize="11" letterSpacing="3" fill="#ffce8a">SPARE KEYS</text>}
             </>}
           </g>

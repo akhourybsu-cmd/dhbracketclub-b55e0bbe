@@ -41,7 +41,7 @@ Auth → Club → Installed Assets → Plugin UI surfaces (Home / Settings / Pro
 8. Review **DH Score** for every game, mode, feature and expansion. Document the eligible saved outcome, existing Feats or a reason for no points. Follow [the release checklist](docs/DH_FEATS.md#adding-a-feature-or-feat) and run `npm run check:score`.
 
 Existing slugs (canonical list in `NAV_ASSET_SLUGS`):
-`draft-arena`, `rune-delve`, `nexus-defense`, `nfl-pickem`, `brackets`, `portfolio-wars`, `lockbox`, `chat`, `events`, `lore`, `feed`, `polls`, `rankings`, `posts`, `shared-media`, `birthdays-milestones`, `narrative-rpg`, `workout-competition`.
+`dh-pinball`, `draft-arena`, `rune-delve`, `nexus-defense`, `nfl-pickem`, `brackets`, `portfolio-wars`, `lockbox`, `chat`, `events`, `lore`, `feed`, `polls`, `rankings`, `posts`, `shared-media`, `birthdays-milestones`, `narrative-rpg`, `workout-competition`.
 
 ## Conventions
 
@@ -66,6 +66,7 @@ These are stable; reference them as patterns, don't reinvent.
 
 | Feature | Surfaces | Key files |
 |---|---|---|
+| Tiltworks | One opt-in DH Games disc (`dh-pinball`) opens `/pinball` and cabinet deep links such as `/pinball/switchyard-13`. Scores stay local until a trusted 240 Hz replay verifier exists. | [Game](src/pages/TiltworksPage.tsx), [cabinet registry](src/lib/tiltworks/registry.ts), [disc checks](scripts/check-tiltworks-disc.mjs), asset migration `20261228100000` |
 | Deep Claim — company, Ancient Deep and Training Journal | `/deep-claim`: save-aware cinematic title, reviewed real founding, twelve beginner/thirty advanced lessons and optional Gus advice around the same private mining company. Access remains 999m with real lift/heat, finite industry/research and optional club/DH Feats. Tutorial metadata has independent scoped revisions/receipts; Continue and replay never reset or reward the company. Eight prior migrations, economic rules and both pixel atlases remain frozen. | `src/lib/deepClaim/`, `src/components/deepClaim/{menu,tutorial}/`, `src/pages/DeepClaimPage.tsx`, additive journal migration `20261102080000`, `scripts/check-deep-claim-presentation.mjs --phase=8`, [menu/tutorial](docs/DEEP_CLAIM_MENU_TUTORIAL.md), [design](docs/DEEP_CLAIM_DESIGN.md), [balance](docs/DEEP_CLAIM_BALANCE.md), [delivery ledger](docs/DEEP_CLAIM_IMPLEMENTATION.md) |
 | DH Pocket | The home launcher opens a shared handheld at `/dh-pocket`. Its cartridge shelf filters registered games by the active club's enabled assets and member visibility. Each cartridge supplies its label art, lazy game loader and exit callback. | `src/components/pocket/cartridges.ts`, `src/pages/DHPocketPage.tsx`, `src/components/pocket/PocketHandheld.tsx` |
 | Landfall 8 | Shared 90-day property market at `/landfall`. Enabled for Dry Horse. Other clubs opt in through the asset library. The first company starts its club’s season. | `src/pages/LandfallPage.tsx`, `src/games/landfall/`, `supabase/functions/landfall/`, [deployment and checks](docs/LANDFALL.md) |
@@ -128,6 +129,7 @@ Auth + club guards live in [`src/App.tsx`](src/App.tsx):
 | `dh:deep-claim:visuals:v1:` | Reduced motion/graphics preference per user; no company state |
 | `landfall-opening-8-club` | Once-per-browser film playback flag. All holdings, orders and seasons live on the server. |
 | `landfall-blueprint-1:<club>:<member>:<season start>` | Optional Landfall map pin for this browser. Stores the design, origin and rotation. Completion comes from the current server deeds. |
+| `dh:tiltworks:best:`, `dh:tiltworks:settings:v1` | Tiltworks completed standard best per member, club, cabinet and version. Device settings are separate from scores. |
 | `dh-games:selection:`, `dh-games:mute` | DH1 disc selection per club and member, with a device-wide drive sound preference. No saved gameplay. |
 | `dh-pocket:selection:` | Last selected cartridge per club and account on this device. The selector falls back to an available cartridge if the saved title leaves the club's library. |
 | `dh:arcade:pending:` | Finished ranked input recording waiting for a receipt, scoped by cartridge, rules, account and club. Cleared on sign-out. |

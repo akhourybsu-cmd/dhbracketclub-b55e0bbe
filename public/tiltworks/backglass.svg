@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" role="img" aria-label="Switchyard 13. The night train crossing the viaduct.">
+<defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#081325"/><stop offset=".53" stop-color="#235669"/><stop offset=".75" stop-color="#a95c40"/><stop offset="1" stop-color="#101827"/></linearGradient>
+  <linearGradient id="brass" x2="0" y2="1"><stop stop-color="#fff4c7"/><stop offset=".32" stop-color="#d3a260"/><stop offset=".53" stop-color="#8c4d2d"/><stop offset=".7" stop-color="#ffcd72"/><stop offset="1" stop-color="#854626"/></linearGradient>
+  <linearGradient id="title" x2=".05" y2="1"><stop stop-color="#fffae3"/><stop offset=".62" stop-color="#ffe7af"/><stop offset="1" stop-color="#d79d55"/></linearGradient>
+  <linearGradient id="head"><stop stop-color="#ffdd91"/><stop offset="1" stop-color="#fec569" stop-opacity="0"/></linearGradient>
+  <radialGradient id="light"><stop stop-color="#fffddf"/><stop offset=".26" stop-color="#ffcd73" stop-opacity=".85"/><stop offset="1" stop-color="#f69a44" stop-opacity="0"/></radialGradient>
+  <linearGradient id="steam" x2=".55" y2="1"><stop stop-color="#63918e"/><stop offset="1" stop-color="#1e4357"/></linearGradient>
+  <linearGradient id="flank" x1="0" y1="0" x2=".04" y2="1"><stop stop-color="#93aa9e"/><stop offset=".25" stop-color="#245367"/><stop offset=".65" stop-color="#143349"/><stop offset="1" stop-color="#081328"/></linearGradient>
+  <pattern id="hatch" width="7" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-33)"><path stroke="#102838" stroke-width="2" d="M0 0h7"/></pattern>
+  <pattern id="star" width="142" height="67" patternUnits="userSpaceOnUse" fill="#ffe7aa">
+    <circle cx="35" cy="30" r="1.6"/><circle cx="72" cy="53" r="1"/><circle cx="113" cy="22" r="1.5"/><circle cx="135" cy="49" r=".8"/>
+  </pattern>
+  <pattern id="girders" width="35" height="60" patternUnits="userSpaceOnUse">
+    <path d="M0 60V0L35 57V0L0 57" stroke="#081727" stroke-width="6" fill="none"/><path d="M3 58L35 4M32 58L0 4" stroke="#4a5959" stroke-width="2"/>
+  </pattern>
+  <pattern id="car" width="24" height="45" patternUnits="userSpaceOnUse">
+    <path fill="#0a1a2d" d="M0 0h24v45H0z"/><path fill="#ffba5a" d="M3 4h16v17H3z"/><path stroke="#7b3629" stroke-width="3" d="M11 4v19M0 30h24"/>
+  </pattern>
+  <g id="driver">
+    <circle r="31" fill="#0c1c2b" stroke="#060f1a" stroke-width="5"/><circle r="25" fill="none" stroke="#b78148" stroke-width="4"/>
+    <path d="M-23 0h46M0-23v46M-16-16l32 32M-16 16l32-32" stroke="#75412f" stroke-width="6"/><circle r="8" fill="#edb875"/>
+  </g>
+  <g id="signal">
+    <path d="M-5 5h10v191h-10z" fill="#dbb168" stroke="#051529" stroke-width="3"/>
+    <path d="M-12 70h24M-12 120h24M-12 148h24" stroke-width="6" stroke="#0c1723"/>
+    <path d="M0-7l85-35 8 19L5 13Z" stroke="#0b1a2a" stroke-width="5" fill="#be3826"/>
+    <path d="M57-28l7 16m3-20 7 16" stroke="#f9e1a4" stroke-width="6"/>
+    <rect x="-18" y="-16" width="36" height="83" rx="18" fill="#0c1925" stroke="#b98552" stroke-width="3"/>
+    <circle cy="4" r="11" fill="#dd8a33"/><circle cy="42" r="11" fill="#153e3a"/>
+  </g>
+  <g id="letters" fill-rule="evenodd">
+    <path d="M72 0H11L0 11v22l10 10h40v12H0v16h61l11-11V38l-11-10H21V16h51Z"/>
+    <path transform="translate(80)" d="M0 0h20l7 47L37 0h20l10 47L74 0h20L79 71H56L47 32l-9 39H15Z"/>
+    <path transform="translate(183)" d="M0 0h22v71H0Z"/>
+    <path transform="translate(214)" d="M0 0h69v17H45v54H24V17H0Z"/>
+    <path transform="translate(290)" d="M70 0H12L0 12v47l12 12h58V54H22V17h48Z"/>
+    <path transform="translate(369)" d="M0 0h21v27h29V0h21v71H50V44H21v27H0Z"/>
+    <path transform="translate(445)" d="M0 0h24l16 27L56 0h23L50 44v27H29V44Z"/>
+    <path transform="translate(511)" d="M0 71L27 0h27l26 71H57l-4-12H26l-4 12ZM31 44h17l-8-25Z"/>
+    <path transform="translate(597)" d="M0 0h61l11 11v25L60 46l16 25H51L37 48H21v23H0Zm21 16v16h30V16Z"/>
+    <path transform="translate(681)" d="M0 0h60l13 13v45L60 71H0Zm21 17v37h30V17Z"/>
+  </g>
+</defs>
+<rect width="1000" height="400" rx="22" fill="#07101d"/>
+<rect x="10" y="10" width="980" height="380" rx="19" fill="url(#sky)"/>
+<rect x="14" y="14" width="972" height="190" fill="url(#star)" opacity=".75"/>
+<!-- Distant serrated hills and the moon -->
+<circle cx="625" cy="156" r="126" fill="#f5b45c"/>
+<path d="M501 140q16-96 112-109l-53 39-15-2-21 33-6 2Zm207-75 31 40-29-31-21-10Z" fill="#ffdd94"/>
+<path d="M20 246l63-19 58-68 25 16 75-28 97 55 84-39 81 39 126-57 73 39 93-58 39 17 64-45 32 33 50-28v204H20Z" fill="#183748"/>
+<path d="M20 242l120-83-48 76-4-8-16 9Zm758-16 73-73 50-55-23 54-16 8-20 32 2-19Z" fill="#385d66"/>
+<path d="M717 191 795 126l-16 30-36 13Z" fill="#a7a780"/>
+<path d="m18 203 74 27 78-20 75-18 87 30 292 14 141-31 47 19 54-26 49 19 66-38v119H18Z" fill="#0a192a"/>
+<!-- Plume drawn in four plates of ink -->
+<path d="M545 105Q535 52 489 57Q481 23 393 38Q365 12 291 47Q233 28 188 75Q149 67 144 91Q106 82 75 123L36 144Q100 143 130 125Q169 138 201 114Q224 123 258 106Q301 128 357 101Q396 114 423 90Q468 96 482 111Z" fill="url(#steam)"/>
+<path d="M148 94Q154 72 190 79Q231 36 288 52Q365 19 395 44Q471 27 487 68Q424 50 372 64Q346 85 288 69Q264 81 234 69Q196 102 148 94Z" fill="#97b2a7"/>
+<path d="M314 48Q366 24 394 45Q367 38 351 46ZM210 70Q240 37 285 53Q259 48 241 65Z" fill="#f0da9e"/>
+<path d="M198 90Q235 71 276 79Q350 96 392 63Q467 46 506 82L509 103Q463 67 415 87Q391 110 350 95Q300 119 259 99Q226 113 198 90Z" fill="url(#hatch)"/>
+<path d="M77 118h80m-44 19h159M35 175h216M773 85h147M19 209h88M726 136h153" stroke="#8bb9ab" stroke-width="2"/>
+<!-- Trestle, coaches, running gear -->
+<path d="M20 238L865 310v13H20Z" fill="url(#girders)"/>
+<path d="M18 238 898 313" stroke="#071122" stroke-width="17"/><path d="M18 231 898 306" stroke="#bf7941" stroke-width="5"/>
+<g transform="translate(88 184) skewY(-1)">
+  <path d="M0 5 213-14v59L0 32Z" fill="#101b2c"/>
+  <path d="M0 7 232-10v32L0 25Z" fill="url(#car)"/>
+  <path d="M0 4 234-17M0 28 245 30" stroke-width="3" stroke="#b7885b"/>
+  <path d="M0 36l187 5m-179 6h29m24 5h41m24 4h42" stroke="#070f1d" stroke-width="8"/>
+</g>
+<g transform="translate(287 233) scale(.7)"><use href="#driver"/></g>
+<g transform="translate(350 235) scale(.85)"><use href="#driver"/></g>
+<g transform="translate(430 236)"><use href="#driver"/></g>
+<g transform="translate(521 240) scale(1.12)"><use href="#driver"/></g>
+<path d="M274 240 529 252" stroke="#926348" stroke-width="10"/><path d="M274 239 529 251" stroke="#d6c399" stroke-width="3"/>
+<!-- The Meridian. Streamlined cab, fluted brass, riveted red skirting. -->
+<g stroke="#0a1929" stroke-width="5" stroke-linejoin="round">
+  <path d="M240 219v-65l100-21 32 77Z" fill="#1a3c51"/>
+  <path d="m223 153 133-34 19 13-134 30Z" fill="#c59a63"/>
+  <path d="m250 167 25-5v24l-25 3Zm33-7 28-5v26l-28 4Z" fill="#ffb14c"/>
+  <path d="M337 147v-26l40-9 22 19 19-11v-15l42-10 15 22 12-9-6-24 59-11 4 28" fill="#102434"/>
+  <path d="m475 83 72-14 1 15-72 12Z" fill="#cda766"/>
+  <path d="m333 137 254-55q99-24 146 123l34 58-180-8-31-29-317-6v-24l72-8Z" fill="url(#flank)"/>
+  <path d="M239 198 576 155l15 65-26-1-322-3Z" fill="#9e3526"/>
+</g>
+<path d="m344 143 257-55-42 16-181 39-22 11-38 31Z" fill="#ebd7a1"/>
+<path d="m345 161 240-41-14 10-235 36Zm-6 14 239-36-4 8-244 33Z" fill="#49808b"/>
+<path d="m239 198 344-42M239 211l348-30" stroke="#f3b252" stroke-width="5"/>
+<path d="M355 205l179-15" stroke-dasharray="3 7" stroke-width="4" stroke="#ea8860"/>
+<path d="M601 83Q659 66 705 126L760 218 622 236 553 147Z" fill="#1b3242"/>
+<path d="M666 185l64-16 57 73-111 10-65-43Z" fill="#132637" stroke="#071524" stroke-width="5"/>
+<path d="M556 169l76 18 99-16 36 40-88 16-106-27Z" fill="#d64428" stroke="#071320" stroke-width="6"/>
+<path d="m560 173 119 30 64-17m-166 9 102 27 80-16" fill="none" stroke="#f8bd64" stroke-width="5"/>
+<path d="m590 211 88 26 93-15 54 47-137 14-72-20Z" fill="#091a27" stroke="#040e1a" stroke-width="8"/>
+<path d="m612 224 21 34m8-27 21 37m4-31 19 36m10-36 17 37m4-40 25 36m-2-39 29 35m-7-39 33 33" stroke="#496675" stroke-width="7"/>
+<g transform="translate(643 141) rotate(-8) scale(1 .93)">
+  <circle r="76" fill="#091d2d"/><circle r="70" fill="#4e7980"/>
+  <circle r="63" fill="#172d41" stroke="#eed899" stroke-width="5"/>
+  <circle r="52" fill="#0b182a" stroke="#52828a" stroke-dasharray="3 8" stroke-width="4"/>
+  <path d="M-48 17A51 51 0 0 1 32-39L-1-32Z" fill="#215165"/>
+  <path d="M0 50-20 21h47Z" fill="#a8422d"/>
+  <circle r="31" fill="#bd7e42"/><circle r="27" fill="#0b1728"/><circle r="22" fill="#ffedbd"/>
+</g>
+<path d="m642 122 341-92v168l-340-37Z" fill="url(#head)" opacity=".58"/>
+<circle cx="643" cy="141" r="90" fill="url(#light)"/><circle cx="643" cy="141" r="18" fill="#fffbe4"/>
+<use href="#signal" transform="translate(73 101)"/>
+<use href="#signal" transform="translate(913 104) scale(-1 1)"/>
+<circle cx="73" cy="105" r="35" fill="url(#light)"/><circle cx="73" cy="105" r="8" fill="#ffefb4"/>
+<circle cx="913" cy="146" r="11" fill="#65f0c5"/>
+<circle cx="913" cy="146" r="23" fill="none" stroke="#68d8a9" stroke-width="4" opacity=".4"/>
+<!-- Woven rule and custom sign lettering -->
+<path d="M16 279H762L796 246H906L946 279H984V381H16Z" fill="#0a1726" stroke="#061121" stroke-width="7"/>
+<path d="M16 280H742M30 286H197M28 368H805M913 368H968M58 312H34m18 16H33m14 16H31m906-32h29m-24 16h26m-21 16h23" fill="none" stroke="url(#brass)" stroke-width="5"/>
+<g transform="translate(89 294) skewX(-8) scale(.91 .87)">
+  <use href="#letters" transform="translate(5 7)" fill="#873629"/>
+  <use href="#letters" fill="url(#title)"/>
+</g>
+<g transform="translate(850 305)">
+  <circle r="79" fill="#061120"/><circle r="70" fill="#882a24" stroke="url(#brass)" stroke-width="10"/>
+  <circle r="55" fill="#a23526" stroke="#f2ad63" stroke-width="2"/>
+  <path d="M-42-21l15-13h15v72h-19v-50l-11 8ZM-3-34h35l10 10v18l-7 7 7 7v20L31 38H-5V21h28V9H4V-6h19v-11H-3Z" fill="url(#title)"/>
+</g>
+<rect x="9" y="9" width="982" height="382" rx="19" stroke="url(#brass)" stroke-width="8" fill="none"/>
+<rect x="17" y="17" width="966" height="366" rx="12" stroke="#f7cd87" stroke-width="2" fill="none"/>
+<path d="M28 67V28H99M901 28H972V67M28 333V372H99M901 372H972V333" fill="none" stroke="#d6864e" stroke-width="4"/>
+</svg>

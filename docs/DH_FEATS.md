@@ -21,7 +21,9 @@ The December 28 expansion brings the catalog to **125 families, 591 unlocks and 
 
 Draft Arena recognizes both `complete` and `completed`. Showdown includes eligible completed opponents across clubs with distinct rivals counted once. Each source keeps its own eligibility rules. A recorded coaching assignment follows the human who locked the plan, excluding automatic, caretaker and ambiguous assignments. Old Chat rows lack reliable authorship and server dates, so only future qualifying messages count. Private metadata stores no message body or reactor identity. A missing source date never supplies an invented active day.
 
-Dead Air keeps its checkpoints locally and Mesomon accepts player-provided saves. Each needs a trustworthy completion record before awards. Feed and Shared Media display other activity that can earn its own awards. Birthdays and Milestones handles personal and administrative information. These five explicit exceptions are reviewed in `src/test/dhScoreCoverage.test.ts`.
+Dead Air keeps its checkpoints locally and Mesomon accepts player-provided saves. Each needs a trustworthy completion record before awards. Feed and Shared Media display other activity that can earn its own awards. Birthdays and Milestones handles personal and administrative information. These exceptions and Tiltworks are reviewed in `src/test/dhScoreCoverage.test.ts`.
+
+**Tiltworks** (`dh-pinball`) stores local bests only. Switchyard 13 samples flippers and the plunger at 240 Hz. The current arcade replay clock is 60 Hz and has no pinball verifier. A future first Super Jackpot Feat needs a server-issued run and verified, versioned cabinet replay proving both the jackpot and completion of a standard three-ball game. Practice, debug, abandoned and forced-recovery runs are ineligible. Device bests provide no evidence for the leaderboard, historical imports, Club Regular or All-Rounder.
 
 ## Earlier releases
 

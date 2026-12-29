@@ -32,6 +32,7 @@ export const MODERN_GAMES: readonly LibraryGame[] = [
   modernGame('/readshift', 'READSHIFT', 'Social deduction'),
   modernGame('/narrative', 'Narrative RPG', 'Collaborative storytelling'),
   modernGame('/journey', 'The Splendid Journey', 'Story adventure'),
+  { ...modernGame('/pinball', 'Tiltworks', 'Pinball · Switchyard 13'), art: '/games/dh1/tiltworks.svg' },
 ];
 
 const pocketGames: readonly LibraryGame[] = POCKET_CARTRIDGES.map(cartridge => ({
