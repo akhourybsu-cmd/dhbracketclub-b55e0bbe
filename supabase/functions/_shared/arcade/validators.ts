@@ -1,3 +1,4 @@
+import * as switchyard from "../tiltworks/replay.ts";
 import type { ArcadeSummary } from './contracts.ts';
 import { verifyReplay } from './replay.ts';
 import { MAX_REPLAY_EVENTS, MAX_TICKS, REPLAY_ENCODING_VERSION, RIFTWATCH_KEY, RIFTWATCH_RULESET, TICK_RATE } from './rules.ts';
@@ -22,6 +23,14 @@ export const arcadeValidators: readonly ArcadeValidator[] = [{
   maxTicks: MAX_TICKS,
   ticksPerSecond: TICK_RATE,
   verify: verifyReplay,
+}, {
+  key: switchyard.GAME_KEY,
+  version: switchyard.RULESET,
+  encodingVersion: 1,
+  maxEvents: switchyard.MAX_EVENTS,
+  maxTicks: switchyard.MAX_TICKS,
+  ticksPerSecond: 240,
+  verify: switchyard.verifyCabinet,
 }];
 
 /** Stateless verification of the next batch against an owner-bound database checkpoint. */

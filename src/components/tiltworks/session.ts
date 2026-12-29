@@ -2,8 +2,9 @@ import { createGame, objective, skipBonus, tickGame } from "@/lib/tiltworks/game
 import { createRenderer } from "@/lib/tiltworks/render";
 import { createAudio } from "@/lib/tiltworks/audio";
 import { HZ, type Game, type Mode } from "@/lib/tiltworks/types";
-import { actions, Inputs, keyboard, TickClock, type Action } from "./inputs";
+import { actions, Inputs, keyboard, switchTime, TickClock, type Action } from "./inputs";
 import { recordResult, type Preferences } from "./records";
+import { CabinetTape, type Recording } from "@/lib/tiltworks/replay";
 import { Trace } from "./trace";
 
 export const debugMode = () => import.meta.env.DEV &&
@@ -14,6 +15,8 @@ export function readPanel(g: Game, paused = false, resuming = false) {
     mode: g.mode, phase: g.phase, paused, resuming, turn: g.turn, score: g.score,
     tilt: g.tilted ? 3 : Math.min(2, Math.ceil(g.tilt)), digits: g.starting ? 3 : g.digits,
     multiball: g.multiball, jackpots: g.jackpots, recovered: g.recovered, skill: g.skill,
+    fork: g.forkBall >= 0 && g.tick < g.forkUntil ? g.forkSide : undefined,
+    starting: g.starting,
     save: Math.max(0, Math.ceil((g.saveUntil - g.tick) / HZ)),
     objective: objective(g), ramps: g.ramps, orbits: g.orbits, combos: g.combos,
     bonus: g.endBonus, multiplier: g.multiplier, routes: g.routes, highestJackpot: g.highestJackpot,
@@ -29,6 +32,7 @@ export function attachTable(
   bestKey: string,
   settings: Preferences,
   publish: Publish,
+  finish?: (tape: Recording | null) => void,
 ) {
   const clock = new TickClock();
   const inputs = new Inputs(clock);
@@ -38,6 +42,7 @@ export function attachTable(
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   const grip = host.querySelector<HTMLElement>(".tw-grips")!;
   const pull = grip.querySelector<HTMLElement>(".tw-pull")!;
+  let tape: CabinetTape | undefined;
   let game = createGame("attract");
   let prefs = settings;
   let paused = false;
@@ -54,6 +59,10 @@ export function attachTable(
     if (previous && (Object.keys(panel) as (keyof Panel)[]).every(k => panel[k] === previous![k])) return;
     const finished = panel.phase === "results" && previous?.phase !== "results";
     previous = panel;
+    if (finished && tape) {
+      finish?.(tape.finish(game));
+      tape = undefined;
+    }
     publish(panel, finished ? recordResult(bestKey, game, !!debug) : undefined);
   }
 
@@ -85,6 +94,7 @@ export function attachTable(
 
   function step() {
     const state = debug?.replayFrame(game) ?? inputs.consume(game.tick + 1, debug?.consumed);
+    tape?.record(game.tick + 1, state);
     debug?.beforeTick(game, state);
     const previousPhase = game.phase;
     tickGame(game, state);
@@ -140,6 +150,7 @@ export function attachTable(
     audio.stop();
     if (mode !== "attract") audio.unlock();
     game = createGame(mode);
+    tape = mode === "standard" && !debug && finish ? new CabinetTape() : undefined;
     lastDraw = -Infinity; // Repaint once on a reduced-motion return to attract.
     if (debug) {
       debug.start(replay);
@@ -193,6 +204,7 @@ export function attachTable(
 
   function settle() {
     if (paused || game.phase !== "bonus" || debug?.replaying) return;
+    tape?.skip(game.tick);
     debug?.skipped.add(game.tick);
     skipBonus(game);
     sync();
@@ -228,7 +240,7 @@ export function attachTable(
   }
 
   function pointerDown(e: PointerEvent) {
-    const at = performance.now();
+    const at = switchTime(e);
     if (e.button !== 0 || !(e.target instanceof Element)) return;
     const control = e.target.closest<HTMLElement>("[data-tw-control]");
     const action = control?.dataset.twControl as Action;
@@ -241,18 +253,18 @@ export function attachTable(
   }
 
   function pointerMove(e: PointerEvent) {
-    inputs.move("p" + e.pointerId, performance.now(), e.clientY, plungerTravel);
+    inputs.move("p" + e.pointerId, switchTime(e), e.clientY, plungerTravel);
   }
 
   function pointerEnd(e: PointerEvent) {
-    const at = performance.now();
+    const at = switchTime(e);
     const id = "p" + e.pointerId;
     if (e.type === "pointerup") inputs.move(id, at, e.clientY, plungerTravel);
     up(id, at, e.type !== "pointerup");
   }
 
   function keyDown(e: KeyboardEvent) {
-    const at = performance.now();
+    const at = switchTime(e);
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.defaultPrevented || paused ||
         game.phase === "attract" || game.phase === "results") return;
     if (e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable=true]")) return;
@@ -273,7 +285,7 @@ export function attachTable(
     const id = "k" + e.code;
     if (inputs.owners.has(id)) {
       e.preventDefault();
-      up(id, performance.now());
+      up(id, switchTime(e));
     }
   }
 

@@ -26,7 +26,6 @@ const routes = file("src/App.tsx");
 // Exceptions are deliberately narrow. State the missing evidence or why a
 // second award would be wrong. Remove an exception when its first feat ships.
 const exceptions = {
-  "dh-pinball": "Tiltworks saves device bests only. Needs server replay of a completed 240 Hz cabinet run.",
   "dead-air": "On-device checkpoints only. Requires a verified chapter completion.",
   mesomon: "The member supplies the save contents. Needs a server-verified milestone.",
   feed: "Reading other members’ activity is passive. The source actions earn credit.",
@@ -101,6 +100,14 @@ describe("DH Score release contract", () => {
     const sources = ["090000_dh_feat_world_sources","091000_dh_feat_arcade_sources","092000_dh_feat_social_sources","093000_dh_feat_competition_sources"]
       .map(name => file("supabase/migrations/20261228"+name+".sql")).join("\n");
     for (const { key } of additions) expect(sources).toContain("'"+key+"'");
+  });
+
+  it("links Tiltworks to the verified three-ball receipts only", () => {
+    const migration = file("supabase/migrations/20261229090000_tiltworks_club_scores.sql");
+    const feats = catalog.filter(feat => feat.category === "tiltworks");
+    expect(JSON.parse(migration.split("$tiltworks$")[1])).toEqual(feats);
+    expect(feats.every(feat => featActionPath(feat) === "/pinball")).toBe(true);
+    expect(feats.map(feat => feat.thresholds)).toEqual([[25000,75000,150000,300000,600000],[1]]);
   });
 
   it("displays real point ranges and values existing awards at their original price", () => {

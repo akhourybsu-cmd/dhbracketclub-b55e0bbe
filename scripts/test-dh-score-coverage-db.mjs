@@ -99,6 +99,10 @@ try {
   assert.ok(migrated.filter(u=>u.feat_key!=='drop_posts').every(u=>u.historical));
   assert.ok(!migrated.some(u=>u.user_id===id(7)));
   await install();
+  await exec('alter table public.arcade_rulesets add column asset_slug text, add column is_current boolean, add column max_ticks integer');
+  const tilt = await readFile('supabase/migrations/20261229090000_tiltworks_club_scores.sql','utf8');
+  await exec(tilt);
+  await exec(tilt);
   const board=await readBoard();
   // A navigation entry and some JSON are insufficient. Each new family
   // must also be on the actual RPC board and have an evaluated metric.
@@ -146,6 +150,28 @@ try {
     assert.equal(result.error,null);
     assert.equal(result.data[key],next.score,rpc);
   }
+  // A past local best is never imported. The verified session transition
+  // joins its own receipt, flags the member and grants each tier just once.
+  const pinball = async (group, points, superFlag, status) => {
+    const run=(await query(`insert into arcade_run_sessions(user_id,club_id,game_key,ruleset_version)
+      values($1,$2,'tiltworks-switchyard-13','switchyard-13-v2') returning id`, [member,group])).rows[0].id;
+    await query(`insert into arcade_scores(run_id,user_id,club_id,game_key,ruleset_version,score,wave,kills,simulation_ticks,achieved_at)
+      select id,user_id,club_id,game_key,ruleset_version,$2,0,$3,12000,now() from arcade_run_sessions where id=$1`,[run,points,superFlag]);
+    await query("update arcade_run_sessions set status=$2,verified_at=now() where id=$1",[run,status]);
+  };
+  await pinball(id(12),990000,1,'verified');
+  await pinball(club,980000,1,'rejected');
+  assert.equal((await readBoard()).progress.tiltworks_best,0);
+  await pinball(club,24999,0,'verified');
+  assert.equal((await readBoard()).progress.tiltworks_best,24999);
+  assert.equal((await readBoard()).unlocks.filter(u=>u.feat_key.startsWith('tiltworks_')).length,0);
+  await pinball(club,25000,0,'verified');
+  assert.equal((await readBoard()).unlocks.filter(u=>u.feat_key==='tiltworks_best').length,1);
+  await pinball(club,600000,1,'verified');
+  const achieved=await readBoard();
+  assert.equal(achieved.progress.tiltworks_super,1);
+  assert.equal(achieved.unlocks.filter(u=>u.feat_key.startsWith('tiltworks_') && !u.historical).length,6);
+  assert.equal((await readBoard()).score,achieved.score);
   console.log('PASS DH Score source integration, multi-club totals, Draft repair, historical import, retries, member permissions and monthly awards');
 } catch (error) {
   console.error(error.message,error.detail||'',error.where||'',error.stack.split('\n').slice(0,3));

@@ -204,13 +204,17 @@ export async function installHomeFixture(page, { mesomon = false, pocket, homeBr
       },
     };
     export const supabase={from,auth,channel:inbox.channel,removeChannel:inbox.removeChannel,
-      ${pocket?.chainRattle ? `functions:{invoke:async(name,{body})=>{
+      ${pocket?.chainRattle || pocket?.tiltworks ? `functions:{invoke:async(name,{body})=>{
         if(name!=='arcade-run')throw Error('Unexpected arcade function '+name);
         const response=await fetch('/__qa/arcade-run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
         return response.ok ? {data:await response.json(),error:null} : {data:null,error:{context:response}};
       }},` : ''}
       rpc:async(name,args)=>{
       qa.rpcs.push({name,args});
+      ${pocket?.tiltworks ? `if(name==='arcade_leaderboard'){
+        const res=await fetch('/__qa/tilt-board',{method:'POST',body:JSON.stringify(args)});
+        return await res.json();
+      }` : ""}
       ${pocket?.chainRattle ? `if(name==='arcade_chain_collection'){
         const res=await fetch('/__qa/chain-collection',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(args)});
         return await res.json();

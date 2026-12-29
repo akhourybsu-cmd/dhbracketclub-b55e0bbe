@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import { ArrowLeft, MoveLeft, MoveRight, ChevronDown, CircleHelp, Crosshair,
-  Pause, Play, RotateCcw, Settings2, Volume2, VolumeX, X } from "lucide-react";
+  Pause, Play, RotateCcw, Settings2, Volume2, VolumeX, Trophy, X } from "lucide-react";
+import { ArcadeLeaderboard, RankChangeResult } from "@/components/arcade/ArcadeStandings";
+import type { ClubRun } from "./clubRun";
 import { cabinet, createGame, rules } from "@/lib/tiltworks/game";
 import type { Drill, Mode } from "@/lib/tiltworks/types";
 import { attachTable, debugMode, readPanel, type Session } from "./session";
@@ -10,7 +12,7 @@ import "@fontsource/dm-sans/latin-500.css";
 import "@fontsource/dm-sans/latin-700.css";
 import "./tiltworks.css";
 
-type Menu = "rules" | "practice" | "settings" | null;
+type Menu = "rules" | "practice" | "settings" | "standings" | null;
 const fmt = (n: number) => n.toLocaleString("en-US");
 const drills: { mode: Drill; name: string; goal: string }[] = [
   { mode: "right", name: "Right feed", goal: "Aim up the left ramp" },
@@ -111,7 +113,40 @@ function Diagnostics({ session }: { session: Session }) {
 
 const backglass = <img className="tw-backglass" src="/tiltworks/backglass.svg" alt="Switchyard 13" draggable={false} />;
 
-export function TiltworksGame({ member, club, onExit }: { member: string; club: string; onExit: () => void }) {
+function StationGuide({ panel }: { panel: ReturnType<typeof readPanel> }) {
+  const lit = panel.multiball ? panel.jackpots : panel.digits;
+  const tip = panel.tilt >= 3 ? "Bonus lost · next ball resets tilt"
+    : panel.fork ? (panel.fork === "left" ? "Left return · set up Express" : "Right return · repeat Trestle")
+    : panel.starting ? "Two balls · both routes pay"
+    : panel.multiball ? (lit === 3 ? "Center tunnel · 250,000" : "One jackpot per route · 75,000")
+    : panel.phase === "ready" ? "Press either side to flip"
+    : lit === 3 ? "Center tunnel · Midnight Multiball"
+    : lit === 1 ? "Shoot from the left flipper"
+    : lit === 2 ? "Shoot from the right flipper"
+    : "Hold to catch · release and flip";
+  return <footer className="tw-apron" data-midnight={panel.multiball}>
+    <div className="tw-route-strip" aria-label={panel.multiball ? "Jackpots" : "Routes"}>
+      <span data-on={!!(lit & 1) && panel.tilt < 3}>1 · Ramp</span>
+      <i aria-hidden="true" data-on={lit === 3 && panel.tilt < 3}>13</i>
+      <span data-on={!!(lit & 2) && panel.tilt < 3}>3 · Orbit</span>
+    </div>
+    <strong key={tip}>{tip}</strong>
+  </footer>;
+}
+
+function ClubReceipt({ ranking }: { ranking: ClubRun }) {
+  const status = ranking.status;
+  if (status.kind === "verified") return <RankChangeResult result={status.result} />;
+  if (status.kind === "pending") return <button className="tw-again" onClick={status.retry}>Retry club score</button>;
+  if (status.kind === "local") return <p>{status.reason}</p>;
+  if (status.kind !== "idle") return <p role="status">Checking your score…</p>;
+  return null;
+}
+
+export function TiltworksGame({ member, club, onExit, ranking }: {
+  member: string; club: string; onExit: () => void; ranking?: ClubRun;
+}) {
+  const finish = ranking?.finish;
   const storage = bestKey(member, club, cabinet.id, cabinet.version);
   const [panel, setPanel] = useState(() => readPanel(createGame("attract")));
   const [menu, setMenu] = useState<Menu>(null);
@@ -127,7 +162,7 @@ export function TiltworksGame({ member, club, onExit }: { member: string; club: 
     const table = attachTable(host.current!, canvas.current!, storage, initial.current, (snapshot, result) => {
       setPanel(snapshot);
       if (result) setRecord(result);
-    });
+    }, finish);
     machine.current = table;
     if (import.meta.env.DEV && table.debug) {
       setDeving(table);
@@ -138,7 +173,7 @@ export function TiltworksGame({ member, club, onExit }: { member: string; club: 
       machine.current = null;
       if (import.meta.env.DEV && table.debug) Reflect.deleteProperty(window, "tiltworks");
     };
-  }, [storage]);
+  }, [storage, finish]);
 
   const attract = panel.phase === "attract";
   const lit = panel.multiball ? panel.jackpots : panel.digits;
@@ -159,6 +194,7 @@ export function TiltworksGame({ member, club, onExit }: { member: string; club: 
   };
   const begin = (mode: Mode) => {
     setMenu(null);
+    ranking?.begin(mode === "standard" && !machine.current?.debug);
     machine.current?.start(mode);
   };
   const leave = <button className="tw-exit" aria-label="Back to DH Games" onClick={onExit}>
@@ -169,6 +205,9 @@ export function TiltworksGame({ member, club, onExit }: { member: string; club: 
     <button onClick={() => setMenu("practice")}><Crosshair aria-hidden />Practice</button>
     <button className="tw-gear" aria-label="Settings" onClick={() => setMenu("settings")}><Settings2 aria-hidden /></button>
   </div>;
+  const board = ranking && <button className="tw-leaders" aria-label="Club leaderboard" onClick={() => setMenu("standings")}>
+    <Trophy aria-hidden size={16} />Club scores
+  </button>;
   const drill = drills.find(d => d.mode === panel.mode);
   const lab = import.meta.env.DEV && deving && diagnostics;
   return <section className="tw-root" aria-label="Tiltworks" ref={host} tabIndex={-1}
@@ -191,7 +230,10 @@ export function TiltworksGame({ member, club, onExit }: { member: string; club: 
           {backglass}
         </div>
         <div className="tw-start">
-          <div className="tw-best"><span>Best on this device</span><strong>{fmt(record.best)}</strong></div>
+          <div className="tw-records">
+            <div className="tw-best"><span>Best on this device</span><strong>{fmt(record.best)}</strong></div>
+            {board}
+          </div>
           <button className="tw-play" onClick={() => begin("standard")}><Play fill="currentColor" aria-hidden />Play</button>
           {options}
         </div>
@@ -199,7 +241,7 @@ export function TiltworksGame({ member, club, onExit }: { member: string; club: 
       {live && <>
         <div className="tw-hud">
           <div className="tw-meters">
-            <div className="tw-points" aria-label={"Score " + fmt(panel.score)}>{fmt(panel.score)}</div>
+            <div className="tw-points" key={panel.score} aria-label={"Score " + fmt(panel.score)}>{fmt(panel.score)}</div>
             <div className="tw-counters">
               <b>{practice ? "Practice" : "Ball " + panel.turn + " / 3"}</b>
               {panel.save > 0 && <span className="tw-save">{panel.multiball ? "Rescue" : "Save"} {panel.save}s</span>}
@@ -212,10 +254,7 @@ export function TiltworksGame({ member, club, onExit }: { member: string; club: 
             {panel.resuming ? "Ready · Hold your flippers" : panel.objective}
           </div>
         </div>
-        <footer className="tw-apron">
-          <i aria-hidden="true">13</i>
-          <strong>Light 1 on the ramp. Light 3 on the orbit. <span>Shoot 13 for multiball.</span></strong>
-        </footer>
+        <StationGuide panel={panel} />
       </>}
     </div>
     {live && [1,2].map(bit => <div key={bit} className="tw-pennant" data-route={bit} data-lit={!!(lit & bit) && panel.tilt !== 3} aria-hidden>
@@ -235,7 +274,19 @@ export function TiltworksGame({ member, club, onExit }: { member: string; club: 
         <span><Chevrons />Pull</span>
       </div>
     </div>
-    {menu === "rules" && <Ticket title="How to Play" onClose={() => setMenu(null)}><Guide /></Ticket>}
+    {menu === "standings" && ranking && <Ticket title="Club leaderboard" onClose={() => setMenu(null)}>
+      <div className="tw-board">
+        <div className="tw-station-heading"><Trophy aria-hidden size={19} />{cabinet.title}</div>
+        <ArcadeLeaderboard scope={ranking.scope} showWave={false} />
+        <p>Best verified three-ball game per member. Days and weeks reset at midnight Eastern, weeks on Monday.</p>
+        {ranking.waiting > 0 && <button className="tw-again" onClick={ranking.retry}>Retry unsent scores ({ranking.waiting})</button>}
+      </div>
+    </Ticket>}
+    {menu === "rules" && <Ticket title="How to Play" onClose={() => setMenu(null)}><Guide />{ranking && <>
+      <h3>Club scores</h3>
+      <p>Play a full game online to enter the club board. The arcade replays your shots before posting. Practice, restarts and forced ball recoveries stay off the board.</p>
+      <p>Ranked games allow up to 30 minutes of play and 6,000 control changes. Finish within two hours, including pauses.</p>
+    </>}</Ticket>}
     {menu === "settings" && <Ticket title="Settings" onClose={() => setMenu(null)}><ControlsPanel prefs={prefs} update={set} /></Ticket>}
     {menu === "practice" && <Ticket title="Practice" onClose={() => setMenu(null)}>
       <p>{panel.paused && !practice ? "Starting a drill ends this game without saving its score." : "Repeat any shot. Practice scores stay off the record."}</p>
@@ -247,6 +298,8 @@ export function TiltworksGame({ member, club, onExit }: { member: string; club: 
       <button className="tw-play" onClick={() => machine.current?.resume()}><Play fill="currentColor" />Resume</button>
       {practice && <button className="tw-again" onClick={() => begin(panel.mode)}>Repeat drill</button>}
       {options}
+      {!practice && !deving && ranking?.status.kind === "local" && <p>{ranking.status.reason}</p>}
+      {board}
       <button className="tw-end" onClick={() => begin("attract")}>End game</button>
       {leave}
     </Ticket>}
@@ -264,11 +317,13 @@ export function TiltworksGame({ member, club, onExit }: { member: string; club: 
         {deving ? <p>Diagnostics · Score excluded</p> : panel.recovered ? <p>Ball recovered · Score excluded</p>
           : record.error ? <p>Storage unavailable · Score unsaved</p> : record.saved && <p>New personal best</p>}
       </div>
+      {ranking && !practice && !deving && !panel.recovered && <ClubReceipt ranking={ranking} />}
       <dl className="tw-stats">{[["Trestle", panel.ramps], ["Express", panel.orbits], ["Combos", panel.combos], ["Top jackpot", fmt(panel.highestJackpot)]].map(([k,v]) =>
         <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       <p className="tw-remark">{["Light 1 and 3 to open the station.", "One Express loop away from 13.", "One Trestle away from 13.", "13 lit. Next shot was the station."][panel.digits]}</p>
       <button className="tw-play" onClick={() => begin(panel.mode)}>{practice ? "Repeat drill" : "Play Again"}</button>
       {practice && <button className="tw-again" onClick={() => begin("standard")}>Play standard game</button>}
+      {board}
       {options}
       {leave}
     </Ticket>}

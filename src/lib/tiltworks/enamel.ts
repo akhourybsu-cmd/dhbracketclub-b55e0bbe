@@ -69,19 +69,94 @@ function timber(c: Brush) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   }
-  for (let i = 0; i < 3200; i++) {
-    const x = random() * 540;
-    const y = random() * 1000;
-    c.fillStyle = i % 2 ? '#0c102812' : '#b9d49e0c';
-    c.fillRect(x,y,.3 + random() * 1.6,random() * 93);
+  // One patch of varnish keeps the first phone paint cheap at high DPI.
+  const tile = document.createElement('canvas');
+  tile.width=180; tile.height=250;
+  const grain = tile.getContext('2d')!;
+  for (let i=0; i<270; i++) {
+    const x=random()*180, y=random()*250, w=.35+random()*1.6, h=random()*93;
+    grain.fillStyle = i % 2 ? '#0c102812' : '#b9d49e0c';
+    grain.fillRect(x,y,w,h);
+    if (y+h>250) grain.fillRect(x,y-250,w,h);
   }
-  for (let i = 0; i < 6800; i++) {
-    c.fillStyle = i % 3 ? '#091a2c4a' : '#fbd38f2b';
-    c.fillRect(random() * 540,random() * 1000,1.2,.45+random()*1.8);
+  for (let i=0; i<565; i++) {
+    grain.fillStyle = i % 3 ? '#091a2c4a' : '#fbd38f2b';
+    grain.fillRect(random()*180,random()*250,1.2,.45+random()*1.8);
   }
+  c.fillStyle = c.createPattern(tile,'repeat')!;
+  c.fillRect(0,0,540,1000);
+}
+// The train runs between two tunnel mouths below the raised Express arch.
+// Keep the skyline in cool half tones, behind the bright mechanical lamps.
+function nightDepot(c: Brush) {
+  c.save();
+  c.clip(new Path2D('M40 155V95Q72 0 234 0H310Q444 0 470 150L450 158H40Z'));
+  c.fillStyle=grad(c,0,30,0,127,['#091a30','#22516a','#9d6852']);
+  c.fillRect(40,0,430,160);
+  circle(c,315,87,20,'#f1b96c');
+  sign(c,'M50 126L96 90 136 97 154 83 192 91 228 71 260 97 287 86 328 98 368 78 425 94 470 96V142H50Z','#26445b');
+  sign(c,'M92 121L151 101 176 109 206 84 234 100 277 108 306 97 332 108 401 90 433 132Z','#172e43');
+  // Water tower, whistle stacks and a lit roundhouse.
+  sign(c,'M136 98V90L151 80 166 90V108H136ZM139 108V127H145V108H157V127H163V108Z',navy);
+  line(c,137,91,165,91,'#7c7461',2);
+  for (const x of [149,152,155]) line(c,x,94,x,104,'#254057',1);
+  for (const x of [187,196,344,384]) {
+    line(c,x,89,x,116,navy,5);
+    line(c,x-3,89,x+3,89,'#101e2e',3);
+  }
+  sign(c,'M170 128V106L185 98 199 106 214 98V128ZM315 128V112L337 102 355 106 371 96 401 106V128Z','#0a1b2b');
+  c.fillStyle='#cf8e4a';
+  for (const x of [176,181,199,204,333,338,346,363,368,373]) c.fillRect(x,110,3,5);
+  c.fillStyle=navy; c.fillRect(40,127,435,35);
+  for (const x of [99,389]) {
+    panel(c,x,82,12,51,2,'#131d2f','#573931',2);
+    for (let y=85;y<129;y+=8) line(c,x,y,x+12,y,'#754f36',2);
+    line(c,x-1,81,x+13,81,'#ad7c4d',3);
+  }
+  for (let y=128;y<150;y+=5) line(c,90,y,410,y,'#392f2c',2);
+  line(c,90,127,410,127,'#be865c',2);
+  for (let x=123;x<381;x+=17) line(c,x,146,x+13,130,'#835438',3);
+  panel(c,169,129,162,20,4,'#081827','#ac7746',1.5);
+  print(c,'DH  •  NIGHT DEPOT',250,140,14,'#eeba6f',147);
+  c.restore();
+}
+
+// The body and coaches share one small transparent sprite. Wheels and
+// connecting rod move independently with the distance travelled.
+export function engineSprite() {
+  const sprite=document.createElement('canvas');
+  sprite.width=320; sprite.height=80;
+  const c=sprite.getContext('2d')!;
+  c.scale(2,2);
+  c.lineCap='round'; c.lineJoin='round';
+  for (const x of [3,39]) {
+    panel(c,x,19,33,16,2,'#662f2a',navy,2);
+    line(c,x,19,x+33,19,'#c2824f',2);
+    for(let j=0;j<5;j++) {
+      c.fillStyle=j===2?'#9f6e48':'#edb664';
+      c.fillRect(x+2+j*6,22,4,6);
+    }
+    for(const offset of [6,26]) circle(c,x+offset,36,3,navy,'#6f705d',1);
+  }
+  line(c,5,32,83,32,'#d5944e',2);
+  line(c,5,35,141,35,navy,3);
+  line(c,109,13,109,25,navy,8);
+  sign(c,'M128 21V13L123 7V4H139V8L135 13V22Z',navy);
+  line(c,123,5,139,5,'#b47a48',2);
+  panel(c,83,16,60,15,6,grad(c,0,16,0,31,['#142637','#366276','#1d3b4a','#071724']),navy,2);
+  line(c,98,20,140,20,'#7d9586',1.4);
+  panel(c,75,10,24,21,1,'#9e3b29',navy,2);
+  line(c,72,10,101,10,navy,4);
+  panel(c,78,13,9,10,1,'#f8c169',navy,1.5);
+  panel(c,89,13,7,10,1,'#f8c169',navy,1.5);
+  sign(c,'M74 26H98L108 22H139V28L107 29 98 32H74Z','#d76031','#f1b855',1.5);
+  sign(c,'M141 27L156 38H139Z','#c3532a',navy,2);
+  line(c,140,17,140,27,'#d89552',3);
+  return sprite;
 }
 function silkScreen(c: Brush, table: Cabinet) {
   timber(c);
+  nightDepot(c);
   const oldGold = '#eeba6f';
   // Two diverging track diagrams. Their sleepers recede toward the shot mouths.
   for (let mirror = 0; mirror < 2; mirror++) {
@@ -118,7 +193,7 @@ function silkScreen(c: Brush, table: Cabinet) {
   // A small railway herald painted into the playfield. No raised rim or light
   // in the ball's aiming area, where both chrome and its shadow need contrast.
   c.save();
-  c.globalAlpha = .53;
+  c.globalAlpha = .71;
   sign(c, 'M165 605L250 573 335 605 312 638 250 670 188 638Z','#11283e','#cd9c62',3);
   sign(c, 'M119 600 228 613 250 642 272 613 381 600 369 617 290 626 278 645 222 645 210 626 131 617Z','#cf9d60');
   for (let i=0;i<2;i++) {
@@ -145,9 +220,11 @@ function silkScreen(c: Brush, table: Cabinet) {
     bolt(c,x,492,5); bolt(c,x,661,5);
   }
   for(const x of [111,389]) {
-    panel(c,x-24,576,48,84,6,'#112337','#624633',2);
+    panel(c,x-24,580,48,84,6,'#060e1d','#050d1a',2);
+    panel(c,x-24,576,48,84,6,grad(c,x-24,0,x+24,0,['#4b584d','#192737','#0f1d2d','#333a3a']),grad(c,x,576,x,660,brass),2);
     for(let i=0;i<3;i++) {
       const y = 592+i*25;
+      panel(c,x-16,y-12,32,18,9,'#050c1f','#836539',1);
       circle(c,x,y,11,'#050f1b','#977045',1.7);
       circle(c,x,y,8,i===0?'#702b25':i===1?'#9f5127':'#15443f');
       line(c,x-4,y-4,x+2,y-4,'#c2b08777',2);
@@ -174,12 +251,6 @@ function silkScreen(c: Brush, table: Cabinet) {
     line(c,x+7,159,x+7,193,'#476878',2);
     line(c,x+36,159,x+36,193,'#476878',2);
   }
-  for (let i=0;i<3;i++) {
-    line(c,145,98+i*5,203,98+i*5,'#b98951',i===0?3:1);
-    line(c,297,98+i*5,355,98+i*5,'#b98951',i===0?3:1);
-  }
-  print(c,'D H',250,104,30,cream);
-  print(c,'N I G H T   D E P O T',250,133,13,oldGold,170);
   panel(c,177,969,146,31,8,'#050c16','#764a34',4);
   for(let x=189;x<322;x+=15) line(c,x-6,991,x+3,975,'#1b2e3a',6);
 }
@@ -210,6 +281,9 @@ function plastic(c: Brush, rail: Rail) {
   sign(c,'M0 0 -15 74 45 119Z',grad(c,-11,36,36,70,['#ab291fb0','#ec542aa0','#8c2425da']),'#76151f',4);
   sign(c,'M2 28 -6 68 30 98Z','#9f2726','#f6d182',3);
   sign(c,'M1 44 3 65 10 64 20 81 9 75 7 82 -2 65Z','#fdd783');
+  line(c,-2,22,-11,68,'#ffb274',1.5);
+  line(c,-11,71,23,99,'#f65425',2);
+  for (let j=0;j<3;j++) line(c,-6+j*6,77+j*4,-3+j*6,75+j*4,'#ec8942',1.8);
   c.restore();
 }
 function hardware(c: Brush, table: Cabinet) {
@@ -262,15 +336,16 @@ function station(c: Brush, center: Point) {
 // curved handrail on either side. A raised rail remains open between ties.
 export interface Wire {
   id: string;
+  length: number;
   path: Path2D;
   edges: Path2D;
   bridge: Path2D;
   ties: Path2D;
-  lamps: Point[];
+  lamps: Array<Point & { s: number }>;
 }
 export function makeWire(track: Track, clearance: number): Wire {
   const path = new Path2D(), edges = new Path2D(), ties = new Path2D(), bridge = new Path2D();
-  const lamps: Point[] = [];
+  const lamps: Wire['lamps'] = [];
   const nodes = track.points;
   const gap = track.id === 'ramp' ? 19 : 16;
   const entry = track.id === 'ramp' || track.id === 'orbit';
@@ -296,11 +371,11 @@ export function makeWire(track: Track, clearance: number): Wire {
       if (p.s > next) {
         next = p.s + 23;
         ties.moveTo(p.x-x,p.y-y); ties.lineTo(p.x+x,p.y+y);
-        lamps.push({x:p.x+x,y:p.y+y});
+        lamps.push({x:p.x+x,y:p.y+y,s:p.s});
       }
     }
   }
-  return {id:track.id,path,edges,ties,lamps,bridge};
+  return {id:track.id,length:track.length,path,edges,ties,lamps,bridge};
 }
 function wireform(c: Brush, wire: Wire) {
   const trestle = wire.id === 'ramp';

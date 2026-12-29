@@ -7,6 +7,14 @@ export const keyboard: Record<string, Action> = {
   Space: "plunger", KeyA: "nudgeLeft", KeyD: "nudgeRight",
 };
 
+// Use the switch edge, even when a busy main thread delivers it late.
+// Old WebKit epochs, synthetic events and stale background events fall back
+// to delivery time. Never rewind physics or collapse a short, late tap.
+export function switchTime(event: Pick<Event, "timeStamp">, now = performance.now()) {
+  const at = event.timeStamp;
+  return at > 0 && at <= now && now - at <= 48 ? at : now;
+}
+
 // Keep timing on the same monotonic clock as pointer events. Render frequency
 // only changes how many steps we consume at once, never the size of a step.
 export class TickClock {
@@ -54,6 +62,7 @@ export class Inputs {
   private events: Edge[] = [];
   private last: Partial<Record<Action, number>> = {};
   private chargingAt = 0;
+  private consumedThrough = 0;
   private origin = 0;
   private drag = -1;
 
@@ -69,7 +78,7 @@ export class Inputs {
     const previous = this.last[action] ?? -1;
     // Preserve even a sub-tick tap as a single tick of coil power. Pulses on
     // the other side remain independent, including simultaneous fork choices.
-    const tick = Math.max(this.clock.tickAt(at) + 1, previous + (kind === "drag" ? 0 : 1));
+    const tick = Math.max(this.consumedThrough + 1, this.clock.tickAt(at) + 1, previous + (kind === "drag" ? 0 : 1));
     this.last[action] = tick;
     let index = this.events.length;
     while (index > 0 && this.events[index - 1].tick > tick) index--;
@@ -124,6 +133,7 @@ export class Inputs {
   clear() {
     this.owners.clear();
     this.events.length = 0;
+    this.consumedThrough = 0;
     this.last = {};
     this.chargingAt = 0;
     this.drag = -1;
@@ -136,6 +146,7 @@ export class Inputs {
   }
 
   consume(tick: number, observed?: (edge: Edge) => void) {
+    this.consumedThrough = tick;
     const state = this.state;
     state.nudge = 0;
     state.launch = 0;

@@ -52,7 +52,7 @@ export function RankChangeResult({ result }: { result: ArcadeVerifiedResult }) {
   </div>;
 }
 
-function Scores({ rows, label }: { rows: ArcadeBoardEntry[]; label: string }) {
+function Scores({ rows, label, showWave }: { rows: ArcadeBoardEntry[]; label: string; showWave: boolean }) {
   return <ol className="arcade-scores" aria-label={label}>
     {rows.map(row => <li key={row.rank} value={row.rank} className={row.isMe ? 'arcade-score-current' : undefined}>
       <b className="arcade-place">#{row.rank}</b>
@@ -61,12 +61,12 @@ function Scores({ rows, label }: { rows: ArcadeBoardEntry[]; label: string }) {
         <strong>{row.displayName}</strong>{row.isMe && <small> You</small>}
         <time dateTime={row.achievedAt}>{dateFormat.format(new Date(row.achievedAt))}</time>
       </span>
-      <span className="arcade-points"><b>{points.format(row.score)}</b><small>Wave {row.wave}</small></span>
+      <span className="arcade-points"><b>{points.format(row.score)}</b>{showWave && <small>Wave {row.wave}</small>}</span>
     </li>)}
   </ol>;
 }
 
-export function ArcadeLeaderboard({ scope }: { scope: ArcadeScope }) {
+export function ArcadeLeaderboard({ scope, showWave = true }: { scope: ArcadeScope; showWave?: boolean }) {
   const [period, setPeriod] = useState<ArcadePeriod>('all_time');
   const board = useArcadeBoard(scope, period);
   const rows = board.data?.entries ?? [];
@@ -81,8 +81,8 @@ export function ArcadeLeaderboard({ scope }: { scope: ArcadeScope }) {
       : !rows.length ? <p>Set the first score with a ranked run.</p>
       : <div key={period} className="arcade-score-scroll" data-arcade-scroll="" tabIndex={0} role="region" aria-label="Rankings"
           onKeyDown={scrollArcadeBoard}>
-          <Scores rows={top} label="Top scores" />
-          {nearby.length > 0 && <><h3>Your position</h3><Scores rows={nearby} label="Around your rank" /></>}
+          <Scores showWave={showWave} rows={top} label="Top scores" />
+          {nearby.length > 0 && <><h3>Your position</h3><Scores showWave={showWave} rows={nearby} label="Around your rank" /></>}
         </div>}
   </section>;
 }

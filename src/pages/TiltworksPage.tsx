@@ -2,6 +2,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useClub } from "@/contexts/ClubContext";
 import { CABINETS } from "@/lib/tiltworks/registry";
+import { useClubRun } from "@/components/tiltworks/clubRun";
 import { TiltworksGame } from "@/components/tiltworks/TiltworksGame";
 
 // Access is checked by ProtectedPage for both the disc and a direct table URL.
@@ -26,7 +27,14 @@ export default function TiltworksPage() {
       <button onClick={exit}>Back to DH Games</button>
     </main>;
   }
-  const Machine = machines[selected.id];
-  return <Machine key={user.id + ":" + club.id + ":" + selected.id}
-    member={user.id} club={club.id} onExit={exit} />;
+  return <ClubCabinet key={user.id + ":" + club.id + ":" + selected.id}
+    cabinet={selected.id} member={user.id} club={club.id} onExit={exit} />;
+}
+
+function ClubCabinet({ cabinet, member, club, onExit }: {
+  cabinet: keyof typeof machines; member: string; club: string; onExit: () => void;
+}) {
+  const Machine = machines[cabinet];
+  const ranking = useClubRun(club, member);
+  return <Machine member={member} club={club} onExit={onExit} ranking={ranking} />;
 }

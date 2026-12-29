@@ -4,7 +4,7 @@ DH Score is an account's permanent achievement total. A club's board compares it
 
 ## Current coverage
 
-The December 28 expansion brings the catalog to **125 families, 591 unlocks and 28 areas**. A family is one goal with one to five milestones. Each tier pays once. The board reads targets and values from the server. Area totals use the actual receipts, including historical points.
+With Tiltworks added to the December 28 expansion, the catalog contains **127 families, 597 unlocks and 29 areas**. A family is one goal with one to five milestones. Each tier pays once. The board reads targets and values from the server. Area totals use the actual receipts, including historical points.
 
 | Area | Added families | What earns credit |
 |---|---:|---|
@@ -21,9 +21,9 @@ The December 28 expansion brings the catalog to **125 families, 591 unlocks and 
 
 Draft Arena recognizes both `complete` and `completed`. Showdown includes eligible completed opponents across clubs with distinct rivals counted once. Each source keeps its own eligibility rules. A recorded coaching assignment follows the human who locked the plan, excluding automatic, caretaker and ambiguous assignments. Old Chat rows lack reliable authorship and server dates, so only future qualifying messages count. Private metadata stores no message body or reactor identity. A missing source date never supplies an invented active day.
 
-Dead Air keeps its checkpoints locally and Mesomon accepts player-provided saves. Each needs a trustworthy completion record before awards. Feed and Shared Media display other activity that can earn its own awards. Birthdays and Milestones handles personal and administrative information. These exceptions and Tiltworks are reviewed in `src/test/dhScoreCoverage.test.ts`.
+Dead Air keeps its checkpoints locally and Mesomon accepts player-provided saves. Each needs a trustworthy completion record before awards. Feed and Shared Media display other activity that can earn its own awards. Birthdays and Milestones handles personal and administrative information. These exceptions and Tiltworks coverage are reviewed in `src/test/dhScoreCoverage.test.ts`.
 
-**Tiltworks** (`dh-pinball`) stores local bests only. Switchyard 13 samples flippers and the plunger at 240 Hz. The current arcade replay clock is 60 Hz and has no pinball verifier. A future first Super Jackpot Feat needs a server-issued run and verified, versioned cabinet replay proving both the jackpot and completion of a standard three-ball game. Practice, debug, abandoned and forced-recovery runs are ineligible. Device bests provide no evidence for the leaderboard, historical imports, Club Regular or All-Rounder.
+**Tiltworks** (`dh-pinball`) uses the existing authenticated arcade verifier. The saved proof is a verified `tiltworks-switchyard-13` run joined to its own arcade score and eligible public club. Station Record pays 5, 10, 15, 25 and 40 DH once at 25k, 75k, 150k, 300k and 600k. Midnight Express pays 40 once after collecting a Super Jackpot and finishing all three balls. The arcade wave column stays zero so the scoreboard compares points. For this cabinet the verifier uses the second counter (`kills`) for a zero or one Super flag. Both fields are checked against the simulation. A positive verified score counts toward a UTC activity day. A qualifying metric adds one category to feature exploration. Device records, practice, private sessions, recovered balls, unverified attempts and replay retries cannot create extra credit. There is no import of prior device bests.
 
 ## Earlier releases
 

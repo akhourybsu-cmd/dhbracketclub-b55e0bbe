@@ -46,6 +46,11 @@ jobs:
           node scripts/test-lockbox-club-db.mjs
           node --import tsx scripts/test-lockbox-adventure-db.mjs
 
+      - name: DH Games club standings and Tiltworks score verification
+        run: |
+          node scripts/test-game-standings-db.mjs
+          node --import tsx scripts/test-tiltworks-ranked.mjs
+
       - name: Production build
         run: npm run build
 

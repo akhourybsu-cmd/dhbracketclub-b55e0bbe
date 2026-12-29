@@ -123,7 +123,7 @@ try {
   assert.ok([...messages].some((s) => s.includes("choose return")));
   assert.ok([...messages].some((s) => s.includes("Station 13 is lit")));
   assert.ok([...messages].some((s) => s.includes("Jackpot")));
-  assert.ok(Number((await page.locator(".tw-points").innerText()).replace(/\D/g, "")) >= 110800);
+  assert.ok(Number((await page.locator(".tw-points").innerText()).replace(/\D/g, "")) >= 110900);
   for (const key of ["z", "Slash"]) await page.keyboard.up(key);
   console.log("PASS legal keyboard combo and live score.");
 
@@ -144,7 +144,7 @@ try {
     }
     if (t === 5000) {
       assert.match(await page.locator(".tw-message").textContent(), /Jackpot/);
-      assert.ok(Number((await page.locator(".tw-points").innerText()).replace(/\D/g, "")) >= 110800);
+      assert.ok(Number((await page.locator(".tw-points").innerText()).replace(/\D/g, "")) >= 110900);
       await capture("touch-multiball");
     }
   }
@@ -202,7 +202,7 @@ try {
     Object.keys(localStorage).filter((k) => k.startsWith("dh:tiltworks:best:")),
   );
   assert.equal(stored.length, 1);
-  assert.equal(await page.evaluate(key => localStorage.getItem(key), stored[0]), "31000");
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), stored[0]), "26500");
   await click(".tw-play");
   await run(16);
   assert.equal(await page.getAttribute(".tw-root", "data-phase"), "ready");

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, Disc3, Gamepad2, LayoutGrid, LoaderCircle, Play, RefreshCw, Volume2, VolumeX } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { DH1Standings } from '@/components/games/DH1Standings';
 import { DH1Console } from '@/components/games/DH1Console';
 import { DiscFace } from '@/components/games/DH1Disc';
 import { useDriveSound } from '@/components/games/useDriveSound';
@@ -19,13 +20,15 @@ function readSelection(key: string) {
   try { return localStorage.getItem(key); } catch { return null; }
 }
 
-function Header({ grid, toggle, muted, sound }: {
+function Header({ grid, toggle, muted, sound, standings }: {
+  standings?: ReactNode;
   grid?: boolean; toggle?: () => void; muted?: boolean; sound?: () => void;
 }) {
   return <header className="dh1-header">
     <Link to="/compete" className="dh1-icon" aria-label="Compete"><ArrowLeft /><span>Compete</span></Link>
     <h1 id="dhg-heading"><b>DH</b> Games</h1>
     <div className="dh1-toggles">
+      {standings}
       {sound && <button type="button" className="dh1-icon" aria-label={muted ? 'Enable console sound' : 'Mute console sound'} onClick={sound}>{muted ? <VolumeX /> : <Volume2 />}</button>}
       {toggle && <button type="button" className="dh1-icon" aria-label={grid ? 'Back to console' : 'All games'} onClick={toggle}>{grid ? <Disc3 /> : <LayoutGrid />}</button>}
     </div>
@@ -72,6 +75,7 @@ function Insertion({ game, flight, skip }: { game: LibraryGame; flight: Flight; 
 function Console({ games, storageKey }: { games: LibraryGame[]; storageKey: string }) {
   const navigate = useNavigate();
   const [selected, setSelected] = useState(() => readSelection(storageKey));
+  const [standingsOpen, setStandingsOpen] = useState(false);
   const [grid, setGrid] = useState(false);
   const [flight, setFlight] = useState<Flight | null>(null);
   const { muted, toggle, play, stop } = useDriveSound();
@@ -144,7 +148,7 @@ function Console({ games, storageKey }: { games: LibraryGame[]; storageKey: stri
 
   useEffect(() => {
     function keyboard(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.metaKey || event.altKey || event.ctrlKey || event.isComposing) return;
+      if (standingsOpen || event.defaultPrevented || event.metaKey || event.altKey || event.ctrlKey || event.isComposing) return;
       if (inserting) {
         if (event.key === 'Tab') event.preventDefault();
         if (event.key === 'Escape') { event.preventDefault(); stop(); focusDisc.current = true; setFlight(null); }
@@ -198,7 +202,8 @@ function Console({ games, storageKey }: { games: LibraryGame[]; storageKey: stri
     <div className="dh1-atmosphere" aria-hidden="true">
       <img key={current.slug} src={image} alt="" style={{ objectPosition: position }} />
     </div>
-    <Header grid={grid} toggle={canBrowse || grid ? swapView : undefined} muted={muted} sound={toggle} />
+    <Header grid={grid} toggle={canBrowse || grid ? swapView : undefined} muted={muted} sound={toggle}
+      standings={<DH1Standings games={games} current={current} open={standingsOpen} onOpenChange={setStandingsOpen} />} />
     <div className="dh1-stage">
       <ul key={grid ? 'collection' : 'rack'} ref={rack} aria-label="Games" className="dh1-rack" onPointerDown={pointerStart} onPointerMove={pointerMove}
         onPointerUp={pointerEnd} onPointerCancel={pointerEnd} onClickCapture={event => {

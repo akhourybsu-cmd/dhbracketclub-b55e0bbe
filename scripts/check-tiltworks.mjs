@@ -70,6 +70,12 @@ try {
   await button("Play").tap();
   await ready();
   await page.waitForTimeout(300);
+  await page.evaluate(() => {
+    window.edgeTimes = [];
+    const mark = e => window.edgeTimes.push([e.timeStamp, performance.now()]);
+    window.addEventListener("pointerdown", mark, true);
+    window.addEventListener("keydown", mark, true);
+  });
   console.log("Cabinet ready");
   for (const [a,b] of [[L,R],[R,L]]) {
     await down(a);
@@ -124,8 +130,11 @@ try {
     const q = p => times[Math.ceil(p*times.length)-1].toFixed(2);
     console.log(title, times.length, "samples p50", q(.50), "ms p95", q(.95), "ms");
   }
-  report("Handler to tick", timings.map(e => e.consumed-e.received));
-  report("Handler to draw", visible.map(e => e.drawn-e.received));
+  const starts = await page.evaluate(() => window.edgeTimes);
+  const handler = e => starts.find(([stamp])=>stamp===e.received)?.[1] ?? e.received;
+  report("Handler to tick", timings.map(e => Math.max(0, e.consumed-handler(e))));
+  report("Handler to draw", visible.map(e => Math.max(0, e.drawn-handler(e))));
+  report("Event to draw", visible.map(e => e.drawn-e.received));
   const plunger = await point("plunger");
   await down(plunger);
   await touch("touchMove", { ...plunger,y:plunger.y+70 });
@@ -168,6 +177,13 @@ try {
     const { game,debug } = window.tiltworks;
     return { active:game.multiball, frames:debug.metrics.frames, tick:game.tick };
   });
+  if (!multi.active || multi.tick<=1440) console.log("Multiball diagnostics", multi.tick, multi.active,
+    multi.frames.length, Math.max(...multi.frames), await page.evaluate(() => ({
+      stage:window.tiltworks.game.phase,
+      paused:!!document.querySelector('dialog'),
+      held:window.tiltworks.game.bats.map(b => b.held),
+      balls:window.tiltworks.game.balls.map(b => [b.where,b.x,b.y]),
+    })));
   assert(multi.active && multi.tick>1440, "lost a ball or paused during multiball");
   report("Two live cradles, frame interval",multi.frames);
   await page.evaluate(() => {

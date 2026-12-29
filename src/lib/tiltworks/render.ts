@@ -1,8 +1,9 @@
 import type { Ball, Bat, Cue, Game, Point } from './types';
 import { HZ } from './types';
+import { timing } from './rules';
 import { cabinet } from './table';
 import {
-  amber, bolt, circle, cream, green, layTable, line, makeWire, navy, panel, print,
+  amber, bolt, circle, cream, engineSprite, grad, green, layTable, line, makeWire, navy, panel, print,
   red, TAU, trace, type Brush, type Wire,
 } from './enamel';
 
@@ -18,6 +19,10 @@ function stencil(d: string) {
 const arrows = stencil('M-14 4L0-9 14 4V10L0-1-14 10Z');
 const star = stencil('M0-14 4-5 14-4 7 3 9 13 0 8-9 13-7 3-14-4-4-5Z');
 const paddle = stencil('M-3-3v-16l-5-7 8-9 8 9-5 7V-3Z');
+const platform = stencil('M111 72H389V127H111Z');
+const lightCone = stencil('M146 19L210 8V38L146 24Z');
+const throat = stencil('M-6 1L-46 123Q0 156 46 123L6 1Z');
+const crossingSeconds = 2.8;
 function age(g: Game, type: Cue, id?: string) {
   for (let i = g.events.length - 1; i >= 0; --i) {
     const e = g.events[i];
@@ -33,25 +38,67 @@ function halo(c: Brush, x: number, y: number, r: number, color: string, brightne
   c.fillStyle = glow; c.fillRect(x-r,y-r,2*r,2*r);
   c.globalAlpha = alpha;
 }
+// At rest, the engine waits at Night Depot. On the Midnight whistle one train
+// departs and the next rolls into the exact same berth. All movement follows
+// the cabinet clock, so pausing also freezes the flywheels and steam.
+function departure(c: Brush, engine: HTMLCanvasElement, elapsed: number, t: number, lit: boolean, quiet: boolean) {
+  const progress = quiet ? 0 : limit(elapsed/crossingSeconds);
+  const moving = progress > 0 && progress < 1;
+  const offset = moving ? (1 - Math.cos(Math.PI * progress))*225 : 0;
+  c.save();
+  c.clip(platform());
+  for (let x = 170 + offset; x + 212 >= 111; x-=450) {
+    if (x > 389) continue;
+    c.save();
+    c.translate(x,87);
+    if ((lit || moving) && !quiet) {
+      for (let j=0;j<4;j++) {
+        const rise=(t*1.25+j/4)%1;
+        circle(c,131-rise*(moving?52:23),5-rise*20,3+rise*8,'#c3dddb7a');
+      }
+    }
+    c.drawImage(engine,0,0,160,40);
+    for (let j=0;j<4;j++) circle(c,84+15*j,33,6,navy,'#c49051',1.6);
+    const angle=offset*12*TAU/450;
+    const px=84+3*Math.cos(angle), py=33+3*Math.sin(angle);
+    line(c,px,py,px+45,py,'#e8bd73',2.3);
+    if (lit || moving) {
+      c.fillStyle='#ffb4494d'; c.fill(lightCone());
+      halo(c,145,21,21,amber,.52);
+    }
+    circle(c,145,21,3.8,lit || moving ? cream : '#bb7640','#7b5033',1.2);
+    c.restore();
+  }
+  c.restore();
+}
 // Convex hull of the two rubber circles, including both external tangents.
 // A dark shadow sits behind the physical contact edge.
-function bat(c: Brush, b: Bat, debug: boolean) {
+function bat(c: Brush, b: Bat, debug: boolean, quiet: boolean) {
   const bearing = Math.acos((b.heel - b.tip) / b.length);
-  function coat(inset: number, fill: string) {
+  function coat(inset: number, fill: string | CanvasGradient) {
     c.fillStyle = fill;
     c.beginPath();
     c.arc(0,0,b.heel-inset,bearing,TAU-bearing);
     c.arc(b.length,0,b.tip-inset,-bearing,bearing);
     c.closePath(); c.fill();
   }
-  c.save(); c.translate(b.x+2,b.y+5); c.rotate(b.angle);
-  coat(-1,'#020714ae'); c.restore();
+  c.save(); c.translate(b.x+2,b.y+6); c.rotate(b.angle);
+  coat(-1,'#020714bb'); c.restore();
+  c.save(); c.translate(b.x,b.y+2); c.rotate(b.angle);
+  coat(0,'#681423'); c.restore();
   c.save(); c.translate(b.x,b.y); c.rotate(b.angle);
-  coat(0,'#fb6546');
+  // Mirror the material along the bat axis so both have a lit top edge.
+  const up=b.side==='left'?-1:1;
+  const raised=b.held && !quiet;
+  coat(0,grad(c,0,10*up,0,-8*up,['#ffb88e','#ef5136','#ca271b','#872024']));
   if (debug) { c.strokeStyle = '#7effef'; c.lineWidth=2; c.stroke(); }
-  coat(1.6,'#96202a'); coat(3.2,'#ebae69'); coat(4.2,'#fff0bd');
-  line(c,11,0,b.length-9,0,b.held?'#a31a19':'#914b2b',2.3);
-  bolt(c,0,0,b.heel*.46);
+  coat(2.8,'#8c2820');
+  coat(3.8,grad(c,0,7*up,0,-7*up,[raised?'#fffde9':cream,'#ffeed2','#f1c073']));
+  line(c,8,4*up,b.length-5,2*up,'#fff3d2',1.3);
+  line(c,25,0,b.length-9,0,raised?'#d23017':'#813222',2.6);
+  for(const x of [11,17]) line(c,x,-2,x+3,2,'#96271d',2.4);
+  bolt(c,0,0,b.heel*.50);
+  if (raised) circle(c,0,0,3.7,green,navy,1.5);
   c.restore();
 }
 function ballSprite() {
@@ -73,6 +120,7 @@ function ballSprite() {
   c.fillStyle = '#fff';
   c.fill(new Path2D('M-36-8Q-34-37 5-41L9-24Q-24-23-29-8Z'));
   c.fill(new Path2D('M10 31Q29 28 36 7Q28 34 10 36Z'));
+  c.beginPath(); c.arc(0,0,41,Math.PI*.72,Math.PI*2.1); c.strokeStyle='#c4ebff'; c.lineWidth=3; c.stroke();
   circle(c,-18,-21,8,'#fff');
   return ball;
 }
@@ -80,6 +128,7 @@ function chrome(c: Brush, b: Ball, sprite: HTMLCanvasElement, radius: number, co
   const r = radius + .7;
   circle(c,b.x+2+b.z*.095,b.y+4+b.z*.14,r+b.z*.05,b.z>25 ? '#02061379' : '#000611be');
   if (contrast) circle(c,b.x,b.y,r+1,'#fff','#030714',3);
+  else circle(c,b.x,b.y,r,'#030714','#000414eb',1.8);
   c.drawImage(sprite,b.x-r,b.y-r,2*r,2*r);
 }
 function lead(c: Brush, color: string, on: boolean, intensity: number, contrast: boolean) {
@@ -98,8 +147,8 @@ function legend(c: Brush, point: Point, id: 1 | 3, lit: boolean, intensity: numb
   c.save(); c.translate(-.34*(x-point.x),-35); c.rotate(id===1 ? -.33 : .33);
   lead(c,color,lit,intensity,contrast);
   c.restore();
-  panel(c,-52,26,104,23,4,navy,lit ? color : '#506167',1.4);
-  print(c,jackpot ? 'JACKPOT' : id===1 ? 'TRESTLE' : 'EXPRESS',0,39,18,lit ? color : cream,93);
+  panel(c,-53,27,106,25,4,navy,lit ? color : '#506167',1.6);
+  print(c,jackpot ? 'JACKPOT' : id===1 ? 'TRESTLE' : 'EXPRESS',0,41,20,lit ? color : cream,96);
   c.restore();
 }
 function gateAndShooter(c: Brush, g: Game, charge: number) {
@@ -122,13 +171,36 @@ function gateAndShooter(c: Brush, g: Game, charge: number) {
     line(c,x+15,start-1,x+15,start-100*charge,amber,3);
   }
 }
+function drainSignal(c: Brush, g: Game) {
+  if (!g.tilted && g.tick>=g.saveUntil) return;
+  const color=g.tilted ? '#ff8f70' : green;
+  const label=g.tilted ? 'TILT' : g.multiball ? 'RESCUE' : 'SAVE';
+  panel(c,200,945,100,23,6,navy,color,2);
+  print(c,label,250,958,19,color,90);
+  if (g.tilted) return;
+  // One illuminated tie per second remaining on the drain sensor.
+  const remaining=Math.ceil((g.saveUntil-g.tick)/HZ);
+  const count=g.multiball ? timing.rescue : timing.save;
+  panel(c,181,973,138,23,5,'#050c16');
+  for (let i=0;i<count;i++) {
+    const x=250+(i-(count-1)/2)*15;
+    line(c,x-4,989,x+4,977,i<remaining ? green : '#1b2e3a',5);
+  }
+}
 function station(c: Brush, g: Game, digits: number, active: boolean, t: number, opts: View) {
-  const reduced = opts.reduced;
+  const reduced = opts.reduced || opts.subdued;
   const {x,y} = g.table.station;
   const glow = opts.subdued ? .28 : .76;
   const sinceLit = opts.attract ? t % 6 - 4 : age(g,g.multiball ? 'jackpot' : 'lit');
   const lift = active ? reduced ? 1 : limit(sinceLit*3.5) : 0;
   c.save(); c.translate(x,y);
+  // Warm the track in front of the station only when the scoop is qualified.
+  if (lift) {
+    c.fillStyle=grad(c,0,0,0,136,[reduced?'#ffbe452e':'#ffbf6163','#ffbc3656','#ffbc3600']);
+    c.globalAlpha=lift;
+    c.fill(throat());
+    c.globalAlpha=1;
+  }
   for (let i=0;i<2;i++) {
     const sign = i ? 1 : -1;
     const on = !!(digits & (1<<i));
@@ -151,7 +223,7 @@ function station(c: Brush, g: Game, digits: number, active: boolean, t: number, 
     bolt(c,0,0,5);
     c.restore();
   }
-  circle(c,0,-3,7,active?'#fff6d1':'#422521','#cba461',2);
+  circle(c,0,-3,7,active?lift<.6?amber:'#fff6d1':'#422521','#cba461',2);
   if (active) halo(c,0,-3,34,amber,glow*lift);
   panel(c,-50,37,100,24,4,navy,active ? amber : '#957047',2);
   print(c,g.multiball && active ? 'SUPER' : 'STATION',0,50,19,active ? amber : cream,91);
@@ -165,28 +237,48 @@ function station(c: Brush, g: Game, digits: number, active: boolean, t: number, 
 }
 // The printed name under the herald doubles as a rolling-stock indicator.
 // Paint it before either ball, away from the approach lights and sensors.
-function awardSign(c: Brush, g: Game) {
+function awardSign(c: Brush, g: Game, quiet: boolean) {
   if (g.phase!=='play' || g.tilted) return;
   for (let i=g.events.length-1;i>=0;i--) {
     const e=g.events[i];
-    if (g.tick-e.tick >= HZ) return;
-    if (e.type!=='combo' && e.type!=='super') continue;
-    const color=e.type==='super' ? amber : green;
+    const elapsed=(g.tick-e.tick)/HZ;
+    if (elapsed>=1) break;
+    if (e.type!=='combo' && e.type!=='super' && e.type!=='skill' && e.type!=='jackpot' && e.type!=='station') continue;
+    const color=e.type==='super' || e.type==='jackpot' ? amber : green;
     const points=e.value%1000===0 ? e.value/1000+'K' : String(e.value);
-    panel(c,146,674,208,31,5,navy,color,2);
-    print(c,e.type.toUpperCase()+'  +'+points,250,691,23,color,189);
+    c.save(); c.translate(250,690);
+    if (!quiet) c.scale(1,.2+.8*Math.sin(limit(elapsed*9)*Math.PI*.5));
+    panel(c,-107,-16,214,32,5,navy,color,2);
+    print(c,e.type.toUpperCase()+'  +'+points,0,2,23,color,193);
+    c.restore();
     return;
   }
+  // A combo belongs to one ball. Avoid implying a shared timer in multiball
+  // or replacing the call to shoot a qualified Station 13.
+  if (g.starting || g.multiball || g.digits===3) return;
+  const ball=g.balls.find(b=>b.combo && b.comboUntil>g.tick && b.where!=='trough' && b.where!=='pending');
+  if (!ball) return;
+  const left=ball.combo===2;
+  const color=left?amber:green;
+  const seconds=(ball.comboUntil-g.tick)/HZ;
+  const remaining=(quiet ? Math.ceil(seconds) : seconds)/timing.combo;
+  panel(c,143,674,214,32,5,navy,color,1.8);
+  print(c,'COMBO  '+Math.ceil(seconds)+'s',220,691,21,cream,134);
+  panel(c,293,678,58,24,3,color);
+  print(c,left ? '← 1' : '3 →',322,691,22,navy,52);
+  c.beginPath();
+  c.arc(250,618,43,-Math.PI/2,-Math.PI/2+TAU*remaining);
+  c.lineWidth=5;
+  c.strokeStyle=color;
+  c.stroke();
 }
 function wireLights(c: Brush, w: Wire, level: number, color: string, position: number) {
   if (level <= 0) return;
   c.globalAlpha = .39*level;
   trace(c,w.edges,color,7);
   c.globalAlpha = level;
-  const count = w.lamps.length;
-  for (let j=0;j<count;j++) {
-    const p = w.lamps[j];
-    const focus = position >= 0 && Math.abs(j/count - position) < .1;
+  for (const p of w.lamps) {
+    const focus = position >= 0 && Math.abs(p.s - position) < 44;
     circle(c,p.x,p.y,focus ? 3.1 : 2.5,focus ? cream : color);
   }
   c.globalAlpha = 1;
@@ -218,6 +310,12 @@ function switchPoints(c: Brush, g: Game, lit: boolean, opts: View) {
     const selected = side===i;
     circle(c,i*30,12,14,selected ? amber : navy,'#ffdb7f',2);
     print(c,i===-1?'L':'R',i*30,12,20,selected ? navy : cream);
+  }
+  if (lit && !opts.reduced && !opts.subdued) {
+    const remaining=limit((g.forkUntil-g.tick)/(timing.choice*HZ));
+    c.beginPath();
+    c.arc(0,0,19,-Math.PI/2,-Math.PI/2+TAU*remaining);
+    c.strokeStyle=cream; c.lineWidth=3; c.stroke();
   }
   c.restore();
 }
@@ -260,6 +358,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const c = canvas.getContext('2d', {alpha:false})!;
   const base = document.createElement('canvas');
   const sprite = ballSprite();
+  const engine = engineSprite();
   const tracks = cabinet.tracks;
   const clearance = cabinet.physics.radius * 2;
   const ramp = makeWire(tracks.ramp,clearance), orbit = makeWire(tracks.orbit,clearance);
@@ -272,6 +371,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   let last: Game | undefined;
   let options: View = {};
   let attractStart = 0;
+  let lastDeparture = -Infinity;
 
   function fit() {
     // Fit by height in landscape, width in portrait. Never resize physics.
@@ -294,6 +394,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   function draw(g: Game, opts: View={}) {
     if (disposed) return;
     // Each visit starts with Trestle, no matter how long DH1 has been open.
+    if (last!==g) lastDeparture=-Infinity;
     if (opts.attract && (last!==g || !options.attract)) attractStart=opts.time ?? 0;
     last=g; options=opts;
     if (!scale) return;
@@ -307,6 +408,12 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     const quiet = opts.subdued || opts.reduced;
     const choose = g.forkBall>=0 && g.tick<g.forkUntil;
     c.drawImage(base,0,0,base.width/scale,base.height/scale);
+    const whistle = Math.min(age(g,'multiball'),age(g,'super'));
+    const departedAt=t-whistle;
+    if (whistle<1 && departedAt-lastDeparture>=crossingSeconds) lastDeparture=departedAt;
+    // In attract mode the last two seconds of the lamp chase show Midnight.
+    const trainAge=attract ? (chase-4)*crossingSeconds/2 : t-lastDeparture;
+    departure(c,engine,trainAge,t,lit || g.multiball,!!quiet);
     const route1 = !g.tilted && (attract ? opts.reduced || chase<2 : !(digits&1));
     const route3 = !g.tilted && (attract ? opts.reduced || (chase>=2 && chase<4) : !(digits&2));
     const second = limit(1-age(g,'multiball'));
@@ -336,10 +443,14 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       const next = w===ramp ? route1 : w===orbit ? route3 : false;
       const rail = w===left || w===right;
       const passing = rail && select && g.forkBall>=0;
-      if (!run && !next && !passing && !(rail&&choose)) continue;
-      const power = passing ? 1 : choose && rail ? .48 : run ? .8 : wave;
-      wireLights(c,w,power,w===orbit ? green : rail && !select ? green : amber,
-        quiet ? -1 : attract ? (chase%2)/2 : second ? 1-second : (t*.69)%1);
+      // Track the ball in millimetres, including a weak shot rolling back.
+      // The idle lamp chase only runs while the track is unoccupied.
+      const riding = g.balls[0].where===w.id ? g.balls[0] : g.balls[1].where===w.id ? g.balls[1] : undefined;
+      if (g.tilted || (!riding && !run && !next && !passing && !(rail&&choose))) continue;
+      const power = passing || riding ? 1 : choose && rail ? .48 : run ? .8 : wave;
+      const progress = attract ? (chase%2)/2 : second ? 1-second : (t*.69)%1;
+      wireLights(c,w,power,w===orbit || (rail && !select) ? green : amber,
+        quiet ? -1 : riding ? riding.distance : w.length*progress);
     }
     for (let i=0;i<g.table.lanes.length;i++) {
       const p=g.table.lanes[i];
@@ -360,14 +471,20 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     for (const p of g.table.posts) if (p.kind==='pop') {
       const impact = limit(1-age(g,'pop',p.id)*5);
       if (impact && !quiet) {
-        halo(c,p.x,p.y,p.r*1.6,amber,impact);
-        circle(c,p.x,p.y,p.r*.69,'#ffdd9344',cream,2);
+        halo(c,p.x,p.y,p.r*1.8,amber,.85*impact);
+        // Spring-loaded skirt drops then settles back inside the fixed cap.
+        const stroke=Math.sin(impact*Math.PI)*impact;
+        c.globalAlpha=impact;
+        circle(c,p.x,p.y+stroke*3,p.r*(.82-stroke*.24),'#ffdd9344',cream,3.4);
+        c.globalAlpha=1;
       }
     }
     for (const l of g.table.rails) {
       if (l.kind==='sling' && !quiet) {
         const impact = limit(1-age(g,'sling',l.id)*6);
         if (impact) {
+          const sign=l.a.x<250 ? 1 : -1;
+          halo(c,l.a.x+sign*7,l.a.y+68,43,amber,impact*.78);
           c.globalAlpha = impact;
           line(c,l.a.x,l.a.y,l.b.x,l.b.y,cream,l.r*1.3);
           c.globalAlpha = 1;
@@ -380,25 +497,25 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       }
     }
     c.save(); c.translate(spinner.x,spinner.y); c.rotate(.32);
-    c.scale(1,Math.max(.12,Math.abs(Math.cos(g.spinner))));
-    panel(c,-20,-10,40,20,2,'#c73a28','#ffe4a4',2);
+    const face=opts.reduced ? 1 : Math.cos(g.spinner);
+    line(c,-24,0,24,0,navy,5);
+    line(c,-24,-1,24,-1,'#afc2b4',2);
+    c.scale(1,Math.max(.12,Math.abs(face)));
+    panel(c,-20,-10,40,20,2,face<0 ? '#943529' : '#c73a28','#ffe4a4',2);
     for (let x=-14;x<=10;x+=8) line(c,x,-6,x+5,6,'#f7e5bd',3);
     c.restore();
     legend(c,tracks.ramp.points[0],1,!!route1,wave,!!opts.contrast,g.multiball && !!route1);
     legend(c,tracks.orbit.points[0],3,!!route3,wave,!!opts.contrast,g.multiball && !!route3);
     station(c,g,digits,lit,t,opts);
-    awardSign(c,g);
+    awardSign(c,g,!!quiet);
     switchPoints(c,g,choose,opts);
     gateAndShooter(c,g,opts.charge || 0);
-    for (const batState of g.bats) bat(c,batState,import.meta.env.DEV && !!opts.debug);
+    for (const batState of g.bats) bat(c,batState,import.meta.env.DEV && !!opts.debug,!!quiet);
     if (g.multiplier>1) {
       panel(c,224,720,52,27,10,navy,amber,2);
       print(c,g.multiplier+'×',250,735,21,cream,46);
     }
-    if (g.tilted || g.tick<g.saveUntil) {
-      panel(c,201,945,98,22,6,navy,g.tilted ? red : green,2);
-      print(c,g.tilted ? 'TILT' : 'SHOOT AGAIN',250,957,16,g.tilted ? '#f79464' : green,88);
-    }
+    drainSignal(c,g);
     // The cabinet has two balls. Draw the higher one last without sorting
     // the physics inventory. Only full-clearance wireforms cross a low ball.
     const reverse = g.balls[0].z > g.balls[1].z;
@@ -428,7 +545,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     dispose() {
       disposed=true;
       observer?.disconnect();
-      base.width=base.height=sprite.width=sprite.height=0;
+      base.width=base.height=sprite.width=sprite.height=engine.width=engine.height=0;
       last=undefined;
     },
   };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { integrate, newBall, rollingGravity } from "@/lib/tiltworks/physics";
+import { integrate, newBall, rollingGravity, simCos, simSin } from "@/lib/tiltworks/physics";
 import { cabinet } from "@/lib/tiltworks/table";
 import type { Ball, BatSpec, World, Table, Rail } from "@/lib/tiltworks/types";
 import { HZ } from "@/lib/tiltworks/types";
@@ -48,6 +48,26 @@ function wall(y: number, x = 0, to = 300): Rail {
 }
 const bat: BatSpec = { x: 70, y: 140, length: 76, rest: 0.2, raised: -0.5, heel: 13, tip: 7, side: "left" };
 describe("Tiltworks whitewood", () => {
+  it("tracks the tapered flipper and launch arch to machine precision using portable trig", () => {
+    let error = 0;
+    for (let i = -2048; i <= 2048; i++) {
+      const angle = (i * Math.PI) / 1024;
+      error = Math.max(error, Math.abs(simSin(angle) - Math.sin(angle)), Math.abs(simCos(angle) - Math.cos(angle)));
+    }
+    expect(error).toBeLessThan(2e-15);
+  });
+  it("does not skip a rail on a row boundary or at speeds outside the fast path", () => {
+    for (const speed of [400, 23000]) {
+      const t = level();
+      t.rails = [wall(64), wall(192)];
+      const w = scene(t);
+      const b = add(w, 120, speed === 400 ? 177 : 100, 0, speed);
+      integrate(w, empty);
+      expect(b.vy).toBeLessThan(0);
+      expect(b.y).toBeLessThan(192 - t.physics.radius);
+      expect(w.contacts.map((c) => c.id)).toEqual(["guide"]);
+    }
+  });
   it("uses one sphere rolling model and changes neither time nor gravity with frame size", () => {
     const t = level();
     t.physics.pitch = 6.5;

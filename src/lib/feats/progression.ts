@@ -81,6 +81,12 @@ export const FEAT_CATEGORIES: Record<
     path: "/dh-pocket?game=bellwake",
     icon: "Bell",
   },
+  tiltworks: {
+    name: "Tiltworks",
+    asset: "dh-pinball",
+    path: "/pinball",
+    icon: "Disc3",
+  },
   riftwatch: {
     name: "Riftwatch",
     asset: "riftwatch",

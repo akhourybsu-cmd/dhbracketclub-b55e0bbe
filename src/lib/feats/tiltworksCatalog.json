@@ -1,0 +1,4 @@
+[
+  {"key":"tiltworks_best","category":"tiltworks","title":"Station Record","description":"Set a high score in a verified three-ball game on Switchyard 13.","thresholds":[25000,75000,150000,300000,600000],"points":[5,10,15,25,40],"kind":"mastery","unit":"count","sort_order":175},
+  {"key":"tiltworks_super","category":"tiltworks","title":"Midnight Express","description":"Collect both route jackpots, shoot Station 13 for Super and finish a verified game.","thresholds":[1],"points":[40],"kind":"mastery","unit":"count","sort_order":176}
+]

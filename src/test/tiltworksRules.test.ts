@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createGame, objective, skipBonus, tickGame } from "@/lib/tiltworks/game";
+import { rollingGravity } from "@/lib/tiltworks/physics";
 import { awards } from "@/lib/tiltworks/rules";
 import { enter } from "@/lib/tiltworks/tracks";
 import { HZ, type Ball, type Controls, type Game, type Side } from "@/lib/tiltworks/types";
@@ -98,7 +99,7 @@ describe("Switchyard 13 · legal shots and timing", () => {
     expect(r.combos).toBe(1);
     expect(r.multi).toBe(true);
     expect(r.turn).toBe(1);
-    expect(r.score).toBe(110800);
+    expect(r.score).toBe(110900);
     for (const hz of [30, 60, 90, 120]) expect(replay(hz, true)).toEqual(r);
   }, 30000);
   it.each(["left", "right"] as const)(
@@ -129,6 +130,30 @@ describe("Switchyard 13 · legal shots and timing", () => {
       expect(trial(218)).toBe("field");
     },
   );
+  it.each(["left", "right"] as const)("throws %s on the first input tick with a seven-tick free stroke", (side) => {
+    const g = createGame();
+    const f = g.bats[side === "left" ? 0 : 1];
+    const hold = { [side]: true };
+    step(g, 1, hold);
+    expect(Math.abs(f.angle - f.rest) * f.length).toBeGreaterThan(2);
+    step(g, 3, hold);
+    expect(Math.abs(f.angle - f.rest) * f.length).toBeGreaterThan(28);
+    step(g, 2, hold);
+    expect(f.angle).not.toBe(f.raised);
+    step(g, 1, hold);
+    expect([f.angle, f.omega]).toEqual([f.raised, 0]);
+    step(g);
+    expect(f.angle).not.toBe(f.raised);
+  });
+  it.each(["left", "right"] as const)("keeps each %s moving shot open across consecutive release ticks", (side) => {
+    for (const delay of [203, 204, 205, 206, 207, 229, 230, 231, 232, 233]) {
+      const g = createGame(side);
+      step(g, delay);
+      const station = delay < 220;
+      until(g, () => station ? g.balls[0].where === "station" : !!(g.ramps + g.orbits), 300, { [side]: true });
+      expect([g.ramps, g.orbits]).toEqual(station ? [0, 0] : side === "left" ? [0, 1] : [1, 0]);
+    }
+  });
   it("distinguishes a returning tap, full stroke and immediate re-fire with a loaded bat", () => {
     const g = createGame();
     const f = g.bats[0];
@@ -261,6 +286,25 @@ describe("Switchyard 13 · device and award boundaries", () => {
       expect(g.ramps).toBe(1);
     },
   );
+  it.each([650, 2900])("limits bumper and sling work even on a %i mm/s strike", (speed) => {
+    for (const kind of ["pop", "sling"] as const) {
+      const g = createGame("left");
+      const p = g.table.physics;
+      const b = g.balls[0];
+      const unit = Math.hypot(119, 45);
+      const [nx, ny] = kind === "pop" ? [0, 1] : [119 / unit, -45 / unit];
+      // Approach the lower edge of the pop or the middle of the sling rubber.
+      const [x, y] = kind === "pop" ? [190, 316] : [124.5 + 19 * nx, 751.5 + 19 * ny];
+      field(b, x, y, -speed * nx, -speed * ny);
+      const incoming = speed * (1 - p.rollingLoss / HZ) - ny * rollingGravity(p) / HZ;
+      step(g);
+      const rebound = incoming * (kind === "pop" ? 0.55 : 0.65);
+      const outgoing = b.vx * nx + b.vy * ny;
+      expect(outgoing).toBeCloseTo(Math.hypot(rebound, kind === "pop" ? 1030 : 880), 6);
+      expect(g.events.filter((e) => e.type === kind)).toHaveLength(1);
+      expect(g.score).toBe(awards[kind]);
+    }
+  });
   it("holds a second arrival until the first rail clears, with only one jackpot per cycle", () => {
     const g = atFork();
     g.multiball = true;

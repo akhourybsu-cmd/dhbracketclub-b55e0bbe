@@ -1,10 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createGame, tickGame } from "@/lib/tiltworks/game";
 import { Trace } from "@/components/tiltworks/trace";
-import { TickClock, Inputs, blankControls, type Edge } from "@/components/tiltworks/inputs";
+import { TickClock, Inputs, switchTime, blankControls, type Edge } from "@/components/tiltworks/inputs";
 import { bestKey, bestOnDevice, initialPreferences, loadPreferences, recordResult, savePreferences } from "@/components/tiltworks/records";
 
 describe("Tiltworks · monotonic clock and ownership", () => {
+  it("uses recent event timing without rewinding an already drawn bat", () => {
+    expect(switchTime({ timeStamp: 101 }, 114)).toBe(101);
+    for (const timeStamp of [0, -1, 150, 2, 1.7e12]) expect(switchTime({ timeStamp },114)).toBe(114);
+    const controls = new Inputs(new TickClock());
+    controls.consume(28);
+    controls.press("a","left",101);
+    controls.release("a",106);
+    expect(controls.consume(29).left).toBe(true);
+    expect(controls.consume(30).left).toBe(false);
+  });
+
   it("preserves sub-tick press, release and re-press edges between paints", () => {
     const input = new Inputs(new TickClock());
     input.press("p1", "left", 5);

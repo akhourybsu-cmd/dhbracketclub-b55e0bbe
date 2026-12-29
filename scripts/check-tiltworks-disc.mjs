@@ -48,10 +48,22 @@ try {
     const errors = [];
     page.setDefaultNavigationTimeout(120000);
     page.on('pageerror', error => errors.push(error.message));
-    await installHomeFixture(page, { mesomon: true, pocket: { installedSlugs: ['nexus-defense', 'dh-pinball', 'dead-air'] } });
+    await installHomeFixture(page, { mesomon: true, pocket: { tiltworks:true, installedSlugs: ['nexus-defense', 'dh-pinball', 'dead-air'] } });
     await page.route('**/src/hooks/useOnboardingStatus.ts*', route => route.fulfill({
       contentType: 'text/javascript', body: "export const useOnboardingStatus=()=>({state:'approved',loading:false});",
     }));
+    await page.route('**/__qa/tilt-board', route => {
+      const { p_period: period } = route.request().postDataJSON();
+      const entries = Array.from({ length: 15 }, (_,i) => ({
+        rank:i+1,displayName:i===1?'Dakota':'Player '+(i+1),score:500000-i*25000,isMe:i===1,
+        wave:0,achievedAt:'2026-12-29T12:00:00Z',avatarUrl:null,
+      }));
+      return route.fulfill({json:{data:{entries,period,totalMembers:15,personalBest:entries[1]},error:null}});
+    });
+    await page.route('**/__qa/arcade-run', route => {
+      const scope = route.request().postDataJSON();
+      return route.fulfill({json:{...scope,status:'started',runId:'44444444-4444-4444-8444-444444444444',seed:'1'}});
+    });
     const shot = name => page.screenshot({ path: join(output, width + '-' + name + '.png') });
     const button = name => page.getByRole('button', { name, exact: true });
     const press = locator => touch ? locator.tap() : locator.click();
@@ -79,9 +91,21 @@ try {
       await expect(page.getByRole('navigation', { name: 'Club tabs' })).toHaveCount(0);
       await expect(page.getByText('Best on this device')).toBeVisible();
       await shot('attract');
+      await press(button('Club leaderboard'));
+      await expect(page.getByText('Dakota')).toHaveCount(1);
+      await expect(page.getByText('Wave 0')).toHaveCount(0);
+      await press(button('This Week'));
+      await expect(button('This Week')).toHaveAttribute('aria-pressed','true');
+      await press(button('Today'));
+      await expect(page.getByText('Dakota')).toBeVisible();
+      await shot('leaders');
+      await press(button('Close'));
       await press(button('Play'));
       await expect(page.locator('.tw-root[data-view=live]')).toBeVisible();
       await press(button('Pause'));
+      await press(button('Club leaderboard'));
+      await press(button('Close'));
+      await expect(button('Resume')).toBeVisible();
       await press(back);
       await expect(selected).toHaveText('Tiltworks');
       await press(button('Previous game'));

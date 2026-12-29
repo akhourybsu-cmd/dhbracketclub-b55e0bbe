@@ -13,7 +13,7 @@ interface Response {
 }
 
 // Dev-only, opt-in via ?tiltdebug. Replay keeps the input stream, not ball
-// positions. Ordinary games never allocate a history or collect instrumentation.
+// positions. Ranked games only record sparse control changes.
 export class Trace {
   lines = true;
   slow = false;
