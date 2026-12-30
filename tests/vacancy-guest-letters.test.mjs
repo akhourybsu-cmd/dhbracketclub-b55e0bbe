@@ -63,7 +63,7 @@ test('follow-up notes belong only to signed replies and survive report rotation 
       assert.equal(peer.find(note + ' blockquote').textContent, back.body);
       assert.match(peer.find('.sk-stay-gift').textContent, /Signed by Kit/);
       assert.equal(peer.find(note).open, false);
-      if (entry !== s.stays.signed.at(-1)) await peer.click('.sk-stay [data-id=home]');
+      if (entry !== s.stays.signed.at(-1)) await peer.click('.drawer-head [aria-label="Back to Guestbook"]');
     }
     assert.equal(peer.saved(), save);
   }

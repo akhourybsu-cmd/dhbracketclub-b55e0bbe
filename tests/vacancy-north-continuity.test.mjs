@@ -28,7 +28,7 @@ async function read(t, s, member='A') {
   await g.click('.sk-link-north');
   return {...g,
     body:()=>g.find('.sk-road').textContent,
-    go:id=>g.click('.sk-road [data-action=skGo][data-id="'+id+'"]'),
+    go:id=>g.click('.drawer[data-panel=spare] [data-action=skGo][data-id="'+id+'"]'),
     has:selector=>!!g.window.document.querySelector('.sk-road '+selector)
   };
 }

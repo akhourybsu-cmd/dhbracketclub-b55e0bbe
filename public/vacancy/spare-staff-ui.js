@@ -83,7 +83,6 @@
     const when = w => 'Free ' + time(A.availableAt(s,w));
     const count = n => n === 1 ? '1 duty' : n + ' duties';
     const menu = (to,label) => go(to,label,'sk-reg-sub');
-    const back = () => menu('home','Back to the register');
     const note = msg => msg ? '<p class="sk-reg-note">' + esc(msg) + '</p>' : '';
     const warn = msg => msg ? '<p class="sk-reg-warn" role="status">' + esc(msg) + '</p>' : '';
     const say = body => '<blockquote>“' + esc(body) + '”</blockquote>';
@@ -101,7 +100,7 @@
     const identity = (w,kicker) => '<div class="sk-reg-bio">' + face(w) + '<div>' + title(kicker,w.name) + note(detail(w)) + '</div></div>';
     const tag = n => '<span class="sk-reg-key"><span>0' + n + '</span></span>';
     const links = items => '<div class="sk-reg-links">' + items.join('') + '</div>';
-    const lost = () => warn('The register changed. Check the latest list before signing.') + back();
+    const lost = () => warn('The register changed. Check the latest list before signing.');
     const entry = (w,msg) => nav(route('record',{id:w.id}),pair(w,detail(w),'<em>' + esc(msg) + '</em>') + icon('chevron'));
     const pack = () => '<div class="sk-reg-pack"><span>' + icon('meal') + p.goods.food + ' food</span><span>' +
       icon('wave') + p.goods.water + ' water</span><span>' + icon('tool') + p.salvage + ' scrap</span></div>';
@@ -172,14 +171,14 @@
         (key.reason ? warn(key.reason) + (key.missing.includes('housing') || !W.open(s,'housing') ?
           trigger('hub-place','View Housing',{id:'housing',cls:'sk-btn'}) : '') :
           note('The room stays yours. You can hand out the key now or interview people later.') +
-          act('key',String(key.number),o.scrap ? 'Fit room for ' + o.scrap + ' scrap' : 'Fit my first room · Free')) + back();
+          act('key',String(key.number),o.scrap ? 'Fit room for ' + o.scrap + ' scrap' : 'Fit my first room · Free'));
     }
 
     function slate() {
       return title('Interviews   /   ' + status.free + ' spare','Who gets the key?') +
         note(applicants.length ? 'New faces at midnight. Pin one interview to keep it on the list. You can hire later.' : 'Come back tomorrow for the next interviews.') +
         applicants.map(w => nav(route('interview',{id:w.id}),pair(w,w.trade,book.pin === w.id ? '<em>Interview pinned</em>' : '') + icon('chevron'))).join('') +
-        (!status.free && key.offer ? emptyKey() : '') + back();
+        (!status.free && key.offer ? emptyKey() : '');
     }
 
     function interview(w) {
@@ -226,7 +225,7 @@
       const patch = earned.patch ? title('Ten duties','Service patch') + note(earned.patch) +
         earned.exchange.map(note).join('') : '';
       return identity(w,count(w.history) + ' complete') + action + first + second + patch +
-        (ready(w) && !status.home ? menu(route('transfer',{id}),'Arrange a transfer…') : '') + back();
+        (ready(w) && !status.home ? menu(route('transfer',{id}),'Arrange a transfer…') : '');
     }
 
     function personnel(w) {
@@ -254,7 +253,7 @@
         links([offset > 0 ? menu(route('slips',{offset:offset-4}),'Newer') : '',
           offset + 4 < reports.length ? menu(route('slips',{offset:offset+4}),'Older') : '']) +
         (memorial.length ? title('In memory','The empty hooks') +
-          ticket(memorial.map(r => line(r.name,count(r.history) + ' · ' + time(r.minute))).join('')) : '') + back();
+          ticket(memorial.map(r => line(r.name,count(r.history) + ' · ' + time(r.minute))).join('')) : '');
     }
 
     function bill() {
@@ -266,7 +265,7 @@
         (short ? warn(damage ? 'Another short night costs the motel 1 shelter.' : 'Two short nights in a row cost the motel 1 shelter.') : '') +
         note('A warm supper covers one missing supply. If the motel has enough at midnight, the plate expires.') +
         note('The forecast counts signed kitchen work. Donations and crew returns can change the bill.') +
-        trigger('ledger','Motel status',{icon:'home',cls:'sk-btn'}) + back();
+        trigger('ledger','Motel status',{icon:'home',cls:'sk-btn'});
     }
 
     function draftRow(w,key,pay) {
@@ -280,7 +279,7 @@
     function chooseWorker() {
       return title('Today’s plan','Whose key?') + pack() +
         unused(rows).map(w => nav(choosePost(w),pair(w,detail(w)) + icon('chevron'))).join('') +
-        (rows.length ? menu(route('review',{rows}),'Back to review') : back());
+        (rows.length ? menu(route('review',{rows}),'Back to review') : '');
     }
 
     function duties(w) {
@@ -305,7 +304,7 @@
         (book.coat ? note('The coat is back at the motel.') : note(book.lotDay == null ? 'The driver’s coat hangs behind the wheel. Two trips on separate days will bring it home safely.' : 'The clerk copied the tag. One more marked road trip brings the coat home safely.') +
           allPosts.filter(([k]) => marked(k)).map(button).join('') +
           (rooms < 2 || book.safeWalks < 3 ? note('For a one-trip attempt, fit two rooms and finish three walks. Route walks and marked road trips count. ' + book.safeWalks + ' done.') : '')) : '';
-      const cancel = rows.length ? menu(route('review',{rows}),'Back to review') : back();
+      const cancel = rows.length ? menu(route('review',{rows}),'Back to review') : '';
       return identity(w,'Choose a duty') + links([
         nav(route('posts',{id,rows}),icon('home') + ' Motel','sk-reg-tab',!road),
         nav(route('field',{id,rows}),icon('compass') + ' Field','sk-reg-tab',road)
@@ -385,7 +384,7 @@
           go(route('review',{rows:proposed}),'Review plan')) +
         menu(route(field.includes(post) ? 'field' : 'posts',{id,rows}),'Choose another duty') +
         (rows.some(r => r.id === id) ? menu(others.length ? route('review',{rows:others}) : 'home','Remove duty') : '') +
-        (rows.length ? menu(route('review',{rows}),'Back to review') : back());
+        (rows.length ? menu(route('review',{rows}),'Back to review') : '');
     }
 
     function review() {

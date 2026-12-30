@@ -1341,9 +1341,9 @@
     // The header names the place Back will actually reopen. A local register
     // page takes priority over the drawer that led to the register.
     const register=kind==='spare'&&ui.spare?.page!=='home';
-    const ownReturn=ui.drawer.digest||ui.returnPage&&['report','postcard','story'].includes(kind);
+    const ownReturn=d.inlineReturn||ui.drawer.digest||ui.returnPage&&['report','postcard','story'].includes(kind);
     const backTitle=trail.title();
-    const back=register?trigger('skGo','‹ '+d.title,{id:'home',cls:'trail-back menu-return',label:'Back to '+d.title}):
+    const back=register&&!d.inlineReturn?trigger('skGo','‹ '+d.title,{id:'home',cls:'trail-back menu-return',label:'Back to '+d.title}):
       trail.nested()&&!ownReturn?trigger('panel-back','‹ '+(backTitle||'Back'),
         {cls:'trail-back',label:backTitle?'Back to '+backTitle:'Back'}):'';
     return '<div class="scrim' + (updating ? ' updating' : '') + '"><section class="drawer" data-panel="' + esc(kind) + '" data-item="' + esc(id) + '" role="dialog" aria-modal="true" aria-labelledby="drawer-title"><header class="drawer-head"><div>'+back+'<p class="eyebrow">'+esc(d.kicker)+'</p><h2 id="drawer-title" tabindex="-1">'+esc(d.title)+'</h2></div>'+

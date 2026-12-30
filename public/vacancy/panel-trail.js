@@ -71,7 +71,7 @@
     }
     function back(){
       if(!ui.drawer||locked()){sync();return;}
-      const local=root.querySelector('.drawer-head .menu-return,.drawer-foot .raid-directory');
+      const local=root.querySelector('.drawer .menu-return,.drawer-foot .raid-directory');
       if(local){local.click();return;}
       if(ui.drawer.kind==='lamp'&&root.querySelector('.lr-panel:not([data-page="row"]) .lr-back')){
         root.querySelector('.lr-back').click();

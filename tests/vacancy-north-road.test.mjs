@@ -198,7 +198,7 @@ test('a new leader inherits a vote, and a real ticket punch reveals each note on
   assert.equal(player(s).market.locker[0].charges,0);
 });
 
-const go = id => '.sk-road [data-action=skGo][data-id="'+id+'"]';
+const go = id => '.drawer[data-panel=spare] [data-action=skGo][data-id="'+id+'"]';
 const act = (op,id) => '.sk-road [data-op="'+op+'"]'+(id!=null?'[data-id="'+id+'"]':'');
 async function journal(t,s,member) {
   const g=await launch(t,{save:JSON.stringify(s),member});
@@ -246,6 +246,8 @@ test('Journal plays the route, vote, mail, delayed return and witness account us
   assert.match(scene(),/Greenhouse pane/);
   await click(go('yard'));
   assert.match(scene(),/roll call/);
+  assert.equal(g.window.document.querySelectorAll(go('home')).length,1);
+  assert.equal(find(go('home')).getAttribute('aria-label'),'Back to North Road');
   await click(go('home'));
   const again=await journal(t,state());
   assert.match(again.find('.sk-road').textContent,/following morning/);

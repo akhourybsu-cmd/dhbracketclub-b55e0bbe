@@ -13,7 +13,6 @@
     };
     const available = s.survivors.filter(q => q.id !== p.id && q.condition !== 'Lost');
     const where = (target,label) => go(target,label,'sk-shop-back');
-    const home = () => where('home','Back to the counter');
     const panel = (label,body) => '<div class="sk-shop"><div class="sk-shop-sign"><h3>' + label +
       '</h3><span>' + icon('tool') + 'You · ' + p.salvage + ' scrap</span></div>' + body + '</div>';
     const note = text => text ? '<p class="sk-shop-note">' + esc(text) + '</p>' : '';
@@ -52,7 +51,7 @@
       (o.from === p.id ? 'For ' + contact(o.to) : 'From ' + contact(o.from)) + ' · ' + price(o.ask) + ' · ' + charges(o.charges)) + icon('chevron'));
     const slip = entry => '<div><small>' + esc(time(entry.minute)) + '</small><span>' + esc(entry.text) + '</span></div>';
     const record = entries => paper(entries.map(slip).join(''));
-    const stale = () => panel('Counter updated',stop('That item or offer changed. Check the latest list.') + home());
+    const stale = () => panel('Counter updated',stop('That item or offer changed. Check the latest list.'));
     const item = locker.find(x => M.stamp(x) === key);
     const block = M.access(s,p);
     const needsYard = !s.colony.displaced && W.level(s,'trade') < M.limits.level;
@@ -63,7 +62,7 @@
       return reason;
     }
 
-    if (page === 'history') return panel('Receipts',record(slips) + home());
+    if (page === 'history') return panel('Receipts',record(slips));
     if (page === 'shelf') {
       const cards = M.stock.map(x => {
         const owned = locker.find(i => i.id === x.id);
@@ -71,7 +70,7 @@
         return nav(owned ? 'item/' + M.stamp(owned) : 'buy/' + x.id,leaf(x.id,x.name,caption) +
           '<span class="sk-shop-use">' + esc(benefit[x.id] || 'Yard 17 · Reusable') + '</span>');
       }).join('');
-      return panel('Tool shelf',list(cards,'sk-shop-cards') + note('You keep these tools in your own locker. Buy each once per club day. The Armory rack is shared.') + home());
+      return panel('Tool shelf',list(cards,'sk-shop-cards') + note('You keep these tools in your own locker. Buy each once per club day. The Armory rack is shared.'));
     }
     if (page === 'buy') {
       const product = M.spec(key);
@@ -94,7 +93,7 @@
         (mine ? (!M.canReceive(p,o.ask) ? stop('Make room for the payment in your pack so they can accept.') : '') +
           note('You can use the tool again if they decline, you withdraw or time runs out.') + act('cancel',o.id,'Withdraw offer') :
           (reason ? stop(access(reason)) : note('Pay from your pack. The tool comes as shown. All trades are final.') +
-           act('accept',o.id,'Accept for ' + payment)) + act('decline',o.id,'Decline','sk-shop-back')) + home());
+           act('accept',o.id,'Accept for ' + payment)) + act('decline',o.id,'Decline','sk-shop-back')));
     }
     if (page === 'item' || page === 'sell') {
       if (!item) return stale();
@@ -103,7 +102,7 @@
       const job = p.staff?.jobs.filter(j => j.tool === item.id).sort((a,b) => b.ends - a.ends)[0];
       if (why) return panel('My locker',detail(item) + stop(job && !item.held ? job.name + ' · Trade after ' + time(job.ends) :
           item.held ? 'On hold for another survivor.' : access(why)) +
-        (item.held ? go('offer/' + item.held,'Review hold') : '') + home());
+        (item.held ? go('offer/' + item.held,'Review hold') : ''));
       if (page === 'sell') return panel('Return tool',detail(item) +
         note('Selling removes the tool from your locker.' + (p.market?.purchased?.[item.id] === M.day(s) ? ' You can buy another from the shelf after midnight.' : '')) +
         (M.canReceive(p,product.buyback) ?
@@ -112,12 +111,12 @@
       const reason = M.offerReason(s,p,item);
       return panel('My locker',detail(item) +
         (reason ? note(reason) : go('price/' + key,'Offer to a survivor')) +
-        where('sell/' + key,'Sell back · ' + product.buyback + ' scrap') + home());
+        where('sell/' + key,'Sell back · ' + product.buyback + ' scrap'));
     }
     if (['price','address','review'].includes(page)) {
       if (!item) return stale();
       const why = M.offerReason(s,p,item);
-      if (why) return panel('Consignment',stop(why) + home());
+      if (why) return panel('Consignment',stop(why));
       const values = Array.from({length:M.spec(item.id).ask},(_,i) => String(i+1)).concat(window.VacancyWorld.goods);
       if (page === 'price') {
         const prices = values.map(k => M.canReceive(p,k) ?

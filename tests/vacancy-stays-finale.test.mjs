@@ -77,10 +77,10 @@ test('the whole motel can reread Marian’s story without another signature or a
   assert.equal(g.find('.sk-stay-banner h3').textContent, page.title);
   assert.equal(g.find('.sk-stay-finale').textContent, page.lines.join(''));
   await g.refresh();
-  await g.click('.sk-stay [data-id=home]');
+  await g.click('.drawer-head [aria-label="Back to Guestbook"]');
   await g.click('.sk-stay [data-id="read.breakfast"]');
   assert.match(g.find('.sk-stay').textContent, /I’ll drive/);
-  await g.click('.sk-stay [data-id=home]');
+  await g.click('.drawer-head [aria-label="Back to Guestbook"]');
   await g.click(last);
   assert.equal(g.saved(), before);
   complete.reports = [];

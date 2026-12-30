@@ -21,8 +21,17 @@
       return '<button type="button" class="sk-btn '+esc(cls)+'" data-action="'+(op?'skAct':'skGo')+
         '" data-id="'+esc(target)+'"'+(op?' data-op="'+esc(op)+'"':'')+'>'+esc(label)+'</button>';
     }
+    // Ordinary returns belong in the drawer header. A choice like
+    // “Discard plan” stays with the plan and serves as its only way back.
+    let inlineReturn=false;
     const tools={...h,
-      go:(target,label,cls='')=>button('',target,label,cls),
+      go:(target,label,cls='')=>{
+        if(target==='home'&&ui.page!=='home'){
+          inlineReturn=true;
+          cls+=' menu-return';
+        }
+        return button('',target,label,cls);
+      },
       act:(op,target,label,cls='')=>button(op,target,label,cls),
       art:(k,cls='')=>image(k,cls,esc),
       motif:k=>'<svg class="sk-motif" aria-hidden="true" viewBox="0 0 48 48"><use href="#sk-'+esc(k)+'"/></svg>',
@@ -37,7 +46,7 @@
     }).join('')+'</nav>':'';
     const content=window['Vacancy'+modules[id]+'UI'](s,p,ui,tools);
     const caption=ui.cue?'<div role="status" class="sk-caption">'+esc(data.sound.cues[ui.cue].caption)+'</div>':'';
-    return {kicker:'Spare Keys',title:titles[id],body:index+'<div class="sk-view sk-view-'+id+'">'+caption+content+'</div>'};
+    return {kicker:'Spare Keys',inlineReturn,title:titles[id],body:index+'<div class="sk-view sk-view-'+id+'">'+caption+content+'</div>'};
   }
   // Both the opening and the in-game shortcuts point at the current page
   // of the story or register, even when another device has moved it along.

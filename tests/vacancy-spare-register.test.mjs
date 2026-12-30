@@ -66,7 +66,7 @@ test('the first key has real gates, a free room, optional interviews and a perma
 });
 
 test('two staff can share a reviewed order, correct the crate split and read both slips after returning', async t => {
-  const { body, pick, leader, advance, window, refresh } = await open(t,colony(2));
+  const { body, pick, leader, advance, window, refresh, click } = await open(t,colony(2));
   await pick(/Plan duties/);
   await pick(/Cora Venn/);
   await pick(/Keep supper warm/);
@@ -97,7 +97,7 @@ test('two staff can share a reviewed order, correct the crate split and read bot
   await pick(/Duty slips/);
   assert.match(body(),/record|call/);
   assert.match(body(),/plate is warm/);
-  await pick(/Back to the register/);
+  await click('.drawer-head [aria-label="Back to My staff"]');
   await pick(/Tonight’s bill/);
   assert.match(body(),/Emergency plateNot needed/);
 });
@@ -158,6 +158,9 @@ test('stale payroll review cannot spend crates after a different device uses the
   await refresh(JSON.stringify(s));
   assert.equal(window.document.querySelector('[data-op=dispatch]'),null);
   assert.match(body(),/different person|rest/);
+  const returns=window.document.querySelectorAll('[data-action=skGo][data-id=home]');
+  assert.equal(returns.length,1);
+  assert.equal(returns[0].textContent,'Discard plan');
   await pick(/Discard plan/);
   assert.match(body(),/Walk the route/);
 });
@@ -167,7 +170,7 @@ test('a recall confirmation cannot switch to a newer shift for the same employee
   const id = s.survivors[0].staff.people[0].id;
   const start = (save, post) => act(save, 'dispatch', JSON.stringify([{ id, post, pay:'food' }]));
   s = start(s,'supper');
-  const { pick, body, refresh, window } = await open(t,s);
+  const { pick, body, refresh, window, click } = await open(t,s);
   await pick(/Cora VennKeep supper/);
   await pick(/Call back/);
   assert.ok(window.document.querySelector('[data-op=withdraw]'));
@@ -175,7 +178,7 @@ test('a recall confirmation cannot switch to a newer shift for the same employee
   await refresh(JSON.stringify(start(next,'radio')));
   assert.equal(!!window.document.querySelector('[data-op=withdraw]'),false);
   assert.match(body(),/register changed/);
-  await pick(/Back to the register/);
+  await click('.drawer-head [aria-label="Back to My staff"]');
   await pick(/Cora VennTrace/);
   await pick(/Call back/);
   assert.match(body(),/Trace the call/);

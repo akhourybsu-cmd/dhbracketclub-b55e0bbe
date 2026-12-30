@@ -133,13 +133,12 @@
     }
 
     const chosen = signed.find(entry => ui.page === 'read.' + entry.id);
-    if (chosen) return page(keepsake(chosen, true) + go('home', 'Back to the guestbook'));
+    if (chosen) return page(keepsake(chosen, true));
     const last = finale(s);
     if (last && ui.page === 'finale') {
       return page(banner(last, 'The last page', 'diner') +
         '<article class="sk-stay-finale">' + last.lines.map(line => '<p>' + esc(line) + '</p>').join('') + '</article>' +
-        (globalThis.VacancyGuidance?.finish(s,'All three guests left a keepsake. Their letters are in the guestbook.')||'')+
-        go('home', 'Back to the guestbook'));
+        (globalThis.VacancyGuidance?.finish(s,'All three guests left a keepsake. Their letters are in the guestbook.')||''));
     }
 
     let body = '';

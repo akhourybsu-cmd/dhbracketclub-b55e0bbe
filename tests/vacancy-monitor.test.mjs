@@ -78,7 +78,7 @@ test('only an affordable incoming tool gets a trade hint and still requires revi
   await g.click('.sk-shop [data-id="offer/' + o.id + '"]');
   assert.match(text(), /You pay 2 scrap/);
   assert.equal(g.state().survivors[1].salvage, 2);
-  await g.click('.sk-shop [data-id=home]');
+  await g.click('.drawer-head [aria-label="Back to Tool market"]');
   await g.advance(o.expires);
   assert.doesNotMatch(text(), /Ready to trade|Open offers/);
 });
