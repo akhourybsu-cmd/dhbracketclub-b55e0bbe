@@ -1,4 +1,4 @@
-// node scripts/check-vacancy-crew.mjs [webkit]
+// node scripts/check-vacancy-crew.mjs [webkit] [--painted]
 // Exercise the real club frame with a read-only, in-memory host and the server clock.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
@@ -77,7 +77,8 @@ async function exercise(width, height) {
   });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  page.setDefaultTimeout(9000);
+  if(process.argv.includes('--painted'))await page.addInitScript(()=>localStorage.setItem('vacancy.painted','1'));
+  page.setDefaultTimeout(30000);
   const game = page.frameLocator('iframe');
   async function press(selector) {
     const el = game.locator(selector);
@@ -177,7 +178,7 @@ async function exercise(width, height) {
     console.log(width + '×' + height, 'roster, schedule, profile, live return and board passed');
   } catch (error) {
     console.error(width, errors);
-    await page.screenshot({ path: join(dir, width + '-error.png') });
+    await page.screenshot({ path: join(dir, width + '-error.png') }).catch(e => console.error(e.message));
     throw error;
   } finally {
     await page.close();

@@ -473,7 +473,7 @@
       book.lotDay!=null&&'The clerk copied the number on the tag inside the sleeve.',inn.red.success));
     else if(book.lotDay!=null)entries.push(slip('Bus lot','The room tag',inn.red.first));
     for(const r of book.memorial)entries.push(slip('In memory · '+E.clock(r.minute,s),r.name,'The clerk put the key back on its hook. The name stays in the register.'));
-    return {entries,status:book.people.length+' on staff',lead:'A worker shares a memory after three successful duties. At six, there’s another story. At ten, they earn a service patch.',next:go('spare','staff','My people')};
+    return {entries,status:book.people.length+' on staff',lead:'A worker shares a memory after three successful duties. At six, there’s another story. At ten, they earn a service patch.',next:go('spare','staff','My staff')};
   }
 
   function watch(s){

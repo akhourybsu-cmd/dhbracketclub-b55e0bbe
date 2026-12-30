@@ -41,6 +41,7 @@ test('one read-only camera travels with the player, including the clock, front d
   assert.equal(find('.world-look').getAttribute('aria-expanded'), 'true');
   await click('.topbar [data-action=clock]');
   check('Motel office');
+  await click('.fold-break>summary');
   await click('.drawer [data-action=desk]');
   check('Front desk');
   assert.equal(saved(), before);
@@ -57,7 +58,8 @@ test('context recovery and painted mode never strand an expanded room or mutate 
   find('.main-view .page-view');
   canvas.dispatchEvent(new window.Event('webglcontextrestored'));
   assert.equal(find('.world-room canvas'), canvas);
-  await click('.topbar [data-action=clock]');
+  await click('.lodge-menu');
+  await click('.fold-settings>summary');
   await click('[data-action=world-mode]');
   await refresh();
   assert.equal(window.localStorage.getItem('vacancy.painted'), '1');

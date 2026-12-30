@@ -23,6 +23,32 @@
         pending=false;
       }
     }
+    // Preserve both open and closed notes. Some guides open their first
+    // chapter by default, and a club refresh can reorder or remove entries.
+    function notes(body){
+      const result=new Map();
+      for(const el of body.querySelectorAll('details')){
+        const key=el.dataset.project?'project/'+el.dataset.project:el.dataset.section?'section/'+el.dataset.section:
+          'note/'+el.querySelector(':scope > summary')?.textContent.trim();
+        // A repeated caption isn't an identity. Don't expand a different
+        // worker's note on the strength of a matching title.
+        result.set(key,result.has(key)?null:el);
+      }
+      return result;
+    }
+    function remember(body){
+      const saved=new Map();
+      for(const [key,node] of notes(body))if(node)saved.set(key,{open:node.open,focused:node.firstElementChild===document.activeElement});
+      return saved;
+    }
+    function restore(body,saved){
+      for(const [key,node] of notes(body)){
+        const row=saved.get(key);
+        if(!node||!row)continue;
+        node.open=row.open;
+        if(row.focused)node.firstElementChild?.focus({preventScroll:true});
+      }
+    }
     function before(kind,id){
       const prev=ui.drawer;
       if(!prev||kind===prev.kind||!preview.has(prev.kind))return;
@@ -35,15 +61,18 @@
       const body=root.querySelector('.drawer-body');
       if(!body)return;
       const {action,id:target}=document.activeElement?.dataset||{};
+      const title=root.querySelector('#drawer-title')?.textContent;
       parents.push({
         drawer:{...prev},spare:ui.spare,packOpen:ui.packOpen,find:ui.find,role:ui.role,
         scroll:body.scrollTop,outer:body.parentElement.scrollTop,action,target,
-        expanded:[...body.querySelectorAll('details[open]')].map(el=>el.dataset.project||el.dataset.section).filter(Boolean)
+        title,expanded:remember(body)
       });
       if(parents.length>8)parents.shift();
     }
     function back(){
       if(!ui.drawer||locked()){sync();return;}
+      const local=root.querySelector('.drawer-head .menu-return,.drawer-foot .raid-directory');
+      if(local){local.click();return;}
       if(ui.drawer.kind==='lamp'&&root.querySelector('.lr-panel:not([data-page="row"]) .lr-back')){
         root.querySelector('.lr-back').click();
         return;
@@ -64,6 +93,12 @@
         root.querySelector('[data-action="walk-collapse"]').click();
         return;
       }
+      toParent();
+    }
+    // A named return link goes straight to the place it advertises.
+    // Escape and device Back also step through local previews first.
+    function toParent(){
+      if(!ui.drawer||locked()){sync();return;}
       const previous=parents.pop();
       if(!previous){close();return;}
       reading();
@@ -77,9 +112,7 @@
       render();
       const body=root.querySelector('.drawer-body');
       if(!body)return;
-      for(const d of body.querySelectorAll('details[data-project],details[data-section]')){
-        d.open=previous.expanded.includes(d.dataset.project||d.dataset.section);
-      }
+      restore(body,previous.expanded);
       body.scrollTop=previous.scroll;
       body.parentElement.scrollTop=previous.outer;
       const link=[...body.parentElement.querySelectorAll('button[data-action]:not(:disabled)')]
@@ -90,6 +123,6 @@
       if(pending){pending=false;sync();return;}
       if(!hasStop()&&ui.drawer)back();
     });
-    return {before,back,sync,parent:()=>parents.at(-1)?.drawer,nested:()=>parents.length>0,clear:()=>{parents.length=0;}};
+    return {before,back,toParent,sync,remember,restore,title:()=>parents.at(-1)?.title,parent:()=>parents.at(-1)?.drawer,nested:()=>parents.length>0,clear:()=>{parents.length=0;}};
   };
 })();

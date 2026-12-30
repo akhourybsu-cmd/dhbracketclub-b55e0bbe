@@ -124,7 +124,7 @@
     function emptyKey() {
       const cost = key.offer.scrap;
       const { level,housing,duties } = key.offer;
-      const caption = status.home || (key.reason ? 'Level ' + level + ' · Housing ' + housing +
+      const caption = status.home || (key.reason ? 'Survivor level ' + level + ' · Housing ' + housing +
         (duties ? ' · ' + count(duties) : '') + (cost ? ' · ' + cost + ' scrap' : '') : cost ? cost + ' personal scrap' : 'Free · housing open');
       return nav('key',tag(key.number) + block(rooms ? 'Fit another room' : 'Your first staff key',caption) +
         icon(key.reason ? 'lock' : 'chevron'),'sk-reg-empty');
@@ -134,14 +134,14 @@
       const available = people.filter(ready);
       const open = status.free > 0;
       const roster = people.map(occupied).join('');
-      const intro = !rooms ? note('Fit a room, then give someone the key. They can work while you’re away.') :
+      const intro = !rooms ? note('Recruit a worker for each room you fit. They can run errands while you’re away.') :
         open && !people.length ? note('Your room is ready. Pick a worker to move in for free.') : '';
       const pick = available.length === 1 ? choosePost(available[0]) : 'plan';
       const start = !available.length ? '' : status.reason ? warn(status.reason) :
         p.goods.food + p.goods.water ? go(pick,'Plan duties') :
           note('One food or water per person. Try the cistern for water.') +
           trigger('nav','Find work',{id:'board',cls:'sk-btn'});
-      const first = people.length ? people.length + ' on staff · ' + available.length + ' ready' : 'The motel register';
+      const first = people.length ? people.length + ' on staff · ' + available.length + ' ready' : 'Staff rooms';
       const fresh = reports[0];
       const slip = fresh ? nav('slips',icon('journal') + block(fresh.title,'Duty slips · ' + time(fresh.minute)) + icon('chevron'),'sk-reg-slip-link') : '';
       const stops = [

@@ -193,8 +193,24 @@
           '<div class="empty-card panel" role="status">'+esc(empty)+(all.length?trigger('crew-filter','Show all',{id:'all',cls:'text-link'}):'')+'</div>')+(s.register?trigger('register','Motel register',{icon:'book',cls:'btn secondary key-link'}):'')+'</section>';
     }
     function agenda() {
-      const staff=people.get(currentId)?.staff;
+      const player=people.get(currentId),staff=player?.staff;
       const schedule=[...jobs];
+      // Show deadlines with somewhere to act on them. Don't put private
+      // events from another member's register on the shared clock.
+      const attack=s.fronts?.attack,trip=s.fronts?.trip;
+      const yard=player&&player.condition!=='Lost'&&!s.colony.displaced;
+      if(yard&&attack){
+        const faction=window.VacancyFronts.factions[attack.who];
+        const post=window.VacancyFronts.posts[faction.waves[attack.wave]][0];
+        schedule.push({action:'fronts',id:'watch',title:'Defense · Wave '+(attack.wave+1)+' of 3',
+          place:faction.name+' → '+post,members:attack.crew.map(v=>v.name),
+          schedule:'Contact '+until(attack.at),next:attack.at});
+      }
+      if(yard&&trip)schedule.push({action:'fronts',id:'garage',title:'Caravan · '+window.VacancyFronts.routes[trip.id].name,
+        place:window.VacancyFronts.list(trip.pay),schedule:'Back '+until(trip.at),next:trip.at});
+      if(s.north?.deadline>now&&!s.north.ending&&window.VacancySpareUI.enabled(s,player))
+        schedule.push({action:'spare',id:'north',title:'North Road',place:'Club vote',
+          schedule:'Closes '+until(s.north.deadline),next:s.north.deadline});
       for(const duty of staff?.jobs||[]){
         const names=staff.people.filter(w=>w.id===duty.id||w.id===duty.partner).map(w=>w.name);
         schedule.push({action:'spare',id:'staff',title:duty.name,place:'Staff duty',members:names,
@@ -204,10 +220,10 @@
       const tickets = schedule.sort((a,b)=>a.next-b.next).map(j=>
         '<li class="clock-shift"><button type="button" data-action="'+j.action+'"'+attr(j.id)+'>'+
         '<strong>'+esc(j.title)+icon('chevron')+'</strong><span>'+esc(j.place)+'</span>'+
-        '<span class="clock-crew">'+icon('users')+esc(j.members.join(', ')||'No volunteers yet')+'</span>'+
+        (j.members?'<span class="clock-crew">'+icon('users')+esc(j.members.join(', ')||'No volunteers yet')+'</span>':'')+
         '<span class="duty-time">'+esc(j.schedule)+'</span>'+
-        (j.need?'<span class="duty-note">'+esc(j.need)+'</span>':'')+j.meter+'</button></li>').join('');
-      return '<h3>Duty schedule</h3><ul class="schedule-list">'+tickets+'</ul>';
+        (j.need?'<span class="duty-note">'+esc(j.need)+'</span>':'')+(j.meter||'')+'</button></li>').join('');
+      return '<ul class="schedule-list" aria-label="Upcoming duties and deadlines">'+tickets+'</ul>';
     }
     return {entry,details,roster,agenda,kit};
   };

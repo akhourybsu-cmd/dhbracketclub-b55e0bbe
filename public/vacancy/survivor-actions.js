@@ -10,7 +10,7 @@
     priority,group:'survivor',title,why,art,next:{action:route,id,label}
   });
   const pack=(priority,art,title,why,id)=>action(priority,art,title,why,'my-character','pack:'+id,'Check pack');
-  const staff=(priority,title,why)=>action(priority,'users',title,why,'spare','staff','My people');
+  const staff=(priority,title,why)=>action(priority,'users',title,why,'spare','staff','My staff');
 
   function recovery(s,p,list,low){
     if(!low&&p.health>L.healthCap-2)return;

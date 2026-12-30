@@ -635,6 +635,9 @@ async function check(width, height) {
     await select('map');
     await press(game.locator('.topbar [data-action=clock]'));
     await visit('clock','Motel office');
+    await press(game.locator('.drawer-close'));
+    await press(game.locator('.lodge-menu'));
+    await press(game.locator('.fold-settings>summary'));
     await press(game.locator('.drawer [data-action=world-mode]'));
     await expect(scene).toHaveCount(0);
     await press(game.locator('.drawer [data-action=world-mode]'));

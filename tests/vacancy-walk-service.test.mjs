@@ -101,6 +101,8 @@ test('a counter donation stays in the courtyard, only transfers once and keeps t
   await g.click('#prop-depot-water');
   await g.click(review);
   assert.match(g.find('.walk-voucher').textContent,/Saves 1 supply/);
+  const preview=g.window.VacancyMotel.previewDelivery(g.state(),'water');
+  assert.ok(g.find('.walk-voucher').textContent.includes(g.window.VacancyMotel.deliveryNote(preview)));
   await g.click(cancel);
   assert.equal(g.saved(),saved);
   await g.click(review);
@@ -111,6 +113,8 @@ test('a counter donation stays in the courtyard, only transfers once and keeps t
   assert.equal(g.state().survivors[0].goods.water,1);
   assert.equal(g.state().colony.town.stock.water,1);
   assert.match(g.find('.walk-voucher.filed').textContent,/1 left/);
+  assert.equal(E.night(g.state()).due,preview.due);
+  assert.ok(g.find('.walk-voucher.filed').textContent.includes(preview.due+' due tonight'));
   await g.refresh();
   assert.equal(g.window.document.querySelector(confirm),null);
   await g.click(cancel);

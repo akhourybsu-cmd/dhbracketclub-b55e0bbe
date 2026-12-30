@@ -128,7 +128,7 @@
           '<div class="sk-stay-work">' + cap('Staff · 1 food or water each from your pack') +
           offers.map(job => note(job.name + ' · ' + job.trade + ' 60 min')).join('') +
           note('Any other worker takes 90 minutes. Look under Motel duties.') +
-          trigger('spare', p.staff?.people?.length ? 'My people · Plan duties' : 'How to hire staff', { id: 'staff', icon: 'users', cls: 'btn secondary' }) + '</div>' : '') +
+          trigger('spare', p.staff?.people?.length ? 'My staff · Plan duties' : 'How to hire staff', { id: 'staff', icon: 'users', cls: 'btn secondary' }) + '</div>' : '') +
         note('Guests wait as long as you need. They use no staff keys or shared beds.');
     }
 
@@ -165,7 +165,7 @@
       } else if (stamps.length > credits.length) {
         body += note('Both errands covered. Wait for the last worker to return before signing.' +
           (lastDue ? ' Check back at ' + time(lastDue) + '.' : ''));
-        if (assignments.length) body += trigger('spare', 'My people', { id:'staff', icon:'users', cls:'btn secondary' });
+        if (assignments.length) body += trigger('spare', 'My staff', { id:'staff', icon:'users', cls:'btn secondary' });
       } else {
         const block = G.reason(s, p);
         const index = letter.answers.findIndex((_, i) => ui.page === 'sign.' + letter.id + '.' + i);

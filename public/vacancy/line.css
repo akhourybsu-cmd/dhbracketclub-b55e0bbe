@@ -204,9 +204,6 @@
   [data-panel=line] .line-print>span { font-size:.7rem; padding:2px 4px; top:6px; left:6px }
 }
 @media (max-width:365px) {
-  [data-panel=line] .drawer-foot { padding-inline:10px; gap:6px }
-  [data-panel=line] .drawer-foot .btn { font-size:.83rem; padding-inline:7px }
-  [data-panel=line] .drawer-foot .btn .icon { display:none }
   [data-panel=line] .line-lap strong { font-size:.79rem }
   [data-panel=line] .line-job .icon { display:none }
   [data-panel=line] .line-job .line-time { font-size:.74rem }
@@ -217,3 +214,15 @@
 .reading-room article small {color:var(--gold)}
 .reading-room article p {margin-top:.75rem;line-height:1.5}
 .album-link-scenes {margin:.4rem 0}
+
+/* Keep route progress readable and give each action room for a whole word. */
+[data-panel=line] .drawer-foot .btn {flex:1 0 auto;min-width:max-content}
+@media(max-width:430px){
+  [data-panel=line] .drawer-foot {padding-inline:10px;gap:6px}
+  [data-panel=line] .drawer-foot .btn {padding-inline:7px;font-size:.91rem}
+  [data-panel=line] .drawer-foot .btn .icon {display:none}
+}
+@media(max-width:340px){
+  [data-panel=line] .line-lap {display:flex;flex-basis:100%;justify-content:space-between;align-items:center}
+}
+.large-type+.scrim [data-panel=line] .drawer-foot .btn {min-width:0;flex-basis:100%}

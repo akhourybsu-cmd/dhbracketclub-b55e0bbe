@@ -165,7 +165,7 @@
         '<p>'+esc(spare.chapter.story.yard)+'</p><p>“'+esc(spare.homecoming.closing.witness)+'”</p></details>':'';
       const overview=cover(base.id,icon(yard?'book':'crate')+' '+prize);
       const context=intro(base.id)+(yard?witness+paths.archive():'');
-      const back=trigger('raids','Bases',{cls:'btn secondary'});
+      const back=trigger('raids','All bases',{cls:'btn secondary raid-directory'});
       if(closed)return {title:base.name,kicker:base.place,body:overview+context,foot:back};
       const tip=yard?(paths.allFiled()?'All nine files are in. Only the first win remains.':'Finish a missing file’s puzzle and stay for the roll. The motel keeps it even on a loss.'):
         launchTip(base,plan);

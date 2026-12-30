@@ -13,7 +13,7 @@
     ['Dispatch room','nav','board','Find a shift'],
     ['Bunkhouse','nav','survivors','Meet the crew'],
     ['Records room','nav','journal','Read the journal'],
-    ['Courtyard','hub-place','depot','Visit Bob’s depot'],
+    ['Courtyard','hub-place','depot','Open Bob’s depot'],
     ['Diner','hub-place','bar','The Ice Machine'],
     ['Cistern','hub-place','water','Water tanks'],
     ['Garage','hub-place','armory','Open armory']
@@ -36,7 +36,7 @@
     'register':'Front desk','create':'Front desk','patch':'Front desk','line':'Front desk',
     'character':'Bunkhouse','album':'Records room','postcard':'Records room','story':'Records room',
     'recommendations':'Dispatch room','requests':'Dispatch room','dispatches':'Records room',
-    'freight':'Garage','ledger':'Motel office','guide':'Front desk','clock':'Motel office'
+    'freight':'Garage','ledger':'Motel office','guide':'Front desk','clock':'Motel office','game-menu':'Motel office'
   };
   // Anchors are in metres, at the approaches to the buildings.
   const anchors={

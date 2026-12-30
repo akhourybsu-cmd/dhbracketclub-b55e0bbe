@@ -178,7 +178,7 @@
     if (after.reports[0]?.id === before.reports[0]?.id) {
       if(!action&&duty&&from.staff?.jobs?.some(job=>job.ends===duty.minute)&&
         !from.staff.reports?.some(r=>r.minute===duty.minute&&r.title===duty.title)){
-        return {kind:'duty',scene:'postcard',label:'Duty slip',title:duty.title,line:'Under your key · My people'};
+        return {kind:'duty',scene:'postcard',label:'Duty slip',title:duty.title,line:'Under your key · My staff'};
       }
       return;
     }

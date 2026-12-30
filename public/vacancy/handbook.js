@@ -78,7 +78,7 @@
     ];
     if(window.VacancySpareUI.enabled(s,p))pages.push(page('locker','tool','Trading post locker',
       'The level 2 post keeps tools in your own locker, separate from the hourly cart. A tool offered in trade stays on hold until the offer closes.',[
-        row(fieldArt('tool'),'Staff tools','Matching tools are added automatically in My people. Check the charge and the change in time or risk before dispatch.'),
+        row(fieldArt('tool'),'Staff tools','Matching tools are added automatically in My staff. Check the charge and the change in time or risk before dispatch.'),
         row(fieldArt('journal'),'Brass ticket punch','After you match your clue on North Road, open Passengers. Spend one charge to unseal a note.'),
         ...(s.north.yard?[row(fieldArt('shield'),'Yard gear','Choose one in the gear slot at Yard 17 for +1. It stays in your locker.')]:[])
       ],link('spare','market','See the trading post')));

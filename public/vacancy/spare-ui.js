@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const data=window.VacancySpareData;
-  const titles={staff:'My people',north:'North Road',market:'Tool market',stays:'Guestbook'};
+  const titles={staff:'My staff',north:'North Road',market:'Tool market',stays:'Guestbook'};
   const modules={staff:'Staff',north:'North',market:'Market',stays:'Stays'};
   const valid=id=>Object.hasOwn(titles,id);
   const enabled=(s,p)=>s?.spareKeys===1 && !!p && p.condition!=='Lost';
@@ -29,7 +29,7 @@
     };
     // The four bindings are shortcuts to existing registers. Once a player
     // picks up a letter, role or offer, let that page own the whole surface.
-    const bindings=[['staff','Staff','pencil'],['stays','Guests','bloom'],['north','North Road','ticket'],['market','Trade','cart']];
+    const bindings=[['staff','Staff','pencil'],['stays','Guests','bloom'],['north','North Road','ticket'],['market','Tools','cart']];
     const index=ui.page==='home'?'<nav class="sk-bindings" aria-label="Spare Keys registers">'+bindings.map(([key,name,mark])=>{
       const tag=tools.motif(mark)+'<span>'+name+'</span>';
       return id===key?'<span aria-current="page">'+tag+'</span>':
@@ -52,7 +52,7 @@
     const photo='register';
     if(jobs.length)return {photo,label:'Next slip · '+time(Math.min(...jobs.map(j=>j.ends)))};
     if(people.length)return {photo,label:people.length+' on staff · '+rooms+(rooms===1?' key':' keys')};
-    const label=rooms?'Interview applicants':p.level<2?'Hire staff at level 2':
+    const label=rooms?'Interview applicants':p.level<2?'Staff keys at level 2':
       staff.nextKey(s,p).reason?'See key requirements':'Free staff key';
     return {photo,label};
   }
@@ -77,7 +77,7 @@
     }else{
       photo='ferry';
       const inbox=s.market.offers.filter(o=>o.to===p.id).length;
-      label=inbox?inbox+' incoming':window.VacancyWorld.level(s,'trade')>=2?'Trade with survivors':'Unlock at level 2';
+      label=inbox?inbox+' incoming':window.VacancyWorld.level(s,'trade')>=2?'Trade with survivors':'Needs Trading post level 2';
     }
     return '<button class="sk-link sk-link-'+id+'" data-action="spare" data-id="'+id+'" type="button">'+
       image(photo,'sk-link-art',esc)+'<span><strong>'+titles[id]+'</strong><small>'+esc(label)+'</small></span>'+icon('chevron')+'</button>';
@@ -133,7 +133,7 @@
   function guide(s,p,{trigger,icon},section){
     if(!enabled(s,p)||!['town','road'].includes(section))return '';
     const cards=[
-      ['staff','Staff keys','Only you assign your staff. The first key is free at level 2 with Housing I. Pay one food or water crate per worker on duty. Each person can start once per club day, at least 12 hours after their last start.'],
+      ['staff','Staff keys','You choose your staff’s duties. Your first key is free at survivor level 2 with Housing level 1. Pay one food or water crate per worker on duty. Each person can start once per club day, at least 12 hours after their last start.'],
       ['north','North Road','Open the route book at the desk. You can follow the bus without hiring anyone. Your reply affects Della’s trust. A separate club vote decides where the families go. Read missed letters here.'],
       ['stays','Guests','Help a guest twice. The motel can earn one errand per day from successful crew shifts. Staff errands count separately. Wait for any staff helping this guest to return. Then one free survivor can sign for the motel.'],
       ['market','Trading post','Upgrade the trading post to level 2. Reserve a tool for another member for up to 24 hours. Only an accepted offer changes hands.']

@@ -135,7 +135,7 @@
       menu.dataset.yard=String(!!yard);
       menu.dataset.mode = mode;
       const cards = mode === 'invited' ? '<div class="arrival-posts">' +
-        notice('north','North Road') + notice('staff','My people') + '</div>' : '';
+        notice('north','North Road') + notice('staff','My staff') + '</div>' : '';
       const play = waiting?action('enter','Motel register',true):survivor ? action('enter','Continue',true) : action('intro','Check in',true);
       const help = waiting?'':survivor ? action('intro','How to play') : action('enter','Skip intro');
       const discover = mode === 'return' ? action('explore','Explore Spare Keys') : '';

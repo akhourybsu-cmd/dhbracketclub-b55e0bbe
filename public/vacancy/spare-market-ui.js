@@ -44,7 +44,7 @@
       const row = M.spec(item.id);
       return '<div class="sk-shop-feature">' + leaf(row.id,row.name,charges(item.charges)) + '</div>' +
         note(use[item.id] || row.description) + note(item.charges < row.charges ?
-          'In My people, assign “Sort the tool cart” to restore one charge to the first worn tool available.' : '');
+          'In My staff, assign “Sort the tool cart” to restore one charge to the first worn tool available.' : '');
     };
     const row = item => nav('item/' + M.stamp(item),leaf(item.id,M.spec(item.id).name,
       item.held ? 'On hold' : charges(item.charges)) + icon('chevron'));

@@ -40,6 +40,16 @@
     return {restored,covered:after.due<before.due,held:before.crates.find(k=>!after.crates.includes(k)),
       due:after.due,short:after.short,clearsAtMidnight:restored&&!before.short};
   }
+  // Both the counter and the walk-up slip describe the same change in
+  // tonight's bill, including a crate displaced by the delivery order.
+  function deliveryNote(plan){
+    if(!plan)return '';
+    const effect=plan.restored?'Restores service now'+(plan.covered?' and saves 1 supply':
+      plan.clearsAtMidnight?' · Otherwise reopens after payment':' · Bill unchanged'):
+      plan.covered?'Saves 1 supply tonight':plan.held?'Bob saves 1 '+plan.held+' crate for later':'Stores it for later';
+    const bill=plan.short?'Still short by '+plan.short:plan.due?plan.due+' due':'Nothing due';
+    return effect+' · '+bill;
+  }
   const balance=b=>b.short?'short by '+b.short:b.left?b.left+' left':'covered exactly';
   function shiftQuote(s,p,m,role,esc){
     if(!p||!m)return '';
@@ -218,5 +228,5 @@
     return {kicker:'Settlement '+c.settlement+' · Day '+E.day(s.minute,s),title:'Motel status',tabs,
       body:selected==='stores'?stores():selected==='town'?town():summary()};
   }
-  window.VacancyMotel={sign,panel,previewDelivery,shiftQuote,works,projectNote};
+  window.VacancyMotel={sign,panel,previewDelivery,deliveryNote,shiftQuote,works,projectNote};
 })();

@@ -56,6 +56,11 @@ try{
   await tap('zoom');
   await page.setViewportSize({width:320,height:568});
   await shot(phone,'small');
+  await press('.sf-world nav [data-do="see/crew"]');
+  await choose('see/npc0');
+  await expect(query(sheet('do/job/0-timber'))).toContainText('−3 food · +2 timber');
+  await shot(phone,'resident');
+  await tap('close');
   await tap('see/build');
   await shot(phone,'build');
   await choose('see/plot1');

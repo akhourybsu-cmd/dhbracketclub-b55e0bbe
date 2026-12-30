@@ -3,9 +3,9 @@
 (() => {
   'use strict';
   const selectors=['.game-nav','.tier-tabs','.crew-filters','.pack-tabs','.motel-tabs',
-    '.sk-bindings','.journal-index','.file-turn','.walk-switch'];
+    '.sk-bindings','.journal-index','.line-dial','.file-turn','.walk-switch'];
   const allowed=new Set(['nav','board-tier','tier','crew-filter','crew-tab','ledger','guide',
-    'action-filter','story','skTab','journal-filter','flip-shift','walk-switch']);
+    'action-filter','story','skTab','line','album','journal-filter','flip-shift','walk-switch']);
   const active='[aria-current="page"],[aria-pressed="true"]';
   const parts=bar=>Array.from(bar.children).filter(el=>
     el.matches('span[aria-current]')||el.matches('button:enabled')&&allowed.has(el.dataset.action));

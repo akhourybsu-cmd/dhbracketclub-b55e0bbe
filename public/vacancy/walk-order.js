@@ -16,9 +16,9 @@
     }
     if(id==='depot'&&W.goods.includes(key)){
       const plan=window.VacancyMotel.previewDelivery(s,key);
-      const benefit=plan?.restored?'Reopens service immediately.':plan?.covered?'Saves 1 supply tonight.':'For the motel’s shared stores.';
+      const benefit=window.VacancyMotel.deliveryNote(plan);
       return slip('give',key,'One '+key+' crate',0,'Donate 1',
-        benefit+' You’ll keep '+Math.max(0,p.goods[key]-1)+'.',
+        benefit+'. You’ll keep '+Math.max(0,p.goods[key]-1)+'.',
         !p.goods[key]?'No '+key+' crates in your pack.':!plan?'No space in the depot.':'');
     }
     if(id==='trade'&&W.level(s,id)>=2&&t.shop?.stock.includes(key)){
@@ -62,7 +62,7 @@
     const bought=verb==='buy';
     return {verb,key,title:report?.title||title,detail:line,report:report?.id,
       note:bought?p.pack[key]+' in pack · '+p.salvage+' scrap left':
-        order.price?p.salvage+' scrap left':verb==='give'?p.goods[key]+' left in your pack':''};
+        order.price?p.salvage+' scrap left':verb==='give'?p.goods[key]+' left in your pack · '+window.ColonyEngine.night(s).due+' due tonight':''};
   }
   function panel(s,p,drawer,{esc,trigger,fieldArt},art){
     const {order,receipt,id}=drawer,item=receipt||order;

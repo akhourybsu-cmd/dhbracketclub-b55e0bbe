@@ -18,6 +18,7 @@ A shortage or an invasion takes priority over scouting. During an attack the tra
 
 - Keep Ruth planting. Start with one farm, Cal cutting wood, two occupied beds and four empty plots. Each resident eats one food at club midnight after production. A second consecutive missed supper can cost one resident. The last resident stays. Crew shows duties and availability. Recruiting a motel guest takes them out of the guest register.
 - Food, timber, steel and cells belong to the yard. Supplies pay the existing motel bill. Donate a crate, pack three food into two supplies, gather one load for one energy, or send a caravan. Cooks and expected deliveries appear in the midnight forecast. Storehouse upgrades raise the cap per material. Voluntary loads must fit. Automatic deliveries and salvage stop at capacity.
+- Check **Crew** before changing a resident’s job. Each option shows the change in production or defense and warns if tonight’s food shortage would grow. Production is shown before storage limits. Use **Build** and **Caravan** to see the missing quantities for projects and orders.
 - Choose a farm, generator, sawmill or blockhouse for a plot. Plot choices last until relocation. Each building or post upgrade spends a full energy bar and the listed materials. The bunkhouse, garage, storehouse and radio expand separately. Four neighbors each accept one shipment a day. The cart, truck and convoy take three, two and one hours.
 - Bob’s depot takes 4, 7 and 10 combined personal scrap or free shared supplies for the fence, shutters and gatehouse. Each opens at a refill. Ordinary gate watches keep the perimeter they started with. Each installed upgrade also adds one point to staffed invasion waves.
 - Crew shows personal service since activation and the last seven days, plus a settlement contribution board. A level point adds a visible rank or energy segment, equal to one quarter of a motel skill or energy unit. The existing half-day camp practice limit and level refill apply.
@@ -46,6 +47,8 @@ node tests/vacancy-fronts.test.mjs
 node tests/vacancy-field-map.test.mjs
 node tests/vacancy-wayfinding.test.mjs
 node --import tsx scripts/check-vacancy-wayfinding.mjs
+node --import tsx scripts/check-vacancy-menus.mjs
+node --import tsx scripts/check-vacancy-menus.mjs webkit
 node --test --test-concurrency=4 tests/vacancy-*.test.mjs
 deno test --no-lock supabase/functions/vacancy-state/handler_test.ts
 node scripts/test-vacancy-observations-db.mjs

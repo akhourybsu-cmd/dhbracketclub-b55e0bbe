@@ -87,3 +87,81 @@
 .sf-world .fx-head {overflow-wrap:anywhere}
 .sf-world .fx-head .fx-key {flex:none}
 .sf-world .fx-body .fx-danger:disabled small {color:#fcceac}
+
+/* The desk slip points to the same priorities as the map. Keep exits and
+   Resume within reach while the player reads or changes display settings. */
+.drawer[data-panel=game-menu] .drawer-body {gap:9px;padding-block:12px}
+.menu-goal,.menu-keys button {
+  display:flex;align-items:center;gap:9px;padding:9px;min-width:0;min-height:57px;
+  text-align:left;line-height:1.16;border-radius:8px;box-shadow:inset 0 1px #fff6e528,0 2px 0 #071913a3;
+}
+.menu-goal {
+  border:1px solid #c69446;color:#2a3024;box-shadow:inset 0 0 0 3px #fee8ae,inset 0 0 0 4px #8363306b,0 2px 2px #0004;
+  background:repeating-linear-gradient(-5deg,#fff2c620 0 3px,#b8742d0b 4px 5px),#f3ddaa;padding:12px;
+}
+.menu-goal .icon {margin-left:auto;flex:none}
+.menu-goal small {display:block;color:#793a24;font:600 .85rem/1.2 var(--sign);text-transform:uppercase;letter-spacing:.07em}
+.menu-goal strong {display:block;font:500 1.27rem/1.13 var(--serif);margin-top:2px}
+.menu-keys {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.menu-keys button {background:linear-gradient(115deg,#365146,#253c34 68%);color:#ffebc0;border:1px solid #758366}
+.menu-keys strong {display:block;font:600 1.09rem/1.05 var(--sign)}
+.menu-keys small {display:block;color:#d0e4d6;font-size:.79rem;line-height:1.2;margin-top:3px}
+:is(.menu-goal,.menu-keys) .field-art {flex:none;width:32px;height:32px;filter:drop-shadow(0 2px 2px #0a211969)}
+.menu-goal .field-art {width:38px;height:38px}
+:is(.menu-goal,.menu-keys button):is(:focus-visible,:hover) {filter:brightness(1.1);outline:2px solid #ffde94;outline-offset:-2px}
+:is(.menu-goal,.menu-keys button):active {box-shadow:inset 0 2px 4px #160e0647;filter:brightness(1.14)}
+.menu-outings {display:grid;gap:7px}
+.menu-outings:empty {display:none}
+.menu-outings :is(.front-link,.lr-link) {margin:0;gap:9px;min-height:57px}
+.menu-outings .lr-postcard {width:64px}
+.menu-outings .lr-postcard svg {max-height:57px}
+.menu-outings :is(.front-link,.lr-link) strong {font:500 1.1rem/1.1 var(--serif)}
+.menu-outings :is(.front-link,.lr-link) small {font-size:.79rem;line-height:1.25}
+[data-panel=game-menu] .drawer-body>[data-action=film] {margin:0;min-height:46px}
+[data-panel=game-menu] .lodge-destinations {
+  flex:1 0 100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;
+}
+[data-panel=game-menu] .drawer-foot {padding-top:9px}
+[data-panel=game-menu] .lodge-destinations .btn {min-width:0;gap:5px;font-size:.88rem;padding:6px 3px}
+[data-panel=game-menu] .drawer-foot>[data-action=close] {width:100%}
+@media(max-width:360px) {
+  .menu-keys button {gap:6px;padding:8px 6px}
+  .menu-keys .field-art {width:25px;height:25px}
+  [data-panel=game-menu] .lodge-destinations .icon {display:none}
+}
+@media(max-height:490px) {
+  [data-panel=game-menu] .drawer-foot {gap:5px;padding:6px 8px max(6px,env(safe-area-inset-bottom))}
+  [data-panel=game-menu] .lodge-destinations {flex:2.65;gap:5px}
+  [data-panel=game-menu] .lodge-destinations .icon {display:none}
+  [data-panel=game-menu] .drawer-foot>[data-action=close] {flex:1}
+}
+.large-type+.scrim :is(.menu-keys,.lodge-destinations) {grid-template-columns:1fr}
+
+/* Long names should never push the close button out of reach. */
+.drawer .drawer-head>div:has(.trail-back) {min-width:0}
+.drawer .drawer-head .trail-back {
+  display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left;
+}
+:is(.fold-archive,.fold-desk,.fold-town,.fold-staff,.fold-break)[open]>summary small {display:none}
+.fold-break .fd-link {margin:0}
+:is(.fold-archive,.fold-staff) .sk-links {gap:7px}
+@media(max-width:560px) {
+  .board-view .fold-desk .board-tools:has(.line-desk):has(.watch-ticket:not(.outbound,.alarm)) {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .board-view .fold-desk .board-tools:has(.watch-ticket:not(.outbound,.alarm)) :is(.fd-link,.line-desk button,.watch-ticket:not(.alarm,.outbound)) {
+    flex-direction:row;text-align:left;justify-content:flex-start;min-height:74px;gap:7px;padding:8px;
+  }
+  .board-view .fold-desk .board-tools:has(.watch-ticket:not(.outbound,.alarm)) :is(.fd-link,.line-desk button,.watch-ticket:not(.alarm,.outbound))>:is(.fd-art,.field-art,.phone-art) {
+    width:29px;height:29px;flex:none;
+  }
+}
+@media(max-width:349px) {
+  .board-view .fold-desk .board-tools:has(.watch-ticket:not(.outbound,.alarm)) :is(.fd-link,.line-desk button,.watch-ticket:not(.alarm,.outbound)) {
+    flex-direction:column;justify-content:center;text-align:center;
+  }
+}
+@media(prefers-reduced-motion:no-preference) {
+  :is(.menu-goal,.menu-keys button) {transition:transform .12s,filter .12s}
+  :is(.menu-goal,.menu-keys button):active {transform:translateY(2px)}
+}

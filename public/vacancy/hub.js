@@ -185,9 +185,6 @@
       const badge=needed?'Needed now':current.crates.includes(k)?'−1 tonight':'';
       const name=k[0].toUpperCase()+k.slice(1);
       const plan=count&&!full?window.VacancyMotel.previewDelivery(s,k):null;
-      const purpose=plan?.restored?'Restores service now'+(plan.covered?' and saves 1 supply tonight':
-        plan.clearsAtMidnight?'. No saving. Paying tonight also reopens it at midnight.':'. Bill unchanged.'):
-        plan?.covered?'Saves 1 supply tonight':plan?.held?'Bob uses this tonight and saves 1 '+plan.held+' crate for later.':'Stores it for later';
       const receipt=delivery?.key===k
         ? '<div class="delivery-receipt" role="status">'+icon('check')+
           '<span><strong>'+name+' delivered</strong><small>'+
@@ -202,7 +199,7 @@
         <div><strong>${name} · ${t.stock[k]}/${capacity}</strong>${badge?`<small class="${needed?'needed':''}">${badge}</small>`:''}
         <progress class="shift-meter" value="${t.stock[k]}" max="${capacity}" aria-label="${name} in storage"></progress>
         ${extra(count+' in pack'+(t.overflow[k]?' · '+t.overflow[k]+(depotDown?' locked at depot':' at depot'):''))}
-        ${plan?'<small class="donation-use">'+purpose+' · '+(plan.short?'Still short by '+plan.short:plan.due+' due tonight')+'</small>':''}</div>
+        ${plan?'<small class="donation-use">'+esc(window.VacancyMotel.deliveryNote(plan))+'</small>':''}</div>
         ${cmd('give',k,full?'Store full':count?'Donate 1 crate':'None in pack',!count||full,!count||full,name)}${receipt}</div>`;
     }
     function roadsidePanel(){
@@ -437,7 +434,7 @@
       </section>`;
     }
     const guide={
-      housing:'Guests can come along for free on a risky trip. Your hired staff take their own shifts under My people.',
+      housing:'Guests can join a risky trip for free. Assign hired workers separately in Crew under My staff.',
       water:'A cistern shift earns supplies for the motel. Leave room in your pack for a water crate to trade or donate.',
       food:'Sealing the pantry helps with upkeep. Leave room in your pack for a food crate to keep, trade or donate.',
       armory:'A field kit adds 1 to checks you take part in. It spends one use per risky trip, even if another bonus fills the +1 gear limit.',

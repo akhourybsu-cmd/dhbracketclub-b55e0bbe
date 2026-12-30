@@ -75,6 +75,28 @@ function proceeds(f,load){
  const take=F.list(received),leave=F.list(lost);
  return (take?'Motel gets '+take+'.':'')+(leave?(take?' ':'')+'No room for '+leave+'.':'');
 }
+// Price previews use the same shipment and production tables as settlement.
+function shortage(f,cost){
+ const missing={};
+ for(const [item,n] of Object.entries(cost))missing[item]=Math.max(0,n-f.stock[item]);
+ const list=F.list(missing);
+ return list?'Short '+list:'';
+}
+function dutyChange(f,index,job){
+ const before=F.yields(f);
+ const after=F.yields({...f,npcs:f.npcs.map((n,i)=>i===index?{...n,job}:n)});
+ const changes=[];
+ for(const key of Object.keys(before.gain)){
+  const diff=after.gain[key]-before.gain[key];
+  if(diff)changes.push((diff>0?'+':'−')+F.list({[key]:Math.abs(diff)}));
+ }
+ if(job==='guard')changes.push('+1 defense');
+ if(f.npcs[index].job==='guard')changes.push('−1 defense');
+ const warning=after.short>before.short;
+ if(warning)changes.push('Short '+after.short+' food tonight');
+ if(before.short&&!after.short)changes.push('Everyone eats tonight');
+ return {summary:changes.join(' · '),warning};
+}
 const grid=body=>'<div class="fx-grid">'+body+'</div>';
 function waveStrip(s,row){
  const a=s.fronts.attack;
@@ -177,11 +199,12 @@ function panel(s,p,key){
  const food=F.yields(f),build=(kind,id)=>{
   const plan=F.blueprint(f,kind,String(id));
   if(!plan)return '';
-  const cost=F.list(plan.cost),full=F.ready(s,p)&&!F.onWatch(s,p)&&p.energy===p.maxEnergy;
-  const reason=F.level(f)<plan.lv?'Base level '+plan.lv+' required':!full?'Needs a free survivor at full energy':!F.roomFor(s,plan.cost)?'Gather more materials':'';
-  return cmd(kind,id,plan.name+'  ·  '+cost,plan.desc+' '+(reason||'Spend your entire energy bar.'),!reason,'fx-plan');
+  const reason=F.level(f)<plan.lv?'Needs base level '+plan.lv:!free?'Finish your shift or leave your post':
+    p.energy!==p.maxEnergy?'Needs full energy · '+energy(p):shortage(f,plan.cost);
+  const price=F.list(plan.cost)+' · '+p.maxEnergy+' energy';
+  return cmd(kind,id,plan.name+'  ·  '+price,plan.desc+(reason?' '+reason+'.':''),!reason,'fx-plan');
  };
- const buildInfo=para('Each project spends the builder’s full energy bar and shared materials. Level 3 unlocks the final upgrades.');
+ const buildInfo=para('Build with shared materials and your full energy bar. Final upgrades unlock at base level 3.');
  const supply=metric('Food after midnight',f.stock.food+' → '+cap(f.stock.food+food.net,0,F.cap(f))+' food',!!food.short)+
   metric('Club upkeep · tonight',u.due+' supplies')+metric('Shelter',s.colony.shelter+' / 5')+
   (u.short?para('Short '+u.short+' supplies tonight. Consecutive shortages damage shelter.','fx-warning'):'');
@@ -199,7 +222,7 @@ function panel(s,p,key){
   (btn('exit/board','Open the assignment board','Dispatch a crew on a county mission.'))+
   s.survivors.map((v,j)=>openPanel('member'+j,v.name+'  ·  Key '+v.keyNo,(v.condition!=='Ready'?v.condition:F.onWatch(s,v)?'Defending':!F.ready(s,v)?'On assignment':v.background)+' · '+energy(v))).join('')+openPanel('stats','Compare contributions','Construction, donations, chores, scouting, trade and defense')),'Who’s keeping us alive');
  if(key==='hire'){
-  const reason=f.npcs.length>=F.beds(f)?'No free beds. Improve the bunkhouse.':f.stock.food<2?'Gather 2 food at Stores.':p.energy<1?'You need 1 energy.':'';
+  const reason=f.npcs.length>=F.beds(f)?'No free beds. Improve the bunkhouse.':f.stock.food<2?'Gather '+(2-f.stock.food)+' more food at Stores.':p.energy<1?'You need 1 energy.':'';
   const row=(name,line,id)=>cmd('hire',id,name,line+'  ·  2 food + 1 energy',!reason&&free);
   return page('Offer a bed',(reason?para(reason,'fx-warning'):'')+para('Every new resident needs 1 food a night. Assign a job after they arrive.')+
    W.availableResidents(s).map(g=>row(g.name,'Moves here from the guest register',g.id)).join('')+
@@ -208,9 +231,13 @@ function panel(s,p,key){
  if(key.startsWith('npc')&&f.npcs[i]){
   const n=f.npcs[i];
   return page(n.name,para('“'+(F.recruits.find(([name])=>name===n.name)?.[1]||'I can take a shift. What needs doing?')+'”','fx-quote')+metric('Working now',F.jobs[n.job][0])+
-   Object.entries(F.jobs).map(([id,[title,text]])=>{
-    const full=F.workers(f,id)>=F.hands(f,id),same=n.job===id;
-    return cmd('job',i+'-'+id,title+(same?'  •  Assigned':full?'  •  No open slots':''),text,!full&&!same,same?'fx-chosen':'');
+   sub('Change in nightly production or defense')+
+   Object.entries(F.jobs).map(([id,[title]])=>{
+    const slots=F.hands(f,id),full=F.workers(f,id)>=slots,same=n.job===id;
+    const blocked=!slots?(id==='power'?'Build a generator':'Build a farm'):'No open slots';
+    const plan=dutyChange(f,i,id);
+    const note=same?'Current duty':full?blocked:plan.summary;
+    return cmd('job',i+'-'+id,title,note,!full&&!same,same?'fx-chosen':!full&&plan.warning?'fx-danger':'');
    }).join(''),'Change daily assignment');
  }
  if(key==='stats')return page('Who did the work?',para('Counts from Six Fronts. Ties share the lead. A wave counts when a defender is present at contact.')+
@@ -221,15 +248,15 @@ function panel(s,p,key){
  if(key.startsWith('member')&&s.survivors[i]){
   const q=s.survivors[i];
   const own=q.id===p.id;
-  return page(q.name,metric('Stamina',energy(q))+
-   metric('Level '+q.level,q.points+' unspent points')+track(q.xp/6,q.xp+' / 6 practice · First shift of each half-day earns 1. A level refills energy.')+
+  return page(q.name,metric('Energy',energy(q))+
+   metric('Level '+q.level,q.points+' unspent points')+track(q.xp/6,q.xp+' / 6 XP · Level up for a full refill and 1 training point.')+
    (F.onWatch(s,q)?para('Retake your post to use a new rank. Your current assignment keeps the saved value.'):'')+
    para('One rank here adds ¼ to the same skill on your motel sheet. Each whole skill is four ranks.')+
    (own&&q.condition==='Ready'&&q.points>0?btn('upgrade/Energy','+1 energy segment   ·   '+(4*q.maxEnergy)+' → '+(4*q.maxEnergy+1),'Spend one point for ¼ extra energy each refill.','fx-plan'):'')+
    E.STATS.map(k=>{
     const rank=4*q.stats[k];
     return metric(k,rank+' / 16')+'<div class="fx-ranks" aria-hidden="true">'+Array.from({length:16},(_,r)=>'<i class="'+(r<rank?'on':'')+'"></i>').join('')+'</div>'+
-     (own&&q.condition==='Ready'&&q.points>0&&rank<16?btn('upgrade/'+k,'+1 '+k+'   ·   '+rank+' → '+(rank+1),'Spend one point now.','fx-plan'):'');
+     (own&&q.condition==='Ready'&&q.points>0&&rank<16?btn('upgrade/'+k,'+1 '+k+' rank   ·   '+rank+' → '+(rank+1),'Spend 1 point · '+q.stats[k]+' → '+(q.stats[k]+0.25)+' on your motel sheet.','fx-plan'):'');
    }).join('')+
   fold('service','Motel service','Past seven days / total since the ledger opened',
   Object.entries({camp:'Camp shifts',field:'Field missions',assist:'Assists',raid:'Raids',watch:'Gate watches',crates:'Crates given',scrap:'Personal payments'}).map(([k,name])=>{
@@ -276,9 +303,10 @@ function panel(s,p,key){
   build('build','garage')+sub('Today’s requests')+F.routes.map(r=>openPanel('trade'+r.id,r.name+(f.sent.includes(r.id)?'  ·  Sent':''),F.list(r.cost)+'  →  '+F.list(F.tradePay(f,r.id)))).join('')+
   openPanel('depot','Gather supplies'),'Fleet  /  '+['No vehicle','Handcart','Freight truck','Armored convoy'][f.build.garage]);
  if(key.startsWith('trade')){
-  const r=F.routes[i],blocked=!free?'Finish your shift or leave your post':!f.build.garage?'Build the caravan first':f.trip?'Caravan away':f.sent.includes(i)?'Filled today':!F.roomFor(s,r.cost)?'Need more cargo':p.energy<1?'Need 1 energy':'';
+  const r=F.routes[i],blocked=!free?'Finish your shift or leave your post':!f.build.garage?'Build the caravan first':f.trip?'Caravan away':f.sent.includes(i)?'Filled today':shortage(f,r.cost)||(p.energy<1?'Need 1 energy':'');
   return page(r.name,para(r.need,'fx-quote')+metric('Send',F.list(r.cost))+metric('Receive',F.list(F.tradePay(f,i)))+
-   cmd('trade',i,blocked||'Send caravan','1 energy · '+duration((4-f.build.garage)*60)+' round trip. Excess cargo above capacity is lost.',!blocked,'fx-main')+openPanel('garage','See the garage'),f.partners[i]+' deliveries completed');
+   cmd('trade',i,'Send caravan',blocked||'1 energy · '+duration((4-f.build.garage)*60).trim()+' round trip. Make room before it returns or excess cargo is lost.',!blocked,'fx-main')+
+   (shortage(f,r.cost)?openPanel('depot','Gather cargo'): '')+openPanel('garage','See the garage'),f.partners[i]+' deliveries completed');
  }
  if(key==='radio'||key==='atlas')return page(key==='radio'?'Radio room':'The county',
   para('Tune in to mark a site. Scout it to find the second and pick up another trail. At −3 the faction attacks the motel.')+
@@ -308,8 +336,10 @@ function panel(s,p,key){
  }
  if(key.startsWith('risk')){
   const g=F.factions[i>>1];
+  const blocked=f.scores[g.id]!==-2?'Relations changed. Review the site again.':a||s.colony.town.defense?
+   'Finish the current attack first.':!free?'Finish your shift or leave your post.':p.energy<2?'You need 2 energy.':'';
   return page('Risk the whole base?',para(g.raid+' will put '+g.name+' at −3. In six hours they attack. If two waves break through, the club loses the motel, structures and stockpile. Everyone will need to rebuild.','fx-warning')+
-   cmd('force',i,'Start the invasion','Spend 2 energy. '+proceeds(f,{[g.yieldKey]:i%2?5:4,supplies:i%2?2:3}),free&&p.energy>=2&&!a&&!s.colony.town.defense&&f.scores[g.id]===-2,'fx-danger')+
+   cmd('force',i,'Start the invasion',blocked||'Spend 2 energy. '+proceeds(f,{[g.yieldKey]:i%2?5:4,supplies:i%2?2:3}),!blocked,'fx-danger')+
    openPanel('mission'+i,'Back out safely'),g.name+'  /  Final warning');
  }
  if(key.startsWith('post')){
@@ -394,7 +424,7 @@ function open(api){
  // never a saved price, action or previous member's copy of the yard.
  const trail=[];
  const remember=()=>({
-  page:sheet.dataset.page,scroll:body.scrollTop,
+  page:sheet.dataset.page,title:$('.fx-head h2')?.textContent,scroll:body.scrollTop,
   sections:Array.from(body.querySelectorAll('.fx-fold[open]'),el=>el.dataset.section),
   summary:document.activeElement?.closest('.fx-fold>summary')?.parentElement.dataset.section,
   button:document.activeElement?.dataset.do
@@ -461,6 +491,7 @@ function open(api){
   const back=trail.length?nav('back','exit','Back'):'';
   $('.fx-head').innerHTML=(back||headingArt)+'<div><small>'+esc(page.kicker)+'</small><h2>'+esc(page.title)+'</h2></div>'+
    (key==='start'||key==='lost'?nav('exit/','exit','Exit'):nav('close','close','Close'));
+  if(back)$('.fx-head [data-do=back]').setAttribute('aria-label','Back to '+trail.at(-1).title);
   const blocked=!F.ready(s,me())||F.onWatch(s,me());
   const shift=blocked&&/^(mission|risk|hire)/.test(key)?para('Finish your shift or leave your post before setting out.','fx-warning'):'';
   body.innerHTML=shift+page.body;
