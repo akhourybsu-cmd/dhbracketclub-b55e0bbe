@@ -1,5 +1,5 @@
 // node scripts/check-flamingo.mjs [chromium|webkit] [private-campaign.json]
-// Only the auth envelope is simulated. The four roles use the real PostgreSQL RPCs.
+// Simulated auth and model output. Four roles use the real PostgreSQL RPCs.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -43,6 +43,19 @@ try{
         return {data,error:null};
       }
       catch(e) {return {data:null,error:{code:e.code,message:e.message}};}
+    });
+    let aiCalls=0;
+    await page.exposeFunction('flamingoNpc',async(name,body)=>{
+      assert.equal(member,4);
+      assert.equal(name,'narrative-ai');
+      assert.deepEqual(Object.keys(body).sort(),['campaign_id','flamingo','tool']);
+      assert.equal(body.tool,'npc_response');
+      const context=await rpc(member,'fp_npc_context',{
+        p_campaign:body.campaign_id,p_revision:body.flamingo.revision,p_card:body.flamingo.speaker,
+      });
+      assert.equal(context.person.name,edition.cards[0].name);
+      if(!aiCalls++)return {error:{context:{status:429}}};
+      return {data:{...body.flamingo,draft:'How much time do you need?'}};
     });
     await installHomeFixture(page,{mesomon:true,pocket:{installedSlugs:['narrative-rpg'],flamingo:true,admin:member===1,userId:identifier(member),clubId:club}});
     await page.route('**/src/hooks/useOnboardingStatus.ts*',route=>route.fulfill({contentType:'text/javascript',body:"export const useOnboardingStatus=()=>({state:'approved',loading:false});"}));
@@ -107,7 +120,43 @@ try{
     };
     await page.goto(base+'/narrative',{waitUntil:'domcontentloaded',timeout:60000});
     if(returning) {
+      await expect(page.locator('.fp-return b')).toContainText('new');
+      await check('return');
       await press('Return to the table');
+      const summary=page.locator('.fp-reel');
+      await expect(summary).toContainText('While you were away');
+      await expect(summary).toContainText('Chapter nine');
+      await expect(summary).toContainText('Sunrise Drive-In');
+      await expect(summary).toContainText('Which screen?');
+      await expect(summary).toContainText('Your turn');
+      await check('away');
+      await press('First new move');
+      await expect(summary.locator('.fp-frame-copy p')).toHaveText(edition.cards.at(-1).text);
+      await check('first-new');
+      await expect(button('New scene from here')).toHaveCount(0);
+      await press('Earlier');
+      await press('Next move');
+      await press('Next move');
+      await expect(summary.locator('.fp-frame-copy p')).toHaveText('“What does it cost?”');
+      await page.keyboard.press('ArrowRight');
+      await expect(summary).toContainText('Read chapter 9');
+      await press('Next move');
+      await expect(summary).toContainText('Which screen?');
+      await press('Back to recap');
+      await press('Live scene');
+      await expect(summary).toHaveCount(0);
+      const current=await rpc(2,'fp_view');
+      const checkMark=()=>rpc(2,'fp_reel',{p_campaign:current.id,p_revision:current.revision});
+      await expect.poll(async()=>(await checkMark()).seen).toEqual(current.revision);
+      await page.reload({waitUntil:'domcontentloaded',timeout:60000});
+      await press('Story so far');
+      await expect(summary).toContainText('Story so far');
+      await press('Replay moves');
+      await expect(summary).toContainText('Which screen?');
+      await press('Earlier');
+      await expect(summary).toContainText('Read chapter 9');
+      await press('Close recap');
+      assert.equal((await rpc(2,'fp_view')).revision,current.revision);
       await expect(page.locator('.fp-now')).toContainText('Your turn');
       await press('Case file');
       await press(page.locator('.fp-now'));
@@ -206,6 +255,25 @@ try{
       await expect(page.locator('.fp-turn').last()).toContainText(edition.cards.at(-1).text);
       await page.setViewportSize({width:375,height:667});
       await press('Answer the table');
+      const tony=edition.cards.find(card=>card.id==='tony').name;
+      const tableBefore=await rpc(4,'fp_view');
+      const input=page.locator('textarea');
+      await input.fill('I’m not done.');
+      await press('AI reply');
+      await check('ai-voices');
+      await press(tony);
+      await expect(page.locator('dialog')).toContainText('Give it a minute');
+      await press('Try again');
+      await expect(page.locator('dialog')).toContainText('How much time do you need?');
+      await check('ai-preview');
+      await press('Back to writing');
+      await expect(input).toHaveValue('I’m not done.');
+      await press('AI reply');
+      await press(tony);
+      await press('Replace my draft');
+      await expect(input).toHaveValue('How much time do you need?');
+      await expect(input).toBeFocused();
+      assert.equal((await rpc(4,'fp_view')).revision,tableBefore.revision);
       await press('Dialogue');
       await press(edition.cards.find(card=>card.id==='tony').name);
       await page.locator('textarea').fill('What does it cost?');
@@ -238,6 +306,15 @@ try{
       await press('Scene');
       await check('history');
       await press('New scene');
+      await press('Close');
+      await press('Story so far');
+      await press('Replay moves');
+      await press('Earlier');
+      await press('New scene from here');
+      await expect(page.locator('.fp-pickup')).toContainText('What does it cost?');
+      await expect(button('Open scene')).toBeDisabled();
+      await expect(page.getByLabel('Question for the players')).toHaveValue(edition.scene.question);
+      await check('revisit');
       const location=page.getByLabel('Place',{exact:true});
       await location.fill('Ocean Boulevard');
       await press('The Gilded Horn');
@@ -263,6 +340,7 @@ try{
       await expect(move).toHaveText((member===1?'Reply as ':'Chime in as ')+part.name);
       await press(move);
       await expect(button('Send to table')).toBeDisabled();
+      await expect(button('AI reply')).toHaveCount(0);
       const typing=page.locator('textarea');
       await expect(typing).toBeFocused();
       await press(member===1?'Say':'Act');
@@ -320,7 +398,7 @@ try{
     await page.close();
   }
   assert.deepEqual(errors,[]);
-  console.log('PASS offstage conflict, long typing, IME, turn guidance, tap-to-pass, scene reference, draft reload with caret, night reading, four members, keyboard clearance, draft resume, Ctrl+Enter, drive-in, dropped response, dialogue, cues, case file, saved draft on conflict, new chapter, reload and disc shelf');
+  console.log('PASS cross-device catchup, chapter and scene replay, AI preview/retry/discard/edit, offstage conflict, long typing, IME, turn guidance, tap-to-pass, scene reference, draft reload with caret, night reading, four members, keyboard clearance, draft resume, Ctrl+Enter, drive-in, dropped response, dialogue, cues, case file, saved draft on conflict, new chapter, reload and disc shelf');
 } catch(err) {
   console.error(errors);
   if(page && !page.isClosed())await page.screenshot({path:join(out,'error.png')});

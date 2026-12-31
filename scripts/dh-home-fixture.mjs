@@ -145,6 +145,7 @@ export async function installHomeFixture(page, { mesomon = false, pocket, homeBr
       if(table==='platform_assets')return qa.platformAssets.filter(asset=>asset.is_active);
       if(table==='club_installed_assets')return qa.assets.filter(row=>filters.some(f=>f.key==='club_id' && f.value===row.club_id));
       if(qa.pocket?.admin&&table==='narrative_campaigns')return [];
+      if(qa.pocket?.flamingo && table==='club_ai_settings')return {ai_enabled:true};
       if(qa.pocket?.admin&&['club_ai_settings','club_celebration_settings'].includes(table))return null;
       if(table==='profiles')return {display_name:'Alex',avatar_url:null};
       if(table==='drafts')return qa.scenario==='resume'?[]:[{
@@ -204,6 +205,7 @@ export async function installHomeFixture(page, { mesomon = false, pocket, homeBr
       },
     };
     export const supabase={from,auth,channel:inbox.channel,removeChannel:inbox.removeChannel,
+      ${pocket?.flamingo ? "functions:{invoke:(name,args)=>window.flamingoNpc(name,args.body)}," : ""}
       ${pocket?.chainRattle || pocket?.tiltworks ? `functions:{invoke:async(name,{body})=>{
         if(name!=='arcade-run')throw Error('Unexpected arcade function '+name);
         const response=await fetch('/__qa/arcade-run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});

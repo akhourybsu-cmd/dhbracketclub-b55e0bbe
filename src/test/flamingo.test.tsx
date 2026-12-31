@@ -3,11 +3,14 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { Cast } from '@/games/flamingo/Dossier';
 import { draftShelf, type Draft } from '@/games/flamingo/drafts';
 import { latestBeat, spotlight } from '@/games/flamingo/spotlight';
+import { highlights, milestone, type Reel } from '@/games/flamingo/reel';
+import { requestLine } from '@/games/flamingo/npc';
 import { Scene } from '@/games/flamingo/Scene';
 import { bookmark, remember } from '@/games/flamingo/bookmark';
 import { seatAvailable, type Table } from '@/games/flamingo/table';
 
-vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }));
+const invoke = vi.hoisted(()=>vi.fn());
+vi.mock('@/integrations/supabase/client', () => ({ supabase: {functions:{invoke}} }));
 
 const club: Table = {
   id: 'table', revision: 5, admin: false, mine: null, reserved: null, common: null, aside: null,
@@ -159,4 +162,45 @@ it('ignores corrupt saved text and keeps drafts in memory when storage fails', (
   expect(current.read('reply')).toEqual(draft);
   current.clear();
   expect(current.read('reply')).toBeUndefined();
+});
+
+const page:Reel = {
+  earlier:false, later:false, seen:1, unread:5, talk:4,
+  turns:Array.from({length:6},(_,idx)=>({seq:idx+1,at:'2026-01-01',kind:'player',part:'taco',
+    speaker:'Taco',body:'Line '+idx,...(idx===1?{card:'ring'}:{})})),
+};
+
+it('builds a short recap with the reveal and the exchange leading to the next turn',()=>{
+  expect(highlights(page).map(x=>x.seq)).toEqual([2,5,6]);
+  expect(highlights({...page,seen:5,unread:1}).map(x=>x.seq)).toEqual([6]);
+  expect(highlights({...page,seen:null,unread:0})).toHaveLength(3);
+  expect(highlights({...page,turns:[],unread:0})).toEqual([]);
+  expect(page.turns).toHaveLength(6);
+  expect(milestone({...club,chapters:[{number:9,title:'Missed calls'}]})).toBe('After chapter 9 · Missed calls');
+});
+
+const person={id:'host',name:'The Host',kind:'Person',text:'A host',stage:'seen',note:'GM secret'} as const;
+const director:Table={...club, mine:'gm',common:'Private notes',cards:[person]};
+it('keeps AI optional and denies non-directors, unpublished cards and non-person cards before invoking',async()=>{
+  const signal=new AbortController().signal;
+  invoke.mockClear();
+  for(const t of [club,{...director,mine:'taco' as const},{...director,id:null}])
+    await expect(requestLine(t,person,signal)).rejects.toThrow();
+  await expect(requestLine(director,{...person,stage:'hold'},signal)).rejects.toThrow();
+  await expect(requestLine(director,{...person,kind:'Item'},signal)).rejects.toThrow();
+  expect(invoke).not.toHaveBeenCalled();
+});
+
+it('only requests a public speaker ID, then accepts one matching line without any model actions',async()=>{
+  const signal=new AbortController().signal;
+  const reply={revision:5,speaker:'host',draft:'Hello.',stateUpdates:[{kind:'publish'}]};
+  invoke.mockClear().mockResolvedValueOnce({data:reply});
+  expect(await requestLine(director,person,signal)).toBe('Hello.');
+  expect(invoke).toHaveBeenCalledExactlyOnceWith('narrative-ai',{
+    body:{campaign_id:'table',tool:'npc_response',flamingo:{revision:5,speaker:'host'}},signal,
+  });
+  for(const invalid of [{speaker:'other'},{revision:6},{draft:null},{draft:' '},{draft:'a'.repeat(801)}]){
+    invoke.mockResolvedValueOnce({data:{...reply,...invalid}});
+    await expect(requestLine(director,person,signal)).rejects.toThrow();
+  }
 });

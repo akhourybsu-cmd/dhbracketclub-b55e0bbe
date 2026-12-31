@@ -5,6 +5,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
 import { ActionSheet, type Panel } from '@/games/flamingo/ActionSheet';
 import { draftShelf } from '@/games/flamingo/drafts';
+import { StoryReel } from '@/games/flamingo/StoryReel';
+import { useReel, type Reel } from '@/games/flamingo/reel';
 import { spotlight } from '@/games/flamingo/spotlight';
 import { Portrait } from '@/games/flamingo/Art';
 import { bookmark } from '@/games/flamingo/bookmark';
@@ -14,6 +16,7 @@ import { Scene, type View } from '@/games/flamingo/Scene';
 import { lostAccess, useTable, type Action } from '@/games/flamingo/table';
 import art from '@/assets/club/narrative-rpg.webp';
 import '@/games/flamingo/flamingo.css';
+import '@/games/flamingo/reel.css';
 
 const views = [
   ['scene','Scene',Clapperboard], ['cast','Cast',Users], ['file','Case file',FolderOpen], ['book','Book',BookOpen],
@@ -38,14 +41,32 @@ function Game({club,user}: {club:string; user:string}) {
   const seat=t?.mine ?? null;
   const tableId=t?.id ?? null;
   const drafts=useMemo(()=>draftShelf(club,user,tableId,seat),[club,user,tableId,seat]);
+  const {reel,failed,retry,acknowledge}=useReel(club,user,lostAccess(query.error)?undefined:t);
+  const [recap,setRecap]=useState<Reel|null>(null);
+  const arrival=useRef(true);
   const previous=useRef(drafts);
   useEffect(()=>{
     if(previous.current!==drafts || lostAccess(query.error)) {
       previous.current.clear();
       previous.current=drafts;
+      setRecap(null);
       open(null);
     }
   },[drafts,query.error]);
+  useEffect(()=>{
+    const resume=()=>{ if (document.hidden) arrival.current=true; };
+    document.addEventListener('visibilitychange',resume);
+    return ()=>document.removeEventListener('visibilitychange',resume);
+  },[]);
+  useEffect(()=>{
+    if (view!=='scene' || !t || !arrival.current || document.hidden || query.isFetching) return;
+    if (t.id && !reel && !failed) return;
+    arrival.current=false;
+    // Never interrupt a writer or show a recap just for changing tabs.
+    if (!panel && !drafts.read('reply') && reel && (reel.unread || (t.mine && reel.seen===null && reel.turns.length))) {
+      setRecap(reel);
+    }
+  },[t,view,panel,reel,failed,query.isFetching,drafts]);
   const turn=t && !lostAccess(query.error) ? spotlight(t) : null;
   const returnToScene=()=>{
     if(view!=='scene') go('scene');
@@ -60,13 +81,17 @@ function Game({club,user}: {club:string; user:string}) {
   const current=bookmark(mark,t?.chapters.length||0);
   const chapter=view==='book'?t?.chapters.find(c=>c.number===Number(params.get('chapter'))):undefined;
   function go(screen:View) {
+    if (screen==='home') arrival.current=true;
+    if (screen==='scene' && view!=='home') arrival.current=false;
+    setRecap(null);
     open(null);
     setParams(screen==='home'?{}:{view:screen},{replace:true});
   }
-  function read(n:number) { setParams({view:'book',chapter:String(n)},{replace:true}); }
+  function read(n:number) { setRecap(null); setParams({view:'book',chapter:String(n)},{replace:true}); }
   async function apply(action:Action,revision:number) {
     const updated=await send(action,revision);
     if(panel)drafts.save(panel.kind);
+    if(action.op!=='release' && action.op!=='claim') void acknowledge(Math.min(revision+1,updated.revision));
     open(null);
     if(action.op==='claim') {
       announce('Your seat is saved. Your private brief is in Cast.');
@@ -110,7 +135,9 @@ function Game({club,user}: {club:string; user:string}) {
       {home ? <div className="fp-billing">
         <h1><span>The </span>Flamingo <b>Protocol</b></h1>
         <p>{t.mine && turn ? <><strong>{turn.heading}</strong> · {turn.who}</> :
-          'Three friends. A tape. One very expensive dinner.'}</p>
+          'Three friends. A tape. One very expensive dinner.'}
+          {t.mine && <small className="fp-return">{t.scene.place}
+            {!!reel?.unread && <b> · {reel.unread} new {reel.unread===1?'move':'moves'}</b>}</small>}</p>
         <button className="fp-btn fp-primary" onClick={()=>go('scene')}>
           <Clapperboard/>{t.mine?'Return to the table':'Enter the scene'}<ArrowRight/></button>
         <button className="fp-btn" onClick={()=>current?read(current):go('book')}>
@@ -119,7 +146,10 @@ function Game({club,user}: {club:string; user:string}) {
           {t.mine?'Your part':'Meet the cast'} · {Object.keys(t.seats).length}/4 seated</button>
       </div> : <>
         <div key={view} className="fp-content">
-          {view==='scene' && <Scene table={t} drafts={drafts} open={open} go={go} read={read} club={club}/>}
+          {view==='scene' && <Scene table={t} drafts={drafts} open={open} go={go} read={read} club={club}
+            unread={reel?.unread} recap={reel?()=>setRecap(reel):undefined}
+            acknowledge={reel && !recap && !panel && reel.seen!==t.revision?acknowledge:undefined}
+            retryReel={failed?()=>void retry():undefined}/>}
           {view==='cast' && <Cast table={t} open={open} play={()=>go('scene')}/>}
           {view==='file' && <File table={t} open={open}/>}
           {view==='book' && <Book table={t} mark={mark} read={read}/>}
@@ -130,6 +160,18 @@ function Game({club,user}: {club:string; user:string}) {
           </button>)}
         </nav>
       </>}
+      {recap && view==='scene' && !panel && <StoryReel club={club} table={t} reel={recap}
+        draft={!!drafts.read('reply')} read={read} close={()=>setRecap(null)}
+        revisit={t.mine==='gm' && !drafts.read('scene') ? move=>{
+          setRecap(null);
+          open({kind:'scene',from:move});
+        } : undefined}
+        live={revision=>{setRecap(null);returnToScene();void acknowledge(revision);}}
+        act={()=>{
+          setRecap(null);
+          void acknowledge();
+          if(t.mine) open({kind:'reply'}); else go('cast');
+        }}/>}
       <span role="status" className="sr-only">{announcement}</span>
       {panel && (t.mine || panel.kind==='help' || panel.kind==='profile' || panel.kind==='claim' || (panel.kind==='release' && t.admin)) && <ActionSheet key={panel.kind+':'+(t.mine??'watch')} table={t} panel={panel} drafts={drafts} close={()=>open(null)} apply={apply} busy={busy}/>}
     </>}

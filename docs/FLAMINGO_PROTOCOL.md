@@ -12,6 +12,20 @@ DH Games uses the existing `narrative-rpg` installation and its visibility rules
 - The Case file holds ten known cards. Only the game master sees the two held cues, their release conditions and directing notes. Check the prompt before publishing each cue at its location. Boilón decides when to show carried evidence. Reveals are permanent.
 - The game master writes each subsequent chapter from play. Publishing requires a new in-character turn since the previous chapter. It keeps the transcript and all earlier chapters intact.
 
+## Returning and replaying
+
+- The title names the location and counts new story moves. **Return to the table** opens **While you were away** when you have unread moves. **Recap** reopens the record from the scene. With no reading history, existing players see **Story so far** without guessing what they have missed. A saved reply takes precedence over an automatic recap.
+- Read the last exchange and a recent discovery, location change or chapter if one is available. Tap a line for its full text or choose **First new move** to follow a longer absence in order. Move backward and forward with the on-screen buttons or keyboard arrows. A published chapter links to its full text. The turn heading and question refer to the live scene.
+- Replays are personal and fixed at the revision where you started watching. **Live scene** returns to the current table. The shared transcript, earlier choices, released evidence, spotlight and published chapters stay intact. Table talk has a separate count and stays in the live transcript.
+- On an earlier turn, the director can select **New scene from here**. This opens a draft at that location with its question and the earlier turn for reference. Write an opening, review the current cast and choose who answers next. Opening the scene appends a new scene without rolling back anyone’s contributions or hiding known evidence. Finish an existing scene draft before starting another.
+- Reading progress syncs across devices for the same membership in this campaign. Opening the title or reviewing history alone leaves the marker alone. The live scene advances it when visible at the latest turn for two seconds, on explicitly returning to live play or after submitting. Old requests cannot move a newer marker backwards. This marker is separate from the book's local page bookmark.
+
+## Optional NPC replies
+
+- As the seated game master, open **Answer the table → AI reply** and select a voice. This requests one short line. Try another take, keep your own text, or choose **Use and edit**. **Replace my draft** explicitly replaces existing text. Choose who answers next and press **Send to table** to publish through the standard NPC action. Manual dialogue always works independently.
+- The club AI switch and build setting apply. The service receives only the selected public character description, current location, prompt, opening and at most ten public story lines from the current scene. No unpublished player text, table talk, account IDs, private sides, held cues or director notes go into the model prompt. The game master must review changes to the scene before sending.
+- Six requests per minute per campaign. The server records usage through the normal AI usage helper. A suggestion alone never adds a message, moves the spotlight, publishes a chapter or changes the world. The existing **Story Regular** and **In Character** Feats continue to use public player turns and character actions. No points for reading, replay, table talk, AI generation or NPC dialogue.
+
 ## Writing and artwork
 
 - Use the quote button to see the scene question and the most recent story action without losing your place in a reply. If the table changes mid-draft, review the change before sending. A character who goes offstage must explicitly choose table talk to speak out of character.
@@ -25,10 +39,15 @@ DH Games uses the existing `narrative-rpg` installation and its visibility rules
 1. Apply `supabase/migrations/20261231150000_flamingo_protocol.sql` via the usual migration runner. The managed mirror is `drizzle/migrations/0028_flamingo_protocol.sql`. Apply one copy per environment.
 2. Obtain the supplied private version 1 manuscript. Run `node scripts/flamingo-edition.mjs /private/Flamingo-Protocol-Campaign.json /private/edition.sql`. The importer validates the shape, roles, cards and chapter continuity and creates a new owner-only file. Keep both files outside Git and the web root. Hex encoding is reversible.
 3. Run the generated SQL once as the trusted database owner. It leaves an existing edition intact. Confirm version 1 exists and compare the stored JSONB to the source privately before deploying the frontend. Keep edition 1 immutable for games already in progress.
-4. Verify the disc through a club with the original asset installed, enabled and visible. No new credentials or Edge Function are required.
+4. Verify the disc through a club with the original asset installed, enabled and visible.
 
 `fp_view` returns a membership-filtered table with up to 50 recent turns, or older turns before a sequence number. `fp_chapter` returns one chapter. `fp_act` verifies membership, locks the table, deduplicates the request, checks the revision and enforces casting, scene and reveal rules. The private tables deny direct client access. The existing Narrative tables carry public turns and chapter history. The existing DH Feats and standings use public in-character contributions. Spotlight notices honor Narrative preferences.
 
+### Return and NPC update
+
+1. After the base tables exist, apply `supabase/migrations/20261231171500_flamingo_return.sql` via the normal runner or its managed mirror `drizzle/migrations/0029_flamingo_return.sql` once. No backfill. The membership-scoped `fp_read_marks` and campaign-scoped `fp_npc_limits` deny direct client access. `fp_reel` reads twelve public story turns per page, and `fp_mark_read` only advances the caller’s position. Neither increments the table revision.
+2. Deploy the existing `narrative-ai` function together with its `flamingo.ts` and `_shared/aiUsage.ts` imports. Keep the existing project gateway secret and session settings. Flamingo uses `fp_npc_context` under the member’s JWT before making a model request. Verify the `X-Flamingo-NPC: 1` response header. Deploy the web bundle after the RPCs and function. Set `VITE_NARRATIVE_AI_ENABLED=0` to hide the AI button in a build. Club AI settings govern actual access.
+
 ## Verification
 
-Run `node scripts/test-flamingo.mjs` for an isolated database test. Pass the private JSON path as an argument to exercise the supplied edition. Run `node scripts/check-flamingo.mjs chromium /private/Flamingo-Protocol-Campaign.json` and repeat with `webkit` for the responsive four-member playthrough. Browser checks use disposable membership fixtures and the real SQL in a local database. Keep screenshots containing private briefs outside the repository.
+Run `node scripts/test-flamingo.mjs` for an isolated database test. Pass the private JSON path as an argument to exercise the supplied edition. Run `node scripts/check-flamingo.mjs chromium /private/Flamingo-Protocol-Campaign.json` and repeat with `webkit` for the responsive four-member playthrough. Browser checks use disposable membership fixtures and the real SQL in a local database. Keep screenshots containing private briefs outside the repository. Run `deno run --allow-env scripts/test-flamingo-ai.mjs` to verify the Edge request and response with isolated provider, auth and database transports. The browser test uses real local PostgreSQL permissions and a simulated model response.

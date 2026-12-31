@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowRight, Clapperboard, ChevronRight, Feather, Film, MessagesSquare, Focus as Spotlight, Users, ScanEye, MapPin, BookOpen } from 'lucide-react';
+import { ArrowDown, ArrowRight, Rewind, Clapperboard, ChevronRight, Feather, Film, MessagesSquare, Focus as Spotlight, Users, ScanEye, MapPin, BookOpen } from 'lucide-react';
 import { atTable, partName, type Table, type Turn } from './table';
 import { Portrait } from './Art';
+import { locationArt } from './reel';
 import { latestBeat, spotlight } from './spotlight';
 import type { DraftShelf } from './drafts';
 import type { Panel } from './ActionSheet';
@@ -12,12 +13,6 @@ const labels: Record<Turn['kind'],string> = {
   player:'Says', character_action:'Acts', npc_dialogue:'Says', gm_narration:'Narration', ooc:'Table talk',
   clue_discovered:'Revealed', scene_card:'Scene', chapter_transition:'Published',
 };
-
-function locationArt(place:string) {
-  if (/\bdrive[ -]?in\b/i.test(place)) return 'drive';
-  if (/\bgilded horn\b/i.test(place)) return 'horn';
-  return 'city';
-}
 
 function Line({turn,read,showQuestion}: {turn:Turn; read:(n:number)=>void; showQuestion:boolean}) {
   const special=turn.kind==='scene_card' ? <MapPin/> : turn.kind==='chapter_transition' ? <BookOpen/> :
@@ -34,8 +29,9 @@ function Line({turn,read,showQuestion}: {turn:Turn; read:(n:number)=>void; showQ
   </li>;
 }
 
-export function Scene({table:t,open,go,read,club,drafts}:{
+export function Scene({table:t,open,go,read,club,drafts,acknowledge,recap,unread,retryReel}:{
   table: Table; open:(p:Panel)=>void; go:(view:View)=>void; read:(n:number)=>void; club:string; drafts?:DraftShelf;
+  acknowledge?:()=>void; recap?:()=>void; retryReel?:()=>void; unread?:number;
 }) {
   const {scene,mine}=t;
   const turn=spotlight(t);
@@ -88,6 +84,23 @@ export function Scene({table:t,open,go,read,club,drafts}:{
   },[last,older]);
   useEffect(()=>{if (older.length===0) setHasMore(t.earlier);},[t.earlier,older.length]);
 
+  useEffect(()=>{
+    if (!acknowledge || away) return;
+    // Only a visible, settled live scene counts. Title, history, writing and
+    // scrolling through older pages must not consume unread changes.
+    let timer:number;
+    function schedule() {
+      window.clearTimeout(timer);
+      if (!document.hidden) timer=window.setTimeout(()=>{
+        const el=scroller.current;
+        if (el && el.scrollHeight-el.scrollTop-el.clientHeight<50 && !document.hidden) acknowledge?.();
+      },2000);
+    }
+    schedule();
+    document.addEventListener('visibilitychange',schedule);
+    return ()=>{window.clearTimeout(timer);document.removeEventListener('visibilitychange',schedule);};
+  },[acknowledge,away,t.revision]);
+
   async function earlier() {
     if (fetching || !messages.length) return;
     setError(''); setFetching(true);
@@ -104,9 +117,13 @@ export function Scene({table:t,open,go,read,club,drafts}:{
       <div key={currentScene} className="fp-stage-art" data-location={locationArt(scene.place)}>
         <div className="fp-location" aria-hidden="true"/>
         <div className="fp-slate">
-          <div className="fp-over"><Film/> {scene.seq?'On location':'After chapter eight'}</div>
+          <div className="fp-over"><Film/> After chapter {t.chapters.length||8}</div>
           <h2>{scene.place}</h2>
         </div>
+        {(recap || retryReel) && <button className="fp-rewind" data-fresh={!!unread}
+          aria-label={retryReel?'Retry recap':'Story so far'} onClick={retryReel??recap}>
+          <Rewind/>{retryReel?'Retry':unread?unread+' new':'Recap'}
+        </button>}
       </div>
       <button className="fp-cast-strip" onClick={()=>go('cast')} aria-label={'See cast · '+scene.cast.map(id=>partName(t,id)).join(', ')}>
         {scene.cast.map(id=><span key={id} data-part={id} data-lit={scene.focus===id || scene.focus==='all'}>

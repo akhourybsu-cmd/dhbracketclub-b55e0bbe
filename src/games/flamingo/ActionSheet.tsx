@@ -2,15 +2,18 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Check, ChevronDown, Clapperboard, Quote, LockKeyhole, MessageCircle, PenLine, Send, X } from 'lucide-react';
 import { focusName, latestBeat, spotlight } from './spotlight';
 import { SceneReference, TurnPicker } from './TurnControls';
+import type { StoryTurn } from './reel';
 import { isWriting, type Draft, type DraftShelf } from './drafts';
 import { useWritingSheet } from './useWritingSheet';
+import { NpcButton, NpcWriter } from './NpcWriter';
 import { Portrait } from './Art';
 import { partName, type Action, type Focus, type Part, type Seat, type Table } from './table';
 
 export type Panel =
   | { kind:'claim' | 'release' | 'profile'; id:Seat }
   | { kind:'cue' | 'share'; id:string }
-  | { kind:'help' | 'reply' | 'scene' | 'focus' | 'chapter' };
+  | { kind:'scene'; from?:StoryTurn }
+  | { kind:'help' | 'reply' | 'focus' | 'chapter' };
 
 const headings = {
   help:'How to play', profile:'Cast profile', claim:'Take a part', release:'Free this seat?', cue:'Release a cue',
@@ -25,7 +28,11 @@ function Help() {
     <p>Take a character to see their private brief. One more member can be game master and play the people they meet.</p>
     <h3>3. Speak or act</h3>
     <p>Look at the name up top. If it’s your turn, say a line or describe what you try. The game master answers next. You can chime in on someone else’s turn without moving the spotlight.</p>
-    <h3>4. Pick up later</h3>
+    <h3>4. Catch the last few moves</h3>
+    <p>Recap shows what changed while you were away. Tap a line to step back and forward. Only you see the replay. Live scene brings you back.</p>
+    <h3>5. Direct a reply</h3>
+    <p>As game master, choose Dialogue to write for someone in town. When club AI is on, AI reply drafts one line. Edit it, choose who answers next, then send.</p>
+    <h3>6. At the table</h3>
     <p>An open floor means anyone in the scene can go first. Table talk is public and leaves the turn where it is. Tap the quote button while writing to reread the scene.</p>
   </div>;
 }
@@ -42,8 +49,9 @@ const hints: Record<Mode,string>={
 export function ActionSheet({table:t,panel,drafts,close,apply,busy}:{
   table:Table; panel:Panel; drafts:DraftShelf; close:()=>void; apply:(action:Action,revision:number)=>Promise<void>; busy:boolean;
 }) {
+  const from=panel.kind==='scene'?panel.from:undefined;
   const [draft]=useState(()=>drafts.read(panel.kind));
-  const [look,setLook]=useState<'scene'|'next'|'speaker'|null>(null);
+  const [look,setLook]=useState<'scene'|'next'|'speaker'|'ai'|null>(null);
   const turn=spotlight(t);
   const [revision,setRevision]=useState(draft?.revision ?? t.revision);
   const [error,setError]=useState('');
@@ -52,8 +60,8 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy}:{
   const options:Mode[]=gm?['narrate','npc','ooc']:present?['say','act','ooc']:['ooc'];
   const [mode,setMode]=useState(draft?.mode ?? options[0]);
   const [body,setBody]=useState(draft?.body ?? '');
-  const [place,setPlace]=useState(draft?.place ?? '');
-  const [question,setQuestion]=useState(draft?.question ?? '');
+  const [place,setPlace]=useState(draft?.place ?? from?.place ?? '');
+  const [question,setQuestion]=useState(draft?.question ?? from?.question ?? '');
   const [title,setTitle]=useState(draft?.title ?? '');
   const [speaker,setSpeaker]=useState(draft?.speaker ?? 'tony');
   const [cast,setCast]=useState<Part[]>(draft?.cast ?? t.scene.cast);
@@ -80,9 +88,10 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy}:{
 
   const saveDraft=useCallback(()=>{
     if (!isWriting(panel.kind)) return;
+    if (from && !body && place===from.place && question===from.question) { drafts.save(panel.kind); return; }
     drafts.save(panel.kind, (body || title || place || question) ?
       {revision,mode,body,title,place,question,cast,focus,speaker,cursor:editor.current?.selectionStart} : undefined);
-  },[drafts,panel.kind,revision,mode,body,title,place,question,cast,focus,speaker,editor]);
+  },[drafts,panel.kind,from,revision,mode,body,title,place,question,cast,focus,speaker,editor]);
 
   useEffect(()=>{
     if (!needText || busy) return;
@@ -162,14 +171,17 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy}:{
         {reply && !look && <small className="fp-draft">
           {draft?'Draft · ':''}{turn.heading}{turn.focus!=='all' && turn.focus!==t.mine?' · '+focusName(t,turn.focus):''}
         </small>}
-        <h2 id="fp-sheet-title">{look==='scene'?'The scene':look==='next'?'Who answers next?':look==='speaker'?'Who’s speaking?':reply?author:headings[panel.kind]}</h2>
+        <h2 id="fp-sheet-title">{look==='ai'?'AI reply':look==='scene'?'The scene':look==='next'?'Who answers next?':look==='speaker'?'Who’s speaking?':reply?author:headings[panel.kind]}</h2>
       </div>
+      {reply && !look && gm && !stale && !busy && <NpcButton open={()=>setLook('ai')}/>}
       {reply && !look && <button className="fp-icon" aria-label="Review scene" disabled={busy}
         onClick={()=>setLook('scene')}><Quote/></button>}
       <button className="fp-icon" aria-label="Close" disabled={busy} onClick={dismiss}><X/></button>
     </div>
     {look && <div className="fp-fields fp-lookup" tabIndex={-1}>
-      {look==='scene' ? <SceneReference table={t} changed={stale}/> :
+      {look==='ai' && gm ? <NpcWriter table={t} stale={stale} replace={!!body.trim()}
+        acceptLine={(id,text)=>{setSpeaker(id);setMode('npc');setBody(text);setError('');resume();}}/> :
+        look==='scene' ? <SceneReference table={t} changed={stale}/> :
         look==='speaker' ? <div className="fp-pick-turn" role="group" aria-label="Speaker">
           {t.cards.filter(c=>c.kind==='Person').map(c=>
             <button key={c.id} aria-pressed={mode==='npc' && speaker===c.id}
@@ -210,6 +222,10 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy}:{
         <p className="fp-context" id="fp-context">{context}</p>
       </>}
       {panel.kind==='scene' && <>
+        {from && <div className="fp-pickup">
+          <b>Picking up from {from.speaker}</b><p>{from.body}</p>
+          Write a new opening and check the cast. Opening this scene brings everyone here. Past moves and clues stay on record.
+        </div>}
         <div className="fp-sets" role="group" aria-label="Filming locations">
           {sets.map(([id,name])=><button key={id} data-location={id} aria-pressed={place===name}
             onClick={()=>setPlace(name)}>
