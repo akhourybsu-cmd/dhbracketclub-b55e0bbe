@@ -7,6 +7,22 @@ const realFetch = globalThis.fetch;
 let handle;
 let rejection;
 let editing = false;
+let narrating = false;
+let movedDuringReview = false;
+let previewRequest;
+const record={
+  id:"table",mine:"gm",revision:3,common:"PRIVATE direction",seats:{taco:"PRIVATE member"},
+  scene:{place:"The Gilded Horn",opening:"There is a knock.",question:"Who answers?",cast:["klassic","boilon"],focus:"boilon"},
+  parts:[{id:"klassic",name:"StayKlassic",about:"Director",aside:"PRIVATE side"},
+    {id:"taco",name:"Taco",about:"Friend"},{id:"boilon",name:"Boilón",about:"Friend"}],
+  cards:[{id:"tony",kind:"Person",name:"Tony Madone",text:"The host.",stage:"seen",note:"PRIVATE"},
+    {id:"later1",kind:"Event",name:"PRIVATE cue",stage:"hold",text:"PRIVATE",when:"PRIVATE"},
+    {id:"ring",kind:"Item",name:"The ring",text:"A cassette.",stage:"revealed",note:"PRIVATE"}],
+  messages:[{seq:1,speaker:"Tony",kind:"npc_dialogue",body:"Ten minutes."},
+    {seq:2,speaker:"Game master",kind:"gm_narration",body:"Darla leaves."},
+    {seq:3,speaker:"Boilón",kind:"ooc",body:"PRIVATE chat"}],
+  earlier:false,chapters:[{number:1,title:"The night"},{number:2,title:"At the door"}],
+};
 let calls = 0;
 let usage = 0;
 let content = '{"anchor":"How long?","draft":"“Five minutes.”","stateUpdates":[{"kind":"add_clue"}]}';
@@ -27,13 +43,22 @@ globalThis.fetch = async (url, init) => {
   }
   if (path === "/rest/v1/rpc/fp_authorize_edit") {
     assert.equal(new Headers(init.headers).get("Authorization"),"Bearer member");
-    assert.deepEqual(JSON.parse(init.body),{p_club:"club",p_campaign:"table",p_revision:3,p_mode:"say"});
+    assert.deepEqual(JSON.parse(init.body),{p_club:"club",p_campaign:"table",p_revision:3,p_mode:narrating?"narrate":"say"});
     return rejection ? Response.json({code:rejection,message:"rejected"},{status:400}) : Response.json(true);
   }
+  if(path==="/rest/v1/rpc/fp_view" || path==="/rest/v1/rpc/fp_chapter"){
+    assert.equal(new Headers(init.headers).get("Authorization"),"Bearer member");
+    const args=JSON.parse(init.body);
+    assert.equal(args.p_club,"club");
+    if(path.endsWith("fp_view")) return Response.json(record);
+    return Response.json(args.p_number===1?"PRIVATE irrelevant paragraph.\n\nDarla locked the door.":"A car pulls up.");
+  }
   if (path === "/v1/chat/completions") {
+    if(movedDuringReview)record.revision++;
     calls++;
     const body = JSON.parse(init.body);
-    assert.deepEqual(JSON.parse(body.messages[1].content),editing ? {mode:"say",text:"nah nah i aint paying 12.50"} : scene);
+    if(narrating)previewRequest=JSON.parse(body.messages[1].content);
+    else assert.deepEqual(JSON.parse(body.messages[1].content),editing ? {mode:"say",text:"nah nah i aint paying 12.50"} : scene);
     assert.ok(!init.body.includes("PRIVATE"));
     return Response.json({model:"served-model",choices:[{message:{content}}]});
   }
@@ -42,8 +67,8 @@ globalThis.fetch = async (url, init) => {
     const record=JSON.parse(init.body);
     assert.equal(record.club_id,"club");
     assert.equal(record.model,"served-model");
-    assert.equal(record.feature,editing ? "flamingo_edit" : "flamingo_npc");
-    assert.ok(!/How long|paying/.test(init.body));
+    assert.equal(record.feature,narrating?"flamingo_narrate":editing ? "flamingo_edit" : "flamingo_npc");
+    assert.ok(!/How long|paying|Darla|Boilon/.test(init.body));
     return new Response(null,{status:201});
   }
   throw Error("Unexpected call "+path);
@@ -116,6 +141,51 @@ try {
   }
   assert.equal(calls,9);
   assert.equal(calls,usage);
+  narrating=true;
+  const narration={tool:"fp_narrate",draft:"have Darla ask Boilon about the door in 10 minutes",
+    flamingo:{revision:3,mode:"narrate",focus:"boilon"}};
+  const take={intent:"Darla asks about the door.",draft:"Darla turns to Boilon. “The door?”",clarify:"",
+    corrections:[],issues:[{message:"Darla left. Establish her return first.",source:"turn_2"}],
+    basis:["chapter_1","turn_2"],stateUpdates:[{kind:"add_clue"}]};
+  content=JSON.stringify(take);
+  assert.equal((await invoke({...narration,flamingo:{...narration.flamingo,mode:"say"}})).status,400);
+  assert.equal((await invoke({...narration,flamingo:{...narration.flamingo,focus:"taco"}})).status,400);
+  for(const [code,status] of [["42501",403],["40001",409],["P0429",429]]) {
+    rejection=code;
+    assert.equal((await invoke(narration)).status,status);
+  }
+  rejection=null;
+  record.revision=4;
+  assert.equal((await invoke(narration)).status,409);
+  record.revision=3;
+  assert.equal(calls,9);
+  const reviewed=await invoke(narration);
+  assert.equal(reviewed.status,200);
+  const {review,revision,focus}=await reviewed.json();
+  assert.equal(revision,3);
+  assert.equal(focus,"boilon");
+  assert.equal(review.draft,"Darla turns to Boilón. “The door?”");
+  assert.deepEqual(review.corrections,[{from:"Boilon",to:"Boilón"}]);
+  assert.equal(review.evidence[0].text,"Darla locked the door.");
+  assert.match(review.issues[0].source.text,/Darla leaves/);
+  assert.equal(review.stateUpdates,undefined);
+  assert.equal(previewRequest.context.nextTurn,"Boilón");
+  assert.ok(!JSON.stringify(previewRequest).includes("PRIVATE"));
+  movedDuringReview=true;
+  assert.equal((await invoke(narration)).status,409);
+  movedDuringReview=false;
+  record.revision=3;
+  content=JSON.stringify({...take,issues:[],draft:"Taco opens the door after 20 minutes."});
+  const conflict=(await (await invoke(narration)).json()).review;
+  assert.equal(conflict.issues.length,2);
+  content=JSON.stringify({...take,clarify:"Did Darla come back?"});
+  assert.equal((await (await invoke(narration)).json()).review.draft,"");
+  for(const bad of [{basis:["invented"]},{issues:[{message:"Invented",source:"missing"}]},{draft:"x".repeat(2501)},{draft:""}]){
+    content=JSON.stringify({...take,...bad});
+    assert.equal((await invoke(narration)).status,502);
+  }
+  assert.equal(calls,usage);
+  console.log("PASS narrator review, name repair, continuity, cited chapters, ambiguity, offstage actions and no private data");
   console.log("PASS five voices, recording constraints, scoped copy-editing, cadence, identity, numbers and anti-rewrite guards");
   console.log("PASS GM-only NPC route, scene context, stale requests, rate limits, usage, response filtering and invalid AI output");
 } finally {
