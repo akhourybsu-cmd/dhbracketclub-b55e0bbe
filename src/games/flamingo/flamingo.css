@@ -631,3 +631,45 @@
   .fp-game *, .fp-game *::before, .fp-game *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
   .fp-game :is(button,a,summary):active:not(:disabled) {transform:none}
 }
+
+/* The mic occupies a fixed lane inside the editor, even with a landscape keyboard. */
+.fp-sheet .fp-writing {font-size:.9rem;font-weight:700}
+.fp-writing-title .fp-ai-hint {font:500 .78rem var(--caps);color:var(--muted)}
+.fp-writing-title .fp-ai-hint::before {content:"· ";color:var(--mint)}
+.fp-voice {position:relative;display:flow-root}
+.fp-voice:has(.dictation-toggle) textarea {padding-right:3.65rem}
+.fp-voice .dictation-toggle {
+  position:absolute;top:calc(.36rem + 2px);right:6px;
+  width:44px;height:44px;border:1px solid #97ffef69;border-radius:12px;
+  color:var(--mint);background:#132838;
+}
+.fp-voice .dictation-toggle[aria-pressed=true] {
+  color:var(--pink);border-color:currentColor;background:#421b38;box-shadow:0 0 12px #ff759742;
+}
+.fp-voice :is([role=status],[role=alert],.dictation-fallback) {
+  display:block;margin-top:.3rem;font:500 .82rem/1.35 "DM Sans",sans-serif;color:var(--muted);
+}
+.fp-voice [role=alert] {color:var(--gold)}
+.fp-copy {overflow-wrap:anywhere}
+.fp-copy .fp-edited {
+  white-space:pre-wrap;font:400 1.16rem/1.5 Georgia,serif;color:var(--paper);
+  background:#0e0c1d;border:1px solid #91eade73;border-left:3px solid var(--mint);
+  border-radius:10px;margin-top:.7rem;padding:.9rem;
+}
+.fp-copy summary {cursor:pointer;color:var(--mint);line-height:1.4;padding:.8rem 0}
+.fp-copy details p {white-space:pre-wrap;margin-bottom:.6rem}
+.fp-copy .fp-edit-next {font-size:.92rem;color:var(--gold);margin-top:.75rem}
+.fp-game .fp-copy-controls {display:flex;gap:.4rem;width:100%}
+.fp-game .fp-copy-controls .fp-btn {padding-inline:.38rem;flex:1;min-width:0;width:auto}
+.fp-game .fp-copy-controls .fp-btn:first-child {flex:0 0 auto;min-width:52px}
+.fp-game .fp-copy-controls .fp-btn:nth-child(2) {flex:1.2}
+@media(max-width:380px) {
+  .fp-writing-title {gap:.3rem}
+  .fp-writing-title svg {display:none}
+  .fp-game .fp-copy-controls .fp-btn {font-size:.84rem;padding-inline:.15rem}
+}
+@media(min-width:500px) {
+  .fp-sheet[data-keyboard=compact] .fp-voice .dictation-toggle {top:2px}
+  .fp-sheet[data-keyboard=compact] .fp-voice .dictation-fallback {display:none}
+  .fp-sheet[data-keyboard=compact] .fp-copy-controls {flex-direction:column}
+}

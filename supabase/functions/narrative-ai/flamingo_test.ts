@@ -1,6 +1,6 @@
 // Explicit provider smoke test. Run only in the managed, secret-bearing
 // test environment. No real scenes, auth credentials or game state involved.
-import { editCompletion, editLine, npcCompletion, npcLine } from "./flamingo.ts";
+import { editCompletion, editLine, npcCompletion, npcLine, perspective } from "./flamingo.ts";
 
 async function complete(payload: ReturnType<typeof npcCompletion | typeof editCompletion>) {
   const key = Deno.env.get("LOVABLE_API_KEY");
@@ -26,9 +26,9 @@ if (import.meta.main) {
     ["slick","Slick","Nervous broker who never saw the film."],
     ["donnie","Donnie","Recorded warning about a bad deal at a studio. No live contact."],
   ] as const) {
-    const scene = {person:{name,description}, place:"Restaurant",
+    const scene = perspective({person:{name,description}, place:"The Gilded Horn",
       opening:"The projector is broken and a film can rests on the table.",
-      question:"Who can vouch for the film?", recent:[{speaker:"Guest",kind:"player",body:"Did you see that film yourself?"}]};
+      question:"Who can vouch for the film?", recent:[{speaker:"Guest",kind:"player",body:"Did you see that film yourself?"}]},id);
     const request = npcCompletion(scene,id);
     const line = npcLine(await complete(request),scene);
     if (!line) throw Error("Invalid reply for " + id);

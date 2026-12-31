@@ -17,5 +17,8 @@ export async function requestLine(table:Table,card:Card,signal:AbortSignal) {
     typeof data.draft!=='string' || !data.draft.trim() || data.draft.length>800) {
     throw Error('No reply came through. Try again or write your own.');
   }
-  return data.draft.trim() as string;
+  return {
+    line:data.draft.trim() as string,
+    anchor:typeof data.anchor==='string' && data.anchor.length<=160 ? data.anchor as string : '',
+  };
 }

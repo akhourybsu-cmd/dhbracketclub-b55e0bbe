@@ -20,10 +20,11 @@ type Props = {
   onTranscript: (text: string) => void;
   onListeningChange: (listening: boolean) => void;
   disabled?: boolean;
+  compact?: boolean;
 };
 
 const privacy = "Your browser may process speech online. DH Club receives only text.";
-const silence = "No speech detected. Try again or type your request.";
+const silence = "No speech detected. Try again or keep typing.";
 
 function failure(code: string) {
   switch (code) {
@@ -31,7 +32,7 @@ function failure(code: string) {
     case "SecurityError":
     case "not-allowed":
     case "service-not-allowed":
-      return "Allow microphone access and dictation in your browser settings, or type your request.";
+      return "Allow microphone access and dictation in your browser settings, or keep typing.";
     case "audio-capture":
       return "Check your microphone or use your keyboard to dictate.";
     case "no-speech":
@@ -43,7 +44,7 @@ function failure(code: string) {
   }
 }
 
-export function DictationButton({ onTranscript, onListeningChange, disabled }: Props) {
+export function DictationButton({ onTranscript, onListeningChange, disabled, compact }: Props) {
   const browser = window as Window & {
     SpeechRecognition?: RecognitionConstructor;
     webkitSpeechRecognition?: RecognitionConstructor;
@@ -70,6 +71,7 @@ export function DictationButton({ onTranscript, onListeningChange, disabled }: P
   }, [disabled]);
 
   if (!Recognizer) {
+    if (compact) return <small className="dictation-fallback">Dictate with your keyboard mic</small>;
     return <span className="text-right text-xs text-muted-foreground">Use your keyboard’s mic to dictate.</span>;
   }
 
@@ -133,6 +135,17 @@ export function DictationButton({ onTranscript, onListeningChange, disabled }: P
   }
 
   const idle = phase === "idle";
+  const label = idle ? "Dictate" : phase === "listening" ? "Stop dictation" : "Finishing…";
+  if (compact) return <>
+    <button type="button" className="dictation-toggle" title={label} aria-label={label}
+      disabled={disabled || phase === "finishing"} aria-pressed={!idle} aria-describedby={description}
+      onClick={idle ? start : () => active.current?.stop()}>
+      {idle ? <Mic aria-hidden/> : <Square aria-hidden fill="currentColor"/>}
+    </button>
+    <span id={description} className="sr-only">{privacy}</span>
+    {!idle && <span role="status">{phase === "listening" ? "Listening… Tap stop when you’re done." : "Finishing dictation…"}</span>}
+    {error && <span role="alert">{error}</span>}
+  </>;
   return (
     <div className="flex min-w-0 max-w-full flex-col items-end gap-1 text-right">
       <Button
@@ -147,7 +160,7 @@ export function DictationButton({ onTranscript, onListeningChange, disabled }: P
         onClick={idle ? start : () => active.current?.stop()}
       >
         {idle ? <Mic aria-hidden /> : <Square aria-hidden className="fill-destructive text-destructive" />}
-        {idle ? "Dictate" : phase === "listening" ? "Stop dictation" : "Finishing…"}
+        {label}
       </Button>
       <span id={description} className={idle ? "sr-only" : "max-w-52 text-xs text-muted-foreground"}>{privacy}</span>
       {error && <span role="alert" className="max-w-56 text-xs text-foreground">{error}</span>}

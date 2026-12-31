@@ -24,13 +24,13 @@
 //
 // AiSuggestion shape mirrors src/lib/narrative/aiService.ts exactly.
 
-import { model, npcCompletion, npcLine, hasVoice, editCompletion, editLine } from "./flamingo.ts";
+import { model, npcCompletion, npcLine, perspective, hasVoice, editCompletion, editLine } from "./flamingo.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { aiGate, logAiUsage } from "../_shared/aiUsage.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "X-Flamingo-NPC": "4",
+  "X-Flamingo-NPC": "5",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
@@ -172,7 +172,8 @@ Deno.serve(async (req) => {
       const usage = { functionName: "narrative-ai", model, userId, clubId: campaign.club_id,
         feature: editing ? "flamingo_edit" : "flamingo_npc" };
       try {
-        const request = !editing && hasVoice(speaker) ? npcCompletion(data, speaker) : editCompletion(original, mode!);
+        const view = !editing && hasVoice(speaker) ? perspective(data, speaker) : null;
+        const request = view && hasVoice(speaker) ? npcCompletion(view, speaker) : editCompletion(original, mode!);
         const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
           method: "POST",
           headers: { Authorization: `Bearer ${lovableApiKey}`, "Content-Type": "application/json" },
@@ -181,7 +182,7 @@ Deno.serve(async (req) => {
         });
         const result = response.ok ? await response.json() : null;
         const content = result?.choices?.[0]?.message?.content;
-        const line = editing ? null : npcLine(content, data);
+        const line = view ? npcLine(content, view) : null;
         const draft = editing ? editLine(content, original, limit) : line?.draft;
         // Managed gateways may route a model alias to a newer release.
         const servedModel = typeof result?.model === "string" && result.model.length <= 96 ? result.model : model;

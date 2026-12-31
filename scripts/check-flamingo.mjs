@@ -44,10 +44,41 @@ try{
       }
       catch(e) {return {data:null,error:{code:e.code,message:e.message}};}
     });
+    // Simulate final speech results. Each submitted draft still goes through PostgreSQL.
+    await page.addInitScript(()=>{
+      Object.defineProperty(window,'SpeechRecognition',{value:class {
+        start(){}
+        stop(){
+          const results=Object.assign([{transcript:'the phone rings twice'}],{isFinal:true});
+          this.onresult({resultIndex:0,results:[results]});
+          this.onresult({resultIndex:0,results:[results]});
+          this.onend();
+        }
+        abort(){}
+      }});
+    });
+    const edits=[];
     let aiCalls=0;
     await page.exposeFunction('flamingoNpc',async(name,body)=>{
-      assert.equal(member,4);
       assert.equal(name,'narrative-ai');
+      if(body.tool==='fp_polish'){
+        assert.deepEqual(Object.keys(body).sort(),['campaign_id','draft','flamingo','tool']);
+        const {revision,mode}=body.flamingo;
+        assert.notEqual(mode,'ooc');
+        try{
+          await rpc(member,'fp_authorize_edit',{p_campaign:body.campaign_id,p_revision:revision,p_mode:mode});
+        }catch(e){
+          if(e.code==='42501')return {error:{context:{status:403}}};
+          if(e.code==='40001')return {error:{context:{status:409}}};
+          throw e;
+        }
+        edits.push(mode);
+        if(member===2)return {error:{context:{status:502}}};
+        const draft=body.draft.trim()==='the phone rings twice'?'The phone rings twice.':
+          member===1?'Move 1.':body.draft.trim();
+        return {data:{mode,revision,draft}};
+      }
+      assert.equal(member,4);
       assert.deepEqual(Object.keys(body).sort(),['campaign_id','flamingo','tool']);
       assert.equal(body.tool,'npc_response');
       const context=await rpc(member,'fp_npc_context',{
@@ -55,7 +86,7 @@ try{
       });
       assert.equal(context.person.name,edition.cards[0].name);
       if(!aiCalls++)return {error:{context:{status:429}}};
-      return {data:{...body.flamingo,draft:'How much time do you need?'}};
+      return {data:{...body.flamingo,anchor:context.question.slice(0,120),draft:'How much time do you need?'}};
     });
     await installHomeFixture(page,{mesomon:true,pocket:{installedSlugs:['narrative-rpg'],flamingo:true,admin:member===1,userId:identifier(member),clubId:club}});
     await page.route('**/src/hooks/useOnboardingStatus.ts*',route=>route.fulfill({contentType:'text/javascript',body:"export const useOnboardingStatus=()=>({state:'approved',loading:false});"}));
@@ -191,6 +222,7 @@ try{
       await message.fill('I’ll be back for the next scene.');
       await press('Send to table');
       await expect(page.locator('.fp-turn').last()).toContainText('back for the next scene');
+      assert.deepEqual(edits,[]);
       const after=await rpc(2,'fp_view');
       assert.equal(after.scene.focus,'klassic');
       assert.equal(after.messages.at(-1).kind,'ooc');
@@ -258,6 +290,20 @@ try{
       const tony=edition.cards.find(card=>card.id==='tony').name;
       const tableBefore=await rpc(4,'fp_view');
       const input=page.locator('textarea');
+      await press('Dictate');
+      await expect(button('Send to table')).toBeDisabled();
+      await check('recording');
+      await press('Stop dictation');
+      await expect(input).toHaveValue('the phone rings twice');
+      assert.deepEqual(edits,[]);
+      await press('Send to table');
+      await expect(page.locator('.fp-edited')).toHaveText('The phone rings twice.');
+      assert.deepEqual(edits,['narrate']);
+      await press(page.locator('.fp-copy summary'));
+      await expect(page.locator('.fp-copy details p')).toHaveText('the phone rings twice');
+      await check('voice-review');
+      await press('Back');
+      await expect(input).toHaveValue('the phone rings twice');
       await input.fill('I’m not done.');
       await press('AI reply');
       await check('ai-voices');
@@ -265,6 +311,7 @@ try{
       await expect(page.locator('dialog')).toContainText('Give it a minute');
       await press('Try again');
       await expect(page.locator('dialog')).toContainText('How much time do you need?');
+      await expect(page.locator('.fp-anchor')).toContainText('From the story');
       await check('ai-preview');
       await press('Back to writing');
       await expect(input).toHaveValue('I’m not done.');
@@ -331,6 +378,7 @@ try{
       await press('Open scene');
       await expect(page.locator('.fp-stage-art')).toHaveAttribute('data-location','drive');
       await expect(cue).toContainText('Open floor');
+      assert.deepEqual(edits,['narrate','npc','chapter','scene']);
       await check('drive-in');
       await press('Pass spotlight');
       await press('Taco');
@@ -374,7 +422,17 @@ try{
       }
       await expect(button('Send to table')).toContainText(member===1?'Game master seat open':'No turn change');
       await press('Send to table');
-      await expect(page.locator('.fp-turn').last()).toContainText('Move '+member);
+      if(member===1) {
+        await expect(page.locator('.fp-edited')).toHaveText('Move 1.');
+        assert.equal((await rpc(1,'fp_view')).messages.length,0);
+        await press('Send edit');
+      }else if(member===2){
+        await expect(page.locator('.fp-copy')).toContainText('Your words are safe');
+        await check('fallback');
+        await press('Send original');
+      }
+      await expect(page.locator('.fp-turn').last()).toContainText(member===1?'Move 1.':'Move '+member);
+      assert.deepEqual(edits,[member===1?'say':'act']);
       await expect(move).toHaveText('Chime in as '+part.name);
       await press(move);
       await expect(typing).toHaveValue('');
@@ -398,7 +456,7 @@ try{
     await page.close();
   }
   assert.deepEqual(errors,[]);
-  console.log('PASS cross-device catchup, chapter and scene replay, AI preview/retry/discard/edit, offstage conflict, long typing, IME, turn guidance, tap-to-pass, scene reference, draft reload with caret, night reading, four members, keyboard clearance, draft resume, Ctrl+Enter, drive-in, dropped response, dialogue, cues, case file, saved draft on conflict, new chapter, reload and disc shelf');
+  console.log('PASS dictation, copy review, sending the original on failure, cross-device catchup, chapter and scene replay, AI preview/retry/discard/edit, offstage conflict, long typing, IME, turn guidance, tap-to-pass, scene reference, draft reload with caret, night reading, four members, keyboard clearance, draft resume, Ctrl+Enter, drive-in, dropped response, dialogue, cues, case file, saved draft on conflict, new chapter, reload and disc shelf');
 } catch(err) {
   console.error(errors);
   if(page && !page.isClosed())await page.screenshot({path:join(out,'error.png')});

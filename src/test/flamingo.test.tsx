@@ -4,6 +4,7 @@ import { Cast } from '@/games/flamingo/Dossier';
 import { draftShelf, type Draft } from '@/games/flamingo/drafts';
 import { latestBeat, spotlight } from '@/games/flamingo/spotlight';
 import { highlights, milestone, type Reel } from '@/games/flamingo/reel';
+import { addSpeech, requestEdit } from '@/games/flamingo/writing';
 import { requestLine } from '@/games/flamingo/npc';
 import { Scene } from '@/games/flamingo/Scene';
 import { bookmark, remember } from '@/games/flamingo/bookmark';
@@ -193,9 +194,9 @@ it('keeps AI optional and denies non-directors, unpublished cards and non-person
 
 it('only requests a public speaker ID, then accepts one matching line without any model actions',async()=>{
   const signal=new AbortController().signal;
-  const reply={revision:5,speaker:'host',draft:'Hello.',stateUpdates:[{kind:'publish'}]};
+  const reply={revision:5,speaker:'host',draft:'Hello.',anchor:'Take a seat.',stateUpdates:[{kind:'publish'}]};
   invoke.mockClear().mockResolvedValueOnce({data:reply});
-  expect(await requestLine(director,person,signal)).toBe('Hello.');
+  expect(await requestLine(director,person,signal)).toEqual({line:'Hello.',anchor:'Take a seat.'});
   expect(invoke).toHaveBeenCalledExactlyOnceWith('narrative-ai',{
     body:{campaign_id:'table',tool:'npc_response',flamingo:{revision:5,speaker:'host'}},signal,
   });
@@ -203,4 +204,30 @@ it('only requests a public speaker ID, then accepts one matching line without an
     invoke.mockResolvedValueOnce({data:{...reply,...invalid}});
     await expect(requestLine(director,person,signal)).rejects.toThrow();
   }
+});
+
+it('inserts final phrases at the caret without swallowing punctuation or clipping at the limit',()=>{
+  const one=addSpeech('Wait, here.',6,6,'over',40)!;
+  expect(one).toEqual({body:'Wait, over here.',cursor:10});
+  expect(addSpeech(one.body,one.cursor,one.cursor,'there',40)?.body).toBe('Wait, over there here.');
+  expect(addSpeech('Take it!',5,7,'that',40)?.body).toBe('Take that!');
+  expect(addSpeech('A',1,1,'whole phrase',4)).toBeNull();
+});
+
+it('checks only the active draft and falls back safely for stale, missing and mismatched responses',async()=>{
+  const signal=new AbortController().signal;
+  const edit=()=>requestEdit('campaign',5,'act','i wait',signal);
+  invoke.mockClear().mockResolvedValueOnce({data:{draft:'I wait.',mode:'act',revision:5,actions:['move']}});
+  expect(await edit()).toEqual({cleaned:'I wait.'});
+  expect(invoke).toHaveBeenCalledExactlyOnceWith('narrative-ai',{
+    body:{campaign_id:'campaign',tool:'fp_polish',flamingo:{revision:5,mode:'act'},draft:'i wait'},signal,
+  });
+  invoke.mockResolvedValueOnce({error:{context:{status:409}}});
+  expect(await edit()).toEqual({changed:true});
+  for(const invalid of [{mode:'say'},{revision:6},{draft:' '},{draft:'x'.repeat(2501)}]) {
+    invoke.mockResolvedValueOnce({data:{draft:'I wait.',mode:'act',revision:5,...invalid}});
+    expect(await edit()).toHaveProperty('failure');
+  }
+  invoke.mockRejectedValueOnce(new Error('network'));
+  expect(await edit()).toHaveProperty('failure');
 });

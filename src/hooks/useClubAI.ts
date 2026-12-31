@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { withTimeout, QUERY_TIMEOUT_MS } from '@/lib/asyncGuards';
 import { useClub } from '@/contexts/ClubContext';
 
 /**
@@ -11,7 +12,7 @@ import { useClub } from '@/contexts/ClubContext';
  * ALSO enforce this server-side via `ai_gate()`, so this is a UX/cost layer,
  * not the security boundary.
  */
-export function useClubAI() {
+export function useClubAI(active=true) {
   const { club, isClubAdmin } = useClub();
   const [aiEnabled, setAiEnabledState] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -21,17 +22,17 @@ export function useClubAI() {
   enabledRef.current = aiEnabled;
 
   const load = useCallback(async () => {
-    if (!club) {
+    if (!club || !active) {
       setLoading(false);
       return;
     }
     setLoading(true);
     try {
-      const { data } = await (supabase as any)
+      const { data } = await withTimeout(supabase
         .from('club_ai_settings')
         .select('ai_enabled')
         .eq('club_id', club.id)
-        .maybeSingle();
+        .maybeSingle(), QUERY_TIMEOUT_MS, 'Club AI settings');
       // No row → default enabled.
       const next = data ? data.ai_enabled !== false : true;
       setAiEnabledState(next);
@@ -41,7 +42,7 @@ export function useClubAI() {
     } finally {
       setLoading(false);
     }
-  }, [club]);
+  }, [club, active]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -51,7 +52,7 @@ export function useClubAI() {
     setAiEnabledState(enabled); // optimistic
     setSaving(true);
     try {
-      const { error } = await (supabase as any)
+      const { error } = await supabase
         .from('club_ai_settings')
         .upsert({ club_id: club.id, ai_enabled: enabled }, { onConflict: 'club_id' });
       if (error) throw error;

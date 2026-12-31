@@ -72,10 +72,21 @@ try {
   }
   assert.equal(calls,4);
   assert.equal(usage,4);
-  const {npcCompletion,editLine,hasVoice,npcLine} = await import("../supabase/functions/narrative-ai/flamingo.ts");
+  const {npcCompletion,editLine,hasVoice,npcLine,perspective} = await import("../supabase/functions/narrative-ai/flamingo.ts");
   assert.equal(hasVoice("__proto__"),false);
   assert.equal(hasVoice("constructor"),false);
   const voices=["tony","catalina","darla","slick","donnie"];
+  const room={...scene,place:'The Gilded Horn',opening:'The projector breaks.',history:[{body:'Earlier'}],
+    recent:[{kind:'character_action',body:'Donnie enters.'},{kind:'player',body:'How long?'}]};
+  assert.deepEqual(perspective(room,'tony'),room);
+  assert.deepEqual(perspective(room,'donnie'),{person:room.person,recent:[]});
+  assert.deepEqual(perspective(room,'catalina'),{person:room.person,recent:[room.recent[1]]});
+  room.recent.push({kind:'gm_narration',body:'Darla enters the room.'});
+  assert.deepEqual(perspective(room,'darla').recent,[room.recent[2]]);
+  room.recent.push({kind:'gm_narration',body:'Darla leaves.'});
+  assert.equal(perspective(room,'darla').opening,undefined);
+  room.recent.push({kind:'gm_narration',body:'Donnie answers the phone.'},{kind:'player',body:'Donnie?'});
+  assert.deepEqual(perspective(room,'donnie').recent,[room.recent.at(-1)]);
   const prompts=voices.map(id=>npcCompletion(scene,id).messages[0].content);
   assert.equal(new Set(prompts).size,5);
   assert.match(prompts[4],/recording/);

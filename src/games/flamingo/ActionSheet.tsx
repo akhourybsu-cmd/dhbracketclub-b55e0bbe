@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, Clapperboard, Quote, LockKeyhole, MessageCircle, PenLine, Send, X } from 'lucide-react';
+import { DictationButton } from '@/components/requests/DictationButton';
+import { useClubAI } from '@/hooks/useClubAI';
+import { isAiConfigured } from '@/lib/narrative/aiService';
+import { addSpeech, requestEdit, type Edit } from './writing';
 import { focusName, latestBeat, spotlight } from './spotlight';
 import { SceneReference, TurnPicker } from './TurnControls';
 import type { StoryTurn } from './reel';
@@ -32,7 +36,10 @@ function Help() {
     <p>Recap shows what changed while you were away. Tap a line to step back and forward. Only you see the replay. Live scene brings you back.</p>
     <h3>5. Direct a reply</h3>
     <p>As game master, choose Dialogue to write for someone in town. When club AI is on, AI reply drafts one line. Edit it, choose who answers next, then send.</p>
-    <h3>6. At the table</h3>
+    <h3>6. In your own words</h3>
+    <p>Tap the mic to dictate, then stop to review. Your browser may process speech online. DH Club gets only text. You can also use the mic on your keyboard.</p>
+    <p>With club AI on, sending a story draft checks punctuation and spacing. Review any changes or send the original. Table talk skips the check.</p>
+    <h3>7. At the table</h3>
     <p>An open floor means anyone in the scene can go first. Table talk is public and leaves the turn where it is. Tap the quote button while writing to reread the scene.</p>
   </div>;
 }
@@ -46,12 +53,12 @@ const hints: Record<Mode,string>={
   narrate:'What happens next?',npc:'What do they say?',
 };
 
-export function ActionSheet({table:t,panel,drafts,close,apply,busy}:{
-  table:Table; panel:Panel; drafts:DraftShelf; close:()=>void; apply:(action:Action,revision:number)=>Promise<void>; busy:boolean;
+export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh}:{
+  table:Table; panel:Panel; drafts:DraftShelf; close:()=>void; refresh:()=>Promise<unknown>; apply:(action:Action,revision:number)=>Promise<void>; busy:boolean;
 }) {
   const from=panel.kind==='scene'?panel.from:undefined;
   const [draft]=useState(()=>drafts.read(panel.kind));
-  const [look,setLook]=useState<'scene'|'next'|'speaker'|'ai'|null>(null);
+  const [look,setLook]=useState<'scene'|'next'|'speaker'|'ai'|'edit'|null>(null);
   const turn=spotlight(t);
   const [revision,setRevision]=useState(draft?.revision ?? t.revision);
   const [error,setError]=useState('');
@@ -78,6 +85,52 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy}:{
   const passing=panel.kind==='focus'||panel.kind==='scene'||(panel.kind==='reply' && gm && mode!=='ooc');
 
   const reply=panel.kind==='reply';
+  const {aiEnabled,loading:loadingAI}=useClubAI(needText && isAiConfigured());
+  const useAI=isAiConfigured() && aiEnabled;
+  const storyMode=panel.kind==='chapter'||panel.kind==='scene'?panel.kind:reply && mode!=='ooc'?mode:null;
+  const [listening,setListening]=useState(false);
+  const speech=useRef({body,cursor:0,end:0});
+  const [checking,setChecking]=useState(false);
+  const [edit,setEdit]=useState<Edit>();
+  const pending=useRef<AbortController>();
+  const locked=busy || checking || listening;
+  useLayoutEffect(()=>()=>{
+    pending.current?.abort();
+    pending.current=undefined;
+  },[t.id,t.revision]);
+  useLayoutEffect(()=>{
+    if (!stale) return;
+    setChecking(false);
+    if (look==='edit') setLook(null);
+  },[look,stale]);
+
+  function listen(active:boolean) {
+    const input=editor.current;
+    if (active && input) {
+      setError('');
+      speech.current={body,cursor:input.selectionStart,end:input.selectionEnd};
+      input.blur();
+    }
+    setListening(active);
+  }
+  function dictate(phrase:string) {
+    const current=speech.current;
+    const updated=addSpeech(current.body,current.cursor,current.end,phrase,max);
+    if (!updated) {
+      setError('That phrase won’t fit. Shorten your draft and dictate it again.');
+      return;
+    }
+    speech.current={...updated,end:updated.cursor};
+    setBody(updated.body);
+  }
+  useLayoutEffect(()=>{
+    if (listening && editor.current) {
+      const pos=speech.current.cursor;
+      editor.current.setSelectionRange(pos,pos);
+      if (pos===body.length) editor.current.scrollTop=editor.current.scrollHeight;
+    }
+  },[listening,body,editor]);
+
   const canWrite=!reply || options.includes(mode);
   const passes=mode!=='ooc' && (gm || turn.invited);
   const next=gm ? focus : 'gm';
@@ -108,12 +161,14 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy}:{
 
   function dismiss() {
     if(busy)return;
+    pending.current?.abort();
     saveDraft();
     close();
   }
 
   const returnToEditor=useRef(false);
   function resume() {
+    if (busy) return;
     setLook(null);
     returnToEditor.current=true;
   }
@@ -148,14 +203,46 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy}:{
       default: return mode==='npc'||mode==='narrate'?{op:mode,body,part:focus,card:speaker}:{op:mode,body};
     }
   }
-  async function submit() {
-    if (disabled || stale || look || informative) return;
+  async function post(text=body) {
+    if (disabled || stale || informative) return;
+    const move=action();
     setError('');
-    try { await apply(action(), revision); } catch(err) {
+    try { await apply('body' in move ? {...move,body:text} : move, revision); } catch(err) {
       setError(err instanceof Error?err.message:'Couldn’t send. Try again.');
     }
   }
-  const disabled= busy || !canWrite || (needText && !body.trim()) ||
+  async function submit() {
+    if (disabled || stale || look || informative || pending.current) return;
+    if (!storyMode || !useAI || !t.id) return post();
+    const job=new AbortController();
+    pending.current=job;
+    saveDraft();
+    setChecking(true);
+    setError('');
+    try {
+      const result=await requestEdit(t.id,revision,storyMode,body,job.signal);
+      // A change of cast can remove writing permission before the revision
+      // check. Refresh on that response too and keep the draft off the wire.
+      if (!job.signal.aborted && 'failure' in result && result.refresh) await refresh();
+      if (job.signal.aborted) return;
+      if ('changed' in result) {
+        setError('The scene changed. Check the latest turn first.');
+        await refresh();
+      } else if ('cleaned' in result && result.cleaned===body.trim()) {
+        await post();
+      } else {
+        setEdit(result);
+        setLook('edit');
+      }
+    } finally {
+      job.abort();
+      if (pending.current===job) {
+        pending.current=undefined;
+        setChecking(false);
+      }
+    }
+  }
+  const disabled= locked || (storyMode && isAiConfigured() && loadingAI) || !canWrite || (needText && !body.trim()) ||
     (panel.kind==='scene' && (!place.trim() || !question.trim() || !cast.length)) ||
     (panel.kind==='chapter' && !title.trim()) ||
     (panel.kind==='focus' && focus===t.scene.focus) ||
@@ -171,15 +258,26 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy}:{
         {reply && !look && <small className="fp-draft">
           {draft?'Draft · ':''}{turn.heading}{turn.focus!=='all' && turn.focus!==t.mine?' · '+focusName(t,turn.focus):''}
         </small>}
-        <h2 id="fp-sheet-title">{look==='ai'?'AI reply':look==='scene'?'The scene':look==='next'?'Who answers next?':look==='speaker'?'Who’s speaking?':reply?author:headings[panel.kind]}</h2>
+        <h2 id="fp-sheet-title">{look==='edit'?'Check your line':look==='ai'?'AI reply':look==='scene'?'The scene':look==='next'?'Who answers next?':look==='speaker'?'Who’s speaking?':reply?author:headings[panel.kind]}</h2>
       </div>
-      {reply && !look && gm && !stale && !busy && <NpcButton open={()=>setLook('ai')}/>}
-      {reply && !look && <button className="fp-icon" aria-label="Review scene" disabled={busy}
+      {reply && !look && gm && !stale && !locked && useAI && !loadingAI && <NpcButton open={()=>setLook('ai')}/>}
+      {reply && !look && <button className="fp-icon" aria-label="Review scene" disabled={locked}
         onClick={()=>setLook('scene')}><Quote/></button>}
       <button className="fp-icon" aria-label="Close" disabled={busy} onClick={dismiss}><X/></button>
     </div>
     {look && <div className="fp-fields fp-lookup" tabIndex={-1}>
-      {look==='ai' && gm ? <NpcWriter table={t} stale={stale} replace={!!body.trim()}
+      {look==='edit' && edit ? <div className="fp-copy">
+        <div className="fp-over">{reply?author:panel.kind==='chapter'?title:place}</div>
+        {'cleaned' in edit ? <>
+          <p className="fp-edited">{edit.cleaned}</p>
+          <details><summary>Compare original</summary><p>{body}</p></details>
+          <button disabled={busy} onClick={()=>{setBody(edit.cleaned);resume();}}><PenLine/>Edit this version</button>
+        </> : <>
+          {'failure' in edit && <p role="status">{edit.failure}</p>}
+          <p className="fp-edited">{body}</p>
+        </>}
+        <p className="fp-edit-next">{reply?handoff:label}</p>
+      </div> : look==='ai' && gm ? <NpcWriter table={t} stale={stale} replace={!!body.trim()}
         acceptLine={(id,text)=>{setSpeaker(id);setMode('npc');setBody(text);setError('');resume();}}/> :
         look==='scene' ? <SceneReference table={t} changed={stale}/> :
         look==='speaker' ? <div className="fp-pick-turn" role="group" aria-label="Speaker">
@@ -190,7 +288,7 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy}:{
             </button>)}
         </div> : <TurnPicker table={t} cast={cast} focus={focus} choose={id=>{setFocus(id);resume();}}/>}
     </div>}
-    <fieldset className="fp-fields" hidden={!!look} disabled={busy}>
+    <fieldset className="fp-fields" hidden={!!look} disabled={busy || checking}>
       {panel.kind==='help' && <Help/>}
       {(panel.kind==='claim'||panel.kind==='release'||panel.kind==='profile') && <>
         <div className="fp-profile" data-part={panel.id}>
@@ -213,7 +311,7 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy}:{
         <p>Once shown, it stays in the club’s record.</p></>}
       {panel.kind==='reply' && <>
         <div className="fp-options fp-modes" role="group" aria-label="Move type">
-          {options.map(m=><button key={m} aria-pressed={m===mode} onMouseDown={e=>{if(document.activeElement===editor.current)e.preventDefault();}}
+          {options.map(m=><button key={m} disabled={listening} aria-pressed={m===mode} onMouseDown={e=>{if(document.activeElement===editor.current)e.preventDefault();}}
             onClick={()=>{
               if(m==='npc') setLook('speaker');
               else {setMode(m);focusEditor();}
@@ -244,26 +342,30 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy}:{
         <p>Write chapter {t.chapters.length+1} from the turns you’ve played. This adds a permanent chapter for the whole club. The transcript stays intact.</p>
         <label>Chapter title<input maxLength={100} value={title} onChange={e=>setTitle(e.target.value)}/></label>
       </>}
-      {needText && <label className="fp-writing">
+      {needText && <div className="fp-writing">
         <span className="fp-writing-title">
           {mode==='say'||mode==='npc'?<MessageCircle/>:<PenLine/>}
           {panel.kind==='chapter'?'Chapter text':panel.kind==='scene'?'Opening':modes[mode]}
+          {storyMode && <span className="fp-ai-hint" id="fp-edit-hint">{loadingAI?'':useAI?'AI checks on send':'AI off'}</span>}
           <small aria-hidden="true">{body.length.toLocaleString()} / {max.toLocaleString()}</small>
         </span>
-        <textarea ref={editor} value={body} readOnly={busy}
-          data-reply={panel.kind==='reply'?'':undefined}
-          aria-label={panel.kind==='reply'?modes[mode]+' · '+author:panel.kind==='chapter'?'Chapter text':'Opening'}
-          aria-describedby={panel.kind==='reply'?'fp-context':undefined}
-          onChange={e=>setBody(e.target.value)} rows={panel.kind==='chapter'?8:panel.kind==='scene'?4:2} maxLength={max}
-          autoCapitalize="sentences" spellCheck
-          onKeyDown={e=>{
-            if(panel.kind==='reply' && e.key==='Enter' && (e.metaKey||e.ctrlKey) && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              if(!e.repeat)void submit();
-            }
-          }}
-          placeholder={panel.kind==='reply'?hints[mode]:undefined}/>
-      </label>}
+        <div className="fp-voice">
+          <textarea ref={editor} value={body} readOnly={locked}
+            data-reply={panel.kind==='reply'?'':undefined}
+            aria-label={panel.kind==='reply'?modes[mode]+' · '+author:panel.kind==='chapter'?'Chapter text':'Opening'}
+            aria-describedby={[reply?'fp-context':'',storyMode?'fp-edit-hint':''].join(' ').trim()}
+            onChange={e=>setBody(e.target.value)} rows={panel.kind==='chapter'?8:panel.kind==='scene'?4:2} maxLength={max}
+            autoCapitalize="sentences" spellCheck
+            onKeyDown={e=>{
+              if(panel.kind==='reply' && e.key==='Enter' && (e.metaKey||e.ctrlKey) && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                if(!e.repeat)void submit();
+              }
+            }}
+            placeholder={panel.kind==='reply'?hints[mode]:undefined}/>
+          <DictationButton compact onTranscript={dictate} onListeningChange={listen} disabled={busy || checking || !!look}/>
+        </div>
+      </div>}
       {panel.kind==='scene' && <label>Question for the players<textarea value={question} rows={2} maxLength={400} onChange={e=>setQuestion(e.target.value)}/></label>}
       {passing && !reply && <>
         <div className="fp-over">Who answers next?</div>
@@ -271,7 +373,15 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy}:{
       </>}
     </fieldset>
     <div className="fp-sheet-foot">
-      {look ?
+      {look==='edit' && edit ? <>
+        {error && <p role="alert">{error}</p>}
+        <div className="fp-submit fp-copy-controls">
+          <button className="fp-btn" disabled={busy} onClick={resume}>Back</button>
+          <button className={'fp-btn'+('cleaned' in edit?'':' fp-primary')} disabled={disabled} onClick={()=>void post()}>Send original</button>
+          {'cleaned' in edit && <button className="fp-btn fp-primary" disabled={disabled}
+            onClick={()=>void post(edit.cleaned)}>Send edit</button>}
+        </div>
+      </> : look ?
         <button className="fp-btn" onClick={look==='scene'?review:resume}><PenLine/>Back to writing</button>
         : stale ?
           <><p role="status">{needText?'The table changed. Your draft is safe.':'The table changed. Check the scene first.'}</p>
@@ -282,13 +392,13 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy}:{
           {!canWrite && <p role="status">You’re offstage. Keep this draft or choose Table talk to share it out of character.</p>}
           <div className="fp-submit">
             {passing && reply && <button className="fp-pass" aria-label={'Choose next turn · '+focusName(t,focus)}
-              disabled={busy} onClick={()=>setLook('next')}>
+              disabled={locked} onClick={()=>setLook('next')}>
               <span><small>{focus!=='all' && !t.seats[focus]?'Seat open':'Next'}</small>{focusName(t,focus)}</span><ChevronDown/>
             </button>}
             <button className="fp-btn fp-primary" disabled={disabled} aria-keyshortcuts={reply?'Control+Enter Meta+Enter':undefined}
               aria-label={reply?label:undefined} onClick={informative?dismiss:submit}>
               {reply?<Send/>:informative?<Check/>:<Clapperboard/>}
-              <span>{busy?'Sending…':label}
+              <span aria-live="polite">{checking && !busy?'Checking…':busy?'Sending…':label}
                 {reply && !passing && !busy && <small>{handoff}</small>}
               </span>
               {reply && !busy && <kbd aria-hidden="true">{/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl'} ↵</kbd>}

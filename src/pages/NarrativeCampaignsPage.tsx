@@ -173,7 +173,7 @@ function Game({club,user}: {club:string; user:string}) {
           if(t.mine) open({kind:'reply'}); else go('cast');
         }}/>}
       <span role="status" className="sr-only">{announcement}</span>
-      {panel && (t.mine || panel.kind==='help' || panel.kind==='profile' || panel.kind==='claim' || (panel.kind==='release' && t.admin)) && <ActionSheet key={panel.kind+':'+(t.mine??'watch')} table={t} panel={panel} drafts={drafts} close={()=>open(null)} apply={apply} busy={busy}/>}
+      {panel && (t.mine || panel.kind==='help' || panel.kind==='profile' || panel.kind==='claim' || (panel.kind==='release' && t.admin)) && <ActionSheet key={panel.kind+':'+(t.mine??'watch')} table={t} panel={panel} drafts={drafts} close={()=>open(null)} apply={apply} busy={busy} refresh={()=>query.refetch()}/>}
     </>}
   </div>;
 }

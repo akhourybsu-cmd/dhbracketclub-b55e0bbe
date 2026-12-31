@@ -1,22 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { PenLine, RotateCw, Sparkles } from 'lucide-react';
 import { requestLine } from './npc';
-import { useClubAI } from '@/hooks/useClubAI';
-import { isAiConfigured } from '@/lib/narrative/aiService';
 import { Portrait } from './Art';
 import type { Card, Table } from './table';
 
 export function NpcButton({open}:{open:()=>void}) {
-  const {aiEnabled,loading}=useClubAI();
-  if (loading || !aiEnabled || !isAiConfigured()) return null;
   return <button className="fp-ask-ai" onClick={open}><Sparkles/>AI reply</button>;
 }
+
+const styles: Record<string,string> = {
+  tony:'Quiet pressure', catalina:'Studio dealmaker', darla:'Dry wit', slick:'Fast talker', donnie:'Recorded warning',
+};
 
 export function NpcWriter({table,stale,replace,acceptLine}:{
   table:Table; stale:boolean; replace:boolean; acceptLine:(id:string,text:string)=>void;
 }) {
   const [speaker,choose]=useState<Card>();
   const [line,setLine]=useState('');
+  const [anchor,setAnchor]=useState('');
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const pending=useRef<AbortController>();
@@ -28,7 +29,7 @@ export function NpcWriter({table,stale,replace,acceptLine}:{
     setError(''); setBusy(true); choose(person);
     try {
       const suggestion=await requestLine(table,person,job.signal);
-      if (!job.signal.aborted) setLine(suggestion);
+      if (!job.signal.aborted) {setLine(suggestion.line);setAnchor(suggestion.anchor);}
     } catch(e) {
       if (!job.signal.aborted) setError(e instanceof Error && e.message.length<120 && !/timeout|timed out/i.test(e.message)
         ?e.message:'Couldn’t reach the writer. Try again or write your own.');
@@ -43,12 +44,13 @@ export function NpcWriter({table,stale,replace,acceptLine}:{
     <p>Pick a voice. AI will draft one line from the public scene. You decide what gets sent.</p>
     <div className="fp-pick-turn">{table.cards.filter(c=>c.kind==='Person' && c.stage!=='hold').map(c=>
       <button key={c.id} onClick={()=>void ask(c)}>
-        <Portrait who={c.id==='tony'?'tony':'person'}/>{c.name}
+        <Portrait who={c.id==='tony'?'tony':'person'}/><span>{c.name}<small aria-hidden="true">{styles[c.id]}</small></span>
       </button>)}</div>
   </>;
   return <div className="fp-npc-preview">
     <div className="fp-by"><Portrait who={speaker.id==='tony'?'tony':'person'}/>
       <b>{speaker.name}</b><small>AI draft</small></div>
+    {line && anchor && <p className="fp-anchor">From the story · “{anchor}”</p>}
     {line && <p className="fp-npc-line">“{line}”</p>}
     {busy && <p role="status"><Sparkles/> Writing a reply…</p>}
     {error && <p role="alert">{error}</p>}
