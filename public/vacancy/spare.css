@@ -20,7 +20,7 @@
 .sk-motif{width:32px;height:32px;vertical-align:middle;flex:none}
 .sk-handbook .btn{margin:7px 0 14px}
 .drawer[data-panel=spare]{width:min(530px,100%);background:#15261f}
-.drawer[data-panel=spare] .drawer-body{padding:16px 16px max(24px,env(safe-area-inset-bottom));scroll-padding:15px}
+.drawer[data-panel=spare] .drawer-body{padding:16px 16px max(24px,var(--vac-safe-bottom));scroll-padding:15px}
 .drawer[data-panel=spare] .drawer-head{align-items:center}
 .drawer[data-panel=spare] .drawer-head button{min-width:44px;min-height:44px}
 .drawer[data-panel=spare] .drawer-foot:empty{display:none}

@@ -4,7 +4,9 @@
 .lodge-id > span:last-child { min-width:0; }
 .lodge-id strong { display:block; }
 .map-switch button { position:relative; }
-.nav-item,.topbar button,.drawer :is(p,b,strong,span),.drawer-foot button { overflow-wrap:anywhere; }
+.nav-item,.topbar button,.drawer :is(p,b,strong,span) { overflow-wrap:anywhere; }
+/* Footer rows wrap whole controls at their natural width before breaking a word. */
+.drawer-foot button,.drawer-foot button span { overflow-wrap:break-word; }
 .topbar .sound-switch { width:44px;height:44px }
 .arrival-options { flex-wrap:wrap; }
 #arrival .arrival-link { min-height:44px; }
@@ -39,7 +41,7 @@ body:has(.large-type) :is(.drawer-head,.drawer-foot,.drawer-body) {overflow-wrap
 body:has(.large-type) .drawer-head {flex-wrap:wrap;}
 body:has(.large-type) .drawer-head > div {flex-basis:100%}
 @media (max-width:800px) and (orientation:portrait){
-  .game-shell.large-type {--dock:100px;padding-bottom:calc(var(--dock) + env(safe-area-inset-bottom))}
+  .game-shell.large-type {--dock:100px;padding-bottom:calc(var(--dock) + var(--vac-safe-bottom))}
   .game-shell.large-type .game-nav {gap:0;align-items:stretch;}
   .game-shell.large-type .game-nav .nav-item {flex:1 0 0; font-size:clamp(14px,4vw,20px)}
   .game-shell.large-type .map-layout {height:auto;}

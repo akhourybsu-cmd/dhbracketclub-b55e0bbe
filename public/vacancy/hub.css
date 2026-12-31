@@ -56,7 +56,7 @@
 .town summary{min-height:44px;align-content:center}
 .town summary:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 .town .project .fine{margin-bottom:12px}
-.town .btn,.town summary,.town-places button{scroll-margin-block:12px calc(var(--dock,0px) + 12px + env(safe-area-inset-bottom))}
+.town .btn,.town summary,.town-places button{scroll-margin-block:12px calc(var(--dock,0px) + 12px + var(--vac-safe-bottom))}
 .field-note summary::marker,.project summary::marker{color:var(--gold)}
 .field-note summary:hover,.project summary:hover{color:var(--gold)}
 .counter progress{display:block;width:100%;accent-color:var(--tile);height:8px;margin:10px auto 16px}

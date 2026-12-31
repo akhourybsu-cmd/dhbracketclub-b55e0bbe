@@ -127,11 +127,11 @@
   .lodge-clock small,.hud-item .hud-label,.lodge-id small { font-size:.69rem; letter-spacing:.07em; }
   .game-nav {
     position:fixed;
-    height:calc(var(--dock) + env(safe-area-inset-bottom));
+    height:calc(var(--dock) + var(--vac-safe-bottom));
     min-height:0;
     top:auto;
     gap:4px;
-    padding:6px 8px calc(6px + env(safe-area-inset-bottom));
+    padding:6px 8px calc(6px + var(--vac-safe-bottom));
     box-shadow:inset 0 1px #ffeeae25,0 -3px 10px #0b191a66;
     z-index:9;
   }
@@ -285,7 +285,7 @@
 .shift-cue .shift-meter::-webkit-progress-value { background:#25604e; }
 .shift-cue .shift-meter::-moz-progress-bar { background:#25604e; }
 @media (max-width:800px) {
-  .map-layout { height:calc(100dvh - var(--mast) - var(--dock) - env(safe-area-inset-bottom)); min-height:min-content; }
+  .map-layout { height:calc(100dvh - var(--mast) - var(--dock) - var(--vac-safe-bottom)); min-height:min-content; }
   .map-layout .map-stage { flex:1 0 310px; height:auto; }
   .lodge-assignments { display:none; }
   .map-layout .operations {
@@ -363,7 +363,6 @@
 }
 :is(.game-shell,.drawer) .btn:active:not(:disabled) { transform:translateY(2px); filter:brightness(.92); }
 .drawer-foot .btn { padding:10px 12px; }
-.drawer-foot .btn + .btn { flex:1; }
 @media (max-width:440px) {
   .drawer-foot .btn { padding:9px 6px; font-size:.88rem; gap:5px; }
   .drawer-foot .btn .icon { width:16px; height:16px; }
@@ -394,7 +393,7 @@
     display:grid;
     grid-template-columns:var(--rail) minmax(0,1fr);
     grid-template-rows:var(--mast) auto;
-    padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    padding:0 var(--vac-safe-right) 0 var(--vac-safe-left);
   }
   .topbar { padding:2px 9px; gap:8px; justify-content:space-between; }
   .brand { display:none; }
@@ -408,7 +407,7 @@
     gap:1px;
     height:calc(100dvh - var(--mast));
     min-height:216px;
-    padding:3px 4px env(safe-area-inset-bottom);
+    padding:3px 4px var(--vac-safe-bottom);
   }
   .game-nav .nav-item { flex:1; min-height:0; gap:2px; padding:1px; font-size:.66rem; }
   .nav-item .field-art { width:clamp(22px,8dvh,32px); height:clamp(22px,8dvh,32px); }
@@ -428,8 +427,8 @@
   .operations .create-callout { padding:8px; min-height:0; margin:0; }
   .operations .create-callout h3 { display:none; }
   .drawer-head { padding-block:8px; }
-  .drawer-foot { padding-block:8px max(11px,env(safe-area-inset-bottom)); }
-  .drawer { padding-right:env(safe-area-inset-right); }
+  .drawer-foot { padding-block:8px max(11px,var(--vac-safe-bottom)); }
+  .drawer { padding-right:var(--vac-safe-right); }
 }
 @container (max-height:355px) {
   .map-switch { top:5px; left:9px; }

@@ -105,7 +105,7 @@
 @media(max-height:680px){
  .drawer[data-panel^=desk] .drawer-head,.drawer[data-panel^=desk] .drawer-body{padding-block:9px;gap:9px}
  .drawer[data-panel^=desk] .drawer-head h2{font-size:1.55rem}
- .drawer[data-panel^=desk] .drawer-foot{padding-top:8px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+ .drawer[data-panel^=desk] .drawer-foot{padding-top:8px;padding-bottom:max(8px,var(--vac-safe-bottom))}
  .fd-work{gap:6px}
  .operations .fd-link{margin-bottom:0;padding-block:6px}
 }

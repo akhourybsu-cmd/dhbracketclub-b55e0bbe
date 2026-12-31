@@ -16,7 +16,8 @@ async function freight(t,sent=0){
   const g=await launch(t,{save:JSON.stringify(s)});
   await g.click('[data-arrival=enter]');
   await g.click('.nav-item[data-id=journal]');
-  await g.click('.cargo-ticket');
+  assert.equal(g.find('.fold-archive').open,false);
+  await g.click('.journal-desk > .cargo-ticket');
   return g;
 }
 

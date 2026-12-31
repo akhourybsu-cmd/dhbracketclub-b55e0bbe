@@ -2,9 +2,9 @@
    Rosters, reports and other long pages keep their usual scrolling. */
 .game-shell[data-view=map]:not(.large-type) {
   --lip:clamp(9px,2.4vmin,20px);
-  --sky:calc(var(--mast) + env(safe-area-inset-top,0px));
+  --sky:calc(var(--mast) + var(--vac-safe-top));
   --foot:var(--dock,0px);
-  --sill:calc(var(--foot) + env(safe-area-inset-bottom,0px) + var(--lip));
+  --sill:calc(var(--foot) + var(--vac-safe-bottom) + var(--lip));
   display:block;position:relative;height:100dvh;min-height:0;isolation:isolate;padding:0;
 }
 .game-shell[data-view=map]:not(.large-type) .main-view {
@@ -12,15 +12,15 @@
 }
 .game-shell[data-view=map]:not(.large-type) .map-layout {
   display:block;position:relative;height:100%;min-height:0;width:100%;isolation:isolate;
-  --port:calc(var(--rail,0px) + env(safe-area-inset-left,0px));
-  --starboard:env(safe-area-inset-right,0px);
+  --port:calc(var(--rail,0px) + var(--vac-safe-left));
+  --starboard:var(--vac-safe-right);
 }
 .game-shell[data-view=map]:not(.large-type) .map-layout .map-stage {
   position:absolute;inset:0;width:100%;height:100%;min-height:0;
 }
 .game-shell[data-view=map]:not(.large-type) .topbar {
   z-index:7;position:absolute;inset:0 0 auto;min-height:var(--sky);width:auto;height:var(--sky);
-  padding-top:env(safe-area-inset-top);padding-bottom:0;
+  padding-top:var(--vac-safe-top);padding-bottom:0;
   background:linear-gradient(#081916f5,#10251fe6 65%,#10251fb5);border-color:#eac88763;
 }
 .game-shell[data-view=map]:not(.large-type) .game-nav {
@@ -28,8 +28,8 @@
 }
 @media(min-width:801px),(orientation:landscape) and (max-height:510px) {
   .game-shell[data-view=map]:not(.large-type) .game-nav {
-    position:absolute;inset:var(--sky) auto 0 env(safe-area-inset-left);width:var(--rail);height:calc(100dvh - var(--sky));align-self:stretch;
-    min-height:0;padding-block:max(5px,env(safe-area-inset-bottom));
+    position:absolute;inset:var(--sky) auto 0 var(--vac-safe-left);width:var(--rail);height:calc(100dvh - var(--sky));align-self:stretch;
+    min-height:0;padding-block:max(5px,var(--vac-safe-bottom));
     justify-content:center;overflow:auto;border-right:1px solid #bcaa7044;
   }
 }
@@ -215,7 +215,7 @@
 }
 @media(max-width:759px) and (min-height:660px) {
   .game-shell[data-view=map]:not(.large-type)+.scrim:not(.en-route)>.drawer:is([data-panel=place],[data-panel=mission],[data-panel=ledger],[data-panel=recommendations],[data-panel=dispatches],[data-panel=guide]) {
-    align-self:flex-end;margin:0 6px 6px;max-height:calc(92dvh - env(safe-area-inset-top,0px));
+    align-self:flex-end;margin:0 6px 6px;max-height:calc(92dvh - var(--vac-safe-top));
   }
 }
 .game-shell.large-type .map-tools {flex-wrap:wrap}

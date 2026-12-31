@@ -119,15 +119,20 @@
 .drawer-head .world-side::after {
   background:linear-gradient(90deg,#071715e8,transparent 86%),linear-gradient(0deg,#081815d1,transparent 84%);
 }
-.drawer-head:has(.world-side .interactive) > div:not(.world-side) {max-width:calc(100% - 94px)}
+.drawer-head:has(.world-side .interactive) > div:not(.world-side) {flex:1;min-width:0}
 @media(min-height:640px){
   .drawer:not([data-panel$="-task"],[data-panel="patch"],[data-panel="create"]) .drawer-head:has(.world-side .interactive) {
     min-height:clamp(112px,17dvh,175px);
   }
 }
+@media(max-width:759px) and (min-height:640px){
+  .drawer[data-panel=mission] .drawer-head:has(.world-side .interactive) {
+    min-height:clamp(88px,13dvh,112px);
+  }
+}
 @media(max-width:800px) and (min-height:481px){
   .world-room:has(.interactive):has(.world-look[aria-expanded=true]) {
-    height:calc(100dvh - var(--mast) - var(--dock) - env(safe-area-inset-bottom));
+    height:calc(100dvh - var(--mast) - var(--dock) - var(--vac-safe-bottom));
   }
 }
 @media(max-width:360px),(max-height:480px){

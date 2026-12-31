@@ -54,10 +54,11 @@
   function selection(flag) { return flag ? ' aria-pressed="true"' : ' aria-pressed="false"'; }
   function trigger(a, label, options = {}) {
     const cls = options.cls ?? 'btn';
+    const caption = (options.icon ? icon(options.icon) : '') + esc(label);
     return '<button type="button" class="' + esc(cls) + '" data-action="' + esc(a) + '"' + (options.id !== undefined ? attr(options.id) : '') +
       (options.booking ? ' data-booking="' + esc(options.booking) + '"' : '') +
       (options.disabled ? ' disabled' : '') + (options.label ? ' aria-label="' + esc(options.label) + '"' : '') + '>' +
-      (options.icon ? icon(options.icon) : '') + esc(label) + '</button>';
+      (options.detail ? '<span class="action-name">'+caption+'</span> <span class="action-detail">'+esc(options.detail)+'</span>' : caption) + '</button>';
   }
   function revealFind(selector){
     const body=root.querySelector('.drawer-body'), target=body?.querySelector(selector);
@@ -682,13 +683,14 @@
     const readings=scenes?trigger('album','After the calls · '+scenes+' / 8 scenes',{id:'scenes',icon:'radio',cls:'btn secondary album-link-scenes'}):'';
     const shelf=(state.register?keyBook().link():'')+
       (state.colony.line?trigger('album','Postcard album',{id:'0',icon:'book',cls:'btn secondary album-link'}):'')+readings;
-    const archives=stories+keepsakes+window.VacancyFreightUI.link(state)+(shelf?'<div class="journal-shelf">'+shelf+'</div>':'');
+    const archives=stories+keepsakes+(shelf?'<div class="journal-shelf">'+shelf+'</div>':'');
     const log=reports.length?'<h2>Shift reports</h2>'+index+'<div id="journal-stack">'+stack+'</div>':
       '<div class="empty-card panel">' + icon('journal') + '<h2>No reports yet</h2><p>Crews file a report when they return.</p>' +
       trigger('nav','Find an assignment',{id:'board',icon:'board'})+'</div>';
     return '<section class="page-view journal-view"><div class="journal-spread"><div class="journal-desk">'+
       '<div class="journal-binding">'+heading+window.VacancyStoryUI.link(directions().now,{icon,esc})+bookmark+'</div>'+
-      cinema.button('journal')+recap+yardLink('journal')+mail+folder('archive','Archives',archiveHint,archives,'journal')+
+      cinema.button('journal')+recap+yardLink('journal')+mail+window.VacancyFreightUI.link(state)+
+      folder('archive','Archives',archiveHint,archives,'journal')+
       '</div><div class="journal-log">'+log+'</div></div></section>';
   }
   function placeDetail(id) {
@@ -933,9 +935,9 @@
       else{
         const action=m.maxCrew===1?'Take shift':cr.length?'Join crew':'Start a crew';
         const odds=fc.checks.length===1?' · Success '+Math.round(fc.checks[0].odds*100)+'%':'';
-        foot=trigger('join',action+' · '+m.energy+' energy'+odds,{id:m.id,icon:'users'});
+        foot=trigger('join',action,{id:m.id,icon:'users',detail:m.energy+' energy'+odds});
       }
-      if(!assistReason)foot+=trigger('assist','Assist from camp · 1 energy',{id:m.id,cls:joinReason?'btn':'btn secondary',icon:'bag'});
+      if(!assistReason)foot+=trigger('assist','Assist from camp',{id:m.id,cls:joinReason?'btn':'btn secondary',icon:'bag',detail:'1 energy'});
     } else {
       foot='<p class="foot-note">'+(m.tier===1?'Working until ':'Crew away until ')+esc(clock(st.endsAt))+'.</p>';
     }
@@ -964,8 +966,12 @@
         original:{kicker:tierName(m.tier)+' · '+locationOf(m),title:m.name,body,foot}});
     }
     if(call){
-      const link=trigger('line',st.phase==='locked'?'Back to calls':'Night Line',{id:m.channel,icon:'radio',cls:'btn secondary'});
-      if((signing&&!mine&&!otherDuty)||st.phase==='locked')foot+=link;
+      // The header already returns to the same frequency when entered from the dial.
+      const parent=trail.parent();
+      const fromChannel=parent?.kind==='line'&&Number(parent.id)===m.channel;
+      if(!fromChannel&&((signing&&!mine&&!otherDuty)||st.phase==='locked')){
+        foot+=trigger('line',st.phase==='locked'?'Back to calls':'Night Line',{id:m.channel,icon:'radio',cls:'btn secondary'});
+      }
       return {kicker:'Night Line · '+locationOf(m),title:m.name,body,foot};
     }
     return {kicker:tierName(m.tier)+' · '+locationOf(m),title:m.name,body,foot};

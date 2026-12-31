@@ -22,7 +22,7 @@
 .field-watch .watch-cutouts .tracked {filter:drop-shadow(0 0 2px #ffebba) drop-shadow(0 0 5px #f6a648)}
 .field-watch .drawer-body > header {
   display:flex;align-items:flex-start;gap:8px;width:100%;
-  padding:max(12px,env(safe-area-inset-top)) max(var(--pad),env(safe-area-inset-right)) 46px max(var(--pad),env(safe-area-inset-left));
+  padding:max(12px,var(--vac-safe-top)) max(var(--pad),var(--vac-safe-right)) 46px max(var(--pad),var(--vac-safe-left));
   background:linear-gradient(#081914ee,#0c1b1bb0 50%,transparent);pointer-events:none;
 }
 .field-watch header button,.field-crew button {
@@ -49,7 +49,7 @@
   color:#fff2d6;overflow-wrap:anywhere;letter-spacing:0;margin-top:2px;
 }
 .field-strip {
-  width:100%;padding:52px max(var(--pad),env(safe-area-inset-right)) max(15px,env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left));
+  width:100%;padding:52px max(var(--pad),var(--vac-safe-right)) max(15px,var(--vac-safe-bottom)) max(var(--pad),var(--vac-safe-left));
   display:grid;justify-items:center;gap:9px;pointer-events:none;
   background:linear-gradient(transparent,#0a1917df 32%,#091c18f5 88%,#0a1917);
 }
@@ -93,13 +93,13 @@
   .field-watch [data-frame]:not([data-frame="-1"])~.field-strip .field-track small {display:none}
 }
 @media(max-height:480px) {
-  .field-strip {gap:4px;padding-top:18px;padding-bottom:max(6px,env(safe-area-inset-bottom))}
-  .field-watch .drawer-body>header {padding-top:max(6px,env(safe-area-inset-top));padding-bottom:15px}
+  .field-strip {gap:4px;padding-top:18px;padding-bottom:max(6px,var(--vac-safe-bottom))}
+  .field-watch .drawer-body>header {padding-top:max(6px,var(--vac-safe-top));padding-bottom:15px}
   .field-watch #drawer-title {font-size:1.22rem}
   .field-strip .field-crew {width:min(100%,560px)}
   .field-strip .field-track {display:none}
   .field-strip:has(.field-crew button:not(:first-child)[aria-pressed=true]) .field-track {
-    display:flex;position:absolute;left:max(var(--pad),env(safe-area-inset-left));top:max(57px,env(safe-area-inset-top) + 51px);
+    display:flex;position:absolute;left:max(var(--pad),var(--vac-safe-left));top:max(57px,var(--vac-safe-top) + 51px);
     width:auto;max-width:84%;padding:3px 8px;border-radius:5px;color:#fff3cb;background:#0c1a19db;
   }
   .field-strip .field-track strong {font-size:.95rem}

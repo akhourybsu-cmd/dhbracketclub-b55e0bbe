@@ -167,7 +167,7 @@
 @media (max-height:750px) {
   [data-panel=patch] .drawer-body { gap:8px; padding-block:10px }
   [data-panel=patch] .drawer-head { padding-block:9px }
-  [data-panel=patch] .drawer-foot { padding-block:8px max(8px,env(safe-area-inset-bottom)) }
+  [data-panel=patch] .drawer-foot { padding-block:8px max(8px,var(--vac-safe-bottom)) }
   .patch-grid { width:min(100%,clamp(240px,45dvh,338px)) }
   .patch-heading { line-height:1.15 }
 }
@@ -177,7 +177,7 @@
     display:grid; width:min(100%,820px); overflow-y:auto;
     grid-template-columns:clamp(240px,min(48%,100dvh - 24px),390px) minmax(0,1fr);
     align-content:safe center; align-items:center; gap:6px 15px;
-    padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));
+    padding:8px max(12px,var(--vac-safe-right)) 8px max(12px,var(--vac-safe-left));
   }
   [data-panel=patch] .drawer-body { display:contents }
   [data-panel=patch] .drawer-body>*:not(.patch-grid),[data-panel=patch] :is(.drawer-head,.drawer-foot) { grid-column:2 }

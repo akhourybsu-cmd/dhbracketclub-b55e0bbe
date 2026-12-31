@@ -6,6 +6,7 @@
   // Older shells may still open a local frame. Never send its commands to a real colony.
   const room = new URLSearchParams(window.location.search).get('mode') === 'club'
     ? new URLSearchParams(window.location.hash.slice(1)).get('room') : null;
+  if (room && window.parent !== window) document.documentElement?.setAttribute('data-inset-frame', '');
   // The plain links still work when the game scripts cannot finish starting.
   document.addEventListener('click', event => {
     if (!room || window.parent === window || !event.target.closest?.('a[data-vacancy-exit]')) return;

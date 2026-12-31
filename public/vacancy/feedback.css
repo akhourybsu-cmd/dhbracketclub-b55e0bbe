@@ -17,7 +17,7 @@
 .sound-switch .icon,.drawer-head .sound-switch .icon { width:21px; height:21px; }
 .sound-switch[aria-pressed=false] { color:#d8ddd3; border-color:#617462; }
 .sound-switch[aria-pressed=true] .radio-off,.sound-switch[aria-pressed=false] .radio-wave { display:none; }
-#arrival .sound-switch { position:absolute; top:max(10px,env(safe-area-inset-top)); right:max(12px,env(safe-area-inset-right)); }
+#arrival .sound-switch { position:absolute; top:max(10px,var(--vac-safe-top)); right:max(12px,var(--vac-safe-right)); }
 .drawer-head { gap:7px; align-items:center; }
 .drawer-head > div:first-child { flex:1; min-width:0; overflow-wrap:anywhere; }
 .drawer-head .drawer-close { width:44px; height:44px; }

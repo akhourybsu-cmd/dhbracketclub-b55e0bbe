@@ -25,6 +25,36 @@ async function open(t, s, member='a') {
 }
 const body = g => g.find('.drawer-body').textContent;
 
+test('Night Line signups have one route back and quote the selected role before spending energy', async t => {
+  const s = initial();
+  Object.assign(s.colony.line.channels[1], {call:'wakecall',branch:true});
+  const id='line-wakecall-1';
+  const g=await open(t,s);
+  await g.click('.line-dial [data-id="1"]');
+  await g.click('.line-job[data-id="'+id+'"]');
+  assert.equal(g.find('.trail-back').getAttribute('aria-label'),'Back to Night Line');
+  assert.equal(g.window.document.querySelector('.drawer-foot [data-action=line]'),null);
+  for(const role of ['lead','help']){
+    await g.click('.shift-roles [data-id='+role+']');
+    const odds=g.find('.shift-roles .selected .role-odds').textContent;
+    assert.equal(g.find('.drawer-foot [data-action=join] .action-detail').textContent,'1 energy · Success '+odds);
+  }
+  await g.click('.trail-back');
+  assert.equal(g.find('.line-dial [aria-pressed=true]').dataset.id,'1');
+  assert.deepEqual(g.state().runs,s.runs);
+});
+
+test('a recruit opening a call from the schedule can still visit that frequency',async t=>{
+  const s=join(initial(),first);
+  const g=await launch(t,{save:JSON.stringify(s),member:'b'});
+  await g.click('[data-arrival=enter]');
+  await g.click('.lodge-clock');
+  await g.click('.clock-shift [data-id="'+first.id+'"]');
+  await g.click('.drawer-foot [data-action=line]');
+  assert.equal(g.find('.line-dial [aria-pressed=true]').dataset.id,'0');
+  assert.deepEqual(g.state().runs,s.runs);
+});
+
 test('the second crew can recover the first call and its report from both the line and job', async t => {
   const s = initial(), g = await open(t,s);
   const call = L.story(first.line);

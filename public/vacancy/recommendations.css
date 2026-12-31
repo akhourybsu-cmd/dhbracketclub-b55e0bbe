@@ -20,7 +20,7 @@
 .drawer[data-panel=recommendations] .drawer-head { border:0; align-items:center; padding-bottom:13px; }
 .drawer[data-panel=recommendations] .drawer-head>div { min-width:0; overflow-wrap:anywhere; }
 .drawer[data-panel=recommendations] h2 { font:500 1.9rem/1.05 var(--serif); letter-spacing:-.025em; }
-.drawer[data-panel=recommendations] .drawer-body { gap:11px; padding-top:12px; padding-bottom:max(22px,env(safe-area-inset-bottom)); }
+.drawer[data-panel=recommendations] .drawer-body { gap:11px; padding-top:12px; padding-bottom:max(22px,var(--vac-safe-bottom)); }
 .action-tabs button { min-width:0; overflow-wrap:anywhere; }
 .action-vitals {
   display:flex; flex-wrap:wrap; justify-content:space-between; gap:5px;

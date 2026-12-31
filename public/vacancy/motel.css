@@ -38,7 +38,7 @@
 .motel-totals dd { font:700 1.36rem/1.1 var(--sign); color:#ffe1a1; }
 .motel-totals dt { letter-spacing:.03em; }
 
-.drawer[data-panel="ledger"] .drawer-body { gap:10px; padding-block:14px max(20px,env(safe-area-inset-bottom)); }
+.drawer[data-panel="ledger"] .drawer-body { gap:10px; padding-block:14px max(20px,var(--vac-safe-bottom)); }
 .motel-tabs { display:flex; gap:4px; flex:none; padding:4px; margin:0 20px; background:#0c1b16; border:1px solid #53614b; border-radius:9px; }
 .motel-tabs button {
   flex:1; min-height:41px; padding:4px 1px; color:#e4deca; border-radius:6px;

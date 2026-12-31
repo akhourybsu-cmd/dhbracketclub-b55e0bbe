@@ -132,7 +132,7 @@
   align-items: center;
   min-height: 100svh;
   min-height: 100dvh;
-  padding: max(20px, 5vh) max(6vw, env(safe-area-inset-left)) max(16px, env(safe-area-inset-bottom));
+  padding: max(20px, 5vh) max(6vw, var(--vac-safe-left)) max(16px, var(--vac-safe-bottom));
 }
 .arrival-copy { width: min(39vw, 590px); text-align: center; min-width: 0; }
 .arrival-place, .arrival-speaker {
@@ -258,7 +258,7 @@
 @keyframes rainfall { to { transform: translateY(180px); } }
 @keyframes key-light { from { transform: scaleX(.15); } }
 @media (max-aspect-ratio: 1/1) {
-  .arrival-stage { align-items: flex-end; justify-content: center; padding: 22px 6vw max(12px, 4svh, env(safe-area-inset-bottom)); }
+  .arrival-stage { align-items: flex-end; justify-content: center; padding: 22px 6vw max(12px, 4svh, var(--vac-safe-bottom)); }
   .arrival-landscape { --focus-x:75%; --focus-y:25%; }
   .arrival-landscape::after, #arrival[data-frame="motel"] .arrival-landscape::after {
     background: linear-gradient(0deg,#091715 0%,#0a1716eb 23%,#06141599 40%,transparent 65%);
@@ -287,7 +287,7 @@
   .arrival-hint { font-size: .93rem; text-align: center; text-wrap: balance; }
 }
 @media (max-height: 620px) {
-  .arrival-stage { padding-block: 10px max(4px,env(safe-area-inset-bottom)); }
+  .arrival-stage { padding-block: 10px max(4px,var(--vac-safe-bottom)); }
   .arrival-action { min-height: 45px; font-size: 1rem; }
   .arrival-dialog .arrival-action, .arrival-steps { margin-top: 10px; }
   .arrival-save { margin-bottom: 12px; font-size: 1rem; }
@@ -303,7 +303,7 @@
 }
 @media (max-height: 480px) and (orientation: landscape) {
   .arrival-copy { width: min(45vw,390px); }
-  .arrival-stage { padding-inline: max(4vw,env(safe-area-inset-left)); }
+  .arrival-stage { padding-inline: max(4vw,var(--vac-safe-left)); }
   .arrival-place + h1 { font-size: min(11vw,100px); }
   .arrival-dialog h1 { font-size: 1.72rem; }
   .arrival-steps .icon { width: 20px; height: 20px; }
@@ -388,7 +388,7 @@
   .drawer-head { padding:8px 14px; }
   .drawer-head h2 { font-size:1.45rem; }
   .drawer-head .eyebrow { margin-bottom:2px; }
-  .drawer .drawer-foot { padding:10px 14px max(10px,env(safe-area-inset-bottom)); }
+  .drawer .drawer-foot { padding:10px 14px max(10px,var(--vac-safe-bottom)); }
 }
 .drawer-foot .foot-note[role="status"] { display:flex; align-items:center; gap:6px; color:#bad5c3; }
 .drawer-foot .foot-note[role="status"] .icon { color:var(--gold); }
@@ -519,7 +519,7 @@
   .arrival-posts { margin-bottom:7px; }
 }
 @media (orientation:landscape) and (max-height:395px) {
-  .arrival-stage { padding-block:4px max(2px,env(safe-area-inset-bottom)); }
+  .arrival-stage { padding-block:4px max(2px,var(--vac-safe-bottom)); }
   .arrival-dialog { width:min(51vw,390px); }
   .arrival-dialog h1 { margin-block:.1em; }
   .arrival-steps { margin:6px 0 8px; }
@@ -681,8 +681,8 @@
 /* Exit sits beside the radio over the artwork, clear of the title and choices. */
 .arrival-exit {
   position:absolute;
-  top:max(10px,env(safe-area-inset-top));
-  right:max(12px,env(safe-area-inset-right));
+  top:max(10px,var(--vac-safe-top));
+  right:max(12px,var(--vac-safe-right));
   margin-right:52px;
   display:flex;
   gap:4px;

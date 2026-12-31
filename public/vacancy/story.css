@@ -29,7 +29,7 @@
 .story-book:focus-visible { outline-color:#172c22; }
 .drawer[data-panel=story] .drawer-body { gap:14px; }
 .drawer[data-panel=story] .drawer-foot:empty { display:none }
-.drawer[data-panel=story] .drawer-body:last-of-type { padding-bottom:max(20px,env(safe-area-inset-bottom)) }
+.drawer[data-panel=story] .drawer-body:last-of-type { padding-bottom:max(20px,var(--vac-safe-bottom)) }
 .story-cover {
   position:relative; isolation:isolate; overflow:hidden;
   min-height:clamp(125px,21dvh,208px); display:flex; flex:none; align-items:end;

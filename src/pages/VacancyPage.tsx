@@ -28,8 +28,8 @@ function GameFrame({ clubId, memberId }: { clubId: string; memberId: string }) {
   }, [clubId, memberId, attempt, navigate]);
 
   return (
-    // Only the host viewport reliably exposes mobile cutouts to embedded games.
-    <section aria-label="Vacancy" className="flex h-[100dvh] w-full flex-col bg-[#101e1c] pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
+    // The app body already reserves the left and right cutouts in landscape.
+    <section aria-label="Vacancy" className="flex h-[100dvh] w-full flex-col bg-[#101e1c] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       {slow && (
         <div role="status" className="flex flex-wrap items-center justify-center gap-x-4 bg-[#22372e] px-3 text-sm text-[#ffe6b8]">
           Still opening the motel…

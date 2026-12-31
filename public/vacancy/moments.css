@@ -7,7 +7,7 @@ body.moment-open { overflow:hidden; }
 #reward-stage:empty { display:none; }
 .moment-shade {
   width:100%; height:100%; display:grid; place-items:safe center; pointer-events:auto;
-  overflow-y:auto; overscroll-behavior:contain; padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));
+  overflow-y:auto; overscroll-behavior:contain; padding:max(12px,var(--vac-safe-top)) 12px max(12px,var(--vac-safe-bottom));
   background:radial-gradient(ellipse at center,#17372b55,#060f0dec 92%),#08181599;
   backdrop-filter:blur(4px);
 }
@@ -110,7 +110,7 @@ body.moment-open { overflow:hidden; }
 .moment-close .icon { width:22px; height:22px; }
 .moment-close:hover,.moment-close:focus-visible { background:#3f544b; }
 .moment-slip {
-  position:absolute; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+  position:absolute; top:max(12px,var(--vac-safe-top)); left:50%; transform:translateX(-50%);
   pointer-events:auto; cursor:pointer; touch-action:manipulation;
   width:min(372px,calc(100% - 20px)); min-height:94px; display:flex; align-items:center;
   border-radius:14px; border:1px solid var(--key-edge); overflow:hidden;

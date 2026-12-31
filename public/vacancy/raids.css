@@ -235,7 +235,7 @@
   :is([data-panel=raids],[data-panel=raid-path],[data-panel=raid-task]) .drawer-head { gap:6px; padding:8px 12px }
   :is([data-panel=raids],[data-panel=raid-path],[data-panel=raid-task]) .drawer-head .eyebrow { margin-bottom:2px; font-size:.8rem }
   :is([data-panel=raids],[data-panel=raid-path],[data-panel=raid-task]) .drawer-body { padding:11px 13px 16px; gap:9px }
-  :is([data-panel=raids],[data-panel=raid-path],[data-panel=raid-task]) .drawer-foot { padding:8px 12px max(8px,env(safe-area-inset-bottom)) }
+  :is([data-panel=raids],[data-panel=raid-path],[data-panel=raid-task]) .drawer-foot { padding:8px 12px max(8px,var(--vac-safe-bottom)) }
   .raid-forecast { padding:10px 7px }
   .site-labels { padding:6px 9px; font-size:.77rem }
   .trail-card { padding:9px; gap:9px; min-height:69px; font-size:.84rem }

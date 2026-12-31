@@ -130,7 +130,7 @@
   [data-panel=game-menu] .lodge-destinations .icon {display:none}
 }
 @media(max-height:490px) {
-  [data-panel=game-menu] .drawer-foot {gap:5px;padding:6px 8px max(6px,env(safe-area-inset-bottom))}
+  [data-panel=game-menu] .drawer-foot {gap:5px;padding:6px 8px max(6px,var(--vac-safe-bottom))}
   [data-panel=game-menu] .lodge-destinations {flex:2.65;gap:5px}
   [data-panel=game-menu] .lodge-destinations .icon {display:none}
   [data-panel=game-menu] .drawer-foot>[data-action=close] {flex:1}

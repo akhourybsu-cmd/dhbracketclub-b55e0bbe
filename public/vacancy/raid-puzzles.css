@@ -142,7 +142,7 @@
   .drawer[data-panel=raid-task]:has(.rp-device) {
     width:min(100%,780px); display:grid; overflow-y:auto; align-items:center; align-content:safe center;
     grid-template-columns:minmax(0,1fr) minmax(310px,59%); gap:8px 12px;
-    padding:6px max(10px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+    padding:6px max(10px,var(--vac-safe-right)) max(6px,var(--vac-safe-bottom)) max(10px,var(--vac-safe-left));
   }
   [data-panel=raid-task]:has(.rp-device) .drawer-body { display:contents }
   [data-panel=raid-task] .rp-device { grid-column:2; grid-row:1/4; gap:6px; padding:9px }
