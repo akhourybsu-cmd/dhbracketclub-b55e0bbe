@@ -1,15 +1,41 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { hasDrive, markSeen, mutedByDefault, primeDrive, rememberMute, shouldScreen, Soundtrack, takeDrive } from '@/games/flamingo/intro/drive';
 import { slide } from '@/games/flamingo/intro/arrival';
+import * as road from '@/games/flamingo/intro/boulevard';
 import { guestPose } from '@/games/flamingo/intro/crowd';
+import { film } from '@/games/flamingo/intro/film';
 import { pressPose, tallPress, widePress } from '@/games/flamingo/intro/press';
 import { framing, portraitShot } from '@/games/flamingo/intro/premiere';
 
 afterEach(()=>{
   sessionStorage.clear();
   localStorage.clear();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+it('reduces the canvas only after sustained slow playback and resets on replay',()=>{
+  vi.stubGlobal('devicePixelRatio',1);
+  vi.stubGlobal('Image',class { decode(){return Promise.resolve();} });
+  vi.spyOn(road,'boulevard').mockReturnValue(()=>{});
+  const canvas=document.createElement('canvas');
+  vi.spyOn(canvas,'getContext').mockReturnValue({} as CanvasRenderingContext2D);
+  vi.spyOn(canvas,'getBoundingClientRect').mockReturnValue({width:1280,height:720} as DOMRect);
+  const cover=document.createElement('div');
+  const first=film(canvas,cover)!;
+  let t=.5;
+  first.resize(t);
+  for(let i=0;i<24;i++)first.play(t+=1/60);
+  for(let i=0;i<11;i++)first.play(t+=1/30);
+  first.play(t+=.14);
+  expect(canvas.width).toBe(1280);
+  for(let i=0;i<12;i++)first.play(t+=1/18);
+  expect([canvas.width,canvas.height]).toEqual([960,540]);
+  first.resize(t);
+  expect(canvas.width).toBe(960);
+  film(canvas,cover)!.resize(0);
+  expect(canvas.width).toBe(1280);
 });
 
 it.each([[360,800],[393,852],[320,568],[768,1024],[800,800],[667,320],[1280,720],[1680,720]])(

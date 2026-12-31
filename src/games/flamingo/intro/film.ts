@@ -33,6 +33,8 @@ export function film(canvas:HTMLCanvasElement,cover:HTMLDivElement) {
   let source=entrance(canvas.clientWidth,canvas.clientHeight);
   let horn=plate(source);
   let lastTime=0;
+  let pixelLimit=Infinity;
+  let samples=0, elapsed=0;
   const drive=boulevard();
   const loaded=Promise.allSettled([sky,horn,room,...Object.values(crowd)].map(image=>image.decode()));
   const show=(t:number)=>{
@@ -68,7 +70,9 @@ export function film(canvas:HTMLCanvasElement,cover:HTMLDivElement) {
   };
   const resize=(t:number)=>{
     const box=canvas.getBoundingClientRect();
-    const scale=Math.min(window.devicePixelRatio||1,2,1720/Math.max(1,box.width,box.height));
+    samples=elapsed=0;
+    const scale=Math.min(window.devicePixelRatio||1,2,1720/Math.max(1,box.width,box.height),
+      Math.sqrt(pixelLimit/Math.max(1,box.width*box.height)));
     canvas.width=Math.max(1,Math.round(box.width*scale));
     canvas.height=Math.max(1,Math.round(box.height*scale));
     const next=entrance(canvas.width,canvas.height);
@@ -84,5 +88,26 @@ export function film(canvas:HTMLCanvasElement,cover:HTMLDivElement) {
     }
     show(t);
   };
-  return {loaded,resize,show};
+  // Sample only continuous playback. Ignore startup, a single long stall
+  // or a pause. On a slow renderer trade extra canvas pixels for motion
+  // once per screening. The CSS layout, film clock and title stay intact.
+  const play=(t:number)=>{
+    const gap=t-lastTime;
+    if(!Number.isFinite(pixelLimit) && canvas.width*canvas.height>640000 && t>.35 && t<7.1){
+      if(gap<=0 || gap>.25)samples=elapsed=0;
+      else {
+        elapsed+=Math.min(gap,.08);
+        if(++samples===12){
+          if(elapsed>12/26){
+            pixelLimit=960*540;
+            resize(t);
+            return;
+          }
+          samples=elapsed=0;
+        }
+      }
+    }
+    show(t);
+  };
+  return {loaded,resize,show,play};
 }

@@ -171,7 +171,7 @@ export function useOpening(home:boolean,scope:string) {
     const draw=()=>{
       const t=clock.time();
       if(t>=end){complete(false);return;}
-      projector.current?.show(t);
+      projector.current?.play(t);
       frame=requestAnimationFrame(draw);
     };
     // Keep the first downbeat even on a cold direct launch. On a slow
