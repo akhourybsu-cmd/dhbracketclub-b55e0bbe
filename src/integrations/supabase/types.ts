@@ -6420,6 +6420,152 @@ export type Database = {
           },
         ]
       }
+      fp_editions: {
+        Row: {
+          manuscript: NonNullable<Json>
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          manuscript: NonNullable<Json>
+          version: number
+        }
+        Update: {
+          manuscript?: NonNullable<Json>
+          version?: number
+        }
+        Relationships: []
+      }
+      fp_receipts: {
+        Row: {
+          actor: string
+          campaign_id: string
+          claimed: string | null
+          request_id: string
+          revision: number
+        }
+        ComputedFields: never
+        Insert: {
+          actor: string
+          campaign_id: string
+          claimed?: string | null
+          request_id: string
+          revision: number
+        }
+        Update: {
+          actor?: string
+          campaign_id?: string
+          claimed?: string | null
+          request_id?: string
+          revision?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fp_receipts_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "fp_tables"
+            referencedColumns: ["campaign_id"]
+          },
+        ]
+      }
+      fp_seats: {
+        Row: {
+          campaign_id: string
+          character_id: string | null
+          membership: string
+          part: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          character_id?: string | null
+          membership: string
+          part: string
+        }
+        Update: {
+          campaign_id?: string
+          character_id?: string | null
+          membership?: string
+          part?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fp_seats_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "fp_tables"
+            referencedColumns: ["campaign_id"]
+          },
+          {
+            foreignKeyName: "fp_seats_character_id_fkey"
+            columns: ["character_id"]
+            isOneToOne: false
+            referencedRelation: "narrative_characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fp_seats_membership_fkey"
+            columns: ["membership"]
+            isOneToOne: false
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fp_tables: {
+        Row: {
+          campaign_id: string
+          club_id: string
+          edition: number
+          reveals: string[]
+          revision: number
+          scene: NonNullable<Json>
+          through_turn: number
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          club_id: string
+          edition: number
+          reveals?: string[]
+          revision?: number
+          scene: NonNullable<Json>
+          through_turn?: number
+        }
+        Update: {
+          campaign_id?: string
+          club_id?: string
+          edition?: number
+          reveals?: string[]
+          revision?: number
+          scene?: NonNullable<Json>
+          through_turn?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fp_tables_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: true
+            referencedRelation: "narrative_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fp_tables_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: true
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fp_tables_edition_fkey"
+            columns: ["edition"]
+            isOneToOne: false
+            referencedRelation: "fp_editions"
+            referencedColumns: ["version"]
+          },
+        ]
+      }
       game_external_mappings: {
         Row: {
           created_at: string
@@ -19031,6 +19177,22 @@ export type Database = {
         Args: { p_club_id: string; p_starts_at: string }
         Returns: undefined
       }
+      fp_act: {
+        Args: {
+          p_action: Json
+          p_club: string
+          p_request: string
+          p_revision: number
+        }
+        Returns: Json
+      }
+      fp_can_read: { Args: { p_id: string }; Returns: boolean }
+      fp_chapter: {
+        Args: { p_club: string; p_number: number }
+        Returns: string
+      }
+      fp_member: { Args: { p_club: string }; Returns: string }
+      fp_view: { Args: { p_before?: number; p_club: string }; Returns: Json }
       get_boost_for_run: { Args: Record<PropertyKey, never>; Returns: Json }
       get_bracket_pool_id: { Args: { _bracket_id: string }; Returns: string }
       get_club_password: { Args: { _club_id: string }; Returns: string }

@@ -197,6 +197,13 @@
       "when": 1798512625196,
       "tag": "0027_vacancy_fronts_dh_score",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798729431651,
+      "tag": "0028_flamingo_protocol",
+      "breakpoints": true
     }
   ]
 }
