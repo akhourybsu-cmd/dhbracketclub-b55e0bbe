@@ -18,6 +18,17 @@ The console’s mute setting applies at launch. The speaker controls the score, 
 - The Case file holds ten known cards. Only the game master sees the two held cues, their release conditions and directing notes. Check the prompt before publishing each cue at its location. Boilón decides when to show carried evidence. Reveals are permanent.
 - The game master writes each subsequent chapter from play. Publishing requires a new in-character turn since the previous chapter. It keeps the transcript and all earlier chapters intact.
 
+## Narrator review
+
+1. As game master, open **Answer the table → Narrate**. Type or dictate the event in your own words. Include what should stay undecided. Pick who answers next. An interjection keeps the current player's turn by default.
+2. With club AI enabled, choose **Refine narration**. Compare **What I understood** with **For the table**. Review name changes and open **Story references** for the source text. If the writer asks a question, clarify the direction and try again. For a continuity warning, revise the text or confirm that the change is intentional.
+3. **Edit this version** brings the prose back to the editor for another check. **Back** keeps the direction. **Send narration** posts only the approved prose. If you choose **Use original**, check the exact words before **Send original**. This manual path also works when AI is off or unavailable. If the scene changes, check the new turn before resubmitting.
+4. The saved turn appears in the scene, recap and **Book → Story in progress**. The chapter editor shows the same public turns since the last chapter. Publishing a chapter starts the next running record and keeps all previous turns in the transcript. A review alone never changes the table or publishes a chapter.
+
+The review uses the submitted direction, next turn, cast, current scene and public case file. It searches up to 200 recent messages for the ten latest story turns and up to five relevant earlier ones. It considers up to 12 chapters, prioritizing explicit chapter numbers, the original eight and recent chapters. The model receives selected passages and, when available, the latest chapter context. This is a selective check. A clean review can still miss a detail. The server excludes table talk, private briefs, account names, hidden cues and directing notes from retrieved context. Only send directions you want the AI service to process.
+
+There is no new DH Score event. **Story Regular** and **In Character** retain their existing eligible public player turns. Drafts, reviews, game master narration and rereading turns never earn credit.
+
 ## Returning and replaying
 
 - The title names the location and counts new story moves. **Return to the table** opens **While you were away** when you have unread moves. **Recap** reopens the record from the scene. With no reading history, existing players see **Story so far** without guessing what they have missed. A saved reply takes precedence over an automatic recap.
@@ -36,7 +47,7 @@ The console’s mute setting applies at launch. The speaker controls the score, 
 
 - Use the quote button to see the scene question and the most recent story action without losing your place in a reply. If the table changes mid-draft, review the change before sending. A character who goes offstage must explicitly choose table talk to speak out of character.
 - Each editor keeps its own draft and cursor in the current tab’s session storage, scoped to the account, club, table and seat. Resume a draft after closing the editor or reloading the page. A successful send clears that draft. A seat change at the table clears the previous seat’s drafts. If storage is blocked, unfinished work stays in memory while the game is open. These drafts never earn DH Score or send notifications.
-- Enter starts a new line. For a reply, Ctrl+Enter or Command+Enter also activates Send. Opening scenes and publishing chapters always use the confirmation button.
+- Enter starts a new line. For a reply, Ctrl+Enter or Command+Enter activates the main action. In Narrate this always opens review first. Opening scenes and publishing chapters always use the confirmation button.
 - In New scene, the two illustrated locations fill the exact place names required for the held cues. The director can still type any other place.
 - The artwork in `src/games/flamingo/art` uses three WebP sheets. The cast sheet reads left to right from Klassic and Taco to Boilón and Tony. Locations cover the Gilded Horn and drive-in, with the city for other places. The two-column chapter sheet follows the original eight chapters in order. Later chapters use the film icon. These are public illustrations. Keep private directions and manuscript text out of images and filenames.
 
@@ -52,8 +63,11 @@ The console’s mute setting applies at launch. The speaker controls the score, 
 ### Return and NPC update
 
 1. After the base tables exist, apply `supabase/migrations/20261231171500_flamingo_return.sql` via the normal runner or its managed mirror `drizzle/migrations/0029_flamingo_return.sql` once. No backfill. The membership-scoped `fp_read_marks` and campaign-scoped `fp_npc_limits` deny direct client access. `fp_reel` reads twelve public story turns per page, and `fp_mark_read` only advances the caller’s position. Neither increments the table revision.
-2. Deploy the existing `narrative-ai` function together with its `flamingo.ts` and `_shared/aiUsage.ts` imports. Keep the existing project gateway secret and session settings. Flamingo uses `fp_npc_context` under the member’s JWT before making a model request. Verify the `X-Flamingo-NPC: 1` response header. Deploy the web bundle after the RPCs and function. Set `VITE_NARRATIVE_AI_ENABLED=0` to hide the AI button in a build. Club AI settings govern actual access.
+2. Verify that `supabase/migrations/20261231180000_flamingo_voices.sql` is installed. Narration reuses `fp_authorize_edit`, `fp_view`, `fp_chapter`, `fp_act` and `fp_reel`. No additional migration is needed.
+3. Deploy `narrative-ai` together with its `flamingo.ts`, `narrator.ts` and `_shared/aiUsage.ts` imports. Keep the existing project gateway secret and session settings. Flamingo checks the member’s JWT before any model request. Verify the `X-Flamingo-NPC: 5` and `X-Flamingo-Narrator: 1` response headers. Deploy the web bundle after the RPCs and function. Set `VITE_NARRATIVE_AI_ENABLED=0` to disable AI in a build. Club AI settings govern actual access.
 
 ## Verification
+
+To check an authorized gateway with fictional directions only, run `deno run --allow-env=LOVABLE_API_KEY --allow-net=ai.gateway.lovable.dev supabase/functions/narrative-ai/narrator_test.ts` from a configured environment. It needs no campaign or member credentials.
 
 Run `node scripts/test-flamingo.mjs` for an isolated database test. Pass the private JSON path as an argument to exercise the supplied edition. Run `node scripts/check-flamingo.mjs chromium /private/Flamingo-Protocol-Campaign.json` and repeat with `webkit` for the responsive four-member playthrough. Browser checks use disposable membership fixtures and the real SQL in a local database. Keep screenshots containing private briefs outside the repository. Run `deno run --allow-env scripts/test-flamingo-ai.mjs` to verify the Edge request and response with isolated provider, auth and database transports. The browser test uses real local PostgreSQL permissions and a simulated model response.

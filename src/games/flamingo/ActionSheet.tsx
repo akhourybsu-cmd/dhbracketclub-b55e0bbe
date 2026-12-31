@@ -10,6 +10,9 @@ import type { StoryTurn } from './reel';
 import { isWriting, type Draft, type DraftShelf } from './drafts';
 import { useWritingSheet } from './useWritingSheet';
 import { NpcButton, NpcWriter } from './NpcWriter';
+import { NarratorReview } from './NarratorReview';
+import { refineNarration, type NarrationResult } from './narration';
+import { StoryLog } from './StoryLog';
 import { Portrait } from './Art';
 import { partName, type Action, type Focus, type Part, type Seat, type Table } from './table';
 
@@ -35,10 +38,11 @@ function Help() {
     <h3>4. Catch the last few moves</h3>
     <p>Recap shows what changed while you were away. Tap a line to step back and forward. Only you see the replay. Live scene brings you back.</p>
     <h3>5. Direct a reply</h3>
-    <p>As game master, choose Dialogue to write for someone in town. When club AI is on, AI reply drafts one line. Edit it, choose who answers next, then send.</p>
+    <p>As game master, type or dictate what should happen in Narrate. Choose who answers next. Refine narration checks names and continuity before you approve the public text. Only the version you send enters the scene and the Book’s Story in progress.</p>
+    <p>Choose Dialogue to speak for someone in town. AI reply drafts one line in their voice.</p>
     <h3>6. In your own words</h3>
     <p>Tap the mic to dictate, then stop to review. Your browser may process speech online. DH Club gets only text. You can also use the mic on your keyboard.</p>
-    <p>With club AI on, sending a story draft checks punctuation and spacing. Review any changes or send the original. Table talk skips the check.</p>
+    <p>With club AI on, other story drafts get a punctuation and spacing check. Review any changes or send the original. Table talk skips the check.</p>
     <h3>7. At the table</h3>
     <p>An open floor means anyone in the scene can go first. Table talk is public and leaves the turn where it is. Tap the quote button while writing to reread the scene.</p>
   </div>;
@@ -50,10 +54,11 @@ const sets=[['horn','The Gilded Horn'],['drive','Sunrise Drive-In']] as const;
 const modes: Record<Mode,string>={say:'Say',act:'Act',ooc:'Table talk',narrate:'Narrate',npc:'Dialogue'};
 const hints: Record<Mode,string>={
   say:'What do you say?',act:'What do you try?',ooc:'Talk to the players out of character…',
-  narrate:'What happens next?',npc:'What do they say?',
+  narrate:'Describe what happens, who’s involved and what to leave open…',npc:'What do they say?',
 };
 
-export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh}:{
+export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh,club}:{
+  club:string;
   table:Table; panel:Panel; drafts:DraftShelf; close:()=>void; refresh:()=>Promise<unknown>; apply:(action:Action,revision:number)=>Promise<void>; busy:boolean;
 }) {
   const from=panel.kind==='scene'?panel.from:undefined;
@@ -72,7 +77,8 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh}:{
   const [title,setTitle]=useState(draft?.title ?? '');
   const [speaker,setSpeaker]=useState(draft?.speaker ?? 'tony');
   const [cast,setCast]=useState<Part[]>(draft?.cast ?? t.scene.cast);
-  const [focus,setFocus]=useState<Focus>(draft?.focus ?? (panel.kind==='focus'?t.scene.focus:'all'));
+  const keepTurn=panel.kind==='focus' || (gm && panel.kind==='reply' && t.scene.focus!=='gm');
+  const [focus,setFocus]=useState<Focus>(draft?.focus ?? (keepTurn?t.scene.focus:'all'));
   const [confirmed,setConfirmed]=useState(false);
   const informative=panel.kind==='help'||panel.kind==='profile';
   const stale=revision!==t.revision && !informative;
@@ -91,7 +97,10 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh}:{
   const [listening,setListening]=useState(false);
   const speech=useRef({body,cursor:0,end:0});
   const [checking,setChecking]=useState(false);
-  const [edit,setEdit]=useState<Edit>();
+  const narrating=gm && reply && mode==='narrate';
+  const [edit,setEdit]=useState<Edit | NarrationResult | {manual:true}>();
+  const [override,setOverride]=useState(false);
+  const [original,setOriginal]=useState(false);
   const pending=useRef<AbortController>();
   const locked=busy || checking || listening;
   useLayoutEffect(()=>()=>{
@@ -200,7 +209,8 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh}:{
       case 'focus': return {op:'focus',part:focus};
       case 'scene': return {op:'scene',body,place,question,cast,part:focus};
       case 'chapter': return {op:'chapter',title,body};
-      default: return mode==='npc'||mode==='narrate'?{op:mode,body,part:focus,card:speaker}:{op:mode,body};
+      default: return mode==='npc'?{op:mode,body,part:focus,card:speaker}
+        : mode==='narrate'?{op:mode,body,part:focus}:{op:mode,body};
     }
   }
   async function post(text=body) {
@@ -211,16 +221,24 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh}:{
       setError(err instanceof Error?err.message:'Couldn’t send. Try again.');
     }
   }
-  async function submit() {
-    if (disabled || stale || look || informative || pending.current) return;
+  async function submit(retry=false) {
+    if (disabled || stale || (look && !retry) || informative || pending.current) return;
+    setOverride(false);
+    setOriginal(false);
+    if (narrating && (!useAI || !t.id)) {
+      setEdit({manual:true}); setLook('edit');
+      return;
+    }
     if (!storyMode || !useAI || !t.id) return post();
     const job=new AbortController();
     pending.current=job;
     saveDraft();
     setChecking(true);
     setError('');
+    if(retry)setLook(null);
     try {
-      const result=await requestEdit(t.id,revision,storyMode,body,job.signal);
+      const result=narrating ? await refineNarration(t,focus,body,job.signal)
+        : await requestEdit(t.id,revision,storyMode,body,job.signal);
       // A change of cast can remove writing permission before the revision
       // check. Refresh on that response too and keep the draft off the wire.
       if (!job.signal.aborted && 'failure' in result && result.refresh) await refresh();
@@ -228,7 +246,7 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh}:{
       if ('changed' in result) {
         setError('The scene changed. Check the latest turn first.');
         await refresh();
-      } else if ('cleaned' in result && result.cleaned===body.trim()) {
+      } else if (!narrating && 'cleaned' in result && result.cleaned===body.trim()) {
         await post();
       } else {
         setEdit(result);
@@ -248,7 +266,10 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh}:{
     (panel.kind==='focus' && focus===t.scene.focus) ||
     (panel.kind==='cue' && (!confirmed || cue?.stage!=='hold'));
   const label={profile:'Back to cast',claim:'Take this part',release:'Free seat',share:'Show everyone',cue:'Release cue',
-    focus:'Pass spotlight',scene:'Open scene',chapter:'Publish chapter',reply:'Send to table',help:'Got it'}[panel.kind];
+    focus:'Pass spotlight',scene:'Open scene',chapter:'Publish chapter',
+    reply:narrating?(useAI?'Refine narration':'Review narration'):'Send to table',help:'Got it'}[panel.kind];
+  const preview=look==='edit' && edit && 'review' in edit ? edit.review : undefined;
+  const showOriginal=original || !preview;
   const author=mode==='npc'?t.cards.find(c=>c.id===speaker)?.name: t.mine?partName(t,t.mine):'';
   return <dialog ref={ref} className="fp-sheet" data-kind={panel.kind} aria-labelledby="fp-sheet-title"
     onCancel={e=>{e.preventDefault(); if(look)resume();else dismiss();}}>
@@ -258,7 +279,7 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh}:{
         {reply && !look && <small className="fp-draft">
           {draft?'Draft · ':''}{turn.heading}{turn.focus!=='all' && turn.focus!==t.mine?' · '+focusName(t,turn.focus):''}
         </small>}
-        <h2 id="fp-sheet-title">{look==='edit'?'Check your line':look==='ai'?'AI reply':look==='scene'?'The scene':look==='next'?'Who answers next?':look==='speaker'?'Who’s speaking?':reply?author:headings[panel.kind]}</h2>
+        <h2 id="fp-sheet-title">{look==='edit'?(narrating?'Review narration':'Check your line'):look==='ai'?'AI reply':look==='scene'?'The scene':look==='next'?'Who answers next?':look==='speaker'?'Who’s speaking?':reply?author:headings[panel.kind]}</h2>
       </div>
       {reply && !look && gm && !stale && !locked && useAI && !loadingAI && <NpcButton open={()=>setLook('ai')}/>}
       {reply && !look && <button className="fp-icon" aria-label="Review scene" disabled={locked}
@@ -266,7 +287,19 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh}:{
       <button className="fp-icon" aria-label="Close" disabled={busy} onClick={dismiss}><X/></button>
     </div>
     {look && <div className="fp-fields fp-lookup" tabIndex={-1}>
-      {look==='edit' && edit ? <div className="fp-copy">
+      {look==='edit' && edit && narrating ? preview && !showOriginal ?
+        <NarratorReview review={preview} original={body} handoff={handoff} busy={busy}
+          confirmed={override} confirm={setOverride} clarifyDirection={resume} retry={()=>void submit(true)}
+          revise={text=>{setBody(text);resume();}}/> :
+        <div className="fp-copy fp-narrator">
+          {'failure' in edit && <p role="status">{edit.failure}</p>}
+          <div className="fp-over">Your exact words</div>
+          <p className="fp-edited">{body}</p>
+          <p className="fp-edit-next">This will appear verbatim in the story. No continuity check applies to the original.</p>
+          <p>{handoff}</p>
+          {'failure' in edit && <button disabled={busy} onClick={()=>void submit(true)}>Try again</button>}
+        </div>
+      : look==='edit' && edit ? <div className="fp-copy">
         <div className="fp-over">{reply?author:panel.kind==='chapter'?title:place}</div>
         {'cleaned' in edit ? <>
           <p className="fp-edited">{edit.cleaned}</p>
@@ -340,13 +373,14 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh}:{
       </>}
       {panel.kind==='chapter' && <>
         <p>Write chapter {t.chapters.length+1} from the turns you’ve played. This adds a permanent chapter for the whole club. The transcript stays intact.</p>
+        <StoryLog table={t} club={club}/>
         <label>Chapter title<input maxLength={100} value={title} onChange={e=>setTitle(e.target.value)}/></label>
       </>}
       {needText && <div className="fp-writing">
         <span className="fp-writing-title">
           {mode==='say'||mode==='npc'?<MessageCircle/>:<PenLine/>}
           {panel.kind==='chapter'?'Chapter text':panel.kind==='scene'?'Opening':modes[mode]}
-          {storyMode && <span className="fp-ai-hint" id="fp-edit-hint">{loadingAI?'':useAI?'AI checks on send':'AI off'}</span>}
+          {storyMode && <span className="fp-ai-hint" id="fp-edit-hint">{loadingAI?'':useAI?(narrating?'Names & continuity':'AI checks on send'):'AI off'}</span>}
           <small aria-hidden="true">{body.length.toLocaleString()} / {max.toLocaleString()}</small>
         </span>
         <div className="fp-voice">
@@ -362,9 +396,10 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh}:{
                 if(!e.repeat)void submit();
               }
             }}
-            placeholder={panel.kind==='reply'?hints[mode]:undefined}/>
+            placeholder={narrating && !useAI?'What happens next?':panel.kind==='reply'?hints[mode]:undefined}/>
           <DictationButton compact onTranscript={dictate} onListeningChange={listen} disabled={busy || checking || !!look}/>
         </div>
+        {narrating && useAI && <p className="fp-narrator-help">Type or dictate rough directions. You’ll review the story text before anyone sees it.</p>}
       </div>}
       {panel.kind==='scene' && <label>Question for the players<textarea value={question} rows={2} maxLength={400} onChange={e=>setQuestion(e.target.value)}/></label>}
       {passing && !reply && <>
@@ -373,7 +408,20 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh}:{
       </>}
     </fieldset>
     <div className="fp-sheet-foot">
-      {look==='edit' && edit ? <>
+      {look==='edit' && edit && narrating ? <>
+        {error && <p role="alert">{error}</p>}
+        <div className="fp-submit fp-copy-controls">
+          <button className="fp-btn" disabled={busy} onClick={resume}>Back</button>
+          {preview && <button className="fp-btn" disabled={busy} onClick={()=>{
+            setOriginal(!original);setOverride(false);setError('');
+            ref.current?.querySelector('.fp-lookup')?.scrollTo(0,0);
+          }}>{original?'AI review':'Use original'}</button>}
+          {showOriginal ? <button className="fp-btn fp-primary" disabled={disabled} onClick={()=>void post()}>Send original</button>
+            : preview?.draft && <button className="fp-btn fp-primary"
+              disabled={disabled || (!!preview.issues.length && !override)}
+              onClick={()=>void post(preview.draft)}>Send narration</button>}
+        </div>
+      </> : look==='edit' && edit ? <>
         {error && <p role="alert">{error}</p>}
         <div className="fp-submit fp-copy-controls">
           <button className="fp-btn" disabled={busy} onClick={resume}>Back</button>
@@ -396,9 +444,9 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh}:{
               <span><small>{focus!=='all' && !t.seats[focus]?'Seat open':'Next'}</small>{focusName(t,focus)}</span><ChevronDown/>
             </button>}
             <button className="fp-btn fp-primary" disabled={disabled} aria-keyshortcuts={reply?'Control+Enter Meta+Enter':undefined}
-              aria-label={reply?label:undefined} onClick={informative?dismiss:submit}>
+              aria-label={reply?label:undefined} onClick={informative?dismiss:()=>void submit()}>
               {reply?<Send/>:informative?<Check/>:<Clapperboard/>}
-              <span aria-live="polite">{checking && !busy?'Checking…':busy?'Sending…':label}
+              <span aria-live="polite">{checking && !busy?(narrating?'Checking story…':'Checking…'):busy?'Sending…':label}
                 {reply && !passing && !busy && <small>{handoff}</small>}
               </span>
               {reply && !busy && <kbd aria-hidden="true">{/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl'} ↵</kbd>}

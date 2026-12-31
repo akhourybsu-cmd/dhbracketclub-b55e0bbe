@@ -107,7 +107,7 @@ function Game({club,user}: {club:string; user:string}) {
     } else if(action.op==='chapter') {
       read(updated.chapters.length);
     } else {
-      announce('Sent to the table.');
+      announce(action.op==='narrate'?'Narration saved to the scene and Story in progress.':'Sent to the table.');
       go('scene');
     }
   }
@@ -158,7 +158,7 @@ function Game({club,user}: {club:string; user:string}) {
             retryReel={failed?()=>void retry():undefined}/>}
           {view==='cast' && <Cast table={t} open={open} play={()=>go('scene')}/>}
           {view==='file' && <File table={t} open={open}/>}
-          {view==='book' && <Book table={t} mark={mark} read={read}/>}
+          {view==='book' && <Book club={club} table={t} mark={mark} read={read}/>}
         </div>
         <nav aria-label="Campaign" className="fp-tabs">
           {views.map(([id,label,Icon])=><button key={id} aria-current={id===view?'page':undefined} onClick={()=>go(id)}>
@@ -179,7 +179,7 @@ function Game({club,user}: {club:string; user:string}) {
           if(t.mine) open({kind:'reply'}); else go('cast');
         }}/>}
       <span role="status" className="sr-only">{announcement}</span>
-      {panel && (t.mine || panel.kind==='help' || panel.kind==='profile' || panel.kind==='claim' || (panel.kind==='release' && t.admin)) && <ActionSheet key={panel.kind+':'+(t.mine??'watch')} table={t} panel={panel} drafts={drafts} close={()=>open(null)} apply={apply} busy={busy} refresh={()=>query.refetch()}/>}
+      {panel && (t.mine || panel.kind==='help' || panel.kind==='profile' || panel.kind==='claim' || (panel.kind==='release' && t.admin)) && <ActionSheet club={club} key={panel.kind+':'+(t.mine??'watch')} table={t} panel={panel} drafts={drafts} close={()=>open(null)} apply={apply} busy={busy} refresh={()=>query.refetch()}/>}
     </>}
   </div>{intro.movie}</>;
 }

@@ -653,3 +653,29 @@
   .fp-sheet[data-keyboard=compact] .fp-voice .dictation-fallback {display:none}
   .fp-sheet[data-keyboard=compact] .fp-copy-controls {flex-direction:column}
 }
+
+/* The director's notes stay outside the public prose. */
+.fp-sheet .fp-narrator-help {color:var(--muted);font-size:.86rem;font-weight:400;margin-top:.5rem}
+.fp-sheet[data-keyboard] .fp-narrator-help {display:none}
+.fp-narrator>.fp-over:not(:first-child) {margin-top:1.1rem}
+.fp-narrator>.fp-over+p {margin-top:.4rem}
+.fp-narrator .fp-spellings {display:flex;gap:.35rem .7rem;flex-wrap:wrap;color:var(--mint);margin:.75rem 0;font-size:.94rem}
+.fp-narrator .fp-spellings b {color:var(--paper)}
+.fp-narrator :is(.fp-continuity,.fp-concern) {margin-top:.8rem;border-top:1px solid var(--line);padding-top:.8rem}
+.fp-narrator .fp-concern {background:#ffc1700d;border:1px solid #ffc17070;padding:.8rem;border-radius:10px}
+.fp-narrator strong {display:flex;align-items:center;gap:.4rem;font-size:.94rem;color:var(--mint)}
+.fp-narrator .fp-concern strong {color:var(--gold)}
+.fp-narrator .fp-concern p {margin-top:.45rem}
+.fp-narrator summary svg {display:inline;width:1rem;vertical-align:middle;margin-right:.42rem}
+.fp-narrator details p {font-size:.95rem;color:var(--muted)}
+.fp-narrator blockquote {padding-left:.75rem;border-left:2px solid var(--line);margin:.55rem 0}
+.fp-narrator .fp-continuity summary {padding-bottom:0}
+.fp-narrator .fp-continuity details[open] summary {padding-bottom:.65rem}
+.fp-narrator .fp-check {margin-top:.65rem;padding-top:.6rem;border-top:1px solid var(--line)}
+.fp-progress {background:#110d21a8;border:1px solid #71d4ca52;border-radius:12px;padding:.1rem .9rem;margin-top:.9rem;overflow-wrap:anywhere}
+.fp-progress summary {cursor:pointer;font-weight:700;color:var(--mint);padding:.85rem 0}
+.fp-progress>p {font-size:.92rem;color:var(--muted);margin-bottom:.8rem}
+.fp-progress button {color:var(--gold);min-height:44px}
+.fp-progress article {border-top:1px solid var(--line);padding:.85rem 0}
+.fp-progress article b {color:var(--gold);font:600 .84rem var(--caps)}
+.fp-progress article p {margin-top:.26rem;white-space:pre-wrap;font:400 1.12rem/1.56 Georgia,serif;color:var(--paper)}

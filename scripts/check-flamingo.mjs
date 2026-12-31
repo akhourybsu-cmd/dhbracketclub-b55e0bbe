@@ -61,6 +61,29 @@ try{
     let aiCalls=0;
     await page.exposeFunction('flamingoNpc',async(name,body)=>{
       assert.equal(name,'narrative-ai');
+      if(body.tool==='fp_narrate'){
+        assert.equal(member,4);
+        assert.deepEqual(Object.keys(body).sort(),['campaign_id','draft','flamingo','tool']);
+        const {revision,mode}=body.flamingo;
+        assert.equal(mode,'narrate');
+        try{
+          await rpc(member,'fp_authorize_edit',{p_campaign:body.campaign_id,p_revision:revision,p_mode:mode});
+        }catch(e){
+          if(e.code==='40001')return {error:{context:{status:409}}};
+          throw e;
+        }
+        const source={label:'Turn 1',text:'The phone rings twice.'};
+        const unclear=body.draft==='he answers it';
+        const conflict=body.draft.includes('again');
+        const corrected=body.draft.includes('Boilon');
+        if(body.draft==='test timeout')return {error:{context:{status:503}}};
+        return {data:{...body.flamingo,review:{
+          draft:unclear?'':corrected?'Tony looks at Boilón. “Will you get that?”':'The phone rings twice.',
+          intent:'Leave the decision to the players.',clarify:unclear?'Who answers the phone?':'',
+          corrections:corrected?[{from:'Boilon',to:'Boilón'}]:[],limited:false,evidence:[source],
+          issues:conflict?[{message:'Check whether the call already ended.',source}]:[],
+        }}};
+      }
       if(body.tool==='fp_polish'){
         assert.deepEqual(Object.keys(body).sort(),['campaign_id','draft','flamingo','tool']);
         const {revision,mode}=body.flamingo;
@@ -239,6 +262,8 @@ try{
       await press('Earlier');
       await press('Next move');
       await press('Next move');
+      await expect(summary.locator('.fp-frame-copy p')).toHaveText('Tony looks at Boilón. “Will you get that?”');
+      await press('Next move');
       await expect(summary.locator('.fp-frame-copy p')).toHaveText('“What does it cost?”');
       await page.keyboard.press('ArrowRight');
       await expect(summary).toContainText('Read chapter 9');
@@ -362,19 +387,58 @@ try{
       const tableBefore=await rpc(4,'fp_view');
       const input=page.locator('textarea');
       await press('Dictate');
-      await expect(button('Send to table')).toBeDisabled();
+      await expect(button('Refine narration')).toBeDisabled();
       await check('recording');
       await press('Stop dictation');
       await expect(input).toHaveValue('the phone rings twice');
       assert.deepEqual(edits,[]);
-      await press('Send to table');
+      await press('Refine narration');
       await expect(page.locator('.fp-edited')).toHaveText('The phone rings twice.');
-      assert.deepEqual(edits,['narrate']);
-      await press(page.locator('.fp-copy summary'));
-      await expect(page.locator('.fp-copy details p')).toHaveText('the phone rings twice');
+      assert.deepEqual(edits,[]);
+      await press(page.getByText('Compare original',{exact:true}));
+      await expect(page.locator('.fp-copy details').last().locator('p')).toHaveText('the phone rings twice');
       await check('voice-review');
       await press('Back');
       await expect(input).toHaveValue('the phone rings twice');
+      await input.fill('he answers it');
+      await input.press('Control+Enter');
+      await expect(page.locator('.fp-concern')).toContainText('Who answers the phone?');
+      await expect(button('Send narration')).toHaveCount(0);
+      await press('Clarify my direction');
+      await input.fill('test timeout');
+      await press('Refine narration');
+      await expect(button('Send original')).toBeVisible();
+      await expect(page.locator('.fp-edited')).toHaveText('test timeout');
+      await press('Back');
+      await input.fill('ask Boilon again');
+      await press('Refine narration');
+      await expect(button('Send narration')).toBeDisabled();
+      await expect(page.locator('.fp-spellings')).toContainText('Boilon → Boilón');
+      await check('continuity-warning');
+      await page.locator('.fp-check input').check();
+      await expect(button('Send narration')).toBeEnabled();
+      await press('Edit this version');
+      await expect(input).toHaveValue('Tony looks at Boilón. “Will you get that?”');
+      await input.fill('have Tony ask Boilon to get it');
+      await press('Refine narration');
+      await press('Use original');
+      await expect(page.locator('.fp-edited')).toHaveText('have Tony ask Boilon to get it');
+      await press('AI review');
+      await expect(button('Send narration')).toBeEnabled();
+      assert.equal((await rpc(4,'fp_view')).revision,tableBefore.revision);
+      await press('Send narration');
+      const approved='Tony looks at Boilón. “Will you get that?”';
+      await expect(page.locator('.fp-turn').last()).toContainText(approved);
+      const posted=await rpc(2,'fp_view');
+      assert.equal(posted.messages.filter(m=>m.kind==='gm_narration' && m.body===approved).length,1);
+      assert.equal(posted.revision,tableBefore.revision+1);
+      assert.ok(!JSON.stringify(posted.messages).includes('ask Boilon'));
+      await press('Book');
+      await press(page.locator('.fp-progress summary'));
+      await expect(page.locator('.fp-progress article').last()).toContainText(approved);
+      await check('story-in-progress');
+      await press('Scene');
+      await press('Answer the table');
       await input.fill('I’m not done.');
       await press('AI reply');
       await check('ai-voices');
@@ -391,7 +455,7 @@ try{
       await press('Replace my draft');
       await expect(input).toHaveValue('How much time do you need?');
       await expect(input).toBeFocused();
-      assert.equal((await rpc(4,'fp_view')).revision,tableBefore.revision);
+      assert.equal((await rpc(4,'fp_view')).revision,posted.revision);
       await press('Dialogue');
       await press(edition.cards.find(card=>card.id==='tony').name);
       await page.locator('textarea').fill('What does it cost?');
@@ -407,6 +471,9 @@ try{
       await expect(page.locator('.fp-turn').last()).toContainText('What does it cost?');
       await expect(cue).toContainText('Taco · Jo');
       await press('Write chapter 9');
+      await press(page.locator('dialog .fp-progress summary'));
+      await expect(page.locator('dialog .fp-progress')).toContainText(approved);
+      await press(page.locator('dialog .fp-progress summary'));
       await page.getByLabel('Chapter title').fill('Chapter nine');
       await page.locator('textarea').fill('At the table.');
       // A concurrent player posts while the director is still writing. The draft must survive.
@@ -421,6 +488,7 @@ try{
       await press('Publish chapter');
       await expect(page.locator('.fp-reader h2')).toHaveText('Chapter nine');
       await press('Chapters');
+      await expect(page.locator('.fp-progress')).toHaveCount(0);
       await press('Scene');
       await check('history');
       await press('New scene');
@@ -449,7 +517,7 @@ try{
       await press('Open scene');
       await expect(page.locator('.fp-stage-art')).toHaveAttribute('data-location','drive');
       await expect(cue).toContainText('Open floor');
-      assert.deepEqual(edits,['narrate','npc','chapter','scene']);
+      assert.deepEqual(edits,['npc','chapter','scene']);
       await check('drive-in');
       await press('Pass spotlight');
       await press('Taco');

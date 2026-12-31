@@ -4,16 +4,18 @@ import { ArrowRight, Bookmark, ChevronLeft, ChevronRight, Minus, Moon, Plus, Sun
 import { atTable, type Chapter, type Table } from './table';
 
 import { Frame } from './Art';
+import { StoryLog } from './StoryLog';
 import {bookmark,remember,stored} from './bookmark';
 
 const pad = (n: number) => String(n).padStart(2,'0');
-export function Book({table,mark,read}: {table: Table; mark: string; read:(n:number)=>void}) {
+export function Book({table,mark,read,club}: {table: Table; mark: string; read:(n:number)=>void; club:string}) {
   const latest = bookmark(mark,table.chapters.length);
   return <section className="fp-scroll fp-book">
     <div className="fp-bound">
       <div className="fp-over">Velvetaine · 1984</div>
       <h2>The book</h2>
       <p>Read all three sides of the story. At the table, play what your character knows.</p>
+      <StoryLog club={club} table={table}/>
       <ol>{table.chapters.map(ch =>
         <li key={ch.number}>
           {ch.number===9 && <div className="fp-over">From your table</div>}

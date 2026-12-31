@@ -5,6 +5,7 @@ import { draftShelf, type Draft } from '@/games/flamingo/drafts';
 import { latestBeat, spotlight } from '@/games/flamingo/spotlight';
 import { highlights, milestone, type Reel } from '@/games/flamingo/reel';
 import { addSpeech, requestEdit } from '@/games/flamingo/writing';
+import { refineNarration } from '@/games/flamingo/narration';
 import { requestLine } from '@/games/flamingo/npc';
 import { Scene } from '@/games/flamingo/Scene';
 import { bookmark, remember } from '@/games/flamingo/bookmark';
@@ -230,4 +231,35 @@ it('checks only the active draft and falls back safely for stale, missing and mi
   }
   invoke.mockRejectedValueOnce(new Error('network'));
   expect(await edit()).toHaveProperty('failure');
+});
+
+it('sends only the GM direction, handoff and revision, and always returns a preview', async () => {
+  const signal = new AbortController().signal;
+  const director: Table = {...club, mine:'gm', aside:'Private brief', common:'Held direction'};
+  const draft = 'The phone rings.';
+  const check = () => refineNarration(director,'taco',draft,signal);
+  invoke.mockClear();
+  expect(await refineNarration({...club,mine:'taco'},'all',draft,signal)).toHaveProperty('failure');
+  expect(await refineNarration(director,'boilon',draft,signal)).toHaveProperty('failure');
+  expect(invoke).not.toHaveBeenCalled();
+  const review = {intent:'Leave the phone unanswered.',draft,clarify:'',corrections:[],issues:[],
+    evidence:[{label:'Booth',text:'Take a seat.'}],limited:false};
+  const response = {review,revision:5,mode:'narrate',focus:'taco'};
+  invoke.mockResolvedValueOnce({data:response});
+  expect(await check()).toEqual({review});
+  expect(invoke).toHaveBeenCalledExactlyOnceWith('narrative-ai',{
+    body:{campaign_id:'table',tool:'fp_narrate',draft,flamingo:{revision:5,mode:'narrate',focus:'taco'}},signal,
+  });
+  const clarification = {...review,clarify:'Which phone rings?',draft:''};
+  invoke.mockResolvedValueOnce({data:{...response,review:clarification}});
+  expect(await check()).toEqual({review:clarification});
+  for(const difference of [{revision:6},{focus:'all'},{mode:'say'},{review:{...review,evidence:[]}},
+    {review:{...review,clarify:'Which phone rings?'}},{review:{...review,draft:''}}]){
+    invoke.mockResolvedValueOnce({data:{...response,...difference}});
+    expect(await check()).toHaveProperty('failure');
+  }
+  invoke.mockResolvedValueOnce({error:{context:{status:409}}});
+  expect(await check()).toEqual({changed:true});
+  invoke.mockRejectedValueOnce(new Error('network'));
+  expect(await check()).toHaveProperty('failure');
 });
