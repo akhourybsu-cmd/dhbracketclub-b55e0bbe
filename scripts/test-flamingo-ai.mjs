@@ -152,7 +152,7 @@ try {
   narrating=true;
   const narration={tool:"fp_narrate",draft:"have Darla ask Boilon about the door in 10 minutes",
     flamingo:{revision:3,mode:"narrate",focus:"boilon"}};
-  const take={intent:"Darla asks about the door.",draft:"Darla turns to Boilon. “The door?”",clarify:"",
+  const take={intent:"Darla asks about the door.",draft:"Darla turns to Boilon. “The door?”",clarify:"",shot:"boilon",
     corrections:[],issues:[{message:"Darla left. Establish her return first.",source:"turn_2"}],
     basis:["chapter_1","turn_2"],stateUpdates:[{kind:"add_clue"}]};
   content=JSON.stringify(take);
@@ -179,14 +179,19 @@ try {
   assert.equal(review.issues[1].source.label,"Your direction");
   assert.match(review.issues[1].message,/missing/);
   assert.equal(review.stateUpdates,undefined);
+  assert.equal(review.shot,"boilon");
+  assert.ok(previewRequest.context.shots.includes("boilon"));
+  assert.ok(previewRequest.context.shots.includes("palm"));
+  assert.ok(!previewRequest.context.shots.some(id=>["taco","polaroid","tank"].includes(id)));
   assert.equal(previewRequest.context.nextTurn,"Boilón");
   assert.ok(!JSON.stringify(previewRequest).includes("PRIVATE"));
   movedDuringReview=true;
   assert.equal((await invoke(narration)).status,409);
   movedDuringReview=false;
   record.revision=3;
-  content=JSON.stringify({...take,issues:[],draft:"Taco opens the door after 20 minutes."});
+  content=JSON.stringify({...take,issues:[],draft:"Taco opens the door after 20 minutes.",shot:"polaroid"});
   const conflict=(await (await invoke(narration)).json()).review;
+  assert.equal(conflict.shot,undefined);
   assert.equal(conflict.issues.length,2);
   content=JSON.stringify({...take,basis:["turn_1"],issues:[],draft:"Tony raises the price."});
   const omitted=(await (await invoke({...narration,draft:"Raise the price to $15,000."})).json()).review;

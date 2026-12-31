@@ -12,6 +12,7 @@ const fields = z.object({
   cast: z.array(part).max(3),
   focus: z.union([part,z.literal('all'),z.literal('gm')]),
   speaker: z.string().max(100),
+  shot: z.string().max(32).optional(),
   cursor: z.number().int().nonnegative().optional(),
 });
 const draft=fields.extend({other:z.array(fields.extend({body:z.string().max(2500)})).max(8).optional()});

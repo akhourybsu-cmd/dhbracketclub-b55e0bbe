@@ -12,6 +12,7 @@ const suggestion=z.object({
   issues:z.array(z.object({message:z.string().min(1),source:reference})).max(6),
   evidence:z.array(reference).min(1).max(4),
   limited:z.boolean(),
+  shot:z.string().max(32).optional(),
 }).refine(v=>Boolean(v.clarify)!==Boolean(v.draft));
 
 export type Narration = z.infer<typeof suggestion>;

@@ -1,7 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowRight, Rewind, Clapperboard, ChevronRight, Feather, Film, MessagesSquare, Focus as Spotlight, Users, ScanEye, MapPin, BookOpen } from 'lucide-react';
+import { ArrowDown, ArrowRight, Rewind, Clapperboard, ChevronRight, Feather, MessagesSquare, Focus as Spotlight, Users, ScanEye, MapPin, BookOpen } from 'lucide-react';
 import { atTable, chapterTurn, partName, turnText, type Table, type Turn } from './table';
 import { Portrait } from './Art';
+import { Evidence } from './Gallery';
+import { freshReveal, released, turnFace } from './shots';
+import { canScreen } from './playback';
+import { StagePicture, type Cut } from './Camera';
 import { locationArt } from './reel';
 import { latestBeat, spotlight } from './spotlight';
 import type { DraftShelf } from './drafts';
@@ -14,29 +18,33 @@ const labels: Record<Turn['kind'],string> = {
   clue_discovered:'Revealed', scene_card:'Scene', chapter_transition:'Published',
 };
 
-function Line({turn,read,showQuestion}: {turn:Turn; read:(n:number)=>void; showQuestion:boolean}) {
+function Line({turn,table,read,showQuestion}: {turn:Turn;table:Table; read:(n:number)=>void; showQuestion:boolean}) {
   const special=turn.kind==='scene_card' ? <MapPin/> : turn.kind==='chapter_transition' ? <BookOpen/> :
     turn.kind==='clue_discovered' || turn.card ? <ScanEye/> : null;
-  const face=turn.kind==='npc_dialogue' ? (turn.speaker==='Tony Madone'?'tony':'person') : turn.part;
+  const item=released(turn,table);
   return <li className={'fp-turn fp-'+turn.kind} data-part={turn.part}>
-    {special ? <span className="fp-token" aria-hidden="true">{special}</span> : <Portrait who={face}/>}
+    {special ? <span className="fp-token" aria-hidden="true">{special}</span> : <Portrait who={turnFace(turn)}/>}
     <div><b>{turn.speaker}</b><span>{turn.card?'Revealed':labels[turn.kind]}</span>
       <time dateTime={turn.at} title={new Date(turn.at).toLocaleString()}>{new Date(turn.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</time>
     </div>
     {turn.number ? <button onClick={()=>read(turn.number!)}>{turn.body} <ArrowRight/></button> :
       <p>{turnText(turn)}</p>}
     {showQuestion && turn.question && <strong>{turn.question}</strong>}
+    {item && <Evidence id={item} compact/>}
   </li>;
 }
 
-export function Scene({table:t,open,go,read,club,drafts,acknowledge,recap,unread,retryReel}:{
+export function Scene({table:t,open,go,read,club,drafts,acknowledge,recap,unread,retryReel,project,quiet=false}:{
   table: Table; open:(p:Panel)=>void; go:(view:View)=>void; read:(n:number)=>void; club:string; drafts?:DraftShelf;
   acknowledge?:()=>void; recap?:()=>void; retryReel?:()=>void; unread?:number;
+  project?:(cut:Cut)=>void;quiet?:boolean;
 }) {
   const {scene,mine}=t;
   const turn=spotlight(t);
   const resume=drafts?.read('reply');
-  const moved=!!latestBeat(t);
+  const beat=latestBeat(t);
+  const moved=!!beat;
+  const prior=useRef(t);
   const canPublish=chapterTurn(t.messages,t.through) || t.story?.canPublish;
   const [older,setOlder]=useState<Turn[]>([]);
   const [hasMore,setHasMore]=useState(t.earlier);
@@ -51,6 +59,13 @@ export function Scene({table:t,open,go,read,club,drafts,acknowledge,recap,unread
   const messages=[...older,...t.messages];
   const gm=mine==='gm';
   const currentScene=scene.seq ?? 0;
+  useEffect(()=>{
+    const id=freshReveal(prior.current,t);
+    prior.current=t;
+    if(id && !quiet && !away && !resume && canScreen() && !document.querySelector('dialog[open]')){
+      project?.({id,seq:t.revision});
+    }
+  },[t,quiet,away,resume,project]);
   // A long new turn should start at its first line. Short replies still show the next prompt.
   function showLatest() {
     const el=scroller.current;
@@ -134,11 +149,7 @@ export function Scene({table:t,open,go,read,club,drafts,acknowledge,recap,unread
     <div className="fp-establish">
       <div key={currentScene} className="fp-stage-art" data-location={locationArt(scene.place)}
         data-long={scene.place.length>24 || undefined}>
-        <div className="fp-location" aria-hidden="true"/>
-        <div className="fp-slate">
-          <div className="fp-over"><Film/> After chapter {t.chapters.length||8}</div>
-          <h2 title={scene.place}>{scene.place}</h2>
-        </div>
+        <StagePicture table={t} beat={beat} quiet={quiet||away||!!resume}/>
         {(recap || retryReel) && <button className="fp-rewind" data-fresh={!!unread}
           aria-label={retryReel?'Retry recap':'Story so far'} onClick={retryReel??recap}>
           <Rewind/>{retryReel?'Retry':unread?unread+' new':'Recap'}
@@ -164,7 +175,7 @@ export function Scene({table:t,open,go,read,club,drafts,acknowledge,recap,unread
         </div>}
         <ol aria-label="Scene transcript" aria-live="polite" aria-relevant="additions">
           {hasMore && <li><button className="fp-btn" onClick={earlier} disabled={fetching}>{fetching?'Loading…':'Earlier moves'}</button></li>}
-          {messages.map(turn=><Line key={turn.seq} turn={turn} read={read} showQuestion={turn.seq!==currentScene || moved}/>)}
+          {messages.map(turn=><Line key={turn.seq} table={t} turn={turn} read={read} showQuestion={turn.seq!==currentScene || moved}/>)}
         </ol>
         {error && <p role="alert">{error}</p>}
         <div id="fp-next" className="fp-question" data-mine={turn.invited} data-vacant={turn.vacant}

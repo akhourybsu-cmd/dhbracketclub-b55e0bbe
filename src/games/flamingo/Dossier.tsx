@@ -1,7 +1,9 @@
-import type { SyntheticEvent } from 'react';
-import { ArrowRight, Camera, Diamond, Film, LockKeyhole, Mail, Phone, Radio, ScanFace, ScrollText, Sparkles, UserRound, VenetianMask } from 'lucide-react';
+import { useState, type SyntheticEvent } from 'react';
+import { ArrowRight, Camera, Diamond, Film, LockKeyhole, Phone, Radio, ScanFace, ScrollText, Sparkles, UserRound, VenetianMask } from 'lucide-react';
 import { partName, seatAvailable, type Seat, type Table } from './table';
 import { Portrait } from './Art';
+import { Evidence, Still } from './Gallery';
+import { carrying, isActor, isProp, visible } from './shots';
 import type { Panel } from './ActionSheet';
 
 interface Props { table: Table; open:(p: Panel)=>void }
@@ -58,35 +60,63 @@ function showDetails(event:SyntheticEvent<HTMLDetailsElement>) {
   if(box.open) box.scrollIntoView({block:'nearest'});
 }
 
-const headings=['People','Evidence','Leads','Held cues'];
+const headings=['Evidence','Leads','Held cues'];
+const billingNames: Record<string,string>={tony:'Tony',catalina:'Catalina',darla:'Darla',slick:'Slick',donnie:'Donnie'};
 export function File({table:t,open}:Props) {
   const gm=t.mine==='gm';
-  const boilon=t.mine==='boilon'&&t.scene.cast.includes('boilon');
+  const boilon=carrying(t);
+  const [person,setPerson]=useState('');
+  const [expanded,setExpanded]=useState<string[]>([]);
+  const people=t.cards.filter(c=>c.kind==='Person' && c.stage!=='hold');
+  const profile=people.find(c=>c.id===person);
+  function toggle(id:string,e:SyntheticEvent<HTMLDetailsElement>){
+    setExpanded(e.currentTarget.open?prev=>[...prev,id]:prev=>prev.filter(k=>k!==id));
+    showDetails(e);
+  }
   return <section className="fp-scroll">
     <div className="fp-bound fp-files">
-      <div className="fp-case-header">
-      <div className="fp-over">Velvetaine · Case file</div>
-      <h2>What we know</h2>
-      <p>What they’ve told you, what you’ve seen and what you can prove.</p>
+      <div className="fp-over">Velvetaine · 1984</div>
+      <h2>Case file</h2>
+      <div className="fp-group fp-people">
+        <h3>People</h3>
+        <div className="fp-headshots">{people.map(c=><button key={c.id} aria-label={c.name}
+          aria-expanded={c.id===person} onClick={()=>setPerson(c.id===person?'':c.id)}>
+          {isActor(c.id)?<Still id={c.id}/>:<UserRound/>}
+          {billingNames[c.id]??c.name}
+        </button>)}</div>
+        {profile && <div className="fp-bio fp-info">
+          {isActor(profile.id) && <Still id={profile.id}/>}
+          <div><h3>{profile.name}</h3>
+            {profile.id==='donnie' && <span className="fp-over">Memory · Spring 1982</span>}
+            <p>{profile.text}</p>
+            {gm && profile.note && <p className="fp-note"><LockKeyhole/>{profile.note}</p>}
+          </div>
+        </div>}
       </div>
       <div className="fp-file-rows">
       {headings.map((group,i)=>{
-        const rows=t.cards.filter(c=>(c.stage==='hold'?3:c.kind==='Person'?0:c.kind==='Item'?1:2)===i);
+        const rows=t.cards.filter(c=>(c.stage==='hold'?2:c.kind==='Person'?-1:c.kind==='Item'?0:1)===i)
+          .sort((a,b)=>Number(b.id==='ring')-Number(a.id==='ring'));
         if(!rows.length)return null;
         return <div className="fp-group" key={group}>
-          <h3>{group} {i===3 && <LockKeyhole/>}<small>{String(rows.length).padStart(2,'0')}</small></h3>
+          <h3>{group} {i===2 && <LockKeyhole/>}<small>{String(rows.length+(i===0?1:0)).padStart(2,'0')}</small></h3>
           {rows.map(c=>{
             const Icon=items[c.id as keyof typeof items] ?? UserRound;
             const shared=t.reveals.includes(c.id);
             const cueHere=c.id==='later1'?/drive-in/i.test(t.scene.place):t.scene.place==='The Gilded Horn';
-            return <details key={c.id} onToggle={showDetails}>
-              <summary>{c.id==='tony'?<Portrait who="tony"/>:<i><Icon/></i>}<span>{c.name}{shared&&<small>{c.kind==='Item'?'Shown':'Revealed'}</small>}</span></summary>
+            const still=c.id==='ring'&&shared?'palm':c.id;
+            const picture=i===0 && isProp(still) && visible(t,still)?still:undefined;
+            return <details key={c.id} onToggle={e=>toggle(c.id,e)}>
+              <summary>{picture?<Still id={picture}/>:<i><Icon/></i>}<span>{c.name}{shared&&<small>{c.kind==='Item'?'Shown':'Revealed'}</small>}</span></summary>
               <div className="fp-info">
+                {picture && expanded.includes(c.id) && <Evidence id={picture}/>}
+                {picture==='palm' && expanded.includes(c.id) && <Evidence id="ring" compact/>}
+                {shared && c.kind==='Item' && <span className="fp-over">At the end of chapter 8</span>}
                 <p>{c.text}</p>
                 {shared && c.kind==='Item' && <p className="fp-note"><ScanFace/>Boilón has since shown this to the room.</p>}
                 {gm && c.note && <p className="fp-note"><LockKeyhole/>{c.note}</p>}
                 {boilon && !shared && ['tank','ring'].includes(c.id) &&
-                  <button className="fp-btn" onClick={()=>open({kind:'share',id:c.id})}>Show the room</button>}
+                  <button className="fp-btn fp-primary" onClick={()=>open({kind:'share',id:c.id})}>Show the room</button>}
                 {gm && c.stage==='hold' && <>
                   <p>{c.when}</p>
                   {cueHere?<button className="fp-btn" onClick={()=>open({kind:'cue',id:c.id})}>Review cue</button>:
@@ -95,13 +125,19 @@ export function File({table:t,open}:Props) {
               </div>
             </details>;
           })}
+          {i===0 && <details onToggle={e=>toggle('warning',e)}>
+            <summary><Still id="warning"/>The lipstick warning</summary>
+            {expanded.includes('warning') && <div className="fp-info"><Evidence id="warning"/>
+              <p>Darla delivered the dinner napkin. Who wrote the warning remains an open question.</p></div>}
+          </details>}
         </div>;
       })}
       {(boilon||t.reveals.includes('polaroid')) && <div className="fp-group">
         <h3>{t.reveals.includes('polaroid')?'Shown to the room':'In your satchel'}</h3>
-        <details onToggle={showDetails}>
-          <summary><i><Mail/></i>Airstrip Polaroid</summary>
-          <div className="fp-info"><p>Young Catalina stands beside a man in military gear who looks like Klassic. Signed E.L.</p>
+        <details onToggle={e=>toggle('polaroid',e)}>
+          <summary><Still id="polaroid"/>Airstrip Polaroid</summary>
+          <div className="fp-info">{expanded.includes('polaroid') && <Evidence id="polaroid"/>}
+          <p>Young Catalina stands beside a man in military gear who looks like Klassic. Signed E.L.</p>
           {!t.reveals.includes('polaroid')&&<button className="fp-btn" onClick={()=>open({kind:'share',id:'polaroid'})}><Sparkles/>Show the room</button>}</div>
         </details>
       </div>}

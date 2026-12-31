@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, ChevronLeft, CircleHelp, Clapperboard, FolderOpen, RefreshCw, Users } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -9,6 +9,10 @@ import { StoryReel } from '@/games/flamingo/StoryReel';
 import { useReel, type Reel } from '@/games/flamingo/reel';
 import { spotlight } from '@/games/flamingo/spotlight';
 import { Portrait } from '@/games/flamingo/Art';
+import { Gallery } from '@/games/flamingo/Gallery';
+import { canScreen } from '@/games/flamingo/playback';
+import { RevealCut, type Cut } from '@/games/flamingo/Camera';
+import { freshReveal } from '@/games/flamingo/shots';
 import { bookmark } from '@/games/flamingo/bookmark';
 import { Book, Reader } from '@/games/flamingo/Book';
 import { Cast, File } from '@/games/flamingo/Dossier';
@@ -20,6 +24,7 @@ import { Marquee } from '@/games/flamingo/intro/Marquee';
 import art from '@/assets/club/narrative-rpg.webp';
 import '@/games/flamingo/flamingo.css';
 import '@/games/flamingo/reel.css';
+import '@/games/flamingo/camera.css';
 import '@/games/flamingo/intro/intro.css';
 
 const views = [
@@ -50,6 +55,22 @@ function Game({club,user}: {club:string; user:string}) {
   const tableId=t?.id ?? null;
   const drafts=useMemo(()=>draftShelf(club,user,tableId,seat),[club,user,tableId,seat]);
   const [recap,setRecap]=useState<Reel|null>(null);
+  const [cut,project]=useState<Cut>();
+  const pendingCut=useRef<Cut>();
+  const stop=useCallback(()=>project(undefined),[]);
+  useEffect(()=>{
+    if(cut && (view!=='scene' || panel || recap || t?.revision!==cut.seq || query.error))stop();
+    // The table receipt and router can commit in either order. Wait until
+    // both the live scene and the new revision have reached the screen.
+    const next=pendingCut.current;
+    if(!next)return;
+    if(query.error || (t && t.revision>next.seq) || seat!=='boilon'){
+      pendingCut.current=undefined;
+    } else if(view==='scene' && t?.revision===next.seq){
+      pendingCut.current=undefined;
+      if(!panel && !recap && canScreen())project(next);
+    }
+  },[view,panel,recap,t,seat,cut,query.error,stop]);
   const arrival=useRef(true);
   const previous=useRef(drafts);
   useEffect(()=>{
@@ -111,11 +132,16 @@ function Game({club,user}: {club:string; user:string}) {
       read(updated.chapters.length);
     } else {
       announce(action.op==='narrate'?'Narration saved to the scene and Story in progress.':'Sent to the table.');
+      if(action.op==='share' && canScreen() && !drafts.read('reply')){
+        const id=freshReveal(t,updated);
+        if(id)pendingCut.current={id,seq:updated.revision};
+      }
       go('scene');
     }
   }
-  if(t && chapter && !lostAccess(query.error)) return <Reader key={chapter.number} chapter={chapter} count={t.chapters.length}
-    club={club} mark={mark} read={read} close={()=>go('book')} play={()=>go('scene')}/>;
+  if(t && chapter && !lostAccess(query.error)) return <Gallery club={club} table={t} user={user}>
+    <Reader key={chapter.number} chapter={chapter} count={t.chapters.length}
+      club={club} mark={mark} read={read} close={()=>go('book')} play={()=>go('scene')}/></Gallery>;
   return <><div ref={intro.cover} className={home?'fp-cover':'fp-room'} data-screening={intro.running || undefined}>
     {home && <img className="fp-poster" src={art} alt="" decoding="async"/>}
     <header className="fp-top">
@@ -139,7 +165,7 @@ function Game({club,user}: {club:string; user:string}) {
       <h2>The Flamingo Protocol</h2>
       <p>{query.error?.message || 'Opening the Gilded Horn…'}</p>
       {query.error && <button className="fp-btn" onClick={()=>void query.refetch()}>Try again</button>}
-    </div> : <>
+    </div> : <Gallery club={club} table={t} user={user}>
       {query.error && <button className="fp-retry" onClick={()=>void query.refetch()}>Connection lost · Reconnect</button>}
       {home ? <div className="fp-billing">
         <Marquee/>
@@ -156,8 +182,9 @@ function Game({club,user}: {club:string; user:string}) {
       </div> : <>
         <div key={view} className="fp-content">
           {view==='scene' && <Scene table={t} drafts={drafts} open={open} go={go} read={read} club={club}
+            project={project} quiet={!!(panel || recap || cut || query.error)}
             unread={reel?.unread} recap={reel?()=>setRecap(reel):undefined}
-            acknowledge={reel && !recap && !panel && reel.seen!==t.revision?acknowledge:undefined}
+            acknowledge={reel && !recap && !cut && !panel && reel.seen!==t.revision?acknowledge:undefined}
             retryReel={failed?()=>void retry():undefined}/>}
           {view==='cast' && <Cast table={t} open={open} play={()=>go('scene')}/>}
           {view==='file' && <File table={t} open={open}/>}
@@ -182,7 +209,9 @@ function Game({club,user}: {club:string; user:string}) {
           if(t.mine) open({kind:'reply'}); else go('cast');
         }}/>}
       <span role="status" className="sr-only">{announcement}</span>
+      {cut && cut.seq===t.revision && view==='scene' && !panel && !recap && !query.error &&
+        <RevealCut id={cut.id} place={t.scene.place} close={stop}/>}
       {panel && (t.mine || panel.kind==='help' || panel.kind==='profile' || panel.kind==='claim' || (panel.kind==='release' && t.admin)) && <ActionSheet club={club} key={panel.kind+':'+(t.mine??'watch')} table={t} panel={panel} drafts={drafts} close={()=>open(null)} apply={apply} busy={busy} refresh={()=>query.refetch()}/>}
-    </>}
+    </Gallery>}
   </div>{intro.movie}</>;
 }

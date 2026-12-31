@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PenLine, RotateCw, Sparkles } from 'lucide-react';
 import { requestLine } from './npc';
 import { Portrait } from './Art';
+import { townFace } from './shots';
 import type { Card, Table } from './table';
 
 export function NpcButton({open}:{open:()=>void}) {
@@ -44,11 +45,11 @@ export function NpcWriter({table,stale,replace,acceptLine}:{
     <p>Pick a voice. AI will draft one line from the public scene. You decide what gets sent.</p>
     <div className="fp-pick-turn">{table.cards.filter(c=>c.kind==='Person' && c.stage!=='hold').map(c=>
       <button key={c.id} onClick={()=>void ask(c)}>
-        <Portrait who={c.id==='tony'?'tony':'person'}/><span>{c.name}<small aria-hidden="true">{styles[c.id]}</small></span>
+        <Portrait who={townFace(c.id)}/><span>{c.name}<small aria-hidden="true">{styles[c.id]}</small></span>
       </button>)}</div>
   </>;
   return <div className="fp-npc-preview">
-    <div className="fp-by"><Portrait who={speaker.id==='tony'?'tony':'person'}/>
+    <div className="fp-by"><Portrait who={townFace(speaker.id)}/>
       <b>{speaker.name}</b><small>AI draft</small></div>
     {line && anchor && <p className="fp-anchor">From the story · “{anchor}”</p>}
     {line && <p className="fp-npc-line">“{line}”</p>}

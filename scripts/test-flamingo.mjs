@@ -17,6 +17,15 @@ try {
   await denied(view(7));
   await denied(direct(2,'select * from fp_editions'));
   await denied(direct(2,'select * from fp_seats'));
+  const portrait=(n,p_actor)=>rpc(n,'fp_portrait',{p_actor});
+  await db.exec(`insert into fp_portraits(edition,actor,webp)
+    select 1,k,decode('524946460000000057454250','hex') from unnest(array['tony','boilon']) k`);
+  await denied(direct(1,'select * from fp_portraits'));
+  await denied(arcadeRpc(db,'anon',null,'fp_portrait',{p_club:club,p_actor:'tony'}));
+  await denied(portrait(7,'tony'));
+  assert.equal((await portrait(2,'tony')).webp,'UklGRgAAAABXRUJQ');
+  assert.equal((await portrait(3,'boilon')).webp,'UklGRgAAAABXRUJQ');
+  assert.equal(await portrait(1,'polaroid'),null);
   const still=(n,p_still)=>rpc(n,'fp_illustration',{p_still});
   await db.exec(`insert into fp_illustrations(edition,still,webp,reverse_text)
     select 1,k,decode('524946460000000057454250','hex'),'Reverse '||k

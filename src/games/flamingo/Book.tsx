@@ -20,7 +20,7 @@ export function Book({table,mark,read,club}: {table: Table; mark: string; read:(
         <li key={ch.number}>
           {ch.number===9 && <div className="fp-over">From your table</div>}
           <button onClick={()=>read(ch.number)} aria-current={latest===ch.number?'page':undefined}>
-            <Frame number={ch.number}/><span>{pad(ch.number)}</span><strong>{ch.title}</strong>
+            <Frame number={ch.number} shot={ch.shot}/><span>{pad(ch.number)}</span><strong>{ch.title}</strong>
             {latest===ch.number ? <Bookmark aria-label="Last read" fill="currentColor"/> : <ChevronRight/>}
           </button>
         </li>
@@ -82,7 +82,7 @@ export function Reader({chapter,count,club,mark,read,close,play}: {
     </header>
     <div ref={scroll} className="fp-scroll" onScroll={measure} tabIndex={0} aria-label={chapter.title}>
       <article style={{fontSize:size}}>
-        <div className="fp-chapter-art"><Frame number={n}/></div>
+        <div className="fp-chapter-art"><Frame number={n} shot={chapter.shot}/></div>
         <div className="fp-over">Chapter {pad(n)}</div><h2>{chapter.title}</h2>
         {error ? <button onClick={()=>void refetch()}>Try loading again</button> :
           data ? <><Prose text={data}/>

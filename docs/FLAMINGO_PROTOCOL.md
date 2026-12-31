@@ -49,7 +49,15 @@ There is no new DH Score event. **Story Regular** and **In Character** retain th
 - Each editor keeps its own draft and cursor in the current tab’s session storage, scoped to the account, club, table and seat. Resume a draft after closing the editor or reloading the page. Table talk, narrator directions and each NPC voice keep separate drafts. Say and Act share one player draft. Sending clears only the active draft. When another draft is waiting, **Resume reply** restores it for review against the current scene. A seat change at the table clears the previous seat’s drafts. If storage is blocked, unfinished work stays in memory while the game is open. These drafts never earn DH Score or send notifications.
 - Enter starts a new line. For a reply, Ctrl+Enter or Command+Enter activates the main action. In Narrate this always opens review first. Opening scenes and publishing chapters always use the confirmation button.
 - In New scene, the two illustrated locations fill the exact place names required for the held cues. The director can still type any other place.
-- The artwork in `src/games/flamingo/art` uses three WebP sheets. The cast sheet reads left to right from Klassic and Taco to Boilón and Tony. Locations cover the Gilded Horn and drive-in, with the city for other places. The two-column chapter sheet follows the original eight chapters in order. Later chapters use the film icon. These are public illustrations. Keep private directions and manuscript text out of images and filenames.
+- The original cast, location and chapter sheets remain in use. The ring sound is in `src/games/flamingo/art/horn`. The five supporting portraits open the existing Case file entries. Donnie is a memory. His recorded voice defaults to the recorder.
+
+### The Gilded Horn
+
+- Open **Case file** to inspect evidence, zoom or turn over a two-sided item. Inspection is private. Only Boilón onstage can use **Show the room → Show everyone** to reveal carried evidence. This records one existing character action. The active player keeps their turn if another player interjects.
+- The scene uses the saved speaker and handoff. A new single reveal at the live table can play a short cut. **Skip** returns to the same turn. Reading old moves, dictating a draft, changing seats and reconnecting never synthesize a reveal. In **Help** disable automatic cuts or mute the scene and opening. Reduced motion and data saving skip automatic cuts. A missing image leaves all text and controls usable.
+- In **Narrate** or **Dialogue**, preview a shot or keep Auto. Narrator review may suggest a subject from the available public list. Only **Use suggested shot** accepts it. Choosing an image never reveals an item. The server checks the seat, scene and released evidence when saving the same turn. Replay uses that turn’s image and location.
+- During chapter publication, **Chapter illustration** is optional. The reader uses the chosen still from the chapter receipt or the film icon. The first eight illustrations and the manuscript stay intact.
+- DH Score keeps the existing **Story Regular** and **In Character** rules for qualifying saved public contributions. Inspection, replay, framing, previews and illustrations have no independent scoring record.
 
 ## Storage and deployment
 
@@ -64,9 +72,18 @@ There is no new DH Score event. **Story Regular** and **In Character** retain th
 
 1. After the base tables exist, apply `supabase/migrations/20261231171500_flamingo_return.sql` via the normal runner or its managed mirror `drizzle/migrations/0029_flamingo_return.sql` once. No backfill. The membership-scoped `fp_read_marks` and campaign-scoped `fp_npc_limits` deny direct client access. `fp_reel` reads twelve public story turns per page, and `fp_mark_read` only advances the caller’s position. Neither increments the table revision.
 2. Verify that `supabase/migrations/20261231180000_flamingo_voices.sql` is installed. Narration reuses `fp_authorize_edit`, `fp_view`, `fp_chapter`, `fp_act` and `fp_reel`. No additional migration is needed.
-3. Deploy `narrative-ai` together with its `flamingo.ts`, `narrator.ts` and `_shared/aiUsage.ts` imports. Keep the existing project gateway secret and session settings. Flamingo checks the member’s JWT before any model request. Verify the `X-Flamingo-NPC: 6` and `X-Flamingo-Narrator: 2` response headers. Deploy the web bundle after the RPCs and function. Set `VITE_NARRATIVE_AI_ENABLED=0` to disable AI in a build. Club AI settings govern actual access.
+3. Deploy `narrative-ai` together with its `flamingo.ts`, `narrator.ts` and `_shared/aiUsage.ts` imports. Keep the existing project gateway secret and session settings. Flamingo checks the member’s JWT before any model request. Verify the `X-Flamingo-NPC: 6` and `X-Flamingo-Narrator: 3` response headers. Deploy the web bundle after the RPCs and function. Set `VITE_NARRATIVE_AI_ENABLED=0` to disable AI in a build. Club AI settings govern actual access.
+
+### Artwork storage
+
+Apply the managed migrations `0031_flamingo_frames`, `0032_fp_chapter_still_index` and `0033_flamingo_portraits` after the existing game migrations. A standalone Supabase install uses the corresponding `20261231224500`, `20261231224643` and `20261231225630` mirrors once. The chapter lookup is indexed by campaign and chapter number.
+
+The owner loads eight WebP files into `fp_illustrations` with the edition number, still key, image bytes (up to 256 KiB), front caption and optional reverse text. Eight separate cast close-ups live in `fp_portraits` by edition and actor ID. Keep the files, transcripts and inserts out of Git. Use only the membership-checked `fp_illustration` and `fp_portrait` RPCs from the app. Direct reads and anonymous calls are denied. The reverse of the personal photograph stays with its onstage owner even after the front is shown. Do not cache these responses in a service worker or persist them across accounts.
 
 ## Verification
+
+Run `node scripts/check-flamingo-camera.mjs chromium` and repeat with `webkit`. The default uses a public test image. An optional second argument supplies an owner-only folder of WebP files. The script uses fictional text, verifies the live handoff, reveal, privacy, replay, narrator and chapter controls, and writes private screenshots to a temporary directory.
+
 
 To check an authorized gateway with fictional directions only, run `deno run --allow-env=LOVABLE_API_KEY --allow-net=ai.gateway.lovable.dev supabase/functions/narrative-ai/narrator_test.ts` from a configured environment. It needs no campaign or member credentials.
 

@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, ChevronRight, Clapperboard, FastForward, MessageCircle, Rewind, X } from 'lucide-react';
 import { Portrait } from './Art';
+import { Evidence, Still } from './Gallery';
+import { released, turnFace, turnShot } from './shots';
 import { highlights, loadReel, locationArt, milestone, type Reel, type StoryTurn } from './reel';
 import { spotlight } from './spotlight';
 import { turnText, type Table } from './table';
@@ -13,8 +15,7 @@ const verbs: Record<StoryTurn['kind'],string>={
 function Face({line}:{line:StoryTurn}) {
   if(line.number) return <BookOpen/>;
   if(line.kind==='scene_card') return <Clapperboard/>;
-  const face=line.kind==='npc_dialogue' ? (line.speaker==='Tony Madone'?'tony':'person') : line.part;
-  return <Portrait who={face}/>;
+  return <Portrait who={turnFace(line)}/>;
 }
 
 export function StoryReel({club,table,reel,close,live,act,read,draft,revisit}:{
@@ -38,6 +39,9 @@ export function StoryReel({club,table,reel,close,live,act,read,draft,revisit}:{
   const place=line?.place || shot.place;
   const count=unread+' new '+(unread===1?'move':'moves');
   const moves=highlights(shot.page);
+  const highlight=line??moves.find(m=>released(m,table))??moves.at(-1);
+  const image=turnShot(highlight,table);
+  const item=line && released(line,table);
 
   useLayoutEffect(()=>{
     const el=dialog.current!;
@@ -72,7 +76,7 @@ export function StoryReel({club,table,reel,close,live,act,read,draft,revisit}:{
   }
   useEffect(()=>{
     function keys(e:KeyboardEvent) {
-      if(!line || e.ctrlKey || e.metaKey || e.altKey) return;
+      if(!line || e.ctrlKey || e.metaKey || e.altKey || dialog.current?.querySelector('dialog[open]'))return;
       if(e.key==='ArrowLeft' && prev) { e.preventDefault(); void step('back'); }
       if(e.key==='ArrowRight' && next) { e.preventDefault(); void step('forward'); }
     }
@@ -92,12 +96,13 @@ export function StoryReel({club,table,reel,close,live,act,read,draft,revisit}:{
     </header>
     <div className="fp-reel-body fp-scroll" ref={body}>
       <div className="fp-stage-art" data-location={locationArt(place)}>
-        <div className="fp-location" aria-hidden="true"/>
+        <Still id={image} place={place}/>
         <div className="fp-slate"><div className="fp-over">{line?new Date(line.at).toLocaleString():shot.chapter}</div><h3>{place}</h3></div>
       </div>
       {line ? <article key={line.seq} className="fp-frame-copy" aria-live="polite" aria-atomic="true">
         <div className="fp-by"><Face line={line}/><b>{line.speaker}</b><small>{line.card?'Revealed':verbs[line.kind]}</small></div>
         <p>{turnText(line)}</p>
+        {item && <Evidence id={item} compact/>}
         {line.number && <button className="fp-btn" onClick={()=>read(line.number!)}><BookOpen/>Read chapter {line.number}</button>}
         {line.question && <div className="fp-reel-question"><div className="fp-over">Scene question</div>{line.question}</div>}
         {revisit && next && !changed && !line.number && <button className="fp-btn fp-revisit" disabled={loading}

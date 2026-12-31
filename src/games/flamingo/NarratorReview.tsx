@@ -1,7 +1,8 @@
 import { BookOpen, Check, CircleAlert, PenLine, RotateCw } from 'lucide-react';
 import type { Narration } from './narration';
 
-export function NarratorReview({review,original,handoff,revise,retry,clarifyDirection,confirmed,confirm,busy}:{
+export function NarratorReview({review,original,handoff,revise,retry,clarifyDirection,confirmed,confirm,busy,camera}:{
+  camera?:React.ReactNode;
   review:Narration; original:string; handoff:string; revise:(text:string)=>void;
   retry:()=>void; clarifyDirection:()=>void; confirmed:boolean; confirm:(value:boolean)=>void; busy:boolean;
 }) {
@@ -16,6 +17,7 @@ export function NarratorReview({review,original,handoff,revise,retry,clarifyDire
       <div className="fp-over">For the table</div>
       <p className="fp-edited">{review.draft}</p>
       <p className="fp-edit-next">{handoff} · Saved to Story in progress when sent</p>
+      {camera}
       {corrections.length>0 && <p className="fp-spellings"><b>Names</b>{corrections.map(({from,to},i)=>
         <span key={i}>{from} → {to}</span>)}</p>}
     </>}

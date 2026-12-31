@@ -11,12 +11,13 @@ export type Card = {
   id: string; kind: 'Person' | 'Item' | 'Event' | 'Scene'; name: string; text: string;
   stage: 'seen' | 'hold' | 'revealed'; note?: string; when?: string;
 };
-export type Chapter = { number: number; title: string };
+export type Chapter = { number: number; title: string; shot?: string };
 export type Turn = {
   seq: number; at: string; speaker: string; body: string; part: Seat;
   kind: 'player' | 'character_action' | 'ooc' | 'npc_dialogue' | 'gm_narration' |
     'clue_discovered' | 'chapter_transition' | 'scene_card';
   question?: string; number?: number; card?: string;
+  speakerId?: string; shot?: string; place?: string; focus?: Focus;
 };
 export interface Table {
   id: string | null; revision: number; admin: boolean; mine: Seat | null;
@@ -30,12 +31,12 @@ export interface Table {
 export type Action =
   | { op: 'claim' | 'release'; part: Seat }
   | { op: 'say' | 'act' | 'ooc'; body: string }
-  | { op: 'narrate' | 'npc'; body: string; part: Focus; card?: string }
+  | { op: 'narrate' | 'npc'; body: string; part: Focus; card?: string; shot?: string }
   | { op: 'focus'; part: Focus }
   | { op: 'scene'; place: string; body: string; question: string; cast: Part[]; part: Focus }
   | { op: 'cue'; card: string; confirmed: true }
   | { op: 'share'; card: string }
-  | { op: 'chapter'; title: string; body: string };
+  | { op: 'chapter'; title: string; body: string; shot?: string };
 
 export const partName = (t: Table, id: Focus) =>
   id === 'gm' ? 'Game master' : id === 'all' ? 'Everyone' : t.parts.find(p => p.id === id)?.name ?? id;

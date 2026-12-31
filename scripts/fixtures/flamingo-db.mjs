@@ -48,6 +48,12 @@ export async function tableDb(path) {
   const frames=await readMigration('20261231224500_flamingo_frames.sql');
   await db.exec(frames);
   await db.exec(frames);
+  const stillIndex=await readMigration("20261231224643_flamingo_chapter_still_index.sql");
+  await db.exec(stillIndex);
+  await db.exec(stillIndex);
+  const portraits=await readMigration('20261231225630_flamingo_portraits.sql');
+  await db.exec(portraits);
+  await db.exec(portraits);
   await db.query('insert into fp_editions values(1,$1::jsonb)',[JSON.stringify(edition)]);
   for (const cid of [club,identifier(101)]) {
     await db.query('insert into clubs(id) values($1)',[cid]);

@@ -14,6 +14,10 @@ import { NarratorReview } from './NarratorReview';
 import { refineNarration, type NarrationResult } from './narration';
 import { StoryLog } from './StoryLog';
 import { Portrait } from './Art';
+import { availableShots, isProp, isShot, townFace } from './shots';
+import { Still } from './Gallery';
+import { ShotPicker } from './ShotPicker';
+import { PlaybackSettings } from './Camera';
 import { partName, type Action, type Focus, type Part, type Seat, type Table } from './table';
 
 export type Panel =
@@ -29,6 +33,8 @@ const headings = {
 
 function Help() {
   return <div className="fp-help">
+    <h3>Scene playback</h3>
+    <PlaybackSettings/>
     <h3>1. Catch up</h3>
     <p>Eight chapters bring three friends to Tony’s table. Read them at your pace, or go straight to the scene. You can watch without taking a seat.</p>
     <h3>2. Pick one side</h3>
@@ -78,6 +84,7 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh,club}
   const [question,setQuestion]=useState(draft?.question ?? from?.question ?? '');
   const [title,setTitle]=useState(draft?.title ?? '');
   const [speaker,setSpeaker]=useState(draft?.speaker ?? 'tony');
+  const [shot,setShot]=useState(draft?.shot ?? '');
   const [cast,setCast]=useState<Part[]>(draft?.cast ?? t.scene.cast);
   const keepTurn=panel.kind==='focus' || (gm && panel.kind==='reply' && t.scene.focus!=='gm');
   const [focus,setFocus]=useState<Focus>(draft?.focus ?? (keepTurn?t.scene.focus:'all'));
@@ -151,8 +158,8 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh,club}
     : beat ? beat.speaker+' · '+beat.body : t.scene.question;
 
   const fields=useCallback(():ReplyDraft=>({
-    revision,mode,body,title,place,question,cast,focus,speaker,cursor:editor.current?.selectionStart,
-  }),[revision,mode,body,title,place,question,cast,focus,speaker,editor]);
+    revision,mode,body,title,place,question,cast,focus,speaker,shot,cursor:editor.current?.selectionStart,
+  }),[revision,mode,body,title,place,question,cast,focus,speaker,shot,editor]);
   const findReply=(next:Mode,id=speaker)=>other.find(d=>replyKey(d.mode,d.speaker)===replyKey(next,id));
   const nextCaret=useRef<number>();
   function switchTo(next:Mode,id=speaker,line?:string) {
@@ -163,6 +170,7 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh,club}
       setOther(body ? [fields(),...rest] : rest);
       setRevision(line!==undefined?t.revision:stored?.revision ?? t.revision);
       setBody(line ?? stored?.body ?? '');
+      setShot(line!==undefined?'':stored?.shot??'');
       setCast(line!==undefined?t.scene.cast:stored?.cast ?? t.scene.cast);
       const fallback=t.scene.focus==='gm'?'all':t.scene.focus;
       setFocus(line!==undefined?focus:stored?.focus ?? (stale?fallback:focus));
@@ -236,15 +244,16 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh,club}
     resume();
   }
   function action():Action {
+    const framing=isShot(shot)&&availableShots(t,panel.kind==='chapter').includes(shot)?{shot}:{};
     switch(panel.kind) {
       case 'claim': case 'release': return {op:panel.kind,part:panel.id};
       case 'cue': return {op:'cue',card:panel.id,confirmed:true};
       case 'share': return {op:'share',card:panel.id};
       case 'focus': return {op:'focus',part:focus};
       case 'scene': return {op:'scene',body,place,question,cast,part:focus};
-      case 'chapter': return {op:'chapter',title,body};
-      default: return mode==='npc'?{op:mode,body,part:focus,card:speaker}
-        : mode==='narrate'?{op:mode,body,part:focus}:{op:mode,body};
+      case 'chapter': return {op:'chapter',title,body,...framing};
+      default: return mode==='npc'?{op:mode,body,part:focus,card:speaker,...framing}
+        : mode==='narrate'?{op:mode,body,part:focus,...framing}:{op:mode,body};
     }
   }
   async function post(text=body) {
@@ -304,11 +313,15 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh,club}
     reply:narrating?(useAI?'Refine narration':'Review narration'):'Send to table',help:'Got it'}[panel.kind];
   const preview=look==='edit' && edit && 'review' in edit ? edit.review : undefined;
   const showOriginal=original || !preview;
+  const picker=gm && (panel.kind==='chapter'||(reply && (mode==='npc'||narrating))) &&
+    <ShotPicker table={t} disabled={locked||stale} shot={shot} choose={setShot}
+      suggestion={showOriginal?undefined:preview.shot} chapter={panel.kind==='chapter'}
+      speaker={mode==='npc'?speaker:undefined}/>;
   const author=mode==='npc'?t.cards.find(c=>c.id===speaker)?.name: t.mine?partName(t,t.mine):'';
   return <dialog ref={ref} className="fp-sheet" data-kind={panel.kind} aria-labelledby="fp-sheet-title"
     onCancel={e=>{e.preventDefault(); if(look)resume();else dismiss();}}>
     <div className="fp-sheet-head">
-      {reply && t.mine && !look && <Portrait who={mode==='npc'?speaker==='tony'?'tony':'person':t.mine}/>}
+      {reply && t.mine && !look && <Portrait who={mode==='npc'?townFace(speaker):t.mine}/>}
       <div className="fp-sheet-name">
         {reply && !look && <small className="fp-draft">
           {draft?'Draft · ':''}{turn.heading}{turn.focus!=='all' && turn.focus!==t.mine?' · '+focusName(t,turn.focus):''}
@@ -324,13 +337,14 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh,club}
       {look==='edit' && edit && narrating ? preview && !showOriginal ?
         <NarratorReview review={preview} original={body} handoff={handoff} busy={busy}
           confirmed={override} confirm={setOverride} clarifyDirection={resume} retry={()=>void submit(true)}
-          revise={text=>{setBody(text);resume();}}/> :
+          revise={text=>{setBody(text);resume();}} camera={picker}/> :
         <div className="fp-copy fp-narrator">
           {'failure' in edit && <p role="status">{edit.failure}</p>}
           <div className="fp-over">Your exact words</div>
           <p className="fp-edited">{body}</p>
           <p className="fp-edit-next">This will appear verbatim in the story. No continuity check applies to the original.</p>
           <p>{handoff}</p>
+          {picker}
           {'failure' in edit && <button disabled={busy} onClick={()=>void submit(true)}>Try again</button>}
         </div>
       : look==='edit' && edit ? <div className="fp-copy">
@@ -344,6 +358,7 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh,club}
           <p className="fp-edited">{body}</p>
         </>}
         <p className="fp-edit-next">{reply?handoff:label}</p>
+        {picker}
       </div> : look==='ai' && gm ? <NpcWriter table={t} stale={stale}
         replace={id=>mode==='npc' && id===speaker?!!body.trim():!!findReply('npc',id)}
         acceptLine={(id,text)=>switchTo('npc',id,text)}/> :
@@ -352,7 +367,7 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh,club}
           {t.cards.filter(c=>c.kind==='Person' && c.stage!=='hold').map(c=>
             <button key={c.id} aria-pressed={mode==='npc' && speaker===c.id}
               onClick={()=>switchTo('npc',c.id)}>
-              <Portrait who={c.id==='tony'?'tony':'person'}/>{c.name}
+              <Portrait who={townFace(c.id)}/>{c.name}
             </button>)}
         </div> : <TurnPicker table={t} cast={cast} focus={focus} choose={id=>{setFocus(id);resume();}}/>}
     </div>}
@@ -373,7 +388,7 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh,club}
         <label className="fp-check"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>
           <span>{cue.when} I’m ready to show this to the table.</span></label>
       </>}
-      {panel.kind==='share' && <><h3>{shown}</h3>
+      {panel.kind==='share' && <>{isProp(panel.id) && <Still id={panel.id}/>}<h3>{shown}</h3>
         <p>{panel.id==='polaroid'?'The room will see the man beside Catalina and the initials E.L.':
           panel.id==='ring'?'You’ll show the cassette. Nobody knows yet what it plays.':'Everyone present will see the photograph.'}</p>
         <p>Once shown, it stays in the club’s record.</p></>}
@@ -407,9 +422,10 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh,club}
           }}>{cast.includes(p.id)&&<Check/>}{p.name}</button>)}</div>
       </>}
       {panel.kind==='chapter' && <>
-        <p>Write chapter {t.chapters.length+1} from the turns you’ve played. This adds a permanent chapter for the whole club. The transcript stays intact.</p>
+        <p>Chapter {t.chapters.length+1} becomes part of the club’s book. The original turns stay in the transcript.</p>
         <StoryLog table={t} club={club}/>
         <label>Chapter title<input maxLength={100} value={title} onChange={e=>setTitle(e.target.value)}/></label>
+        {!look && picker}
       </>}
       {needText && <div className="fp-writing">
         <span className="fp-writing-title">
@@ -436,6 +452,7 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh,club}
         </div>
         {narrating && useAI && <p className="fp-narrator-help">Type or dictate rough directions. You’ll review the story text before anyone sees it.</p>}
       </div>}
+      {reply && !look && picker}
       {panel.kind==='scene' && <label>Question for the players<textarea value={question} rows={2} maxLength={400} onChange={e=>setQuestion(e.target.value)}/></label>}
       {passing && !reply && <>
         <div className="fp-over">Who answers next?</div>

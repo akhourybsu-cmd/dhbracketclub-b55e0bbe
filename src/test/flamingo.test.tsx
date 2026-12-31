@@ -8,6 +8,8 @@ import { addSpeech, requestEdit } from '@/games/flamingo/writing';
 import { refineNarration } from '@/games/flamingo/narration';
 import { requestLine } from '@/games/flamingo/npc';
 import { Scene } from '@/games/flamingo/Scene';
+import { availableShots, freshReveal, turnShot, visible } from '@/games/flamingo/shots';
+import { cutsEnabled } from '@/games/flamingo/playback';
 import { bookmark, remember } from '@/games/flamingo/bookmark';
 import { seatAvailable, turnText, type Table } from '@/games/flamingo/table';
 
@@ -32,6 +34,48 @@ afterEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   vi.restoreAllMocks();
+});
+
+it('requires a new saved reveal at the same table, scene and seat to cue playback',()=>{
+  const note={seq:6,at:'',speaker:'Boilón',part:'boilon',kind:'character_action',card:'ring',body:'A cassette.'} as const;
+  const after:Table={...club,revision:6,reveals:['ring'],messages:[note]};
+  expect(freshReveal(club,after)).toBe('palm');
+  expect(freshReveal(undefined,after)).toBeUndefined();
+  expect(freshReveal(after,after)).toBeUndefined();
+  for(const change of [{id:'other'},{revision:3},{reveals:['ring']},{mine:'gm' as const},{scene:{...club.scene,seq:1}}]){
+    expect(freshReveal({...club,...change},after)).toBeUndefined();
+  }
+  for(const change of [{part:'taco' as const},{kind:'ooc' as const},{kind:'gm_narration' as const},{card:undefined},{seq:4}]){
+    expect(freshReveal(club,{...after,messages:[{...note,...change}]})).toBeUndefined();
+  }
+  expect(cutsEnabled()).toBe(true);
+  localStorage.setItem('dh:fp:cuts','off');
+  expect(cutsEnabled()).toBe(false);
+});
+
+it('keeps unshown photographs out of narration and chapters even on the owner’s screen',()=>{
+  const owner:Table={...club,mine:'boilon',scene:{...club.scene,cast:['boilon']}};
+  expect(visible(owner,'polaroid')).toBe(true);
+  expect(visible({...owner,scene:club.scene},'polaroid')).toBe(false);
+  expect(visible({...owner,mine:'gm'},'tank')).toBe(false);
+  for(const chapter of [true,false]){
+    const available=availableShots(owner,chapter);
+    for(const k of ['palm','polaroid','tank'])expect(available).not.toContain(k);
+    expect(availableShots({...owner,reveals:['ring','tank']},chapter)).toEqual(expect.arrayContaining(['palm','tank']));
+  }
+  expect(availableShots(owner)).not.toContain('taco');
+  expect(availableShots(owner,true)).toContain('taco');
+});
+
+it('distinguishes an approved shot, a voice on tape, a player line and a mention',()=>{
+  const beat={seq:6,at:'',speaker:'Tony Madone',part:'gm',kind:'npc_dialogue',body:'Show me the ring.'} as const;
+  expect(turnShot(beat,club)).toBe('tony');
+  expect(turnShot({...beat,speakerId:'donnie'},club)).toBe('insurance');
+  expect(turnShot({...beat,speakerId:'catalina'},club)).toBe('room');
+  expect(turnShot({...beat,shot:'palm'},club)).toBe('room');
+  expect(turnShot({...beat,shot:'palm'},{...club,reveals:['ring']})).toBe('palm');
+  expect(turnShot({...beat,part:'taco',kind:'player',place:'The Gilded Horn'},club)).toBe('taco');
+  expect(turnShot({...beat,kind:'ooc',shot:'ring'},club)).toBe('room');
 });
 
 it('keeps reading positions separate and drops invalid chapter references', () => {

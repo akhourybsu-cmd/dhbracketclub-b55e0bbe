@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { loadReel } from './reel';
 import { turnText, type Table } from './table';
+import { Still } from './Gallery';
+import { released } from './shots';
 
 // Read the existing public record. No parallel copy of a turn or AI notes.
 // The chapter receipt moves "through" forward without rewriting any history.
@@ -27,11 +29,15 @@ export function StoryLog({table,club}:{table:Table;club:string}) {
     {isError ? <button onClick={()=>void (data?fetchNextPage():refetch())}>Retry story</button>
       : isFetching ? <p role="status">Reading the story…</p>
       : hasNextPage && <button onClick={()=>void fetchNextPage()}>Earlier turns</button>}
-    {turns?.map(t=><article key={t.seq}>
-      <b>{t.kind==='gm_narration'?'Narrator':t.speaker}</b>
-      <p>{turnText(t)}</p>
-      {t.kind==='scene_card' && t.question && <em>{t.question}</em>}
-    </article>)}
+    {turns?.map(t=>{
+      const item=released(t,table);
+      return <article key={t.seq}>
+        {item && <Still id={item}/>}
+        <b>{t.kind==='gm_narration'?'Narrator':t.speaker}</b>
+        <p>{turnText(t)}</p>
+        {t.kind==='scene_card' && t.question && <em>{t.question}</em>}
+      </article>;
+    })}
     {turns?.length===0 && !hasNextPage && <p>There are no new story turns yet.</p>}
   </details>;
 }
