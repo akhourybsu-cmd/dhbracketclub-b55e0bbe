@@ -232,6 +232,13 @@
       "when": 1798757203894,
       "tag": "0032_fp_chapter_still_index",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798757873939,
+      "tag": "0033_flamingo_portraits",
+      "breakpoints": true
     }
   ]
 }

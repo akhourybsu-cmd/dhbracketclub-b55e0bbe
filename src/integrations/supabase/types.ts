@@ -6598,6 +6598,33 @@ export type Database = {
           },
         ]
       }
+      fp_portraits: {
+        Row: {
+          actor: string
+          edition: number
+          webp: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor: string
+          edition: number
+          webp: string
+        }
+        Update: {
+          actor?: string
+          edition?: number
+          webp?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fp_portraits_edition_fkey"
+            columns: ["edition"]
+            isOneToOne: false
+            referencedRelation: "fp_editions"
+            referencedColumns: ["version"]
+          },
+        ]
+      }
       fp_read_marks: {
         Row: {
           campaign_id: string
@@ -19414,6 +19441,7 @@ export type Database = {
         }
         Returns: Json
       }
+      fp_portrait: { Args: { p_actor: string; p_club: string }; Returns: Json }
       fp_reel: {
         Args: {
           p_after?: number
