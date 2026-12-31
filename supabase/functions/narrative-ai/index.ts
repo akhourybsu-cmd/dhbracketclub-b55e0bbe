@@ -30,7 +30,7 @@ import { aiGate, logAiUsage } from "../_shared/aiUsage.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "X-Flamingo-NPC": "2",
+  "X-Flamingo-NPC": "3",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
@@ -181,10 +181,11 @@ Deno.serve(async (req) => {
         });
         const result = response.ok ? await response.json() : null;
         const content = result?.choices?.[0]?.message?.content;
-        const draft = editing ? editLine(content, original, limit) : npcLine(content, data.person.name);
+        const line = editing ? null : npcLine(content, data);
+        const draft = editing ? editLine(content, original, limit) : line?.draft;
         await logAiUsage(usage, result?.usage, { success: !!draft, errorStatus: draft ? null : response.ok ? 502 : response.status });
         if (!draft) return jsonError(response.status === 429 ? 429 : 502, "No safe draft available.");
-        return new Response(JSON.stringify({ draft, revision: choice.revision, ...(editing ? {mode} : {speaker}) }), {
+        return new Response(JSON.stringify({ draft, revision: choice.revision, ...(editing ? {mode} : {speaker,anchor:line?.anchor}) }), {
           headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
         });
       } catch {

@@ -9,7 +9,7 @@ let rejection;
 let editing = false;
 let calls = 0;
 let usage = 0;
-let content = '{"draft":"“Five minutes.”","stateUpdates":[{"kind":"add_clue"}]}';
+let content = '{"anchor":"How long?","draft":"“Five minutes.”","stateUpdates":[{"kind":"add_clue"}]}';
 const scene = { person:{name:"Host",description:"Hotel owner"},recent:[{speaker:"Visitor",body:"How long?"}] };
 Deno.env.set("SUPABASE_URL", "https://local.example");
 for (const key of ["LOVABLE_API_KEY","SUPABASE_SERVICE_ROLE_KEY","SUPABASE_ANON_KEY"]) Deno.env.set(key, "fixture");
@@ -65,7 +65,7 @@ try {
   rejection=null;
   const reply=await invoke();
   assert.equal(reply.status,200);
-  assert.deepEqual(await reply.json(),{draft:"Five minutes.",revision:3,speaker:"tony"});
+  assert.deepEqual(await reply.json(),{draft:"Five minutes.",anchor:"How long?",revision:3,speaker:"tony"});
   for (content of ["garbage",'{"draft":""}',JSON.stringify({draft:"x".repeat(801)})]) {
     assert.equal((await invoke()).status,502);
   }
@@ -79,7 +79,8 @@ try {
   assert.equal(new Set(prompts).size,5);
   assert.match(prompts[4],/recording/);
   assert.match(prompts[2],/closed door/);
-  assert.equal(npcLine('\x60\x60\x60json\n{"draft":"Tony: Five minutes."}\n\x60\x60\x60',"Tony"),"Five minutes.");
+  assert.equal(npcLine('{"draft":"Here","anchor":"New evidence"}',scene),null);
+  assert.equal(npcLine('\x60\x60\x60json\n{"draft":"Host: Five minutes.","anchor":"How long?"}\n\x60\x60\x60',scene)?.draft,"Five minutes.");
   assert.equal((await invoke({flamingo:{revision:3,speaker:"__proto__"}})).status,400);
   editing=true;
   const polish={tool:"fp_polish",draft:"nah nah i aint paying 12.50",flamingo:{revision:3,mode:"say"}};
