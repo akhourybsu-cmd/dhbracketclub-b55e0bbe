@@ -5,6 +5,7 @@ import { DH1Standings } from '@/components/games/DH1Standings';
 import { DH1Console } from '@/components/games/DH1Console';
 import { DiscFace } from '@/components/games/DH1Disc';
 import { useDriveSound } from '@/components/games/useDriveSound';
+import { primeDrive } from '@/games/flamingo/intro/drive';
 import { warmGame } from '@/components/games/dh1Load';
 import { discArtwork, twoDigits } from '@/components/games/dh1Artwork';
 import { useAuth } from '@/contexts/AuthContext';
@@ -135,6 +136,7 @@ function Console({ games, storageKey }: { games: LibraryGame[]; storageKey: stri
       navigate(current.path, { state: { dh1: current.slug } });
       return;
     }
+    if (current.path === '/narrative') primeDrive(storageKey,muted);
     warmGame(current.path);
     play('insert');
     setFlight({ slug: current.slug, disc: disc.getBoundingClientRect(), unit: unit.current.getBoundingClientRect() });

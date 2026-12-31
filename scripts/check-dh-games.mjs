@@ -120,6 +120,12 @@ try {
           await expect(title).toHaveText(name);
           await press(page.locator('.dh1-unit'));
           await expect(page).toHaveURL(base+path,{timeout:12000});
+          if(path==='/narrative' && width===1280) {
+            // The DH1 gesture starts the movie directly and carries the console mute.
+            await expect(button('Pause intro')).toBeVisible({timeout:15000});
+            await expect(button('Play soundtrack')).toBeVisible();
+            await press(button('Skip intro'));
+          }
           await expect(open).toBeVisible({timeout:15000});
           const leave=page.getByRole('link',{name:/^(Exit|Back) to DH Games$/});
           await expect(leave).toBeVisible();

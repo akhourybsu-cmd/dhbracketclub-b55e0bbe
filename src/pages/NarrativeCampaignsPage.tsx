@@ -14,9 +14,13 @@ import { Book, Reader } from '@/games/flamingo/Book';
 import { Cast, File } from '@/games/flamingo/Dossier';
 import { Scene, type View } from '@/games/flamingo/Scene';
 import { lostAccess, useTable, type Action } from '@/games/flamingo/table';
+import { discSelectionKey } from '@/lib/gameLibraries';
+import { useOpening } from '@/games/flamingo/intro/useOpening';
+import { Marquee } from '@/games/flamingo/intro/Marquee';
 import art from '@/assets/club/narrative-rpg.webp';
 import '@/games/flamingo/flamingo.css';
 import '@/games/flamingo/reel.css';
+import '@/games/flamingo/intro/intro.css';
 
 const views = [
   ['scene','Scene',Clapperboard], ['cast','Cast',Users], ['file','Case file',FolderOpen], ['book','Book',BookOpen],
@@ -77,6 +81,8 @@ function Game({club,user}: {club:string; user:string}) {
     }
   };
   const home=view==='home';
+  const showError=query.error && (!t || lostAccess(query.error));
+  const intro=useOpening(home && !showError,discSelectionKey(club,user));
   const mark='dh:fp:book:1:'+club+':'+user;
   const current=bookmark(mark,t?.chapters.length||0);
   const chapter=view==='book'?t?.chapters.find(c=>c.number===Number(params.get('chapter'))):undefined;
@@ -107,9 +113,8 @@ function Game({club,user}: {club:string; user:string}) {
   }
   if(t && chapter && !lostAccess(query.error)) return <Reader key={chapter.number} chapter={chapter} count={t.chapters.length}
     club={club} mark={mark} read={read} close={()=>go('book')} play={()=>go('scene')}/>;
-  const showError=query.error && (!t || lostAccess(query.error));
-  return <div className={home?'fp-cover':'fp-room'}>
-    {home && <img className="fp-poster" src={art} alt="" fetchPriority="high"/>}
+  return <><div ref={intro.cover} className={home?'fp-cover':'fp-room'} data-screening={intro.running || undefined}>
+    {home && <img className="fp-poster" src={art} alt="" decoding="async"/>}
     <header className="fp-top">
       {home ? <Link className="fp-icon" to="/dh-games" aria-label="Back to DH Games"><ArrowLeft/></Link> :
         <button className="fp-icon" onClick={()=>go('home')} aria-label="Back to title"><ChevronLeft/></button>}
@@ -122,6 +127,7 @@ function Game({club,user}: {club:string; user:string}) {
             <small>{turn.heading}</small><b title={turn.who}>{turn.who}</b>
           </span>
         </button> : <span className="fp-wordmark">The Flamingo <b>Protocol</b></span>}
+      {home && !showError && intro.controls}
       {!home && <button className="fp-icon" onClick={()=>void query.refetch()} aria-label="Refresh table" disabled={query.isFetching}>
         <RefreshCw className={query.isFetching?'fp-spin':''}/></button>}
       <button className="fp-icon" onClick={()=>open({kind:'help'})} aria-label="How to play" disabled={!t}><CircleHelp/></button>
@@ -133,7 +139,7 @@ function Game({club,user}: {club:string; user:string}) {
     </div> : <>
       {query.error && <button className="fp-retry" onClick={()=>void query.refetch()}>Connection lost · Reconnect</button>}
       {home ? <div className="fp-billing">
-        <h1><span>The </span>Flamingo <b>Protocol</b></h1>
+        <Marquee/>
         <p>{t.mine && turn ? <><strong>{turn.heading}</strong> · {turn.who}</> :
           'Three friends. A tape. One very expensive dinner.'}
           {t.mine && <small className="fp-return">{t.scene.place}
@@ -175,5 +181,5 @@ function Game({club,user}: {club:string; user:string}) {
       <span role="status" className="sr-only">{announcement}</span>
       {panel && (t.mine || panel.kind==='help' || panel.kind==='profile' || panel.kind==='claim' || (panel.kind==='release' && t.admin)) && <ActionSheet key={panel.kind+':'+(t.mine??'watch')} table={t} panel={panel} drafts={drafts} close={()=>open(null)} apply={apply} busy={busy} refresh={()=>query.refetch()}/>}
     </>}
-  </div>;
+  </div>{intro.movie}</>;
 }

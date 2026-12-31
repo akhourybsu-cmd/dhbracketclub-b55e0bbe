@@ -149,7 +149,78 @@ try{
       assert.ok(measured.coords.every(y=>y>=19 && y<=available+21),'Keep composer above keyboard '+measured.coords);
       assert.ok(measured.overlap<2,'Visible modes and editor '+measured.overlap);
     };
+    // Observe the browser's actual decoder and playback, without stubbing sound.
+    await page.addInitScript(()=>{
+      window.fpTrack=[];
+      const start=AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start=function(...args){
+        if(this.buffer?.duration>30)window.fpTrack.push({at:args[1],channels:this.buffer.numberOfChannels});
+        return start.apply(this,args);
+      };
+    });
     await page.goto(base+'/narrative',{waitUntil:'domcontentloaded',timeout:60000});
+    const screen=page.locator('.fp-film');
+    if(width===320){
+      await expect(button('Replay intro')).toBeVisible({timeout:45000});
+      await expect(screen).toHaveCount(0);
+      assert.deepEqual(await page.evaluate(()=>window.fpTrack),[]);
+    }else{
+      await expect(button('Start engine')).toBeVisible({timeout:45000});
+      assert.deepEqual(await page.evaluate(()=>window.fpTrack),[]);
+      if(width===393){
+        await check('ignition');
+        await press('Start engine');
+        await expect.poll(()=>page.evaluate(()=>window.fpTrack.length),{timeout:6000}).toBe(1);
+        const [track]=await page.evaluate(()=>window.fpTrack);
+        assert.equal(track.channels,2);
+        assert.ok(track.at>=0 && track.at<1.5);
+        await press('Pause intro');
+        await expect(button('Resume intro')).toBeVisible();
+        await check('paused');
+        const image=()=>screen.locator('canvas').evaluate(n=>n.toDataURL('image/jpeg',.5));
+        const still=await image();
+        await page.waitForTimeout(220);
+        assert.equal((await image())===still,true);
+        await press('Resume intro');
+        await expect.poll(()=>page.evaluate(()=>window.fpTrack.length)).toBe(2);
+        await page.waitForTimeout(500);
+        assert.notEqual((await image())===still,true);
+        await expect(screen).toHaveCount(0,{timeout:20000});
+        await expect(button('Mute soundtrack')).toBeVisible();
+        await press('Mute soundtrack');
+        const before=await page.evaluate(()=>window.fpTrack.length);
+        await press('Replay intro');
+        await expect(button('Pause intro')).toBeVisible();
+        await expect(button('Play soundtrack')).toBeVisible();
+        await page.waitForTimeout(500);
+        assert.equal(await page.evaluate(()=>window.fpTrack.length),before);
+        await press('Skip intro');
+        await expect(screen).toHaveCount(0);
+        await page.reload({waitUntil:'domcontentloaded',timeout:60000});
+      } else if(width===667){
+        // A rejected audio request must leave the visual clock running.
+        let blocked=false;
+        // Only the audio bytes. The URL module served by Vite has ?import.
+        await page.route('**/velvetaine.mp3',route=>{
+          blocked=true;
+          return route.abort();
+        },{times:1});
+        await press('Start engine');
+        await expect(button('Play soundtrack')).toBeVisible();
+        assert.ok(blocked);
+        await expect(screen).toHaveCount(0,{timeout:20000});
+        assert.deepEqual(await page.evaluate(()=>window.fpTrack),[]);
+      } else if(width===1280){
+        await press('Start engine');
+        await expect(button('Pause intro')).toBeVisible();
+        await page.keyboard.press('Escape');
+      } else {
+        await press('Skip intro');
+      }
+    }
+    await expect(button('Replay intro')).toBeVisible({timeout:45000});
+    await expect(screen).toHaveCount(0);
+    await expect(page.getByRole('heading',{name:'The Flamingo Protocol'})).toBeVisible();
     if(returning) {
       await expect(page.locator('.fp-return b')).toContainText('new');
       await check('return');
