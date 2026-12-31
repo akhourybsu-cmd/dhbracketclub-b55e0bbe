@@ -1,3 +1,7 @@
+import reporters from '../art/reporters.webp';
+import cameras from '../art/cameras.webp';
+import party from '../art/party.webp';
+import reactions from '../art/reactions.webp';
 import coast from '../art/velvetaine.webp';
 import bar from '../art/horn.webp';
 import portrait from '../art/horn-portrait.webp';
@@ -25,16 +29,17 @@ export function film(canvas:HTMLCanvasElement,cover:HTMLDivElement) {
   const sky=plate(coast);
   const entrance=(w:number,h:number)=>portraitShot(w,h)?portrait:bar;
   const room=plate(dining);
+  const crowd={reporters:plate(reporters),cameras:plate(cameras),party:plate(party),reactions:plate(reactions)};
   let source=entrance(canvas.clientWidth,canvas.clientHeight);
   let horn=plate(source);
   let lastTime=0;
   const drive=boulevard();
-  const loaded=Promise.allSettled([sky.decode(),horn.decode(),room.decode()]);
+  const loaded=Promise.allSettled([sky,horn,room,...Object.values(crowd)].map(image=>image.decode()));
   const show=(t:number)=>{
     lastTime=t;
     const {width:w,height:h}=canvas;
     if(t<4.45)drive(ctx,sky,t);
-    else if(t<titleHit)arrival(ctx,horn,room,t);
+    else if(t<titleHit)arrival(ctx,horn,room,crowd,t);
     if(t>4.13 && t<4.76){
       const k=ramp(t,4.13,4.76);
       ctx.save();

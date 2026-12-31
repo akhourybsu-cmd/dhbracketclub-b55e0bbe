@@ -1,3 +1,5 @@
+import { crowd, type CrowdArt } from './crowd';
+import { tallPress, widePress, type PressSeat } from './press';
 import { ease, glint, gradient, halo, path, PI, scatter, sin, type Brush, type Point } from './paint';
 
 // Positions in the two paintings. The door opening, flash units and lamps
@@ -5,21 +7,30 @@ import { ease, glint, gradient, halo, path, PI, scatter, sin, type Brush, type P
 type Venue = {
   width:number; height:number; curb:number; center:number;
   door:number; top:number; sill:number; bulbs:number;
-  lamps:Point[]; press:Point[]; brass:Point[];
+  lamps:Point[]; press:PressSeat[]; brass:Point[];
 };
 
 const wide:Venue={
   width:1774,height:887,curb:765,center:887,
   door:122,top:324,sill:593,bulbs:277,
   lamps:[[698,382],[1077,382]],
-  press:[[357,560],[1415,548],[467,562],[1540,514],[176,539],[1340,563]],
+  press:widePress,
   brass:[[526,537],[1322,573],[580,525],[1153,520],[458,587],[1247,536]],
+};
+// Near-square screens crop out the ends of both lines. Give their
+// shutter cues to the nearest visible photographer on the same side.
+const square:Venue={
+  ...wide,
+  press:widePress.map((seat,i)=>({
+    ...seat,
+    shots:i<2?widePress.filter(s=>s.right===seat.right).flatMap(s=>s.shots):[],
+  })),
 };
 const tall:Venue={
   width:941,height:1672,curb:1080,center:470,
   door:115,top:568,sill:863,bulbs:515,
   lamps:[[294,626],[644,626]],
-  press:[[222,842],[808,805],[115,834],[725,836]],
+  press:tallPress,
   brass:[[282,845],[681,864],[196,877],[655,849],[249,865],[733,881]],
 };
 export const portraitShot=(w:number,h:number)=>w/h<.78;
@@ -28,7 +39,7 @@ export const portraitShot=(w:number,h:number)=>w/h<.78;
 // then crosses the threshold. Keep the lettering and the near press line
 // in frame. Measure the last camera position from the actual door opening.
 export function framing(w:number,h:number,t:number,portrait=portraitShot(w,h)) {
-  const v=portrait?tall:wide;
+  const v=portrait?tall:w/h<1.26?square:wide;
   const track=1-ease(t,4.45,6.92);
   const push=ease(t,7.06,9.38);
   const width=portrait?Math.max(w,h*.544):Math.max(w,Math.min(h*1.54,w*1.58));
@@ -103,9 +114,8 @@ function doors(c:Brush, plate:HTMLImageElement,v:Venue,open:number) {
   }
 }
 
-const shutters=[4.81,5.29,5.74,6.18,6.64,7.14,7.62];
 function lights(c:Brush,v:Venue,t:number) {
-  const {center,bulbs,curb}=v;
+  const {center,bulbs}=v;
   c.globalCompositeOperation='lighter';
   // The distant searchlights on the causeway now crest the roof.
   if(t<8){
@@ -136,24 +146,6 @@ function lights(c:Brush,v:Venue,t:number) {
     glint(c,center+s*246,bulbs-52,4+23*Math.max(0,sin(t*4.2+s*1.7))**8);
   }
   v.brass.forEach(([x,y],i)=>glint(c,x,y,2+16*Math.max(0,sin(i*27+t*4))**10));
-  let flash=0;
-  shutters.forEach((at,i)=>{
-    const age=t-at;
-    if(age<0 || age>.31)return;
-    const [x,y]=v.press[i%v.press.length];
-    const power=ease(age,0,.038)*(1-ease(age,.04,.31))**2;
-    flash=power;
-    c.globalAlpha=power;
-    halo(c,x,y,166,136,'#85c7fe');
-    halo(c,x,y,83,83,'#f1fbff');
-    glint(c,x,y,64,'#b5f3ff');
-    halo(c,x,y,350,6,'#b8edff');
-    halo(c,x,curb+46,64,171,'#74bef7');
-    c.globalAlpha=power*.27;
-    halo(c,center+(center-x)*.51,y*.76,49,49,'#afcfff');
-  });
-  c.globalAlpha=1;
-  return flash;
 }
 
 // Extend the painted reflections down to the lens without stretching
@@ -166,7 +158,7 @@ function pavement(c:Brush,plate:HTMLImageElement,v:Venue,bottom:number) {
   c.fillRect(0,v.curb,v.width,depth+1);
 }
 
-export function premiere(c:Brush,plate:HTMLImageElement,room:HTMLImageElement,t:number) {
+export function premiere(c:Brush,plate:HTMLImageElement,room:HTMLImageElement,art:CrowdArt,t:number,offset:number) {
   const {width:w,height:h}=c.canvas;
   const frame=framing(w,h,t,plate.naturalWidth?plate.naturalWidth<plate.naturalHeight:portraitShot(w,h));
   const {left,top,sx,sy,v}=frame;
@@ -197,7 +189,11 @@ export function premiere(c:Brush,plate:HTMLImageElement,room:HTMLImageElement,t:
     doors(c,plate,v,open);
   }
   pavement(c,plate,v,(h-top)/sy);
-  const flash=lights(c,v,t);
+  c.save();
+  lights(c,v,t);
+  c.restore();
+  const carX=v.center+offset*w*frame.zoom/sx;
+  const flash=t<8.65?crowd(c,art,v.press,v.width,v.curb,v===tall,t,carX):0;
   c.restore();
   return {...frame,flash};
 }

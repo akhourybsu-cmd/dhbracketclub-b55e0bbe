@@ -225,7 +225,7 @@ export function useOpening(home:boolean,scope:string) {
       <button onClick={start} className="fp-btn fp-primary">Start engine <Play fill="currentColor"/></button>
     </div>}
     {phase==='playing' && !ready && <div className="fp-warmup" role="status">Starting engine…</div>}
-    <span className="sr-only">A red sports car races toward the Gilded Horn. Cameras flash as it slides up to a red carpet. Brass doors swing open onto a crowded room under a crystal chandelier.</span>
+    <span className="sr-only">A red sports car races toward the Gilded Horn. Photographers raise their cameras and guests turn to cheer as the car drifts up to the red carpet. Flashes reflect off the wet street. Brass doors swing open onto a crowded room under a crystal chandelier.</span>
   </section>;
   return {cover,running,movie,controls};
 }

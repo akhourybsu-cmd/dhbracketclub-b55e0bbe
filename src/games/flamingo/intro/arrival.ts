@@ -1,10 +1,11 @@
+import type { CrowdArt } from './crowd';
 import { coupe, type CarShot } from './coupe';
 import { cos, ease, gradient, halo, PI, ramp, scatter, sin, type Brush } from './paint';
 import { premiere } from './premiere';
 
 // Work in the street plane. Front wheels counter-steer while the rear
 // swings out. The last, small correction settles the car at the carpet.
-function slide(t:number) {
+export function slide(t:number) {
   const arc=ease(t,4.56,6.75);
   const run=1-(1-ramp(t,4.44,6.89))**3;
   const yaw=1.13+1.62*ease(t,4.77,6.05)-.63*ease(t,5.82,6.93);
@@ -50,11 +51,11 @@ function reflection(c:Brush,shot:CarShot) {
   }
 }
 
-export function arrival(c:Brush,plate:HTMLImageElement,room:HTMLImageElement,t:number) {
+export function arrival(c:Brush,plate:HTMLImageElement,room:HTMLImageElement,crowd:CrowdArt,t:number) {
   const {width:w,height:h}=c.canvas;
-  const {v,zoom,left,sx,curb,flash}=premiere(c,plate,room,t);
-  if(curb>h*1.27)return;
   const {arc,run,yaw,offset}=slide(t);
+  const {v,zoom,left,sx,curb,flash}=premiere(c,plate,room,crowd,t,offset);
+  if(curb>h*1.27)return;
   const span=w*zoom;
   const u=Math.min(w*.178,h*.194)*zoom*(.74+.26*arc);
   const cx=left+v.center*sx;
