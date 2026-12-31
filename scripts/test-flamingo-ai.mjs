@@ -1,0 +1,72 @@
+// deno run --allow-env scripts/test-flamingo-ai.mjs
+// Execute the Edge entrypoint with in-memory auth, database and AI transports.
+// No member token, real campaign, provider request or public listener is used.
+import assert from "node:assert/strict";
+const realServe = Deno.serve;
+const realFetch = globalThis.fetch;
+let handle;
+let rejection;
+let calls = 0;
+let usage = 0;
+let content = '{"draft":"“Five minutes.”","stateUpdates":[{"kind":"add_clue"}]}';
+const scene = { person:{name:"Host",description:"Hotel owner"},recent:[{speaker:"Visitor",body:"How long?"}] };
+Deno.env.set("SUPABASE_URL", "https://local.example");
+for (const key of ["LOVABLE_API_KEY","SUPABASE_SERVICE_ROLE_KEY","SUPABASE_ANON_KEY"]) Deno.env.set(key, "fixture");
+Deno.serve = fn => { handle=fn; };
+globalThis.fetch = async (url, init) => {
+  const path = new URL(url).pathname;
+  if (path === "/auth/v1/user") return Response.json({id:"gm"});
+  if (path === "/rest/v1/narrative_campaigns") return Response.json([{
+    id:"table",club_id:"club",status:"active",template_key:"flamingo_protocol",created_by:"gm",
+  }]);
+  if (path === "/rest/v1/rpc/fp_npc_context") {
+    assert.equal(new Headers(init.headers).get("Authorization"),"Bearer member");
+    assert.deepEqual(JSON.parse(init.body),{p_club:"club",p_campaign:"table",p_revision:3,p_card:"host"});
+    return rejection ? Response.json({code:rejection,message:"rejected"},{status:400}) : Response.json(scene);
+  }
+  if (path === "/v1/chat/completions") {
+    calls++;
+    const body = JSON.parse(init.body);
+    assert.deepEqual(JSON.parse(body.messages[1].content),scene);
+    assert.ok(!init.body.includes("PRIVATE"));
+    return Response.json({choices:[{message:{content}}]});
+  }
+  if (path === "/rest/v1/ai_usage_log") {
+    usage++;
+    const record=JSON.parse(init.body);
+    assert.equal(record.club_id,"club");
+    assert.equal(record.feature,"flamingo_npc");
+    assert.ok(!init.body.includes("How long"));
+    return new Response(null,{status:201});
+  }
+  throw Error("Unexpected call "+path);
+};
+try {
+  await import("../supabase/functions/narrative-ai/index.ts");
+  const invoke = (patch={},auth=true) => handle(new Request("https://local.example/narrative-ai", {
+    method:"POST",headers:auth?{Authorization:"Bearer member"}:{},
+    body:JSON.stringify({campaign_id:"table",tool:"npc_response",flamingo:{revision:3,speaker:"host"},
+      prompt:"PRIVATE", controls:{originalDraft:"PRIVATE"}, scene_id:"somewhere-else", ...patch}),
+  }));
+  assert.equal((await invoke({},false)).status,401);
+  assert.equal((await invoke({tool:"scene_flavor"})).status,400);
+  assert.equal((await invoke({player:"in_character"})).status,400);
+  for(const [code,status] of [["42501",403],["40001",409],["P0429",429]]) {
+    rejection=code;
+    assert.equal((await invoke()).status,status);
+  }
+  assert.equal(calls,0);
+  rejection=null;
+  const reply=await invoke();
+  assert.equal(reply.status,200);
+  assert.deepEqual(await reply.json(),{draft:"Five minutes.",revision:3,speaker:"host"});
+  for (content of ["garbage",'{"draft":""}',JSON.stringify({draft:"x".repeat(801)})]) {
+    assert.equal((await invoke()).status,502);
+  }
+  assert.equal(calls,4);
+  assert.equal(usage,4);
+  console.log("PASS GM-only NPC route, scene context, stale requests, rate limits, usage, response filtering and invalid AI output");
+} finally {
+  Deno.serve=realServe;
+  globalThis.fetch=realFetch;
+}

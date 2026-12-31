@@ -24,12 +24,13 @@
 //
 // AiSuggestion shape mirrors src/lib/narrative/aiService.ts exactly.
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { model, npcCompletion, npcLine } from "./flamingo.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { aiGate, logAiUsage } from "../_shared/aiUsage.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
+  "X-Flamingo-NPC": "1",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
@@ -67,6 +68,7 @@ interface WriterControls {
 
 interface RequestBody {
   campaign_id: string;
+  flamingo?: { revision: number; speaker: string };
   /** For GM tools. */
   tool?: string;
   /** For player tools. */
@@ -94,7 +96,7 @@ interface AiSuggestion {
 
 const PHASE2_VERSION = "2.0";
 
-serve(async (req) => {
+Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
@@ -120,9 +122,6 @@ serve(async (req) => {
     const userId = claims.user.id;
 
     // ── Per-club AI master switch ──
-    const gate = await aiGate(userClient);
-    if (!gate.enabled) return jsonError(403, "AI features are turned off for this club.");
-
     const body = (await req.json()) as RequestBody;
     if (!body.campaign_id) return jsonError(400, "campaign_id required");
     if (!body.tool && !body.player) return jsonError(400, "tool or player required");
@@ -136,10 +135,51 @@ serve(async (req) => {
     // Load campaign + role
     const { data: campaign, error: campErr } = await admin
       .from("narrative_campaigns")
-      .select("id, club_id, gm_id, created_by, proposed_gm_id, status, tone_profile, current_scene_id, memory_summary")
+      .select("id, club_id, template_key, gm_id, created_by, proposed_gm_id, status, tone_profile, current_scene_id, memory_summary")
       .eq("id", body.campaign_id)
       .maybeSingle();
     if (campErr || !campaign) return jsonError(404, "Campaign not found");
+
+    if (campaign.template_key === "flamingo_protocol") {
+      // fp_npc_context checks the actual table's club switch, GM seat, revision
+      // and rate limit. The legacy creator/admin exceptions must never apply.
+      const choice = body.flamingo;
+      if (body.tool !== "npc_response" || body.player || campaign.status !== "active"
+        || !choice || !Number.isSafeInteger(choice.revision) || typeof choice.speaker !== "string"
+        || choice.speaker.length > 80) return jsonError(400, "Select a speaker at the table.");
+      const { data, error } = await userClient.rpc("fp_npc_context", {
+        p_campaign: campaign.id, p_club: campaign.club_id,
+        p_card: choice.speaker, p_revision: choice.revision,
+      });
+      if (error || !data) {
+        if (error?.code === "P0429") return jsonError(429, "Wait a minute before asking again.");
+        if (error?.code === "40001") return jsonError(409, "The scene changed.");
+        return jsonError(403, "NPC assistance unavailable for this seat.");
+      }
+
+      const usage = { functionName: "narrative-ai", model, userId, clubId: campaign.club_id, feature: "flamingo_npc" };
+      try {
+        const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${lovableApiKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify(npcCompletion(data)),
+          signal: AbortSignal.timeout(22000),
+        });
+        const result = response.ok ? await response.json() : null;
+        const draft = npcLine(result?.choices?.[0]?.message?.content);
+        await logAiUsage(usage, result?.usage, { success: !!draft, errorStatus: draft ? null : response.ok ? 502 : response.status });
+        if (!draft) return jsonError(response.status === 429 ? 429 : 502, "No line available.");
+        return new Response(JSON.stringify({ draft, revision: choice.revision, speaker: choice.speaker }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+        });
+      } catch {
+        await logAiUsage(usage, null, { success: false, errorStatus: 503 });
+        return jsonError(503, "The writer is unavailable.");
+      }
+    }
+    if (body.flamingo) return jsonError(400, "Wrong campaign.");
+    const gate = await aiGate(userClient);
+    if (!gate.enabled) return jsonError(403, "AI features are turned off for this club.");
 
     // Check membership / GM status. Before approval, gm_id is NULL —
     // we additionally accept the campaign's creator or its
@@ -252,7 +292,7 @@ function jsonError(status: number, error: string, extra: Record<string, unknown>
 async function loadGmContext(admin: any, campaignId: string, sceneId: string | null, _prompt: string | undefined) {
   // GM scope: full visibility
   const [{ data: scene }, { data: msgs }, { data: memory }, { data: factions }, { data: clocks }, { data: npcs }, { data: clues }] = await Promise.all([
-    sceneId ? admin.from("narrative_scenes").select("*").eq("id", sceneId).maybeSingle() : Promise.resolve({ data: null }),
+    sceneId ? admin.from("narrative_scenes").select("*").eq("campaign_id", campaignId).eq("id", sceneId).maybeSingle() : Promise.resolve({ data: null }),
     admin.from("narrative_messages").select("message_type, body, sender_id, created_at")
       .eq("campaign_id", campaignId)
       .order("created_at", { ascending: false })
@@ -269,7 +309,7 @@ async function loadGmContext(admin: any, campaignId: string, sceneId: string | n
 async function loadPlayerContext(admin: any, campaignId: string, sceneId: string | null, userId: string) {
   // Player scope: ONLY public data + this user's own character.
   const [{ data: scene }, { data: msgs }, { data: character }] = await Promise.all([
-    sceneId ? admin.from("narrative_scenes").select("title, location, public_notes, objective").eq("id", sceneId).maybeSingle() : Promise.resolve({ data: null }),
+    sceneId ? admin.from("narrative_scenes").select("title, location, public_notes, objective").eq("campaign_id", campaignId).eq("id", sceneId).maybeSingle() : Promise.resolve({ data: null }),
     admin.from("narrative_messages")
       .select("message_type, body, sender_id, created_at")
       .eq("campaign_id", campaignId)

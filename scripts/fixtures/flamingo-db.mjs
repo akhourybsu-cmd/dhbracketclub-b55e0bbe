@@ -31,6 +31,7 @@ export async function tableDb(path) {
     create table public.dh_feat_catalog (key text,category text,description text);
     create table public.notification_preferences(user_id uuid,club_id uuid,narrative boolean);
     create table public.notifications(user_id uuid,club_id uuid,type text,title text,body text,url text,actor_user_id uuid);
+    create table public.club_ai_settings(club_id uuid primary key,ai_enabled boolean not null default true);
     create publication supabase_realtime;
   `);
   await db.exec(await readMigration('20260518100000_narrative-rpg-chronicle-engine.sql'));
@@ -38,6 +39,9 @@ export async function tableDb(path) {
   const migration = await readMigration('20261231150000_flamingo_protocol.sql');
   await db.exec(migration);
   await db.exec(migration);
+  const returnMigration=await readMigration('20261231171500_flamingo_return.sql');
+  await db.exec(returnMigration);
+  await db.exec(returnMigration);
   await db.query('insert into fp_editions values(1,$1::jsonb)',[JSON.stringify(edition)]);
   for (const cid of [club,identifier(101)]) {
     await db.query('insert into clubs(id) values($1)',[cid]);
