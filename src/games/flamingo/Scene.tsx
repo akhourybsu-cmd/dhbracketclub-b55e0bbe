@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowRight, Clapperboard, ChevronRight, Feather, Film, MessagesSquare, Focus as Spotlight, Users, ScanEye, MapPin, BookOpen } from 'lucide-react';
-import { atTable, partName, seatAvailable, type Table, type Turn } from './table';
+import { atTable, partName, type Table, type Turn } from './table';
 import { Portrait } from './Art';
+import { latestBeat, spotlight } from './spotlight';
+import type { DraftShelf } from './drafts';
 import type { Panel } from './ActionSheet';
 
 export type View = 'home' | 'scene' | 'cast' | 'file' | 'book';
@@ -17,7 +19,7 @@ function locationArt(place:string) {
   return 'city';
 }
 
-function Line({turn,read}: {turn:Turn; read:(n:number)=>void}) {
+function Line({turn,read,showQuestion}: {turn:Turn; read:(n:number)=>void; showQuestion:boolean}) {
   const special=turn.kind==='scene_card' ? <MapPin/> : turn.kind==='chapter_transition' ? <BookOpen/> :
     turn.kind==='clue_discovered' || turn.card ? <ScanEye/> : null;
   const face=turn.kind==='npc_dialogue' ? (turn.speaker==='Tony Madone'?'tony':'person') : turn.part;
@@ -28,15 +30,17 @@ function Line({turn,read}: {turn:Turn; read:(n:number)=>void}) {
     </div>
     {turn.number ? <button onClick={()=>read(turn.number!)}>{turn.body} <ArrowRight/></button> :
       <p>{turn.kind==='player'||turn.kind==='npc_dialogue' ? '“'+turn.body+'”' : turn.body}</p>}
-    {turn.question && <strong>{turn.question}</strong>}
+    {showQuestion && turn.question && <strong>{turn.question}</strong>}
   </li>;
 }
 
-export function Scene({table:t,open,go,read,club}:{
-  table: Table; open:(p:Panel)=>void; go:(view:View)=>void; read:(n:number)=>void; club:string;
+export function Scene({table:t,open,go,read,club,drafts}:{
+  table: Table; open:(p:Panel)=>void; go:(view:View)=>void; read:(n:number)=>void; club:string; drafts?:DraftShelf;
 }) {
   const {scene,mine}=t;
-  const canJoin=seatAvailable(t);
+  const turn=spotlight(t);
+  const resume=drafts?.read('reply');
+  const moved=!!latestBeat(t);
   const canPublish=t.messages.some(turn=>turn.seq>t.through &&
     ['player','character_action','npc_dialogue','gm_narration'].includes(turn.kind)) ||
     (t.earlier && t.messages[0]?.seq>t.through);
@@ -51,9 +55,6 @@ export function Scene({table:t,open,go,read,club}:{
   const savedHeight=useRef<number>();
   const last=t.messages.at(-1)?.seq;
   const messages=[...older,...t.messages];
-  const onStage=mine==='gm'||(mine && scene.cast.includes(mine));
-  const yourTurn=onStage && (mine===scene.focus || (scene.focus==='all' && mine!=='gm'));
-  const focus=partName(t,scene.focus);
   const gm=mine==='gm';
   const currentScene=scene.seq ?? 0;
   // A long new turn should start at its first line. Short replies still show the next prompt.
@@ -108,7 +109,7 @@ export function Scene({table:t,open,go,read,club}:{
         </div>
       </div>
       <button className="fp-cast-strip" onClick={()=>go('cast')} aria-label={'See cast · '+scene.cast.map(id=>partName(t,id)).join(', ')}>
-        {scene.cast.map(id=><span key={id} data-part={id} data-lit={scene.focus===id}>
+        {scene.cast.map(id=><span key={id} data-part={id} data-lit={scene.focus===id || scene.focus==='all'}>
           <Portrait who={id}/><span>{partName(t,id)}<small>{t.seats[id]||'Open seat'}</small></span>
         </span>)}
         <ChevronRight/>
@@ -127,27 +128,29 @@ export function Scene({table:t,open,go,read,club}:{
         </div>}
         <ol aria-label="Scene transcript" aria-live="polite" aria-relevant="additions">
           {hasMore && <li><button className="fp-btn" onClick={earlier} disabled={fetching}>{fetching?'Loading…':'Earlier moves'}</button></li>}
-          {messages.map(turn=><Line key={turn.seq} turn={turn} read={read}/>)}
+          {messages.map(turn=><Line key={turn.seq} turn={turn} read={read} showQuestion={turn.seq!==currentScene || moved}/>)}
         </ol>
         {error && <p role="alert">{error}</p>}
-        <div className="fp-question">
-          <span className="fp-over"><Spotlight/> {yourTurn?'Your spotlight':focus+' · in focus'}</span>
-          <h3>{scene.question}</h3>
-          {!mine && <p>{canJoin?'You’re watching. Take a part to join in.':'You’re watching. You can follow the scene until a seat opens.'}</p>}
-          {mine && !onStage && <p>Your part is offstage. You can still use table talk.</p>}
-          {mine && onStage && !yourTurn && !gm && <p>You can still speak or act while someone else has the spotlight.</p>}
+        <div id="fp-next" className="fp-question" data-mine={turn.invited} data-vacant={turn.vacant}
+          tabIndex={-1} aria-label="What to do next">
+          {moved ?
+            <details key={currentScene}>
+              <summary>Scene question</summary><h3>{scene.question}</h3>
+            </details> :
+            <><span className="fp-over"><Spotlight/>Scene question</span><h3>{scene.question}</h3></>}
+          <p>{turn.hint}</p>
         </div>
         {gm && <div className="fp-direction">
-          <button className="fp-btn" onClick={()=>open({kind:'focus'})}><Spotlight/>Spotlight</button>
-          <button className="fp-btn" onClick={()=>open({kind:'scene'})}><Clapperboard/>New scene</button>
-          {canPublish && <button className="fp-btn" onClick={()=>open({kind:'chapter'})}><Feather/>Write chapter {t.chapters.length+1}</button>}
+          <button className="fp-btn" onClick={()=>open({kind:'focus'})}><Spotlight/>Pass spotlight</button>
+          <button className="fp-btn" onClick={()=>open({kind:'scene'})}><Clapperboard/>{drafts?.read('scene')?'Resume scene':'New scene'}</button>
+          {canPublish && <button className="fp-btn" onClick={()=>open({kind:'chapter'})}><Feather/>{drafts?.read('chapter')?'Resume':'Write'} chapter {t.chapters.length+1}</button>}
         </div>}
       </div>
     </div>
     <div className="fp-dock">
-      <button className="fp-btn fp-primary" onClick={()=>mine?open({kind:'reply'}):go('cast')}>
+      <button className={'fp-btn '+(turn.invited || !mine || resume?'fp-primary':'fp-optional')} onClick={()=>mine?open({kind:'reply'}):go('cast')}>
         {mine?<MessagesSquare/>:<Users/>}
-        {!mine?(canJoin?'Take a part':'View cast'):gm?'Answer the table':!onStage?'Table talk':'Play as '+partName(t,mine)}
+        {resume?'Resume reply':turn.action}
         <ArrowRight/>
       </button>
       {last && away && <button className="fp-jump" aria-label="Latest" title="Latest" onClick={()=>{if(scroller.current)scroller.current.scrollTop=scroller.current.scrollHeight;}}>

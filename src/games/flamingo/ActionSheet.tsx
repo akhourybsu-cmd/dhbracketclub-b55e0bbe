@@ -1,5 +1,9 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import { Check, Clapperboard, LockKeyhole, MessageCircle, PenLine, Send, X } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Check, ChevronDown, Clapperboard, Quote, LockKeyhole, MessageCircle, PenLine, Send, X } from 'lucide-react';
+import { focusName, latestBeat, spotlight } from './spotlight';
+import { SceneReference, TurnPicker } from './TurnControls';
+import { isWriting, type Draft, type DraftShelf } from './drafts';
+import { useWritingSheet } from './useWritingSheet';
 import { Portrait } from './Art';
 import { partName, type Action, type Focus, type Part, type Seat, type Table } from './table';
 
@@ -20,17 +24,13 @@ function Help() {
     <h3>2. Pick one side</h3>
     <p>Take a character to see their private brief. One more member can be game master and play the people they meet.</p>
     <h3>3. Speak or act</h3>
-    <p>The spotlight invites someone to answer first. Anyone present can speak up. Say what you try. Let the game master tell you what it costs.</p>
+    <p>Look at the name up top. If it’s your turn, say a line or describe what you try. The game master answers next. You can chime in on someone else’s turn without moving the spotlight.</p>
     <h3>4. Pick up later</h3>
-    <p>Everyone in the club can read your moves. Table talk stays out of character. The game master can move the scene and turn your play into the next chapter.</p>
+    <p>An open floor means anyone in the scene can go first. Table talk is public and leaves the turn where it is. Tap the quote button while writing to reread the scene.</p>
   </div>;
 }
 
-type Mode = 'say'|'act'|'ooc'|'narrate'|'npc';
-export type Draft = {
-  revision:number; mode:Mode; body:string; title:string; place:string; question:string;
-  cast:Part[]; focus:Focus; speaker:string;
-};
+type Mode = Draft['mode'];
 // These names also satisfy the location checks on the director’s held cues.
 const sets=[['horn','The Gilded Horn'],['drive','Sunrise Drive-In']] as const;
 const modes: Record<Mode,string>={say:'Say',act:'Act',ooc:'Table talk',narrate:'Narrate',npc:'Dialogue'};
@@ -39,11 +39,12 @@ const hints: Record<Mode,string>={
   narrate:'What happens next?',npc:'What do they say?',
 };
 
-export function ActionSheet({table:t,panel,draft,close,apply,busy}:{
-  table:Table; panel:Panel; draft?:Draft; close:(draft?:Draft)=>void; apply:(action:Action,revision:number)=>Promise<void>; busy:boolean;
+export function ActionSheet({table:t,panel,drafts,close,apply,busy}:{
+  table:Table; panel:Panel; drafts:DraftShelf; close:()=>void; apply:(action:Action,revision:number)=>Promise<void>; busy:boolean;
 }) {
-  const ref=useRef<HTMLDialogElement>(null);
-  const editor=useRef<HTMLTextAreaElement>(null);
+  const [draft]=useState(()=>drafts.read(panel.kind));
+  const [look,setLook]=useState<'scene'|'next'|'speaker'|null>(null);
+  const turn=spotlight(t);
   const [revision,setRevision]=useState(draft?.revision ?? t.revision);
   const [error,setError]=useState('');
   const gm=t.mine==='gm';
@@ -60,72 +61,73 @@ export function ActionSheet({table:t,panel,draft,close,apply,busy}:{
   const [confirmed,setConfirmed]=useState(false);
   const informative=panel.kind==='help'||panel.kind==='profile';
   const stale=revision!==t.revision && !informative;
-  const latest=t.messages.at(-1);
-  const [reviewing,setReviewing]=useState(false);
+  const beat=latestBeat(t);
+  const {ref,editor,focusEditor}=useWritingSheet(body,draft?.cursor);
   const cue=panel.kind==='cue'?t.cards.find(c=>c.id===panel.id):null;
   const shown=panel.kind==='share'?t.cards.find(c=>c.id===panel.id)?.name ?? 'The airstrip Polaroid':'';
   const max=panel.kind==='chapter'?16000:2500;
-  const needText=['scene','chapter','reply'].includes(panel.kind);
+  const needText=isWriting(panel.kind);
   const passing=panel.kind==='focus'||panel.kind==='scene'||(panel.kind==='reply' && gm && mode!=='ooc');
+
+  const reply=panel.kind==='reply';
+  const canWrite=!reply || options.includes(mode);
+  const passes=mode!=='ooc' && (gm || turn.invited);
+  const next=gm ? focus : 'gm';
+  const handoff=passes ? next==='all' ? 'Open floor' : focusName(t,next)+(t.seats[next]?' next':' seat open')
+    : mode==='ooc'?'Public · No turn change':'No turn change';
+  const context=mode==='ooc' ? 'Everyone in the club can read table talk. It stays outside the story.'
+    : beat ? beat.speaker+' · '+beat.body : t.scene.question;
+
+  const saveDraft=useCallback(()=>{
+    if (!isWriting(panel.kind)) return;
+    drafts.save(panel.kind, (body || title || place || question) ?
+      {revision,mode,body,title,place,question,cast,focus,speaker,cursor:editor.current?.selectionStart} : undefined);
+  },[drafts,panel.kind,revision,mode,body,title,place,question,cast,focus,speaker,editor]);
+
+  useEffect(()=>{
+    if (!needText || busy) return;
+    const timer=window.setTimeout(saveDraft,180);
+    const hide=()=>{ if(document.hidden) saveDraft(); };
+    window.addEventListener('pagehide',saveDraft);
+    document.addEventListener('visibilitychange',hide);
+    return ()=>{
+      clearTimeout(timer);
+      window.removeEventListener('pagehide',saveDraft);
+      document.removeEventListener('visibilitychange',hide);
+    };
+  },[saveDraft,needText,busy]);
 
   function dismiss() {
     if(busy)return;
-    close(needText && (body || title || place || question) ?
-      {revision,mode,body,title,place,question,cast,focus,speaker} : undefined);
+    saveDraft();
+    close();
   }
-  function focusEditor() {
-    const input=editor.current;
-    if (!input) return;
-    input.focus({preventScroll:true});
-    input.scrollIntoView({block:'nearest'});
+
+  const returnToEditor=useRef(false);
+  function resume() {
+    setLook(null);
+    returnToEditor.current=true;
   }
   useLayoutEffect(()=>{
-    const node=ref.current!;
-    node.showModal();
-    const reply=node.querySelector<HTMLTextAreaElement>('[data-reply]');
-    if (reply && !reply.readOnly) {
-      reply.focus({preventScroll:true});
-      reply.setSelectionRange(reply.value.length,reply.value.length);
+    if (look) {
+      ref.current?.querySelector<HTMLElement>('.fp-lookup')?.focus({preventScroll:true});
+    } else if(returnToEditor.current) {
+      returnToEditor.current=false;
+      focusEditor();
     }
-    let frame=0;
-    const viewport=window.visualViewport;
-    const fit=()=>{
-      const obscured=viewport ? window.innerHeight-viewport.height : 0;
-      if (!viewport || viewport.scale!==1 || obscured<80) {
-        delete node.dataset.keyboard;
-        return;
+  },[look,focusEditor,ref]);
+
+  function review() {
+    if (stale) {
+      setError('');
+      setRevision(t.revision);
+      if (reply) {
+        setCast(t.scene.cast);
+        if(focus!=='all' && (focus==='gm'||!t.scene.cast.includes(focus))) setFocus('all');
       }
-      node.dataset.keyboard=viewport.height<245?'compact':'true';
-      node.style.setProperty('--fp-y',viewport.offsetTop+'px');
-      node.style.setProperty('--fp-space',viewport.height+'px');
-      node.style.setProperty('--fp-inset',Math.max(0,obscured-viewport.offsetTop)+'px');
-      cancelAnimationFrame(frame);
-      frame=requestAnimationFrame(()=>{
-        const input=document.activeElement;
-        if(input instanceof HTMLElement && node.contains(input) && input.matches('textarea,input')) {
-          input.scrollIntoView({block:'nearest'});
-        }
-      });
-    };
-    fit();
-    viewport?.addEventListener('resize',fit);
-    viewport?.addEventListener('scroll',fit);
-    return ()=>{
-      viewport?.removeEventListener('resize',fit);
-      viewport?.removeEventListener('scroll',fit);
-      cancelAnimationFrame(frame);
-      node.close();
-    };
-  },[]);
-  useLayoutEffect(()=>{
-    const input=editor.current;
-    if (!input || panel.kind!=='reply') return;
-    input.style.height='auto';
-    input.style.height=(input.scrollHeight+2)+'px';
-    if (document.activeElement===input && ref.current?.dataset.keyboard) {
-      input.scrollIntoView({block:'nearest'});
     }
-  },[body,panel.kind]);
+    resume();
+  }
   function action():Action {
     switch(panel.kind) {
       case 'claim': case 'release': return {op:panel.kind,part:panel.id};
@@ -138,13 +140,13 @@ export function ActionSheet({table:t,panel,draft,close,apply,busy}:{
     }
   }
   async function submit() {
-    if (disabled || stale || informative) return;
+    if (disabled || stale || look || informative) return;
     setError('');
     try { await apply(action(), revision); } catch(err) {
       setError(err instanceof Error?err.message:'Couldn’t send. Try again.');
     }
   }
-  const disabled= busy || (needText && !body.trim()) ||
+  const disabled= busy || !canWrite || (needText && !body.trim()) ||
     (panel.kind==='scene' && (!place.trim() || !question.trim() || !cast.length)) ||
     (panel.kind==='chapter' && !title.trim()) ||
     (panel.kind==='focus' && focus===t.scene.focus) ||
@@ -153,19 +155,30 @@ export function ActionSheet({table:t,panel,draft,close,apply,busy}:{
     focus:'Pass spotlight',scene:'Open scene',chapter:'Publish chapter',reply:'Send to table',help:'Got it'}[panel.kind];
   const author=mode==='npc'?t.cards.find(c=>c.id===speaker)?.name: t.mine?partName(t,t.mine):'';
   return <dialog ref={ref} className="fp-sheet" data-kind={panel.kind} aria-labelledby="fp-sheet-title"
-    onCancel={e=>{e.preventDefault(); dismiss();}}>
+    onCancel={e=>{e.preventDefault(); if(look)resume();else dismiss();}}>
     <div className="fp-sheet-head">
-      {panel.kind==='reply' && t.mine && <Portrait who={mode==='npc'?speaker==='tony'?'tony':'person':t.mine}/>}
-      <h2 id="fp-sheet-title">{panel.kind==='reply'?author:headings[panel.kind]}</h2>
-      {draft && needText && <small className="fp-draft">Draft</small>}
+      {reply && t.mine && !look && <Portrait who={mode==='npc'?speaker==='tony'?'tony':'person':t.mine}/>}
+      <div className="fp-sheet-name">
+        {reply && !look && <small className="fp-draft">
+          {draft?'Draft · ':''}{turn.heading}{turn.focus!=='all' && turn.focus!==t.mine?' · '+focusName(t,turn.focus):''}
+        </small>}
+        <h2 id="fp-sheet-title">{look==='scene'?'The scene':look==='next'?'Who answers next?':look==='speaker'?'Who’s speaking?':reply?author:headings[panel.kind]}</h2>
+      </div>
+      {reply && !look && <button className="fp-icon" aria-label="Review scene" disabled={busy}
+        onClick={()=>setLook('scene')}><Quote/></button>}
       <button className="fp-icon" aria-label="Close" disabled={busy} onClick={dismiss}><X/></button>
     </div>
-    <div className="fp-fields">
-      {reviewing && <div className="fp-review" role="status">
-        <b>{latest?.speaker ?? t.scene.place}</b>
-        <p>{latest?.body ?? t.scene.opening}</p>
-        {latest?.question && <p>{latest.question}</p>}
-      </div>}
+    {look && <div className="fp-fields fp-lookup" tabIndex={-1}>
+      {look==='scene' ? <SceneReference table={t} changed={stale}/> :
+        look==='speaker' ? <div className="fp-pick-turn" role="group" aria-label="Speaker">
+          {t.cards.filter(c=>c.kind==='Person').map(c=>
+            <button key={c.id} aria-pressed={mode==='npc' && speaker===c.id}
+              onClick={()=>{setSpeaker(c.id);setMode('npc');resume();}}>
+              <Portrait who={c.id==='tony'?'tony':'person'}/>{c.name}
+            </button>)}
+        </div> : <TurnPicker table={t} cast={cast} focus={focus} choose={id=>{setFocus(id);resume();}}/>}
+    </div>}
+    <fieldset className="fp-fields" hidden={!!look} disabled={busy}>
       {panel.kind==='help' && <Help/>}
       {(panel.kind==='claim'||panel.kind==='release'||panel.kind==='profile') && <>
         <div className="fp-profile" data-part={panel.id}>
@@ -188,11 +201,13 @@ export function ActionSheet({table:t,panel,draft,close,apply,busy}:{
         <p>Once shown, it stays in the club’s record.</p></>}
       {panel.kind==='reply' && <>
         <div className="fp-options fp-modes" role="group" aria-label="Move type">
-          {options.map(m=><button key={m} aria-pressed={m===mode} onClick={()=>{setMode(m);if(m!=='npc')focusEditor();}}>{modes[m]}</button>)}
+          {options.map(m=><button key={m} aria-pressed={m===mode} onMouseDown={e=>{if(document.activeElement===editor.current)e.preventDefault();}}
+            onClick={()=>{
+              if(m==='npc') setLook('speaker');
+              else {setMode(m);focusEditor();}
+            }}>{modes[m]}{m==='npc' && <ChevronDown/>}</button>)}
         </div>
-        {mode==='npc' && <div className="fp-options" role="group" aria-label="Speaker">{t.cards.filter(c=>c.kind==='Person').map(c=>
-          <button key={c.id} aria-pressed={speaker===c.id} onClick={()=>{setSpeaker(c.id);focusEditor();}}>{c.name}</button>)}</div>}
-        <p className="fp-context" id="fp-context">{mode==='ooc'?'Everyone at the table can read this. It stays outside the story.':t.scene.question}</p>
+        <p className="fp-context" id="fp-context">{context}</p>
       </>}
       {panel.kind==='scene' && <>
         <div className="fp-sets" role="group" aria-label="Filming locations">
@@ -234,31 +249,36 @@ export function ActionSheet({table:t,panel,draft,close,apply,busy}:{
           placeholder={panel.kind==='reply'?hints[mode]:undefined}/>
       </label>}
       {panel.kind==='scene' && <label>Question for the players<textarea value={question} rows={2} maxLength={400} onChange={e=>setQuestion(e.target.value)}/></label>}
-      {passing && <>
+      {passing && !reply && <>
         <div className="fp-over">Who answers next?</div>
-        <div className="fp-options">{(['all',...cast] as Focus[]).map(id=>
-          <button key={id} aria-pressed={focus===id} onClick={()=>setFocus(id)}>{partName(t,id)}</button>)}</div>
+        <TurnPicker table={t} cast={cast} focus={focus} choose={setFocus}/>
       </>}
-    </div>
+    </fieldset>
     <div className="fp-sheet-foot">
-      {error && !stale && <p role="alert">{error}</p>}
-      {stale ?
-        <><p role="status">The table changed. Check the latest move before sending.</p>
-          {needText && options.includes(mode) ?
-            <button className="fp-btn" onClick={()=>{
-              setError('');setReviewing(true);setRevision(t.revision);
-              if(panel.kind==='reply'){
-                setCast(t.scene.cast);
-                if(focus!=='all' && focus!=='gm' && !t.scene.cast.includes(focus))setFocus('all');
-              }
-              ref.current?.querySelector('.fp-fields')?.scrollTo(0,0);
-            }}>Review latest turn</button> :
-            <button className="fp-btn" onClick={dismiss}>Back to table</button>}</>
-        :<button className="fp-btn fp-primary" disabled={disabled} aria-keyshortcuts={panel.kind==='reply'?'Control+Enter Meta+Enter':undefined}
-          onClick={informative?dismiss:submit}>
-          {panel.kind==='reply'?<Send/>:informative?<Check/>:<Clapperboard/>}{busy?'Sending…':label}
-          {panel.kind==='reply' && !busy && <kbd aria-hidden="true">{/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl'} ↵</kbd>}
-        </button>}
+      {look ?
+        <button className="fp-btn" onClick={look==='scene'?review:resume}><PenLine/>Back to writing</button>
+        : stale ?
+          <><p role="status">{needText?'The table changed. Your draft is safe.':'The table changed. Check the scene first.'}</p>
+            {needText ? <button className="fp-btn" onClick={()=>setLook('scene')}>Review latest turn</button>
+              : <button className="fp-btn" onClick={dismiss}>Back to table</button>}</>
+        : <>
+          {error && <p role="alert">{error}</p>}
+          {!canWrite && <p role="status">You’re offstage. Keep this draft or choose Table talk to share it out of character.</p>}
+          <div className="fp-submit">
+            {passing && reply && <button className="fp-pass" aria-label={'Choose next turn · '+focusName(t,focus)}
+              disabled={busy} onClick={()=>setLook('next')}>
+              <span><small>{focus!=='all' && !t.seats[focus]?'Seat open':'Next'}</small>{focusName(t,focus)}</span><ChevronDown/>
+            </button>}
+            <button className="fp-btn fp-primary" disabled={disabled} aria-keyshortcuts={reply?'Control+Enter Meta+Enter':undefined}
+              aria-label={reply?label:undefined} onClick={informative?dismiss:submit}>
+              {reply?<Send/>:informative?<Check/>:<Clapperboard/>}
+              <span>{busy?'Sending…':label}
+                {reply && !passing && !busy && <small>{handoff}</small>}
+              </span>
+              {reply && !busy && <kbd aria-hidden="true">{/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl'} ↵</kbd>}
+            </button>
+          </div>
+        </>}
     </div>
   </dialog>;
 }

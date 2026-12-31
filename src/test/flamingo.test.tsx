@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Cast } from '@/games/flamingo/Dossier';
+import { draftShelf, type Draft } from '@/games/flamingo/drafts';
+import { latestBeat, spotlight } from '@/games/flamingo/spotlight';
 import { Scene } from '@/games/flamingo/Scene';
 import { bookmark, remember } from '@/games/flamingo/bookmark';
 import { seatAvailable, type Table } from '@/games/flamingo/table';
@@ -9,7 +11,11 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }));
 
 const club: Table = {
   id: 'table', revision: 5, admin: false, mine: null, reserved: null, common: null, aside: null,
-  parts: [{ id: 'taco', name: 'Taco', about: '' }], cards: [], reveals: [], chapters: [],
+  parts: [
+    { id: 'taco', name: 'Taco', about: '' },
+    { id: 'boilon', name: 'Boilón', about: '' },
+    { id: 'klassic', name: 'StayKlassic', about: '' },
+  ], cards: [], reveals: [], chapters: [],
   seats: { klassic: 'Reed', taco: 'Morgan', boilon: 'Casey', gm: 'Sam' },
   scene: { place: 'Booth', opening: 'Take a seat.', question: 'What now?', focus: 'taco', cast: ['taco'] },
   through: 0, messages: [], earlier: false,
@@ -18,6 +24,8 @@ const club: Table = {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  sessionStorage.clear();
+  vi.restoreAllMocks();
 });
 
 it('keeps reading positions separate and drops invalid chapter references', () => {
@@ -51,8 +59,8 @@ it('offers only table talk offstage and shows the spotlight onstage', () => {
   const ui = render(<Scene table={{ ...club, mine: 'boilon' }} {...props} />);
   expect(screen.getByText('Table talk')).toBeVisible();
   ui.rerender(<Scene table={{ ...club, mine: 'taco' }} {...props} />);
-  expect(screen.getByText('Your spotlight')).toBeVisible();
-  fireEvent.click(screen.getByText('Play as Taco'));
+  expect(spotlight({ ...club, mine: 'taco' }).heading).toBe('Your turn');
+  fireEvent.click(screen.getByText('Reply as Taco'));
   expect(props.open).toHaveBeenCalledWith({ kind: 'reply' });
 });
 
@@ -87,4 +95,68 @@ it.each([
   const table = { ...club, scene: { ...club.scene, place } };
   render(<Scene table={table} club="a" go={vi.fn()} open={vi.fn()} read={vi.fn()} />);
   expect(screen.getByRole('heading', { name: place }).closest('[data-location]')).toHaveAttribute('data-location', art);
+});
+
+it('identifies the member with the next turn and keeps other characters free to chime in', () => {
+  const scene: Table['scene'] = { ...club.scene, cast:['taco','boilon'] };
+  const waiting = spotlight({ ...club, mine:'boilon', scene });
+  expect(waiting).toMatchObject({ heading:'Up next', who:'Taco · Morgan', invited:false, action:'Chime in as Boilón' });
+  expect(spotlight({ ...club, mine:'gm', scene:{ ...scene, focus:'gm' } })).toMatchObject({
+    heading:'Your turn', who:'Game master', action:'Answer the table', invited:true,
+  });
+  expect(spotlight({ ...club, mine:'taco', scene:{ ...scene, focus:'gm' } }).who).toBe('Game master · Sam');
+});
+
+it('opens the floor to players in the scene only and tells the director about empty seats', () => {
+  const open: Table = { ...club, scene:{ ...club.scene, focus:'all' } };
+  expect(spotlight({ ...open, mine:'taco' })).toMatchObject({ invited:true, heading:'Open floor' });
+  for (const mine of ['boilon','gm',null] as const) expect(spotlight({ ...open, mine }).invited).toBe(false);
+  expect(spotlight({ ...club, seats:{ gm:'Sam' }, mine:'gm' })).toMatchObject({
+    heading:'Open seat', who:'Taco', hint:expect.stringMatching(/Pass the spotlight/),
+  });
+  const missingGM: Table = { ...club, seats:{ taco:'Morgan' }, scene:{ ...club.scene, focus:'gm' } };
+  expect(spotlight(missingGM).action).toBe('Take a part');
+  expect(spotlight({ ...missingGM, mine:'taco' }).hint).toMatch(/game master/i);
+});
+
+it('keeps the reference on the current scene and skips table talk and receipts', () => {
+  const turn = { seq:4, at:'2026-01-01T00:00:00Z', part:'taco' as const, speaker:'Taco', body:'Coffee?' };
+  const table: Table = { ...club, messages:[
+    { ...turn, kind:'player' }, { ...turn, seq:5, kind:'ooc' }, { ...turn, seq:6, kind:'chapter_transition' },
+  ] };
+  expect(latestBeat(table)?.seq).toBe(4);
+  expect(latestBeat({ ...table, scene:{ ...club.scene, seq:7 } })).toBeUndefined();
+});
+
+const draft: Draft = {
+  revision:3, mode:'act', body:'Pour the coffee.', title:'', question:'', place:'',
+  cast:['taco'], focus:'all', speaker:'tony', cursor:4,
+};
+
+it('recovers only the same member, club, table, seat and editor in the tab and clears after send', () => {
+  const tab = () => draftShelf('a','me','trip','taco');
+  tab().save('reply',draft);
+  expect(tab().read('reply')).toEqual(draft);
+  expect(tab().read('scene')).toBeUndefined();
+  expect(localStorage.length).toBe(0);
+  for (const other of [
+    draftShelf('b','me','trip','taco'), draftShelf('a','other','trip','taco'),
+    draftShelf('a','me','dinner','taco'), draftShelf('a','me','trip','gm'),
+    draftShelf('a','me','trip',null),
+  ]) expect(other.read('reply')).toBeUndefined();
+  tab().save('reply');
+  expect(tab().read('reply')).toBeUndefined();
+});
+
+it('ignores corrupt saved text and keeps drafts in memory when storage fails', () => {
+  const tab = () => draftShelf('a','me','trip','gm');
+  tab().save('reply',draft);
+  sessionStorage.setItem(sessionStorage.key(0)!, '{"mode": "unknown"}');
+  expect(tab().read('reply')).toBeUndefined();
+  vi.spyOn(Storage.prototype,'setItem').mockImplementation(()=>{ throw Error('unavailable'); });
+  const current = tab();
+  current.save('reply',draft);
+  expect(current.read('reply')).toEqual(draft);
+  current.clear();
+  expect(current.read('reply')).toBeUndefined();
 });

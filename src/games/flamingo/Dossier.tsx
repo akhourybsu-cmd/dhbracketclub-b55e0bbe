@@ -34,7 +34,7 @@ export function Cast({table:t,open,play}:Props & {play:()=>void}) {
             onClick={()=>open({kind:canTake?'claim':'profile',id:p.id})}>
             <Portrait who={p.id}/>
             <span className="fp-role-name">
-              <span className="fp-over">{you?'You':who || 'Open seat'}{t.scene.focus===p.id && ' · Spotlight'}</span>
+              <span className="fp-over">{you?'You':who || 'Open seat'}{t.scene.focus===p.id && (you?' · Your turn':who?' · Up next':' · Needed')}</span>
               <strong>{p.name}</strong>
               <small>{billing[p.id]}</small>
             </span>

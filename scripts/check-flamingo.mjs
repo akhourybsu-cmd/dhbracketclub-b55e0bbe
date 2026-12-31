@@ -23,7 +23,7 @@ try{
   await server.listen();
   const base=server.resolvedUrls.local[0].replace(/\/$/,'');
   browser=isWebKit?await webkit.launch():await chromium.launch({executablePath:existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined});
-  for(const [member,width,height] of [[1,393,852],[3,320,568],[2,667,320],[4,1280,800]]){
+  for(const [member,width,height,returning] of [[1,393,852],[3,320,568],[2,667,320],[4,1280,800],[2,375,667,true]]){
     console.log('Checking',width);
     const touch=width<1000;
     page=await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,serviceWorkers:'block',reducedMotion:width===320?'reduce':'no-preference'});
@@ -78,7 +78,79 @@ try{
       await page.screenshot({path:join(out,width+'-'+name+'.png')});
       assert.deepEqual(bad,[],name);
     };
+    const checkKeyboard=async(available,capture)=>{
+      await page.evaluate(height=>{
+        const v=window.visualViewport;
+        Object.defineProperties(v,{height:{value:height,configurable:true},offsetTop:{value:20,configurable:true}});
+        v.dispatchEvent(new Event('resize'));
+      },available);
+      await page.waitForFunction(()=>document.querySelector('dialog[data-keyboard]'));
+      await check(capture);
+      const caret=await page.locator('textarea[data-reply]').evaluate(el=>({
+        atEnd:el.selectionEnd===el.value.length, hidden:el.scrollHeight-el.scrollTop-el.clientHeight,
+      }));
+      if(caret.atEnd) assert.ok(caret.hidden<3,'Caret below the visible text area by '+caret.hidden);
+      const measured=await page.evaluate(()=>{
+        const v=window.visualViewport;
+        const box=document.querySelector('dialog[data-keyboard]').getBoundingClientRect();
+        const edit=document.querySelector('[data-reply]').getBoundingClientRect();
+        const send=document.querySelector('.fp-sheet-foot .fp-primary').getBoundingClientRect();
+        const modes=document.querySelector('.fp-modes').getBoundingClientRect();
+        delete v.height; delete v.offsetTop;
+        v.dispatchEvent(new Event('resize'));
+        const fields=document.querySelector('fieldset.fp-fields').getBoundingClientRect();
+        return {coords:[box.top,box.bottom,send.top,send.bottom,edit.top,edit.bottom,modes.top,modes.bottom],
+          overlap: Math.max(fields.top - modes.top, edit.bottom - fields.bottom)};
+      });
+      assert.ok(measured.coords.every(y=>y>=19 && y<=available+21),'Keep composer above keyboard '+measured.coords);
+      assert.ok(measured.overlap<2,'Visible modes and editor '+measured.overlap);
+    };
     await page.goto(base+'/narrative',{waitUntil:'domcontentloaded',timeout:60000});
+    if(returning) {
+      await press('Return to the table');
+      await expect(page.locator('.fp-now')).toContainText('Your turn');
+      await press('Case file');
+      await press(page.locator('.fp-now'));
+      await check('my-turn');
+      await press('Reply as Taco');
+      const message=page.locator('textarea[data-reply]');
+      await message.fill('I look across the lot. '.repeat(90));
+      await message.press('End');
+      await message.press('Enter');
+      await message.press('x');
+      await expect(message).toHaveValue(/\nx$/);
+      await checkKeyboard(320,'long-reply');
+      await message.fill('I count three headlights.');
+      await message.dispatchEvent('keydown',{key:'Enter',ctrlKey:true,isComposing:true});
+      await expect(message).toBeFocused();
+      const before=await rpc(4,'fp_view');
+      assert.equal(before.scene.focus,'taco');
+      // The director starts a scene on another device while Taco is still typing.
+      await rpc(4,'fp_act',{p_request:randomUUID(),p_revision:before.revision,p_action:{
+        op:'scene',place:'Ocean Boulevard',cast:['klassic'],part:'klassic',
+        body:'The street is quiet.',question:'Which way do you go?',
+      }});
+      await press('Send to table');
+      await press('Review latest turn');
+      await expect(page.locator('.fp-reference')).toContainText('Which way do you go?');
+      await press('Back to writing');
+      await expect(message).toHaveValue('I count three headlights.');
+      await expect(button('Send to table')).toBeDisabled();
+      await expect(page.locator('.fp-sheet-foot')).toContainText('offstage');
+      await check('offstage');
+      await press(page.locator('dialog').getByRole('button',{name:'Table talk',exact:true}));
+      await message.fill('I’ll be back for the next scene.');
+      await press('Send to table');
+      await expect(page.locator('.fp-turn').last()).toContainText('back for the next scene');
+      const after=await rpc(2,'fp_view');
+      assert.equal(after.scene.focus,'klassic');
+      assert.equal(after.messages.at(-1).kind,'ooc');
+      assert.ok(!after.messages.some(item=>item.body.includes('three headlights')));
+      await expect(page.locator('.fp-now')).toContainText('Mira');
+      await expect(page.locator('.fp-dock .fp-btn')).toHaveText('Table talk');
+      await page.close();
+      continue;
+    }
     await expect(button('Enter the scene')).toBeVisible({timeout:45000});
     await page.evaluate(()=>document.fonts.ready);
     await check('title');
@@ -112,6 +184,11 @@ try{
     await expect(page.locator('.fp-brief p')).toHaveText(part?.aside??edition.common);
     await check('brief');
     await press('Go to scene');
+    const cue=page.locator('.fp-now');
+    const move=page.locator('.fp-dock .fp-btn');
+    await expect(cue).toContainText(member===1 || member===4?'Your turn':'Open seat');
+    await expect(cue).toContainText(member===1?part.name:'Game master');
+    await check('seated');
     if (member===3){
       await press('Case file');
       await press(page.locator('summary').filter({hasText:edition.cards[6].name}));
@@ -127,13 +204,22 @@ try{
       await page.locator('.fp-check input').check();
       await press('Release cue');
       await expect(page.locator('.fp-turn').last()).toContainText(edition.cards.at(-1).text);
+      await page.setViewportSize({width:375,height:667});
       await press('Answer the table');
       await press('Dialogue');
+      await press(edition.cards.find(card=>card.id==='tony').name);
       await page.locator('textarea').fill('What does it cost?');
+      await press('Choose next turn · Open floor');
+      await expect(button('Taco')).toContainText('Jo');
+      await check('pick-next');
       await press('Taco');
+      await expect(button('Choose next turn · Taco')).toBeVisible();
+      await checkKeyboard(320,'director-keyboard');
+      await page.setViewportSize({width,height});
       await check('direct');
       await page.locator('textarea').press('Control+Enter');
       await expect(page.locator('.fp-turn').last()).toContainText('What does it cost?');
+      await expect(cue).toContainText('Taco · Jo');
       await press('Write chapter 9');
       await page.getByLabel('Chapter title').fill('Chapter nine');
       await page.locator('textarea').fill('At the table.');
@@ -142,7 +228,8 @@ try{
       await rpc(1,'fp_act',{p_request:randomUUID(),p_revision:revision,p_action:{op:'ooc',body:'One more thing.'}});
       await press('Publish chapter');
       await press('Review latest turn');
-      await expect(page.locator('.fp-review')).toContainText('One more thing.');
+      await expect(page.locator('.fp-review').first()).toContainText('One more thing.');
+      await press('Back to writing');
       await expect(page.locator('textarea')).toHaveValue('At the table.');
       await expect(page.getByLabel('Chapter title')).toHaveValue('Chapter nine');
       await press('Publish chapter');
@@ -166,9 +253,15 @@ try{
       await page.getByLabel('Question for the players').fill('Which screen?');
       await press('Open scene');
       await expect(page.locator('.fp-stage-art')).toHaveAttribute('data-location','drive');
+      await expect(cue).toContainText('Open floor');
       await check('drive-in');
+      await press('Pass spotlight');
+      await press('Taco');
+      await page.locator('dialog').getByRole('button',{name:'Pass spotlight'}).click();
+      await expect(cue).toContainText('Taco · Jo');
     } else {
-      await press('Play as '+part.name);
+      await expect(move).toHaveText((member===1?'Reply as ':'Chime in as ')+part.name);
+      await press(move);
       await expect(button('Send to table')).toBeDisabled();
       const typing=page.locator('textarea');
       await expect(typing).toBeFocused();
@@ -177,37 +270,35 @@ try{
       await typing.press('End');
       await typing.press('Enter');
       await expect(typing).toHaveValue('Move '+member+'\n');
+      await press('Review scene');
+      await expect(page.locator('.fp-reference')).toContainText(edition.scene.question);
+      await press('Back to writing');
+      await expect(typing).toBeFocused();
+      if(member===1) {
+        await typing.fill('Move 1 saved mid-reply');
+        await typing.evaluate(el=>el.setSelectionRange(4,4));
+        await page.reload({waitUntil:'domcontentloaded',timeout:60000});
+        await press('Resume reply');
+        await expect(typing).toHaveValue('Move 1 saved mid-reply');
+        assert.equal(await typing.evaluate(el=>el.selectionStart),4);
+        await typing.fill('Move 1\n');
+      }
       await press('Close');
       await press('Case file');
       await press('Scene');
-      await press('Play as '+part.name);
+      await press('Resume reply');
       await expect(typing).toHaveValue('Move '+member+'\n');
       await expect(button(member===1?'Say':'Act')).toHaveAttribute('aria-pressed','true');
       await check('move');
       if(member===1 || width===667) {
         const available=width===667?148:320;
-        await page.evaluate(height=>{
-          const v=window.visualViewport;
-          Object.defineProperties(v,{height:{value:height,configurable:true},offsetTop:{value:20,configurable:true}});
-          v.dispatchEvent(new Event('resize'));
-        },available);
-        await page.waitForFunction(()=>document.querySelector('dialog[data-keyboard]'));
-        await check('keyboard');
-        const measured=await page.evaluate(()=>{
-          const v=window.visualViewport;
-          const box=document.querySelector('dialog[data-keyboard]').getBoundingClientRect();
-          const edit=document.querySelector('[data-reply]').getBoundingClientRect();
-          const send=document.querySelector('.fp-sheet-foot button').getBoundingClientRect();
-          const modes=document.querySelector('.fp-modes').getBoundingClientRect();
-          delete v.height; delete v.offsetTop;
-          v.dispatchEvent(new Event('resize'));
-          return [box.top,box.bottom,send.top,send.bottom,edit.top,edit.bottom,modes.top,modes.bottom];
-        });
-        assert.ok(measured.every(y=>y>=19 && y<=available+21),'Keep composer above keyboard '+measured);
+        await checkKeyboard(available,'keyboard');
       }
+      await expect(button('Send to table')).toContainText(member===1?'Game master seat open':'No turn change');
       await press('Send to table');
       await expect(page.locator('.fp-turn').last()).toContainText('Move '+member);
-      await press('Play as '+part.name);
+      await expect(move).toHaveText('Chime in as '+part.name);
+      await press(move);
       await expect(typing).toHaveValue('');
       await press('Close');
       if(member===1) {
@@ -217,7 +308,8 @@ try{
     }
     await page.reload({waitUntil:'domcontentloaded',timeout:60000});
     await expect(button('Take a part')).toHaveCount(0);
-    await expect(button(member===4?'Answer the table':'Play as '+part.name)).toBeVisible();
+    await expect(move).toHaveText(member===4?'Answer the table':'Chime in as '+part.name);
+    await expect(cue).toContainText(member===4?'Taco · Jo':'Open seat');
     await check('resume');
     await press('How to play');
     await check('help');
@@ -228,7 +320,7 @@ try{
     await page.close();
   }
   assert.deepEqual(errors,[]);
-  console.log('PASS night reading, four members, keyboard clearance, draft resume, Ctrl+Enter, drive-in, dropped response, dialogue, cues, case file, saved draft on conflict, new chapter, reload and disc shelf');
+  console.log('PASS offstage conflict, long typing, IME, turn guidance, tap-to-pass, scene reference, draft reload with caret, night reading, four members, keyboard clearance, draft resume, Ctrl+Enter, drive-in, dropped response, dialogue, cues, case file, saved draft on conflict, new chapter, reload and disc shelf');
 } catch(err) {
   console.error(errors);
   if(page && !page.isClosed())await page.screenshot({path:join(out,'error.png')});

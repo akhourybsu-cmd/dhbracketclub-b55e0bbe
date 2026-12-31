@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, ChevronLeft, CircleHelp, Clapperboard, FolderOpen, RefreshCw, Users } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
-import { ActionSheet, type Panel, type Draft } from '@/games/flamingo/ActionSheet';
+import { ActionSheet, type Panel } from '@/games/flamingo/ActionSheet';
+import { draftShelf } from '@/games/flamingo/drafts';
+import { spotlight } from '@/games/flamingo/spotlight';
 import { Portrait } from '@/games/flamingo/Art';
 import { bookmark } from '@/games/flamingo/bookmark';
 import { Book, Reader } from '@/games/flamingo/Book';
@@ -33,14 +35,26 @@ function Game({club,user}: {club:string; user:string}) {
   const [announcement,announce]=useState('');
   const view:View=views.find(([key])=>key===params.get('view'))?.[0] ?? 'home';
   const t=query.data;
-  // Keep unfinished writing only while this account is in this club and seat.
-  const [drafts,setDrafts]=useState<Partial<Record<Panel['kind'],Draft>>>({});
-  const seat=t?.mine;
-  useEffect(()=>{ setDrafts({}); },[seat,t?.id]);
-  function closeSheet(draft?:Draft) {
-    if(panel)setDrafts(previous=>({...previous,[panel.kind]:draft}));
-    open(null);
-  }
+  const seat=t?.mine ?? null;
+  const tableId=t?.id ?? null;
+  const drafts=useMemo(()=>draftShelf(club,user,tableId,seat),[club,user,tableId,seat]);
+  const previous=useRef(drafts);
+  useEffect(()=>{
+    if(previous.current!==drafts || lostAccess(query.error)) {
+      previous.current.clear();
+      previous.current=drafts;
+      open(null);
+    }
+  },[drafts,query.error]);
+  const turn=t && !lostAccess(query.error) ? spotlight(t) : null;
+  const returnToScene=()=>{
+    if(view!=='scene') go('scene');
+    else {
+      const step=document.getElementById('fp-next');
+      step?.focus({preventScroll:true});
+      step?.scrollIntoView({block:'nearest'});
+    }
+  };
   const home=view==='home';
   const mark='dh:fp:book:1:'+club+':'+user;
   const current=bookmark(mark,t?.chapters.length||0);
@@ -52,7 +66,8 @@ function Game({club,user}: {club:string; user:string}) {
   function read(n:number) { setParams({view:'book',chapter:String(n)},{replace:true}); }
   async function apply(action:Action,revision:number) {
     const updated=await send(action,revision);
-    closeSheet();
+    if(panel)drafts.save(panel.kind);
+    open(null);
     if(action.op==='claim') {
       announce('Your seat is saved. Your private brief is in Cast.');
       go('cast');
@@ -73,7 +88,15 @@ function Game({club,user}: {club:string; user:string}) {
     <header className="fp-top">
       {home ? <Link className="fp-icon" to="/dh-games" aria-label="Back to DH Games"><ArrowLeft/></Link> :
         <button className="fp-icon" onClick={()=>go('home')} aria-label="Back to title"><ChevronLeft/></button>}
-      <span className={home?'fp-stamp':'fp-wordmark'}>{home?'Velvetaine · 1984':<>The Flamingo <b>Protocol</b></>}</span>
+      {home ? <span className="fp-stamp">Velvetaine · 1984</span> : turn ?
+        <button className="fp-now" data-mine={turn.invited} data-vacant={turn.vacant}
+          aria-label={turn.heading+' · '+turn.who+'. '+(view==='scene'?'See what to do next':'Return to scene')}
+          onClick={returnToScene}>
+          {turn.focus==='all'?<Users/>:<Portrait who={turn.focus}/>}
+          <span role="status" aria-atomic="true">
+            <small>{turn.heading}</small><b title={turn.who}>{turn.who}</b>
+          </span>
+        </button> : <span className="fp-wordmark">The Flamingo <b>Protocol</b></span>}
       {!home && <button className="fp-icon" onClick={()=>void query.refetch()} aria-label="Refresh table" disabled={query.isFetching}>
         <RefreshCw className={query.isFetching?'fp-spin':''}/></button>}
       <button className="fp-icon" onClick={()=>open({kind:'help'})} aria-label="How to play" disabled={!t}><CircleHelp/></button>
@@ -86,7 +109,8 @@ function Game({club,user}: {club:string; user:string}) {
       {query.error && <button className="fp-retry" onClick={()=>void query.refetch()}>Connection lost · Reconnect</button>}
       {home ? <div className="fp-billing">
         <h1><span>The </span>Flamingo <b>Protocol</b></h1>
-        <p>Three friends. A tape. One very expensive dinner.</p>
+        <p>{t.mine && turn ? <><strong>{turn.heading}</strong> · {turn.who}</> :
+          'Three friends. A tape. One very expensive dinner.'}</p>
         <button className="fp-btn fp-primary" onClick={()=>go('scene')}>
           <Clapperboard/>{t.mine?'Return to the table':'Enter the scene'}<ArrowRight/></button>
         <button className="fp-btn" onClick={()=>current?read(current):go('book')}>
@@ -95,7 +119,7 @@ function Game({club,user}: {club:string; user:string}) {
           {t.mine?'Your part':'Meet the cast'} · {Object.keys(t.seats).length}/4 seated</button>
       </div> : <>
         <div key={view} className="fp-content">
-          {view==='scene' && <Scene table={t} open={open} go={go} read={read} club={club}/>}
+          {view==='scene' && <Scene table={t} drafts={drafts} open={open} go={go} read={read} club={club}/>}
           {view==='cast' && <Cast table={t} open={open} play={()=>go('scene')}/>}
           {view==='file' && <File table={t} open={open}/>}
           {view==='book' && <Book table={t} mark={mark} read={read}/>}
@@ -107,7 +131,7 @@ function Game({club,user}: {club:string; user:string}) {
         </nav>
       </>}
       <span role="status" className="sr-only">{announcement}</span>
-      {panel && (t.mine || panel.kind==='help' || panel.kind==='profile' || panel.kind==='claim' || (panel.kind==='release' && t.admin)) && <ActionSheet key={t.mine??'watch'} table={t} panel={panel} draft={drafts[panel.kind]} close={closeSheet} apply={apply} busy={busy}/>}
+      {panel && (t.mine || panel.kind==='help' || panel.kind==='profile' || panel.kind==='claim' || (panel.kind==='release' && t.admin)) && <ActionSheet key={panel.kind+':'+(t.mine??'watch')} table={t} panel={panel} drafts={drafts} close={()=>open(null)} apply={apply} busy={busy}/>}
     </>}
   </div>;
 }
