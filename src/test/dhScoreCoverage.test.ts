@@ -106,6 +106,18 @@ describe("DH Score release contract", () => {
     for (const { key } of additions) expect(sources).toContain("'"+key+"'");
   });
 
+  it("keeps private Flamingo turns, imports and chapter retries outside public posting goals", () => {
+    const room = file("supabase/migrations/20261231110000_flamingo_director.sql");
+    const handler = file("supabase/functions/flamingo-director/index.ts");
+    const original = file("supabase/migrations/20261029040000_dh_feats.sql");
+    expect(catalog.filter(f => f.category === "narrative").map(f => f.thresholds)).toEqual([
+      [1, 7, 30, 100, 250], [1, 10, 50, 200, 1000],
+    ]);
+    expect(original).toContain("message_type in ('player','character_action') and visibility='public'");
+    expect(room).toContain("revoke all on public.flamingo_rooms from public, anon, authenticated");
+    expect(room + handler).not.toMatch(/narrative_messages|dh_feat_unlocks|dh_feat_progress/i);
+  });
+
   it("links Tiltworks to the verified three-ball receipts only", () => {
     const migration = file("supabase/migrations/20261229090000_tiltworks_club_scores.sql");
     const feats = catalog.filter(feat => feat.category === "tiltworks");

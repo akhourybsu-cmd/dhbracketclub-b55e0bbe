@@ -1,3 +1,4 @@
+import protocolArt from '@/components/narrative/protocol/velvetaine.webp';
 import { VAULTBOUND } from '@/lib/lockbox/brand';
 import { POCKET_CARTRIDGES } from '@/components/pocket/cartridges';
 import { NAV_ASSET_SLUGS } from '@/types/assets';
@@ -30,7 +31,7 @@ export const MODERN_GAMES: readonly LibraryGame[] = [
   modernGame('/showdown', 'DH Showdown', 'Head-to-head puzzles'),
   { ...modernGame('/vaultbound', VAULTBOUND.name, 'Puzzle adventure'), art: VAULTBOUND.artwork },
   modernGame('/readshift', 'READSHIFT', 'Social deduction'),
-  modernGame('/narrative', 'Narrative RPG', 'Collaborative storytelling'),
+  { ...modernGame('/narrative', 'Narrative RPG', 'The Flamingo Protocol'), art: protocolArt },
   modernGame('/journey', 'The Splendid Journey', 'Story adventure'),
   { ...modernGame('/pinball', 'Tiltworks', 'Pinball · Switchyard 13'), art: '/games/dh1/tiltworks.svg' },
 ];

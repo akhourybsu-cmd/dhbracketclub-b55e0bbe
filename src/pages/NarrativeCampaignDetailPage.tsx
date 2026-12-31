@@ -18,6 +18,7 @@ import { useClub } from '@/contexts/ClubContext';
 import { useNarrativeCampaign } from '@/hooks/useNarrativeCampaign';
 import { useNarrativeCampaigns } from '@/hooks/useNarrativeCampaigns';
 import { CampaignStatusPill } from '@/components/narrative/CampaignStatusPill';
+import ProtocolRoom from '@/components/narrative/protocol/ProtocolRoom';
 import { StoryChat } from '@/components/narrative/StoryChat';
 import { CharacterCreationSheet } from '@/components/narrative/CharacterCreationSheet';
 import { CharacterSheetCard } from '@/components/narrative/CharacterSheetCard';
@@ -60,6 +61,7 @@ export default function NarrativeCampaignDetailPage() {
   const { submitForApproval } = useNarrativeCampaigns();
   const data = useNarrativeCampaign(campaignId);
   const [tab, setTab] = useState<Tab>('story');
+  const [originalFor, setOriginalFor] = useState<string | null>(null);
   const [creatingChar, setCreatingChar] = useState(false);
   const [gmOpen, setGmOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
@@ -81,7 +83,7 @@ export default function NarrativeCampaignDetailPage() {
       || data.campaign.gm_id === user.id
       || data.campaign.created_by === user.id;
     if (!isGmForThis) return;
-    if (!gmOnboardingNeeded(data.campaign.id)) return;
+    if (isFlamingoCampaign(data.campaign.template_key) || !gmOnboardingNeeded(data.campaign.id)) return;
     setOnboardingOpen(true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.loading, data.campaign?.id, data.isGm]);
@@ -131,6 +133,25 @@ export default function NarrativeCampaignDetailPage() {
   const campaign = data.campaign;
   const template = getTemplate(campaign.template_key as TemplateKey);
   const flamingo = isFlamingoCampaign(campaign.template_key);
+  const host = campaign.created_by === user?.id || campaign.gm_id === user?.id;
+  const edition = flamingo && user && (host || data.myRole === 'player' || data.myRole === 'spectator')
+    && (isActive || campaign.status === 'completed' || campaign.status === 'archived');
+  // Keep invitations and approvals in their original route. Only accepted
+  // participants enter the new room. The original table stays accessible.
+  if (edition && originalFor !== campaign.id) {
+    return <>
+      <ProtocolRoom
+        key={campaign.id + user.id}
+        campaign={campaign.id}
+        back={() => navigate('/narrative')}
+        classic={() => setOriginalFor(campaign.id)}
+        members={(host || isClubAdmin) && isActive ? () => setMembersOpen(true) : undefined}
+        existing={data.characters.filter(c => !c.is_retired).map(c => c.name)}
+      />
+      {membersOpen && <MemberManagementSheet open onClose={() => setMembersOpen(false)}
+        campaign={campaign} members={data.members} onChanged={data.refresh} />}
+    </>;
+  }
   const computedStatus = computeCampaignStatus({ campaign, recentMessages: data.messages });
   const pendingAiCount = data.aiSuggestions.filter(s => s.status === 'pending' || s.status === 'edited').length;
 
@@ -141,6 +162,8 @@ export default function NarrativeCampaignDetailPage() {
   return (
     <div className="mx-auto flex h-[100dvh] max-w-5xl flex-col pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]">
       <PageWrap>
+      {edition && <button type="button" className="min-h-11 shrink-0 bg-pink-950 text-sm font-bold text-pink-100"
+        onClick={() => setOriginalFor(null)}>Return to The Flamingo Protocol</button>}
       {/* Compact header — Flamingo or calm depending on template. */}
       {flamingo ? (
         <FlamingoCampaignHeader

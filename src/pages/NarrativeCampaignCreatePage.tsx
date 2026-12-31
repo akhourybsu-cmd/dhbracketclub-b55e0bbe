@@ -5,7 +5,7 @@
 // approve before it goes active. "Save as draft" keeps it editable.
 
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ScrollText, ChevronLeft, Sparkles, Send, Save, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
@@ -34,14 +34,16 @@ export default function NarrativeCampaignCreatePage() {
   const { createCampaign, error: hookError } = useNarrativeCampaigns();
   const navigate = useNavigate();
 
-  const [templateKey, setTemplateKey] = useState<TemplateKey>('blank');
-  const [title, setTitle] = useState('');
-  const [pitch, setPitch] = useState('');
+  const [params] = useSearchParams();
+  const protocol = isFlamingoCampaign(params.get('template'));
+  const [templateKey, setTemplateKey] = useState<TemplateKey>(protocol ? 'flamingo_protocol' : 'blank');
+  const [title, setTitle] = useState(protocol ? 'The Flamingo Protocol' : '');
+  const [pitch, setPitch] = useState(protocol ? 'Play the next scene in Velvetaine, one character at a time. Our choices become chapters.' : '');
   const [tone, setTone] = useState('');
   const [premise, setPremise] = useState('');
   const [contentNotes, setContentNotes] = useState('');
-  const [playMode, setPlayMode] = useState<CampaignPlayMode>('both');
-  const [visibility, setVisibility] = useState<CampaignVisibility>('club_visible');
+  const [playMode, setPlayMode] = useState<CampaignPlayMode>(protocol ? 'async' : 'both');
+  const [visibility, setVisibility] = useState<CampaignVisibility>(protocol ? 'invite_only' : 'club_visible');
   const [spectatorsAllowed, setSpectatorsAllowed] = useState(false);
   const [playerLimit, setPlayerLimit] = useState<number | ''>('');
   const [scheduleNote, setScheduleNote] = useState('');

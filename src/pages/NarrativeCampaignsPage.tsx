@@ -7,6 +7,7 @@
 //
 // CTA: "Propose a campaign" — anyone in the club can pitch.
 
+import velvetaine from '@/components/narrative/protocol/velvetaine.webp';
 import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -58,6 +59,9 @@ export default function NarrativeCampaignsPage() {
     return { live, mine, pending, completed };
   }, [campaigns, isClubAdmin, user]);
 
+  const flagship = live.find(c => isFlamingoCampaign(c.template_key) && c.status === 'active')
+    ?? live.find(c => isFlamingoCampaign(c.template_key));
+  const otherLive = live.filter(c => c.id !== flagship?.id);
   return (
     <div
       className="mx-auto min-h-[100dvh] max-w-3xl px-4 pt-3 pb-6"
@@ -113,6 +117,20 @@ export default function NarrativeCampaignsPage() {
         </div>
       )}
 
+      {!loading && !authLoading && (
+        <Link to={flagship ? '/narrative/' + flagship.id : '/narrative/new?template=flamingo_protocol'}
+          className="mb-6 flex min-h-36 flex-col justify-center overflow-hidden rounded-xl border border-white/15 p-5 text-white sm:min-h-52"
+          style={{background: 'linear-gradient(90deg,#090d17f5, #0a0d1875 52%,transparent 80%),url(' + velvetaine + ') 66% 10%/cover'}}>
+          <span className="font-mono text-[10px] uppercase tracking-[.2em] text-teal-200">Velvetaine / 1984</span>
+          <h2 className="my-2 max-w-[67%] break-words font-serif text-2xl font-bold leading-tight sm:text-4xl">
+            {flagship?.title || 'The Flamingo Protocol'}
+          </h2>
+          <span className="flex items-center gap-1 text-xs font-bold text-pink-200">
+            {flagship ? 'Enter the story' : 'Start The Flamingo Protocol'} <ChevronRight size={15}/>
+          </span>
+        </Link>
+      )}
+
       {/* Empty — only after both auth + data have settled. */}
       {!authLoading && !loading && campaigns.length === 0 && (
         <div className="glass-card text-center p-6 mb-4">
@@ -148,11 +166,11 @@ export default function NarrativeCampaignsPage() {
       )}
 
       {/* Live / Active campaigns */}
-      {live.length > 0 && (
+      {otherLive.length > 0 && (
         <section className="mb-5">
-          <SectionHeader label="Active Campaigns" count={live.length} />
+          <SectionHeader label="Active Campaigns" count={otherLive.length} />
           <motion.div className="space-y-2" variants={STAGGER_PARENT} initial="initial" animate="animate">
-            {live.map(c => <CampaignRow key={c.id} campaign={c} />)}
+            {otherLive.map(c => <CampaignRow key={c.id} campaign={c} />)}
           </motion.div>
         </section>
       )}

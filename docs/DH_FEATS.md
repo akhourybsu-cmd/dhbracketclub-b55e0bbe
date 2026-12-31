@@ -92,6 +92,7 @@ The evaluator locks account rows in a consistent order and skips busy account ro
 - Big Day compares recorded value to the previous market day's snapshot, allowing weekends/market holidays but excluding gaps in recorded open market days. Intraday valuation peaks are captured in server triggers even if the next quote reverses. Green Days counts distinct positive completed market dates; it is not a consecutive-day streak. A multi-day gap cannot be passed off as one day's profit.
 - Portfolio wins require completed competitions with three participants. Pending orders, starting cash and cash transfers do not count as profitable sales.
 - NFL uses settled correct picks and saved Crazy Chain statistics. Brackets exclude draft entries. Lockbox excludes self-solves. Event Going feats measure RSVPs, not verified attendance.
+- Flamingo Protocol uses private, witness-scoped replies. The durable record is a resolved moment in `flamingo_rooms.story.history`. It can represent multiple authors and cannot verify an individual public post. There is no new award for those moments, retries, casting, planning, private drafts, publishing, imports or re-reading. The original table retains its public posting goals.
 - Narrative counts public player/character-action messages tied to characters; private/GM messages are excluded. Journey excludes studio test runs and counts saved real choices/endings without exposing spoilers.
 
 ## Private sessions
