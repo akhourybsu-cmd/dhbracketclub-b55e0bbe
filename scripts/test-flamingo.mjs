@@ -17,6 +17,16 @@ try {
   await denied(view(7));
   await denied(direct(2,'select * from fp_editions'));
   await denied(direct(2,'select * from fp_seats'));
+  const still=(n,p_still)=>rpc(n,'fp_illustration',{p_still});
+  await db.exec(`insert into fp_illustrations(edition,still,webp,reverse_text)
+    select 1,k,decode('524946460000000057454250','hex'),'Reverse '||k
+    from unnest(array['napkin','palm','tank','polaroid','ring']) k`);
+  await denied(direct(1,'select * from fp_illustrations'));
+  await denied(arcadeRpc(db,'anon',null,'fp_illustration',{p_club:club,p_still:'ring'}));
+  await denied(still(7,'ring'));
+  await denied(still(1,'palm'));
+  await denied(still(1,'polaroid'));
+  assert.equal((await still(1,'napkin')).back,'Reverse napkin');
   const first=await view(1);
   assert.equal(first.id,null);
   assert.equal(first.aside,null);
@@ -42,6 +52,17 @@ try {
   const b=await act(2,1,'claim',{part:'taco'});
   const c=await act(3,2,'claim',{part:'boilon'});
   const gm=await act(4,3,'claim',{part:'gm'});
+  assert.equal((await still(3,'polaroid')).back,'Reverse polaroid');
+  for(const n of [1,2,4,5]) {
+    await denied(still(n,'polaroid'));
+    await denied(still(n,'tank'));
+  }
+  await denied(still(3,'palm'));
+  await denied(still(4,'later1'));
+  await assert.rejects(act(1,4,'say',{body:'My turn',shot:'tony'}),/available shot/);
+  for(const shot of ['polaroid','palm','tank','later1','https://example.com']){
+    await assert.rejects(act(4,4,'narrate',{part:'taco',body:'Start',shot}),/available shot/);
+  }
   assert.equal(b.aside,edition.parts[1].aside);
   assert.equal(c.aside,edition.parts[2].aside);
   assert.equal(gm.common,edition.common);
@@ -106,10 +127,16 @@ try {
   assert.equal(post.scene.focus,'gm');
   assert.equal((await db.query('select * from notifications')).rows.length,1);
   await db.query('insert into notification_preferences values($1,$2,false)',[identifier(2),club]);
-  const reply=await act(4,5,'npc',{card:'tony',body:'Five minutes.',part:'taco'});
+  const reply=await act(4,5,'npc',{card:'tony',body:'Five minutes.',part:'taco',shot:'tony'});
+  assert.equal(reply.messages.at(-1).speakerId,'tony');
+  assert.equal(reply.messages.at(-1).shot,'tony');
+  assert.equal(reply.messages.at(-1).card,undefined);
   assert.equal(reply.scene.focus,'taco');
   assert.equal((await db.query('select * from notifications')).rows.length,1);
-  await act(3,6,'share',{card:'ring'});
+  const shown=await act(3,6,'share',{card:'ring'});
+  assert.equal(shown.scene.focus,'taco');
+  assert.ok((await still(5,'palm')).webp);
+  await denied(rpc(7,'fp_illustration',{p_club:identifier(101),p_still:'palm'}));
   await assert.rejects(act(3,7,'share',{card:'ring'}),/cannot/);
   const cue=await act(4,7,'cue',{card:'later2',confirmed:true});
   assert.equal(cue.cards.at(-1).stage,'revealed');
@@ -131,11 +158,14 @@ try {
   const scene={place:'Sunrise Drive-In',body:'The lights go out.',question:'What now?',cast:['taco'],part:'taco'};
   await assert.rejects(act(4,8,'scene',{...scene,part:'klassic'}),/in this scene/);
   await act(4,8,'scene',scene);
+  await denied(still(3,'polaroid'));
+  await assert.rejects(act(4,9,'narrate',{part:'taco',body:'Action',shot:'klassic'}),/available shot/);
   await denied(act(1,9,'act',{body:'Here'}));
   await assert.rejects(act(3,9,'share',{card:'tank'}),/cannot/);
   await act(4,9,'cue',{card:'later1',confirmed:true});
   await act(2,10,'act',{body:'I head for the screen.'});
-  const chapter=await act(4,11,'chapter',{title:'Nine',body:'The lights dimmed twice.'});
+  const chapter=await act(4,11,'chapter',{title:'Nine',body:'The lights dimmed twice.',shot:'palm'});
+  assert.equal(chapter.chapters.at(-1).shot,'palm');
   assert.equal(chapter.through,11);
   assert.equal(await rpc(2,'fp_chapter',{p_number:9}),'The lights dimmed twice.');
   await assert.rejects(act(4,12,'chapter',{title:'Ten',body:'again'}),/turn/);
@@ -154,6 +184,7 @@ try {
   assert.equal(catchup.turns.length,8);
   assert.equal(catchup.turns.at(-1).number,9);
   assert.equal(catchup.turns[0].place,edition.scene.place);
+  assert.equal(catchup.turns[1].shot,'tony');
   assert.equal(catchup.turns.at(-1).place,scene.place);
   assert.equal((await reel(2,8)).unread,4);
   assert.equal((await reel(3,60)).seen,null);
@@ -197,8 +228,16 @@ try {
   await denied(view(5));
   await denied(reel(5,60));
   assert.equal((await view(1)).seats.taco,undefined);
+  await act(3,82,'claim',{part:'boilon'});
+  await act(4,83,'claim',{part:'gm'});
+  await act(4,84,'scene',{...scene,cast:['boilon'],part:'boilon'});
+  await act(3,85,'share',{card:'polaroid'});
+  assert.ok((await still(1,'polaroid')).webp);
+  assert.equal((await still(1,'polaroid')).back,undefined);
+  assert.equal((await still(3,'polaroid')).back,'Reverse polaroid');
   await db.exec("update club_installed_assets set enabled=false where club_id='"+club+"'");
   await denied(view(1));
+  await denied(still(1,'polaroid'));
   await denied(mark(1,60));
   await denied(reel(2,60));
   await denied(act(1,63,'ooc',{body:'x'}));
