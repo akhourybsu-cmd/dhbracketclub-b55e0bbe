@@ -1,6 +1,6 @@
 // Explicit provider smoke test. Run only in the managed, secret-bearing
 // test environment. No real scenes, auth credentials or game state involved.
-import { editCompletion, editLine, model, npcCompletion, npcLine } from "./flamingo.ts";
+import { editCompletion, editLine, npcCompletion, npcLine } from "./flamingo.ts";
 
 async function complete(payload: ReturnType<typeof npcCompletion | typeof editCompletion>) {
   const key = Deno.env.get("LOVABLE_API_KEY");
@@ -13,7 +13,9 @@ async function complete(payload: ReturnType<typeof npcCompletion | typeof editCo
     await response.body?.cancel();
     throw Error("AI gateway HTTP " + response.status);
   }
-  return (await response.json()).choices?.[0]?.message?.content;
+  const result = await response.json();
+  console.log(response.status, result.model ?? payload.model);
+  return result.choices?.[0]?.message?.content;
 }
 
 if (import.meta.main) {
@@ -30,11 +32,11 @@ if (import.meta.main) {
     const request = npcCompletion(scene,id);
     const line = npcLine(await complete(request),scene);
     if (!line) throw Error("Invalid reply for " + id);
-    console.log(model,id,line);
+    console.log(id,line);
   }
   for (const [mode,text] of [["narrate","the lights go out the phone keeps ringing"],["say","nah nah im good"]]) {
     const line = editLine(await complete(editCompletion(text,mode)),text,2500);
     if (!line || line===text) throw Error("No safe improvement for " + mode);
-    console.log(model,mode,line);
+    console.log(mode,line);
   }
 }

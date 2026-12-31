@@ -35,12 +35,13 @@ globalThis.fetch = async (url, init) => {
     const body = JSON.parse(init.body);
     assert.deepEqual(JSON.parse(body.messages[1].content),editing ? {mode:"say",text:"nah nah i aint paying 12.50"} : scene);
     assert.ok(!init.body.includes("PRIVATE"));
-    return Response.json({choices:[{message:{content}}]});
+    return Response.json({model:"served-model",choices:[{message:{content}}]});
   }
   if (path === "/rest/v1/ai_usage_log") {
     usage++;
     const record=JSON.parse(init.body);
     assert.equal(record.club_id,"club");
+    assert.equal(record.model,"served-model");
     assert.equal(record.feature,editing ? "flamingo_edit" : "flamingo_npc");
     assert.ok(!/How long|paying/.test(init.body));
     return new Response(null,{status:201});

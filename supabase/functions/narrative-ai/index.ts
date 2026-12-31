@@ -30,7 +30,7 @@ import { aiGate, logAiUsage } from "../_shared/aiUsage.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "X-Flamingo-NPC": "3",
+  "X-Flamingo-NPC": "4",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
@@ -183,7 +183,9 @@ Deno.serve(async (req) => {
         const content = result?.choices?.[0]?.message?.content;
         const line = editing ? null : npcLine(content, data);
         const draft = editing ? editLine(content, original, limit) : line?.draft;
-        await logAiUsage(usage, result?.usage, { success: !!draft, errorStatus: draft ? null : response.ok ? 502 : response.status });
+        // Managed gateways may route a model alias to a newer release.
+        const servedModel = typeof result?.model === "string" && result.model.length <= 96 ? result.model : model;
+        await logAiUsage({ ...usage, model: servedModel }, result?.usage, { success: !!draft, errorStatus: draft ? null : response.ok ? 502 : response.status });
         if (!draft) return jsonError(response.status === 429 ? 429 : 502, "No safe draft available.");
         return new Response(JSON.stringify({ draft, revision: choice.revision, ...(editing ? {mode} : {speaker,anchor:line?.anchor}) }), {
           headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
