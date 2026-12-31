@@ -1,5 +1,8 @@
 import coast from '../art/velvetaine.webp';
 import bar from '../art/horn.webp';
+import portrait from '../art/horn-portrait.webp';
+import dining from '../art/supper-club.webp';
+import { portraitShot } from './premiere';
 import { arrival } from './arrival';
 import { boulevard } from './boulevard';
 import { ease, halo, ramp } from './paint';
@@ -13,19 +16,25 @@ function plate(url:string) {
   return image;
 }
 
-// Reuse both backdrops, the palm sprite and the same lens throughout a run.
+// Fetch one entrance composition per orientation. A rotation can keep using
+// the current painting until the replacement has decoded.
 // A stalled image request must never strand someone outside the game.
 export function film(canvas:HTMLCanvasElement,cover:HTMLDivElement) {
   const ctx=canvas.getContext('2d',{alpha:true});
   if(!ctx)return null;
   const sky=plate(coast);
-  const horn=plate(bar);
+  const entrance=(w:number,h:number)=>portraitShot(w,h)?portrait:bar;
+  const room=plate(dining);
+  let source=entrance(canvas.clientWidth,canvas.clientHeight);
+  let horn=plate(source);
+  let lastTime=0;
   const drive=boulevard();
-  const loaded=Promise.allSettled([sky.decode(),horn.decode()]);
+  const loaded=Promise.allSettled([sky.decode(),horn.decode(),room.decode()]);
   const show=(t:number)=>{
+    lastTime=t;
     const {width:w,height:h}=canvas;
     if(t<4.45)drive(ctx,sky,t);
-    else if(t<titleHit)arrival(ctx,horn,t);
+    else if(t<titleHit)arrival(ctx,horn,room,t);
     if(t>4.13 && t<4.76){
       const k=ramp(t,4.13,4.76);
       ctx.save();
@@ -35,7 +44,7 @@ export function film(canvas:HTMLCanvasElement,cover:HTMLDivElement) {
       halo(ctx,w*(1.75-2.5*k),h*.55,w*2,h*.016,'#ffeea6');
       ctx.restore();
     }
-    canvas.style.opacity=String(1-ease(t,9.36,9.94));
+    canvas.style.opacity=String(1-ease(t,9.47,10.12));
     if(t<9.6)return;
     const sign=cover.querySelector('h1');
     if(!sign)return;
@@ -57,6 +66,17 @@ export function film(canvas:HTMLCanvasElement,cover:HTMLDivElement) {
     const scale=Math.min(window.devicePixelRatio||1,2,1720/Math.max(1,box.width,box.height));
     canvas.width=Math.max(1,Math.round(box.width*scale));
     canvas.height=Math.max(1,Math.round(box.height*scale));
+    const next=entrance(canvas.width,canvas.height);
+    if(source!==next){
+      source=next;
+      const replacement=plate(next);
+      void replacement.decode().then(()=>{
+        if(source!==next)return;
+        horn=replacement;
+        // Rotation during pause has no animation frame to do the repaint.
+        if(canvas.isConnected && lastTime>=4.45 && lastTime<titleHit)show(lastTime);
+      }).catch(()=>undefined);
+    }
     show(t);
   };
   return {loaded,resize,show};

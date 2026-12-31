@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { hasDrive, markSeen, mutedByDefault, primeDrive, rememberMute, shouldScreen, Soundtrack, takeDrive } from '@/games/flamingo/intro/drive';
+import { framing, portraitShot } from '@/games/flamingo/intro/premiere';
 
 afterEach(()=>{
   sessionStorage.clear();
@@ -7,6 +8,34 @@ afterEach(()=>{
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
+
+it.each([[360,800],[393,852],[320,568],[768,1024],[800,800],[667,320],[1280,720],[1680,720]])(
+  'frames the marquee, press and opening doors at %i × %i', (w,h)=>{
+    const portrait=portraitShot(w,h);
+    const signHalfWidth=portrait?259:256;
+    for(const t of [4.45,5.3,6.2,7.14]){
+      const {v,left,top,sx,sy,curb}=framing(w,h,t);
+      const center=left+v.center*sx;
+      expect(left).toBeLessThanOrEqual(.5);
+      expect(left+v.width*sx).toBeGreaterThanOrEqual(w-.5);
+      expect(top).toBeLessThanOrEqual(.5);
+      expect(center-signHalfWidth*sx).toBeGreaterThan(0);
+      expect(center+signHalfWidth*sx).toBeLessThan(w);
+      expect(top+(v.bulbs-89)*sy).toBeGreaterThan(0);
+      const cameras=v.press.map(([x])=>left+sx*x).filter(x=>x>0 && x<w);
+      expect(cameras.some(x=>x<center)).toBe(true);
+      expect(cameras.some(x=>x>center)).toBe(true);
+      expect(curb).toBeLessThan(h*.71);
+    }
+    // At the cut to the interior even the foreshortened door edges have
+    // cleared the frame. Replaying or resizing must use the same camera.
+    const {v,left,top,sx,sy}=framing(w,h,9.38);
+    expect(left+(v.center-.76*v.door)*sx).toBeLessThan(0);
+    expect(left+(v.center+.76*v.door)*sx).toBeGreaterThan(w);
+    expect(top+v.top*sy).toBeLessThan(0);
+    expect(top+v.sill*sy).toBeGreaterThan(h);
+  }
+);
 
 it('screens once per club and member, with motion and data saving bypasses',()=>{
   vi.stubGlobal('matchMedia',()=>({matches:false}));

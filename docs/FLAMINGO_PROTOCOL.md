@@ -6,7 +6,7 @@ DH Games uses the existing `narrative-rpg` installation and its visibility rules
 
 The first launch from DH Games plays a 12.4-second drive to the Gilded Horn. A direct visit to the title offers **Start engine** so mobile browsers can use that tap for audio. **Skip intro** or Escape goes to the menu. The clapperboard on the title replays the film. A viewed or skipped intro stays dismissed for that member and club in this tab. Reduced motion and data saving bypass automatic playback. Links straight to the scene and book always bypass the drive.
 
-The console’s mute setting applies at launch. The speaker controls the score, which continues on the title until it fades out. Entering the table, cast or book stops playback. The sequence uses an original stereo mix and separately rendered chase, drift, bar doors and sign. Nothing in the intro writes a campaign record or changes a turn. Watching or replaying earns no DH Score. Story Regular and In Character still count eligible public character contributions.
+The console’s mute setting applies at launch. The speaker controls the score, which continues on the title until it fades out. Entering the table, cast or book stops playback. The drive follows a neon Gilded Horn turnoff to a red carpet. The photographers’ flashes reflect on the coupe and wet pavement. The doors open onto the chandelier and stained-glass bull inside the restaurant. Portrait and landscape screens use separately composed entrances. The drive, shutter cues, doors and title all follow the same clock as the original stereo mix. Nothing in the intro writes a campaign record or changes a turn. Watching or replaying earns no DH Score. Story Regular and In Character still count eligible public character contributions.
 
 ## Running the table
 
