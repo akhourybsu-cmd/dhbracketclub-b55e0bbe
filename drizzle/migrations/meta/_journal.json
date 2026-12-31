@@ -204,6 +204,13 @@
       "when": 1798729431651,
       "tag": "0028_flamingo_protocol",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798737308321,
+      "tag": "0029_flamingo_return",
+      "breakpoints": true
     }
   ]
 }

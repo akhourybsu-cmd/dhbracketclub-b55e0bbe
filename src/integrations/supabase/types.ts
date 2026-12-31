@@ -6436,6 +6436,67 @@ export type Database = {
         }
         Relationships: []
       }
+      fp_npc_limits: {
+        Row: {
+          calls: number
+          campaign_id: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          calls: number
+          campaign_id: string
+          window_start: string
+        }
+        Update: {
+          calls?: number
+          campaign_id?: string
+          window_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fp_npc_limits_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: true
+            referencedRelation: "fp_tables"
+            referencedColumns: ["campaign_id"]
+          },
+        ]
+      }
+      fp_read_marks: {
+        Row: {
+          campaign_id: string
+          membership: string
+          revision: number
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          membership: string
+          revision: number
+        }
+        Update: {
+          campaign_id?: string
+          membership?: string
+          revision?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fp_read_marks_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "fp_tables"
+            referencedColumns: ["campaign_id"]
+          },
+          {
+            foreignKeyName: "fp_read_marks_membership_fkey"
+            columns: ["membership"]
+            isOneToOne: false
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       fp_receipts: {
         Row: {
           actor: string
@@ -19191,7 +19252,30 @@ export type Database = {
         Args: { p_club: string; p_number: number }
         Returns: string
       }
+      fp_mark_read: {
+        Args: { p_campaign: string; p_club: string; p_revision: number }
+        Returns: number
+      }
       fp_member: { Args: { p_club: string }; Returns: string }
+      fp_npc_context: {
+        Args: {
+          p_campaign: string
+          p_card: string
+          p_club: string
+          p_revision: number
+        }
+        Returns: Json
+      }
+      fp_reel: {
+        Args: {
+          p_after?: number
+          p_before?: number
+          p_campaign: string
+          p_club: string
+          p_revision: number
+        }
+        Returns: Json
+      }
       fp_view: { Args: { p_before?: number; p_club: string }; Returns: Json }
       get_boost_for_run: { Args: Record<PropertyKey, never>; Returns: Json }
       get_bracket_pool_id: { Args: { _bracket_id: string }; Returns: string }
