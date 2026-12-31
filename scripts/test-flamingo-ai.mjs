@@ -6,6 +6,7 @@ const realServe = Deno.serve;
 const realFetch = globalThis.fetch;
 let handle;
 let rejection;
+let editing = false;
 let calls = 0;
 let usage = 0;
 let content = '{"draft":"“Five minutes.”","stateUpdates":[{"kind":"add_clue"}]}';
@@ -21,13 +22,18 @@ globalThis.fetch = async (url, init) => {
   }]);
   if (path === "/rest/v1/rpc/fp_npc_context") {
     assert.equal(new Headers(init.headers).get("Authorization"),"Bearer member");
-    assert.deepEqual(JSON.parse(init.body),{p_club:"club",p_campaign:"table",p_revision:3,p_card:"host"});
+    assert.deepEqual(JSON.parse(init.body),{p_club:"club",p_campaign:"table",p_revision:3,p_card:"tony"});
     return rejection ? Response.json({code:rejection,message:"rejected"},{status:400}) : Response.json(scene);
+  }
+  if (path === "/rest/v1/rpc/fp_authorize_edit") {
+    assert.equal(new Headers(init.headers).get("Authorization"),"Bearer member");
+    assert.deepEqual(JSON.parse(init.body),{p_club:"club",p_campaign:"table",p_revision:3,p_mode:"say"});
+    return rejection ? Response.json({code:rejection,message:"rejected"},{status:400}) : Response.json(true);
   }
   if (path === "/v1/chat/completions") {
     calls++;
     const body = JSON.parse(init.body);
-    assert.deepEqual(JSON.parse(body.messages[1].content),scene);
+    assert.deepEqual(JSON.parse(body.messages[1].content),editing ? {mode:"say",text:"nah nah i aint paying 12.50"} : scene);
     assert.ok(!init.body.includes("PRIVATE"));
     return Response.json({choices:[{message:{content}}]});
   }
@@ -35,8 +41,8 @@ globalThis.fetch = async (url, init) => {
     usage++;
     const record=JSON.parse(init.body);
     assert.equal(record.club_id,"club");
-    assert.equal(record.feature,"flamingo_npc");
-    assert.ok(!init.body.includes("How long"));
+    assert.equal(record.feature,editing ? "flamingo_edit" : "flamingo_npc");
+    assert.ok(!/How long|paying/.test(init.body));
     return new Response(null,{status:201});
   }
   throw Error("Unexpected call "+path);
@@ -45,7 +51,7 @@ try {
   await import("../supabase/functions/narrative-ai/index.ts");
   const invoke = (patch={},auth=true) => handle(new Request("https://local.example/narrative-ai", {
     method:"POST",headers:auth?{Authorization:"Bearer member"}:{},
-    body:JSON.stringify({campaign_id:"table",tool:"npc_response",flamingo:{revision:3,speaker:"host"},
+    body:JSON.stringify({campaign_id:"table",tool:"npc_response",flamingo:{revision:3,speaker:"tony"},
       prompt:"PRIVATE", controls:{originalDraft:"PRIVATE"}, scene_id:"somewhere-else", ...patch}),
   }));
   assert.equal((await invoke({},false)).status,401);
@@ -59,12 +65,45 @@ try {
   rejection=null;
   const reply=await invoke();
   assert.equal(reply.status,200);
-  assert.deepEqual(await reply.json(),{draft:"Five minutes.",revision:3,speaker:"host"});
+  assert.deepEqual(await reply.json(),{draft:"Five minutes.",revision:3,speaker:"tony"});
   for (content of ["garbage",'{"draft":""}',JSON.stringify({draft:"x".repeat(801)})]) {
     assert.equal((await invoke()).status,502);
   }
   assert.equal(calls,4);
   assert.equal(usage,4);
+  const {npcCompletion,editLine,hasVoice,npcLine} = await import("../supabase/functions/narrative-ai/flamingo.ts");
+  assert.equal(hasVoice("__proto__"),false);
+  assert.equal(hasVoice("constructor"),false);
+  const voices=["tony","catalina","darla","slick","donnie"];
+  const prompts=voices.map(id=>npcCompletion(scene,id).messages[0].content);
+  assert.equal(new Set(prompts).size,5);
+  assert.match(prompts[4],/recording/);
+  assert.match(prompts[2],/closed door/);
+  assert.equal(npcLine('\x60\x60\x60json\n{"draft":"Tony: Five minutes."}\n\x60\x60\x60',"Tony"),"Five minutes.");
+  assert.equal((await invoke({flamingo:{revision:3,speaker:"__proto__"}})).status,400);
+  editing=true;
+  const polish={tool:"fp_polish",draft:"nah nah i aint paying 12.50",flamingo:{revision:3,mode:"say"}};
+  for (const draft of ["","x".repeat(2501),{}]) assert.equal((await invoke({...polish,draft})).status,400);
+  assert.equal((await invoke({...polish,flamingo:{revision:3,mode:"ooc"}})).status,400);
+  for(const [code,status] of [["42501",403],["40001",409],["P0429",429],["42P01",503]]) {
+    rejection=code;
+    assert.equal((await invoke(polish)).status,status);
+  }
+  rejection=null;
+  assert.equal(calls,4);
+  const clean="Nah, nah, I ain’t paying 12.50.";
+  content=JSON.stringify({draft:clean,stateUpdates:["no"]});
+  assert.deepEqual(await (await invoke(polish)).json(),{draft:clean,revision:3,mode:"say"});
+  for (const draft of ["Nah I ain't paying 12.50","Nah nah I am paying 12.50","Nah nah I ain't paying 1250","Nah nah I ain't paying 12.50. He leaves."]) {
+    content=JSON.stringify({draft});
+    assert.equal((await invoke(polish)).status,502);
+  }
+  for (const [before,after] of [["well","we'll"],["Boilón?","Boilon?"],["No!!!","No."],["Hey\nHey","Hey hey"],["wait...","Wait."]]) {
+    assert.equal(editLine(JSON.stringify({draft:after}),before,2500),null);
+  }
+  assert.equal(calls,9);
+  assert.equal(calls,usage);
+  console.log("PASS five voices, recording constraints, scoped copy-editing, cadence, identity, numbers and anti-rewrite guards");
   console.log("PASS GM-only NPC route, scene context, stale requests, rate limits, usage, response filtering and invalid AI output");
 } finally {
   Deno.serve=realServe;

@@ -24,13 +24,13 @@
 //
 // AiSuggestion shape mirrors src/lib/narrative/aiService.ts exactly.
 
-import { model, npcCompletion, npcLine } from "./flamingo.ts";
+import { model, npcCompletion, npcLine, hasVoice, editCompletion, editLine } from "./flamingo.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { aiGate, logAiUsage } from "../_shared/aiUsage.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "X-Flamingo-NPC": "1",
+  "X-Flamingo-NPC": "2",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
@@ -68,7 +68,7 @@ interface WriterControls {
 
 interface RequestBody {
   campaign_id: string;
-  flamingo?: { revision: number; speaker: string };
+  flamingo?: { revision: number; speaker?: string; mode?: string };
   /** For GM tools. */
   tool?: string;
   /** For player tools. */
@@ -125,7 +125,7 @@ Deno.serve(async (req) => {
     const body = (await req.json()) as RequestBody;
     if (!body.campaign_id) return jsonError(400, "campaign_id required");
     if (!body.tool && !body.player) return jsonError(400, "tool or player required");
-    if (body.tool && !GM_TOOL_KEYS.has(body.tool)) return jsonError(400, `unknown tool ${body.tool}`);
+    if (body.tool && body.tool !== "fp_polish" && !GM_TOOL_KEYS.has(body.tool)) return jsonError(400, `unknown tool ${body.tool}`);
     if (body.player && !PLAYER_INTENTS.has(body.player)) return jsonError(400, `unknown player intent ${body.player}`);
 
     // Service-role client for data access. RLS bypassed for our queries,
@@ -141,35 +141,50 @@ Deno.serve(async (req) => {
     if (campErr || !campaign) return jsonError(404, "Campaign not found");
 
     if (campaign.template_key === "flamingo_protocol") {
-      // fp_npc_context checks the actual table's club switch, GM seat, revision
-      // and rate limit. The legacy creator/admin exceptions must never apply.
+      // Both paths require the current table seat, AI switch and revision.
+      // The writer receives public facts. Copy editing receives only the author's words.
       const choice = body.flamingo;
-      if (body.tool !== "npc_response" || body.player || campaign.status !== "active"
-        || !choice || !Number.isSafeInteger(choice.revision) || typeof choice.speaker !== "string"
-        || choice.speaker.length > 80) return jsonError(400, "Select a speaker at the table.");
-      const { data, error } = await userClient.rpc("fp_npc_context", {
-        p_campaign: campaign.id, p_club: campaign.club_id,
-        p_card: choice.speaker, p_revision: choice.revision,
-      });
+      const editing = body.tool === "fp_polish";
+      if (body.player || campaign.status !== "active" || !choice || !Number.isSafeInteger(choice.revision)) {
+        return jsonError(400, "Choose a live scene.");
+      }
+      const seat = { p_campaign: campaign.id, p_club: campaign.club_id, p_revision: choice.revision };
+      const mode = choice.mode;
+      const limit = mode === "chapter" ? 16000 : 2500;
+      const original = typeof body.draft === "string" ? body.draft : "";
+      const speaker = choice.speaker;
+      if (editing) {
+        if (typeof mode !== "string" || !["say","act","narrate","npc","scene","chapter"].includes(mode) ||
+            !original.trim() || original.length > limit) return jsonError(400, "Check the text and writing mode.");
+      } else if (body.tool !== "npc_response" || !hasVoice(speaker)) {
+        return jsonError(400, "Select a speaker at the table.");
+      }
+      const { data, error } = editing
+        ? await userClient.rpc("fp_authorize_edit", { ...seat, p_mode: mode })
+        : await userClient.rpc("fp_npc_context", { ...seat, p_card: speaker });
       if (error || !data) {
         if (error?.code === "P0429") return jsonError(429, "Wait a minute before asking again.");
         if (error?.code === "40001") return jsonError(409, "The scene changed.");
-        return jsonError(403, "NPC assistance unavailable for this seat.");
+        if (error && error.code !== "42501") return jsonError(503, "The writer is unavailable.");
+        return jsonError(403, "Writing assistance unavailable for this seat.");
       }
 
-      const usage = { functionName: "narrative-ai", model, userId, clubId: campaign.club_id, feature: "flamingo_npc" };
+      const usage = { functionName: "narrative-ai", model, userId, clubId: campaign.club_id,
+        feature: editing ? "flamingo_edit" : "flamingo_npc" };
       try {
+        const request = !editing && hasVoice(speaker) ? npcCompletion(data, speaker) : editCompletion(original, mode!);
         const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
           method: "POST",
           headers: { Authorization: `Bearer ${lovableApiKey}`, "Content-Type": "application/json" },
-          body: JSON.stringify(npcCompletion(data)),
-          signal: AbortSignal.timeout(22000),
+          body: JSON.stringify(request),
+          signal: AbortSignal.timeout(editing && mode !== "chapter" ? 12000 : 22000),
         });
         const result = response.ok ? await response.json() : null;
-        const draft = npcLine(result?.choices?.[0]?.message?.content);
+        const content = result?.choices?.[0]?.message?.content;
+        const draft = editing ? editLine(content, original, limit) : npcLine(content, data.person.name);
         await logAiUsage(usage, result?.usage, { success: !!draft, errorStatus: draft ? null : response.ok ? 502 : response.status });
-        if (!draft) return jsonError(response.status === 429 ? 429 : 502, "No line available.");
-        return new Response(JSON.stringify({ draft, revision: choice.revision, speaker: choice.speaker }), {
+        if (!draft) return jsonError(response.status === 429 ? 429 : 502, "No safe draft available.");
+        return new Response(JSON.stringify({ draft, revision: choice.revision, ...(editing ? {mode} : {speaker}) }), {
           headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
         });
       } catch {
@@ -177,7 +192,7 @@ Deno.serve(async (req) => {
         return jsonError(503, "The writer is unavailable.");
       }
     }
-    if (body.flamingo) return jsonError(400, "Wrong campaign.");
+    if (body.flamingo || body.tool === "fp_polish") return jsonError(400, "Wrong campaign.");
     const gate = await aiGate(userClient);
     if (!gate.enabled) return jsonError(403, "AI features are turned off for this club.");
 
