@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { Seat } from './table';
 
 const part = z.enum(['klassic','taco','boilon']);
-const draft = z.object({
+const fields = z.object({
   revision: z.number().int().nonnegative(),
   mode: z.enum(['say','act','ooc','narrate','npc']),
   body: z.string().max(16000),
@@ -14,10 +14,23 @@ const draft = z.object({
   speaker: z.string().max(100),
   cursor: z.number().int().nonnegative().optional(),
 });
+const draft=fields.extend({other:z.array(fields.extend({body:z.string().max(2500)})).max(8).optional()});
+export type ReplyDraft = z.infer<typeof fields>;
 export type Draft = z.infer<typeof draft>;
 export type DraftKind = 'reply' | 'scene' | 'chapter';
 export const isWriting = (kind: string): kind is DraftKind =>
   kind === 'reply' || kind === 'scene' || kind === 'chapter';
+
+// Say and Act share a player's line. Table talk, private narration and
+// each town character have separate text, turn choices and cursors.
+export function replyKey(mode:ReplyDraft['mode'],speaker:string) {
+  if(mode==='npc')return 'npc:'+speaker;
+  return mode==='say' || mode==='act' ? 'player' : mode;
+}
+export function savedReply(current:ReplyDraft | undefined, other:ReplyDraft[]):Draft | undefined {
+  const [first,...rest]=current?.body ? [current,...other] : other;
+  return rest.length ? {...first,other:rest} : first;
+}
 
 // Store only the member's own inputs, never the table, transcript or private brief.
 // Each tab has its own scratch space. Sign-out clears sessionStorage in AuthContext.

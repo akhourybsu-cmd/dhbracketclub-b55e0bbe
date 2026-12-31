@@ -58,7 +58,7 @@ export function spotlight(t: Table) {
 export function latestBeat(t: Table) {
   // A comment or a chapter receipt is never the scene's last line of dialogue.
   const start = t.scene.seq ?? 0;
-  return [...t.messages].reverse().find(turn =>
+  return [...(t.story?.recent ?? []),...t.messages].reverse().find(turn =>
     turn.seq > start && turn.kind !== 'ooc' && turn.kind !== 'chapter_transition'
   );
 }

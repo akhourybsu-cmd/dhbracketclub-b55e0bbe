@@ -139,9 +139,10 @@ export function narratorReply(content:unknown,original:string,context:Context) {
     for(const item of raw.corrections.slice(0,12))note(clean(item?.from,90),clean(item?.to,90));
     // Catch common continuity slips even when the model says it's clear.
     const figures=(s:string):string[]=>s.match(/\d+(?:[.,:/-]\d+)*/g)??[];
-    const before=figures(original),after=figures(draft);
-    if(before.length && after.some(value=>!before.includes(value)) && issues.length<6) {
-      issues.push({message:"A number differs from your direction. Check amounts, dates and times.",
+    const before=figures(original.replace(/\b(?:chapter|ch\.?)\s*\d+\b/gi,"")),after=figures(draft);
+    const missing=before.some(value=>!after.includes(value));
+    if(draft && before.length && (missing || after.some(value=>!before.includes(value))) && issues.length<6) {
+      issues.push({message:"Check amounts, dates and times. A number in your direction is missing or written differently.",
         source:{label:"Your direction",text:original}});
     }
     for (const p of context.cast) {

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowRight, Rewind, Clapperboard, ChevronRight, Feather, Film, MessagesSquare, Focus as Spotlight, Users, ScanEye, MapPin, BookOpen } from 'lucide-react';
-import { atTable, partName, type Table, type Turn } from './table';
+import { atTable, chapterTurn, partName, turnText, type Table, type Turn } from './table';
 import { Portrait } from './Art';
 import { locationArt } from './reel';
 import { latestBeat, spotlight } from './spotlight';
@@ -24,7 +24,7 @@ function Line({turn,read,showQuestion}: {turn:Turn; read:(n:number)=>void; showQ
       <time dateTime={turn.at} title={new Date(turn.at).toLocaleString()}>{new Date(turn.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</time>
     </div>
     {turn.number ? <button onClick={()=>read(turn.number!)}>{turn.body} <ArrowRight/></button> :
-      <p>{turn.kind==='player'||turn.kind==='npc_dialogue' ? '“'+turn.body+'”' : turn.body}</p>}
+      <p>{turnText(turn)}</p>}
     {showQuestion && turn.question && <strong>{turn.question}</strong>}
   </li>;
 }
@@ -37,9 +37,7 @@ export function Scene({table:t,open,go,read,club,drafts,acknowledge,recap,unread
   const turn=spotlight(t);
   const resume=drafts?.read('reply');
   const moved=!!latestBeat(t);
-  const canPublish=t.messages.some(turn=>turn.seq>t.through &&
-    ['player','character_action','npc_dialogue','gm_narration'].includes(turn.kind)) ||
-    (t.earlier && t.messages[0]?.seq>t.through);
+  const canPublish=chapterTurn(t.messages,t.through) || t.story?.canPublish;
   const [older,setOlder]=useState<Turn[]>([]);
   const [hasMore,setHasMore]=useState(t.earlier);
   const [fetching,setFetching]=useState(false);
@@ -58,8 +56,28 @@ export function Scene({table:t,open,go,read,club,drafts,acknowledge,recap,unread
     const el=scroller.current;
     if(!el)return;
     const line=el.querySelector('ol li.fp-turn:last-child');
-    el.scrollTop=line ? Math.min(el.scrollHeight,el.scrollTop+line.getBoundingClientRect().top-el.getBoundingClientRect().top) : el.scrollHeight;
+    const bottom=el.scrollHeight-el.clientHeight;
+    const start=line ? el.scrollTop+line.getBoundingClientRect().top-el.getBoundingClientRect().top : bottom;
+    // Avoid stranding the last row of controls just below the "Latest" threshold.
+    el.scrollTop=bottom-start<50 ? bottom : start;
   }
+
+  useLayoutEffect(()=>{
+    const el=scroller.current;
+    if(!el || !last || typeof ResizeObserver==='undefined')return;
+    const observer=new ResizeObserver(()=>{
+      if(savedHeight.current!=null)return;
+      if(sticky.current)showLatest();
+      else if(el.scrollHeight-el.scrollTop-el.clientHeight<50)el.scrollTop=el.scrollHeight;
+      const remaining=el.scrollHeight-el.scrollTop-el.clientHeight;
+      sticky.current=remaining<50;
+      setAway(!sticky.current);
+    });
+    // The keyboard, a rotation, or the recap button arriving can all
+    // resize the transcript without generating a scroll event.
+    observer.observe(el);
+    return ()=>observer.disconnect();
+  },[last]);
 
   // Retain the previous page boundary when a new turn bumps a line off the first page.
   useLayoutEffect(()=>{
@@ -114,11 +132,12 @@ export function Scene({table:t,open,go,read,club,drafts,acknowledge,recap,unread
   }
   return <section className="fp-stage" data-playing={!!last}>
     <div className="fp-establish">
-      <div key={currentScene} className="fp-stage-art" data-location={locationArt(scene.place)}>
+      <div key={currentScene} className="fp-stage-art" data-location={locationArt(scene.place)}
+        data-long={scene.place.length>24 || undefined}>
         <div className="fp-location" aria-hidden="true"/>
         <div className="fp-slate">
           <div className="fp-over"><Film/> After chapter {t.chapters.length||8}</div>
-          <h2>{scene.place}</h2>
+          <h2 title={scene.place}>{scene.place}</h2>
         </div>
         {(recap || retryReel) && <button className="fp-rewind" data-fresh={!!unread}
           aria-label={retryReel?'Retry recap':'Story so far'} onClick={retryReel??recap}>

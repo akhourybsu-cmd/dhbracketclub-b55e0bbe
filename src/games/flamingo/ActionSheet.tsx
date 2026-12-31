@@ -7,7 +7,7 @@ import { addSpeech, requestEdit, type Edit } from './writing';
 import { focusName, latestBeat, spotlight } from './spotlight';
 import { SceneReference, TurnPicker } from './TurnControls';
 import type { StoryTurn } from './reel';
-import { isWriting, type Draft, type DraftShelf } from './drafts';
+import { isWriting, replyKey, savedReply, type Draft, type DraftShelf, type ReplyDraft } from './drafts';
 import { useWritingSheet } from './useWritingSheet';
 import { NpcButton, NpcWriter } from './NpcWriter';
 import { NarratorReview } from './NarratorReview';
@@ -41,6 +41,7 @@ function Help() {
     <p>As game master, type or dictate what should happen in Narrate. Choose who answers next. Refine narration checks names and continuity before you approve the public text. Only the version you send enters the scene and the Book’s Story in progress.</p>
     <p>Choose Dialogue to speak for someone in town. AI reply drafts one line in their voice.</p>
     <h3>6. In your own words</h3>
+    <p>Table talk, narration and each town character keep separate drafts. Switching between Say and Act keeps the same line.</p>
     <p>Tap the mic to dictate, then stop to review. Your browser may process speech online. DH Club gets only text. You can also use the mic on your keyboard.</p>
     <p>With club AI on, other story drafts get a punctuation and spacing check. Review any changes or send the original. Table talk skips the check.</p>
     <h3>7. At the table</h3>
@@ -59,7 +60,7 @@ const hints: Record<Mode,string>={
 
 export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh,club}:{
   club:string;
-  table:Table; panel:Panel; drafts:DraftShelf; close:()=>void; refresh:()=>Promise<unknown>; apply:(action:Action,revision:number)=>Promise<void>; busy:boolean;
+  table:Table; panel:Panel; drafts:DraftShelf; close:()=>void; refresh:()=>Promise<unknown>; apply:(action:Action,revision:number,remaining?:Draft)=>Promise<void>; busy:boolean;
 }) {
   const from=panel.kind==='scene'?panel.from:undefined;
   const [draft]=useState(()=>drafts.read(panel.kind));
@@ -71,6 +72,7 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh,club}
   const present=t.mine && t.mine!=='gm' && t.scene.cast.includes(t.mine);
   const options:Mode[]=gm?['narrate','npc','ooc']:present?['say','act','ooc']:['ooc'];
   const [mode,setMode]=useState(draft?.mode ?? options[0]);
+  const [other,setOther]=useState<ReplyDraft[]>(()=>draft?.other ?? []);
   const [body,setBody]=useState(draft?.body ?? '');
   const [place,setPlace]=useState(draft?.place ?? from?.place ?? '');
   const [question,setQuestion]=useState(draft?.question ?? from?.question ?? '');
@@ -148,12 +150,44 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh,club}
   const context=mode==='ooc' ? 'Everyone in the club can read table talk. It stays outside the story.'
     : beat ? beat.speaker+' · '+beat.body : t.scene.question;
 
+  const fields=useCallback(():ReplyDraft=>({
+    revision,mode,body,title,place,question,cast,focus,speaker,cursor:editor.current?.selectionStart,
+  }),[revision,mode,body,title,place,question,cast,focus,speaker,editor]);
+  const findReply=(next:Mode,id=speaker)=>other.find(d=>replyKey(d.mode,d.speaker)===replyKey(next,id));
+  const nextCaret=useRef<number>();
+  function switchTo(next:Mode,id=speaker,line?:string) {
+    const key=replyKey(next,id);
+    if(replyKey(mode,speaker)!==key) {
+      const stored=findReply(next,id);
+      const rest=other.filter(d=>replyKey(d.mode,d.speaker)!==key);
+      setOther(body ? [fields(),...rest] : rest);
+      setRevision(line!==undefined?t.revision:stored?.revision ?? t.revision);
+      setBody(line ?? stored?.body ?? '');
+      setCast(line!==undefined?t.scene.cast:stored?.cast ?? t.scene.cast);
+      const fallback=t.scene.focus==='gm'?'all':t.scene.focus;
+      setFocus(line!==undefined?focus:stored?.focus ?? (stale?fallback:focus));
+      nextCaret.current=line?.length ?? stored?.cursor ?? stored?.body.length ?? 0;
+    } else if(line!==undefined) {
+      setBody(line);
+      nextCaret.current=line.length;
+    }
+    setSpeaker(id);
+    setMode(next);
+    setError('');
+    if(look)resume();
+    else focusEditor();
+  }
+  useLayoutEffect(()=>{
+    if(look || nextCaret.current===undefined || !editor.current)return;
+    editor.current.setSelectionRange(nextCaret.current,nextCaret.current);
+    nextCaret.current=undefined;
+  },[mode,speaker,body,look,editor]);
+
   const saveDraft=useCallback(()=>{
     if (!isWriting(panel.kind)) return;
     if (from && !body && place===from.place && question===from.question) { drafts.save(panel.kind); return; }
-    drafts.save(panel.kind, (body || title || place || question) ?
-      {revision,mode,body,title,place,question,cast,focus,speaker,cursor:editor.current?.selectionStart} : undefined);
-  },[drafts,panel.kind,from,revision,mode,body,title,place,question,cast,focus,speaker,editor]);
+    drafts.save(panel.kind,reply?savedReply(fields(),other):(body || title || place || question)?fields():undefined);
+  },[drafts,panel.kind,from,body,title,place,question,fields,other,reply]);
 
   useEffect(()=>{
     if (!needText || busy) return;
@@ -217,7 +251,7 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh,club}
     if (disabled || stale || informative) return;
     const move=action();
     setError('');
-    try { await apply('body' in move ? {...move,body:text} : move, revision); } catch(err) {
+    try { await apply('body' in move ? {...move,body:text} : move,revision,reply?savedReply(undefined,other):undefined); } catch(err) {
       setError(err instanceof Error?err.message:'Couldn’t send. Try again.');
     }
   }
@@ -310,13 +344,14 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh,club}
           <p className="fp-edited">{body}</p>
         </>}
         <p className="fp-edit-next">{reply?handoff:label}</p>
-      </div> : look==='ai' && gm ? <NpcWriter table={t} stale={stale} replace={!!body.trim()}
-        acceptLine={(id,text)=>{setSpeaker(id);setMode('npc');setBody(text);setError('');resume();}}/> :
+      </div> : look==='ai' && gm ? <NpcWriter table={t} stale={stale}
+        replace={id=>mode==='npc' && id===speaker?!!body.trim():!!findReply('npc',id)}
+        acceptLine={(id,text)=>switchTo('npc',id,text)}/> :
         look==='scene' ? <SceneReference table={t} changed={stale}/> :
         look==='speaker' ? <div className="fp-pick-turn" role="group" aria-label="Speaker">
-          {t.cards.filter(c=>c.kind==='Person').map(c=>
+          {t.cards.filter(c=>c.kind==='Person' && c.stage!=='hold').map(c=>
             <button key={c.id} aria-pressed={mode==='npc' && speaker===c.id}
-              onClick={()=>{setSpeaker(c.id);setMode('npc');resume();}}>
+              onClick={()=>switchTo('npc',c.id)}>
               <Portrait who={c.id==='tony'?'tony':'person'}/>{c.name}
             </button>)}
         </div> : <TurnPicker table={t} cast={cast} focus={focus} choose={id=>{setFocus(id);resume();}}/>}
@@ -347,7 +382,7 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh,club}
           {options.map(m=><button key={m} disabled={listening} aria-pressed={m===mode} onMouseDown={e=>{if(document.activeElement===editor.current)e.preventDefault();}}
             onClick={()=>{
               if(m==='npc') setLook('speaker');
-              else {setMode(m);focusEditor();}
+              else switchTo(m);
             }}>{modes[m]}{m==='npc' && <ChevronDown/>}</button>)}
         </div>
         <p className="fp-context" id="fp-context">{context}</p>
@@ -437,7 +472,7 @@ export function ActionSheet({table:t,panel,drafts,close,apply,busy,refresh,club}
               : <button className="fp-btn" onClick={dismiss}>Back to table</button>}</>
         : <>
           {error && <p role="alert">{error}</p>}
-          {!canWrite && <p role="status">You’re offstage. Keep this draft or choose Table talk to share it out of character.</p>}
+          {!canWrite && <p role="status">You’re offstage. Your draft is saved. Switch to Table talk to write a separate message.</p>}
           <div className="fp-submit">
             {passing && reply && <button className="fp-pass" aria-label={'Choose next turn · '+focusName(t,focus)}
               disabled={locked} onClick={()=>setLook('next')}>

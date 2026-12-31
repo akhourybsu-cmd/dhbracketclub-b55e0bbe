@@ -110,6 +110,14 @@ try {
   assert.deepEqual(perspective(room,'darla').recent,[room.recent[2]]);
   room.recent.push({kind:'gm_narration',body:'Darla leaves.'});
   assert.equal(perspective(room,'darla').opening,undefined);
+  const secret={kind:'player',body:'Our private conversation after she left.'};
+  assert.deepEqual(perspective({...room,recent:[...room.recent,secret]},'darla').recent,[]);
+  const returns={kind:'gm_narration',body:'Darla returns.'};
+  assert.deepEqual(perspective({...room,recent:[...room.recent,secret,returns]},'darla').recent,[returns]);
+  assert.deepEqual(perspective({...room,recent:[{kind:'gm_narration',body:'Tony stepped out.'},secret]},'tony').recent,[]);
+  assert.equal(perspective({...room,recent:[{kind:'gm_narration',body:'Tony leaves the cassette on the table.'}]},'tony').opening,room.opening);
+  assert.deepEqual(perspective({...room,recent:[{kind:'gm_narration',body:'Catalina is on the line.'},
+    {kind:'gm_narration',body:'Catalina hangs up.'},secret]},'catalina').recent,[]);
   room.recent.push({kind:'gm_narration',body:'Donnie answers the phone.'},{kind:'player',body:'Donnie?'});
   assert.deepEqual(perspective(room,'donnie').recent,[room.recent.at(-1)]);
   const prompts=voices.map(id=>npcCompletion(scene,id).messages[0].content);
@@ -168,6 +176,8 @@ try {
   assert.deepEqual(review.corrections,[{from:"Boilon",to:"Boilón"}]);
   assert.equal(review.evidence[0].text,"Darla locked the door.");
   assert.match(review.issues[0].source.text,/Darla leaves/);
+  assert.equal(review.issues[1].source.label,"Your direction");
+  assert.match(review.issues[1].message,/missing/);
   assert.equal(review.stateUpdates,undefined);
   assert.equal(previewRequest.context.nextTurn,"Boilón");
   assert.ok(!JSON.stringify(previewRequest).includes("PRIVATE"));
@@ -178,8 +188,15 @@ try {
   content=JSON.stringify({...take,issues:[],draft:"Taco opens the door after 20 minutes."});
   const conflict=(await (await invoke(narration)).json()).review;
   assert.equal(conflict.issues.length,2);
+  content=JSON.stringify({...take,basis:["turn_1"],issues:[],draft:"Tony raises the price."});
+  const omitted=(await (await invoke({...narration,draft:"Raise the price to $15,000."})).json()).review;
+  assert.match(omitted.issues[0].message,/amounts/);
+  const citation=(await (await invoke({...narration,draft:"As in chapter 8, Tony raises the price."})).json()).review;
+  assert.deepEqual(citation.issues,[]);
   content=JSON.stringify({...take,clarify:"Did Darla come back?"});
-  assert.equal((await (await invoke(narration)).json()).review.draft,"");
+  const question=(await (await invoke(narration)).json()).review;
+  assert.equal(question.draft,"");
+  assert.equal(question.issues.length,1);
   for(const bad of [{basis:["invented"]},{issues:[{message:"Invented",source:"missing"}]},{draft:"x".repeat(2501)},{draft:""}]){
     content=JSON.stringify({...take,...bad});
     assert.equal((await invoke(narration)).status,502);

@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, BookOpen, ChevronLeft, CircleHelp, Clapperboard,
 import { useAuth } from '@/contexts/AuthContext';
 import { useClub } from '@/contexts/ClubContext';
 import { ActionSheet, type Panel } from '@/games/flamingo/ActionSheet';
-import { draftShelf } from '@/games/flamingo/drafts';
+import { draftShelf, type Draft } from '@/games/flamingo/drafts';
 import { StoryReel } from '@/games/flamingo/StoryReel';
 import { useReel, type Reel } from '@/games/flamingo/reel';
 import { spotlight } from '@/games/flamingo/spotlight';
@@ -41,11 +41,14 @@ function Game({club,user}: {club:string; user:string}) {
   const [panel,open]=useState<Panel|null>(null);
   const [announcement,announce]=useState('');
   const view:View=views.find(([key])=>key===params.get('view'))?.[0] ?? 'home';
-  const t=query.data;
+  const currentTable=query.data;
+  const {reel,failed,retry,acknowledge}=useReel(club,user,lostAccess(query.error)?undefined:currentTable);
+  const t=useMemo(()=>currentTable?.earlier && reel
+    ? {...currentTable,story:{recent:reel.turns,canPublish:!!reel.canPublish}}
+    : currentTable,[currentTable,reel]);
   const seat=t?.mine ?? null;
   const tableId=t?.id ?? null;
   const drafts=useMemo(()=>draftShelf(club,user,tableId,seat),[club,user,tableId,seat]);
-  const {reel,failed,retry,acknowledge}=useReel(club,user,lostAccess(query.error)?undefined:t);
   const [recap,setRecap]=useState<Reel|null>(null);
   const arrival=useRef(true);
   const previous=useRef(drafts);
@@ -94,9 +97,9 @@ function Game({club,user}: {club:string; user:string}) {
     setParams(screen==='home'?{}:{view:screen},{replace:true});
   }
   function read(n:number) { setRecap(null); setParams({view:'book',chapter:String(n)},{replace:true}); }
-  async function apply(action:Action,revision:number) {
+  async function apply(action:Action,revision:number,remaining?:Draft) {
     const updated=await send(action,revision);
-    if(panel)drafts.save(panel.kind);
+    if(panel)drafts.save(panel.kind,remaining);
     if(action.op!=='release' && action.op!=='claim') void acknowledge(Math.min(revision+1,updated.revision));
     open(null);
     if(action.op==='claim') {

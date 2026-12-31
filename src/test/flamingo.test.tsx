@@ -1,18 +1,19 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Cast } from '@/games/flamingo/Dossier';
-import { draftShelf, type Draft } from '@/games/flamingo/drafts';
+import { draftShelf, replyKey, savedReply, type Draft } from '@/games/flamingo/drafts';
 import { latestBeat, spotlight } from '@/games/flamingo/spotlight';
-import { highlights, milestone, type Reel } from '@/games/flamingo/reel';
+import { chapterReady, highlights, milestone, type Reel } from '@/games/flamingo/reel';
 import { addSpeech, requestEdit } from '@/games/flamingo/writing';
 import { refineNarration } from '@/games/flamingo/narration';
 import { requestLine } from '@/games/flamingo/npc';
 import { Scene } from '@/games/flamingo/Scene';
 import { bookmark, remember } from '@/games/flamingo/bookmark';
-import { seatAvailable, type Table } from '@/games/flamingo/table';
+import { seatAvailable, turnText, type Table } from '@/games/flamingo/table';
 
 const invoke = vi.hoisted(()=>vi.fn());
-vi.mock('@/integrations/supabase/client', () => ({ supabase: {functions:{invoke}} }));
+const rpc = vi.hoisted(()=>vi.fn());
+vi.mock('@/integrations/supabase/client', () => ({ supabase: {rpc,functions:{invoke}} }));
 
 const club: Table = {
   id: 'table', revision: 5, admin: false, mine: null, reserved: null, common: null, aside: null,
@@ -166,6 +167,33 @@ it('ignores corrupt saved text and keeps drafts in memory when storage fails', (
   expect(current.read('reply')).toBeUndefined();
 });
 
+it('keeps other drafts and their cursors across reload and clears all modes on seat loss',()=>{
+  const tab=()=>draftShelf('club','one','scene','gm');
+  const privateText={...draft,mode:'narrate' as const,body:'Leave this for another scene.'};
+  const tony={...draft,mode:'npc' as const,body:'How long?'};
+  const talk={...draft,mode:'ooc' as const,body:'Back in five.'};
+  expect(new Set([replyKey('narrate','tony'),replyKey('ooc','tony'),replyKey('npc','tony'),replyKey('npc','darla')]).size).toBe(4);
+  expect(replyKey('say','')).toBe(replyKey('act',''));
+  tab().save('reply',savedReply(talk,[tony,privateText]));
+  const reloaded=tab().read('reply')!;
+  expect(reloaded.body).toBe('Back in five.');
+  tab().save('reply',savedReply(undefined,reloaded.other!));
+  expect(tab().read('reply')).toEqual({...tony,other:[privateText]});
+  expect(savedReply({...tony,body:''},[privateText])).toEqual(privateText);
+  tab().clear();
+  expect(tab().read('reply')).toBeUndefined();
+  expect(sessionStorage.length).toBe(0);
+});
+
+it('formats dialogue once and leaves stage directions and internal quotes alone',()=>{
+  for (const kind of ['npc_dialogue','player'] as const) {
+    for (const body of ['“Stop.”','"Stop."','«Stop.»','‘Stop.’']) expect(turnText({body,kind})).toBe(body);
+    expect(turnText({kind,body:'He said “stop.”'})).toBe('“He said “stop.””');
+    expect(turnText({kind,body:'Stop.'})).toBe('“Stop.”');
+  }
+  expect(turnText({kind:'gm_narration',body:'The lights dim.'})).toBe('The lights dim.');
+});
+
 const page:Reel = {
   earlier:false, later:false, seen:1, unread:5, talk:4,
   turns:Array.from({length:6},(_,idx)=>({seq:idx+1,at:'2026-01-01',kind:'player',part:'taco',
@@ -183,6 +211,24 @@ it('builds a short recap with the reveal and the exchange leading to the next tu
 
 const person={id:'host',name:'The Host',kind:'Person',text:'A host',stage:'seen',note:'GM secret'} as const;
 const director:Table={...club, mine:'gm',common:'Private notes',cards:[person]};
+it('checks earlier pages for actual story contributions after a run of chat, scenes and cues',async()=>{
+  const table={...director,earlier:true,revision:88,through:40};
+  const frame={p_club:'club',p_campaign:'table',p_revision:88};
+  const scene={...page.turns[0],seq:60,kind:'scene_card' as const};
+  const head={...page,earlier:true,turns:[scene]};
+  rpc.mockClear();
+  expect(await chapterReady(table,{...head,earlier:false},frame)).toBe(false);
+  expect(await chapterReady({...table,mine:'taco'},head,frame)).toBe(false);
+  expect(rpc).not.toHaveBeenCalled();
+  rpc.mockResolvedValueOnce({data:{...page,turns:[{...page.turns[0],seq:45}]}});
+  expect(await chapterReady(table,head,frame)).toBe(true);
+  expect(rpc).toHaveBeenCalledWith('fp_reel',{...frame,p_before:60});
+  rpc.mockResolvedValueOnce({data:{...page,turns:[{...page.turns[0],seq:39}]}});
+  expect(await chapterReady(table,head,frame)).toBe(false);
+  const beat={...page.turns[0],seq:49};
+  expect(latestBeat({...table,story:{recent:[beat],canPublish:true}})).toBe(beat);
+  expect(latestBeat({...table,scene:{...club.scene,seq:50},story:{recent:[beat],canPublish:true}})).toBeUndefined();
+});
 it('keeps AI optional and denies non-directors, unpublished cards and non-person cards before invoking',async()=>{
   const signal=new AbortController().signal;
   invoke.mockClear();

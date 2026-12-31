@@ -16,14 +16,14 @@ const out = await mkdtemp(join(tmpdir(),'flamingo-'));
 console.log('Captures',out);
 const expect = pw.configure({timeout:18000});
 const {db,rpc,edition}=await tableDb(process.argv[3]);
-const server=await createServer({server:{host:'127.0.0.1',port:0},logLevel:'error'});
+const server=await createServer({server:{host:'127.0.0.1',port:0,hmr:false,watch:null},logLevel:'error'});
 let browser,page;
 const errors=[];
 try{
   await server.listen();
   const base=server.resolvedUrls.local[0].replace(/\/$/,'');
   browser=isWebKit?await webkit.launch():await chromium.launch({executablePath:existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined});
-  for(const [member,width,height,returning] of [[1,393,852],[3,320,568],[2,667,320],[4,1280,800],[2,375,667,true]]){
+  for(const [member,width,height,returning] of [[1,393,852],[3,320,568],[2,667,320],[4,1280,800],[2,375,667,true],[4,320,568,'history']]){
     console.log('Checking',width);
     const touch=width<1000;
     page=await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,serviceWorkers:'block',reducedMotion:width===320?'reduce':'no-preference'});
@@ -181,6 +181,53 @@ try{
         return start.apply(this,args);
       };
     });
+    if(returning==='history'){
+      let table=await rpc(4,'fp_view');
+      const act=async(id,action)=>{
+        table=await rpc(id,'fp_act',{p_request:randomUUID(),p_revision:table.revision,p_action:action});
+      };
+      const place='Outside the private screening room at the far end of the second floor above the harbor';
+      await act(4,{op:'scene',place,cast:['klassic','taco','boilon'],part:'klassic',body:'An elevator opens.',question:'Do you step inside?'});
+      const spoken='“Do we have a choice?”';
+      await act(1,{op:'say',body:spoken});
+      await act(4,{op:'chapter',title:'The last night',body:'The sun was setting.'});
+      for(let i=0;i<52;i++)await act(1,{op:'ooc',body:'Chat '+i});
+      await rpc(4,'fp_mark_read',{p_campaign:table.id,p_revision:table.revision});
+      await page.goto(base+'/narrative?view=scene',{waitUntil:'domcontentloaded',timeout:60000});
+      await expect(button('Story so far')).toBeVisible({timeout:45000});
+      await expect(button('Write chapter 11')).toHaveCount(0);
+      await press('Book');
+      await expect(page.locator('.fp-progress')).toHaveCount(0);
+      await press('Scene');
+      await page.evaluate(()=>document.fonts.ready);
+      for(const viewport of [{width,height},{width:667,height:320},{width,height}]){
+        await page.setViewportSize(viewport);
+        await check('custom-place-'+viewport.width);
+        await expect.poll(()=>page.locator('.fp-establish').evaluate(el=>{
+          const title=el.querySelector('h2').getBoundingClientRect();
+          const recap=el.querySelector('.fp-rewind').getBoundingClientRect();
+          const cast=el.querySelector('.fp-cast-strip').getBoundingClientRect();
+          return title.top>=recap.bottom-1 && cast.bottom<=el.getBoundingClientRect().bottom+1;
+        })).toBe(true);
+        await expect.poll(()=>page.locator('.fp-stage>.fp-scroll').evaluate(el=>
+          el.scrollHeight-el.scrollTop-el.clientHeight<3 || !!document.querySelector('.fp-jump'))).toBe(true);
+      }
+      await press('Earlier moves');
+      await expect(page.locator('.fp-player p').last()).toHaveText(spoken);
+      await act(4,{op:'narrate',body:'The doors close.',part:'all'});
+      for(let i=0;i<51;i++)await act(1,{op:'ooc',body:'Later chat '+i});
+      await press('Refresh table');
+      await expect(button('Write chapter 11')).toBeAttached();
+      await press('Answer the table');
+      await expect(page.locator('.fp-context')).toContainText('The doors close.');
+      await press('Close');
+      await press('Book');
+      await press(page.locator('.fp-progress summary'));
+      await expect(page.locator('.fp-progress article')).toHaveCount(1);
+      await expect(page.locator('.fp-progress article')).toContainText('The doors close.');
+      await page.close();
+      continue;
+    }
     await page.goto(base+'/narrative',{waitUntil:'domcontentloaded',timeout:60000});
     const screen=page.locator('.fp-film');
     if(width===320){
@@ -315,6 +362,8 @@ try{
       await expect(page.locator('.fp-sheet-foot')).toContainText('offstage');
       await check('offstage');
       await press(page.locator('dialog').getByRole('button',{name:'Table talk',exact:true}));
+      await expect(message).toHaveValue('');
+      await expect(button('Send to table')).toBeDisabled();
       await message.fill('I’ll be back for the next scene.');
       await press('Send to table');
       await expect(page.locator('.fp-turn').last()).toContainText('back for the next scene');
@@ -324,7 +373,14 @@ try{
       assert.equal(after.messages.at(-1).kind,'ooc');
       assert.ok(!after.messages.some(item=>item.body.includes('three headlights')));
       await expect(page.locator('.fp-now')).toContainText('Mira');
-      await expect(page.locator('.fp-dock .fp-btn')).toHaveText('Table talk');
+      await expect(page.locator('.fp-dock .fp-btn')).toHaveText('Resume reply');
+      await page.reload({waitUntil:'domcontentloaded',timeout:60000});
+      await press('Resume reply');
+      await expect(message).toHaveValue('I count three headlights.');
+      await press('Review latest turn');
+      await press('Back to writing');
+      await expect(button('Send to table')).toBeDisabled();
+      await press('Close');
       await page.close();
       continue;
     }
@@ -440,6 +496,18 @@ try{
       await press('Scene');
       await press('Answer the table');
       await input.fill('I’m not done.');
+      await press('Table talk');
+      await expect(input).toHaveValue('');
+      await expect(button('Send to table')).toBeDisabled();
+      await press('Dialogue');
+      await press(tony);
+      await expect(input).toHaveValue('');
+      await input.fill('Hold on.');
+      await press('Dialogue');
+      await press(edition.cards[1].name);
+      await expect(input).toHaveValue('');
+      await press('Narrate');
+      await expect(input).toHaveValue('I’m not done.');
       await press('AI reply');
       await check('ai-voices');
       await press(tony);
@@ -456,8 +524,11 @@ try{
       await expect(input).toHaveValue('How much time do you need?');
       await expect(input).toBeFocused();
       assert.equal((await rpc(4,'fp_view')).revision,posted.revision);
+      await press('Narrate');
+      await expect(input).toHaveValue('I’m not done.');
       await press('Dialogue');
       await press(edition.cards.find(card=>card.id==='tony').name);
+      await expect(input).toHaveValue('How much time do you need?');
       await page.locator('textarea').fill('What does it cost?');
       await press('Choose next turn · Open floor');
       await expect(button('Taco')).toContainText('Jo');
@@ -470,6 +541,12 @@ try{
       await page.locator('textarea').press('Control+Enter');
       await expect(page.locator('.fp-turn').last()).toContainText('What does it cost?');
       await expect(cue).toContainText('Taco · Jo');
+      await press('Resume reply');
+      await expect(input).toHaveValue('I’m not done.');
+      await press('Review latest turn');
+      await press('Back to writing');
+      await input.fill('');
+      await press('Close');
       await press('Write chapter 9');
       await press(page.locator('dialog .fp-progress summary'));
       await expect(page.locator('dialog .fp-progress')).toContainText(approved);
@@ -532,6 +609,10 @@ try{
       await expect(typing).toBeFocused();
       await press(member===1?'Say':'Act');
       await typing.fill('Move '+member);
+      await press('Table talk');
+      await expect(typing).toHaveValue('');
+      await press(member===1?'Say':'Act');
+      await expect(typing).toHaveValue('Move '+member);
       await typing.press('End');
       await typing.press('Enter');
       await expect(typing).toHaveValue('Move '+member+'\n');

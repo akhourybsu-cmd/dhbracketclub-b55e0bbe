@@ -13,7 +13,7 @@ const styles: Record<string,string> = {
 };
 
 export function NpcWriter({table,stale,replace,acceptLine}:{
-  table:Table; stale:boolean; replace:boolean; acceptLine:(id:string,text:string)=>void;
+  table:Table; stale:boolean; replace:(id:string)=>boolean; acceptLine:(id:string,text:string)=>void;
 }) {
   const [speaker,choose]=useState<Card>();
   const [line,setLine]=useState('');
@@ -55,7 +55,7 @@ export function NpcWriter({table,stale,replace,acceptLine}:{
     {busy && <p role="status"><Sparkles/> Writing a reply…</p>}
     {error && <p role="alert">{error}</p>}
     {line && <button className="fp-btn fp-primary" disabled={busy} onClick={()=>acceptLine(speaker.id,line)}>
-      <PenLine/>{replace?'Replace my draft':'Use and edit'}</button>}
+      <PenLine/>{replace(speaker.id)?'Replace my draft':'Use and edit'}</button>}
     {!busy && <div className="fp-steps">
       <button onClick={()=>{choose(undefined);setLine('');setError('');}}>Change voice</button>
       <button onClick={()=>void ask(speaker)}><RotateCw/>Try again</button>

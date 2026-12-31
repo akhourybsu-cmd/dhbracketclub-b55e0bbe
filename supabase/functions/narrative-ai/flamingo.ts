@@ -43,17 +43,18 @@ export function perspective(scene: Scene, speaker: keyof typeof voices): Scene {
   let present=speaker==='tony' && (!scene.place || /gilded horn/i.test(scene.place));
   let entry=-1;
   let call=-1;
-  const arrival=/^(?:walks in|steps|stands|arrives|joins|enters|sits|opens the door|pulls up|comes in|is here|is in the room|is at the table|is standing|is sitting|takes a seat|returns|is alive and here)\b/i;
-  const departure=/^(?:leaves|exits|walks out|slips out|hangs up|is gone|is absent)\b/i;
+  let departed=false;
+  const arrival=/^(?:walks in|walked in|steps|stands|arrives|joins|enters|entered|sits|opens the door|pulls up|comes in|is here|is in the room|is at the table|is standing|is sitting|takes a seat|returns|returned|is alive and here)\b/i;
+  const departure=/^(?:(?:leaves|left|has left)(?=$|[.,;!?]|\s+(?:for|to|through|via|without|in a hurry|(?:the )?(?:room|bar|table|building|restaurant|booth|club|scene|gilded horn))\b)|exits|exited|walks out|walked out|slips out|slipped out|steps out|stepped out|hangs up|hung up|is gone|is absent)\b/i;
   const remote=/^(?:is on the (?:phone|line)|calls from|answers the phone|picks up the phone)\b/i;
   for(const [i,turn] of [{kind:"gm_narration",body:scene.opening??""},...recent].entries()) {
     if(turn.kind!=="gm_narration") continue;
     for(const match of turn.body.matchAll(/\b(tony|darla|catalina|slick|devon|donnie)\b(?: (?:madone|cashmere|vescetti))?\s+/gi)){
       if(match[1].toLowerCase().replace("devon","slick")!==speaker) continue;
       const after=turn.body.slice(match.index + match[0].length);
-      if(remote.test(after)){present=false;call=i;}
-      else if(departure.test(after)){present=false;call=-1;}
-      else if(arrival.test(after) && !present){present=true;entry=i-1;}
+      if(remote.test(after)){present=false;departed=false;call=i;}
+      else if(departure.test(after)){present=false;departed=true;call=-1;}
+      else if(arrival.test(after) && !present){present=true;departed=false;entry=i-1;}
     }
   }
   if (present && entry<0) return scene;
@@ -62,7 +63,9 @@ export function perspective(scene: Scene, speaker: keyof typeof voices): Scene {
     const spoken=recent.slice(Math.max(0,call-1)).filter(turn=>turn.kind==="player" || turn.kind==="npc_dialogue");
     return {person,contact:"GM established live phone contact",recent:spoken};
   }
-  if (speaker==="donnie") return {person,recent:[]};
+  // Explicit exits supersede the fallback for an unknown mode of contact.
+  // Do not give a departed speaker the players' subsequent conversation.
+  if (departed || speaker==="donnie") return {person,recent:[]};
   const heard=recent.filter(x=>x.kind==="player" || x.kind==="npc_dialogue" && x.speaker===person.name);
   return {person,recent:heard.slice(-2)};
 }

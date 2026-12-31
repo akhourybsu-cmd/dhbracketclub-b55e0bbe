@@ -23,6 +23,8 @@ export interface Table {
   reserved: Seat | null; common: string | null; aside: string | null;
   parts: PartInfo[]; seats: Partial<Record<Seat,string>>; cards: Card[]; reveals: string[];
   chapters: Chapter[]; through: number; messages: Turn[]; earlier: boolean;
+  // A long run of table talk can bury every story turn on the live page.
+  story?:{recent:Turn[];canPublish:boolean};
   scene: { place: string; cast: Part[]; focus: Focus; opening: string; question: string; seq?: number };
 }
 export type Action =
@@ -37,6 +39,16 @@ export type Action =
 
 export const partName = (t: Table, id: Focus) =>
   id === 'gm' ? 'Game master' : id === 'all' ? 'Everyone' : t.parts.find(p => p.id === id)?.name ?? id;
+
+export function turnText({kind,body}:Pick<Turn,'kind'|'body'>) {
+  if(kind!=='player' && kind!=='npc_dialogue')return body;
+  const text=body.trim();
+  return /^(?:"[\s\S]*"|“[\s\S]*”|«[\s\S]*»|‘[\s\S]*’)$/.test(text)?body:'“'+body+'”';
+}
+
+export function chapterTurn(turns:Turn[],through:number) {
+  return turns.some(m=>m.seq>through && ['player','character_action','npc_dialogue','gm_narration'].includes(m.kind));
+}
 
 class TableError extends Error {
   constructor(message:string, readonly code:string) {

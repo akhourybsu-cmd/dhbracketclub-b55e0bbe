@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, BookOpen, ChevronRight, Clapperboard, FastForwar
 import { Portrait } from './Art';
 import { highlights, loadReel, locationArt, milestone, type Reel, type StoryTurn } from './reel';
 import { spotlight } from './spotlight';
-import type { Table } from './table';
+import { turnText, type Table } from './table';
 
 const verbs: Record<StoryTurn['kind'],string>={
   player:'Says', character_action:'Action', npc_dialogue:'Says', gm_narration:'Narration',
@@ -15,10 +15,6 @@ function Face({line}:{line:StoryTurn}) {
   if(line.kind==='scene_card') return <Clapperboard/>;
   const face=line.kind==='npc_dialogue' ? (line.speaker==='Tony Madone'?'tony':'person') : line.part;
   return <Portrait who={face}/>;
-}
-
-function LineText({line}:{line:StoryTurn}) {
-  return line.kind==='player'||line.kind==='npc_dialogue' ? <>“{line.body}”</> : <>{line.body}</>;
 }
 
 export function StoryReel({club,table,reel,close,live,act,read,draft,revisit}:{
@@ -101,15 +97,15 @@ export function StoryReel({club,table,reel,close,live,act,read,draft,revisit}:{
       </div>
       {line ? <article key={line.seq} className="fp-frame-copy" aria-live="polite" aria-atomic="true">
         <div className="fp-by"><Face line={line}/><b>{line.speaker}</b><small>{line.card?'Revealed':verbs[line.kind]}</small></div>
-        <p><LineText line={line}/></p>
+        <p>{turnText(line)}</p>
         {line.number && <button className="fp-btn" onClick={()=>read(line.number!)}><BookOpen/>Read chapter {line.number}</button>}
         {line.question && <div className="fp-reel-question"><div className="fp-over">Scene question</div>{line.question}</div>}
         {revisit && next && !changed && !line.number && <button className="fp-btn fp-revisit" disabled={loading}
           onClick={()=>revisit(line)}><Clapperboard/>New scene from here</button>}
       </article> : <div className="fp-recap-copy">
         <div className="fp-recap-list">
-          {moves.map(item=><button key={item.seq} className="fp-recap-cut" onClick={()=>setLine(item)}>
-            <Face line={item}/><span><b>{item.speaker}</b><span><LineText line={item}/></span></span><ChevronRight/>
+          {moves.map(item=><button key={item.seq} disabled={loading} className="fp-recap-cut" onClick={()=>setLine(item)}>
+            <Face line={item}/><span><b>{item.speaker}</b><span>{turnText(item)}</span></span><ChevronRight/>
           </button>)}
           {!moves.length && <p className="fp-empty-cut">{table.scene.opening}</p>}
           {moves.length>0 && <div className="fp-steps">

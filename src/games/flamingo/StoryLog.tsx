@@ -1,19 +1,20 @@
 import { useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { loadReel } from './reel';
-import type { Table } from './table';
+import { turnText, type Table } from './table';
 
 // Read the existing public record. No parallel copy of a turn or AI notes.
 // The chapter receipt moves "through" forward without rewriting any history.
 export function StoryLog({table,club}:{table:Table;club:string}) {
   const [open,setOpen]=useState(false);
   const {revision,id,through}=table;
-  const available=id && (table.messages.some(m=>m.seq>through && !['chapter_transition','ooc'].includes(m.kind))
-    || (table.earlier && table.messages[0]?.seq>through+1));
+  const latest=[...(table.story?.recent ?? []),...table.messages].reverse()
+    .find(m=>m.seq>through && m.kind!=='chapter_transition' && m.kind!=='ooc');
+  const available=id && !!latest;
   const {data,isError,isFetching,fetchNextPage,hasNextPage,refetch}=useInfiniteQuery({
-    queryKey:['fp-progress',club,id,revision,through],
-    enabled:!!available && open, retry:1, gcTime:0, refetchOnWindowFocus:false,
-    initialPageParam:revision+1,
+    queryKey:['fp-progress',club,id,through,latest?.seq],
+    enabled:!!available && open, retry:1, gcTime:0, refetchOnWindowFocus:false,networkMode:'always',
+    initialPageParam:(latest?.seq ?? revision)+1,
     queryFn:({pageParam})=>loadReel({p_club:club,p_campaign:id!,p_revision:revision},{p_before:pageParam}),
     getNextPageParam:page=>page.earlier && page.turns[0]?.seq>through+1?page.turns[0].seq:undefined,
   });
@@ -28,7 +29,7 @@ export function StoryLog({table,club}:{table:Table;club:string}) {
       : hasNextPage && <button onClick={()=>void fetchNextPage()}>Earlier turns</button>}
     {turns?.map(t=><article key={t.seq}>
       <b>{t.kind==='gm_narration'?'Narrator':t.speaker}</b>
-      <p>{t.kind==='npc_dialogue' || t.kind==='player'?'“'+t.body+'”':t.body}</p>
+      <p>{turnText(t)}</p>
       {t.kind==='scene_card' && t.question && <em>{t.question}</em>}
     </article>)}
     {turns?.length===0 && !hasNextPage && <p>There are no new story turns yet.</p>}
