@@ -193,6 +193,52 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_usage_log: {
+        Row: {
+          club_id: string | null
+          completion_tokens: number
+          created_at: string
+          error_status: number | null
+          feature: string | null
+          function_name: string
+          id: string
+          model: string
+          prompt_tokens: number
+          success: boolean
+          total_tokens: number
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          club_id?: string | null
+          completion_tokens?: number
+          created_at?: string
+          error_status?: number | null
+          feature?: string | null
+          function_name: string
+          id?: string
+          model: string
+          prompt_tokens?: number
+          success?: boolean
+          total_tokens?: number
+          user_id?: string | null
+        }
+        Update: {
+          club_id?: string | null
+          completion_tokens?: number
+          created_at?: string
+          error_status?: number | null
+          feature?: string | null
+          function_name?: string
+          id?: string
+          model?: string
+          prompt_tokens?: number
+          success?: boolean
+          total_tokens?: number
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       announcements: {
         Row: {
           body: string
@@ -990,6 +1036,25 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      club_ai_settings: {
+        Row: {
+          ai_enabled: boolean
+          club_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          ai_enabled?: boolean
+          club_id: string
+          updated_at?: string
+        }
+        Update: {
+          ai_enabled?: boolean
+          club_id?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       club_celebration_settings: {
         Row: {
@@ -6416,6 +6481,43 @@ export type Database = {
             columns: ["linked_poll_id"]
             isOneToOne: false
             referencedRelation: "polls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fp_edit_limits: {
+        Row: {
+          calls: number
+          campaign_id: string
+          membership: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          calls: number
+          campaign_id: string
+          membership: string
+          window_start: string
+        }
+        Update: {
+          calls?: number
+          campaign_id?: string
+          membership?: string
+          window_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fp_edit_limits_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "fp_tables"
+            referencedColumns: ["campaign_id"]
+          },
+          {
+            foreignKeyName: "fp_edit_limits_membership_fkey"
+            columns: ["membership"]
+            isOneToOne: false
+            referencedRelation: "club_members"
             referencedColumns: ["id"]
           },
         ]
@@ -19246,6 +19348,15 @@ export type Database = {
           p_revision: number
         }
         Returns: Json
+      }
+      fp_authorize_edit: {
+        Args: {
+          p_campaign: string
+          p_club: string
+          p_mode: string
+          p_revision: number
+        }
+        Returns: boolean
       }
       fp_can_read: { Args: { p_id: string }; Returns: boolean }
       fp_chapter: {
