@@ -67,6 +67,8 @@ try{
         for(const n of nodes){
           const b=n.getBoundingClientRect();
           if(!b.width || !b.height)continue;
+          if(n.matches('.fp-jump') && b.top<root.querySelector('.fp-stage .fp-scroll').getBoundingClientRect().bottom-1)
+            problems.push('latest overlays the story');
           if(n.scrollWidth>n.clientWidth+2||b.x < -1||b.right>innerWidth+1)
             problems.push(n.className+' '+n.textContent.slice(0,40));
           if(n.matches('dialog[open],.fp-sheet-foot,nav button,.fp-top button,.fp-dock button') && (b.bottom>innerHeight+1 || b.y< -1))problems.push('clipped '+n.className+' '+b.y+' to '+b.bottom+' of '+innerHeight);
@@ -87,10 +89,13 @@ try{
       await expect(page.locator('.fp-reader article p').first()).toContainText(edition.chapters[0].body.slice(0,30));
       await press('Larger type');
       await check('reading');
+      await press('Night reading');
+      await check('night');
       await page.locator('.fp-reader .fp-scroll').evaluate(el=>el.scrollTop=el.scrollHeight/2);
       await page.waitForTimeout(250);
       await page.reload({waitUntil:'domcontentloaded',timeout:60000});
       await expect(button('Read chapter 2')).toBeAttached();
+      await expect(button('Night reading')).toHaveAttribute('aria-pressed','true');
       assert.ok(await page.locator('.fp-reader .fp-scroll').evaluate(el=>el.scrollTop>0));
       await press('Chapters');
       await press(page.getByText(edition.chapters[7].title,{exact:true}));
@@ -127,7 +132,7 @@ try{
       await page.locator('textarea').fill('What does it cost?');
       await press('Taco');
       await check('direct');
-      await press('Send to table');
+      await page.locator('textarea').press('Control+Enter');
       await expect(page.locator('.fp-turn').last()).toContainText('What does it cost?');
       await press('Write chapter 9');
       await page.getByLabel('Chapter title').fill('Chapter nine');
@@ -144,27 +149,67 @@ try{
       await expect(page.locator('.fp-reader h2')).toHaveText('Chapter nine');
       await press('Chapters');
       await press('Scene');
+      await check('history');
+      await press('New scene');
+      const location=page.getByLabel('Place',{exact:true});
+      await location.fill('Ocean Boulevard');
+      await press('The Gilded Horn');
+      await expect(location).toHaveValue(edition.scene.place);
+      await press('Sunrise Drive-In');
+      await expect(location).toHaveValue('Sunrise Drive-In');
+      await expect(button('Sunrise Drive-In')).toHaveAttribute('aria-pressed','true');
+      await check('locations');
+      await page.setViewportSize({ width:320, height:568 });
+      await check('locations-phone');
+      await page.setViewportSize({ width,height });
+      await page.getByLabel('Opening',{exact:true}).fill('The projector flickers twice.');
+      await page.getByLabel('Question for the players').fill('Which screen?');
+      await press('Open scene');
+      await expect(page.locator('.fp-stage-art')).toHaveAttribute('data-location','drive');
+      await check('drive-in');
     } else {
       await press('Play as '+part.name);
       await expect(button('Send to table')).toBeDisabled();
+      const typing=page.locator('textarea');
+      await expect(typing).toBeFocused();
       await press(member===1?'Say':'Act');
-      await page.locator('textarea').fill('Move '+member);
+      await typing.fill('Move '+member);
+      await typing.press('End');
+      await typing.press('Enter');
+      await expect(typing).toHaveValue('Move '+member+'\n');
+      await press('Close');
+      await press('Case file');
+      await press('Scene');
+      await press('Play as '+part.name);
+      await expect(typing).toHaveValue('Move '+member+'\n');
+      await expect(button(member===1?'Say':'Act')).toHaveAttribute('aria-pressed','true');
       await check('move');
-      if(member===1) {
+      if(member===1 || width===667) {
+        const available=width===667?148:320;
+        await page.evaluate(height=>{
+          const v=window.visualViewport;
+          Object.defineProperties(v,{height:{value:height,configurable:true},offsetTop:{value:20,configurable:true}});
+          v.dispatchEvent(new Event('resize'));
+        },available);
+        await page.waitForFunction(()=>document.querySelector('dialog[data-keyboard]'));
+        await check('keyboard');
         const measured=await page.evaluate(()=>{
           const v=window.visualViewport;
-          Object.defineProperties(v,{height:{value:320,configurable:true},offsetTop:{value:20,configurable:true}});
-          v.dispatchEvent(new Event('resize'));
           const box=document.querySelector('dialog[data-keyboard]').getBoundingClientRect();
+          const edit=document.querySelector('[data-reply]').getBoundingClientRect();
           const send=document.querySelector('.fp-sheet-foot button').getBoundingClientRect();
+          const modes=document.querySelector('.fp-modes').getBoundingClientRect();
           delete v.height; delete v.offsetTop;
           v.dispatchEvent(new Event('resize'));
-          return [box.top,box.bottom,send.top,send.bottom];
+          return [box.top,box.bottom,send.top,send.bottom,edit.top,edit.bottom,modes.top,modes.bottom];
         });
-        assert.ok(measured.every(y=>y>=19 && y<=341),'Keep composer above keyboard '+measured);
+        assert.ok(measured.every(y=>y>=19 && y<=available+21),'Keep composer above keyboard '+measured);
       }
       await press('Send to table');
       await expect(page.locator('.fp-turn').last()).toContainText('Move '+member);
+      await press('Play as '+part.name);
+      await expect(typing).toHaveValue('');
+      await press('Close');
       if(member===1) {
         assert.ok(retried);
         await expect(page.locator('.fp-turn')).toHaveCount(1);
@@ -183,7 +228,7 @@ try{
     await page.close();
   }
   assert.deepEqual(errors,[]);
-  console.log('PASS reader, four members, keyboard clearance, dropped response, dialogue, cues, case file, saved draft on conflict, new chapter, reload and disc shelf');
+  console.log('PASS night reading, four members, keyboard clearance, draft resume, Ctrl+Enter, drive-in, dropped response, dialogue, cues, case file, saved draft on conflict, new chapter, reload and disc shelf');
 } catch(err) {
   console.error(errors);
   if(page && !page.isClosed())await page.screenshot({path:join(out,'error.png')});

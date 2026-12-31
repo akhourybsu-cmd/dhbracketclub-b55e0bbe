@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { Cast } from '@/games/flamingo/Dossier';
 import { Scene } from '@/games/flamingo/Scene';
 import { bookmark, remember } from '@/games/flamingo/bookmark';
 import { seatAvailable, type Table } from '@/games/flamingo/table';
@@ -66,4 +67,24 @@ it('offers the director a chapter only after a fresh story turn', () => {
   expect(screen.getByText(/Write chapter/)).toBeVisible();
   ui.rerender(<Scene table={{ ...played, through: 5 }} {...props} />);
   expect(screen.queryByText(/Write chapter/)).toBeNull();
+});
+
+it('shows a profile for an occupied part and offers a claim only for a free part', () => {
+  const props = { open: vi.fn(), play: vi.fn() };
+  const ui = render(<Cast table={club} {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: 'About Taco' }));
+  expect(props.open).toHaveBeenCalledWith({ kind: 'profile', id: 'taco' });
+  ui.rerender(<Cast table={{ ...club, seats: {} }} {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Choose Taco' }));
+  expect(props.open).toHaveBeenLastCalledWith({ kind: 'claim', id: 'taco' });
+});
+
+it.each([
+  ['The Gilded Horn', 'horn'],
+  ['Sunrise Drive-In', 'drive'],
+  ['A street outside the studio', 'city'],
+])('uses the right backdrop for %s while preserving the place name', (place, art) => {
+  const table = { ...club, scene: { ...club.scene, place } };
+  render(<Scene table={table} club="a" go={vi.fn()} open={vi.fn()} read={vi.fn()} />);
+  expect(screen.getByRole('heading', { name: place }).closest('[data-location]')).toHaveAttribute('data-location', art);
 });

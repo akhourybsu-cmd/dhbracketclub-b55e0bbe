@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Bookmark, ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react';
+import { ArrowRight, Bookmark, ChevronLeft, ChevronRight, Minus, Moon, Plus, Sun } from 'lucide-react';
 import { atTable, type Chapter, type Table } from './table';
 
+import { Frame } from './Art';
 import {bookmark,remember,stored} from './bookmark';
 
 const pad = (n: number) => String(n).padStart(2,'0');
@@ -12,12 +13,12 @@ export function Book({table,mark,read}: {table: Table; mark: string; read:(n:num
     <div className="fp-bound">
       <div className="fp-over">Velvetaine · 1984</div>
       <h2>The book</h2>
-      <p>The book lets you in on all three friends’ secrets. At the table, stick to what your character knows.</p>
+      <p>Read all three sides of the story. At the table, play what your character knows.</p>
       <ol>{table.chapters.map(ch =>
         <li key={ch.number}>
           {ch.number===9 && <div className="fp-over">From your table</div>}
-          <button onClick={()=>read(ch.number)}>
-            <span>{pad(ch.number)}</span><strong>{ch.title}</strong>
+          <button onClick={()=>read(ch.number)} aria-current={latest===ch.number?'page':undefined}>
+            <Frame number={ch.number}/><span>{pad(ch.number)}</span><strong>{ch.title}</strong>
             {latest===ch.number ? <Bookmark aria-label="Last read" fill="currentColor"/> : <ChevronRight/>}
           </button>
         </li>
@@ -44,6 +45,7 @@ export function Reader({chapter,count,club,mark,read,close,play}: {
     refetchOnWindowFocus:false,
   });
   const [size,setSize]=useState(()=>Math.min(26,Math.max(17,stored('fp-type')||20)));
+  const [night,setNight]=useState(()=>!!stored('fp-night'));
   const scroll=useRef<HTMLDivElement>(null);
   const bar=useRef<HTMLDivElement>(null);
   const key=mark+':'+n;
@@ -65,16 +67,20 @@ export function Reader({chapter,count,club,mark,read,close,play}: {
     setSize(size+delta);
     remember('fp-type',size+delta);
   }
-  return <section className="fp-reader">
+  return <section className="fp-reader" data-night={night}>
     <header>
       <button onClick={close}><ChevronLeft/>Chapters</button>
       <div className="fp-over">{pad(n)} / {pad(count)}</div>
+      <button aria-label="Night reading" aria-pressed={night} onClick={()=>{
+        setNight(!night);remember('fp-night',Number(!night));
+      }}>{night?<Sun/>:<Moon/>}</button>
       <button aria-label="Smaller type" disabled={size<=17} onClick={()=>resize(-1)}><Minus/></button>
       <button aria-label="Larger type" disabled={size>=26} onClick={()=>resize(1)}><Plus/></button>
       <div ref={bar}/>
     </header>
     <div ref={scroll} className="fp-scroll" onScroll={measure} tabIndex={0} aria-label={chapter.title}>
       <article style={{fontSize:size}}>
+        <div className="fp-chapter-art"><Frame number={n}/></div>
         <div className="fp-over">Chapter {pad(n)}</div><h2>{chapter.title}</h2>
         {error ? <button onClick={()=>void refetch()}>Try loading again</button> :
           data ? <><Prose text={data}/>

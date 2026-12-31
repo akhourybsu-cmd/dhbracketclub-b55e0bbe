@@ -4,11 +4,18 @@ DH Games uses the existing `narrative-rpg` installation and its visibility rules
 
 ## Running the table
 
-- Club members can read all eight original chapters and watch the transcript without claiming a part. The reader saves position on the device per club, account and chapter. The novel shows multiple viewpoints. Play to the knowledge in your character’s brief.
+- Club members can read all eight original chapters and watch the transcript without claiming a part. The reader saves position on the device per club, account and chapter. Night reading and type size follow the device. The novel shows multiple viewpoints. Play to the knowledge in your character’s brief.
 - The first claim opens the club's table after *The Pitch*. Three members play the friends. A fourth member runs the room, answers in character for the people they meet and chooses when to move the scene. The spotlight invites a reply. Other characters present may still speak or act. Offstage players can use table talk.
 - Each member can see one side of the story. A member can free their own seat. Club admins can free abandoned seats. A returning player can reclaim only their original part, if available. Someone else can take over a freed part.
 - The Case file holds ten known cards. Only the game master sees the two held cues, their release conditions and directing notes. Check the prompt before publishing each cue at its location. Boilón decides when to show carried evidence. Reveals are permanent.
 - The game master writes each subsequent chapter from play. Publishing requires a new in-character turn since the previous chapter. It keeps the transcript and all earlier chapters intact.
+
+## Writing and artwork
+
+- Close a reply, scene or chapter to check the other tabs. Reopening the same editor restores the draft in memory. The draft belongs to the current member, club, table and seat. Sending clears it. Reloading, leaving the game or changing seats discards it. A newer turn requires a review before sending.
+- Enter starts a new line. For a reply, Ctrl+Enter or Command+Enter also activates Send. Opening scenes and publishing chapters always use the confirmation button.
+- In New scene, the two illustrated locations fill the exact place names required for the held cues. The director can still type any other place.
+- The artwork in `src/games/flamingo/art` uses three WebP sheets. The cast sheet reads left to right from Klassic and Taco to Boilón and Tony. Locations cover the Gilded Horn and drive-in, with the city for other places. The two-column chapter sheet follows the original eight chapters in order. Later chapters use the film icon. These are public illustrations. Keep private directions and manuscript text out of images and filenames.
 
 ## Storage and deployment
 

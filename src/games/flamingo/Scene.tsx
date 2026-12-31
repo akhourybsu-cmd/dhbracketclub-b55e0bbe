@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowRight, Clapperboard, Feather, Film, MessagesSquare, Focus as Spotlight, Users } from 'lucide-react';
+import { ArrowDown, ArrowRight, Clapperboard, ChevronRight, Feather, Film, MessagesSquare, Focus as Spotlight, Users, ScanEye, MapPin, BookOpen } from 'lucide-react';
 import { atTable, partName, seatAvailable, type Table, type Turn } from './table';
+import { Portrait } from './Art';
 import type { Panel } from './ActionSheet';
 
 export type View = 'home' | 'scene' | 'cast' | 'file' | 'book';
@@ -10,9 +11,19 @@ const labels: Record<Turn['kind'],string> = {
   clue_discovered:'Revealed', scene_card:'Scene', chapter_transition:'Published',
 };
 
+function locationArt(place:string) {
+  if (/\bdrive[ -]?in\b/i.test(place)) return 'drive';
+  if (/\bgilded horn\b/i.test(place)) return 'horn';
+  return 'city';
+}
+
 function Line({turn,read}: {turn:Turn; read:(n:number)=>void}) {
+  const special=turn.kind==='scene_card' ? <MapPin/> : turn.kind==='chapter_transition' ? <BookOpen/> :
+    turn.kind==='clue_discovered' || turn.card ? <ScanEye/> : null;
+  const face=turn.kind==='npc_dialogue' ? (turn.speaker==='Tony Madone'?'tony':'person') : turn.part;
   return <li className={'fp-turn fp-'+turn.kind} data-part={turn.part}>
-    <div><b>{turn.speaker}</b><span>{labels[turn.kind]}</span>
+    {special ? <span className="fp-token" aria-hidden="true">{special}</span> : <Portrait who={face}/>}
+    <div><b>{turn.speaker}</b><span>{turn.card?'Revealed':labels[turn.kind]}</span>
       <time dateTime={turn.at} title={new Date(turn.at).toLocaleString()}>{new Date(turn.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</time>
     </div>
     {turn.number ? <button onClick={()=>read(turn.number!)}>{turn.body} <ArrowRight/></button> :
@@ -44,6 +55,14 @@ export function Scene({table:t,open,go,read,club}:{
   const yourTurn=onStage && (mine===scene.focus || (scene.focus==='all' && mine!=='gm'));
   const focus=partName(t,scene.focus);
   const gm=mine==='gm';
+  const currentScene=scene.seq ?? 0;
+  // A long new turn should start at its first line. Short replies still show the next prompt.
+  function showLatest() {
+    const el=scroller.current;
+    if(!el)return;
+    const line=el.querySelector('ol li.fp-turn:last-child');
+    el.scrollTop=line ? Math.min(el.scrollHeight,el.scrollTop+line.getBoundingClientRect().top-el.getBoundingClientRect().top) : el.scrollHeight;
+  }
 
   // Retain the previous page boundary when a new turn bumps a line off the first page.
   useLayoutEffect(()=>{
@@ -64,7 +83,7 @@ export function Scene({table:t,open,go,read,club}:{
     if(savedHeight.current!=null){
       el.scrollTop+=el.scrollHeight-savedHeight.current;
       savedHeight.current=undefined;
-    } else if(sticky.current && last) el.scrollTop=el.scrollHeight;
+    } else if(sticky.current && last) showLatest();
   },[last,older]);
   useEffect(()=>{if (older.length===0) setHasMore(t.earlier);},[t.earlier,older.length]);
 
@@ -79,25 +98,34 @@ export function Scene({table:t,open,go,read,club}:{
     } catch { setError('Couldn’t get earlier moves. Try again.'); }
     finally { setFetching(false); }
   }
-  return <section className="fp-stage">
+  return <section className="fp-stage" data-playing={!!last}>
+    <div className="fp-establish">
+      <div key={currentScene} className="fp-stage-art" data-location={locationArt(scene.place)}>
+        <div className="fp-location" aria-hidden="true"/>
+        <div className="fp-slate">
+          <div className="fp-over"><Film/> {scene.seq?'On location':'After chapter eight'}</div>
+          <h2>{scene.place}</h2>
+        </div>
+      </div>
+      <button className="fp-cast-strip" onClick={()=>go('cast')} aria-label={'See cast · '+scene.cast.map(id=>partName(t,id)).join(', ')}>
+        {scene.cast.map(id=><span key={id} data-part={id} data-lit={scene.focus===id}>
+          <Portrait who={id}/><span>{partName(t,id)}<small>{t.seats[id]||'Open seat'}</small></span>
+        </span>)}
+        <ChevronRight/>
+      </button>
+    </div>
     <div ref={scroller} className="fp-scroll" onScroll={e=>{
       const el=e.currentTarget;
       sticky.current=el.scrollHeight-el.scrollTop-el.clientHeight<50;
       setAway(!sticky.current);
     }}>
-      <div className="fp-stage-art"><div className="fp-bound">
-        <div className="fp-over"><Film/> {scene.seq?'On location':'After chapter eight'}</div>
-        <h2>{scene.place}</h2>
-      </div></div>
       <div className="fp-bound fp-story">
-        <div className="fp-cast-strip">
-          <button onClick={()=>go('cast')}><Users/>{scene.cast.map(id=>partName(t,id)).join(' · ')}</button>
-        </div>
         {!scene.seq && <div className="fp-setup">
           <p>Klassic wants Catalina’s studio. He’s offered Tony a share. A guard stands by the door.</p>
-          <blockquote>{scene.opening}</blockquote>
+          <blockquote>{scene.opening.split('\n\n').map((line,i)=>
+            <span key={i}>{i>0 && '\n\n'}{line}</span>)}</blockquote>
         </div>}
-        <ol aria-label="Scene transcript">
+        <ol aria-label="Scene transcript" aria-live="polite" aria-relevant="additions">
           {hasMore && <li><button className="fp-btn" onClick={earlier} disabled={fetching}>{fetching?'Loading…':'Earlier moves'}</button></li>}
           {messages.map(turn=><Line key={turn.seq} turn={turn} read={read}/>)}
         </ol>
@@ -117,13 +145,13 @@ export function Scene({table:t,open,go,read,club}:{
       </div>
     </div>
     <div className="fp-dock">
-      {last && away && <button className="fp-jump" onClick={()=>{if(scroller.current)scroller.current.scrollTop=scroller.current.scrollHeight;}}>
-        Latest <ArrowDown/></button>}
       <button className="fp-btn fp-primary" onClick={()=>mine?open({kind:'reply'}):go('cast')}>
         {mine?<MessagesSquare/>:<Users/>}
         {!mine?(canJoin?'Take a part':'View cast'):gm?'Answer the table':!onStage?'Table talk':'Play as '+partName(t,mine)}
         <ArrowRight/>
       </button>
+      {last && away && <button className="fp-jump" aria-label="Latest" title="Latest" onClick={()=>{if(scroller.current)scroller.current.scrollTop=scroller.current.scrollHeight;}}>
+        <span>Latest</span><ArrowDown/></button>}
     </div>
   </section>;
 }
