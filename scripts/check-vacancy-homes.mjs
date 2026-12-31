@@ -3,18 +3,23 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { vacancyBrowser } from './vacancy-club-browser.mjs';
+import { labelIssues } from './vacancy-labels.mjs';
 
 const {frame:open,a,b,member,browser,dir,receipts,errors}=await vacancyBrowser('lamp-row-');
 Object.assign(member(a),{salvage:10,energy:2});
 async function frame(...args){
-  const {page,query,press}=await open(...args);
+  const {page,query,press}=await open(...args,{atTitle:true});
+  page.setDefaultTimeout(60000);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await press('[data-arrival=enter]');
   const pick=(act,id)=>press('[data-action="lamp-'+act+'"]'+(id?'[data-id="'+id+'"]':'')+(act==='slot'?'.lr-tab':''));
   const shot=async name=>{
     await page.screenshot({path:join(dir,name+'.png'),animations:'disabled'});
-    const overflow=await query('html,.lr-panel,.lr-body,.lr-layout,.lr-foot,.lr-info,.lr-link').evaluateAll(els=>
+    const overflow=await query('html,.lr-panel,.lr-head h2,.lr-body,.lr-layout,.lr-foot,.lr-info,.lr-link').evaluateAll(els=>
       els.filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>[el.className,el.clientWidth,el.scrollWidth]));
     assert.deepEqual(overflow,[],name+' overflow '+JSON.stringify(overflow));
-    await expect(query('.lr-foot .lr-primary')).toBeInViewport();
+    assert.deepEqual(await query('.lr-panel').evaluate(labelIssues),[],name);
+    await expect(query('.lr-foot .lr-primary')).toBeInViewport({ratio:.99});
   };
   return {page,query,press,pick,shot};
 }
@@ -28,6 +33,16 @@ try{
   await pick('mine');
   await pick('pick','harbor');
   await shot('paint');
+  await query('html').evaluate(el=>{
+    el.style.fontSize='22px';
+    window.dispatchEvent(new Event('resize'));
+  });
+  await query('.lr-primary').scrollIntoViewIfNeeded();
+  await shot('large-type');
+  await query('html').evaluate(el=>{el.style.fontSize='';window.dispatchEvent(new Event('resize'));});
+  await page.setViewportSize({width:667,height:320});
+  await shot('short-landscape');
+  await page.setViewportSize({width:375,height:740});
   await pick('slot','yard');
   await expect(query('.lr-tile')).toHaveCount(2);
   await pick('pick','planters');

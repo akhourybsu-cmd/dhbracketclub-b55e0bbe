@@ -56,7 +56,9 @@ dialog.sf-world {--ink:#101e21;--m:#9be0c2;--f:#ffbd66;--p:#f8eed4;--rule:#39494
 .sf-world .fx-body{padding:16px 18px max(26px,var(--vac-safe-bottom));overflow:auto;overscroll-behavior:contain;display:block;min-height:0;overflow-wrap:anywhere}
 .sf-world .fx-body p{font:400 15px/1.53 system-ui;color:#cddad0;margin:0 0 14px}
 .sf-world .fx-body button{background:#243634;border:1px solid #44564b;width:100%;padding:12px 13px 13px;margin:9px 0 0;line-height:1.25}
-.sf-world .fx-body button span{display:block;font-weight:710;font-size:15px}
+.sf-world .fx-body button span{display:block;font-weight:710;font-size:15px;text-wrap:balance}
+.sf-world .fx-price{display:block;margin-top:3px;font:600 13px/1.35 var(--face);color:#f6d295;font-variant-numeric:tabular-nums}
+.sf-world button:disabled .fx-price{color:inherit}
 .sf-world .fx-body button small{font:400 13px/1.4 system-ui;color:#b7cbbf;margin-top:4px}
 .sf-world .fx-body .fx-main,.sf-world .fx-body .fx-main:hover:not(:disabled){background:#edb25f;color:#162426;border-color:#f6c988}
 .sf-world .fx-body .fx-main small{color:#273932}

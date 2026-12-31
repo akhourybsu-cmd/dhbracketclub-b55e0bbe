@@ -208,13 +208,13 @@
 
 /* Keep the edge of the world in sight around routine previews. The footer is
    outside the scrolling area so the cost and confirmation stay together. */
-.game-shell[data-view=map]:not(.large-type)+.scrim:not(.en-route)>.drawer:is([data-panel=place],[data-panel=mission],[data-panel=report],[data-panel=ledger],[data-panel=recommendations],[data-panel=dispatches],[data-panel=guide]) {
+.game-shell[data-view=map]:not(.large-type)+.scrim:not(.en-route,.watching,.walk-window)>.drawer:is([data-panel=place],[data-panel=mission],[data-panel=report],[data-panel=ledger],[data-panel=recommendations],[data-panel=dispatches],[data-panel=guide]) {
   border:1px solid #c7ac77;border-radius:14px;
   margin:clamp(6px,2.5dvh,28px) clamp(6px,1.3vw,26px);
   box-shadow:0 8px 32px #07151394,0 0 0 3px #0c181778;
 }
 @media(max-width:759px) and (min-height:660px) {
-  .game-shell[data-view=map]:not(.large-type)+.scrim:not(.en-route)>.drawer:is([data-panel=place],[data-panel=mission],[data-panel=ledger],[data-panel=recommendations],[data-panel=dispatches],[data-panel=guide]) {
+  .game-shell[data-view=map]:not(.large-type)+.scrim:not(.en-route,.watching,.walk-window)>.drawer:is([data-panel=place],[data-panel=mission],[data-panel=ledger],[data-panel=recommendations],[data-panel=dispatches],[data-panel=guide]) {
     align-self:flex-end;margin:0 6px 6px;max-height:calc(92dvh - var(--vac-safe-top));
   }
 }

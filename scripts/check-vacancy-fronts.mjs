@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { vacancyBrowser } from './vacancy-club-browser.mjs';
+import { labelIssues } from './vacancy-labels.mjs';
 
 const {frame,a,b,member,browser,dir,errors,state}=await vacancyBrowser('six-fronts-');
 const yard='.operations .front-link';
@@ -15,11 +16,14 @@ async function shot(client,name){
   const overflow=await query('html,.sf-world,.fx-body,.fx-shell,.fx-stage,.sf-world button').evaluateAll(els=>
     els.filter(el=>el.clientWidth&&el.scrollWidth>el.clientWidth+1).map(el=>[el.className,el.clientWidth,el.scrollWidth]));
   assert.deepEqual(overflow,[],name+' horizontal overflow');
+  // The perimeter project returns to Town and closes the Six Fronts dialog.
+  assert.deepEqual(await query(name==='perimeter'?'#app':'.sf-world').evaluate(labelIssues),[],name);
 }
 try{
-  const phone=await frame(a,375,740,true);
+  const phone=await frame(a,375,740,true,{atTitle:true});
   const {page,query,press}=phone;
   page.setDefaultTimeout(60000);
+  await press('[data-arrival=enter]');
   const tap=k=>press(action(k));
   const choose=k=>press(sheet(k));
   await press('.fold-places > summary');
@@ -64,6 +68,8 @@ try{
   await tap('see/build');
   await shot(phone,'build');
   await choose('see/plot1');
+  const price=query(sheet('do/lot/1-bastion')+' .fx-price');
+  await expect(price).toHaveText('4 timber · 3 steel · 1 cell · 4 energy');
   await shot(phone,'plans');
   await choose('do/lot/1-bastion');
   assert.equal(state().fronts.plots[1],'bastion');

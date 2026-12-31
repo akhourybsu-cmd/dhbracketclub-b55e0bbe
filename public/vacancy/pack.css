@@ -61,7 +61,7 @@
 }
 .crew-stat summary::-webkit-details-marker {display:none;}
 .crew-stat summary .icon { width:100%;height:18px; }
-.crew-stat summary .icon:last-child {color:var(--gold);}
+.crew-stat summary .icon:last-child {height:auto;aspect-ratio:1;color:var(--gold);}
 .crew-stat details[open] summary .icon:last-child { transform:rotate(90deg); }
 .crew-stat summary:is(:hover,:focus-visible), .crew-stat details[open] { background:#14291e; border-radius:5px; }
 .crew-stat summary:focus-visible {outline:2px solid var(--gold);outline-offset:1px;}

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {join} from 'node:path';
 import {expect as pwExpect} from '@playwright/test';
 import {vacancyBrowser} from './vacancy-club-browser.mjs';
+import {labelIssues} from './vacancy-labels.mjs';
 
 const expect=pwExpect.configure({timeout:30000});
 const {frame,a,b,browser,dir,errors,receipts,member,state}=await vacancyBrowser('vacancy-phone-');
@@ -19,10 +20,9 @@ async function setTextSize(query,size){
   },size);
 }
 
-// A button can have no horizontal overflow while still spelling out each
-// word vertically. Check the line boxes of individual words as well.
 async function check({page,query},name,compact=true){
   await page.waitForTimeout(180);
+  assert.deepEqual(await query('.drawer').evaluate(labelIssues),[],name);
   const issues=await query('.drawer').evaluate((panel,compact)=>{
     const failed=[];
     const foot=panel.querySelector('.drawer-foot').getBoundingClientRect();
@@ -36,16 +36,6 @@ async function check({page,query},name,compact=true){
       const box=el.getBoundingClientRect();
       if(box.height<44 || box.width<44)failed.push('small target '+el.textContent);
       if(compact && el.closest('.drawer-foot') && box.height>80)failed.push('tall action '+el.textContent);
-      const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
-      for(let node=walker.nextNode();node;node=walker.nextNode()){
-        for(const match of node.data.matchAll(/[A-Za-z0-9]+/g)){
-          const range=document.createRange();
-          range.setStart(node,match.index);
-          range.setEnd(node,match.index+match[0].length);
-          const rects=[...range.getClientRects()].filter(r=>r.width);
-          if(rects.some(r=>Math.abs(r.y-rects[0].y)>1))failed.push('split word '+match[0]);
-        }
-      }
     }
     return failed;
   },compact);

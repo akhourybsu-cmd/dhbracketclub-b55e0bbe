@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit, expect } from '@playwright/test';
+import { labelIssues } from './vacancy-labels.mjs';
 
 const assets = new URL('../public/vacancy/', import.meta.url);
 const html = readFileSync(new URL('index.html', assets), 'utf8');
@@ -243,6 +244,7 @@ async function check(width, height) {
     }
     async function shot(name){
       await expect(scene).not.toHaveClass(/preparing/, {timeout:30000});
+      assert.deepEqual(await game.locator('.travel').evaluate(labelIssues),[],name);
       assert.deepEqual(await game.locator('.travel').evaluate(el=>{
         const issues=[];
         if(el.scrollWidth>el.clientWidth+1)issues.push('Horizontal overflow');

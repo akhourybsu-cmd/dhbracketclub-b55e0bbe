@@ -140,7 +140,7 @@
 /* Long names should never push the close button out of reach. */
 .drawer .drawer-head>div:has(.trail-back) {min-width:0}
 .drawer .drawer-head .trail-back {
-  display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left;
+  display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-wrap:pretty;text-align:left;
 }
 :is(.fold-archive,.fold-desk,.fold-town,.fold-staff,.fold-break)[open]>summary small {display:none}
 .fold-break .fd-link {margin:0}

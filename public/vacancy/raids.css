@@ -38,7 +38,7 @@
 .raid-die i.win { color:#182923; background:#f2cc86; box-shadow:inset 0 -2px #bd8143; font-weight:700; }
 .raid-select h3 { flex-wrap:wrap; margin-bottom:8px; }
 .raid-select h3 small { color:#f2ca82; font:600 .82rem var(--sans); }
-.raid-select>div { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(144px,100%),1fr)); gap:6px; }
+.raid-select>div { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(10rem,100%),1fr)); gap:6px; }
 .raid-select button {
   min-width:0; display:flex; align-items:center; justify-content:start; gap:6px; padding:7px 8px; text-align:left;
   min-height:45px; color:#eff2df; background:#162922; border:1px solid #64755b; border-radius:6px; font-size:.9rem;
@@ -60,7 +60,6 @@
 }
 @media(max-width:365px) {
   .watch-ticket,.raid-site { gap:6px; padding:8px; }
-  .raid-select>div { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .raid-select button { font-size:.81rem; gap:4px; padding:6px; }
   .raid-select button .icon { display:none; }
   .drawer[data-panel=raids] .drawer-foot .btn { font-size:.82rem; padding:7px; }
@@ -418,7 +417,7 @@
   .raid-select button {padding-inline:6px; gap:4px}
   .raid-select button:has(.icon) .icon {display:none}
   .raid-select button[aria-pressed=true] b {padding-inline:3px}
-  .raid-select>div {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .raid-select>div {grid-template-columns:repeat(auto-fit,minmax(min(8.5rem,100%),1fr))}
 }
 @media(max-height:700px) {
   .drawer[data-panel=raids] .drawer-body .raid-cost {padding-block:6px}

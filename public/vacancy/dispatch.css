@@ -140,7 +140,7 @@
   line-height:1.15;
 }
 .drawer-foot .action-name {display:inline-flex;align-items:center;justify-content:center;gap:5px}
-.drawer-foot .action-detail {font-size:.82rem;font-weight:600;font-variant-numeric:tabular-nums}
+.drawer-foot .action-detail {font-size:.82rem;font-weight:600;font-variant-numeric:tabular-nums;text-wrap:balance}
 .drawer[data-panel=mission] .drawer-foot .btn + [data-action=line] {flex:0 0 auto;align-self:stretch}
 .drawer[data-panel=mission] .shift-ticket .held-energy {
   font-size:.78rem;color:#ffda91;flex:none;margin-left:auto;
@@ -167,6 +167,10 @@
 }
 @media(max-width:355px){
   .drawer[data-panel=mission] .shift-terms {justify-content:center;column-gap:10px}
+  .drawer[data-panel=mission] .drawer-foot:has([data-action=assist]) .btn:has(.action-detail) {
+    flex-basis:8rem;align-self:stretch;padding-inline:4px;
+  }
+  .drawer[data-panel=mission] .drawer-foot:has([data-action=assist]) .action-name .icon,
   .drawer[data-panel=mission] .shift-terms .icon,
   .drawer[data-panel=mission] .drawer-foot .btn + [data-action=line] .icon {display:none}
 }

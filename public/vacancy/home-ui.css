@@ -16,17 +16,23 @@
 .lr-profile {overflow-wrap:anywhere}
 .lr-scrim {justify-content:center;align-items:center;background:#081815d9}
 .lr-panel {
+  /* Keep the controls outside the scrolling cabin even when short screens
+     switch ordinary drawers to a single scrolling document. */
+  display:flex;flex-direction:column;
   width:min(94vw,940px);max-height:94vh;max-height:94dvh;min-height:min(520px,90dvh);
   border:1px solid #987f53;border-radius:15px;overflow:hidden;
   color:var(--cream);background:linear-gradient(140deg,#243932,#162923 68%);box-shadow:0 22px 90px #080d0adc;
   --rim:clamp(13px,3.6vw,24px);--lamp-height:clamp(295px,53dvh,410px);
+}
+@media(max-height:300px) {
+  .lr-panel {display:block;overflow-y:auto}
 }
 .lr-panel button {font-family:var(--sans);touch-action:manipulation}
 .lr-panel .icon {height:16px;width:16px;flex:none}
 .lr-head {display:flex;align-items:center;flex:none;gap:12px;border-bottom:1px solid #c29e6140;padding:12px var(--rim);background:#142a24}
 .lr-head>div {min-width:0;flex:1}
 .lr-head small {display:block;font:600 .68rem/1.4 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:#e7bd78}
-.lr-head h2 {font-size:clamp(1.35rem,4.4vw,1.85rem);line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-wrap:nowrap}
+.lr-head h2 {font-size:clamp(1.35rem,4.4vw,1.85rem);line-height:1.1;overflow-wrap:anywhere;text-wrap:balance}
 .lr-back,.lr-close,.lr-guide {
   display:inline-flex;align-items:center;justify-content:center;gap:3px;color:#ede3c9;
   min-width:44px;min-height:44px;padding:0 8px;border-radius:9px;font-size:.85rem;
@@ -138,6 +144,20 @@
 .lr-head #drawer-title:focus {outline:none}
 @media(max-height:520px) and (orientation:landscape){
   .lr-lane p {display:none}
+}
+/* Fit both rows of paint samples alongside the house on short phones. */
+@media(min-width:571px) and (max-height:430px) and (orientation:landscape){
+  .lr-panel[data-page=edit] .lr-info {gap:4px;padding:4px 8px}
+  .lr-paint .lr-tile {
+    display:grid;grid-template-columns:26px minmax(0,1fr);align-content:center;
+    gap:1px 3px;min-height:44px;text-align:left;
+  }
+  .lr-paint .lr-tile svg {grid-row:span 2;width:100%;height:30px}
+}
+@media(min-height:520px) {
+  body:has(.large-type) .lr-panel {display:flex}
+  body:has(.large-type) .lr-panel .lr-body {overflow-y:auto}
+  body:has(.large-type) .lr-panel[data-page=edit] .lr-scene {width:min(100%,clamp(200px,32dvh,340px))}
 }
 @media(max-height:780px) and (orientation:portrait) {
   .lr-panel[data-page=edit] .lr-info {gap:6px;padding-block:9px}

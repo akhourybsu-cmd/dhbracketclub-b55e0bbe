@@ -60,7 +60,7 @@ body.moment-open { overflow:hidden; }
   border:1px solid #ba985a80; border-radius:0 0 16px 16px;
 }
 .moment-origin {
-  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.85rem;
+  overflow-wrap:anywhere; text-wrap:balance; font-size:.85rem;
   color:#d2dbbe; font-weight:600;
 }
 #moment-title {

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { expect as pwExpect } from '@playwright/test';
 import { vacancyBrowser } from './vacancy-club-browser.mjs';
+import { labelIssues } from './vacancy-labels.mjs';
 
 const expect=pwExpect.configure({timeout:20000});
 const {frame,a,b,browser,dir,errors,receipts}=await vacancyBrowser('vacancy-menus-');
@@ -26,6 +27,7 @@ try {
       const overflow=await query('html,.drawer,.drawer-body,.drawer-head,.drawer-foot,.menu-keys,.vac-fold,.sk-bindings,.board-tools,.line-dial')
         .evaluateAll(els=>els.filter(el=>el.clientWidth>0&&el.scrollWidth>el.clientWidth+1).map(el=>[el.className,el.scrollWidth,el.clientWidth]));
       assert.deepEqual(overflow,[],file);
+      assert.deepEqual(await query('#app').evaluate(labelIssues),[],file);
     };
     await press('.lodge-menu');
     await expect(query('.menu-goal')).toContainText('Work the cistern');
@@ -41,20 +43,24 @@ try {
     await expect(query('.menu-goal')).toBeFocused();
     await press('.menu-keys [data-action=my-character]');
     await expect(query('.pack-tabs [data-id=pack]')).toHaveAttribute('aria-pressed','true');
+    await shot('pack');
     await press(back);
     await press('.menu-keys [data-action=ledger]');
     await press('.motel-tabs [data-id=stores]');
+    await shot('stores');
     await press(back);
     await press('.menu-keys [data-action=clock]');
     await press(fold('break'));
     await shot('schedule');
     await press('.drawer [data-action=desk]');
+    await shot('desk');
     await expect(query(back)).toHaveAccessibleName('Back to Schedule');
     await page.keyboard.press('Escape');
     await expect(query('.fold-break[open] [data-action=desk]')).toBeFocused();
     await press(back);
     await press('.menu-keys [data-action=guide]');
     await press('.guide-tabs [data-id=work]');
+    await shot('guide');
     await press('.guide-chapter[open] [data-action=clock]');
     await expect(query(back)).toHaveAccessibleName('Back to Field guide');
     await press(back);
@@ -77,6 +83,7 @@ try {
     await shot('board');
     await press('.board-tools [data-action=raids]');
     await press('.raid-site:first-child');
+    await shot('raid');
     await page.keyboard.press('Escape');
     await expect(query('.raid-site:first-child')).toBeVisible();
     await press(close);

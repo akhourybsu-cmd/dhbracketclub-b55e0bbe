@@ -35,9 +35,12 @@
 .travel-mark small::before {content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:#ffd573;margin-right:6px}
 .travel-controls {padding:6px 7px;background:#112924}
 .travel-controls strong,.travel-full #drawer-title {
-  display:flex;align-items:center;justify-content:center;gap:4px;text-align:center;
-  margin:0;font:600 1.12rem/1.06 var(--sign);overflow-wrap:anywhere;color:var(--paper);
+  /* Let the route flow as one sentence. Separate flex items squeeze the
+     shorter stop down to a single letter beside long destinations. */
+  display:block;min-width:0;text-align:center;text-wrap:balance;
+  margin:0;font:600 1.12rem/1.1 var(--sign);overflow-wrap:break-word;color:var(--paper);
 }
+.travel :is(.travel-controls strong,#drawer-title) .icon {display:inline-block;vertical-align:middle}
 .travel .travel-wide,.travel .travel-play,.travel .sound-switch {border-radius:50%;width:44px;height:44px;padding:0}
 .travel :is(.travel-wide,.travel-play) svg {stroke:currentColor;fill:none;stroke-width:2.35;stroke-linecap:round;stroke-linejoin:round}
 .travel-line {height:3px;position:relative;background:#45534a;overflow:hidden}

@@ -20,12 +20,13 @@ const paths={
  zoom:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',close:'M5 5l14 14M19 5 5 19'
 };
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>';
-const btn=(id,name,detail='',cls='',blocked=false)=>'<button type="button" data-do="'+esc(id)+'" class="'+cls+'"'+(blocked?' disabled':'')+'><span>'+esc(name)+'</span>'+(detail?'<small>'+esc(detail)+'</small>':'')+'</button>';
+const btn=(id,name,detail='',cls='',blocked=false,price='')=>'<button type="button" data-do="'+esc(id)+'" class="'+cls+'"'+(blocked?' disabled':'')+'><span>'+esc(name)+
+ (price?' <em class="fx-price">'+esc(price.replace(/(\d) /g,'$1\u00a0'))+'</em>':'')+'</span>'+(detail?'<small>'+esc(detail)+'</small>':'')+'</button>';
 const nav=(id,k,name,cls='')=>'<button type="button" data-do="'+esc(id)+'" class="fx-key '+cls+'">'+icon(k)+'<span>'+esc(name)+'</span></button>';
 const para=(text,cls='')=>'<p class="'+cls+'">'+esc(text)+'</p>';
 const sub=t=>'<h3>'+esc(t)+'</h3>';
 const metric=(name,t,warning=false)=>'<div class="fx-row'+(warning?' fx-risk':'')+'"><span>'+esc(name)+'</span><b>'+esc(t)+'</b></div>';
-const cmd=(op,arg,label,info,ok=true,cls='')=>btn('do/'+op+'/'+arg,label,info,cls,!ok);
+const cmd=(op,arg,label,info,ok=true,cls='',price='')=>btn('do/'+op+'/'+arg,label,info,cls,!ok,price);
 const openPanel=(id,label,note='')=>btn('see/'+id,label,note);
 const onMap=(id,label,detail)=>btn('go/'+id,label,detail);
 const track=(pct,caption)=>'<div class="fx-track"><i style="width:'+cap(Math.floor(pct*100),0,100)+'%"></i></div>'+para(caption,'fx-tiny');
@@ -202,7 +203,7 @@ function panel(s,p,key){
   const reason=F.level(f)<plan.lv?'Needs base level '+plan.lv:!free?'Finish your shift or leave your post':
     p.energy!==p.maxEnergy?'Needs full energy · '+energy(p):shortage(f,plan.cost);
   const price=F.list(plan.cost)+' · '+p.maxEnergy+' energy';
-  return cmd(kind,id,plan.name+'  ·  '+price,plan.desc+(reason?' '+reason+'.':''),!reason,'fx-plan');
+  return cmd(kind,id,plan.name,plan.desc+(reason?' '+reason+'.':''),!reason,'fx-plan',price);
  };
  const buildInfo=para('Build with shared materials and your full energy bar. Final upgrades unlock at base level 3.');
  const supply=metric('Food after midnight',f.stock.food+' → '+cap(f.stock.food+food.net,0,F.cap(f))+' food',!!food.short)+

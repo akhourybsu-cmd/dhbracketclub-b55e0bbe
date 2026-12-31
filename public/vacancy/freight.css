@@ -31,6 +31,9 @@
 .cargo-note {border-left:5px solid #b6603d;padding:0 12px}
 .cargo-mail {margin:16px 0}
 .cargo-note summary,.cargo-order summary {list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;min-height:46px;padding:6px 0;font-weight:bold}
+.cargo-note summary::after,.cargo-order summary::after {
+  flex:none;width:1em;height:1em;line-height:1;text-align:center;
+}
 .cargo-note[open] summary::after,.cargo-order[open] summary::after {transform:rotate(90deg)}
 .cargo-note p,.cargo-order .btn {margin:0 0 12px}
 .cargo-note p {padding:10px 0 14px;border-top:1px dashed #837755;font:1.08rem/1.4 Georgia,serif}
