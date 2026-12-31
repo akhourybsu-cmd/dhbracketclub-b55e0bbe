@@ -6538,6 +6538,39 @@ export type Database = {
         }
         Relationships: []
       }
+      fp_illustrations: {
+        Row: {
+          edition: number
+          front: string | null
+          reverse_text: string | null
+          still: string
+          webp: string
+        }
+        ComputedFields: never
+        Insert: {
+          edition: number
+          front?: string | null
+          reverse_text?: string | null
+          still: string
+          webp: string
+        }
+        Update: {
+          edition?: number
+          front?: string | null
+          reverse_text?: string | null
+          still?: string
+          webp?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fp_illustrations_edition_fkey"
+            columns: ["edition"]
+            isOneToOne: false
+            referencedRelation: "fp_editions"
+            referencedColumns: ["version"]
+          },
+        ]
+      }
       fp_npc_limits: {
         Row: {
           calls: number
@@ -19362,6 +19395,10 @@ export type Database = {
       fp_chapter: {
         Args: { p_club: string; p_number: number }
         Returns: string
+      }
+      fp_illustration: {
+        Args: { p_club: string; p_still: string }
+        Returns: Json
       }
       fp_mark_read: {
         Args: { p_campaign: string; p_club: string; p_revision: number }

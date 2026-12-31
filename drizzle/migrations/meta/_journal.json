@@ -225,6 +225,13 @@
       "when": 1798757100000,
       "tag": "0031_flamingo_frames",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798757203894,
+      "tag": "0032_fp_chapter_still_index",
+      "breakpoints": true
     }
   ]
 }
