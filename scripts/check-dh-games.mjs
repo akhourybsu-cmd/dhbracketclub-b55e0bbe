@@ -90,12 +90,8 @@ try {
       if(width!==320){
         await press(button('Play game'));
         await expect(page.getByRole('dialog',{name:'Starting Vacancy'})).toBeVisible();
-        // Software WebKit can take longer to capture one frame than the
-        // entire animation. Check cancellation without pausing for a still.
-        if (!web) {
-          await page.waitForTimeout(620);
-          await snap('load');
-        }
+        // Screen capture can outlast the insertion on a software renderer.
+        // Test cancellation first. Capture the next, intentional launch.
         await page.keyboard.press('Escape');
         await expect(page.locator('.dh1-launch')).toHaveCount(0);
         await expect(title).toBeVisible();
@@ -106,6 +102,10 @@ try {
       await snap('vaultbound');
       if(touch) await press(page.locator('.dh1-unit'));
       else await page.keyboard.press('Enter');
+      if(!web && width!==320) {
+        await page.waitForTimeout(620);
+        await snap('load');
+      }
       await expect(page).toHaveURL(base+'/vaultbound',{timeout:12000});
       await press(page.getByRole('link',{name:'Back to DH Games'}).first());
       await expect(title).toHaveText('Vaultbound',{timeout:10000});
