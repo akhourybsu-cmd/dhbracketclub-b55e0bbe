@@ -162,7 +162,7 @@ const ROUTE_TITLES: Array<[RegExp, string]> = [
   [/^\/(?:vaultbound|lockbox)(?:[/?#]|$)/, VAULTBOUND.name],
   [/^\/readshift/, 'READSHIFT'],
   [/^\/workouts/, 'FORGE'],
-  [/^\/narrative/, 'Narrative RPG'],
+  [/^\/narrative/, 'The Flamingo Protocol'],
   [/^\/journey/, 'The Splendid Journey'],
   [/^\/brackets/, 'Brackets'],
   [/^\/pools/, 'Pools'],

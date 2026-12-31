@@ -62,7 +62,7 @@ const guides: Record<string, [string, string]> = {
   'dh-showdown': ['Challenge a friend on your schedule.', 'Choose a mini-game and invite one club member. Play at different times, compare the result and offer a rematch.'],
   lockbox: [VAULTBOUND.tagline, VAULTBOUND.description],
   readshift: ['Guess who wrote each answer.', 'Everyone answers a prompt with a secret instruction. Read the anonymous answers and decide who sounds like themselves and who’s bluffing.'],
-  'narrative-rpg': ['Tell a story as a party.', 'Members propose campaigns for approval. A game master guides the party as players make choices through Story Chat.'],
+  'narrative-rpg': ['Three friends. A tape. One very expensive dinner.', 'Read eight chapters set in Velvetaine, 1984. Play one of three friends, run the scene as game master or follow your club’s story as it unfolds.'],
   'splendid-journey': ['Guide a hero through a story.', 'Take up a hero, make choices and follow their consequences. The journey keeps a record of what happened.'],
   mesomon: ['Explore Port Marche with Rillick.', 'Explore a harbor town, meet its residents and bond with a Mesomon. Take your companion into turn-based battles.'],
   'dead-air': ['Tune between two eras of TV.', 'Follow Nell into Studio A. Switch between HOUSE and TAPE to find a missing reel and uncover Ruth’s part in the broadcast.'],
@@ -94,7 +94,7 @@ export function setupLink(slug: string, { isAppAdmin, isPlatformOwner }: { isApp
   if (slug === 'nfl-pickem' && (isAppAdmin || isPlatformOwner)) return { label: 'NFL settings', to: '/pickem/admin' };
   if (slug === 'birthdays-milestones') return { label: 'Celebration settings', to: `/club/settings?tab=apps&tool=${slug}` };
   if (slug === 'chat' && isAppAdmin) return { label: 'Message reports', to: `/club/settings?tab=apps&tool=${slug}` };
-  if (slug === 'narrative-rpg') return { label: 'Campaign approvals', to: `/club/settings?tab=apps&tool=${slug}` };
+  if (slug === 'narrative-rpg') return { label: 'Flamingo table', to: `/club/settings?tab=apps&tool=${slug}` };
 }
 
 export function installationStatus(row: InstalledAsset) {

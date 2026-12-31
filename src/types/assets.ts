@@ -47,7 +47,7 @@ export interface InstalledAsset {
 
 /** These shared worlds require a member-visible installation even for club admins. */
 export function canDiscoverAsset(slug: string, visibleToMembers: boolean, isClubAdmin: boolean) {
-  return visibleToMembers || (isClubAdmin && slug !== 'landfall' && slug !== 'vacancy' && slug !== 'media-lists');
+  return visibleToMembers || (isClubAdmin && slug !== 'landfall' && slug !== 'vacancy' && slug !== 'media-lists' && slug !== 'narrative-rpg');
 }
 
 /** Map from nav path → asset slug for filtering */

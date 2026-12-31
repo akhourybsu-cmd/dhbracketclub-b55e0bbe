@@ -38,20 +38,20 @@ export function NarrativeApprovalsPanel({ installed, isAdmin }: Props) {
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground/80 flex items-center gap-1.5">
-          <ScrollText className="w-3 h-3" /> Narrative Campaigns
+          <ScrollText className="w-3 h-3" /> The Flamingo Protocol
           {pending.length > 0 && (
             <span className="ml-1 text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-warning/15 text-warning">
               {pending.length}
             </span>
           )}
         </h2>
-        <Link to="/narrative" className="text-[10px] font-bold text-muted-foreground/60 hover:text-foreground inline-flex items-center gap-0.5">
-          Manage <ChevronRight className="w-2.5 h-2.5" />
+        <Link to="/narrative?view=cast" className="text-[10px] font-bold text-muted-foreground/60 hover:text-foreground inline-flex items-center gap-0.5">
+          Manage seats <ChevronRight className="w-2.5 h-2.5" />
         </Link>
       </div>
 
       {pending.length === 0 ? (
-        <p className="text-[12px] text-muted-foreground/70 py-2">No campaigns waiting for review.</p>
+        <p className="text-[12px] text-muted-foreground/70 py-2">Each member takes one part. Open Cast to free an empty chair when someone steps away.</p>
       ) : (
         <div className="space-y-2">
           {pending.map(c => {

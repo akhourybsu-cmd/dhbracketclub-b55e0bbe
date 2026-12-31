@@ -211,6 +211,7 @@ export async function installHomeFixture(page, { mesomon = false, pocket, homeBr
       }},` : ''}
       rpc:async(name,args)=>{
       qa.rpcs.push({name,args});
+      ${pocket?.flamingo ? "if(name.startsWith('fp_'))return window.flamingoRpc(name,args);" : ""}
       ${pocket?.tiltworks ? `if(name==='arcade_leaderboard'){
         const res=await fetch('/__qa/tilt-board',{method:'POST',body:JSON.stringify(args)});
         return await res.json();

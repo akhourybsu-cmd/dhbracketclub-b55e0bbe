@@ -30,7 +30,7 @@ export const MODERN_GAMES: readonly LibraryGame[] = [
   modernGame('/showdown', 'DH Showdown', 'Head-to-head puzzles'),
   { ...modernGame('/vaultbound', VAULTBOUND.name, 'Puzzle adventure'), art: VAULTBOUND.artwork },
   modernGame('/readshift', 'READSHIFT', 'Social deduction'),
-  modernGame('/narrative', 'Narrative RPG', 'Collaborative storytelling'),
+  modernGame('/narrative', 'The Flamingo Protocol', 'Crime comedy · Club RPG'),
   modernGame('/journey', 'The Splendid Journey', 'Story adventure'),
   { ...modernGame('/pinball', 'Tiltworks', 'Pinball · Switchyard 13'), art: '/games/dh1/tiltworks.svg' },
 ];

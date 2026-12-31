@@ -72,7 +72,7 @@ export function homeShortcut(slug:string) {
 export function buildHomeUpdates(input: {
   installed: Set<string>; activity: Activity[];
   events: {id:string;title:string;starts_at:string}[];
-  campaigns: {id:string;title:string;pitch?:string|null;status:string}[];
+  campaigns: {id:string;slug?:string|null;title:string;pitch?:string|null;status:string}[];
   drafts: {id:string;topic:string;status:string;draft_format?:string|null;is_live?:boolean|null}[];
   today: Celebration[]; upcoming: Celebration[]; showCelebrations:boolean;
   now?:number; drops?:HomeDrop[];
@@ -95,7 +95,7 @@ export function buildHomeUpdates(input: {
     rows.push({id:'event-'+event.id,section:'upcoming',title:event.title,label:'Event',at:event.starts_at,to:'/events/'+encodeURIComponent(event.id),icon:CalendarDays});
   }
   if(input.installed.has('narrative-rpg')) for(const campaign of input.campaigns.filter(c=>c.status==='active')) {
-    rows.push({id:'campaign-'+campaign.id,section:'playing',title:campaign.title,detail:campaign.pitch || 'Continue your adventure',label:'Campaign',to:'/narrative/'+encodeURIComponent(campaign.id),icon:ScrollText});
+    rows.push({id:'campaign-'+campaign.id,section:'playing',title:campaign.title,detail:campaign.pitch || 'Continue your adventure',label:'Campaign',to:campaign.slug==='flamingo-protocol-v1'?'/narrative?view=scene':'/narrative/'+encodeURIComponent(campaign.id),icon:ScrollText});
   }
   if(input.installed.has('draft-arena')) for(const draft of input.drafts.filter(d=>d.status==='in_progress'||d.status==='setup')) {
     rows.push({id:'draft-'+draft.id,section:'playing',title:draft.topic,label:draft.status==='in_progress'?'Draft in progress':'Draft lobby',to:draftRoomPath(draft),icon:Bookmark});

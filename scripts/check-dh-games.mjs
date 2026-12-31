@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, expect, webkit } from '@playwright/test';
 import { createServer } from 'vite';
+import { tableDb, club, identifier } from './fixtures/flamingo-db.mjs';
 import { installHomeFixture } from './dh-home-fixture.mjs';
 
 const web = process.argv.includes('webkit');
@@ -14,6 +15,7 @@ const output = process.env.DH1_OUTPUT || await mkdtemp(join(tmpdir(), 'dh1-'));
 await mkdir(output, {recursive:true});
 const server = await createServer({server:{host:'127.0.0.1', port:0},logLevel:'error'});
 const installedSlugs = ['call-sheet-football','nexus-defense','rune-delve','deep-claim','vacancy','landfall','dh-showdown','lockbox','readshift','narrative-rpg','splendid-journey','dead-air'];
+const {db,rpc}=await tableDb();
 let browser;
 console.log('DH1 captures', output);
 try {
@@ -25,7 +27,8 @@ try {
     const page=await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,serviceWorkers:'block',reducedMotion:width===320?'reduce':'no-preference'});
     const errors=[];
     page.on('pageerror', error=>errors.push(error.message));
-    await installHomeFixture(page,{mesomon:true,pocket:{installedSlugs}});
+    await page.exposeFunction('flamingoRpc',async(name,args)=>({data:await rpc(1,name,args),error:null}));
+    await installHomeFixture(page,{mesomon:true,pocket:{installedSlugs,flamingo:true,clubId:club,userId:identifier(1)}});
     await page.route('**/src/hooks/useOnboardingStatus.ts*',route=>route.fulfill({contentType:'text/javascript',body:"export const useOnboardingStatus=()=>({state:'approved',loading:false});"}));
     await page.addInitScript(()=>{ localStorage.theme='light';localStorage['dh-lockbox-onboarding-dismissed']='1'; });
     const snap=name=>page.screenshot({path:join(output,width+'-'+name+'.png')});
@@ -109,7 +112,7 @@ try {
       await expect(button('Enable console sound')).toBeVisible();
       if (width===320 || width===1280) {
         for (const [name, path, open, back] of [
-          ['Narrative RPG', '/narrative', button('Propose a campaign').first(), button('Back to campaigns')],
+          ['The Flamingo Protocol', '/narrative', button('Enter the scene'), button('Back to title')],
           ['READSHIFT', '/readshift', page.getByRole('link',{name:'New Game'}), page.getByRole('link',{name:'Back to READSHIFT'})],
         ]) {
           await press(button('All games'));
@@ -156,6 +159,6 @@ try {
     } finally { await page.close(); }
   }
 } finally {
-  await browser?.close();
+  await db.close();await browser?.close();
   await server.close();
 }

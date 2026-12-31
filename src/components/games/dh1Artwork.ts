@@ -1,6 +1,6 @@
 import mine from '@/assets/club/deep-claim.png';
 import prism from '@/assets/club/dh-showdown.svg';
-import die from '@/assets/club/narrative-rpg.svg';
+import flamingo from '@/assets/club/narrative-rpg.webp';
 import masks from '@/assets/club/readshift.svg';
 import journey from '@/assets/club/splendid-journey.svg';
 import clubhouse from '@/assets/home-clubhouse.webp';
@@ -18,7 +18,7 @@ const labels = new Map<string, [position: string, accent: string, image?: string
   ['dh-showdown', ['46% 50%', '#b79cff', prism]],
   ['lockbox', ['50% 50%', '#79f7cd']],
   ['readshift', ['50% 50%', '#ff78be', masks]],
-  ['narrative-rpg', ['50% 50%', '#ffa670', die]],
+  ['narrative-rpg', ['50% 50%', '#ff7791', flamingo]],
   ['splendid-journey', ['48% 50%', '#ff9696', journey]],
   ['dh-pinball', ['50% 50%', '#ffd583']],
 ]);

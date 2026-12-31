@@ -35,7 +35,7 @@ const ACTIONS: Action[] = [
   { slug: 'polls',         label: 'Start a Poll',         hint: 'Get crew input on a quick question',          icon: MessageCircle, tint: '38 95% 60%',  to: '/polls' },
   { slug: 'draft-arena',   label: 'Run a Draft',          hint: 'Snake-draft any topic with the crew',         icon: Bookmark,      tint: '45 95% 55%',  to: '/drafts/create' },
   { slug: 'events',        label: 'Schedule an Event',    hint: 'Put it on the crew calendar',                 icon: CalendarDays,  tint: '38 100% 60%', to: '/events' },
-  { slug: 'narrative-rpg', label: 'New RPG Campaign',     hint: 'Spin up a campaign or scene',                 icon: BookOpen,      tint: '270 70% 65%', to: '/narrative/new' },
+  { slug: 'narrative-rpg', label: 'The Flamingo Protocol',     hint: 'Take a seat at the table',                 icon: BookOpen,      tint: '270 70% 65%', to: '/narrative?view=cast' },
   { slug: 'lore',          label: 'Add Lore',             hint: 'Capture a quote, moment, or origin story',    icon: ScrollText,    tint: '270 70% 65%', to: '/lore' },
   { slug: 'posts',         label: 'Start a Discussion',   hint: 'Drop a post for the whole crew',              icon: FileText,      tint: '195 80% 65%', to: '/posts' },
 ];

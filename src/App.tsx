@@ -131,7 +131,6 @@ const JourneyJournalPage = lazyWithRetry(() => import("./pages/journey/JourneyJo
 const JourneyWorldPage = lazyWithRetry(() => import("./pages/journey/JourneyWorldPage"));
 const JourneyStudioPage = lazyWithRetry(() => import("./pages/journey/JourneyStudioPage"));
 const NarrativeCampaignsPage = lazyWithRetry(() => import("./pages/NarrativeCampaignsPage"));
-const NarrativeCampaignCreatePage = lazyWithRetry(() => import("./pages/NarrativeCampaignCreatePage"));
 const NarrativeCampaignDetailPage = lazyWithRetry(() => import("./pages/NarrativeCampaignDetailPage"));
 const RequestClubPage = lazyWithRetry(() => import("./pages/RequestClubPage"));
 const AdminClubsPage = lazyWithRetry(() => import("./pages/AdminClubsPage"));
@@ -488,7 +487,7 @@ function AnimatedRoutes() {
         <Route path="/journey/world" element={<ProtectedPage assetSlug="splendid-journey"><JourneyWorldPage /></ProtectedPage>} />
         <Route path="/journey/studio" element={<ProtectedPage><AdminRoute><JourneyStudioPage /></AdminRoute></ProtectedPage>} />
         <Route path="/narrative" element={<ProtectedPage assetSlug="narrative-rpg"><NarrativeCampaignsPage /></ProtectedPage>} />
-        <Route path="/narrative/new" element={<ProtectedPage assetSlug="narrative-rpg"><NarrativeCampaignCreatePage /></ProtectedPage>} />
+        <Route path="/narrative/new" element={<ProtectedPage assetSlug="narrative-rpg"><Navigate to="/narrative?view=cast" replace /></ProtectedPage>} />
         <Route path="/narrative/:campaignId" element={<ProtectedPage assetSlug="narrative-rpg"><NarrativeCampaignDetailPage /></ProtectedPage>} />
 
         {/* Clubs (multi-tenant) */}

@@ -221,7 +221,7 @@ function Settings({ club, userId }: { club: Club; userId: string }) {
               ) : !loading && (
                 <>
                   {isInstalled('narrative-rpg') && (
-                    <section ref={tool === 'narrative-rpg' ? target : undefined} tabIndex={-1} aria-label="Campaign approvals" className="scroll-mt-20 rounded-2xl focus-visible:ring-2 focus-visible:ring-primary">
+                    <section ref={tool === 'narrative-rpg' ? target : undefined} tabIndex={-1} aria-label="Flamingo table" className="scroll-mt-20 rounded-2xl focus-visible:ring-2 focus-visible:ring-primary">
                       <NarrativeApprovalsPanel installed isAdmin={isClubAdmin} />
                     </section>
                   )}

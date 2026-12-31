@@ -569,33 +569,21 @@ const REGISTRY: Record<string, FeatureOnboarding> = {
 
   'narrative-rpg': {
     featureKey: 'narrative-rpg',
-    displayName: 'Narrative RPG',
-    shortDescription: 'Run cinematic text-based RPG campaigns with Game Master tools.',
-    featureType: 'social',
+    displayName: 'The Flamingo Protocol',
+    shortDescription: 'Read the book. Play the next scene with your club.',
+    featureType: 'game',
     importance: 'important',
-    version: 1,
-    iconKey: 'ScrollText',
-    tags: ['RPG', 'Storytelling', 'Game Master', 'Campaigns'],
-    onboardingTitle: 'Narrative RPG is live',
-    onboardingSummary: 'Propose a campaign, get club-owner approval, then play out cinematic story scenes with dice rolls, clues, and a living campaign log.',
+    version: 2,
+    iconKey: 'BookOpen',
+    tags: ['RPG', 'Storytelling', 'Game Master', 'Flamingo Protocol'],
+    onboardingTitle: 'The Flamingo Protocol',
+    onboardingSummary: 'Velvetaine, 1984. Three friends want a studio. The man across the table wants proof.',
     onboardingSteps: [
-      {
-        title: 'Propose a campaign',
-        body: 'Any member can pitch a campaign — pick a template (Blank or The Flamingo Protocol), set the tone, and submit for club-owner approval.',
-        iconKey: 'ScrollText',
-      },
-      {
-        title: 'Play through Story Chat',
-        body: 'Approved campaigns open into a premium story chat: narration, NPC dialogue, dice rolls, scene cards, and clues all live in one feed.',
-        iconKey: 'MessageSquareText',
-      },
-      {
-        title: 'Game Masters get a full console',
-        body: 'GMs run scenes, manage clues + factions + clocks, and review AI suggestions — nothing changes the campaign until the GM approves it.',
-        iconKey: 'Sparkles',
-      },
+      { title: 'Eight chapters in', body: 'Read the book or step into the Gilded Horn at the end of The Pitch.', iconKey: 'BookOpen' },
+      { title: 'Take a part', body: 'Play StayKlassic, Taco or Boilón. A fourth member runs the scene as game master. Anyone in the club can watch.', iconKey: 'Users' },
+      { title: 'Make your move', body: 'Check your private brief in Cast. Speak or act in Scene, then come back for the reply.', iconKey: 'MessageSquareText' },
     ],
-    primaryCta: { label: 'Open Narrative RPG', route: '/narrative' },
+    primaryCta: { label: 'Enter the Gilded Horn', route: '/narrative' },
   },
 
   'splendid-journey': {

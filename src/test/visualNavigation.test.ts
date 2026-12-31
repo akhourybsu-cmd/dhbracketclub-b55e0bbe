@@ -105,7 +105,7 @@ describe("visual entry points stay connected", () => {
     ).toEqual([]);
     expect(getRouteTitle("/lockbox/a-lock")).toBe("Vaultbound");
     expect(getRouteTitle("/vaultbound/a-lock")).toBe("Vaultbound");
-    expect(getRouteTitle("/narrative/a-campaign")).toBe("Narrative RPG");
+    expect(getRouteTitle("/narrative/a-campaign")).toBe("The Flamingo Protocol");
     expect(getRouteTitle("/clubs/my-club/settings")).toBe("Club Settings");
     expect(getRouteTitle("/posts/create")).toBe("Discussions");
   });

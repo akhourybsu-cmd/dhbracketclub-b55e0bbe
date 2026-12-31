@@ -109,7 +109,7 @@ it('falls back to General, preserves unsaved identity edits across tabs, and wri
 it.each([
   ['chat', 'Message reports'],
   ['birthdays-milestones', 'Celebration settings'],
-  ['narrative-rpg', 'Campaign approvals'],
+  ['narrative-rpg', 'Flamingo table'],
 ])('opens the matching settings panel from the %s library shortcut', async (slug, name) => {
   session.enabled = new Set(['chat', 'birthdays-milestones', 'narrative-rpg']);
   const url = new URL(setupLink(slug, { isAppAdmin: true, isPlatformOwner: false })!.to, 'https://settings.invalid');

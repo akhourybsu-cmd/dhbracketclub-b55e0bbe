@@ -65,7 +65,7 @@ function build(status: Props['status']): TileSpec[] {
     },
     {
       slug: 'narrative-rpg',
-      label: 'Narrative RPG',
+      label: 'The Flamingo Protocol',
       icon: BookOpen,
       tint: '270 70% 65%',
       to: '/narrative',

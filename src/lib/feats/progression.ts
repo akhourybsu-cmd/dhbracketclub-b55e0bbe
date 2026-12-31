@@ -160,7 +160,7 @@ export const FEAT_CATEGORIES: Record<
     icon: "CalendarDays",
   },
   narrative: {
-    name: "Narrative RPG",
+    name: "The Flamingo Protocol",
     asset: "narrative-rpg",
     path: "/narrative",
     icon: "BookOpen",

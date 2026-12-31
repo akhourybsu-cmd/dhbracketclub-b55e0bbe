@@ -6,7 +6,7 @@
 // the play surface.
 
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   ChevronLeft, ScrollText, MessageSquareText, Users, Globe2, ListChecks,
@@ -129,6 +129,7 @@ export default function NarrativeCampaignDetailPage() {
   }
 
   const campaign = data.campaign;
+  if (campaign.slug === 'flamingo-protocol-v1') return <Navigate to="/narrative?view=scene" replace />;
   const template = getTemplate(campaign.template_key as TemplateKey);
   const flamingo = isFlamingoCampaign(campaign.template_key);
   const computedStatus = computeCampaignStatus({ campaign, recentMessages: data.messages });

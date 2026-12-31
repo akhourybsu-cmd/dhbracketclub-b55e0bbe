@@ -652,7 +652,7 @@
     "key": "narrative_posts",
     "category": "narrative",
     "title": "In Character",
-    "description": "Post public character contributions to Narrative RPG campaigns.",
+    "description": "Post public character contributions at the Flamingo table.",
     "thresholds": [1, 10, 50, 200, 1000],
     "points": [10, 20, 40, 80, 150],
     "kind": "volume",
