@@ -19363,7 +19363,6 @@ export type Database = {
         Args: { p_club: string; p_number: number }
         Returns: string
       }
-      fp_illustration: { Args: { p_club: string; p_still: string }; Returns: Json }
       fp_mark_read: {
         Args: { p_campaign: string; p_club: string; p_revision: number }
         Returns: number
