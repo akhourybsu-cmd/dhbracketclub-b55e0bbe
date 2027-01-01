@@ -6485,6 +6485,63 @@ export type Database = {
           },
         ]
       }
+      fp_beats: {
+        Row: {
+          audience: string[]
+          campaign_id: string
+          complete: boolean
+          detail: string | null
+          item: string | null
+          kind: string
+          moment: number | null
+          place: string
+          rationale: string | null
+          scene_no: number
+          seq: number
+          source_seq: number | null
+          who: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          audience?: string[]
+          campaign_id: string
+          complete?: boolean
+          detail?: string | null
+          item?: string | null
+          kind: string
+          moment?: number | null
+          place: string
+          rationale?: string | null
+          scene_no: number
+          seq: number
+          source_seq?: number | null
+          who?: string | null
+        }
+        Update: {
+          audience?: string[]
+          campaign_id?: string
+          complete?: boolean
+          detail?: string | null
+          item?: string | null
+          kind?: string
+          moment?: number | null
+          place?: string
+          rationale?: string | null
+          scene_no?: number
+          seq?: number
+          source_seq?: number | null
+          who?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fp_beats_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "fp_tables"
+            referencedColumns: ["campaign_id"]
+          },
+        ]
+      }
       fp_edit_limits: {
         Row: {
           calls: number
@@ -6666,6 +6723,7 @@ export type Database = {
           claimed: string | null
           request_id: string
           revision: number
+          saved_action: Json | null
         }
         ComputedFields: never
         Insert: {
@@ -6674,6 +6732,7 @@ export type Database = {
           claimed?: string | null
           request_id: string
           revision: number
+          saved_action?: Json | null
         }
         Update: {
           actor?: string
@@ -6681,6 +6740,7 @@ export type Database = {
           claimed?: string | null
           request_id?: string
           revision?: number
+          saved_action?: Json | null
         }
         Relationships: [
           {
@@ -6745,8 +6805,9 @@ export type Database = {
           revision: number
           scene: NonNullable<Json>
           through_turn: number
+          fp_contacts: Json | null
         }
-        ComputedFields: never
+        ComputedFields: "fp_contacts"
         Insert: {
           campaign_id: string
           club_id: string
@@ -19423,6 +19484,27 @@ export type Database = {
         Args: { p_club: string; p_number: number }
         Returns: string
       }
+      fp_check_story: {
+        Args: {
+          a: Json
+          mine: string
+          t: Omit<
+            Database["public"]["Tables"]["fp_tables"]["Row"],
+            Database["public"]["Tables"]["fp_tables"]["ComputedFields"]
+          >
+        }
+        Returns: undefined
+      }
+      fp_contacts: {
+        Args: {
+          t: Omit<
+            Database["public"]["Tables"]["fp_tables"]["Row"],
+            Database["public"]["Tables"]["fp_tables"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      fp_holder: { Args: { c: string; k: string }; Returns: string }
       fp_illustration: {
         Args: { p_club: string; p_still: string }
         Returns: Json
@@ -19432,6 +19514,10 @@ export type Database = {
         Returns: number
       }
       fp_member: { Args: { p_club: string }; Returns: string }
+      fp_memory: {
+        Args: { c: string; cutoff: number; role_id: string }
+        Returns: Json
+      }
       fp_npc_context: {
         Args: {
           p_campaign: string
@@ -19442,6 +19528,21 @@ export type Database = {
         Returns: Json
       }
       fp_portrait: { Args: { p_actor: string; p_club: string }; Returns: Json }
+      fp_read_0031: {
+        Args: { p_before?: number; p_club: string }
+        Returns: Json
+      }
+      fp_record: {
+        Args: {
+          a: Json
+          mine: string
+          t: Omit<
+            Database["public"]["Tables"]["fp_tables"]["Row"],
+            Database["public"]["Tables"]["fp_tables"]["ComputedFields"]
+          >
+        }
+        Returns: undefined
+      }
       fp_reel: {
         Args: {
           p_after?: number
@@ -19452,7 +19553,35 @@ export type Database = {
         }
         Returns: Json
       }
+      fp_story_sources: {
+        Args: {
+          p_campaign: string
+          p_club: string
+          p_draft: string
+          p_mode: string
+          p_revision: number
+        }
+        Returns: Json
+      }
       fp_view: { Args: { p_before?: number; p_club: string }; Returns: Json }
+      fp_voice_0031: {
+        Args: {
+          p_campaign: string
+          p_card: string
+          p_club: string
+          p_revision: number
+        }
+        Returns: Json
+      }
+      fp_write_0031: {
+        Args: {
+          p_action: Json
+          p_club: string
+          p_request: string
+          p_revision: number
+        }
+        Returns: Json
+      }
       get_boost_for_run: { Args: Record<PropertyKey, never>; Returns: Json }
       get_bracket_pool_id: { Args: { _bracket_id: string }; Returns: string }
       get_club_password: { Args: { _club_id: string }; Returns: string }
