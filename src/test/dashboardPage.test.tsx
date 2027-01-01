@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DashboardPage from '@/pages/DashboardPage';
@@ -21,7 +22,6 @@ vi.mock('@/hooks/useClubAssets',()=>({useClubAssets:()=>({installedAssets:state.
 vi.mock('@/hooks/usePwaInstall',()=>({usePwaInstall:()=>({canInstall:false})}));
 vi.mock('@/hooks/useDraftSeasons',()=>({useCurrentSeason:()=>({season:state.season}),useSeasonStandings:()=>({standings:[]}),useSeasonEntries:()=>({entries:state.entries}),getSeasonDraftTarget:()=>4}));
 vi.mock('@/hooks/useRealtimeSubscription',()=>({useActivityFeedUpdates:()=>{},useDraftListUpdates:()=>{}}));
-vi.mock('@/hooks/useNarrativeCampaigns',()=>({useNarrativeCampaigns:()=>({campaigns:[]})}));
 vi.mock('@/hooks/useCelebrations',()=>({useUpcomingCelebrations:()=>({upcoming:[]}),useTodayCelebrations:()=>({today:[]}),useCelebrationSettings:()=>({settings:{show_on_home:true}})}));
 vi.mock('@/hooks/useUnreadChannels',()=>({useUnreadChannels:()=>({unreadChannels:[],refresh:vi.fn()})}));
 vi.mock('@/hooks/useOnboarding',()=>({useClubOnboarding:()=>({needsFirstTime:true}),useNewFeatures:()=>({newFeatures:[]})}));
@@ -41,10 +41,18 @@ vi.mock('@/integrations/supabase/client',()=>({supabase:{from:(table:string)=>{
 }}}));
 beforeEach(()=>{state.desktop=false;state.fail=false;state.failTable='';state.assetsFailed=false;state.refreshAssets.mockClear();state.filters=[];state.draftRows=[];state.personalDrafts=[];state.season=null;state.entries=[];state.assets=state.assets.map(item=>({...item,visible_to_members:true}));localStorage.clear();});
 afterEach(cleanup);
+
+function renderDashboard() {
+  const client = new QueryClient();
+  return render(<MemoryRouter><DashboardPage /></MemoryRouter>, {
+    wrapper: ({children}) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  });
+}
+
 describe('Dashboard orchestration',()=>{
   it('recognizes a club with only Deep Claim and retries unreadable installations before showing a fresh-club prompt', async () => {
     state.assets = state.assets.map(item => ({ ...item, visible_to_members: item.asset.slug === 'deep-claim' }));
-    const view = render(<MemoryRouter><DashboardPage /></MemoryRouter>);
+    const view = renderDashboard();
     await screen.findByRole('heading', { name: 'Hey, Alex.' });
     expect(screen.queryByTestId('fresh-club')).not.toBeInTheDocument();
 
@@ -61,7 +69,7 @@ describe('Dashboard orchestration',()=>{
     expect(await screen.findByTestId('fresh-club')).toBeInTheDocument();
   });
   it('keeps one responsive home and one onboarding flow across rerenders',async()=>{
-    const view=render(<MemoryRouter><DashboardPage/></MemoryRouter>);
+    const view=renderDashboard();
     await screen.findByRole('heading',{name:'Hey, Alex.'});
     expect(screen.queryByTestId('desktop-home')).not.toBeInTheDocument();
     expect(screen.getAllByTestId('onboarding')).toHaveLength(1);
@@ -77,14 +85,14 @@ describe('Dashboard orchestration',()=>{
   });
   it('does not expose hidden apps through shortcuts or activity',async()=>{
     state.assets=state.assets.map(item=>({...item,visible_to_members:!['posts','mesomon'].includes(item.asset.slug)}));
-    render(<MemoryRouter><DashboardPage/></MemoryRouter>);
+    renderDashboard();
     await screen.findByRole('heading',{name:'Hey, Alex.'});
     expect(screen.queryByText('Jordan started a discussion')).not.toBeInTheDocument();
     expect(screen.queryByRole('link',{name:'Discussions'})).not.toBeInTheDocument();
     expect(screen.queryByRole('link',{name:'Launch DH Pocket'})).not.toBeInTheDocument();
   });
   it('shows query failures with retry instead of a perpetual skeleton or false empty state',async()=>{
-    state.fail=true;render(<MemoryRouter><DashboardPage/></MemoryRouter>);
+    state.fail=true;renderDashboard();
     await screen.findByRole('alert');
     expect(screen.queryByLabelText('Loading home')).not.toBeInTheDocument();
     state.fail=false;fireEvent.click(screen.getByRole('button',{name:'Try again'}));
@@ -104,7 +112,7 @@ describe('Dashboard orchestration',()=>{
       {...base,id:'over',topic:'Completed picks',draft_picks:[{count:4}]},
       {...base,id:'classic',topic:'Classic club draft',draft_picks:[{count:1}]},
     ];
-    render(<MemoryRouter><DashboardPage/></MemoryRouter>);
+    renderDashboard();
     await screen.findByRole('heading',{name:'Your draft pick is up'});
     const actions=within(screen.getByRole('region',{name:'For you'}));
     expect(actions.getByRole('link',{name:/Live club draft/})).toHaveAttribute('href','/drafts/live/live');
@@ -121,7 +129,7 @@ describe('Dashboard orchestration',()=>{
       current_pick_user_id:null,draft_participants:[{user_id:'member',pick_order:1}],draft_picks:[{count:0}],draft_skips:[{count:0}]};
     state.draftRows=Array.from({length:10},(_,i)=>({...base,id:'lobby-'+i,status:'setup',topic:'Lobby '+i}));
     state.personalDrafts=[{...base,id:'older',status:'in_progress',topic:'Older room'}];
-    render(<MemoryRouter><DashboardPage/></MemoryRouter>);
+    renderDashboard();
     expect(await screen.findByRole('link',{name:/Older room/})).toHaveAttribute('href','/drafts/older');
     expect(state.filters).toContainEqual({table:'drafts',key:'seat.user_id',value:'member'});
   });
@@ -129,11 +137,11 @@ describe('Dashboard orchestration',()=>{
     state.season={id:'winter',name:'Winter',status:'regular_season'};
     state.entries=['complete','complete','in_progress','setup'].map(status=>({season_id:'winter',is_playoff:false,drafts:{status}}));
     state.entries.push({season_id:'old',is_playoff:false,drafts:{status:'complete'}},{season_id:'winter',is_playoff:true,drafts:{status:'complete'}});
-    render(<MemoryRouter><DashboardPage/></MemoryRouter>);
+    renderDashboard();
     expect(await screen.findByRole('link',{name:/Season ends in 2 drafts/})).toHaveAttribute('href','/drafts?tab=season&season=winter');
   });
   it('retains successful profile and calendar data when the feed query fails',async()=>{
-    state.failTable='activity_feed';render(<MemoryRouter><DashboardPage/></MemoryRouter>);
+    state.failTable='activity_feed';renderDashboard();
     await screen.findByRole('alert');await screen.findByRole('heading',{name:'Hey, Alex.'});
     fireEvent.click(screen.getByRole('tab',{name:'Upcoming'}));expect(screen.getByText('Watch party')).toBeInTheDocument();
     state.failTable='';fireEvent.click(screen.getByRole('button',{name:'Try again'}));
