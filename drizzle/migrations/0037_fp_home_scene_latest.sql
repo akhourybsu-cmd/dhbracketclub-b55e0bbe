@@ -1,0 +1,1 @@
+CREATE INDEX IF NOT EXISTS fp_home_scene_latest ON public.narrative_messages (campaign_id, scene_id, created_at DESC) WHERE metadata ? 'fp' AND visibility='public' AND message_type IN ('player','character_action','npc_dialogue','gm_narration','clue_discovered');
