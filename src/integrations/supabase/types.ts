@@ -19505,7 +19505,6 @@ export type Database = {
         Returns: Json
       }
       fp_holder: { Args: { c: string; k: string }; Returns: string }
-      fp_home_turn: { Args: { p_club: string }; Returns: Json }
       fp_illustration: {
         Args: { p_club: string; p_still: string }
         Returns: Json
