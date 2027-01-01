@@ -1,15 +1,15 @@
-import { partName, seatAvailable, type Focus, type Table } from './table';
+import { partName, seatAvailable, type Focus, type Table, type TurnTable } from './table';
 
-export const onStage = ({ mine, scene }: Table) =>
+export const onStage = ({ mine, scene }: TurnTable) =>
   mine !== null && (mine === 'gm' || scene.cast.includes(mine));
 
-export function focusName(t: Table, focus: Focus) {
+export function focusName(t: TurnTable, focus: Focus) {
   return focus === 'all' ? 'Open floor' : partName(t, focus);
 }
 
 // fp_act allows an interjection. Only the invited character (or the first
 // character on an open floor) hands the scene back to the game master.
-export function spotlight(t: Table) {
+export function spotlight(t: TurnTable) {
   const { mine, scene, seats } = t;
   const focus = scene.focus;
   const present = onStage(t);

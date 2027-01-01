@@ -1,6 +1,7 @@
 import { useId } from "react";
 import {
   Check,
+  Clapperboard,
   Columns2,
   LayoutPanelLeft,
   PanelsTopLeft,
@@ -27,7 +28,7 @@ interface Options {
 // The miniatures reflect the actual first visible section, even if the member
 // has hidden a preset's usual lead section or their club doesn't offer it.
 function LayoutSample({ layout, lead }: { layout: HomeLayout; lead: HomeBlock }) {
-  const Icon = lead === "score" ? Shield : lead === "focus" ? PanelsTopLeft : Sparkles;
+  const Icon = lead === "score" ? Shield : lead === "focus" ? PanelsTopLeft : lead === "flamingo" ? Clapperboard : Sparkles;
   return (
     <span className="home-sample" data-lead={lead} data-columns={layout.columns} aria-hidden>
       <span

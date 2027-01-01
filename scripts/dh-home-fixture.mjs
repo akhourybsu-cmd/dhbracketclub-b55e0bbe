@@ -144,7 +144,7 @@ export async function installHomeFixture(page, { mesomon = false, pocket, homeBr
     function data(table,filters,single){
       if(table==='platform_assets')return qa.platformAssets.filter(asset=>asset.is_active);
       if(table==='club_installed_assets')return qa.assets.filter(row=>filters.some(f=>f.key==='club_id' && f.value===row.club_id));
-      if(qa.pocket?.admin&&table==='narrative_campaigns')return [];
+      if(table==='narrative_campaigns')return qa.pocket?.flamingo ? [{id:'flamingo',slug:'flamingo-protocol-v1',title:'The Flamingo Protocol',status:'active',pitch:'Static campaign pitch'}] : [];
       if(qa.pocket?.flamingo && table==='club_ai_settings')return {ai_enabled:true};
       if(qa.pocket?.admin&&['club_ai_settings','club_celebration_settings'].includes(table))return null;
       if(table==='profiles')return {display_name:'Alex',avatar_url:null};

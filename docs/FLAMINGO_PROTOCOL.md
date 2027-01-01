@@ -2,6 +2,14 @@
 
 DH Games uses the existing `narrative-rpg` installation and its visibility rules. The disc opens `/narrative`. Old proposal links lead to the cast. Older campaigns remain accessible by ID. The active Flamingo campaign ID leads back to the shared scene.
 
+## Club Home
+
+Once someone takes the first seat, **The Flamingo Protocol** appears after **For you** on Home. Members can move or hide it in the Home editor. A named turn identifies the member and role. An open floor invites only seated characters in the scene. A spectator can follow along, and a vacant role links to Cast if the viewer can fill it. The card opens the current scene directly.
+
+The read-only `fp_home_turn` projection uses `fp_member` and the same scene spotlight as play. It returns display names and roles, the caller's seat and reservation, the place, current question, cast and focus, and at most 200 characters of the latest public story move in that scene. A change to the campaign refreshes the prompt. Home also checks on focus, on manual refresh and every 30 seconds while visible. Reading or opening the prompt never earns DH Score, sends a turn or acknowledges unread moves. The existing **Story Regular** and **In Character** rules still apply to eligible public contributions.
+
+Apply `supabase/migrations/20270101021100_flamingo_home_turn.sql` (managed mirror `drizzle/migrations/0036_flamingo_home_turn.sql`) after the Flamingo table migrations. Run `node scripts/test-flamingo-home.mjs` and `node scripts/check-flamingo-home.mjs [chromium|webkit]` with disposable members.
+
 ## Opening night
 
 The first launch from DH Games plays a 12.4-second drive to the Gilded Horn. A direct visit to the title offers **Start engine** so mobile browsers can use that tap for audio. **Skip intro** or Escape goes to the menu. The clapperboard on the title replays the film. A viewed or skipped intro stays dismissed for that member and club in this tab. Reduced motion and data saving bypass automatic playback. Links straight to the scene and book always bypass the drive.

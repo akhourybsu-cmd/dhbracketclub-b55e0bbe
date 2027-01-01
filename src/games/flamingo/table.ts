@@ -34,6 +34,12 @@ export interface Table {
   story?:{recent:Turn[];canPublish:boolean};
   scene: { place: string; cast: Part[]; focus: Focus; opening: string; question: string; seq?: number };
 }
+// The table and its Home preview use the same spotlight and seat rules.
+export type TurnTable = Pick<Table, 'mine' | 'reserved' | 'seats'> & {
+  parts: Pick<PartInfo, 'id' | 'name'>[];
+  scene: Pick<Table['scene'], 'focus' | 'cast' | 'place' | 'question'>;
+};
+
 export type Action =
   | { op: 'claim' | 'release'; part: Seat }
   | { op: 'say' | 'act' | 'ooc'; body: string }
@@ -45,7 +51,7 @@ export type Action =
   | { op: 'share'; card: string }
   | { op: 'chapter'; title: string; body: string; shot?: string };
 
-export const partName = (t: Table, id: Focus) =>
+export const partName = (t: TurnTable, id: Focus) =>
   id === 'gm' ? 'Game master' : id === 'all' ? 'Everyone' : t.parts.find(p => p.id === id)?.name ?? id;
 
 export function turnText({kind,body}:Pick<Turn,'kind'|'body'>) {
@@ -64,7 +70,7 @@ class TableError extends Error {
   }
 }
 export const lostAccess = (error:unknown) => error instanceof TableError && error.code==='42501';
-export const seatAvailable = (t:Table) => !t.mine && (t.reserved ? !t.seats[t.reserved] : Object.keys(t.seats).length<4);
+export const seatAvailable = (t:TurnTable) => !t.mine && (t.reserved ? !t.seats[t.reserved] : Object.keys(t.seats).length<4);
 
 type Command = {p_request:string; p_revision:number; p_action:Action};
 type Page = {p_before?:number};
@@ -87,6 +93,18 @@ export async function atTable(...[name,club,args]:
   return result.data as unknown as Table | string;
 }
 
+export function useTableChanges(scope: 'flamingo' | 'home-stories', club?: string, user?: string) {
+  const cache = useQueryClient();
+  useEffect(() => {
+    if (!club || !user) return;
+    const refresh = () => void cache.invalidateQueries({queryKey:[scope,club,user]});
+    const channel = supabase.channel('flamingo:' + club + ':' + crypto.randomUUID())
+      .on('postgres_changes',{event:'*',schema:'public',table:'narrative_campaigns',filter:'club_id=eq.'+club},refresh)
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  },[club,user,cache,scope]);
+}
+
 export function useTable(club: string, user: string) {
   const cache = useQueryClient();
   const key = ['flamingo', club, user] as const;
@@ -98,13 +116,7 @@ export function useTable(club: string, user: string) {
     queryFn: () => atTable('fp_view',club,{}),
     refetchInterval: 30000, refetchOnWindowFocus: 'always',
   });
-  useEffect(() => {
-    const refresh = () => void cache.invalidateQueries({queryKey:['flamingo',club,user]});
-    const channel = supabase.channel('flamingo:' + club + ':' + crypto.randomUUID())
-      .on('postgres_changes',{event:'*',schema:'public',table:'narrative_campaigns',filter:'club_id=eq.'+club},refresh)
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  },[club,user,cache]);
+  useTableChanges('flamingo', club, user);
 
   async function send(action: Action, revision: number) {
     if (sending.current) throw new Error('Your last move is still sending.');

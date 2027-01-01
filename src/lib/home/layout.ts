@@ -1,6 +1,6 @@
 import type { HomeSection } from './mobileHome';
 
-export const HOME_BLOCKS = ['priority', 'apps', 'score', 'activity', 'focus'] as const;
+export const HOME_BLOCKS = ['priority', 'flamingo', 'apps', 'score', 'activity', 'focus'] as const;
 export type HomeBlock = typeof HOME_BLOCKS[number];
 export const HOME_PRESETS = ['Classic', 'Launcher', 'Social', 'Scoreboard'] as const;
 export type HomePreset = typeof HOME_PRESETS[number];
@@ -29,15 +29,15 @@ const presentations: Record<HomePreset, Presentation> = {
     columns: 'auto', shortcutStyle: 'tiles', activityLimit: 5,
   },
   Launcher: {
-    order: ['apps', 'priority', 'activity', 'focus', 'score'], compact: false, minimal: true,
+    order: ['apps', 'priority', 'flamingo', 'activity', 'focus', 'score'], compact: false, minimal: true,
     columns: 'split', shortcutStyle: 'rows', activityLimit: 3,
   },
   Social: {
-    order: ['activity', 'priority', 'apps', 'focus', 'score'], compact: true, minimal: false,
+    order: ['activity', 'priority', 'flamingo', 'apps', 'focus', 'score'], compact: true, minimal: false,
     columns: 'single', shortcutStyle: 'tiles', activityLimit: 8,
   },
   Scoreboard: {
-    order: ['score', 'priority', 'apps', 'activity', 'focus'], compact: false, minimal: false,
+    order: ['score', 'priority', 'flamingo', 'apps', 'activity', 'focus'], compact: false, minimal: false,
     columns: 'split', shortcutStyle: 'list', activityLimit: 3,
   },
 };
@@ -77,7 +77,12 @@ export function readHomeLayout(value: unknown): HomeLayout {
   const list = (v: unknown, max: number) => Array.isArray(v)
     ? [...new Set(v.filter((id): id is string => typeof id === 'string' && /^[a-z0-9-]{1,48}$/.test(id)))].slice(0, max)
     : null;
-  layout.order = [...new Set([...blocks(raw.order), ...HOME_BLOCKS])];
+  const order = blocks(raw.order);
+  // Backfill existing personal layouts without rearranging any saved sections.
+  if (!order.includes('flamingo') && order.includes('priority')) {
+    order.splice(order.indexOf('priority') + 1, 0, 'flamingo');
+  }
+  layout.order = [...new Set([...order, ...HOME_BLOCKS])];
   layout.hidden = blocks(raw.hidden);
   if (layout.hidden.length === HOME_BLOCKS.length) layout.hidden = [];
   if (raw.activity === 'playing' || raw.activity === 'upcoming') layout.activity = raw.activity;

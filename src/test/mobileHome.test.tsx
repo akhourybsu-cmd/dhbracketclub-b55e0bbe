@@ -8,6 +8,7 @@ import { MobileHome } from '@/components/home/MobileHome';
 import { buildHomeUpdates, homeShortcut } from '@/lib/home/mobileHome';
 import { notificationCursor, notificationPath, notificationTime, showClubPreview } from '@/lib/notifications';
 import type { InstalledAsset } from '@/types/assets';
+import type { HomeTurn } from '@/hooks/useHomeStories';
 import type { NextAction } from '@/lib/home/nextAction';
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({user: {id:'fixture-member'}}) }));
@@ -24,6 +25,50 @@ const input={installed:new Set(['feed','draft-arena','chat','events','birthdays-
  campaigns:[],drafts:[{id:'one',topic:'Best movie villains',status:'in_progress'}],today:[],upcoming:[],showCelebrations:true};
 beforeEach(()=>{cleanup();vi.clearAllMocks();});
 describe('Mobile home organization',()=>{
+ it('routes Home to the current Flamingo speaker without inviting someone offstage', () => {
+  const turn:HomeTurn = {
+    scene:{cast:['taco'],focus:'all',place:'The docks',question:'Who takes the line?'},
+    seats:{gm:'Leo',klassic:'Mira',taco:'Jo'},mine:'taco',reserved:'taco',
+    parts:[{id:'klassic',name:'StayKlassic'},{id:'taco',name:'Taco'}],last:null,
+  };
+  const home=(props:Partial<HomeTurn>,enabled=true,hidden=false) => <MemoryRouter>
+    <MobileHome displayName="Jo" clubName="DH" installedSlugs={new Set(enabled?['narrative-rpg']:[])}
+      actions={[]} updates={[]} shortcuts={shortcuts} onRefresh={vi.fn()} flamingo={{...turn,...props}}
+      personalHome={{saved:true,save:vi.fn(),layout:{...defaultHomeLayout(),hidden:hidden?['flamingo']:[]}}}/>
+  </MemoryRouter>;
+  const view = render(home({}));
+  const card = () => within(screen.getByRole('region',{name:'The Flamingo Protocol'})).getByRole('link');
+  expect(card()).toHaveTextContent('Anyone in this scene can speak');
+  expect(screen.queryByText('No games or stories in progress.')).toBeNull();
+  expect(card()).toHaveTextContent('Who takes the line?');
+  expect(card()).toHaveTextContent('Reply as Taco');
+  expect(card()).toHaveAttribute('href','/narrative?view=scene');
+  view.rerender(home({mine:'klassic'}));
+  expect(card()).toHaveTextContent('You’re offstage');
+  expect(card()).not.toHaveTextContent('Reply');
+  const named:HomeTurn['scene'] = {...turn.scene,focus:'taco'};
+  view.rerender(home({scene:named,last:{speaker:'Tony',body:'Where were you?'}}));
+  expect(card()).toHaveTextContent('Your turn');
+  expect(card()).toHaveTextContent('Tony · Where were you?');
+  expect(card()).not.toHaveTextContent('Who takes the line?');
+  view.rerender(home({scene:named,mine:'gm'}));
+  expect(card()).toHaveTextContent('Jo as Taco');
+  expect(card()).not.toHaveTextContent('Your turn');
+  view.rerender(home({scene:{...named,focus:'gm'}}));
+  expect(card()).toHaveTextContent('Leo · Game master');
+  view.rerender(home({scene:{...named,focus:'gm'},mine:'gm'}));
+  expect(card()).toHaveTextContent('Continue the scene');
+  view.rerender(home({scene:named,mine:null,seats:{gm:'Leo'}}));
+  expect(card()).toHaveTextContent('Taco needs a player');
+  expect(card()).toHaveAttribute('href','/narrative?view=cast');
+  view.rerender(home({scene:named,mine:null,reserved:'klassic',seats:{gm:'Leo'}}));
+  expect(card()).toHaveAttribute('href','/narrative?view=scene');
+  view.rerender(home({},false));
+  expect(screen.queryByText('The Flamingo Protocol')).toBeNull();
+  view.rerender(home({},true,true));
+  // Hiding the turn prompt leaves the installed title in the games library.
+  expect(screen.queryByRole('region',{name:'The Flamingo Protocol'})).toBeNull();
+ });
  it('applies the chosen activity length and keeps the remaining updates accessible', () => {
   const events = Array.from({length:10}, (_,idx) => ({
     id:String(idx), title:'Match ' + idx, starts_at:new Date(now + (idx+1)*60_000).toISOString(),

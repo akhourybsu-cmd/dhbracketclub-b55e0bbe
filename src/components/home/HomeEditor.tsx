@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowUp,
   Check,
+  Clapperboard,
   Eye,
   EyeOff,
   Gamepad2,
@@ -35,6 +36,7 @@ import { keyFor, type UseQuickBarReturn } from "./useQuickBar";
 export type EditorPage = "Layout" | "Display" | "Shortcuts" | "In focus";
 const sections: Record<HomeBlock, [string, LucideIcon]> = {
   priority: ["For you", Sparkles],
+  flamingo: ["The Flamingo Protocol", Clapperboard],
   apps: ["Your apps", LayoutGrid],
   score: ["DH Score", Shield],
   activity: ["Club activity", Newspaper],

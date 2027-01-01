@@ -12,7 +12,7 @@ import {
   useCurrentSeason, useSeasonStandings, useSeasonEntries, getSeasonDraftTarget,
 } from '@/hooks/useDraftSeasons';
 import { useActivityFeedUpdates, useDraftListUpdates } from '@/hooks/useRealtimeSubscription';
-import { useNarrativeCampaigns } from '@/hooks/useNarrativeCampaigns';
+import { useHomeStories } from '@/hooks/useHomeStories';
 import { useUpcomingCelebrations, useTodayCelebrations, useCelebrationSettings } from '@/hooks/useCelebrations';
 import { useUnreadChannels } from '@/hooks/useUnreadChannels';
 
@@ -73,7 +73,8 @@ function DashboardHome() {
   const { season } = useCurrentSeason(undefined, hasDrafts);
   const { standings } = useSeasonStandings(season?.id);
   const { entries: seasonEntries } = useSeasonEntries(season?.id);
-  const { campaigns: narrativeCampaigns } = useNarrativeCampaigns();
+  const storiesVisible = !assetsLoading && !installedAssetsFailed && isInstalled('narrative-rpg') && isVisible('narrative-rpg');
+  const { campaigns: narrativeCampaigns, turn, refresh: refreshStories } = useHomeStories(storiesVisible ? club?.id : undefined, user?.id);
   const { today: todayCelebrations } = useTodayCelebrations();
   const { upcoming: upcomingCelebrations } = useUpcomingCelebrations(4);
   const { settings: celebrationSettings } = useCelebrationSettings();
@@ -232,6 +233,7 @@ function DashboardHome() {
     void fetchData();
     void homeSignals.refresh();
     refreshChat();
+    refreshStories();
   }
 
   const accent = club?.accent_color ?? '152 72% 46%';
@@ -252,7 +254,7 @@ function DashboardHome() {
   </div>;
 
   return <div className="member-page">
-    <MobileHome displayName={displayName} clubName={club?.name || 'your club'} clubLogoUrl={club?.logo_url} installedSlugs={installedSlugs}
+    <MobileHome flamingo={turn} displayName={displayName} clubName={club?.name || 'your club'} clubLogoUrl={club?.logo_url} installedSlugs={installedSlugs}
       actions={actions} updates={updates} shortcuts={qb} personalHome={personalHome} showCelebrations={showCelebrationsOnHome} signals={homeSignals.data} refreshing={refreshing||homeSignals.refreshing} error={homeError} onRefresh={refreshHome} widgets={widgetHub} empty={isFreshClub&&!homeError?<EmptyClubState isAdmin={isClubAdmin} hasChat={installedSlugs.has('chat')} accent={accent} clubName={club?.name}/>:undefined}>
       {(hasDrafts&&season || installedSlugs.has('narrative-rpg')&&narrativeActiveCount>0)&&<details className="rounded-2xl border border-border/70 bg-card px-4">
         <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between text-sm font-semibold">{hasDrafts && season ? "Your draft season" : "Your stories"}<ChevronDown className="h-4 w-4 text-muted-foreground" /></summary>

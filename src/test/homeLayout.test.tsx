@@ -45,11 +45,20 @@ describe('Personal home', () => {
     }
   });
 
+  it('adds the Flamingo cue to an existing layout once and respects its new position', () => {
+    const old = {order:['apps','priority','activity','focus','score'],hidden:['focus']};
+    const upgraded = readHomeLayout(old);
+    expect(matchingHomePreset({...applyHomePreset(upgraded,'Launcher'),order:upgraded.order})).toBe('Launcher');
+    expect(upgraded.hidden).toEqual(old.hidden);
+    const moved = {...upgraded,order:['flamingo',...old.order],hidden:['focus','flamingo']};
+    expect(readHomeLayout(moved)).toEqual(moved);
+  });
+
   it.each([
-    ['Classic', ['priority','apps','score','activity','focus'], false, false, 'auto', 'tiles', 5],
-    ['Launcher', ['apps','priority','activity','focus','score'], false, true, 'split', 'rows', 3],
-    ['Social', ['activity','priority','apps','focus','score'], true, false, 'single', 'tiles', 8],
-    ['Scoreboard', ['score','priority','apps','activity','focus'], false, false, 'split', 'list', 3],
+    ['Classic', ['priority','flamingo','apps','score','activity','focus'], false, false, 'auto', 'tiles', 5],
+    ['Launcher', ['apps','priority','flamingo','activity','focus','score'], false, true, 'split', 'rows', 3],
+    ['Social', ['activity','priority','flamingo','apps','focus','score'], true, false, 'single', 'tiles', 8],
+    ['Scoreboard', ['score','priority','flamingo','apps','activity','focus'], false, false, 'split', 'list', 3],
   ] as const)('applies %s while retaining member choices', (name, order, compact, minimal, columns, shortcutStyle, activityLimit) => {
     const choices = { hidden: ['focus'], pins: ['events', 'chat'], activity: 'upcoming', pocket: false, focus: ['daily-find'] };
     const original = readHomeLayout(choices);
@@ -117,13 +126,13 @@ describe('Personal home', () => {
   it('rejects malformed fields, fills missing sections and has a fallback if the only visible app goes away', () => {
     const layout = readHomeLayout({ order:['apps','apps','x'], hidden:['priority','activity','score','focus'],
       compact:'true', activity:'fake', pins:['/admin','abc','abc',{},null,[],1], focus:['draft-arena'] });
-    expect(layout.order).toEqual(['apps','priority','score','activity','focus']);
+    expect(layout.order).toEqual(['apps','priority','flamingo','score','activity','focus']);
     expect(layout.compact).toBe(false);
     expect(layout.pins).toEqual(['abc']);
     expect(layout.activity).toBe('latest');
     expect(visibleBlocks(layout, ['priority','score'])).toEqual(['priority']);
     expect(activeFocus(layout,['daily-find'])).toEqual(['daily-find']);
-    expect(shiftItem(layout.order,'score',-1).slice(0,3)).toEqual(['apps','score','priority']);
+    expect(shiftItem(layout.order,'score',-1).slice(0,4)).toEqual(['apps','priority','score','flamingo']);
     expect(shiftItem(layout.order,'apps',-1)).toBe(layout.order);
   });
 

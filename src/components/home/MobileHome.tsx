@@ -42,6 +42,8 @@ import { HomeProgressCard } from "./HomeProgressCard";
 import { HomeFeatureGrid } from "./HomeFeatureGrid";
 import { libraryHasGames } from "@/lib/gameLibraries";
 import { distinctHomeShortcuts } from "@/lib/home/distinctHomeShortcuts";
+import { FlamingoTurn } from "./FlamingoTurn";
+import type { HomeTurn } from "@/hooks/useHomeStories";
 import { PocketLaunchLink } from "./PocketLaunchLink";
 import {
   activeFocus,
@@ -61,6 +63,7 @@ interface Props {
   clubName: string;
   clubLogoUrl?: string | null;
   installedSlugs: Set<string>;
+  flamingo?: HomeTurn | null;
   actions: NextAction[];
   updates: HomeUpdate[];
   shortcuts: UseQuickBarReturn;
@@ -104,12 +107,15 @@ export function MobileHome(props: Props) {
   }, [panel]);
   const layout = personalHome?.layout ?? defaultHomeLayout();
   const sections = homeActivitySections(installedSlugs, showCelebrations);
-  const tabs = SECTIONS.filter((tab) => sections.includes(tab.key));
+  // A featured live table should never sit above “No games or stories in progress.”
+  const onlyFlamingo = props.flamingo && !props.updates.some((row) => row.section === "playing");
+  const tabs = SECTIONS.filter((tab) => sections.includes(tab.key) && !(tab.key === "playing" && onlyFlamingo));
   const pinned = distinctHomeShortcuts(shortcuts.pinned);
   const available = distinctHomeShortcuts(shortcuts.available);
   const hasPocket = libraryHasGames("/dh-pocket", (slug) => installedSlugs.has(slug));
   const focusOptions = homeFocusSlugs(installedSlugs, signals);
   const eligible: HomeBlock[] = ["priority", "score"];
+  if (installedSlugs.has("narrative-rpg") && props.flamingo) eligible.push("flamingo");
   if (pinned.length || available.length) eligible.push("apps");
   if (tabs.length) eligible.push("activity");
   if (focusOptions.length) eligible.push("focus");
@@ -261,6 +267,7 @@ function HomeView({
     blocks[2] === "score" &&
     blocks.slice(0, 2).every((id) => id === "apps" || id === "priority");
   const content: Record<HomeBlock, ReactNode> = {
+    flamingo: data.flamingo && <FlamingoTurn turn={data.flamingo} />,
     priority: (
       <section
         className="home-priority home-panel"
