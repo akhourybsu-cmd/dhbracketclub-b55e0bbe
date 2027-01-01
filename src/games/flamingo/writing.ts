@@ -3,7 +3,8 @@ import { withTimeout } from '@/lib/asyncGuards';
 import type { Draft } from './drafts';
 
 type WritingMode = Exclude<Draft['mode'],'ooc'> | 'scene' | 'chapter';
-export type Edit = {cleaned:string} | {failure:string; refresh?:boolean} | {changed:true};
+type Conflict={message:string;source:{label:string;text:string}};
+export type Edit = {cleaned:string;issues?:Conflict[]} | {failure:string; refresh?:boolean} | {changed:true};
 
 // Keep selection and trailing text intact, even when several final phrases
 // are delivered together. No partial words when a dictation exceeds the cap.
@@ -27,7 +28,9 @@ export async function requestEdit(campaign:string, revision:number, mode:Writing
     if (error?.context?.status===403) return {failure:'AI editing is unavailable at this table.',refresh:true};
     if (!error && data?.revision===revision && data?.mode===mode && typeof data.draft==='string'
         && data.draft.trim() && data.draft.length<=(mode==='chapter'?16000:2500)) {
-      return {cleaned:data.draft.trim()};
+      const issues:Conflict[]=Array.isArray(data.issues)?data.issues.filter((item:Conflict)=>
+        typeof item?.message==='string'&&typeof item.source?.label==='string'&&typeof item.source?.text==='string').slice(0,5):[];
+      return {cleaned:data.draft.trim(),...(issues.length?{issues}:{})};
     }
   } catch { /* Keep the original available on timeout, abort or network loss. */ }
   return {failure:'Couldn’t check this draft. Your words are safe.'};

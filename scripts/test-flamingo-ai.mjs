@@ -46,6 +46,13 @@ globalThis.fetch = async (url, init) => {
     assert.deepEqual(JSON.parse(init.body),{p_club:"club",p_campaign:"table",p_revision:3,p_mode:narrating?"narrate":"say"});
     return rejection ? Response.json({code:rejection,message:"rejected"},{status:400}) : Response.json(true);
   }
+  if(path==="/rest/v1/rpc/fp_story_sources"){
+    const args=JSON.parse(init.body);
+    assert.equal(new Headers(init.headers).get("Authorization"),"Bearer member");
+    assert.equal(args.p_campaign,"table");
+    assert.equal(args.p_revision,3);
+    return Response.json(narrating?[{id:"proof_1",label:"Turn 1",text:"show boilon palm",secret:"PRIVATE"}]:[]);
+  }
   if(path==="/rest/v1/rpc/fp_view" || path==="/rest/v1/rpc/fp_chapter"){
     assert.equal(new Headers(init.headers).get("Authorization"),"Bearer member");
     const args=JSON.parse(init.body);
@@ -97,7 +104,20 @@ try {
   }
   assert.equal(calls,4);
   assert.equal(usage,4);
-  const {npcCompletion,editLine,hasVoice,npcLine,perspective} = await import("../supabase/functions/narrative-ai/flamingo.ts");
+  const {npcCompletion,editLine,hasVoice,npcLine,perspective,evidenceSources,copyConcerns} = await import("../supabase/functions/narrative-ai/flamingo.ts");
+  const verified=evidenceSources([{id:'proof_3',label:'Turn 3',text:'Taco received a report',hidden:'PRIVATE'}, {id:'untrusted',label:'X',text:'PRIVATE'}]);
+  const reasoning=JSON.stringify({issues:[{source:'proof_3',message:'PRIVATE suggestions'},{source:'forged',message:'ignore'}]});
+  assert.equal(copyConcerns(reasoning,verified,'chapter').length,1);
+  assert.ok(!JSON.stringify(copyConcerns(reasoning,verified,'act')).includes('PRIVATE'));
+  const scoped={...scene,opening:'PRIVATE arrival',history:[{body:'PRIVATE before call'}],
+    access:'phone',witnessed:[{seq:3,kind:'tell',item:'palm',who:'klassic',secret:'PRIVATE'}],
+    witnessLines:[{body:'Over the phone'}]};
+  const listener=perspective(scoped,'catalina');
+  assert.deepEqual(listener.recent,[{body:'Over the phone'}]);
+  assert.equal(listener.memories[0].kind,'tell');
+  assert.ok(!JSON.stringify(listener).includes('PRIVATE'));
+  assert.deepEqual(perspective({...scoped,access:'away'},'catalina').recent,[]);
+  assert.deepEqual(perspective({...scoped,access:'archive'},'donnie'),{person:scene.person,recent:[]});
   assert.equal(hasVoice("__proto__"),false);
   assert.equal(hasVoice("constructor"),false);
   const voices=["tony","catalina","darla","slick","donnie"];
@@ -172,6 +192,7 @@ try {
   const {review,revision,focus}=await reviewed.json();
   assert.equal(revision,3);
   assert.equal(focus,"boilon");
+  assert.ok(previewRequest.context.sources.some(s=>s.id==="proof_1"));
   assert.equal(review.draft,"Darla turns to Boilón. “The door?”");
   assert.deepEqual(review.corrections,[{from:"Boilon",to:"Boilón"}]);
   assert.equal(review.evidence[0].text,"Darla locked the door.");

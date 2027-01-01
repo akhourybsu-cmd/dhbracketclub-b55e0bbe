@@ -1,6 +1,7 @@
 import { useState, type SyntheticEvent } from 'react';
 import { ArrowRight, Camera, Diamond, Film, LockKeyhole, Phone, Radio, ScanFace, ScrollText, Sparkles, UserRound, VenetianMask } from 'lucide-react';
 import { partName, seatAvailable, type Seat, type Table } from './table';
+import { Memory } from './Continuity';
 import { Portrait } from './Art';
 import { Evidence, Still } from './Gallery';
 import { carrying, isActor, isProp, visible } from './shots';
@@ -77,6 +78,7 @@ export function File({table:t,open}:Props) {
     <div className="fp-bound fp-files">
       <div className="fp-over">Velvetaine · 1984</div>
       <h2>Case file</h2>
+      <Memory table={t}/>
       <div className="fp-group fp-people">
         <h3>People</h3>
         <div className="fp-headshots">{people.map(c=><button key={c.id} aria-label={c.name}

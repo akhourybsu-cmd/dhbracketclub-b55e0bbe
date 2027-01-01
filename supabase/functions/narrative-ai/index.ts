@@ -24,15 +24,16 @@
 //
 // AiSuggestion shape mirrors src/lib/narrative/aiService.ts exactly.
 
-import { model, npcCompletion, npcLine, perspective, hasVoice, editCompletion, editLine } from "./flamingo.ts";
+import { model, npcCompletion, npcLine, perspective, hasVoice, editCompletion, editLine, evidenceSources, copyConcerns } from "./flamingo.ts";
 import { chapterWindow, narratorCompletion, narratorContext, narratorReply, type RecordView } from "./narrator.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { aiGate, logAiUsage } from "../_shared/aiUsage.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "X-Flamingo-NPC": "6",
   "X-Flamingo-Narrator": "3",
+  "X-Flamingo-Continuity": "1",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
@@ -186,6 +187,13 @@ Deno.serve(async (req) => {
           const snapshot = result.data as RecordView;
           return snapshot?.mine === "gm" && snapshot.id === campaign.id && snapshot.revision === choice.revision ? snapshot : null;
         };
+        let sources:ReturnType<typeof evidenceSources>=[];
+        if (narrating || editing) {
+          const refs=await userClient.rpc("fp_story_sources",{...seat,p_draft:original,p_mode:mode});
+          if (refs.error?.code==="40001") return jsonError(409,"The scene changed.");
+          if (refs.error) return jsonError(503,"Story references unavailable.");
+          sources=evidenceSources(refs.data);
+        }
         if (narrating) {
           const record = await table();
           if (!record) return jsonError(409, "The scene changed.");
@@ -208,10 +216,10 @@ Deno.serve(async (req) => {
             record.messages=[...page.messages,...record.messages];
             record.earlier=page.earlier;
           }
-          story=narratorContext(record,original,choice.focus!,pages);
+          story=narratorContext(record,original,choice.focus!,pages,sources);
         }
         const request = story ? narratorCompletion(story,original)
-          : view && hasVoice(speaker) ? npcCompletion(view, speaker) : editCompletion(original, mode!);
+          : view && hasVoice(speaker) ? npcCompletion(view, speaker) : editCompletion(original, mode!, sources);
         const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
           method: "POST",
           headers: { Authorization: `Bearer ${lovableApiKey}`, "Content-Type": "application/json" },
@@ -231,7 +239,9 @@ Deno.serve(async (req) => {
         // A new move during generation can invalidate the entire reading.
         // fp_act checks this again atomically when the GM actually submits.
         if (review && !(await table())) return jsonError(409, "The scene changed.");
-        const preview=review ? {review,mode,focus:choice.focus} : {draft,...(editing ? {mode} : {speaker,anchor:line?.anchor})};
+        const issues=editing?copyConcerns(content,sources,mode!):[];
+        const preview=review ? {review,mode,focus:choice.focus} :
+          {draft,...(editing ? {mode,...(issues.length?{issues}:{})} : {speaker,anchor:line?.anchor})};
         return new Response(JSON.stringify({ ...preview, revision: choice.revision }), {
           headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
         });
@@ -352,7 +362,7 @@ function jsonError(status: number, error: string, extra: Record<string, unknown>
 
 /* ─── Context loaders ───────────────────────────────────────── */
 
-async function loadGmContext(admin: any, campaignId: string, sceneId: string | null, _prompt: string | undefined) {
+async function loadGmContext(admin: SupabaseClient, campaignId: string, sceneId: string | null, _prompt: string | undefined) {
   // GM scope: full visibility
   const [{ data: scene }, { data: msgs }, { data: memory }, { data: factions }, { data: clocks }, { data: npcs }, { data: clues }] = await Promise.all([
     sceneId ? admin.from("narrative_scenes").select("*").eq("campaign_id", campaignId).eq("id", sceneId).maybeSingle() : Promise.resolve({ data: null }),
@@ -369,7 +379,7 @@ async function loadGmContext(admin: any, campaignId: string, sceneId: string | n
   return { scene, recentMessages: (msgs ?? []).reverse(), memory, factions, clocks, npcs, clues };
 }
 
-async function loadPlayerContext(admin: any, campaignId: string, sceneId: string | null, userId: string) {
+async function loadPlayerContext(admin: SupabaseClient, campaignId: string, sceneId: string | null, userId: string) {
   // Player scope: ONLY public data + this user's own character.
   const [{ data: scene }, { data: msgs }, { data: character }] = await Promise.all([
     sceneId ? admin.from("narrative_scenes").select("title, location, public_notes, objective").eq("campaign_id", campaignId).eq("id", sceneId).maybeSingle() : Promise.resolve({ data: null }),
@@ -485,7 +495,16 @@ function buildPlayerSystemPrompt(intent: string) {
   return `${PLAYER_BASE_RULES}\nIntent: ${intent}`;
 }
 
-function buildGmUserPrompt(tool: string, ctx: any, hint?: string, controls?: WriterControls) {
+type WriterContext = {
+  scene:Record<string,unknown>|null;
+  recentMessages:{message_type:string;body:string|null}[];
+  memory?:unknown; factions?:unknown; clocks?:unknown;
+  character?:Record<string,unknown>|null;
+  npcs?:Record<string,unknown>[]|null;
+  clues?:Record<string,unknown>[]|null;
+};
+
+function buildGmUserPrompt(tool: string, ctx: WriterContext, hint?: string, controls?: WriterControls) {
   const sceneBlock = ctx.scene
     ? `CURRENT SCENE:
 title: ${ctx.scene.title}
@@ -496,8 +515,8 @@ public notes: ${ctx.scene.public_notes ?? "—"}
 GM notes (private): ${ctx.scene.gm_notes ?? "—"}`
     : "NO ACTIVE SCENE.";
 
-  const recent = (ctx.recentMessages as any[]).slice(-20)
-    .map((m: any) => `[${m.message_type}] ${m.body ?? ""}`).join("\n");
+  const recent = ctx.recentMessages.slice(-20)
+    .map(m => `[${m.message_type}] ${m.body ?? ""}`).join("\n");
 
   return `${sceneBlock}
 
@@ -527,7 +546,7 @@ Respond with the JSON object described in the system rules.`;
 
 /** Inline block summarizing the Writer's Room controls for the LLM,
  *  plus tool-specific context (NPC focus, original draft, clue id). */
-function buildControlsBlock(tool: string, ctx: any, controls: WriterControls): string {
+function buildControlsBlock(tool: string, ctx: WriterContext, controls: WriterControls): string {
   const lines: string[] = [];
   if (controls.direction) lines.push(`GM DIRECTION: ${controls.direction}`);
   if (controls.consequenceNote) lines.push(`GM CONSEQUENCE NOTE: ${controls.consequenceNote}`);
@@ -535,7 +554,7 @@ function buildControlsBlock(tool: string, ctx: any, controls: WriterControls): s
   // Tool-specific extras
   if (tool === "npc_response" || tool === "npc_dialogue" || tool === "npc_reaction") {
     const npc = controls.npcId
-      ? (ctx.npcs ?? []).find((n: any) => n?.id === controls.npcId || n?.name === controls.npcId)
+      ? (ctx.npcs ?? []).find(n => n?.id === controls.npcId || n?.name === controls.npcId)
       : null;
     if (npc) {
       lines.push(`FOCUS NPC: ${JSON.stringify({
@@ -550,7 +569,7 @@ function buildControlsBlock(tool: string, ctx: any, controls: WriterControls): s
 
   if (tool === "reveal_clue") {
     const clue = controls.clueId
-      ? (ctx.clues ?? []).find((c: any) => c?.id === controls.clueId || c?.name === controls.clueId)
+      ? (ctx.clues ?? []).find(c => c?.id === controls.clueId || c?.name === controls.clueId)
       : null;
     if (clue) {
       lines.push(`FOCUS CLUE: ${JSON.stringify({
@@ -570,7 +589,7 @@ function buildControlsBlock(tool: string, ctx: any, controls: WriterControls): s
   return lines.length ? `CONTROLS:\n${lines.join("\n\n")}\n` : "";
 }
 
-function buildPlayerUserPrompt(intent: string, ctx: any, draft: string) {
+function buildPlayerUserPrompt(intent: string, ctx: WriterContext, draft: string) {
   const sceneBlock = ctx.scene
     ? `PUBLIC SCENE:
 title: ${ctx.scene.title}
@@ -579,8 +598,8 @@ public notes: ${ctx.scene.public_notes ?? "—"}
 objective: ${ctx.scene.objective ?? "—"}`
     : "NO ACTIVE SCENE.";
 
-  const recent = (ctx.recentMessages as any[]).slice(-10)
-    .map((m: any) => `[${m.message_type}] ${m.body ?? ""}`).join("\n");
+  const recent = ctx.recentMessages.slice(-10)
+    .map(m => `[${m.message_type}] ${m.body ?? ""}`).join("\n");
 
   const characterBlock = ctx.character
     ? `YOUR CHARACTER:

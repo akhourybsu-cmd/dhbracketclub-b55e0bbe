@@ -2,7 +2,16 @@ import { z } from 'zod';
 import type { Seat } from './table';
 
 const part = z.enum(['klassic','taco','boilon']);
+const eventDraft=z.object({
+  kind:z.string().max(16),who:z.string().max(24).optional(),to:z.string().max(24).optional(),
+  item:z.string().max(32).optional(),audience:z.array(z.string().max(24)).max(8).optional(),
+  audible:z.boolean().optional(),device:z.string().max(16).optional(),detail:z.string().max(240).optional(),
+  source:z.number().int().optional(),reason:z.string().max(200).optional(),
+});
+export type EventDraft=z.infer<typeof eventDraft>;
 const fields = z.object({
+  event:eventDraft.optional(),contact:z.enum(['here','phone']).optional(),
+  recording:z.boolean().optional(),moment:z.number().int().min(0).max(9999999).optional(),
   revision: z.number().int().nonnegative(),
   mode: z.enum(['say','act','ooc','narrate','npc']),
   body: z.string().max(16000),

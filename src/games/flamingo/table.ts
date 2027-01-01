@@ -19,7 +19,13 @@ export type Turn = {
   question?: string; number?: number; card?: string;
   speakerId?: string; shot?: string; place?: string; focus?: Focus;
 };
+export type Contact='here'|'phone'|'away'|'archive';
+export type Beat={
+  seq:number; scene:number; kind:string; who?:string; item?:string; place:string; audience:string[];
+  detail?:string; reason?:string; source?:number; replaced?:number; moment?:number; complete:boolean;
+};
 export interface Table {
+  continuity?:{events:Beat[]; contacts:Record<string,Contact>};
   id: string | null; revision: number; admin: boolean; mine: Seat | null;
   reserved: Seat | null; common: string | null; aside: string | null;
   parts: PartInfo[]; seats: Partial<Record<Seat,string>>; cards: Card[]; reveals: string[];
@@ -31,9 +37,10 @@ export interface Table {
 export type Action =
   | { op: 'claim' | 'release'; part: Seat }
   | { op: 'say' | 'act' | 'ooc'; body: string }
-  | { op: 'narrate' | 'npc'; body: string; part: Focus; card?: string; shot?: string }
+  | { op: 'narrate' | 'npc'; body: string; part: Focus; card?: string; shot?: string;
+      event?:import('./drafts').EventDraft; contact?:'phone'|'here'; recording?:boolean }
   | { op: 'focus'; part: Focus }
-  | { op: 'scene'; place: string; body: string; question: string; cast: Part[]; part: Focus }
+  | { op: 'scene'; place: string; body: string; question: string; cast: Part[]; part: Focus; moment?:number }
   | { op: 'cue'; card: string; confirmed: true }
   | { op: 'share'; card: string }
   | { op: 'chapter'; title: string; body: string; shot?: string };

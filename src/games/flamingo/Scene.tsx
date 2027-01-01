@@ -25,6 +25,7 @@ function Line({turn,table,read,showQuestion}: {turn:Turn;table:Table; read:(n:nu
   return <li className={'fp-turn fp-'+turn.kind} data-part={turn.part}>
     {special ? <span className="fp-token" aria-hidden="true">{special}</span> : <Portrait who={turnFace(turn)}/>}
     <div><b>{turn.speaker}</b><span>{turn.card?'Revealed':labels[turn.kind]}</span>
+      {table.mine==='gm'&&table.continuity&&turn.kind!=='ooc'&&<small className="fp-source">T{turn.seq}</small>}
       <time dateTime={turn.at} title={new Date(turn.at).toLocaleString()}>{new Date(turn.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</time>
     </div>
     {turn.number ? <button onClick={()=>read(turn.number!)}>{turn.body} <ArrowRight/></button> :

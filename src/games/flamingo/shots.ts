@@ -41,10 +41,16 @@ export function released(turn:Turn,t:Table):Prop|undefined {
 export function availableShots(t:Table,chapter=false):Shot[] {
   const shots:Shot[]=chapter?['horn','drive']:['room'];
   for(const id of castShots){
+    if(!chapter&&t.continuity?.contacts[id]&&t.continuity.contacts[id]!=='here')continue;
     if(t.parts.some(p=>p.id===id && (chapter||t.scene.cast.includes(p.id))) ||
       t.cards.some(c=>c.kind==='Person' && c.stage==='seen' && c.id===id))shots.push(id);
   }
   for(const id of props){
+    if(!chapter && t.continuity){
+      const row=t.continuity.events.filter(b=>b.item===id&&['locate','give'].includes(b.kind)).at(-1);
+      const carrier=row?.kind==='give'?row.audience[0]:row?.who??(['palm','tank','polaroid','ring'].includes(id)?'boilon':'');
+      if(carrier && t.continuity.contacts[carrier] && t.continuity.contacts[carrier]!=='here')continue;
+    }
     if(id==='palm'?t.reveals.includes('ring'):id==='tank'||id==='polaroid'?t.reveals.includes(id):true)shots.push(id);
   }
   return shots;

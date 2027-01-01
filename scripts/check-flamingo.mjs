@@ -22,7 +22,8 @@ const errors=[];
 try{
   await server.listen();
   const base=server.resolvedUrls.local[0].replace(/\/$/,'');
-  browser=isWebKit?await webkit.launch():await chromium.launch({executablePath:existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined});
+  const executablePath=process.env.FP_BROWSER_PATH || (!isWebKit && existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined);
+  browser=await (isWebKit?webkit:chromium).launch({executablePath});
   for(const [member,width,height,returning] of [[1,393,852],[3,320,568],[2,667,320],[4,1280,800],[2,375,667,true],[4,320,568,'history']]){
     console.log('Checking',width);
     const touch=width<1000;
@@ -165,7 +166,7 @@ try{
         const modes=document.querySelector('.fp-modes').getBoundingClientRect();
         delete v.height; delete v.offsetTop;
         v.dispatchEvent(new Event('resize'));
-        const fields=document.querySelector('fieldset.fp-fields').getBoundingClientRect();
+        const fields=document.querySelector('.fp-compose').getBoundingClientRect();
         return {coords:[box.top,box.bottom,send.top,send.bottom,edit.top,edit.bottom,modes.top,modes.bottom],
           overlap: Math.max(fields.top - modes.top, edit.bottom - fields.bottom)};
       });

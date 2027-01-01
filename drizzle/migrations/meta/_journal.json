@@ -239,6 +239,13 @@
       "when": 1798757873939,
       "tag": "0033_flamingo_portraits",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798762800000,
+      "tag": "0034_flamingo_continuity",
+      "breakpoints": true
     }
   ]
 }

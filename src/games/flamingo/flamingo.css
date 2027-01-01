@@ -368,7 +368,8 @@
 .fp-profile .fp-over {color:var(--part)}
 .fp-profile h3 {font-size:2rem;margin-top:.36rem}
 .fp-fields {min-inline-size:0;border:0;margin:0;padding:1rem;overflow:auto;overscroll-behavior:contain;min-height:0}
-.fp-sheet .fp-fields>*+* {margin-top:.9rem}
+.fp-form {min-inline-size:0;margin:0;padding:0;border:0}
+.fp-sheet :is(.fp-lookup,.fp-form)>*+* {margin-top:.9rem}
 .fp-fields label {display:block;font-size:.9rem;color:var(--gold);font-weight:700}
 .fp-fields :is(textarea,input:not([type="checkbox"])) {
   display:block;resize:vertical;width:100%;margin-top:.36rem;min-height:46px;
@@ -417,7 +418,7 @@
 .fp-sheet[data-keyboard] .fp-sheet-foot {max-height:calc(.4 * var(--fp-space))}
 .fp-sheet[data-keyboard] .fp-fields {padding-block:.6rem}
 .fp-sheet[data-keyboard] .fp-context {display:none}
-.fp-sheet[data-keyboard] .fp-fields>*+* {margin-top:.5rem}
+.fp-sheet[data-keyboard] :is(.fp-lookup,.fp-form)>*+* {margin-top:.5rem}
 .fp-sheet[data-keyboard] .fp-submit .fp-primary {padding-block:.3rem}
 .fp-sheet[data-keyboard] .fp-fields:has(.fp-modes) {padding-block:.4rem}
 .fp-sheet[data-keyboard] .fp-sheet-name h2 {font-size:1.36rem}

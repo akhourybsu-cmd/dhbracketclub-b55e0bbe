@@ -1,0 +1,37 @@
+.fp-game .fp-memory {
+  margin-top:1rem;background:linear-gradient(115deg,#24203a,#181629);
+  border:1px solid #98e9f238;border-radius:14px;overflow:hidden;min-width:0
+}
+.fp-game .fp-memory>summary {padding:.85rem 1rem;color:var(--paper);font-size:.98rem}
+.fp-game .fp-memory>summary svg:first-child {color:var(--mint);width:1.4rem;height:1.4rem}
+.fp-game .fp-memory>summary svg:last-child {margin-left:auto;color:var(--gold)}
+.fp-game .fp-memory[open]>summary svg:last-child {transform:rotate(180deg)}
+.fp-game .fp-memory>summary:after {display:none}
+.fp-game .fp-memory>summary small {display:block;margin:.16rem 0 0;color:var(--muted);font-size:.8rem;font-weight:400}
+.fp-record {padding:.15rem 1rem 1rem;display:grid;grid-template-columns:minmax(0,1fr);gap:.78rem}
+.fp-record p,.fp-record li {font-size:.92rem;line-height:1.48}
+.fp-game .fp-record .fp-micro {font-size:.81rem}
+.fp-game .fp-record label:not(.fp-check),.fp-game .fp-record-label {font-size:.86rem;color:var(--gold);font-weight:700;min-width:0}
+.fp-game .fp-record select,.fp-game select.fp-record-select {
+  width:100%;max-width:100%;min-height:44px;background:#110e21;border:1px solid var(--line);
+  padding:.5rem;border-radius:8px;font-size:1rem;color:var(--paper);margin-top:.28rem;font-weight:400
+}
+.fp-record-filters {display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:.5rem}
+.fp-record-filters label:only-child {grid-column:1/-1}
+.fp-witnesses>div {display:grid;align-items:center;min-height:42px;border-bottom:1px solid var(--line);text-align:center;
+  grid-template-columns:minmax(0,1.8fr) repeat(3,minmax(0,1fr));color:var(--mint);font-size:.84rem}
+.fp-witnesses>div:first-child {color:var(--muted);font-size:.78rem}
+.fp-witnesses :is(strong,span:first-child) {text-align:left;color:var(--paper)}
+.fp-attendees {display:flex;flex-wrap:wrap;gap:.5rem}
+.fp-game .fp-attendees button {border-radius:9px;padding:.4rem .7rem;font-size:.91rem;border:1px solid var(--line)}
+.fp-game .fp-attendees button[aria-pressed="true"] {border-color:var(--mint);color:var(--mint);background:#76f2df15}
+.fp-game .fp-trail {list-style:none;padding-left:.42rem;max-height:45dvh;overflow:auto;overscroll-behavior:contain}
+.fp-trail li {position:relative;border-left:1px solid #90eede52;padding:.1rem .5rem 1rem .95rem;display:grid;gap:.22rem}
+.fp-trail li:last-child {padding-bottom:.2rem}
+.fp-trail li:before {content:"";position:absolute;top:.45rem;left:-4px;border-radius:50%;width:7px;height:7px;background:var(--mint)}
+.fp-trail small {color:var(--mint);font:600 .8rem/1.4 var(--caps)}
+.fp-trail em {color:var(--gold);font-size:.85rem}
+.fp-prompt {padding:.8rem .9rem;border:1px solid #ffc99c36;border-radius:10px;background:#41283366;font-size:.94rem}
+.fp-prompt b {display:flex;align-items:center;gap:.4rem;font-size:.86rem;color:var(--gold);margin-bottom:.22rem}
+.fp-game .fp-turn .fp-source {color:var(--mint);font-size:.72rem;margin-left:.2rem}
+@media(max-width:430px){.fp-record{padding:.1rem .75rem .75rem}.fp-game .fp-memory>summary{padding:.75rem;gap:.6rem}}
