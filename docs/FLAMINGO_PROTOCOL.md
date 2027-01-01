@@ -8,7 +8,7 @@ Once someone takes the first seat, **The Flamingo Protocol** appears after **For
 
 The read-only `fp_home_turn` projection uses `fp_member` and the same scene spotlight as play. It returns display names and roles, the caller's seat and reservation, the place, current question, cast and focus, and at most 200 characters of the latest public story move in that scene. A change to the campaign refreshes the prompt. Home also checks on focus, on manual refresh and every 30 seconds while visible. Reading or opening the prompt never earns DH Score, sends a turn or acknowledges unread moves. The existing **Story Regular** and **In Character** rules still apply to eligible public contributions.
 
-Apply `supabase/migrations/20270101021100_flamingo_home_turn.sql` (managed mirror `drizzle/migrations/0036_flamingo_home_turn.sql`) after the Flamingo table migrations. Run `node scripts/test-flamingo-home.mjs` and `node scripts/check-flamingo-home.mjs [chromium|webkit]` with disposable members.
+Apply `supabase/migrations/20270101021100_flamingo_home_turn.sql` (managed mirror `drizzle/migrations/0036_flamingo_home_turn.sql`) after the Flamingo table migrations, followed by `20270101022330_fp_home_scene_latest.sql` (managed mirror `0037_fp_home_scene_latest.sql`). The partial index skips table talk and chapter receipts when fetching the last scene move. Run `node scripts/test-flamingo-home.mjs` and `node scripts/check-flamingo-home.mjs [chromium|webkit]` with disposable members.
 
 ## Opening night
 
